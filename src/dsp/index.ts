@@ -123,6 +123,7 @@ export {
   playsMaker,
   renderPatch,
   type LoopFold,
+  type PatchMove,
   type Phrase,
   type PhraseNote,
   type RenderPatchOptions,
