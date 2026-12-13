@@ -27,6 +27,37 @@ export function resolveProcessorUrl(override?: URL | string): string {
   return typeof override === 'string' ? override : override.href
 }
 
+/**
+ * Reads one of the library's own files, a device module or a worklet's
+ * script, from its address. One it answers nothing for is fetched.
+ */
+export type AssetReader = (href: string) => Promise<BufferSource> | undefined
+
+let assetReader: AssetReader | undefined
+
+/**
+ * Have the library's own files read by `reader`, for a host whose `fetch`
+ * cannot read where they are: Node's takes no `file:` address, and
+ * `@kieranklaassen/live-mix/node` sets a reader that does. Handed nothing,
+ * every file is fetched again.
+ */
+export function setAssetReader(reader: AssetReader | undefined): void {
+  assetReader = reader
+}
+
+/** One of the library's own files, by the reader the host set or else by `fetch`. */
+export async function readAsset(href: string): Promise<BufferSource> {
+  return (await assetReader?.(href)) ?? (await fetchAsset(href)).arrayBuffer()
+}
+
+async function fetchAsset(href: string): Promise<Response> {
+  const response = await fetch(href)
+  if (!response.ok) {
+    throw new Error(`live-mix: failed to fetch ${href}: ${response.status}`)
+  }
+  return response
+}
+
 const moduleCache = new Map<string, Promise<WebAssembly.Module>>()
 
 /**
@@ -59,11 +90,8 @@ export function clearWasmModuleCache(): void {
 }
 
 async function compileFromUrl(href: string): Promise<WebAssembly.Module> {
-  const response = await fetch(href)
-  if (!response.ok) {
-    throw new Error(`live-mix: failed to fetch device module ${href}: ${response.status}`)
-  }
-  return compileFromResponse(response)
+  const bytes = await assetReader?.(href)
+  return bytes ? WebAssembly.compile(bytes) : compileFromResponse(await fetchAsset(href))
 }
 
 async function compileFromResponse(response: Response): Promise<WebAssembly.Module> {

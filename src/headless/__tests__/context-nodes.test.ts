@@ -120,6 +120,32 @@ describe('a buffer source', () => {
     expect(await lastHeard(true, 2000)).toBe(1599)
   })
 
+  it('spends part of its duration before its first frame when it starts between two', async () => {
+    const context = contextOf(1000)
+    const source = playing(context, [ones(900)])
+    source.connect(context.destination)
+    // Frames 201 to 600 lie in the 400.2 from 200.7; frame 601 is past them.
+    source.start(200.7 / RATE, 0, 400.2 / RATE)
+    const [left] = await rendered(context)
+    expect(left.indexOf(1)).toBe(201)
+    expect(left.lastIndexOf(1)).toBe(600)
+  })
+
+  it('goes from the last sample of its loop to the first, on the line between them', async () => {
+    const context = contextOf(1000)
+    const sound = noise(3, 900)
+    const source = playing(context, [sound])
+    source.loop = true
+    source.loopStart = 200 / RATE
+    source.loopEnd = 700 / RATE
+    source.connect(context.destination)
+    source.start(0.5 / RATE, 200 / RATE)
+    const [left] = await rendered(context)
+    // The sample after the loop's last is never heard, though the buffer has one.
+    expect(left[500]).toBeCloseTo((sound[699] + sound[200]) / 2, 6)
+    expect(left[501]).toBeCloseTo((sound[200] + sound[201]) / 2, 6)
+  })
+
   it('says once that it has ended', async () => {
     const context = contextOf(2000)
     const heard: number[] = []

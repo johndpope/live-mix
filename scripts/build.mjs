@@ -1,12 +1,13 @@
 // Full library build: tsup for the entries, esbuild for the self-contained
-// worklet processors, and a copy of the committed .wasm artefacts into dist/.
+// worklet processors, a copy of the committed .wasm artefacts into dist/, and
+// the address each script looks for those at.
 // Also the `prepare` script, so `github:kieranklaassen/live-mix#<sha>` installs
 // build themselves with nothing but Node (no Emscripten: the .wasm is committed).
 
 import { build as tsupBuild } from 'tsup'
 import { build as esbuild } from 'esbuild'
-import { cp, mkdir, readdir } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -47,6 +48,10 @@ async function main() {
       'native/index': 'src/native/index.ts',
       'separation/index': 'src/separation/index.ts',
       'analysis/index': 'src/analysis/index.ts',
+      'headless/index': 'src/headless/index.ts',
+      'node/index': 'src/node/index.ts',
+      // What the threads of `./node` run: a script of its own, found by its address.
+      'node/pool-worker': 'src/node/pool-worker.ts',
     },
     format: ['esm'],
     target: 'es2022',
@@ -58,8 +63,9 @@ async function main() {
     treeshake: true,
     // Optional peers: consumers that import `./react` or `./wam` install them.
     // `react-dom` is named apart from `react`: the kit's picker opens in a
-    // portal, and a peer that is not named here is bundled whole.
-    external: ['react', 'react-dom', '@webaudiomodules/sdk', '@webaudiomodules/api'],
+    // portal, and a peer that is not named here is bundled whole. Node's own
+    // modules are reached by `./node` alone (scripts/check-pack.mjs).
+    external: ['react', 'react-dom', '@webaudiomodules/sdk', '@webaudiomodules/api', /^node:/],
     outDir: 'dist',
     silent: true,
   })
@@ -125,7 +131,32 @@ async function main() {
     if (file.endsWith('.wasm')) await cp(join(wasmDir, file), join(dist, 'wasm', file))
   }
 
+  await placeAddresses()
+
   console.log('live-mix: built dist/')
+}
+
+/**
+ * A script finds a file of the package beside itself, as
+ * `new URL('../wasm/plate-reverb.wasm', import.meta.url)`. Code that two
+ * entries share is moved to a chunk at another depth, where the address its
+ * source gives points at nothing. So each is written anew for where its
+ * script landed.
+ */
+async function placeAddresses() {
+  for (const file of await readdir(dist, { recursive: true })) {
+    if (!file.endsWith('.js')) continue
+    const script = join(dist, file)
+    const source = await readFile(script, 'utf8')
+    const placed = source.replace(
+      /(new URL\(\s*["'])\.{1,2}\/((?:wasm|worklets|node)\/[^"']+["']\s*,\s*import\.meta\.url)/g,
+      (_, before, rest) => {
+        const up = relative(dirname(script), dist).split(sep).join('/')
+        return `${before}${up === '' ? '.' : up}/${rest}`
+      },
+    )
+    if (placed !== source) await writeFile(script, placed)
+  }
 }
 
 main().catch((error) => {

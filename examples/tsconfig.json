@@ -12,7 +12,9 @@
       "@kieranklaassen/live-mix/testing": ["../src/testing/index.ts"],
       "@kieranklaassen/live-mix/wam": ["../src/wam/index.ts"],
       "@kieranklaassen/live-mix/separation": ["../src/separation/index.ts"],
-      "@kieranklaassen/live-mix/analysis": ["../src/analysis/index.ts"]
+      "@kieranklaassen/live-mix/analysis": ["../src/analysis/index.ts"],
+      "@kieranklaassen/live-mix/headless": ["../src/headless/index.ts"],
+      "@kieranklaassen/live-mix/node": ["../src/node/index.ts"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", "../src/visuals/glsl.d.ts"]

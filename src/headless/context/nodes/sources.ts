@@ -6,12 +6,16 @@ import { HeadlessNode, type NodeHost } from '../node'
 import { BLOCK_FRAMES, type HeadlessParam } from '../param'
 
 /**
- * The frame at which `time` falls, rounded up when it lies between two. A
- * time made from a frame can land a hair off it, so the product is first
- * rounded to the nearest 1024th of a frame, as Chromium does.
+ * `time` in frames. A time made from a frame can land a hair off it, so it is
+ * rounded to the nearest 1024th of one, as Chromium does.
  */
+function framesOf(time: number, sampleRate: number): number {
+  return Math.round(time * sampleRate * 1024) / 1024
+}
+
+/** The frame at which `time` falls, rounded up when it lies between two. */
 export function startFrameOf(time: number, sampleRate: number): number {
-  return Math.ceil(Math.round(time * sampleRate * 1024) / 1024)
+  return Math.ceil(framesOf(time, sampleRate))
 }
 
 /** How far before its first whole frame a sound that starts between two frames began, in frames. */
@@ -110,7 +114,7 @@ export class BufferSourceNode extends ScheduledSource {
   private duration = Infinity
   /** The place in the buffer of the next frame, or undefined until it sounds. */
   private at: number | undefined
-  /** How many frames of the buffer a loop has still to go round. */
+  /** How many frames of the buffer it has still to play. */
   private left = Infinity
 
   constructor(context: NodeHost) {
@@ -152,7 +156,7 @@ export class BufferSourceNode extends ScheduledSource {
       // A place between two samples of the buffer would be read through a filter, so it is rounded.
       const first = Math.round(Math.min(this.offset, buffer.duration) * buffer.sampleRate)
       this.at = first + this.early * rate
-      this.left = this.duration * buffer.sampleRate
+      this.left = framesOf(this.duration, buffer.sampleRate) - this.early * rate
     }
 
     const channels = output.write(buffer.numberOfChannels)
@@ -188,17 +192,17 @@ export class BufferSourceNode extends ScheduledSource {
   ): number {
     let at = this.at ?? 0
     const { length } = buffer
-    const end = Math.min(length, startFrameOf(this.offset + this.duration, buffer.sampleRate))
+    const left = Math.max(0, Math.min(length - at, this.left))
     if (rate === 1 && Number.isInteger(at)) {
-      const frames = Math.max(0, Math.min(to - from, end - at))
+      const frames = Math.min(to - from, Math.ceil(left))
       for (let c = 0; c < buffer.numberOfChannels; c += 1) {
         channels[c].set(buffer.getChannelData(c).subarray(at, at + frames), from)
       }
       this.at = at + frames
+      this.left -= frames
       return from + frames
     }
-    let frames = to - from
-    if (rate > 0) frames = Math.min(frames, Math.max(0, Math.ceil((end - at) / rate)))
+    const frames = rate > 0 ? Math.min(to - from, Math.ceil(left / rate)) : to - from
     const start = at
     for (let c = 0; c < buffer.numberOfChannels; c += 1) {
       const samples = buffer.getChannelData(c)
@@ -214,6 +218,7 @@ export class BufferSourceNode extends ScheduledSource {
       }
     }
     this.at = at
+    this.left -= frames * rate
     return from + frames
   }
 
@@ -245,7 +250,7 @@ export class BufferSourceNode extends ScheduledSource {
       at = start
       for (let i = from; i < from + frames; i += 1) {
         const index = Math.floor(at)
-        const next = index + 1 < length ? index + 1 : Math.floor(at + 1 - span)
+        const next = index + 1 < loopEnd ? index + 1 : Math.floor(at + 1 - span)
         const a = samples[index]
         out[i] = a + (samples[next] - a) * (at - index)
         at += rate

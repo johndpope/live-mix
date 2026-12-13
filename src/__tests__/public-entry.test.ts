@@ -9,8 +9,10 @@ import { describe, expect, it } from 'vitest'
 import * as analysis from '../analysis/index'
 import * as core from '../index'
 import * as dsp from '../dsp/index'
+import * as headless from '../headless/index'
 import * as motion from '../motion/index'
 import * as native from '../native/index'
+import * as node from '../node/index'
 import * as separation from '../separation/index'
 import * as testing from '../testing/index'
 import * as visuals from '../visuals/index'
@@ -448,6 +450,7 @@ const dspSymbols = [
   'createWorkletDucker',
   'duckerProcessorUrl',
   'ensureProcessor',
+  'setAssetReader',
   'WorkletDucker',
   'createTruePeakLimiter',
   'TRUE_PEAK_LIMITER_PARAMS',
@@ -862,6 +865,18 @@ const visualsSymbols = [
   'lightOf',
 ] as const
 
+const headlessSymbols = [
+  'asAudioContext',
+  'bounceScore',
+  'HeadlessBuffer',
+  'HeadlessContext',
+  'headlessContext',
+  'inline',
+  'seededDevices',
+] as const
+
+const nodeSymbols = ['Pool'] as const
+
 describe('public entries', () => {
   it.each(coreSymbols)('`.` exports %s', (name) => {
     expect((core as Record<string, unknown>)[name]).toBeDefined()
@@ -936,6 +951,12 @@ describe('public entries', () => {
   })
   it('`./visuals` exports nothing that is not pinned here', () => {
     expect(Object.keys(visuals).sort()).toEqual([...visualsSymbols].sort())
+  })
+  it('`./headless` exports what is pinned here, and nothing else', () => {
+    expect(Object.keys(headless).sort()).toEqual([...headlessSymbols].sort())
+  })
+  it('`./node` exports what is pinned here, and nothing else', () => {
+    expect(Object.keys(node).sort()).toEqual([...nodeSymbols].sort())
   })
 })
 

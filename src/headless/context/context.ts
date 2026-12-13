@@ -29,6 +29,7 @@ import {
 import { WaveShaperNode } from './nodes/shaper'
 import { BufferSourceNode, ConstantSourceNode, OscillatorNode } from './nodes/sources'
 import { setWorkletNodeConstructor, type WorkletNodeConstructor } from '../../core/worklet-node'
+import { readAsset } from '../../dsp/assets'
 
 /** How long the render keeps the thread, unless told otherwise. */
 const SLICE_MS = 12
@@ -50,16 +51,14 @@ export interface HeadlessContextOptions {
   signal?: AbortSignal
   /** Told how much is done, from 0 to 1, each time the thread is given back. */
   onProgress?: (done: number) => void
-  /** Reads a worklet's script. By default it is fetched. */
+  /** Reads a worklet's script. By default it is read as every file of the library is (`readAsset`). */
   readText?: (url: string) => Promise<string>
   /** Reads a sound file, at the context's rate. Without it, `decodeAudioData` rejects. */
   decode?: (data: ArrayBuffer, sampleRate: number) => Promise<HeadlessBuffer>
 }
 
-async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`${url} answered ${response.status}`)
-  return response.text()
+async function assetText(url: string): Promise<string> {
+  return new TextDecoder().decode(await readAsset(url))
 }
 
 function nextTask(): Promise<void> {
@@ -137,7 +136,7 @@ export class HeadlessContext extends EventTarget implements WorkletHost {
     this.options = options
     this.sampleRate = sampleRate
     this.length = length
-    this.audioWorklet = new HeadlessWorklet(sampleRate, options.readText ?? fetchText)
+    this.audioWorklet = new HeadlessWorklet(sampleRate, options.readText ?? assetText)
     this.destination = new DestinationNode(this, numberOfChannels)
     setWorkletNodeConstructor(
       asAudioContext(this),

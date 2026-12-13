@@ -11,7 +11,9 @@
     "src/wam/index.ts",
     "src/native/index.ts",
     "src/separation/index.ts",
-    "src/analysis/index.ts"
+    "src/analysis/index.ts",
+    "src/headless/index.ts",
+    "src/node/index.ts"
   ],
   "out": "docs/api",
   "readme": "none",

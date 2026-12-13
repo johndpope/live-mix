@@ -21,7 +21,9 @@ export {
   compileWasm,
   defaultProcessorUrl,
   resolveProcessorUrl,
+  setAssetReader,
   type AssetOverrides,
+  type AssetReader,
   type WasmSource,
 } from './assets'
 export {

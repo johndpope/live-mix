@@ -318,7 +318,7 @@ describe('renderStems with a stretch track', () => {
 
 describe('a render that fails', () => {
   /** Counts the engines a build was handed and those that were disposed. */
-  function watched(build: (engine: Engine) => Promise<void>): {
+  function watched(build: (engine: Engine) => void | Promise<void>): {
     build: (engine: Engine) => Promise<void>
     made: () => number
     disposed: () => number
@@ -374,6 +374,29 @@ describe('a render that fails', () => {
     await expect(
       renderOffline({ durationSec: 1, createContext: failing, build: seen.build }),
     ).rejects.toThrow(/out of memory/)
+    expect(seen.disposed()).toBe(1)
+  })
+
+  it('rejects when a sound a clip plays cannot be loaded, and asks for it once', async () => {
+    let asked = 0
+    const seen = watched((engine) => {
+      const music = engine.addAudioTrack('music', {
+        // Given no address after a few times, a render that kept asking comes to an end here.
+        resolveSource: () => ((asked += 1) > 5 ? undefined : 'https://example.test/gone.wav'),
+      })
+      music.clips.add(clip('a', 0))
+    })
+    await expect(
+      renderOffline({
+        durationSec: 1,
+        createContext: factory,
+        engine: {
+          samples: { fetchImpl: () => Promise.resolve(new Response('', { status: 404 })) },
+        },
+        build: seen.build,
+      }),
+    ).rejects.toThrow('https://example.test/gone.wav: 404')
+    expect(asked).toBe(1)
     expect(seen.disposed()).toBe(1)
   })
 

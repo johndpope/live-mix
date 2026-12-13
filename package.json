@@ -29,7 +29,8 @@
     "webaudiomodules"
   ],
   "sideEffects": [
-    "*.css"
+    "*.css",
+    "./dist/node/*.js"
   ],
   "files": [
     "dist",
@@ -78,6 +79,14 @@
     "./analysis": {
       "types": "./dist/analysis/index.d.ts",
       "default": "./dist/analysis/index.js"
+    },
+    "./headless": {
+      "types": "./dist/headless/index.d.ts",
+      "default": "./dist/headless/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
     },
     "./native/shell": {
       "types": "./native/shell.d.mts",

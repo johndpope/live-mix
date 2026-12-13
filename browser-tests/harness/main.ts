@@ -18,6 +18,7 @@ import {
 import { measureCutPieces } from './cut-pieces'
 import { measureDeviceDefaults } from './device-defaults'
 import { fingerprint, type Fingerprint } from './fingerprint'
+import { measureHeadless } from './headless'
 import { measureLevelFollow } from './level-follow'
 import { measureModulated } from './modulated-param'
 import { measureChannels, measureLoudest } from './one-and-two-channels'
@@ -121,6 +122,7 @@ declare global {
       measureCutPieces: typeof measureCutPieces
       measureLoudest: typeof measureLoudest
       measureDeviceDefaults: typeof measureDeviceDefaults
+      measureHeadless: typeof measureHeadless
       measureLevelFollow: typeof measureLevelFollow
       measureModulated: typeof measureModulated
       measurePlacements: typeof measurePlacements
@@ -149,6 +151,7 @@ window.liveMixHarness = {
   measureCutPieces,
   measureLoudest,
   measureDeviceDefaults,
+  measureHeadless,
   measureLevelFollow,
   measureModulated,
   measurePlacements,
