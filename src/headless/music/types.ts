@@ -16,6 +16,12 @@ export interface BeatNote {
   readonly velocity: number
 }
 
+/** Notes with no place in a section yet, and how many beats they take up with their rests. */
+export interface Phrase {
+  readonly notes: readonly BeatNote[]
+  readonly beats: number
+}
+
 /** One hit of a drum pattern: a voice of a kit by the name the pattern gave it. */
 export interface StepHit {
   readonly voice: string

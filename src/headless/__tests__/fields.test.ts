@@ -59,6 +59,13 @@ describe('a document read field by field', () => {
     })
   })
 
+  it('says a limit so that it is taken when it is written as it was said', () => {
+    const step = { what: 'a step in beats', least: 1 / 32, most: 4 }
+    const { said } = read((reader) => reader.number(0.031, 'step', step))
+    expect(said).toEqual(['is 0.031, and a step in beats goes from 0.03125 to 4'])
+    expect(read((reader) => reader.number(0.03125, 'step', step)).said).toEqual([])
+  })
+
   it('refuses what is no number at all, and a part of one where a whole one is meant', () => {
     const { value, said } = read((reader) => [
       reader.number('fast', 'tempo', TEMPO),

@@ -16,9 +16,13 @@ export function shown(value: unknown): string {
   return value === undefined ? 'nothing' : 'an object'
 }
 
-/** A number as a message says it: three decimals at most. */
+/**
+ * A number as a message says it: six decimals at most. With fewer, what is
+ * refused for a hair would be said to hold just what fits, and a limit
+ * written as it was said would be refused again.
+ */
 export function amount(value: number): string {
-  return String(Number(value.toFixed(3)))
+  return String(Number(value.toFixed(6)))
 }
 
 /** A count with its word: `1 bar`, `2 bars`, `0.5 beats`. */
