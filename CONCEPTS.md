@@ -101,3 +101,54 @@ A model run a segment at a time in the browser is one, so is a host's call to a 
 One part of a separation taken apart further by a second Separator: the drums into a kick, a snare, toms and cymbals.
 
 The part is replaced, in its place, by the second separator's Stems and by what they leave of the part. Those add up to the part, so the parts still add up to the track, and the Remainder is not touched. What is left keeps the part's own name unless the host gives it another: after a split of the drums, the part named drums is only what the kick, the snare, the toms and the cymbals left of them.
+
+## Music and sound written by a model
+
+### Piece
+
+A document a model or a person writes to say what music to make: its Parts, its sections with their chords, the order of the sections, and how it is mixed.
+
+A piece is not a score. It has bars, chords and notes, where a score has clips in seconds and no notes. Rendering a piece makes a score of it on the way. Everything in it goes by name, so a change is the same shape as the piece with only what differs in it.
+
+### Part
+
+One voice of a Piece under a name: the sound it plays, where it sits in the mix, and through its sections what it plays.
+
+A part's level counts in decibels from the place its role has in a mix, so 0 is where it belongs and not full scale. Two other things in the engine are called parts: the voices of a note maker, and what a Separator leaves on the desk.
+
+### Recipe
+
+A document that says how a sound effect is made: layers of struck, rubbed, poured, blown or scattered sound, each with a time and a level, and the space they are in.
+_Avoid:_ sound patch, effect preset
+
+A recipe counts in seconds, where a Piece counts in beats. One that the package carries under a name is a starting recipe, and a recipe may begin from one and say only what differs.
+
+### Version
+
+One render of a Piece or a Recipe, kept under its name and a number, as in `harbour-at-six@2`, with the document that made it.
+
+A version is never written over. One that was refused has no number and is kept as the draft, which a change can be sent against as if it had sounded.
+
+### Sound library
+
+A person's own sounds and what is known of each: what it is, its note or key, its tempo, how loud and how bright.
+
+Every fact carries where it came from: a person, the file itself, its name, or the sound. A person's word outlives every later scan. A sound is known by its samples and not by its place, so a moved file is the same sound.
+
+### Bank
+
+A document that names all the sound of a game: effects, music, ambience, spoken lines and rooms. The presets and sounds the engine ships with are also called the bank, and are never a game's.
+
+A bank that still holds Recipes and Pieces is raw. A baked one names files in their place, and is what a game ships.
+
+### Cue
+
+A game's word that something happened that has a sound. It may be dropped: one too soon after the last, one too many at once, or one that came while the game could not be heard. A dropped cue is never played later.
+
+### Dial
+
+A number from 0 to 1 that a game turns to say how much there is of something: rain, work, danger. Layers of music and beds of ambience come in and leave by the dials.
+
+### Phrase
+
+A stretch of a game's music that makes sense to end on, made from one section of a Piece. Music changes where a phrase ends.
