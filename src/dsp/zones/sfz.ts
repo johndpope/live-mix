@@ -41,6 +41,9 @@ const IGNORED_HEADERS = new Set(['curve', 'effect', 'midi', 'sample'])
 const TOKEN = /<([A-Za-z_]+)>|(?:^|\s)([A-Za-z_][A-Za-z0-9_#$]*)=/g
 
 const MAX_INCLUDE_DEPTH = 16
+/** A name can stand for text with other names in it, so a short file can ask for more text than there is room for. */
+const MAX_DEFINES = 1000
+const MAX_LINE = 10_000
 
 interface Scan {
   /** `header` or `opcode` events in file order. */
@@ -53,6 +56,34 @@ function stripComment(line: string): string {
   return at < 0 ? line : line.slice(0, at)
 }
 
+/** A text without the comments that reach over lines. One that is never closed is left as it is. */
+function stripBlocks(text: string): string {
+  const kept: string[] = []
+  let from = 0
+  for (;;) {
+    const start = text.indexOf('/*', from)
+    const end = start < 0 ? -1 : text.indexOf('*/', start + 2)
+    if (end < 0) return [...kept, text.slice(from)].join(' ')
+    kept.push(text.slice(from, start))
+    from = end + 2
+  }
+}
+
+/** A line with what its names stand for, the longest name first, so $KEY2 is not read as $KEY followed by 2. Undefined when there is no end to it. */
+function filledIn(line: string, defines: ReadonlyMap<string, string>): string | undefined {
+  if (!line.includes('$')) return line
+  let filled = line
+  for (const name of [...defines.keys()].sort((a, b) => b.length - a.length)) {
+    const pieces = filled.split(name)
+    if (pieces.length === 1) continue
+    const value = defines.get(name) ?? ''
+    const length = filled.length + (pieces.length - 1) * (value.length - name.length)
+    if (length > MAX_LINE) return undefined
+    filled = pieces.join(value)
+  }
+  return filled
+}
+
 function scan(
   text: string,
   options: SfzReadOptions,
@@ -60,32 +91,40 @@ function scan(
   out: Scan,
   depth: number,
 ): void {
-  const cleaned = text.replace(/^\uFEFF/, '').replace(/\/\*[\s\S]*?\*\//g, ' ')
+  const cleaned = stripBlocks(text.replace(/^\uFEFF/, ''))
   for (const raw of cleaned.split(/\r\n|\r|\n/)) {
-    let line = stripComment(raw).trim()
-    if (line === '') continue
-    const define = /^#define\s+(\$[A-Za-z0-9_]+)\s+(.*)$/.exec(line)
+    const written = stripComment(raw).trim()
+    if (written === '') continue
+    const define = /^#define\s+(\$[A-Za-z0-9_]+)\s+(.*)$/.exec(written)
     if (define) {
-      defines.set(define[1], define[2].trim())
+      if (defines.size < MAX_DEFINES || defines.has(define[1])) {
+        defines.set(define[1], define[2].trim())
+      } else {
+        const said = `only the first ${MAX_DEFINES} #define names were read`
+        if (!out.warnings.includes(said)) out.warnings.push(said)
+      }
       continue
     }
-    const include = /^#include\s+"([^"]*)"/.exec(line)
+    const include = /^#include\s+"([^"]*)"/.exec(written)
     if (include) {
       const included = depth < MAX_INCLUDE_DEPTH ? options.include?.(include[1]) : undefined
       if (included === undefined) out.warnings.push(`#include "${include[1]}" was not read`)
       else scan(included, options, defines, out, depth + 1)
       continue
     }
-    if (line.startsWith('#')) {
-      out.warnings.push(`directive not understood: ${line.split(/\s+/)[0]}`)
+    if (written.startsWith('#')) {
+      out.warnings.push(`directive not understood: ${written.split(/\s+/)[0]}`)
       continue
     }
-    // Longest names first, so $KEY2 is not read as $KEY followed by 2.
-    for (const name of [...defines.keys()].sort((a, b) => b.length - a.length)) {
-      line = line.split(name).join(defines.get(name) ?? '')
+    const filled = filledIn(written, defines)
+    if (filled === undefined) {
+      out.warnings.push(
+        `a line was not read: with what its #define names stand for it is longer than ${MAX_LINE} signs`,
+      )
+      continue
     }
     // A header may sit right against the opcode after it.
-    line = line.replace(/<([A-Za-z_]+)>/g, ' <$1> ').trim()
+    const line = filled.replace(/<([A-Za-z_]+)>/g, ' <$1> ').trim()
     const tokens = [...line.matchAll(TOKEN)]
     if (tokens.length === 0 || (tokens[0].index ?? 0) > 0) {
       const stray = line.slice(0, tokens[0]?.index ?? line.length).trim()

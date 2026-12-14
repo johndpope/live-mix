@@ -314,6 +314,25 @@ describe('parseSfz', () => {
     ])
   })
 
+  it('takes no longer, and no more room, for a file that is made to take for ever', () => {
+    // Each name is two of the one before it: the last is a thousand million signs long.
+    const doubling = Array.from(
+      { length: 30 },
+      (_, i) => `#define $N${30 - i} $N${29 - i}$N${29 - i}`,
+    )
+    const grown = parseSfz([...doubling, '<region> sample=$N30.wav key=60'].join('\n'))
+    expect(grown.map.zones).toEqual([])
+    expect(grown.warnings).toContain(
+      'a line was not read: with what its #define names stand for it is longer than 10000 signs',
+    )
+    const names = Array.from({ length: 20_000 }, (_, i) => `#define $X${i} ${i}`)
+    const lines = Array.from({ length: 2000 }, () => 'volume=$Y')
+    const many = parseSfz(['<region> sample=a.wav key=$X7', ...names, ...lines].join('\n'))
+    expect(many.warnings).toContain('only the first 1000 #define names were read')
+    const open = parseSfz(`${'/* '.repeat(200_000)}\n<region> sample=a.wav key=60`)
+    expect(open.map.zones).toHaveLength(1)
+  })
+
   it('names the instrument when asked to', () => {
     expect(parseSfz('<region> sample=a.wav', { name: 'Upright' }).map.name).toBe('Upright')
   })
