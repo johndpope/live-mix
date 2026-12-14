@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import * as analysis from '../analysis/index'
 import * as core from '../index'
 import * as dsp from '../dsp/index'
+import * as game from '../game/index'
 import * as headless from '../headless/index'
 import * as library from '../library/index'
 import * as motion from '../motion/index'
@@ -902,6 +903,8 @@ const librarySymbols = [
   'UNREADABLE',
 ] as const
 
+const gameSymbols = ['createGameAudio', 'readBank', 'SPACES'] as const
+
 const nodeSymbols = ['Pool'] as const
 
 describe('public entries', () => {
@@ -984,6 +987,9 @@ describe('public entries', () => {
   })
   it('`./library` exports what is pinned here, and nothing else', () => {
     expect(Object.keys(library).sort()).toEqual([...librarySymbols].sort())
+  })
+  it('`./game` exports what is pinned here, and nothing else', () => {
+    expect(Object.keys(game).sort()).toEqual([...gameSymbols].sort())
   })
   it('`./node` exports what is pinned here, and nothing else', () => {
     expect(Object.keys(node).sort()).toEqual([...nodeSymbols].sort())

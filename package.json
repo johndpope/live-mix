@@ -88,6 +88,10 @@
       "types": "./dist/library/index.d.ts",
       "default": "./dist/library/index.js"
     },
+    "./game": {
+      "types": "./dist/game/index.d.ts",
+      "default": "./dist/game/index.js"
+    },
     "./node": {
       "types": "./dist/node/index.d.ts",
       "default": "./dist/node/index.js"

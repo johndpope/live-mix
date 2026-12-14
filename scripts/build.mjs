@@ -50,6 +50,7 @@ async function main() {
       'analysis/index': 'src/analysis/index.ts',
       'headless/index': 'src/headless/index.ts',
       'library/index': 'src/library/index.ts',
+      'game/index': 'src/game/index.ts',
       'node/index': 'src/node/index.ts',
       // What the threads of `./node` run: a script of its own, found by its address.
       'node/pool-worker': 'src/node/pool-worker.ts',

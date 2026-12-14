@@ -15,6 +15,7 @@
       "@kieranklaassen/live-mix/analysis": ["../src/analysis/index.ts"],
       "@kieranklaassen/live-mix/headless": ["../src/headless/index.ts"],
       "@kieranklaassen/live-mix/library": ["../src/library/index.ts"],
+      "@kieranklaassen/live-mix/game": ["../src/game/index.ts"],
       "@kieranklaassen/live-mix/node": ["../src/node/index.ts"]
     }
   },

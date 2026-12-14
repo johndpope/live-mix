@@ -14,6 +14,7 @@
     "src/analysis/index.ts",
     "src/headless/index.ts",
     "src/library/index.ts",
+    "src/game/index.ts",
     "src/node/index.ts"
   ],
   "out": "docs/api",
