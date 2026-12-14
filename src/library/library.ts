@@ -60,7 +60,7 @@ export interface LibraryCounts {
   readonly unreadable: number
 }
 
-/** The files of one directory, by path. */
+/** The files of one directory, and the stretches of them that are sounds of their own, each by its place. */
 interface Directory {
   readonly spots: Map<string, Spot>
   /** The instruments that their names make, until something in it changes. */
@@ -166,8 +166,9 @@ export class SoundLibrary {
    * The id of what lies at a place, when the file has not changed since it was
    * read and so need not be read again. `UNREADABLE` for one that could not be.
    */
-  known({ folder, path, size, changedMs }: SoundPlace): string | undefined {
-    const spot = this.folders.get(folder)?.get(directoryOf(path))?.spots.get(path)
+  known(place: SoundPlace): string | undefined {
+    const { folder, path, size, changedMs } = place
+    const spot = this.folders.get(folder)?.get(directoryOf(path))?.spots.get(keyOf(place))
     if (spot?.place.size !== size || spot.place.changedMs !== changedMs) return undefined
     return typeof spot.holds === 'string' ? UNREADABLE : spot.holds.id
   }
@@ -223,7 +224,7 @@ export class SoundLibrary {
     const one = this.heldSounds.get(folderOrId) ?? this.heldInstruments.get(folderOrId)
     if (one) {
       this.changed(one)
-      for (const { place, directory } of one.spots) directory.spots.delete(place.path)
+      for (const { place, directory } of one.spots) directory.spots.delete(keyOf(place))
       this.heldSounds.delete(one.id)
       this.heldInstruments.delete(one.id)
       return
@@ -264,9 +265,15 @@ export class SoundLibrary {
     return sound ? this.soundOf(sound) : this.workedOut().byId.get(id)
   }
 
-  /** Every sound. The list is the same one until something changes. */
+  /**
+   * Every sound that has a file. One that is only a stretch of a file is the note
+   * of an instrument, and is found through that. The list is the same one until
+   * something changes.
+   */
   sounds(): readonly LibrarySound[] {
-    this.allSounds ??= [...this.heldSounds.values()].map((sound) => this.soundOf(sound))
+    this.allSounds ??= [...this.heldSounds.values()]
+      .filter((sound) => placesOf(sound).some(({ stretch }) => !stretch))
+      .map((sound) => this.soundOf(sound))
     return this.allSounds
   }
 
@@ -352,9 +359,9 @@ export class SoundLibrary {
     const directory = directories.get(name) ?? { spots: new Map<string, Spot>(), sets: null }
     directories.set(name, directory)
 
-    const before = directory.spots.get(place.path)
+    const before = directory.spots.get(keyOf(place))
     const spot = { place: marked(place, place.away), directory, holds }
-    directory.spots.set(place.path, spot)
+    directory.spots.set(keyOf(place), spot)
     if (typeof holds === 'string') {
       this.failed.add(spot)
     } else {
@@ -390,8 +397,8 @@ export class SoundLibrary {
 
   private mark(folder: string, isAway: (path: string) => boolean): void {
     for (const { spots } of this.folders.get(folder)?.values() ?? []) {
-      for (const [path, spot] of spots) {
-        const away = isAway(path)
+      for (const spot of spots.values()) {
+        const away = isAway(spot.place.path)
         if (away === (spot.place.away ?? false)) continue
         spot.place = marked(spot.place, away)
         if (typeof spot.holds !== 'string') this.changed(spot.holds)
@@ -420,7 +427,7 @@ export class SoundLibrary {
   private setsOf(directory: Directory): readonly LibraryInstrument[] {
     directory.sets ??= instrumentsIn(
       [...directory.spots.values()].flatMap(({ place, holds }) =>
-        typeof holds !== 'string' && holds.type === 'sound'
+        typeof holds !== 'string' && holds.type === 'sound' && !place.stretch
           ? [{ place, sound: this.soundOf(holds) }]
           : [],
       ),
@@ -437,9 +444,14 @@ function reasonsOf(failed: Iterable<Spot>): UnreadFile[] {
   )
 }
 
-function marked({ folder, path, size, changedMs }: SoundPlace, away?: boolean): SoundPlace {
-  return { folder, path, size, changedMs, ...(away && { away }) }
+function marked(place: SoundPlace, away?: boolean): SoundPlace {
+  const { folder, path, size, changedMs, stretch } = place
+  return { folder, path, size, changedMs, ...(stretch && { stretch }), ...(away && { away }) }
 }
+
+/** What tells a place from every other of its folder. No path has the sign in it that comes before a stretch. */
+const keyOf = ({ path, stretch }: SoundPlace): string =>
+  stretch ? `${path}\0${stretch.from}-${stretch.to}` : path
 
 /** Where something lies, the places that are there first. */
 function placesOf(held: HeldSound | HeldInstrument): SoundPlace[] {

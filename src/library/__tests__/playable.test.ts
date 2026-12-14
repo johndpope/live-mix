@@ -962,6 +962,10 @@ describe('what is left as it was recorded', () => {
     const kit = uneven('percussion').ready()
     expect(kit.settings.release).toBeGreaterThan(2)
     expect(softer(kit)).toBeLessThan(2.5)
+    // So is what is the same on all of its keys, whatever it is.
+    const words = uneven('voice', { highNote: 127, pitchTrack: 0 })
+    expect(words.ready().zones).toEqual(untouched(words))
+    expect(words.ready().settings).toEqual(kit.settings)
   })
 
   it('is what sounds together: one recording is as loud as it is beside the other', () => {
@@ -1191,5 +1195,10 @@ describe('how fast a recording goes by', () => {
     expect(speedOf({ rootNote: 60 }, 60)).toBe(1)
     expect(speedOf({ rootNote: 60 }, 72)).toBeCloseTo(2, 9)
     expect(speedOf({ rootNote: 60, tuneCents: -1200 }, 60)).toBeCloseTo(0.5, 9)
+  })
+
+  it('is the same on every key where the pitch does not follow them, and less so where it does by half', () => {
+    expect(speedOf({ rootNote: 60, pitchTrack: 0 }, 72)).toBe(1)
+    expect(speedOf({ rootNote: 60, pitchTrack: 0.5 }, 84)).toBeCloseTo(2, 9)
   })
 })

@@ -1,7 +1,7 @@
 // Samples that lie open in a file, one after another, as WAV and AIFF keep
 // them: how many there really are, and how each is read.
 
-import { type SoundHeader } from '../types'
+import { type SoundHeader, type SoundStretch } from '../types'
 import { SoundFileError } from './error'
 
 /** How one sample is written. */
@@ -47,6 +47,35 @@ export function framesThere(format: string, claimed: number, present: number): n
     )
   }
   return frames
+}
+
+/** The frames of a stretch that a sound of so many has: one that goes on past its end stops there. */
+export function partOf(
+  frames: number,
+  { from, to }: SoundStretch,
+): { readonly from: number; readonly frames: number } {
+  const end = Math.min(to, frames)
+  if (!(from >= 0 && from < end)) {
+    throw new SoundFileError(
+      'broken',
+      `The frames from ${inWords(from)} to ${inWords(to)} are asked for, and this file has ${inWords(frames)}.`,
+    )
+  }
+  return { from, frames: end - from }
+}
+
+/** Where the bytes of a stretch of a file lie in it, and how they are read without the rest of the file. */
+export function stretchOf(
+  { header, layout, start }: OpenFile,
+  stretch: SoundStretch,
+): { readonly at: number; readonly bytes: number; readonly file: OpenFile } {
+  const { from, frames } = partOf(header.frames, stretch)
+  const frameBytes = header.channels * layout.bytes
+  return {
+    ...{ at: start + from * frameBytes, bytes: frames * frameBytes },
+    // What the file says of itself it says of all that is in it.
+    file: { header: { ...header, frames, facts: {} }, layout, start: 0 },
+  }
 }
 
 /** Refuses a count of channels or a rate that no sound has. */

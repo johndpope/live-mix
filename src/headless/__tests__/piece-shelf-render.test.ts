@@ -77,11 +77,11 @@ async function library() {
     'sfz',
     {
       include: () => Promise.resolve(undefined),
-      sound: (path) => Promise.resolve(drums[parseInt(path, 10)].entry),
+      sound: ({ name }) => Promise.resolve(drums[parseInt(name, 10)].entry),
     },
     'Dusty Kit',
   )
-  if ('refused' in kit) throw new Error(kit.refused)
+  if (!('zones' in kit)) throw new Error(JSON.stringify(kit))
   const read = new Set<string>()
   const of = (id: string): Kept | undefined => SOUNDS.find(({ entry }) => entry.id === id)
   const shelf: Shelf = {

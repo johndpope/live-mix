@@ -3,10 +3,17 @@
 // to read.
 
 import { type PlanarAudio } from '../core/render/encode'
-import { decodeSound, readSoundHeader, SoundFileError, type SoundFileReason } from './decode'
+import {
+  decodeSound,
+  type OpenFile,
+  readSoundHeader,
+  SoundFileError,
+  type SoundFileReason,
+} from './decode'
+import { partOf, readSamples } from './decode/pcm'
 import { soundId } from './entry'
 import { hearSound } from './hear'
-import { type DecodedSound, type HeardSound, type SoundHeader } from './types'
+import { type DecodedSound, type HeardSound, type SoundHeader, type SoundStretch } from './types'
 
 /**
  * The most samples of one file in memory, those of every channel counted: half
@@ -19,6 +26,13 @@ export interface SoundFile {
   readonly bytes: Uint8Array
   /** A longer sound is refused. */
   readonly maxSeconds: number
+  /** The part of the file that is to be a sound of its own. */
+  readonly stretch?: SoundStretch
+  /**
+   * How the samples are read where `bytes` are those of a stretch alone, as they
+   * lie in its file. `stretchOf` gives it, and says which bytes those are.
+   */
+  readonly samples?: OpenFile
 }
 
 /** Why a file could not be read: in a word, and in a sentence. */
@@ -58,18 +72,26 @@ export function openFile(file: SoundFile): OpenedFile | RefusedFile {
 }
 
 function reading<Found>(
-  { bytes, maxSeconds }: SoundFile,
+  file: SoundFile,
   found: (sound: DecodedSound) => Found,
 ): Found | RefusedFile {
   try {
-    const { channels, sampleRate } = readSoundHeader(bytes)
-    return found(
-      decodeSound(bytes, {
-        maxSeconds: Math.min(maxSeconds, MOST_SAMPLES / channels / sampleRate),
-      }),
-    )
+    return found(decoded(file))
   } catch (error) {
     if (error instanceof SoundFileError) return { unread: error.reason, said: error.message }
     throw error
   }
+}
+
+function decoded({ bytes, maxSeconds, stretch, samples }: SoundFile): DecodedSound {
+  if (samples) return { ...samples.header, audio: readSamples(bytes, samples) }
+  const { channels, sampleRate } = readSoundHeader(bytes)
+  const whole = decodeSound(bytes, {
+    maxSeconds: Math.min(maxSeconds, MOST_SAMPLES / channels / sampleRate),
+  })
+  if (!stretch) return whole
+  const { from, frames } = partOf(whole.frames, stretch)
+  const audio = whole.audio.map((channel) => channel.slice(from, from + frames))
+  // What the file says of itself it says of all that is in it.
+  return { ...whole, facts: {}, frames, audio }
 }

@@ -122,7 +122,8 @@ export function playable(
   })
   const group = SOUND_FAMILIES[family.value]
   // Each key of these has a sound of its own, and it is as loud as that was.
-  const isKit = group === 'effects' || (group === 'drums' && !havePitch(zones))
+  const isKit =
+    group === 'effects' || (group === 'drums' && !havePitch(zones)) || !zones.some(followsKeys)
   if (isKit || known.length === 0 || known.some((one) => isPart(one, zones))) {
     return asRecorded(zones, isKit)
   }
@@ -162,9 +163,16 @@ const asRecorded = (zones: readonly InstrumentZone[], isKit: boolean): Playable 
 
 // --- What it is ---------------------------------------------------------------------
 
-/** Whether most of these are for several keys. A drum of a kit has one of its own, or one for each hand. */
+/** Whether a recording plays another note on another key. */
+const followsKeys = ({ pitchTrack = 1 }: InstrumentZone): boolean => pitchTrack > 0
+
+/**
+ * Whether most of these are for the notes of several keys. A drum of a kit has a
+ * key of its own, or one for each hand, or sounds the same on all that it has.
+ */
 export const areWide = (zones: readonly InstrumentZone[]): boolean =>
-  2 * zones.filter(({ lowNote, highNote }) => highNote - lowNote > 1).length > zones.length
+  2 * zones.filter((zone) => followsKeys(zone) && zone.highNote - zone.lowNote > 1).length >
+  zones.length
 
 /**
  * Whether these drums have a pitch, and are played by notes and not by names:
@@ -367,9 +375,13 @@ function timesOf({ zone, heard }: Recording): { first: number; speaks: number; u
 
 /** How fast a recording goes by for a note. */
 export const speedOf = (
-  { rootNote, tuneCents = 0 }: Pick<InstrumentZone, 'rootNote' | 'tuneCents'>,
+  {
+    rootNote,
+    tuneCents = 0,
+    pitchTrack = 1,
+  }: Pick<InstrumentZone, 'rootNote' | 'tuneCents' | 'pitchTrack'>,
   note: number,
-): number => 2 ** ((note - rootNote + tuneCents / 100) / 12)
+): number => 2 ** (((note - rootNote) * pitchTrack + tuneCents / 100) / 12)
 
 /** What a note plays at one of its turns: a recording, or several that sound at once. In seconds as that note has them. */
 interface Take {

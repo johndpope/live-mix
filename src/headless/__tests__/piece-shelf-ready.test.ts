@@ -9,7 +9,7 @@ import { ParamLane } from '../../core/automation/ParamLane'
 import { seededRandom } from '../../core/clips/chance'
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
-import { type SoundFamily } from '../../library/types'
+import { type LibraryInstrument, type SoundFamily } from '../../library/types'
 import { type PartSound } from '../piece/format'
 import { shelfSound } from '../piece/shelf'
 import { readied } from '../piece/shelf-ready'
@@ -347,6 +347,37 @@ describe('a recorded instrument that is made ready', () => {
     })
     const [{ atSec }] = notes
     expect(levelAt(left, atSec + 0.05, 0.03)).toBeLessThan(levelAt(left, atSec + 0.2, 0.03) - 4)
+  })
+
+  it('comes and goes as its own file says, unless its part says otherwise', async () => {
+    const { shelf, instrument } = inLibrary(strings())
+    const found = await shelfSound(shelf, instrument.id)
+    if (!found || 'wrong' in found) throw new Error('there is no such instrument')
+    const settings = async (envelope: LibraryInstrument['envelope'], part: JsonObject = {}) => {
+      const plain = { id: found.sound.id, name: 'A bow', content: 'a bow', role: 'pad' as const }
+      const { plays, range } = { ...found.sound }
+      const sound = readied(shelf, { ...instrument, envelope }, { ...plain, range, plays })
+      const [{ work }] = (await partOf(sound, 'C4:4', { part })).parts
+      const { attack, release } = (await work[0].job()).patch.instrument?.params ?? {}
+      return [attack, release]
+    }
+    const [attack, release] = await settings(undefined)
+    expect(await settings({ attackSec: 0.8, releaseSec: 3 })).toEqual([0.8, 3])
+    expect(await settings({ attackSec: 0.8, releaseSec: 3 }, { params: { attack: 0.2 } })).toEqual([
+      ...[0.2, 3],
+    ])
+    // A sampler that says it comes in at once says nothing of a bow that was cut.
+    expect(await settings({ attackSec: 0.001 })).toEqual([attack, release])
+  })
+
+  it('is at the pitch it was recorded at on every key where its pitch does not follow them', async () => {
+    const zone = { lowNote: 36, highNote: 84, pitchTrack: 0 }
+    const sound = await soundOf([{ note: 60, audio: bowed(60), zone }], 'voice')
+    const { notes, left } = await played(sound, 'C3:2 C5:2')
+    for (const { atSec } of notes) {
+      const [own, other] = [60, 48].map((note) => toneAt(left, note, atSec + 0.6, 0.3))
+      expect(own).toBeGreaterThan(other + 30)
+    }
   })
 })
 

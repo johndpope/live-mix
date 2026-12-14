@@ -22,6 +22,7 @@ import {
   type SoundHeader,
   type SoundKey,
   type SoundPlace,
+  type SoundStretch,
 } from './types'
 
 // --- Ids ---------------------------------------------------------------------------------
@@ -262,13 +263,23 @@ const readKey = record<SoundKey>({
 })
 const readFrames = { startFrame: readNumber, endFrame: readNumber }
 
-const readPlace = record<SoundPlace>({
+const readFile = record<Omit<SoundPlace, 'stretch'>>({
   folder: readText,
   path: readText,
   size: readNumber,
   changedMs: readNumber,
   away: maybe(readTruth),
 })
+const readStretch = record<SoundStretch>({ from: readNumber, to: readNumber })
+
+/** Without its stretch, when that is malformed, it would be the place of the whole file, which is another sound. */
+const readPlace: Read<SoundPlace> = (value, lost) => {
+  const file = readFile(value, lost)
+  const given = (value as Partial<SoundPlace> | null | undefined)?.stretch
+  if (!file || given === undefined) return file
+  const stretch = readStretch(given, lost)
+  return stretch && { ...file, stretch }
+}
 
 const readHeader = record<SoundHeader>({
   format: oneOf<SoundFormat>({ wav: true, aiff: true, flac: true }),
@@ -352,6 +363,7 @@ const readZone = record<InstrumentZone>({
   sound: readId,
   rootNote: readNumber,
   tuneCents: maybe(readNumber),
+  pitchTrack: maybe(readNumber),
   lowNote: readNumber,
   highNote: readNumber,
   lowVelocity: maybe(readNumber),
@@ -383,8 +395,17 @@ const readInstrument = record<LibraryInstrument>({
     ...familyClaim,
     also: maybe(record<NonNullable<Fact<SoundFamily>['also']>>(familyClaim)),
   }),
-  made: oneOf<LibraryInstrument['made']>({ names: true, sfz: true, dspreset: true }),
+  made: oneOf<LibraryInstrument['made']>({
+    ...{ names: true, sfz: true, dspreset: true },
+    ...{ adg: true, adv: true, exs: true },
+  }),
   zones: some(readZone),
+  envelope: maybe(
+    record<NonNullable<LibraryInstrument['envelope']>>({
+      attackSec: maybe(readNumber),
+      releaseSec: maybe(readNumber),
+    }),
+  ),
   lowNote: readNumber,
   highNote: readNumber,
   tags: list(readText),

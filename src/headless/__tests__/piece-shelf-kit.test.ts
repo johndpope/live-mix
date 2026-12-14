@@ -58,11 +58,11 @@ async function kitOf(
     'sfz',
     {
       include: () => Promise.resolve(undefined),
-      sound: (path) => Promise.resolve(recordings[parseInt(path, 10)].entry),
+      sound: ({ name }) => Promise.resolve(recordings[parseInt(name, 10)].entry),
     },
     name,
   )
-  if ('refused' in instrument) throw new Error(instrument.refused)
+  if (!('zones' in instrument)) throw new Error(JSON.stringify(instrument))
   const of = (id: string): Kept | undefined => recordings.find(({ entry }) => entry.id === id)
   const shelf: Shelf = {
     get: (id) => (id === instrument.id ? instrument : of(id)?.entry),
@@ -365,6 +365,23 @@ describe('an instrument that is no kit', () => {
     const layers = ['hivel=63', 'lovel=64'].map((layer) => `${over[0]} ${layer}`)
     const both = await kitOf('Dusty Kick', recordingsOf(['BD 10.wav', 'BD 11.wav']), layers)
     expect((await soundOf(both)).drums).toEqual({ kick: 31 })
+  })
+
+  it('is none where each of its drums sounds the same on all the keys that it has', async () => {
+    const recordings = recordingsOf(['Kick.wav', 'Snare.wav', 'Crash.wav'])
+    const { instrument, shelf } = await kitOf('Dusty Kit', recordings, [36, 48, 60])
+    const zones = instrument.zones.map((zone) => ({ ...zone, highNote: zone.lowNote + 11 }))
+    const drumsOn = async (pitchTrack: number) => {
+      const wide = { ...instrument, zones: zones.map((zone) => ({ ...zone, pitchTrack })) }
+      return (
+        await soundOf({
+          instrument: wide,
+          shelf: { ...shelf, get: (id) => (id === wide.id ? wide : shelf.get(id)) },
+        })
+      ).drums
+    }
+    expect(await drumsOn(0)).toEqual({ kick: 36, snare: 48, crash: 60 })
+    expect(await drumsOn(1)).toBeUndefined()
   })
 
   it('is one of which no more than half are drums', async () => {

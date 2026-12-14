@@ -373,9 +373,10 @@ export class Scan {
       return
     }
     const { place, made, file } = read
-    if ('refused' in made) {
-      library.unreadable(place, made.refused)
-      this.odd.push({ file, refused: made.refused })
+    if ('refused' in made || 'without' in made) {
+      const refused = 'refused' in made ? made.refused : made.without
+      library.unreadable(place, refused)
+      this.odd.push({ file, refused })
     } else {
       library.putInstrument(made, place)
       this.read += 1

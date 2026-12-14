@@ -125,7 +125,8 @@ export const resolvedZones = (zones: readonly InstrumentZone[]): ResolvedZone[] 
 
 /** A zone of the library as the sampler's own. */
 const zoneOf = ({ turn, loop, ...zone }: InstrumentZone): Zone => ({
-  ...{ sample: zone.sound, rootKey: zone.rootNote, tuneCents: zone.tuneCents },
+  ...{ sample: zone.sound, rootKey: zone.rootNote },
+  ...{ tuneCents: zone.tuneCents, pitchTrack: zone.pitchTrack },
   ...{ loKey: zone.lowNote, hiKey: zone.highNote },
   ...{ loVel: zone.lowVelocity, hiVel: zone.highVelocity },
   ...{ gainDb: zone.gainDb, pan: zone.pan, start: zone.startFrame, end: zone.endFrame },

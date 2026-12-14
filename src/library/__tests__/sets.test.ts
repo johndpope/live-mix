@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { noteName } from '../entry'
+import { type MadeInstrument, type NamedSound } from '../instrument-host'
 import { findInstruments, readInstrumentFile } from '../sets'
 import { type LibraryInstrument, type LibrarySound } from '../types'
 import { madeSound, type Making } from './made-sounds'
@@ -398,7 +399,8 @@ describe('a file that says how sounds fit together', () => {
         asked.push(path)
         return Promise.resolve(Object.hasOwn(all, path) ? all[path] : undefined)
       }
-    return { asked, include: from(texts), sound: from(sounds) }
+    const sound = from(sounds)
+    return { asked, include: from(texts), sound: ({ beside = '' }: NamedSound) => sound(beside) }
   }
   const made = (path: string, number: number, making: Making = {}) =>
     madeSound(path, { ...making, number, seconds: 2 })
@@ -408,8 +410,8 @@ describe('a file that says how sounds fit together', () => {
     'Takes/G3_pp.wav': made('G3_pp.wav', 3),
     'Takes/G3_ff.wav': made('G3_ff.wav', 4),
   }
-  const instrumentOf = (read: LibraryInstrument | { refused: string }): LibraryInstrument => {
-    if ('refused' in read) throw new Error(read.refused)
+  const instrumentOf = (read: MadeInstrument): LibraryInstrument => {
+    if (!('zones' in read)) throw new Error(JSON.stringify(read))
     return read
   }
 

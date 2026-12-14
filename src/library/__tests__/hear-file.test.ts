@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest'
 
 import { encodeWav } from '../../core/render/encode'
 import { inline } from '../../headless/jobs'
+import { openSamples, stretchOf } from '../decode'
 import { soundId } from '../entry'
 import { type HeardFile, type RefusedFile } from '../hear-file'
+import { type SoundStretch } from '../types'
 import { joinBytes } from './fixtures/byte-writer'
-import { flacFile } from './fixtures/flac-writer'
+import { comments, flacFile } from './fixtures/flac-writer'
 import { hertz, RATE, tone } from './fixtures/made-audio'
 
 const hear = (bytes: Uint8Array, maxSeconds = 600): Promise<HeardFile | RefusedFile> =>
@@ -50,6 +52,67 @@ describe('a file that is heard', () => {
     })
     const blocks = new Uint8Array(200_000)
     expect(await hear(joinBytes(start, blocks))).toMatchObject({ unread: 'too-long' })
+  })
+})
+
+describe('a stretch of a file', () => {
+  const [low, high] = [tone(0.5, hertz(45)), tone(0.5, hertz(69))]
+  const both = new Float32Array([...low, ...high])
+  const stretch: SoundStretch = { from: low.length, to: both.length }
+  /** The same from the bytes of it alone, found by what the start of the file says. */
+  const alone = (bytes: Uint8Array, part: SoundStretch) => {
+    const opened = openSamples(bytes.subarray(0, 4096), bytes.length)
+    if (!opened) throw new Error('its samples do not lie open')
+    const { at, bytes: count, file } = stretchOf(opened, part)
+    return { bytes: bytes.slice(at, at + count), maxSeconds: 600, samples: file }
+  }
+
+  it('is the sound that a file of those samples alone would be, however it was read', async () => {
+    for (const bitDepth of [16, 24, 32] as const) {
+      const files = [both, high].map(
+        (sound) =>
+          new Uint8Array(encodeWav({ channels: [sound, sound], sampleRate: RATE }, { bitDepth })),
+      )
+      const own = await hear(files[1])
+      for (const job of [{ bytes: files[0], maxSeconds: 600, stretch }, alone(files[0], stretch)]) {
+        expect(await inline.run('hear', job)).toEqual(own)
+        expect(await inline.run('open', job)).toEqual(
+          await inline.run('open', { bytes: files[1], maxSeconds: 600 }),
+        )
+      }
+    }
+  })
+
+  it('says nothing of what its file says of all that is in it', async () => {
+    const tempo = flacFile({
+      ...{ bits: 16, rate: RATE, total: 4096, more: [comments('BPM=120')] },
+      blocks: [{ channels: [new Array<number>(4096).fill(0)], codings: [{ kind: 'constant' }] }],
+    })
+    const found = await hear(tempo)
+    expect(found).toMatchObject({ header: { facts: { tempo: 120 } } })
+    const part = { bytes: tempo, maxSeconds: 600, stretch: { from: 0, to: 1000 } }
+    expect(await inline.run('hear', part)).toMatchObject({ header: { frames: 1000, facts: {} } })
+    // One whose samples are packed has no bytes that are those of a stretch alone.
+    expect(openSamples(tempo, tempo.length)).toBeUndefined()
+  })
+
+  it('ends where its file does, and is refused where there is nothing of it', async () => {
+    const bytes = wav(both)
+    const past = { from: low.length, to: 10 * both.length }
+    const own = await hear(wav(high))
+    for (const job of [{ bytes, maxSeconds: 600, stretch: past }, alone(bytes, past)]) {
+      expect(await inline.run('hear', job)).toEqual(own)
+    }
+    for (const none of [
+      { from: both.length, to: both.length + 9 },
+      { from: 9, to: 9 },
+      { from: -1, to: 9 },
+    ]) {
+      expect(await inline.run('hear', { bytes, maxSeconds: 600, stretch: none })).toMatchObject({
+        unread: 'broken',
+      })
+      expect(() => alone(bytes, none)).toThrow('are asked for, and this file has')
+    }
   })
 })
 

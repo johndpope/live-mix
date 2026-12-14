@@ -22,7 +22,15 @@ export { fitLoop, type FitPlan, type LoopFacts, planFit } from './fit'
 export { HEARING_VERSION, hearSound } from './hear'
 export { type FoundSound, type LibraryCounts, SoundLibrary, UNREADABLE } from './library'
 export { type SearchHit, type SearchResult, type SoundQuery } from './search'
-export { type FolderFile, type InstrumentHost, readInstrumentFile } from './sets'
+export {
+  INSTRUMENT_FILES,
+  type InstrumentFileKind,
+  type InstrumentHost,
+  type MadeInstrument,
+  type NamedSound,
+  type NamedStretch,
+} from './instrument-host'
+export { type FolderFile, readInstrumentFile } from './sets'
 export {
   type Correction,
   type DecodedSound,
@@ -42,4 +50,5 @@ export {
   type SoundHeader,
   type SoundKey,
   type SoundPlace,
+  type SoundStretch,
 } from './types'

@@ -8,6 +8,12 @@ import { type ParsedInstrument } from '../dsp/zones/report'
 import { parseSfz } from '../dsp/zones/sfz'
 import { normalizeZoneMap, type ResolvedZone } from '../dsp/zones/zone-map'
 import { idOfText, noteName } from './entry'
+import {
+  type InstrumentFileKind,
+  type InstrumentHost,
+  type MadeInstrument,
+  type NamedSound,
+} from './instrument-host'
 import { readName, type NamedFacts, type NamedNote } from './names'
 import {
   type Fact,
@@ -283,16 +289,11 @@ function instrumentOf(
 
 // --- Files that say how sounds fit together -----------------------------------------------------
 
-/**
- * Who opens files for `readInstrumentFile`. It is asked for each path as the
- * file wrote it, with the file's own `default_path` before it, and decides what
- * may be opened: nothing here works out where a path leads.
- */
-export interface InstrumentHost {
-  /** The text of a file that an sfz file includes. */
-  include(path: string): Promise<string | undefined>
-  sound(path: string): Promise<LibrarySound | undefined>
-}
+/** A sound that a file names by its path alone, with the file's own `default_path` before it. */
+const beside = (path: string): NamedSound => ({
+  name: path.split(/[\\/]/).at(-1) ?? path,
+  beside: path,
+})
 
 /**
  * How much text one reading may include, each file counting for a thousand
@@ -307,7 +308,12 @@ const MOST_INCLUDED = 5_000_000
  * next, and then the sounds it plays: where a held one repeats, its own file
  * may be the only one to say.
  */
-async function readSfz(text: string, host: InstrumentHost): Promise<ParsedInstrument> {
+async function readSfz(
+  text: string,
+  host: Pick<InstrumentHost, 'include'> & {
+    sound(path: string): Promise<LibrarySound | undefined>
+  },
+): Promise<ParsedInstrument> {
   const texts = new Map<string, string | undefined>()
   const loops = new Map<string, { start: number; end: number }>()
   for (;;) {
@@ -338,19 +344,24 @@ async function readSfz(text: string, host: InstrumentHost): Promise<ParsedInstru
 const isSentence = (warning: string): boolean => /^[A-Z\d].*\.$/.test(warning)
 
 /**
- * The instrument that an `.sfz` or a `.dspreset` file makes of the sounds it
- * names, or why it makes none, in a sentence. `notes` says what was left out.
+ * The instrument that a file makes of the sounds it names, or why it makes none,
+ * in a sentence. What it is to be handed, a text or bytes, is in
+ * `INSTRUMENT_FILES`. `notes` says what was left out.
  */
 export async function readInstrumentFile(
-  text: string,
-  kind: 'sfz' | 'dspreset',
+  content: string | Uint8Array,
+  kind: InstrumentFileKind,
   host: InstrumentHost,
   name: string,
-): Promise<LibraryInstrument | { refused: string }> {
+): Promise<MadeInstrument> {
+  if (kind === 'adg' || kind === 'adv' || kind === 'exs' || typeof content !== 'string') {
+    return { refused: 'Instruments of this kind are not read yet.' }
+  }
+  const text = content
   // A sound is asked for once, however often it is wanted.
   const asked = new Map<string, Promise<LibrarySound | undefined>>()
   const soundAt = (path: string): Promise<LibrarySound | undefined> => {
-    const answer = asked.get(path) ?? host.sound(path)
+    const answer = asked.get(path) ?? host.sound(beside(path))
     asked.set(path, answer)
     return answer
   }

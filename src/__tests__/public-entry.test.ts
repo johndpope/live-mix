@@ -892,6 +892,7 @@ const librarySymbols = [
   'fitLoop',
   'HEARING_VERSION',
   'hearSound',
+  'INSTRUMENT_FILES',
   'planFit',
   'readInstrumentFile',
   'readSoundHeader',

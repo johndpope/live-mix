@@ -326,11 +326,11 @@ describe('the instruments of a library', () => {
       'sfz',
       {
         include: () => Promise.resolve(undefined),
-        sound: (path) => Promise.resolve(sound(library, path === 'low.wav' ? 0 : 1)),
+        sound: ({ name }) => Promise.resolve(sound(library, name === 'low.wav' ? 0 : 1)),
       },
       'Cello',
     )
-    if ('refused' in made) throw new Error(made.refused)
+    if (!('zones' in made)) throw new Error(JSON.stringify(made))
     const place = madePlace('Cello/Cello.sfz')
     library.putInstrument(made, place)
     expect(library.known(place)).toBe(made.id)
@@ -385,6 +385,46 @@ describe('the instruments of a library', () => {
     expect(library.instruments().map(({ name }) => name)).toEqual(['Small cello'])
     library.forget('packs')
     expect(library.get(made.id)).toBeUndefined()
+  })
+
+  it('can be made of stretches of one file, each a sound of its own that is found by its id', () => {
+    const library = libraryOf('Piano/all of it.caf')
+    const file = madePlace('Piano/all of it.caf')
+    const notes = [1, 2, 3].map((number) => ({ from: 1000 * number, to: 1000 * number + 900 }))
+    notes.forEach((stretch, i) => {
+      const { place, ...read } = madeFile('Piano/all of it.caf', { number: i + 1 })
+      library.put({ ...read, place: { ...place, stretch }, name: `Piano ${'CGE'[i]}3` })
+    })
+    expect(library.known(file)).toBe(madeId(0))
+    expect(notes.map((stretch) => library.known({ ...file, stretch }))).toEqual(
+      [1, 2, 3].map(madeId),
+    )
+    expect(library.known({ ...file, stretch: { from: 1000, to: 1901 } })).toBeUndefined()
+    // They are named by note and lie in one folder, and are no files of it all the same.
+    expect(library.instruments()).toEqual([])
+    expect(library.sounds().map(({ id }) => id)).toEqual([madeId(0)])
+    expect(library.counts()).toMatchObject({ sounds: 1, families: { piano: 1 } })
+    expect(library.search({ text: 'piano' }).hits).toHaveLength(1)
+    expect(sound(library, 2)).toMatchObject({
+      ...{ name: 'Piano G3', family: { value: 'piano' } },
+      places: [{ path: 'Piano/all of it.caf', stretch: notes[1] }],
+    })
+    const kept = reopened(library)
+    expect(whole(kept)).toEqual(whole(library))
+    expect(sound(kept, 2)).toEqual(sound(library, 2))
+    // Each goes where its file goes.
+    library.looked('packs', [])
+    expect(sound(library, 2).places).toEqual([{ ...file, stretch: notes[1], away: true }])
+    library.looked('packs', ['Piano/all of it.caf'])
+    expect(sound(library, 2).places).toEqual([{ ...file, stretch: notes[1] }])
+    library.forget(madeId(2))
+    expect(library.known({ ...file, stretch: notes[1] })).toBeUndefined()
+    expect(library.known(file)).toBe(madeId(0))
+    // One that is a file somewhere is listed as any other is.
+    library.put(madeFile('Best of/low.wav', { number: 1 }))
+    expect(library.sounds().map(({ id }) => id)).toEqual([madeId(0), madeId(1)])
+    library.forget('packs')
+    expect(library.get(madeId(3))).toBeUndefined()
   })
 
   it('are in one order, and one for a folder and its copy, however they came', () => {
@@ -575,6 +615,11 @@ describe('what is kept', () => {
     ['a length without end', ({ sounds: [one] }) => (one.heard.seconds = Infinity), false],
     ['no place', ({ sounds: [one] }) => (one.places = []), false],
     ['a place with no path', ({ sounds: [one] }) => one.places.push({ folder: 'packs' }), true],
+    [
+      'a place in a file that says not which part of it',
+      ({ sounds: [one] }) => one.places.push({ ...madePlace('x.caf'), stretch: { from: 4 } }),
+      true,
+    ],
     ['a hit at no time', ({ sounds: [one] }) => one.heard.onsetsSec.push(null), true],
     ['a tempo that is a word', ({ sounds: [one] }) => (one.header.facts.tempo = 'fast'), true],
     ['an instrument of no sounds', (index) => index.instruments.push({ zones: [] }), true],

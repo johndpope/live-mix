@@ -5,8 +5,9 @@
 
 import { HEARING_VERSION } from '../../library/hear/index'
 import { UNREADABLE, type SoundLibrary } from '../../library/library'
+import { type MadeInstrument, type NamedSound } from '../../library/instrument-host'
 import { directoryOf, readInstrumentFile } from '../../library/sets'
-import { type LibraryInstrument, type LibrarySound, type SoundPlace } from '../../library/types'
+import { type LibrarySound, type SoundPlace } from '../../library/types'
 import { openInside } from './inside'
 import { notOpened, type FileStamp, type Passed, type Reader, type Unread } from './read-file'
 import { shown } from './scan-report'
@@ -26,7 +27,7 @@ export interface OpenFolder {
 /** An instrument's file that was read, and what it makes of the sounds that are there. */
 export interface ReadInstrument {
   readonly place: SoundPlace
-  readonly made: LibraryInstrument | { readonly refused: string }
+  readonly made: MadeInstrument
   readonly file: InstrumentFile
 }
 
@@ -70,7 +71,8 @@ export async function readInstrument(
     given.set(found.file.path, found.file)
     return found.made
   }
-  const sound = async (named: string): Promise<LibrarySound | undefined> => {
+  const sound = async ({ name, beside }: NamedSound): Promise<LibrarySound | undefined> => {
+    const named = beside ?? name
     signal.throwIfAborted()
     const found = await openInside(root, named, from)
     if ('refused' in found) return without(named, notOpened(found.refused).passed)

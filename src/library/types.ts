@@ -2,6 +2,8 @@
 // Everything here is plain data: it is kept as JSON, crosses from thread to
 // thread, and is what a search answers with.
 
+import { type InstrumentFileKind } from './instrument-host'
+
 // --- What a sound can be --------------------------------------------------------
 
 /** The families of sound, and what each is a kind of. */
@@ -176,6 +178,12 @@ export interface Fact<T> {
   readonly also?: { readonly value: T; readonly from: FactSource; readonly sure: number }
 }
 
+/** A part of a file: its frames from the first to one past the last. */
+export interface SoundStretch {
+  readonly from: number
+  readonly to: number
+}
+
 /** Where a sound lies. */
 export interface SoundPlace {
   /** The folder the person named, as an id the host gives it. */
@@ -185,6 +193,11 @@ export interface SoundPlace {
   readonly size: number
   /** When the file last changed, in milliseconds since 1970. */
   readonly changedMs: number
+  /**
+   * The part of the file that is the sound, where that is not all of it: all the
+   * notes of a piano can lie one after another in one file.
+   */
+  readonly stretch?: SoundStretch
   /** True when it was not there when last looked for. */
   readonly away?: boolean
 }
@@ -222,6 +235,8 @@ export interface InstrumentZone {
   readonly sound: string
   readonly rootNote: number
   readonly tuneCents?: number
+  /** How far the pitch follows the keys, 1 being all the way. At 0 every key plays it as it was recorded. */
+  readonly pitchTrack?: number
   readonly lowNote: number
   readonly highNote: number
   /** 0 to 127. */
@@ -248,8 +263,10 @@ export interface LibraryInstrument {
   readonly name: string
   readonly family: Fact<SoundFamily>
   /** Files named by note, or a file that says how they fit together. */
-  readonly made: 'names' | 'sfz' | 'dspreset'
+  readonly made: 'names' | InstrumentFileKind
   readonly zones: readonly InstrumentZone[]
+  /** How long a note takes to come in, and to die away once it is let go, where its own file says so. */
+  readonly envelope?: { readonly attackSec?: number; readonly releaseSec?: number }
   readonly lowNote: number
   readonly highNote: number
   readonly tags: readonly string[]

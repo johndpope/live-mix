@@ -28,6 +28,8 @@ const HEARD_AFTER = 0.19
 const LEAST_FULL = 0.075
 /** Where a note plays several recordings, it is heard once those that speak have this share of the power of all. */
 const HEARD_BY = 0.25
+/** One that comes in faster than this, in seconds, by what its own file says, comes in as its recordings let it. */
+const SLOW = 0.05
 
 /** What plays the notes of a part: those that are struck, and those that are gone on to. */
 interface Played {
@@ -54,17 +56,20 @@ export function readied<S extends Pick<PartSound, 'plays'>>(
     swells,
     patch: {
       ...patch,
-      instrument: { ...instrument, params: { ...instrument.params, ...settings } },
+      instrument: {
+        ...instrument,
+        params: { ...instrument.params, ...settings, ...said(entry) },
+      },
     },
     ready(notes) {
       const { instrument: own } = this.patch
-      const { attack: said, release = 0, tune = 0, fine = 0 } = own.params ?? {}
+      const { attack: asked, release = 0, tune = 0, fine = 0 } = own.params ?? {}
       /** A part can tune all of its instrument, and then every recording of that goes by as much faster. */
       const faster = 2 ** ((tune + fine / 100) / 12)
       const given = notes.map((each) => ({ ...each, gain: strike(each.gain) }))
       /** What there is room for of what plays them, and how they are handed to that. */
       const fitted = ({ struck, slurs }: Played): Played & { handed: HandedNote[] } => {
-        const handed = handedTo({ struck, slurs }, given, faster, said === undefined)
+        const handed = handedTo({ struck, slurs }, given, faster, asked === undefined)
         const heard = given.map(({ note, seconds }, i) => {
           const { gain, early, sooner = 0, slurred = false } = handed[i]
           return { note, gain, slurred, seconds: seconds + early - sooner + release }
@@ -94,7 +99,7 @@ export function readied<S extends Pick<PartSound, 'plays'>>(
         (least, { early, slurred }) => (slurred ? least : Math.min(least, early)),
         MOST_LEAD,
       )
-      const attack = said ?? Math.max(slurs ? LEAST_HELD : 0, COMES_IN * first)
+      const attack = asked ?? Math.max(slurs ? LEAST_HELD : 0, COMES_IN * first)
       const load = (those: readonly InstrumentZone[]) => (heard: readonly StruckNote[]) =>
         loadZones(shelf, entry.name, those, heard, own)
       return {
@@ -112,6 +117,15 @@ export function readied<S extends Pick<PartSound, 'plays'>>(
     },
   }
   return { ...sound, plays: ready }
+}
+
+/** How the notes of an instrument come and go by what its own file says. */
+const said = ({ envelope = {} }: LibraryInstrument): Readonly<Record<string, number>> => {
+  const { attackSec = 0, releaseSec } = envelope
+  return {
+    ...(attackSec > SLOW && { attack: attackSec }),
+    ...(releaseSec !== undefined && { release: releaseSec }),
+  }
 }
 
 /**

@@ -7,10 +7,11 @@ import { type DecodedSound, type SoundFormat, type SoundHeader } from '../types'
 import { openAiff } from './aiff'
 import { SoundFileError } from './error'
 import { flacStart, openFlac, readFlac } from './flac'
-import { inWords, readSamples } from './pcm'
+import { inWords, type OpenFile, readSamples } from './pcm'
 import { openWav } from './wav'
 
 export { SoundFileError, type SoundFileReason } from './error'
+export { type OpenFile, stretchOf } from './pcm'
 
 // An hour and a half in stereo, and two gigabytes once it is read.
 const MOST_SAMPLES = 2 ** 29
@@ -31,20 +32,23 @@ export function sniffSound(bytes: Uint8Array): SoundFormat | undefined {
 /** A file whose header was read, and how to read the rest of it. */
 interface Opened {
   readonly header: SoundHeader
+  /** Where its samples are, for one that has them lie open. */
+  readonly lies?: OpenFile
   readonly samples: (mostFrames: number) => Float32Array[]
 }
+
+const lyingOpen = (bytes: Uint8Array, lies: OpenFile): Opened => ({
+  ...{ header: lies.header, lies },
+  samples: () => readSamples(bytes, lies),
+})
 
 function open(bytes: Uint8Array, fileSize: number): Opened {
   if (bytes.length === 0) throw new SoundFileError('empty', 'This file has nothing in it.')
   switch (sniffSound(bytes)) {
-    case 'wav': {
-      const file = openWav(bytes, fileSize)
-      return { header: file.header, samples: () => readSamples(bytes, file) }
-    }
-    case 'aiff': {
-      const file = openAiff(bytes, fileSize)
-      return { header: file.header, samples: () => readSamples(bytes, file) }
-    }
+    case 'wav':
+      return lyingOpen(bytes, openWav(bytes, fileSize))
+    case 'aiff':
+      return lyingOpen(bytes, openAiff(bytes, fileSize))
     case 'flac': {
       const file = openFlac(bytes, fileSize)
       return { header: file.header, samples: (most) => readFlac(bytes, file, most) }
@@ -70,6 +74,15 @@ function open(bytes: Uint8Array, fileSize: number): Opened {
  */
 export function readSoundHeader(bytes: Uint8Array, fileSize = bytes.length): SoundHeader {
   return open(bytes, fileSize).header
+}
+
+/**
+ * Where the samples of a file are, told from its start as `readSoundHeader`
+ * tells what it says of itself. Of one whose samples lie open a part can be read
+ * without the rest. Undefined for one that has them packed.
+ */
+export function openSamples(bytes: Uint8Array, fileSize: number): OpenFile | undefined {
+  return open(bytes, fileSize).lies
 }
 
 /**
