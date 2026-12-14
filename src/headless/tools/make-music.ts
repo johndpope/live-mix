@@ -1,0 +1,85 @@
+// The tool a piece of music is made with. A whole document goes in, or a
+// change to one that was made before, and a sound file, a picture and a report
+// come out.
+
+import { listed } from '../names'
+import { changePiece, checkPiece, type Piece, renderPiece } from '../piece'
+import { outlinePiece, outlineText, reportPiece } from '../report'
+import { quoted } from '../say'
+import { type Craft, makeWith } from './make'
+import { type HeadlessTool } from './tool'
+
+/** How much of the way the render is. The rest of it goes by while the piece is measured and drawn. */
+const RENDERED = 0.9
+const MEASURED = 0.97
+
+const PIECES: Craft<Piece> = {
+  kind: 'piece',
+  field: 'piece',
+  async read(written, { finder }) {
+    const { piece, document, issues } = await checkPiece(written, { finder })
+    return { thing: piece, document, issues }
+  },
+  change: changePiece,
+  lacks(document) {
+    const lacking = ['parts', 'sections'].filter((field) => document[field] === undefined)
+    return lacking.length === 0 ? undefined : listed(lacking.map(quoted))
+  },
+  outline: (piece) => outlineText(outlinePiece(piece)),
+  async make(piece, document, { workers, held }, { signal, onProgress }) {
+    const rendered = await renderPiece(piece, {
+      ...{ workers, held, signal },
+      onProgress: ({ done, parts, of }) =>
+        onProgress(RENDERED * done, parts < of ? `${parts} of ${of} parts are made` : 'mixing'),
+    })
+    onProgress(RENDERED, 'measuring')
+    const { report, picture } = await reportPiece(rendered, document, { workers, signal })
+    onProgress(MEASURED, 'drawing')
+    return { audio: [rendered.audio], report, picture: await picture() }
+  },
+}
+
+export const makeMusic: HeadlessTool = {
+  name: 'make_music',
+  title: 'Make a piece of music',
+  description: [
+    'Makes a piece of music from a document, and answers with a WAV file, what was measured of it and what to change. Read music_guide first: it has the whole format, and how to write and mix well. A piece as short as one can be:',
+    '{"title":"Harbour at six","tempo":84,"key":"D minor","parts":{"keys":{"sound":"felt-piano"},"bass":{"sound":"string-bass"}},"sections":{"A":{"bars":4,"chords":"Dm9 | Bbmaj7 | F6 | C6","play":{"keys":"D4:1 F4:.5 A4:.5 C5:2 | D5:1.5 C5:.5 A4:2 | [F4 A4 D5]:4 | r:1 G4:1 A4:2","bass":{"follow":"bass"}}}},"form":"A A"}',
+    'All that is made stays, as versions of its title. The next version comes of a change to one, which names only what is different, and null takes a thing away:',
+    '{"from":"harbour-at-six@1","change":{"parts":{"bass":{"level":-3}}}}',
+    'Only what changed is rendered again. A piece with mistakes is not made: all of them are told at once, and it is kept as a draft, so that a change puts it right. A long piece can take longer than a call waits. Then the answer says how far it is, and {"from":"harbour-at-six"} waits for the rest.',
+  ].join('\n'),
+  input: {
+    type: 'object',
+    properties: {
+      piece: {
+        type: 'object',
+        description:
+          'A whole new piece, in the format of music_guide. It is kept under its title: "Harbour at six" is harbour-at-six@1.',
+      },
+      from: {
+        type: 'string',
+        description:
+          'One that was made before: harbour-at-six@2 is its second version, harbour-at-six the newest, and harbour-at-six@draft one that was not made.',
+      },
+      change: {
+        type: 'object',
+        description:
+          'What is different from the one in "from", written as a piece is. null takes a thing away.',
+      },
+      check: {
+        type: 'boolean',
+        description: 'Tells what is wrong with it and what it comes to, and makes nothing.',
+      },
+      picture: {
+        type: 'boolean',
+        description:
+          'Shows its picture: the sound over time, its spectrum, and the notes of every part. It is kept beside the sound in any case.',
+      },
+      stop: { type: 'boolean', description: 'Ends the making of the one in "from".' },
+    },
+    additionalProperties: false,
+  },
+  reach: 'write',
+  run: (args, host, run) => makeWith(PIECES, args, host, run),
+}
