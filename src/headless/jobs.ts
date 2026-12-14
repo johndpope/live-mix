@@ -14,6 +14,7 @@ import {
   type RefusedFile,
 } from '../library/hear-file'
 import { type RenderedStretch, renderStretch, type StretchJob } from './piece/stretch-job'
+import { type MeasureJob, measureSound, type SoundMeasures } from './report/measure'
 
 /** How a job is done: when to end it early, and how long it keeps the thread at a time. */
 export type JobRun = Pick<RenderPatchOptions, 'signal' | 'sliceMs'>
@@ -33,6 +34,8 @@ export const JOBS = {
   hear: (job: SoundFile): Promise<HeardFile | RefusedFile> => Promise.resolve(hearFile(job)),
   /** Reads a sound file for its samples. */
   open: (job: SoundFile): Promise<OpenedFile | RefusedFile> => Promise.resolve(openFile(job)),
+  /** Measures a finished sound for its report. */
+  measure: (job: MeasureJob): Promise<SoundMeasures> => Promise.resolve(measureSound(job)),
 }
 
 export type Jobs = typeof JOBS

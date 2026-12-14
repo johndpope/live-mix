@@ -341,6 +341,25 @@ describe('the picture of a piece', () => {
     }
   })
 
+  it('names its notes with flats where it is told to, and with sharps otherwise', async () => {
+    const lanes = [
+      { name: 'high', notes: [note(0, 2, 70), note(2, 2, 87)] },
+      // Too low for a name at each end.
+      { name: 'near', notes: [note(0, 2, 61), note(2, 2, 63)] },
+      { name: 'kit', notes: struck(54, [0, 1, 2]), drums: new Map([['kick', 36]]) },
+    ]
+    for (const [flats, names] of [
+      [true, ['Eb6', 'Bb4', 'Gb3']],
+      [false, ['D#6', 'A#4', 'F#3']],
+      [undefined, ['D#6', 'A#4', 'F#3']],
+    ] as const) {
+      const seen = await see({ ...OVER, lanes, flats })
+      for (const name of names) seen.place(name)
+    }
+    const many = Array.from({ length: 60 }, (_, n) => ({ ...lanes[1], name: `part ${n}` }))
+    expect((await see({ ...OVER, lanes: many, flats: true })).find('Db4-Eb4')).not.toEqual([])
+  })
+
   it('has a harder note darker, in four steps at the most, and a key to them beside the title', async () => {
     const gains = Array.from({ length: 20 }, (_, n) => (n + 1) / 20)
     const notes = gains.map((gain, n) => note(0.5 * n, 0.4, 60, gain))

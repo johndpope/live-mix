@@ -22,6 +22,8 @@ export interface PictureOf {
   readonly sections: readonly PictureSection[]
   /** What each part plays. Empty for a sound that is no piece. */
   readonly lanes: readonly PictureLane[]
+  /** Whether notes are named with flats, as they are in some keys. Default: with sharps. */
+  readonly flats?: boolean
 }
 
 export interface PictureSection {
@@ -122,7 +124,7 @@ export interface Axis {
 
 /** The picture as the bytes of a PNG file. */
 export async function pictureOf(of: PictureOf): Promise<Uint8Array> {
-  const { audio } = of
+  const { audio, flats = false } = of
   const seconds = Math.max(1, audio.channels[0].length) / audio.sampleRate
   // A sound ends where it has rung out, and what is written may go on after that.
   const sections = of.sections.filter(
@@ -135,7 +137,7 @@ export async function pictureOf(of: PictureOf): Promise<Uint8Array> {
   const above = sectionStrips(sections)
   const under = [waveStrip(audio), spectrumStrip(of.bands), timeStrip()]
   const room = MOST_HIGH - TITLE - EDGE - highOf([...above, ...under])
-  const strips = [...above, ...laneStrips(lanes, room), ...under]
+  const strips = [...above, ...laneStrips(lanes, room, flats), ...under]
 
   const [from, to] = [marginOf(strips), WIDTH - EDGE]
   const column = (sec: number): number =>

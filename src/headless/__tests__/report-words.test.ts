@@ -1,0 +1,237 @@
+// A report as text: what comes first, what is left out, and how long it gets.
+
+import { describe, expect, it } from 'vitest'
+
+import { type PartReport, type PieceReport, type Report, reportText } from '../report'
+import { clock } from '../report/say'
+import { type SectionReport } from '../report/types'
+
+const part = (name: string, more: Partial<PartReport> = {}): PartReport => ({
+  ...{ name, sound: 'chamber-strings', role: 'pad', level: 0, loudness: -22.4, heard: 5.2 },
+  ...{ range: ['D3', 'A4'], notes: 64, bars: 32, different: 8 },
+  ...more,
+})
+
+const section = (
+  name: string,
+  bar: number,
+  parts: readonly string[],
+  more: Partial<SectionReport> = {},
+): SectionReport => ({
+  ...{ name, bar, bars: 8, startSec: bar * 2.5, endSec: bar * 2.5 + 20, loudness: -16.2 },
+  ...{ notesPerBar: 24, parts, levels: Object.fromEntries(parts.map((each) => [each, -11.6])) },
+  ...more,
+})
+
+function report(piece: Partial<PieceReport>, more: Partial<Report> = {}): Report {
+  return {
+    ...{ format: 1, title: 'Harbour at six', problems: [], remarks: [] },
+    whole: {
+      ...{ seconds: 101.2, sampleRate: 48_000, channels: 2, loudness: -16.1, loudest: -11 },
+      ...{ peak: -1, range: 4.2, width: -14.6, silence: [0, 0] },
+      balance: [-3.9, 2.4, 3.5, -2.1, -12.4, -16.6, -24],
+    },
+    piece: {
+      ...{ bars: 40, tempo: [96, 96], key: 'D minor', loop: false },
+      asked: { loudness: -16, peak: -1 },
+      ...{ limited: 2.4, sections: [], parts: [], outside: [], rubbing: [] },
+      ...piece,
+    },
+    ...more,
+  }
+}
+
+const NAMES = ['keys', 'bass', 'drums', 'pad', 'lead', 'counter line', 'air', 'bells']
+const parts = NAMES.map((name) => part(name))
+const FORM = ['intro', 'verse', 'chorus', 'verse', 'chorus', 'bridge', 'chorus', 'outro']
+const sections = FORM.map((name, n) => section(name, n * 8 + 1, NAMES))
+const FULL = report({ parts, sections })
+
+const problem = (n: number): Report['problems'][number] => ({
+  code: 'hidden_part',
+  said: `"${NAMES[n]}" is covered in verse and chorus: 5% of its loudness is left beside the rest, where 7% is the least, most of it lost to "pad" between 220 and 890 Hz`,
+  ...{ parts: [NAMES[n], 'pad'], sections: ['verse', 'chorus'], measured: 0.05, wanted: 0.07 },
+  try: { parts: { [NAMES[n]]: { level: 2 }, pad: { level: -3 } } },
+})
+
+describe('a time in a report', () => {
+  it.each([
+    [0, '0:00'],
+    [59.4, '0:59'],
+    [59.7, '1:00'],
+    [119.6, '2:00'],
+    [3599.8, '60:00'],
+  ])('is %d seconds in minutes and whole seconds', (seconds, said) => {
+    expect(clock(seconds)).toBe(said)
+  })
+})
+
+describe('a report as text', () => {
+  it('fits eight parts and five sections in a page, also with much to say', () => {
+    expect(reportText(FULL).length).toBeLessThan(2400)
+    const remark = (n: number): Report['remarks'][number] => ({
+      code: 'same_again',
+      said: `"${FORM[n]}" is played 3 times and is written once: one that is like it with a part less or a new line keeps it alive`,
+    })
+    const much = reportText(
+      { ...FULL, problems: [0, 1, 2, 4, 5].map(problem), remarks: [0, 1, 2, 3, 4].map(remark) },
+      { since: { name: '@3', changes: ['"keys" -2.0 dB against the rest', '2.4 s longer'] } },
+    )
+    expect(much.length).toBeLessThan(3800)
+  })
+
+  it('begins with what was found, and with the change that answers it', () => {
+    expect(reportText(FULL).split('\n')[0]).toBe(
+      'Harbour at six: no problem found. 1:41, 40 bars, 96 BPM, D minor',
+    )
+    const [first, named, change] = reportText({ ...FULL, problems: [problem(0)] }).split('\n')
+    expect(first).toMatch(/^Harbour at six: 1 problem\./)
+    expect(named).toMatch(/^1\. hidden_part: "keys" is covered in verse and chorus/)
+    const sent = /^ {3}change: (.*)$/.exec(change)?.[1] ?? ''
+    expect(JSON.parse(sent)).toEqual(problem(0).try)
+  })
+
+  it('says of the whole what is known of it', () => {
+    const line = (name: string, of: Report): string | undefined =>
+      reportText(of)
+        .split('\n')
+        .find((each) => each.startsWith(name))
+    const { whole } = FULL
+    expect(line('whole', FULL)).toBe(
+      'whole: -16.1 LUFS (asked -16), peak -1.0 dBTP, peaks held down 2.4 dB, range 4.2 LU, sides 14.6 dB under the middle',
+    )
+    const wide = report({ limited: 0 }, { whole: { ...whole, width: 3, range: null } })
+    expect(line('whole', wide)).toBe(
+      'whole: -16.1 LUFS (asked -16), peak -1.0 dBTP, sides 3.0 dB over the middle',
+    )
+    expect(line('whole', { ...wide, piece: undefined })).toBe(
+      'whole: -16.1 LUFS, loudest moment -11.0 LUFS, peak -1.0 dBTP, sides 3.0 dB over the middle',
+    )
+    expect(line('balance', FULL)).toBe(
+      'balance, in dB beside an even mix that is as loud: sub -3.9, bass +2.4, low mids +3.5, mids -2.1, upper mids -12.4, highs -16.6, air -24.0',
+    )
+    const balance = [null, 2.4, null, null, null, null, null]
+    expect(line('balance', report({}, { whole: { ...whole, balance } }))).toBeUndefined()
+    expect(line('Harbour', report({ loop: true }))).toMatch(/96 BPM, D minor, goes round$/)
+  })
+
+  it('tells three problems in full and names the others', () => {
+    const text = reportText({ ...FULL, problems: [0, 1, 2, 4].map(problem) })
+    expect(text).toContain('3. hidden_part: "drums"')
+    expect(text).toContain('\nand: hidden_part "lead"\n')
+    expect(text).not.toContain('4. ')
+  })
+
+  it('tells a change that is too long to read in words alone', () => {
+    const effects = Array.from({ length: 30 }, (_, n) => ({ device: `effect-number-${n}` }))
+    const text = reportText({
+      ...FULL,
+      problems: [{ ...problem(0), try: { parts: { keys: { effects } } }, how: 'Cut it off below' }],
+    })
+    expect(text).not.toContain('change:')
+    expect(text).toContain('   Cut it off below')
+  })
+
+  it('tells three remarks in full, and how many more there are', () => {
+    const remarks = (['one_bar', 'narrow', 'limited', 'lopsided', 'all_play'] as const).map(
+      (code) => ({ code, said: `this is ${code}` }),
+    )
+    const text = reportText({ ...FULL, remarks })
+    expect(text).toContain('- this is limited\n- and 2 more in the report: lopsided and all_play')
+  })
+
+  it('says who plays, or who rests where those are fewer', () => {
+    const text = reportText(
+      report({
+        parts,
+        sections: [
+          section('A', 1, NAMES),
+          section('B', 9, NAMES.slice(1)),
+          section('C', 17, ['keys', 'bass']),
+          section('D', 25, []),
+        ],
+      }),
+    )
+    const plays = (name: string): string | undefined =>
+      new RegExp(`^${name} \\|.*\\| (.*)$`, 'm').exec(text)?.[1]
+    expect(['A', 'B', 'C', 'D'].map(plays)).toEqual([
+      ...['all', 'all but keys', 'keys and bass', 'nobody'],
+    ])
+  })
+
+  it('lists a section once, with each place it is played at', () => {
+    const text = reportText(FULL)
+    expect(text.match(/^chorus \|/gm)).toHaveLength(1)
+    expect(text).toContain('chorus | 8 | bar 17 (0:43), bar 33 (1:23) and bar 49 (2:03) |')
+  })
+
+  it('says how clear a part is beside the others', () => {
+    const clear = (more: Partial<PartReport>): string | undefined =>
+      reportText(report({ parts: [part('it', more)] }))
+        .split('\n')
+        .find((line) => line.startsWith('it |'))
+        ?.split(' | ')[4]
+    expect(clear({ heard: 4.2 })).toBe('clear')
+    expect(clear({ heard: 2 })).toBe('behind')
+    expect(clear({ heard: 1.1 })).toBe('faint')
+    expect(clear({ heard: 12, loudness: -70 })).toBe('not')
+    expect(clear({ heard: 0, loudness: null })).toBe('not')
+  })
+
+  it('says how loud each part is in each section, where there are several', () => {
+    const levels = (of: Report): string[] => {
+      const lines = reportText(of).split('\n')
+      const from = lines.findIndex((line) => line.startsWith('each part in each section'))
+      return from < 0 ? [] : lines.slice(from + 1, from + 4)
+    }
+    const verse = section('verse', 1, ['keys', 'bass'], { levels: { keys: -6.5, bass: -0.4 } })
+    const last = section('end', 9, ['keys'], { levels: { keys: null } })
+    const again = section('verse', 17, ['keys', 'bass'], { levels: { keys: -9, bass: -9 } })
+    const two = [part('keys'), part('bass')]
+    expect(levels(report({ parts: two, sections: [verse, last, again] }))).toEqual([
+      ...['part | verse | end', 'keys | -6 | silent', 'bass | 0 | .'],
+    ])
+    expect(levels(report({ parts: two, sections: [verse, again] }))).toEqual([])
+  })
+
+  it('says what a part plays: notes, drums, or neither', () => {
+    const text = reportText(
+      report({
+        parts: [
+          part('tune'),
+          part('low', { range: ['C2', 'C2'], notes: 0, different: 1 }),
+          part('kit', { range: undefined, drums: ['kick', 'snare', 'hat', 'clap', 'rim'] }),
+          part('rain', { range: undefined, notes: 0 }),
+        ],
+      }),
+    )
+    expect(text).toContain('| 64 | D3 to A4 | 32, 8 different')
+    expect(text).toContain('| held | C2 | 32, all alike')
+    expect(text).toContain('| 64 | kick, snare, hat and 2 more |')
+    expect(text).toContain('| held | - |')
+  })
+
+  it('cuts a long name short in a table', () => {
+    const name = 'a name that is as long as a name can be in here'
+    const text = reportText(report({ parts: [part(name)], sections: [section(name, 1, [name])] }))
+    expect(text).toContain('\na name that is as lon... |')
+  })
+
+  it('says what moved since another one, and that nothing did', () => {
+    const since = (changes: string[]): string | undefined =>
+      reportText(FULL, { since: { name: '@1', changes } })
+        .split('\n')
+        .find((line) => line.startsWith('since'))
+    expect(since(['the whole +1.0 dB', '2 s longer'])).toBe(
+      'since @1: the whole +1.0 dB; 2 s longer; the rest as it was',
+    )
+    expect(since([])).toBe('since @1: nothing that is measured here has moved')
+  })
+
+  it('ends with who has to listen', () => {
+    expect(reportText(FULL)).toMatch(/Ask the person to listen before you change more\.$/)
+    expect(reportText({ ...FULL, problems: [problem(0)] })).toMatch(
+      /in three rounds at most, then ask the person to listen\.$/,
+    )
+  })
+})

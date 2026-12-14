@@ -49,8 +49,9 @@ interface Lane {
   readonly name: string
   /** The highest first. */
   readonly pitches: readonly Pitch[]
-  /** The names of its drums by their pitch, where it is a kit. */
-  readonly drums?: ReadonlyMap<number, string>
+  /** Whether each pitch is a drum. */
+  readonly kit: boolean
+  readonly nameOf: (pitch: number) => string
 }
 
 /** How much of the lanes there is room for. */
@@ -62,25 +63,30 @@ interface Fit {
   readonly parts: number
 }
 
-/** A strip for each part, and one more that counts what is left out. Together they are no higher than `room`. */
-export function laneStrips(parts: readonly PictureLane[], room: number): Strip[] {
-  const lanes = parts.map(laneOf)
+/**
+ * A strip for each part, and one more that counts what is left out. Together
+ * they are no higher than `room`. Their notes are named with flats or with sharps.
+ */
+export function laneStrips(parts: readonly PictureLane[], room: number, flats: boolean): Strip[] {
+  const lanes = parts.map((part) => laneOf(part, flats))
   const fit = fitOf(lanes, room)
   const shown = lanes.slice(0, fit.parts)
   return [...shown.map((lane) => stripOf(lane, fit)), ...leftOut(lanes, fit)]
 }
 
-function laneOf({ name, notes, drums }: PictureLane): Lane {
+function laneOf({ name, notes, drums }: PictureLane, flats: boolean): Lane {
   const pitches = new Map<number, PictureNote[]>()
   for (const note of notes) {
     const same = pitches.get(note.note)
     if (same) same.push(note)
     else pitches.set(note.note, [note])
   }
+  const struck = new Map([...(drums ?? [])].map(([drum, pitch]) => [pitch, drum]))
   return {
     name,
     pitches: [...pitches].sort(([a], [b]) => b - a),
-    ...(drums && { drums: new Map([...drums].map(([drum, pitch]) => [pitch, drum])) }),
+    kit: drums !== undefined,
+    nameOf: (pitch) => struck.get(pitch) ?? pitchName(pitch, flats),
   }
 }
 
@@ -105,8 +111,8 @@ function fitOf(lanes: readonly Lane[], room: number): Fit {
 }
 
 /** How high the notes or the drums of a lane are together, in whole dots. */
-function highOf({ pitches, drums }: Lane, fit: Fit): number {
-  if (drums) return ROW * Math.max(1, Math.min(fit.drums, pitches.length))
+function highOf({ pitches, kit }: Lane, fit: Fit): number {
+  if (kit) return ROW * Math.max(1, Math.min(fit.drums, pitches.length))
   if (pitches.length < 2) return ROW
   const semitones = pitches[0][0] - pitches[pitches.length - 1][0]
   return Math.floor(Math.min(fit.high, Math.max(TWO_NAMES, semitones * SEMITONE + 2 * HALF)))
@@ -116,7 +122,7 @@ function highOf({ pitches, drums }: Lane, fit: Fit): number {
 function leftOut(lanes: readonly Lane[], fit: Fit): Strip[] {
   const drums = lanes
     .slice(0, fit.parts)
-    .map((lane) => (lane.drums ? Math.max(0, lane.pitches.length - fit.drums) : 0))
+    .map((lane) => (lane.kit ? Math.max(0, lane.pitches.length - fit.drums) : 0))
   const counts: [number, string][] = [
     [lanes.length - fit.parts, 'part'],
     [drums.reduce((sum, count) => sum + count, 0), 'drum'],
@@ -147,23 +153,19 @@ function stripOf(lane: Lane, fit: Fit): Strip {
   }
 }
 
-function shownOf({ pitches, drums }: Lane, fit: Fit, high: number): Shown {
-  if (pitches.length === 0) return { marks: [{ text: 'no notes' }], draw: () => undefined }
-  return drums ? drumsOf(pitches, drums, fit.drums) : notesOf(pitches, high)
+function shownOf(lane: Lane, fit: Fit, high: number): Shown {
+  if (lane.pitches.length === 0) return { marks: [{ text: 'no notes' }], draw: () => undefined }
+  return lane.kit ? drumsOf(lane, fit.drums) : notesOf(lane, high)
 }
 
 /** A row for each drum that is struck. Where there are more than `most`, those struck most. */
-function drumsOf(
-  pitches: readonly Pitch[],
-  names: ReadonlyMap<number, string>,
-  most: number,
-): Shown {
+function drumsOf({ pitches, nameOf }: Lane, most: number): Shown {
   const rows = [...pitches]
     .sort(([, a], [, b]) => b.length - a.length)
     .slice(0, most)
     .sort(([a], [b]) => b - a)
     .map(([pitch, notes], row) => ({
-      ...{ notes, text: names.get(pitch) ?? pitchName(pitch) },
+      ...{ notes, text: nameOf(pitch) },
       middle: ABOVE + HALF + row * ROW,
     }))
   return {
@@ -183,7 +185,7 @@ function drumsOf(
  * named, each beside its own line. Where the lane is too low for two names they
  * stand in one, and the notes have all of its height.
  */
-function notesOf(pitches: readonly Pitch[], high: number): Shown {
+function notesOf({ pitches, nameOf }: Lane, high: number): Shown {
   const [highest, lowest] = [pitches[0][0], pitches[pitches.length - 1][0]]
   const oneLine = highest > lowest && high < TWO_NAMES
   const edge = oneLine ? THICK / 2 : HALF
@@ -192,9 +194,9 @@ function notesOf(pitches: readonly Pitch[], high: number): Shown {
   const middleOf = (pitch: number): number => ABOVE + edge + (highest - pitch) * slot
   return {
     marks: oneLine
-      ? [{ text: `${pitchName(lowest)}-${pitchName(highest)}` }]
+      ? [{ text: `${nameOf(lowest)}-${nameOf(highest)}` }]
       : [...new Set([highest, lowest])].map((pitch) => ({
-          ...{ text: pitchName(pitch), middle: middleOf(pitch) },
+          ...{ text: nameOf(pitch), middle: middleOf(pitch) },
         })),
     draw: (paint, axis) => {
       for (const [pitch, notes] of pitches) {
