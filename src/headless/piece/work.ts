@@ -3,10 +3,10 @@
 // piece that is changed and rendered again asks for most of the same ones.
 
 import { canonicalJson, type JsonValue } from '../../core/json'
-import { type Patch } from '../../core/devices/patch'
+import { type Patch, patchDeviceParams } from '../../core/devices/patch'
 import { type PatchMove } from '../../dsp/patch-render'
 import { describeStockWasmDevice } from '../../dsp/registry'
-import { type RecordedSound } from './format'
+import { type RecordedSound, type StruckNote } from './format'
 import { wholeWaves } from './join'
 import { between, type Course } from './lanes'
 import { type PlayedPart, semitonesFor } from './perform'
@@ -73,7 +73,7 @@ export function workOf(
       stretch,
       job: async () => ({
         ...job,
-        zones: plays.kind === 'instrument' ? await plays.zones?.(job.notes ?? []) : undefined,
+        zones: plays.kind === 'instrument' ? await plays.zones?.(struckIn(job)) : undefined,
         recordings:
           plays.kind === 'recording' && recordings
             ? { ...recordings, takes: await plays.takes() }
@@ -112,6 +112,21 @@ function noteOf(
   // What a note maker is told has to be a key, and what it makes of it is its own.
   const round = hold?.round && !maker
   return { at, frames, gain, note: round ? wholeWaves(note, seconds) : note }
+}
+
+/** The notes of a job with how long each is heard: until it is let go, and then for the longest release there is. */
+function struckIn({ notes = [], moves, patch, sampleRate }: StretchJob): StruckNote[] {
+  const { instrument } = patch
+  const descriptor = instrument && describeStockWasmDevice(instrument.deviceId)
+  const { release = 0 } = descriptor ? patchDeviceParams(descriptor, instrument) : {}
+  const longest = moves
+    .filter(({ device, param }) => device === 'instrument' && param === 'release')
+    .flatMap(({ points }) => points)
+    .reduce((most, { value }) => Math.max(most, value), release)
+  return notes.map(({ note, gain, frames }) => ({
+    ...{ note, gain },
+    seconds: frames / sampleRate + longest,
+  }))
 }
 
 /** Where the takes of a recording go. They are not read yet. */

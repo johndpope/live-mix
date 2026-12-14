@@ -1,12 +1,12 @@
 // What has to be made into sound for a piece, and what of it a change leaves
 // as it was.
 
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { type PreparedZoneLoad } from '../../dsp/zones/zone-map'
 import { applyChange } from '../change'
-import { type PartSound } from '../piece/format'
+import { type PartSound, type StruckNote } from '../piece/format'
 import { wholeWaves } from '../piece/join'
 import { coursesOf } from '../piece/lanes'
 import { perform } from '../piece/perform'
@@ -174,34 +174,58 @@ describe('the work of a part that plays recordings', () => {
 })
 
 describe('the work of a part whose instrument plays recordings', () => {
-  it('asks for those its notes need, when it is done', async () => {
-    const asked: unknown[] = []
-    const load = { samples: [], fields: [] } as unknown as PreparedZoneLoad
-    const patch = {
-      ...{ id: 'a-piano', name: 'A piano', category: 'keys', description: '' },
-      ...{ instrument: { deviceId: 'zone-sampler' }, effects: [] },
-    }
-    const piano: PartSound = {
-      ...{ id: 'a-piano', name: 'A piano', role: 'chords' },
-      plays: {
-        ...{ kind: 'instrument', patch },
-        zones: (notes) => {
-          asked.push(notes.map(({ note }) => note))
-          return Promise.resolve(load)
-        },
+  const load = { samples: [], fields: [] } as unknown as PreparedZoneLoad
+  let asked: StruckNote[][] = []
+  const piano: PartSound = {
+    ...{ id: 'a-piano', name: 'A piano', role: 'chords' },
+    plays: {
+      kind: 'instrument',
+      patch: {
+        ...{ id: 'a-piano', name: 'A piano', category: 'keys', description: '' },
+        ...{ instrument: { deviceId: 'zone-sampler', params: { release: 0.5 } }, effects: [] },
       },
-    }
-    const { keys: work } = await workIn(
+      zones: (notes) => {
+        asked.push(notes.map(({ note, gain, seconds }) => ({ note, gain, seconds })))
+        return Promise.resolve(load)
+      },
+    },
+  }
+  const playing = (
+    part: JsonObject = {},
+    moves: JsonObject = {},
+  ): Promise<Record<string, Work[]>> =>
+    workIn(
       {
-        parts: { keys: { sound: 'a-piano', feel: STRICT } },
-        sections: { A: { bars: 1, play: { keys: 'C4:2 E4:2' } } },
+        parts: { keys: { sound: 'a-piano', feel: STRICT, ...part } },
+        sections: { A: { bars: 1, play: { keys: 'C4:1 E4:3@127' }, moves } },
         form: 'A',
       },
       piano,
     )
+
+  beforeEach(() => {
+    asked = []
+  })
+
+  it('asks for those its notes need, when it is done', async () => {
+    const { keys } = await playing()
     expect(asked).toEqual([])
-    expect((await work[0].job()).zones).toBe(load)
-    expect(asked).toEqual([[60, 64]])
+    expect((await keys[0].job()).zones).toBe(load)
+    expect(asked).toHaveLength(1)
+    expect(asked[0].map(({ note }) => note)).toEqual([60, 64])
+    expect(asked[0][1].gain).toBe(1)
+  })
+
+  it('says how long each note is heard: until it is let go, and while it dies away', async () => {
+    const heard = async (keys: readonly Work[]): Promise<number[]> => {
+      asked = []
+      await keys[0].job()
+      return asked[0].map(({ seconds }) => Math.round(1000 * seconds) / 1000)
+    }
+    expect(await heard((await playing()).keys)).toEqual([1, 2])
+    expect(await heard((await playing({ params: { release: 2 } })).keys)).toEqual([2.5, 3.5])
+    const moved = await playing({}, { 'keys.zone-sampler.release': [0.5, 4] })
+    expect(await heard(moved.keys)).toEqual([4.5, 5.5])
   })
 })
 

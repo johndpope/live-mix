@@ -28,10 +28,11 @@ export interface InstrumentSound {
   readonly zones?: (notes: readonly StruckNote[]) => Promise<PreparedZoneLoad>
 }
 
-/** A note, and how hard it is struck, 0 to 1. */
+/** A note, how hard it is struck, 0 to 1, and how many seconds it sounds: until it has died away. */
 export interface StruckNote {
   readonly note: number
   readonly gain: number
+  readonly seconds: number
 }
 
 /** A recording, or several takes of one thing, played as it is. */
