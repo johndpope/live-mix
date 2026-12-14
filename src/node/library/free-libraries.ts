@@ -95,21 +95,13 @@ export const FREE_LIBRARIES: readonly FreeLibrary[] = [
     ...PUBLIC_DOMAIN,
   },
   {
-    id: 'electric-guitar-small',
+    // Its makers have a larger one too, which is packed in a way that is not read here.
+    id: 'electric-guitar',
     title: 'FSBS Electric Guitar Clean #1, small',
     holds: 'A clean electric guitar from the pickup at the bridge',
     page: `${FREEPATS}/ElectricGuitar/clean-electric-guitar.html`,
     address: `${RELEASES}/electric-guitar-FSBS-clean/releases/download/2026-08-07/EGuitarFSBS-clean-bridge-small-SFZ+FLAC-20260807.7z`,
     bytes: 3 * MB,
-    ...PUBLIC_DOMAIN,
-  },
-  {
-    id: 'electric-guitar',
-    title: 'FSBS Electric Guitar Clean #1',
-    holds: 'A clean electric guitar from the pickup at the bridge, in more detail',
-    page: `${FREEPATS}/ElectricGuitar/clean-electric-guitar.html`,
-    address: `${RELEASES}/electric-guitar-FSBS-clean/releases/download/2026-08-07/EGuitarFSBS-clean-SFZ+FLAC-20260807.7z`,
-    bytes: 118 * MB,
     ...PUBLIC_DOMAIN,
   },
   {
