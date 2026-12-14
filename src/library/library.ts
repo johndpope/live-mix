@@ -1,0 +1,462 @@
+// The sounds a person has, as a scan of their folders finds them and as people
+// and models correct them. The two are kept apart from each other: what was
+// read can be read again, and what was said cannot. What is believed of a sound
+// is judged from both when somebody asks, and is never kept itself.
+//
+// A library can hold tens of thousands of sounds while a scan goes on, so to
+// take one in touches that sound and its directory and nothing else. The files
+// of a directory are held together because they are what an instrument is made
+// of.
+
+import {
+  readCorrection,
+  readKept,
+  type LibraryCorrections,
+  type LibraryIndex,
+  type UnreadFile,
+} from './entry'
+import { judge, judgeInstrument } from './judge'
+import { mergeNames, readName } from './names'
+import { searchLibrary, type SearchResult, type SoundQuery } from './search'
+import { directoryOf, instrumentsIn } from './sets'
+import {
+  SOUND_FAMILIES,
+  type Correction,
+  type HeardSound,
+  type LibraryEntry,
+  type LibraryInstrument,
+  type LibrarySound,
+  type SoundFamily,
+  type SoundHeader,
+  type SoundPlace,
+} from './types'
+import { cleaned } from './words'
+
+/** What `known` answers for a file that could not be read and has not changed since. */
+export const UNREADABLE = 'unreadable'
+
+const LONGEST_NAME = 120
+
+/** A file that was read and listened to. */
+export interface FoundSound {
+  /** From `soundId`. */
+  readonly id: string
+  readonly header: SoundHeader
+  readonly heard: HeardSound
+  readonly place: SoundPlace
+  /** What to call it, for a file whose own name says nothing. It is read for what it says, too. */
+  readonly name?: string
+}
+
+/** How much there is of everything. */
+export interface LibraryCounts {
+  readonly sounds: number
+  readonly families: Readonly<Record<SoundFamily, number>>
+  readonly loops: number
+  readonly instruments: number
+  /** Sounds that are in none of their places now. */
+  readonly away: number
+  /** Files that are there and could not be read. */
+  readonly unreadable: number
+}
+
+/** The files of one directory, by path. */
+interface Directory {
+  readonly spots: Map<string, Spot>
+  /** The instruments that their names make, until something in it changes. */
+  sets: readonly LibraryInstrument[] | null
+}
+
+/** A place, and what lies there, or the reason why that could not be read. */
+interface Spot {
+  place: SoundPlace
+  readonly directory: Directory
+  readonly holds: HeldSound | HeldInstrument | string
+}
+
+interface HeldSound {
+  readonly type: 'sound'
+  readonly id: string
+  header: SoundHeader
+  heard: HeardSound
+  name: string | undefined
+  readonly spots: Set<Spot>
+  /** Where it lay, when another file lies at its only place now. */
+  was: SoundPlace | null
+  /** What is believed of it, until something about it changes. */
+  entry: LibrarySound | null
+}
+
+/** An instrument that has a file of its own. */
+interface HeldInstrument {
+  readonly type: 'instrument'
+  readonly id: string
+  made: LibraryInstrument
+  readonly spots: Set<Spot>
+  entry: LibraryInstrument | null
+}
+
+/** A person's sounds: what is in their folders, what it is, and what is nearest to a wish. */
+export class SoundLibrary {
+  private readonly heldSounds = new Map<string, HeldSound>()
+  private readonly heldInstruments = new Map<string, HeldInstrument>()
+  /** The places of files that could not be read. */
+  private readonly failed = new Set<Spot>()
+  private readonly folders = new Map<string, Map<string, Directory>>()
+  private readonly said = new Map<string, readonly Correction[]>()
+  // What was answered last. A search keeps what it worked out of a list for as long as it is the same.
+  private allSounds: readonly LibrarySound[] | null = null
+  private allInstruments: readonly LibraryInstrument[] | null = null
+
+  constructor(
+    /** How many things in what was kept could not be read, and were left out. */
+    readonly leftOut = 0,
+  ) {}
+
+  /** The library that was kept as `index()` and `corrections()`. Whatever is malformed is left out. */
+  static from(index: unknown, corrections: unknown): SoundLibrary {
+    const kept = readKept(index, corrections)
+    const library = new SoundLibrary(kept.leftOut)
+    for (const { id, said } of kept.corrections) {
+      for (const correction of said) library.correct(id, correction)
+    }
+    for (const { places, replaced, ...read } of kept.sounds) {
+      const sound = library.hold(read)
+      if (replaced) sound.was = marked(places[0], true)
+      else for (const place of places) library.lay(place, sound)
+    }
+    for (const instrument of kept.instruments) {
+      for (const place of instrument.places) library.putInstrument(instrument, place)
+    }
+    for (const { place, reason } of kept.unreadable) library.unreadable(place, reason)
+    return library
+  }
+
+  /** What was read of every file, to keep as JSON. */
+  index(): LibraryIndex {
+    return {
+      version: 1,
+      sounds: [...this.heldSounds.values()].map((sound) => {
+        const { id, header, heard, name, was } = sound
+        const places = placesOf(sound)
+        return { id, header, heard, name, places, ...(was && { replaced: true }) }
+      }),
+      instruments: [...this.heldInstruments.values()].map((instrument) => {
+        return { ...instrument.made, places: placesOf(instrument) }
+      }),
+      unreadable: reasonsOf(this.failed),
+    }
+  }
+
+  /** What was said of every entry, to keep as JSON. */
+  corrections(): LibraryCorrections {
+    return { version: 1, corrections: [...this.said].map(([id, said]) => ({ id, said })) }
+  }
+
+  // --- What a scan says -------------------------------------------------------------------------
+
+  /**
+   * The id of what lies at a place, when the file has not changed since it was
+   * read and so need not be read again. `UNREADABLE` for one that could not be.
+   */
+  known({ folder, path, size, changedMs }: SoundPlace): string | undefined {
+    const spot = this.folders.get(folder)?.get(directoryOf(path))?.spots.get(path)
+    if (spot?.place.size !== size || spot.place.changedMs !== changedMs) return undefined
+    return typeof spot.holds === 'string' ? UNREADABLE : spot.holds.id
+  }
+
+  /** Takes in a file that was read. A sound that the library has gets one more place. */
+  put({ place, ...read }: FoundSound): void {
+    const before = this.heldSounds.get(read.id)?.header.facts
+    const sound = this.hold(read)
+    this.lay(place, sound)
+    // A copy can say what the others do not. A lone file that was written again says it all anew.
+    if (sound.spots.size > 1) {
+      sound.header = { ...read.header, facts: { ...before, ...read.header.facts } }
+    }
+  }
+
+  /** Takes in an instrument that a file of its own makes, as `readInstrumentFile` gives it. */
+  putInstrument(made: LibraryInstrument, place: SoundPlace): void {
+    const { id } = made
+    const instrument: HeldInstrument = this.heldInstruments.get(id) ?? {
+      type: 'instrument',
+      id,
+      made,
+      spots: new Set(),
+      entry: null,
+    }
+    this.heldInstruments.set(id, instrument)
+    instrument.made = made
+    this.lay(place, instrument)
+  }
+
+  /** Remembers a file that could not be read, with the reason in a sentence. */
+  unreadable(place: SoundPlace, reason: string): void {
+    this.lay(place, cleaned(reason, 300))
+  }
+
+  /** After a walk of a whole folder: the files that were seen are there, and the others are away. */
+  looked(folder: string, seenPaths: Iterable<string>): void {
+    const seen = new Set(seenPaths)
+    this.mark(folder, (path) => !seen.has(path))
+  }
+
+  /** The folder is not there: all that lies in it is away, until it is seen again. */
+  gone(folder: string): void {
+    this.mark(folder, () => true)
+  }
+
+  /**
+   * Takes out a folder, with the sounds that lie nowhere else, or one entry by
+   * its id. What was said of them is kept, for when they come back. An
+   * instrument that names make goes with its files.
+   */
+  forget(folderOrId: string): void {
+    const one = this.heldSounds.get(folderOrId) ?? this.heldInstruments.get(folderOrId)
+    if (one) {
+      this.changed(one)
+      for (const { place, directory } of one.spots) directory.spots.delete(place.path)
+      this.heldSounds.delete(one.id)
+      this.heldInstruments.delete(one.id)
+      return
+    }
+    for (const { spots } of this.folders.get(folderOrId)?.values() ?? []) {
+      for (const spot of spots.values()) this.leave(spot)
+    }
+    this.folders.delete(folderOrId)
+    for (const sound of this.heldSounds.values()) {
+      if (sound.was?.folder !== folderOrId) continue
+      this.changed(sound)
+      this.heldSounds.delete(sound.id)
+    }
+  }
+
+  // --- What people and models say ---------------------------------------------------------------
+
+  /**
+   * Says what an entry is. It adds to what was said of it before and outlives
+   * every scan, and the library need not have the sound yet.
+   */
+  correct(id: string, correction: Correction): void {
+    const now = readCorrection(correction)
+    if (!now) return
+    const said = this.said.get(id) ?? []
+    const before = said.find(({ by }) => by === now.by)
+    this.said.set(id, [...said.filter((each) => each !== before), added(before, now)])
+    const held = this.heldSounds.get(id) ?? this.heldInstruments.get(id)
+    if (held) this.changed(held)
+    // It can be an instrument that names make, which is in the list alone.
+    else this.allInstruments = null
+  }
+
+  // --- What there is ----------------------------------------------------------------------------
+
+  get(id: string): LibraryEntry | undefined {
+    const sound = this.heldSounds.get(id)
+    return sound ? this.soundOf(sound) : this.instruments().find((each) => each.id === id)
+  }
+
+  /** Every sound. The list is the same one until something changes. */
+  sounds(): readonly LibrarySound[] {
+    this.allSounds ??= [...this.heldSounds.values()].map((sound) => this.soundOf(sound))
+    return this.allSounds
+  }
+
+  /** The instruments with a file of their own, then those that files named by note make, by name. */
+  instruments(): readonly LibraryInstrument[] {
+    if (!this.allInstruments) {
+      const own = [...this.heldInstruments.values()].map((held) => this.instrumentOf(held))
+      const played = new Set(
+        own
+          .filter(({ places }) => places.some(({ away }) => !away))
+          .flatMap(({ zones }) => zones.map(({ sound }) => sound)),
+      )
+      const sets = [...this.folders.values()]
+        .flatMap((directories) => [...directories.values()])
+        .flatMap((directory) => this.setsOf(directory))
+        // A file knows better than the names how its sounds fit together.
+        .filter(({ zones }) => !zones.every(({ sound }) => played.has(sound)))
+        .map((set) => judgeInstrument(set, this.said.get(set.id) ?? []))
+        .sort((a, b) => inOrder(a.name, b.name) || inOrder(a.id, b.id))
+      // A folder and its copy make the same instrument.
+      const byId = new Map<string, LibraryInstrument>()
+      for (const each of [...own, ...sets]) if (!byId.has(each.id)) byId.set(each.id, each)
+      this.allInstruments = [...byId.values()]
+    }
+    return this.allInstruments
+  }
+
+  /** The files that are there and could not be read, with the reason of each. */
+  unread(): UnreadFile[] {
+    return reasonsOf(this.failed).filter(({ place }) => !place.away)
+  }
+
+  counts(): LibraryCounts {
+    const sounds = this.sounds()
+    const families = Object.fromEntries(Object.keys(SOUND_FAMILIES).map((family) => [family, 0]))
+    for (const { family } of sounds) families[family.value] += 1
+    return {
+      sounds: sounds.length,
+      families: families as Record<SoundFamily, number>,
+      loops: sounds.filter(({ loop }) => loop.value).length,
+      instruments: this.instruments().length,
+      away: sounds.filter(({ places }) => places.every(({ away }) => away)).length,
+      unreadable: this.unread().length,
+    }
+  }
+
+  /** The entries that come nearest to what is asked for, the best first. */
+  search(query: SoundQuery): SearchResult {
+    return searchLibrary(this, query)
+  }
+
+  // --- How it is held -----------------------------------------------------------------------------
+
+  /** The record of a sound, with what was read of it last. */
+  private hold({ id, header, heard, name }: Omit<FoundSound, 'place'>): HeldSound {
+    const sound: HeldSound = this.heldSounds.get(id) ?? {
+      type: 'sound',
+      id,
+      header,
+      heard,
+      name: undefined,
+      spots: new Set(),
+      was: null,
+      entry: null,
+    }
+    this.heldSounds.set(id, sound)
+    sound.header = header
+    sound.heard = heard
+    if (name !== undefined) sound.name = cleaned(name, LONGEST_NAME)
+    return sound
+  }
+
+  /** Puts something at a place, in the stead of what was there. */
+  private lay(place: SoundPlace, holds: Spot['holds']): void {
+    const directories = this.folders.get(place.folder) ?? new Map<string, Directory>()
+    this.folders.set(place.folder, directories)
+    const name = directoryOf(place.path)
+    const directory = directories.get(name) ?? { spots: new Map<string, Spot>(), sets: null }
+    directories.set(name, directory)
+
+    const before = directory.spots.get(place.path)
+    const spot = { place: marked(place, place.away), directory, holds }
+    directory.spots.set(place.path, spot)
+    if (typeof holds === 'string') {
+      this.failed.add(spot)
+    } else {
+      holds.spots.add(spot)
+      if (holds.type === 'sound') holds.was = null
+      this.changed(holds)
+    }
+    if (before) this.leave(before)
+  }
+
+  /** Takes a place from what lay there. */
+  private leave(spot: Spot): void {
+    const { place, holds } = spot
+    if (typeof holds === 'string') {
+      this.failed.delete(spot)
+      return
+    }
+    this.changed(holds)
+    holds.spots.delete(spot)
+    if (holds.spots.size > 0) return
+    // A sound can turn up again. An instrument whose file was written again is not what it was.
+    if (holds.type === 'sound') holds.was = marked(place, true)
+    else this.heldInstruments.delete(holds.id)
+  }
+
+  /** What was believed of it has to be judged again, and what it is a part of made again. */
+  private changed(held: HeldSound | HeldInstrument): void {
+    held.entry = null
+    for (const { directory } of held.spots) directory.sets = null
+    this.allSounds = null
+    this.allInstruments = null
+  }
+
+  private mark(folder: string, isAway: (path: string) => boolean): void {
+    for (const { spots } of this.folders.get(folder)?.values() ?? []) {
+      for (const [path, spot] of spots) {
+        const away = isAway(path)
+        if (away === (spot.place.away ?? false)) continue
+        spot.place = marked(spot.place, away)
+        if (typeof spot.holds !== 'string') this.changed(spot.holds)
+      }
+    }
+  }
+
+  private soundOf(held: HeldSound): LibrarySound {
+    if (!held.entry) {
+      const { id, header, heard, name } = held
+      const places = placesOf(held)
+      const corrections = this.said.get(id) ?? []
+      held.entry = judge({ id, header, heard, ...namesOf(name, places), places, corrections })
+    }
+    return held.entry
+  }
+
+  private instrumentOf(held: HeldInstrument): LibraryInstrument {
+    held.entry ??= judgeInstrument(
+      { ...held.made, places: placesOf(held) },
+      this.said.get(held.id) ?? [],
+    )
+    return held.entry
+  }
+
+  private setsOf(directory: Directory): readonly LibraryInstrument[] {
+    directory.sets ??= instrumentsIn(
+      [...directory.spots.values()].flatMap(({ place, holds }) =>
+        typeof holds !== 'string' && holds.type === 'sound'
+          ? [{ place, sound: this.soundOf(holds) }]
+          : [],
+      ),
+    )
+    return directory.sets
+  }
+}
+
+const inOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+function reasonsOf(failed: Iterable<Spot>): UnreadFile[] {
+  return [...failed].flatMap(({ place, holds }) =>
+    typeof holds === 'string' ? [{ place, reason: holds }] : [],
+  )
+}
+
+function marked({ folder, path, size, changedMs }: SoundPlace, away?: boolean): SoundPlace {
+  return { folder, path, size, changedMs, ...(away && { away }) }
+}
+
+/** Where something lies, the places that are there first. */
+function placesOf(held: HeldSound | HeldInstrument): SoundPlace[] {
+  const places = [...held.spots].map(({ place }) => place)
+  if (held.type === 'sound' && held.was) places.push(held.was)
+  return [...places.filter(({ away }) => !away), ...places.filter(({ away }) => away)]
+}
+
+/** What a sound is called, and what its names say: the one it was given, and those of its files. */
+function namesOf(given: string | undefined, places: readonly SoundPlace[]) {
+  const here = places.filter(({ away }) => !away)
+  const [first, ...rest] = (here.length > 0 ? here : places).map(({ path }) => readName(path))
+  if (!given) return { name: first.name, named: mergeNames([first, ...rest]) }
+  return { name: given, named: mergeNames([readName(given.replaceAll('/', ' ')), first, ...rest]) }
+}
+
+/** What somebody said before, with what they say now. */
+function added(before: Correction | undefined, now: Correction): Correction {
+  const tidy = (tags: readonly string[] = []) =>
+    tags.map((tag) => cleaned(tag, 40).toLowerCase()).filter((tag) => tag !== '')
+  const on = tidy(now.tag)
+  const tag = [...(before?.tag ?? []), ...on]
+  // Of one that was put on and taken off, taking it off counts, until it is put on again.
+  const untag = [...(before?.untag ?? []).filter((each) => !on.includes(each)), ...tidy(now.untag)]
+  return {
+    ...before,
+    ...now,
+    name: cleaned(now.name ?? '', LONGEST_NAME) || before?.name,
+    tag: [...new Set(tag)],
+    untag: [...new Set(untag)],
+  }
+}

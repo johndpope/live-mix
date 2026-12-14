@@ -1,0 +1,175 @@
+// What a sound is, told from its samples alone: how loud and how bright, how
+// it starts and ends, where it is hit, and then what takes judgement: its
+// note, its key, its tempo, whether it goes round, and what it most likely is.
+// Each of these has a file of its own, and each says how sure it is.
+//
+// A library has thousands of files, so nothing here goes over a long sound
+// more than a few times. Loudness and hits are measured over all of it, the
+// rest at a number of places that does not grow with its length.
+
+import { LoudnessAnalyzer } from '../../core/analysis/loudness'
+import { type HeardSound } from '../types'
+import { familyOf } from './family'
+import { keyOf } from './key'
+import { atRest, levelsOf, loudestPower, shapeOf } from './level'
+import { loopOf } from './loop'
+import { pitchOf } from './pitch'
+import { type Place, placesIn } from './places'
+import { spectrumOf } from './spectrum'
+import { hitsOf, roundOf, tempoOf } from './tempo'
+
+/** Goes up when a figure's meaning or method changes, so that what was kept is heard again. */
+export const HEARING_VERSION = 1
+
+/** A sound that never gets over this is silent: 80 dB under full scale, or three steps of 16 bits. */
+const SILENT_PEAK = 1e-4
+/** Loudness is not defined for less than one of its blocks. */
+const LOUDNESS_SEC = 0.4
+/** A mix of the channels with less than this of their power has lost them: one is the other turned over. */
+const CANCELLED = 0.1
+/** How many places of a sound are asked for its note, and how many for its key. */
+const NOTE_PLACES = 8
+const KEY_PLACES = 24
+/** Noise has about this share of its power in what stands out as peaks. */
+const NOISE_IN_PEAKS = 0.15
+/** A sound with less than this share in its peaks has no key. */
+const KEY_CLEAR = 0.75
+/** Among this many hits one drum may have a note that is not the sound's, unless hardly anything else sounds. */
+const SEVERAL_HITS = 4
+const NOTE_CLEAR = 0.85
+
+const inDb = (power: number): number => 10 * Math.log10(power)
+
+/** Hears a sound: its channels, each -1 to 1, and its rate. Every figure is a number or null. */
+export function hearSound(audio: readonly Float32Array[], sampleRate: number): HeardSound {
+  const frames = audio.reduce((least, { length }) => Math.min(least, length), audio[0]?.length ?? 0)
+  const seconds = frames / sampleRate
+  const about = { version: HEARING_VERSION, seconds, channels: audio.length, sampleRate }
+  const channels = audio.map((channel) => atRest(channel, sampleRate))
+  if (peakOf(channels, frames) < SILENT_PEAK) {
+    return {
+      ...about,
+      silent: true,
+      lufs: null,
+      loudestDb: null,
+      peakDb: null,
+      brightnessHz: null,
+      shares: [0, 0, 0, 0],
+      tonal: 0,
+      attackSec: 0,
+      tailSec: 0,
+      onsetsSec: [],
+      pitch: null,
+      key: null,
+      tempo: null,
+      loop: { value: false, sure: 1 },
+      family: { value: 'unknown', sure: 1 },
+    }
+  }
+
+  const samples = mixOf(channels, frames)
+  const levels = levelsOf(channels, frames, sampleRate)
+  const shape = shapeOf(levels, seconds)
+  // Silence before and after would count for nothing, but of a long sound only so many moments are
+  // looked at, and none of them should be spent on it.
+  const sounding = samples.subarray(
+    Math.floor(shape.beginSec * sampleRate),
+    Math.ceil(shape.goneSec * sampleRate),
+  )
+  const spectrum = spectrumOf(sounding, sampleRate)
+  const placesOf = (most: number): Place[] =>
+    placesIn(samples, sampleRate, levels, shape.beginSec, shape.goneSec, most)
+  const places = placesOf(NOTE_PLACES)
+  const clear = places.reduce((sum, { inPeaks }) => sum + inPeaks, 0) / Math.max(1, places.length)
+
+  const hits = hitsOf(channels, sampleRate)
+  const round = roundOf(hits, seconds)
+  const loop = loopOf(samples, sampleRate, levels, seconds, round)
+  const tempo = tempoOf(hits, seconds, loop.value ? round : undefined)
+  const pitch =
+    hits.length >= SEVERAL_HITS && clear < NOTE_CLEAR ? null : pitchOf(places, sampleRate)
+  const key = pitch || clear < KEY_CLEAR ? null : keyOf(placesOf(KEY_PLACES))
+
+  const heard = {
+    ...about,
+    silent: false,
+    lufs: seconds < LOUDNESS_SEC ? null : loudnessOf(channels, frames, sampleRate),
+    loudestDb: inDb(loudestPower(levels)),
+    // As the file has it: this is what a gain would bring over full scale.
+    peakDb: inDb(peakOf(audio, frames) ** 2),
+    brightnessHz: spectrum.brightnessHz,
+    shares: spectrum.shares,
+    tonal: tonalOf(places),
+    attackSec: shape.fullSec - shape.beginSec,
+    tailSec: shape.goneSec - shape.fullSec,
+    onsetsSec: hits.map(({ sec }) => sec),
+    pitch,
+    key,
+    tempo,
+    loop,
+  }
+  return { ...heard, family: familyOf(heard) }
+}
+
+/** The largest sample of any channel. */
+function peakOf(channels: readonly Float32Array[], frames: number): number {
+  let peak = 0
+  for (const channel of channels) {
+    for (let i = 0; i < frames; i += 1) {
+      const size = Math.abs(channel[i])
+      if (size > peak) peak = size
+    }
+  }
+  return peak
+}
+
+/** All channels as one, or the loudest of them where together they cancel. */
+function mixOf(audio: readonly Float32Array[], frames: number): Float32Array {
+  if (audio.length === 1) return audio[0]
+  const mix = new Float32Array(frames)
+  let loudest = audio[0]
+  let most = -1
+  let all = 0
+  for (const channel of audio) {
+    let power = 0
+    for (let i = 0; i < frames; i += 1) {
+      const value = channel[i]
+      power += value * value
+      mix[i] += value / audio.length
+    }
+    all += power / audio.length
+    if (power > most) {
+      most = power
+      loudest = channel
+    }
+  }
+  let mixed = 0
+  for (let i = 0; i < frames; i += 1) mixed += mix[i] * mix[i]
+  return mixed < CANCELLED * all ? loudest.subarray(0, frames) : mix
+}
+
+/** The loudness of the whole in LUFS, or null where all of it is under the gate of the standard. */
+function loudnessOf(
+  audio: readonly Float32Array[],
+  frames: number,
+  sampleRate: number,
+): number | null {
+  const analyzer = new LoudnessAnalyzer(sampleRate)
+  // One channel is one speaker, and of more than two the first two are the front ones.
+  const [left, right = new Float32Array(frames)] = audio
+  analyzer.process(left, right, frames)
+  const { integrated } = analyzer
+  return Number.isFinite(integrated) ? integrated : null
+}
+
+/** 0 for noise, 1 for a clear tone: how much of the power lies in peaks, over what it does in noise. */
+function tonalOf(places: readonly Place[]): number {
+  let held = 0
+  let all = 0
+  for (const { power, inPeaks } of places) {
+    held += power * inPeaks
+    all += power
+  }
+  const share = all > 0 ? held / all : 0
+  return Math.max(0, (share - NOISE_IN_PEAKS) / (1 - NOISE_IN_PEAKS))
+}
