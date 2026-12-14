@@ -314,6 +314,8 @@ const readHeard = record<HeardSound>({
   brightnessHz: orNull(readNumber),
   shares: numbers<HeardSound['shares']>(4),
   tonal: readNumber,
+  beginSec: maybe(readNumber),
+  speaksSec: maybe(readNumber),
   attackSec: readNumber,
   tailSec: readNumber,
   onsetsSec: list(readNumber),

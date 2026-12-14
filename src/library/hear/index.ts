@@ -19,7 +19,7 @@ import { spectrumOf } from './spectrum'
 import { hitsOf, roundOf, tempoOf } from './tempo'
 
 /** Goes up when a figure's meaning or method changes, so that what was kept is heard again. */
-export const HEARING_VERSION = 1
+export const HEARING_VERSION = 2
 
 /** A sound that never gets over this is silent: 80 dB under full scale, or three steps of 16 bits. */
 const SILENT_PEAK = 1e-4
@@ -56,6 +56,8 @@ export function hearSound(audio: readonly Float32Array[], sampleRate: number): H
       brightnessHz: null,
       shares: [0, 0, 0, 0],
       tonal: 0,
+      beginSec: 0,
+      speaksSec: 0,
       attackSec: 0,
       tailSec: 0,
       onsetsSec: [],
@@ -100,6 +102,8 @@ export function hearSound(audio: readonly Float32Array[], sampleRate: number): H
     brightnessHz: spectrum.brightnessHz,
     shares: spectrum.shares,
     tonal: tonalOf(places),
+    beginSec: shape.beginSec,
+    speaksSec: shape.speaksSec,
     attackSec: shape.fullSec - shape.beginSec,
     tailSec: shape.goneSec - shape.fullSec,
     onsetsSec: hits.map(({ sec }) => sec),

@@ -13,6 +13,12 @@ const STILL_SEC = 0.05
 const FULL = 10 ** -0.1
 /** Its first climb is the one that comes within 3 dB of the loudest there is. */
 const NEARLY = 0.5
+/**
+ * A sound speaks from where it is 10 dB under the loudest of its first moments:
+ * that is when a listener takes it to begin, whatever breath or bow came before.
+ */
+const SPEAKS = 0.1
+const FIRST_SEC = 1.2
 
 /**
  * A channel without the constant it comes to rest on, which some recorders
@@ -90,9 +96,10 @@ export function loudestPower({ power, stepSec }: Levels): number {
   return most / span
 }
 
-/** Where a sound begins, is at its full level and has gone, in seconds from the start of the file. */
+/** Where a sound begins, speaks, is at its full level and has gone, in seconds from the start of the file. */
 export interface Shape {
   readonly beginSec: number
+  readonly speaksSec: number
   readonly fullSec: number
   readonly goneSec: number
 }
@@ -102,6 +109,11 @@ export function shapeOf(levels: Levels, seconds: number): Shape {
   const count = power.length
   let begin = 0
   while (begin < count - 1 && power[begin] < GONE * loudest) begin += 1
+  let early = 0
+  const moments = Math.min(count, begin + Math.round(FIRST_SEC / stepSec))
+  for (let n = begin; n < moments; n += 1) early = Math.max(early, smooth[n])
+  let speaks = begin
+  while (smooth[speaks] < SPEAKS * early) speaks += 1
   let near = begin
   while (near < count - 1 && smooth[near] < NEARLY * loudest) near += 1
   // On from there to the top of the climb, over the small dips of a beating tone.
@@ -113,6 +125,7 @@ export function shapeOf(levels: Levels, seconds: number): Shape {
   while (gone > full + 1 && smooth[gone - 1] < GONE * loudest) gone -= 1
   return {
     beginSec: begin * stepSec,
+    speaksSec: speaks * stepSec,
     fullSec: full * stepSec,
     goneSec: Math.min(seconds, gone * stepSec),
   }

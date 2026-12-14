@@ -139,6 +139,10 @@ export interface HeardSound {
   readonly shares: readonly [low: number, mid: number, high: number, air: number]
   /** 0 for noise, 1 for a clear tone. */
   readonly tonal: number
+  /** Where the sound begins, in seconds: what is before it is 40 dB under the loudest, or silence. */
+  readonly beginSec?: number
+  /** Where a listener takes it to begin: a bow is heard before its note is. */
+  readonly speaksSec?: number
   /** Seconds from where the sound begins to its full level. */
   readonly attackSec: number
   /** Seconds from its full level until it is 40 dB down, or to its end. */
