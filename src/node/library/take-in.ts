@@ -15,6 +15,7 @@ import { decodeSound, readSoundHeader, sniffSound } from '../../library/decode/i
 import { type SoundFormat } from '../../library/types'
 import { download, type Request } from './download'
 import { decodeWith, findFfmpeg, sniffForFfmpeg, type FfmpegFormat } from './ffmpeg'
+import { safeName } from './safe-name'
 
 /** Where a sound is kept, and under what name. */
 export interface TakeInOptions {
@@ -44,24 +45,9 @@ const MOST_SECONDS = 600
 
 const ENDING = /\.(wave?|aiff?|aifc|flac|mp3|mp2|aac|m4a|mp4|ogg|oga|opus|caf)$/i
 
-/** A name that is one on every disk: letters, digits, spaces and a few signs, and no path. */
-function safeName(name: string): string {
-  const signs = name
-    .normalize('NFC')
-    .replace(ENDING, '')
-    .replace(/[^\p{L}\p{M}\p{N}_\-.,()&+#']+/gu, ' ')
-    .replace(/^[. ]+/, '')
-  const short = [...signs]
-    .slice(0, 60)
-    .join('')
-    .replace(/[. ]+$/, '')
-  // To Windows these are devices and no files, with any ending.
-  return short.replace(/^(aux|con|nul|prn|(com|lpt)\d)(?=\.|$)/i, '$& sound') || 'sound'
-}
-
 const STARTS: readonly (readonly [string, readonly string[]])[] = [
   [
-    'an archive. Take the sound out of it first',
+    'an archive. One with a library in it can be fetched as a library, and gets a folder of its own',
     ['PK', '7z\xbc\xaf', '\x1f\x8b', 'Rar!', '\xfd7zXZ'],
   ],
   ['a picture', ['\x89PNG', '\xff\xd8\xff', 'GIF8']],
@@ -153,7 +139,7 @@ export async function takeIn(address: string, options: TakeInOptions): Promise<T
         signal,
       }).finally(() => to.close())
       const { format, seconds } = await listenTo(part, host, ffmpeg, signal)
-      const path = await nameIt(part, join(into, safeName(name)), format)
+      const path = await nameIt(part, join(into, safeName(name, ENDING, 'sound')), format)
       return { path, bytes, format, seconds }
     } finally {
       await rm(part, { force: true })

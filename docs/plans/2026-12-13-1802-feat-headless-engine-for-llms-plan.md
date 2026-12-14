@@ -68,7 +68,7 @@ live-mix has 197 instruments and effects, 1,908 presets, loudness and onset anal
 - R20. A scan writes nothing inside a sample folder, sends nothing over a network, and opens nothing outside the folders the person named, whatever a file in them points to.
 - R21. Files named by note, `.sfz` files and `.dspreset` files become instruments a part can play, and a loop is fitted to the piece's tempo and key or refused with the reason.
 - R22. A sound bought through Splice's own MCP server can be taken into the library by the link it returns or from the folder it was saved to, and Splice's desktop folder is scanned as any other. The guide has a model search the person's own sounds first and ask before anything that costs credits. live-mix never asks for, holds or sends a Splice sign-in.
-- R35. A person with no samples can have one of a short list of freely licensed recorded libraries fetched by its name, after its licence and its size were shown. None is inside the package. What is made with one says the credit it owes.
+- R35. A person can have a library that somebody publishes as an archive fetched from a link they name, unpacked and scanned. The package holds no library and lists none (changed on 2026-12-14 on the owner's word, after music made with free recorded sets was heard and turned down). What is made with one says the credit it owes.
 
 **Game audio**
 
@@ -116,9 +116,9 @@ live-mix has 197 instruments and effects, 1,908 presets, loudness and onset anal
   - **Trigger:** a person building a game asks a coding agent for its audio.
   - **Steps:** the agent writes a bank; rehearses it from a script of cues; reads the report and changes the bank; bakes it into the output folder, which the person has set to a folder of the game; the game loads it with `createGameAudio`.
   - **Covered by:** R23 to R28.
-- F5. A recorded instrument is fetched
-  - **Trigger:** a person asks for a recorded grand piano, and the library has none.
-  - **Steps:** the model finds the free library that has one; says its size, its licence and where it comes from, and asks; fetches it by its name; the scan reads it; a part plays it; the answer says the credit it owes.
+- F5. A library is fetched from a link
+  - **Trigger:** a person names a library that its makers publish, and wants to play it.
+  - **Steps:** the model says its size, its licence and where it comes from, and asks; fetches it from its link; the scan reads it; a part plays it; the answer says the credit it owes.
   - **Covered by:** R21, R35.
 
 ### Acceptance Examples
@@ -191,7 +191,7 @@ live-mix has 197 instruments and effects, 1,908 presets, loudness and onset anal
 - A connection to Splice inside live-mix. Splice runs an MCP server of its own, signs a person in itself and charges a credit per new sound. A second client would need the person's sign-in and add nothing.
 - A small language in place of JSON for pieces. Models write JSON, clients check it against a schema, and a merge patch works on it. Text is used only where it is shorter: notes, chords and steps.
 - Encoders for compressed formats. Files are written as WAV, and other formats go through `ffmpeg` when the machine has it.
-- Recorded libraries inside the package. They would make it hundreds of times larger and bring other people's licences into it. R35 fetches one when it is asked for.
+- Recorded libraries inside the package. They would make it hundreds of times larger and bring other people's licences into it. R35 fetches one from a link when it is asked for.
 - Stems and MIDI files of a piece. They would be two more things to keep, and nothing in the request needs them. Evidence that would change the call: a person wants to carry a piece on in another program.
 - A kept copy of rendered parts on disk. Evidence that would change the call: people who use the command line, where every run starts cold, wait too long on changes.
 - A page that plays every version of a piece. The files open in any player.
@@ -224,7 +224,7 @@ live-mix has 197 instruments and effects, 1,908 presets, loudness and onset anal
 - KTD20. **A making call answers within 40 seconds, and the work goes on.** Making is a job known by its content. A call that outlives the limit answers with how far it is, the next call for the same thing joins it, and progress is sent to a client that asks for it. A client can cancel only a call it still waits for, so the making tools take `"stop": true` with the name of the work. A file is written under a temporary name and renamed, so it is there whole or not at all. Serves R31, R32.
 - KTD21. **A link is taken in narrowly.** Third parties who list Splice's tools say its download returns a short-lived link and writes no file, so a chat client without file access could spend a credit and have nothing. `fetch_sounds` takes one `https` address: public addresses only, 100 MB at most, kept only when it decodes as sound, saved into the `samples` folder of the output folder under a name from the call, and the address is never logged or kept. It is a tool of its own, and its description says that the address is contacted from the person's computer. A client with file access saves the file there itself. Serves R22.
 - KTD22. **The build puts right where a script looks for its files.** The existing entries each hold their own device code at a known depth. New entries that share it make the bundler move that code into shared chunks at another depth, where `../wasm/x.wasm` is nothing (`docs/factory.md`, "The layout of the build"). A step after the bundle rewrites each such address for where its script landed, and `pack:check` already fails when one misses. Serves R33.
-- KTD23. **A free library is fetched by its name from a list in the package.** The list gives each library's address, as its makers publish it, with its licence, size and credit. The archive is unpacked by a small reader of the package's own that writes plain files inside the library's folder and nothing else, and the scan then treats it as any other folder. Some of these libraries keep their sounds as FLAC, so the package decodes FLAC itself and does not ask for `ffmpeg`. Serves R21, R35.
+- KTD23. **A library is fetched from a link to its archive, under the rules of KTD21.** Up to 4 GB are taken, and the call says whom to name where the library is heard. The archive is unpacked by a small reader of the package's own that writes plain files inside the library's folder and nothing else, and the scan then treats it as any other folder. Some of these libraries keep their sounds as FLAC, so the package decodes FLAC itself and does not ask for `ffmpeg`. Serves R21, R35.
 
 ### High-Level Technical Design
 
@@ -410,14 +410,14 @@ A bank, and a script to rehearse it:
 | Tool | What it is for | May |
 |---|---|---|
 | `music_guide` | one page of how to use the rest, by topic | read |
-| `find_sounds` | instruments, presets, effects, starting recipes, made sounds, library sounds and free libraries by words, filters or likeness | read |
+| `find_sounds` | instruments, presets, effects, starting recipes, made sounds, library sounds by words, filters or likeness | read |
 | `describe_sounds` | controls, presets, range and facts of up to six of them, or the document and versions of something made | read |
 | `make_music` | a piece, or a change to one; a check with no render when asked | write in the output folder |
 | `make_sound` | a sound effect, or a change to one | write in the output folder |
 | `measure_audio` | the report on anything made, anything in the library or a file, the whole or a stretch of it, or two of them compared | read |
 | `sound_folders` | what folders the library has, how many sounds of each kind, and how far a scan is | read |
 | `add_sounds` | add a folder or a file, scan again, forget one | open the place named, write in the index |
-| `fetch_sounds` | one link to a sound, or one free library by its name | reach the network, write in the output folder |
+| `fetch_sounds` | one link, to a sound or to a library in an archive | reach the network, write in the output folder |
 | `label_sound` | correct what a library sound is, or tag it | write in the index |
 | `rehearse_game_audio` | run a bank from a script of timed cues | write in the output folder |
 | `bake_game_audio` | render a bank to files and a manifest for a game | write in the output folder |
@@ -428,7 +428,7 @@ The owner settled nothing beyond the request. These are readings and choices mad
 
 - "The game engine" is the audio engine of the owner's game: its mixer, music director, ambience, placement and effects. The simulation engine of that game stays where it is.
 - That game composes its music while it plays. The composing stays in the game, and the player of KTD16 is what it would move onto.
-- "Including some sample libraries" is met by the person's own folders and by the free libraries of R35. No recorded sound ships inside the package.
+- "Including some sample libraries" is met by the person's own folders, and by a library fetched from a link they name. No recorded sound ships inside the package.
 - The machinery of that engine may be public, since live-mix is. Its content may not (R28).
 - A model writes notes and recipes and the engine plays them. This is not text in and a finished recording out.
 - "Maybe link it to Splice" is met by Splice's own MCP server beside this one, a link or a file it returns, and a scan of the folder its desktop app fills.
@@ -447,7 +447,6 @@ The owner settled nothing beyond the request. These are readings and choices mad
 | What Splice's server returns is known from third parties only | Both a link and a file are taken in, and the docs say no real account was tried |
 | A link handed to `fetch_sounds` reaches something private | KTD21 |
 | A sample pack leads a scan to files outside the folders named | Every path a pack brings is followed to its real place and opened only inside a named folder (U9) |
-| A free library moves or changes at its address | The list is data in one file, a fetch that finds nothing says so with the address, and the docs say which were fetched here |
 | Names of files are text a stranger wrote | They are cut to length, shown as data, and never run through a shell |
 | Rendering and mixing long pieces takes memory: eight stereo parts of five minutes are 920 MB | Nothing is rendered or held where a part is silent, a part with two equal channels is held as one, held renders have a budget (KTD10), and a piece has a longest length |
 | Baked music is too heavy for a page: three pieces of two minutes in three layers are 310 MB as WAV | Compressed files when `ffmpeg` is there, the size in the bake's answer, a budget in the loader, and notes played live as the other way (KTD16) |
@@ -702,8 +701,8 @@ src/node/               the entry ./node: files, pool, scan, command line, MCP
 - **Goal:** a person names a folder once and has a library from then on.
 - **Requirements:** R17 to R22, R35. KTD7, KTD14, KTD21, KTD23.
 - **Dependencies:** U2, U8.
-- **Files:** `src/node/library/` (`scan.ts`, `store.ts`, `places.ts`, `inside.ts`, `ffmpeg.ts`, `take-in.ts`, `free-libraries.ts`, `unpack.ts`); tests in `src/node/__tests__/library-*.test.ts`.
-- **Approach:** a walk lists files and their headers first, so a library can be searched by name within moments, then the pool hears them. What a search is about to return is read first, so that every id it gives is final. `inside.ts` follows every path to its real place, links met on the walk and whatever an instrument file names (samples, includes, default paths), and opens it only inside a folder the person named. What lies outside is counted and said. An instrument file becomes an entry of its own. Skipped and said by count: hidden folders, files that are only in a cloud, files of a kind nothing here reads, files longer than ten minutes. A whole disk, a home folder and a system folder are refused. `ffmpeg` is looked up in the folders of `PATH`, started by its absolute path with a list of arguments, and never through a shell. `free-libraries.ts` is the list of KTD23. `places.ts` knows where Splice's desktop app saves by default and offers it without reading it.
+- **Files:** `src/node/library/` (`scan.ts`, `store.ts`, `places.ts`, `inside.ts`, `ffmpeg.ts`, `take-in.ts`, `fetch-library.ts`, `unpack.ts`); tests in `src/node/__tests__/library-*.test.ts`.
+- **Approach:** a walk lists files and their headers first, so a library can be searched by name within moments, then the pool hears them. What a search is about to return is read first, so that every id it gives is final. `inside.ts` follows every path to its real place, links met on the walk and whatever an instrument file names (samples, includes, default paths), and opens it only inside a folder the person named. What lies outside is counted and said. An instrument file becomes an entry of its own. Skipped and said by count: hidden folders, files that are only in a cloud, files of a kind nothing here reads, files longer than ten minutes. A whole disk, a home folder and a system folder are refused. `ffmpeg` is looked up in the folders of `PATH`, started by its absolute path with a list of arguments, and never through a shell. `fetch-library.ts` is KTD23. `places.ts` knows where Splice's desktop app saves by default and offers it without reading it.
 - **Test scenarios:**
   - Covers AE4. A correction outlives a move and a second scan.
   - A second scan of an unchanged folder reads no file; one changed file is read alone.
@@ -715,7 +714,7 @@ src/node/               the entry ./node: files, pool, scan, command line, MCP
   - A folder that holds a link to itself ends. A link to a file outside, an `.sfz` whose sample, include or default path climbs out or names a network place, and a `.dspreset` that does the same open nothing outside and are said.
   - A sound found and corrected while the scan runs has the same id and the same correction when the scan has ended.
   - Covers AE6. A piece whose sound is gone is refused with its name, its last place and the three sounds most like it.
-  - A free library's archive, served by a test, is unpacked, scanned and playable, and its credit is in the report of a piece that uses it. An archive with an absolute path, a `..`, a link or a device in it writes nothing outside its folder.
+  - A library's archive, served by a test, is unpacked, scanned and playable, and its credit is in the report of a piece that uses it. An archive with an absolute path, a `..`, a link or a device in it writes nothing outside its folder.
   - An `http` address, a private address, a redirect to one, a page of text and a body over the limit are each refused; a good link is saved, and its address is in no file.
   - A home folder is refused in words that say what to name instead.
 - **Verification:** a made folder of 2,000 files is scanned, and the docs say how long it took and on what.

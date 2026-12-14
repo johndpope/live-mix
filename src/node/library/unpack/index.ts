@@ -1,6 +1,6 @@
-// Unpacks an archive into a folder. The free libraries of sounds that are worth
-// having come as archives, and Node reads gzip and deflate but neither the
-// containers nor LZMA, so those are read here.
+// Unpacks an archive into a folder. Libraries of sounds are given away and sold
+// as archives, and Node reads gzip and deflate but neither the containers nor
+// LZMA, so those are read here.
 //
 // What kind an archive is of is told by how it begins. Its name is only what
 // somebody called it.

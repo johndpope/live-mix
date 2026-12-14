@@ -1,5 +1,6 @@
-// A free library, fetched when a person asks for it by its name: one archive,
-// from the address that the list has for it and from no other.
+// A library that somebody publishes as one archive, fetched from a link and kept
+// in a folder of its own. This package has no sounds in it and recommends none:
+// which library is worth having is for whoever asks for one.
 //
 // That can take minutes, and a computer may be shut in the middle. So all of it
 // is put together in a hidden folder, which gives its files the library's name
@@ -9,18 +10,31 @@
 
 import { randomUUID } from 'node:crypto'
 import { access, appendFile, mkdir, open, readdir, rename, rm } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
+import { ASKS, NAME as CREDIT } from './credits'
 import { download, type Request } from './download'
-import { type FreeLibrary } from './free-libraries'
 import { walk } from './inside'
+import { safeName } from './safe-name'
 import { unpack } from './unpack/index'
+
+/** A library in one archive, as whoever asks for it read of it on its makers' page. */
+export interface PublishedLibrary {
+  /** What its folder is called. Signs that a folder's name cannot have are left out. */
+  readonly name: string
+  /** A link to the archive. It is kept nowhere, and no message repeats it. */
+  readonly address: string
+  /** Where its makers publish it. */
+  readonly page?: string
+  /** What its makers want said wherever it is heard. */
+  readonly credit?: string
+}
 
 /** How far a fetch is, in bytes of the archive. */
 export interface FetchProgress {
   readonly doing: 'fetching' | 'unpacking'
   readonly done: number
-  /** While it is fetched, what the list says: about right, or 0 where it says nothing. */
+  /** While it is fetched, what the server says: 0 where it says nothing. */
   readonly total: number
 }
 
@@ -28,6 +42,8 @@ export interface FetchProgress {
 export interface FetchOptions {
   /** The folder that the library gets a folder in. It is made when it is not there. */
   readonly into: string
+  /** The largest archive that is taken, 4 GB when nothing is said. */
+  readonly maxBytes?: number
   /** In place of `request` of `node:https`. The checks of where a link leads run before it. */
   readonly request?: Request
   /** Told with every piece that comes, which is thousands of times for a large library. */
@@ -35,22 +51,21 @@ export interface FetchOptions {
   readonly signal?: AbortSignal
 }
 
-/** A free library that is on this computer. */
+/** A library that was fetched. */
 export interface Fetched {
   readonly folder: string
   /** How many files are in it but hidden ones, and how large they are together. */
   readonly files: number
   readonly bytes: number
-  /** What was left out of the archive, each with its reason. Empty for one that was there already. */
+  /** What was left out of the archive, each with its reason. */
   readonly left: readonly string[]
 }
-
-/** The most that is fetched where the list does not say how large a library is. */
-const MOST_UNSAID = 4 * 2 ** 30
 
 /** Far more than any library needs, since recorded sound gets little smaller in an archive. */
 const mostUnpacked = (archive: number) => Math.max(2 ** 30, 10 * archive)
 const MOST_FILES = 100_000
+
+const ENDING = /(\.(zip|7z|tar|tgz|txz|gz|xz))+$/i
 
 /** What this process is fetching. A second try for one of them would take the folder of the first. */
 const going = new Set<string>()
@@ -66,14 +81,10 @@ const isThere = (path: string) =>
  * sounds. Its makers may have put in one of that name themselves, and not ended
  * its last line.
  */
-function creditOf({ title, page, licence, licencePage, credit }: FreeLibrary): string {
-  return [
-    '',
-    `${title} is from ${page}`,
-    `Its licence is ${licence}: ${licencePage}`,
-    credit === null ? 'It asks for no credit.' : `Wherever it is heard, say: ${credit}`,
-    '',
-  ].join('\n')
+function creditOf({ name, page, credit }: PublishedLibrary): string {
+  const line = (begin: string, text?: string) =>
+    text === undefined ? '' : `\n${begin}${text.replace(/\s+/g, ' ').trim()}`
+  return `${line(`${name} is from `, page)}${line(ASKS, credit)}\n`
 }
 
 /** Counts what is in a folder. */
@@ -88,18 +99,22 @@ async function countIn(folder: string): Promise<Pick<Fetched, 'files' | 'bytes'>
   return { files, bytes }
 }
 
+/** Whether a hidden folder is one that a try for this library has left, and not for another that begins alike. */
+const isLeft = (name: string, folder: string) =>
+  name.startsWith(`.${folder}.`) && /^[\da-f-]{36}\.part$/.test(name.slice(folder.length + 2))
+
 /** Makes the folder of a library, all of it or nothing, and answers what its archive had that was left out. */
 async function make(
-  library: FreeLibrary,
+  library: PublishedLibrary,
   folder: string,
-  { request, onProgress, signal }: FetchOptions,
+  { maxBytes = 4 * 2 ** 30, request, onProgress, signal }: FetchOptions,
 ): Promise<readonly string[]> {
   const into = dirname(folder)
-  const part = join(into, `.${library.id}.${randomUUID()}.part`)
+  const part = join(into, `.${basename(folder)}.${randomUUID()}.part`)
   await mkdir(into, { recursive: true })
   try {
     for (const name of await readdir(into)) {
-      if (!name.startsWith(`.${library.id}.`) || !name.endsWith('.part')) continue
+      if (!isLeft(name, basename(folder))) continue
       // Another process may still be at this one. Taken as a whole it ends there,
       // where without some of its files it would go on, and name what it has.
       await rename(join(into, name), part)
@@ -110,10 +125,10 @@ async function make(
     const files = join(part, 'files')
     const to = await open(archive, 'wx')
     const { bytes } = await download(library.address, to, {
-      maxBytes: library.bytes > 0 ? 2 * library.bytes : MOST_UNSAID,
+      maxBytes,
       request,
       signal,
-      onBytes: (done) => onProgress?.({ doing: 'fetching', done, total: library.bytes }),
+      onBytes: (done, total) => onProgress?.({ doing: 'fetching', done, total }),
     }).finally(() => to.close())
     const { left } = await unpack(archive, files, {
       mostBytes: mostUnpacked(bytes),
@@ -123,7 +138,7 @@ async function make(
       onProgress: (done) =>
         onProgress?.({ doing: 'unpacking', done: Math.round(done * bytes), total: bytes }),
     })
-    await appendFile(join(files, 'credit.txt'), creditOf(library))
+    await appendFile(join(files, CREDIT), creditOf(library))
     await rename(files, folder)
     return left
   } finally {
@@ -132,31 +147,35 @@ async function make(
 }
 
 /**
- * Fetches a free library into a folder of its own, named by its id, with a
- * `credit.txt` beside its files. One that is there already is answered as it is,
- * and nothing is asked of the network.
+ * Fetches a library into a folder of its own, with a `credit.txt` beside its
+ * files. Where there is a folder of that name already it is left as it is, and
+ * nothing is asked of the network. Every error is a sentence to show to the
+ * person, and none has a part of the link in it but its host.
  */
-export async function fetchFree(library: FreeLibrary, options: FetchOptions): Promise<Fetched> {
-  const { id, title, address, page } = library
-  const folder = resolve(options.into, id)
+export async function fetchLibrary(
+  library: PublishedLibrary,
+  options: FetchOptions,
+): Promise<Fetched> {
+  const folder = resolve(options.into, safeName(library.name, ENDING, 'library'))
+  const name = basename(folder)
   if (going.has(folder)) {
-    throw new Error(`"${title}" is being fetched already. Once that is done it is in ${folder}.`)
+    throw new Error(`"${name}" is being fetched already. Once that is done it is in ${folder}.`)
   }
   going.add(folder)
   try {
-    const there = await isThere(folder)
-    if (there && !(await isThere(join(folder, 'credit.txt')))) {
-      throw new Error(`Something else is at ${folder}. Move it away, or name another folder.`)
+    if (await isThere(folder)) {
+      throw new Error(
+        `There is a folder of that name already, ${folder}. Use what is in it, or give this library another name.`,
+      )
     }
-    const left = there ? [] : await make(library, folder, options)
+    const left = await make(library, folder, options)
     return { folder, ...(await countIn(folder)), left }
   } catch (error) {
     options.signal?.throwIfAborted()
     // What the system says ends without a full stop.
     const why = (error instanceof Error ? error.message : String(error)).replace(/\.?$/, '.')
-    throw new Error(
-      `"${title}" could not be fetched from ${address}. ${why} Its makers publish it at ${page}.`,
-    )
+    const where = library.page === undefined ? '' : ` Its makers publish it at ${library.page}.`
+    throw new Error(`"${name}" could not be fetched. ${why}${where}`)
   } finally {
     going.delete(folder)
   }

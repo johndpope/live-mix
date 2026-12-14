@@ -1,5 +1,5 @@
 // One file from the public internet, for the two that touch the network: a link
-// that a person hands over, and a free library that they ask for by name.
+// to a sound, and a link to a whole library in an archive.
 //
 // A link may come from a stranger, or from a model that read a page. So it may
 // lead to the public internet alone: not to this computer, and not to another
@@ -110,8 +110,8 @@ export interface DownloadOptions {
   readonly maxBytes: number
   readonly request?: Request
   readonly signal?: AbortSignal
-  /** Is told how many bytes there are so far. */
-  readonly onBytes?: (bytes: number) => void
+  /** Is told how many bytes there are so far, and how many the server says it sends: 0 when it does not say. */
+  readonly onBytes?: (bytes: number, all: number) => void
 }
 
 const MOST_SENT_ON = 5
@@ -291,14 +291,15 @@ export async function download(
         }
         if (statusCode !== 200) throw new Error(unanswered(host, statusCode))
         const tooLarge = `The file at ${host} is larger than ${inWords(maxBytes)}, which is the most that is taken.`
-        if (Number(headers['content-length'] ?? 0) > maxBytes) throw new Error(tooLarge)
+        const all = Number(headers['content-length']) || 0
+        if (all > maxBytes) throw new Error(tooLarge)
         let bytes = 0
         for await (const chunk of received(answer, host, stop)) {
           timer.refresh()
           bytes += chunk.length
           if (bytes > maxBytes) throw new Error(tooLarge)
           await to.writeFile(chunk)
-          onBytes?.(bytes)
+          onBytes?.(bytes, all)
         }
         return { bytes, host }
       } finally {

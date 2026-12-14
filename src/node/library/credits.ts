@@ -13,9 +13,10 @@ import { type OpenFolder } from './scan-instruments'
 import { type Tally } from './scan-report'
 import { type Credit, type KeptFolder } from './store'
 
-const NAME = 'credit.txt'
-/** How the line begins that `fetchFree` writes into it. */
-const ASKS = 'Wherever it is heard, say: '
+/** What such a file is called. */
+export const NAME = 'credit.txt'
+/** How the line begins that a fetched library has in it. */
+export const ASKS = 'Wherever it is heard, say: '
 /** The words of a licence with a name and an address in them are a tenth of this. */
 const LONGEST = 500
 
