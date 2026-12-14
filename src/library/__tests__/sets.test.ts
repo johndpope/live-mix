@@ -484,6 +484,57 @@ describe('a file that says how sounds fit together', () => {
     expect(read.notes).toEqual([])
   })
 
+  it('repeats a held sound where its own file says when the instrument has no word of it', async () => {
+    const loop = { startFrame: 1000, endFrame: 50000 }
+    const host = folder(
+      {
+        'Held/viola.wav': made('viola.wav', 1, { facts: { loop } }),
+        'Held/bell.wav': made('bell.wav', 2),
+      },
+      { 'high.sfz': '<region> sample=viola.wav lokey=61 hikey=72 pitch_keycenter=60' },
+    )
+    const text = [
+      '<control> default_path=Held/',
+      '<group> pitch_keycenter=55',
+      '<region> sample=viola.wav lokey=48 hikey=60',
+      '<region> sample=bell.wav key=80',
+      '<region> sample=viola.wav key=81 loop_mode=no_loop',
+      '#include "high.sfz"',
+    ].join('\n')
+    const read = instrumentOf(await readInstrumentFile(text, 'sfz', host, 'Viola'))
+    expect(read.zones.map((zone) => zone.loop)).toEqual([loop, undefined, undefined, loop])
+    expect(read.notes).toEqual([])
+    // Nobody opens a file twice for that.
+    expect([...host.asked].sort()).toEqual(['Held/bell.wav', 'Held/viola.wav', 'high.sfz'])
+  })
+
+  it('has what a struck key plays, and says in whole sentences what else there is', async () => {
+    const host = folder(sounds)
+    const text = [
+      '<control> default_path=Takes/',
+      '<global> sw_lokey=24 sw_hikey=27 key=48',
+      '<master> sw_last=24 sw_label=a bow drawn slowly over the string',
+      '<region> sample=C3_pp.wav hicc64=63',
+      '<region> sample=down.wav locc64=64',
+      '<master> sw_last=25 sw_label=short and light strokes of the bow',
+      '<region> sample=short.wav',
+      '<master> sw_last=26 sw_label=plucked with a finger',
+      '<region> sample=plucked.wav',
+      '<master> trigger=release',
+      '<region> sample=let_go_1.wav hirand=0.5',
+      '<region> sample=let_go_2.wav lorand=0.5',
+    ].join('\n')
+    const read = instrumentOf(await readInstrumentFile(text, 'sfz', host, 'Cello'))
+    expect(plays(read, 48)).toEqual([sounds['Takes/C3_pp.wav'].id])
+    expect(read.notes).toEqual([
+      'Of 3 articulations on key switches the first, "a bow drawn slowly over the string", is read. Left out: "short and light strokes of the bow", "plucked with a finger".',
+      '1 region that plays only with a pedal or a wheel moved was left out.',
+      '2 regions that play only when a key is let go were left out.',
+    ])
+    // What is left out is not looked for.
+    expect(host.asked).toEqual(['Takes/C3_pp.wav'])
+  })
+
   it('keeps how each sound is played: its part, its side and its turn', async () => {
     const text = [
       '<group> key=48 seq_length=2 pan=-50',
@@ -541,6 +592,10 @@ describe('a file that says how sounds fit together', () => {
     expect(await refused('a letter to a friend', 'sfz')).toMatch(/names no sound.*\.$/)
     expect(await refused('a letter to a friend', 'dspreset')).toMatch(/names no sound.*\.$/)
     expect(await refused('<region> sample=gone.wav key=60', 'sfz')).toMatch(/gone\.wav.*\.$/)
+    const noises = '<global> trigger=release <region> sample=a.wav <region> sample=b.wav'
+    expect(await refused(noises, 'sfz')).toBe(
+      'Nothing plays when a key is struck: 2 regions play only when a key is let go.',
+    )
   })
 
   it('comes to an end with a file that includes itself again and again', async () => {

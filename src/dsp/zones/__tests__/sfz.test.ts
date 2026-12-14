@@ -96,11 +96,23 @@ describe('parseSfz', () => {
       <region> sample=a.wav key=64
       <group> key=64
       <region> sample=b.wav lokey=60
+      // Of one section the last word counts, also where the first was about the same.
+      <region> sample=c.wav key=60 lokey=50 key=62
     `)
     expect(map.zones).toEqual([
       { sample: 'a.wav', rootKey: 64, loKey: 64, hiKey: 64 },
       { sample: 'b.wav', rootKey: 64, loKey: 60, hiKey: 64 },
+      { sample: 'c.wav', rootKey: 62, loKey: 62, hiKey: 62 },
     ])
+  })
+
+  it('keeps the root of a group where a region asks for the one in the file of its sound', () => {
+    const { map, unsupported } = parseSfz(`
+      <group> lokey=40 hikey=50 pitch_keycenter=45
+      <region> sample=a.wav pitch_keycenter=sample
+    `)
+    expect(map.zones).toEqual([{ sample: 'a.wav', rootKey: 45, loKey: 40, hiKey: 50 }])
+    expect(unsupported).toEqual([{ name: 'pitch_keycenter=sample', count: 1 }])
   })
 
   it('puts default_path in front of every sample and turns backslashes round', () => {
@@ -136,16 +148,36 @@ describe('parseSfz', () => {
     expect(warnings).toEqual([])
   })
 
-  it('says so when a loop has no points, or points and no mode', () => {
+  it('reads a loop mode in capitals as well', () => {
+    const modes = ['Loop_Continuous', 'LOOP_SUSTAIN', 'No_Loop', 'One_Shot']
+    const { map, unsupported, warnings } = parseSfz(
+      modes
+        .map((mode) => `<region> sample=a.wav loop_mode=${mode} loop_start=10 loop_end=19`)
+        .join('\n'),
+    )
+    expect(map.zones.map((zone) => zone.loop)).toEqual([
+      { start: 10, end: 20 },
+      { start: 10, end: 20, mode: 'sustain' },
+      undefined,
+      undefined,
+    ])
+    expect(unsupported).toEqual([{ name: 'loop_mode=one_shot', count: 1 }])
+    expect(warnings).toEqual([])
+  })
+
+  it('says so when a loop has no points, or points and no mode, or a mode that is none', () => {
     const { map, warnings } = parseSfz(`
       <region> sample=a.wav loop_mode=loop_continuous
       <region> sample=b.wav loop_start=10 loop_end=20
+      <region> sample=c.wav loop_start=10 loop_end=20 loop_mode=backwards
+      // An end at the first frame is none.
+      <region> sample=d.wav loop_start=10 loop_end=0 loop_mode=loop_continuous
     `)
-    expect(map.zones[0].loop).toEqual({})
-    expect(map.zones[1].loop).toBeUndefined()
+    expect(map.zones.map((zone) => zone.loop)).toEqual([{}, undefined, undefined, { start: 10 }])
     expect(warnings).toEqual([
       'a.wav: loop points kept in the audio file are not read; the whole sound loops',
       'b.wav: loop points without a loop_mode do not loop',
+      'loop_mode=backwards is not a loop mode',
     ])
   })
 
@@ -186,6 +218,10 @@ describe('parseSfz', () => {
       '<control> note_offset=1 octave_offset=-1 <region> sample=a.wav key=60',
     )
     expect(map.zones[0]).toMatchObject({ rootKey: 49, loKey: 49, hiKey: 49 })
+    // A region that names no keys has all of them still.
+    expect(parseSfz('<control> octave_offset=1 <region> sample=a.wav').map.zones).toEqual([
+      { sample: 'a.wav', rootKey: 60, loKey: 0, hiKey: 127 },
+    ])
   })
 
   it('strips comments and substitutes #define variables, the longest name first', () => {
@@ -226,6 +262,22 @@ describe('parseSfz', () => {
     ])
   })
 
+  it('reads an #include that stands between the opcodes of a line', () => {
+    const files: Record<string, string> = {
+      'c4.txt': 'sample=c4.wav key=60',
+      'soft.txt': 'lovel=1 hivel=26',
+    }
+    const { map, warnings } = parseSfz(
+      '<region> #include "c4.txt" volume=-3 #include "soft.txt" // the softest\n<region> sample=d4.wav key=62',
+      { include: (path) => files[path] },
+    )
+    expect(map.zones).toEqual([
+      { sample: 'c4.wav', rootKey: 60, loKey: 60, hiKey: 60, loVel: 1, hiVel: 26, gainDb: -3 },
+      { sample: 'd4.wav', rootKey: 62, loKey: 62, hiKey: 62 },
+    ])
+    expect(warnings).toEqual([])
+  })
+
   it('collects what it cannot use, by name and count, and still reads the zones', () => {
     const { map, unsupported } = parseSfz(`
       <global> ampeg_decay=1 cutoff=2000
@@ -243,11 +295,13 @@ describe('parseSfz', () => {
       { name: 'cutoff', count: 5 },
       { name: 'fil_type', count: 1 },
       { name: 'loop_mode=one_shot', count: 1 },
-      { name: 'trigger=release', count: 1 },
       { name: 'sample=*sine', count: 1 },
       { name: 'pitch_keycenter=sample', count: 1 },
       { name: '<curve>', count: 1 },
       { name: '<effect>', count: 1 },
+    ])
+    expect(parseSfz('<region> sample=a.wav constructor=1').unsupported).toEqual([
+      { name: 'constructor', count: 1 },
     ])
   })
 
@@ -275,6 +329,28 @@ describe('parseSfz', () => {
     `)
     expect(map.zones.map((zone) => zone.sample)).toEqual(['c.wav'])
     expect(warnings).toEqual(['1 region(s) without a sample were left out'])
+  })
+
+  it('leaves out regions that no key and no velocity reaches', () => {
+    const { map, warnings } = parseSfz(`
+      <control> octave_offset=1
+      <group> key=60 lovel=64
+      <region> sample=loud.wav
+      // From 64 by its group, and up to 40 by itself.
+      <region> sample=soft.wav hivel=40
+      <group>
+      <region> sample=crossed.wav lokey=62 hikey=50
+      // An octave up, the one ends at the last key there is and the other starts past it.
+      <region> sample=top.wav lokey=100 hikey=120
+      <region> sample=over.wav lokey=118 hikey=124
+    `)
+    expect(map.zones).toEqual([
+      { sample: 'loud.wav', rootKey: 72, loKey: 72, hiKey: 72, loVel: 64, hiVel: 127 },
+      { sample: 'top.wav', rootKey: 60, loKey: 112, hiKey: 127 },
+    ])
+    expect(warnings).toEqual(['3 regions that never play were left out.'])
+    const down = '<control> octave_offset=-1 <region> sample=a.wav lokey=5 hikey=20'
+    expect(parseSfz(down).map.zones).toEqual([{ sample: 'a.wav', rootKey: 60, loKey: 0, hiKey: 8 }])
   })
 
   it('takes Windows line ends, a byte-order mark, upper-case headers and a header against its opcode', () => {
@@ -305,6 +381,9 @@ describe('parseSfz', () => {
       'text that is no opcode: hello world',
       'no playable region was found',
     ])
+    expect(parseSfz('#defin $KEY 60\n<region> sample=a.wav').warnings).toEqual([
+      'directive not understood: #defin',
+    ])
     const odd = parseSfz('<region> lokey=abc sample=a.wav volume=loud <weird> x=1')
     expect(odd.map.zones).toEqual([{ sample: 'a.wav', rootKey: 60, loKey: 0, hiKey: 127 }])
     expect(odd.warnings).toEqual([
@@ -329,6 +408,11 @@ describe('parseSfz', () => {
     const lines = Array.from({ length: 2000 }, () => 'volume=$Y')
     const many = parseSfz(['<region> sample=a.wav key=$X7', ...names, ...lines].join('\n'))
     expect(many.warnings).toContain('only the first 1000 #define names were read')
+    const signs = Array.from({ length: 200_000 }, () => '$')
+    // A name that was read may still be given anew.
+    const again = ['#define $X7 62', '<region> sample=a.wav key=$X7']
+    const nameless = parseSfz([...names, ...again, ...signs].join('\n'))
+    expect(nameless.map.zones).toEqual([{ sample: 'a.wav', rootKey: 62, loKey: 62, hiKey: 62 }])
     const open = parseSfz(`${'/* '.repeat(200_000)}\n<region> sample=a.wav key=60`)
     expect(open.map.zones).toHaveLength(1)
   })

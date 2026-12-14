@@ -22,6 +22,9 @@ import { cleaned, plain } from './words'
 /** A text that came out of a file or a name, short enough to quote. */
 const quoted = (text: string): string => cleaned(text, 80)
 
+/** A sentence with eight names in it is no longer than this. */
+const LONGEST_SENTENCE = 600
+
 /** The first of some texts, and how many more there are. */
 const listed = (all: readonly string[], most: number): string =>
   all.length > most
@@ -299,12 +302,14 @@ export interface InstrumentHost {
  */
 const MOST_INCLUDED = 5_000_000
 
-/** Reads an sfz file whose includes are asked for between one reading and the next. */
-async function readSfz(
-  text: string,
-  include: InstrumentHost['include'],
-): Promise<ParsedInstrument> {
+/**
+ * Reads an sfz file whose includes are asked for between one reading and the
+ * next, and then the sounds it plays: where a held one repeats, its own file
+ * may be the only one to say.
+ */
+async function readSfz(text: string, host: InstrumentHost): Promise<ParsedInstrument> {
   const texts = new Map<string, string | undefined>()
+  const loops = new Map<string, { start: number; end: number }>()
   for (;;) {
     const missing = new Set<string>()
     let included = 0
@@ -316,11 +321,21 @@ async function readSfz(
         included += 1000 + known.length
         return included > MOST_INCLUDED ? undefined : known
       },
+      loop: (sample) => loops.get(sample),
     })
-    if (missing.size === 0) return read
-    for (const path of missing) texts.set(path, await include(path))
+    for (const path of missing) texts.set(path, await host.include(path))
+    if (missing.size > 0) continue
+    if (loops.size > 0) return read
+    for (const { sample } of read.map.zones) {
+      const { sustain } = (await host.sound(sample)) ?? {}
+      if (sustain) loops.set(sample, { start: sustain.startFrame, end: sustain.endFrame })
+    }
+    if (loops.size === 0) return read
   }
 }
+
+/** Whether a reader says something in a whole sentence, as of what plays only under some condition. */
+const isSentence = (warning: string): boolean => /^[A-Z\d].*\.$/.test(warning)
 
 /**
  * The instrument that an `.sfz` or a `.dspreset` file makes of the sounds it
@@ -332,17 +347,28 @@ export async function readInstrumentFile(
   host: InstrumentHost,
   name: string,
 ): Promise<LibraryInstrument | { refused: string }> {
+  // A sound is asked for once, however often it is wanted.
+  const asked = new Map<string, Promise<LibrarySound | undefined>>()
+  const soundAt = (path: string): Promise<LibrarySound | undefined> => {
+    const answer = asked.get(path) ?? host.sound(path)
+    asked.set(path, answer)
+    return answer
+  }
   const read =
-    kind === 'sfz' ? await readSfz(text, (path) => host.include(path)) : parseDspreset(text)
+    kind === 'sfz'
+      ? await readSfz(text, { include: (path) => host.include(path), sound: soundAt })
+      : parseDspreset(text)
   const { zones } = normalizeZoneMap(read.map).map
   if (zones.length === 0) {
+    const why = read.warnings.find(isSentence)
+    if (why !== undefined) return { refused: cleaned(why, LONGEST_SENTENCE) }
     const wanted = kind === 'sfz' ? 'a <region> with a sample=' : 'a <sample> with a path'
     return { refused: `The file names no sound to play: there would be ${wanted} for each.` }
   }
   const paths = [...new Set(zones.map((zone) => zone.sample))]
   const found = new Map<string, LibrarySound>()
   for (const path of paths) {
-    const sound = await host.sound(path)
+    const sound = await soundAt(path)
     if (sound) found.set(path, sound)
   }
   const missing = paths.filter((path) => !found.has(path)).map((path) => `"${quoted(path)}"`)
@@ -418,9 +444,12 @@ function leftOut(
   if (zones.some(({ loop }) => loop?.mode === 'sustain')) unkept.push('loops that end with the key')
   if (unkept.length > 0)
     notes.push(`The file also asks for what is not kept: ${listed(unkept, 8)}.`)
+  notes.push(...warnings.filter(isSentence).map((said) => cleaned(said, LONGEST_SENTENCE)))
   // Where a loop has no points, those of the sound were taken.
   const other = new Set(
-    warnings.filter((warning) => !warning.includes('loop points kept in the audio')).map(quoted),
+    warnings
+      .filter((said) => !isSentence(said) && !said.includes('loop points kept in the audio'))
+      .map(quoted),
   )
   if (other.size > 0) notes.push(`Its reader says: ${listed([...other], 3)}.`)
   return notes
