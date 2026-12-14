@@ -121,12 +121,12 @@ describe('the work of a part', () => {
       workIn(changed({ seed, parts: { keys: { effects: [effect] } } }))
     const [still, still2] = [await withEffect('tape', 1), await withEffect('tape', 2)]
     expect(keys(still.keys)).toEqual(keys(still2.keys))
-    const [drawn, drawn2] = [
-      await withEffect('convolver-reverb', 1),
-      await withEffect('convolver-reverb', 2),
-    ]
-    expect(keys(drawn.keys)).not.toEqual(keys(drawn2.keys))
-    expect((await drawn2.keys[0].job()).seed).toBe(2)
+    // One that is a node of the browser, and one that is a worklet.
+    for (const effect of ['convolver-reverb', 'gate']) {
+      const [drawn, drawn2] = [await withEffect(effect, 1), await withEffect(effect, 2)]
+      expect(keys(drawn.keys)).not.toEqual(keys(drawn2.keys))
+      expect((await drawn2.keys[0].job()).seed).toBe(2)
+    }
   })
 })
 

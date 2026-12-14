@@ -5,7 +5,9 @@
 import { type Clip } from '../../core/clips/Clip'
 import { type PatchDevice } from '../../core/devices/patch'
 import { type PlanarAudio } from '../../core/render/encode'
+import { isWasmDescriptor } from '../../dsp/descriptor'
 import { type PatchMove } from '../../dsp/patch-render'
+import { describeStockWasmDevice } from '../../dsp/registry'
 import {
   createScore,
   defaultStrip,
@@ -14,6 +16,12 @@ import {
   type ScoreDevice,
 } from '../../score/schema'
 import { bounceOnTime, type HeadlessRenderOptions } from '../render'
+
+/** Whether a device has to have an audio context: it is a node of the browser, or a worklet with no module. */
+export function livesInContext({ deviceId }: PatchDevice): boolean {
+  const descriptor = describeStockWasmDevice(deviceId)
+  return descriptor === undefined || !isWasmDescriptor(descriptor)
+}
 
 /** A device as a score has it. */
 export const scoreDevice = (

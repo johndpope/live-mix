@@ -6,7 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type Patch, type PatchDevice } from '../../core/devices/patch'
 import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
+import { isWasmDescriptor } from '../../dsp/descriptor'
 import { wholeWaves } from '../piece/join'
+import { STOCK_DEVICES } from '../piece/sounds'
 import { renderStretch, type StretchJob } from '../piece/stretch-job'
 import { apart, RATE } from './context-support'
 import { readAssetsFromSource } from './support'
@@ -155,6 +157,22 @@ describe('a stretch', () => {
       { device: 2, param: 'cutoffHz', points: across(20000, 60) },
     ]) {
       expect(share(await render({ ...asked, moves: [move] })), `${move.device}`).toBeLessThan(0.2)
+    }
+  })
+
+  it('goes through every effect that lives in an audio context', async () => {
+    const inContext = STOCK_DEVICES.ids.filter((id) => {
+      const device = STOCK_DEVICES.describe(id)
+      return device && device.category !== 'instrument' && !isWasmDescriptor(device)
+    })
+    // Nodes of the browser, and worklets of the engine's own.
+    expect(inContext).toEqual(expect.arrayContaining(['parametric-eq', 'gate', 'de-ess']))
+    for (const deviceId of inContext) {
+      const through = patch([{ deviceId }])
+      const audio = await render(
+        job({ patch: through, recordings: struck(tone(440, 1)), tail: RATE / 2 }),
+      )
+      expect(peak(audio, 0.4, 0.9), deviceId).toBeGreaterThan(0.02)
     }
   })
 

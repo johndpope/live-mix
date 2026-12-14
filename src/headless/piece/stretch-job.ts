@@ -5,10 +5,9 @@
 import { type Patch } from '../../core/devices/patch'
 import { type PlanarAudio } from '../../core/render/encode'
 import { type PatchMove, renderPatch, type RenderPatchOptions } from '../../dsp/patch-render'
-import { describeStockWasmDevice } from '../../dsp/registry'
 import { type JobRun } from '../jobs'
 import { bandsOf } from './bands'
-import { throughDevices } from './chain'
+import { livesInContext, throughDevices } from './chain'
 import { rungOut } from './ends'
 import { joined } from './join'
 import { layRecordings, type Recordings } from './recordings'
@@ -73,7 +72,7 @@ export async function renderStretch(job: StretchJob, run: JobRun): Promise<Rende
 /** `total` frames of it, through all its effects and in time. */
 async function sounding(job: StretchJob, total: number, run: JobRun): Promise<PlanarAudio> {
   const { sampleRate, patch, notes = [], recordings, zones, moves, seed } = job
-  const first = patch.effects.findIndex(({ deviceId }) => !describeStockWasmDevice(deviceId))
+  const first = patch.effects.findIndex(livesInContext)
   const before = first < 0 ? patch.effects.length : first
   const input = recordings && layRecordings(recordings, total, sampleRate)
   const own = moves.filter(({ device }) => device === 'instrument' || device < before)

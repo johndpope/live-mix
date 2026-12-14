@@ -6,6 +6,7 @@ import { canonicalJson, type JsonValue } from '../../core/json'
 import { type Patch, patchDeviceParams } from '../../core/devices/patch'
 import { type PatchMove } from '../../dsp/patch-render'
 import { describeStockWasmDevice } from '../../dsp/registry'
+import { livesInContext } from './chain'
 import { type RecordedSound, type StruckNote } from './format'
 import { wholeWaves } from './join'
 import { between, type Course } from './lanes'
@@ -85,7 +86,7 @@ export function workOf(
 
 /** The seed, where an effect takes anything from chance: only those that live in an audio context do. */
 export const seedFor = (effects: Patch['effects'], seed: number): number =>
-  effects.some(({ deviceId }) => !describeStockWasmDevice(deviceId)) ? seed : 0
+  effects.some(livesInContext) ? seed : 0
 
 /** Where a control of a part goes while a stretch plays. Nothing where it rests. */
 function moveOf({ target }: Course, points: PatchMove['points']): PatchMove[] {
