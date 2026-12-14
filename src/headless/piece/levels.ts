@@ -9,7 +9,7 @@ import { type PieceGroup, type PiecePart } from './format'
 import { groupOf as kindOf, insideOf, placeOf, type Role } from './roles'
 import { addTo, gainOf, type Heard, HOP_SEC, loudnessOf, pannedPower } from './series'
 
-/** What parts come to together before they go through the same effects, in LUFS, so that those always meet the same. */
+/** What a part comes to before its own effects, and parts together before those they share, in LUFS: so they always meet the same. */
 export const INTO_EFFECTS = -20
 
 /** A part as it is heard by itself over the whole piece. */

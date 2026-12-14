@@ -98,6 +98,7 @@ export function workOf(
     const job: StretchJob = {
       ...{ sampleRate, frames, before, ring },
       patch: ready ? setFor(patch, ready.settings) : patch,
+      ofSound: ofSound?.effects.length ?? 0,
       tail: ring ? 0 : TAIL_SEC * sampleRate,
       seed: seedFor(effects, seed),
       moves: [

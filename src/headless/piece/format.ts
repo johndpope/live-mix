@@ -156,7 +156,7 @@ export interface PiecePart {
   /** In dB from where its role puts it. */
   readonly level: number
   readonly pan: number
-  /** Its own effects, after those its sound came with. */
+  /** Its own effects, after those its sound came with. They hear it at `INTO_EFFECTS`, however loud it is. */
   readonly effects: readonly PatchDevice[]
   /** The spaces it is sent to, in dB. */
   readonly sends: ReadonlyMap<string, number>

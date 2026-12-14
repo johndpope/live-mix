@@ -90,6 +90,17 @@ describe('the work of a part', () => {
     if (!('tempo' in change)) expect(keys(after.bass)).toEqual(keys(before.bass))
   })
 
+  it('tells the effects its sound comes with from its own', async () => {
+    const counted = async (part: JsonObject): Promise<(number | undefined)[]> => {
+      const { keys } = await workIn(changed({ parts: { keys: part } }))
+      const { patch, ofSound } = await keys[0].job()
+      return [ofSound, patch.effects.length]
+    }
+    expect(await counted({})).toEqual([0, 1])
+    // This one brings a tape and a plate.
+    expect(await counted({ sound: 'Soft brass pad' })).toEqual([2, 3])
+  })
+
   it('has what moves in it: controls of what plays, of its effects and of those after', async () => {
     const { keys: work } = await workIn(
       changed({
@@ -174,6 +185,15 @@ describe('the work of a part that plays recordings', () => {
     const [one, same, other] = [await of('aa'), await of('aa'), await of('bb')]
     expect(keys(one.hit)).toEqual(keys(same.hit))
     expect(keys(one.hit)).not.toEqual(keys(other.hit))
+  })
+
+  it('has no effects but its own', async () => {
+    const document: JsonObject = {
+      parts: { hit: { sound: 'a-hit', effects: ['tape', 'compressor'] } },
+      sections: { A: { bars: 1, play: { hit: 'C4' } } },
+    }
+    const { hit } = await workIn(document, recording('a-hit', { seconds: 1 }))
+    expect((await hit[0].job()).ofSound).toBe(0)
   })
 
   it('brings a loop to the tempo it is held at', async () => {

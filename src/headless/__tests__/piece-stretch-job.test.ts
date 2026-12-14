@@ -7,7 +7,10 @@ import { type Patch, type PatchDevice } from '../../core/devices/patch'
 import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { isWasmDescriptor } from '../../dsp/descriptor'
+import { peakOf } from '../../dsp/patch-render'
 import { wholeWaves } from '../piece/join'
+import { INTO_EFFECTS } from '../piece/levels'
+import { gainOf, loudnessOf } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { renderStretch, type StretchJob } from '../piece/stretch-job'
 import { apart, RATE } from './context-support'
@@ -257,6 +260,105 @@ describe('a stretch', () => {
 
   it('says which part has nothing to play', async () => {
     await expect(render(job({ patch: patch([]) }))).rejects.toThrow('a-part')
+  })
+})
+
+describe('the effects of a part', () => {
+  const DRIVE = { deviceId: 'saturator', params: { curve: 1, driveDb: 18 } }
+  /** A recording that is played once, so many times as loud as it is. */
+  const played = (take: PlanarAudio, gain = 1): StretchJob['recordings'] => ({
+    takes: [take],
+    hits: [{ at: 0, frames: take.channels[0].length, turn: 0, semitones: 0, gain }],
+    held: [],
+  })
+  const driven = (
+    recordings: StretchJob['recordings'],
+    more: Partial<StretchJob> = {},
+  ): StretchJob => job({ patch: patch([DRIVE]), ofSound: 0, recordings, ...more })
+  const loudness = async (recordings: StretchJob['recordings']): Promise<number> =>
+    loudnessOf((await renderStretch(job({ patch: patch([]), recordings }), {})).power)
+  /** One sound against another that is so many times as loud. */
+  const apartFrom = (one: PlanarAudio, other: PlanarAudio, times: number): number =>
+    apart(
+      one.channels[0].slice(0, RATE),
+      other.channels[0].slice(0, RATE).map((x) => x * times),
+    )
+
+  it('hear what plays at one level, and hand it on as loud as it was', async () => {
+    const [take, usual] = [tone(220, 1), INTO_EFFECTS]
+    const own = await loudness(played(take))
+    const atUsual = await render(driven(played(take, gainOf(usual - own)), { ofSound: 1 }))
+    for (const gain of [0.02, 1, 3]) {
+      const audio = await render(driven(played(take, gain)))
+      expect(apartFrom(audio, atUsual, gain / gainOf(usual - own)), `${gain}`).toBeLessThan(1e-4)
+    }
+  })
+
+  it('come after those of the sound itself, which hear it as it is', async () => {
+    const [soft, loud] = [played(tone(220, 1), 0.05), played(tone(220, 1), 1)]
+    for (const [ofSound, isAlike] of [
+      [0, true],
+      [1, false],
+      [undefined, false],
+    ] as const) {
+      const [one, other] = [
+        await render(driven(soft, { ofSound })),
+        await render(driven(loud, { ofSound })),
+      ]
+      expect(apartFrom(one, other, 0.05) < 1e-4, `${ofSound}`).toBe(isAlike)
+    }
+    // The first is of the sound, and what it makes is what the second hears at one level.
+    const both = { patch: patch([DRIVE, DRIVE]), ofSound: 1 }
+    const first = await render(driven(soft, { ofSound: 1 }))
+    const audio = await render(driven(soft, both))
+    expect(apartFrom(audio, await render(driven(played(first))), 1)).toBeLessThan(1e-4)
+  })
+
+  it('are moved as they are counted, on both sides of where those of the sound end', async () => {
+    const down = [
+      { timeSec: 0.4, value: 20000 },
+      { timeSec: 0.6, value: 60 },
+    ]
+    const open = { deviceId: 'auto-filter', params: { cutoffHz: 20000 } }
+    const inContext = { deviceId: 'filter', params: { frequency: 20000 } }
+    const asked = driven(played(tone(1000, 1)), {
+      ...{ patch: patch([inContext, open, inContext, open]), ofSound: 1 },
+    })
+    for (const [device, param] of ['frequency', 'cutoffHz', 'frequency', 'cutoffHz'].entries()) {
+      const audio = await render({ ...asked, moves: [{ device, param, points: down }] })
+      expect(level(audio, 0.8, 0.95) / level(audio, 0.1, 0.3), `${device}`).toBeLessThan(0.1)
+    }
+  })
+
+  it('hear a stroke that stands alone at full scale, and no louder', async () => {
+    const take = click()
+    const toFull = 1 / peakOf(take.channels)
+    const full = await render(driven(played(take, toFull), { ofSound: 1 }))
+    for (const gain of [0.1, 1]) {
+      const audio = await render(driven(played(take, gain)))
+      expect(apartFrom(audio, full, gain / toFull), `${gain}`).toBeLessThan(1e-5)
+    }
+  })
+
+  it('hear what goes round at the level of one round, however much of it came before', async () => {
+    // Loud in its first half and 6 dB softer in its second.
+    const channel = tone(220, 2).channels[0].map((x, i) => (i < RATE ? x : x / 2))
+    const take = { channels: [channel], sampleRate: RATE }
+    const round = (before: number): Promise<PlanarAudio> => {
+      const hits = [-4, -2, 0, 2].map((sec) => ({
+        ...{ at: (before + sec) * RATE, frames: 2 * RATE, turn: 0, semitones: 0, gain: 1 },
+      }))
+      const ring = { before: before * RATE, frames: 2 * RATE, after: RATE / 5 }
+      return render(driven({ takes: [take], hits, held: [] }, { ring }))
+    }
+    // The softer half comes before it once more than the other, and as often.
+    const [uneven, even] = [await round(3), await round(4)]
+    expect(apartFrom(uneven, even, 1)).toBeLessThan(1e-5)
+  })
+
+  it('leave silence as it is', async () => {
+    const audio = await render(driven(played(tone(220, 1), 0)))
+    expect(peak(audio)).toBe(0)
   })
 })
 

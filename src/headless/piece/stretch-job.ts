@@ -5,14 +5,20 @@
 import { type Breakpoint } from '../../core/automation/ParamLane'
 import { type Patch } from '../../core/devices/patch'
 import { type PlanarAudio } from '../../core/render/encode'
-import { type PatchMove, renderPatch, type RenderPatchOptions } from '../../dsp/patch-render'
+import {
+  type PatchMove,
+  peakOf,
+  renderPatch,
+  type RenderPatchOptions,
+} from '../../dsp/patch-render'
 import { type JobRun } from '../jobs'
 import { bandsOf } from './bands'
 import { livesInContext, throughDevices } from './chain'
 import { rungOut } from './ends'
 import { joined } from './join'
+import { INTO_EFFECTS } from './levels'
 import { layRecordings, type Recordings } from './recordings'
-import { hear, type Heard } from './series'
+import { gainOf, hear, type Heard, loudnessOf } from './series'
 import { type Ring } from './stretches'
 import { swell } from './swell'
 
@@ -47,6 +53,12 @@ export interface StretchJob {
   readonly ring?: Ring
   /** What plays, and the effects after it. Without an instrument the recordings are what goes through them. */
   readonly patch: Patch
+  /**
+   * How many of those effects belong to what plays, and hear it as it is. The
+   * others hear it at one level, whatever it is at, and leave it at its own.
+   * Absent: they all belong to it.
+   */
+  readonly ofSound?: number
   /** What the instrument plays. */
   readonly hands?: readonly Hand[]
   readonly recordings?: Recordings
@@ -105,54 +117,95 @@ function from(channel: Float32Array, frame: number, sampleRate: number): Float32
 
 /** `total` frames of it, through all its effects and in time. */
 async function sounding(job: StretchJob, total: number, run: JobRun): Promise<PlanarAudio> {
-  const { sampleRate, patch, recordings, moves, hands = [], swell: points = [], seed } = job
-  const first = patch.effects.findIndex(livesInContext)
-  const before = first < 0 ? patch.effects.length : first
-  const render = (
-    through: Patch,
-    options: Pick<RenderPatchOptions, 'input' | 'zones' | 'moves' | 'phrase'>,
-  ): Promise<PlanarAudio> =>
-    renderPatch(through, {
-      ...{ sampleRate, ...run, ...options },
-      ...{ durationSec: total / sampleRate, alignLatency: true },
-    })
-  const played = ({ notes, zones }: Hand) => ({
-    phrase: { notes: notes.map((each) => inSeconds(each, sampleRate)) },
-    zones,
-  })
-  let input = recordings && layRecordings(recordings, total, sampleRate)
-  let source: Partial<Patch> = patch
+  const { effects } = job.patch
+  const { ofSound = effects.length, ring } = job
+  const audio = await through(job, await playing(job, total, run), [0, ofSound], run)
+  if (ofSound === effects.length) return audio
+  // Of what goes round more than one round is there, and not all of each.
+  const [from, to] = ring ? [ring.before, ring.before + ring.frames] : [0, total]
+  const gain = intoEffects({ ...audio, channels: audio.channels.map((x) => x.subarray(from, to)) })
+  turn(audio, gain)
+  const made = await through(job, audio, [ofSound, effects.length], run)
+  turn(made, 1 / gain)
+  return made
+}
+
+/**
+ * The gain that brings a sound to the level at which effects are told what to
+ * do. Most of them do by how loud a sound is what they do to it: at 15 dB less a
+ * tape is hardly one. A short stroke that stands alone is no louder than full
+ * scale by then, which is what they are made for at the most.
+ */
+function intoEffects(audio: PlanarAudio): number {
+  const loud = loudnessOf(hear(audio).power)
+  return Number.isFinite(loud)
+    ? Math.min(gainOf(INTO_EFFECTS - loud), 1 / peakOf(audio.channels))
+    : 1
+}
+
+/** What plays, before any effect hears it. */
+async function playing(
+  { sampleRate, patch, recordings, moves, hands = [], swell: points = [] }: StretchJob,
+  total: number,
+  run: JobRun,
+): Promise<PlanarAudio> {
+  let audio = recordings && layRecordings(recordings, total, sampleRate)
   const { instrument } = patch
-  if (instrument && (points.length > 0 || hands.length > 1 || hands[0]?.settings)) {
-    // What grows and falls, and what several hands play, is whole before its effects hear it.
-    const of = moves.filter(({ device }) => device === 'instrument')
-    for (const hand of hands) {
-      const params = { ...instrument.params, ...hand.settings }
-      const alone = { ...patch, effects: [], instrument: { ...instrument, params } }
-      const made = await render(alone, { ...played(hand), moves: of })
-      if (input) add(input, made)
-      else input = made
+  if (instrument) {
+    const own = moves.filter(({ device }) => device === 'instrument')
+    for (const { notes, zones, settings } of hands) {
+      const params = { ...instrument.params, ...settings }
+      const made = await renderPatch(
+        { ...patch, effects: [], instrument: { ...instrument, params } },
+        {
+          ...{ sampleRate, ...run, durationSec: total / sampleRate, alignLatency: true },
+          ...{ zones, moves: own },
+          phrase: { notes: notes.map((each) => inSeconds(each, sampleRate)) },
+        },
+      )
+      if (audio) add(audio, made)
+      else audio = made
     }
-    source = { ...patch, instrument: undefined }
   }
-  if (input) swell(input, points)
-  const own = moves.filter(({ device }) =>
-    device === 'instrument' ? source.instrument !== undefined : device < before,
-  )
-  const audio =
-    source.instrument || before > 0
-      ? await render(
-          { ...patch, ...source, effects: patch.effects.slice(0, before) },
-          { ...(source.instrument && hands[0] ? played(hands[0]) : {}), input, moves: own },
-        )
-      : input
   if (!audio) throw new Error(`live-mix: "${patch.id}" has nothing that plays`)
-  if (before === patch.effects.length) return audio
-  // From the first one on that lives in an audio context: the order of them is kept.
-  const after = moves.flatMap(({ device, ...move }) =>
-    device === 'instrument' || device < before ? [] : [{ ...move, device: device - before }],
-  )
-  return throughDevices(audio, patch.effects.slice(before), after, { ...run, seed })
+  swell(audio, points)
+  return audio
+}
+
+/** A sound through some of the effects of a job, from one of them up to another. */
+async function through(
+  { sampleRate, patch, moves, seed }: StretchJob,
+  audio: PlanarAudio,
+  [from, to]: readonly [number, number],
+  run: JobRun,
+): Promise<PlanarAudio> {
+  const effects = patch.effects.slice(from, to)
+  // From the first one on that lives in an audio context all of them do: the order of them is kept.
+  const first = effects.findIndex(livesInContext)
+  const before = first < 0 ? effects.length : first
+  const movesOf = (begin: number, end: number): PatchMove[] =>
+    moves.flatMap(({ device, ...move }) =>
+      device === 'instrument' || device < begin || device >= end
+        ? []
+        : [{ ...move, device: device - begin }],
+    )
+  const made =
+    before === 0
+      ? audio
+      : await renderPatch(
+          { ...patch, instrument: undefined, effects: effects.slice(0, before) },
+          {
+            ...{ sampleRate, ...run, durationSec: audio.channels[0].length / sampleRate },
+            ...{ alignLatency: true, input: audio, moves: movesOf(from, from + before) },
+          },
+        )
+  if (before === effects.length) return made
+  return throughDevices(made, effects.slice(before), movesOf(from + before, to), { ...run, seed })
+}
+
+/** Turns a sound up or down, where it lies. */
+function turn({ channels }: PlanarAudio, gain: number): void {
+  for (const channel of channels) for (let i = 0; i < channel.length; i += 1) channel[i] *= gain
 }
 
 /** Adds a render to another of the same length. */
