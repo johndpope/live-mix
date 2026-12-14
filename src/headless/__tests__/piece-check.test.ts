@@ -204,6 +204,50 @@ describe('a way to play that is called something else', () => {
   })
 })
 
+describe('how long notes last', () => {
+  /** The piece with nothing but `play` for its bass. */
+  const playing = (play: JsonObject): JsonValue =>
+    applyChange(changed({ sections: { A: { play: { bass: null } } } }), {
+      sections: { A: { play: { bass: play } } },
+    })
+  const played = async (play: JsonObject): Promise<unknown> => {
+    const document = playing(play)
+    expect(await told(document)).toEqual([])
+    const [line] = (await read(document)).form[0].lines.get('bass') ?? []
+    return line
+  }
+
+  it('is said as a share of their time, beside what they are', async () => {
+    const follows = await played({ follow: 'bass', hold: 0.5 })
+    expect(follows).toMatchObject({ kind: 'follow', options: { hold: 0.5 } })
+    const notes = 'D2:1 F2:2 r:1 | D2:4 | D2:4 | D2:4'
+    const written = { kind: 'notes', notes: [{ beat: 0 }, { beat: 1 }, {}, {}, {}] }
+    const short = [{ beats: 0.5 }, { beats: 1 }, { beats: 2 }, { beats: 2 }, { beats: 2 }]
+    expect(await played({ notes, hold: 0.5 })).toMatchObject({ ...written, notes: short })
+    const tied = [{ beats: 1.25 }, { beats: 2.5 }, { beats: 5 }, { beats: 5 }, { beats: 5 }]
+    expect(await played({ notes, hold: 1.25 })).toMatchObject({ ...written, notes: tied })
+    const steps = { D2: 'x.x.|'.repeat(4) }
+    expect(await played({ steps, step: 1, hold: 0.5 })).toMatchObject({
+      notes: Array.from({ length: 8 }, () => ({ beats: 0.5 })),
+    })
+  })
+
+  it('is said of a motif as well', async () => {
+    const document = applyChange(playing({ motif: 'call', hold: 0.25 }), {
+      motifs: { call: 'D2:1 A2:1' },
+    })
+    expect(await told(document)).toEqual([])
+    const [line] = (await read(document)).form[0].lines.get('bass') ?? []
+    expect(line).toMatchObject({ notes: [{ beats: 0.25 }, { beats: 0.25 }] })
+  })
+
+  it('is no note that is held beside others', async () => {
+    expect(await told(playing({ notes: 'D2:4', hold: 'D2' }))).toEqual([
+      'wrong: sections.A.play.bass: says "notes" and "hold" at once, and each is a thing of its own: what sounds together is a list of them',
+    ])
+  })
+})
+
 describe('a sound with ends', () => {
   const bottle = recording('bottle', { seconds: 2, note: 72 }, { range: [60, 84] })
   const within = (range: unknown): JsonObject => ({

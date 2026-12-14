@@ -9,7 +9,7 @@ import { applyChange } from '../change'
 import { inside } from '../fields'
 import { type Issue } from '../issues'
 import { listed } from '../names'
-import { WAYS } from './plays'
+import { waysIn } from './plays'
 
 const isMap = (value: JsonValue | undefined): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -58,7 +58,7 @@ export function changePiece(
   }
   for (const [name, section, changes] of pairs(document, change, 'sections')) {
     for (const [part, was, becomes] of pairs(section, changes, 'play')) {
-      const way = WAYS.find((each) => isMap(becomes) && becomes[each] != null)
+      const [way] = waysIn(becomes)
       if (way === undefined || Object.hasOwn(was, way)) continue
       const path = inside(inside(inside(inside('sections', name), 'play'), part), way)
       drop(was, Object.keys(was), path, 'is another way to play')

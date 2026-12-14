@@ -47,6 +47,18 @@ export const OFF = 'off'
 export const WAYS = ['notes', 'steps', 'follow', 'motif', 'hold'] as const
 const MOST_TOGETHER = 8
 
+/** The most of its time a note can last: over 1 it runs into the next, as bowed and blown notes do. */
+const LONGEST_SHARE = 1.5
+
+/**
+ * The ways a map says something is played. `hold` is one of them, and beside
+ * another it is how long that one's notes last, as a share of their time.
+ */
+export function waysIn(map: Fields): (typeof WAYS)[number][] {
+  const share = typeof map.hold === 'number' && map.hold <= LONGEST_SHARE
+  return WAYS.filter((way) => map[way] != null && !(way === 'hold' && share))
+}
+
 /** A row of steps and nothing else: no note is written with these signs alone. */
 const STEPS = /^[xXo.\-|\s]*[xXo][xXo.\-|\s]*$/
 
@@ -113,7 +125,7 @@ class PlayReader {
     if (typeof value === 'string') return this.text(value, path)
     const map = reader.map(value, path, 'what a part plays')
     if (!map) return []
-    const ways = WAYS.filter((way) => Object.hasOwn(map, way))
+    const ways = waysIn(map)
     if (ways.length > 1) {
       reader.wrong(
         path,
@@ -173,7 +185,7 @@ class PlayReader {
       return this.steps({ steps: map }, path, path)
     }
     this.reader.only(map, path, WAYS)
-    if (rows.length === 0) {
+    if (rows.length === 0 || Object.hasOwn(map, 'hold')) {
       this.reader.wrong(path, `is empty, where ${listed(WAYS, 'or')} is meant, or "${OFF}"`)
     }
     return []
@@ -183,8 +195,9 @@ class PlayReader {
 
   private notes(map: Fields, path: string, at = inside(path, 'notes')): Line[] {
     const { reader } = this
-    reader.only(map, path, ['notes', 'velocity'])
+    reader.only(map, path, ['notes', 'hold', 'velocity'])
     const velocity = this.loudness(map, path)
+    const share = this.share(map, path)
     const written = map.notes
     if (typeof written !== 'string' && !Array.isArray(written)) {
       reader.wrong(at, `is ${shown(written)}, where notes are meant, as in "D4:1 F4:0.5"`)
@@ -195,7 +208,7 @@ class PlayReader {
       typeof written === 'string'
         ? readNotes(written, shape, { velocity })
         : readNoteList(written, shape)
-    return this.heard(read.value, read.issues, at)
+    return this.heard(lasting(read.value, share), read.issues, at)
   }
 
   /**
@@ -231,7 +244,8 @@ class PlayReader {
   private steps(map: Fields, path: string, at = inside(path, 'steps')): Line[] {
     const { reader } = this
     const { sound, shape } = this.context
-    reader.only(map, path, ['steps', 'step'])
+    reader.only(map, path, ['steps', 'step', 'hold'])
+    const share = this.share(map, path)
     const step = reader.number(map.step, inside(path, 'step'), {
       what: 'a step in beats',
       least: 1 / 32,
@@ -260,7 +274,7 @@ class PlayReader {
       const note = notes.get(voice)
       return note === undefined ? [] : [{ ...hit, note }]
     })
-    return this.heard(struck, issues, at, sound.plays.kind === 'recording')
+    return this.heard(lasting(struck, share), issues, at, sound.plays.kind === 'recording')
   }
 
   /** The note a row of steps plays: a drum of a kit, or the note its name is. */
@@ -304,7 +318,7 @@ class PlayReader {
     }
     const [low, high] = this.range(map.range, inside(path, 'range'), style)
     const number = (
-      field: 'voices' | 'step' | 'every' | 'hold' | 'spread',
+      field: 'voices' | 'step' | 'every' | 'spread',
       what: string,
       least: number,
       most: number,
@@ -324,7 +338,7 @@ class PlayReader {
       voices: number('voices', 'the number of notes in a chord', 1, 8, true),
       rhythm: rhythm?.value,
       every: number('every', 'the beats from one hit to the next', 1 / 16, 64),
-      hold: number('hold', 'the share of its time a note lasts', 0.05, 1),
+      hold: this.share(map, path, 1),
       order: reader.word(map.order, inside(path, 'order'), 'an order', orders),
       spread: number('spread', 'the beats from string to string', 0, 1),
       line: reader.word(map.line, inside(path, 'line'), 'a bass line', lines),
@@ -399,7 +413,8 @@ class PlayReader {
   private motif(map: Fields, path: string, at = inside(path, 'motif')): Line[] {
     const { reader } = this
     const { motifs, key, shape } = this.context
-    reader.only(map, path, ['motif', 'up', 'semitones', 'flip', 'back', 'stretch', 'at'])
+    reader.only(map, path, ['motif', 'up', 'semitones', 'flip', 'back', 'stretch', 'at', 'hold'])
+    const share = this.share(map, path)
     const name = reader.text(map.motif, at, 'the name of a motif')
     if (name === undefined) return []
     const motif = motifs.get(name)
@@ -447,7 +462,7 @@ class PlayReader {
         `goes on past the end of the section, where it is cut off after ${counted(end, 'beat')}`,
       )
     }
-    return this.heard(inTime, [], path)
+    return this.heard(lasting(inTime, share), [], path)
   }
 
   // --- Held through -------------------------------------------------------------------
@@ -514,6 +529,13 @@ class PlayReader {
 
   // --- Shared -----------------------------------------------------------------------
 
+  /** How much of its time each note lasts, when something is said of it. */
+  private share(map: Fields, path: string, most = LONGEST_SHARE): number | undefined {
+    const what = 'the share of its time a note lasts'
+    const rule = { what, least: 0.05, most, bring: true }
+    return this.reader.number(map.hold, inside(path, 'hold'), rule)
+  }
+
   /** How hard it plays, as a velocity from 1 to 127 or as a share of full. */
   private loudness(map: Fields, path: string): number | undefined {
     const what = 'how hard it plays'
@@ -526,6 +548,10 @@ class PlayReader {
     return read === undefined || read <= 1 ? read : read / 127
   }
 }
+
+/** Notes that last a share of the time they were given. */
+const lasting = <N extends BeatNote>(notes: readonly N[], share = 1): readonly N[] =>
+  share === 1 ? notes : notes.map((note) => ({ ...note, beats: note.beats * share }))
 
 function pitchOf(value: unknown): number | undefined {
   if (typeof value === 'number')

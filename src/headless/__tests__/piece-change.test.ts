@@ -69,6 +69,13 @@ describe('a change put into a piece', () => {
     expect(play.bass).toEqual({ follow: 'bass', line: 'walk', range: ['E1', 'E2'] })
   })
 
+  it('shortens the notes of the way there is, and is none of its own', () => {
+    const { document, said } = changed({ sections: { A: { play: { bass: { hold: 0.5 } } } } })
+    const { play } = (document.sections as Record<string, { play: JsonObject }>).A
+    expect(play.bass).toEqual({ follow: 'bass', line: 'walk', hold: 0.5 })
+    expect(said).toEqual([])
+  })
+
   it('leaves what it was handed as it was', () => {
     const before = structuredClone(BASE)
     changed({ parts: { keys: { sound: 'harp' } } })
