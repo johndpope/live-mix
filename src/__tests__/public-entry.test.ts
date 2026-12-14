@@ -905,7 +905,7 @@ const librarySymbols = [
 
 const gameSymbols = ['createGameAudio', 'readBank', 'SPACES'] as const
 
-const nodeSymbols = ['Pool'] as const
+const nodeSymbols = ['DiskLibrary', 'Pool'] as const
 
 describe('public entries', () => {
   it.each(coreSymbols)('`.` exports %s', (name) => {

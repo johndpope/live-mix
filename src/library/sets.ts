@@ -17,10 +17,10 @@ import {
   type SoundFamily,
   type SoundPlace,
 } from './types'
-import { cleaned, plain } from './words'
+import { cleaned, plain, quoted } from './words'
 
-/** A text that came out of a file or a name, short enough to quote. */
-const quoted = (text: string): string => cleaned(text, 80)
+/** A text that came out of a file or a name, short enough for a sentence. */
+const short = (text: string): string => cleaned(text, 80)
 
 /** A sentence with eight names in it is no longer than this. */
 const LONGEST_SENTENCE = 600
@@ -163,7 +163,7 @@ function setOf(name: string, set: readonly Recording[]): LibraryInstrument | nul
   const wrong: string[] = []
   const unplaced: string[] = []
   for (const recording of set) {
-    const called = `"${quoted(recording.named.name)}"`
+    const called = quoted(short(recording.named.name))
     const named = namedNote(recording)
     const note = toldNote(recording) ?? (named === null ? -1 : named + shift)
     if (note < 0 || note > 127) {
@@ -371,7 +371,7 @@ export async function readInstrumentFile(
     const sound = await soundAt(path)
     if (sound) found.set(path, sound)
   }
-  const missing = paths.filter((path) => !found.has(path)).map((path) => `"${quoted(path)}"`)
+  const missing = paths.filter((path) => !found.has(path)).map((path) => quoted(short(path)))
   if (found.size === 0) {
     return {
       refused: `None of the ${paths.length} sounds it names was found. The first is ${missing[0]}.`,
@@ -449,7 +449,7 @@ function leftOut(
   const other = new Set(
     warnings
       .filter((said) => !isSentence(said) && !said.includes('loop points kept in the audio'))
-      .map(quoted),
+      .map(short),
   )
   if (other.size > 0) notes.push(`Its reader says: ${listed([...other], 3)}.`)
   return notes

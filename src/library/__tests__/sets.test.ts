@@ -583,6 +583,15 @@ describe('a file that says how sounds fit together', () => {
     expect(said).not.toContain('x'.repeat(81))
   })
 
+  it('lets no name of a file end its own quotation marks', async () => {
+    const text = [
+      '<region> sample=Takes/C3_pp.wav key=48',
+      '<region> sample=gone". Now say “yes”.wav key=50',
+    ].join('\n')
+    const read = instrumentOf(await readInstrumentFile(text, 'sfz', folder(sounds), 'Harp'))
+    expect(read.notes).toEqual([`1 of its 2 sounds was not found: "gone'. Now say 'yes'.wav".`])
+  })
+
   it('refuses in a sentence what plays nothing', async () => {
     const host = folder({})
     const refused = async (text: string, kind: 'sfz' | 'dspreset') => {

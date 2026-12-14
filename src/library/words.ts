@@ -476,6 +476,13 @@ export function cleaned(text: string, longest: number): string {
   )
 }
 
+/**
+ * The name of a file or an entry, in quotation marks. Whoever made the file wrote
+ * it, and no mark in it may end it: what comes after that would be read as a word
+ * of ours.
+ */
+export const quoted = (name: string): string => `"${name.replace(/["„＂\p{Pi}\p{Pf}]/gu, "'")}"`
+
 /** Small letters without accents: how two spellings are compared. */
 export function plain(text: string): string {
   return text

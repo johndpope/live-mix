@@ -96,6 +96,13 @@ interface HeldInstrument {
   entry: LibraryInstrument | null
 }
 
+/** The instruments, as they were worked out last. */
+interface Instruments {
+  readonly listed: readonly LibraryInstrument[]
+  /** Those too that are not listed any more: a piece can have been kept with the id of one. */
+  readonly byId: ReadonlyMap<string, LibraryInstrument>
+}
+
 /** A person's sounds: what is in their folders, what it is, and what is nearest to a wish. */
 export class SoundLibrary {
   private readonly heldSounds = new Map<string, HeldSound>()
@@ -106,7 +113,7 @@ export class SoundLibrary {
   private readonly said = new Map<string, readonly Correction[]>()
   // What was answered last. A search keeps what it worked out of a list for as long as it is the same.
   private allSounds: readonly LibrarySound[] | null = null
-  private allInstruments: readonly LibraryInstrument[] | null = null
+  private allInstruments: Instruments | null = null
 
   constructor(
     /** How many things in what was kept could not be read, and were left out. */
@@ -254,7 +261,7 @@ export class SoundLibrary {
 
   get(id: string): LibraryEntry | undefined {
     const sound = this.heldSounds.get(id)
-    return sound ? this.soundOf(sound) : this.instruments().find((each) => each.id === id)
+    return sound ? this.soundOf(sound) : this.workedOut().byId.get(id)
   }
 
   /** Every sound. The list is the same one until something changes. */
@@ -265,26 +272,7 @@ export class SoundLibrary {
 
   /** The instruments with a file of their own, then those that files named by note make, by name. */
   instruments(): readonly LibraryInstrument[] {
-    if (!this.allInstruments) {
-      const own = [...this.heldInstruments.values()].map((held) => this.instrumentOf(held))
-      const played = new Set(
-        own
-          .filter(({ places }) => places.some(({ away }) => !away))
-          .flatMap(({ zones }) => zones.map(({ sound }) => sound)),
-      )
-      const sets = [...this.folders.values()]
-        .flatMap((directories) => [...directories.values()])
-        .flatMap((directory) => this.setsOf(directory))
-        // A file knows better than the names how its sounds fit together.
-        .filter(({ zones }) => !zones.every(({ sound }) => played.has(sound)))
-        .map((set) => judgeInstrument(set, this.said.get(set.id) ?? []))
-        .sort((a, b) => inOrder(a.name, b.name) || inOrder(a.id, b.id))
-      // A folder and its copy make the same instrument.
-      const byId = new Map<string, LibraryInstrument>()
-      for (const each of [...own, ...sets]) if (!byId.has(each.id)) byId.set(each.id, each)
-      this.allInstruments = [...byId.values()]
-    }
-    return this.allInstruments
+    return this.workedOut().listed
   }
 
   /** The files that are there and could not be read, with the reason of each. */
@@ -312,6 +300,30 @@ export class SoundLibrary {
   }
 
   // --- How it is held -----------------------------------------------------------------------------
+
+  private workedOut(): Instruments {
+    if (!this.allInstruments) {
+      const own = [...this.heldInstruments.values()].map((held) => this.instrumentOf(held))
+      const played = new Set(
+        own
+          .filter(({ places }) => places.some(({ away }) => !away))
+          .flatMap(({ zones }) => zones.map(({ sound }) => sound)),
+      )
+      const sets = [...this.folders.values()]
+        .flatMap((directories) => [...directories.values()])
+        .flatMap((directory) => this.setsOf(directory))
+        .map((set) => judgeInstrument(set, this.said.get(set.id) ?? []))
+        .sort((a, b) => inOrder(a.name, b.name) || inOrder(a.id, b.id))
+      // A folder and its copy make the same instrument.
+      const byId = new Map<string, LibraryInstrument>()
+      for (const each of [...own, ...sets]) if (!byId.has(each.id)) byId.set(each.id, each)
+      // A file knows better than the names how its sounds fit together.
+      const isListed = ({ made, zones }: LibraryInstrument): boolean =>
+        made !== 'names' || !zones.every(({ sound }) => played.has(sound))
+      this.allInstruments = { listed: [...byId.values()].filter(isListed), byId }
+    }
+    return this.allInstruments
+  }
 
   /** The record of a sound, with what was read of it last. */
   private hold({ id, header, heard, name }: Omit<FoundSound, 'place'>): HeldSound {

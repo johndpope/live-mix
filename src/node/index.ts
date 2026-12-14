@@ -1,6 +1,7 @@
 /**
  * `@kieranklaassen/live-mix/node` — what the engine needs of Node: its own
- * files read from disk, and threads to render on.
+ * files read from disk, threads to render on, and the folders that a person
+ * keeps sounds in.
  *
  * Importing it is enough for the first: `renderPatch`, `bounceScore` and every
  * other entry then find the library's modules on disk. Nothing else starts
@@ -12,6 +13,21 @@
 import { setAssetReader } from '../dsp/assets'
 import { readFromDisk } from './files'
 
+export {
+  DiskLibrary,
+  type FolderState,
+  type FoundOnDisk,
+  type LibraryOptions,
+  type ScanRun,
+} from './library/disk-library'
+export { type Missing } from './library/play'
+export { type ScanProgress } from './library/scan'
+export {
+  type PassedExample,
+  type PassedFiles,
+  type PassedWhy,
+  type ScanReport,
+} from './library/scan-report'
 export { Pool, type PoolOptions } from './pool'
 
 setAssetReader(readFromDisk)

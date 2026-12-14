@@ -372,6 +372,21 @@ describe('the instruments of a library', () => {
     expect(names()).toEqual(['Small cello', 'Cello'])
   })
 
+  it('are found by their id also when a file of their own has taken their place in the list', () => {
+    const library = libraryOf('Cello/C2.wav', 'Cello/G2.wav', 'Cello/C3.wav')
+    const [made] = library.instruments()
+    const own = { ...made, id: madeId(500), name: 'Small cello', made: 'sfz' as const }
+    library.putInstrument(own, madePlace('Cello/small.sfz'))
+    expect(library.instruments().map(({ id }) => id)).toEqual([madeId(500)])
+    // A piece was kept with the id that it had before.
+    expect(library.get(made.id)).toEqual(made)
+    library.correct(made.id, { by: 'person', name: 'Mine' })
+    expect(library.get(made.id)).toMatchObject({ name: 'Mine' })
+    expect(library.instruments().map(({ name }) => name)).toEqual(['Small cello'])
+    library.forget('packs')
+    expect(library.get(made.id)).toBeUndefined()
+  })
+
   it('are in one order, and one for a folder and its copy, however they came', () => {
     const names = ['Viola C3', 'Viola G3', 'Viola C4', 'Cello C2', 'Cello G2', 'Cello C3']
     const library = libraryOf(...names.map((name) => `Set/${name}.wav`))
