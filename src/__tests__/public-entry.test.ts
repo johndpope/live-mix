@@ -10,6 +10,7 @@ import * as analysis from '../analysis/index'
 import * as core from '../index'
 import * as dsp from '../dsp/index'
 import * as headless from '../headless/index'
+import * as library from '../library/index'
 import * as motion from '../motion/index'
 import * as native from '../native/index'
 import * as node from '../node/index'
@@ -885,6 +886,22 @@ const headlessSymbols = [
   'seededDevices',
 ] as const
 
+const librarySymbols = [
+  'decodeSound',
+  'fitLoop',
+  'HEARING_VERSION',
+  'hearSound',
+  'planFit',
+  'readInstrumentFile',
+  'readSoundHeader',
+  'sniffSound',
+  'SOUND_FAMILIES',
+  'SoundFileError',
+  'soundId',
+  'SoundLibrary',
+  'UNREADABLE',
+] as const
+
 const nodeSymbols = ['Pool'] as const
 
 describe('public entries', () => {
@@ -964,6 +981,9 @@ describe('public entries', () => {
   })
   it('`./headless` exports what is pinned here, and nothing else', () => {
     expect(Object.keys(headless).sort()).toEqual([...headlessSymbols].sort())
+  })
+  it('`./library` exports what is pinned here, and nothing else', () => {
+    expect(Object.keys(library).sort()).toEqual([...librarySymbols].sort())
   })
   it('`./node` exports what is pinned here, and nothing else', () => {
     expect(Object.keys(node).sort()).toEqual([...nodeSymbols].sort())

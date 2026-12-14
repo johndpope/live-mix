@@ -84,6 +84,10 @@
       "types": "./dist/headless/index.d.ts",
       "default": "./dist/headless/index.js"
     },
+    "./library": {
+      "types": "./dist/library/index.d.ts",
+      "default": "./dist/library/index.js"
+    },
     "./node": {
       "types": "./dist/node/index.d.ts",
       "default": "./dist/node/index.js"
