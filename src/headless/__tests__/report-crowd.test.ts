@@ -14,7 +14,7 @@ import { clearnessOf, type Crowd, crowdsIn } from '../report/crowd'
 import { Masking } from '../report/masking'
 import { type PartRows } from '../report/rows'
 import { voicesIn } from '../report/voices'
-import { bowed, pieceOf, STRICT } from './piece-support'
+import { bowed, pieceOf, recording, STRICT } from './piece-support'
 
 /** What each of some parts plays, two bars of it: a text for notes, and steps for a kit. */
 async function played(
@@ -138,6 +138,15 @@ describe('a part goes along with another', () => {
     const found = await voices({ tune: TUNE, low: { hold: 'E2' } }, { low: 'drone' })
     expect(found.of('low')).toEqual(['low'])
     expect(found.count).toBe(2)
+  })
+
+  it('never when it plays pieces of a recording, whatever is recorded there', async () => {
+    const loop = { tempo: 120, beats: 8, seconds: 4, hits: true }
+    const sound = recording('break', { seconds: 4, loop })
+    const play = { close: '0-4 0-4', far: '0-4 0-4', tune: 'C4:4 | C4:4' }
+    const found = await voices(play, { close: 'break', far: 'break' }, sound)
+    expect(found.of('close')).toEqual(['close'])
+    expect(found.count).toBe(3)
   })
 })
 

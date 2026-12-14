@@ -133,7 +133,7 @@ export interface SectionOutline {
   readonly bars: number
   readonly startSec: number
   readonly endSec: number
-  /** How many notes are struck in a bar of it, over all parts. */
+  /** How many notes are struck in a bar of it, over all parts, with the pieces of recordings that begin there. */
   readonly notesPerBar: number
   /** The parts that play in it. */
   readonly parts: readonly string[]
@@ -159,6 +159,8 @@ export interface PartOutline {
   readonly range?: readonly [lowest: string, highest: string]
   /** The drums it strikes, for a kit. */
   readonly drums?: readonly string[]
+  /** How many pieces of its recording it plays, where it plays any. Those that go on from each other are one. */
+  readonly pieces?: number
   /** How many notes it strikes, in how many bars it is heard, and how many of those are unlike each other. */
   readonly notes: number
   readonly bars: number

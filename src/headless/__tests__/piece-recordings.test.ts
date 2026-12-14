@@ -131,6 +131,9 @@ describe('recordings that are held', () => {
     const slope = (2 * Math.PI * 440 * 0.5) / RATE
     expect(steepest(left)).toBeLessThan(slope * 1.02)
     expect(pitch(left, 0.2, 3.2)).toBeCloseTo(440, 0)
+    const quiet = { ...held, at: 4800, frames: 168000, loop, gain: 0.25 }
+    const [softer] = laid({ takes: [tone(440, 1, 44100)], held: [quiet] }, 5)
+    expect(peak(softer)).toBeCloseTo(peak(left) / 4, 4)
     // No round is softer where it begins.
     const peaks = Array.from({ length: 30 }, (_, i) => peak(left, 0.2 + i / 10, 0.3 + i / 10))
     expect(Math.min(...peaks)).toBeGreaterThan(0.49)

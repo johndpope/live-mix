@@ -579,7 +579,7 @@ describe('a loop that is held', () => {
   it('is refused where it cannot be brought to the piece', async () => {
     expect(await told(song(true), loop(70))).toEqual([
       expect.stringMatching(
-        /^wrong: sections\.A\.play\.a: "break" does not fit: .* from 75 to 125 BPM would fit$/,
+        /^wrong: .*\.a: "break" does not fit: .* from 75 to 125 BPM would fit\. \{"cut": "0-16", "speed": 0\.71\} plays it$/,
       ),
     ])
     expect(await told(song(true, { tempo: [100, 110] }), loop(100))).toEqual([

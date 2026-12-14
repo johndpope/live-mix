@@ -102,6 +102,16 @@ export class Timeline {
     return start + secondsInto(tempo, place.beats, inside - over) + (over * 60) / tempo[1]
   }
 
+  /**
+   * The second at which something is heard that is written on a beat and comes
+   * at `sec`. A piece that loops plays its pickup over its end, and at its
+   * start what is too late for that.
+   */
+  heardAt(beat: number, sec: number): number {
+    const round = this.loop && (beat < 0 || sec > 0) ? Math.floor(sec / this.seconds) : 0
+    return sec - round * this.seconds
+  }
+
   /** The beat of the piece that is played at `sec`. */
   beatAt(asked: number): number {
     const rounds = this.loop && this.seconds > 0 ? Math.floor(asked / this.seconds) : 0

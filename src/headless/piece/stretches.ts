@@ -7,6 +7,7 @@
 // is moved in the piece is still the same stretch.
 
 import { type HeldNote, HELD_GAIN, type PlayedPart } from './perform'
+import { type PlayedCut } from './play-cut'
 
 /** How long what is played last is given to ring out, and how long a part rests before it is another stretch. */
 export const TAIL_SEC = 12
@@ -20,7 +21,7 @@ export interface Sounding {
   readonly note: number
   /** How hard it is struck, 0 to 1. */
   readonly gain: number
-  /** How many strokes of its part came before it. What is held is none, and has none. */
+  /** How many strokes of its part came before it. What is held is none, and has none, as a piece of a recording has. */
   readonly turn?: number
   /** It goes on from the note before it, on the same bow or breath. */
   readonly slurred?: boolean
@@ -28,6 +29,8 @@ export interface Sounding {
   readonly goesOn?: boolean
   /** What a thing that is held has to be told beside. */
   readonly hold?: Pick<HeldNote, 'round' | 'bpm' | 'key'>
+  /** The piece of a recording that it is. */
+  readonly cut?: PlayedCut
 }
 
 /** A render that goes round: what is played before it, so that everything is under way, and after it, for the join. */
@@ -62,12 +65,19 @@ export function stretchesOf(
     frames: Math.max(1, frames(durSec)),
   })
   const sounds: Sounding[] = [
-    ...notes.map(({ note, gain, slurred, goesOn, ...each }, turn) => ({
-      ...placed(each),
-      ...{ note, gain, turn },
-      ...(slurred && { slurred }),
-      ...(goesOn && { goesOn }),
-    })),
+    ...notes
+      .filter(({ cut }) => !cut)
+      .map(({ note, gain, slurred, goesOn, ...each }, turn) => ({
+        ...placed(each),
+        ...{ note, gain, turn },
+        ...(slurred && { slurred }),
+        ...(goesOn && { goesOn }),
+      })),
+    ...notes.flatMap(({ atSec, durSec, note, gain, cut }) => {
+      // Two that follow on each other are told to the frame, with none between them and none twice.
+      const at = frames(atSec)
+      return cut ? [{ at, frames: Math.max(1, frames(atSec + durSec) - at), note, gain, cut }] : []
+    }),
     ...held.map(({ note, round, bpm, key, ...each }) => ({
       ...placed(each),
       ...{ note, gain: HELD_GAIN, hold: { round, bpm, key } },

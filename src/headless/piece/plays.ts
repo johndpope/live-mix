@@ -1,50 +1,41 @@
 // What a part does in a section: notes, drum steps, something that follows
-// the chords, a motif that comes back, or one sound held through. Each can be
-// written short where there is only one thing it can mean.
+// the chords, a motif that comes back, one sound held through, or pieces of a
+// recording. Each can be written short where there is only one thing it can
+// mean.
 
 import { type LoopFacts } from '../../library/fit'
 import { type FieldReader, type Fields, inside } from '../fields'
 import { at as putAt, type TextIssue } from '../issues'
 import {
-  type BarShape,
   type BeatNote,
   type FollowOptions,
   keyName,
   type MotifTurn,
-  type MusicKey,
   pitchName,
-  type Phrase,
   readNoteList,
   readNotes,
   readPitch,
   readRhythm,
   readSteps,
   type StepHit,
-  type TimedChord,
   turnMotif,
   usesFlats,
 } from '../music'
 import { listed, nearestNames, plainName } from '../names'
-import { amount, counted, quoted, shown } from '../say'
+import { quoted, shown } from '../say'
+import { cutInstead } from './cut-plan'
 import { drumNamed, kitsWith } from './drums'
-import { type Line, type PartSound } from './format'
-import { planLoop } from './recordings'
-
-/** What a play is read against. */
-export interface PlayContext {
-  readonly sound: PartSound
-  readonly shape: BarShape
-  readonly tempo: readonly [from: number, to: number]
-  readonly key?: MusicKey
-  readonly chords: readonly TimedChord[]
-  readonly motifs: ReadonlyMap<string, Phrase>
-}
+import { type Line } from './format'
+import { beforeItsEnd, keepsTempo, type PlayContext, readPlaces, readVelocity } from './play-fields'
+import { readCut } from './read-cut'
+import { holdsSpan } from './spans'
+import { planLoop } from './takes'
 
 /** A part that rests. */
 export const OFF = 'off'
 
 /** The ways there are to say what a part plays. */
-export const WAYS = ['notes', 'steps', 'follow', 'motif', 'hold'] as const
+export const WAYS = ['notes', 'steps', 'follow', 'motif', 'hold', 'cut'] as const
 const MOST_TOGETHER = 8
 
 /** The most of its time a note can last: over 1 it runs into the next, as bowed and blown notes do. */
@@ -63,6 +54,9 @@ export function waysIn(map: Fields): (typeof WAYS)[number][] {
 
 /** A row of steps and nothing else: no note is written with these signs alone. */
 const STEPS = /^[xXo.\-|\s]*[xXo][xXo.\-|\s]*$/
+
+/** A row that begins with a number, after a rest or none. */
+const BEATS = /^(?:[\s(|]|r\S*\s)*\.?\d/i
 
 /** What each way of following the chords plays between, when nothing is said. */
 const RANGES: Readonly<Record<FollowOptions['style'], readonly [number, number]>> = {
@@ -147,6 +141,8 @@ class PlayReader {
         return this.motif(map, path)
       case 'hold':
         return this.hold(map, path)
+      case 'cut':
+        return readCut(map, path, this.context, this.reader)
       default:
         return this.unnamed(map, path)
     }
@@ -177,6 +173,14 @@ class PlayReader {
       this.reader.wrong(path, `${quoted(text)} says when and not what: name ${how}"x..x"}}`)
       return []
     }
+    if (sound.plays.kind === 'recording') {
+      const { loop } = sound.plays
+      // No note has any meaning to a loop, so a row of numbers is one of its beats.
+      const isPlaces = loop !== undefined && loop !== 'bed' && BEATS.test(text)
+      if (isPlaces || holdsSpan(text)) {
+        return readCut({ cut: text }, path, this.context, this.reader, path)
+      }
+    }
     return this.notes({ notes: text }, path, path)
   }
 
@@ -204,7 +208,7 @@ class PlayReader {
   private notes(map: Fields, path: string, at = inside(path, 'notes')): Line[] {
     const { reader } = this
     reader.only(map, path, ['notes', 'hold', 'velocity'])
-    const velocity = this.loudness(map, path)
+    const velocity = readVelocity(map, path, reader)
     const share = this.share(map, path)
     const written = map.notes
     if (typeof written !== 'string' && !Array.isArray(written)) {
@@ -350,7 +354,7 @@ class PlayReader {
       order: reader.word(map.order, inside(path, 'order'), 'an order', orders),
       spread: number('spread', 'the beats from string to string', 0, 1),
       line: reader.word(map.line, inside(path, 'line'), 'a bass line', lines),
-      velocity: this.loudness(map, path),
+      velocity: readVelocity(map, path, reader),
     }
     return [{ kind: 'follow', options }]
   }
@@ -451,26 +455,10 @@ class PlayReader {
       stretch: number('stretch', 'how many times as long it is', 1 / 16, 16, false),
     }
     const turned = turnMotif(motif, turn, key ?? null)
-    const end = shape.beatsPerBar * shape.bars
-    const places = reader.list(map.at ?? 0, inside(path, 'at'), 'places', 256) ?? []
-    const notes = places.flatMap((place, index) => {
-      const from = reader.number(
-        place,
-        Array.isArray(map.at) ? inside(inside(path, 'at'), index) : inside(path, 'at'),
-        { what: 'the beat it begins on, 0 for the first', least: -(shape.pickup ?? 0), most: end },
-      )
-      return from === undefined
-        ? []
-        : turned.notes.map((note) => ({ ...note, beat: note.beat + from }))
-    })
-    const inTime = notes.filter(({ beat }) => beat < end)
-    if (inTime.length < notes.length) {
-      reader.mended(
-        path,
-        `goes on past the end of the section, where it is cut off after ${counted(end, 'beat')}`,
-      )
-    }
-    return this.heard(lasting(inTime, share), [], path)
+    const notes = readPlaces(map, path, shape, reader).flatMap((from) =>
+      turned.notes.map((note) => ({ ...note, beat: note.beat + from })),
+    )
+    return this.heard(lasting(beforeItsEnd(notes, shape, path, reader), share), [], path)
   }
 
   // --- Held through -------------------------------------------------------------------
@@ -521,16 +509,15 @@ class PlayReader {
 
   /** Says what is done to a loop to bring it to the piece, or why it cannot be. */
   private checkLoop(loop: LoopFacts, path: string): void {
+    if (!keepsTempo(this.context, path, this.reader)) return
     const { sound, key, tempo } = this.context
     const name = quoted(sound.name)
-    if (tempo[0] !== tempo[1]) {
-      const ends = `from ${amount(tempo[0])} to ${amount(tempo[1])}`
-      this.reader.wrong(path, `${name} is a loop, which keeps one tempo, and here it goes ${ends}`)
-      return
-    }
     const plan = planLoop(loop, tempo[0], key)
-    if ('refused' in plan) this.reader.wrong(path, `${name} does not fit: ${plan.refused}`)
-    else if (plan.how !== 'as it is' || (loop.beats ?? loop.tempo) === undefined) {
+    if ('refused' in plan) {
+      const instead = cutInstead(loop, { bpm: tempo[0], key })
+      const how = instead === undefined ? '' : `. ${instead} plays it`
+      this.reader.wrong(path, `${name} does not fit: ${plan.refused}${how}`)
+    } else if (plan.how !== 'as it is' || (loop.beats ?? loop.tempo) === undefined) {
       this.reader.mended(path, `${name} is a loop: ${plan.said}`)
     }
   }
@@ -542,18 +529,6 @@ class PlayReader {
     const what = 'the share of its time a note lasts'
     const rule = { what, least: 0.05, most: LONGEST_SHARE, bring: true }
     return this.reader.number(map.hold, inside(path, 'hold'), rule)
-  }
-
-  /** How hard it plays, as a velocity from 1 to 127 or as a share of full. */
-  private loudness(map: Fields, path: string): number | undefined {
-    const what = 'how hard it plays'
-    const read = this.reader.number(map.velocity, inside(path, 'velocity'), {
-      what,
-      least: 0.01,
-      most: 127,
-      bring: true,
-    })
-    return read === undefined || read <= 1 ? read : read / 127
   }
 }
 

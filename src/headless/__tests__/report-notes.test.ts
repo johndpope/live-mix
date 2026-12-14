@@ -7,10 +7,17 @@ import { type JsonObject, type JsonValue } from '../../core/json'
 import { type PartSound } from '../piece/format'
 import { perform, type PlayedPart } from '../piece/perform'
 import { Timeline } from '../piece/timeline'
-import { countNotes, lowThirds, notesPerBar, strangeNotes } from '../report/notes'
+import { countNotes, lowThirds, notesPerBar, type PartNotes, strangeNotes } from '../report/notes'
 import { pieceOf, recording, STRICT } from './piece-support'
 
 const KNOCK = recording('knock', { seconds: 0.2 })
+/** Eight beats that go round, at the tempo these pieces have. */
+const BREAK = recording('break', {
+  seconds: 4,
+  loop: { tempo: 120, beats: 8, seconds: 4, hits: true },
+})
+/** Half a minute with no beat, on a C sharp. */
+const HORN = recording('horn', { seconds: 30, note: 49 })
 
 async function played(document: JsonObject, ...sounds: readonly PartSound[]) {
   const piece = await pieceOf({ feel: STRICT, ...document }, ...sounds)
@@ -110,6 +117,107 @@ describe('what a part plays', () => {
       },
     })
     expect(notesPerBar(parts, timeline.places[0])).toBe(3.5)
+  })
+})
+
+describe('what a part plays of a recording it cuts', () => {
+  const counted = async (
+    play: JsonValue,
+    { sound = 'break', ...more }: { sound?: string } & JsonObject = {},
+    section: JsonObject = {},
+  ): Promise<PartNotes> => {
+    const { named, timeline, piece } = await played(
+      { parts: { a: sound }, sections: { A: { bars: 4, play: { a: play }, ...section } }, ...more },
+      ...[BREAK, HORN],
+    )
+    return countNotes(named('a'), timeline, piece.key)
+  }
+
+  it('is so many pieces, where those that go on from each other are one', async () => {
+    const twice = { notes: 0, pieces: 2, bars: 4, different: 2 }
+    expect(await counted('0-4 | 4-6 r:2 | 0-4 | 4-6 r:2')).toEqual(twice)
+    expect(await counted('0-8')).toEqual({ ...twice, pieces: 1 })
+  })
+
+  it.each<[string, string, number]>([
+    ['the same piece in each', '0-4', 1],
+    ['another place in the recording', '0-4 | 2-6 | 0-4 | 2-6', 2],
+    ['the other way round', '2-4 r:2 | 2-0 r:2', 2],
+    ['another time in the bar', '0-2 r:2 | r:2 0-2', 2],
+    ['as long as it is heard', '0-4 | 0-4:2 r:2', 2],
+    ['a place it comes round to again', '0-12 r:4', 2],
+  ])('differs from bar to bar by %s', async (_, play, different) => {
+    expect((await counted(play)).different).toBe(different)
+  })
+
+  it('differs by how the recording is brought to the piece', async () => {
+    const speeds = [1, 0.5].map((speed) => ({ bars: 2, play: { a: { cut: '0-4', speed } } }))
+    const [A, B] = speeds
+    expect((await counted('', { sections: { A, B }, form: 'A B' })).different).toBe(2)
+    const keys = ['0s-2s', { cut: '0s-2s', semitones: 1 }].map((a) => ({ bars: 2, play: { a } }))
+    const [low, high] = keys
+    const moved = { sound: 'horn', sections: { low, high }, form: 'low high' }
+    expect((await counted('', moved)).different).toBe(2)
+    // Eight beats at 120 are four at 60, so this is all of it there.
+    const slow = { bars: 2, tempo: 60, play: { a: '0-4' } }
+    expect((await counted('', { sections: { A, slow }, form: 'A slow' })).different).toBe(2)
+  })
+
+  it('differs where the key of the piece moves the same piece', async () => {
+    const sound = recording('riff', {
+      seconds: 4,
+      loop: { tempo: 120, beats: 8, seconds: 4, hits: true, key: { root: 0, mode: 'minor' } },
+    })
+    const inKeys = async (...keys: readonly string[]): Promise<number> => {
+      const sections = keys.map((key, n) => [`${'AB'[n]}`, { bars: 2, key, play: { a: '0-4' } }])
+      const document = { parts: { a: 'riff' }, sections: Object.fromEntries(sections), form: 'A B' }
+      const { named, timeline } = await played(document, sound)
+      return countNotes(named('a'), timeline, undefined).different
+    }
+    expect(await inKeys('C minor', 'D minor')).toBe(2)
+    expect(await inKeys('C minor', 'C minor')).toBe(1)
+  })
+
+  it('is heard in each bar it sounds in: before the first, and over the end into the next round', async () => {
+    const long = { cut: '0-6', at: 12 }
+    expect(await counted(long)).toMatchObject({ pieces: 1, bars: 1 })
+    expect(await counted(long, { loop: true })).toMatchObject({ pieces: 1, bars: 2, different: 2 })
+    // The second time its pickup is over the end of the first, and is the same there.
+    const upbeat = await counted({ cut: '4-0', at: -1 }, { form: 'A A' }, { pickup: 1 })
+    expect(upbeat).toMatchObject({ pieces: 2, bars: 4, different: 2 })
+    expect(await counted({ cut: '1s-6.5s', at: 2 }, { sound: 'horn' })).toMatchObject({ bars: 4 })
+  })
+
+  it('is told apart from its notes, which have a range where no piece has', async () => {
+    const both = [{ cut: '1s-2s', at: 0 }, 'D3:4 | C#3:4 | r:4 | r:4']
+    const range = ['C#3', 'D3']
+    expect(await counted(both, { sound: 'horn' })).toMatchObject({ range, notes: 2, pieces: 1 })
+    expect(await counted('1s-2s', { sound: 'horn' })).not.toHaveProperty('range')
+  })
+
+  it('is neither a wrong note nor part of a low third', async () => {
+    const { parts, timeline } = await played(
+      {
+        ...{ key: 'C major', parts: { a: 'horn', b: 'horn' } },
+        sections: {
+          A: {
+            bars: 1,
+            play: { a: [{ cut: '1s-3s' }, 'E3:4'], b: 'C#3:4' },
+          },
+        },
+      },
+      HORN,
+    )
+    const { outside } = strangeNotes(parts, timeline)
+    expect(outside.map(({ part, note }) => [part, note])).toEqual([['b', 'C#3']])
+    const low = await played(
+      {
+        parts: { a: 'low' },
+        sections: { A: { bars: 1, play: { a: [{ cut: '1s-3s' }, 'G2:4'] } } },
+      },
+      recording('low', { seconds: 8, note: 40 }),
+    )
+    expect(lowThirds(low.named('a'), low.timeline)).toBe(0)
   })
 })
 

@@ -42,6 +42,8 @@ export interface PictureLane {
   readonly notes: readonly PictureNote[]
   /** Its drums, where it is a kit: the note each is struck by, and its name. */
   readonly drums?: ReadonlyMap<string, number>
+  /** What stands for notes where it plays a recording, as the pieces it is cut into: by name, the lowest row first. */
+  readonly pieces?: ReadonlyMap<string, number>
 }
 
 export interface PictureNote {

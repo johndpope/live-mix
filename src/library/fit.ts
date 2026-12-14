@@ -91,15 +91,22 @@ function tooFar(tempo: number, bpm: number): string {
   )
 }
 
+/** How many seconds of a loop its beats take: all of them, or fewer where it rings on after the last. */
+export function beatsTake({ seconds, beats, tempo }: LoopFacts): number {
+  if (beats === undefined || tempo === undefined) return seconds
+  const over = (beats * 60) / tempo
+  // Twice as long as its beats take is no tail but a tempo read at double.
+  return seconds <= over || asWhole(seconds / over) !== null ? seconds : over
+}
+
 /**
  * Why a loop that rings on after its last beat is not taken, or null where it
  * does not: its beats would be squeezed into their time together with its tail.
  */
-function tailOf({ seconds, beats, tempo }: LoopFacts): string | null {
-  if (beats === undefined || tempo === undefined) return null
-  const over = (beats * 60) / tempo
-  // Twice as long as its beats take is no tail but a tempo read at double.
-  if (seconds <= over || asWhole(seconds / over) !== null) return null
+function tailOf(loop: LoopFacts): string | null {
+  const { seconds, beats = 0, tempo = 0 } = loop
+  const over = beatsTake(loop)
+  if (over === seconds) return null
   return (
     `it is ${shown(seconds, 2)} s long, ${shown(over, 2)} s for its ${counted(beats, 'beat')} ` +
     `at ${shown(tempo)} BPM and a tail after that, so it does not go round; ` +
@@ -210,6 +217,8 @@ export function fitLoop(
   const loop = mendJoin(audio, sampleRate, hits)
   if (plan.how === 'as it is') return atLength(loop, frames)
   const moved = atPitch(loop, plan.semitones)
+  // Read slower or faster it may be as long as it has to be, and then nothing else is done to it.
+  if (Math.abs(frames / moved[0].length - 1) <= SAME) return atLength(moved, frames)
   if (plan.how === 'stretched' || hits.length === 0) return stretchLoop(moved, sampleRate, frames)
   // Moved in pitch a loop is shorter or longer, and its hits lie that much closer or further apart.
   const by = moved[0].length / loop[0].length

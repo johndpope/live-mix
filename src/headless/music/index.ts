@@ -7,7 +7,9 @@ export { type Arc, arcsOf, endOf, liftAt, strokeOf, weightOf } from './arcs'
 export { applyFeel, type Feel, momentOf } from './feel'
 export { follow, type FollowOptions } from './follow'
 export { turnMotif, type MotifTurn } from './motif'
-export { readNoteList, readNotes, readPhrase } from './notes'
+export { readNoteList } from './note-list'
+export { type Word, type Words } from './note-text'
+export { type LaidWord, readNotes, readPhrase, readWords } from './notes'
 export {
   inKey,
   keyName,

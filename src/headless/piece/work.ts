@@ -7,6 +7,7 @@ import { type Patch, patchDeviceParams } from '../../core/devices/patch'
 import { type PatchMove } from '../../dsp/patch-render'
 import { describeStockWasmDevice } from '../../dsp/registry'
 import { livesInContext } from './chain'
+import { NEAR_SEC } from './cuts'
 import {
   type HandedNote,
   type InstrumentSound,
@@ -16,9 +17,10 @@ import {
 import { wholeWaves } from './join'
 import { between, type Course } from './lanes'
 import { type PlayedPart, semitonesFor } from './perform'
-import { type FittedLoop, planLoop, type RecordedHold, type Recordings } from './recordings'
+import { type RecordedHold, type Recordings } from './recordings'
 import { type Hand, type JobNote, type StretchJob } from './stretch-job'
 import { type Sounding, type Stretch, stretchesOf, TAIL_SEC } from './stretches'
+import { type FittedLoop, planLoop } from './takes'
 
 /** Something that has to be made into sound. */
 export interface Asked {
@@ -68,12 +70,14 @@ export function workOf(
 
   const own = plays.kind === 'instrument' ? plays.zones?.bind(plays) : undefined
 
+  const goesRound = lap !== undefined
+
   return stretchesOf({ part, notes, held }, sampleRate, lap).map((written): Work => {
     const ready =
       plays.kind === 'instrument' ? plays.ready?.(writtenIn(written, sampleRate)) : undefined
     const stretch = ready
-      ? handedOver(written, ready.handed, sampleRate, lap !== undefined)
-      : written
+      ? handedOver(written, ready.handed, sampleRate, goesRound)
+      : withRoom(written, sampleRate, goesRound)
     const { at, frames, before = 0, ring, sounds } = stretch
     const played = (those: readonly Sounding[]): JobNote[] =>
       those.map((each) => noteOf(each, frames / sampleRate, patch))
@@ -215,6 +219,22 @@ function handedOver(
 }
 
 /**
+ * A stretch that begins with a piece of a recording, from where the stroke that
+ * the piece begins with may be heard: a little before its time. At the start
+ * of a piece that does not go round there is nothing before it.
+ */
+function withRoom(stretch: Stretch, sampleRate: number, goesRound: boolean): Stretch {
+  const { at, frames, ring, sounds } = stretch
+  const near = Math.round(NEAR_SEC * sampleRate)
+  const room = goesRound ? near : Math.min(near, at)
+  if (ring || !sounds.some((sound) => sound.cut && sound.at < near)) return stretch
+  return {
+    ...{ at: at - room, frames: frames + room },
+    sounds: sounds.map((sound) => ({ ...sound, at: sound.at + room })),
+  }
+}
+
+/**
  * How long an instrument rings on while some of its notes go over into others:
  * what they leave is gone sooner than what is let go at the end of a bow.
  */
@@ -291,8 +311,12 @@ function recordingsOf(
     ...{ at, frames, gain },
     semitones: semitonesFor(sound, note),
   })
+  const cuts = sounds.flatMap(({ at, frames, gain, cut }) =>
+    cut ? [{ ...cut, at, frames, gain }] : [],
+  )
   return {
     takes: [],
+    ...(cuts.length > 0 && { cuts }),
     hits: sounds.flatMap((each) =>
       each.turn === undefined ? [] : [{ ...placed(each), turn: each.turn }],
     ),

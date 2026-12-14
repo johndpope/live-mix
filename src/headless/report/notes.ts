@@ -2,15 +2,21 @@
 // much of it is the same bar again, and which of them lie outside the chord
 // and the key. None of this is a problem by itself. A wrong note can be the
 // best one there is, and whoever wrote it can see here whether it was meant.
+// A piece of a recording is no note: which ones sound in it, nobody wrote.
 
 import { inKey, type MusicKey, pitchName, type TimedChord, usesFlats } from '../music'
 import { type Section } from '../piece/format'
-import { type HeldNote, type PlayedPart } from '../piece/perform'
+import { type HeldNote, type PlayedNote, type PlayedPart } from '../piece/perform'
+import { type Cut } from '../piece/play-cut'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
 import { type NoteReport, type PartOutline } from './types'
 
 /** Two notes of a bar that lie this near are in one place: a beat has so many. */
 const PLACES_IN_A_BEAT = 48
+/** How long a piece of a recording sounds in a bar is told apart by so many parts of a beat. */
+const LENGTHS_IN_A_BEAT = 8
+/** What is heard of something in a bar for less than this is none of that bar, in seconds. */
+const SLIGHT_SEC = 1e-3
 /** A note that rubs against a chord tone is passed over when it is shorter, in beats. */
 const RUBS_FROM = 1
 /** Thirds and seconds whose lower note lies under this are more rumble than chord: B flat 2. */
@@ -18,7 +24,10 @@ const LOW = 46
 const THIRD = 4
 
 /** What one part plays, counted. */
-export type PartNotes = Pick<PartOutline, 'range' | 'drums' | 'notes' | 'bars' | 'different'>
+export type PartNotes = Pick<
+  PartOutline,
+  'range' | 'drums' | 'notes' | 'pieces' | 'bars' | 'different'
+>
 
 /** A bar of the piece: its number, from 0 for a pickup, and when it begins and ends. */
 interface Bar {
@@ -36,17 +45,21 @@ export function countNotes(
   const enter = (bar: number, what: string): void => {
     bars.set(bar, [...(bars.get(bar) ?? []), what])
   }
-  for (const { beat, note } of notes) {
+  const [pieces, written] = [notes.filter(isPiece), notes.filter((note) => !isPiece(note))]
+  for (const { beat, note } of written) {
     const at = timeline.barAt(beat)
     enter(at.bar, `${Math.round((at.beat - 1) * PLACES_IN_A_BEAT)} ${note}`)
   }
   const all = barsOf(timeline)
+  for (const piece of pieces) {
+    for (const [bar, what] of heardOf(piece, all, timeline)) enter(bar, what)
+  }
   for (const each of held) {
     for (const { number } of all.filter((bar) => isHeldIn(each, bar, timeline))) {
       enter(number, `held ${each.note}`)
     }
   }
-  const struck = [...notes, ...held].map(({ note }) => note)
+  const struck = [...written, ...held].map(({ note }) => note)
   const named = (note: number): string => pitchName(note, key ? usesFlats(key) : false)
   const least = struck.reduce((low, note) => Math.min(low, note), Infinity)
   const most = struck.reduce((high, note) => Math.max(high, note), -Infinity)
@@ -59,9 +72,50 @@ export function countNotes(
           ),
         }
       : {}),
-    notes: notes.length,
+    notes: written.length,
+    ...(pieces.length > 0 ? { pieces: pieces.length } : {}),
     bars: bars.size,
     different: new Set([...bars.values()].map((bar) => bar.join())).size,
+  }
+}
+
+/** Whether it is a piece of a recording, and no note. */
+export const isPiece = (note: PlayedNote): note is Cut => note.cut !== undefined
+
+/**
+ * Each bar that a piece of a recording is heard in, with what is heard of it
+ * there: when it comes in, from where in the recording and which way, and for
+ * how long. A loop is at its start again after its last beat.
+ */
+function* heardOf(
+  { beat, durSec, cut: { from, to, loop, semitones } }: Cut,
+  bars: readonly Bar[],
+  timeline: Timeline,
+): Generator<readonly [bar: number, what: string]> {
+  const onSec = timeline.secondsAt(beat)
+  const way = to > from ? 1 : -1
+  const perSec = loop ? loop.plan.beats / loop.seconds : 2 ** (semitones / 12)
+  const brought = loop ? [loop.plan.beats, loop.plan.semitones] : [semitones]
+  const what = (atBeat: number, sinceSec: number, untilSec: number): string => {
+    const there = Math.round((from + way * sinceSec * perSec) * PLACES_IN_A_BEAT)
+    const round = loop ? Math.round(loop.plan.beats * PLACES_IN_A_BEAT) : undefined
+    const beats = timeline.beatAt(onSec + untilSec) - timeline.beatAt(onSec + sinceSec)
+    return [
+      ...[Math.round(atBeat * PLACES_IN_A_BEAT), way, ...brought],
+      round ? ((there % round) + round) % round : there,
+      Math.round(beats * LENGTHS_IN_A_BEAT),
+    ].join(' ')
+  }
+  const first = timeline.barAt(beat)
+  // A pickup has no bar of its own. It is over where the first one begins.
+  const firstEnds = bars.find(({ number }) => number === first.bar)?.endSec ?? bars[0].startSec
+  yield [first.bar, what(first.beat - 1, 0, Math.min(durSec, firstEnds - onSec))]
+  for (const roundSec of timeline.loop ? [0, timeline.seconds] : [0]) {
+    for (const { number, startSec, endSec } of bars) {
+      const sinceSec = startSec + roundSec - onSec
+      if (sinceSec < SLIGHT_SEC || sinceSec > durSec - SLIGHT_SEC) continue
+      yield [number, what(0, sinceSec, Math.min(durSec, endSec + roundSec - onSec))]
+    }
   }
 }
 
@@ -81,7 +135,8 @@ function barsOf(timeline: Timeline): Bar[] {
 
 /** Whether a note is held in a bar. In a piece that loops it can be held on into the next round. */
 function isHeldIn({ atSec, durSec }: HeldNote, { startSec, endSec }: Bar, at: Timeline): boolean {
-  const meets = (from: number): boolean => from < endSec - 1e-3 && from + durSec > startSec + 1e-3
+  const meets = (from: number): boolean =>
+    from < endSec - SLIGHT_SEC && from + durSec > startSec + SLIGHT_SEC
   return meets(atSec) || (at.loop && meets(atSec - at.seconds))
 }
 
@@ -98,7 +153,7 @@ export function strangeNotes(
     if (!isPitched(part.sound)) continue
     for (const note of notes) {
       const place = placeOf(note.beat, timeline)
-      if (!note.written || !place) continue
+      if (!note.written || isPiece(note) || !place) continue
       const { section } = place
       const chord = chordAt(section.chords, note.beat - place.beat)
       const tones = chord ? [chord.bass, ...chord.tones.map((tone) => chord.root + tone)] : []
@@ -143,7 +198,7 @@ const chordAt = (chords: readonly TimedChord[], at: number): TimedChord['chord']
 export function lowThirds({ part, notes }: PlayedPart, timeline: Timeline): number {
   if (!isPitched(part.sound)) return 0
   const bars = new Set<number>()
-  const low = notes.filter(({ note }) => note < LOW + THIRD)
+  const low = notes.filter((each) => !isPiece(each) && each.note < LOW + THIRD)
   low.forEach((one, index) => {
     const end = one.atSec + one.durSec
     for (const other of low.slice(index + 1)) {
@@ -157,7 +212,7 @@ export function lowThirds({ part, notes }: PlayedPart, timeline: Timeline): numb
   return bars.size
 }
 
-/** How many notes are struck in a bar of each section as it is played, over all parts. */
+/** How many notes are struck and pieces begun in a bar of a section as it is played, over all parts. */
 export function notesPerBar(parts: readonly PlayedPart[], section: PlacedSection): number {
   const end = section.beat + section.beats
   const struck = parts.flatMap(({ notes }) =>

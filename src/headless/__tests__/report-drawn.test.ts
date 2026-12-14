@@ -8,7 +8,7 @@ import { inline, type Workers } from '../jobs'
 import { reportPiece, reportSound } from '../report'
 import { drawnOf } from '../report/drawn'
 import { type PictureOf } from '../report/picture'
-import { STRICT, take, tone } from './piece-support'
+import { recording, STRICT, take, tone } from './piece-support'
 import { Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
 
@@ -17,7 +17,13 @@ vi.setConfig({ testTimeout: 30_000 })
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
 
-const reporter = new Reporter()
+const SILENT = take(8, () => 0)
+const loop = { tempo: 120, beats: 8, seconds: 4, hits: true }
+const reporter = new Reporter(
+  recording('break', { seconds: 4, loop, takes: () => Promise.resolve([take(4, () => 0)]) }),
+  recording('rain', { seconds: 8, loop: 'bed', takes: () => Promise.resolve([SILENT]) }),
+  recording('horn', { seconds: 8, note: 57, takes: () => Promise.resolve([SILENT]) }),
+)
 const NO_BANDS = new Float32Array()
 
 /** What would be drawn of a piece that is written like this. */
@@ -85,6 +91,42 @@ describe('what is drawn of a piece', () => {
     const [, , { drums, notes }] = piece.lanes
     expect(notes.map(({ note }) => note)).toEqual(Array(2).fill(drums?.get('kick')))
     expect(piece.lanes[0].drums).toBeUndefined()
+  })
+
+  it('is every piece of a recording that is cut, by how it is written and from its start up', async () => {
+    const cut = await drawn({
+      parts: { a: 'break', b: 'horn' },
+      sections: {
+        A: { bars: 2, play: { a: '4-8:1 6-4 r:1 | 0-2 4-6', b: ['1.25s-2s', 'A3:1 r:7'] } },
+        B: { bars: 2, play: { a: { hold: true }, b: { cut: '0s-1/3s', at: 4 } } },
+      },
+      form: 'A B',
+    })
+    const rows = cut.lanes.map(({ pieces }) => [...(pieces?.keys() ?? [])])
+    expect(rows).toEqual([
+      ['held', '0-2', '4-6', '4-8', '6-4'],
+      ['A3', '0s-0.33s', '1.25s-2s'],
+    ])
+    expect(notesOf(cut)).toEqual([
+      [0, 0.5, 3],
+      [0.5, 1, 4],
+      [2, 1, 1],
+      [3, 1, 2],
+      [4, 4, 0],
+    ])
+    expect(cut.lanes[1].drums).toBeUndefined()
+  })
+
+  it('has a recording with no note under what is done with it, and one that has a note under that', async () => {
+    const whole = await drawn({
+      parts: { a: 'rain', b: 'break', c: 'horn' },
+      sections: { A: { bars: 2, play: { a: { hold: true }, b: { steps: 'x...' }, c: 'A3:8' } } },
+    })
+    const [rain, knocks, horn] = whole.lanes.map(({ pieces }) => pieces && [...pieces])
+    expect(rain).toEqual([['held', 0]])
+    expect(knocks).toEqual([['whole', 0]])
+    expect(horn).toBeUndefined()
+    expect(whole.lanes[2].notes.map(({ note }) => note)).toEqual([57])
   })
 
   it('names its notes as its key does', async () => {

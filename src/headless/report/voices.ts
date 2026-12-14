@@ -5,6 +5,7 @@
 
 import { type PlayedPart } from '../piece/perform'
 import { type PlacedSection } from '../piece/timeline'
+import { isPiece } from './notes'
 
 /** Strokes this near to each other are one, in beats: they are compared as they are written. */
 const TOGETHER = 0.1
@@ -31,11 +32,11 @@ export function voicesIn(parts: readonly PlayedPart[], place: PlacedSection): Vo
   const strokes = parts.map((part) => strokesIn(part, place))
   const goes = strokes.map((mine) => strokes.map((its) => goesAlong(mine, its)))
   const isOne = (one: number, other: number): boolean => goes[one][other] || goes[other][one]
-  const sounding = parts.flatMap(({ held }, index) =>
-    strokes[index].length > 0 || held.some((each) => isIn(each.atSec, each.durSec, place))
-      ? [index]
-      : [],
-  )
+  const sounding = parts.flatMap(({ notes, held }, index) => {
+    const others = [...held, ...notes.filter(isPiece)]
+    const sounds = others.some(({ atSec, durSec }) => isIn(atSec, durSec, place))
+    return strokes[index].length > 0 || sounds ? [index] : []
+  })
   // The ones that strike most come first: what goes along with one of them is no voice of its own.
   const busiest = [...sounding].sort((one, other) => strokes[other].length - strokes[one].length)
   const own: number[] = []
@@ -53,8 +54,9 @@ const isIn = (atSec: number, durSec: number, { startSec, endSec }: PlacedSection
 
 function strokesIn({ part: { sound }, notes }: PlayedPart, place: PlacedSection): Stroke[] {
   const at = new Map<number, number[]>()
-  for (const { beat, note } of notes) {
-    if (beat < place.beat || beat >= place.beat + place.beats) continue
+  for (const each of notes) {
+    const { beat, note } = each
+    if (isPiece(each) || beat < place.beat || beat >= place.beat + place.beats) continue
     at.set(beat, [...(at.get(beat) ?? []), note])
   }
   const named = new Map(Object.entries(sound.drums ?? {}).map(([name, note]) => [note, name]))

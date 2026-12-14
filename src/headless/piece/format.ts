@@ -198,6 +198,27 @@ export type Line =
     }
   /** Sounds from the start of the section to its end: these notes, or the recording itself. */
   | { readonly kind: 'hold'; readonly notes: readonly number[] }
+  /** Pieces of a recording, which runs at `speed` and is moved in pitch by so many semitones beside. */
+  | {
+      readonly kind: 'cut'
+      readonly pieces: readonly CutPiece[]
+      readonly speed: number
+      readonly semitones: number
+    }
+
+/**
+ * A piece of a recording, played from one place in it to another: backwards
+ * where that one comes before. The places of a loop are beats, as it is heard
+ * in the section. Those of a recording with no beat are seconds of its file.
+ */
+export interface CutPiece {
+  readonly beat: number
+  /** The beats until it is let go. Left out where it lasts for as long as it does. */
+  readonly beats?: number
+  readonly velocity: number
+  readonly from: number
+  readonly to: number
+}
 
 /**
  * What a move changes: how loud a part, a group, a space or the `mix` is,

@@ -188,6 +188,96 @@ describe('the work of a part that plays recordings', () => {
   })
 })
 
+describe('the work of a part that cuts a recording', () => {
+  const loop = { seconds: 4, tempo: 120, beats: 8, hits: true }
+  const BREAK = recording('break', { seconds: 4, loop })
+  /** A stroke that a piece begins with can come this much before its time. */
+  const NEAR = 0.025 * RATE
+  const BEAT = RATE / 2
+
+  const WRITTEN = '0-4 | 2-6 | 4-0 | 0-4'
+
+  /** Four bars at 120 that cut it like this, and one bar in which nothing sounds. */
+  const cutting = (play: JsonValue, more: JsonObject = {}): JsonObject => ({
+    ...{ tempo: 120, parts: { a: BREAK.id } },
+    sections: { A: { bars: 4, play: { a: play } }, rest: { bars: 1 } },
+    ...{ form: 'A', ...more },
+  })
+  const works = async (play: JsonValue, more?: JsonObject): Promise<Work[]> =>
+    (await workIn(cutting(play, more), BREAK)).a
+
+  /** Where its pieces are, in frames of its render. */
+  const cutsIn = async (work: Work): Promise<number[]> =>
+    ((await work.job()).recordings?.cuts ?? []).map(({ at }) => at)
+
+  it('begins a little before its first piece, as far as there is anything before it', async () => {
+    const [later] = await works(WRITTEN, { form: 'rest A' })
+    expect(later.stretch).toMatchObject({ at: 4 * BEAT - NEAR, frames: 16 * BEAT + NEAR })
+    const apart = (await cutsIn(later)).map((at) => at - NEAR)
+    expect(apart).toEqual([0, 4, 8, 12].map((beat) => beat * BEAT))
+
+    const [first] = await works(WRITTEN)
+    expect(first.stretch).toMatchObject({ at: 0, frames: 16 * BEAT })
+    expect((await cutsIn(first))[0]).toBe(0)
+    // Before the start of one that goes round is its end.
+    const [round] = await works(WRITTEN, { loop: true })
+    expect(round.stretch).toMatchObject({ at: -NEAR, frames: 16 * BEAT + NEAR })
+    expect((await cutsIn(round))[0]).toBe(NEAR)
+  })
+
+  it('begins where it does when what it begins with is no piece', async () => {
+    const [held] = await works({ hold: true }, { form: 'rest A' })
+    expect(held.stretch).toMatchObject({ at: 4 * BEAT, frames: 16 * BEAT })
+    const [later] = await works([{ hold: true }, { cut: '4-8', at: 4 }], { form: 'rest A' })
+    expect(later.stretch).toMatchObject({ at: 4 * BEAT, frames: 16 * BEAT })
+    expect(await cutsIn(later)).toEqual([4 * BEAT])
+  })
+
+  it('has every round of its pieces where something else in it goes all the way round', async () => {
+    // The second of them begins with the render, which has no other place to begin than its own.
+    const play: JsonValue = [{ hold: true }, { cut: '4-6', at: [4, 8] }]
+    const [{ stretch, job }] = await works(play, { loop: true })
+    expect(stretch.at).toBe(0)
+    const { lap, held, hits, cuts = [] } = (await job()).recordings ?? {}
+    expect(held).toHaveLength(1)
+    expect(hits).toEqual([])
+    expect(lap).toEqual({ start: 12 * RATE, frames: 16 * BEAT })
+    const places = cuts.map(({ at }) => (at - 12 * RATE) / BEAT)
+    // What it plays 28 beats before the piece has come to its end before the render begins.
+    expect(places).toEqual([-24, -12, -8, 4, 8])
+  })
+
+  it.each<[string, JsonValue]>([
+    ['which piece it is', '0-4 | 2-6 | 4-0 | 1-5'],
+    ['the way it goes', '4-0 | 2-6 | 4-0 | 0-4'],
+    ['how hard it is played', '0-4@40 | 2-6 | 4-0 | 0-4'],
+    ['the speed it runs at', { cut: WRITTEN, speed: 0.9 }],
+    ['how far it is moved', { cut: WRITTEN, semitones: 2 }],
+  ])('is another for another: %s', async (_, play) => {
+    const before = await works(WRITTEN)
+    expect(keys(await works(play))).not.toEqual(keys(before))
+  })
+
+  it('is the same where it comes back, and where only its place in the mix is another', async () => {
+    const rests = { sections: { rest: { bars: 8 } }, form: 'A rest A' }
+    const document = applyChange(cutting(WRITTEN), rests) as JsonObject
+    const { a } = await workIn(document, BREAK)
+    const { a: quieter } = await workIn(
+      applyChange(document, { parts: { a: { sound: BREAK.id, level: -6 } } }) as JsonObject,
+      BREAK,
+    )
+    // The first of them has nothing before it, and the second has.
+    expect(a).toHaveLength(2)
+    expect(keys(quieter)).toEqual(keys(a))
+    const { a: thrice } = await workIn(
+      applyChange(document, { form: 'rest A rest A' }) as JsonObject,
+      BREAK,
+    )
+    expect(thrice[0].key).toBe(thrice[1].key)
+    expect(thrice[0].key).toBe(a[1].key)
+  })
+})
+
 describe('the work of a part whose instrument plays recordings', () => {
   const load = { samples: [], fields: new Float32Array(0) }
   /** Which of its notes play what: all of them one thing, unless told. */

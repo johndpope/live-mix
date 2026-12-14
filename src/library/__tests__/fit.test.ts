@@ -5,7 +5,7 @@ import { seededRandom } from '../../core/clips/chance'
 import { type PatchDevice } from '../../core/devices/patch'
 import { compileFromDisk, fft } from '../../dsp/__tests__/render-support'
 import { type PhraseNote, renderPatch } from '../../dsp/patch-render'
-import { fitLoop, type FitPlan, type LoopFacts, planFit, semitonesBetween } from '../fit'
+import { beatsTake, fitLoop, type FitPlan, type LoopFacts, planFit, semitonesBetween } from '../fit'
 import { type SoundKey } from '../types'
 
 // --- What a loop is and what is asked of it ---------------------------------------------
@@ -135,6 +135,15 @@ describe('the count of beats a loop holds', () => {
     expect(planned({ ...ringing, seconds: 8 }, { bpm: 120 }).how).toBe('as it is')
     // Twice as long as its beats take is no tail but a tempo read at double: four beats at 87.
     expect(planned(loopOf(4, 87, { beats: 4, tempo: 174 }), { bpm: 88 }).beats).toBe(4)
+  })
+
+  it('takes so many seconds of it: all of them, but for a tail after its last beat', () => {
+    expect(beatsTake({ seconds: 8.7, beats: 16, tempo: 120, hits: true })).toBe(8)
+    expect(beatsTake({ seconds: 7.98, beats: 16, tempo: 120, hits: true })).toBe(7.98)
+    // A hair longer than its beats is a tempo that is a little off, and twice as long one read at double.
+    expect(beatsTake({ seconds: 8.1, beats: 16, tempo: 120, hits: true })).toBe(8.1)
+    expect(beatsTake({ seconds: 16, beats: 16, tempo: 120, hits: true })).toBe(16)
+    expect(beatsTake({ seconds: 8.7, tempo: 120, hits: true })).toBe(8.7)
   })
 
   it('is the nearest to the piece where nothing says the tempo, and that is said', () => {
@@ -932,6 +941,42 @@ describe('a sustained loop, stretched', () => {
       p.reduce((sum, value, i) => sum + value * q[i], 0)
     const alike = product(a, b) / Math.sqrt(product(a, a) * product(b, b))
     expect(Math.abs(alike - 0.6)).toBeLessThan(0.05)
+  })
+})
+
+describe('a loop whose pitch alone brings it to its length', () => {
+  const partials = [220, 331, 997]
+
+  it.each(['cut', 'stretched'] as const)(
+    'is read slower or faster and neither cut nor stretched, where it was to be %s',
+    (how) => {
+      // Hits that are none: cut or stretched at them, the sines would be broken up.
+      const hits = [0.5, 1.2, 2.1]
+      for (const [semitones, times] of [
+        [-12, 2],
+        [12, 0.5],
+        [24, 0.25],
+        [-24, 4],
+      ]) {
+        const seconds = 4 * times
+        const [out] = fitLoop([sines(partials, 4)], RATE, plan(how, semitones), { seconds }, hits)
+        expect(out).toHaveLength(framesOf(seconds))
+        // Frame by frame what the same sines are at that speed, where it goes round as well.
+        const off = out.reduce((most, value, i) => {
+          const is = partials.reduce((sum, hz, p) => {
+            return sum + 0.15 * Math.sin((2 * Math.PI * hz * i) / times / RATE + p)
+          }, 0)
+          return Math.max(most, Math.abs(value - is))
+        }, 0)
+        expect(off, `${semitones} semitones`).toBeLessThan(0.0005)
+      }
+    },
+  )
+
+  it('is brought to it to the frame where it is a hair off', () => {
+    const [out] = fitLoop([sines(partials, 4)], RATE, plan('cut', -12), { seconds: 8.03 }, [0.5])
+    expect(out).toHaveLength(framesOf(8.03))
+    for (const hz of partials) expect(Math.abs(centsOff(out, hz / 2) + 6.5)).toBeLessThan(0.5)
   })
 })
 

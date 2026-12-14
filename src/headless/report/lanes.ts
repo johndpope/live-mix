@@ -1,7 +1,8 @@
 // The lanes of the picture, one for each part: a bar for each of its notes,
-// and where it is a kit a row for each of its drums. All of them have to fit
-// on one picture, so with many parts each is lower, and what there is no room
-// for is counted.
+// where it is a kit a row for each of its drums, and where it is a recording a
+// row for each of the pieces it is cut into. All of them have to fit on one
+// picture, so with many parts each is lower, and what there is no room for is
+// counted.
 
 import { pitchName } from '../music'
 import { listed } from '../names'
@@ -16,7 +17,7 @@ export const TOUCHES: readonly (readonly [upTo: number, colour: Colour])[] = [
 ]
 
 /**
- * The least that a lane, and the row of a drum, is high: its name can still be
+ * The least that a lane, and one row of it, is high: its name can still be
  * read, and is free of the letters that hang from the one above it.
  */
 const ROW = 20
@@ -39,8 +40,9 @@ const LEAST = 2
 const THICK = 3
 /** How far apart two starts have to be to be told apart: a note as narrow as can be, and a free dot. */
 const TOLD_APART = LEAST + 1
-/** A stroke of a drum. How long it rings is left out, since it says nothing of when it is struck. */
-const STROKE = { wide: 4, high: 10 }
+/** How high what stands in a row of its own is, and how wide the stroke of a drum. */
+const IN_ROW = 10
+const STROKE = 4
 
 /** What is struck on one pitch. */
 type Pitch = readonly [pitch: number, notes: readonly PictureNote[]]
@@ -49,8 +51,8 @@ interface Lane {
   readonly name: string
   /** The highest first. */
   readonly pitches: readonly Pitch[]
-  /** Whether each pitch is a drum. */
-  readonly kit: boolean
+  /** What each pitch is, where it has a row of its own. */
+  readonly rows?: 'drum' | 'piece'
   readonly nameOf: (pitch: number) => string
 }
 
@@ -58,8 +60,8 @@ interface Lane {
 interface Fit {
   /** The most that a lane of notes is high. */
   readonly high: number
-  /** The most drums that one kit shows. */
-  readonly drums: number
+  /** The most rows that one part shows. */
+  readonly rows: number
   readonly parts: number
 }
 
@@ -74,29 +76,29 @@ export function laneStrips(parts: readonly PictureLane[], room: number, flats: b
   return [...shown.map((lane) => stripOf(lane, fit)), ...leftOut(lanes, fit)]
 }
 
-function laneOf({ name, notes, drums }: PictureLane, flats: boolean): Lane {
+function laneOf({ name, notes, drums, pieces }: PictureLane, flats: boolean): Lane {
   const pitches = new Map<number, PictureNote[]>()
   for (const note of notes) {
     const same = pitches.get(note.note)
     if (same) same.push(note)
     else pitches.set(note.note, [note])
   }
-  const struck = new Map([...(drums ?? [])].map(([drum, pitch]) => [pitch, drum]))
+  const rows = new Map([...(drums ?? pieces ?? [])].map(([row, pitch]) => [pitch, row]))
   return {
     name,
     pitches: [...pitches].sort(([a], [b]) => b - a),
-    kit: drums !== undefined,
-    nameOf: (pitch) => struck.get(pitch) ?? pitchName(pitch, flats),
+    rows: drums ? 'drum' : pieces && 'piece',
+    nameOf: (pitch) => rows.get(pitch) ?? pitchName(pitch, flats),
   }
 }
 
 // --- What fits --------------------------------------------------------------------
 
-/** Lower lanes first, then fewer drums in each kit, then fewer parts. */
+/** Lower lanes first, then fewer rows in each, then fewer parts. */
 function fitOf(lanes: readonly Lane[], room: number): Fit {
   let fit: Fit = {
     high: Math.max(HIGHEST[1], Math.min(HIGHEST[0], TOGETHER / lanes.length)),
-    drums: lanes.reduce((most, { pitches }) => Math.max(most, pitches.length), 1),
+    rows: lanes.reduce((most, { pitches }) => Math.max(most, pitches.length), 1),
     parts: lanes.length,
   }
   const over = (): boolean => {
@@ -105,14 +107,14 @@ function fitOf(lanes: readonly Lane[], room: number): Fit {
     return all.reduce((sum, high) => sum + high, 0) > room
   }
   while (fit.high > ROW && over()) fit = { ...fit, high: Math.max(ROW, fit.high - 1) }
-  while (fit.drums > 1 && over()) fit = { ...fit, drums: fit.drums - 1 }
+  while (fit.rows > 1 && over()) fit = { ...fit, rows: fit.rows - 1 }
   while (fit.parts > 0 && over()) fit = { ...fit, parts: fit.parts - 1 }
   return fit
 }
 
-/** How high the notes or the drums of a lane are together, in whole dots. */
-function highOf({ pitches, kit }: Lane, fit: Fit): number {
-  if (kit) return ROW * Math.max(1, Math.min(fit.drums, pitches.length))
+/** How high the notes or the rows of a lane are together, in whole dots. */
+function highOf({ pitches, rows }: Lane, fit: Fit): number {
+  if (rows) return ROW * Math.max(1, Math.min(fit.rows, pitches.length))
   if (pitches.length < 2) return ROW
   const semitones = pitches[0][0] - pitches[pitches.length - 1][0]
   return Math.floor(Math.min(fit.high, Math.max(TWO_NAMES, semitones * SEMITONE + 2 * HALF)))
@@ -120,12 +122,15 @@ function highOf({ pitches, kit }: Lane, fit: Fit): number {
 
 /** A strip that says what is not in the picture, or none. */
 function leftOut(lanes: readonly Lane[], fit: Fit): Strip[] {
-  const drums = lanes
-    .slice(0, fit.parts)
-    .map((lane) => (lane.kit ? Math.max(0, lane.pitches.length - fit.drums) : 0))
+  const rows = (what: Lane['rows']): number =>
+    lanes
+      .slice(0, fit.parts)
+      .filter((lane) => lane.rows === what)
+      .reduce((sum, { pitches }) => sum + Math.max(0, pitches.length - fit.rows), 0)
   const counts: [number, string][] = [
     [lanes.length - fit.parts, 'part'],
-    [drums.reduce((sum, count) => sum + count, 0), 'drum'],
+    [rows('drum'), 'drum'],
+    [rows('piece'), 'piece'],
   ]
   const said = counts
     .filter(([count]) => count > 0)
@@ -155,11 +160,16 @@ function stripOf(lane: Lane, fit: Fit): Strip {
 
 function shownOf(lane: Lane, fit: Fit, high: number): Shown {
   if (lane.pitches.length === 0) return { marks: [{ text: 'no notes' }], draw: () => undefined }
-  return lane.kit ? drumsOf(lane, fit.drums) : notesOf(lane, high)
+  return lane.rows ? rowsOf(lane, fit.rows) : notesOf(lane, high)
 }
 
-/** A row for each drum that is struck. Where there are more than `most`, those struck most. */
-function drumsOf({ pitches, nameOf }: Lane, most: number): Shown {
+/**
+ * A row for each drum that is struck, or for each piece of a recording. Where
+ * there are more than `most`, those played most. How long a drum rings is left
+ * out, since it says nothing of when it is struck.
+ */
+function rowsOf({ pitches, rows: what, nameOf }: Lane, most: number): Shown {
+  const stroke = what === 'drum' ? STROKE : undefined
   const rows = [...pitches]
     .sort(([, a], [, b]) => b.length - a.length)
     .slice(0, most)
@@ -172,8 +182,8 @@ function drumsOf({ pitches, nameOf }: Lane, most: number): Shown {
     marks: rows,
     draw: (paint, axis) => {
       for (const { notes, middle } of rows) {
-        for (const [x, wide, colour] of barsOf(notes, axis, STROKE.wide)) {
-          paint.fill(x, middle - STROKE.high / 2, wide, STROKE.high, colour)
+        for (const [x, wide, colour] of barsOf(notes, axis, stroke)) {
+          paint.fill(x, middle - IN_ROW / 2, wide, IN_ROW, colour)
         }
       }
     },

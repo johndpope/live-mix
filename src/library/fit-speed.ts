@@ -13,7 +13,7 @@
 import { resample } from '../separation/resample'
 import { around } from './fit-round'
 
-/** Frames of the loop's other end on each side: more than the resampler looks at, at half an octave. */
+/** Frames of the loop's other end on each side, for each frame made: more than the resampler looks at. */
 const BESIDE = 64
 /** The largest rate: some 3 MB of weights. */
 const LARGEST_RATE = 4096
@@ -27,10 +27,11 @@ interface Rates {
 
 /** The first `frames` of `x`, which goes round, read so that `from` frames make `to`. */
 function read(x: Float32Array, frames: number, { from, to }: Rates): Float32Array {
+  const beside = Math.ceil(BESIDE * Math.max(1, from / to))
   // Whole turns of the two rates, so that what is dropped again is a whole number of frames.
-  const turns = Math.ceil(BESIDE / from)
+  const turns = Math.ceil(beside / from)
   const before = turns * from
-  const round = new Float32Array(before + frames + BESIDE)
+  const round = new Float32Array(before + frames + beside)
   for (let i = 0; i < round.length; i += 1) round[i] = x[around(i - before, x.length)]
   const dropped = turns * to
   return resample(round, from, to, dropped + Math.round((frames * to) / from)).slice(dropped)

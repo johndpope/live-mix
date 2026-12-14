@@ -4,6 +4,7 @@
 // it stays near 2,500 characters for a piece of eight parts: what is left out
 // of it is in the report itself.
 
+import { listed } from '../names'
 import { counted } from '../say'
 import { problemNamed } from './compare'
 import { type Outline } from './outline'
@@ -203,7 +204,7 @@ function partLines(piece: PieceOutline | PieceReport, whole: number | null): str
   const line = (part: PartOutline, ...measured: readonly string[]): string =>
     row(
       ...[short(part.name), short(part.sound), part.role, ...measured],
-      ...[part.notes > 0 ? String(part.notes) : 'held', playsFrom(part)],
+      ...[strikes(part), playsFrom(part)],
       barsOf(part.bars, part.different),
     )
   const head = (...measured: readonly string[]): string =>
@@ -241,6 +242,11 @@ function levelLines({ sections, parts }: PieceReport): string[] {
     row('part', ...names.map(short)),
     ...parts.map(({ name }) => row(short(name), ...levels.map((at) => level(name, at)))),
   ]
+}
+
+function strikes({ notes, pieces = 0 }: PartOutline): string {
+  if (pieces === 0) return notes > 0 ? String(notes) : 'held'
+  return listed([...(notes > 0 ? [String(notes)] : []), counted(pieces, 'piece')])
 }
 
 function playsFrom({ range, drums = [] }: PartOutline): string {

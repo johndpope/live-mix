@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { stops } from '../issues'
-import { readNoteList, readNotes, readPhrase } from '../music/notes'
+import { readNoteList } from '../music/note-list'
+import { readNotes, readPhrase } from '../music/notes'
 import { type BarShape, type BeatNote, type Reading, VELOCITY } from '../music/types'
 
 /** A section of so many bars of 4/4, or of another bar. */

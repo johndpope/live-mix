@@ -92,7 +92,8 @@ export function findHits(
     for (let i = widest; i <= widest + looked; i += 1) {
       let is = 1
       for (let s = 0; s < sides.length; s += 1) is *= rise(i, s)
-      if (is > most) [most, best] = [is, i]
+      // One that is over within the shortest side has as much after it from a little before it on.
+      if (is >= most) [most, best] = [is, i]
     }
     return {
       at: around(from + best - Math.round(BEFORE_SECONDS * sampleRate), length),

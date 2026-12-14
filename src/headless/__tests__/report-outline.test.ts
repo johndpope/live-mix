@@ -3,11 +3,11 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { applyChange } from '../change'
 import { outlinePiece, outlineText } from '../report'
-import { pieceOf } from './piece-support'
+import { pieceOf, recording } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
@@ -75,6 +75,26 @@ describe('the outline of a piece', () => {
       'worth a look, by taste:',
       '- one note is outside both the chord and the key: F#4 ("keys" in A, bar 1, beat 3, 2 times)',
     ])
+  })
+
+  it('says of a loop that is cut how often it is, and that it is the same bar each time', async () => {
+    const loop = { tempo: 120, beats: 8, seconds: 4, hits: true }
+    const said = async (play: JsonValue): Promise<string> => {
+      const song = {
+        ...{ tempo: 120, parts: { drums: 'break' } },
+        sections: { A: { bars: 12, play: { drums: play } } },
+      }
+      const piece = await pieceOf(song, recording('break', { seconds: 4, loop }))
+      return outlineText(outlinePiece(piece))
+    }
+    const one = await said('0-4')
+    expect(one).toContain('drums | break | drums | 0.0 | 12 pieces | - | 12, all alike')
+    expect(one).toContain('"drums" plays the same bar over and over')
+    const other = await said('0-4 | 4-6 0-2')
+    expect(other).toContain('| 12 pieces | - | 12, 2 different')
+    expect(other).not.toContain('over and over')
+    // One that is held was never meant to change.
+    expect(await said({ hold: true })).not.toContain('over and over')
   })
 
   it('is short for every piece', async () => {

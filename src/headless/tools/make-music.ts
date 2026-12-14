@@ -45,6 +45,7 @@ export const makeMusic: HeadlessTool = {
   description: [
     'Makes a piece of music from a document, and answers with a WAV file, what was measured of it and what to change. Read music_guide first: it has the whole format, and how to write and mix well. A piece as short as one can be:',
     '{"title":"Harbour at six","tempo":84,"key":"D minor","parts":{"keys":{"sound":"felt-piano"},"bass":{"sound":"string-bass"}},"sections":{"A":{"bars":4,"chords":"Dm9 | Bbmaj7 | F6 | C6","play":{"keys":"D4:1 F4:.5 A4:.5 C5:2 | D5:1.5 C5:.5 A4:2 | [F4 A4 D5]:4 | r:1 G4:1 A4:2","bass":{"follow":"bass"}}}},"form":"A A"}',
+    'A part can play a recording too, such as a loop of drums or a phrase that someone played. {"hold":true} lets it run, fitted to the tempo and the key of the piece, and {"cut":"0-4 2-4 8-4"} plays pieces of it by their beats, in any order, the last of these backwards.',
     'All that is made stays, as versions of its title. The next version comes of a change to one, which names only what is different, and null takes a thing away:',
     '{"from":"harbour-at-six@1","change":{"parts":{"bass":{"level":-3}}}}',
     'Only what changed is rendered again. A piece with mistakes is not made: all of them are told at once, and it is kept as a draft, so that a change puts it right. A long piece can take longer than a call waits. Then the answer says how far it is, and {"from":"harbour-at-six"} waits for the rest.',

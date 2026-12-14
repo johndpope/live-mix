@@ -26,6 +26,7 @@ import {
   type PiecePart,
 } from './format'
 import { dynamicsOf, JUMP_SEC } from './lanes'
+import { cutsOf, type PlayedCut } from './play-cut'
 import { onEachBeat, SHORTEST_SEC, slurred, slursOf } from './slurs'
 import { type Stroke, swellOf } from './swell'
 import { type PlacedSection, type Timeline } from './timeline'
@@ -62,6 +63,8 @@ export interface PlayedNote {
   readonly slurred?: boolean
   /** Another goes on from it. */
   readonly goesOn?: boolean
+  /** It is no note but a piece of a recording, as it was recorded there. */
+  readonly cut?: PlayedCut
 }
 
 /** A note or a recording that is held, through one section or several in a row. */
@@ -88,15 +91,17 @@ export interface PlayedPart {
 
 /** What each part plays from the start of the piece to its end. */
 export function perform(piece: Piece, timeline: Timeline): PlayedPart[] {
+  const lapSec = timeline.loop ? timeline.seconds : undefined
   return piece.parts.map((part) => {
     const held = heldBy(part, timeline)
+    const cuts = cutsOf(part, timeline, piece.seed)
     const { plays } = part.sound
     const swells = plays.kind === 'instrument' ? plays.swells : undefined
     const dynamics = dynamicsOf(part.name, timeline)
-    const { notes, strokes } = notesOf(part, piece.seed, timeline, dynamics, swells)
-    if (swells === undefined && held.length === 0) return { part, notes, held }
-    const lapSec = timeline.loop ? timeline.seconds : undefined
-    const still = held.map((each) => stillOf(each, dynamics, lapSec))
+    const { notes: struck, strokes } = notesOf(part, piece.seed, timeline, dynamics, swells)
+    const notes = [...struck, ...cuts].sort(inOrder)
+    const still = [...held, ...cuts].map((each) => stillOf(each, dynamics, lapSec))
+    if (swells === undefined && still.length === 0) return { part, notes, held }
     const swell = swellOf(
       [...strokes, ...still].sort((a, b) => a.atSec - b.atSec),
       { depth: part.feel.shape, lapSec },
@@ -105,9 +110,15 @@ export function perform(piece: Piece, timeline: Timeline): PlayedPart[] {
   })
 }
 
-/** What is held was never struck any harder or softer, so nothing but its swell says how hard it plays. */
+/** Notes as they are struck, and those of one time from the lowest. */
+const inOrder = (a: PlayedNote, b: PlayedNote): number => a.atSec - b.atSec || a.note - b.note
+
+/**
+ * What is held, and a piece of a recording, was never struck any harder or
+ * softer, so nothing but its swell says how hard the part plays.
+ */
 function stillOf(
-  { atSec, durSec }: HeldNote,
+  { atSec, durSec }: Pick<HeldNote, 'atSec' | 'durSec'>,
   dynamics: readonly Breakpoint[],
   lapSec = Infinity,
 ): Stroke {
@@ -138,8 +149,9 @@ function lengthOf(sound: PartSound, note: number): number {
 const linesOf = (part: PiecePart, { section }: PlacedSection): readonly Line[] =>
   section.lines.get(part.name) ?? []
 
+/** Whether anything in it is as loud as its recording is, and goes with the swell alone. */
 const holdsIn = (part: PiecePart, place: PlacedSection): boolean =>
-  linesOf(part, place).some(({ kind }) => kind === 'hold')
+  linesOf(part, place).some(({ kind }) => kind === 'hold' || kind === 'cut')
 
 // --- Struck -----------------------------------------------------------------------
 
@@ -267,12 +279,7 @@ function notesOf(
     ...note,
     durSec: Math.min(note.durSec, lengthOf(sound, note.note)),
   }))
-  return {
-    notes: [...cut, ...rungOut(ringing, sound, timeline)].sort(
-      (a, b) => a.atSec - b.atSec || a.note - b.note,
-    ),
-    strokes,
-  }
+  return { notes: [...cut, ...rungOut(ringing, sound, timeline)].sort(inOrder), strokes }
 }
 
 /** Notes of a section that are struck for one beat: what one stroke plays, from its first note to the end of its last. */
@@ -311,7 +318,7 @@ function inTime(
     return { ...of, beat, beats: of.beats + (of.beat - beat) }
   })
   const secondsAt = (beat: number): number => timeline.secondsAt(start + beat)
-  const { loop, seconds, beats: all } = timeline
+  const { loop, beats: all } = timeline
   const draws = [name, section.name, place.round]
   const hand = { swing: feel.swing, grid: feel.grid, loud: feel.touch * LOOSEST_TOUCH }
   const felt = applyFeel(notes, hand, seed, draws, ({ note }) => note)
@@ -329,9 +336,7 @@ function inTime(
     const from = secondsAt(beat)
     const clock = from + strays + feel.late / 1000
     const lasts = secondsAt(beat + beats) - from
-    // A piece that loops plays its pickup over its end, and at its start what is too late for that.
-    const round = loop && (on < 0 || clock > 0) ? Math.floor(clock / seconds) : 0
-    const begins = clock - round * seconds
+    const begins = timeline.heardAt(on, clock)
     // Half of its time at most, so that the last note of a short chord is heard as well.
     const roll = Math.min(feel.roll / 1000, lasts / 2)
     const strum = secondsAt(beat + (beats * (of.beat - whole.beat)) / whole.beats) - from
@@ -377,7 +382,7 @@ function saidIn(
   voicings: Map<number, readonly number[]>,
 ): Said[] {
   return linesOf(part, place).flatMap((line, index): Said[] => {
-    if (line.kind === 'hold') return []
+    if (line.kind === 'hold' || line.kind === 'cut') return []
     if (line.kind === 'notes') return [{ notes: line.notes, written: true, ring: line.ring }]
     const followed = following(line.options, part, place, seed, timeline, voicings.get(index))
     voicings.set(index, followed.last)

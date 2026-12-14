@@ -194,7 +194,7 @@ describe('a report as text', () => {
     expect(levels(report({ parts: two, sections: [verse, again] }))).toEqual([])
   })
 
-  it('says what a part plays: notes, drums, or neither', () => {
+  it('says what a part plays: notes, drums, pieces of a recording, or none of them', () => {
     const text = reportText(
       report({
         parts: [
@@ -202,6 +202,8 @@ describe('a report as text', () => {
           part('low', { range: ['C2', 'C2'], notes: 0, different: 1 }),
           part('kit', { range: undefined, drums: ['kick', 'snare', 'hat', 'clap', 'rim'] }),
           part('rain', { range: undefined, notes: 0 }),
+          part('break', { range: undefined, notes: 0, pieces: 12 }),
+          part('horn', { notes: 4, pieces: 1 }),
         ],
       }),
     )
@@ -209,6 +211,8 @@ describe('a report as text', () => {
     expect(text).toContain('| held | C2 | 32, all alike')
     expect(text).toContain('| 64 | kick, snare, hat and 2 more |')
     expect(text).toContain('| held | - |')
+    expect(text).toContain('| 12 pieces | - |')
+    expect(text).toContain('| 4 and 1 piece | D3 to A4 |')
   })
 
   it('cuts a long name short in a table', () => {

@@ -106,8 +106,8 @@ export function samenessIn(
 ): Remark[] {
   const times = new Map<string, number>()
   for (const { section } of places) times.set(section.name, (times.get(section.name) ?? 0) + 1)
-  const oneBar = piece.parts.flatMap(({ name, notes, bars, different }) =>
-    notes > 0 && different === 1 && bars >= ONE_BAR ? [quoted(name)] : [],
+  const oneBar = piece.parts.flatMap(({ name, notes, pieces = 0, bars, different }) =>
+    notes + pieces > 0 && different === 1 && bars >= ONE_BAR ? [quoted(name)] : [],
   )
   return [
     ...[...times].flatMap(([name, count]) =>

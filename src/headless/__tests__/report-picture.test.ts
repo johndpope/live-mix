@@ -393,6 +393,23 @@ describe('the picture of a piece', () => {
     expect(rows[1]).toBeLessThan(rows[0])
   })
 
+  it('has a row for each piece of a recording, with the piece as long as it is heard', async () => {
+    const rows = new Map([
+      ['0-4', 0],
+      ['4-6', 1],
+    ])
+    const lane = { name: 'break', notes: [note(0, 2, 0), note(2, 1, 1), note(4, 2, 0)] }
+    const seen = await see({ ...OVER, lanes: [{ ...lane, pieces: rows }] })
+    const x = seen.axis(16)
+    const [low, high] = ['0-4', '4-6'].map((name) => middleOfText(seen.place(name)))
+    expect(high).toBeLessThan(low)
+    const inRow = (row: number): Block[] =>
+      seen.notes('break').filter((each) => apart(middleOf(each), row) < 3)
+    expect(inRow(low).map((each) => Math.round(each.wide / (x(1) - x(0))))).toEqual([2, 2])
+    expect(inRow(high).map((each) => Math.round(each.wide / (x(1) - x(0))))).toEqual([1])
+    for (const { high: thick } of seen.notes('break')) expect(thick).toBe(10)
+  })
+
   it('has the name of a drum free of the letters that hang from the one above it', async () => {
     const drums = new Map([
       ['high conga', 62],
@@ -692,6 +709,24 @@ describe('more than there is room for', () => {
     expect(shown).toBeGreaterThan(40)
     seen.place(`${120 - shown} drums, for want of room`, { y: seen.place('left out').y })
     for (const name of ['a7', 'b7', 'c7']) seen.place(name)
+  })
+
+  it('leaves out the pieces of a recording that are played least as well, beside the drums', async () => {
+    const rows = Array.from({ length: 70 }, (_, n) => [`p${n}`, n] as const)
+    const lane = (name: string): PictureLane => ({
+      name,
+      notes: rows.flatMap(([, n]) => struck(n, n === 7 ? [1, 2, 3] : [n / 8])),
+    })
+    const lanes = [
+      { ...lane('a'), pieces: new Map(rows) },
+      { ...lane('b'), drums: new Map(rows) },
+    ]
+    const seen = await see({ ...OVER, lanes })
+    expect(seen.height).toBeLessThanOrEqual(1600)
+    const shown = rows.filter(([name]) => seen.find(name).length > 0).length
+    expect(shown).toBeLessThan(70)
+    expect(seen.find('p7')).toHaveLength(2)
+    seen.place(`${70 - shown} drums and ${70 - shown} pieces, for want of room`)
   })
 
   it('leaves out parts last of all, from the end', async () => {
