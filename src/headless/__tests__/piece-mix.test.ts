@@ -184,6 +184,21 @@ describe('the ends of a piece', () => {
     ).toBeLessThanOrEqual(1)
   })
 
+  it('are the same through a compressor that has nothing to do', async () => {
+    const mixed = async (effects: readonly JsonObject[]): Promise<PlanarAudio> => {
+      const parts = { burst: 'burst' }
+      const sections = { A: { bars: 1, play: { burst: 'x...x...x...x...' } } }
+      return (await mixing({ parts, sections, mix: { effects: [...effects] } }))()
+    }
+    const plain = await mixed([])
+    const through = await mixed([{ device: 'compressor', params: { threshold: 0 } }])
+    // One is shut when it is made, and takes a while to open.
+    for (const beat of [0, 1, 2, 3]) {
+      const [a, b] = [plain, through].map((audio) => levelOf(audio, beat / 2, beat / 2 + 0.05))
+      expect(Math.abs(b - a)).toBeLessThan(0.1)
+    }
+  })
+
   it('are faded where it asks for that, and it is over with its last bar', async () => {
     const mix = await mixing(song({ fadeIn: 4, fadeOut: 4 }))
     const air = await mix(only('air'))

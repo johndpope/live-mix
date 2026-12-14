@@ -2,6 +2,7 @@
 // this package and no standard: they are where a listener expects each of
 // them when nobody has said otherwise, and a part's `level` counts from there.
 
+import { type SoundFamily } from '../../library/types'
 import { plainName } from '../names'
 
 interface RoleFacts {
@@ -96,6 +97,12 @@ export const CATEGORY_ROLES: Readonly<Record<string, Role>> = {
   drum: 'drums',
 }
 
+/** The roles whose instruments keep a note going for as long as it is held, so that it can grow and fall. */
+const SWELLING: ReadonlySet<Role> = new Set(['pad', 'drone', 'lead', 'voice', 'texture'])
+
+/** Whether an instrument of the engine's that plays this role can swell. */
+export const swellsAs = (role: Role): boolean => SWELLING.has(role)
+
 /** The role of each stock instrument: the registry knows them all as instruments and no more. */
 export const INSTRUMENT_ROLES: Readonly<Record<string, Role>> = {
   'acid-bass': 'bass',
@@ -187,4 +194,45 @@ export const INSTRUMENT_ROLES: Readonly<Record<string, Role>> = {
   'wire-lantern': 'pluck',
   zither: 'pluck',
   'zone-sampler': 'chords',
+}
+
+/** The role of a sound of a person's own, by the family it is of. */
+export const FAMILY_ROLES: Readonly<Record<SoundFamily, Role>> = {
+  kick: 'kick',
+  snare: 'snare',
+  clap: 'snare',
+  rim: 'snare',
+  hat: 'hats',
+  cymbal: 'hats',
+  tom: 'percussion',
+  shaker: 'percussion',
+  percussion: 'percussion',
+  beat: 'drums',
+  bass: 'bass',
+  piano: 'chords',
+  keys: 'chords',
+  organ: 'chords',
+  guitar: 'chords',
+  strings: 'pad',
+  brass: 'lead',
+  winds: 'lead',
+  mallet: 'pluck',
+  bell: 'bell',
+  pad: 'pad',
+  lead: 'lead',
+  pluck: 'pluck',
+  stab: 'chords',
+  synth: 'chords',
+  voice: 'voice',
+  choir: 'pad',
+  riser: 'effect',
+  fall: 'effect',
+  whoosh: 'effect',
+  impact: 'effect',
+  noise: 'texture',
+  texture: 'texture',
+  ambience: 'texture',
+  foley: 'texture',
+  effect: 'effect',
+  unknown: 'effect',
 }

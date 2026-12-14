@@ -45,11 +45,18 @@ export const clipOf = (
 })
 
 /**
+ * How long devices are there before anything goes through them, in seconds. A
+ * compressor of the browser is shut when it is made, and takes a third of a
+ * second to open with nothing to hold down.
+ */
+export const REST_SEC = 1
+
+/**
  * `audio` as it comes out of `devices`, as long as it was and in time with
  * itself. `moves` name a device by its place in the list. What a device takes
  * from chance is drawn from `seed`.
  */
-export function throughDevices(
+export async function throughDevices(
   audio: PlanarAudio,
   devices: readonly PatchDevice[],
   moves: readonly PatchMove[],
@@ -65,14 +72,19 @@ export function throughDevices(
       {
         ...{ kind: 'audio', id: 'track', name: 'track', destination: masterDestination() },
         strip: defaultStrip({ inserts }),
-        clips: [clipOf('clip', 'sound', 0, durationSec)],
+        clips: [clipOf('clip', 'sound', REST_SEC, durationSec)],
       },
     ],
     lanes: moves.map(({ device, param, points }, index) => ({
       id: `${index}`,
       target: { kind: 'device', device: `${device}`, param },
-      breakpoints: [...points],
+      breakpoints: points.map((each) => ({ ...each, timeSec: each.timeSec + REST_SEC })),
     })),
   }
-  return bounceOnTime(score, { ...run, durationSec, sampleRate, seed, sources: () => audio })
+  const made = await bounceOnTime(score, {
+    ...{ ...run, sampleRate, seed, durationSec: REST_SEC + durationSec },
+    sources: () => audio,
+  })
+  const from = Math.round(REST_SEC * sampleRate)
+  return { sampleRate, channels: made.channels.map((channel) => channel.subarray(from)) }
 }

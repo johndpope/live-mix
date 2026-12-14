@@ -4,17 +4,47 @@
 // rings until it is struck again, and chords go on from where the ones before
 // them left off.
 
-import { applyFeel, type BeatNote, follow, type MusicKey, VELOCITY } from '../music'
-import { type Line, type PartSound, type Piece, type PiecePart } from './format'
+import { type Breakpoint, ParamLane } from '../../core/automation/ParamLane'
+import {
+  applyFeel,
+  arcsOf,
+  type BeatNote,
+  endOf,
+  follow,
+  liftAt,
+  momentOf,
+  type MusicKey,
+  strokeOf,
+  VELOCITY,
+  weightOf,
+} from '../music'
+import {
+  type InstrumentSound,
+  type Line,
+  type PartSound,
+  type Piece,
+  type PiecePart,
+} from './format'
+import { dynamicsOf, JUMP_SEC } from './lanes'
+import { onEachBeat, SHORTEST_SEC, slurred, slursOf } from './slurs'
+import { type Stroke, swellOf } from './swell'
 import { type PlacedSection, type Timeline } from './timeline'
 
 /** How far the loosest part strays from its time at most, in seconds, and in how hard it plays. */
 const LOOSEST_SEC = 0.03
 const LOOSEST_TOUCH = 0.4
+/**
+ * The most a note strays of the way to the one nearest to it. Two of them never
+ * change places, and half of the time between them is left for a chord to roll in.
+ */
+const NEAREST = 0.25
+/** How much harder than its notes say a phrase is played where it is fullest at most, and the first beat of a bar. */
+const FULLER = 0.42
+const HEAVIER = 0.16
+/** The softest a note is struck: 1 of 127. */
+const SOFTEST = 1 / 127
 /** How long a drum is given to ring out, in seconds. */
 const DRUM_RINGS = 8
-/** The shortest a note can be, in seconds. */
-const SHORTEST = 0.001
 
 export interface PlayedNote {
   /** When it is struck, in seconds from the start of the piece. */
@@ -28,6 +58,10 @@ export interface PlayedNote {
   readonly beat: number
   /** The document says it note by note, where one that follows the chords is made of them. */
   readonly written: boolean
+  /** It goes on from the notes before it, which end where it begins, on the same bow or breath. */
+  readonly slurred?: boolean
+  /** Another goes on from it. */
+  readonly goesOn?: boolean
 }
 
 /** A note or a recording that is held, through one section or several in a row. */
@@ -48,20 +82,51 @@ export interface PlayedPart {
   /** In the order they are struck. */
   readonly notes: readonly PlayedNote[]
   readonly held: readonly HeldNote[]
+  /** How it grows and falls while its notes are held, as gains over the piece. Absent where it does not. */
+  readonly swell?: readonly Breakpoint[]
 }
 
 /** What each part plays from the start of the piece to its end. */
 export function perform(piece: Piece, timeline: Timeline): PlayedPart[] {
-  return piece.parts.map((part) => ({
-    part,
-    notes: notesOf(part, piece.seed, timeline),
-    held: heldBy(part, timeline),
-  }))
+  return piece.parts.map((part) => {
+    const held = heldBy(part, timeline)
+    const { plays } = part.sound
+    const swells = plays.kind === 'instrument' ? plays.swells : undefined
+    const dynamics = dynamicsOf(part.name, timeline)
+    const { notes, strokes } = notesOf(part, piece.seed, timeline, dynamics, swells)
+    if (swells === undefined && held.length === 0) return { part, notes, held }
+    const lapSec = timeline.loop ? timeline.seconds : undefined
+    const still = held.map((each) => stillOf(each, dynamics, lapSec))
+    const swell = swellOf(
+      [...strokes, ...still].sort((a, b) => a.atSec - b.atSec),
+      { depth: part.feel.shape, lapSec },
+    )
+    return { part, notes, held, ...(swell.length > 0 ? { swell } : {}) }
+  })
 }
 
-/** How far from its own pitch a recording is played for a note, in semitones. */
+/** What is held was never struck any harder or softer, so nothing but its swell says how hard it plays. */
+function stillOf(
+  { atSec, durSec }: HeldNote,
+  dynamics: readonly Breakpoint[],
+  lapSec = Infinity,
+): Stroke {
+  const lane = new ParamLane({ breakpoints: dynamics, defaultValue: 1 })
+  const endSec = atSec + durSec
+  return {
+    ...{ atSec, endSec, still: true },
+    // What comes after its end is nothing to it. Over the end of a piece that loops it is at its start.
+    fullAt: (sec) => lane.valueAt(Math.min(sec, endSec - JUMP_SEC) % lapSec),
+    turns: dynamics.flatMap(({ timeSec }) => [timeSec, timeSec + lapSec]),
+  }
+}
+
+/**
+ * How far from its own pitch a recording is played for a note, in semitones.
+ * One with no note of its own is played as it was recorded for any.
+ */
 export function semitonesFor({ plays }: PartSound, note: number): number {
-  return plays.kind === 'recording' ? note - (plays.note ?? 60) : 0
+  return plays.kind === 'recording' ? note - (plays.note ?? note) : 0
 }
 
 /** How long a recording lasts when it is played for a note: higher is shorter. */
@@ -73,60 +138,250 @@ function lengthOf(sound: PartSound, note: number): number {
 const linesOf = (part: PiecePart, { section }: PlacedSection): readonly Line[] =>
   section.lines.get(part.name) ?? []
 
+const holdsIn = (part: PiecePart, place: PlacedSection): boolean =>
+  linesOf(part, place).some(({ kind }) => kind === 'hold')
+
 // --- Struck -----------------------------------------------------------------------
 
-function notesOf(part: PiecePart, seed: number, timeline: Timeline): PlayedNote[] {
+/** Notes a part plays in a section, before a hand is on them. */
+interface Said {
+  readonly notes: readonly BeatNote[]
+  readonly written: boolean
+  readonly ring?: boolean
+}
+
+/** A note of a section as it is played, and as it is written there. */
+interface Played {
+  readonly note: PlayedNote
+  readonly of: BeatNote
+  readonly ring?: boolean
+}
+
+/** A note that is written to go on for longer than this after another begins is heard under that one, in seconds. */
+const UNDER = 0.25
+/** A note is not struck so softly that it has to become more than this many times as full while it is held. */
+const FURTHEST = 3
+
+/**
+ * What is struck, and the strokes it is struck in. `dynamics` is how hard the
+ * part plays beside what its notes say.
+ */
+function notesOf(
+  part: PiecePart,
+  seed: number,
+  timeline: Timeline,
+  dynamics: readonly Breakpoint[],
+  swells: InstrumentSound['swells'],
+): { notes: PlayedNote[]; strokes: Stroke[] } {
+  const { sound, feel } = part
   const notes: PlayedNote[] = []
   const ringing: PlayedNote[] = []
+  const strokes: Stroke[] = []
+  const lane = new ParamLane({ breakpoints: dynamics, defaultValue: 1 })
+  // Drums are struck as they are written. Everything else goes somewhere.
+  const shape = sound.drums ? 0 : feel.shape
   /** What each thing the part does ended on, by its place among them: the chords after it go on from there. */
   const voicings = new Map<number, readonly number[]>()
   for (const place of timeline.places) {
-    linesOf(part, place).forEach((line, index) => {
-      if (line.kind === 'hold') return
-      if (line.kind === 'notes') {
-        const played = inTime(line.notes, true, part, place, seed, timeline)
-        ;(line.ring ? ringing : notes).push(...played)
-        return
+    const { section, beat: start, startSec, endSec } = place
+    const said = saidIn(part, place, seed, timeline, voicings)
+    const lines = said.map((line) => line.notes)
+    // One player plays all of it, so its phrases are those of everything at once.
+    const arcs = arcsOf(lines.flat(), section.beatsPerBar)
+    /** When a beat of the section is written, in seconds. A pickup of a piece that loops is before its start. */
+    const secondsAt = (beat: number): number => timeline.secondsAt(start + beat)
+    const struck = inTime(said, part, place, seed, timeline)
+    const slurs = swells && slursOf(lines, arcs, section.beatsPerBar, secondsAt)
+    const together = togetherIn(slurs ? slurred(struck, slurs, timeline.seconds) : struck)
+
+    /** How hard the section has the part play at a second, beside what its notes say. */
+    const markedAt = (sec: number): number =>
+      lane.valueAt(Math.min(Math.max(sec, startSec), endSec - JUMP_SEC))
+    const turns = dynamics
+      .map(({ timeSec }) => timeSec)
+      .filter((sec) => sec > startSec && sec < endSec)
+    const last = timeline.loop ? timeline.places.at(-1) : undefined
+    const before = timeline.places[place.index - 1] ?? last
+    const [holdsBefore, holds] = [before, place].map((each) => each && holdsIn(part, each))
+    // Of a phrase of one note only the start is heard where the note does not swell, and that is its quietest.
+    const lifts = swells && !holds ? arcs : arcs.filter(({ alone }) => !alone)
+    /** How full what is held is at a second, here or in the section before it, where a pickup is heard. */
+    const heldAt = (sec: number): number | undefined => {
+      if (sec >= startSec) return holds ? markedAt(sec) : undefined
+      return holdsBefore ? lane.valueAt(sec < 0 ? sec + timeline.seconds : sec) : undefined
+    }
+    const isOver = together.some(({ notes: its }, i) => {
+      const next = together[i + 1]
+      return next && its.some(({ of }) => secondsAt(endOf(of)) > secondsAt(next.beat) + UNDER)
+    })
+    const marks = [startSec, ...turns, endSec].map(markedAt)
+    const hardest = struck.reduce((most, { note }) => Math.max(most, note.gain), 0)
+    /** The fullest that all of them can be struck: no note is harder than it can be. */
+    const most = 1 / (hardest * (1 + shape * HEAVIER))
+    /** How full they are struck where one swell goes through several of them. */
+    const middle = Math.min(most, Math.sqrt(Math.min(...marks) * Math.max(...marks)))
+
+    together.forEach(({ beat, atSec, endSec: ends, notes: its }, i) => {
+      const own = secondsAt(beat)
+      /** How far from where it is written a hand plays it, or the round of a piece that loops. */
+      const off = atSec - own
+      const next = together[i + 1]
+      /** A sudden mark on the next stroke is for that one alone, unless something goes on under it. */
+      const until = isOver ? Infinity : (next ? secondsAt(next.beat) : endSec) - JUMP_SEC
+      const phrasedAt = (sec: number): number =>
+        1 + shape * FULLER * liftAt(lifts, timeline.beatAt(sec) - start, beat)
+      const fullAt = (sec: number): number => markedAt(Math.min(sec, until)) * phrasedAt(sec)
+      const beside = heldAt(own)
+      const strike = (): number => {
+        // What is held beside it would go up and down with the phrase, so that is in the strokes alone.
+        if (beside !== undefined) {
+          return Math.min(fullAt(own) / beside, Math.max(phrasedAt(own), most))
+        }
+        if (swells === undefined) return fullAt(own)
+        if (swells === 'whole') return 1
+        if (isOver) return middle
+        const inside = turns.filter((sec) => sec > own && sec < ends - off)
+        return Math.max(fullAt(own), Math.max(...[...inside, ends - off].map(fullAt)) / FURTHEST)
       }
-      const followed = following(line.options, part, place, seed, timeline, voicings.get(index))
-      voicings.set(index, followed.last)
-      notes.push(...inTime(followed.notes, false, part, place, seed, timeline))
+      const full = strike()
+      const goes = (sec: number): number => {
+        const held = heldAt(sec - off)
+        if (beside === undefined || held === undefined) {
+          return fullAt(swells ? sec - off : own) / full
+        }
+        // It goes as what is held does, and lifts that where no stroke is hard enough over it.
+        return (held / beside) * (fullAt(own) / full)
+      }
+      strokes.push({
+        ...{ atSec, endSec: ends, fullAt: goes, turns: turns.map((sec) => sec + off) },
+        still: beside !== undefined || isOver || !swells,
+      })
+      const weight = 1 + shape * HEAVIER * weightOf(beat, section.beatsPerBar)
+      for (const { note, ring } of its) {
+        const gain = Math.min(1, Math.max(SOFTEST, note.gain * full * weight))
+        ;(ring ? ringing : notes).push({ ...note, gain })
+      }
     })
   }
-  const { sound } = part
   const cut = notes.map((note) => ({
     ...note,
     durSec: Math.min(note.durSec, lengthOf(sound, note.note)),
   }))
-  return [...cut, ...rungOut(ringing, sound, timeline)].sort(
-    (a, b) => a.atSec - b.atSec || a.note - b.note,
+  return {
+    notes: [...cut, ...rungOut(ringing, sound, timeline)].sort(
+      (a, b) => a.atSec - b.atSec || a.note - b.note,
+    ),
+    strokes,
+  }
+}
+
+/** Notes of a section that are struck for one beat: what one stroke plays, from its first note to the end of its last. */
+interface Together {
+  readonly beat: number
+  readonly atSec: number
+  readonly endSec: number
+  readonly notes: readonly Played[]
+}
+
+/** The strokes of a section, in the order they are written. */
+function togetherIn(played: readonly Played[]): Together[] {
+  return onEachBeat(played, ({ of }) => strokeOf(of)).map((notes) => ({
+    ...{ beat: notes[0].of.beat, notes },
+    atSec: Math.min(...notes.map(({ note }) => note.atSec)),
+    endSec: Math.max(...notes.map(({ note }) => note.atSec + note.durSec)),
+  }))
+}
+
+/** What is struck in a section as it is played: with the feel of the part, and in seconds. */
+function inTime(
+  said: readonly Said[],
+  { name, feel }: PiecePart,
+  place: PlacedSection,
+  seed: number,
+  timeline: Timeline,
+): Played[] {
+  const { section, beat: start } = place
+  const struck = said.flatMap(({ notes, ...line }) => {
+    const high = feel.roll > 0 ? rolls(notes) : []
+    return notes.map((of, i) => ({ of, high: high[i] ?? 0, ...line }))
+  })
+  // The strings of a strum are moved as the chord that they are, which begins with the first of them.
+  const notes = struck.map(({ of }) => {
+    const beat = strokeOf(of)
+    return { ...of, beat, beats: of.beats + (of.beat - beat) }
+  })
+  const secondsAt = (beat: number): number => timeline.secondsAt(start + beat)
+  const { loop, seconds, beats: all } = timeline
+  const draws = [name, section.name, place.round]
+  const hand = { swing: feel.swing, grid: feel.grid, loud: feel.touch * LOOSEST_TOUCH }
+  const felt = applyFeel(notes, hand, seed, draws, ({ note }) => note)
+  // How far each strays is drawn in shares of the most it can, and is in seconds whatever the tempo.
+  const strayed = applyFeel(notes, { shift: 1 }, seed, draws, ({ note }) => note)
+  const most = roomOf(
+    felt.map(({ beat }, i) => [momentOf(notes[i].beat), secondsAt(beat)]),
+    feel.loose * LOOSEST_SEC,
+  )
+  return struck.map(({ of, high, written, ring }, i) => {
+    const { beat, beats, note, velocity } = felt[i]
+    const on = start + of.beat
+    const whole = notes[i]
+    const strays = (strayed[i].beat - whole.beat) * (most.get(momentOf(whole.beat)) ?? 0)
+    const from = secondsAt(beat)
+    const clock = from + strays + feel.late / 1000
+    const lasts = secondsAt(beat + beats) - from
+    // A piece that loops plays its pickup over its end, and at its start what is too late for that.
+    const round = loop && (on < 0 || clock > 0) ? Math.floor(clock / seconds) : 0
+    const begins = clock - round * seconds
+    // Half of its time at most, so that the last note of a short chord is heard as well.
+    const roll = Math.min(feel.roll / 1000, lasts / 2)
+    const strum = secondsAt(beat + (beats * (of.beat - whole.beat)) / whole.beats) - from
+    // The first beat of all strays to one side only.
+    const atSec = Math.max(0, begins + high * roll + strum)
+    const durSec = Math.max(SHORTEST_SEC, begins + lasts - atSec)
+    const played = { atSec, durSec, note, gain: velocity, beat: loop && on < 0 ? on + all : on }
+    return { of, ring, note: { ...played, written } }
+  })
+}
+
+/** How far each moment can stray, in seconds: `most`, and less where another is near it. */
+function roomOf(
+  moments: readonly (readonly [moment: number, sec: number])[],
+  most: number,
+): ReadonlyMap<number, number> {
+  const sorted = [...new Map(moments)].sort(([a], [b]) => a - b)
+  return new Map(
+    sorted.map(([moment, sec], i) => {
+      const [before, after] = [sorted[i - 1]?.[1] ?? -Infinity, sorted[i + 1]?.[1] ?? Infinity]
+      return [moment, Math.min(most, NEAREST * Math.min(sec - before, after - sec))]
+    }),
   )
 }
 
-/** Notes of a section as they are played: with the feel of the part, and in seconds. */
-function inTime(
-  notes: readonly BeatNote[],
-  written: boolean,
-  { name, feel }: PiecePart,
-  { section, round, beat: start }: PlacedSection,
+/** Where each note is in its chord from its lowest to its highest, 0 to 1. */
+function rolls(notes: readonly BeatNote[]): number[] {
+  const chords = new Map<number, number[]>()
+  for (const { beat, note } of notes) chords.set(beat, [...(chords.get(beat) ?? []), note])
+  for (const chord of chords.values()) chord.sort((a, b) => a - b)
+  return notes.map(({ beat, note }) => {
+    const chord = chords.get(beat) ?? []
+    return chord.length > 1 ? chord.indexOf(note) / (chord.length - 1) : 0
+  })
+}
+
+/** What a part is to strike in a section, line by line. `voicings` is what each line ended on before it. */
+function saidIn(
+  part: PiecePart,
+  place: PlacedSection,
   seed: number,
   timeline: Timeline,
-): PlayedNote[] {
-  const hand = {
-    ...{ swing: feel.swing, grid: feel.grid },
-    shift: (feel.loose * LOOSEST_SEC * section.tempo[0]) / 60,
-    loud: feel.touch * LOOSEST_TOUCH,
-  }
-  const felt = applyFeel(notes, hand, seed, [name, section.name, round], ({ note }) => note)
-  return felt.map(({ beat, beats, note, velocity }, i) => {
-    const on = start + notes[i].beat
-    // A piece that loops has nothing before its start: that pickup is played over its end.
-    const lap = timeline.loop && on < 0 ? timeline.beats : 0
-    const from = start + beat + lap
-    // The first beat of all strays to one side only.
-    const atSec = Math.max(0, timeline.secondsAt(from))
-    const durSec = Math.max(SHORTEST, timeline.secondsAt(from + beats) - atSec)
-    return { atSec, durSec, note, gain: velocity, beat: on + lap, written }
+  voicings: Map<number, readonly number[]>,
+): Said[] {
+  return linesOf(part, place).flatMap((line, index): Said[] => {
+    if (line.kind === 'hold') return []
+    if (line.kind === 'notes') return [{ notes: line.notes, written: true, ring: line.ring }]
+    const followed = following(line.options, part, place, seed, timeline, voicings.get(index))
+    voicings.set(index, followed.last)
+    return [{ notes: followed.notes, written: false }]
   })
 }
 
@@ -173,7 +428,7 @@ function rungOut(
     const { atSec } = note
     const next = after.get(kind(note)) ?? { atSec: Infinity, until: Infinity }
     // What is struck at the same time rings with it.
-    const until = next.atSec > atSec + SHORTEST ? next.atSec : next.until
+    const until = next.atSec > atSec + SHORTEST_SEC ? next.atSec : next.until
     after.set(kind(note), { atSec, until })
     const rings = sound.plays.kind === 'recording' ? lengthOf(sound, note.note) : DRUM_RINGS
     return { ...note, durSec: Math.min(rings, until - atSec) }

@@ -22,6 +22,10 @@ export interface Sounding {
   readonly gain: number
   /** How many strokes of its part came before it. What is held is none, and has none. */
   readonly turn?: number
+  /** It goes on from the note before it, on the same bow or breath. */
+  readonly slurred?: boolean
+  /** Another goes on from it. */
+  readonly goesOn?: boolean
   /** What a thing that is held has to be told beside. */
   readonly hold?: Pick<HeldNote, 'round' | 'bpm' | 'key'>
 }
@@ -34,12 +38,15 @@ export interface Ring {
 }
 
 export interface Stretch {
-  /** The frame of the piece it begins on. In a piece that loops it can be one past its end. */
+  /** The frame of the piece it begins on. In one that loops it can be before its start, or past its end. */
   readonly at: number
   /** How many frames it is until the last of it is let go, or how long a round of it is. */
   readonly frames: number
-  /** It goes round with the piece. What sounds in it is counted from where its render begins. */
+  /** How many frames before it its render begins, where something in it is struck before the piece is. They are not heard. */
+  readonly before?: number
+  /** It goes round with the piece. */
   readonly ring?: Ring
+  /** What sounds in it, counted from where its render begins. */
   readonly sounds: readonly Sounding[]
 }
 
@@ -55,7 +62,12 @@ export function stretchesOf(
     frames: Math.max(1, frames(durSec)),
   })
   const sounds: Sounding[] = [
-    ...notes.map((each, turn) => ({ ...placed(each), note: each.note, gain: each.gain, turn })),
+    ...notes.map(({ note, gain, slurred, goesOn, ...each }, turn) => ({
+      ...placed(each),
+      ...{ note, gain, turn },
+      ...(slurred && { slurred }),
+      ...(goesOn && { goesOn }),
+    })),
     ...held.map(({ note, round, bpm, key, ...each }) => ({
       ...placed(each),
       ...{ note, gain: HELD_GAIN, hold: { round, bpm, key } },
@@ -126,7 +138,8 @@ function goingRound(
     const rounds: Sounding[] = []
     const ends = before + sound.at + sound.frames
     for (let at = before + sound.at - Math.floor(ends / lap) * lap; at < total; at += lap) {
-      rounds.push({ ...sound, at })
+      // One that ends where the render begins is not heard in it, and takes no turn.
+      if (at + sound.frames > 0) rounds.push({ ...sound, at })
     }
     return rounds
   })

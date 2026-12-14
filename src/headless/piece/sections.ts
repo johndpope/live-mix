@@ -230,7 +230,7 @@ class SectionReader {
     const moving = [...moves].flatMap(([target, written]): Move[] => {
       if ([...unread].some((part) => target.startsWith(`${part}.`))) return []
       const move = this.at(inside('moves', target), written, (value, path, found) =>
-        readMove(target, value, path, movables, known, found),
+        readMove(target, value, path, movables, known, bars * beatsPerBar, found),
       )
       return move ? [move] : []
     })

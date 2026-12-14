@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { type Breakpoint, ParamLane } from '../../core/automation/ParamLane'
 import { type JsonObject } from '../../core/json'
 import { STOCK_DEVICES } from '../piece/sounds'
-import { between, type Course, coursesOf, duckingOf, strokesFor, valueOver } from '../piece/lanes'
+import {
+  between,
+  type Course,
+  coursesOf,
+  downSooner,
+  duckingOf,
+  later,
+  strokesFor,
+  valueOver,
+} from '../piece/lanes'
 import { perform } from '../piece/perform'
 import { dbOf } from '../piece/series'
 import { Timeline } from '../piece/timeline'
@@ -39,13 +48,70 @@ describe('what moves', () => {
     expect(level.target).toEqual({ kind: 'level', of: 'keys' })
     expect(dbOf(level.base)).toBeCloseTo(-3)
     const db = (sec: number): number => dbOf(at(level.points, sec))
-    expect(db(0)).toBeCloseTo(-12)
+    expect(db(0)).toBeCloseTo(-15)
     // Evenly in dB, as a level is heard.
-    expect(db(1)).toBeCloseTo(-9)
-    expect(db(2)).toBeCloseTo(-6)
-    expect(db(3.99)).toBeCloseTo(-12, 0)
+    expect(db(1)).toBeCloseTo(-12)
+    expect(db(2)).toBeCloseTo(-9)
+    expect(db(3.99)).toBeCloseTo(-15, 0)
     expect(db(4)).toBeCloseTo(-3)
     expect(db(7)).toBeCloseTo(-3)
+  })
+
+  it('counts a level that moves from the level of what it moves, and nothing else', async () => {
+    const courses = await coursesIn(
+      document(
+        {
+          parts: {
+            keys: {
+              ...{ sound: 'felt-piano', level: 5, pan: 0.5, group: 'band' },
+              send: { hall: -12 },
+            },
+          },
+          groups: { band: { effects: ['tape'], level: 2 } },
+          spaces: { hall: { device: 'hall-reverb', level: -4 } },
+        },
+        {
+          moves: {
+            ...{ 'keys.level': [-6, 0], 'band.level': [-6, 0], 'hall.level': [-6, 0] },
+            ...{ 'mix.level': [-6, 0], 'keys.pan': [-0.5, 0], 'hall.mix': [0.2, 0.4] },
+            'band.tape.drive': [0.1, 0.9],
+          },
+        },
+      ),
+    )
+    const ends = courses.map(({ target, points }) => {
+      const [from, to] = [0, 3.994].map((sec) => at(points, sec))
+      return target.kind === 'level' ? [target.of, dbOf(from), dbOf(to)] : [target.of, from, to]
+    })
+    // From 1 under its role's place to 5 over it. The whole has no level of its own.
+    expect(ends).toEqual([
+      ['keys', expect.closeTo(-1, 1), expect.closeTo(5, 1)],
+      ['band', expect.closeTo(-4, 1), expect.closeTo(2, 1)],
+      ['hall', expect.closeTo(-10, 1), expect.closeTo(-4, 1)],
+      ['mix', expect.closeTo(-6, 1), expect.closeTo(0, 1)],
+      ['keys', expect.closeTo(-0.5, 2), expect.closeTo(0, 2)],
+      ['hall', expect.closeTo(0.2, 2), expect.closeTo(0.4, 2)],
+      ['band', expect.closeTo(0.1, 2), expect.closeTo(0.9, 2)],
+    ])
+  })
+
+  it('moves a control of a group from what the group has it at', async () => {
+    const [drive] = await coursesIn(
+      document(
+        {
+          parts: { keys: { sound: 'felt-piano', group: 'band' } },
+          groups: {
+            band: { effects: ['analog-drive', { device: 'tape', params: { drive: 0.7 } }] },
+          },
+        },
+        { moves: { 'band.tape.drive': [0.2, 0.4] } },
+      ),
+    )
+    expect(drive.target).toEqual({ kind: 'control', of: 'band', device: 1, control: 'drive' })
+    expect(drive.base).toBe(0.7)
+    expect([0, 2, 4, 8].map((sec) => at(drive.points, sec))).toEqual([
+      ...[0.2, expect.closeTo(0.3, 2), 0.7, 0.7],
+    ])
   })
 
   it('stays where every section has it, though that is not where it was', async () => {
@@ -81,6 +147,80 @@ describe('what moves', () => {
     // The middle of eight beats, and not of the seconds they take.
     const middle = (60 / 7.5) * Math.log(120 / 90)
     expect(dbOf(at(level.points, middle))).toBeCloseTo(-6)
+  })
+
+  it('goes from beat to beat where each value has its own', async () => {
+    const swell = {
+      'keys.level': [
+        [2, -20],
+        [6, 0],
+        [6, -12],
+        [7, -6],
+      ],
+    }
+    const [level] = await coursesIn(document({}, { moves: swell }))
+    const db = (beat: number): number => dbOf(at(level.points, beat / 2))
+    // It waits at its first value for its first beat, and stays at its last after it.
+    for (const beat of [0, 1, 2]) expect(db(beat)).toBeCloseTo(-20, 3)
+    expect(db(4)).toBeCloseTo(-10, 1)
+    // Two values on one beat are a jump, which takes no longer than it must and is over on the beat.
+    expect(db(5.99)).toBeCloseTo(0)
+    expect(db(6)).toBeCloseTo(-12)
+    expect([7, 7.5].map(db)).toEqual([expect.closeTo(-6, 1), expect.closeTo(-6, 1)])
+    expect(db(8)).toBeCloseTo(0)
+  })
+
+  it('jumps on the first beat and on the last as on every other, and never goes back in time', async () => {
+    const jumps = [
+      ...[
+        [0, -40],
+        [0, -20],
+      ],
+      ...[
+        [3.999, -20],
+        [4, -20],
+        [4, -6],
+        [4.001, -6],
+      ],
+      ...[
+        [8, -6],
+        [8, -30],
+      ],
+    ]
+    const [level] = await coursesIn(document({}, { moves: { 'keys.level': jumps } }))
+    const db = (sec: number): number => Math.round(10 * dbOf(at(level.points, sec))) / 10
+    expect([0, 1, 1.994, 2, 3, 3.99, 3.995, 4].map(db)).toEqual([
+      ...[-20, -20, -20, -6],
+      ...[-6, -6, -30, 0],
+    ])
+    const seconds = level.points.map(({ timeSec }) => timeSec)
+    expect(seconds).toEqual([...new Set(seconds)].sort((a, b) => a - b))
+  })
+
+  it('is at its first value from the start of its section, whatever the one before ends on', async () => {
+    const after = async (values: number[][]): Promise<Course> => {
+      const [level] = await coursesIn(document({}, {}, { moves: { 'keys.level': values } }))
+      expect(dbOf(at(level.points, 3.995))).toBeCloseTo(0)
+      return level
+    }
+    const waits = await after([
+      [2, -20],
+      [8, -6],
+    ])
+    for (const sec of [4, 4.5, 5]) expect(dbOf(at(waits.points, sec))).toBeCloseTo(-20)
+    // Of two values on its first beat the second is the first one that is heard.
+    const jumps = await after([
+      [0, -40],
+      [0, -20],
+    ])
+    expect(Math.min(...jumps.points.map(({ value }) => dbOf(value)))).toBeCloseTo(-20)
+  })
+
+  it('is no control where it is how hard a part plays, which is in its notes', async () => {
+    const moves = { 'keys.dynamics': ['p', 'ff'], 'keys.level': -6 }
+    expect((await coursesIn(document({}, { moves }))).map(({ target }) => target)).toEqual([
+      { kind: 'level', of: 'keys' },
+    ])
   })
 })
 
@@ -141,6 +281,37 @@ describe('a stretch of what moves', () => {
     }
     // Before its start it is what it comes to at its end.
     expect(at(lap, 1)).toBeCloseTo(at(points, 4), 6)
+  })
+})
+
+describe('a level that is moved in time', () => {
+  // It comes up at two seconds, and goes down again at the end of a round of four.
+  const points: Breakpoint[] = [
+    { timeSec: 0, value: 0.5 },
+    { timeSec: 1.875, value: 0.5 },
+    { timeSec: 2, value: 1 },
+    { timeSec: 3.875, value: 1 },
+  ]
+  const path = { base: 0.5, points }
+
+  it('goes the same way later, or sooner', () => {
+    for (const sec of [0.25, -0.25]) {
+      const other = later(path, sec)
+      expect(other.base).toBe(0.5)
+      for (const was of [0.5, 1.9375, 3]) expect(at(other.points, was + sec)).toBe(at(points, was))
+    }
+  })
+
+  it('goes down sooner, over the end of a round as well, and comes up when it did', () => {
+    const levels = (of: readonly Breakpoint[], ...secs: number[]) => secs.map((sec) => at(of, sec))
+    const round = downSooner(path, 0.5, 4).points
+    expect(levels(round, 0, 1.875, 2, 3.375, 3.5, 3.875)).toEqual([0.5, 0.5, 1, 1, 0.5, 0.5])
+    // With no round it has nowhere to go down to.
+    expect(levels(downSooner(path, 0.5).points, 0, 1.875, 2, 3.875)).toEqual([0.5, 0.5, 1, 1])
+
+    const falls = { base: 1, points: points.map((each) => ({ ...each, value: 1.5 - each.value })) }
+    const sooner = downSooner(falls, 0.5, 4).points
+    expect(levels(sooner, 0, 1.375, 1.5, 3.875)).toEqual([1, 1, 0.5, 0.5])
   })
 })
 

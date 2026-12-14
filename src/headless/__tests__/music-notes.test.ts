@@ -82,6 +82,25 @@ describe('notes written as text', () => {
     expect(value.map(({ velocity }) => velocity)).toEqual([1, 0.5, 1 / 127, 0.5])
   })
 
+  it.each([
+    ['ppp', 16],
+    ['pp', 33],
+    ['p', 49],
+    ['mp', 64],
+    ['mf', 80],
+    ['f', 96],
+    ['ff', 112],
+    ['fff', 127],
+  ])('plays a note, a chord and a note that is tied as hard as a mark says: %s', (mark, level) => {
+    const text = `C4@${mark} [D4 F4]:1@${mark} (E4@${mark}:1~ E4:0.5 G4:0.5)*1`
+    const reading = readNotes(text, section(1), { velocity: 0.5 })
+    expect(reading.issues).toEqual([])
+    const [c, d, f, e, g] = reading.value
+    for (const { velocity } of [c, d, f, e]) expect(velocity * 127).toBeCloseTo(level, 9)
+    expect(e.beats).toBe(1.5)
+    expect(g.velocity).toBe(0.5)
+  })
+
   it('ties a note to the same note in the next item, across a bar line too', () => {
     expect(laid(readNotes('D4:4~ | D4:2 r:2', section(2)))).toEqual([[62, 0, 6]])
     expect(laid(readNotes('D4:4~ | D4:4~ | D4:4', section(3)))).toEqual([[62, 0, 12]])
@@ -144,10 +163,35 @@ describe('the bars of a text', () => {
     expect(reading.issues[0].message).toMatch(/5 beats where 4 fit/)
     expect(reading.issues[0].message).toContain('E4:2 F4:3')
     // A note that is longer than its bar is told how one goes on into the next, and a rest is not.
-    const [note, rest] = readNotes('C2:6 | r:6', section(4, 3)).issues
-    expect(note.message).toMatch(/6 beats where 3 fit.*C4:3~ \| C4:1/)
-    expect(rest.message).toMatch(/6 beats where 3 fit/)
+    const [note, rest] = readNotes('C2:5 | r:5', section(4, 3)).issues
+    expect(note.message).toMatch(/5 beats where 3 fit.*C4:3~ \| C4:1/)
+    expect(rest.message).toMatch(/5 beats where 3 fit/)
     for (const { message } of [reading.issues[0], rest]) expect(message).not.toContain('~')
+  })
+
+  it('may be several, held through by one note, one chord or one rest alone', () => {
+    const reading = readNotes('C4:8 | r:8 | [D4 F4]:12 | E4:4', section(8))
+    expect(reading.issues).toEqual([])
+    expect(laid(reading)).toEqual([
+      [60, 0, 8],
+      [62, 16, 12],
+      [65, 16, 12],
+      [64, 28, 4],
+    ])
+    // They count as the bars they are: what is too much for the section, and what repeats to fill it.
+    expect(said(readNotes('C4:8 | D4:4', section(2)))).toContain('3 bars')
+    const twice = readNotes('C4:8 | D4:4', section(6))
+    expect(laid(twice).map(([, at]) => at)).toEqual([0, 8, 12, 20])
+    expect(readNotes('C4:6 | D4:3', section(3, 3)).issues).toEqual([])
+    // Beside another note it is a slip, as two that were meant to be struck together are, and so is half a bar.
+    for (const [text, holds] of [
+      ['D2:4 D3:4 | E4:4', '8 beats where 4 fit'],
+      ['D2:6 | E4:4', '6 beats where 4 fit'],
+    ]) {
+      const [issue] = readNotes(text, section(3)).issues
+      expect(issue).toMatchObject({ kind: 'wrong', bar: 1 })
+      expect(issue.message).toContain(holds)
+    }
   })
 
   it('are filled with a rest when they hold too few, and that is said', () => {
@@ -519,6 +563,20 @@ describe('what cannot be read', () => {
     }
   })
 
+  it('is told which marks there are where it has one that is none', () => {
+    for (const mark of ['loud', 'sfz', 'pppp', 'fp', 'FF', 'toString']) {
+      for (const text of [`C4:4@${mark}`, `[C4 E4]:4@${mark}`]) {
+        expect(readNotes(text, section(1)).issues).toEqual([
+          {
+            kind: 'wrong',
+            bar: 1,
+            message: `"${text}" has a level that is no whole number from 1 to 127 and no mark from ppp to fff, as in C4@80 or C4@mf`,
+          },
+        ])
+      }
+    }
+  })
+
   it('is wrong where a bracket has no other half or a group no count it can have', () => {
     for (const text of [
       ...['(C4:4', 'C4:4)', '[C4 E4:4', 'C4]:4', '(C4:1)*0', '(C4:1)*65', '(C4:1)*', '(C4:1)x2'],
@@ -681,6 +739,8 @@ describe('notes with no place in a section yet', () => {
     ])
     const long = readPhrase('D4:2 E4:2 | F4:3', 3).issues
     expect(long.map(({ kind, bar }) => [kind, bar])).toEqual([['wrong', 1]])
+    // A note that is held through two bars is two of them.
+    expect(readPhrase('D4:6 | F4:3', 3)).toMatchObject({ issues: [], value: { beats: 9 } })
   })
 
   it('say what cannot be read, and are none where a bracket is broken or there is no text', () => {

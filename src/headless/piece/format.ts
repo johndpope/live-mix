@@ -15,7 +15,7 @@ export const PIECE_FORMAT = 1
 /** The longest piece there can be, in seconds. */
 export const LONGEST_PIECE = 600
 
-/** What moves and fades call the whole of it, which no part and no space can be called. */
+/** What moves and fades call the whole of it, which no part, no space and no group can be called. */
 export const MIX = 'mix'
 
 // --- Sounds -------------------------------------------------------------------------
@@ -24,8 +24,55 @@ export const MIX = 'mix'
 export interface InstrumentSound {
   readonly kind: 'instrument'
   readonly patch: Patch & { readonly instrument: PatchDevice }
-  /** The recordings a sampling instrument plays, read when they are needed: those that these notes ask for. */
-  readonly zones?: (notes: readonly StruckNote[]) => Promise<PreparedZoneLoad>
+  /**
+   * The recordings a sampling instrument plays, read when they are needed:
+   * those that these notes ask for, in as many shares as it takes for each to
+   * fit into one.
+   */
+  readonly zones?: (notes: readonly StruckNote[]) => Promise<readonly LoadedNotes[]>
+  /** The same once it knows what it plays, for one whose recordings have to be made ready for it. */
+  readonly ready?: (notes: readonly StruckNote[]) => ReadyInstrument
+  /**
+   * Its notes can grow and fall while they are held, as those of a bow and a
+   * breath do. One that is `struck` as loud as it is played has each note go
+   * on from there. Any other plays them all alike, and is given the `whole`.
+   */
+  readonly swells?: 'struck' | 'whole'
+}
+
+/** Some of the notes that were asked for, by where they stand among them, and the recordings they play. */
+export interface LoadedNotes {
+  readonly notes: readonly number[]
+  readonly zones: PreparedZoneLoad
+}
+
+/** A sampling instrument that is made ready for some notes. */
+export interface ReadyInstrument {
+  /** How it is given each of them, so that they are heard as they are written. */
+  readonly handed: readonly HandedNote[]
+  /** How it is set for them, beside how it is. */
+  readonly settings: Readonly<Record<string, number>>
+  /** Its recordings, for the notes as it is given them. */
+  readonly zones: (notes: readonly StruckNote[]) => Promise<readonly LoadedNotes[]>
+  /** The same for the notes that are slurred, which are played beside the others. Absent where they are played as those are. */
+  readonly slurs?: {
+    readonly settings: Readonly<Record<string, number>>
+    /** Seconds a note takes to die away that another goes on from. */
+    readonly release: number
+    readonly zones: (notes: readonly StruckNote[]) => Promise<readonly LoadedNotes[]>
+  }
+}
+
+/** How an instrument is given a note. */
+export interface HandedNote {
+  /** Seconds it is struck before its time, so that it is heard in time: a bow is heard before its note is. */
+  readonly early: number
+  /** How hard it is struck for it, 0 to 1. */
+  readonly gain: number
+  /** Seconds it is let go before its time. */
+  readonly sooner?: number
+  /** It is played as one that is slurred: of its recording, only what comes once it is under way. */
+  readonly slurred?: boolean
 }
 
 /** A note, how hard it is struck, 0 to 1, and how many seconds it sounds: until it has died away. */
@@ -33,6 +80,10 @@ export interface StruckNote {
   readonly note: number
   readonly gain: number
   readonly seconds: number
+  /** It goes on from the note before it, on the same bow or breath. */
+  readonly slurred?: boolean
+  /** Another goes on from it. */
+  readonly goesOn?: boolean
 }
 
 /** A recording, or several takes of one thing, played as it is. */
@@ -79,6 +130,12 @@ export interface PartFeel {
   readonly loose: number
   /** How far it strays in loudness, 0 to 1. */
   readonly touch: number
+  /** How far its phrases rise and fall, 0 to 1. */
+  readonly shape: number
+  /** How many milliseconds it sits behind the beat, under 0 for before it. */
+  readonly late: number
+  /** How many milliseconds a chord takes from its lowest note to its highest. */
+  readonly roll: number
 }
 
 /** A part that steps back each time another one strikes. */
@@ -103,6 +160,8 @@ export interface PiecePart {
   readonly effects: readonly PatchDevice[]
   /** The spaces it is sent to, in dB. */
   readonly sends: ReadonlyMap<string, number>
+  /** The group it is in. */
+  readonly group?: string
   readonly duck?: Duck
   readonly feel: PartFeel
 }
@@ -111,6 +170,15 @@ export interface PieceSpace {
   readonly name: string
   /** What the sound sent to it goes through: the space itself, and what comes after it. */
   readonly devices: readonly PatchDevice[]
+  readonly level: number
+}
+
+/** Parts that go through the same effects as one sound, and are turned up and down as one. */
+export interface PieceGroup {
+  readonly name: string
+  /** What they make of how loud it is, is taken back, also where their controls move. */
+  readonly effects: readonly PatchDevice[]
+  /** In dB from where the roles of its parts put them. */
   readonly level: number
 }
 
@@ -132,13 +200,13 @@ export type Line =
   | { readonly kind: 'hold'; readonly notes: readonly number[] }
 
 /**
- * What a move changes: how loud a part, a space or the `mix` is, where it
- * stands between left and right, or a control of one of its devices. A part's
- * first device is what plays it, and its effects come after, those of its
- * sound before its own.
+ * What a move changes: how loud a part, a group, a space or the `mix` is,
+ * where a part stands between left and right, how hard it plays, or a control
+ * of one of their devices. A part's first device is what plays it, and its
+ * effects come after, those of its sound before its own.
  */
 export type MoveTarget =
-  | { readonly kind: 'level' | 'pan'; readonly of: string }
+  | { readonly kind: 'level' | 'pan' | 'dynamics'; readonly of: string }
   | {
       readonly kind: 'control'
       readonly of: string
@@ -146,10 +214,17 @@ export type MoveTarget =
       readonly control: string
     }
 
-/** A control that goes somewhere over a section: its values, evenly spaced from start to end. */
+/**
+ * A control that goes somewhere over a section, through its values. Those of
+ * a level are dB from where the level of what it moves puts it: at 0 it is as
+ * loud as it is with no move. Those of a pan are places, and those of a
+ * control are what it is set to.
+ */
 export interface Move {
   readonly target: MoveTarget
   readonly values: readonly number[]
+  /** The beat of the section each value stands on. Left out, they are evenly spaced from start to end. */
+  readonly beats?: readonly number[]
 }
 
 export interface Section {
@@ -185,6 +260,7 @@ export interface Piece {
   readonly seed: number
   readonly key?: MusicKey
   readonly parts: readonly PiecePart[]
+  readonly groups: readonly PieceGroup[]
   readonly spaces: readonly PieceSpace[]
   /** The sections in the order they are played, one as often as it comes. */
   readonly form: readonly Section[]

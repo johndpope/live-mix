@@ -76,6 +76,32 @@ describe('a change put into a piece', () => {
     expect(said).toEqual([])
   })
 
+  it('lets a part rest that it takes from a section with nothing of that part to take', () => {
+    const { document, said } = changed({
+      sections: { B: { like: 'A', play: { bass: null, keys: 'A3:4' } } },
+    })
+    expect((document.sections as Record<string, JsonObject>).B).toEqual({
+      like: 'A',
+      play: { keys: 'A3:4', bass: 'off' },
+    })
+    expect(said).toEqual(['sections.B.play.bass: null was read as "off"'])
+  })
+
+  it('takes away what a section says of a part itself', () => {
+    const { document, said } = changed({ sections: { A: { play: { bass: null } } } })
+    expect(document.sections).toEqual({ A: { bars: 4, play: { keys: 'D4:4' } } })
+    expect(said).toEqual([])
+  })
+
+  it('says nothing in a section of a part that is gone', () => {
+    const { document, said } = changed({
+      parts: { bass: null },
+      sections: { B: { like: 'A', play: { bass: null } } },
+    })
+    expect((document.sections as Record<string, JsonObject>).B).toEqual({ like: 'A', play: {} })
+    expect(said).toEqual([])
+  })
+
   it('leaves what it was handed as it was', () => {
     const before = structuredClone(BASE)
     changed({ parts: { keys: { sound: 'harp' } } })

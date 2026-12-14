@@ -11,6 +11,7 @@ import { checkPiece } from '../piece/check'
 import { drumNamed, kitDrums, kitsWith } from '../piece/drums'
 import { type PiecePart } from '../piece/format'
 import { CATEGORY_ROLES, INSTRUMENT_ROLES, roleNamed, ROLES } from '../piece/roles'
+import { bankSound, type SoundFinder } from '../piece/sounds'
 import { finderOf, recording } from './piece-support'
 
 const TAPE = recording('my tape', { seconds: 1 })
@@ -103,6 +104,40 @@ describe('what plays a part', () => {
     expect(beside.said).toEqual([expect.stringContaining('is in the bank')])
   })
 
+  it('can be found with a preset of its instrument, which stands beside it from then on', async () => {
+    const felt = bankSound('felt-piano')
+    if (!felt) throw new Error('the bank has no such piano')
+    const finder: SoundFinder = {
+      find: () => Promise.resolve({ sound: felt, preset: 'Close and creaky', said: 'was found' }),
+    }
+    const found = async (keys: JsonObject) => {
+      const { piece, document, issues } = await checkPiece(
+        {
+          ...{ title: 'A test', tempo: 100 },
+          parts: { keys: { sound: 'a small sad piano', ...keys } },
+          sections: { A: { bars: 1, play: { keys: 'C4:4' } } },
+        },
+        { finder },
+      )
+      const plays = piece?.parts[0].sound.plays
+      return {
+        instrument: plays?.kind === 'instrument' ? plays.patch.instrument : undefined,
+        written: (document?.parts as JsonObject).keys,
+        said: issues.map(issueLine),
+      }
+    }
+    expect(await found({})).toEqual({
+      instrument: { deviceId: 'felt-piano', preset: 'Close and creaky' },
+      written: { sound: 'felt-piano', preset: 'Close and creaky' },
+      said: ['parts.keys.sound: was found'],
+    })
+    // What the document says itself goes before what was found.
+    expect((await found({ preset: 'Next room' })).written).toEqual({
+      sound: 'felt-piano',
+      preset: 'Next room',
+    })
+  })
+
   it('has its settings put on it', async () => {
     const { part, said } = await read({ sound: 'organ', params: { tone: 900 } })
     expect(said).toEqual([])
@@ -172,10 +207,26 @@ describe('how a part is played', () => {
   }
 
   it('is a little loose when nothing is said, and else what is said', async () => {
-    expect(await feel({})).toEqual({ swing: 0.5, grid: 0.5, loose: 0.2, touch: 0.2 })
-    expect(await feel({ swing: 0.6, grid: 0.25, loose: 0, touch: 1 })).toEqual({
-      ...{ swing: 0.6, grid: 0.25, loose: 0, touch: 1 },
-    })
+    const usual = { swing: 0.5, grid: 0.5, loose: 0.2, touch: 0.2, shape: 0.5, late: 0, roll: 0 }
+    expect(await feel({})).toEqual(usual)
+    const said = { swing: 0.6, grid: 0.25, loose: 0, touch: 1, shape: 1, late: -12, roll: 80 }
+    expect(await feel(said)).toEqual(said)
+  })
+
+  it('comes late by so many milliseconds and takes so many for a chord, and no more', async () => {
+    expect(await feel({ late: 90, roll: 900 })).toMatchObject({ late: 60, roll: 400 })
+    expect(await feel({ late: -90, roll: -5 })).toMatchObject({ late: -60, roll: 0 })
+  })
+
+  it('is told of a number that is past its end, and is refused what is no number', async () => {
+    const told = async (value: JsonObject): Promise<string[]> =>
+      (await read({ sound: 'felt-piano', feel: value })).said
+    expect(await told({ shape: 70 })).toEqual([
+      'parts.one.feel.shape: how far its phrases rise and fall, from none to most, goes from 0 to 1: 70 was brought to 1',
+    ])
+    expect(await told({ late: '20ms' })).toEqual([
+      'parts.one.feel.late: is "20ms", where how many milliseconds it sits behind the beat is meant, from -60 to 60',
+    ])
   })
 
   it('swings by the share of a pair, which is also read in percent', async () => {

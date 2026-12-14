@@ -1,7 +1,7 @@
 // What a piece comes to before any of it is made into sound: where everything
 // lies in time, what each part plays, and what has to be rendered for it.
 
-import { type Piece, type PieceSpace } from './format'
+import { type Piece, type PieceGroup, type PieceSpace } from './format'
 import { type Course, coursesOf } from './lanes'
 import { perform, type PlayedPart } from './perform'
 import { STOCK_DEVICES } from './sounds'
@@ -17,6 +17,8 @@ export interface PreparedPiece {
   readonly courses: readonly Course[]
   /** The parts that play something, each with its stretches. */
   readonly parts: readonly { readonly played: PlayedPart; readonly work: readonly Work[] }[]
+  /** The groups that one of those parts is in. */
+  readonly groups: readonly PieceGroup[]
   /** The spaces that one of those parts is sent to. */
   readonly spaces: readonly PieceSpace[]
 }
@@ -30,8 +32,11 @@ export function prepare(piece: Piece, sampleRate: number): PreparedPiece {
   const parts = perform(piece, timeline)
     .map((played) => ({ played, work: workOf(played, courses, how) }))
     .filter(({ work }) => work.length > 0)
+  const groups = piece.groups.filter(({ name }) =>
+    parts.some(({ played }) => played.part.group === name),
+  )
   const spaces = piece.spaces.filter(({ name }) =>
     parts.some(({ played }) => played.part.sends.has(name)),
   )
-  return { piece, timeline, sampleRate, lap, courses, parts, spaces }
+  return { piece, timeline, sampleRate, lap, courses, parts, groups, spaces }
 }

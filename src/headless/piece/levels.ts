@@ -1,13 +1,16 @@
 // How loud each part is in the mix. Every part has been heard by now, so its
-// level follows from what it is: the parts of a group are set against each
-// other, the group is put where it belongs, and what the document says of a
-// part's level counts from there.
+// level follows from what it is: parts of one kind are set against each
+// other, all of them together are put where that kind belongs, and what the
+// document says of a part's level counts from there. The groups a document
+// makes of its parts are another thing: all that counts of one here is what
+// its level adds to that of each of its parts.
 
-import { groupOf, insideOf, placeOf, type Role } from './roles'
+import { type PieceGroup, type PiecePart } from './format'
+import { groupOf as kindOf, insideOf, placeOf, type Role } from './roles'
 import { addTo, gainOf, type Heard, HOP_SEC, loudnessOf, pannedPower } from './series'
 
-/** What the parts come to together, in LUFS, so that the effects of the mix always meet the same. */
-const INTO_MIX = -20
+/** What parts come to together before they go through the same effects, in LUFS, so that those always meet the same. */
+export const INTO_EFFECTS = -20
 
 /** A part as it is heard by itself over the whole piece. */
 export interface HeardPart {
@@ -17,6 +20,12 @@ export interface HeardPart {
   /** Its power in each tenth of a second. */
   readonly power: Float64Array
 }
+
+/** How far a part is from where its role puts it, in dB: by its own level, and by that of the group it is in. */
+export const levelInGroup = (
+  { level, group }: Pick<PiecePart, 'level' | 'group'>,
+  groups: readonly PieceGroup[],
+): number => level + (groups.find(({ name }) => name === group)?.level ?? 0)
 
 /**
  * The power of a part over a piece of so many tenths of a second, from that of
@@ -39,17 +48,17 @@ export function powerOver(
   return row
 }
 
-/** The gain that puts each part where it belongs, before its own `level`. One that is never heard has 1. */
+/** The gain that puts each part where it belongs, before its `level`. One that is never heard has 1. */
 export function balance(parts: readonly HeardPart[]): number[] {
-  // In dB, first each against the others of its group.
+  // In dB, first each against the others of its kind.
   const gains = parts.map(({ role, power }) => insideOf(role) - loudnessOf(power))
   const heard = [...parts.keys()].filter((index) => Number.isFinite(gains[index]))
-  for (const group of new Set(heard.map((index) => groupOf(parts[index].role)))) {
-    const members = heard.filter((index) => groupOf(parts[index].role) === group)
-    const up = placeOf(parts[members[0]].role) - together(parts, members, (index) => gains[index])
-    for (const index of members) gains[index] += up
+  for (const kind of new Set(heard.map((index) => kindOf(parts[index].role)))) {
+    const alike = heard.filter((index) => kindOf(parts[index].role) === kind)
+    const up = placeOf(parts[alike[0]].role) - together(parts, alike, (index) => gains[index])
+    for (const index of alike) gains[index] += up
   }
-  const up = INTO_MIX - together(parts, heard, (index) => gains[index] + parts[index].level)
+  const up = INTO_EFFECTS - together(parts, heard, (index) => gains[index] + parts[index].level)
   return gains.map((gain) => (Number.isFinite(gain) ? gainOf(gain + up) : 1))
 }
 

@@ -3,7 +3,8 @@
 // that follows chords, a feel, a motif turned) works on exact notes.
 
 export { barsOfChords, nearestChords, readChord, readChords } from './chords'
-export { applyFeel, type Feel } from './feel'
+export { type Arc, arcsOf, endOf, liftAt, strokeOf, weightOf } from './arcs'
+export { applyFeel, type Feel, momentOf } from './feel'
 export { follow, type FollowOptions } from './follow'
 export { turnMotif, type MotifTurn } from './motif'
 export { readNoteList, readNotes, readPhrase } from './notes'
@@ -21,6 +22,7 @@ export {
 } from './pitch'
 export { readRhythm, readSteps, type RhythmHit } from './steps'
 export {
+  DYNAMICS,
   VELOCITY,
   type BarShape,
   type BeatNote,

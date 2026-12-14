@@ -16,18 +16,22 @@ import { bankPreset, bankSound, type SoundFinder } from './sounds'
 
 const MOST_PARTS = 32
 const FIELDS = [
-  ...['sound', 'preset', 'params', 'role', 'level', 'pan', 'effects', 'send', 'duck', 'feel'],
+  ...['sound', 'preset', 'params', 'role', 'group', 'level', 'pan', 'effects', 'send'],
+  ...['duck', 'feel'],
 ]
 const LEVEL = { what: 'a level in dB', least: -40, most: 12, bring: true } as const
 /** How much goes to a space that is named with nothing said about it, in dB. */
 const USUAL_SEND = -12
 /** Enough of a hand that nothing sounds typed in, and too little to be heard as loose. */
-const USUAL_FEEL: PartFeel = { swing: 0.5, grid: 0.5, loose: 0.2, touch: 0.2 }
+const USUAL_FEEL: PartFeel = {
+  ...{ swing: 0.5, grid: 0.5, loose: 0.2, touch: 0.2, shape: 0.5, late: 0, roll: 0 },
+}
 
 export interface PartsContext {
   readonly finder: SoundFinder
   readonly devices: KnownDevices
   readonly feel: PartFeel
+  readonly groups: readonly string[]
   readonly spaces: readonly string[]
   readonly reader: FieldReader
 }
@@ -82,13 +86,14 @@ async function readPart(
   written: unknown,
   context: PartsContext,
 ): Promise<Read | undefined> {
-  const { reader, devices, spaces } = context
+  const { reader, devices, groups, spaces } = context
   const path = inside('parts', name)
   // Its sound alone is enough to say what it is.
   const fields =
     typeof written === 'string' ? { sound: written } : reader.map(written, path, 'a part')
   if (!fields) return undefined
   reader.only(fields, path, FIELDS)
+  const group = readGroup(fields.group, inside(path, 'group'), groups, reader)
   const feel = readFeel(fields.feel, inside(path, 'feel'), reader, context.feel)
   const effects = readEffects(fields.effects, inside(path, 'effects'), devices, reader)
   const sends = readSends(fields.send, inside(path, 'send'), spaces, reader)
@@ -104,7 +109,10 @@ async function readPart(
   if (!found) return undefined
   const { sound, kept } = found
   return {
-    part: { name, sound, role: role ?? roleByName(name, sound), level, pan, effects, sends, feel },
+    part: {
+      ...{ name, sound, role: role ?? roleByName(name, sound), group },
+      ...{ level, pan, effects, sends, feel },
+    },
     duck: fields.duck,
     document: { ...(fields as JsonObject), ...kept },
   }
@@ -150,7 +158,7 @@ async function readSound(
     return undefined
   }
   if (found.said !== undefined) reader.mended(inside(path, 'sound'), found.said)
-  return withSettings(found.sound, preset, fields, path, devices, reader)
+  return withSettings(found.sound, preset ?? found.preset, fields, path, devices, reader)
 }
 
 function withSettings(
@@ -213,6 +221,21 @@ function readPan(value: unknown, path: string, reader: FieldReader): number | un
     most: 1,
     bring: true,
   })
+}
+
+/** The group it is in, by its name. */
+function readGroup(
+  value: unknown,
+  path: string,
+  groups: readonly string[],
+  reader: FieldReader,
+): string | undefined {
+  const name = reader.text(value, path, 'the name of one group')
+  if (name === undefined || groups.includes(name)) return name
+  const how = `: groups are written at the top, as in "groups": {${quoted(name)}: {"effects": ["tape"]}}`
+  const near = nearestNames(name, groups, 3, true)
+  reader.wrong(path, `there is no group ${quoted(name)}${groups.length === 0 ? how : ''}`, near)
+  return undefined
 }
 
 /** The spaces it is sent to: how much for each, or their names alone. */
@@ -316,7 +339,7 @@ function struckBy(
 
 // --- How it is played ---------------------------------------------------------------
 
-/** `{swing, grid, loose, touch}`, each as `base` has it where it is left out. */
+/** `{swing, grid, loose, touch, shape, late, roll}`, each as `base` has it where it is left out. */
 export function readFeel(
   value: unknown,
   path: string,
@@ -325,9 +348,13 @@ export function readFeel(
 ): PartFeel {
   const map = reader.map(value, path, 'how it is played')
   if (!map) return base
-  reader.only(map, path, ['swing', 'grid', 'loose', 'touch'])
-  const share = (field: 'loose' | 'touch', what: string): number =>
-    reader.number(map[field], inside(path, field), { what, least: 0, most: 1, bring: true }) ??
+  reader.only(map, path, Object.keys(USUAL_FEEL))
+  const read = (
+    field: 'loose' | 'touch' | 'shape' | 'late' | 'roll',
+    what: string,
+    [least, most]: readonly [number, number] = [0, 1],
+  ): number =>
+    reader.number(map[field], inside(path, field), { what, least, most, bring: true }) ??
     base[field]
   return {
     swing: readSwing(map.swing, inside(path, 'swing'), reader) ?? base.swing,
@@ -337,8 +364,11 @@ export function readFeel(
         least: 1 / 16,
         most: 2,
       }) ?? base.grid,
-    loose: share('loose', 'how far it strays in time, from none to most,'),
-    touch: share('touch', 'how far it strays in loudness, from none to most,'),
+    loose: read('loose', 'how far it strays in time, from none to most,'),
+    touch: read('touch', 'how far it strays in loudness, from none to most,'),
+    shape: read('shape', 'how far its phrases rise and fall, from none to most,'),
+    late: read('late', 'how many milliseconds it sits behind the beat', [-60, 60]),
+    roll: read('roll', 'how many milliseconds a chord takes from low to high', [0, 400]),
   }
 }
 

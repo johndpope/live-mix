@@ -10,12 +10,17 @@ import { type KnownDevices } from '../devices'
 import { nearestNames, plainName } from '../names'
 import { quoted } from '../say'
 import { kitDrums } from './drums'
-import { type PartSound } from './format'
-import { CATEGORY_ROLES, INSTRUMENT_ROLES } from './roles'
+import { type InstrumentSound, type PartSound } from './format'
+import { CATEGORY_ROLES, INSTRUMENT_ROLES, type Role, swellsAs } from './roles'
 
 /** What a finder answers: the sound, with what there is to say of the choice, or why there is none. */
 export type FoundSound =
-  | { readonly sound: PartSound; readonly said?: string }
+  | {
+      readonly sound: PartSound
+      /** Which preset of its instrument was found, for one that is an instrument with a preset. */
+      readonly preset?: string
+      readonly said?: string
+    }
   | { readonly wrong: string; readonly near?: readonly string[] }
 
 /** Who knows of sounds beside the engine's own: a library, made sounds, files beside the piece. */
@@ -46,25 +51,28 @@ function instrumentSound(asked: string): PartSound | undefined {
     instrument: { deviceId: device.id },
     effects: [],
   }
+  const role = INSTRUMENT_ROLES[device.id] ?? 'chords'
   return {
-    id: device.id,
-    name: device.name,
-    role: INSTRUMENT_ROLES[device.id] ?? 'chords',
-    drums: kitDrums(device.id),
-    plays: { kind: 'instrument', patch },
+    ...{ id: device.id, name: device.name, role, drums: kitDrums(device.id) },
+    plays: playing(patch, role),
   }
 }
 
+/** How hard an instrument of the engine's is struck says little of how loud it gets, so what it swells is all of it. */
+const playing = (patch: InstrumentSound['patch'], role: Role): InstrumentSound => ({
+  ...{ kind: 'instrument', patch },
+  ...(swellsAs(role) && { swells: 'whole' }),
+})
+
 /** A preset of the bank, or of one of its packs, as a part plays it. */
 export function presetSound(preset: Patch & { readonly instrument: PatchDevice }): PartSound {
+  const role = Object.hasOwn(CATEGORY_ROLES, preset.category)
+    ? CATEGORY_ROLES[preset.category]
+    : (INSTRUMENT_ROLES[preset.instrument.deviceId] ?? 'chords')
   return {
-    id: preset.id,
-    name: preset.name,
-    role: Object.hasOwn(CATEGORY_ROLES, preset.category)
-      ? CATEGORY_ROLES[preset.category]
-      : (INSTRUMENT_ROLES[preset.instrument.deviceId] ?? 'chords'),
+    ...{ id: preset.id, name: preset.name, role },
     drums: kitDrums(preset.instrument.deviceId),
-    plays: { kind: 'instrument', patch: preset },
+    plays: playing(preset, role),
   }
 }
 

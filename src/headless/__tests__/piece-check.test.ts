@@ -165,7 +165,48 @@ describe('a piece with a slip in it', () => {
       expect.stringMatching(
         /^wrong: sections\.A\.moves\.keys\.auto-filter\.cutof: auto-filter has no control "cutof".* Nearest: cutoffHz/,
       ),
-      'wrong: sections.A.moves.key.level: "key" is no part and no space, and a move is named by one and what moves, as in "keys.level". Nearest: keys.',
+      'wrong: sections.A.moves.key.level: "key" is no part, no space and no group, and a move is named by one and what moves, as in "keys.level". Nearest: keys.',
+    ])
+  })
+
+  it('moves from beat to beat and gives a beat that cannot be', async () => {
+    const A = (moves: JsonObject): JsonValue => changed({ sections: { A: { moves } } })
+    const level = (value: JsonValue): JsonValue => A({ 'keys.level': value })
+    expect(
+      await told(
+        level([
+          [0, -20],
+          [16, 0],
+        ]),
+      ),
+    ).toEqual([])
+    expect(
+      await told(
+        level([
+          [0, -20],
+          [17, 0],
+        ]),
+      ),
+    ).toEqual([
+      'wrong: sections.A.moves.keys.level[1][0]: is 17, and a beat of the section goes from 0 to 16',
+    ])
+    expect(
+      await told(
+        level([
+          [8, -20],
+          [4, 0],
+        ]),
+      ),
+    ).toEqual([
+      'wrong: sections.A.moves.keys.level[1]: stands on beat 4, and the value before it on 8: they go on in time',
+    ])
+    expect(await told(level([[0, -20], -6]))).toEqual([
+      'wrong: sections.A.moves.keys.level[1]: is -6, where a beat and a value are meant, as in [8, -6]: each value has its beat, or none has and they stand evenly from start to end',
+    ])
+    expect(await told(level([[0, -20, 4]]))).toEqual([
+      expect.stringMatching(
+        /^wrong: sections\.A\.moves\.keys\.level\[0\]: is .*where a beat and a value/,
+      ),
     ])
   })
 
@@ -241,9 +282,249 @@ describe('how long notes last', () => {
     expect(line).toMatchObject({ notes: [{ beats: 0.25 }, { beats: 0.25 }] })
   })
 
-  it('is no note that is held beside others', async () => {
-    expect(await told(playing({ notes: 'D2:4', hold: 'D2' }))).toEqual([
-      'wrong: sections.A.play.bass: says "notes" and "hold" at once, and each is a thing of its own: what sounds together is a list of them',
+  it.each([2, 1.8, '1.6'])('is brought to the most there can be: %j', async (hold) => {
+    const document = playing({ notes: 'D2:4 | D2:4 | D2:4 | D2:4', hold })
+    expect(await told(document)).toEqual([
+      `mended: sections.A.play.bass.hold: the share of its time a note lasts goes from 0.05 to 1.5: ${hold} was brought to 1.5`,
+    ])
+    const [line] = (await read(document)).form[0].lines.get('bass') ?? []
+    expect(line).toMatchObject({ notes: Array.from({ length: 4 }, () => ({ beats: 6 })) })
+  })
+
+  it.each(['D2', 50, true, 'legato', '104%'])(
+    'is a number beside notes, and what is held beside them stands in a list: %j',
+    async (hold) => {
+      expect(await told(playing({ notes: 'D2:4', hold }))).toEqual([
+        'wrong: sections.A.play.bass: says "notes" and "hold" at once, and each is a thing of its own: what sounds together is a list of them. How long notes last is a number in "hold", 1 for all of their time and 1.5 at most',
+      ])
+    },
+  )
+
+  it.each([1.04, 2, 0.5, '1.04'])('holds nothing by itself: %j', async (hold) => {
+    expect(await told(playing({ hold }))).toEqual([
+      `wrong: sections.A.play.bass.hold: is ${JSON.stringify(hold)}, which says how long notes last, and there are none here: a note that is held is written as in "D3"`,
+    ])
+  })
+
+  it('is a note by itself from the lowest there is to be heard', async () => {
+    expect(await played({ hold: 12 })).toEqual({ kind: 'hold', notes: [12] })
+  })
+
+  it('is not spoken of where two other things are said at once', async () => {
+    expect(await told(playing({ notes: 'D2:4', follow: 'bass' }))).toEqual([
+      'wrong: sections.A.play.bass: says "notes" and "follow" at once, and each is a thing of its own: what sounds together is a list of them',
+    ])
+  })
+})
+
+describe('how hard a part plays', () => {
+  const moving = (value: JsonValue, of = 'keys'): JsonValue =>
+    changed({ sections: { A: { moves: { [`${of}.dynamics`]: value } } } })
+  const moved = async (value: JsonValue): Promise<unknown> => {
+    const [move] = (await read(moving(value))).form[0].moves
+    expect(move.target).toEqual({ kind: 'dynamics', of: 'keys' })
+    return move
+  }
+
+  it('is said in marks, in numbers, or in both, with beats or with none', async () => {
+    for (const [value, values] of [
+      ['mf', [80]],
+      [
+        ['ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff'],
+        [16, 33, 49, 64, 80, 96, 112, 127],
+      ],
+      [
+        [20, '100', 'f'],
+        [20, 100, 96],
+      ],
+    ] as const) {
+      expect(await told(moving(value as JsonValue))).toEqual([])
+      expect(await moved(value as JsonValue)).toMatchObject({ values })
+    }
+    const inBeats: JsonValue = [
+      [0, 'p'],
+      [12, 'ff'],
+      [16, 60],
+    ]
+    expect(await told(moving(inBeats))).toEqual([])
+    expect(await moved(inBeats)).toMatchObject({ values: [49, 112, 60], beats: [0, 12, 16] })
+  })
+
+  it('may be said in shares of full, where no number is over 1', async () => {
+    const said =
+      'mended: sections.A.moves.keys.dynamics: numbers up to 1 were read as shares of full: it goes from 1 to 127'
+    for (const value of [
+      [0.5, 1],
+      [
+        [0, 0.5],
+        [16, 1],
+      ],
+    ]) {
+      expect(await told(moving(value))).toEqual([said])
+      expect(await moved(value)).toMatchObject({ values: [63.5, 127] })
+    }
+    expect(await moved([1, 127])).toMatchObject({ values: [1, 127] })
+  })
+
+  it('is brought to what there is where a number is past either end of it', async () => {
+    const brought =
+      'how hard it plays, as a mark from "ppp" to "fff" or as a number, goes from 1 to 127'
+    expect(await told(moving([140, 0]))).toEqual([
+      `mended: sections.A.moves.keys.dynamics[0]: ${brought}: 140 was brought to 127`,
+      `mended: sections.A.moves.keys.dynamics[1]: ${brought}: 0 was brought to 1`,
+    ])
+    expect(await moved([140, 0])).toMatchObject({ values: [127, 1] })
+  })
+
+  it.each(['loud', 'FF', 'sfz', 'toString', '', null, true, { from: 'p', to: 'f' }])(
+    'is refused where it is neither, with what would be right: %j',
+    async (value) => {
+      expect(await told(moving(['p', value] as JsonValue))).toEqual([
+        expect.stringMatching(
+          /^wrong: sections\.A\.moves\.keys\.dynamics\[1\]: is .*, where how hard it plays, as a mark from "ppp" to "fff" or as a number, is meant, from 1 to 127$/,
+        ),
+      ])
+    },
+  )
+
+  it('is something a part has, and no space, no mix and no part that is not there', async () => {
+    expect(await told(moving('f', 'hall'))).toEqual([
+      'wrong: sections.A.moves.hall.dynamics: hall has nothing that moves called "dynamics". It has level and hall-reverb.…',
+    ])
+    expect(await told(moving('f', 'mix'))).toEqual([
+      'wrong: sections.A.moves.mix.dynamics: mix has nothing that moves called "dynamics". It has level',
+    ])
+    expect(await told(moving('f', 'oboe'))).toEqual([
+      'wrong: sections.A.moves.oboe.dynamics: "oboe" is no part, no space and no group, and a move is named by one and what moves, as in "keys.level"',
+    ])
+  })
+
+  it('is told where its name is another', async () => {
+    const spelled = changed({ sections: { A: { moves: { 'keys.dynamic': ['p', 'f'] } } } })
+    expect(await told(spelled)).toEqual([
+      expect.stringMatching(
+        /^wrong: sections\.A\.moves\.keys\.dynamic: keys has nothing that moves called "dynamic"\. It has level, pan, dynamics.* Nearest: dynamics/,
+      ),
+    ])
+  })
+})
+
+describe('a group of parts', () => {
+  const GLUE: JsonObject = { device: 'ambient-comp', preset: 'Glue' }
+  /** The piece with its bass and its drums in a group called `rhythm`. */
+  const grouped = (rhythm: JsonValue, more: JsonObject = {}): JsonValue =>
+    applyChange(
+      changed({
+        groups: { rhythm },
+        parts: { bass: { group: 'rhythm' }, drums: { group: 'rhythm' } },
+      }),
+      more,
+    )
+
+  it('is read with its effects, its level and the parts that are in it', async () => {
+    const document = grouped({ effects: [GLUE, 'tape'], level: 1 })
+    const { piece, issues, document: kept } = await checkPiece(document)
+    expect(issues).toEqual([])
+    expect(piece?.groups).toEqual([
+      {
+        name: 'rhythm',
+        effects: [{ deviceId: 'ambient-comp', preset: 'Glue' }, { deviceId: 'tape' }],
+        level: 1,
+      },
+    ])
+    expect(piece?.parts.map(({ name, group }) => [name, group])).toEqual([
+      ['keys', undefined],
+      ['bass', 'rhythm'],
+      ['drums', 'rhythm'],
+    ])
+    expect(kept).toMatchObject(document as JsonObject)
+  })
+
+  it('can have nothing on it, and be moved all the same', async () => {
+    const { groups, form } = await read(
+      grouped({}, { sections: { A: { moves: { 'rhythm.level': [-20, 0] } } } }),
+    )
+    expect(groups).toEqual([{ name: 'rhythm', effects: [], level: 0 }])
+    expect(form[0].moves).toEqual([{ target: { kind: 'level', of: 'rhythm' }, values: [-20, 0] }])
+    expect((await read(HARBOUR)).groups).toEqual([])
+  })
+
+  it('has its effects moved as those of a space and of the mix are', async () => {
+    const moves = { 'rhythm.tape.drive': [0.2, 0.8], 'rhythm.ratio': 4, 'rhythm.tape 2.drive': 1 }
+    const document = grouped({ effects: [GLUE, 'tape', 'tape'] }, { sections: { A: { moves } } })
+    expect(await told(document)).toEqual([])
+    expect((await read(document)).form[0].moves.map(({ target }) => target)).toEqual([
+      { kind: 'control', of: 'rhythm', device: 1, control: 'drive' },
+      { kind: 'control', of: 'rhythm', device: 0, control: 'ratio' },
+      { kind: 'control', of: 'rhythm', device: 2, control: 'drive' },
+    ])
+  })
+
+  it('is told of all that is wrong with it at once, and with the rest', async () => {
+    const document = changed({
+      groups: {
+        bass: { effects: ['tap'] },
+        hall: {},
+        mix: {},
+        rhythm: { effects: ['tape'], level: 20, pan: 1 },
+        air: ['tape'],
+      },
+      parts: {
+        keys: { group: ['rhythm'], send: { hal: -12 } },
+        drums: { group: 'rythm' },
+      },
+      sections: { A: { moves: { 'rhythm.tape.drve': [0, 1], 'rhythm.pan': 1, 'air.level': -6 } } },
+    })
+    expect(await told(document)).toEqual([
+      expect.stringMatching(
+        /^wrong: groups\.bass\.effects\[0\]: there is no effect "tap"\. Nearest: tape/,
+      ),
+      'wrong: groups.rhythm.pan: there is no "pan" here, where effects and level can stand',
+      'wrong: groups.air: is a list of 1, where a group, as in {"effects": ["tape"]}, is meant, written as an object',
+      'wrong: parts.keys.group: is a list of 1, where the name of one group is meant',
+      'wrong: parts.keys.send.hal: there is no space "hal". Nearest: hall.',
+      'wrong: parts.drums.group: there is no group "rythm". Nearest: rhythm.',
+      'wrong: groups.bass: is the name of a part as well, and a move could mean either',
+      'wrong: groups.hall: is the name of a space as well, and a move could mean either',
+      'wrong: groups.mix: "mix" is the whole, and names no group',
+      expect.stringMatching(
+        /^wrong: sections\.A\.moves\.rhythm\.tape\.drve: tape has no control "drve"\..* Nearest: drive\.$/,
+      ),
+      'wrong: sections.A.moves.rhythm.pan: rhythm has nothing that moves called "pan". It has level and tape.…',
+      'mended: groups.rhythm.level: a level in dB goes from -40 to 12: 20 was brought to 12',
+    ])
+  })
+
+  it('cannot be called as a part is, though nothing else is right with that part', async () => {
+    const lines = await told(
+      changed({ groups: { keys: {} }, parts: { keys: { sound: 'felt-paino', preset: null } } }),
+    )
+    expect(lines).toEqual([
+      expect.stringMatching(/^wrong: parts\.keys\.sound: there is no instrument/),
+      'wrong: groups.keys: is the name of a part as well, and a move could mean either',
+    ])
+  })
+
+  it('does not name its parts: each of them names it', async () => {
+    const document = grouped({ parts: ['bass', 'drums'], effects: ['tape'] })
+    expect(await told(document)).toEqual([
+      'wrong: groups.rhythm.parts: a group does not name its parts: each of them names the group, as in "parts": {"bass": {"group": "rhythm"}}',
+    ])
+  })
+
+  it('has to be written for a part to be in it', async () => {
+    expect(await told(changed({ parts: { drums: { group: 'rhythm' } } }))).toEqual([
+      'wrong: parts.drums.group: there is no group "rhythm": groups are written at the top, as in "groups": {"rhythm": {"effects": ["tape"]}}',
+    ])
+  })
+
+  it('is left out where no part is in it, and the piece goes on', async () => {
+    const document = grouped(
+      { effects: ['tape'] },
+      { groups: { air: { effects: ['tape'] } }, sections: { A: { moves: { 'air.level': -6 } } } },
+    )
+    expect(await told(document)).toEqual([
+      'mended: groups.air: no part is in it, so it is left out. A part is in it with "group": "air"',
     ])
   })
 })

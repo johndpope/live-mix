@@ -50,6 +50,22 @@ const KITS: Readonly<Record<string, readonly string[]>> = {
   ],
 }
 
+/**
+ * The drums of the General MIDI map by their keys, from 35 up: what lies where
+ * in a kit whose files say nothing of themselves.
+ */
+export const GENERAL_MIDI: ReadonlyMap<number, string> = new Map(
+  [
+    ...['kick', 'kick', 'rim', 'snare', 'clap', 'snare', 'floor tom', 'closed hat', 'floor tom'],
+    ...['pedal hat', 'low tom', 'open hat', 'mid tom', 'mid tom', 'crash', 'high tom', 'ride'],
+    ...['china', 'ride bell', 'tambourine', 'splash', 'cowbell', 'crash', 'vibraslap', 'ride'],
+    ...['high bongo', 'low bongo', 'muted conga', 'high conga', 'low conga', 'high timbale'],
+    ...['low timbale', 'high agogo', 'low agogo', 'cabasa', 'shaker', 'short whistle'],
+    ...['long whistle', 'short guiro', 'long guiro', 'claves', 'high woodblock', 'low woodblock'],
+    ...['muted cuica', 'open cuica', 'muted triangle', 'open triangle'],
+  ].map((name, i) => [35 + i, name]),
+)
+
 /** Other words for a drum, and which drums can be meant, the likeliest first. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
   bd: ['kick'],

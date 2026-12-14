@@ -4,9 +4,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
-import { type PreparedZoneLoad } from '../../dsp/zones/zone-map'
 import { applyChange } from '../change'
-import { type PartSound, type StruckNote } from '../piece/format'
+import {
+  type LoadedNotes,
+  type PartSound,
+  type ReadyInstrument,
+  type StruckNote,
+} from '../piece/format'
 import { wholeWaves } from '../piece/join'
 import { coursesOf } from '../piece/lanes'
 import { perform } from '../piece/perform'
@@ -116,6 +120,17 @@ describe('the work of a part', () => {
     expect(work[1].key).toBe(work[0].key)
   })
 
+  it('has every note of an instrument that cannot go on from one to the next', async () => {
+    const piece = await pieceOf(PIECE)
+    const timeline = new Timeline(piece.form, piece.loop)
+    const [played] = perform(piece, timeline)
+    const notes = played.notes.map((each, i) => ({ ...each, slurred: i > 0, goesOn: i === 0 }))
+    const [{ job }] = workOf({ ...played, notes }, [], { sampleRate: RATE, seed: 1 })
+    const { hands = [] } = await job()
+    expect(hands.map(({ notes }) => notes.map(({ note }) => note))).toEqual([[60, 64]])
+    expect(hands[0].settings).toBeUndefined()
+  })
+
   it('depends on the seed only where an effect takes something from chance', async () => {
     const withEffect = (effect: string, seed: number): Promise<Record<string, Work[]>> =>
       workIn(changed({ seed, parts: { keys: { effects: [effect] } } }))
@@ -174,7 +189,9 @@ describe('the work of a part that plays recordings', () => {
 })
 
 describe('the work of a part whose instrument plays recordings', () => {
-  const load = { samples: [], fields: [] } as unknown as PreparedZoneLoad
+  const load = { samples: [], fields: new Float32Array(0) }
+  /** Which of its notes play what: all of them one thing, unless told. */
+  let loaded: LoadedNotes[] = []
   let asked: StruckNote[][] = []
   const piano: PartSound = {
     ...{ id: 'a-piano', name: 'A piano', role: 'chords' },
@@ -186,34 +203,66 @@ describe('the work of a part whose instrument plays recordings', () => {
       },
       zones: (notes) => {
         asked.push(notes.map(({ note, gain, seconds }) => ({ note, gain, seconds })))
-        return Promise.resolve(load)
+        return Promise.resolve(loaded)
       },
     },
   }
-  const playing = (
-    part: JsonObject = {},
-    moves: JsonObject = {},
-  ): Promise<Record<string, Work[]>> =>
-    workIn(
-      {
-        parts: { keys: { sound: 'a-piano', feel: STRICT, ...part } },
-        sections: { A: { bars: 1, play: { keys: 'C4:1 E4:3@127' }, moves } },
-        form: 'A',
-      },
-      piano,
-    )
+  const written = (part: JsonObject = {}, moves: JsonObject = {}): JsonObject => ({
+    parts: { keys: { sound: 'a-piano', feel: STRICT, ...part } },
+    sections: { A: { bars: 1, play: { keys: 'C4:1 E4:3@127' }, moves } },
+    form: 'A',
+  })
+  const playing = (part?: JsonObject, moves?: JsonObject): Promise<Record<string, Work[]>> =>
+    workIn(written(part, moves), piano)
 
   beforeEach(() => {
     asked = []
+    loaded = [{ notes: [0, 1], zones: load }]
   })
 
   it('asks for those its notes need, when it is done', async () => {
     const { keys } = await playing()
     expect(asked).toEqual([])
-    expect((await keys[0].job()).zones).toBe(load)
+    expect((await keys[0].job()).hands?.map(({ zones }) => zones)).toEqual([load])
     expect(asked).toHaveLength(1)
     expect(asked[0].map(({ note }) => note)).toEqual([60, 64])
     expect(asked[0][1].gain).toBe(1)
+  })
+
+  it('has as many hands as it takes to hold them, and is the same work for that', async () => {
+    const [alone] = (await playing()).keys
+    const more = { samples: [], fields: new Float32Array(20) }
+    loaded = [
+      { notes: [1], zones: more },
+      { notes: [0], zones: load },
+    ]
+    const [shared] = (await playing()).keys
+    const { hands = [] } = await shared.job()
+    expect(hands.map(({ zones }) => zones)).toEqual([more, load])
+    expect(hands.map(({ notes }) => notes.map(({ at, note }) => [at, note]))).toEqual([
+      [[RATE / 2, 64]],
+      [[0, 60]],
+    ])
+    expect(shared.key).toBe(alone.key)
+  })
+
+  it('is another where the notes that it slurs are played otherwise', async () => {
+    const piece = await pieceOf(written(), piano)
+    const [played] = perform(piece, new Timeline(piece.form, piece.loop))
+    const { part, notes } = played
+    const keyWith = (attack: number): string => {
+      const zones = (): Promise<LoadedNotes[]> => Promise.resolve([])
+      const ready = (those: readonly StruckNote[]): ReadyInstrument => ({
+        handed: those.map(({ gain, slurred }) => ({ early: 0, gain, slurred })),
+        ...{ settings: {}, zones, slurs: { settings: { attack }, release: 0.5, zones } },
+      })
+      const sound = { ...part.sound, plays: { ...part.sound.plays, ready } as PartSound['plays'] }
+      const slurred = notes.map((each, i) => ({ ...each, slurred: i > 0, goesOn: i === 0 }))
+      const how = { sampleRate: RATE, seed: 1 }
+      return workOf({ ...played, part: { ...part, sound }, notes: slurred }, [], how)[0].key
+    }
+    expect(keyWith(0.07)).toBe(keyWith(0.07))
+    expect(keyWith(0.07)).not.toBe(keyWith(0.2))
   })
 
   it('says how long each note is heard: until it is let go, and while it dies away', async () => {
@@ -225,7 +274,18 @@ describe('the work of a part whose instrument plays recordings', () => {
     expect(await heard((await playing()).keys)).toEqual([1, 2])
     expect(await heard((await playing({ params: { release: 2 } })).keys)).toEqual([2.5, 3.5])
     const moved = await playing({}, { 'keys.zone-sampler.release': [0.5, 4] })
-    expect(await heard(moved.keys)).toEqual([4.5, 5.5])
+    // A release is heard for 1.7 times what it says, and whoever reads a recording adds the 0.7 of the usual one.
+    const rings = 1.7 * 4 - 0.7 * 0.5
+    expect(await heard(moved.keys)).toEqual([0.5 + rings, 1.5 + rings])
+    // Where a move tunes it up, more of a recording goes by in that time: twice as much for an octave.
+    for (const [control, most, faster] of [
+      ['tune', 12, 2],
+      ['fine', 100, 2 ** (1 / 12)],
+    ] as const) {
+      const up = await playing({}, { [`keys.zone-sampler.${control}`]: [0, most] })
+      const expected = [0.5, 1.5].map((held) => (held + 1.7 * 0.5) * faster - 0.7 * 0.5)
+      expect(await heard(up.keys)).toEqual(expected.map((each) => Math.round(1000 * each) / 1000))
+    }
   })
 })
 
@@ -242,7 +302,7 @@ describe('the work of a piece that loops', () => {
     const job = await pad[0].job()
     expect(job.ring).toEqual({ before: 12 * RATE, frames: 4 * RATE, after: 0.2 * RATE })
     expect(job.tail).toBe(0)
-    expect(job.notes?.[0].note).toBe(wholeWaves(57, 4))
+    expect(job.hands?.[0].notes[0].note).toBe(wholeWaves(57, 4))
   })
 
   it('has what moves, round after round', async () => {

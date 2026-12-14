@@ -1,7 +1,7 @@
 // One stretch of a part on the real devices: where its sound lies in time,
 // what moves, how it ends and how it goes round.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type Patch, type PatchDevice } from '../../core/devices/patch'
 import { type PlanarAudio } from '../../core/render/encode'
@@ -12,6 +12,8 @@ import { STOCK_DEVICES } from '../piece/sounds'
 import { renderStretch, type StretchJob } from '../piece/stretch-job'
 import { apart, RATE } from './context-support'
 import { readAssetsFromSource } from './support'
+
+vi.setConfig({ testTimeout: 30_000 })
 
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
@@ -84,9 +86,13 @@ describe('a stretch', () => {
       job({
         patch: patch([], ORGAN),
         frames: 2 * RATE,
-        notes: [
-          { at: 0, frames: RATE / 2, note: 60, gain: 0.7 },
-          { at: 1.5 * RATE, frames: RATE / 2, note: 64, gain: 0.7 },
+        hands: [
+          {
+            notes: [
+              { at: 0, frames: RATE / 2, note: 60, gain: 0.7 },
+              { at: 1.5 * RATE, frames: RATE / 2, note: 64, gain: 0.7 },
+            ],
+          },
         ],
       }),
     )
@@ -136,6 +142,11 @@ describe('a stretch', () => {
     expect(audio.channels[1]).toEqual(audio.channels[0])
   })
 
+  it('has all of what is struck in its first moment', async () => {
+    const audio = await render(job({ patch: patch([]), recordings: struck(click()) }))
+    expect(apart(audio.channels[0].subarray(0, 24), click().channels[0].subarray(0, 24))).toBe(0)
+  })
+
   it('moves the instrument, and effects on both sides of one that lives in a context', async () => {
     const across = (from: number, to: number) => [
       { timeSec: 0.4, value: from },
@@ -145,7 +156,7 @@ describe('a stretch', () => {
     const asked = job({
       patch: patch([open, { deviceId: 'filter', params: { frequency: 20000 } }, open], ORGAN),
       frames: 2 * RATE,
-      notes: [{ at: 0, frames: 2 * RATE, note: 72, gain: 0.7 }],
+      hands: [{ notes: [{ at: 0, frames: 2 * RATE, note: 72, gain: 0.7 }] }],
     })
     const still = await render(asked)
     const share = (audio: PlanarAudio): number => level(audio, 1.7, 1.95) / level(audio, 0.1, 0.35)
@@ -158,6 +169,38 @@ describe('a stretch', () => {
     ]) {
       expect(share(await render({ ...asked, moves: [move] })), `${move.device}`).toBeLessThan(0.2)
     }
+  })
+
+  it('has all of what is struck first through a compressor, which is shut when it is made', async () => {
+    const idle = { deviceId: 'compressor', params: { threshold: 0, ratio: 1 } }
+    const asked = job({ patch: patch([]), recordings: struck(tone(440, 0.5)) })
+    const plain = await render(asked)
+    const through = await render({ ...asked, patch: patch([idle]) })
+    for (const [from, to] of [
+      [0, 0.05],
+      [0.05, 0.2],
+    ]) {
+      const apartDb = 20 * Math.log10(level(through, from, to) / level(plain, from, to))
+      expect(Math.abs(apartDb), `${from} s`).toBeLessThan(0.1)
+    }
+  })
+
+  it('has what moves in an audio context move when it is told to', async () => {
+    const points = [
+      { timeSec: 1, value: 20000 },
+      { timeSec: 1.01, value: 60 },
+    ]
+    const asked = job({
+      patch: patch([{ deviceId: 'filter', params: { frequency: 20000 } }]),
+      recordings: struck(tone(1000, 2)),
+      frames: 2 * RATE,
+    })
+    const still = await render(asked)
+    const moved = await render({ ...asked, moves: [{ device: 0, param: 'frequency', points }] })
+    const share = (from: number, to: number): number =>
+      level(moved, from, to) / level(still, from, to)
+    expect(share(0.1, 0.95)).toBeCloseTo(1, 2)
+    expect(share(1.1, 1.9)).toBeLessThan(0.05)
   })
 
   it('goes through every effect that lives in an audio context', async () => {
@@ -182,7 +225,7 @@ describe('a stretch', () => {
         patch: patch([], ORGAN),
         ...{ frames: RATE, tail: 4 * RATE },
         // Held past the end of all the time there is.
-        notes: [{ at: 0, frames: 20 * RATE, note: 60, gain: 0.7 }],
+        hands: [{ notes: [{ at: 0, frames: 20 * RATE, note: 60, gain: 0.7 }] }],
       }),
     )
     expect(audio.channels[0]).toHaveLength(5 * RATE)
@@ -192,7 +235,7 @@ describe('a stretch', () => {
   })
 
   it('is next to nothing when it is silent', async () => {
-    const audio = await render(job({ patch: patch([], ORGAN), notes: [] }))
+    const audio = await render(job({ patch: patch([], ORGAN), hands: [{ notes: [] }] }))
     expect(audio.channels[0].length).toBeLessThan(0.1 * RATE)
     expect(peak(audio)).toBe(0)
   })
@@ -217,6 +260,208 @@ describe('a stretch', () => {
   })
 })
 
+describe('a stretch that begins before the piece does', () => {
+  const BEFORE = 0.25 * RATE
+  const early = (over: Partial<StretchJob> = {}): StretchJob =>
+    job({
+      patch: patch([{ deviceId: 'plate-reverb' }], ORGAN),
+      ...{ before: BEFORE, frames: RATE },
+      hands: [
+        {
+          notes: [
+            { at: 0, frames: BEFORE + RATE / 2, note: 60, gain: 0.7 },
+            { at: BEFORE + 0.75 * RATE, frames: RATE / 4, note: 64, gain: 0.7 },
+          ],
+        },
+      ],
+      ...over,
+    })
+
+  it('is what it is after that, and comes in without a click', async () => {
+    const [heard, all] = [
+      await render(early()),
+      await render(early({ before: 0, frames: BEFORE + RATE })),
+    ]
+    const comesIn = 0.002 * RATE
+    heard.channels.forEach((channel, c) => {
+      const rest = all.channels[c].subarray(BEFORE)
+      expect(channel).toHaveLength(rest.length)
+      expect(apart(channel.subarray(comesIn), rest.subarray(comesIn))).toBe(0)
+      // The note has been held for a quarter of a second, and begins here from nothing.
+      expect(Math.abs(rest[0])).toBeGreaterThan(1e-4)
+      expect(channel[0]).toBe(0)
+    })
+  })
+
+  it('comes in no faster than a low note moves by itself', async () => {
+    const low = {
+      patch: patch([], ORGAN),
+      hands: [{ notes: [{ at: 0, frames: BEFORE + RATE / 2, note: 48, gain: 0.7 }] }],
+    }
+    const heard = await render(early(low))
+    const all = await render(early({ ...low, before: 0, frames: BEFORE + RATE }))
+    const fastest = (x: Float32Array): number =>
+      x.subarray(1).reduce((most, value, i) => Math.max(most, Math.abs(value - x[i])), 0)
+    const own = fastest(all.channels[0].subarray(BEFORE, BEFORE + 0.05 * RATE))
+    expect(fastest(heard.channels[0].subarray(0, 0.005 * RATE))).toBeLessThan(1.1 * own)
+  })
+
+  it('rings for as long after its last note as any other', async () => {
+    const lasting = { ...ORGAN, params: { ...ORGAN.params, release: 8 } }
+    const audio = await render(early({ patch: patch([], lasting), tail: RATE }))
+    expect(audio.channels[0]).toHaveLength(2 * RATE)
+  })
+
+  it('is heard from there on as well: nothing of before counts for how loud it is', async () => {
+    const { power } = await renderStretch(
+      early({
+        hands: [{ notes: [{ at: 0, frames: 0.1 * RATE, note: 60, gain: 0.7 }] }],
+        patch: patch([], ORGAN),
+      }),
+      {},
+    )
+    expect(Math.max(...power)).toBeLessThan(1e-9)
+  })
+})
+
+describe('a stretch that several hands play', () => {
+  const LINE = [
+    { at: 0, frames: RATE, note: 60, gain: 0.7 },
+    { at: RATE, frames: RATE, note: 64, gain: 0.5 },
+  ]
+  const STILL = [{ timeSec: 0, value: 1 }]
+  const DOWN = [
+    { timeSec: 0, value: 1 },
+    { timeSec: 0.5, value: 1 },
+    { timeSec: 0.501, value: 0 },
+  ]
+
+  it('is what it is in one where it stays as it is: what a note maker writes, what moves and all', async () => {
+    const asked = job({
+      patch: {
+        ...patch([{ deviceId: 'auto-filter' }, { deviceId: 'plate-reverb' }], ORGAN),
+        maker: { makerId: 'mirror-on-d' },
+      },
+      ...{ frames: 2 * RATE, hands: [{ notes: LINE }] },
+      moves: [
+        {
+          ...{ device: 'instrument', param: 'volume' },
+          points: [
+            { timeSec: 0, value: -20 },
+            { timeSec: 2, value: -6 },
+          ],
+        },
+        {
+          ...{ device: 0, param: 'cutoffHz' },
+          points: [
+            { timeSec: 0, value: 400 },
+            { timeSec: 2, value: 4000 },
+          ],
+        },
+      ],
+    })
+    const [one, two] = [await render(asked), await render({ ...asked, swell: STILL })]
+    expect(peak(one)).toBeGreaterThan(0.02)
+    two.channels.forEach((channel, c) => {
+      expect(apart(channel, one.channels[c])).toBeLessThan(1e-6)
+    })
+    // And what the maker writes is heard in it.
+    const plain = { ...asked.patch, maker: undefined }
+    const without = await render({ ...asked, patch: plain, swell: STILL })
+    expect(apart(without.channels[0], two.channels[0])).toBeGreaterThan(0.01)
+  })
+
+  it('has its effects hear what has grown and fallen', async () => {
+    const asked = { frames: RATE, hands: [{ notes: LINE.slice(0, 1) }], swell: DOWN }
+    const dry = await render(job({ ...asked, patch: patch([], ORGAN) }))
+    expect(peak(dry, 0.1, 0.5)).toBeGreaterThan(0.02)
+    expect(peak(dry, 0.51, 1)).toBe(0)
+    // A space goes on with what it was given until then.
+    const space = { deviceId: 'plate-reverb', params: { mix: 1 } }
+    expect(
+      peak(await render(job({ ...asked, patch: patch([space], ORGAN) })), 0.55, 0.8),
+    ).toBeGreaterThan(0.002)
+  })
+
+  it('has its slurred notes beside the others, each kind as it is set, and what moves in both', async () => {
+    const [first, second] = LINE
+    const quiet = { volume: -30 }
+    const moves = [
+      {
+        ...({ device: 'instrument', param: 'tremulant' } as const),
+        points: [
+          { timeSec: 0, value: 0 },
+          { timeSec: 2, value: 1 },
+        ],
+      },
+    ]
+    const whole = job({ patch: patch([], ORGAN), frames: 2 * RATE, moves })
+    const both = await render({
+      ...whole,
+      hands: [{ notes: [first] }, { settings: quiet, notes: [second] }],
+    })
+    const struck = await render({ ...whole, hands: [{ notes: [first] }] })
+    const softer = { ...ORGAN, params: { ...ORGAN.params, ...quiet } }
+    const slurred = await render({
+      ...whole,
+      patch: patch([], softer),
+      hands: [{ notes: [second] }],
+    })
+    const still = await render({
+      ...whole,
+      patch: patch([], softer),
+      hands: [{ notes: [second] }],
+      moves: [],
+    })
+    expect(
+      apart(slurred.channels[0].subarray(0, 2 * RATE), still.channels[0].subarray(0, 2 * RATE)),
+    ).toBeGreaterThan(1e-4)
+    both.channels.forEach((channel, c) => {
+      const sum = channel.map(
+        (_, i) => (struck.channels[c][i] ?? 0) + (slurred.channels[c][i] ?? 0),
+      )
+      // Each of those three ends when it has rung out.
+      expect(apart(channel.subarray(0, 2 * RATE), sum.subarray(0, 2 * RATE))).toBeLessThan(1e-6)
+    })
+  })
+
+  it('grows and falls as one: a note that is slurred does as one that is struck', async () => {
+    const [first, second] = LINE
+    const asked = job({
+      ...{ patch: patch([], ORGAN), frames: 2 * RATE },
+      hands: [{ notes: [first] }, { settings: {}, notes: [second] }],
+    })
+    const later = DOWN.map(({ timeSec, value }) => ({ timeSec: timeSec && timeSec + 1, value }))
+    const [still, fallen] = [await render(asked), await render({ ...asked, swell: later })]
+    expect(peak(still, 1.51, 1.9)).toBeGreaterThan(0.02)
+    expect(peak(fallen, 1.1, 1.5)).toBeGreaterThan(0.02)
+    expect(peak(fallen, 1.51, 1.9)).toBe(0)
+  })
+
+  it('may have nothing but slurred notes, and is set as those are', async () => {
+    const quiet = { volume: -30 }
+    const softer = { ...ORGAN, params: { ...ORGAN.params, ...quiet } }
+    const audio = await render(
+      job({ patch: patch([], ORGAN), hands: [{ settings: quiet, notes: LINE }] }),
+    )
+    const plain = await render(job({ patch: patch([], softer), hands: [{ notes: LINE }] }))
+    expect(apart(audio.channels[0], plain.channels[0])).toBeLessThan(1e-6)
+  })
+
+  it('goes through its effects as one, however many of them play a chord', async () => {
+    const hands = [60, 64, 67].map((note) => ({
+      notes: [{ at: 0, frames: RATE, note, gain: 0.7 }],
+    }))
+    const drive = { deviceId: 'saturator', params: { driveDb: 24 } }
+    const chord = await render(job({ patch: patch([], ORGAN), hands }))
+    const driven = await render(job({ patch: patch([drive]), recordings: struck(chord) }))
+    const audio = await render(job({ patch: patch([drive], ORGAN), hands }))
+    expect(peak(audio)).toBeGreaterThan(0.02)
+    const [one, other] = [driven, audio].map(({ channels: [left] }) => left.subarray(0, RATE))
+    expect(apart(one, other)).toBeLessThan(1e-4)
+  })
+})
+
 describe('a stretch that goes round', () => {
   const ring = { before: 4 * RATE, frames: 2 * RATE, after: RATE / 5 }
   const total = ring.before + ring.frames + ring.after
@@ -227,7 +472,7 @@ describe('a stretch that goes round', () => {
         job({
           patch: patch(effects, ORGAN),
           ring,
-          notes: [{ at: 0, frames: total, note, gain: 0.7 }],
+          hands: [{ notes: [{ at: 0, frames: total, note, gain: 0.7 }] }],
         }),
       )
     // A plain one, at a pitch that meets itself, and one that a space has spread.
@@ -273,7 +518,7 @@ describe('a stretch that goes round', () => {
       job({
         patch: patch([], ORGAN),
         ring,
-        notes: [{ at: -RATE, frames: RATE + ring.before + RATE, note: 60, gain: 0.7 }],
+        hands: [{ notes: [{ at: -RATE, frames: RATE + ring.before + RATE, note: 60, gain: 0.7 }] }],
       }),
     )
     expect(peak(audio, 0.3, 0.9)).toBeGreaterThan(0.02)

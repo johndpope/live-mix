@@ -8,22 +8,25 @@
 // whichever space it is and whatever the part plays.
 
 import { canonicalJson, type JsonValue } from '../../core/json'
+import { type PatchDevice } from '../../core/devices/patch'
+import { type PlanarAudio } from '../../core/render/encode'
 import { fade } from './ends'
 import { type PieceSpace } from './format'
 import { gainOf, type Heard, HOP_SEC, loudnessOf } from './series'
-import { type RenderedStretch } from './stretch-job'
+import { type RenderedStretch, type StretchJob } from './stretch-job'
 import { type Asked, seedFor } from './work'
 
-/** How much of a part is tried, and how long the space may ring after it. */
-const TRIED_SEC = 12
+/** How much is tried of what plays, and how long the devices may ring after it. */
+export const TRIED_SEC = 12
 const RINGS_SEC = 4
 /** The most that is rendered of a part in a space. */
 export const TRIAL_SEC = TRIED_SEC + RINGS_SEC
 /** How loud a part is when it is tried, in LUFS: some spaces give back less of what is loud. */
 const TRIED_AT = -30
-const EDGE_SEC = 0.01
-/** The most it is turned up or down by, in dB. What gives back less than that is no space. */
-const MOST_DB = 24
+/** What is cut out of a sound to be tried is eased over this at its ends. */
+export const EDGE_SEC = 0.01
+/** The most that what comes out of devices is turned up by, in dB. What gives back still less is meant to be that soft. */
+export const MOST_DB = 24
 
 /** A part in a space, to be heard. */
 export interface Trial extends Asked {
@@ -31,7 +34,8 @@ export interface Trial extends Asked {
   readonly sent: number
 }
 
-const sumOf = (power: Float32Array): number => power.reduce((sum, each) => sum + each, 0)
+/** How much of a sound there is in all. */
+export const sumOf = (power: Float32Array): number => power.reduce((sum, each) => sum + each, 0)
 
 /** What has to be rendered to hear a part, made into `sounds`, in a space. Nothing for a part that is silent. */
 export function trialOf(
@@ -40,7 +44,9 @@ export function trialOf(
   sampleRate: number,
   seed: number,
 ): Trial | undefined {
-  const most = fullest(sounds)
+  const [most] = sounds
+    .map((sound) => ({ ...sound, ...fullest(sound.made.power) }))
+    .sort((a, b) => b.sum - a.sum)
   if (!most) return undefined
   const { key: of, made, from, to } = most
   const power = made.power.subarray(from, to)
@@ -50,45 +56,54 @@ export function trialOf(
   const hop = Math.round(HOP_SEC * sampleRate)
   const start = from * hop
   const end = Math.min(to * hop, made.audio.channels[0].length)
-  const [frames, tail] = [end - start, RINGS_SEC * sampleRate]
   const drawn = seedFor(devices, seed)
   const tried = { space: devices, of, from, sampleRate, seed: drawn }
   return {
     sent,
     key: JSON.stringify(canonicalJson(tried as unknown as JsonValue)),
-    frames: frames + tail,
+    frames: end - start + RINGS_SEC * sampleRate,
     job: () => {
       const channels = made.audio.channels.map((channel) => channel.slice(start, end))
       fade(channels, EDGE_SEC * sampleRate, EDGE_SEC * sampleRate)
-      return Promise.resolve({
-        ...{ sampleRate, frames, tail, seed: drawn, moves: [], onlyHeard: true },
-        patch: { id: 'space', name: '', category: '', description: '', effects: devices },
-        recordings: {
-          takes: [{ channels, sampleRate }],
-          hits: [{ at: 0, frames, turn: 0, semitones: 0, gain }],
-          held: [],
-        },
-      })
+      return Promise.resolve(heardThrough(devices, { channels, sampleRate }, { gain, seed: drawn }))
     },
   }
 }
 
-/** The stretch of `TRIED_SEC` of a part that has the most in it, in tenths of a second of one of its sounds. */
-function fullest<Sound extends { readonly made: RenderedStretch }>(
-  sounds: readonly Sound[],
-): (Sound & { readonly from: number; readonly to: number }) | undefined {
-  const width = Math.round(TRIED_SEC / HOP_SEC)
-  let best: { sound: Sound; from: number; to: number; sum: number } | undefined
-  for (const sound of sounds) {
-    const { power } = sound.made
-    let sum = 0
-    for (let n = 0; n < power.length; n += 1) {
-      sum += power[n] - (n < width ? 0 : power[n - width])
-      if (!best || sum > best.sum)
-        best = { sound, from: Math.max(0, n + 1 - width), to: n + 1, sum }
-    }
+/**
+ * The job that hears how loud a sound comes out of some devices, and hands
+ * back nothing else. What comes out in its first `before` frames is not
+ * counted: in those the devices get to work.
+ */
+export function heardThrough(
+  devices: readonly PatchDevice[],
+  audio: PlanarAudio,
+  { gain, seed, before = 0 }: { gain: number; seed: number; before?: number },
+): StretchJob {
+  const { channels, sampleRate } = audio
+  const frames = channels[0].length
+  return {
+    ...{ sampleRate, before, frames: frames - before, tail: RINGS_SEC * sampleRate },
+    ...{ seed, moves: [], onlyHeard: true },
+    patch: { id: 'trial', name: '', category: '', description: '', effects: devices },
+    recordings: {
+      takes: [audio],
+      hits: [{ at: 0, frames, turn: 0, semitones: 0, gain }],
+      held: [],
+    },
   }
-  return best && { ...best.sound, from: best.from, to: best.to }
+}
+
+/** The `TRIED_SEC` of a sound that have the most in them, in tenths of a second, and how much that is. */
+export function fullest(power: ArrayLike<number>): { from: number; to: number; sum: number } {
+  const width = Math.round(TRIED_SEC / HOP_SEC)
+  let best = { from: 0, to: 0, sum: -Infinity }
+  let sum = 0
+  for (let n = 0; n < power.length; n += 1) {
+    sum += power[n] - (n < width ? 0 : power[n - width])
+    if (sum > best.sum) best = { from: Math.max(0, n + 1 - width), to: n + 1, sum }
+  }
+  return best
 }
 
 /** What a part is turned up by in a space so that it gets back as much as it sends, in dB. */

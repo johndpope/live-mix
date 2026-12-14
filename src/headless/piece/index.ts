@@ -12,7 +12,9 @@ export {
   type PartSound,
   type Piece,
   PIECE_FORMAT,
+  type PieceGroup,
   type PiecePart,
+  type PieceSpace,
   type RecordedSound,
   type StruckNote,
 } from './format'
@@ -24,4 +26,5 @@ export {
   type RenderPieceOptions,
 } from './render'
 export { type Role, ROLES } from './roles'
+export { type Shelf, shelfSound } from './shelf'
 export { bankFinder, type FoundSound, presetSound, type SoundFinder } from './sounds'

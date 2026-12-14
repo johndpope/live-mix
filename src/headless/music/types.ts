@@ -10,6 +10,10 @@ export interface BeatNote {
   readonly beat: number
   /** How long it lasts, in beats. */
   readonly beats: number
+  /** The beats it was given, where it is held for more or for less than those. */
+  readonly given?: number
+  /** The beat of the strum that it is a string of: a hand goes over those one after another, and strikes once. */
+  readonly stroke?: number
   /** A MIDI note: 60 is C4. */
   readonly note: number
   /** How hard it is played, over 0 and up to 1. */
@@ -33,6 +37,11 @@ export interface StepHit {
 
 /** How hard the signs of a pattern play, and a note with nothing said about it (`plain`). */
 export const VELOCITY = { soft: 0.42, plain: 0.72, accent: 0.96 } as const
+
+/** The marks of written music for how hard to play, as the levels they stand for, from 1 to 127. */
+export const DYNAMICS: Readonly<Record<string, number>> = {
+  ...{ ppp: 16, pp: 33, p: 49, mp: 64, mf: 80, f: 96, ff: 112, fff: 127 },
+}
 
 /** The stretch a text is read for. */
 export interface BarShape {

@@ -28,7 +28,7 @@ export interface FollowOptions {
    * where each chord begins, so that a chord is struck when it comes in.
    */
   readonly every?: number
-  /** How much of the time to the next hit a note lasts, 0.05 to 1: all of it when absent. */
+  /** How much of the time to the next hit a note lasts, from 0.05: all of it when absent, and into the next over 1. */
   readonly hold?: number
   /** The order of an arpeggio: `up` when absent. */
   readonly order?: 'up' | 'down' | 'up-down' | 'random'
@@ -178,12 +178,8 @@ function voicing(
 
 // --- When -------------------------------------------------------------------------
 
-/** One hit on a chord: when, how long its notes last, and how hard it is. */
-interface Strike {
-  readonly beat: number
-  readonly beats: number
-  readonly velocity: number
-}
+/** One hit on a chord: when, how long its notes last and were to last, and how hard it is. */
+type Strike = Omit<BeatNote, 'note'>
 
 /** The shortest time from hit to hit, a fourth of a sixteenth: shorter is no rhythm but a hang. */
 const SHORTEST = 1 / 16
@@ -195,10 +191,12 @@ function strikesOf(
   every = beats,
 ): Strike[] {
   const end = beat + beats
-  const share = Math.min(1, Math.max(0.05, hold))
+  const share = Math.max(0.05, hold)
   const strike = (at: number, next: number, hit: number): Strike => ({
     beat: at,
-    beats: Math.min(share * (next - at), end - at),
+    // One that is held into the next hit goes over the end of its chord as well.
+    beats: Math.min(share * (next - at), Math.max(1, share) * (end - at)),
+    ...(share !== 1 && { given: Math.min(next, end) - at }),
     velocity: Math.min(1, (velocity / VELOCITY.plain) * hit),
   })
   if (rhythm) {
@@ -398,13 +396,18 @@ export function follow(
       oneEach(inOrder(last, strikes.length, options.order, order))
       return
     }
-    strikes.forEach(({ beat, beats, velocity }, i) => {
+    strikes.forEach(({ beat, beats, given, velocity }, i) => {
       const strings = style === 'strum' && i % 2 === 1 ? [...last].reverse() : last
-      // Half of its time at most, so that the last string is heard as well.
-      const widest = beats / 2 / Math.max(1, last.length - 1)
+      // Half of its time at most, so that the last string is heard as well, and before the next stroke.
+      const widest = Math.min(beats, given ?? beats) / 2 / Math.max(1, last.length - 1)
       const apart = style === 'strum' ? Math.min(Math.max(0, spread), widest) : 0
       strings.forEach((note, k) => {
-        notes.push({ beat: beat + k * apart, beats: beats - k * apart, note, velocity })
+        const late = k * apart
+        notes.push({
+          ...{ beat: beat + late, beats: beats - late, note, velocity },
+          ...(given !== undefined && { given: given - late }),
+          ...(style === 'strum' && { stroke: beat }),
+        })
       })
     })
   })

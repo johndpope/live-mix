@@ -41,6 +41,6 @@ export function rungOut(
   const cut = Math.round(CUT_SEC * sampleRate)
   const over = end * block + cut
   const kept = channels.map((channel) => channel.slice(0, over))
-  fade(kept, 0, over < total ? cut : Math.round(GOES_SEC * sampleRate))
+  fade(kept, 0, over <= total ? cut : Math.round(GOES_SEC * sampleRate))
   return kept
 }

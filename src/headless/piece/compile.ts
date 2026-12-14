@@ -1,27 +1,51 @@
-// A piece as a score: a track for each part with its sounds on it, a return
-// for each space, and a lane for everything that moves. The score's own
-// renderer mixes it, as it mixes any other. The effects of a part are in its
-// sounds already.
+// A piece as a score: a track for each part with its sounds on it, a group
+// for each group it has, a return for each space, and a lane for everything
+// that moves. The score's own renderer mixes it, as it mixes any other. The
+// effects of a part are in its sounds already.
 
 import { type Breakpoint } from '../../core/automation/ParamLane'
 import { type Clip } from '../../core/clips/Clip'
 import { type PatchDevice } from '../../core/devices/patch'
+import { isWasmDescriptor } from '../../dsp/descriptor'
+import { describeStockWasmDevice } from '../../dsp/registry'
 import {
   createScore,
   defaultStrip,
+  groupDestination,
   MASTER_OWNER,
   masterDestination,
-  type ParamTarget,
   type Score,
   type ScoreDevice,
+  type ScoreGroup,
   type ScoreLane,
   type ScoreReturn,
   type ScoreTrack,
+  type StripParam,
 } from '../../score/schema'
-import { clipOf, scoreDevice } from './chain'
-import { MIX, type Piece, type PiecePart, type PieceSpace } from './format'
-import { between, type Course, duckingOf, type DuckingStroke } from './lanes'
+import { clipOf, livesInContext, scoreDevice } from './chain'
+import { MIX, type PieceGroup, type PiecePart, type PieceSpace } from './format'
+import {
+  between,
+  type Course,
+  downSooner,
+  duckingOf,
+  type DuckingStroke,
+  inAll,
+  JUMP_SEC,
+  later,
+  type Path,
+  pathOf,
+  undone,
+} from './lanes'
 import { gainOf } from './series'
+
+/**
+ * How long it takes at most until a compiled device has followed a control that
+ * moves in a mix: it is told of that every twentieth of a second, and goes there
+ * smoothly. So it is moved as much sooner, to be there on the beat. A node of
+ * the browser follows to the sample.
+ */
+const FOLLOWS_SEC = 0.065
 
 /** A sound of a part, at its place. */
 export interface PlacedSound {
@@ -35,13 +59,30 @@ export interface PlacedSound {
 /** A part once its sounds were heard. */
 export interface SetPart {
   readonly part: PiecePart
-  /** What puts it where it belongs, before its own level. */
+  /** What puts it where it belongs, before its own level and that of its group. */
   readonly gain: number
   /** What makes each space it is sent to give back as much as it is sent, before the level of the send. */
   readonly wet: ReadonlyMap<string, number>
   readonly sounds: readonly PlacedSound[]
   /** The strokes it steps back for. */
   readonly strokes: readonly DuckingStroke[]
+}
+
+/** A group once its parts were heard together. */
+export interface SetGroup {
+  readonly group: PieceGroup
+  /** What brings its parts to how loud its effects are to meet them, and what comes out of those back to where the parts were. */
+  readonly into: number
+  readonly back: Path
+}
+
+/** All that a score is made of. A part whose group is not among the `groups` goes to the whole. */
+export interface Setting {
+  readonly parts: readonly SetPart[]
+  readonly groups: readonly SetGroup[]
+  readonly spaces: readonly PieceSpace[]
+  /** The effects of the whole. */
+  readonly effects: readonly PatchDevice[]
 }
 
 /** The frames of a piece that a score plays. Those of one that loops, `lap` frames long, go on both ways. */
@@ -54,36 +95,110 @@ export interface Window {
 
 /** The score of what is heard in `window`. Its own time begins where the window does. */
 export function scoreOf(
-  piece: Piece,
-  parts: readonly SetPart[],
-  spaces: readonly PieceSpace[],
+  { parts, groups, spaces, effects }: Setting,
   courses: readonly Course[],
   window: Window,
 ): Score {
   const { sampleRate, from, frames, lap } = window
-  const gains = new Map(parts.map(({ part, gain }) => [part.name, gain]))
   const span = [
     from / sampleRate,
     (from + frames) / sampleRate,
     lap === undefined ? undefined : lap / sampleRate,
   ] as const
-  const lanes: { target: ParamTarget; breakpoints: Breakpoint[] }[] = [
-    ...courses.flatMap((course) => {
-      const target = scoreTarget(course, parts)
-      const scale = course.target.kind === 'level' ? (gains.get(course.target.of) ?? 1) : 1
-      const points = between(course, ...span)
-      return target
-        ? [{ target, breakpoints: points.map((each) => ({ ...each, value: each.value * scale })) }]
-        : []
-    }),
-    ...parts.map(({ part: { name, duck }, strokes }) => ({
-      target: { kind: 'strip', owner: trackId(name), param: 'inputGain' } as const,
-      breakpoints: duck ? duckingOf(duck.down, strokes, ...span) : [],
-    })),
+  const lanes: ScoreLane[] = []
+  const move = (target: ScoreLane['target'], breakpoints: Breakpoint[]): void => {
+    if (breakpoints.length > 0) lanes.push({ id: `lane-${lanes.length}`, target, breakpoints })
+  }
+  /** What a strip is set to, with a lane for it where it moves. It waits for a sound that comes `late`. */
+  const set = (owner: string, param: StripParam, path: Path, late = 0): number => {
+    move({ kind: 'strip', owner, param }, between(later(path, late), ...span))
+    return path.base
+  }
+  const levelOf = (of: string, level: number): Path =>
+    pathOf(courses, { kind: 'level', of }, gainOf(level))
+  /** Devices that stand in the mix, with a lane for each of their controls that moves. Sound comes to them `late`. */
+  const devicesOf = (of: string, devices: readonly PatchDevice[], late = 0): ScoreDevice[] =>
+    devices.map((device, index) => {
+      const id = `device:${of}:${index}`
+      const early = livesInContext(device) ? 0 : FOLLOWS_SEC
+      const wait = late + latencyOf(devices.slice(0, index), sampleRate) - early
+      for (const { target, ...path } of courses) {
+        if (target.kind !== 'control' || target.of !== of || target.device !== index) continue
+        const breakpoints = between(later(path, wait), ...span)
+        move({ kind: 'device', device: id, param: target.control }, breakpoints)
+      }
+      return scoreDevice(id, device)
+    })
+
+  const tracks = parts.map(({ part, gain, wet, sounds, strokes }): ScoreTrack => {
+    const { name, level, pan, sends, duck } = part
+    const id = `part:${name}`
+    const group = groups.find(({ group: each }) => each.name === part.group)?.group
+    // The level of its group is on it as well, so that the spaces it is sent to hear of it.
+    const levels = [levelOf(name, level), ...(group ? [levelOf(group.name, group.level)] : [])]
+    if (duck) {
+      const breakpoints = duckingOf(duck.down, strokes, ...span)
+      move({ kind: 'strip', owner: id, param: 'inputGain' }, breakpoints)
+    }
+    return {
+      ...{ kind: 'audio', id, name },
+      destination: group ? groupDestination(groupId(group.name)) : masterDestination(),
+      strip: defaultStrip({
+        level: set(id, 'level', inAll(gain, ...levels)),
+        pan: set(id, 'pan', pathOf(courses, { kind: 'pan', of: name }, pan)),
+        sends: [...sends].map(([space, db]) => ({
+          target: returnId(space),
+          level: gainOf(db) * (wet.get(space) ?? 1),
+        })),
+      }),
+      clips: sounds.flatMap((sound, index) => clipsOf(`${name}:${index}`, sound, window)),
+    }
+  })
+  const buses = groups.map(({ group: { name, effects: own, level }, into, back }): ScoreGroup => {
+    const id = groupId(name)
+    const bus = { id, name, destination: masterDestination() }
+    if (own.length === 0) return { ...bus, strip: defaultStrip() }
+    // Its effects meet its parts as loud as ever, however far its level turns those down.
+    const moved = levelOf(name, level)
+    const follows = courses.some(
+      ({ target }) =>
+        target.kind === 'control' && target.of === name && !livesInContext(own[target.device]),
+    )
+    // While one of them is on its way, the group is as loud as it is at the softer end: at the
+    // other it would be too loud.
+    const behind = follows ? downSooner(back, FOLLOWS_SEC + JUMP_SEC, span[2]) : back
+    return {
+      ...bus,
+      strip: defaultStrip({
+        inputGain: set(id, 'inputGain', inAll(into, undone(moved))),
+        inserts: devicesOf(name, own),
+        level: set(id, 'level', inAll(1, behind, moved), latencyOf(own, sampleRate)),
+      }),
+    }
+  })
+  const returns = spaces.map(({ name, devices, level }): ScoreReturn => {
+    const id = returnId(name)
+    const [device, ...inserts] = devicesOf(name, devices)
+    return {
+      ...{ id, name, destination: masterDestination(), device },
+      strip: defaultStrip({
+        level: set(id, 'level', levelOf(name, level), latencyOf(devices, sampleRate)),
+        inserts,
+      }),
+    }
+  })
+  // All that comes into the whole waits for the latest of it.
+  const before = [
+    ...groups.map(({ group }) => group.effects),
+    ...spaces.map((each) => each.devices),
   ]
+  const late = Math.max(0, ...before.map((devices) => latencyOf(devices, sampleRate)))
   return {
-    ...createScore({ id: 'piece', name: piece.title }),
-    master: { level: 1, inserts: devicesOf(MIX, piece.mix.effects) },
+    ...createScore({ id: 'piece' }),
+    master: {
+      level: set(MASTER_OWNER, 'level', levelOf(MIX, 0), late),
+      inserts: devicesOf(MIX, effects, late),
+    },
     sources: [
       ...new Map(
         parts.flatMap(({ sounds }) =>
@@ -94,56 +209,21 @@ export function scoreOf(
         ),
       ).values(),
     ],
-    tracks: parts.map((each) => trackOf(each, window)),
-    returns: spaces.map(returnOf),
-    lanes: lanes.flatMap(({ target, breakpoints }, index): ScoreLane[] =>
-      breakpoints.length > 0 ? [{ id: `lane-${index}`, target, breakpoints }] : [],
-    ),
+    ...{ tracks, groups: buses, returns, lanes },
   }
 }
 
-const trackId = (part: string): string => `part:${part}`
+/** How many seconds late a sound comes out of some devices. What moves behind them waits as long for it. */
+const latencyOf = (devices: readonly PatchDevice[], sampleRate: number): number =>
+  devices.reduce((sum, { deviceId }) => {
+    const device = describeStockWasmDevice(deviceId)
+    if (!device || !isWasmDescriptor(device)) return sum
+    const { latencySamples, latencySec = 0 } = device.definition
+    return sum + (latencySamples ? latencySamples(sampleRate) / sampleRate : latencySec)
+  }, 0)
+
+const groupId = (group: string): string => `group:${group}`
 const returnId = (space: string): string => `space:${space}`
-const deviceId = (of: string, index: number): string => `device:${of}:${index}`
-
-const devicesOf = (of: string, devices: readonly PatchDevice[]): ScoreDevice[] =>
-  devices.map((device, index) => scoreDevice(deviceId(of, index), device))
-
-/** Where the score has what a course moves. A control of a part has no place there: it is in the part's sounds. */
-function scoreTarget({ target }: Course, parts: readonly SetPart[]): ParamTarget | undefined {
-  const { of } = target
-  const isPart = parts.some(({ part }) => part.name === of)
-  if (target.kind === 'control') {
-    if (isPart) return undefined
-    return { kind: 'device', device: deviceId(of, target.device), param: target.control }
-  }
-  const owner = of === MIX ? MASTER_OWNER : isPart ? trackId(of) : returnId(of)
-  return { kind: 'strip', owner, param: target.kind }
-}
-
-function trackOf({ part, gain, wet, sounds }: SetPart, window: Window): ScoreTrack {
-  const { name, level, pan, sends } = part
-  return {
-    ...{ kind: 'audio', id: trackId(name), name, destination: masterDestination() },
-    strip: defaultStrip({
-      level: gain * gainOf(level),
-      pan,
-      sends: [...sends].map(([space, db]) => ({
-        target: returnId(space),
-        level: gainOf(db) * (wet.get(space) ?? 1),
-      })),
-    }),
-    clips: sounds.flatMap((sound, index) => clipsOf(`${name}:${index}`, sound, window)),
-  }
-}
-
-function returnOf({ name, devices, level }: PieceSpace): ScoreReturn {
-  const [device, ...inserts] = devicesOf(name, devices)
-  return {
-    ...{ id: returnId(name), name, destination: masterDestination(), device },
-    strip: defaultStrip({ level: gainOf(level), inserts }),
-  }
-}
 
 /** A sound wherever it is heard in the window: once, or each time a piece that loops comes to it. */
 function clipsOf(
@@ -157,6 +237,7 @@ function clipsOf(
   const first = lap === undefined ? 0 : Math.floor((from - at - frames) / lap + 1) * lap
   for (let start = at + first - from; start < length; start += round) {
     const skipped = Math.max(0, -start)
+    if (skipped >= frames) continue
     clips.push(
       clipOf(
         `${id}:${clips.length}`,

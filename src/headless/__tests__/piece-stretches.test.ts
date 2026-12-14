@@ -38,6 +38,17 @@ describe('the stretches of a part', () => {
     expect({ ...there[0], at: 0 }).toEqual({ ...here[0], at: 0 })
   })
 
+  it('say which notes are on one bow with another, in a piece that goes round as well', () => {
+    const line = [{ atSec: 1, goesOn: true }, { atSec: 2, slurred: true }, { atSec: 3 }]
+    const drone = { atSec: 0, durSec: 5, round: true }
+    for (const [held, lap] of [[[]], [[], 40_000], [[drone], 5000]] as const) {
+      const [{ sounds }] = stretchesOf(part(line, [...held]), RATE, lap)
+      const ofLine = sounds.filter(({ hold }) => !hold).slice(-3)
+      expect(ofLine.map(({ goesOn }) => goesOn === true)).toEqual([true, false, false])
+      expect(ofLine.map(({ slurred }) => slurred === true)).toEqual([false, true, false])
+    }
+  })
+
   it('hold nothing for a part that plays nothing, and one thing for a short touch', () => {
     expect(stretchesOf(part([]), RATE)).toEqual([])
     const [one] = stretchesOf(part([{ atSec: 0, durSec: 0.0001 }]), RATE)

@@ -19,6 +19,7 @@ import {
   type PartSound,
   type Piece,
   PIECE_FORMAT,
+  type PieceGroup,
   type PieceMix,
   type PiecePart,
   type PieceSpace,
@@ -55,9 +56,10 @@ export interface CheckedPiece {
 /** What a piece has when its document says nothing. */
 const USUAL = { tempo: 100, seed: 1, loudness: -16, peak: -1 } as const
 const FIELDS = [
-  ...['format', 'title', 'about', 'tempo', 'meter', 'key', 'feel', 'seed', 'parts', 'spaces'],
-  ...['motifs', 'sections', 'form', 'loop', 'mix'],
+  ...['format', 'title', 'about', 'tempo', 'meter', 'key', 'feel', 'seed', 'parts', 'groups'],
+  ...['spaces', 'motifs', 'sections', 'form', 'loop', 'mix'],
 ]
+const MOST_GROUPS = 16
 const MOST_SPACES = 8
 const MOST_MOTIFS = 64
 /** How long the parts of a piece can sound, the time of each added up, in seconds: two gigabytes of it. */
@@ -98,21 +100,23 @@ export async function checkPiece(
       whole: true,
     }) ?? USUAL.seed
 
+  const groups = readGroups(document.groups, devices, reader)
   const spaces = readSpaces(document.spaces, devices, reader)
   const parts = await readParts(document.parts, {
     ...{ finder, devices, feel, reader },
+    groups: groups.map(({ name }) => name),
     spaces: spaces.map(({ name }) => name),
   })
   const mix = readMix(document.mix, devices, reader)
   const loop = reader.flag(document.loop, 'loop') ?? false
-  checkNames(parts.read, spaces, reader)
+  checkNames([...parts.read.map(({ name }) => name), ...parts.unread], groups, spaces, reader)
 
   const sections = readSections(
     document.sections,
     {
       sounds: new Map(parts.read.map((part) => [part.name, part.sound])),
       unread: parts.unread,
-      movables: movablesOf(parts.read, spaces, mix),
+      movables: movablesOf(parts.read, groups, spaces, mix),
       motifs: readMotifs(document.motifs, beatsPerBar, reader),
       known: devices,
       ...{ tempo, beatsPerBar, key },
@@ -122,7 +126,7 @@ export async function checkPiece(
   const form = formOf(document.form, sections, reader)
   const piece: Piece = {
     title: title === '' ? 'Untitled' : title,
-    ...{ seed, key, loop, spaces, form },
+    ...{ seed, key, loop, groups, spaces, form },
     parts: parts.read,
     mix: loop ? { ...mix, fadeIn: 0, fadeOut: 0 } : mix,
   }
@@ -182,7 +186,35 @@ const spelledOut = (spaces: JsonObject): JsonObject =>
     ]),
   )
 
-// --- Spaces, motifs and the mix ----------------------------------------------------
+// --- Groups, spaces, motifs and the mix ----------------------------------------------
+
+function readGroups(
+  value: JsonValue | undefined,
+  devices: KnownDevices,
+  reader: FieldReader,
+): PieceGroup[] {
+  const map = reader.map(value, 'groups', 'groups by their names') ?? {}
+  return reader.named(map, 'groups', 'a group', MOST_GROUPS).map(([name, written]) => {
+    const path = inside('groups', name)
+    // One that cannot be read is there all the same: its parts and its moves have named no other.
+    const { parts, ...fields } =
+      reader.map(written, path, 'a group, as in {"effects": ["tape"]},') ?? {}
+    reader.only(fields, path, ['effects', 'level'])
+    if (parts !== undefined) {
+      const [first] = Array.isArray(parts) ? (parts as unknown[]) : []
+      const part = typeof first === 'string' ? first : 'kick'
+      reader.wrong(
+        inside(path, 'parts'),
+        `a group does not name its parts: each of them names the group, as in "parts": {${quoted(part)}: {"group": ${quoted(name)}}}`,
+      )
+    }
+    return {
+      name,
+      effects: readEffects(fields.effects, inside(path, 'effects'), devices, reader),
+      level: reader.number(fields.level, inside(path, 'level'), { ...LEVEL, least: -40 }) ?? 0,
+    }
+  })
+}
 
 function readSpaces(
   value: JsonValue | undefined,
@@ -256,28 +288,34 @@ function readMix(
 
 // --- What they are to each other ------------------------------------------------------
 
-/** A move and a send say one name, so no two things can have the same one. */
+/** A move says one name, so no two things can have the same one. `parts` are the names of all of them. */
 function checkNames(
-  parts: readonly PiecePart[],
+  parts: readonly string[],
+  groups: readonly PieceGroup[],
   spaces: readonly PieceSpace[],
   reader: FieldReader,
 ): void {
-  for (const { name } of parts) {
-    if (name === MIX)
-      reader.wrong(inside('parts', name), `"${MIX}" is the whole, and names no part`)
-  }
-  for (const { name } of spaces) {
-    const path = inside('spaces', name)
-    if (name === MIX) reader.wrong(path, `"${MIX}" is the whole, and names no space`)
-    else if (parts.some((part) => part.name === name)) {
-      reader.wrong(path, 'is the name of a part as well, and a move could mean either')
+  const all = [
+    ['part', parts],
+    ['space', spaces.map(({ name }) => name)],
+    ['group', groups.map(({ name }) => name)],
+  ] as const
+  const taken = new Map<string, string>()
+  for (const [what, names] of all) {
+    for (const name of names) {
+      const path = inside(`${what}s`, name)
+      const other = taken.get(name)
+      if (name === MIX) reader.wrong(path, `"${MIX}" is the whole, and names no ${what}`)
+      else if (other === undefined) taken.set(name, what)
+      else reader.wrong(path, `is the name of a ${other} as well, and a move could mean either`)
     }
   }
 }
 
-/** Everything that can move: the parts with what plays them, the spaces and the mix. */
+/** Everything that can move: the parts with what plays them, the groups, the spaces and the mix. */
 function movablesOf(
   parts: readonly PiecePart[],
+  groups: readonly PieceGroup[],
   spaces: readonly PieceSpace[],
   mix: PieceMix,
 ): Movable[] {
@@ -289,6 +327,7 @@ function movablesOf(
       pans: true,
       devices: [...of(sound), ...effects],
     })),
+    ...groups.map(({ name, effects }) => ({ name, pans: false, devices: effects })),
     ...spaces.map(({ name, devices }) => ({ name, pans: false, devices })),
     { name: MIX, pans: false, devices: mix.effects },
   ]
@@ -353,7 +392,7 @@ function checkWhole(
 
 /** What is only known once every part has been played. `asked` are the parts a section plays. */
 function checkPlayed(
-  { spaces }: Piece,
+  { groups, spaces }: Piece,
   played: readonly PlayedPart[],
   asked: ReadonlySet<string>,
   { seconds, loop }: Timeline,
@@ -373,6 +412,13 @@ function checkPlayed(
         `${struckName(duck, played)} never strikes, so there is nothing to make room for`,
       )
     }
+  }
+  for (const { name } of groups) {
+    if (played.some(({ part }) => part.group === name)) continue
+    reader.mended(
+      inside('groups', name),
+      `no part is in it, so it is left out. A part is in it with "group": ${quoted(name)}`,
+    )
   }
   for (const { name } of spaces) {
     if (heard.some(({ part }) => part.sends.has(name))) continue

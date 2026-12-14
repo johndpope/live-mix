@@ -1,14 +1,15 @@
 // A piece made into sound. Its parts are rendered side by side, each of their
 // stretches once, and heard as they are made. From that follows how loud each
-// of them is. Then each is tried in the spaces it is sent to, they are mixed,
-// and the whole is finished.
+// of them is. Then each is tried in the spaces it is sent to, and each group
+// in its effects, they are mixed, and the whole is finished.
 
 import { inline, type JobRun, type Workers } from '../jobs'
 import { finish, type Finished } from './finish'
 import { type Piece } from './format'
+import { GROUP_TRIAL_SEC, waysOf } from './groups'
 import { HeldRenders } from './held'
 import { makeAll, missingOf } from './make'
-import { madeInto, mixOf, setInMix, type SoundingPart } from './mix'
+import { groupTrials, madeInto, mixOf, setInMix, type SoundingPart } from './mix'
 import { prepare, type PreparedPiece } from './prepare'
 import { TRIAL_SEC } from './spaces'
 import { type RenderedStretch } from './stretch-job'
@@ -66,8 +67,12 @@ export async function renderPiece(
   try {
     await make(prepared.parts.flatMap(({ work }) => work))
     const sounding = madeInto(prepared, made)
-    await make(sounding.flatMap(({ trials }) => [...trials.values()]))
-    const parts = setInMix(prepared, sounding, made)
+    const groups = await groupTrials(prepared, sounding, run)
+    await make([
+      ...sounding.flatMap(({ trials }) => [...trials.values()]),
+      ...groups.flatMap(({ ways }) => ways),
+    ])
+    const parts = setInMix(prepared, sounding, groups, made)
     const mix = await mixOf(prepared, parts, { ...run, onProgress: told.mixed })
     return { ...(await finish(mix, piece.mix, piece.loop, run)), prepared, parts }
   } finally {
@@ -77,7 +82,7 @@ export async function renderPiece(
 
 /** Tells how far a render is, by the frames that are made of those it needs: the parts, then their trials, then the mix. */
 function progressOf(
-  { parts, timeline, sampleRate }: PreparedPiece,
+  { parts, groups, courses, timeline, sampleRate }: PreparedPiece,
   width: number,
   onProgress: RenderPieceOptions['onProgress'],
 ): {
@@ -88,9 +93,12 @@ function progressOf(
   const left = new Map<string, number>()
   // The mix takes about as long as a part of its length does.
   const mixing = timeline.seconds * sampleRate
-  // What is tried in the spaces is known once the parts are made. Until then it is the most it can be.
+  // What is tried is known once the parts are made. Until then it is the most it can be.
   const sends = parts.reduce((sum, { played }) => sum + played.part.sends.size, 0)
-  let trials = sends * TRIAL_SEC * sampleRate
+  const ways = groups
+    .filter(({ effects }) => effects.length > 0)
+    .reduce((sum, group) => sum + waysOf(group, courses).ways.length, 0)
+  let trials = (sends * TRIAL_SEC + ways * GROUP_TRIAL_SEC) * sampleRate
   let all: number | undefined
   const toGo = (mixed: number): number =>
     ([...left.values()].reduce((sum, frames) => sum + frames, 0) + trials) / width +

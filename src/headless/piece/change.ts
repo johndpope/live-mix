@@ -9,7 +9,7 @@ import { applyChange } from '../change'
 import { inside } from '../fields'
 import { type Issue } from '../issues'
 import { listed } from '../names'
-import { waysIn } from './plays'
+import { OFF, waysIn } from './plays'
 
 const isMap = (value: JsonValue | undefined): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -25,6 +25,34 @@ function pairs(
   return Object.entries(becomes).flatMap(([name, value]) => {
     const before = Object.hasOwn(was, name) ? was[name] : undefined
     return isMap(before) && isMap(value) ? [[name, before, value] as const] : []
+  })
+}
+
+const ownMap = (map: JsonValue | undefined, key: string): JsonObject => {
+  const value = isMap(map) && Object.hasOwn(map, key) ? map[key] : undefined
+  return isMap(value) ? value : {}
+}
+
+/**
+ * The parts that `change` takes from a section which said nothing of them. A
+ * merge has nothing to take there, and the part would play on as it does in
+ * the section that this one is like, where it was meant to rest.
+ */
+function restsOf(
+  base: JsonObject,
+  change: JsonObject,
+  changed: JsonObject,
+): [section: string, part: string][] {
+  return Object.keys(ownMap(change, 'sections')).flatMap((name) => {
+    const played = ownMap(ownMap(base.sections, name), 'play')
+    return Object.entries(ownMap(ownMap(change.sections, name), 'play')).flatMap(
+      ([part, value]): [string, string][] =>
+        value === null &&
+        !Object.hasOwn(played, part) &&
+        Object.hasOwn(ownMap(changed, 'parts'), part)
+          ? [[name, part]]
+          : [],
+    )
   })
 }
 
@@ -64,5 +92,18 @@ export function changePiece(
       drop(was, Object.keys(was), path, 'is another way to play')
     }
   }
-  return { document: applyChange(document, change) as JsonObject, issues }
+  const changed = applyChange(document, change) as JsonObject
+  const rests = restsOf(document, change, changed)
+  for (const [name, part] of rests) {
+    const path = inside(inside(inside('sections', name), 'play'), part)
+    issues.push({ kind: 'mended', path, message: `null was read as "${OFF}"` })
+  }
+  return {
+    document: rests.reduce<JsonObject>(
+      (all, [name, part]) =>
+        applyChange(all, { sections: { [name]: { play: { [part]: OFF } } } }) as JsonObject,
+      changed,
+    ),
+    issues,
+  }
 }

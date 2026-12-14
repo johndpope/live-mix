@@ -7,7 +7,14 @@ import { nearestNames } from '../names'
 import { amount, counted, quoted, shown } from '../say'
 import { filled, Findings, MOST_NOTES, NEAR, readBeats, repeats, sideBySide } from './bars'
 import { nearestPitches, pitchName, readPitch, readPitchClass } from './pitch'
-import { type BarShape, type BeatNote, type Phrase, type Reading, VELOCITY } from './types'
+import {
+  type BarShape,
+  type BeatNote,
+  DYNAMICS,
+  type Phrase,
+  type Reading,
+  VELOCITY,
+} from './types'
 
 // --- Notes as text ----------------------------------------------------------------
 
@@ -319,12 +326,13 @@ class NoteText {
   }
 
   private level(written: string, text: string): number {
+    if (Object.hasOwn(DYNAMICS, written)) return DYNAMICS[written] / 127
     const level = /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(written) ? Number(written) : NaN
     const share = written.includes('.') && level <= 1
     const velocity = readLevel(level, share)
     if (velocity === undefined) {
       this.found.wrong(
-        `${quoted(text)} has a level that is no whole number from 1 to 127, as in C4@80`,
+        `${quoted(text)} has a level that is no whole number from 1 to 127 and no mark from ppp to fff, as in C4@80 or C4@mf`,
         this.bar,
       )
     } else if (share) {
@@ -361,6 +369,30 @@ function inBars(played: readonly Played[]): Bar[] {
   }
   if (items.length > 0) close(items[0].bar)
   return bars
+}
+
+/**
+ * How many bars one takes up: more than one where a note, a chord or a rest
+ * stands alone in it and lasts that many, as in `C4:8 | D4:4`.
+ */
+function barsIn({ items, beats }: Bar, beatsPerBar: number): number {
+  const bars = Math.round(beats / beatsPerBar)
+  const even = Math.abs(beats - bars * beatsPerBar) <= NEAR
+  return items.length === 1 && bars > 1 && even ? bars : 1
+}
+
+/** Bars in a row, each with the beat it begins on, and how many bars they come to. */
+function inARow(
+  bars: readonly Bar[],
+  beatsPerBar: number,
+): { row: { bar: Bar; beat: number }[]; count: number } {
+  let count = 0
+  const row = bars.map((bar) => {
+    const beat = count * beatsPerBar
+    count += barsIn(bar, beatsPerBar)
+    return { bar, beat }
+  })
+  return { row, count }
 }
 
 interface Placed {
@@ -424,8 +456,9 @@ function checkBars(
   found: Findings,
 ): void {
   const told = new Set(broken)
-  for (const { items, bar, beats, sure } of bars) {
-    const left = beatsPerBar - beats
+  for (const each of bars) {
+    const { items, bar, beats, sure } = each
+    const left = beatsPerBar * barsIn(each, beatsPerBar) - beats
     if (items.length === 0 || !sure || Math.abs(left) <= NEAR || told.has(bar)) continue
     told.add(bar)
     const holds = `holds ${counted(beats, 'beat')} where ${amount(beatsPerBar)} fit`
@@ -457,11 +490,12 @@ function laid(
   const run = played.some(isLine) ? undefined : bars[0]
   const begins = !run && pickup > 0 && bars[0].sure && bars[0].beats <= pickup + NEAR
   const early = begins ? bars.shift() : undefined
-  const count = run ? Math.max(1, Math.ceil(run.beats / beatsPerBar - NEAR)) : bars.length
+  const inRow = inARow(bars, beatsPerBar)
+  const count = run ? Math.max(1, Math.ceil(run.beats / beatsPerBar - NEAR)) : inRow.count
   if (!run) checkBars(bars, beatsPerBar, text, found)
 
   const told = new Set<Item>()
-  const rest = bars.flatMap((bar, index) => placed(bar, index * beatsPerBar))
+  const rest = inRow.row.flatMap(({ bar, beat }) => placed(bar, beat))
   const first = joined([...(early ? placed(early, -early.beats) : []), ...rest], found, told)
   // A note that is held over from the pickup is struck the next time round.
   const again = early ? joined(rest, found, told) : first
@@ -535,9 +569,10 @@ export function readPhrase(text: string, beatsPerBar: number): Reading<Phrase> {
     return { value: { notes: [], beats: 0 }, issues: found.list() }
   }
   if (bars.length === 0) found.mended('holds no notes, so nothing is played')
-  const row = bars.flatMap((bar, index) => placed(bar, index * beatsPerBar))
-  const notes = joined(row, found, new Set())
-  const beats = lines ? bars.length * beatsPerBar : (bars.at(0)?.beats ?? 0)
+  const { row, count } = inARow(bars, beatsPerBar)
+  const items = row.flatMap(({ bar, beat }) => placed(bar, beat))
+  const notes = joined(items, found, new Set())
+  const beats = lines ? count * beatsPerBar : (bars.at(0)?.beats ?? 0)
   return { value: { notes, beats }, issues: found.list() }
 }
 

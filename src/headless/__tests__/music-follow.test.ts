@@ -223,16 +223,52 @@ describe('chords that are struck', () => {
     }
   })
 
-  it('are let go before the next hit by as much as they are told to hold', () => {
+  it('are let go before the next hit or after it, by as much as they are told to hold', () => {
     const beats = (more: Partial<FollowOptions>): number[] =>
       follow(progression('Am'), options({ voices: 1, ...more })).notes.map((note) => note.beats)
     expect(beats({ every: 2, hold: 0.5 })).toEqual([1, 1])
     expect(beats({ hold: 0.25 })).toEqual([1])
-    // From a twentieth of the time to all of it: a note held for none of it would be none.
+    // From a twentieth of the time: a note held for none of it would be none.
     expect(beats({ hold: 0 })).toEqual([0.2])
-    expect(beats({ hold: 3 })).toEqual([4])
     const rhythm = readRhythm('x..x', bars(1), { step: 1 }).value
     expect(beats({ rhythm, hold: 0.5 })).toEqual([1.5, 0.5])
+    // What is held into the next hit goes over the end of its chord as well.
+    expect(beats({ every: 2, hold: 1.25 })).toEqual([2.5, 2.5])
+    expect(beats({ rhythm, hold: 1.5 })).toEqual([4.5, 1.5])
+  })
+
+  it('are given the time to the next hit or to the end of their chord, however long they are held', () => {
+    // The first of two chords is struck in the middle of its bar, and so is the second.
+    const rhythm = readRhythm('..x.', bars(2), { step: 1 }).value
+    const given = (hold?: number): (number | undefined)[][] =>
+      follow(progression('Am | Dm'), options({ voices: 1, rhythm, hold })).notes.map((note) => [
+        note.beats,
+        note.given,
+      ])
+    // A hold is a share of the time to the next hit, which is cut where the chord ends.
+    expect(given(0.25)).toEqual([
+      [1, 2],
+      [0.5, 2],
+    ])
+    expect(given(0.5)).toEqual([
+      [2, 2],
+      [1, 2],
+    ])
+    expect(given(1.5)).toEqual([
+      [3, 2],
+      [3, 2],
+    ])
+    expect(given()).toEqual([
+      [2, undefined],
+      [2, undefined],
+    ])
+    // Each string of a strum has the less of it the later it comes.
+    const strings = follow(progression('Am'), options({ style: 'strum', hold: 0.5 })).notes
+    expect(strings.length).toBeGreaterThan(2)
+    for (const { beat, beats, given: its = 0 } of strings) {
+      expect(beat + beats).toBeCloseTo(2, 9)
+      expect(beat + its).toBeCloseTo(4, 9)
+    }
   })
 })
 
@@ -281,6 +317,10 @@ describe('a strum', () => {
       // They ring until the next one.
       expect(beat + beats).toBeCloseTo(i < 4 ? 2 : 4, 10)
     })
+    // Each knows the stroke that it is a string of, and a chord that is struck at once has none.
+    expect(notes.map(({ stroke }) => stroke)).toEqual([0, 0, 0, 0, 2, 2, 2, 2])
+    const [chord] = follow(progression('Em7'), options()).notes
+    expect(chord.stroke).toBeUndefined()
     const wide = follow(progression('Em7'), options({ style: 'strum', spread: 0.1 })).notes
     expect(wide[3].beat).toBeCloseTo(0.3, 10)
   })
@@ -294,6 +334,17 @@ describe('a strum', () => {
     for (const { beat, beats } of notes) {
       expect(beats).toBeGreaterThan(0)
       expect(beat + beats).toBeLessThanOrEqual(4 + 1e-9)
+    }
+    // The last of them is struck half way to the next stroke, or to where they are let go.
+    for (const [hold, last] of [
+      [0.5, 0.5],
+      [1, 1],
+      [1.5, 1],
+    ]) {
+      const wide = options({ style: 'strum', every: 2, spread: 1, hold })
+      const strings = follow(progression('Em7'), wide).notes
+      expect(strings[3].beat, `${hold}`).toBeCloseTo(last, 9)
+      expect(strings[3].beats, `${hold}`).toBeCloseTo(2 * hold - last, 9)
     }
   })
 })

@@ -3,12 +3,15 @@
 // comes back to its start.
 
 import { type PlanarAudio } from '../../core/render/encode'
+import { type JobRun } from '../jobs'
 import { bounceOnTime, type HeadlessRenderOptions } from '../render'
-import { scoreOf, type Window } from './compile'
+import { scoreOf, type SetGroup, type SetPart, type Window } from './compile'
+import { REST_SEC } from './chain'
 import { fade, rungOut } from './ends'
+import { type GroupTrial, groupTrialOf, setGroup } from './groups'
 import { joined } from './join'
 import { strokesFor, valueOver } from './lanes'
-import { balance, powerOver } from './levels'
+import { balance, levelInGroup, powerOver } from './levels'
 import { type PlayedPart } from './perform'
 import { type PreparedPiece } from './prepare'
 import { gainOf, HOP_SEC } from './series'
@@ -32,19 +35,23 @@ export interface PlacedStretch {
   readonly made: RenderedStretch
 }
 
-/** A part that plays something, made into sound. */
+/** A part that plays something, made into sound and heard. */
 export interface MadePart extends PlayedPart {
   readonly sounds: readonly PlacedStretch[]
+  /** Its power in each tenth of a second of the piece. */
+  readonly power: Float64Array
+  /** What puts it where its role belongs, before its own level and that of its group. */
+  readonly gain: number
   /** What is rendered to hear it in each space it is sent to, by the name of the space. */
   readonly trials: ReadonlyMap<string, Trial>
 }
 
 /** A part that is set in the mix. */
 export interface SoundingPart extends MadePart {
-  /** What puts it where its role belongs, before its own level. */
-  readonly gain: number
   /** What makes each space it is sent to give back as much as it is sent, before the level of the send. */
   readonly wet: ReadonlyMap<string, number>
+  /** The group it goes through, as that is set in the mix. */
+  readonly within?: SetGroup
 }
 
 const lengthOf = ({ audio }: RenderedStretch): number => audio.channels[0].length
@@ -59,49 +66,111 @@ const endOf = (
     ...parts.flatMap(({ sounds }) => sounds.map(({ at, made }) => at + lengthOf(made))),
   )
 
-/** The parts with their sounds. */
-export function madeInto(
-  { parts, spaces, piece, sampleRate }: PreparedPiece,
-  made: Made,
-): MadePart[] {
-  return parts.map(({ played, work }) => {
-    const sounds = work.map((one) => ({ at: one.stretch.at, key: one.key, made: made(one) }))
+/** The parts with their sounds, each as loud as its role has it. */
+export function madeInto(prepared: PreparedPiece, made: Made): MadePart[] {
+  const { piece, groups, spaces, courses, sampleRate, lap } = prepared
+  const parts = prepared.parts.map(({ played, work }) => ({
+    ...played,
+    sounds: work.map((one) => ({ at: one.stretch.at, key: one.key, made: made(one) })),
+  }))
+  const hops = Math.ceil((lap ?? endOf(prepared, parts)) / sampleRate / HOP_SEC)
+  const lapSec = lap === undefined ? undefined : lap / sampleRate
+  const heard = parts.map(({ part, sounds }) => ({
+    role: part.role,
+    level: levelInGroup(part, groups),
+    power: powerOver(
+      hops,
+      sounds.map((each) => ({ atSec: each.at / sampleRate, heard: each.made })),
+      valueOver(courses, { kind: 'pan', of: part.name }, part.pan, lapSec),
+      lap !== undefined,
+    ),
+  }))
+  const gains = balance(heard)
+  return parts.map((each, index) => {
     const trials = spaces.flatMap((space) => {
-      if (!played.part.sends.has(space.name)) return []
-      const trial = trialOf(space, sounds, sampleRate, piece.seed)
+      if (!each.part.sends.has(space.name)) return []
+      const trial = trialOf(space, each.sounds, sampleRate, piece.seed)
       return trial ? [[space.name, trial] as const] : []
     })
-    return { ...played, sounds, trials: new Map(trials) }
+    const { power } = heard[index]
+    return { ...each, power, gain: gains[index], trials: new Map(trials) }
   })
 }
 
-/** Sets them in the mix: each as loud as its role has it, and each in its spaces as it asks for. */
-export function setInMix(
+/** What has to be rendered to hear each group behind its effects. The parts of one are put together for it here. */
+export async function groupTrials(
   prepared: PreparedPiece,
   parts: readonly MadePart[],
+  run: JobRun,
+): Promise<GroupTrial[]> {
+  const { groups, courses, sampleRate, lap } = prepared
+  const lapSec = lap === undefined ? undefined : lap / sampleRate
+  const set = setParts(prepared, parts)
+  const trials: GroupTrial[] = []
+  for (const group of groups) {
+    const isIn = ({ part }: Pick<SetPart, 'part'>): boolean => part.group === group.name
+    const power = new Float64Array(parts[0].power.length)
+    for (const { part, gain, power: own } of parts.filter(isIn)) {
+      const target = { kind: 'level', of: part.name } as const
+      const levelAt = valueOver(courses, target, gainOf(part.level), lapSec)
+      for (let n = 0; n < power.length; n += 1) {
+        power[n] += own[n] * (gain * levelAt((n + 0.5) * HOP_SEC)) ** 2
+      }
+    }
+    const playing = { group, parts: set.filter(isIn), power, audioOf: audioIn(parts) }
+    const trial = await groupTrialOf(playing, prepared, run)
+    if (trial) trials.push(trial)
+  }
+  return trials
+}
+
+/** Sets the parts in the mix: each in its spaces as it asks for, and in its group, whose effects make it neither louder nor softer. */
+export function setInMix(
+  { groups }: PreparedPiece,
+  parts: readonly MadePart[],
+  trials: readonly GroupTrial[],
   made: Made,
 ): SoundingPart[] {
-  const { courses, sampleRate, lap } = prepared
-  const hops = Math.ceil((lap ?? endOf(prepared, parts)) / sampleRate / HOP_SEC)
-  const lapSec = lap === undefined ? undefined : lap / sampleRate
-  const gains = balance(
-    parts.map(({ part, sounds }) => ({
-      ...{ role: part.role, level: part.level },
-      power: powerOver(
-        hops,
-        sounds.map((each) => ({ atSec: each.at / sampleRate, heard: each.made })),
-        valueOver(courses, { kind: 'pan', of: part.name }, part.pan, lapSec),
-        lap !== undefined,
-      ),
-    })),
+  const set = new Map(
+    groups.map((group) => {
+      const trial = trials.find((each) => each.group === group)
+      const still = { group, into: 1, back: { base: 1, points: [] } }
+      return [group.name, trial ? setGroup(trial, made) : still] as const
+    }),
   )
-  return parts.map((each, index) => ({
+  return parts.map((each) => ({
     ...each,
-    gain: gains[index],
     wet: new Map(
       [...each.trials].map(([space, trial]) => [space, gainOf(correctionOf(trial, made(trial)))]),
     ),
+    within: each.part.group === undefined ? undefined : set.get(each.part.group),
   }))
+}
+
+/** The parts as a score has them. */
+function setParts(
+  { timeline }: PreparedPiece,
+  parts: readonly (MadePart & Partial<Pick<SoundingPart, 'wet'>>)[],
+): SetPart[] {
+  return parts.map(({ part, gain, wet = new Map<string, number>(), sounds }) => ({
+    ...{ part, gain, wet },
+    sounds: sounds.map(({ at, key, made }) => ({ at, source: key, frames: lengthOf(made) })),
+    strokes: part.duck
+      ? strokesFor(
+          part.duck,
+          parts.find((other) => other.part.name === part.duck?.by)?.notes ?? [],
+          timeline,
+        )
+      : [],
+  }))
+}
+
+/** The sounds of the parts by what they were asked for. */
+function audioIn(parts: readonly MadePart[]): (source: string) => PlanarAudio | undefined {
+  const audio = new Map(
+    parts.flatMap(({ sounds }) => sounds.map(({ key, made }) => [key, made.audio] as const)),
+  )
+  return (source) => audio.get(source)
 }
 
 /** All of it together, from its first frame to where it has ended, or one round of it. */
@@ -110,48 +179,35 @@ export async function mixOf(
   parts: readonly SoundingPart[],
   run: HeadlessRenderOptions,
 ): Promise<PlanarAudio> {
-  const { piece, timeline, sampleRate, lap, courses, spaces } = prepared
-  const tail = Math.round(TAIL_SEC * sampleRate)
-  const over = Math.round(JOIN_SEC * sampleRate)
+  const { piece, sampleRate, lap, courses, spaces } = prepared
+  const groups = new Map(
+    parts.flatMap(({ within }) => (within ? [[within.group.name, within] as const] : [])),
+  )
+  const devices = [...groups.values()].flatMap(({ group }) => group.effects)
+  const rings = spaces.length + piece.mix.effects.length + devices.length > 0
+  const framesOf = (sec: number): number => Math.round(sec * sampleRate)
+  const over = framesOf(JOIN_SEC)
   // A piece that loops is taken up before its start, so that what its spaces
   // still hold of its end is heard there, and goes on past its end for the join.
-  const window: Window =
+  const [lead, frames] =
     lap === undefined
-      ? {
-          ...{ sampleRate, from: 0 },
-          frames:
-            endOf(prepared, parts) + (spaces.length + piece.mix.effects.length > 0 ? tail : 0),
-        }
-      : { sampleRate, from: -tail, frames: tail + lap + over, lap }
-  const score = scoreOf(
-    piece,
-    parts.map(({ part, gain, wet, sounds }) => ({
-      ...{ part, gain, wet },
-      sounds: sounds.map(({ at, key, made: sound }) => ({
-        ...{ at, source: key, frames: lengthOf(sound) },
-      })),
-      strokes: part.duck
-        ? strokesFor(
-            part.duck,
-            parts.find((other) => other.part.name === part.duck?.by)?.notes ?? [],
-            timeline,
-          )
-        : [],
-    })),
-    spaces,
-    courses,
-    window,
-  )
-  const audioOf = new Map(
-    parts.flatMap(({ sounds }) => sounds.map((each) => [each.key, each.made.audio] as const)),
-  )
-  const { channels } = await bounceOnTime(score, {
+      ? [rings ? framesOf(REST_SEC) : 0, endOf(prepared, parts) + (rings ? framesOf(TAIL_SEC) : 0)]
+      : [framesOf(TAIL_SEC), lap + over]
+  const window: Window = { sampleRate, from: -lead, frames: lead + frames, lap }
+  const setting = {
+    ...{ parts: setParts(prepared, parts), groups: [...groups.values()], spaces },
+    effects: piece.mix.effects,
+  }
+  const audioOf = audioIn(parts)
+  const { channels } = await bounceOnTime(scoreOf(setting, courses, window), {
     ...{ ...run, sampleRate, seed: piece.seed, durationSec: window.frames / sampleRate },
-    sources: ({ id }) => audioOf.get(id),
+    sources: ({ id }) => audioOf(id),
   })
-  if (lap === undefined) return { sampleRate, channels: ended(channels, prepared) }
-  const round = channels.map((channel) => channel.subarray(tail))
-  return { sampleRate, channels: joined(round, lap, over) }
+  const heard = channels.map((channel) => channel.subarray(lead))
+  return {
+    sampleRate,
+    channels: lap === undefined ? ended(heard, prepared) : joined(heard, lap, over),
+  }
 }
 
 /** From how a piece that does not loop comes in to where it has rung out, or is faded out. */
