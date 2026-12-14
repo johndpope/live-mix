@@ -5,7 +5,14 @@
 import { type Patch } from '../core/devices/patch'
 import { type PlanarAudio } from '../core/render/encode'
 import { renderPatch, type RenderPatchOptions } from '../dsp/patch-render'
-import { type FileToHear, type HeardFile, hearFile } from '../library/hear-file'
+import {
+  type HeardFile,
+  hearFile,
+  type OpenedFile,
+  openFile,
+  type SoundFile,
+  type RefusedFile,
+} from '../library/hear-file'
 import { type RenderedStretch, renderStretch, type StretchJob } from './piece/stretch-job'
 
 /** How a job is done: when to end it early, and how long it keeps the thread at a time. */
@@ -23,7 +30,9 @@ export const JOBS = {
   /** Renders a stretch of a part, with all its effects, and hears it. */
   stretch: (job: StretchJob, run: JobRun): Promise<RenderedStretch> => renderStretch(job, run),
   /** Reads a sound file and hears what is in it. */
-  hear: (job: FileToHear): Promise<HeardFile> => Promise.resolve(hearFile(job)),
+  hear: (job: SoundFile): Promise<HeardFile | RefusedFile> => Promise.resolve(hearFile(job)),
+  /** Reads a sound file for its samples. */
+  open: (job: SoundFile): Promise<OpenedFile | RefusedFile> => Promise.resolve(openFile(job)),
 }
 
 export type Jobs = typeof JOBS

@@ -5,12 +5,12 @@ import { describe, expect, it } from 'vitest'
 import { encodeWav } from '../../core/render/encode'
 import { inline } from '../../headless/jobs'
 import { soundId } from '../entry'
-import { type HeardFile } from '../hear-file'
+import { type HeardFile, type RefusedFile } from '../hear-file'
 import { joinBytes } from './fixtures/byte-writer'
 import { flacFile } from './fixtures/flac-writer'
 import { hertz, RATE, tone } from './fixtures/made-audio'
 
-const hear = (bytes: Uint8Array, maxSeconds = 600): Promise<HeardFile> =>
+const hear = (bytes: Uint8Array, maxSeconds = 600): Promise<HeardFile | RefusedFile> =>
   inline.run('hear', { bytes, maxSeconds })
 
 const wav = (channel: Float32Array): Uint8Array =>
@@ -50,5 +50,20 @@ describe('a file that is heard', () => {
     })
     const blocks = new Uint8Array(200_000)
     expect(await hear(joinBytes(start, blocks))).toMatchObject({ unread: 'too-long' })
+  })
+})
+
+describe('a file that is opened', () => {
+  it('gives its samples, with the id they have', async () => {
+    const sound = tone(1, hertz(57))
+    const opened = await inline.run('open', { bytes: wav(sound), maxSeconds: 600 })
+    if ('unread' in opened) throw new Error(opened.said)
+    expect(opened.id).toBe(soundId([sound], RATE))
+    expect(opened.audio).toEqual({ channels: [sound], sampleRate: RATE })
+  })
+
+  it('is refused as one that is heard is', async () => {
+    const job = { bytes: wav(tone(2, hertz(57))), maxSeconds: 1 }
+    expect(await inline.run('open', job)).toMatchObject({ unread: 'too-long' })
   })
 })
