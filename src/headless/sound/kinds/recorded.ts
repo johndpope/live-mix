@@ -1,0 +1,67 @@
+// A sound that was recorded, of the person's library or a file: played from
+// somewhere in it, at a speed that moves its pitch. It is the one kind that
+// cannot be made out of nothing, so whoever renders has to hand the sound in.
+
+import { amount, quoted } from '../../say'
+import { atSpeed, type Channels, edges, foldRound } from '../shape'
+import { amount as share, defineKind, moving, text } from './kind'
+
+/** The longest a sound is read for, in seconds, where its layer does not say. */
+const LONG = 60
+
+export const recorded = defineKind({
+  about: "A sound of the person's library, or a file.",
+  handles: {
+    sound: text('its reference', 'the reference of a sound', true, 500),
+    pitch: moving('how far it is moved, its speed with it', 0, {
+      least: -48,
+      most: 48,
+      unit: 'semitones',
+    }),
+    start: share('where in it to begin', 0, { most: 3600, unit: 'seconds' }),
+  },
+  lasts: 'goes on',
+  seconds: () => LONG,
+  width: () => undefined,
+  attack: 0.001,
+  air: 0,
+  detune: 1,
+  async make({ take, span, shift, sounds, breathe }) {
+    const { rate, frames, round } = span
+    const found = sounds(take.sound)
+    const [left, right] = found?.channels ?? []
+    if (!found || !left) {
+      throw new Error(`live-mix: a layer plays the sound ${quoted(take.sound)}, and it is not here`)
+    }
+    const from = Math.round(take.start * found.sampleRate)
+    if (from >= left.length) {
+      throw new Error(
+        `live-mix: a layer begins ${amount(take.start)} s into the sound ${quoted(take.sound)}, which is ${amount(left.length / found.sampleRate)} s long`,
+      )
+    }
+    const speed = (share: number): number =>
+      (2 ** (take.pitch(share) / 12) * shift * found.sampleRate) / rate
+    let mean = 0
+    for (let i = 0; i < 64; i += 1) mean += speed((i + 0.5) / 64) / 64
+    // In a loop a little more than one round is read, to be folded over its start.
+    const most = frames + (round ? Math.round(0.25 * rate) : 0)
+    const all = Math.max(1, Math.min(most, Math.ceil((left.length - from) / mean)))
+    const over = round ? frames : all
+
+    const read = async (x: Float32Array): Promise<Float32Array> => {
+      const y = atSpeed(x, (share) => speed((share * all) / over), { frames: all, start: from })
+      await breathe()
+      return y
+    }
+    const made: Channels = right ? [await read(left), await read(right)] : [await read(left)]
+    if (!round) return made
+    if (all > frames) return foldRound(made, frames, span)
+    // Too short to go round: it is heard once in each round, and its ends are its own.
+    const alone = (x: Float32Array): Float32Array => {
+      const y = new Float32Array(frames)
+      y.set(edges(x, rate, 0.001, 0.02))
+      return y
+    }
+    return made[1] ? [alone(made[0]), alone(made[1])] : [alone(made[0])]
+  },
+})

@@ -34,7 +34,16 @@ export const KIND_NAMES = [
 ] as const
 export type KindName = (typeof KIND_NAMES)[number]
 
-/** A layer again and again: knocks at a door, a ball that comes to rest, birds now and then. */
+/**
+ * A layer again and again: knocks at a door, a ball that comes to rest, birds
+ * now and then. Layers with the same `every` come together and from one side,
+ * as the parts of one event do: the ball and the floor it meets. For that their
+ * `quicken`, `vary` and `spread` have to be the same too, and in a loop all of
+ * them say how many `times`, or none does.
+ *
+ * While a layer repeats, its `pan` moves once over all the times it comes. Its
+ * `level`, `lowCut`, `highCut` and the handles of its kind move once in each.
+ */
 export interface Repeat {
   /** How often in all. Left out, until the sound ends. */
   times?: number
