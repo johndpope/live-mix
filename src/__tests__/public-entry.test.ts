@@ -867,11 +867,21 @@ const visualsSymbols = [
 
 const headlessSymbols = [
   'asAudioContext',
+  'bankFinder',
   'bounceScore',
+  'changePiece',
+  'checkPiece',
   'HeadlessBuffer',
   'HeadlessContext',
   'headlessContext',
+  'HeldRenders',
   'inline',
+  'issueLine',
+  'LONGEST_PIECE',
+  'PIECE_FORMAT',
+  'presetSound',
+  'renderPiece',
+  'ROLES',
   'seededDevices',
 ] as const
 

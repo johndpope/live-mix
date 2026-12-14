@@ -24,6 +24,17 @@ export type DeviceRole = 'instrument' | 'effect'
 
 const CONTROLS_SHOWN = 12
 
+/** The device of this id, however it is spelled in capitals and signs. */
+export function deviceNamed(id: string, known: KnownDevices): DeviceDescriptor | undefined {
+  const spelled = known.describe(id) ?? known.describe(sameName(id, known.ids) ?? '')
+  return spelled?.unavailable ? undefined : spelled
+}
+
+/** The ids of every instrument, or of every effect. */
+export function idsOf(role: DeviceRole, known: KnownDevices): string[] {
+  return known.ids.filter((name) => isRole(known.describe(name), role))
+}
+
 /** The device `id` names. Says it when there is none, or when it is of the other sort. */
 export function namedDevice(
   id: string,
@@ -32,10 +43,9 @@ export function namedDevice(
   known: KnownDevices,
   reader: FieldReader,
 ): DeviceDescriptor | undefined {
-  const spelled = known.describe(id) ?? known.describe(sameName(id, known.ids) ?? '')
-  if (!spelled || spelled.unavailable) {
-    const ids = known.ids.filter((name) => isRole(known.describe(name), role))
-    reader.wrong(path, `there is no ${role} ${quoted(id)}`, nearestNames(id, ids))
+  const spelled = deviceNamed(id, known)
+  if (!spelled) {
+    reader.wrong(path, `there is no ${role} ${quoted(id)}`, nearestNames(id, idsOf(role, known)))
     return undefined
   }
   if (isRole(spelled, role)) return spelled

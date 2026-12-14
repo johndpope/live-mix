@@ -67,24 +67,52 @@ export interface BounceScoreOptions
  * The mix of a score, with no browser. The same score, sounds and seed give
  * the same samples every time.
  */
-export async function bounceScore(
+export async function bounceScore(score: Score, options: BounceScoreOptions): Promise<PlanarAudio> {
+  return (await bounce(score, options)).audio
+}
+
+/** How much longer a render is at first, for what the devices on its way make late. */
+const SPARE_SEC = 0.5
+
+/**
+ * The mix of a score in time with it. A look-ahead, or a device that hears a
+ * window at once, hands its sound on some thousands of frames late; here that
+ * much is rendered after the end and taken off the start. It is measured on
+ * the tracks, so what comes back from a return is as late as that return is.
+ */
+export async function bounceOnTime(
+  score: Score,
+  options: BounceScoreOptions,
+): Promise<PlanarAudio> {
+  const { durationSec, sampleRate = 48_000 } = options
+  const frames = Math.round(durationSec * sampleRate)
+  const render = (spareSec: number): ReturnType<typeof bounce> =>
+    bounce(score, { ...options, durationSec: durationSec + spareSec })
+  let { audio, late } = await render(SPARE_SEC)
+  if (late > SPARE_SEC * sampleRate) ({ audio, late } = await render(late / sampleRate))
+  return { sampleRate, channels: audio.channels.map((each) => each.slice(late, late + frames)) }
+}
+
+/** The mix of a score, and how many frames late the tracks come out. */
+async function bounce(
   score: Score,
   { durationSec, sampleRate, sources, seed = 0, devices, ...render }: BounceScoreOptions,
-): Promise<PlanarAudio> {
-  const bounce = await renderScore(score, {
+): Promise<{ audio: PlanarAudio; late: number }> {
+  const { audio, engine, latency } = await renderScore(score, {
     durationSec,
     sampleRate,
     createContext: headlessContext(render),
     renderer: {
       devices: devices ?? seededDevices(seed),
       resolveSource: (source) => {
-        const audio = sources?.(source)
-        return audio ? bufferOf(audio) : source.url
+        const sound = sources?.(source)
+        return sound ? bufferOf(sound) : source.url
       },
     },
   })
-  bounce.engine.dispose()
-  return bounce.audio
+  engine.dispose()
+  const tracks = latency.paths.filter(({ kind }) => kind === 'track')
+  return { audio, late: Math.max(0, ...tracks.map(({ latencySamples }) => latencySamples)) }
 }
 
 function bufferOf({ channels, sampleRate }: PlanarAudio): AudioBuffer {

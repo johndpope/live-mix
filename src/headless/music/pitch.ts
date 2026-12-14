@@ -158,6 +158,13 @@ export function usesFlats(key: MusicKey): boolean {
   return [1, 3, 5, 8, 10].includes(major)
 }
 
+/** The major or minor key with the same notes: for a mode of a major key that one, and for a minor scale its tonic's own. */
+export function plainKey({ root, scale }: MusicKey): { root: number; mode: 'major' | 'minor' } {
+  const above = Object.hasOwn(ABOVE_MAJOR, scale) ? ABOVE_MAJOR[scale] : undefined
+  if (above === undefined) return { root, mode: 'minor' }
+  return { root: mod(root - above, 12), mode: 'major' }
+}
+
 /** A key's name, which `readKey` reads back: `Bb major`, `F# dorian`. */
 export function keyName(key: MusicKey): string {
   return `${(usesFlats(key) ? FLATS : SHARPS)[mod(key.root, 12)]} ${key.scale}`

@@ -5,6 +5,7 @@
 import { type Patch } from '../core/devices/patch'
 import { type PlanarAudio } from '../core/render/encode'
 import { renderPatch, type RenderPatchOptions } from '../dsp/patch-render'
+import { type RenderedStretch, renderStretch, type StretchJob } from './piece/stretch-job'
 
 /** How a job is done: when to end it early, and how long it keeps the thread at a time. */
 export type JobRun = Pick<RenderPatchOptions, 'signal' | 'sliceMs'>
@@ -18,6 +19,8 @@ export const JOBS = {
   /** Renders a patch. */
   patch: ({ patch, ...options }: PatchJob, run: JobRun): Promise<PlanarAudio> =>
     renderPatch(patch, { ...options, ...run }),
+  /** Renders a stretch of a part, with all its effects, and hears it. */
+  stretch: (job: StretchJob, run: JobRun): Promise<RenderedStretch> => renderStretch(job, run),
 }
 
 export type Jobs = typeof JOBS
@@ -36,5 +39,9 @@ export interface Workers {
 /** The calling thread, which is given back every few milliseconds while it works. */
 export const inline: Workers = {
   width: 1,
-  run: (name, input, run = {}) => JOBS[name](input, run) as ReturnType<Jobs[typeof name]>,
+  run: (name, input, run = {}) => {
+    // Each job takes its own input, which the name has settled.
+    const job = JOBS[name] as (input: unknown, run: JobRun) => unknown
+    return job(input, run) as ReturnType<Jobs[typeof name]>
+  },
 }

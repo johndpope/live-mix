@@ -1,6 +1,7 @@
 /**
- * `@kieranklaassen/live-mix/headless` — the engine with no browser: a score
- * or a patch to samples, the same ones every time, on the thread that asks.
+ * `@kieranklaassen/live-mix/headless` — the engine with no browser: a piece of
+ * music written as a document, a score or a patch to samples, the same ones
+ * every time.
  *
  * Nothing here needs Node either. In Node, import
  * `@kieranklaassen/live-mix/node` as well: it reads the library's own files
@@ -15,7 +16,34 @@ export {
   HeadlessContext,
   type HeadlessContextOptions,
 } from './context'
+export { issueLine, type Issue, type IssueKind } from './issues'
 export { inline, type JobRun, type Jobs, type PatchJob, type Workers } from './jobs'
+export {
+  bankFinder,
+  changePiece,
+  type CheckedPiece,
+  type CheckOptions,
+  checkPiece,
+  type Finished,
+  type FoundSound,
+  HeldRenders,
+  type InstrumentSound,
+  LONGEST_PIECE,
+  type PartSound,
+  type Piece,
+  PIECE_FORMAT,
+  type PiecePart,
+  type PieceProgress,
+  presetSound,
+  type RecordedSound,
+  type RenderedPiece,
+  renderPiece,
+  type RenderPieceOptions,
+  type Role,
+  ROLES,
+  type SoundFinder,
+  type StruckNote,
+} from './piece'
 export {
   bounceScore,
   headlessContext,

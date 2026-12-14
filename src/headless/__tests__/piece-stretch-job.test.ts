@@ -1,0 +1,264 @@
+// One stretch of a part on the real devices: where its sound lies in time,
+// what moves, how it ends and how it goes round.
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { type Patch, type PatchDevice } from '../../core/devices/patch'
+import { type PlanarAudio } from '../../core/render/encode'
+import { setAssetReader } from '../../dsp/assets'
+import { wholeWaves } from '../piece/join'
+import { renderStretch, type StretchJob } from '../piece/stretch-job'
+import { apart, RATE } from './context-support'
+import { readAssetsFromSource } from './support'
+
+beforeAll(readAssetsFromSource)
+afterAll(() => setAssetReader(undefined))
+
+const patch = (effects: readonly PatchDevice[], instrument?: PatchDevice): Patch => ({
+  ...{ id: 'a-part', name: 'A part', category: 'test', description: '' },
+  ...{ effects, instrument },
+})
+
+/** Plain reeds: they start at once, stay level for as long as they are held, and stop. */
+const ORGAN: PatchDevice = {
+  deviceId: 'organ',
+  params: { attack: 0.005, release: 0.02, bellows: 0, breath: 0, tremulant: 0, celeste: 0 },
+}
+
+const click = (): PlanarAudio => {
+  const sound = new Float32Array(480)
+  for (let i = 0; i < 24; i += 1) sound[i] = 0.5 * Math.sin((Math.PI * (i + 0.5)) / 24)
+  return { channels: [sound], sampleRate: RATE }
+}
+
+const tone = (hz: number, seconds: number): PlanarAudio => ({
+  channels: [
+    Float32Array.from(
+      { length: seconds * RATE },
+      (_, i) => 0.25 * Math.sin((2 * Math.PI * hz * i) / RATE),
+    ),
+  ],
+  sampleRate: RATE,
+})
+
+const job = (fields: Partial<StretchJob> & Pick<StretchJob, 'patch'>): StretchJob => ({
+  ...{ sampleRate: RATE, frames: RATE, tail: 12 * RATE, moves: [], seed: 1 },
+  ...fields,
+})
+
+/** A recording that is struck once, `at` frames in. */
+const struck = (take: PlanarAudio, at = 0): StretchJob['recordings'] => ({
+  takes: [take],
+  hits: [{ at, frames: take.channels[0].length, turn: 0, semitones: 0, gain: 1 }],
+  held: [],
+})
+
+const render = async (asked: StretchJob): Promise<PlanarAudio> =>
+  (await renderStretch(asked, { sliceMs: 0 })).audio
+
+const peak = ({ channels }: PlanarAudio, fromSec = 0, toSec = Infinity): number =>
+  Math.max(
+    ...channels.map((channel) =>
+      channel
+        .slice(fromSec * RATE, toSec * RATE)
+        .reduce((most, x) => Math.max(most, Math.abs(x)), 0),
+    ),
+  )
+
+/** The frame of its loudest sample on the left. */
+const loudest = ({ channels: [left] }: PlanarAudio): number => {
+  const most = peak({ channels: [left], sampleRate: RATE })
+  return left.findIndex((x) => Math.abs(x) === most)
+}
+
+const level = ({ channels }: PlanarAudio, fromSec: number, toSec: number): number => {
+  const part = channels[0].subarray(fromSec * RATE, toSec * RATE)
+  return Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length)
+}
+
+describe('a stretch', () => {
+  it('sounds where its notes are, and ends when they have rung out', async () => {
+    const audio = await render(
+      job({
+        patch: patch([], ORGAN),
+        frames: 2 * RATE,
+        notes: [
+          { at: 0, frames: RATE / 2, note: 60, gain: 0.7 },
+          { at: 1.5 * RATE, frames: RATE / 2, note: 64, gain: 0.7 },
+        ],
+      }),
+    )
+    expect(audio.channels).toHaveLength(2)
+    expect(peak(audio, 0.1, 0.4)).toBeGreaterThan(0.02)
+    expect(peak(audio, 0.8, 1.45)).toBeLessThan(0.001)
+    expect(peak(audio, 1.6, 1.9)).toBeGreaterThan(0.02)
+    // Two seconds and a short end, of the twelve more it was given.
+    expect(audio.channels[0].length).toBeGreaterThan(2 * RATE)
+    expect(audio.channels[0].length).toBeLessThan(2.6 * RATE)
+    expect(Math.abs(audio.channels[0].at(-1) ?? 1)).toBeLessThan(1e-4)
+  })
+
+  it('says how loud it is in each tenth of a second', async () => {
+    const { audio, power } = await renderStretch(
+      job({ patch: patch([]), recordings: struck(tone(997, 1), RATE), frames: 2 * RATE }),
+      {},
+    )
+    expect(power).toHaveLength(Math.ceil(audio.channels[0].length / (RATE / 10)))
+    expect(power[5]).toBe(0)
+    // Both channels of a sine at a quarter of full scale.
+    expect(10 * Math.log10(power[15]) - 0.691).toBeCloseTo(-12.04, 1)
+  })
+
+  it('is heard as loud, and has no sound to hand back, where it is made only to be heard', async () => {
+    const asked = job({ patch: patch([]), recordings: struck(tone(997, 1)) })
+    const made = await renderStretch(asked, {})
+    const heard = await renderStretch({ ...asked, onlyHeard: true }, {})
+    expect(heard.power).toEqual(made.power)
+    expect(heard.audio.channels.map(({ length }) => length)).toEqual([0, 0])
+    expect(made.bands.length).toBeGreaterThan(0)
+    expect(heard.bands).toHaveLength(0)
+  })
+
+  it('keeps a recording where it is struck through effects that take time', async () => {
+    const late = ['saturator', 'compressor', 'tape'].map((deviceId) => ({ deviceId }))
+    const audio = await render(
+      job({ patch: patch(late), recordings: struck(click(), RATE / 2), frames: RATE }),
+    )
+    // The middle of the click, give or take what a tape makes of its shape.
+    expect(Math.abs(loudest(audio) - (RATE / 2 + 12))).toBeLessThan(24)
+  })
+
+  it('needs no effect at all', async () => {
+    const audio = await render(job({ patch: patch([]), recordings: struck(click(), 4800) }))
+    expect(audio.channels[0][4800 + 12]).toBeCloseTo(click().channels[0][12], 6)
+    expect(audio.channels[1]).toEqual(audio.channels[0])
+  })
+
+  it('moves the instrument, and effects on both sides of one that lives in a context', async () => {
+    const across = (from: number, to: number) => [
+      { timeSec: 0.4, value: from },
+      { timeSec: 1.6, value: to },
+    ]
+    const open: PatchDevice = { deviceId: 'auto-filter', params: { cutoffHz: 20000 } }
+    const asked = job({
+      patch: patch([open, { deviceId: 'filter', params: { frequency: 20000 } }, open], ORGAN),
+      frames: 2 * RATE,
+      notes: [{ at: 0, frames: 2 * RATE, note: 72, gain: 0.7 }],
+    })
+    const still = await render(asked)
+    const share = (audio: PlanarAudio): number => level(audio, 1.7, 1.95) / level(audio, 0.1, 0.35)
+    expect(share(still)).toBeCloseTo(1, 1)
+    for (const move of [
+      { device: 'instrument', param: 'volume', points: across(-10, -40) } as const,
+      { device: 0, param: 'cutoffHz', points: across(20000, 60) },
+      { device: 1, param: 'frequency', points: across(20000, 60) },
+      { device: 2, param: 'cutoffHz', points: across(20000, 60) },
+    ]) {
+      expect(share(await render({ ...asked, moves: [move] })), `${move.device}`).toBeLessThan(0.2)
+    }
+  })
+
+  it('goes out slowly where it would sound for ever', async () => {
+    const audio = await render(
+      job({
+        patch: patch([], ORGAN),
+        ...{ frames: RATE, tail: 4 * RATE },
+        // Held past the end of all the time there is.
+        notes: [{ at: 0, frames: 20 * RATE, note: 60, gain: 0.7 }],
+      }),
+    )
+    expect(audio.channels[0]).toHaveLength(5 * RATE)
+    const steady = level(audio, 1.5, 1.9)
+    expect(level(audio, 3.4, 3.6) / steady).toBeCloseTo(0.5, 1)
+    expect(level(audio, 4.95, 5) / steady).toBeLessThan(0.03)
+  })
+
+  it('is next to nothing when it is silent', async () => {
+    const audio = await render(job({ patch: patch([], ORGAN), notes: [] }))
+    expect(audio.channels[0].length).toBeLessThan(0.1 * RATE)
+    expect(peak(audio)).toBe(0)
+  })
+
+  it('is the same each time, with what chance gives it drawn from the seed', async () => {
+    const asked = job({
+      patch: patch([{ deviceId: 'convolver-reverb' }]),
+      recordings: struck(click()),
+      tail: RATE,
+    })
+    const [one, again, other] = [
+      await render(asked),
+      await render(asked),
+      await render({ ...asked, seed: 2 }),
+    ]
+    expect(apart(one.channels[0], again.channels[0])).toBe(0)
+    expect(apart(one.channels[0], other.channels[0])).toBeGreaterThan(1e-4)
+  })
+
+  it('says which part has nothing to play', async () => {
+    await expect(render(job({ patch: patch([]) }))).rejects.toThrow('a-part')
+  })
+})
+
+describe('a stretch that goes round', () => {
+  const ring = { before: 4 * RATE, frames: 2 * RATE, after: RATE / 5 }
+  const total = ring.before + ring.frames + ring.after
+
+  it('is as long as a round, and goes on through its own start', async () => {
+    const held = (note: number, effects: readonly PatchDevice[]) =>
+      render(
+        job({
+          patch: patch(effects, ORGAN),
+          ring,
+          notes: [{ at: 0, frames: total, note, gain: 0.7 }],
+        }),
+      )
+    // A plain one, at a pitch that meets itself, and one that a space has spread.
+    for (const audio of [
+      await held(wholeWaves(70, 2), []),
+      await held(70, [{ deviceId: 'hall-reverb' }]),
+    ]) {
+      expect(audio.channels.map((each) => each.length)).toEqual([2 * RATE, 2 * RATE])
+      for (const channel of audio.channels) {
+        const steps = channel.slice(1).map((x, i) => Math.abs(x - channel[i]))
+        const steepest = steps.reduce((most, x) => Math.max(most, x), 0)
+        expect(Math.abs(channel[0] - channel[channel.length - 1])).toBeLessThan(1.05 * steepest)
+      }
+    }
+    // It is under way when the round begins: nothing comes in and nothing goes out.
+    const plain = await held(wholeWaves(70, 2), [])
+    const middle = level(plain, 0.9, 1.1)
+    for (const sec of [0, 0.05, 0.1, 0.15, 1.95]) {
+      expect(Math.abs(20 * Math.log10(level(plain, sec, sec + 0.05) / middle))).toBeLessThan(0.1)
+    }
+  })
+
+  it('has what rang at the end of the round before at its start', async () => {
+    const strokes = [-1, 1, 3, 5].map((sec) => ({
+      at: sec * RATE + 0.9 * RATE,
+      frames: RATE / 20,
+      ...{ turn: 0, semitones: 0, gain: 1 },
+    }))
+    const audio = await render(
+      job({
+        patch: patch([{ deviceId: 'plate-reverb', params: { mix: 1 } }]),
+        ring,
+        recordings: { takes: [tone(440, 0.05)], hits: strokes, held: [] },
+      }),
+    )
+    // Struck at 1.9 s of each round of 2 s.
+    expect(level(audio, 0, 0.2)).toBeGreaterThan(5 * level(audio, 1.6, 1.8))
+    expect(level(audio, 0, 0.2)).toBeGreaterThan(0.0005)
+  })
+
+  it('takes a note that began before the render did from where it starts', async () => {
+    const audio = await render(
+      job({
+        patch: patch([], ORGAN),
+        ring,
+        notes: [{ at: -RATE, frames: RATE + ring.before + RATE, note: 60, gain: 0.7 }],
+      }),
+    )
+    expect(peak(audio, 0.3, 0.9)).toBeGreaterThan(0.02)
+    expect(peak(audio, 1.2, 1.9)).toBeLessThan(0.001)
+  })
+})

@@ -1,0 +1,27 @@
+/**
+ * Pieces of music as a model writes them: a document is checked, changed, and
+ * rendered into sound. The format is in `docs/pieces.md`.
+ */
+
+export { changePiece } from './change'
+export { checkPiece, type CheckedPiece, type CheckOptions } from './check'
+export { type Finished } from './finish'
+export {
+  type InstrumentSound,
+  LONGEST_PIECE,
+  type PartSound,
+  type Piece,
+  PIECE_FORMAT,
+  type PiecePart,
+  type RecordedSound,
+  type StruckNote,
+} from './format'
+export { HeldRenders } from './held'
+export {
+  type PieceProgress,
+  type RenderedPiece,
+  renderPiece,
+  type RenderPieceOptions,
+} from './render'
+export { type Role, ROLES } from './roles'
+export { bankFinder, type FoundSound, presetSound, type SoundFinder } from './sounds'

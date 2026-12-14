@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import { type JsonObject } from '../../core/json'
+import { issueLine } from '../issues'
+import { changePiece } from '../piece/change'
+
+const BASE: JsonObject = {
+  parts: {
+    keys: { sound: 'felt-piano', preset: 'Close and creaky', params: { tone: 0.3 }, level: -2 },
+    bass: { sound: 'string-bass' },
+  },
+  spaces: { hall: { device: 'hall-reverb', preset: 'Dark hall', level: -3 } },
+  sections: { A: { bars: 4, play: { bass: { follow: 'bass', line: 'walk' }, keys: 'D4:4' } } },
+}
+
+const changed = (change: JsonObject): { document: JsonObject; said: string[] } => {
+  const { document, issues } = changePiece(BASE, change)
+  return { document, said: issues.map(issueLine) }
+}
+
+describe('a change put into a piece', () => {
+  it('changes what it names and nothing else', () => {
+    const { document, said } = changed({ parts: { keys: { level: -4 }, bass: null } })
+    expect(document).toEqual({
+      ...BASE,
+      parts: { keys: { ...(BASE.parts as Record<string, JsonObject>).keys, level: -4 } },
+    })
+    expect(said).toEqual([])
+  })
+
+  it('lets the settings of a sound go with it when another takes its place', () => {
+    const { document, said } = changed({
+      parts: { keys: { sound: 'harp' } },
+      spaces: { hall: { device: 'plate-reverb', preset: 'Bright plate' } },
+    })
+    expect(document).toMatchObject({
+      parts: { keys: { sound: 'harp', level: -2 }, bass: { sound: 'string-bass' } },
+      spaces: { hall: { device: 'plate-reverb', preset: 'Bright plate', level: -3 } },
+    })
+    expect((document.parts as Record<string, JsonObject>).keys).toEqual({
+      sound: 'harp',
+      level: -2,
+    })
+    expect(said).toEqual([
+      'parts.keys.sound: has another sound now, so "preset" and "params" of the one before went',
+      'spaces.hall.device: has another device now, so "preset" of the one before went',
+    ])
+  })
+
+  it('keeps them when the sound is named again', () => {
+    const { document, said } = changed({ parts: { keys: { sound: 'felt-piano', level: 0 } } })
+    expect(document).toMatchObject({ parts: { keys: { preset: 'Close and creaky', level: 0 } } })
+    expect(said).toEqual([])
+  })
+
+  it('puts another way to play in the place of the one before', () => {
+    const steps = { steps: { C2: 'x...' } }
+    const { document, said } = changed({ sections: { A: { play: { bass: steps } } } })
+    expect(document).toMatchObject({ sections: { A: { play: { keys: 'D4:4' } } } })
+    const { play } = (document.sections as Record<string, { play: JsonObject }>).A
+    expect(play.bass).toEqual(steps)
+    expect(said).toEqual([
+      'sections.A.play.bass.steps: is another way to play, so "follow" and "line" of the one before went',
+    ])
+  })
+
+  it('adds to the way there is when it names it, or names none', () => {
+    const { document } = changed({ sections: { A: { play: { bass: { range: ['E1', 'E2'] } } } } })
+    const { play } = (document.sections as Record<string, { play: JsonObject }>).A
+    expect(play.bass).toEqual({ follow: 'bass', line: 'walk', range: ['E1', 'E2'] })
+  })
+
+  it('leaves what it was handed as it was', () => {
+    const before = structuredClone(BASE)
+    changed({ parts: { keys: { sound: 'harp' } } })
+    expect(BASE).toEqual(before)
+  })
+})

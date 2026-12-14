@@ -1,0 +1,139 @@
+// A part is rendered in stretches: what it plays until it has rested long
+// enough for all of it to have rung out. A part that comes in twice in ten
+// minutes is rendered and held for as long as it sounds, and a change in one
+// place leaves the other as it is.
+//
+// Everything in a stretch is counted in frames from its own start, so one that
+// is moved in the piece is still the same stretch.
+
+import { type HeldNote, HELD_GAIN, type PlayedPart } from './perform'
+
+/** How long what is played last is given to ring out, and how long a part rests before it is another stretch. */
+export const TAIL_SEC = 12
+/** The end of something that goes round is crossed with its start over this. */
+export const JOIN_SEC = 0.2
+
+/** Something that sounds: from frame `at` of its stretch on, let go after `frames`. */
+export interface Sounding {
+  readonly at: number
+  readonly frames: number
+  readonly note: number
+  /** How hard it is struck, 0 to 1. */
+  readonly gain: number
+  /** How many strokes of its part came before it. What is held is none, and has none. */
+  readonly turn?: number
+  /** What a thing that is held has to be told beside. */
+  readonly hold?: Pick<HeldNote, 'round' | 'bpm' | 'key'>
+}
+
+/** A render that goes round: what is played before it, so that everything is under way, and after it, for the join. */
+export interface Ring {
+  readonly before: number
+  readonly frames: number
+  readonly after: number
+}
+
+export interface Stretch {
+  /** The frame of the piece it begins on. In a piece that loops it can be one past its end. */
+  readonly at: number
+  /** How many frames it is until the last of it is let go, or how long a round of it is. */
+  readonly frames: number
+  /** It goes round with the piece. What sounds in it is counted from where its render begins. */
+  readonly ring?: Ring
+  readonly sounds: readonly Sounding[]
+}
+
+/** What a part plays, cut where it rests. `lap` is the frames of a piece that loops. */
+export function stretchesOf(
+  { notes, held }: PlayedPart,
+  sampleRate: number,
+  lap?: number,
+): Stretch[] {
+  const frames = (seconds: number): number => Math.round(seconds * sampleRate)
+  const placed = ({ atSec, durSec }: { atSec: number; durSec: number }) => ({
+    at: frames(atSec),
+    frames: Math.max(1, frames(durSec)),
+  })
+  const sounds: Sounding[] = [
+    ...notes.map((each, turn) => ({ ...placed(each), note: each.note, gain: each.gain, turn })),
+    ...held.map(({ note, round, bpm, key, ...each }) => ({
+      ...placed(each),
+      ...{ note, gain: HELD_GAIN, hold: { round, bpm, key } },
+    })),
+  ].sort((a, b) => a.at - b.at)
+  if (sounds.length === 0) return []
+  const rest = frames(TAIL_SEC)
+  if (lap === undefined) return split(sounds, rest)
+  // Nothing of it ever begins, so there is nowhere to cut it.
+  if (sounds.some(({ hold }) => hold?.round))
+    return [goingRound(sounds, lap, rest, frames(JOIN_SEC))]
+  return split(opened(sounds, lap), rest)
+}
+
+/** Cuts what is sounding where nothing has for longer than `rest`. */
+function split(sounds: readonly Sounding[], rest: number): Stretch[] {
+  const stretches: { at: number; end: number; sounds: Sounding[] }[] = []
+  for (const sound of sounds) {
+    const end = sound.at + sound.frames
+    const last = stretches.at(-1)
+    if (last && sound.at - last.end <= rest) {
+      last.end = Math.max(last.end, end)
+      last.sounds.push(sound)
+    } else stretches.push({ at: sound.at, end, sounds: [sound] })
+  }
+  return stretches.map(({ at, end, sounds: within }) => ({
+    at,
+    frames: end - at,
+    sounds: within.map((sound) => ({ ...sound, at: sound.at - at })),
+  }))
+}
+
+/**
+ * The sounds of a piece that goes round as a row with a start: they are cut
+ * before the one that comes after the longest quiet, and what is before that
+ * comes a round later.
+ */
+function opened(sounds: readonly Sounding[], lap: number): Sounding[] {
+  const inside = sounds
+    .map((sound) => ({ ...sound, at: sound.at % lap }))
+    .sort((a, b) => a.at - b.at)
+  let until = Math.max(...inside.map(({ at, frames }) => at + frames)) - lap
+  let longest = -Infinity
+  let first = 0
+  inside.forEach(({ at, frames }, index) => {
+    if (at - until > longest) {
+      longest = at - until
+      first = index
+    }
+    until = Math.max(until, at + frames)
+  })
+  return [
+    ...inside.slice(first),
+    ...inside.slice(0, first).map((sound) => ({ ...sound, at: sound.at + lap })),
+  ]
+}
+
+/** One round of sounds some of which never end, with as many of the rounds beside it as are heard in its render. */
+function goingRound(
+  sounds: readonly Sounding[],
+  lap: number,
+  before: number,
+  after: number,
+): Stretch {
+  const total = before + lap + after
+  const all = sounds.flatMap((sound): Sounding[] => {
+    if (sound.hold?.round) return [{ ...sound, at: 0, frames: total }]
+    const rounds: Sounding[] = []
+    const ends = before + sound.at + sound.frames
+    for (let at = before + sound.at - Math.floor(ends / lap) * lap; at < total; at += lap) {
+      rounds.push({ ...sound, at })
+    }
+    return rounds
+  })
+  return {
+    at: 0,
+    frames: lap,
+    ring: { before, frames: lap, after },
+    sounds: all.sort((a, b) => a.at - b.at),
+  }
+}
