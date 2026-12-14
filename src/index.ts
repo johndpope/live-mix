@@ -600,6 +600,7 @@ export {
   type LatencyPathInput,
   type LatencyPathKind,
   type LatencyReport,
+  type LatencySendInput,
   type LatencySource,
   type MacroCurve,
   type MacroMapping,
@@ -615,6 +616,7 @@ export {
   type RackOptions,
   type RackPreset,
   type RemoveChainOptions,
+  type SendLatency,
   type SerializedRackPreset,
   type ZoneRange,
 } from './core/devices'

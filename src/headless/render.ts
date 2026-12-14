@@ -77,8 +77,9 @@ const SPARE_SEC = 0.5
 /**
  * The mix of a score in time with it. A look-ahead, or a device that hears a
  * window at once, hands its sound on some thousands of frames late; here that
- * much is rendered after the end and taken off the start. It is measured on
- * the tracks, so what comes back from a return is as late as that return is.
+ * much is rendered after the end and taken off the start. Every way through
+ * the mix is as late as the slowest, what comes back from a return included,
+ * so all of it lands where the score has it.
  */
 export async function bounceOnTime(
   score: Score,
@@ -93,7 +94,7 @@ export async function bounceOnTime(
   return { sampleRate, channels: audio.channels.map((each) => each.slice(late, late + frames)) }
 }
 
-/** The mix of a score, and how many frames late the tracks come out. */
+/** The mix of a score, and how many frames late all that sounds in it comes out. */
 async function bounce(
   score: Score,
   { durationSec, sampleRate, sources, seed = 0, devices, ...render }: BounceScoreOptions,
@@ -101,6 +102,7 @@ async function bounce(
   const { audio, engine, latency } = await renderScore(score, {
     durationSec,
     sampleRate,
+    alignLatency: { sends: true },
     createContext: headlessContext(render),
     renderer: {
       devices: devices ?? seededDevices(seed),
@@ -111,8 +113,7 @@ async function bounce(
     },
   })
   engine.dispose()
-  const tracks = latency.paths.filter(({ kind }) => kind === 'track')
-  return { audio, late: Math.max(0, ...tracks.map(({ latencySamples }) => latencySamples)) }
+  return { audio, late: latency.maxArrivalSamples }
 }
 
 function bufferOf({ channels, sampleRate }: PlanarAudio): AudioBuffer {

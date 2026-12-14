@@ -243,7 +243,8 @@ the bypass never moves the sound either. A device can be made bypassed
 (`registry.create(id, context, { bypass: true })`, which a score's renderer
 does for a device the score marks bypassed): it is dry from its first sample,
 with no crossfade ([render § A bypassed device and an aligned strip](./render.md#a-bypassed-device-and-an-aligned-strip)). Compensation is capped at
-`PDC_MAX_DELAY_SECONDS` (1 s) per stage.
+`PDC_MAX_DELAY_SECONDS` (1 s) per stage. Returns, groups and sends are held
+back too once the sends are counted ([below](#what-is-sent)).
 
 ```ts
 const report = engine.latencyReport() // creates no nodes
@@ -259,6 +260,119 @@ engine.alignLatency() // returns the report afterwards; alignable paths show def
 
 The whole mix is late by `maxArrivalSamples` relative to a dry input;
 recorded input is compensated against that offset when it becomes a clip.
+
+### What is sent
+
+A track that is held back among its inserts sends as late as it is itself, so
+what it sends comes back from a return later still, by what the return takes.
+With a saturator among the return's inserts (39 samples at 48 kHz) a click was
+heard on sample 39 and once more on sample 78. The other way round, a track in
+a group with a tape on it was heard 416 samples after what came back from a
+return that takes no time.
+
+`engine.alignLatency({ sends: true })` holds each way out of a strip back by
+itself instead. Every way a sound takes through the engine, by its strip and by
+each of its sends, then brings it to the output on one sample (what is not held
+back is listed below):
+
+- **What a strip plays into its destination** waits in an `AlignmentDelay`
+  behind its gate. The sends are taken off ahead of it. The fader, the pan, the
+  mute and a ride are ahead of it too, so a move of theirs is heard as much
+  later as the strip waits. With the delay among the inserts it is heard at
+  once.
+- **What it sends** waits in the send, behind the send's level.
+- **Where sounds are summed** (the input of a group, a return, a bus or the
+  master) all that comes in is as late as the latest of it.
+
+All of it goes by what each device reports, as every alignment here does. A tape
+reports 415 samples and its sound comes out nearly 416 late, so what went
+through a tape is about a sample behind the rest.
+
+A way with nothing to wait for is given no delay. Groups, returns and
+instruments are held back as tracks are, and the device a return or an
+instrument plays through counts as an insert does. No stage is needed among the
+inserts: one that an `alignLatency()` without `sends` left there is brought to
+0, and the other way round. A return that nothing is sent to moves nobody,
+however long its device takes.
+
+Call it again after a send, an insert or a track has come or gone, or a strip
+plays somewhere else: it resizes the delays that are there, to 0 where nothing
+is left to wait for, and with nothing changed it writes nothing. A delay begins
+empty. So a strip that is given one while it plays, as a group is when a track
+that waited moves into it, is silent once for as long as it waits. What is
+removed takes its delay with it. A send to a return that is gone stays with
+whoever made it, and so does the delay in it, until that send is removed.
+
+**It is off unless asked for.** `engine.alignLatency()` makes the nodes and the
+delays it always made and gives the report it always gave, and so do
+`renderOffline` and `renderScore`. A render asks with
+`alignLatency: { sends: true }`
+([render](./render.md#what-comes-back-from-a-return-in-time)).
+
+```ts
+const report = engine.alignLatency({ sends: true })
+for (const path of report.paths) {
+  // and two fields more: { sounds, sends: [{ target, compensationSamples, arrivalSamples }] }
+  // with target: 'return/hall' | 'bus/fx' | null
+}
+```
+
+`latencyReport()` follows the sends as well from then on, until
+`alignLatency()` is called without `sends`. Every path that sounds has one
+`arrivalSamples` and a `deficitSamples` of 0, but for those below.
+`latencySamples` and `arrivalSamples` begin with how late the latest sound comes
+into the path, `compensationSamples` is what waits behind its gate, and each
+entry of `sends` says what waits in that send. `sounds` is false for a return
+that nothing is sent to.
+
+What is not held back:
+
+- **Live inputs**, unless `{ liveInputs: true }` asks for it. What a live input
+  goes through is left alone with it, so whatever else goes in there waits
+  ahead of it.
+- **What goes on round a ring.** Returns that send to each other make one, and
+  so do a group and a return that plays into the group that sends to it. A delay
+  inside would come again each time round, so a ring waits as one, ahead of
+  where a sound comes into it. What goes on round it is later by what the ring
+  takes, as it was, and nothing is measured by it. Only where a sound has two
+  ways from one member of a ring to another does the shorter of them wait for
+  the longer.
+- **What the app connects by itself** to a bus, a group or a return, and
+  element tracks. A plain bus has no delay of its own: the strips that feed it
+  wait ahead of it, and one that no strip feeds says in `deficitSamples` how far
+  ahead it is. A return that only the app's own nodes feed counts as one that
+  nothing is sent to.
+- **What is read from a strip** (`strip.output` and `strip.tap`: a meter, a
+  ducker's key). It leaves ahead of the delay, as the sends do, so a key can
+  come earlier than the sound it ducks. Only what a `tap` hears of a room the
+  track shares has waited. Without `sends` the delay is among the inserts, and
+  what is read from the strip has waited with it.
+- **More than `PDC_MAX_DELAY_SECONDS`** in one delay. The report says what is
+  missing.
+
+What ran, and where: `src/core/devices/__tests__/pdc-sends.test.ts`,
+`src/core/__tests__/Engine.latency.test.ts` and
+`src/core/tracks/__tests__/ChannelStrip.test.ts` in Node, on descriptions of
+paths and on the recording stand-ins for Web Audio, and
+`src/headless/__tests__/render-sends.test.ts`, which renders
+([what it holds](./render.md#what-comes-back-from-a-return-in-time)), on
+2026-12-14. Run by hand that day and not kept, on mixers put together by chance:
+
+- 2,499 rendered with a click in each track: 26,016 clicks by 62,598 ways, every
+  one of them on the sample the report gives.
+- 4,963 followed node by node as they were wired, 583 of them with a ring that
+  takes no time: every way came to the output when the report has it, and no
+  delay was in a ring.
+- 498 changed while they played and lined up again: every click on its sample up
+  to the change, and after it.
+- 600 told 120 things each: every delay was in the one way it is for after each
+  of them, and a disposed engine left no more connected than the code before.
+- 800 that never ask for `sends`: the nodes, connections, writes and reports of
+  the code before, in the same order, and 220 others rendered to its samples.
+
+A strip that waits 415 samples was also measured by hand: a mute, a fader, a pan
+and a ride were heard 415 samples later than with the delay among its inserts.
+Not tried: any browser. Nothing here was listened to.
 
 ## Real-time rules every device follows
 

@@ -28,6 +28,7 @@ import {
   renderStems,
   scheduleAhead,
   type OfflineContextFactory,
+  type RenderOptions,
 } from '../OfflineRenderer'
 import { startingWhereSet } from './starting-where-set'
 
@@ -290,6 +291,44 @@ describe('plugin delay compensation in renders (U34)', () => {
     })
     const voice = result.latency.paths.find((path) => path.key === 'track/voice')
     expect(voice).toMatchObject({ compensationSamples: 0, deficitSamples: 288 })
+  })
+
+  it('counts what is sent when asked to with { sends: true }, and not otherwise', async () => {
+    const latencyOf = async (alignLatency: RenderOptions['alignLatency']) => {
+      const { latency } = await renderOffline({
+        durationSec: 4,
+        sampleRate: SAMPLE_RATE,
+        alignLatency,
+        createContext: factory,
+        build: async (engine) => {
+          await arrangement(engine)
+          const late = engine.addReturnTrack('late', { device: latentDevice(engine, 'room', 288) })
+          engine.track('music').strip.sends.add(late)
+          engine.addLiveInputTrack('guest')
+        },
+      })
+      return latency
+    }
+    const counted = await latencyOf({ sends: true })
+    expect(counted.maxArrivalSamples).toBe(288)
+    expect(
+      counted.paths.map(({ key, compensationSamples, deficitSamples }) => [
+        key,
+        compensationSamples,
+        deficitSamples,
+      ]),
+    ).toEqual([
+      ['master', 0, 0],
+      ['track/music', 288, 0],
+      ['track/voice', 288, 0],
+      ['live-input/guest', 288, 0],
+      ['return/late', 0, 0],
+    ])
+
+    // Nothing is late that is counted without the sends, so nothing is held back.
+    const plain = await latencyOf(undefined)
+    expect(plain.paths.map((path) => path.compensationSamples)).toEqual([0, 0, 0, 0, 0])
+    for (const same of [true, {}, { sends: false }]) expect(await latencyOf(same)).toEqual(plain)
   })
 })
 

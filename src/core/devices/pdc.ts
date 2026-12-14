@@ -9,12 +9,16 @@
 //
 // What is compensated and what is not:
 // - Chains inside a `Rack` are aligned automatically to the longest chain.
-// - `engine.alignLatency()` delays clip, instrument and return tracks so every
-//   one arrives at the output together with the longest path.
+// - `engine.alignLatency()` delays clip and instrument tracks so every one
+//   arrives at the output together with the longest path.
+// - `engine.alignLatency({ sends: true })` counts what is sent as well, so
+//   what comes back from a return lands with the track it came from. What
+//   each way is held back by then is worked out in `pdc-sends.ts`.
 // - Live-input tracks are monitored undelayed: they are reported, never
 //   delayed, unless a host asks for it explicitly.
 // - Plain buses (raw sources connect to `bus.input`), element tracks (no
-//   strip), and sends into returns are reported but not aligned.
+//   strip), and, unless asked for, sends into returns are reported but not
+//   aligned.
 // - A device's latency counts whether or not it is bypassed, so toggling
 //   bypass never moves delay lines.
 
@@ -195,6 +199,20 @@ export interface LatencyPathInput {
   destination: string | null
   /** May receive an alignment stage. Default true; the engine sets false for live inputs. */
   alignable?: boolean
+  /** What the path sends to. Left out where the sends are not counted. */
+  sends?: readonly LatencySendInput[]
+  /** What a stage behind the path's gate holds it back by on its way to `destination`. Default 0. */
+  heldSamples?: number
+}
+
+/** One send of a path, where the sends are counted (`pdc-sends.ts`). */
+export interface LatencySendInput {
+  /** Key of the path it goes to, or null for one that is not among them. */
+  target: string | null
+  /** Taken off ahead of the path's devices, as a live input's own sends are. Default false. */
+  ahead?: boolean
+  /** What the stage in the send holds it back by. Default 0. */
+  heldSamples?: number
 }
 
 export interface DeviceLatency {
@@ -222,6 +240,27 @@ export interface PathLatency {
   devices: DeviceLatency[]
   destination: string | null
   alignable: boolean
+  /**
+   * False for a return that nothing is sent to. It says when a sound sent to
+   * it now would arrive, and nothing is measured by it. This and `sends` are
+   * there only where the sends are counted (`alignLatency({ sends: true })`).
+   * `latencySamples` and `arrivalSamples` then begin with how late the latest
+   * sound comes into the path, and `compensationSamples` is what its stage
+   * behind the gate holds back, with any left among its inserts.
+   */
+  sounds?: boolean
+  /** Each send of the path, in order, a live input's own after those of its strip. */
+  sends?: SendLatency[]
+}
+
+/** What a send adds to the way of a sound, and when the sound it takes arrives. */
+export interface SendLatency {
+  /** Key of the path it goes to, or null for one the engine does not have. */
+  target: string | null
+  /** Alignment delay in this send. */
+  compensationSamples: number
+  /** When what goes by this send reaches the output, or a target the engine does not have. */
+  arrivalSamples: number
 }
 
 export interface LatencyReport {
@@ -230,7 +269,10 @@ export interface LatencyReport {
   masterSamples: number
   /** The longest raw path latency. */
   maxLatencySamples: number
-  /** The latest arrival, compensation included: what `alignLatency` brings every alignable path to. */
+  /**
+   * The latest arrival, compensation included: what `alignLatency` brings every alignable path to.
+   * With the sends counted, what has been round a ring of them is later, and is not in this.
+   */
   maxArrivalSamples: number
   paths: PathLatency[]
 }
@@ -268,7 +310,7 @@ export function buildLatencyReport(
   for (const input of inputs) {
     own.set(input.key, {
       latency: chainLatencySamples(input.devices, sampleRate),
-      compensation: chainCompensationSamples(input.devices),
+      compensation: chainCompensationSamples(input.devices) + (input.heldSamples ?? 0),
     })
   }
   const totals = new Map<string, { latency: number; arrival: number }>()

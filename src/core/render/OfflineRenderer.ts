@@ -65,9 +65,10 @@ export interface RenderOptions {
   /**
    * Run `engine.alignLatency()` after the build so every alignable path carries
    * the same plugin-delay compensation as the master mix and bounced stems line
-   * up sample-exactly. Default true.
+   * up sample-exactly. Default true. `{ sends: true }` counts what is sent as
+   * well, so that it comes back from a return with the track it was sent from.
    */
-  alignLatency?: boolean
+  alignLatency?: boolean | { sends?: boolean }
   /** Engine options other than the context and clock (loop, master, samples…). */
   engine?: Omit<EngineOptions, 'context' | 'now' | 'setIntervalFn' | 'clearIntervalFn'>
   /** `OfflineAudioContext` constructor by default; injectable for tests and non-DOM hosts. */
@@ -131,10 +132,10 @@ export async function renderOffline(options: RenderOptions): Promise<RenderResul
       ...inertTimers(),
     })
     await options.build(engine, { stem: 'master', sampleRate, durationSec })
-    const latency =
-      (options.alignLatency ?? true)
-        ? engine.alignLatency({ liveInputs: true })
-        : engine.latencyReport()
+    const align = options.alignLatency ?? true
+    const latency = align
+      ? engine.alignLatency({ liveInputs: true, sends: align !== true && align.sends })
+      : engine.latencyReport()
 
     await scheduleAhead(engine, {
       startSec: options.startSec ?? 0,
