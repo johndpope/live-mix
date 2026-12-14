@@ -180,21 +180,31 @@ describe('what is done to a loop', () => {
   })
 
   it('leaves the pitch where it is when either key is not known, and says which', () => {
-    const pad = loopOf(8, 120, { beats: 8, hits: false })
-    for (const key of [undefined, null]) {
-      const plan = planned({ ...pad, key }, { bpm: 110, key: major(D) })
+    for (const hits of [true, false]) {
+      const loop = loopOf(8, 120, { beats: 8, hits })
+      const plan = planned(loop, { bpm: 110, key: major(D) })
       expect(plan.semitones).toBe(0)
       expect(plan.said).toMatch(/key is not known/)
+      expect(planned({ ...loop, key: minor(A) }, { bpm: 110 }).semitones).toBe(0)
     }
-    expect(planned({ ...pad, key: minor(A) }, { bpm: 110 }).semitones).toBe(0)
   })
 
-  it('never moves a loop with hits in pitch, and says so where its key is another', () => {
+  it('moves a loop with hits to the piece’s key too, and cuts it all the same', () => {
     const riff = loopOf(8, 120, { beats: 8, hits: true, key: minor(A) })
-    const plan = planned(riff, { bpm: 110, key: minor(C) })
-    expect(plan.semitones).toBe(0)
-    expect(plan.said).toContain('A minor')
-    expect(planned(riff, { bpm: 110, key: major(C) }).said).not.toContain('A minor')
+    for (const bpm of [110, 120]) {
+      const plan = planned(riff, { bpm, key: minor(C) })
+      expect(plan.semitones).toBe(3)
+      expect(plan.how).toBe('cut')
+      expect(plan.said).toContain('A minor')
+    }
+    expect(planned(riff, { bpm: 120, key: major(C) }).how).toBe('as it is')
+  })
+
+  it('leaves a loop that has no key as it is, and has nothing to say of that', () => {
+    const drums = loopOf(8, 120, { beats: 8, hits: true, key: null })
+    const plan = planned(drums, { bpm: 120, key: minor(C) })
+    expect(plan.how).toBe('as it is')
+    expect(plan.said).not.toMatch(/key/)
   })
 })
 
@@ -322,8 +332,8 @@ function knock(seed: number): (t: number) => number {
 }
 
 /** A note plucked from rest: it begins at nought and has no sharp corner anywhere. */
-const pluck = (t: number): number =>
-  0.5 * (1 - Math.exp(-t / 0.0005)) * Math.exp(-t / 0.1) * Math.sin(2 * Math.PI * 330 * t)
+const pluck = (t: number, hz = 330): number =>
+  0.5 * (1 - Math.exp(-t / 0.0005)) * Math.exp(-t / 0.1) * Math.sin(2 * Math.PI * hz * t)
 
 /** A knock that rings on at 180 Hz and dies away to a third in every `tail` seconds. */
 function ringing(x: Float32Array, at: number, gain: number, tail = 0.22): void {
@@ -589,6 +599,32 @@ describe('a loop with hits, cut at them', () => {
       expect(Math.abs(best), `beat ${beat}`).toBeLessThan(framesOf(0.001))
     }
   })
+
+  it.each([
+    [3, 1],
+    [-4, 1],
+    [6, 1.25],
+    [-6, 0.75],
+  ])(
+    'moved by %i semitones at %f its length has every note at its new pitch and its old place',
+    (semitones, ratio) => {
+      const notes = [0.02, 0.5, 0.75, 1.25, 1.6].map((at, i) => ({ at, hz: 220 + 60 * i }))
+      const x = new Float32Array(framesOf(2))
+      for (const { at, hz } of notes) lay(x, framesOf(at), (t) => pluck(t, hz))
+      const hits = notes.map(({ at }) => at)
+      const [out] = fitLoop([x], RATE, plan('cut', semitones), { seconds: 2 * ratio }, hits)
+      expect(out).toHaveLength(framesOf(2 * ratio))
+      notes.forEach(({ at, hz }, i) => {
+        // What rings on into it is far softer, so a note begins where it is loud again.
+        const near = framesOf(at * ratio)
+        let begins = near - framesOf(0.02)
+        while (Math.abs(out[(begins + out.length) % out.length]) < 0.1) begins += 1
+        expect(Math.abs(begins - near), `note ${i}`).toBeLessThan(framesOf(0.0015))
+        const heard = out.slice(begins, begins + framesOf(0.15))
+        expect(Math.abs(centsOff(heard, hz * 2 ** (semitones / 12))), `note ${i}`).toBeLessThan(5)
+      })
+    },
+  )
 
   it.each([1.25, 1.1, 0.9, 0.75])(
     'made %f as long keeps its own swing and the level of what rings on, with no gap and no second hit',

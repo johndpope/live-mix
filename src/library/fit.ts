@@ -21,6 +21,7 @@ export interface LoopFacts {
   readonly tempo?: number
   /** How many beats it holds. It is believed before `tempo`; with both, a tail after its last beat is told. */
   readonly beats?: number
+  /** Its key: `null` for one that has none, such as drums, and absent where it is not known. */
   readonly key?: SoundKey | null
   /** Whether it has hits to be cut at. A loop without them is a sustained one. */
   readonly hits: boolean
@@ -168,20 +169,18 @@ function planOf(
   ratio: number,
   count: string,
 ): FitPlan {
-  const apart = loop.key && to.key ? semitonesBetween(loop.key, to.key) : 0
-  const keys = loop.key && to.key ? `from ${keyName(loop.key)} to ${keyName(to.key)}` : ''
-  const semitones = loop.hits ? 0 : apart
+  const semitones = loop.key && to.key ? semitonesBetween(loop.key, to.key) : 0
   const done: string[] = []
   if (Math.abs(ratio - 1) > SAME) {
     done.push(`${loop.hits ? 'cut at its hits' : 'stretched'} to play at ${shown(to.bpm)}`)
   }
-  if (semitones !== 0) {
+  if (loop.key && to.key && semitones !== 0) {
     const way = semitones > 0 ? 'up' : 'down'
+    const keys = `from ${keyName(loop.key)} to ${keyName(to.key)}`
     done.push(`moved ${way} ${counted(Math.abs(semitones), 'semitone')}, ${keys}`)
   }
   const notes = [`${count} and is ${done.join(' and ') || 'played as it is'}`]
-  if (apart !== semitones) notes.push(`it is not moved ${keys}, since it has hits`)
-  if (!loop.hits && to.key && !loop.key) notes.push('its key is not known, so its pitch is left')
+  if (to.key && loop.key === undefined) notes.push('its key is not known, so its pitch is left')
   return {
     beats,
     ratio,
@@ -210,6 +209,10 @@ export function fitLoop(
   const hits = findHits(audio, sampleRate, onsetsSec)
   const loop = mendJoin(audio, sampleRate, hits)
   if (plan.how === 'as it is') return atLength(loop, frames)
-  if (plan.how === 'cut' && hits.length > 0) return cutLoop(loop, sampleRate, hits, frames)
-  return stretchLoop(atPitch(loop, plan.semitones), sampleRate, frames)
+  const moved = atPitch(loop, plan.semitones)
+  if (plan.how === 'stretched' || hits.length === 0) return stretchLoop(moved, sampleRate, frames)
+  // Moved in pitch a loop is shorter or longer, and its hits lie that much closer or further apart.
+  const by = moved[0].length / loop[0].length
+  const there = hits.map(({ at, struck }) => ({ at: Math.round(at * by), struck }))
+  return cutLoop(moved, sampleRate, there, frames)
 }
