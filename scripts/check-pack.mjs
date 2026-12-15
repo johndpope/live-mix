@@ -195,8 +195,12 @@ function importsOf(file, seen = new Set()) {
   if (seen.has(file)) return []
   seen.add(file)
   const source = readFileSync(file, 'utf8')
-  const specifiers = [...source.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map(
-    (m) => m[1],
+  // One quote and the same one at both ends, and no whitespace between them.
+  // Built code holds sentences that name a field called "from" in quotes, and
+  // a sentence is prose and not an import: `the one in "from".'` read as an
+  // import of ".", and `"from". Send one of the two.` as a path of its own.
+  const specifiers = [...source.matchAll(/(?:from|import)\s*\(?\s*(["'])([^"'\s]+)\1/g)].map(
+    (m) => m[2],
   )
   const bare = specifiers.filter((spec) => !spec.startsWith('.'))
   for (const spec of specifiers.filter((s) => s.startsWith('.'))) {
