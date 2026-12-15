@@ -22,7 +22,7 @@ import {
 } from './types'
 
 /** Peaks that are held down by more than this lose their edge, in dB. */
-const HELD_HARD = 6
+export const HELD_HARD = 6
 /**
  * A band this far over where an even mix has it, in dB, colours all of it. One
  * that holds all there is lies about ten over, since that is as loud.

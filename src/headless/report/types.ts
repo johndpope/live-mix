@@ -6,7 +6,8 @@
 import { type JsonObject } from '../../core/json'
 import { type Role } from '../piece/roles'
 import { type Close } from './moments'
-import { type ProfileReport } from './profile'
+// Without a trace in what runs: that module reads the bands below while it is loaded.
+import type { ProfileReport } from './profile'
 import { type Unseen } from './unseen'
 
 export const REPORT_FORMAT = 1
@@ -73,11 +74,14 @@ export const REMARKS = {
   rubbing_notes: 'Long notes lie a half step over a note of the chord.',
   low_thirds: 'A part plays notes a third or less apart far down.',
   limited: 'Its peaks are held far down to make it as loud as was asked.',
-  lopsided: 'One of its bands is far over what an even mix has there.',
-  dark: 'Its highs are far under what an even mix has there.',
+  too_peaky:
+    'Its peaks are too high to make it as loud as was asked and as dense as the recordings it is read beside.',
+  lopsided:
+    'One of its bands is far over what an even mix has there, or over what the recordings span that it is read beside.',
+  dark: 'Its highs are far under what an even mix has there, or under what those recordings span.',
   dry: 'Nothing in it stands in a room or has an echo.',
   clean: 'Nothing drives, holds together or roughens any of its sounds.',
-  narrow: 'Left and right are nearly the same.',
+  narrow: 'Left and right are nearly the same, or its sides are under what those recordings span.',
   one_loudness: 'All of its sections are about as loud.',
   all_play: 'Every part plays in every section.',
   same_again: 'A section comes back often and is the same each time.',
