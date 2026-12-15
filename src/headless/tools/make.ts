@@ -186,7 +186,12 @@ export async function makeWith<T>(
   }
 
   const newest = await host.works.newest({ kind, title })
-  const beside = await besideFor(profile, [start.base, start.before ?? newest], host)
+  const isThere = newest && isWhole(newest) && sameJson(newest.document, document)
+  const beside = await besideFor(
+    profile,
+    [isThere ? newest : undefined, start.base, start.before ?? newest],
+    host,
+  )
   const order: Order<Made> = {
     name: whileMade(nameOfTitle(title, kind), kind),
     content: JSON.stringify(canonicalJson(document)),
@@ -203,7 +208,6 @@ export async function makeWith<T>(
       return { work, issues, before: start.before ?? newest, picture: drawn }
     },
   }
-  const isThere = newest && isWhole(newest) && sameJson(newest.document, document)
   // What was made since the last call waited for it is answered as made, and not as there already.
   if (isThere && !host.making.hasOrder(order)) {
     const said = `It is the same as ${newest.name}, so nothing was made.`

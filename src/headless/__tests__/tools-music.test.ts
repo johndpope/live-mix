@@ -209,6 +209,8 @@ describe('a piece that is read beside recordings', () => {
     expect(failed, text).toBeUndefined()
     return text
   }
+  const measured = async (args: JsonObject): Promise<unknown> =>
+    besideIn((await callTool(measureAudio, { of: 'short', ...args }, host)).text)
   /** The bass this much softer, which is another piece for each number. */
   const softer = (level: number): JsonObject => ({ change: { parts: { bass: { level: -level } } } })
   const wrong = { ...SHORT, sections: { A: { bars: 1, chords: 'Dmm', play: { keys: 'D4:4' } } } }
@@ -230,6 +232,14 @@ describe('a piece that is read beside recordings', () => {
     expect(jobs).toEqual([])
   })
 
+  it('has what it is read beside in its data as well, whether it is made or is there', async () => {
+    const told = async (args: JsonObject): Promise<unknown> =>
+      ((await call(args)).data as unknown as { report: Report }).report.profile
+    expect(await told({ piece: SHORT, profile: PIANOS })).toMatchObject({ title: PIANOS, of: 2 })
+    expect(await told({ from: 'short' })).toMatchObject({ title: PIANOS, of: 2 })
+    expect(await told({ from: 'short', profile: 'none' })).toBeUndefined()
+  })
+
   it('is read beside them in each version after it, until another is named', async () => {
     const beside = async (args: JsonObject): Promise<unknown> => besideIn(await done(args))
     expect(await beside({ piece: SHORT, profile: PIANOS })).toBe(PIANOS)
@@ -245,9 +255,32 @@ describe('a piece that is read beside recordings', () => {
     expect(await beside({ from: 'short@3', piece: { ...SHORT, tempo: 220 } })).toBe(GUITARS)
   })
 
+  it('is read beside none where the version that it is changed from was not, though a newer one was', async () => {
+    await done({ piece: SHORT })
+    await done({ from: 'short', ...softer(1), profile: PIANOS })
+    expect(besideIn(await done({ from: 'short@1', ...softer(2) }))).toBe(EVEN)
+  })
+
+  it('is told beside what it was itself read beside, where a change comes to one that is there', async () => {
+    await done({ piece: SHORT, profile: PIANOS })
+    await done({ from: 'short', ...softer(1), profile: GUITARS })
+    const text = await done({ from: 'short@1', ...softer(1) })
+    expect(text).toMatch(/^It is the same as short@2, so nothing was made\./)
+    expect(besideIn(text)).toBe(GUITARS)
+    expect(besideIn(await done({ from: 'short', ...softer(2) }))).toBe(GUITARS)
+  })
+
+  it('is told beside what the change was to, where one that is there was never read beside any', async () => {
+    await done({ piece: SHORT })
+    await done({ from: 'short', ...softer(1) })
+    await measured({ of: 'short@1', profile: PIANOS })
+    const text = await done({ from: 'short@1', ...softer(1) })
+    expect(text).toMatch(/^It is the same as short@2, so nothing was made\./)
+    expect(besideIn(text)).toBe(PIANOS)
+    expect(besideIn(await done({ from: 'short', ...softer(2) }))).toBe(PIANOS)
+  })
+
   it('and was made without them is read beside what it was measured beside since', async () => {
-    const measured = async (args: JsonObject): Promise<unknown> =>
-      besideIn((await callTool(measureAudio, { of: 'short', ...args }, host)).text)
     await done({ piece: SHORT })
     expect(await measured({ profile: PIANOS })).toBe(PIANOS)
     // To measure it as it is changes nothing of that.
@@ -285,18 +318,26 @@ describe('a piece that is read beside recordings', () => {
 
   it('that has a mistake is read beside them once the mistake is put right', async () => {
     expect((await call({ piece: wrong, profile: PIANOS })).failed).toBe(true)
+    // It can also be sent whole again, in the place of the one that has the mistake.
+    const whole = { ...SHORT, title: 'Whole' }
+    expect((await call({ piece: { ...wrong, title: 'Whole' }, profile: GUITARS })).failed).toBe(
+      true,
+    )
+    expect(besideIn(await done({ from: 'whole@draft', piece: whole }))).toBe(GUITARS)
     expect(besideIn(await done({ from: 'short@draft', ...mended }))).toBe(PIANOS)
     // One that was written anew under its title says nothing of it, and the version before does.
     expect((await call({ piece: { ...wrong, tempo: 230 } })).failed).toBe(true)
     expect(besideIn(await done({ from: 'short@draft', ...mended }))).toBe(PIANOS)
     // A change that goes wrong is to be read beside what the version before it was.
-    const { sections } = wrong
-    expect((await call({ from: 'short@1', change: { sections } })).failed).toBe(true)
+    const change = { sections: wrong.sections, tempo: 220 }
+    expect((await call({ from: 'short@1', change })).failed).toBe(true)
     await done({ from: 'short@1', ...softer(1), profile: GUITARS })
     expect(besideIn(await done({ from: 'short@draft', ...mended }))).toBe(PIANOS)
-    // And so is one that was only looked at.
-    await done({ from: 'short@1', ...softer(2), profile: 'none', check: true })
-    expect(besideIn(await done({ from: 'short@draft', ...softer(3) }))).toBe(EVEN)
+    // And so is one that was only looked at, whether it is made as it is or changed first.
+    for (const args of [{}, softer(3)]) {
+      await done({ from: 'short@1', ...softer(2), profile: 'none', check: true })
+      expect(besideIn(await done({ from: 'short@draft', ...args }))).toBe(EVEN)
+    }
   })
 
   it('that takes longer than a call waits is told beside what was asked', async () => {

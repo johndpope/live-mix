@@ -633,6 +633,16 @@ describe('a sound beside the recordings of a profile', () => {
     expect(await beside()).toEqual([{ profile: null }])
   })
 
+  it('is told beside them all the same where that cannot be kept for the next version', async () => {
+    await keep(NAME, 3, 6)
+    await host.works.keep(heavy('Night', 9), [steady(1)])
+    const keeping = (): Promise<never> => Promise.reject(new Error('The disk is full.'))
+    host = { ...host, records: { ...records, keep: keeping } }
+    const text = await done({ of: 'night', profile: NAME })
+    expect(text).toMatch(/\n.*could not be kept, .*next version.* The disk is full\.\n/)
+    expect(text).toContain('\nbeside "late pianos", 2 recordings: inside all that they span\n')
+  })
+
   it('is remembered of a whole piece alone, which has a next version', async () => {
     await keep(NAME, 3, 6)
     const library = libraryOf({ '/music': [filed('Tone.wav', steady(1))] })
