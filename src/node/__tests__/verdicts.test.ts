@@ -1,0 +1,119 @@
+// What a person said, at a computer: that it lies beside the library's index
+// and not beside what was made, that it says which live-mix made the report it
+// is of, and that the next program counts it, whatever became of the work.
+
+import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { hostOf } from '../../headless/__tests__/tools-support'
+import { soundOf, workOf } from '../../headless/__tests__/works-cases'
+import { type JsonObject } from '../../core/json'
+import { type ToolHost } from '../../headless/tools/host'
+import { keepVerdict } from '../../headless/tools/keep-verdict'
+import { callTool } from '../../headless/tools/tool'
+import { type KeptWork } from '../../headless/tools/works'
+import { OutputFolder } from '../output'
+import { diskRecords } from '../records'
+
+// Much else can be going on at the machine.
+vi.setConfig({ testTimeout: 30_000 })
+
+/** A folder of the test's own, and in it the one of what is made and the one of the library. */
+let base: string
+let out: string
+let home: string
+
+beforeEach(async () => {
+  base = await realpath(await mkdtemp(join(tmpdir(), 'live-mix-verdicts-')))
+  out = join(base, 'Made')
+  home = join(base, 'home')
+})
+
+afterEach(async () => {
+  await rm(base, { recursive: true })
+})
+
+/** What a program of this version of live-mix stands on: nothing of it is held from one to the next. */
+const program = (version = '0.1.0'): ToolHost => ({
+  ...hostOf(),
+  works: new OutputFolder(out, version),
+  records: diskRecords(home),
+})
+
+/** Keeps something that was made, whose report says that it is narrow. */
+const make = (title: string, number = 1): Promise<KeptWork> =>
+  program().works.keep(workOf(title, number), [soundOf(number)])
+
+async function told(said: JsonObject, host = program()): Promise<string> {
+  const { text, failed } = await callTool(keepVerdict, said, host)
+  if (failed) throw new Error(text)
+  return text
+}
+
+const files = (): Promise<string[]> => readdir(join(home, 'verdicts'))
+
+const read = async (file: string): Promise<JsonObject> =>
+  JSON.parse(await readFile(join(home, 'verdicts', file), 'utf8')) as JsonObject
+
+describe('what made a work', () => {
+  it('is known to whoever keeps it and to whoever opens it, and is not made up', async () => {
+    expect(await make('Rain')).toMatchObject({ liveMix: '0.1.0' })
+    const { works } = program('0.2.0')
+    expect(await works.open('rain@1')).toMatchObject({ work: { liveMix: '0.1.0' } })
+    const { files: its } = await works.keep(workOf('Rain', 2), [soundOf(2)])
+    expect(await works.open('rain@2')).toMatchObject({ work: { liveMix: '0.2.0' } })
+
+    // A person can have changed the document, or taken the line out of it.
+    const path = its?.document ?? ''
+    const text = await readFile(path, 'utf8')
+    for (const line of ['"liveMix": 2,', '']) {
+      await writeFile(path, text.replace('"liveMix": "0.2.0",', line))
+      const found = await works.open('rain@2')
+      expect(found).toMatchObject({ work: { name: 'rain@2' } })
+      expect('work' in found && 'liveMix' in found.work).toBe(false)
+    }
+  })
+})
+
+describe('what a person said', () => {
+  it('is a file beside the library, and nothing of it is with what was made', async () => {
+    await make('Rain')
+    const before = await readdir(out, { recursive: true })
+    await told(
+      { of: 'rain@1', said: 'it is not wide', wrong: ['narrow', 'late'] },
+      program('0.2.0'),
+    )
+    expect(await readdir(out, { recursive: true })).toEqual(before)
+    const [file, ...others] = await files()
+    expect(others).toEqual([])
+    expect(file).toMatch(/^rain 1 .+\.json$/)
+    expect(await read(file)).toMatchObject({
+      record: { of: 'rain@1', said: 'it is not wide', report: { liveMix: '0.1.0' } },
+    })
+  })
+
+  it('is counted by the next program, also when the work is gone', async () => {
+    for (const title of ['Rain', 'Snow']) {
+      await make(title)
+      await told({ of: `${title.toLowerCase()}@1`, wrong: ['narrow', 'too long'] })
+    }
+    await rm(out, { recursive: true })
+    const score = await told({}, program())
+    expect(score).toContain('- narrow: heard 2 times')
+    expect(score).toContain('- snow@1: "too long"\n- rain@1: "too long"')
+  })
+
+  it('is counted without what a person broke, and once where they made a copy', async () => {
+    for (const number of [1, 2, 3]) {
+      await make('Rain', number)
+      await told({ of: `rain@${number}`, wrong: ['narrow'] })
+    }
+    const [first, second] = await files()
+    const text = await readFile(join(home, 'verdicts', second), 'utf8')
+    await writeFile(join(home, 'verdicts', first), text.slice(0, 40))
+    await writeFile(join(home, 'verdicts', `Copy of ${second}`), text)
+    expect(await told({})).toContain('- narrow: heard 2 times')
+  })
+})

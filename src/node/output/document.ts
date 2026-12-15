@@ -16,6 +16,8 @@ const FORMAT = 1
 export interface Version extends Work {
   /** How many sounds it has. One of them can be deleted, and then this still counts it. */
   readonly variations: number
+  /** The version of live-mix that made it, where the document says it. */
+  readonly liveMix?: string
 }
 
 type DraftFields = Omit<Draft, 'name'>
@@ -51,7 +53,7 @@ type Fields = Readonly<Record<string, unknown>>
 export async function readVersion(path: string): Promise<Version | string> {
   const fields = await fieldsIn(path)
   if (typeof fields === 'string') return fields
-  const { from, variations, report } = fields
+  const { from, variations, report, liveMix } = fields
   const lacks = lackOf(fields, {
     variations: Number.isInteger(variations) && Number(variations) >= 0,
     report: isJsonObject(report),
@@ -61,6 +63,7 @@ export async function readVersion(path: string): Promise<Version | string> {
     ...draftOf(fields),
     ...{ variations: variations as number, report: report as Report },
     ...(typeof from === 'string' ? { from } : {}),
+    ...(typeof liveMix === 'string' ? { liveMix } : {}),
   }
 }
 

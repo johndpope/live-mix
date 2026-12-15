@@ -99,7 +99,8 @@ export class OutputFolder implements Works {
         const version = await this.keepAs(name, work, waiting)
         if (version === undefined) continue
         const files = this.shelves.filesOf(name, version, variations, new Set(stage.files()))
-        return { ...work, name: versionName(name, version), variations, files }
+        const full = versionName(name, version)
+        return { ...work, name: full, variations, liveMix: this.version, files }
       }
     })
   }
