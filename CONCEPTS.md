@@ -152,3 +152,47 @@ A number from 0 to 1 that a game turns to say how much there is of something: ra
 ### Phrase
 
 A stretch of a game's music that makes sense to end on, made from one section of a Piece. Music changes where a phrase ends.
+
+### Moment
+
+Where in a sound something is heard: its second, and in a Piece also the section, the bar counted from the first one, and the beat.
+
+A report gives the worst moment first. What is true of all of a piece has none.
+
+### Reel
+
+A short file of the seconds of a sound that a report is in doubt about. Each is announced by as many ticks as its number and comes with one question that can be answered with yes or no.
+
+A reel is cut from the file that was measured, so what is heard is what was judged. In a blind reel one place was spoilt on purpose and in one nothing was found. It gives no times until the answers are kept, because those would tell the two apart.
+
+### Fault
+
+Something done to a finished Piece to make it worse, at one of four strengths, to learn whether a report or an ear notices.
+_Avoid:_ bug, error
+
+A fault knows nothing of what looks for it, and one that nothing looks for is still a fault. What is wrong with a piece without anyone having spoilt it is a problem.
+
+### Profile
+
+What the recordings a person named have in common, as numbers: how loud, how wide and how dense they are, and how their sound is spread from low to high.
+
+A report can be read beside a profile in place of an even mix. A profile holds no sound and does not say what it was made of.
+
+### Passage
+
+A few bars written once for a role, through which any sound for that role can be heard. A trial puts up to six sounds through one passage, at one loudness, in one numbered file.
+
+A passage is the same for every sound that plays it, so what differs between two of them is the sound.
+
+### Rejection
+
+A person's word that a sound is not to be offered again: one sound, one preset of an instrument, or a whole folder, series or instrument.
+_Avoid:_ refusal, which is a tool turning down a call
+
+A rejection keeps its reason and what the sound was heard in, and holds until it is lifted. A sound that was not chosen in a trial is not rejected by that.
+
+### Verdict
+
+What a person said of one Version, in their own words, kept beside what the report said of that very render.
+
+Each thing they spoke of is a code of the report that they heard or did not hear, or a complaint that no code looks for. A score counts verdicts. It moves the order in which remarks are told and never a threshold.
