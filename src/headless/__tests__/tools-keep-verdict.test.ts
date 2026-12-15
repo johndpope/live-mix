@@ -743,7 +743,7 @@ describe('words that are turned down', () => {
 
   it('are a number where there is nothing to count', async () => {
     await harbour()
-    const all: JsonObject[] = [{ wrong: ['2', 'narrow'] }, { fine: ['#3'] }]
+    const all: JsonObject[] = [{ wrong: ['2', 'narrow'] }, { wrong: ['2.'] }, { fine: ['#3'] }]
     for (const said of all) {
       expect(await wrong({ of: 'harbour-at-six@1', ...said })).toEqual([
         '"wrong" and "fine" take codes of the report and words, and no numbers. The places of a reel go to "yes" and "no".',
@@ -1445,6 +1445,7 @@ describe('a choice in a trial', () => {
   it.each<[string, number, string | undefined]>([
     ['2', 2, undefined],
     ['#2', 2, undefined],
+    ['2.', 2, undefined],
     ['2: so soft', 2, 'so soft'],
     ['2 - so soft', 2, 'so soft'],
     ['2, so soft', 2, 'so soft'],
@@ -1622,13 +1623,23 @@ describe('what is not to be offered again', () => {
 
   it('is looked for by its name also where the trial is not there, and not by its number', async () => {
     await trial()
-    vi.mocked(readRejections).mockImplementation(({ reject = [] }) =>
-      Promise.resolve({ wrong: reject.map((each) => `there is no sound called "${each}"`) }),
+    vi.mocked(readRejections).mockImplementation(({ reject = [], whole, allow = [] }) =>
+      Promise.resolve({
+        wrong: [
+          ...(whole !== undefined && reject.length === 0 ? ['nothing goes with nothing'] : []),
+          ...[...reject, ...allow].map((each) => `there is no sound called "${each}"`),
+        ],
+      }),
     )
-    expect(await wrong({ of: 'trial-of-chords@7', reject: ['1', 'Klick'] })).toEqual([
-      expect.stringMatching(/^"trial-of-chords" has no version 7\. /),
+    const of = 'trial-of-chords@7'
+    const gone: unknown = expect.stringMatching(/^"trial-of-chords" has no version 7\. /)
+    expect(await wrong({ of, reject: ['1', 'Klick'], allow: ['2', 'Klack'] })).toEqual([
+      gone,
       'there is no sound called "Klick"',
+      'there is no sound called "Klack"',
     ])
+    expect(await wrong({ of, reject: ['#1', '2.'], whole: 'instrument' })).toEqual([gone])
+    expect(await wrong({ of, reject: ['Klick'], whole: 'instrument' })).toHaveLength(2)
   })
 
   it('goes with all of a kind only where something is named', async () => {

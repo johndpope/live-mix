@@ -198,8 +198,8 @@ export interface ReadWords {
   readonly wrong: readonly string[]
 }
 
-/** Whether a text is a number and nothing else: `2`, `#2`. */
-export const isNumber = (text: string): boolean => /^#?\d+$/.test(text)
+/** Whether a text is a number and nothing else: `2`, `#2`, `2.`. */
+export const isNumber = (text: string): boolean => /^#?\d+\.?$/.test(text)
 
 /** Reads a person's words against what a report says. */
 export function labelsOf({ wrong, fine }: Words, subject: Subject): ReadWords {

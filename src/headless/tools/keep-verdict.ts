@@ -124,12 +124,13 @@ async function keep(asked: Asked, host: ToolHost, records: Records): Promise<Too
       ? await takenOf(heard, asked, { works: host.works, records, before })
       : undefined
   // A number is that of a sound in a trial, and means nothing where that was not found.
-  const named = typeof found === 'string' ? reject.filter((each) => !isNumber(each)) : reject
+  const [never, again] = [reject, allow].map((names) =>
+    typeof found === 'string' ? names.filter((each) => !isNumber(each)) : names,
+  )
   const sounds = await readRejections(
     {
-      ...(named.length > 0 && { reject: named }),
-      ...(whole !== undefined && { whole }),
-      ...(allow.length > 0 && { allow }),
+      ...(never.length > 0 && { reject: never, ...(whole !== undefined && { whole }) }),
+      ...(again.length > 0 && { allow: again }),
       ...(heard && { of: heard.work }),
       ...(said !== undefined && { said }),
       when,

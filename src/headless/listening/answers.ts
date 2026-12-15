@@ -146,8 +146,8 @@ export interface Choices {
   readonly wrong: readonly string[]
 }
 
-/** A number, alone or with a sign and words behind it: `2`, `#2`, `2: too bright`. */
-const NUMBERED = /^#?(\d{1,4})(?:\s*(?:[:;,.)–—]|\s-+\s)\s*(.*\p{L}.*))?$/su
+/** A number, alone or with a sign and words behind it: `2`, `#2`, `2.`, `2: too bright`. */
+const NUMBERED = /^#?(\d{1,4})(?:\.|\s*(?:[:;,.)–—]|\s-+\s)\s*(.*\p{L}.*))?$/su
 /** A name with words behind it. The id of a sound has a colon as well, and no space after it. */
 const NAMED = /^(.+?):\s+(.+)$/su
 
