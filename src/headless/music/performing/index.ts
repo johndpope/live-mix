@@ -20,7 +20,7 @@ import { carrierOf, strokesOf } from './voices'
 export { type Bend, bendTempo, factorAt } from './bend'
 export { byHand, handFor, handOf } from './hands'
 export { readPerforming } from './read'
-export { byDb } from './touch'
+export { byUnits, UNITS } from './touch'
 export {
   HANDS,
   type HandName,
@@ -55,7 +55,7 @@ export function performNotes<N extends StruckAt>(
     const inside = marked.filter((note) => inSection(note, section))
     if (inside.length === 0) continue
     const strokes = strokesOf(inside, carrier)
-    const full = fullness(inside, section)
+    const full = fullness(inside, section, context.beatAt)
     const done = lengths(struck(touched(strokes, performing, full), performing), performing)
     for (const stroke of done) {
       for (const { place, ...note } of stroke.notes) {
@@ -82,9 +82,16 @@ export const handed = ({ performing, hand, instrument, role, drums }: PieceAt & 
  * and not from how hard the notes are written: what a phrase and a section make
  * of that is multiplied in after this.
  */
-function fullness(notes: readonly StruckAt[], section: SectionAt): (beat: number) => number {
-  const written: BeatNote[] = notes.map(({ beat, note, gain }) => ({
-    ...{ beat: beat - section.beat, beats: 1 / 4, note, velocity: gain },
+function fullness(
+  notes: readonly StruckAt[],
+  section: SectionAt,
+  beatAt: (sec: number) => number,
+): (beat: number) => number {
+  // How long each note was written for, in beats: the phrases are the rests
+  // between the notes, so a length that is not the written one invents rests.
+  const written: BeatNote[] = notes.map(({ beat, note, gain, atSec, durSec }) => ({
+    ...{ beat: beat - section.beat, beats: beatAt(atSec + durSec) - beatAt(atSec), note },
+    ...{ velocity: gain },
   }))
   const arcs = arcsOf(written, section.beatsPerBar)
   if (arcs.length === 0) return () => 0.5

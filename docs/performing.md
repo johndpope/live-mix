@@ -59,12 +59,19 @@ off the data or off the paper.
 
 ### Touch (`touch.ts`)
 
-| What                    | Figure                             | Where from                                                                                      |
-| ----------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
-| The line over the rest  | up to 9 dB, by how full the phrase | Vienna: the melody stood +16.7 velocity units over the rest, mean 5.8 dB; middle half 10.5–22.5 |
-| The line under the rest | −1 dB at its quietest              | Vienna: 2–16% of chords have the melody _quieter_ than the rest                                 |
-| The note next to it     | −2.5 dB                            | **Not measured.** Chosen so the voice under the line is not the loudest of what is left         |
-| High notes              | up to 3 dB over two octaves        | The KTH rule "High Loud", over the line across strokes, not within one chord                    |
+Everything here is counted in velocity units, 127 of them to a full strike,
+because that is what a document writes a note's `gain` in and what the corpus
+was measured in. How many decibels a unit is worth is the instrument's
+business: one made from recordings of a real piano is struck with
+`(velocity / 127)` to the power 1.5, so 16.7 units over the middle of its
+range is about 3 dB of it, and on a real grand the same difference was 5.8 dB.
+
+| What                    | Figure                                                    | Where from                                                                                          |
+| ----------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| The line over the rest  | up to 16.7 units, by how full the phrase                  | Vienna: the melody stood +16.7 velocity units over the rest on average; middle half 10.5–22.5       |
+| The line under the rest | −2 units at its quietest                                  | Vienna: 2–16% of chords have the melody _quieter_ than the rest                                     |
+| The note next to it     | −4 units                                                  | **Not measured.** Chosen so the voice under the line is not the loudest of what is left             |
+| A line carried low      | ×0.794 of the velocity to the octave, two octaves at most | The KTH rule "High Loud", 3 dB to the octave, over the line across strokes and not within one chord |
 
 Every term is a cut. Nothing is ever struck harder than the document wrote it,
 so a chord already written at the top of the range leans exactly as far as the
@@ -72,12 +79,12 @@ same chord written low, and nothing is pushed into the ceiling.
 
 ### Timing (`timing.ts`)
 
-| What                    | Figure                                         | Where from                                                                                                                 |
-| ----------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| The line comes first    | 3.2 ms per dB it stands over the rest, +1.3 ms | Vienna: `lead_ms = 1.12 × velocity advantage + 1.3` (r² 0.23), at 0.35 dB per unit; median lead 20.8 ms                    |
-| A chord is spread       | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes        | Vienna, by the count of notes in the stroke                                                                                |
-| Held into the next note | 50 ms                                          | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                |
-| Let go early            | to 0.82 of what was written                    | Vienna measured 0.5–0.6, which is the pedal doing it. Shortening that far with no pedal leaves holes, so this is kept mild |
+| What                    | Figure                                            | Where from                                                                                                                 |
+| ----------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| The line comes first    | 1.12 ms per unit it stands over the rest, +1.3 ms | Vienna, fitted over the 12,301 strokes: `lead_ms = 1.12 × velocity advantage + 1.3` (r² 0.23); median lead 20.8 ms         |
+| A chord is spread       | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes           | Vienna, by the count of notes in the stroke                                                                                |
+| Held into the next note | 50 ms                                             | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                |
+| Let go early            | to 0.82 of what was written                       | Vienna measured 0.5–0.6, which is the pedal doing it. Shortening that far with no pedal leaves holes, so this is kept mild |
 
 ### The clock (`bend.ts`)
 
