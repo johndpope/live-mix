@@ -161,16 +161,18 @@ export function strangeNotes(
       const chord = chordAt(section.chords, note.beat - place.beat)
       const tones = chord ? [chord.bass, ...chord.tones.map((tone) => chord.root + tone)] : []
       const has = (pitch: number): boolean => tones.some((tone) => (tone - pitch) % 12 === 0)
-      if (has(note.note)) continue
-      const strange = section.key !== undefined && !belongs(section.key, note.note)
+      // A recording can be a little off the note it plays.
+      const pitch = Math.round(note.note)
+      if (has(pitch)) continue
+      const strange = section.key !== undefined && !belongs(section.key, pitch)
       const beats = timeline.beatAt(note.atSec + note.durSec) - timeline.beatAt(note.atSec)
-      const rubs = has(note.note - 1) && beats > RUBS_FROM - 0.1
+      const rubs = has(pitch - 1) && beats > RUBS_FROM - 0.1
       if (!strange && !rubs) continue
       const inBar = timeline.barAt(note.beat)
       const found: NoteReport = {
         ...{ part: part.name, section: section.name, bar: inBar.bar - place.bar + 1 },
         beat: Math.round(inBar.beat * 100) / 100,
-        note: pitchName(note.note, section.key ? usesFlats(section.key) : false),
+        note: pitchName(pitch, section.key ? usesFlats(section.key) : false),
         ...{ over: chord?.symbol ?? null, times: 1 },
       }
       const list = strange ? outside : rubbing

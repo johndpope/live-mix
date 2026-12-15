@@ -312,6 +312,28 @@ describe('notes outside the chord and the key', () => {
     expect(passing.rubbing).toEqual([])
   })
 
+  it('are the nearest note where a recording is a little off the notes it plays', async () => {
+    const horn = async (note: number) => {
+      const { parts, timeline } = await played(
+        {
+          ...{ key: 'D minor', parts: { horn: 'off' } },
+          sections: {
+            A: { bars: 1, chords: 'Dm', play: { horn: { steps: 'x... .... .... ....' } } },
+          },
+        },
+        recording('off', { seconds: 2, note }),
+      )
+      return strangeNotes(parts, timeline)
+    }
+    const none = { outside: [], rubbing: [] }
+    expect(await horn(66.55)).toEqual(none)
+    expect(await horn(68.6)).toEqual(none)
+    const { outside } = await horn(66.45)
+    expect(outside.map(({ note }) => note)).toEqual(['Gb4'])
+    const { rubbing } = await horn(69.6)
+    expect(rubbing.map(({ note }) => note)).toEqual(['Bb4'])
+  })
+
   it('are looked for in what was written, and not in what follows the chords', async () => {
     // A walk comes into the next chord by a half step, which is what it is for.
     const { parts, timeline } = await played({
