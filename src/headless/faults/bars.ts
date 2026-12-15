@@ -63,7 +63,10 @@ function rowsOf(
   return [...rows.filter(isFull), ...rows.filter((row) => !isFull(row))]
 }
 
-/** The first of these sections, as many as have so many bars: nothing where they end before, or where the count of the bars does not go on. */
+/**
+ * The first of these sections, as many as have so many bars. Nothing where they
+ * end before that, or where the count of the bars does not go on.
+ */
 function inARow(form: readonly WrittenSection[], bars: number): WrittenSection[] | undefined {
   let count = 0
   for (const [at, { shape }] of form.entries()) {
