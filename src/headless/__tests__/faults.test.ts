@@ -639,7 +639,10 @@ describe('everything moved to the middle', () => {
 
 describe('no rooms', () => {
   const fault = faultNamed('no_rooms')
-  /** A piece of which a section moves a room, and a control of it, beside something else, and a part that no room hears stands to one side. */
+  /**
+   * A piece of which a section moves a room, and a control of it, beside
+   * something else. One of its parts is sent to no room and stands to one side.
+   */
   const moved = (): JsonObject =>
     changePiece(pieceNamed('station').document, {
       parts: { air: { pan: 0.4 } },
@@ -708,19 +711,19 @@ function silences({ rendered: { audio }, report }: Made): { name: string; second
 }
 
 describe('a section that falls silent, and everything at rest', () => {
-  it('emptied is silent for the share of its bars that its strength says, and no other is', async () => {
-    const fault = faultNamed('emptied')
-    // In the first B is like A and says nothing of a level, and in the second A is played three times.
-    for (const [name, pick] of [
-      ['bedroom', 0],
-      ['harbour', 1],
-    ] as const) {
+  // In the first B is like A and says nothing of a level, and in the second A is played three times.
+  it.each([
+    ['A', 'bedroom', 0],
+    ['B', 'harbour', 1],
+  ])(
+    'emptied has %s of %s silent for the share of its bars that its strength says, and no other',
+    async (emptied, name, pick) => {
+      const fault = faultNamed('emptied')
       const before = silences(pieceNamed(name))
       for (const strength of fault.strengths) {
         const { change, said } = plant(fault, pieceNamed(name), strength, pick)
         const after = await reporter.changed(pieceNamed(name).document, change)
         const { power } = hear(after.rendered.audio)
-        const emptied = ['A', 'B'][pick]
         expect(said).toMatch(new RegExp(`^${emptied} `))
         silences(after).forEach(({ name: section, seconds }, at) => {
           const { startSec = 0, endSec = 0 } = after.report.piece?.sections[at] ?? {}
@@ -733,8 +736,8 @@ describe('a section that falls silent, and everything at rest', () => {
           expect(loudnessOf(power, to - 5, to - 1)).toBeLessThan(-65)
         })
       }
-    }
-  })
+    },
+  )
 
   it('emptied leaves something to be heard, so that one section alone is never silent all through', () => {
     const fault = faultNamed('emptied')
@@ -742,9 +745,10 @@ describe('a section that falls silent, and everything at rest', () => {
     expect(fault.plant(pieceNamed('waltz'), 100, 0)).toBeUndefined()
   })
 
-  it('a rest is as many beats long as its strength says, inside the section it is said to be in', async () => {
-    const fault = faultNamed('rest')
-    for (const name of ['bedroom', 'glasshouse', 'waltz']) {
+  it.each(['bedroom', 'glasshouse', 'waltz'])(
+    'a rest is as many beats long as its strength says, inside the section of %s it is said to be in',
+    async (name) => {
+      const fault = faultNamed('rest')
       const { document, report } = pieceNamed(name)
       const beat = 60 / (report.piece?.tempo[0] ?? Number.NaN)
       const before = silences(pieceNamed(name))
@@ -763,8 +767,8 @@ describe('a section that falls silent, and everything at rest', () => {
           expect(loudnessOf(power, to - 5, to - 1)).toBeGreaterThan(-65)
         })
       }
-    }
-  })
+    },
+  )
 
   it('a rest begins at a bar line, and leaves something of its section after it', () => {
     const fault = faultNamed('rest')
@@ -779,7 +783,7 @@ describe('a section that falls silent, and everything at rest', () => {
       const moves = (changed as { A: { moves: Record<string, [number, number][]> } } | undefined)?.A
       return moves?.moves['mix.level'].filter(([, db]) => db < 0).map(([beat]) => beat)
     }
-    // Eight bars of three beats: a rest of two is in the middle of all of them, and as near to it as a bar line lies.
+    // Eight bars of three beats: it begins at the bar line that leaves about as much before it as after it.
     expect(restIn('waltz', 2)).toEqual([12, 14])
     expect(restIn('waltz', 4)).toEqual([9, 13])
     // Two bars, or six beats: what is as long as one of them has nothing after it.
