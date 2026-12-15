@@ -1061,7 +1061,7 @@ export function claimCases(shownIn: Twice['in']): void {
       '$claim of $when',
       async ({ claim, of, without, said, ...row }) => {
         const found = saidIn(await of(), claim)
-        expect(found?.said).toMatch(said)
+        expect(found?.said ?? 'nothing').toMatch(said)
         if ('measured' in row && row.measured) {
           const figure = found && 'measured' in found ? found.measured : undefined
           expect(figure).toBeGreaterThanOrEqual(row.measured[0])

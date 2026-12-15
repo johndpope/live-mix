@@ -14,10 +14,11 @@ import { type Line, type Piece } from '../piece/format'
 import { perform } from '../piece/perform'
 import { hear, HOP_SEC, loudnessOf } from '../piece/series'
 import { Timeline } from '../piece/timeline'
-import { outlinePiece, type Report } from '../report'
-import { recording } from './piece-support'
+import { outlinePiece } from '../report'
+import { recording, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { type Made, problemsIn, Reporter } from './report-support'
+import { answerTo } from './report-survey'
 import { readAssetsFromSource } from './support'
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 })
@@ -300,6 +301,40 @@ describe('a wrong note', () => {
     expect(fault.plant(pieceNamed('four'), 0.25, 0)).toBeUndefined()
   })
 
+  it('is looked for where a note is written, and not in a section that has it from another', async () => {
+    const twice = await reporter.of({
+      ...{ tempo: 120, key: 'C major', parts: { tune: { sound: 'felt-piano' } } },
+      sections: { A: { bars: 1, play: { tune: 'C4:2 E4:2' } }, B: { like: 'A', bars: 2 } },
+      form: 'A B',
+    })
+    for (let pick = 0; pick < 6; pick += 1) {
+      expect(Object.keys(plant(fault, twice, 1, pick).change.sections as JsonObject)).toEqual(['A'])
+    }
+  })
+
+  it('is outside the key of its section, where the piece has another', async () => {
+    const lifted = await reporter.of({
+      ...{ tempo: 120, key: 'C major', parts: { tune: { sound: 'felt-piano' } } },
+      sections: { A: { bars: 2, key: 'E major', play: { tune: 'E4:4 | G#4:4' } } },
+    })
+    expect(plant(fault, lifted, 1).said).toBe(
+      '"tune" plays F4 for 1 beat where E4 is written, in A',
+    )
+  })
+
+  it('stands over no chord before the first bar', async () => {
+    const early = await reporter.of({
+      ...{ tempo: 120, key: 'C major', parts: { tune: { sound: 'felt-piano' } } },
+      sections: { A: { bars: 1, pickup: 1, chords: 'D7', play: { tune: 'F4:1 | F4:2 A4:2' } } },
+    })
+    const tunes = [0, 1].map((pick) => {
+      const { change } = plant(fault, early, 1, pick)
+      return (change.sections as { A: { play: { tune: string } } }).A.play.tune
+    })
+    // F sharp is a note of the chord and none of the key, so it is right over the one F and wrong in the other.
+    expect(tunes).toEqual(['F#4:1 | F4:2 A4:2', 'F4:1 | F4:2 G#4:1 A4:1'])
+  })
+
   it('is found in a list of lines, in a map, and in a group that is played twice', async () => {
     const { report } = pieceNamed('alone')
     const document = (piano: JsonObject['x']): JsonObject => ({
@@ -355,6 +390,13 @@ describe('a second bass', () => {
     expect(planted.said).toBe('a second part plays as low as "bass", as loud as that')
   })
 
+  it('rests where the bass does, however that is written', async () => {
+    const { document, report } = pieceNamed('harbour')
+    const resting = changePiece(document, { sections: { B: { play: { bass: ' Off ' } } } }).document
+    const { form } = await read(resting, plant(fault, { document: resting, report }, 0))
+    expect(form.map(({ lines }) => lines.has('second bass'))).toEqual([true, true, false, true])
+  })
+
   it('plays in a section too that has its bass from the one it is like', async () => {
     const { document } = pieceNamed('harbour')
     const { form } = await read(document, plant(fault, pieceNamed('harbour'), 0))
@@ -366,6 +408,20 @@ describe('a second bass', () => {
     ])
   })
 
+  it('plays beside a drone where there is no bass', () => {
+    expect(plant(fault, pieceNamed('loop'), 0).said).toBe(
+      'a second part plays as low as "ground", as loud as that',
+    )
+  })
+
+  it('follows the chords that a section has from the one it is like', async () => {
+    const { document, report } = pieceNamed('harbour')
+    const like = changePiece(document, { sections: { B: { chords: null } } }).document
+    const { form } = await read(like, plant(fault, { document: like, report }, 0))
+    const kinds = form.map(({ lines }) => lines.get('second bass')?.map(({ kind }) => kind))
+    expect(kinds).toEqual([['follow'], ['follow'], ['follow'], ['follow']])
+  })
+
   it('has a name of its own beside one that is there', () => {
     const { document, report } = pieceNamed('harbour')
     const organ: JsonObject = { sound: 'organ', role: 'pad' }
@@ -373,6 +429,16 @@ describe('a second bass', () => {
       parts: { 'second bass': organ, 'second bass 2': organ },
     }).document
     const { change } = plant(fault, { document: twice, report }, 0)
+    expect(Object.keys(change.parts as JsonObject)).toEqual(['second bass 3'])
+  })
+
+  it('has a name that no group and no room has', () => {
+    const { document, report } = pieceNamed('harbour')
+    const named = changePiece(document, {
+      groups: { 'second bass': { parts: ['keys', 'pad'] } },
+      spaces: { 'second bass 2': 'hall-reverb' },
+    }).document
+    const { change } = plant(fault, { document: named, report }, 0)
     expect(Object.keys(change.parts as JsonObject)).toEqual(['second bass 3'])
   })
 
@@ -421,6 +487,13 @@ describe('a late part', () => {
     expect(plant(fault, pieceNamed('harbour'), 15).said).toBe('"drums" comes 15 ms late')
   })
 
+  it('is one that strikes something, and not one that only holds a note', () => {
+    expect(places(fault, 'glasshouse').map(({ said }) => said)).toEqual([
+      '"pad" comes 15 ms late',
+      '"bells" comes 15 ms late',
+    ])
+  })
+
   it('comes later than it did, and is another part where it cannot', () => {
     const { report, document } = pieceNamed('station')
     const behind = changePiece(document, { feel: { late: 10 } }).document
@@ -466,7 +539,7 @@ describe('the mix asked too loud', () => {
   })
 
   it('fits no piece that is asked as loud already', async () => {
-    const loud = await reporter.changed(pieceNamed('four').document, { mix: { loudness: -9 } })
+    const loud = await reporter.changed(pieceNamed('four').document, { mix: { loudness: -10 } })
     expect(fault.strengths.map((strength) => fault.plant(loud, strength, 0) !== undefined)).toEqual(
       [false, false, true, true],
     )
@@ -562,9 +635,10 @@ describe('everything moved to the middle', () => {
 
 describe('no rooms', () => {
   const fault = faultNamed('no_rooms')
-  /** A piece of which a section moves a room, and a control of it, beside something else. */
+  /** A piece of which a section moves a room, and a control of it, beside something else, and a part that no room hears stands to one side. */
   const moved = (): JsonObject =>
     changePiece(pieceNamed('station').document, {
+      parts: { air: { pan: 0.4 } },
       spaces: { room: { level: -3 }, echo: { level: -50 } },
       sections: {
         A: { moves: { 'room.level': [-6, 0], 'echo.tape-echo.mix': [0.5, 1], 'lead.level': 0 } },
@@ -590,12 +664,13 @@ describe('no rooms', () => {
 
   it('takes them away at the last, with all that is sent to them and what moves them', async () => {
     const { report } = pieceNamed('station')
+    const { piece: before } = await checkPiece(moved())
     const piece = await read(
       moved(),
       plant(fault, { document: moved(), report }, fault.strengths[3]),
     )
     expect(piece.spaces).toEqual([])
-    expect(piece.parts.filter(({ sends }) => sends.size > 0)).toEqual([])
+    expect(piece.parts).toEqual(before?.parts.map((part) => ({ ...part, sends: new Map() })))
     const targets = piece.form.map(({ moves }) => moves.map(({ target }) => target))
     expect(targets).toEqual([
       [{ kind: 'level', of: 'lead' }],
@@ -640,12 +715,18 @@ describe('a section that falls silent, and everything at rest', () => {
       for (const strength of fault.strengths) {
         const { change, said } = plant(fault, pieceNamed(name), strength, pick)
         const after = await reporter.changed(pieceNamed(name).document, change)
+        const { power } = hear(after.rendered.audio)
         const emptied = ['A', 'B'][pick]
         expect(said).toMatch(new RegExp(`^${emptied} `))
         silences(after).forEach(({ name: section, seconds }, at) => {
           const { startSec = 0, endSec = 0 } = after.report.piece?.sections[at] ?? {}
           const more = section === emptied ? ((endSec - startSec) * strength) / 100 : 0
           expect(Math.abs(seconds - before[at].seconds - more)).toBeLessThan(0.35)
+          if (section !== emptied || strength === 100) return
+          // It is the end of it that is silent, and it is heard until then.
+          const [from, to] = [startSec, endSec].map((sec) => Math.round(sec / HOP_SEC))
+          expect(loudnessOf(power, from + 1, from + 5)).toBeGreaterThan(-65)
+          expect(loudnessOf(power, to - 5, to - 1)).toBeLessThan(-65)
         })
       }
     }
@@ -679,6 +760,27 @@ describe('a section that falls silent, and everything at rest', () => {
         })
       }
     }
+  })
+
+  it('a rest begins at a bar line, and leaves something of its section after it', () => {
+    const fault = faultNamed('rest')
+    /** The beats of the first section between which nothing is heard. */
+    const restIn = (name: string, strength: number, bars?: number): unknown => {
+      const { document, report } = pieceNamed(name)
+      const { piece, ...rest } = report
+      if (!piece) throw new Error('no piece')
+      const sections = piece.sections.map((each) => ({ ...each, bars: bars ?? each.bars }))
+      const made = { document, report: { ...rest, piece: { ...piece, sections } } }
+      const { sections: changed } = fault.plant(made, strength, 0)?.change ?? {}
+      const moves = (changed as { A: { moves: Record<string, [number, number][]> } } | undefined)?.A
+      return moves?.moves['mix.level'].filter(([, db]) => db < 0).map(([beat]) => beat)
+    }
+    // Eight bars of three beats: a rest of two is in the middle of all of them, and as near to it as a bar line lies.
+    expect(restIn('waltz', 2)).toEqual([12, 14])
+    expect(restIn('waltz', 4)).toEqual([9, 13])
+    // Two bars, or six beats: what is as long as one of them has nothing after it.
+    expect(restIn('waltz', 2, 2)).toEqual([3, 5])
+    expect(restIn('waltz', 3, 2)).toBeUndefined()
   })
 
   it.each(['emptied', 'rest'])('%s fits no section that moves the whole already', (name) => {
@@ -784,6 +886,96 @@ describe('low thirds', () => {
     expect(lowThirdsIn(piece, 'bass').map((beats) => Math.round(beats))).toEqual([4, 4, 0, 4])
   })
 
+  it('is another third where the chord over a note that is held is another', async () => {
+    const held = await reporter.of({
+      ...{ tempo: 120, parts: { low: { sound: 'felt-piano' } } },
+      sections: { A: { bars: 2, chords: 'D | Dm', play: { low: { hold: 'D2' } } } },
+    })
+    expect(plant(fault, held, 8).change).toEqual({
+      sections: {
+        A: {
+          play: {
+            low: [
+              { hold: 'D2' },
+              {
+                notes: [
+                  [0, 4, 42],
+                  [4, 4, 41],
+                ],
+              },
+            ],
+          },
+        },
+      },
+    })
+  })
+
+  it('is no third that rubs against the chord', async () => {
+    const over = (chords: string): Promise<Made> =>
+      reporter.of({
+        ...{ tempo: 120, key: 'C major', parts: { low: { sound: 'felt-piano' } } },
+        sections: { A: { bars: 1, chords, play: { low: 'D2:4' } } },
+      })
+    // F is a half step over the E of the one, and F sharp is not in the key.
+    expect(fault.plant(await over('Am'), 1, 0)).toBeUndefined()
+    expect(fault.plant(await over('Dm'), 1, 0)).toBeDefined()
+  })
+
+  it('fits a bass that follows the chords as it is struck, and as long as it lasts', async () => {
+    const { document, report } = await reporter.of({
+      ...{ tempo: 120, key: 'D minor', parts: { bass: { sound: 'string-bass' } } },
+      sections: { A: { bars: 2, chords: 'Dm | Gm', play: { bass: { follow: 'bass' } } } },
+    })
+    const over = (how: JsonObject, strength: number): unknown => {
+      const played = changePiece(document, { sections: { A: { play: { bass: how } } } }).document
+      const { sections } = fault.plant({ document: played, report }, strength, 0)?.change ?? {}
+      const play = (sections as { A: { play: { bass: { notes: unknown }[] } } } | undefined)?.A.play
+      return play?.bass.at(-1)?.notes
+    }
+    // D 2 with F 2, once in a bar, on every other beat, and in a rhythm of whole beats.
+    expect(over({}, 4)).toEqual([[0, 4, 41]])
+    const twice = [
+      [0, 2, 41],
+      [2, 2, 41],
+    ]
+    expect(over({ every: 2 }, 4)).toEqual(twice)
+    expect(over({ rhythm: 'x.x.', step: 1 }, 4)).toEqual(twice)
+    expect(over({ velocity: 40 }, 4)).toEqual([[0, 4, 41, 40]])
+    // Each lasts for half of its time, and then it rests.
+    expect(over({ hold: 0.5 }, 2)).toEqual([[0, 2, 41]])
+    expect(over({ hold: 0.5 }, 4)).toBeUndefined()
+    // Which notes these are only the engine knows.
+    expect(over({ line: 'octaves' }, 1)).toBeUndefined()
+    expect(over({ line: 'octaves', hold: 1 }, 1)).toBeUndefined()
+    expect(over({ range: ['E1', 'E3'] }, 1)).toBeUndefined()
+  })
+
+  it('knows from where on a sound plays the bass that follows the chords', async () => {
+    // It has nothing under G 2, so a D that it follows to is D 3, and only the G is low.
+    const sound = recording(
+      'a high bass',
+      { seconds: 1, note: 60, takes: () => Promise.resolve([take(1, tone(100, 0.2))]) },
+      { role: 'bass', range: [43, 67] },
+    )
+    const high = await new Reporter(sound).of({
+      ...{ tempo: 120, key: 'G major', parts: { bass: { sound: 'a high bass' } } },
+      sections: { A: { bars: 2, chords: 'D | G', play: { bass: { follow: 'bass' } } } },
+    })
+    expect(plant(fault, high, 1).change).toEqual({
+      sections: { A: { play: { bass: [{ follow: 'bass' }, { notes: [[4, 1, 47]] }] } } },
+    })
+  })
+
+  it('lies in the bars of its section, and not before the first of them', async () => {
+    const early = (tune: string): Promise<Made> =>
+      reporter.of({
+        ...{ tempo: 120, parts: { tune: { sound: 'felt-piano' } } },
+        sections: { A: { bars: 1, pickup: 1, play: { tune } } },
+      })
+    expect(fault.plant(await early('F#2:1 | F#4:4'), 1, 0)).toBeUndefined()
+    expect(fault.plant(await early('F#4:1 | F#2:4'), 1, 0)).toBeDefined()
+  })
+
   it('fits no part of which no note is that low, and none that stops before it is over', () => {
     const { report } = pieceNamed('alone')
     const document = (piano: JsonObject['x']): JsonObject => ({
@@ -796,6 +988,32 @@ describe('low thirds', () => {
     expect(plays('F#2:2 r:2', 2)).toBeDefined()
     expect(plays('F#2:2 r:2', 4)).toBeUndefined()
     expect(plays('off', 1)).toBeUndefined()
+    // Each of its notes lasts for half of its time, and then it rests.
+    expect(plays({ notes: 'F#2:4', hold: 0.5 }, 2)).toBeDefined()
+    expect(plays({ notes: 'F#2:4', hold: 0.5 }, 4)).toBeUndefined()
+    // The last one rings on for longer than the section lasts.
+    const last = { notes: 'F#4:4 | F#4:4 | F#4:4 | r:1 F#2:3', hold: 1.5 }
+    expect(plays(last, 2)).toBeDefined()
+    expect(plays(last, 4)).toBeUndefined()
+    // From B flat 2 on a third is no more too low.
+    expect(plays('A2:4', 1)).toBeDefined()
+    expect(plays('Bb2:4', 1)).toBeUndefined()
+    // Of several that are held the low one gets a third, and a note that is struck softly a soft one.
+    const added = (piano: JsonObject['x']): unknown => {
+      const { sections } = plays(piano, 1) ?? {}
+      return (sections as { A: { play: { piano: unknown[] } } } | undefined)?.A.play.piano.at(-1)
+    }
+    expect(added({ hold: ['F#2', 'F#3'] })).toEqual({ notes: [[0, 1, 45]] })
+    expect(added('F#2:4@40')).toEqual({ notes: [[0, 1, 45, 40]] })
+    // A note is over where the next one begins, also where the sum of its beats is a hair more than that.
+    const close = [
+      [0, 0.1, 42],
+      [0.1, 0.2, 42],
+      [0.3, 2, 42],
+    ]
+    expect(plant(fault, { document: document(close), report }, 1, 2).change).toEqual({
+      sections: { A: { play: { piano: [{ notes: close }, { notes: [[0.3, 1, 45]] }] } } },
+    })
     // With a note a third away there are two already, or there would be three.
     expect(plays(['F#2:4', 'A2:4'], 1)).toBeUndefined()
     expect(plays(['F#2:4', 'C#3:4'], 1)).toBeUndefined()
@@ -864,6 +1082,21 @@ describe('one bar over and over', () => {
     }
   })
 
+  it('is where the part plays already, before it comes in anywhere for it', async () => {
+    const parts = { keys: { sound: 'felt-piano' }, tune: { sound: 'felt-piano' } }
+    const keys = { hold: 'C3' }
+    const joined = await reporter.of({
+      ...{ tempo: 240, parts, form: 'A B C' },
+      sections: {
+        A: { bars: 2, play: { keys } },
+        B: { bars: 2, play: { keys, tune: 'C4:4 | D4:4' } },
+        C: { like: 'B' },
+      },
+    })
+    const { change } = plant(fault, joined, 4)
+    expect(Object.keys(change.sections as JsonObject)).toEqual(['B', 'C'])
+  })
+
   it('leaves a section alone that is not in the row, also one that is like it', async () => {
     const { document } = pieceNamed('harbour')
     const before = (await checkPiece(document)).piece?.form[2]
@@ -893,10 +1126,64 @@ describe('one bar over and over', () => {
     expect(first).toMatchObject({ beat: 0, beats: 0.5, note: 66, velocity: 100 / 127 })
     expect(second).toMatchObject({ beat: 1, beats: 1.5, note: 69, velocity: 40 / 127 })
     expect(rest).toHaveLength(6)
+    // How hard all of it is played goes into each note, and what rests in that bar is no part of it.
+    const soft = changePiece(document, {
+      sections: {
+        A: {
+          play: { piano: [{ notes: 'F#4:4 | A4:4', velocity: 0.5 }, 'r:4 | F#3:4 | r:4 | F#3:4'] },
+        },
+      },
+    }).document
+    expect(plant(fault, { document: soft, report }, 4).change).toEqual({
+      sections: {
+        A: { play: { piano: [{ notes: [0, 4, 8, 12].map((beat) => [beat, 4, 66, 64]) }] } },
+      },
+    })
   })
 
-  it('fits no part that plays one bar already', () => {
+  it('goes on through no section of another meter, and through none with a pickup', async () => {
+    const before = (section: JsonObject): Promise<Made> =>
+      reporter.of({
+        ...{ tempo: 240, parts: { tune: { sound: 'felt-piano' } }, form: 'A B' },
+        sections: { A: { bars: 2, play: { tune: 'C4:4 | D4:4' } }, B: { bars: 2, ...section } },
+      })
+    const [like, unlike, early] = [
+      await before({ play: { tune: 'E4:4 | D4:4' } }),
+      await before({ meter: '3/4', play: { tune: 'E4:3 | D4:3' } }),
+      await before({ pickup: 1, play: { tune: 'C4:1 | E4:4 | D4:4' } }),
+    ].map((piece) => fault.plant(piece, 4, 0))
+    expect(like).toBeDefined()
+    expect(unlike).toBeUndefined()
+    expect(early).toBeUndefined()
+  })
+
+  it('is found only where all that the part plays is written note by note', async () => {
+    const plays = async (tune: JsonObject['x']): Promise<Planted | undefined> => {
+      const piece = await reporter.of({
+        ...{ tempo: 240, parts: { tune: { sound: 'felt-piano' } }, motifs: { C3: 'C5:4' } },
+        sections: { A: { bars: 4, chords: 'C', play: { tune } } },
+      })
+      return fault.plant(piece, 4, 0)
+    }
+    const written = 'C4:4 | D4:4 | E4:4 | F4:4'
+    expect(await plays([written, 'G3'])).toBeDefined()
+    // A bass that follows the chords, and a motif whose name could be read as a note.
+    expect(await plays([written, 'bass'])).toBeUndefined()
+    expect(await plays([written, 'C3'])).toBeUndefined()
+    // A list of notes is one thing, and no list of things that sound together.
+    const list = ['C4', 'D4', 'E4', 'F4'].map((note, bar) => [4 * bar, 4, note])
+    expect(await plays(list)).toBeDefined()
+  })
+
+  it('fits no part that plays one bar already', async () => {
     expect(fault.plant(pieceNamed('four'), 4, 0)).toBeUndefined()
+    const playing = (tune: string): Promise<Made> =>
+      reporter.of({
+        ...{ tempo: 240, parts: { tune: { sound: 'felt-piano' } } },
+        sections: { A: { bars: 4, play: { tune } } },
+      })
+    expect(fault.plant(await playing('C4:4'), 4, 0)).toBeUndefined()
+    expect(fault.plant(await playing('C4:4 | C4:4 | C4:4 | D4:4'), 4, 0)).toBeDefined()
   })
 })
 
@@ -909,10 +1196,7 @@ describe('at its strongest', () => {
     const { document, report } = pieceNamed(fits('station') ? 'station' : 'harbour')
     const { change } = plant(fault, { document, report }, strongest, 2)
     const spoilt = await reporter.changed(document, change)
-    const said = ({ problems, remarks }: Report) => [...problems, ...remarks]
-    const before = said(report).map((each) => each.said)
-    const came = said(spoilt.report).filter((each) => !before.includes(each.said))
     if (fault.raises.length === 0) expect(problemsIn(spoilt.report)).toEqual([])
-    else expect(fault.raises.some((code) => came.some((each) => each.code === code))).toBe(true)
+    else expect(answerTo(fault, report, spoilt.report).answer).toBe('named')
   })
 })

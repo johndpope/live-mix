@@ -170,8 +170,9 @@ problem names. With the table of claims and `report-answers.test.ts` all 112 are
 noticed.
 
 All of this ran on Linux with Node 22, with sounds that come with the package or
-are made by the tests. The whole survey takes about twenty minutes on four cores
-that others use as well. What a person hears of these faults is another question,
-and nothing here answers it.
+are made by the tests. On four cores that others use as well the whole survey
+takes about twenty minutes, and the part of it that runs with all other tests
+half a minute. What a person hears of these faults is another question, and
+nothing here answers it.
 
 ## What ran, and what nobody has heard
