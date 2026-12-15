@@ -54,10 +54,11 @@ export interface ProfileReport {
   /** What lies outside of what they span, the furthest first. */
   readonly outside: readonly Outside[]
   /**
-   * How much has to come off its peaks to make it as dense as the densest of
-   * them, in dB. Set only where that is more than the last limiter can take.
+   * By how much its peaks are too high to make it as dense as the densest of
+   * them, in dB, and how much of that the last limiter can take. Set only where
+   * it is more than that.
    */
-  readonly tooHigh?: number
+  readonly tooHigh?: { readonly by: number; readonly limiter: number }
 }
 
 /** Something that is held against the recordings. */
@@ -92,6 +93,14 @@ const FIGURES: readonly Figure[] = [
   })),
 ]
 const BANDS: readonly string[] = BALANCE_BANDS.map(([name]) => name)
+
+/**
+ * A limiter takes loudness along with the peaks, and that grows faster than what
+ * it holds: with this power of it. Told so from pieces that were held down by 6
+ * to 12 dB, what 6 dB made of them lay within a dB of what was measured. Eleven
+ * were, and it made them 2.4 to 5.0 dB denser.
+ */
+const LOSS_GROWS = 1.5
 
 /** What is made beside the recordings where there are any, and not beside an even mix. */
 const BESIDE: readonly RemarkCode[] = ['too_peaky', 'lopsided', 'dark', 'narrow']
@@ -130,7 +139,7 @@ export function besideProfile(report: Report, { title, tracks }: Profile): Repor
       report.whole.loudest === null
         ? []
         : outside.sort((a, b) => b.far - a.far).map(({ name, by }) => ({ figure: name, by })),
-    ...tooHighOf(report.piece, tracks),
+    ...tooHighOf(report, tracks),
   }
   return {
     ...report,
@@ -196,18 +205,25 @@ function beyond(value: number | null, { low, high, canLack }: Span): number | nu
 }
 
 /**
- * How much has to come off the peaks of a piece, where it is more than the
- * last limiter can take. The recordings went through one as well, so what that
- * is let pass without a word is no lack.
+ * By how much the peaks of a piece are too high, where the last limiter cannot
+ * take all of it. The recordings went through one as well, so the 6 dB that it
+ * can hold without a word are no lack. They are worth less than that, by the
+ * loudness that goes along, and the piece itself shows how much goes along.
  */
 function tooHighOf(
-  piece: PieceReport | undefined,
+  { whole, piece }: Report,
   tracks: Profile['tracks'],
 ): Pick<ProfileReport, 'tooHigh'> {
+  const before = piece?.overLoudness ?? null
+  const after = trackOf(whole).overLoudness
+  if (!piece || before === null || after === null) return {}
+  // Where nobody knows it of any of them, this is without end, and nothing is said.
   const densest = Math.min(...tracks.flatMap(({ overLoudness }) => overLoudness ?? []))
-  // Where nobody knows one of the two, this is without end under it, and nothing is said.
-  const tooHigh = rounded((piece?.overLoudness ?? -Infinity) - densest)
-  return tooHigh > HELD_HARD ? { tooHigh } : {}
+  const by = rounded(before - densest)
+  const lost = Math.max(piece.limited - (before - after), 0)
+  const share = Math.min(HELD_HARD / piece.limited, 1)
+  const limiter = rounded(HELD_HARD - lost * share ** LOSS_GROWS)
+  return by > limiter ? { tooHigh: { by, limiter } } : {}
 }
 
 // --- What is worth a look -------------------------------------------------------------
@@ -262,7 +278,7 @@ const peaksSaid = (
   densest: string,
 ): string | undefined =>
   piece && tooHigh !== undefined
-    ? `at ${piece.asked.loudness} LUFS its peaks are ${tooHigh} dB too high to be as dense as ${densest}: ${HELD_HARD} for the last limiter, ${rounded(tooHigh - HELD_HARD)} for tape or drive on parts, groups or the mix`
+    ? `at ${rounded(piece.asked.loudness)} LUFS its peaks are ${tooHigh.by} dB too high to be as dense as ${densest}: ${tooHigh.limiter} for the last limiter, ${rounded(tooHigh.by - tooHigh.limiter)} for tape or drive on parts, groups or the mix`
     : undefined
 
 // --- In words ----------------------------------------------------------------------------

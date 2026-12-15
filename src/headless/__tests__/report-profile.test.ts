@@ -257,7 +257,20 @@ describe('peaks that are too high to be as dense', () => {
     expect(codes(beside)).toEqual(['too_peaky'])
     expect(said(beside, 'too_peaky')).toMatch(/-14 LUFS.* 8 dB.* 6 .* 2 .*parts, groups or/)
     expect(said(beside, 'too_peaky')).toContain('as dense as that of "quiet piano records": 6 ')
-    expect(beside.profile?.tooHigh).toBe(8)
+    expect(beside.profile?.tooHigh).toEqual({ by: 8, limiter: 6 })
+  })
+
+  it('are told with less for the last limiter where it takes loudness along with them', () => {
+    // Held down by 12 dB it came 6 nearer to its loudness, so 6 of that went along with them.
+    // Half of the holding takes a little over a third as much along, which is 2.1.
+    const its = piece({ overLoudness: 19, limited: 12 })
+    const beside = (densest: number): Report => besideProfile(its, profile(dense(densest)))
+    expect(said(beside(13), 'too_peaky')).toMatch(/ 6 dB .*: 3\.9 for the last .*, 2\.1 for tape /)
+    expect(said(beside(15), 'too_peaky')).toMatch(/ 4 dB .*: 3\.9 for the last .*, 0\.1 for tape /)
+    expect(codes(beside(15.1))).toEqual([])
+    // Held by less than is let pass, all that went along counts, and no more is guessed.
+    const less = besideProfile(piece({ overLoudness: 16, limited: 4 }), profile(dense(8)))
+    expect(said(less, 'too_peaky')).toMatch(/ 8 dB .*: 5 for the last .*, 3 for tape /)
   })
 
   it('are set beside the densest of them', () => {
@@ -341,6 +354,8 @@ describe('the text of a report beside recordings', () => {
     )
     // It is said once, and not again among what is worth a look.
     expect(reportText(beside)).not.toContain('worth a look')
+    const odd = besideProfile(piece({ overLoudness: 23 }, -14.26), profile(dense(13)))
+    expect(line(odd, 'beside ')).toContain(' at -14.3 LUFS its peaks are 10 dB ')
     // Its peaks lie outside in its file as well here, which comes of the same.
     const looser = besideProfile(piece({ overLoudness: 21 }), profile(dense(9)))
     expect(looser.profile?.outside).toEqual([{ figure: 'peaks over loudness', by: 1 }])
@@ -356,8 +371,10 @@ describe('the text of a report beside recordings', () => {
         besideProfile({ ...its, whole: { ...its.whole, range: 13 } }, profile(dense(9))),
         'beside ',
       )
-    expect(beside(piece({ overLoudness: 15 }))).toMatch(denser)
-    expect(beside(piece({ overLoudness: 15.1 }))).toMatch(/ as dense as that: 6 .*, 0\.1 /)
+    expect(beside(piece({ overLoudness: 15, limited: 2 }))).toMatch(denser)
+    expect(beside(piece({ overLoudness: 15.1, limited: 2.1 }))).toMatch(
+      / as dense as that: 6 .*, 0\.1 /,
+    )
     // A file is what it is, and so is one that is denser than they are.
     expect(beside(report({ loudness: -14, peak: -1 }))).not.toMatch(denser)
     const others = profile(track({ loudness: -14, peak: 4 }))
@@ -421,13 +438,20 @@ describe('how much longer a report is beside recordings', () => {
     }
   })
 
-  it('is so with a name of any length, though all of the balance takes more room', () => {
+  it('is so with a name of any length, though everything else takes the most room it can', () => {
     // An even one is told as 0.0 in each band, and beside these as +42.0 or -42.0.
-    const its = { ...piece({ overLoudness: 41.5 }), whole: { ...WHOLE, balance: EVEN } }
-    for (const tracks of [far, far.slice(1, 2)]) {
-      const by = Array.from({ length: 48 }, (_, n) => longer(its, 'x'.repeat(n + 1), tracks))
+    // Its upper mids have the longest name of all, and lie furthest outside.
+    const its = piece({ overLoudness: 41.5, limited: 38.2 }, -14.5)
+    const balance = EVEN.map((_, at) => (at === 4 ? 0.1 : 0))
+    const even = { ...its, whole: { ...its.whole, balance, width: 0, range: 20 } }
+    const hundred = Array.from({ length: 100 }, (_, n) => far[n % far.length])
+    for (const tracks of [far, far.slice(1, 2), hundred]) {
+      const by = Array.from({ length: 48 }, (_, n) => longer(even, 'x'.repeat(n + 1), tracks))
       expect(Math.max(...by)).toBeLessThanOrEqual(250)
     }
+    const { profile: its100 } = besideProfile(even, profile(...hundred))
+    expect(its100?.outside[0].figure).toBe('upper mids')
+    expect(its100?.tooHigh?.limiter).not.toBe(6)
   })
 
   const crowded = (title: string): string =>
@@ -501,6 +525,9 @@ describe('pieces that were made', () => {
     profile(...reports.map(({ whole }) => trackOf(whole)))
   const outsideOf = (its: Report, beside: readonly Report[]): number | undefined =>
     besideProfile(its, files(beside)).profile?.outside.length
+  /** How much nearer its peaks are to its loudness once the last limiter was over it, in dB. */
+  const cameDown = ({ piece, whole }: Report): number =>
+    (piece?.overLoudness ?? NaN) - (trackOf(whole).overLoudness ?? NaN)
 
   beforeAll(async () => {
     readAssetsFromSource()
@@ -531,29 +558,37 @@ describe('pieces that were made', () => {
     for (const its of made) expect(outsideOf(its, [its])).toBe(0)
   })
 
-  it('have peaks too high for their own file only where more was held down than is let pass', async () => {
-    /** What its peaks lost on the way to its file, and what is told of that. */
-    const ofItsOwn = (its: Report): readonly (number | undefined)[] => {
-      const { overLoudness } = trackOf(its.whole)
-      const lost = (its.piece?.overLoudness ?? NaN) - (overLoudness ?? NaN)
-      return [lost, besideProfile(its, files([its])).profile?.tooHigh]
+  it('have peaks too high for their own file where these were held down by more than is let pass', async () => {
+    const [soft, hard] = await Promise.all(
+      [-16, -14.5].map((loudness) => four({ mix: { loudness } })),
+    )
+    expect(soft.piece?.limited).toBeGreaterThan(5)
+    expect(soft.piece?.limited).toBeLessThan(6)
+    expect(codes(besideProfile(soft, files([soft])))).not.toContain('too_peaky')
+    expect(hard.piece?.limited).toBeLessThan(9)
+    for (const its of [hard, ...made]) {
+      expect(its.piece?.limited).toBeGreaterThan(6)
+      const beside = besideProfile(its, files([its]))
+      expect(codes(beside)).toContain('too_peaky')
+      expect(beside.profile?.tooHigh?.by).toBeCloseTo(cameDown(its))
     }
-    const [hard, told] = ofItsOwn(made[0])
-    expect(hard).toBeGreaterThan(6.5)
-    expect(told).toBeCloseTo(hard ?? NaN)
-    const [soft, none] = ofItsOwn(await four({ mix: { loudness: -16 } }))
-    expect(soft).toBeGreaterThan(4)
-    expect(soft).toBeLessThan(6)
-    expect(none).toBeUndefined()
+    // The same piece says what about 6 dB of holding are worth.
+    const [loud] = made
+    expect(loud.piece?.limited).toBeGreaterThan(11)
+    const { limiter = NaN } = besideProfile(loud, files([loud])).profile?.tooHigh ?? {}
+    expect(Math.abs(limiter - cameDown(soft))).toBeLessThan(0.6)
   })
 
-  it('have them no more with tape on what strikes, as the text says', async () => {
+  it('have them no more with tape on a group of what strikes, as the text says', async () => {
     const [hard] = made
-    const tape = [{ device: 'tape', preset: 'Hot glue' }]
-    const parts = { kick: { effects: tape }, snare: { effects: tape } }
-    const taped = await four({ mix: { loudness: -12 }, parts })
+    const drums = { group: 'drums' }
+    const taped = await four({
+      ...{ mix: { loudness: -12 }, parts: { kick: drums, snare: drums, hats: drums } },
+      groups: { drums: { effects: [{ device: 'tape', preset: 'Hot glue' }] } },
+    })
     const beside = files([hard])
     expect(codes(besideProfile(hard, beside))).toContain('too_peaky')
     expect(codes(besideProfile(taped, beside))).not.toContain('too_peaky')
+    expect(taped.piece?.overLoudness).toBeLessThan((hard.piece?.overLoudness ?? NaN) - 4)
   })
 })
