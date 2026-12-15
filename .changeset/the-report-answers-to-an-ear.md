@@ -1,0 +1,27 @@
+---
+'@kieranklaassen/live-mix': minor
+---
+
+The report on what a model made answers to whoever hears it. Each of its problems and remarks has
+the moments at which it is heard. `make_reel` cuts those seconds out of a piece into one short
+file, with as many ticks before each place as its number, and with a question for each that is
+answered with yes or no. Every fourth such file is a blind one, in which one place was spoilt on
+purpose. `keep_verdict` keeps what a person said, in their words and by the codes of the report,
+beside what the report said of that very version. It then tells how often they heard what a report
+says, what they heard that it did not say, and, once the answers are in, which place was spoilt.
+`unseen` in a report names what nothing looked at.
+
+Sounds are chosen by ear. `try_sounds` plays up to six of them through one and the same passage,
+all equally loud. What a person turns down stays out of every search, and out of what a piece asks
+for in words: a sound, a preset, an instrument, a folder or a series. `keep_verdict` takes that
+back too.
+
+A piece can be read beside recordings that a person names, in place of an even mix. `make_profile`
+keeps twelve numbers of each of them and none of its sound. With `profile` in `make_music` and
+`measure_audio` the report says where a piece lies outside of what they span, and what is missing
+where it cannot be as loud and as dense as they are.
+
+`HEADLESS_TOOLS` has these four tools too, and any of its hosts can run them. What they keep lies
+beside the library's index, in `~/.live-mix` or in the folder that `LIVE_MIX_HOME` names, and
+nothing of it goes into the folder of what is made. `docs/report.md` says how a report is to be
+read and how often it stays silent. A piece that was made before comes out with the same samples.
