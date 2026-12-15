@@ -155,6 +155,7 @@ describe('help', () => {
       expect(out).toContain('name=value')
       expect(out).toContain('live-mix mcp')
       expect(out).toMatch(/^--out .* \.\/live-mix .* ~\/live-mix for mcp/m)
+      expect(out).toMatch(/^--threads .* at once at most: one for each core/m)
       expect(err).toBe('')
       expect(hosts).toEqual([])
     },
@@ -275,7 +276,7 @@ describe('a call', () => {
     [['tempo=fast'], /"tempo": expected number, got string/],
     [['tempo='], /"tempo": expected number, got string/],
     [['check=yes'], /"check": expected boolean, got string/],
-    [['[1,2]'], /its arguments are one JSON object, and a list of 2 was sent/],
+    [['[1,2]'], /its arguments are one JSON object, such as \{.+\}, and a list of 2 was sent/],
   ])('leaves it to the tool to say what is wrong with them: %j', async (args, said) => {
     const { code, out, err } = await run(['say-back', ...args])
     expect(code).toBe(1)
@@ -319,6 +320,14 @@ describe('a command that cannot be read', () => {
     [['say-back', '--out'], /--out/],
     [['say-back', '--out='], /--out/],
     [['say-back', '--out', '--help'], /--out/],
+    [['say-back', '--threads'], /--threads needs a whole number from 1 to 999 .* --threads 4\./],
+    [['say-back', '--threads='], /--threads needs/],
+    [['say-back', '--threads', '--help'], /--threads needs.* not "--help"/],
+    [['say-back', '--threads=0'], /--threads needs.* not "0"/],
+    [['say-back', '--threads', '1.5'], /--threads needs.* not "1\.5"/],
+    [['mcp', '--threads', 'two'], /--threads needs.* not "two"/],
+    [['mcp', '--threads', '1000'], /--threads needs.* not "1000"/],
+    [['say-back', '--threads4'], /no option "--threads4"/],
     [['mcp', 'say-back'], /mcp.*say-back/],
   ])('is told in a sentence, and exits with 2: %j', async (args, said) => {
     const { code, out, err, hosts } = await run(args)
@@ -384,6 +393,20 @@ describe('what is made', () => {
     expect(await out('say-back', 'check', '--out=../a = b')).toBe(join(folder, '../a = b'))
     vi.stubEnv('HOME', '/home/nobody')
     expect(await out('say-back', '--out=~/made')).toBe('/home/nobody/made')
+  })
+})
+
+describe('the threads', () => {
+  it('are no more at once than --threads says, in front of the tool or behind it', async () => {
+    const pool = async (args: string[], over?: CommandOptions) =>
+      (await run(args, over)).hosts[0].pool
+    expect(await pool(['--threads', '2', 'say-back'])).toEqual({ threads: 2 })
+    expect(await pool(['say-back', '--threads=12', 'check'])).toEqual({ threads: 12 })
+    expect(await pool(['say-back', '--threads=999'])).toEqual({ threads: 999 })
+    // The server has them too, and what is set of them otherwise stays.
+    const set = { pool: { threads: 8, idleMs: 5 } }
+    expect(await pool(['mcp', '--threads', '1'], set)).toEqual({ threads: 1, idleMs: 5 })
+    expect(await pool(['say-back'], set)).toEqual(set.pool)
   })
 })
 

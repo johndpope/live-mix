@@ -18,7 +18,13 @@ import { join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { readWavInfo } from '../../core/render/encode'
-import { numberOf, soundOf, worksCases, workOf } from '../../headless/__tests__/works-cases'
+import {
+  LIVE_MIX,
+  numberOf,
+  soundOf,
+  worksCases,
+  workOf,
+} from '../../headless/__tests__/works-cases'
 import { type KeptWork, type WorkKind } from '../../headless/tools/works'
 import { OutputFolder } from '../output'
 
@@ -41,7 +47,7 @@ afterEach(async () => {
 })
 
 const NOON = new Date('2026-12-14T12:00:00Z')
-const folder = (path = out) => new OutputFolder(path, '0.1.0', () => NOON)
+const folder = (path = out) => new OutputFolder(path, LIVE_MIX, () => NOON)
 const at = (path: string) => join(out, path)
 
 /** Keeps a work, and answers it under its name. */
@@ -67,7 +73,7 @@ const saidBy = (call: Promise<unknown>): Promise<string> =>
 describe('a folder on a disk', () => {
   worksCases(() => {
     let now = NOON.getTime()
-    return new OutputFolder(out, '0.1.0', () => new Date((now += 1000)))
+    return new OutputFolder(out, LIVE_MIX, () => new Date((now += 1000)))
   })
 })
 
@@ -124,11 +130,14 @@ describe('what lies in the folder', () => {
   })
 
   it('has beside it all that was said of a version, for a person to read', async () => {
-    const work = { ...workOf('Harbour "at" six', 2), from: 'harbour-at-six@1' }
+    const work = {
+      ...{ ...workOf('Harbour "at" six', 2), from: 'harbour-at-six@1' },
+      recordings: ['lib:aaaaaaaaaaaa'],
+    }
     await keep('Harbour at six')
     const { files } = await folder().keep(work, [soundOf(1), soundOf(2)])
     const text = await readFile(files?.document ?? '', 'utf8')
-    expect(text.split('\n').slice(0, 11)).toEqual([
+    expect(text.split('\n').slice(0, 14)).toEqual([
       '{',
       '  "format": 1,',
       '  "liveMix": "0.1.0",',
@@ -138,6 +147,9 @@ describe('what lies in the folder', () => {
       '  "made": "2026-12-14T12:00:00.000Z",',
       '  "title": "Harbour \\"at\\" six",',
       '  "variations": 2,',
+      '  "recordings": [',
+      '    "lib:aaaaaaaaaaaa"',
+      '  ],',
       '  "document": {',
       '    "format": 1,',
     ])
@@ -146,10 +158,23 @@ describe('what lies in the folder', () => {
 
     // Where no clock is handed in, it is that of the computer.
     vi.setSystemTime(NOON.getTime() + 1000)
-    const later = await new OutputFolder(out, '0.1.0').keep(work, [])
+    const later = await new OutputFolder(out, LIVE_MIX).keep(work, [])
     expect(await readFile(later.files?.document ?? '', 'utf8')).toContain(
       '"made": "2026-12-14T12:00:01.000Z"',
     )
+  })
+
+  it('says nothing of where a version came from once a person made something else of that', async () => {
+    const work = { ...workOf('Rain'), from: 'hail@1', recordings: ['lib:aaaaaaaaaaaa'] }
+    const { files } = await folder().keep(work, [soundOf(1)])
+    const path = files?.document ?? ''
+    const fields = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>
+    for (const recordings of [5, [5], 'lib:aaaaaaaaaaaa']) {
+      await writeFile(path, JSON.stringify({ ...fields, from: 5, liveMix: 5, recordings }))
+      const read = await folder().newest({ kind: 'piece', title: 'Rain' })
+      expect(read).toMatchObject({ name: 'rain@1', document: work.document })
+      for (const field of ['from', 'liveMix', 'recordings']) expect(read).not.toHaveProperty(field)
+    }
   })
 
   it('is made with the first thing that is kept, and not by asking for one', async () => {

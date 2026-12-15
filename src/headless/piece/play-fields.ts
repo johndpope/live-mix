@@ -15,6 +15,8 @@ export interface PlayContext {
   readonly key?: MusicKey
   readonly chords: readonly TimedChord[]
   readonly motifs: ReadonlyMap<string, Phrase>
+  /** The names of those that are played, to which a play adds the ones it plays. */
+  readonly playedMotifs: Set<string>
 }
 
 /** How hard it plays, as a velocity from 1 to 127 or as a share of full. */

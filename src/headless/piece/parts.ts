@@ -57,10 +57,10 @@ export async function readParts(
     entries.map(async ([name, written]) => {
       const found = new FieldReader()
       const part = await readPart(name, written, { ...context, reader: found })
-      return { name, written, part, issues: found.issues }
+      return { name, written, part, findings: found.findings }
     }),
   )
-  for (const { issues } of all) reader.add(...issues)
+  for (const { findings } of all) reader.add(...findings)
   const read = all.flatMap(({ part }) => part ?? [])
   return {
     read: read.map(({ part, duck }) => {
@@ -248,15 +248,21 @@ function readSends(
   const sends = new Map<string, number>()
   if (value === undefined) return sends
   const names = typeof value === 'string' ? [value] : value
+  const what = 'the name of a space, or {"hall": -12} in place of the whole list,'
   const map = Array.isArray(names)
-    ? Object.fromEntries(names.map((name) => [String(name), USUAL_SEND]))
+    ? Object.fromEntries(
+        names.flatMap((name, index) => {
+          const space = reader.text(name, inside(path, index), what)
+          return space === undefined ? [] : [[space, USUAL_SEND]]
+        }),
+      )
     : (reader.map(names, path, 'the spaces it is sent to, and how much,') ?? {})
+  const how = ': spaces are written at the top, as in "spaces": {"hall": {"device": "hall-reverb"}}'
   for (const [space, level] of Object.entries(map)) {
     const at = inside(path, space)
     if (!spaces.includes(space)) {
-      const how = `: spaces are written at the top, as in "spaces": {"hall": {"device": "hall-reverb"}}`
-      const near = nearestNames(space, spaces, 3, true)
-      reader.wrong(at, `there is no space ${quoted(space)}${spaces.length === 0 ? how : ''}`, near)
+      const near = () => nearestNames(space, spaces, 3, true)
+      reader.wrong(at, `there is no space ${quoted(space)}`, near, how)
       continue
     }
     const read = reader.number(level, at, { ...LEVEL, least: -80 })

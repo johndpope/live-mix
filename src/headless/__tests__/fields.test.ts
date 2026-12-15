@@ -165,6 +165,43 @@ describe('a document read field by field', () => {
     expect(reader.stopped).toBe(true)
   })
 
+  it('looks for what is near to a wrong word only where that is told', () => {
+    const looked: number[] = []
+    const { said } = read((reader) => {
+      for (let i = 0; i < 100; i += 1) {
+        const near = () => {
+          looked.push(i)
+          return i === 0 ? ['hit'] : []
+        }
+        reader.wrong(`a${i}`, `there is no ${i}`, near, ', where "hit" can stand')
+      }
+      expect(looked).toEqual([])
+    })
+    expect(looked).toEqual(Array.from({ length: 60 }, (_, i) => i))
+    expect(said.slice(0, 2)).toEqual(['there is no 0', 'there is no 1, where "hit" can stand'])
+  })
+
+  it('takes over what another reader found, with the number of those it would not tell', () => {
+    const other = new FieldReader()
+    for (let i = 0; i < 100; i += 1) other.wrong(`a${i}`, `${i}`)
+    for (let i = 0; i < 70; i += 1) other.mended(`b${i}`, `${i}`)
+    const { said } = read((reader) => {
+      reader.wrong('', 'first')
+      reader.add(...other.findings, { kind: 'mended', path: 'c', message: 'last' })
+    })
+    // 1 and 100 are wrong and 70 and 1 were mended, of which 60 are told.
+    expect([said[0], said[1], said[59]]).toEqual(['first', '0', '58'])
+    expect([said[60], said[61], said[120], said[121]]).toEqual([
+      ...['and 41 more', '0', '59', 'and 11 more'],
+    ])
+    // They stand at the end, also where not one of them was told.
+    const { said: counted } = read((reader) => {
+      reader.add({ kind: 'wrong', path: '', message: 'and 40 more', more: 40 })
+      reader.wrong('a', 'the only one')
+    })
+    expect(counted).toEqual(['the only one', 'and 40 more'])
+  })
+
   it('can be used however much was mended in it, and is told how much', () => {
     const reader = new FieldReader()
     for (let i = 0; i < 70; i += 1) reader.mended(`a${i}`, 'was mended')

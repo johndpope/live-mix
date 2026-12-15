@@ -2,6 +2,7 @@
 // change to one that was made before, and a sound file, a picture and a report
 // come out.
 
+import { idOfText } from '../../library/entry'
 import { listed } from '../names'
 import { changePiece, checkPiece, type Piece, renderPiece } from '../piece'
 import { outlinePiece, outlineText, reportPiece } from '../report'
@@ -19,7 +20,7 @@ const PIECES: Craft<Piece> = {
   field: 'piece',
   async read(written, host) {
     const { piece, document, issues } = await checkPiece(written, { finder: soundFinder(host) })
-    return { thing: piece, document, issues }
+    return { thing: piece, document, issues, recordings: piece?.parts.flatMap(knownBy) }
   },
   change: changePiece,
   lacks(document) {
@@ -40,6 +41,17 @@ const PIECES: Craft<Piece> = {
   },
 }
 
+/**
+ * What tells the recordings of a part from any others: their samples, and what
+ * they are taken for. A loop is fitted by its tempo, its beats and its key, and
+ * the person can put those right. What it is called is no part of it.
+ */
+function knownBy({ role, sound: { content, drums, plays } }: Piece['parts'][number]): string[] {
+  if (content === undefined) return []
+  const how = plays.kind === 'instrument' ? { ...plays, patch: plays.patch.instrument } : plays
+  return [`${content} ${idOfText(JSON.stringify({ role, drums, how }))}`]
+}
+
 export const makeMusic: HeadlessTool = {
   name: 'make_music',
   title: 'Make a piece of music',
@@ -57,7 +69,7 @@ export const makeMusic: HeadlessTool = {
       piece: {
         type: 'object',
         description:
-          'A whole new piece, in the format of music_guide. It is kept under its title: "Harbour at six" is harbour-at-six@1.',
+          'A whole new piece, in the format of music_guide: at the least {"title": "…", "parts": {…}, "sections": {…}}. It is kept under its title: "Harbour at six" is harbour-at-six@1.',
       },
       from: {
         type: 'string',

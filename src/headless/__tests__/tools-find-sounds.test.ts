@@ -219,6 +219,10 @@ describe('a folder', () => {
       text: 'The library has no folder "Old Woods". Was "Old Wood" meant?',
       failed: true,
     })
+    expect(await find({ in: 'Trumpets', text: 'cello' })).toEqual({
+      text: 'The library has no folder "Trumpets". sound_folders without "in" tells which there are.',
+      failed: true,
+    })
   })
 })
 
@@ -254,6 +258,10 @@ describe('what is like another', () => {
     expect(failed).toBe(true)
     expect(text).toContain('The library has no sound "Cello Plucked". Was ')
     expect(text).toContain(`${madeId(6)} ("Cello Pluck")`)
+    // A kick is not what was meant, and is not asked about.
+    expect((await find({ like: 'Cello Plucked' }, { library })).text).toBe(
+      'The library has no sound "Cello Plucked". With "text" in the place of "like" it is looked for by what it is.',
+    )
   })
 })
 

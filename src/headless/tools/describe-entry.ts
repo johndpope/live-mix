@@ -17,10 +17,10 @@ import {
 } from '../../library/types'
 import { readKey } from '../music'
 import { speedFor } from '../piece/cut-plan'
-import { noteOf } from '../piece/shelf'
+import { entriesSaid, noteOf } from '../piece/shelf'
 import { drumsOf } from '../piece/shelf-kit'
 import { listedShort, percent } from '../report/say'
-import { amount, counted, quoted } from '../say'
+import { amount, counted } from '../say'
 import { type ToolLibrary } from './library'
 import { placesOf } from './named'
 import {
@@ -71,10 +71,7 @@ export async function entryTold(
 }
 
 const near = (library: ToolLibrary, ids: readonly string[]): string => {
-  const names = ids.flatMap((id) => {
-    const entry = library.get(id)
-    return entry ? [`${id} (${quoted(entry.name)})`] : []
-  })
+  const names = entriesSaid(library, ids)
   return names.length === 0 ? '' : `. Near to it: ${names.join(', ')}`
 }
 

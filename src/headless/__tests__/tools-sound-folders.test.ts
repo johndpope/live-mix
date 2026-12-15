@@ -101,6 +101,36 @@ describe('every folder that was named', () => {
     expect(twelve.match(/21 smaller folders with 21 sounds in all/g)).toHaveLength(12)
   })
 
+  it('is in one line with the others that have nothing in them, and takes no room from the rest', async () => {
+    const empty = (count: number): Disk =>
+      Object.fromEntries(Array.from({ length: count }, (_, i) => [`/none ${i + 1}`, []]))
+    const paragraphs = async (library: ToolLibrary): Promise<string[]> =>
+      (await textOf({}, { library })).split('\n\n').slice(0, -1)
+    const kick = [hit('Kick.wav', 1)]
+    expect(await paragraphs(libraryOf({ ...empty(5), '/a': kick }))).toEqual([
+      '"/a" has 1 sound: kick 1.',
+      '5 folders have no sounds: "/none 1", "/none 2", "/none 3" and 2 more.',
+    ])
+    expect(await paragraphs(libraryOf(empty(1)))).toEqual(['"/none 1" has no sounds.'])
+    // One that there is something to do about is told of by itself.
+    const two = libraryOf({ ...empty(2), '/a': kick })
+    const folders = () =>
+      two.folders().map((each) => (each.path === '/none 2' ? { ...each, waiting: 3 } : each))
+    expect(await paragraphs({ ...two, folders })).toEqual([
+      '"/none 2" has no sounds. 3 files in it wait to be read. add_sounds with it goes on with that.',
+      '"/a" has 1 sound: kick 1.',
+      '"/none 1" has no sounds.',
+    ])
+    const packs = many(25, 1, (i) => hit(`Pack ${i}/Kick ${i}.wav`, i))
+    const large = await textOf(
+      {},
+      { library: libraryOf({ ...empty(34), '/a': packs, '/b': packs }) },
+    )
+    expect(large.match(/^- Pack /gm)).toHaveLength(2 * 18)
+    const { data } = await look({}, { library: two })
+    expect(data).toMatchObject({ folders: [{ sounds: 0 }, { sounds: 0 }, { sounds: 1 }] })
+  })
+
   it('counts a sound once that lies in it twice', async () => {
     const library = libraryOf({ '/a': [hit('One/Kick.wav', 1), hit('Copies/Kick.wav', 1)] })
     expect(await textOf({}, { library })).toContain(
@@ -128,6 +158,26 @@ describe('every folder that was named', () => {
     expect(await textOf({}, { library: libraryOf(DISK, []), knownFolders })).toBe(
       `None of the person's own sounds are in the library yet. add_sounds takes a folder of them. This computer has Packs (${PACKS}), Loops of them (${PACKS}/packs) and Packs of another (${PACKS} 2).`,
     )
+  })
+})
+
+describe('a folder of another program', () => {
+  it.each([
+    ['the one all its packs are in', '/home/me/Loops of them/sounds/packs', true],
+    ['the one over that', '/home/me/Loops of them/Sounds', true],
+    ['one pack of it', '/home/me/Loops of them/sounds/packs/Night Strings', false],
+    ['one that only begins like it', '/home/me/Loops of them 2/sounds', false],
+  ])('is added where what matters in it is: %s', async (_, path, isAdded) => {
+    const knownFolders = () => [{ name: 'Loops of them', path: '/home/me/Loops of them' }]
+    const library = libraryOf({ [path]: [hit('Kick.wav', 1)] })
+    const text = await textOf({}, { library, knownFolders })
+    expect(text.includes('nobody added yet: Loops of them')).toBe(!isAdded)
+  })
+
+  it('is told by its paths as another system writes them', async () => {
+    const knownFolders = () => [{ name: 'Loops', path: 'C:\\Users\\me\\Loops' }]
+    const library = libraryOf({ 'C:\\Users\\me\\Loops\\sounds\\packs': [hit('Kick.wav', 1)] })
+    expect(await textOf({}, { library, knownFolders })).not.toContain('nobody added')
   })
 })
 
@@ -233,7 +283,7 @@ describe('one folder', () => {
       failed: true,
     })
     expect(await look({ in: 'Trumpets' })).toEqual({
-      text: 'The library has no folder "Trumpets".',
+      text: 'The library has no folder "Trumpets". sound_folders without "in" tells which there are.',
       failed: true,
     })
   })
@@ -292,6 +342,22 @@ describe('one folder', () => {
     const text = await textOf({ in: 'Big' }, { library })
     expect(text).toContain('\n- 60 BPM in E minor (2)\n- 61 BPM in E minor (2)\n')
     expect(text).toContain('\n- kick (2)\n')
+  })
+
+  it('is told in a moment where it has 30,000 of one kind, by the numbers in their names', async () => {
+    const library = libraryOf({ '/a': [hit('Big/Kick.wav', 1)] })
+    const { hits, unused } = await library.search({ within: { path: 'Big' } })
+    const numbered = Array.from({ length: 30_000 }, (_, i) => ({
+      ...hits[0],
+      entry: { ...hits[0].entry, name: `Kick ${(i * 7919) % 30_000}` },
+    }))
+    const search = () => Promise.resolve({ hits: numbered, unused })
+    const began = process.cpuUsage()
+    const text = await textOf({ in: 'Big' }, { library: { ...library, search } })
+    const { user, system } = process.cpuUsage(began)
+    expect(text).toContain('- kick (30000): "Kick 0", "Kick 1", "Kick 2", "Kick 3", "Kick 4"')
+    // To put them in order took a second and more.
+    expect((user + system) / 1e6).toBeLessThan(0.6)
   })
 })
 

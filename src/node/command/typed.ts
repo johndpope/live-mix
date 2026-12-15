@@ -15,6 +15,8 @@ export interface Typed {
   readonly words: readonly string[]
   /** The folder of `--out`, as it is written. */
   readonly out?: string
+  /** The number of `--threads`. */
+  readonly threads?: number
   readonly help: boolean
   readonly version: boolean
 }
@@ -24,6 +26,7 @@ export function readTyped(args: readonly string[]): Typed {
   const words: string[] = []
   const left = [...args]
   let out: string | undefined
+  let threads: number | undefined
   let help = false
   let version = false
   for (let word = left.shift(); word !== undefined; word = left.shift()) {
@@ -36,13 +39,21 @@ export function readTyped(args: readonly string[]): Typed {
           '--out needs the folder that what is made is kept in, as in --out ~/Music/Made.',
         )
       }
+    } else if (word === '--threads' || word.startsWith('--threads=')) {
+      const count = word === '--threads' ? left.shift() : word.slice('--threads='.length)
+      if (!/^[1-9]\d{0,2}$/.test(count ?? '')) {
+        throw new NotRead(
+          `--threads needs a whole number from 1 to 999 for how many work at once, as in --threads 4${count ? `, and not ${quoted(count)}` : ''}.`,
+        )
+      }
+      threads = Number(count)
     } else if (word.startsWith('-') && word !== '-') {
       throw new NotRead(
         `There is no option ${quoted(word)}. The arguments of a tool are written without dashes, as name=value.`,
       )
     } else words.push(word)
   }
-  return { words, out, help, version }
+  return { words, out, threads, help, version }
 }
 
 /** The name of a tool as it is typed. */

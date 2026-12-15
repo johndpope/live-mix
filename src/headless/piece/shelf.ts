@@ -13,6 +13,7 @@ import {
   type LibraryInstrument,
   type LibrarySound,
 } from '../../library/types'
+import { quoted } from '../say'
 import { type InstrumentSound, type PartSound } from './format'
 import { FAMILY_ROLES } from './roles'
 import { drumsOf } from './shelf-kit'
@@ -43,7 +44,7 @@ export async function shelfSound(shelf: Shelf, id: string): Promise<FoundSound |
   const entry = shelf.get(id)
   if (!entry) return undefined
   const missing = await shelf.missing(id)
-  if (missing) return { wrong: missing.said, near: missing.near }
+  if (missing) return { wrong: missing.said, near: entriesSaid(shelf, missing.near) }
   return {
     sound: {
       ...{ id, name: entry.name, content: id, credit: shelf.credit(id) },
@@ -52,6 +53,13 @@ export async function shelfSound(shelf: Shelf, id: string): Promise<FoundSound |
     },
   }
 }
+
+/** Entries as a refusal offers them: each by its id, with how it is called. */
+export const entriesSaid = (shelf: Pick<Shelf, 'get'>, ids: readonly string[]): string[] =>
+  ids.flatMap((id) => {
+    const entry = shelf.get(id)
+    return entry ? [`${id} (${quoted(entry.name)})`] : []
+  })
 
 /** What an entry is played by, and what that says of the rest. */
 type Played = Pick<PartSound, 'plays'> & Partial<PartSound>

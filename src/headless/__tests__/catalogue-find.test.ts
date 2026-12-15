@@ -325,7 +325,7 @@ describe('the sound of a part', () => {
     'has none near to it where nothing is like it: %s',
     async (asked) => {
       const found = await finder.find(asked)
-      expect(found).toEqual({ wrong: `nothing that a part can play is "${asked}"`, near: [] })
+      expect(found).toEqual({ wrong: `there is no sound "${asked}" here`, near: [] })
     },
   )
 

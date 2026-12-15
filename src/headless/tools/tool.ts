@@ -3,7 +3,12 @@
 // is served over MCP, made into commands and called as functions, so all
 // three answer with the same words.
 
-import { type JsonSchema, type SchemaIssue, validateSchema } from '../../agent/jsonSchema'
+import {
+  type JsonSchema,
+  type JsonSchemaType,
+  type SchemaIssue,
+  validateSchema,
+} from '../../agent/jsonSchema'
 import { type JsonObject } from '../../core/json'
 import { nearestNames } from '../names'
 import { quoted, shown } from '../say'
@@ -81,7 +86,9 @@ export async function callTool(
 /** What was sent as an object, or what is wrong with it. Some clients send JSON as a text, all of it or one argument. */
 function argumentsOf({ input }: HeadlessTool, sent: unknown): JsonObject | string {
   const args = typeof sent === 'string' ? (objectIn(sent) ?? sent) : (sent ?? {})
-  if (!isObject(args)) return `its arguments are one JSON object, and ${shown(sent)} was sent`
+  if (!isObject(args)) {
+    return `its arguments are one JSON object, such as ${looksLike(input)}, and ${shown(sent)} was sent`
+  }
   return Object.fromEntries(
     Object.entries(args).map(([name, value]) => {
       const wanted = input.properties?.[name]?.type === 'object'
@@ -102,10 +109,34 @@ function objectIn(text: string): JsonObject | undefined {
 const isObject = (value: unknown): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** How many names of an object are shown. More of them say no better what it is. */
+const SHOWN = 3
+const MARKS: Partial<Record<JsonSchemaType, string>> = {
+  ...{ string: '"…"', object: '{…}', array: '[…]' },
+}
+
+/** An object as a schema has it, with a mark in place of each value: `{"of": "…", "from": …}`. */
+function looksLike({ properties = {}, required }: JsonSchema): string {
+  const names = required ?? Object.keys(properties)
+  const told = names.slice(0, SHOWN).map((name) => {
+    // A schema can ask for a name and say nothing else of it.
+    const type = properties[name]?.type
+    const mark = typeof type === 'string' ? MARKS[type] : undefined
+    return `${JSON.stringify(name)}: ${mark ?? '…'}`
+  })
+  const isAll = told.length > 0 && told.length === names.length
+  return `{${[...told, ...(isAll ? [] : ['…'])].join(', ')}}`
+}
+
 function issueSaid({ path, message }: SchemaIssue, { properties = {} }: JsonSchema): string {
   const what = path === '' ? 'it' : quoted(path)
   const said = `${what}${message.startsWith('is ') ? '' : ':'} ${message}`
   const [name] = path.split(/[.[]/)
+  const wanted = Object.hasOwn(properties, path) ? properties[path] : undefined
+  if (wanted?.type === 'object') {
+    const about = wanted.description === undefined ? '' : `: ${wanted.description}`
+    return `${said}. Write it as ${looksLike(wanted)}${about}`
+  }
   if (path === '' || Object.hasOwn(properties, name)) return said
   const [near] = nearestNames(path, Object.keys(properties), 1)
   return near === undefined

@@ -98,7 +98,7 @@ export {
   type SoundLayer,
   type SoundRecipe,
 } from './sound'
-export { type ToolHost } from './tools/host'
+export { type FileAudio, type FileRun, type ToolHost } from './tools/host'
 export {
   type FetchedSounds,
   type FetchOrder,

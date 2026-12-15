@@ -8,7 +8,7 @@ import { hasPreset, resolvePreset } from '../core/devices/presets'
 import { type DeviceDescriptor } from '../core/devices/registry'
 import { type ParamSpec } from '../core/params'
 import { type FieldReader, type Fields, inside } from './fields'
-import { listed, nearestNames, plainName } from './names'
+import { listed, nearestNames, plainName, sameName } from './names'
 import { amount, quoted, shown } from './say'
 
 /** The devices a document can name. */
@@ -58,12 +58,6 @@ function isRole(device: DeviceDescriptor | undefined, role: DeviceRole): boolean
   return device !== undefined && (device.category === 'instrument') === (role === 'instrument')
 }
 
-/** Of `names`, the one that is `asked` but for its capitals, spaces and signs. */
-function sameName(asked: string, names: readonly string[]): string | undefined {
-  const plain = plainName(asked)
-  return names.find((name) => plainName(name) === plain)
-}
-
 /** A preset of `device` by its name, spelled as the device spells it. */
 export function namedPreset(
   device: DeviceDescriptor,
@@ -98,16 +92,17 @@ export function readControls(
 ): Record<string, number> {
   const controls: Record<string, number> = {}
   const map = reader.map(value, path, `what to set on ${device.id}`)
+  const keys = Object.keys(device.params)
+  const has = `. It has ${listed(keys.slice(0, CONTROLS_SHOWN))}${keys.length > CONTROLS_SHOWN ? ' and more' : ''}`
   for (const [name, asked] of Object.entries(map ?? {})) {
     const control = controlNamed(device, name)
     if (control === undefined) {
-      const names = Object.keys(device.params)
-      const near = nearestNames(name, [...names, ...names.map((key) => device.params[key].name)])
-      reader.wrong(
-        inside(path, name),
-        `${device.id} has no control ${quoted(name)}${near.length > 0 ? '' : `. It has ${listed(names.slice(0, CONTROLS_SHOWN))}${names.length > CONTROLS_SHOWN ? ' and more' : ''}`}`,
-        [...new Set(near.map((found) => controlNamed(device, found) ?? found))],
-      )
+      const near = () => {
+        const names = nearestNames(name, [...keys, ...keys.map((key) => device.params[key].name)])
+        return [...new Set(names.map((found) => controlNamed(device, found) ?? found))]
+      }
+      const message = `${device.id} has no control ${quoted(name)}`
+      reader.wrong(inside(path, name), message, near, has)
       continue
     }
     const read = readControl(device.params[control], asked, inside(path, name), reader)
@@ -120,10 +115,8 @@ export function readControls(
 export function controlNamed(device: DeviceDescriptor, name: string): string | undefined {
   if (Object.hasOwn(device.params, name)) return name
   const keys = Object.keys(device.params)
-  return (
-    sameName(name, keys) ??
-    keys.find((key) => plainName(device.params[key].name) === plainName(name))
-  )
+  const plain = plainName(name)
+  return sameName(name, keys) ?? keys.find((key) => plainName(device.params[key].name) === plain)
 }
 
 /** One setting of a control, inside its range. */

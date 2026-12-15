@@ -119,13 +119,15 @@ export async function checkPiece(
   const loop = reader.flag(document.loop, 'loop') ?? false
   checkNames([...parts.read.map(({ name }) => name), ...parts.unread], groups, spaces, reader)
 
+  const motifs = readMotifs(document.motifs, beatsPerBar, reader)
+  const playedMotifs = new Set<string>()
   const sections = readSections(
     document.sections,
     {
       sounds: new Map(parts.read.map((part) => [part.name, part.sound])),
       unread: parts.unread,
       movables: movablesOf(parts.read, groups, spaces, mix),
-      motifs: readMotifs(document.motifs, beatsPerBar, reader),
+      ...{ motifs, playedMotifs },
       known: devices,
       ...{ tempo, beatsPerBar, key },
     },
@@ -141,7 +143,8 @@ export async function checkPiece(
   if (loop && mix.fadeIn + mix.fadeOut > 0) {
     reader.mended('mix', 'fades, and a piece that loops has no start and no end, so it does not')
   }
-  checkWhole(piece, document, [...sections.keys()], reader)
+  const idle = [...motifs.keys()].filter((name) => !playedMotifs.has(name))
+  checkWhole(piece, document, { sections, idle }, reader)
 
   return {
     piece: reader.stopped ? null : piece,
@@ -364,11 +367,18 @@ function formOf(
   return readForm(value, 'form', names, reader).flatMap((name) => sections.get(name) ?? [])
 }
 
-/** What only the whole of it shows. */
+/** The parts that some sections have something for. */
+const partsIn = (sections: readonly Section[]): Set<string> =>
+  new Set(sections.flatMap(({ lines }) => [...lines.keys()]))
+
+/** What only the whole of it shows. `sections` are all that were written, and `idle` the motifs that nothing plays. */
 function checkWhole(
   piece: Piece,
   document: JsonObject,
-  sections: readonly string[],
+  {
+    sections,
+    idle,
+  }: { readonly sections: ReadonlyMap<string, Section>; readonly idle: readonly string[] },
   reader: FieldReader,
 ): void {
   const { form } = piece
@@ -385,7 +395,7 @@ function checkWhole(
     )
   }
   if (form.length === 0) {
-    if (sections.length > 0 && !reader.stopped) reader.wrong('form', 'names no section')
+    if (sections.size > 0 && !reader.stopped) reader.wrong('form', 'names no section')
     return
   }
   const timeline = new Timeline(form, piece.loop)
@@ -397,20 +407,28 @@ function checkWhole(
   }
   // What is wrong may be why a part or a section seems to be left out.
   if (reader.stopped) return
-  const unheard = sections.filter((name) => !form.some((section) => section.name === name))
+  const names = [...sections.keys()]
+  const unheard = names.filter((name) => !form.some((section) => section.name === name))
   if (unheard.length > 0) {
     reader.mended('form', `does not name ${listed(unheard.map(quoted))}, so that is not heard`)
   }
-  const asked = new Set(form.flatMap(({ lines }) => [...lines.keys()]))
+  for (const name of idle) {
+    reader.mended(
+      inside('motifs', name),
+      `no part plays it, so it is not heard. A part does with {"motif": ${quoted(name)}}`,
+    )
+  }
+  const asked = partsIn(form)
+  const written = partsIn([...sections.values()])
   if (asked.size === 0) reader.wrong('sections', 'have nothing to play in any of them')
-  else checkPlayed(piece, perform(piece, timeline), asked, timeline, reader)
+  else checkPlayed(piece, perform(piece, timeline), { asked, written }, timeline, reader)
 }
 
-/** What is only known once every part has been played. `asked` are the parts a section plays. */
+/** What is only known once every part has been played. `asked` are the parts that the form plays, and `written` those that any section does. */
 function checkPlayed(
   { groups, spaces }: Piece,
   played: readonly PlayedPart[],
-  asked: ReadonlySet<string>,
+  { asked, written }: Readonly<Record<'asked' | 'written', ReadonlySet<string>>>,
   { seconds, loop }: Timeline,
   reader: FieldReader,
 ): void {
@@ -419,7 +437,8 @@ function checkPlayed(
     const { name, duck } = each.part
     const path = inside('parts', name)
     if (!asked.has(name)) {
-      reader.mended(path, 'is played by no section, so it is not heard')
+      const none = `no section${written.has(name) ? ' that the form names' : ''}`
+      reader.mended(path, `is played by ${none}, so it is not heard`)
     } else if (!heard.includes(each)) {
       reader.mended(path, 'comes to no note at all in what it plays, so it is not heard')
     } else if (duck && !strikes(duck, played)) {
@@ -440,7 +459,9 @@ function checkPlayed(
     if (heard.some(({ part }) => part.sends.has(name))) continue
     reader.mended(
       inside('spaces', name),
-      `no part is sent to it, so it is not heard. A part is with "send": {${quoted(name)}: -12}`,
+      played.some(({ part }) => part.sends.has(name))
+        ? 'no part that is heard is sent to it, so it is not heard'
+        : `no part is sent to it, so it is not heard. A part is with "send": {${quoted(name)}: -12}`,
     )
   }
   // Each part is held whole while a piece is mixed, for as long as it sounds.

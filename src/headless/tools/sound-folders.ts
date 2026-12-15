@@ -13,11 +13,12 @@ import { type Lying, packsIn } from './folder-tree'
 import { type ToolHost } from './host'
 import { type LibraryFolder, type ToolLibrary } from './library'
 import { type Within } from './named'
-import { lyingIn, placeNamed } from './packs'
+import { lyingIn, noPlace, placeNamed } from './packs'
 import { entryLine } from './say-entry'
 import {
   beatAndKey,
   contentsSaid,
+  emptySaid,
   knownSaid,
   noFolders,
   pathSaid,
@@ -80,14 +81,21 @@ async function folderSaid(
   return headed([...said, 'The folders in it with the most:'].join(' '), lines)[0]
 }
 
+/** Whether there is nothing in a folder, and nothing to do about that. */
+const isEmpty = (folder: LibraryFolder): boolean =>
+  folder.sounds + folder.instruments === 0 && stateSaid(folder).length === 0
+
 async function overview(library: ToolLibrary, host: ToolHost): Promise<ToolAnswer> {
   const folders = library.folders()
-  const share = Math.floor(PACKS.all / folders.length)
+  const empty = folders.filter(isEmpty)
+  const told = folders.filter((folder) => !empty.includes(folder))
+  const share = Math.floor(PACKS.all / told.length)
   const most = Math.min(PACKS.most, Math.max(PACKS.least, share))
-  const said = await Promise.all(folders.map((folder) => folderSaid(library, folder, most)))
+  const said = await Promise.all(told.map((folder) => folderSaid(library, folder, most)))
   return {
     text: [
       ...said,
+      ...emptySaid(empty),
       ...knownSaid(host),
       'sound_folders with "in" tells what one of these has for a piece, and find_sounds looks for a sound in all of them.',
     ].join('\n\n'),
@@ -110,7 +118,10 @@ interface Groups {
   readonly hits: readonly Group[]
 }
 
-const inOrder = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true })
+/** One for all names: `localeCompare` makes one for every two, which takes seconds where there are many. */
+const COLLATOR = new Intl.Collator('en', { numeric: true })
+/** By their letters, and 2 before 10. */
+const inOrder = (a: string, b: string): number => COLLATOR.compare(a, b)
 
 function groupsOf(sounds: readonly LibrarySound[]): Groups {
   const [loops, beds, hits]: (readonly [alike: string, name: string])[][] = [[], [], []]
@@ -240,8 +251,7 @@ async function soundFolders({ in: asked }: Asked, host: ToolHost): Promise<ToolA
   if (asked === undefined) return overview(library, host)
   const place = await placeNamed(library, asked)
   if ('within' in place) return onePlace(library, place.within, asked)
-  const near = place.near.length === 0 ? '' : ` Was ${listed(place.near.map(quoted), 'or')} meant?`
-  return refused(`The library has no folder ${quoted(asked)}.${near}`)
+  return refused(noPlace(asked, place.near))
 }
 
 export const soundFoldersTool: HeadlessTool = {

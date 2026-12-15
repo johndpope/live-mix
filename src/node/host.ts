@@ -13,7 +13,7 @@ import { basename, dirname, isAbsolute, join, parse, resolve } from 'node:path'
 import { version } from '../../package.json'
 import { setAssetReader } from '../dsp/assets'
 import { HeldRenders } from '../headless/piece'
-import { type ToolHost } from '../headless/tools/host'
+import { type FileAudio, type FileRun, type ToolHost } from '../headless/tools/host'
 import { type FetchOrder, type FetchSounds, type ToolLibrary } from '../headless/tools/library'
 import { Making } from '../headless/tools/making'
 import { SoundLibrary } from '../library/library'
@@ -76,7 +76,7 @@ export function nodeHost(options: NodeHostOptions): Promise<NodeHost> {
   const { openFile, hearFile } = filesFrom(cwd, reader, signal)
   return Promise.resolve({
     ...{ workers, works, making, library, openFile, hearFile },
-    held: new HeldRenders(),
+    ...{ held: new HeldRenders(), liveMix: version },
     knownFolders: () => knownFolders().filter(({ there }) => there),
     fetchSounds: fetchingInto(works.folder, ffmpeg, signal),
     async close() {
@@ -149,7 +149,7 @@ function filesFrom(
 ): Required<Pick<ToolHost, 'openFile' | 'hearFile'>> {
   const read = async <Made>(
     place: string,
-    look: (folder: string, name: string) => Promise<Taken<Made> | Passed>,
+    look: (folder: string, name: string) => Promise<Pick<Taken<Made>, 'made'> | Passed>,
   ): Promise<Made> => {
     const path = wholeFrom(cwd, place)
     // Whoever names a link means what it leads to. The reader follows none out of the folder.
@@ -178,12 +178,64 @@ function filesFrom(
     if ('passed' in found) throw new Error(whyNot(found, path, place))
     return found.made
   }
+  const ended = (its?: AbortSignal) => (its ? AbortSignal.any([its, signal]) : signal)
   return {
-    openFile: async (place) =>
-      (await read(place, (folder, name) => reader.open(folder, name, { signal }))).audio,
-    hearFile: (place) => read(place, (folder, name) => reader.hear(folder, name, { signal })),
+    async openFile(place, { from, to, signal: its } = {}) {
+      const run = { signal: ended(its) }
+      return from === undefined && to === undefined
+        ? (await read(place, (folder, name) => reader.open(folder, name, run))).audio
+        : read(place, (folder, name) =>
+            openStretch(reader, { folder, name, place }, { from, to, ...run }),
+          )
+    },
+    hearFile: (place, { signal: its } = {}) =>
+      read(place, (folder, name) => reader.hear(folder, name, { signal: ended(its) })),
   }
 }
+
+/**
+ * Reads a stretch of a file, and nothing else of it where its samples lie open,
+ * so that the file can be of any length. One whose start does not say how long
+ * it is is read whole.
+ */
+async function openStretch(
+  reader: Reader,
+  {
+    folder,
+    name,
+    place,
+  }: { readonly folder: string; readonly name: string; readonly place: string },
+  { from = 0, to = Infinity, signal }: FileRun,
+): Promise<Pick<Taken<FileAudio>, 'made'> | Passed> {
+  const header = await reader.header(folder, name, signal)
+  const { frames = 0, sampleRate = 1 } = header ?? {}
+  const [first, end] = [from, to].map((sec) => Math.min(frames, Math.round(sec * sampleRate)))
+  const its = { sampleRate, wholeSeconds: frames / sampleRate }
+  if (frames > 0 && end <= first) return { made: { ...its, channels: [new Float32Array(0)] } }
+  if (end - first > MOST_SECONDS * sampleRate) {
+    throw new Error(
+      `What is asked for of "${place}" is longer than ${MOST_SECONDS / 60} minutes, which is the most for one sound. Ask for less of it.`,
+    )
+  }
+  const stretch = frames > 0 ? { from: first, to: end } : undefined
+  const read = await reader.open(folder, name, { stretch, signal })
+  if ('made' in read) return { made: { ...read.made.audio, ...(stretch && its) } }
+  if (read.passed === 'long') {
+    throw new Error(
+      `All of "${place}" has to be unpacked for a stretch of it, and that is longer than ${MOST_SECONDS / 60} minutes. Save it as a WAV file, and ask for the stretch of that.`,
+    )
+  }
+  if (read.passed === 'large') {
+    throw new Error(
+      `More than ${MOST_SOUND_BYTES / 2 ** 20} MB of "${place}" would have to be read for that, which is the most for one sound. Save it as a WAV file where it is none, or ask for less of it.`,
+    )
+  }
+  return read
+}
+
+/** What to do about a file that is too much for one sound, which a stretch of it need not be. */
+const CUT_OUT =
+  'Cut out what is needed of it, and name that. measure_audio measures a stretch of it with "from" and "to".'
 
 /** Why the file at a path cannot be had, and what to do about it. `place` is how the path was written. */
 function whyNot({ passed, said }: Passed, path: string, place: string): string {
@@ -197,9 +249,9 @@ function whyNot({ passed, said }: Passed, path: string, place: string): string {
     case 'cloud':
       return `"${path}" is only in a cloud, and to open it would fetch it. Have it kept on this computer, then ask again.`
     case 'long':
-      return `"${path}" is longer than ${MOST_SECONDS / 60} minutes, which is the most for one sound. Cut out what is needed of it, and name that.`
+      return `"${path}" is longer than ${MOST_SECONDS / 60} minutes, which is the most for one sound. ${CUT_OUT}`
     case 'large':
-      return `"${path}" is larger than ${MOST_SOUND_BYTES / 2 ** 20} MB, which is the most for one sound. Cut out what is needed of it, and name that.`
+      return `"${path}" is larger than ${MOST_SOUND_BYTES / 2 ** 20} MB, which is the most for one sound. ${CUT_OUT}`
     case 'ffmpeg':
       return `Only ffmpeg reads "${path}", and none was found on this computer. Install it, or save the sound as a WAV, AIFF, FLAC or CAF file.`
     case 'live':

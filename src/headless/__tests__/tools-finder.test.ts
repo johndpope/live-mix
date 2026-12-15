@@ -106,6 +106,40 @@ describe('a sound of the library', () => {
     })
   })
 
+  it('can have a name that ends as the name of a version does', async () => {
+    const files = [filed('Loops/kick @120.wav', deep), filed('Toms/Tom 7.wav', hit(0.4, 9))]
+    const own = libraryOf({ '/music': files })
+    const works = memoryWorks()
+    const isOwn = async (asked: string): Promise<void> => {
+      expect((await taken({ library: own, works }, asked)).id, asked).toBe(files[0].found.id)
+    }
+    for (const asked of ['kick @120', 'Loops/kick @120', 'Kick @120.wav']) await isOwn(asked)
+    for (const title of ['Kick', 'Tom']) await works.keep(workOf(title, 1, 'sound'), [hit(0.2, 4)])
+    await isOwn('kick @120')
+    // A version that was made is meant before any other sound, and one that was not is no sound that has its number.
+    expect((await taken({ library: own, works }, 'kick @1')).id).toBe('kick@1')
+    expect(await found({ library: own, works }, 'tom@7')).toEqual({
+      wrong: '"tom" has no version 7. It has version 1.',
+      near: ['tom@1', `${files[1].found.id} ("Tom 7")`],
+    })
+  })
+
+  it('is told of where it is like the name of a version that nothing has', async () => {
+    const loop = filed('Loops/kick @120.wav', deep)
+    const own = libraryOf({ '/music': [loop] })
+    const works = memoryWorks()
+    await works.keep(workOf('Harbour at six', 1, 'sound'), [hit(0.2, 4)])
+    // What was made is nothing like this one.
+    expect(await found({ library: own, works }, 'kick @130')).toEqual({
+      wrong: 'There is nothing named "kick @130".',
+      near: [`${loop.found.id} ("kick @120")`],
+    })
+    expect(await found({ library: own, works }, 'harbor-at-six@2')).toEqual({
+      wrong: 'There is nothing named "harbor-at-six@2".',
+      near: ['harbour-at-six'],
+    })
+  })
+
   it('is looked for once it is known what lies in its folders now', async () => {
     const late = libraryOf({ '/music': [filed('Tom 4.wav', deep)] }, [])
     let looked = 0
@@ -369,13 +403,13 @@ describe('plain words', () => {
 
   it('that nothing meets are refused, with the nearest of all there is', async () => {
     expect(await found({ library }, 'blorptangle')).toMatchObject({
-      wrong: 'nothing that a part can play is "blorptangle"',
+      wrong: 'there is no sound "blorptangle" here',
     })
     // A cork that pops is not near enough to be taken for it unasked.
     expect(await found({}, 'pops')).toHaveProperty('wrong')
     const its = await found({ library }, 'acapella')
     const { id } = filed('', voice).found
-    expect(its).toMatchObject({ wrong: 'nothing that a part can play is "acapella"' })
+    expect(its).toMatchObject({ wrong: 'there is no sound "acapella" here' })
     const near = 'near' in its ? (its.near ?? []) : []
     expect(near[0]).toBe(`${id} ("Vox 12")`)
     expect(near.filter((each) => each.startsWith('lib:'))).toHaveLength(1)

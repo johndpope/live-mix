@@ -265,6 +265,17 @@ describe('the pieces of a recording with no beat', () => {
     expect(said).toBe('')
   })
 
+  it('leave a bar empty that they go on through', () => {
+    const shape = { beatsPerBar: 4, bars: 3 }
+    // Three seconds are four and a half beats, so the first goes on into the second bar.
+    const filled = read('0s-3s | | 4s-5s', FLUTE, shape)
+    expect(filled).toMatchObject(read('0s-3s | 4s-5s', FLUTE, shape))
+    expect(filled.said).toBe('')
+    expect(read('0s-1s | | 4s-5s', FLUTE).said).toBe(
+      'holds 3 bars where the section has 2, and an empty one is a rest, unless the piece before it is long enough to fill it, as in 1.5s-4s:8 | |',
+    )
+  })
+
   it('are let go where a length is written, and go on from a place alone', () => {
     expect(read('0s-10s:2 12.5s:6', FLUTE)).toMatchObject({
       pieces: [

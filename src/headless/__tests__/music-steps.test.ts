@@ -155,7 +155,12 @@ describe('a bar line in a row', () => {
     const bar = 'x...............'
     const { issues } = readSteps({ kick: [bar, bar, bar].join('|') }, section(2))
     expect(issues.map(({ kind }) => kind)).toEqual(['wrong'])
-    expect(issues[0].message).toMatch(/kick holds 3 bars.*2/)
+    expect(issues[0].message).toMatch(/kick holds 3 bars.*2$/)
+    // One that is left empty is counted too.
+    const empty = readSteps({ kick: [bar, ' ', bar].join('|') }, section(2))
+    expect(said(empty)).toEqual([
+      'kick holds 3 bars where the section has 2, and an empty one is a rest',
+    ])
   })
 
   it('sets a pickup apart, which stands before the section once', () => {

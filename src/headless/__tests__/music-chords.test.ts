@@ -338,6 +338,11 @@ describe('a progression', () => {
     expect(first.issues.map(({ kind, bar }) => [kind, bar])).toEqual([['mended', 1]])
     expect(first.issues[0].message).toMatch(/empty.*no chord/)
     expect(laid(first)[0]).toEqual([null, 0, 4])
+    // Where there are too many, what the empty one is stands beside it.
+    expect(readChords('Dm9 | | G7', { beatsPerBar: 4, bars: 2 }).issues).toEqual([
+      { kind: 'wrong', message: '3 bars of chords stand where the section has 2' },
+      { kind: 'mended', bar: 2, message: 'is empty, so the chord before goes on' },
+    ])
   })
 
   it('repeats to fill its section and says so once', () => {

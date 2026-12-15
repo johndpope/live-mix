@@ -156,6 +156,12 @@ describe('what a model is told of make_sound', () => {
 // --- What is kept -------------------------------------------------------------------------------
 
 describe('a recipe', () => {
+  it('is said to be made of layers where a text stands in the place of one', async () => {
+    const text = await refusal({ sound: 'a gate' })
+    expect(text).toMatch(/^make_sound was not run:\n- "sound": expected object, got string\. /)
+    expect(text).toContain('{"title": "…", "layers": {…}}')
+  })
+
   it('is kept whole, with the one of the bank that it names written out', async () => {
     const change = { latch: 'off', slab: { size: 0.9 } }
     await done({ sound: { from: 'door-close', title: 'Heavy door', layers: change } })
@@ -564,6 +570,24 @@ describe('a layer that plays a recording', () => {
     }
   })
 
+  it('is made again where another recording lies at the place it names', async () => {
+    const door = '~/Takes/door 2.wav'
+    const [before, since] = [hit(0.5, 6), hit(0.5, 9)]
+    const files = { [door]: before }
+    host = { ...host, ...withFiles(files) }
+    expect(await done(playing(door))).toMatch(/^boom@1 is made\./)
+    expect(await done(playing(door))).toMatch(/^It is the same as boom@1, so nothing was made\./)
+    files[door] = since
+    expect(await done(playing(door))).toMatch(/^boom@2 is made\./)
+    for (const [name, sound] of [
+      ['boom@1', before],
+      ['boom@2', since],
+    ] as const) {
+      expect((await keptAs(name)).recordings, name).toEqual([filed('', sound).found.id])
+      expect((await host.works.audio(name))[0], name).toEqual(await expected(name, sound))
+    }
+  })
+
   it('plays a piece by its name, where nothing that sounds by itself is called so', async () => {
     host = { ...host, library }
     const [piece, tap] = [hit(0.5, 9), hit(0.3, 4)]
@@ -626,6 +650,35 @@ describe('a layer that plays a recording', () => {
     }
   })
 
+  it('leaves out the takes that are over where it begins in them, and says so', async () => {
+    const takes = [0.2, 0.4, 0.3, 0.25, 0.4].map(hit)
+    await host.works.keep(workOf('Tap', 1, 'sound'), takes)
+    // All that plays one sound in a variation plays one take of it.
+    const layers = {
+      end: { kind: 'recorded', sound: 'tap@1', start: 0.3 },
+      tap: { kind: 'recorded', sound: 'tap@1', at: 0.1 },
+      late: { kind: 'recorded', sound: 'tap@1', start: 0.2 },
+    }
+    const text = await done({ sound: { title: 'Taps', variations: 3, layers } })
+    expect(text).toContain(
+      '\n- layers.end.start: the takes of tap@1 that are over by 0.3 s are left out, which leaves 2\n',
+    )
+    expect(text).not.toContain('layers.late.start')
+    const its = await recipeOf('taps@1')
+    expect(its.layers.end).toEqual(layers.end)
+    for (const [variation, audio] of (await host.works.audio('taps@1')).entries()) {
+      const sounds = (): PlanarAudio => takes[[1, 4][variation % 2]]
+      expect(audio).toEqual(await renderSound(its, { variation, sounds }))
+    }
+    // No take is longer than 0.4 s. A layer that begins sooner in the same sound is none the worse for it.
+    const wrong = { ...layers, end: { ...layers.end, start: 0.4 } }
+    const refused = await refusal({ sound: { title: 'Taps', layers: wrong } })
+    expect(refused).toContain('- layers.end.start: is 0.4 s into a sound that is 0.4 s long\n')
+    expect(refused).toContain(
+      '- layers.late.start: the takes of tap@1 that are over by 0.2 s are left out, which leaves 4\n',
+    )
+  })
+
   it('plays a note that could be held as it was recorded', async () => {
     const viola = filed('Strings/Viola A3.wav', alone(tone(1, 220)))
     const { header } = viola.found
@@ -645,6 +698,9 @@ describe('a layer that plays a recording', () => {
     // How long it is, nobody knows before it is read.
     await done(playing('viola.wav', { start: 0.2 }))
     expect(await playedBy('boom@2')).toBe('viola.wav')
+    expect(await refusal(playing('viola.wav', { start: 1.5 }))).toContain(
+      '- layers.hit.start: is 1.5 s into a sound that is 1 s long\n',
+    )
     for (const name of ['boom@1', 'boom@2']) {
       const [made] = await host.works.audio(name)
       expect(made, name).toEqual(await expected(name, alone(tone(1, 220))))
@@ -699,6 +755,7 @@ describe('a layer that plays a recording', () => {
     host = { ...host, library, ...withFiles({}) }
     // Where nothing is near, it is told where to look.
     for (const [asked, said] of [
+      ['blorptangle', 'there is no sound "blorptangle" here. find_sounds '],
       ['lib:aaaaaaaaaaaa', 'the library has nothing with the id lib:aaaaaaaaaaaa. find_sounds '],
       ['tap@3', 'There is nothing named "tap@3". find_sounds '],
     ]) {
@@ -718,6 +775,17 @@ describe('a layer that plays a recording', () => {
     const both = await refusal(playing('Kick 09', { kind: 'Recorded', level: 'loud' }))
     expect(both).toContain('- layers.hit.level: ')
     expect(both).toContain('- layers.hit.sound: "Kick 09" is not where it was')
+  })
+
+  it('is refused with those like it, and how they are called, where its file is gone', async () => {
+    const { hits } = await library.search({ type: 'instrument' })
+    const near = [...hits.map(({ entry }) => entry.id), ofKick]
+    const said = '"Snare Dusty" cannot be played: its file is not there any more.'
+    const missing = () => Promise.resolve({ said, near })
+    host = { ...host, library: { ...library, missing } }
+    expect(await refusal(playing('Snare Dusty'))).toContain(
+      `- layers.hit.sound: ${said} Nearest: ${ofKick} ("Kick 01").\n`,
+    )
   })
 
   it('is told of nothing near that it could not play either', async () => {

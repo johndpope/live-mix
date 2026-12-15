@@ -111,7 +111,8 @@ function readBars(name: string, bars: string[][], { shape, perBar, found }: Grid
   })
   if (bars.length > shape.bars) {
     const count = counted(bars.length, 'bar')
-    found.wrong(`${named(name)} holds ${count} where the section has ${shape.bars}`)
+    const isRest = bars.some((bar) => bar.length === 0) ? ', and an empty one is a rest' : ''
+    found.wrong(`${named(name)} holds ${count} where the section has ${shape.bars}${isRest}`)
   } else if (bars.length === 0) {
     found.mended(`${named(name)} holds its pickup and no bar after it, so the section is a rest`)
   }

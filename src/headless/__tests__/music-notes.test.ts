@@ -248,6 +248,63 @@ describe('the bars of a text', () => {
     ])
   })
 
+  it('may be left empty where what stands before them fills them', () => {
+    const alone = readNotes('G1:8 | |', section(2))
+    expect(alone).toEqual(readNotes('G1:8', section(2)))
+    expect(alone.issues).toEqual([])
+    expect(laid(alone)).toEqual([[31, 0, 8]])
+    // A note of three bars, one of one, and a chord of two, with a bar left empty for each more.
+    const more = readNotes('G1:12 | | | D2:4 | [E2 G2]:8 | |', section(6))
+    expect(more.issues).toEqual([])
+    expect(laid(more)).toEqual([
+      [31, 0, 12],
+      [38, 12, 4],
+      [40, 16, 8],
+      [43, 16, 8],
+    ])
+    // The same in a group, and after a rest of two bars.
+    expect(readNotes('(G1:8 | |)*2', section(4))).toEqual(readNotes('G1:8 | G1:8', section(4)))
+    expect(readNotes('r:8 | | G1:4', section(3))).toEqual(readNotes('r:8 | G1:4', section(3)))
+  })
+
+  it('are rests where there is room for them, also after a note that is longer than its bar', () => {
+    const fits = readNotes('G1:8 | | D2:4', section(4))
+    expect(fits.issues).toEqual([])
+    expect(laid(fits)).toEqual([
+      [31, 0, 8],
+      [38, 12, 4],
+    ])
+    const again = readNotes('G1:8 | |', section(4))
+    expect(laid(again)).toEqual([
+      [31, 0, 8],
+      [31, 12, 4],
+    ])
+    expect(said(again)).toBe(
+      '3 bars with the empty one repeat to fill 4, the last time cut off after 1',
+    )
+    expect(said(readNotes('G1:12 | | |', section(6)))).toBe(
+      '5 bars with the empty ones repeat to fill 6, the last time cut off after 1',
+    )
+    expect(said(readNotes('C4:4 | | D4:4', section(4)))).toBe(
+      '3 bars repeat to fill 4, the last time cut off after 1',
+    )
+  })
+
+  it('are told what they are where there are too many with the empty ones', () => {
+    const said = (text: string, shape: BarShape): string =>
+      readNotes(text, shape)
+        .issues.map(({ kind, message }) => `${kind}: ${message}`)
+        .join('\n')
+    expect(said('C4:4 | | D4:4', section(2))).toBe(
+      'wrong: holds 3 bars where the section has 2, and an empty one is a rest, unless the note before it is long enough to fill it, as in C4:8 | |',
+    )
+    // The one that the note fills is not counted, and the other is one too many.
+    expect(said('G1:6 | | |', section(2, 3))).toBe(
+      'wrong: holds 3 bars where the section has 2, and an empty one is a rest, unless the note before it is long enough to fill it, as in C4:6 | |',
+    )
+    expect(said('G1:8 | | D2:4', section(2))).toBe('wrong: holds 3 bars where the section has 2')
+  })
+
   it('may stand on lines of text that each begin and end with a bar line', () => {
     for (const between of ['|\n|', ' |\n| ', '| \r\n\r\n  | ', '||\n|']) {
       const reading = readNotes(`| C4:4 | D4:4${between}E4:4 | F4:4 |`, section(4))
@@ -747,6 +804,25 @@ describe('notes with no place in a section yet', () => {
     expect(long.map(({ kind, bar }) => [kind, bar])).toEqual([['wrong', 1]])
     // A note that is held through two bars is two of them.
     expect(readPhrase('D4:6 | F4:3', 3)).toMatchObject({ issues: [], value: { beats: 9 } })
+  })
+
+  it('rest in a bar that is left empty, and are told so where a note before it could fill it', () => {
+    // Two bars of a note and one of rest, and the same again: there is no section to say that it is too long.
+    const { value, issues } = readPhrase('G1:8 | | D2:8 | |', 4)
+    expect(value.beats).toBe(24)
+    expect(value.notes.map(({ beat, beats }) => [beat, beats])).toEqual([
+      [0, 8],
+      [12, 8],
+    ])
+    expect(issues).toEqual([
+      {
+        kind: 'mended',
+        message:
+          'comes to 6 bars, as an empty one is a rest here, also after a note that could fill it: with those left out it comes to 4',
+      },
+    ])
+    // No note before these is long enough to fill them.
+    expect(readPhrase('G1:4 | | D2:4', 4)).toMatchObject({ issues: [], value: { beats: 12 } })
   })
 
   it('say what cannot be read, and are none where a bracket is broken or there is no text', () => {

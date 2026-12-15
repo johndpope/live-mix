@@ -11,7 +11,7 @@ import { dying, noise, RATE, shaped, tone } from '../../library/__tests__/fixtur
 import { type SearchHit } from '../../library/search'
 import { inline, type Workers } from '../jobs'
 import { type PieceReport, type Report, reportSound } from '../report'
-import { type ToolHost } from '../tools/host'
+import { type FileRun, type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
 import { makeMusic } from '../tools/make-music'
 import { measureAudio } from '../tools/measure-audio'
@@ -296,6 +296,7 @@ describe('what is measured', () => {
     const text = await refusal({ of: 'door-close' })
     expect(text).toContain('"door-close" is a recipe')
     expect(text).toContain('make_sound makes it with {"from":"door-close"}')
+    expect(await refusal({ of: 'door-close@2' })).toBe(text)
   })
 
   it('is no draft, which was not made', async () => {
@@ -321,6 +322,10 @@ describe('what is measured', () => {
     expect(await refusal({ of: 'blorptangle' })).toMatch(/ Nearest: kick\.$/)
     expect(await refusal({ of: 'kick@7' })).toBe(
       'of: "kick" has no version 7. It has version 1. Nearest: kick@1.',
+    )
+    // One that nothing was made under can be meant for a sound of the library.
+    expect(await refusal({ of: 'kick 1@2' })).toBe(
+      `of: There is nothing named "kick 1@2". No sound of the library is called so either, and find_sounds finds one by words. Nearest: kick, ${ofKick} ("Kick 01").`,
     )
     // An instrument is left out, though "Cello" is as near: it has no sound of its own.
     expect(await refusal({ of: 'cello c' })).toMatch(
@@ -479,6 +484,68 @@ describe('a stretch of a sound', () => {
     expect(await refusal({ of: 'swell', from: -1 })).toContain('"from"')
   })
 
+  it('is all that is read of a file that is too long to be heard as one sound', async () => {
+    const [place, whole] = ['~/Takes/Evening.wav', 1260]
+    const other = './Morning.wav'
+    const asked: FileRun[] = []
+    host = {
+      ...host,
+      ...withFiles({ [other]: steady(3, 0.1) }),
+      hearFile: (name) =>
+        name === place
+          ? Promise.reject(new Error(`"${name}" is longer than 10 minutes.`))
+          : Promise.resolve(filed(name, steady(3)).found),
+    }
+    const { openFile } = host
+    const openLong: ToolHost['openFile'] = (name, run = {}) => {
+      if (name !== place) return openFile?.(name, run) ?? Promise.reject(new Error(name))
+      const { from = 0, to = whole } = run
+      asked.push({ from, to })
+      const seconds = Math.max(0, Math.min(to, whole) - from)
+      return seconds > 600
+        ? Promise.reject(new Error(`${seconds} s are too much as well.`))
+        : Promise.resolve({ ...steady(seconds), wholeSeconds: whole })
+    }
+    host = { ...host, openFile: openLong }
+    const stretch = { of: place, from: 1200, to: 1201 }
+    expect(await done(stretch)).toContain(
+      `This is ${place} ("Evening"), a file, from 1200 s to 1201 s.\n`,
+    )
+    expect(await given(stretch)).toEqual({
+      name: place,
+      report: { ...(await measured('Evening', steady(1))), problems: [] },
+    })
+    expect(asked).toEqual(Array(2).fill({ from: 1200, to: 1201 }))
+    // Another that is read whole is cut in the same place.
+    const early = { of: place, from: 1, to: 2, against: other }
+    expect(await done(early)).toContain(
+      `\nIt is set beside ${other} ("Morning"), a file, from 1 s to 2 s.\n`,
+    )
+    for (const to of [undefined, 2000]) {
+      const end = { of: place, from: 1259, ...(to !== undefined && { to }) }
+      expect(await done(end)).toContain(', from 1259 s to 1260 s.\n')
+      // It stops with the file.
+      expect(await problemsIn(end)).toEqual(['cut_ending'])
+    }
+    expect(await refusal({ of: place, from: 1260 })).toBe(
+      `${place} ("Evening") is 1260 s long. There is nothing of it from 1260 s on: "from" has to be less than that, and "to" more than "from".`,
+    )
+    expect(await refusal({ of: place, from: 1, to: 702 })).toBe('of: 701 s are too much as well.')
+    // All of it is still more than is heard at once.
+    for (const all of [{}, { from: 0 }] as JsonObject[]) {
+      expect(await refusal({ of: place, ...all })).toBe(`of: "${place}" is longer than 10 minutes.`)
+    }
+  })
+
+  it('of a file that cannot be read is refused in the words of whoever tried', async () => {
+    host = { ...host, ...withFiles({}) }
+    for (const of of ['./a.wav', 'a.wav']) {
+      expect(await refusal({ of, from: 1, to: 2 })).toBe(`of: There is no file at "${of}".`)
+    }
+    // An id is the place of none.
+    expect(await refusal({ of: 'lib:aaaaaaaaaaaa', from: 1 })).toContain('the id of a sound')
+  })
+
   it('has a picture of its own', async () => {
     const { pictures = [] } = await call({ of: 'swell', from: 1, to: 2, picture: true })
     expect(pictures.map((png) => [...png.slice(0, 4)])).toEqual([PNG])
@@ -583,6 +650,28 @@ describe('a call of measure_audio', () => {
       await expect(call({ of: 'tap@1-1', picture: true }, run), when).rejects.toBe(ended)
       expect(jobs, when).toEqual(when === 'drawing' ? ['measure'] : [])
     }
+  })
+
+  it('ends the reading of a file', async () => {
+    const ended = new Error('the person stopped it')
+    const place = './a.wav'
+    for (const slow of ['hearFile', 'openFile'] as const) {
+      const end = new AbortController()
+      let isEnded = false
+      const reading = (_: string, { signal }: FileRun = {}): Promise<never> =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            isEnded = true
+            reject(ended)
+          })
+          end.abort(ended)
+          if (!signal) reject(new Error('nothing would end it'))
+        })
+      host = { ...host, ...withFiles({ [place]: hit(0.3) }), [slow]: reading }
+      await expect(call({ of: place }, { signal: end.signal }), slow).rejects.toBe(ended)
+      expect(isEnded, slow).toBe(true)
+    }
+    expect(jobs).toEqual([])
   })
 
   it('hands what ends it to the one that measures', async () => {
