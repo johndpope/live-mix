@@ -323,6 +323,15 @@ describe('what a person said of a piece', () => {
     },
   )
 
+  it('is of each of them as well where a part has no letter in its name', async () => {
+    const piece = { ...PIECE, parts: [...PIECE.parts, part('\u{1F3B9}')] }
+    await made('Harbour at six', { ...HARBOUR, piece })
+    await call({ of: 'harbour-at-six@1', wrong: ['hidden_part'] })
+    expect(inShort(await labels())).toEqual([
+      ...['+hidden_part bass told', '+hidden_part strings told'],
+    ])
+  })
+
   it.each([
     'hidden_part: bass',
     'hidden_part "bass"',
@@ -1518,16 +1527,16 @@ describe('the score', () => {
     await made('Rain', its)
     await made('Snow', report('Snow', { problems: [hidden('bass', 12)] }))
     const asks =
-      'Ask about that when they listen next: make_reel cuts out the seconds of what is heard in one place.'
+      'when they listen next: make_reel cuts out the seconds of what is heard in one place.'
     await call({ of: 'rain@1', wrong: ['narrow'], fine: ['dry'] })
     expect(await told({})).not.toContain('Ask about')
     await call({ of: 'rain@2', wrong: ['narrow'] })
     const lines = (await told({})).split('\n')
     expect(lines).toContain('- dry: heard 0 times, not heard 1 time, no answer 1 time')
-    expect(lines.at(-1)).toBe(asks)
+    expect(lines.at(-1)).toBe(`Ask about what has no answer yet ${asks}`)
     await call({ of: 'snow@1', liked: ['the end'] })
     expect((await told({})).split('\n').at(-1)).toBe(
-      `No answer yet to hidden_part in 1 work. ${asks}`,
+      `No answer yet to hidden_part in 1 work. Ask about that ${asks}`,
     )
   })
 

@@ -144,7 +144,7 @@ describe('how often a report was right', () => {
     ['with no date', { when: 5 }],
     ['with no turn', { turn: null }],
     ['with labels that are none', { labels: 'none' }],
-    ['with no labels', { labels: null }],
+    ['with no labels', { labels: undefined }],
     ['with a label that is none', { labels: [5] }],
     ['with a label of no words', { labels: [{ heard: true, told: true, code: 'dry' }] }],
     ['with a label that they did not say', { labels: [{ words: 'dry', told: true, code: 'dry' }] }],

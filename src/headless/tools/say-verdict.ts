@@ -322,7 +322,7 @@ function openLine(codes: Tally['codes']): string[] {
   return [
     [
       ...(never.size > 0 ? [`No answer yet to ${inWorks(never)}.`] : []),
-      'Ask about that when they listen next: make_reel cuts out the seconds of what is heard in one place.',
+      `Ask about ${never.size > 0 ? 'that' : 'what has no answer yet'} when they listen next: make_reel cuts out the seconds of what is heard in one place.`,
     ].join(' '),
   ]
 }
