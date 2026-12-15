@@ -8,16 +8,18 @@ import { type JsonObject } from '../../core/json'
 import { type JobRun, type Workers, inline } from '../jobs'
 import { type RenderedPiece } from '../piece/render'
 import { loudnessOf } from '../piece/series'
+import { type Timeline } from '../piece/timeline'
 import { clearnessOf } from './crowd'
 import { drawnOf } from './drawn'
 import { heardPiece, type HeardPiece } from './heard'
 import { type MeasureJob } from './measure'
+import { type Claims, type Found, withTimes, type Wrong } from './moments'
 import { outlineOf } from './outline'
 import { pictureOf } from './picture'
 import { problemsOf, soundProblems } from './problems'
 import { remarksOf, soundRemarks } from './remarks'
 import { rounded, roundedOr } from './say'
-import { type PieceReport, type Report, REPORT_FORMAT } from './types'
+import { type PieceReport, type Remark, type Report, REPORT_FORMAT } from './types'
 import { stretchesOf, wholeOf } from './whole'
 
 export { compareReports } from './compare'
@@ -59,27 +61,63 @@ export interface Reported {
   readonly picture: () => Promise<Uint8Array>
 }
 
+/** A report, and every stretch in which something it says holds, where the report itself keeps the worst three. */
+export interface Everywhere extends Reported {
+  readonly claims: Claims
+}
+
 /** The report on a piece. `document` is what it was made from, as `checkPiece` gave it back to be kept. */
 export async function reportPiece(
   rendered: RenderedPiece,
   document: JsonObject,
-  { workers = inline, ...run }: ReportOptions = {},
+  options: ReportOptions = {},
 ): Promise<Reported> {
-  const { title, loop } = rendered.prepared.piece
+  const { report, picture } = await reportEverywhere(rendered, document, options)
+  return { report, picture }
+}
+
+/** The same with every stretch of what it says: a place that is to be clean has to lie outside all of them. */
+export async function reportEverywhere(
+  rendered: RenderedPiece,
+  document: JsonObject,
+  { workers = inline, ...run }: ReportOptions = {},
+): Promise<Everywhere> {
+  const { timeline, piece: asked } = rendered.prepared
+  const { title, loop } = asked
   const measures = await workers.run('measure', { audio: rendered.audio, round: loop }, run)
   const heard = heardPiece(rendered, document, measures)
   const whole = wholeOf(measures)
   const piece = pieceOf(heard)
+  const claims = claimsOf(
+    problemsOf(heard),
+    whole.loudness === null ? [] : remarksOf(heard, whole, piece),
+  )
   return {
+    claims,
     report: {
-      ...{ format: REPORT_FORMAT, title, problems: problemsOf(heard) },
-      remarks: whole.loudness === null ? [] : remarksOf(heard, whole, piece),
+      ...{ format: REPORT_FORMAT, title, ...saidOf(claims, timeline) },
       ...{ whole, piece },
       ...creditsOf(rendered.parts.map(({ part }) => part.sound)),
     },
     picture: () => pictureOf(drawnOf(rendered, measures.bands)),
   }
 }
+
+const claimsOf = (wrong: readonly Wrong[], remarks: readonly Found<Remark>[]): Claims => ({
+  problems: wrong.flatMap((each) => (each.near ? [] : [each])),
+  remarks,
+  close: wrong.flatMap((each) => (each.near ? [each] : [])),
+})
+
+/** What a report says, each with its worst times. */
+const saidOf = (
+  { problems, remarks, close }: Claims,
+  timeline?: Timeline,
+): Pick<Report, 'problems' | 'remarks' | 'close'> => ({
+  problems: problems.map((each) => withTimes(each, timeline)),
+  remarks: remarks.map((each) => withTimes(each, timeline)),
+  close: close.map((each) => withTimes(each, timeline)),
+})
 
 /** The report on any other sound: an effect, a file, a piece that was made elsewhere. */
 export async function reportSound(
@@ -90,10 +128,13 @@ export async function reportSound(
   const measures = await workers.run('measure', sound, run)
   const whole = wholeOf(measures)
   const { audio } = sound
+  const claims = claimsOf(
+    soundProblems(measures),
+    measures.whole.silent ? [] : soundRemarks(measures, whole),
+  )
   return {
     report: {
-      ...{ format: REPORT_FORMAT, title, problems: soundProblems(measures) },
-      remarks: measures.whole.silent ? [] : soundRemarks(measures, whole),
+      ...{ format: REPORT_FORMAT, title, ...saidOf(claims) },
       ...{ whole, stretches: stretchesOf(measures) },
     },
     picture: () => pictureOf({ title, audio, bands: measures.bands, sections: [], lanes: [] }),

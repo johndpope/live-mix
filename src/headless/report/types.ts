@@ -65,6 +65,8 @@ export interface Remark {
   readonly said: string
   /** Where it is heard, the plainest place first. */
   readonly at?: readonly Moment[]
+  /** The parts it is about, where it is about some of them. */
+  readonly parts?: readonly string[]
 }
 
 /** What can be worth a look, and what each of them means. */

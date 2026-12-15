@@ -7,7 +7,7 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { limitRendered } from '../../dsp/limit-rendered'
 import { type JobRun } from '../jobs'
 import { type PieceMix } from './format'
-import { dbOf, gainOf, hear, loudnessOf } from './series'
+import { dbOf, gainOf, hear, HOP_SEC, loudnessOf } from './series'
 
 /** A loudness this near to the one that was asked for is that one, in LU. */
 const NEAR_LU = 0.5
@@ -21,6 +21,13 @@ const AFTER_SEC = 0.1
 /** Samples beside a sound that say what is between its first and its last ones. */
 const BESIDE = 16
 
+/** The highest peak of a tenth of a second, where it goes over some level. */
+export interface PeakOver {
+  readonly atSec: number
+  /** How far it goes over it, in dB. */
+  readonly over: number
+}
+
 /** A finished piece, and what was done to it. */
 export interface Finished {
   readonly audio: PlanarAudio
@@ -28,6 +35,8 @@ export interface Finished {
   readonly gainDb: number
   /** How far the peaks were over the one that was asked for, in dB, and were held down by. 0 when no limiter was needed. */
   readonly heldDb: number
+  /** Where that was, and how far each was over it. Left out when no limiter was needed. */
+  readonly held?: readonly PeakOver[]
   /** In LUFS. -Infinity when nothing is heard. */
   readonly loudness: number
   /** The highest peak between the samples, in dBTP. */
@@ -78,6 +87,7 @@ export async function finish(
     return {
       audio: over > 0 ? turnedUp(limited, gainOf(-over)) : limited,
       ...{ gainDb, heldDb: peak + gainDb - mix.peak },
+      held: peaksOver(audio, gainOf(mix.peak - gainDb), round),
       ...{ loudness: loudness - over, peak: reached - over, overLoudness },
     }
   }
@@ -114,14 +124,53 @@ export function truePeakOf({ channels, sampleRate }: PlanarAudio, round: boolean
   let peak = 0
   for (const channel of channels) {
     const detector = new TruePeakDetector(sampleRate)
-    const ends = round ? channel.slice(-BESIDE) : new Float32Array(BESIDE)
-    const starts = round ? channel.slice(0, BESIDE) : new Float32Array(BESIDE)
+    const [ends, starts] = besideOf(channel, round)
     detector.pushBlock(ends, ends.length, 0)
     peak = detector.pushBlock(channel, channel.length, peak)
     // What is between the last samples is only known once others have come after them.
     peak = detector.pushBlock(starts, starts.length, peak)
   }
   return peak
+}
+
+/** What is heard just before a sound begins, and just after it ends. */
+const besideOf = (
+  channel: Float32Array,
+  round: boolean,
+): [before: Float32Array, after: Float32Array] =>
+  round
+    ? [channel.slice(-BESIDE), channel.slice(0, BESIDE)]
+    : [new Float32Array(BESIDE), new Float32Array(BESIDE)]
+
+/** The peaks of a sound that go over a level, which is given as a gain, one after another. */
+export function peaksOver(
+  { channels, sampleRate }: PlanarAudio,
+  level: number,
+  round: boolean,
+): PeakOver[] {
+  const hop = Math.round(HOP_SEC * sampleRate)
+  const { length } = channels[0]
+  const peaks = new Map<number, { readonly at: number; readonly peak: number }>()
+  for (const channel of channels) {
+    const detector = new TruePeakDetector(sampleRate)
+    const [ends, starts] = besideOf(channel, round)
+    detector.pushBlock(ends, ends.length, 0)
+    for (let from = 0; from < length; from += hop) {
+      const tenth = channel.subarray(from, from + hop)
+      let peak = detector.pushBlock(tenth, tenth.length, level)
+      if (from + hop >= length) peak = detector.pushBlock(starts, starts.length, peak)
+      if (peak <= Math.max(level, peaks.get(from)?.peak ?? 0)) continue
+      // What is between two samples is only known a few later, so it can be of the tenth before.
+      let at = Math.max(0, from - BESIDE)
+      for (let i = at; i < from + tenth.length; i += 1) {
+        if (Math.abs(channel[i]) > Math.abs(channel[at])) at = i
+      }
+      peaks.set(from, { at, peak })
+    }
+  }
+  return [...peaks]
+    .sort(([one], [other]) => one - other)
+    .map(([, { at, peak }]) => ({ atSec: at / sampleRate, over: dbOf(peak / level) }))
 }
 
 const turnedUp = ({ channels, sampleRate }: PlanarAudio, gain: number): PlanarAudio => ({
