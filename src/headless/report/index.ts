@@ -22,7 +22,10 @@ import { stretchesOf, wholeOf } from './whole'
 
 export { compareReports } from './compare'
 export { type MeasureJob, type SoundMeasures } from './measure'
+export { type Close } from './moments'
 export { type Outline, outlinePiece } from './outline'
+export { type ProfileReport } from './profile'
+export { type Answers, type Score } from './score'
 export {
   BALANCE_BANDS,
   type Moment,
@@ -35,11 +38,14 @@ export {
   type ProblemCode,
   PROBLEMS,
   type Remark,
+  type RemarkCode,
+  REMARKS,
   type Report,
   type SectionOutline,
   type SectionReport,
   type WholeReport,
 } from './types'
+export { type Unseen, UNSEEN, type UnseenCode } from './unseen'
 export { outlineText, reportText, type WordsOptions } from './words'
 
 export interface ReportOptions extends JobRun {
@@ -101,11 +107,12 @@ export function creditsOf(sounds: Iterable<{ readonly credit?: string }>): Pick<
 }
 
 function pieceOf({ rendered, measures, masking, places, crowds }: HeardPiece): PieceReport {
-  const { prepared, parts, heldDb } = rendered
+  const { prepared, parts, heldDb, overLoudness } = rendered
   const outline = outlineOf(prepared.piece, prepared.timeline, parts)
   return {
     ...outline,
     limited: rounded(heldDb),
+    overLoudness: overLoudness === null ? null : rounded(overLoudness),
     sections: outline.sections.map((section, index) => {
       const { from, to } = places[index]
       const whole = loudnessOf(measures.power, from, to)

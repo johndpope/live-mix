@@ -224,8 +224,11 @@ describe('what a report remarks on', () => {
       code: 'limited',
       said: `its peaks are held down by ${String(report.piece?.limited)} dB to make it this loud, which takes the edge off what strikes: a lower "mix.loudness" gives it back`,
     })
-    const softer = (await at(-18)).report.remarks
-    expect(softer.map(({ code }) => code)).not.toContain('limited')
+    const softer = (await at(-18)).report
+    expect(softer.remarks.map(({ code }) => code)).not.toContain('limited')
+    // How dense it was before is the same in both.
+    expect(report.piece?.overLoudness).toBeGreaterThan(12)
+    expect(softer.piece?.overLoudness).toBe(report.piece?.overLoudness)
   })
 })
 

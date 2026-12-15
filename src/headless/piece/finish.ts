@@ -32,6 +32,12 @@ export interface Finished {
   readonly loudness: number
   /** The highest peak between the samples, in dBTP. */
   readonly peak: number
+  /**
+   * How far the highest peak lay over the loudness before anything was done
+   * here, in dB. The less it is the denser the mix is, and it is the same
+   * however loud it was asked to be. Null when nothing is heard.
+   */
+  readonly overLoudness: number | null
 }
 
 /** `audio` at the loudness of `mix`, under its peak. One that goes `round` has its end before its start all the while. */
@@ -43,13 +49,17 @@ export async function finish(
 ): Promise<Finished> {
   const before = loudnessOf(hear(audio).power)
   const peak = dbOf(truePeakOf(audio, round))
-  if (before === -Infinity) return { audio, gainDb: 0, heldDb: 0, loudness: before, peak }
+  if (before === -Infinity) {
+    return { audio, gainDb: 0, heldDb: 0, loudness: before, peak, overLoudness: null }
+  }
 
+  const overLoudness = peak - before
   const wanted = mix.loudness - before
   if (peak + wanted <= mix.peak) {
     return {
       audio: turnedUp(audio, gainOf(wanted)),
       ...{ gainDb: wanted, heldDb: 0, loudness: mix.loudness, peak: peak + wanted },
+      overLoudness,
     }
   }
   const most = mix.peak + MOST_DRIVE - peak
@@ -68,7 +78,7 @@ export async function finish(
     return {
       audio: over > 0 ? turnedUp(limited, gainOf(-over)) : limited,
       ...{ gainDb, heldDb: peak + gainDb - mix.peak },
-      ...{ loudness: loudness - over, peak: reached - over },
+      ...{ loudness: loudness - over, peak: reached - over, overLoudness },
     }
   }
 }

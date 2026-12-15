@@ -7,8 +7,11 @@
 import { listed } from '../names'
 import { counted } from '../say'
 import { problemNamed } from './compare'
+import { whenSaid } from './moments'
 import { type Outline } from './outline'
+import { besideWhat, profileLines } from './profile'
 import { clock, listedShort, signed } from './say'
+import { inTurn, type Score } from './score'
 import {
   BALANCE_BANDS,
   type PartOutline,
@@ -20,6 +23,7 @@ import {
   type Report,
   type SectionOutline,
 } from './types'
+import { unseenLines } from './unseen'
 
 /** How many problems and remarks are told in full. */
 const IN_FULL = 3
@@ -46,12 +50,14 @@ export interface WordsOptions {
   readonly beside?: Against
   /** It was not made here, so nobody is asked to change it. */
   readonly found?: boolean
+  /** How often the one who listens heard what reports before it said. */
+  readonly score?: Score
 }
 
 /** A report as text. */
 export function reportText(
   report: Report,
-  { since, beside, found: foundHere = false }: WordsOptions = {},
+  { since, beside, found: foundHere = false, score }: WordsOptions = {},
 ): string {
   const { title, problems, piece, credits } = report
   const found =
@@ -64,7 +70,7 @@ export function reportText(
           ...levelLines(piece),
         ]
       : stretchLine(report)),
-    ...remarkLines(report.remarks, ' in the report'),
+    ...remarkLines(inTurn(report.remarks, score), ' in the report'),
   ]
   return [
     `${title}: ${found}. ${aboutIt(report)}`,
@@ -75,6 +81,7 @@ export function reportText(
     ...(beside ? ['', againstLine('beside', beside)] : []),
     ...(credits ? ['', `to be said wherever it is heard: ${credits.join('; ')}`] : []),
     '',
+    ...unseenLines(report),
     foundHere ? 'This was measured, and not heard.' : askedOf(problems),
   ].join('\n')
 }
@@ -113,11 +120,12 @@ function aboutPiece({ bars, tempo: [from, to], key, loop }: PieceOutline): strin
 }
 
 function problemLines(problems: readonly Problem[]): string[] {
-  const lines = problems.slice(0, IN_FULL).flatMap(({ code, said, try: change, how }, index) => {
+  const lines = problems.slice(0, IN_FULL).flatMap((problem, index) => {
+    const { code, said, at, try: change, how } = problem
     const written = change ? JSON.stringify(change) : ''
     const short = written !== '' && written.length <= LONGEST_TRY
     return [
-      `${index + 1}. ${code}: ${said}`,
+      `${index + 1}. ${code}: ${said}${whenSaid(at)}`,
       ...(short ? [`   change: ${written}`] : []),
       ...(how === undefined ? [] : [`   ${how}`]),
     ]
@@ -126,7 +134,8 @@ function problemLines(problems: readonly Problem[]): string[] {
   return rest.length > 0 ? [...lines, `and: ${listedShort(rest, 8)}`] : lines
 }
 
-function wholeLines({ whole, piece }: Report): string[] {
+function wholeLines(report: Report): string[] {
+  const { whole, piece } = report
   const { loudness, loudest, peak, range, width, balance } = whole
   const of = (value: number | null, said: (value: string) => string): string[] =>
     value === null ? [] : [said(value.toFixed(1))]
@@ -146,8 +155,9 @@ function wholeLines({ whole, piece }: Report): string[] {
   return [
     ...(figures.length > 0 ? [`whole: ${figures.join(', ')}`] : []),
     ...(known.length > 1
-      ? [`balance, in dB beside an even mix that is as loud: ${known.join(', ')}`]
+      ? [`balance, in dB beside ${besideWhat(report)}: ${known.join(', ')}`]
       : []),
+    ...profileLines(report),
   ]
 }
 
