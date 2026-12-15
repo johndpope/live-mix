@@ -28,15 +28,16 @@ lists them all with what they span. `make_music` and `measure_audio` take the
 name as `profile`. The report then says where the piece lies:
 
 ```
-beside "quiet piano records", 3 recordings: outside in air +3.9, sub +1.4 and highs +0.6 dB; at -12 LUFS its peaks are 5.9 dB too high to be as dense as the densest: 3.8 for the last limiter, 2.1 for tape or drive on parts, groups or the mix
+beside "quiet piano records", 3 recordings (too_peaky and lopsided): outside in air +3.9, sub +1.4 and highs +0.6 dB; at -12 LUFS its peaks are 5.9 dB too high to be as dense as the densest: 3.8 for the last limiter, 2.1 for tape or drive on parts, groups or the mix
 balance, in dB beside their middle: sub +5.0, bass -0.2, low mids +0.1, mids -0.3, upper mids +6.4, highs +13.4, air +14.1
 ```
 
-The first line names what lies outside of all that they span, and how far. Where
-the piece cannot be [as loud and as dense](#as-loud-and-as-dense) as it should,
-it ends with what is missing. The second has each of the seven bands beside the
-middle one of the recordings. Nothing is rendered or measured again for this, so
-what was made last week can be read beside recordings that are named today.
+The first line names what lies outside of all that they span, and how far, with
+the codes that [an answer](#what-a-person-said) can give for it. Where the piece
+cannot be [as loud and as dense](#as-loud-and-as-dense) as it should, it ends
+with what is missing. The second has each of the seven bands beside the middle
+one of the recordings. Nothing is rendered or measured again for this, so what
+was made last week can be read beside recordings that are named today.
 
 Three things that are said beside an even mix are then said beside the
 recordings alone: `lopsided` is a band over what they span, `dark` is highs

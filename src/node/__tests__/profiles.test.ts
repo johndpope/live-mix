@@ -126,7 +126,7 @@ it('are found by the next program, with what each piece was last read beside', a
 
   await begin('made', 'home')
   expect(await done(makeProfile, {})).toContain('\n- "late pianos", 2 recordings: loudness -')
-  const beside = '\nbeside "late pianos", 2 recordings: '
+  const beside = '\nbeside "late pianos", 2 recordings'
   expect(await done(makeMusic, { from: 'short', ...softer(1) })).toContain(beside)
   const right = { change: { parts: { keys: { sound: 'felt-piano', level: -2 } } } }
   expect(await done(makeMusic, { from: 'short@draft', ...right })).toContain(beside)

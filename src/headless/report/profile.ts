@@ -106,8 +106,9 @@ const LOSS_GROWS = 1.5
 const BESIDE: readonly RemarkCode[] = ['too_peaky', 'lopsided', 'dark', 'narrow']
 
 /**
- * The longest line about the recordings, in characters. With it, and with what
- * the balance is told beside, a report is no more than 250 longer.
+ * The longest line about the recordings, in characters, and the codes in it come
+ * on top of that. With such a line, and with what the balance is told beside, a
+ * report is no more than 250 longer without them.
  */
 const LONGEST_LINE = 248
 /** So much of what the recordings are called is told in any case. */
@@ -293,12 +294,13 @@ export function besideWhat({ profile }: Report): string {
 
 /**
  * What there is to say of the recordings a report is read beside, in one line:
- * how many they are, what lies outside of what they span and how far, and what
- * makes it as dense as they are. Where not all of it has room, what lies
- * furthest outside is named, and the rest is counted.
+ * how many they are, the codes that an answer names this by, what lies outside
+ * of what they span and how far, and what makes it as dense as they are. Where
+ * not all of it has room, what lies furthest outside is named, and the rest is
+ * counted.
  */
 export function profileLines(report: Report): readonly string[] {
-  const { profile, piece } = report
+  const { profile, piece, remarks } = report
   if (!profile) return []
   const { title, of, outside } = profile
   const peaks = peaksSaid(piece, profile, of === 1 ? 'that' : 'the densest')
@@ -309,14 +311,17 @@ export function profileLines(report: Report): readonly string[] {
   const letters = [...title]
   const short =
     letters.length > SHORT_NAME ? `${letters.slice(0, SHORT_NAME - 3).join('')}...` : title
+  const its = listed(BESIDE.filter((each) => remarks.some(({ code }) => code === each)))
+  const codes = its === '' ? '' : ` (${its})`
   const lines = wheresSaid(report, figures).flatMap((where) =>
     [title, short].map((name) => {
       const count = of === 1 ? 'one recording alone' : `${of} recordings`
       const said = [where, denser].filter((each) => each !== undefined).join('; ')
-      return `beside ${quoted(name)}, ${count}: ${said}`
+      return `beside ${quoted(name)}, ${count}${codes}: ${said}`
     }),
   )
-  return [lines.find(({ length }) => length <= LONGEST_LINE) ?? lines[lines.length - 1]]
+  const room = LONGEST_LINE + codes.length
+  return [lines.find(({ length }) => length <= room) ?? lines[lines.length - 1]]
 }
 
 /** What the figures of a list count. The others are in dB. */

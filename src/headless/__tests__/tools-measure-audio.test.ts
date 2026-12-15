@@ -679,7 +679,9 @@ describe('a sound beside the recordings of a profile', () => {
     await host.works.keep(heavy('Day', 12.5), [steady(1)])
     expect(await done({ of: 'night', profile: NAME })).toContain('inside all that they span')
     const text = await done({ of: 'day', profile: NAME })
-    expect(text).toContain('\nbeside "late pianos", 2 recordings: outside in bass +2.5 dB\n')
+    expect(text).toContain(
+      '\nbeside "late pianos", 2 recordings (lopsided): outside in bass +2.5 dB\n',
+    )
     const { report } = await given({ of: 'day', profile: NAME })
     expect(report.profile?.outside).toEqual([{ figure: 'bass', by: 2.5 }])
   })
@@ -722,8 +724,8 @@ describe('a sound beside the recordings of a profile', () => {
       { of: './Hum.wav', against: 'night' },
     ]
     for (const args of calls) {
-      expect(await done({ ...args, profile: NAME })).toMatch(
-        /\nbeside "late pianos", 2 recordings: /,
+      expect(await done({ ...args, profile: NAME })).toContain(
+        '\nbeside "late pianos", 2 recordings',
       )
     }
     expect(await beside()).toEqual([])
