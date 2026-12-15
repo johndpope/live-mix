@@ -208,6 +208,7 @@ export const FAMILY_ROLES: Readonly<Record<SoundFamily, Role>> = {
   shaker: 'percussion',
   percussion: 'percussion',
   beat: 'drums',
+  kit: 'drums',
   bass: 'bass',
   piano: 'chords',
   keys: 'chords',

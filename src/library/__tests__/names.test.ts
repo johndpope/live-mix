@@ -561,7 +561,9 @@ describe('how sure a name is', () => {
 
 describe('the odd corners of a name', () => {
   it('knows every family by its own name', () => {
-    const named = Object.keys(SOUND_FAMILIES).filter((family) => family !== 'unknown')
+    // A kit is an instrument, and no recording is one.
+    const others = ['unknown', 'kit']
+    const named = Object.keys(SOUND_FAMILIES).filter((family) => !others.includes(family))
     expect(named.map((family) => readName(`${family}.wav`).family?.value)).toEqual(named)
   })
 
@@ -629,6 +631,8 @@ describe('the odd corners of a name', () => {
 
   it('says which group a name is of only where it says no more', () => {
     expect(readName('Drums/01.wav')).toMatchObject({ family: null, group: 'drums' })
+    // One drum of a kit, and not a kit.
+    expect(readName('Sunday Drum Kit/01.wav')).toMatchObject({ family: null, group: 'drums' })
     expect(readName('Drums/Snare 01.wav').group).toBeNull()
     // Of two, the later: these are drums that play a melody.
     expect(readName('Melodic Drums 01.wav').group).toBe('drums')
@@ -688,6 +692,7 @@ describe('what a person asks for', () => {
     ['guitar pad', { families: ['pad', 'guitar'], words: ['guitar'] }],
     ['kick 04', { families: ['kick'], words: ['04'] }],
     ['some drums', { families: [], group: 'drums' }],
+    ['a dusty drum kit', { families: ['kit'], group: 'drums', words: ['dusty'] }],
     ['a loop of drums', { families: ['beat'], group: 'drums', loop: true }],
     ['a beat without the hats', { families: ['beat'], words: ['no hats'] }],
     ['a kick without much sub', { families: ['kick'], words: ['no sub'] }],

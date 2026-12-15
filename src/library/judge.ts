@@ -108,6 +108,9 @@ const groupOf = (family: SoundFamily) => SOUND_FAMILIES[family]
 const sameFamily = (a: SoundFamily, b: SoundFamily): number =>
   a === b ? 1 : groupOf(a) === groupOf(b) ? 0 : -1
 
+/** A kit is an instrument, and no single recording is one. */
+const isOfOne = ({ family }: { readonly family: SoundFamily }): boolean => family !== 'kit'
+
 /** Whoever filed a loop chose its kind from a list. Only a word of its own name that can be nothing else is surer. */
 const FILED = 0.88
 
@@ -115,7 +118,7 @@ const FILED = 0.88
 function filedFamily({ kinds = [] }: FileFacts): Claim<SoundFamily>[] {
   for (const kind of kinds) {
     const { families, group } = readWords(kind)
-    const family = families.at(0)?.family ?? (group === 'drums' ? 'beat' : undefined)
+    const family = families.find(isOfOne)?.family ?? (group === 'drums' ? 'beat' : undefined)
     if (family) return [{ value: family, from: 'file', sure: FILED }]
   }
   return []
@@ -127,7 +130,7 @@ function familyOf({ header, heard, named, corrections }: Evidence): Fact<SoundFa
   // there are other words: an ensemble can be of drums, and a style be called after them.
   const texts = header.facts.kinds ? [] : (header.facts.texts ?? [])
   const guesses = texts.flatMap((text): Claim<SoundFamily>[] => {
-    const found = readWords(text).families.at(0)
+    const found = readWords(text).families.find(isOfOne)
     return found ? [{ value: found.family, from: 'file', sure: 0.45 * found.weight }] : []
   })
   let { sure } = heard.family

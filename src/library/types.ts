@@ -19,6 +19,8 @@ export const SOUND_FAMILIES = {
   percussion: 'drums',
   /** Several drums playing together: a groove, a fill, a break. */
   beat: 'drums',
+  /** An instrument with a drum on each of its keys. One recording is never a kit. */
+  kit: 'drums',
   bass: 'tuned',
   piano: 'tuned',
   /** Electric piano, harpsichord, clavinet, accordion and what else has keys. */

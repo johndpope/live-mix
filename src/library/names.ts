@@ -613,7 +613,8 @@ export function readName(path: string): NamedFacts {
   const file = readPart(own)
   const parts = [file, ...near.map((text) => readPart(cleaned(text, LONGEST_PART)))]
 
-  const named = candidates(parts)
+  // A pack of single drums is called a drum kit, and none of them is one.
+  const named = candidates(parts).filter(({ family }) => family !== 'kit')
   const best = named.at(0)
   const loop = nearest(parts, (part) => part.loop)
   const looping = loop?.value === true

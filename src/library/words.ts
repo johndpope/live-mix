@@ -92,6 +92,8 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [0.6, 'groove'],
     ],
   },
+  // Not "kit" alone, which is as often a pack of anything.
+  kit: { names: 'drum kit, drum set, drum rack' },
   bass: {
     names: 'bass, bss',
     kinds: [
