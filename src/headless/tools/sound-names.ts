@@ -1,18 +1,48 @@
-// What a text names in all that comes with the package. A list of sounds has
+// What a text names: in all that comes with the package, in what was made here
+// and among a person's own sounds. A list of sounds has
 // `felt-piano with the preset "Felt"`, a person says "Felt Piano: Felt", and
 // both are the same one. So whatever an answer calls a sound by can be sent
 // back as it stands.
 
 import { defaultPreset, listPresets, presetParams } from '../../core/devices/presets'
 import { isId } from '../../library/entry'
-import { type CatalogueEntry, type CatalogueKind } from '../catalogue'
+import { type LibraryEntry } from '../../library/types'
+import { catalogueEntries, type CatalogueEntry, type CatalogueKind } from '../catalogue'
+import { entryOfPreset } from '../catalogue/entries'
+import { packedPreset } from '../catalogue/packs'
 import { namedPreset } from '../devices'
 import { FieldReader } from '../fields'
+import { type TrialSound } from '../listening/kept'
 import { plainName } from '../names'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { bankNames, BETWEEN } from './describe-sounds'
+import { type ToolHost } from './host'
 import { type Nowhere } from './memory-works'
+import { entryNamed, isFileName, isPlace } from './named'
 import { readWorkName } from './works'
+
+/** A device with its preset as a person writes it: `felt-piano: Felt`. */
+export const writtenOf = ({ id, preset }: Pick<CatalogueEntry, 'id' | 'preset'>): string =>
+  preset === undefined ? id : `${id}: ${preset}`
+
+/** What tells a sound from all others. An entry of the catalogue has it as it stands. */
+export interface Offered {
+  readonly id: string
+  /** What it is, of what comes with the package: a sound effect can have the id of an effect. */
+  readonly kind?: CatalogueKind
+  readonly preset?: string
+  /** The instrument that plays it, for a preset with an id of its own. */
+  readonly instrument?: string
+}
+
+/** What a name means. */
+export interface Meant extends Offered {
+  readonly name: string
+  /** What the library has of it, for one of a person's own. */
+  readonly entry?: LibraryEntry
+  /** What there is to say of the choice, where others are called so too. */
+  readonly said?: string
+}
 
 /** What a list begins a line with: what something is asked for by, and what it is called in quotes. */
 const LISTED = /^(\S+)\s+"(?:[^"\\]|\\.)*"$/
@@ -42,6 +72,56 @@ export function bankNamed(asked: string): readonly CatalogueEntry[] {
   return its.length > 0 ? its : playedBy(asked)
 }
 
+/**
+ * What is called just this, in the order in which a part of a piece takes a
+ * name: an instrument that comes with the package, what was made here, and what
+ * a person has. After those comes what a part does not know by this name: the
+ * title of a sound effect, and all that others go through. Undefined for a text
+ * that is nobody's name, which a part takes for words.
+ */
+export async function soundCalled(
+  name: string,
+  { works, library }: Pick<ToolHost, 'works' | 'library'>,
+): Promise<Meant | Nowhere | undefined> {
+  const [named] = bankNamed(name)
+  if (named?.kind === 'sound') return named
+  const made = await works.open(name)
+  if ('work' in made && made.work.kind === 'sound') {
+    return { id: made.work.name, name: made.work.title }
+  }
+  // A sound effect that is asked for by its id comes before what a person has under that name.
+  const isEffect = named?.kind === 'recipe' && named.id === name
+  const own = library && !isEffect ? await entryNamed(library, name) : undefined
+  if (!own) return named ?? lacksPreset(name)
+  if ('wrong' in own) return own
+  const { entry, said } = own
+  return { id: entry.id, name: entry.name, entry, said }
+}
+
+/** A sound as a trial keeps it, and a part of a piece: by its id, with the preset that was asked for. */
+export type Played = Pick<TrialSound, 'id' | 'preset' | 'name'>
+
+/** What a trial or a piece plays. An instrument as it comes is the same sound as with the preset it comes with. */
+export async function soundOf(
+  { id, preset, name }: Played,
+  { library }: Pick<ToolHost, 'library'>,
+): Promise<Meant> {
+  const entry = isId(id) ? library?.get(id) : undefined
+  if (entry) return { id, name: entry.name, entry }
+  // A file, what was made here and what the library has no more are known by their id alone.
+  const isOwn = isId(id) || isPlace(id) || isFileName(id) || readWorkName(id).version !== undefined
+  return (isOwn ? undefined : await ofPackage(id, preset ?? asItComes(id))) ?? { id, name }
+}
+
+/** What comes with the package under an id and can be heard. An effect can have the same id. */
+async function ofPackage(id: string, preset: string | undefined): Promise<Meant | undefined> {
+  // What is a preset itself has none.
+  const written = STOCK_DEVICES.describe(id) ? writtenOf({ id, preset }) : id
+  const [known] = bankNamed(written).filter(({ kind }) => kind !== 'effect')
+  const packed = known ? undefined : await packedPreset(id)
+  return known ?? (packed && entryOfPreset(packed))
+}
+
 /** The devices that have a preset of this name. */
 export const presetsCalled = (asked: string): readonly CatalogueEntry[] =>
   (names().called.get(plainName(asked)) ?? []).filter(({ preset }) => preset !== undefined)
@@ -68,7 +148,7 @@ function playedBy(asked: string): readonly CatalogueEntry[] {
 }
 
 /** Why a text leads nowhere that names a device with a preset it has not. Undefined for any other text. */
-export function lacksPreset(asked: string): Nowhere | undefined {
+function lacksPreset(asked: string): Nowhere | undefined {
   const { device, preset } = withPreset(asked) ?? {}
   if (device === undefined || preset === undefined) return undefined
   const [its] = bankNamed(device).filter((each) => (each.preset ?? each.instrument) === undefined)
@@ -79,6 +159,13 @@ export function lacksPreset(asked: string): Nowhere | undefined {
   const [issue] = reader.issues
   return issue && { wrong: `${issue.message}.`, near: issue.near ?? [] }
 }
+
+/** Whether a device has presets, by a name or with an id of their own. */
+export const hasPresets = (device: string): boolean =>
+  catalogueEntries().some(
+    ({ id, preset, instrument }) =>
+      instrument === device || (id === device && preset !== undefined),
+  )
 
 /**
  * The preset that an instrument comes with. It plays the same samples with that

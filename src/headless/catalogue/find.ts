@@ -8,7 +8,7 @@ import { catalogueEntries, entryOfPreset } from './entries'
 import { asKept } from './facts'
 import { type MeasureOptions, measurePreset } from './measure'
 import { packedFor } from './packs'
-import { searchCatalogue } from './search'
+import { searchCatalogue, type Unwanted } from './search'
 import {
   type CatalogueEntry,
   type CatalogueFacts,
@@ -32,19 +32,20 @@ export async function measuredEntry(
 
 /**
  * Finds by ordinary words in everything that ships with the package. The packs
- * are opened for a word that the rest has not.
+ * are opened for a word that the rest has not. What is `unwanted` is not found.
  */
 export async function findInBank(
   query: CatalogueQuery,
   options: MeasureOptions = {},
+  unwanted?: Unwanted,
 ): Promise<CatalogueFound> {
   const bank = catalogueEntries()
   const presets = new Map((await packedFor(query)).map((preset) => [entryOfPreset(preset), preset]))
-  if (presets.size === 0) return searchCatalogue(bank, query)
+  if (presets.size === 0) return searchCatalogue(bank, query, unwanted)
   // Not one of those is measured yet, so the best are found by the words alone.
   const byWords = { ...query, brightness: undefined, seconds: undefined }
-  const { hits, unused } = searchCatalogue([...bank, ...presets.keys()], byWords)
+  const { hits, unused } = searchCatalogue([...bank, ...presets.keys()], byWords, unwanted)
   const packed = hits.flatMap(({ entry }) => presets.get(entry) ?? [])
   const entries = await Promise.all(packed.map((preset) => measuredEntry(preset, options)))
-  return { hits: searchCatalogue([...bank, ...entries], query).hits, unused }
+  return { hits: searchCatalogue([...bank, ...entries], query, unwanted).hits, unused }
 }

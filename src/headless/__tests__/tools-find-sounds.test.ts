@@ -6,11 +6,16 @@ import { describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { madeId } from '../../library/__tests__/made-sounds'
 import { type HeardSound } from '../../library/types'
+import { catalogueEntries } from '../catalogue'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
 import { type LibraryScan } from '../tools/library'
+import { memoryWorks } from '../tools/memory-works'
+import { memoryRecords } from '../tools/records'
+import { readRejections, type SaidOfSounds } from '../tools/rejections'
 import { callTool, type ToolAnswer } from '../tools/tool'
 import { type Disk, type Filed, hostOf, libraryOf, listed } from './tools-support'
+import { workOf } from './works-cases'
 
 // The first words that are asked load all that can be found by words.
 vi.setConfig({ testTimeout: 30_000 })
@@ -536,6 +541,480 @@ describe('a library that is not read yet', () => {
       'felt-piano',
     )
     expect((await find(asked, { library })).text).toContain('The library is of a later version.')
+  })
+})
+
+describe('what was rejected', () => {
+  const PIANOS = '/home/me/Pianos'
+  const DRUMS = '/home/me/Drums'
+  const NOTES = ['C2', 'E2', 'G#2', 'C3', 'E3', 'G#3', 'C4', 'E4', 'G#4', 'C5', 'E5', 'G#5']
+  const kick = (path: string, number: number): Filed =>
+    listed(`${path}.wav`, { number, seconds: 0.4 })
+  const library = libraryOf({
+    [PIANOS]: [
+      ...NOTES.map((note, index) =>
+        listed(`Old Piano/Piano ${note}.wav`, {
+          ...{ number: 100 + index, seconds: 3 },
+          heard: { pitch: { value: 36 + 4 * index, sure: 0.9 } },
+        }),
+      ),
+      listed('Room/Upright Piano.wav', { number: 120, seconds: 3 }),
+    ],
+    [DRUMS]: [
+      ...[1, 2, 3].map((number) => kick(`One Pack/Kicks/Kick ${number}`, number)),
+      ...[1, 2, 3].map((number) => kick(`Other Pack/Kicks/Kick ${number}`, 10 + number)),
+    ],
+  })
+
+  /** What a host has after a person said this of sounds. */
+  async function after(
+    said: readonly Partial<SaidOfSounds>[],
+    over: Partial<ToolHost> = {},
+  ): Promise<Partial<ToolHost>> {
+    const host = { library, records: memoryRecords(), ...over }
+    for (const each of said) {
+      const read = await readRejections({ when: '2031-04-05T06:07:08Z', ...each }, hostOf(host))
+      if ('wrong' in read) throw new Error(read.wrong.join('\n'))
+      await read.keep()
+    }
+    return host
+  }
+  /** The line of an answer that says what was left out. */
+  const leftOut = (text: string): string =>
+    text.split('\n').find((line) => line.includes('left out')) ?? ''
+  /** The instruments of the package that play what is told. */
+  const playedBy = (ids: readonly string[]): string[] =>
+    ids.map((id) => catalogueEntries().find((entry) => entry.id === id)?.instrument ?? id)
+
+  it('is a whole folder, and what lies elsewhere is told, with how many were left out and why', async () => {
+    const asked = { text: 'piano', from: 'library' }
+    expect((await told(asked, { library })).own).toEqual(['Piano', 'Upright Piano'])
+    const over = await after([
+      { reject: ['Old Piano'], whole: 'folder', said: 'tinny, like a toy' },
+    ])
+    const { text, own } = await told(asked, over)
+    expect(own).toEqual(['Upright Piano'])
+    expect(text).toContain('In the library:\n')
+    expect(text).toContain(
+      `\n\n12 were left out, because they were rejected: the folder "Old Piano" ("tinny, like a toy"). keep_verdict {"allow":["${PIANOS}/Old Piano"]} offers them again.\n\n`,
+    )
+  })
+
+  it('is what comes into a folder later as well', async () => {
+    const disk = { [DRUMS]: [kick('Pack/Kick Round', 1)] }
+    const over = await after([{ reject: ['Kick Round'], whole: 'folder' }], {
+      library: libraryOf(disk),
+    })
+    const later = libraryOf({
+      [DRUMS]: [...disk[DRUMS], kick('Pack/Kick New', 2), kick('Pack/Deeper/Kick Low', 3)],
+    })
+    const { own, text } = await told({ text: 'kick', from: 'library' }, { ...over, library: later })
+    expect(own).toEqual([])
+    expect(leftOut(text)).toContain('3 were left out')
+  })
+
+  it('is an instrument of the package, by its name and by what it is like, until it is lifted', async () => {
+    const asked: readonly JsonObject[] = [
+      { text: 'felt piano' },
+      { text: 'soft dark piano', kind: 'instrument', limit: 20 },
+      { kind: 'instrument' },
+    ]
+    const before = await Promise.all(asked.map((args) => told(args, { library: undefined })))
+    expect(playedBy(before[0].builtIn)).toContain('felt-piano')
+    expect(playedBy(before[1].builtIn)).toContain('felt-piano')
+    expect(before[2].text).toMatch(/\bfelt-piano\b/)
+
+    const over = await after([{ reject: ['felt-piano'], said: 'too dark' }], { library: undefined })
+    for (const args of asked) {
+      const { text, builtIn } = await told(args, over)
+      expect(playedBy(builtIn)).not.toContain('felt-piano')
+      expect(leftOut(text)).toBe(
+        '1 was left out, because it was rejected: felt-piano ("too dark"). keep_verdict {"allow":["felt-piano"]} offers it again.',
+      )
+      expect(text.replace(leftOut(text), '')).not.toMatch(/\bfelt-piano\b/)
+    }
+    const lifted = await readRejections({ allow: ['felt-piano'], when: 'now' }, hostOf(over))
+    if ('keep' in lifted) await lifted.keep()
+    expect(await Promise.all(asked.map((args) => told(args, over)))).toEqual(before)
+  })
+
+  it('is one preset of an instrument, and the others are still told', async () => {
+    const over = await after([{ reject: ['felt-piano: Bare'], said: 'it clacks' }])
+    const { text } = await told({ text: 'felt piano', from: 'built-in', limit: 20 }, over)
+    expect(text).toContain('- felt-piano: ')
+    expect(text).toContain('- felt-piano with the preset "Felt": ')
+    expect(text).not.toContain('- felt-piano with the preset "Bare"')
+    expect(leftOut(text)).toContain(
+      '1 was left out, because it was rejected: felt-piano with the preset "Bare" ("it clacks"). keep_verdict {"allow":["felt-piano: Bare"]} offers it again.',
+    )
+    // As it comes it has the preset "Felt", so a no to that is one to both.
+    const felt = await told(
+      { text: 'felt piano', from: 'built-in', limit: 20 },
+      await after([{ reject: ['felt-piano: Felt'] }]),
+    )
+    expect(felt.text).not.toContain('- felt-piano: ')
+    expect(felt.text).not.toContain('- felt-piano with the preset "Felt": ')
+    expect(felt.text).toContain('- felt-piano with the preset "Bare": ')
+  })
+
+  it('is the folder of one pack, and not that of another with a folder and files of the same names', async () => {
+    const asked = { text: 'kick', from: 'library' }
+    const over = await after([
+      { reject: ['One Pack/Kicks/Kick 2'], whole: 'folder', said: 'all click' },
+    ])
+    const { text, data } = await find(asked, { ...over })
+    const { library: own } = data as unknown as { library: Named[] }
+    expect(own.map(({ id }) => id)).toEqual([11, 12, 13].map(madeId))
+    expect(leftOut(text)).toContain('3 were left out')
+    expect(leftOut(text)).toContain(`{"allow":["${DRUMS}/One Pack/Kicks"]}`)
+    // Nor that of a folder of the same way in another one that was named.
+    const both = libraryOf({
+      '/a': [kick('Kicks/Kick 1', 1)],
+      '/b': [kick('Kicks/Kick 1', 2)],
+    })
+    const one = await after([{ reject: [madeId(1)], whole: 'folder' }], { library: both })
+    const { text: other } = await told(asked, one)
+    expect(other).toContain(`- ${madeId(2)} "Kick 1"`)
+    expect(other).not.toContain(`- ${madeId(1)} "Kick 1"`)
+  })
+
+  it('is an instrument of the library with every recording it plays, also where one-shots are looked for', async () => {
+    const over = await after([{ reject: ['Piano'], said: 'tinny' }])
+    const all = await told({ text: 'piano', from: 'library', limit: 20 }, over)
+    expect(all.own).toEqual(['Upright Piano'])
+    expect(leftOut(all.text)).toMatch(/^1 was left out, .*: lib:\w+ "Piano" \("tinny"\)\./)
+    const single = await told({ text: 'piano', kind: 'one-shot', from: 'library', limit: 20 }, over)
+    expect(single.own).toEqual(['Upright Piano'])
+    expect(leftOut(single.text)).toMatch(/^12 were left out, .*: lib:\w+ "Piano" \("tinny"\)\./)
+    const byKind = await told({ kind: 'instrument', from: 'library' }, over)
+    expect(byKind.own).toEqual([])
+  })
+
+  it('is one that lies in a rejected folder alone, and one that lies elsewhere too is told by that place', async () => {
+    const twice = kick('Kicks/Kick Twice', 1)
+    const both = libraryOf({
+      '/a': [twice, kick('Kicks/Kick Once', 2)],
+      '/b': [
+        {
+          ...twice,
+          found: { ...twice.found, place: { ...twice.found.place, path: 'Best/Kick Twice.wav' } },
+        },
+      ],
+    })
+    const asked = { text: 'kick', from: 'library' }
+    expect(lineOf((await told(asked, { library: both })).text, 'Kick Twice')).toContain(
+      'in "Kicks"',
+    )
+    const over = await after([{ reject: ['Kick Once'], whole: 'folder' }], { library: both })
+    const { own, text } = await told(asked, over)
+    expect(own).toEqual(['Kick Twice'])
+    expect(lineOf(text, 'Kick Twice')).toContain('in "Best"')
+    expect(leftOut(text)).toContain('1 was left out')
+    // Once both of them are rejected it is out.
+    const none = await after([{ reject: ['/b/Best'], whole: 'folder' }], over)
+    expect((await told(asked, none)).own).toEqual([])
+  })
+
+  it('is no longer the nearest, where nothing is what was asked for', async () => {
+    const asked = { text: 'trumpet', from: 'library' }
+    const nearest = (text: string): string[] => text.match(/lib:\w+(?= ")/g) ?? []
+    const first = nearest((await told(asked)).text)
+    expect(first).toHaveLength(3)
+    const over = await after([{ reject: [first[0]], said: 'no' }], { library: LIBRARY })
+    const { text } = await told(asked, over)
+    const left = nearest(text.replace(leftOut(text), ''))
+    expect(left).toHaveLength(3)
+    expect(left).not.toContain(first[0])
+    expect(leftOut(text)).toContain(`1 was left out, because it was rejected: ${first[0]} `)
+
+    // And in what comes with the package.
+    const breath = { text: 'engine', kind: 'instrument', from: 'built-in' }
+    const { text: engine } = await told(breath)
+    const [, id] = /- (\S+)(?: "[^"]*"| with the preset "[^"]*")?: instrument/.exec(engine) ?? []
+    const without = await told(breath, await after([{ reject: [id] }]))
+    expect(without.text.replace(leftOut(without.text), '')).not.toContain(`- ${id}`)
+    expect(leftOut(without.text)).toContain('1 was left out')
+  })
+
+  it('is not offered as like another, nor in place of a name that nothing has', async () => {
+    const asked = { like: 'Kick 1', from: 'library', limit: 3 }
+    const first = (await find(asked, { library })).data as unknown as { library: Named[] }
+    const { id } = first.library[0]
+    const over = await after([{ reject: [id], said: 'no' }])
+    const { text, data } = await find(asked, over)
+    const { library: own } = data as unknown as { library: Named[] }
+    expect(own).toHaveLength(3)
+    expect(own.map((each) => each.id)).not.toContain(id)
+    expect(leftOut(text)).toContain(`1 was left out, because it was rejected: ${id} `)
+    // What is less like it than all that is told was not going to be told either.
+    const far = await after([{ reject: ['Piano'] }])
+    expect(leftOut((await find(asked, far)).text)).toBe('')
+
+    const wrong = { like: 'Upright Pianoo' }
+    expect((await find(wrong, { library })).text).toContain(`Was ${madeId(120)}`)
+    const none = await find(wrong, await after([{ reject: ['Upright Piano'] }]))
+    expect(none.text).toContain('The library has no sound "Upright Pianoo".')
+    expect(none.text).not.toContain(madeId(120))
+  })
+
+  it('is not said to be there without a condition', async () => {
+    const asked = { text: 'kick', kind: 'instrument', from: 'library' }
+    expect((await told(asked, { library })).text).toContain('There is something without "kind".')
+    const over = await after([
+      { reject: ['One Pack/Kicks/Kick 1', 'Other Pack/Kicks/Kick 1'], whole: 'folder' },
+    ])
+    expect((await told(asked, over)).text).not.toContain('There is something without')
+  })
+
+  it('is said not to be all where nothing else is what was asked for', async () => {
+    const over = await after([
+      { reject: ['Old Piano'], whole: 'folder', said: 'tinny' },
+      { reject: ['Upright Piano'], said: 'out of tune' },
+    ])
+    const alone = await told({ text: 'piano', from: 'library' }, over)
+    expect(alone.own).toEqual([])
+    expect(alone.text).toMatch(/^Nothing else is really that\./)
+    expect(leftOut(alone.text)).toBe(
+      `13 were left out, because they were rejected: 12 of the folder "Old Piano" ("tinny") and ${madeId(120)} "Upright Piano" ("out of tune"). keep_verdict {"allow":["${PIANOS}/Old Piano","${madeId(120)}"]} offers them again.`,
+    )
+    const both = await told({ text: 'piano' }, over)
+    expect(both.text).toMatch(/^Nothing else in the library is that\./)
+    expect(both.builtIn.length).toBeGreaterThan(0)
+  })
+
+  it('is told of by three rejections at most, those that left out the most first', async () => {
+    const over = await after([
+      { reject: ['One Pack/Kicks/Kick 1'], said: 'a' },
+      { reject: ['One Pack/Kicks/Kick 2'], said: 'b' },
+      { reject: ['One Pack/Kicks/Kick 3'], said: 'c' },
+      { reject: ['Other Pack/Kicks/Kick 1'], whole: 'folder', said: 'd' },
+    ])
+    const { text } = await told({ text: 'kick', from: 'library' }, over)
+    expect(leftOut(text)).toBe(
+      `6 were left out, because they were rejected: 3 of the folder "Kicks" ("d"), ${madeId(1)} "Kick 1" ("a"), ${madeId(2)} "Kick 2" ("b") and 1 more. keep_verdict {"allow":["${DRUMS}/Other Pack/Kicks","${madeId(1)}","${madeId(2)}"]} offers those named here again.`,
+    )
+  })
+
+  it('is something that was made here, in every list of that', async () => {
+    const works = memoryWorks()
+    for (const title of ['Slow drip', 'Fast drip']) await works.keep(workOf(title, 1, 'sound'), [])
+    const over = await after([{ reject: ['slow-drip@1'], said: 'too wet' }], { works })
+    const out = '1 was left out, because it was rejected: slow-drip@1 "Slow drip" ("too wet").'
+    const beside = await told({ text: 'drip' }, over)
+    expect(beside.text).toContain('- fast-drip@1')
+    expect(beside.text).not.toContain('- slow-drip@1')
+    expect(leftOut(beside.text)).toContain(out)
+    const lists: readonly JsonObject[] = [{ from: 'made' }, { from: 'made', text: 'drip' }]
+    for (const args of lists) {
+      const { text } = await find(args, over)
+      expect(text).toContain('- fast-drip@1')
+      expect(text).not.toContain('- slow-drip@1')
+      expect(leftOut(text)).toContain(out)
+    }
+    // Nobody is told that nothing was made.
+    const { text } = await find({ from: 'made', text: 'slow' }, over)
+    expect(text).toMatch(/^Nothing else/)
+    expect(leftOut(text)).toContain(out)
+    // A later version is another sound.
+    await works.keep(workOf('Slow drip', 2, 'sound'), [])
+    expect((await find({ from: 'made' }, over)).text).toContain('- slow-drip@2')
+  })
+
+  it('is an effect as well', async () => {
+    const asked = { text: 'hall reverb', kind: 'effect' }
+    const over = await after([{ reject: ['hall-reverb: Room'] }, { reject: ['singing-hall'] }])
+    const { text } = await told(asked, over)
+    expect(text).toContain('- hall-reverb: ')
+    expect(text).not.toContain('- hall-reverb with the preset "Room"')
+    expect(text).not.toContain('- singing-hall')
+    expect(leftOut(text)).toContain('2 were left out')
+  })
+
+  it('makes no answer too long to be read', async () => {
+    const said = 'far too long to be told whole in an answer that is to be read, and so on and on'
+    const over = await after(
+      [
+        { reject: ['Cello'], said },
+        { reject: ['Cello Slow 1 100bpm Emin loop'], whole: 'series', said },
+        { reject: ['Cello Pluck'], whole: 'folder', said },
+        { reject: ['tape-orchestra', 'string-machine', 'bowed-string'], said },
+      ],
+      { library: LIBRARY },
+    )
+    const { text } = await told({ text: 'cello', tempo: 100, key: 'E minor' }, over)
+    expect(leftOut(text)).toContain('left out')
+    expect(text.length).toBeLessThan(2600)
+  })
+})
+
+describe('what lies beside something that was rejected', () => {
+  const kicks = (folder: string, names: readonly string[], from: number): Filed[] =>
+    names.map((name, index) =>
+      listed(`${folder}/Kick ${name}.wav`, { number: from + index, seconds: 0.4 }),
+    )
+  /** The kicks of a library in the order they are told, once some of them were rejected. */
+  async function order(files: readonly Filed[], reject: readonly string[]): Promise<string[]> {
+    const host = { library: libraryOf({ '/sounds': files }), records: memoryRecords() }
+    if (reject.length > 0) {
+      const read = await readRejections({ reject, when: 'now' }, hostOf(host))
+      if ('wrong' in read) throw new Error(read.wrong.join('\n'))
+      await read.keep()
+    }
+    return (await told({ text: 'kick', from: 'library', limit: 20 }, host)).own
+  }
+
+  it('comes after an equal sound that lies elsewhere', async () => {
+    const files = [...kicks('A', ['Able', 'Baker'], 1), ...kicks('B', ['Charlie'], 5)]
+    expect(await order(files.slice(1), [])).toEqual(['Kick Baker', 'Kick Charlie'])
+    expect(await order(files, ['Kick Able'])).toEqual(['Kick Charlie', 'Kick Baker'])
+  })
+
+  it('comes after an equal one of its folder where it is of the same series', async () => {
+    const files = kicks('A', ['Hard 1', 'Hard 2', 'Soft 2'], 1)
+    expect(await order(files.slice(1), [])).toEqual(['Kick Hard 2', 'Kick Soft 2'])
+    expect(await order(files, ['Kick Hard 1'])).toEqual(['Kick Soft 2', 'Kick Hard 2'])
+  })
+
+  it('is set back once for each of them', async () => {
+    const files = [
+      ...kicks('A', ['Able', 'Baker', 'Dog'], 1),
+      ...kicks('B', ['Charlie', 'Easy'], 5),
+    ]
+    const rejected = ['Kick Able', 'Kick Baker', 'Kick Charlie']
+    expect(await order(files, rejected)).toEqual(['Kick Easy', 'Kick Dog'])
+    // Where as much was rejected on either side they come by their names, as with nothing rejected.
+    expect(await order(files.slice(1), rejected.slice(1))).toEqual(['Kick Dog', 'Kick Easy'])
+  })
+
+  it('is not set back for a series of the same name elsewhere, nor for one that lies elsewhere too', async () => {
+    const files = [
+      ...kicks('A', ['1', '2'], 1),
+      ...kicks('B', ['Other'], 5),
+      ...kicks('C', ['3'], 7),
+    ]
+    // One of A is set back. That of C has the name of its series, and lies beside nothing that was rejected.
+    expect(await order(files.slice(1), [])).toEqual(['Kick 2', 'Kick Other', 'Kick 3'])
+    expect(await order(files, [madeId(1)])).toEqual(['Kick 3', 'Kick Other', 'Kick 2'])
+    const [, twice] = kicks('A', ['1', '2'], 1)
+    const elsewhere = {
+      ...twice,
+      found: { ...twice.found, place: { ...twice.found.place, path: 'D/Kick 2.wav' } },
+    }
+    expect(await order([...files, elsewhere], [madeId(1)])).toEqual([
+      'Kick 2',
+      'Kick Other',
+      'Kick 3',
+    ])
+  })
+
+  it('stays before what is only of its kind, however much was rejected beside it', async () => {
+    const many = Array.from({ length: 600 }, (_, index) => `No ${index}`)
+    const files = [
+      ...kicks('A', many, 1000),
+      listed('A/Cello.wav', { number: 1, seconds: 4 }),
+      listed('B/Violin.wav', { number: 2, seconds: 4 }),
+    ]
+    const host = { library: libraryOf({ '/sounds': files }), records: memoryRecords() }
+    const reject = many.map((_, index) => madeId(1000 + index))
+    const read = await readRejections({ reject, when: 'now' }, hostOf(host))
+    if ('keep' in read) await read.keep()
+    const { own } = await told({ text: 'cello', from: 'library' }, host)
+    expect(own).toEqual(['Cello', 'Violin'])
+  })
+
+  /** What of the package is told, once some of it was rejected. */
+  async function inBank(args: JsonObject, reject: readonly string[]): Promise<string[]> {
+    const records = memoryRecords()
+    if (reject.length > 0) {
+      const read = await readRejections({ reject, when: 'now' }, hostOf({ records }))
+      if ('wrong' in read) throw new Error(read.wrong.join('\n'))
+      await read.keep()
+    }
+    const { data } = await find({ from: 'built-in', ...args }, { library: undefined, records })
+    const { builtIn } = data as unknown as { builtIn: { id: string; preset?: string }[] }
+    return builtIn.map(({ id, preset }) => (preset === undefined ? id : `${id}: ${preset}`))
+  }
+
+  it('is a preset of the same instrument, which is set back and is still told', async () => {
+    const before = await inBank({ text: 'kalimba' }, [])
+    expect(before[0]).toBe('modal-bells: Kalimba')
+    const after = await inBank({ text: 'kalimba' }, [
+      'modal-bells: Church bell',
+      'modal-bells: Glass harp',
+      'modal-bells: Music box',
+    ])
+    expect(after[0]).not.toBe('modal-bells: Kalimba')
+    expect(after).toContain('modal-bells: Kalimba')
+  })
+
+  it('is one of two that are called the same', async () => {
+    const both = await inBank({ text: 'glass morning' }, [])
+    expect(both.slice(0, 2)).toEqual(['clock-room: Glass morning', 'wavetable: Glass morning'])
+    const [other] = catalogueEntries().flatMap(({ id, instrument }) =>
+      instrument === 'clock-room' ? [id] : [],
+    )
+    expect((await inBank({ text: 'glass morning' }, [other])).slice(0, 2)).toEqual([
+      'wavetable: Glass morning',
+      'clock-room: Glass morning',
+    ])
+  })
+})
+
+describe('where nothing was rejected', () => {
+  // What the other tests of this file ask, and what they ask in other words.
+  const ASKED: readonly JsonObject[] = [
+    { text: 'cello', kind: 'loop', tempo: 100, key: 'E minor' },
+    { text: 'cello loop 120bpm G minor' },
+    { text: 'violin', kind: 'loop', key: 'G minor', from: 'library', tempo: 140 },
+    { text: 'cello', from: 'library', limit: 20 },
+    { text: 'cello', kind: 'instrument' },
+    { text: 'cello', kind: 'one-shot', seconds: [1, 3] },
+    { in: 'Field' },
+    { in: 'Old Wood', text: 'cello' },
+    { in: 'Old Woods', text: 'cello' },
+    { like: 'Cello Pluck' },
+    { like: 'Cello Plucked' },
+    { like: 'Dumpster', text: 'steps' },
+    { text: 'tape echo', kind: 'effect', limit: 3 },
+    { text: 'footsteps on gravel', kind: 'recipe' },
+    { text: 'tape', from: 'built-in', limit: 4 },
+    { text: 'machine', from: 'built-in', kind: 'one-shot', limit: 3 },
+    { text: 'engine', kind: 'instrument' },
+    { text: 'helicopter', kind: 'instrument' },
+    { text: 'cello bed', kind: 'instrument', from: 'built-in' },
+    { text: 'concourse tines' },
+    { text: 'glass morning' },
+    { kind: 'effect' },
+    { kind: 'instrument' },
+    { kind: 'loop' },
+    { kind: 'loop', from: 'built-in' },
+    { kind: 'recipe', seconds: [500, 600] },
+    { text: 'trumpet', from: 'library' },
+    { text: 'qwertzuiop' },
+    { text: 'thunder' },
+    { text: 'cello', kind: 'loop', from: 'library', in: 'Old Wood', seconds: [1, 3] },
+    { text: 'zorbing thunder cello' },
+    { text: 'drip' },
+    { from: 'made' },
+    { from: 'made', text: 'slow' },
+    { from: 'made', text: 'fast' },
+    { limit: 3 },
+  ]
+
+  it('every search answers the same with records and without, and with a rejection of something else', async () => {
+    const works = memoryWorks()
+    await works.keep(workOf('Slow drip', 1, 'sound'), [])
+    const elsewhere = memoryRecords()
+    const other = libraryOf({ '/elsewhere': [listed('Far/Gong.wav', { number: 900 })] })
+    const said = { reject: ['Gong', 'whale-song'], when: 'now' }
+    const read = await readRejections(said, hostOf({ records: elsewhere, library: other }))
+    if ('keep' in read) await read.keep()
+    expect(await elsewhere.all('rejections')).toHaveLength(2)
+    for (const args of ASKED) {
+      const none = await find(args, { works, records: undefined })
+      expect(await find(args, { works }), JSON.stringify(args)).toEqual(none)
+      expect(await find(args, { works, records: elsewhere }), JSON.stringify(args)).toEqual(none)
+    }
   })
 })
 

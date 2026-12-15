@@ -17,12 +17,11 @@ import {
   readTrial,
   type TrialDocument,
   type TrialHeard,
-  type TrialSound,
 } from '../listening/kept'
 import { type FitTo, inPlainWords, isFitted, passageFor, type Range } from '../listening/passages'
 import { type ReadPassage, renderTrial } from '../listening/trial'
 import { keyName, readKey } from '../music'
-import { listed, plainName } from '../names'
+import { listed } from '../names'
 import { type FoundSound, type PartSound, presetSound, type Role, ROLES } from '../piece'
 import { checkPiece } from '../piece/check'
 import { bankSound } from '../piece/sounds'
@@ -33,11 +32,12 @@ import { type ToolHost } from './host'
 import { dataOf, fileLines, isWhole } from './make'
 import { type HowFar, type Order } from './making'
 import { saidWhole } from './memory-works'
-import { entryNamed, isPlace } from './named'
+import { isPlace } from './named'
 import { inSentences } from './named-audio'
-import { bankName } from './say-bank'
+import { bankName, calledBy } from './say-bank'
 import { pieceNamed, secondsSaid } from './say-entry'
-import { asItComes, bankNamed, lacksPreset, withoutItsName } from './sound-names'
+import { playedAnyway, type PlayedAnyway } from './say-rejected'
+import { asItComes, soundCalled, withoutItsName } from './sound-names'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type KeptWork, nameOfTitle, readWorkName, versionName, type Works } from './works'
 
@@ -75,13 +75,6 @@ function noSoundOfItsOwn(id: string, preset: string | undefined): string {
   return `${bankName({ id, preset })} is an effect, and has no sound of its own. It is heard on a part of a piece: make_music plays one that has "effects":[${effect}].`
 }
 
-/** Whether something that was made here or lies in the library is called this. A part takes that before what else has the name. */
-async function isOwn(name: string, { works, library }: ToolHost): Promise<boolean> {
-  const made = await works.open(name)
-  if ('work' in made && made.work.kind === 'sound') return true
-  return library !== undefined && (await entryNamed(library, name)) !== undefined
-}
-
 /** What a part of a piece plays that names this. */
 async function asInPiece(name: string, host: ToolHost): Promise<FoundSound> {
   const found = await soundFinder(host).find(name)
@@ -99,16 +92,12 @@ async function find(asked: string, host: ToolHost): Promise<FoundSound> {
   if (name === '') return { wrong: 'No name was given. Each has an id or a name in find_sounds.' }
   const inPiece = (its: string): Promise<FoundSound> => asInPiece(its, host)
   if (isPlace(name) || isId(name) || readWorkName(name).version !== undefined) return inPiece(name)
-  const [named] = bankNamed(name)
-  if (named?.kind === 'sound') {
-    const sound = bankSound(named.id)
-    if (sound) return { sound, preset: named.preset }
-  }
-  if (await isOwn(name, host)) return inPiece(name)
-  if (named?.kind === 'effect') return { wrong: noSoundOfItsOwn(named.id, named.preset) }
-  if (named) return inPiece(named.id)
-  const lacking = lacksPreset(name)
-  if (lacking) return lacking
+  const meant = await soundCalled(name, host)
+  if (meant && 'wrong' in meant) return meant
+  if (meant?.kind === 'effect') return { wrong: noSoundOfItsOwn(meant.id, meant.preset) }
+  const sound = meant?.kind === 'sound' ? bankSound(meant.id) : undefined
+  if (sound) return { sound, preset: meant?.preset }
+  if (meant) return inPiece(meant.kind === 'recipe' ? meant.id : name)
   // A list has the id of one that is in a pack, and in words that can be nearer to something else.
   const packed = await packedPreset(name)
   return packed?.id === name ? { sound: presetSound(packed) } : inPiece(name)
@@ -245,12 +234,6 @@ async function madeOf(document: TrialDocument, works: Works): Promise<Kept | und
 
 // --- What is said --------------------------------------------------------------------------------
 
-/** How a sound is written, and what it is called where that says more. */
-function called({ id, preset, name }: TrialSound): string {
-  const isCalledSo = preset !== undefined || plainName(name) === plainName(id)
-  return isCalledSo ? bankName({ id, preset }) : `${id} ${quoted(name)}`
-}
-
 /** How loud all of them are, and why where that is soft. */
 function loudSaid({ loudness, sounds }: TrialHeard): string {
   const ticks =
@@ -281,16 +264,26 @@ function nextSaid({ work: { name }, trial: { sounds } }: Kept): string {
     : `${nobody} Give the person the file with the names by their numbers, and ask which they like and which they never want to hear again. Their words go to keep_verdict, with the numbers: ${call({ liked: ['…'], reject: ['…'] })}.`
 }
 
-/** A trial for the call that asked for it. */
-function answered({ kept, isNew }: Made, asked: Asked, { all, left }: Once): ToolAnswer {
+/** A trial for the call that asked for it. What was rejected is heard all the same where it is named. */
+function answered(
+  { kept, isNew }: Made,
+  asked: Asked,
+  { all, left }: Once,
+  anyway: readonly (PlayedAnyway | undefined)[],
+): ToolAnswer {
   const { work, trial, heard } = kept
   const { report, name, files } = work
   const what = `${counted(trial.sounds.length, 'sound')} heard as ${trial.as}${trial.sounds.length === 1 ? '' : ', one after another'}, ${secondsSaid(report.whole.seconds)}`
   const lines = trial.sounds.map((sound, index) => {
     const { from, said } = heard.sounds[index]
     const { said: taken } = all[index]
-    const more = [...(taken === undefined ? [] : [`${taken}.`]), ...said]
-    return [`${sound.number}. ${called(sound)}, from ${clock(from)}.`, ...more].join(' ')
+    const { was } = anyway[index] ?? {}
+    const more = [
+      ...(was === undefined ? [] : [`It ${was}.`]),
+      ...(taken === undefined ? [] : [`${taken}.`]),
+      ...said,
+    ]
+    return [`${sound.number}. ${calledBy(sound)}, from ${clock(from)}.`, ...more].join(' ')
   })
   const unused = (['tempo', 'key'] as const)
     .filter((field) => asked[field] !== undefined && trial[field] === undefined)
@@ -386,7 +379,7 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
   }
   const outcome = await making.order(order, run)
   return 'made' in outcome
-    ? answered(outcome.made, asked, once)
+    ? answered(outcome.made, asked, once, await playedAnyway(trial.sounds, host))
     : stillMaking(nameOfTitle(title, 'trial'), outcome.howFar)
 }
 

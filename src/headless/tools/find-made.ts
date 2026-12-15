@@ -9,6 +9,8 @@ import { quoted } from '../say'
 import { madeLine } from './describe-made'
 import { type SoundKind } from './look'
 import { versionsSaid } from './memory-works'
+import { leftOutOf, type Rejected, rejectedBy } from './rejected'
+import { leftOutSaid } from './say-rejected'
 import { type ToolAnswer } from './tool'
 import { type ListedWork, versionName, type Works } from './works'
 
@@ -50,7 +52,7 @@ export function listedLine(work: ListedWork): string {
  * what else there is. A piece is no sound to look for, and a draft has none.
  */
 export async function madeSounds(
-  works: Works,
+  works: Pick<Works, 'all'>,
   asked: {
     readonly text?: string
     readonly kind?: SoundKind
@@ -71,11 +73,21 @@ export async function madeSounds(
   return (await works.all()).filter(isMeant).slice(0, BESIDE)
 }
 
-/** All that was made here, or what of it has the words, the last made first. */
-export async function findMade(works: Works, text = '', limit = Infinity): Promise<ToolAnswer> {
+/** All that was made here and was not rejected, or what of it has the words, the last made first. */
+export async function findMade(
+  works: Works,
+  text = '',
+  limit = Infinity,
+  rejected: Rejected = rejectedBy([]),
+): Promise<ToolAnswer> {
   const all = await works.all()
   const words = saidIn(text)
-  const found = all.filter((work) => hasAll(work, words))
+  const having = all.filter((work) => hasAll(work, words))
+  const out = leftOutOf(
+    having.map((work) => ({ id: newestOf(work) })),
+    rejected,
+  )
+  const found = having.filter((work) => !rejected.by({ id: newestOf(work) }))
   const told = found.slice(0, limit)
   const data = { made: told.map(dataOfMade) }
   if (all.length === 0) {
@@ -83,14 +95,18 @@ export async function findMade(works: Works, text = '', limit = Infinity): Promi
     return { text: said, data }
   }
   if (told.length === 0) {
-    const said = `Nothing that was made here has ${quoted(text)} in its title or its tags. Without "text" all of it is listed.`
-    return { text: said, data }
+    const said =
+      words.length === 0
+        ? 'Nothing else was made here.'
+        : `Nothing${out.size > 0 ? ' else' : ''} that was made here has ${quoted(text)} in its title or its tags. Without "text" all of it is listed.`
+    return { text: [said, ...leftOutSaid(out)].join('\n\n'), data }
   }
   const many = found.length > told.length ? `${told.length} of ${found.length}, ` : ''
   const lines = told.map((work) => `- ${listedLine(work)}`)
   return {
     text: [
       [`Made here, ${many}the last one first:`, ...lines].join('\n'),
+      ...leftOutSaid(out),
       'describe_sounds tells all of any, with the document it was made from.',
     ].join('\n\n'),
     data,

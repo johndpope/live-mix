@@ -33,6 +33,7 @@ import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
 import { Making } from '../tools/making'
 import { measureAudio } from '../tools/measure-audio'
+import { readRejections, type SaidOfSounds } from '../tools/rejections'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'
 import { finderOf } from './piece-support'
@@ -747,6 +748,77 @@ describe('a trial that is asked for again', () => {
     expect((await trialOf({ sounds: ['Hat Thin'], as: 'hats' }, without)).name).toBe(
       'trial-of-hats@2',
     )
+  })
+})
+
+describe('a sound that was rejected', () => {
+  /** Says no to sounds, as it is passed on in a person's words. */
+  async function reject(host: ToolHost, said: Partial<SaidOfSounds>): Promise<void> {
+    const read = await readRejections({ when: '2031-04-05T06:07:08Z', ...said }, host)
+    if ('wrong' in read) throw new Error(read.wrong.join('\n'))
+    await read.keep()
+  }
+
+  it('is of two presets of one instrument the one that was no good, and the other is still found', async () => {
+    const host = hostWith({ library: undefined })
+    const args = { sounds: ['felt-piano: Felt', 'felt-piano: Bare'], as: 'chords' }
+    const first = await trialOf(args, host)
+    expect(first.text).not.toContain('was rejected')
+    const found = await host.works.open(first.name)
+    await reject(host, {
+      of: 'work' in found ? found.work : undefined,
+      ...{ reject: ['2'], said: 'it clacks' },
+    })
+    const { text } = await callTool(findSoundsTool, { text: 'felt piano', limit: 20 }, host)
+    expect(text).toContain('- felt-piano with the preset "Felt": ')
+    expect(text).not.toContain('- felt-piano with the preset "Bare"')
+
+    // Whoever names it hears it all the same, and is told what was said of it.
+    const again = await trialOf(args, host)
+    expect(again.text).toContain(`the same as ${first.name}, so nothing was made`)
+    expect(lineOf(again.text, 2)).toBe(
+      lineOf(first.text, 2).replace(/(from \d:\d\d\.)/, '$1 It was rejected ("it clacks").'),
+    )
+    expect(lineOf(again.text, 1)).toBe(lineOf(first.text, 1))
+    const { text: only } = await trialOf({ sounds: ['felt-piano: Bare'], as: 'chords' }, host)
+    expect(only).toContain('trial-of-chords@2 is made')
+    expect(lineOf(only, 1)).toContain('It was rejected ("it clacks").')
+  })
+
+  it('is told by what took it along, whatever kind of sound it is', async () => {
+    const host = hostWith()
+    await host.works.keep(workOf('Tap', 1, 'sound'), [mono(tick(0.2))])
+    const args = {
+      sounds: [
+        ...[idOf(SNARE), 'acid-dub-weight', 'felt-piano', 'footstep-gravel', 'tap@1'],
+        idOf(CELLO[0]),
+      ],
+      as: 'percussion',
+    }
+    expect((await trialOf(args, host)).text).not.toContain('was rejected')
+    await reject(host, { reject: [idOf(SNARE)], whole: 'folder', said: 'thin' })
+    await reject(host, { reject: ['acid-bass'], said: 'harsh' })
+    await reject(host, { reject: ['felt-piano: Felt'], said: 'dull' })
+    await reject(host, { reject: ['footstep-gravel'], said: 'wet' })
+    await reject(host, { reject: ['tap@1'], said: 'short' })
+    const cello = await celloIn(LIBRARY)
+    await reject(host, { reject: [cello], said: 'sour' })
+    const { text } = await trialOf(args, host)
+    const said = [1, 2, 3, 4, 5, 6].map(
+      (number) => / It was rejected.*?\)\./.exec(lineOf(text, number))?.[0],
+    )
+    expect(said).toEqual([
+      ' It was rejected with the folder "Kit" ("thin").',
+      ' It was rejected with acid-bass ("harsh").',
+      // As it comes, this is the instrument with that preset.
+      ' It was rejected ("dull").',
+      ' It was rejected ("wet").',
+      ' It was rejected ("short").',
+      ` It was rejected with ${cello} "Cello" ("sour").`,
+    ])
+    // Where nothing is kept, nothing was rejected.
+    const other = { ...host, records: undefined }
+    expect((await trialOf(args, other)).text).not.toContain('was rejected')
   })
 })
 
