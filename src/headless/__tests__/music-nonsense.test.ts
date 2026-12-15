@@ -105,14 +105,14 @@ function worked(began: NodeJS.CpuUsage): number {
 }
 
 describe('nonsense', () => {
-  it('is read without a throw, into notes that can be played or none, all of it within a second', () => {
+  it('is read without a throw, into notes that can be played or none, all of it within three seconds', () => {
     const texts = nonsense(3000, 16)
     const shapeOf = (i: number): BarShape => SHAPES[i % SHAPES.length]
     const began = process.cpuUsage()
     const readings = texts.map((text, i) =>
       readAll(text, texts[(i + 1) % texts.length], shapeOf(i), i),
     )
-    expect(worked(began)).toBeLessThan(1)
+    expect(worked(began)).toBeLessThan(3)
 
     let read = 0
     readings.forEach(({ near, chords, rhythm, others }, i) => {

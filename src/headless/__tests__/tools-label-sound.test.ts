@@ -429,17 +429,17 @@ describe('a sound that was turned down', () => {
   it('is told of with that, whose word it is and why, until it is taken back', async () => {
     const { say, sound, line } = its()
     const before = sound(KICK)
-    const answer = await say({ sound: KICK, rejected: ' sounds\ncheap ', person: true })
+    const answer = await say({ sound: KICK, rejected: ' a click\nin it ', person: true })
     const text = textOf(answer)
     expect(text).toContain('It is kept as the word of the person')
-    expect(text).toContain('- rejected: "sounds cheap" (before: no)')
+    expect(text).toContain('- rejected: "a click in it" (before: no)')
     expect(answer.data).toEqual({ id: KICK, changed: ['rejected'], overruled: [] })
-    expect(sound(KICK)).toMatchObject({ rejected: { value: 'sounds cheap', from: 'person' } })
+    expect(sound(KICK)).toMatchObject({ rejected: { value: 'a click in it', from: 'person' } })
     expect(text).toContain(line(KICK))
-    expect(line(KICK)).toContain('not to be used, as a person said ("sounds cheap")')
+    expect(line(KICK)).toContain('not to be used, as a person said ("a click in it")')
 
     const back = textOf(await say({ sound: KICK, rejected: null, person: true }))
-    expect(back).toContain('- rejected: no (before: "sounds cheap", as a person said)')
+    expect(back).toContain('- rejected: no (before: "a click in it", as a person said)')
     expect(sound(KICK)).toEqual(before)
     const again = textOf(await say({ sound: KICK, rejected: null, person: true }))
     expect(again).toContain('So already: rejected (no).')
@@ -453,13 +453,13 @@ describe('a sound that was turned down', () => {
 
   it('by the person is taken back by nobody else, and is let alone for another reason', async () => {
     const { say, sound } = its()
-    textOf(await say({ sound: KICK, rejected: 'sounds cheap', person: true }))
+    textOf(await say({ sound: KICK, rejected: 'a click in it', person: true }))
     for (const rejected of [null, 'clicks']) {
       expect(textOf(await say({ sound: KICK, rejected }), true)).toContain(
-        'The person has said that it is rejected ("sounds cheap"), and their word stands over yours.',
+        'The person has said that it is rejected ("a click in it"), and their word stands over yours.',
       )
     }
-    expect(sound(KICK).rejected?.value).toBe('sounds cheap')
+    expect(sound(KICK).rejected?.value).toBe('a click in it')
     // They like it after all, so a model that heard a click in it is not asked.
     textOf(await say({ sound: KICK, rejected: null, person: true }))
     expect(textOf(await say({ sound: KICK, rejected: 'clicks' }), true)).toContain(
