@@ -2,12 +2,13 @@
 // that. "Yes" has to agree with the report wherever it is asked, or the answers
 // say the opposite of what was heard.
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { seededRandom } from '../../core/clips/chance'
 import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
+import { FAULTS } from '../faults'
 import { issueLine } from '../issues'
 import { type BlindReel, blindReel, type Unspoilt } from '../listening/blind-reel'
 import { type ReelTruth } from '../listening/kept'
@@ -428,6 +429,19 @@ describe('the places of a reel', () => {
       expect(begins(at(1.5, 0.3), faster)).toEqual({ startSec: 0.4, section: 'B', bar: 1 })
     })
 
+    it('with the section itself, where that comes again', () => {
+      const again = at(108, 36, 'same_again')
+      expect(begins(again)).toEqual({ startSec: 107.9, section: 'A', bar: 55 })
+      // What was before it is another one, and is not heard with it for want of room.
+      const claims = [claim('hidden_part', [114], 'pad'), again]
+      const { asked, left } = asking(saying(claims), source, { seconds: 11 })
+      expect(asked.map(({ claim: { code } }) => code)).toEqual(['hidden_part'])
+      expect(left.map((each) => each.claim)).toEqual([again])
+      // Where its bars are not known it begins there as well.
+      const { asked: bare } = asking(saying([again]), { seconds: 180 })
+      expect(bare.map(({ startSec }) => startSec)).toEqual([107.9])
+    })
+
     it('with what is heard before a silence', () => {
       for (const code of ['empty_section', 'silence_inside'] as const) {
         expect(begins(at(60, 12, code)).startSec, code).toBeLessThan(59.7)
@@ -580,6 +594,10 @@ describe('a blind reel', () => {
   let piece: Unspoilt
   /** Twenty of them, each by another name. */
   let reels: readonly BlindReel[]
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
   beforeAll(async () => {
     piece = await unspoilt(DOUBTFUL)
@@ -740,6 +758,20 @@ describe('a blind reel', () => {
     expect(none.everywhere).toHaveLength(4)
   })
 
+  it('has fewer places that are longer, where less is asked about than is said', async () => {
+    const { report } = piece
+    const [hidden] = report.problems.filter(({ code }) => code === 'hidden_part')
+    const at = hidden.at?.slice(0, 1)
+    // Four things that are heard at one time, of which one can be asked about.
+    const remarks = (['limited', 'low_thirds', 'lopsided'] as const).map((code) => ({
+      ...{ ...claim(code, [], 'pad'), at },
+    }))
+    const its = { ...piece, report: { ...report, problems: [{ ...hidden, at }], remarks } }
+    const { truth, audio } = await blind(its, 'one')
+    expect(truth.map(({ what }) => what).sort()).toEqual(['clean', 'found', 'spoilt'])
+    expect(secondsOf(audio)).toBeCloseTo(besideSounds(3) + 3 * 5, 3)
+  })
+
   it('has two places at the least, however short it is to be', async () => {
     const { truth, audio } = await blind(piece, 'short', { seconds: 8 })
     expect(truth.map(({ what }) => what).sort()).toEqual(['clean', 'spoilt'])
@@ -784,6 +816,36 @@ describe('a blind reel', () => {
       const taken = [...those(reel, 'spoilt'), ...those(reel, 'clean')]
       expect(taken.map(({ at }) => at.seconds).sort()).toEqual([17.9, 23.9])
     }
+  })
+
+  it('has what comes late where a note of it begins beside one that is in time', async () => {
+    for (const fault of FAULTS) {
+      if (fault.name !== 'late') vi.spyOn(fault, 'plant').mockReturnValue(undefined)
+    }
+    // Four chords, each of them held for four bars. While it is held nobody hears that it came late.
+    const pad = ['C4', 'E4', 'C4', 'G4'].map((note) =>
+      ['4~', '4~', '4~', '4'].map((beats) => `${note}:${beats}`).join(' | '),
+    )
+    const lead = Array.from({ length: 16 }, (_, n) => (n % 3 === 1 ? 'r:4' : 'C5:2 E5:2'))
+    const held = await unspoilt({
+      ...DOUBTFUL,
+      parts: { pad: { sound: 'soft' }, lead: { sound: 'felt-piano' } },
+      sections: { A: { bars: 16, play: { pad: pad.join(' | '), lead: lead.join(' | ') } } },
+      form: 'A',
+    })
+    expect(held.claims.problems).toEqual([])
+    const late: string[] = []
+    for (let n = 1; n <= 24; n += 1) {
+      const [{ said, at }] = those(await blind(held, `held@${n}`), 'spoilt')
+      late.push(said?.split('"')[1] ?? '')
+      const begin = held.rendered.parts.map(({ notes }) =>
+        notes.some(
+          ({ atSec }) => atSec >= at.seconds && atSec < at.seconds + (at.lasts ?? 0) - 0.5,
+        ),
+      )
+      expect(begin, `${said} from ${at.seconds} s`).toEqual([true, true])
+    }
+    expect(new Set(late)).toEqual(new Set(['pad', 'lead']))
   })
 
   it('keeps away from what came near as well, and asks nothing about it', async () => {

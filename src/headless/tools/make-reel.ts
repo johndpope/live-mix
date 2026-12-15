@@ -97,9 +97,10 @@ async function makeOne(
   run: Required<ToolRun>,
 ): Promise<ToolAnswer> {
   const { id, work, read } = named
-  if (work && isAnswered(work.kind)) {
+  const made = await madeHere(named, host)
+  if (made && isAnswered(made.kind)) {
     return refused(
-      `${id} is ${MAKERS[work.kind][1]}, which a person hears whole. make_reel cuts one out of a piece, a sound or a file.`,
+      `${made.name} is ${MAKERS[made.kind][1]}, which a person hears whole. make_reel cuts one out of a piece, a sound or a file.`,
     )
   }
   run.onProgress(0, 'reading')
@@ -260,17 +261,25 @@ async function blindCut(
   return { audio, document, hidden: { truth, everywhere } }
 }
 
-/** Why something that a call names is not measured: what is wrong in a blind reel is for a person to find. Undefined for all else. */
-export async function whyUnmeasured(
+/** What was made here that a call names, by its name or by the place of its file. Undefined for what comes from elsewhere. */
+async function madeHere(
   { id, work }: NamedAudio,
   { works }: Pick<ToolHost, 'works'>,
-): Promise<string | undefined> {
-  // It can be named by its file as well.
+): Promise<KeptWork | undefined> {
   const [, file] = /([^/\\]+)\.wav$/i.exec(id) ?? []
-  const found = file === undefined ? undefined : await works.open(file)
-  const reel = work ?? (found && 'work' in found ? found.work : undefined)
-  return reel && readReel(reel)?.blind
-    ? `${reel.name} is a blind reel, and is not measured: what is wrong in it is for the person to find. keep_verdict tells it once their answers are kept.`
+  if (work || file === undefined) return work
+  const found = await works.open(file)
+  return 'work' in found ? found.work : undefined
+}
+
+/** Why something that a call names is not measured: what is wrong in a blind reel is for a person to find. Undefined for all else. */
+export async function whyUnmeasured(
+  named: NamedAudio,
+  host: Pick<ToolHost, 'works'>,
+): Promise<string | undefined> {
+  const made = await madeHere(named, host)
+  return made && readReel(made)?.blind
+    ? `${made.name} is a blind reel, and is not measured: what is wrong in it is for the person to find. keep_verdict tells it once their answers are kept.`
     : undefined
 }
 

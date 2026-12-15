@@ -756,6 +756,22 @@ describe('a blind reel', () => {
     }
   })
 
+  it.each([
+    ['its name', 'reel-of-in-doubt@4'],
+    ['its title', 'Reel of In doubt'],
+    ['its file', '/out/reel-of-in-doubt/reel-of-in-doubt@4.wav'],
+  ])('is cut into no other one, which would ask about its seconds, by %s', async (_, of) => {
+    const audio = await soundOf('reel-of-in-doubt@4')
+    const { found } = filed('', audio)
+    host = {
+      ...shared,
+      ...{ hearFile: () => Promise.resolve(found), openFile: () => Promise.resolve(audio) },
+    }
+    expect(await refusal({ of })).toBe(
+      'reel-of-in-doubt@4 is a reel, which a person hears whole. make_reel cuts one out of a piece, a sound or a file.',
+    )
+  })
+
   it('is described by what it asks alone, where a plain one is told of whole', async () => {
     const tell = async (name: string): Promise<string[]> =>
       (await callTool(describeSoundsTool, { sounds: [name] }, host)).text.split('\n')

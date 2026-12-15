@@ -68,8 +68,10 @@ const TENTH = 0.1
 /** What a sum of tenths can be off by. */
 const OFF = 1e-6
 
-/** What is only heard as a silence after a sound. */
-const SILENCES: readonly (ProblemCode | RemarkCode)[] = ['empty_section', 'silence_inside']
+/** What is only heard as a silence after a sound, so that some of that has to come before it. */
+const AFTER_SOUND: readonly (ProblemCode | RemarkCode)[] = ['empty_section', 'silence_inside']
+/** What is said of all that plays from there on, so that nothing else comes before it. */
+const FROM_THERE: readonly (ProblemCode | RemarkCode)[] = ['same_again']
 
 export const downToATenth = (seconds: number): number => Math.floor(seconds * 10 + OFF) / 10
 
@@ -81,8 +83,28 @@ export function mostPlaces(seconds: number): number {
 }
 
 /** How long each of so many places lasts, for the whole to last about so many seconds. */
-export const lengthOf = (count: number, seconds: number): number =>
+const lengthOf = (count: number, seconds: number): number =>
   Math.min(LONGEST, Math.max(SHORTEST, downToATenth((seconds - besideSounds(count)) / count)))
+
+/**
+ * How many places there are in so many seconds, and how long each is: fewer
+ * and longer ones where there is less to ask about. `own` of them are there
+ * whatever is asked.
+ */
+export function sizeFor(
+  asks: readonly Ask[],
+  source: Source,
+  seconds: number,
+  own = 0,
+): { readonly count: number; readonly length: number } {
+  let count = Math.max(own, mostPlaces(seconds))
+  const isFull = (): boolean => {
+    const asked = placesFor(asks, source, { count: count - own, length: lengthOf(count, seconds) })
+    return asked.length === count - own
+  }
+  while (count > Math.max(1, own) && !isFull()) count -= 1
+  return { count, length: lengthOf(count, seconds) }
+}
 
 /** Every claim at each of its times. One that is true of all of a sound has none. */
 export const asksOf = (claims: readonly Claim[], report: Report): Ask[] =>
@@ -116,12 +138,7 @@ export function choose(
     ...(report.close ?? []),
   ].filter(isWanted(only))
   const asks = asksOf(said, report)
-  let count = mostPlaces(seconds)
-  let asked = placesFor(asks, source, { count, length: lengthOf(count, seconds) })
-  while (asked.length < count && count > 1) {
-    count -= 1
-    asked = placesFor(asks, source, { count, length: lengthOf(count, seconds) })
-  }
+  const asked = placesFor(asks, source, sizeFor(asks, source, seconds))
   return {
     asked,
     left: asks
@@ -150,15 +167,15 @@ export function placesFor(
     const before = new Set(places.map(({ claim }) => claim))
     const inTurn = asks.filter((ask) => ask.turn === turn)
     // What lay where another was asked about comes before what is asked about again.
-    for (const { claim, at, question } of [
-      ...inTurn.filter((ask) => !before.has(ask.claim)),
-      ...inTurn.filter((ask) => before.has(ask.claim)),
+    for (const ask of [
+      ...inTurn.filter(({ claim }) => !before.has(claim)),
+      ...inTurn.filter(({ claim }) => before.has(claim)),
     ]) {
       if (places.length === count) return places
-      const cut = startsFor(at, length, beginnings, SILENCES.includes(claim.code))
+      const cut = startsFor(ask, length, beginnings)
         .map((start) => cutFrom(start, length, source))
         .find((each) => ![...taken, ...places].some((other) => overlaps(each, other)))
-      if (cut) places.push({ ...cut, claim, question })
+      if (cut) places.push({ ...cut, claim: ask.claim, question: ask.question })
     }
   }
   return places
@@ -179,24 +196,26 @@ export function beginningsIn({ timeline }: Source, length: number): number[] {
   return lines.map((sec) => Math.max(0, downToATenth(sec - LET_IN_SEC)))
 }
 
-/** Where a place of this length can begin that asks about a moment, the best first. */
+/** Where a place of this length can begin that asks about something, the best first. */
 function startsFor(
-  { seconds, lasts = 0 }: Moment,
+  { claim: { code }, at: { seconds, lasts = 0 } }: Ask,
   length: number,
   beginnings: readonly number[],
-  isSilence: boolean,
 ): number[] {
   const needed = Math.min(ENOUGH_SEC, Math.max(LEAST_SEC, lasts))
   const near = beginnings.filter(
     (start) => start <= seconds && start + length > seconds + needed - OFF,
   )
-  const early = near.filter((start) => seconds - start > LEAD_SEC - OFF)
-  return [
-    ...early.slice(-1),
-    ...(isSilence ? [] : near.slice(-1)),
+  const isBefore = (start: number): boolean => seconds - start > LEAD_SEC - OFF
+  // The beat before, the beat that is meant, and where neither will do without one.
+  const starts = [
+    ...near.filter(isBefore).slice(-1),
+    ...near.slice(-1),
     seconds - USUAL_LEAD_SEC,
-    ...(isSilence ? [] : [seconds - SHORT_LEAD_SEC]),
+    seconds - SHORT_LEAD_SEC,
   ]
+  if (AFTER_SOUND.includes(code)) return starts.filter(isBefore)
+  return FROM_THERE.includes(code) ? starts.filter((start) => !isBefore(start)) : starts
 }
 
 /** A stretch of a sound from there on, or as near to there as it has room for. */

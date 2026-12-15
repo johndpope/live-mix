@@ -18,6 +18,7 @@ import {
   type RenderPieceOptions,
   type SoundFinder,
 } from '../piece'
+import { type PlayedNote } from '../piece/perform'
 import { gainOf, hear, HOP_SEC } from '../piece/series'
 import { mapIn, meanOf } from '../report/heard'
 import { type Claims, type Stretch } from '../report/moments'
@@ -31,10 +32,9 @@ import {
   cutFrom,
   downToATenth,
   isWanted,
-  lengthOf,
-  mostPlaces,
   overlaps,
   placesFor,
+  sizeFor,
   type Source,
 } from './reel'
 
@@ -72,6 +72,8 @@ interface Spoilt {
   readonly truth: Pick<ReelTruth, 'said' | 'fault' | 'strength' | 'unit'>
 }
 
+/** The places that a report has no part in: the one that is spoilt, and the clean one. */
+const OWN = 2
 /** How often a fault is planted until one is heard where it may be. Each is a render of what it changes. */
 const MOST_TRIES = 8
 /** How often each fault is looked at for that: it is planted at another place each time. */
@@ -90,6 +92,8 @@ const WITH_IT = 12
 const LAST_SEC = 0.5
 /** So far under the whole of a piece there is next to nothing to hear, in dB. */
 const FAR_UNDER = 20
+/** Two times this near are one, in seconds. */
+const SAME_SEC = 1e-3
 
 /**
  * Makes one of a finished piece, or says why there can be none. The place that
@@ -110,8 +114,7 @@ export async function blindReel(
     timeline: prepared.timeline,
   }
   const asks = asksOf([...report.problems, ...report.remarks].filter(isWanted(only)), report)
-  const count = Math.max(2, Math.min(mostPlaces(seconds), asks.length + 2))
-  const length = lengthOf(count, seconds)
+  const { count, length } = sizeFor(asks, source, seconds, OWN)
 
   const heard = hear(audio).power
   const least = meanOf(heard, 0, heard.length) * under(FAR_UNDER)
@@ -208,7 +211,13 @@ async function spoil(
       isSpoilt.size > 0 &&
       others.reduce((sum, { power }) => sum + strengthIn(power, cut), 0) <
         strengthIn(heard, cut) * under(WITH_IT)
-    const there = places.filter((cut) => !isAlone(cut))
+    const moved = movedIn(piece.rendered, rendered)
+    // While it is held a note sounds as it did. That it came late is heard where it begins, beside one that did not.
+    const isLate = (cut: Cut): boolean =>
+      [moved, others.flatMap(({ part }) => part.notes)].every((notes) =>
+        notes.some(({ atSec }) => atSec > cut.startSec && atSec < cut.endSec - LAST_SEC),
+      )
+    const there = places.filter((cut) => !isAlone(cut) && (moved.length === 0 || isLate(cut)))
     const most = Math.max(...there.map(by))
     const least = Math.max(under(UNHEARD), under(ELSEWHERE) * Math.max(...all.map(by)))
     if (most < least) continue
@@ -237,6 +246,17 @@ const partsIn = (change: JsonObject): ReadonlySet<string> =>
       Object.keys(mapIn(section, 'play')),
     ),
   ])
+
+/** The notes of the parts that have as many as before, but for those that are struck when they were. */
+function movedIn(was: RenderedPiece, now: RenderedPiece): PlayedNote[] {
+  const before = new Map(was.parts.map(({ part, notes }) => [part.name, notes]))
+  return now.parts.flatMap(({ part, notes }) => {
+    const then = before.get(part.name) ?? []
+    return then.length === notes.length
+      ? notes.filter(({ atSec }, index) => Math.abs(atSec - then[index].atSec) > SAME_SEC)
+      : []
+  })
+}
 
 const namesOf = ({ name, unit }: Fault): Pick<ReelTruth, 'fault' | 'unit'> => ({
   fault: name,
