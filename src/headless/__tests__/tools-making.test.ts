@@ -184,6 +184,26 @@ describe('what is ended by its name', () => {
   })
 })
 
+describe('the end of all making', () => {
+  it('is the end of what a call waits for and of what goes on, and nothing is begun after it', async () => {
+    const making = new Making(10)
+    const [rain, hail, snow] = [new Work('rain'), new Work('hail'), new Work('snow')]
+    const told = making.order(rain)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(await told).toHaveProperty('howFar')
+    const waits = making.order(hail)
+    await settled()
+    hail.begun[0].signal.addEventListener('abort', () => {
+      hail.fail(hail.begun[0].signal.reason as Error)
+    })
+    making.close(new Error('the program was ended'))
+    await expect(waits).rejects.toThrow('the program was ended')
+    expect(rain.begun[0].signal.reason).toEqual(new Error('the program was ended'))
+    await expect(making.order(snow)).rejects.toThrow('the program was ended')
+    expect(snow.begun).toEqual([])
+  })
+})
+
 describe('what goes wrong', () => {
   it('is heard by whoever waits, and is over then', async () => {
     const making = new Making()

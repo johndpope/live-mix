@@ -54,6 +54,8 @@ async function main() {
       'node/index': 'src/node/index.ts',
       // What the threads of `./node` run: a script of its own, found by its address.
       'node/pool-worker': 'src/node/pool-worker.ts',
+      // The program `live-mix`, which the `bin` of package.json names.
+      'node/cli': 'src/node/cli.ts',
     },
     format: ['esm'],
     target: 'es2022',

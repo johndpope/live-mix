@@ -147,4 +147,11 @@ describe('the pool', () => {
     ])
     expect(pool.size).toBe(0)
   })
+
+  it('starts nothing any more once it is closed', async () => {
+    poolOf('trial-worker', { threads: 1 })
+    await pool.close()
+    await expect(trial('echo', 1)).rejects.toThrow('live-mix: the pool was closed')
+    expect(pool.size).toBe(0)
+  })
 })

@@ -1,7 +1,7 @@
-// Packs the library and verifies that every `exports` entry resolves to a file
-// that is actually inside the tarball. Catches `files`/`exports` mistakes that
-// `npm link` hides. Then installs the tarball in an empty folder and makes
-// sound with it there.
+// Packs the library and verifies that every `exports` entry, and the program in
+// `bin`, resolves to a file that is actually inside the tarball. Catches
+// `files`/`exports` mistakes that `npm link` hides. Then installs the tarball in
+// an empty folder and makes sound with it there, from a script and with the program.
 
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -32,10 +32,11 @@ try {
     if (subpath.includes('*')) continue
     collect(target)
   }
+  collect(pkg.bin)
 
   const missing = targets.map((t) => t.replace(/^\.\//, '')).filter((t) => !files.has(t))
   if (missing.length > 0) {
-    console.error('check-pack: exports point at files missing from the tarball:')
+    console.error('check-pack: exports or bin point at files missing from the tarball:')
     for (const file of missing) console.error(`  ${file}`)
     process.exit(1)
   }
@@ -162,9 +163,23 @@ try {
     stdio: 'inherit',
     timeout: 60_000,
   })
+  // As a shell starts it, so it has to be a script that may be run and says what runs it.
+  const program = (...args) =>
+    execFileSync(join(installed, pkg.bin['live-mix']), args, {
+      ...{ cwd: app, encoding: 'utf8', timeout: 60_000 },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    }).trim()
+  const said = program('--version')
+  if (said !== pkg.version) throw new Error(`check-pack: live-mix --version says ${said}`)
+  const piece = {
+    ...{ title: 'Try', tempo: 120, parts: { keys: { sound: 'felt-piano', effects: ['tape'] } } },
+    sections: { A: { bars: 1, play: { keys: 'C4:4' } } },
+  }
+  const made = program('make-music', JSON.stringify({ piece }))
+  if (!made.startsWith('try@1 is made.')) throw new Error(`check-pack: live-mix says ${made}`)
 
   console.log(
-    `check-pack: ${files.size} files, ${targets.length} export targets resolve, ` +
+    `check-pack: ${files.size} files, ${targets.length} targets of exports and bin resolve, ` +
       `${located} files found from where the scripts look for them, ` +
       `${wasm.length} wasm, ${worklets.length} worklet(s), ` +
       `optional peers (${optionalPeers.join(', ')}) confined to their entries and none bundled, ` +

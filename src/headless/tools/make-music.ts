@@ -6,6 +6,7 @@ import { listed } from '../names'
 import { changePiece, checkPiece, type Piece, renderPiece } from '../piece'
 import { outlinePiece, outlineText, reportPiece } from '../report'
 import { quoted } from '../say'
+import { soundFinder } from './finder'
 import { type Craft, makeWith } from './make'
 import { type HeadlessTool } from './tool'
 
@@ -16,8 +17,8 @@ const MEASURED = 0.97
 const PIECES: Craft<Piece> = {
   kind: 'piece',
   field: 'piece',
-  async read(written, { finder }) {
-    const { piece, document, issues } = await checkPiece(written, { finder })
+  async read(written, host) {
+    const { piece, document, issues } = await checkPiece(written, { finder: soundFinder(host) })
     return { thing: piece, document, issues }
   },
   change: changePiece,
@@ -81,6 +82,6 @@ export const makeMusic: HeadlessTool = {
     },
     additionalProperties: false,
   },
-  reach: 'write',
+  reach: 'open',
   run: (args, host, run) => makeWith(PIECES, args, host, run),
 }

@@ -9,13 +9,14 @@ import { type JsonObject } from '../../core/json'
 import { applyChange } from '../change'
 import { type Issue } from '../issues'
 import { inline } from '../jobs'
+import { nearestNames } from '../names'
 import { HeldRenders } from '../piece'
 import { type ToolHost } from '../tools/host'
 import { type Craft, makeWith } from '../tools/make'
 import { Making } from '../tools/making'
 import { memoryWorks } from '../tools/memory-works'
 import { type ToolAnswer, type ToolRun } from '../tools/tool'
-import { type KeptWork, type Works } from '../tools/works'
+import { type KeptWork, type WorkFiles, type Works } from '../tools/works'
 import { soundOf, workOf } from './works-cases'
 
 // --- A tune of one number -------------------------------------------------------------------
@@ -57,11 +58,10 @@ const tunes: Craft<number> = {
   change: (base, change) => ({ document: applyChange(base, change) as JsonObject, issues: [] }),
   lacks: ({ number }) => (number === undefined ? '"number"' : undefined),
   outline: (number) => `It comes to ${number}.`,
-  async make(number, { title }, _, { onProgress, signal }) {
+  async make(number, { title }, _, { onProgress }) {
     made.push(number)
-    onProgress(0.25, 'a quarter of it is made')
+    onProgress(0.256, 'a quarter of it is made')
     await gate
-    signal.throwIfAborted()
     const { report } = workOf(title as string)
     const loudness = -10 - number
     return {
@@ -70,6 +70,32 @@ const tunes: Craft<number> = {
       picture: PNG,
     }
   },
+}
+
+/** The same with three sounds. */
+const steps: Craft<number> = {
+  ...tunes,
+  make: async (...its) => ({
+    ...(await tunes.make(...its)),
+    audio: [soundOf(1), soundOf(2), soundOf(3)],
+  }),
+}
+
+/** Works that say of each that it has these files. */
+function withFiles(files: WorkFiles): Works {
+  const works = memoryWorks()
+  return {
+    ...works,
+    keep: async (...its) => ({ ...(await works.keep(...its)), files }),
+    open: async (name) => {
+      const found = await works.open(name)
+      return 'work' in found ? { work: { ...found.work, files } } : found
+    },
+    newest: async (its) => {
+      const newest = await works.newest(its)
+      return newest && { ...newest, files }
+    },
+  }
 }
 
 const call = (args: JsonObject, run: ToolRun = {}): Promise<ToolAnswer> =>
@@ -139,6 +165,13 @@ describe('a whole document', () => {
     expect(await keptAs('rain@2')).not.toHaveProperty('from')
   })
 
+  it('that has several sounds says what each is called, and whose figures it gives', async () => {
+    const said = /\n.*rain@1-1 to rain@1-3.*first, and measure_audio measures another/
+    expect((await makeWith(steps, { tune: RAIN }, host, {})).text).toMatch(said)
+    expect(await done({ from: 'rain' })).toMatch(said)
+    expect(await done({ tune: { ...RAIN, number: 4 } })).not.toContain('rain@2-1')
+  })
+
   it('is not made a second time', async () => {
     await done({ tune: RAIN })
     const { text, pictures } = await call({ tune: { number: 3, title: 'Rain' }, picture: true })
@@ -148,21 +181,61 @@ describe('a whole document', () => {
     expect(made).toEqual([3])
   })
 
-  it('is made again where a person deleted its sound', async () => {
-    const works = memoryWorks()
-    const gone = { audio: [], document: '/rain/1.json' }
-    host = hostOf({
-      ...{ keep: works.keep.bind(works), draft: works.draft.bind(works) },
-      ...{ open: works.open.bind(works), audio: works.audio.bind(works) },
-      ...{ picture: works.picture.bind(works), all: works.all.bind(works) },
-      newest: async (its) => {
-        const newest = await works.newest(its)
-        return newest && { ...newest, files: gone }
-      },
-    })
-    await done({ tune: RAIN })
-    expect(await done({ tune: RAIN })).toMatch(/^rain@2 is made/)
-    expect(made).toEqual([3, 3])
+  it('that comes to one that is there says what was mended on the way', async () => {
+    await done({ tune: { title: 'Rain', number: 12 } })
+    const text = await done({ from: 'rain', change: { number: 12 } })
+    expect(text).toMatch(/^It is the same as rain@1, so nothing was made\.\n/)
+    expect(text).toContain('\nfilled in or mended:\n- number: is 12, so it is 9\n')
+    expect(await done({ from: 'rain' })).not.toContain('mended')
+  })
+
+  it('says what there is in it to change, where its craft does', async () => {
+    const telling: Craft<number> = { ...tunes, holds: (its) => Object.keys(its).join(' and ') }
+    const said = /^\S.*\ntitle and number\n/
+    expect((await makeWith(telling, { tune: RAIN }, host, {})).text).toMatch(said)
+    expect((await makeWith(telling, { from: 'rain' }, host, {})).text).toMatch(said)
+    // So does one that was not made, which the next change goes to.
+    const wrong = { from: 'rain', change: { number: 'four', about: 'sky' } }
+    expect((await makeWith(telling, wrong, host, {})).text).toContain(
+      '\ntitle and number and about\nIt is kept as rain@draft.',
+    )
+  })
+
+  it('is told of by its files, as many as a person can use', async () => {
+    const audio = [1, 2, 3].map((number) => `/rain/1-${number}.wav`)
+    const files = { audio, picture: '/rain/1.png', document: '/rain/1.json' }
+    host = hostOf(withFiles(files))
+    const said = [...audio.map((path) => `file: ${path}`), 'picture: /rain/1.png']
+    for (const args of [{ tune: RAIN }, { from: 'rain' }] as JsonObject[]) {
+      const { text, data } = await makeWith(steps, args, host, {})
+      expect(text.split('\n').slice(1, 5)).toEqual(said)
+      expect(data).toMatchObject({ files })
+    }
+    const many = Array.from({ length: 9 }, (_, index) => `/rain/${index}.wav`)
+    for (const [there, more] of [
+      [6, []],
+      [7, ['and 1 more file beside them']],
+      [9, ['and 3 more files beside them']],
+    ] as const) {
+      host = hostOf(withFiles({ audio: many.slice(0, there), document: '/rain/1.json' }))
+      const lines = (await done({ tune: RAIN })).split('\n').slice(1, -1)
+      expect(lines.slice(0, lines.indexOf(''))).toEqual([
+        ...many.slice(0, 6).map((path) => `file: ${path}`),
+        ...more,
+      ])
+    }
+  })
+
+  it('is made again where a person deleted one of its sounds', async () => {
+    host = hostOf(
+      withFiles({ audio: ['/rain/1-1.wav', '/rain/1-3.wav'], document: '/rain/1.json' }),
+    )
+    const asked: JsonObject[] = [{ tune: RAIN }, { tune: RAIN }, { from: 'rain' }]
+    for (const [index, args] of asked.entries()) {
+      const { text } = await makeWith(steps, args, host, {})
+      expect(text).toContain(`rain@${index + 1} is made.`)
+    }
+    expect(made).toEqual([3, 3, 3])
   })
 })
 
@@ -176,12 +249,22 @@ describe('a document with something wrong', () => {
         'Nothing was made: one thing is wrong.',
         '- number: is no number',
         '',
-        'It is kept as rain@draft. Send only what puts it right: {"from": "rain@draft", "change": {…}}',
+        'It is kept as rain@draft. Send only what puts it right, and null for a field that should not be there: {"from": "rain@draft", "change": {…}}',
       ].join('\n'),
     )
     expect(made).toEqual([])
     expect(await done({ from: 'rain@draft', change: { number: 3 } })).toMatch(/^rain@1 is made/)
     expect(made).toEqual([3])
+  })
+
+  it('is told with what was filled in or mended in it as well', async () => {
+    expect(await refusal({ tune: { number: 12 } })).toBe(
+      [
+        ...['Nothing was made: one thing is wrong.', '- title: is missing', ''],
+        ...['filled in or mended:', '- number: is 12, so it is 9', ''],
+        'It could not be kept, so send it again whole.',
+      ].join('\n'),
+    )
   })
 
   it('says so where it could not be kept', async () => {
@@ -199,21 +282,55 @@ describe('a document with something wrong', () => {
     expect(await keptAs('rain@2')).toMatchObject({ from: 'rain@1' })
   })
 
-  it('is not told of more than a model can use', async () => {
-    const many: Craft<number> = {
+  it('is not made where a change to it meant nothing, though what is left of it could be', async () => {
+    await done({ tune: RAIN })
+    const strict: Craft<number> = {
       ...tunes,
-      read: () =>
-        Promise.resolve({
-          thing: null,
-          document: null,
-          issues: Array.from({ length: 30 }, (_, i) => ({
-            ...{ kind: 'wrong' as const, path: `n${i}`, message: 'is wrong' },
-          })),
-        }),
+      change: (base) => ({
+        document: { ...base, number: 4 },
+        issues: [{ kind: 'wrong', path: 'bass', message: 'is not there to leave out' }],
+      }),
     }
-    const { text } = await makeWith(many, { tune: {} }, host, {})
-    expect(text.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(25)
-    expect(text).toContain('- and 6 more')
+    const { text, failed } = await makeWith(strict, { from: 'rain', change: {} }, host, {})
+    expect(failed).toBe(true)
+    expect(text).toContain('one thing is wrong.\n- bass: is not there to leave out\n')
+    expect(made).toEqual([3])
+    // What the change did mean is kept, so the next one puts right only the rest.
+    expect(await done({ from: 'rain@draft' })).toMatch(/^rain@2 is made/)
+    expect(made).toEqual([3, 4])
+  })
+
+  it('is told once what is found twice', async () => {
+    await done({ tune: RAIN })
+    const twice: Craft<number> = {
+      ...tunes,
+      change: (base, change) => ({
+        document: applyChange(base, change) as JsonObject,
+        issues: [{ kind: 'mended', path: 'number', message: 'is 12, so it is 9' }],
+      }),
+    }
+    const { text } = await makeWith(twice, { from: 'rain', change: { number: 12 } }, host, {})
+    expect(text.split('number: is 12, so it is 9')).toHaveLength(2)
+  })
+
+  it('is not told of more than a model can use', async () => {
+    const many = (kind: Issue['kind']): Craft<number> => ({
+      ...tunes,
+      read: (document) =>
+        Promise.resolve({
+          thing: kind === 'wrong' ? null : 1,
+          document,
+          issues: Array.from({ length: 30 }, (_, i) => ({ kind, path: `n${i}`, message: 'is so' })),
+        }),
+    })
+    for (const [kind, told] of [
+      ['wrong', 24],
+      ['mended', 12],
+    ] as const) {
+      const { text } = await makeWith(many(kind), { tune: { title: kind } }, host, {})
+      expect(text.split('\n').filter((line) => line.startsWith('- n'))).toHaveLength(told)
+      expect(text).toContain(`- and ${30 - told} more\n`)
+    }
   })
 })
 
@@ -254,6 +371,34 @@ describe('a change', () => {
     expect(text).toMatch(/^It is the same as rain@1, so nothing was made\.\n/)
   })
 
+  it('to one of several sounds is refused, since it would go to all of them', async () => {
+    const its = { title: 'Steps', number: 2 }
+    await makeWith(steps, { tune: its }, host, {})
+    const changes: JsonObject[] = [{ change: { number: 4 } }, { tune: { about: 'gravel' } }]
+    for (const changed of changes) {
+      const { text, failed } = await makeWith(steps, { from: 'steps@1-3', ...changed }, host, {})
+      expect(failed, text).toBe(true)
+      expect(text).toContain('steps@1-3 is one of the 3 variations of steps@1')
+      expect(text).toContain('{"from": "steps@1", "change": {…}}')
+      expect(text).toContain('{"kind":"recorded","sound":"steps@1-3"}')
+    }
+    expect(made).toEqual([3, 2])
+    // Alone it is looked at, and the only one there is, is all there is.
+    expect((await makeWith(steps, { from: 'steps@1-3' }, host, {})).text).toMatch(
+      /^This is steps@1/,
+    )
+    expect(await done({ from: 'rain@1-1', change: { number: 4 } })).toMatch(/^rain@2 is made/)
+  })
+
+  it('to no name at all is not one to what has a title of signs alone', async () => {
+    expect(await done({ tune: { title: '?!', number: 4 } })).toMatch(/^piece@1 is made/)
+    for (const from of ['', '  ']) {
+      expect(await refusal({ from, change: { number: 5 } })).toMatch(/^No name was given\./)
+      expect(await refusal({ from })).toMatch(/^No name was given\./)
+    }
+    expect(await done({ from: '?!', change: { number: 5 } })).toMatch(/^piece@2 is made/)
+  })
+
   it('to a name that leads nowhere is told of those like it', async () => {
     expect(await refusal({ from: 'rian@1', change: { number: 4 } })).toContain('rain')
     const wrong = await refusal({ from: 'rain@7', change: { number: 4 } })
@@ -265,6 +410,20 @@ describe('a change', () => {
     expect(await refusal({ from: 'thunder@1', change: { number: 4 } })).toBe(
       'thunder@1 is a sound. A change to it goes to make_sound.',
     )
+    await host.works.draft({ kind: 'rehearsal', title: 'Duel', document: {} })
+    expect(await refusal({ from: 'duel@draft', change: { number: 4 } })).toBe(
+      'duel@draft is a rehearsal. A change to it goes to rehearse_game_audio.',
+    )
+  })
+
+  it('goes to the one of its own kind where another kind has the name', async () => {
+    await host.works.keep(workOf('Hail', 1, 'sound'), [soundOf(1)])
+    expect(await done({ tune: { title: 'Hail', number: 2 } })).toMatch(/^hail-2@1 is made/)
+    expect(await done({ from: 'hail', change: { number: 5 } })).toMatch(/^hail-2@2 is made/)
+    expect((await keptAs('hail-2@2')).document).toEqual({ title: 'Hail', number: 5 })
+    expect(await done({ from: 'hail' })).toMatch(/^This is hail-2@2\./)
+    // A version that is written is that one and no other.
+    expect(await refusal({ from: 'hail@1' })).toContain('hail@1 is a sound.')
   })
 
   it('with a key that no document can use is refused', async () => {
@@ -296,12 +455,103 @@ describe('a name alone', () => {
     expect(text).toContain('-13.0 LUFS')
     expect(data).toMatchObject({ name: 'rain@1' })
     expect(pictures).toEqual([PNG])
+    expect((await call({ from: 'rain' })).pictures).toBeUndefined()
     expect(made).toEqual([3])
   })
 
   it('makes a draft that has nothing wrong', async () => {
     await done({ tune: RAIN, check: true })
     expect(await done({ from: 'rain@draft' })).toMatch(/^rain@1 is made/)
+  })
+})
+
+// --- What there is to start from -------------------------------------------------------------------
+
+describe('a craft that has something to start from', () => {
+  const BANK: Readonly<Record<string, JsonObject>> = {
+    drizzle: { title: 'Light rain', number: 2 },
+    rain: { title: 'Rain', number: 1 },
+  }
+  const withBank: Craft<number> = {
+    ...tunes,
+    base: (name) =>
+      Object.hasOwn(BANK, name)
+        ? { name, document: BANK[name] }
+        : {
+            wrong: 'No tune that comes with it has that name.',
+            near: nearestNames(name, Object.keys(BANK)),
+          },
+  }
+  const ask = async (args: JsonObject): Promise<string> =>
+    (await makeWith(withBank, args, host, {})).text
+
+  it('makes it as it is, or with a change to it, where nothing that was made has its name', async () => {
+    expect(await ask({ from: 'drizzle' })).toMatch(/^light-rain@1 is made\./)
+    expect((await keptAs('light-rain@1')).document).toEqual(BANK.drizzle)
+    expect(await ask({ from: 'drizzle' })).toMatch(/^It is the same as light-rain@1, so nothing/)
+
+    const changed = await ask({ from: 'Drizzle', change: { number: 4 } })
+    expect(changed).toMatch(/^light-rain@2 is made\./)
+    expect(changed).toContain('since light-rain@1: ')
+    expect((await keptAs('light-rain@2')).document).toEqual({ title: 'Light rain', number: 4 })
+    // It is no version of anything that was made.
+    expect(await keptAs('light-rain@2')).not.toHaveProperty('from')
+    expect(BANK.drizzle).toEqual({ title: 'Light rain', number: 2 })
+  })
+
+  it('takes a part of a whole one as a change to it', async () => {
+    const text = await ask({ from: 'drizzle', tune: { about: 'sky' } })
+    expect(text).toContain('- tune: has no "number", so it was read as a change to drizzle')
+    expect((await keptAs('light-rain@1')).document).toEqual({ ...BANK.drizzle, about: 'sky' })
+  })
+
+  it('takes what was made under its name before it', async () => {
+    await done({ tune: RAIN })
+    await ask({ from: 'rain', change: { about: 'sky' } })
+    expect(await keptAs('rain@2')).toMatchObject({
+      document: { ...RAIN, about: 'sky' },
+      from: 'rain@1',
+    })
+  })
+
+  it('takes it where something of another kind has its name', async () => {
+    await host.works.keep(workOf('Rain', 7, 'sound'), [soundOf(1)])
+    expect(await ask({ from: 'rain' })).toMatch(/^rain-2@1 is made\./)
+    expect((await keptAs('rain-2@1')).document).toEqual(BANK.rain)
+  })
+
+  it('takes it before a draft of its name, and says where that is', async () => {
+    await done({ tune: { title: 'Rain', number: 8 }, check: true })
+    const text = await ask({ from: 'rain', change: { about: 'sky' } })
+    expect(text).toMatch(/- from: .*rain@draft/)
+    expect((await keptAs('rain@1')).document).toEqual({ ...BANK.rain, about: 'sky' })
+    expect(await ask({ from: 'rain@draft' })).toMatch(/^rain@2 is made/)
+    expect((await keptAs('rain@2')).document).toEqual({ title: 'Rain', number: 8 })
+    // So it does where nothing is changed in it.
+    await done({ tune: { title: 'Drizzle', number: 8 }, check: true })
+    expect(await ask({ from: 'drizzle' })).toMatch(/- from: .*drizzle@draft/)
+  })
+
+  it('tells of what is like a name that leads nowhere, there and among what was made', async () => {
+    const nothing = 'There is nothing named "drizzel". No tune that comes with it has that name.'
+    const asked = { from: 'drizzel', change: { number: 4 } }
+    await done({ tune: { title: 'Harbour', number: 1 } })
+    expect(await ask(asked)).toBe(`${nothing} Nearest: drizzle.`)
+    // What was made is told of where nothing is like it.
+    expect(await ask({ from: 'blorptang' })).toMatch(/ Nearest: harbour\.$/)
+    await done({ tune: { title: 'Drizzling', number: 1 } })
+    expect(await ask(asked)).toBe(`${nothing} Nearest: drizzling, drizzle.`)
+    // A version is one of something that was made, and what comes with the package has none.
+    expect(await ask({ ...asked, from: 'drizzling@7' })).toBe(
+      '"drizzling" has no version 7. It has version 1. Nearest: drizzling@1.',
+    )
+  })
+
+  it('says of one that has no versions how it is asked for', async () => {
+    const text = await ask({ from: 'drizzle@2', change: { number: 4 } })
+    expect(text).toContain('There is nothing named "drizzle@2"')
+    expect(text).toContain('{"from":"drizzle"}')
+    expect(made).toEqual([])
   })
 })
 
@@ -370,8 +620,8 @@ describe('a making that outlasts the call', () => {
   it('goes on, and the next call waits for the same', async () => {
     const { text, data } = await call({ tune: RAIN })
     expect(text).toContain('rain is being made: 25% is done, a quarter of it is made.')
-    expect(text).toContain('{"from":"rain"}')
-    expect(data).toEqual({ making: 'rain', done: 0.25 })
+    expect(text).toContain('Call make_music again with {"from":"rain"} and nothing else')
+    expect(data).toEqual({ making: 'rain', done: 0.256 })
     expect(await done({ from: 'rain' })).toContain('is being made')
     open()
     expect(await done({ from: 'rain' })).toMatch(/^rain@1 is made/)
@@ -379,8 +629,16 @@ describe('a making that outlasts the call', () => {
     expect(await done({ from: 'rain' })).toMatch(/^This is rain@1/)
   })
 
+  it('has a whole one of its name made beside it', async () => {
+    await call({ tune: RAIN })
+    await call({ from: 'rain', tune: { ...RAIN, number: 5 } })
+    open()
+    expect(made).toEqual([3, 5])
+  })
+
   it('is joined by the same document sent again', async () => {
     await call({ tune: RAIN })
+    expect(await done({ tune: { number: 3, title: 'Rain' } })).toContain('is being made')
     open()
     expect(await done({ tune: RAIN })).toMatch(/^rain@1 is made/)
     expect(made).toEqual([3])
@@ -393,12 +651,20 @@ describe('a making that outlasts the call', () => {
       open = resolve
     })
     await call({ from: 'rain@1', change: { number: 4 } })
-    expect(await refusal({ from: 'rain', change: { number: 5 } })).toContain(
-      'Another version of rain is being made. Wait for it with {"from":"rain"}',
+    expect(await refusal({ from: 'rain', change: { number: 5 } })).toBe(
+      'rain is being made. Wait for it with {"from":"rain"}, and then send the change. One to the version before it can be sent now: {"from": "rain@1", "change": {…}}.',
     )
     await call({ from: 'rain@1', change: { number: 6 } })
     open()
     expect(made).toEqual([3, 4, 6])
+  })
+
+  it('has no version before it to change, where it is the first', async () => {
+    await call({ tune: RAIN })
+    expect(await refusal({ from: 'rain', change: { number: 5 } })).toBe(
+      'rain is being made. Wait for it with {"from":"rain"}, and then send the change.',
+    )
+    open()
   })
 
   it('is ended by "stop", and nothing of it is kept', async () => {

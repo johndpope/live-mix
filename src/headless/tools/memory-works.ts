@@ -168,16 +168,21 @@ export function versionsLike(name: string, shelf: Shelf, version: number | 'draf
   return shelf.hasDraft && version !== 'draft' ? [versionName(name, 'draft')] : []
 }
 
-function contentOf({ versions }: Shelf): string {
-  if (versions.length === 0) return 'It has a draft and no version yet.'
+const contentOf = ({ versions }: Shelf): string =>
+  versions.length === 0 ? 'It has a draft and no version yet.' : `It has ${versionsSaid(versions)}.`
+
+/** Versions by their numbers, the newest last: `version 1`, `versions 1 to 3 and 5`. */
+export function versionsSaid(versions: readonly number[]): string {
   const rows: [first: number, last: number][] = []
   for (const version of versions) {
     const row = rows.at(-1)
     if (row?.[1] === version - 1) row[1] = version
     else rows.push([version, version])
   }
-  const said = rows.map(([first, last]) => (first === last ? `${first}` : `${first} to ${last}`))
-  return `It has version${versions.length === 1 ? '' : 's'} ${listed(said)}.`
+  const said = rows.flatMap(([first, last]) =>
+    last - first > 1 ? [`${first} to ${last}`] : [...new Set([first, last])].map(String),
+  )
+  return `version${versions.length === 1 ? '' : 's'} ${listed(said)}`
 }
 
 /**

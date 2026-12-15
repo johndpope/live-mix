@@ -9,6 +9,7 @@ import { type FromThread, type ToThread } from './pool-jobs'
 
 /** A thread with nothing to do is kept this long, unless told otherwise. */
 const IDLE_MS = 30_000
+const CLOSED = 'live-mix: the pool was closed'
 
 export interface PoolOptions {
   /** The most threads there are at once. Default: as many as the machine works at once. */
@@ -42,6 +43,7 @@ export class Pool implements Workers {
   private readonly script: URL
   private readonly threads = new Set<Thread>()
   private readonly waiting: Task[] = []
+  private closed = false
 
   constructor({ threads, idleMs = IDLE_MS, script }: PoolOptions = {}) {
     this.width = threads ?? availableParallelism()
@@ -62,6 +64,7 @@ export class Pool implements Workers {
     let done = (): void => undefined
     const work = new Promise<unknown>((resolve, reject) => {
       signal?.throwIfAborted()
+      if (this.closed) throw new Error(CLOSED)
       const task: Task = { message: { name, input }, resolve, reject }
       const stop = (): void => this.stop(task, signal?.reason)
       signal?.addEventListener('abort', stop, { once: true })
@@ -74,12 +77,13 @@ export class Pool implements Workers {
     return work as ReturnType<Jobs[Name]>
   }
 
-  /** Ends every thread. What was being done, or waited to be, is rejected. */
+  /** Ends every thread. What was being done, or waited to be, is rejected, and so is what is asked of it later. */
   async close(): Promise<void> {
+    this.closed = true
     const threads = [...this.threads]
     const tasks = [...threads.map((thread) => thread.task), ...this.waiting.splice(0)]
     this.threads.clear()
-    for (const task of tasks) task?.reject(new Error('live-mix: the pool was closed'))
+    for (const task of tasks) task?.reject(new Error(CLOSED))
     await Promise.all(threads.map((thread) => thread.worker.terminate()))
   }
 

@@ -34,6 +34,8 @@ export interface TakeInOptions {
   /** In place of `request` of `node:https`. The checks of where a link leads run before it. */
   readonly request?: Request
   readonly signal?: AbortSignal
+  /** Is told how many bytes have come, and how many there are: 0 when nobody says. */
+  readonly onBytes?: (bytes: number, all: number) => void
 }
 
 /** A sound that was taken in. */
@@ -136,7 +138,7 @@ async function nameIt(file: string, path: string, ending: string): Promise<strin
  * the person, and none has a part of the link in it but its host.
  */
 export async function takeIn(address: string, options: TakeInOptions): Promise<TakenIn> {
-  const { into, name, maxBytes = 100 * 2 ** 20, request, signal } = options
+  const { into, name, maxBytes = 100 * 2 ** 20, request, signal, onBytes } = options
   const decoder = decoderOf(options.ffmpeg)
   // A hidden name, which a walk through the folder passes over meanwhile.
   const part = join(into, `.${randomUUID()}.part`)
@@ -145,9 +147,7 @@ export async function takeIn(address: string, options: TakeInOptions): Promise<T
     try {
       const to = await open(part, 'wx')
       const { bytes, host } = await download(address, to, {
-        maxBytes,
-        request,
-        signal,
+        ...{ maxBytes, request, signal, onBytes },
       }).finally(() => to.close())
       const { format, seconds } = await listenTo(part, host, decoder, signal)
       const path = await nameIt(part, join(into, safeName(name, ENDING, 'sound')), format)

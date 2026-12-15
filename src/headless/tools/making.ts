@@ -44,6 +44,8 @@ interface Running {
 export class Making {
   /** In the order they were begun. */
   private running: readonly Running[] = []
+  /** Why nothing is made any more. */
+  private closed?: Error
 
   /** @param waitMs How long a call waits for a work. Infinity for a caller that has all the time there is. */
   constructor(private readonly waitMs: number = USUAL_WAIT_MS) {}
@@ -61,6 +63,7 @@ export class Making {
   /** Makes something, or waits for it where the same is being made already. */
   async order<T>(order: Order<T>, run: ToolRun = {}): Promise<Outcome<T>> {
     run.signal?.throwIfAborted()
+    if (this.closed) throw this.closed
     return this.wait<T>(this.sameAs(order) ?? this.begin(order), run)
   }
 
@@ -75,6 +78,12 @@ export class Making {
     const ended = this.running.filter((work) => work.name === name)
     for (const work of ended) this.end(work)
     return ended.length > 0
+  }
+
+  /** Ends all that is being made, also what goes on though its call was answered. Nothing is made after it. */
+  close(reason: Error): void {
+    this.closed = reason
+    for (const work of this.running) this.end(work, reason)
   }
 
   private sameAs({ name, content }: Pick<Order<unknown>, 'name' | 'content'>): Running | undefined {
@@ -137,9 +146,9 @@ export class Making {
     }
   }
 
-  private end(work: Running): void {
+  private end(work: Running, reason = new Error(`the making of ${work.name} was stopped`)): void {
     this.forget(work)
-    work.ending.abort(new Error(`the making of ${work.name} was stopped`))
+    work.ending.abort(reason)
   }
 
   private forget(work: Running): void {

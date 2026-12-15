@@ -20,6 +20,23 @@ export const ASKS = 'Wherever it is heard, say: '
 /** The words of a licence with a name and an address in them are a tenth of this. */
 const LONGEST = 500
 
+/** What such a file says of something that was fetched: a line for where it is from, and one for what its makers ask. */
+export const toBeSaid = ({
+  name,
+  page,
+  credit,
+}: {
+  readonly name: string
+  readonly page?: string
+  readonly credit?: string
+}): string =>
+  [
+    ...(page === undefined ? [] : [`${name} is from ${page}`]),
+    ...(credit === undefined ? [] : [`${ASKS}${credit}`]),
+  ]
+    .map((line) => `${line.replace(/\s+/g, ' ').trim()}\n`)
+    .join('')
+
 /** Whether a file is one that says whom to name. */
 export const isCredit = (path: string): boolean => path === NAME || path.endsWith(`/${NAME}`)
 

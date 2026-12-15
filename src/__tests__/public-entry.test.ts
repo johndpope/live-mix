@@ -872,12 +872,15 @@ const headlessSymbols = [
   'bankByWords',
   'bankFinder',
   'bounceScore',
+  'callTool',
   'CATALOGUE_FAMILIES',
   'catalogueEntries',
   'changePiece',
   'checkPiece',
+  'compareReports',
   'describeEntry',
   'findInBank',
+  'HEADLESS_TOOLS',
   'HeadlessBuffer',
   'HeadlessContext',
   'headlessContext',
@@ -885,12 +888,24 @@ const headlessSymbols = [
   'inline',
   'issueLine',
   'LONGEST_PIECE',
+  'Making',
+  'memoryWorks',
+  'outlinePiece',
+  'outlineText',
   'PIECE_FORMAT',
   'presetSound',
+  'readRecipe',
+  'recipeNamed',
+  'RECIPES',
   'renderPiece',
+  'renderSound',
+  'reportPiece',
+  'reportSound',
+  'reportText',
   'ROLES',
   'searchCatalogue',
   'seededDevices',
+  'TOOL_INSTRUCTIONS',
 ] as const
 
 const librarySymbols = [
@@ -912,7 +927,7 @@ const librarySymbols = [
 
 const gameSymbols = ['createGameAudio', 'readBank', 'SPACES'] as const
 
-const nodeSymbols = ['DiskLibrary', 'Pool'] as const
+const nodeSymbols = ['DiskLibrary', 'nodeHost', 'Pool', 'serveStdio'] as const
 
 describe('public entries', () => {
   it.each(coreSymbols)('`.` exports %s', (name) => {

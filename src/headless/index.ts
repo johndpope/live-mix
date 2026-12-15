@@ -1,7 +1,8 @@
 /**
  * `@kieranklaassen/live-mix/headless` — the engine with no browser: a piece of
- * music written as a document, a score or a patch to samples, the same ones
- * every time.
+ * music written as a document, a recipe of a sound effect, a score or a patch
+ * to samples, the same ones every time, with a report on what came out. And the
+ * tools with which a model makes and measures all of it.
  *
  * Nothing here needs Node either. In Node, import
  * `@kieranklaassen/live-mix/node` as well: it reads the library's own files
@@ -70,3 +71,52 @@ export {
   type BounceScoreOptions,
   type HeadlessRenderOptions,
 } from './render'
+export {
+  compareReports,
+  type Outline,
+  outlinePiece,
+  outlineText,
+  type PieceReport,
+  type Problem,
+  type ProblemCode,
+  type Remark,
+  type Report,
+  type Reported,
+  reportPiece,
+  reportSound,
+  reportText,
+  type WholeReport,
+  type WordsOptions,
+} from './report'
+export {
+  readRecipe,
+  type ReadRecipe,
+  recipeNamed,
+  RECIPES,
+  renderSound,
+  type RenderSoundOptions,
+  type SoundLayer,
+  type SoundRecipe,
+} from './sound'
+export { type ToolHost } from './tools/host'
+export {
+  type FetchedSounds,
+  type FetchOrder,
+  type FetchSounds,
+  type KnownSounds,
+  type LibraryFolder,
+  type LibraryFound,
+  type LibraryScan,
+  type ToolLibrary,
+} from './tools/library'
+export { HEADLESS_TOOLS, TOOL_INSTRUCTIONS } from './tools/list'
+export { Making } from './tools/making'
+export { memoryWorks } from './tools/memory-works'
+export {
+  callTool,
+  type HeadlessTool,
+  type ToolAnswer,
+  type ToolReach,
+  type ToolRun,
+} from './tools/tool'
+export { type Draft, type FoundWork, type KeptWork, type Work, type Works } from './tools/works'

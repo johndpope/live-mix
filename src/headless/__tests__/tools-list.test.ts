@@ -1,0 +1,63 @@
+// The tools as a client gets them: in which order they are listed, that every
+// client takes what they ask for, and that all of them together leave a model
+// room to work in.
+
+import Ajv2020 from 'ajv/dist/2020'
+import { describe, expect, it } from 'vitest'
+
+import { toAnthropicTools, toOpenAiTools } from '../../agent/registry'
+import { type JsonObject } from '../../core/json'
+import { HEADLESS_TOOLS } from '../tools/list'
+import { type HeadlessTool } from '../tools/tool'
+
+/** A tool in the two forms in which models are given them. */
+function given({ name, description, input }: HeadlessTool) {
+  const its = { name, description, parameters: input }
+  const tools = [{ ...its, category: 'control', rateLimit: { burst: 1, perMinute: 1 } }] as const
+  const [anthropic] = toAnthropicTools(tools)
+  const [openAi] = toOpenAiTools(tools)
+  return [
+    { sent: anthropic, schema: anthropic.input_schema },
+    { sent: openAi, schema: openAi.parameters },
+  ]
+}
+
+/** The calls a description shows. A whole document stands there without the name it is sent under. */
+function examplesOf({ name, description }: HeadlessTool): JsonObject[] {
+  const shown = description.split('\n').filter((line) => line.startsWith('{'))
+  return shown
+    .map((line) => JSON.parse(line) as JsonObject)
+    .map((each) => ('title' in each ? { [name === 'make_sound' ? 'sound' : 'piece']: each } : each))
+}
+
+describe('the list of tools', () => {
+  it('begins with what there is to make things of, and ends with the measuring', () => {
+    expect(HEADLESS_TOOLS.map(({ name }) => name)).toEqual([
+      'find_sounds',
+      'sound_folders',
+      'describe_sounds',
+      'make_music',
+      'make_sound',
+      'measure_audio',
+    ])
+  })
+
+  it.each(HEADLESS_TOOLS.map((tool) => [tool.name, tool] as const))(
+    'has %s in a form that every client takes, with examples that are right',
+    (_, tool) => {
+      for (const { sent, schema } of given(tool)) {
+        expect(JSON.stringify(sent).length).toBeLessThan(3500)
+        expect(schema).toMatchObject({ type: 'object', additionalProperties: false })
+        expect(JSON.stringify(schema)).not.toContain('anyOf')
+        const takes = new Ajv2020({ strict: true }).compile(schema)
+        for (const example of examplesOf(tool)) expect(takes(example)).toBe(true)
+        expect(takes({ nonsense: 1 })).toBe(false)
+      }
+    },
+  )
+
+  it('leaves a model room: all of them are short together', () => {
+    const sent = HEADLESS_TOOLS.flatMap((tool) => given(tool)[0].sent)
+    expect(JSON.stringify(sent).length).toBeLessThan(24_000)
+  })
+})

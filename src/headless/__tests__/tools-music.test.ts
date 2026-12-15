@@ -4,16 +4,16 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
+import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
+import { dying, noise, RATE, shaped } from '../../library/__tests__/fixtures/made-audio'
 import { inline, type Workers } from '../jobs'
-import { HeldRenders } from '../piece'
+import { type Report } from '../report'
 import { type ToolHost } from '../tools/host'
 import { makeMusic } from '../tools/make-music'
-import { Making } from '../tools/making'
-import { memoryWorks } from '../tools/memory-works'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
-import { bowed, finderOf } from './piece-support'
 import { readAssetsFromSource } from './support'
+import { filed, hostOf, libraryOf } from './tools-support'
 
 vi.setConfig({ testTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
@@ -36,10 +36,7 @@ const call = (args: JsonObject, run: ToolRun = {}): Promise<ToolAnswer> =>
 
 beforeEach(() => {
   jobs = []
-  host = {
-    ...{ workers: counting, held: new HeldRenders(), works: memoryWorks() },
-    making: new Making(Infinity),
-  }
+  host = hostOf({ workers: counting })
 })
 
 /** The JSON that stands alone on a line of its description. */
@@ -109,11 +106,43 @@ describe('make_music', () => {
     expect(text).toMatch(/^short@2 is made/)
   })
 
-  it('plays the sounds that its host finds', async () => {
-    const piece = { ...SHORT, parts: { keys: { sound: 'my-bow' }, bass: { sound: 'sub-bass' } } }
-    expect((await call({ piece })).text).toContain('my-bow')
-    host = { ...host, finder: finderOf(bowed()) }
-    expect((await call({ piece })).text).toMatch(/^short@1 is made/)
+  it('plays a sound of the library, a file and a piece that was made before', async () => {
+    const hit = (number: number): PlanarAudio => ({
+      channels: [shaped(noise(0.4, 0.5, number), dying(0.4))],
+      sampleRate: RATE,
+    })
+    const [kick, door] = [filed('Drums/Kick 01.wav', hit(1)), hit(2)]
+    const credit = () => 'A drummer, of a pack'
+    host = {
+      ...{ ...host, library: { ...libraryOf({ '/music': [kick] }), credit } },
+      hearFile: () => Promise.resolve(filed('', door).found),
+      openFile: () => Promise.resolve(door),
+    }
+    await call({ piece: SHORT })
+    const sounds = { mine: 'kick 01', file: './door.wav', made: 'short@1' }
+    const parts = Object.fromEntries(
+      Object.entries(sounds).map(([name, sound]) => [name, { sound }]),
+    )
+    const play = { mine: 'x... x...', file: '.x.. .x..', made: { hold: true } }
+    const { data, text } = await call({
+      piece: { title: 'Together', tempo: 240, parts, sections: { A: { bars: 2, play } } },
+    })
+    expect(text).toMatch(/^together@1 is made/)
+    const { report } = data as unknown as { report: Report }
+    expect(report.piece?.parts.map(({ sound }) => sound)).toEqual([
+      ...[kick.found.id, './door.wav', 'short@1'],
+    ])
+    for (const { name, loudness } of report.piece?.parts ?? []) {
+      expect(loudness, name).not.toBeNull()
+    }
+    // What a drummer asks for goes wherever the drum is heard, also in what is made of this.
+    expect(report.credits).toEqual(['A drummer, of a pack'])
+    const again = { title: 'Again', parts: { all: { sound: 'together@1' } } }
+    const hold = { A: { bars: 1, play: { all: { hold: true } } } }
+    expect((await call({ piece: { ...again, sections: hold } })).text).toContain(
+      '\nto be said wherever it is heard: A drummer, of a pack\n',
+    )
+    expect((await call({ from: 'short' })).text).not.toContain('to be said')
   })
 
   it('says how far it is, from the first part to the picture', async () => {

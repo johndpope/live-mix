@@ -38,6 +38,9 @@
     "native",
     "README.md"
   ],
+  "bin": {
+    "live-mix": "dist/node/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

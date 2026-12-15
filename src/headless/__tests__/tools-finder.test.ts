@@ -1,0 +1,394 @@
+// What a part of a piece is played by, wherever it is: in the library, in a
+// file, among what was made, in the bank of sound effects, or where plain words
+// lead.
+
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+
+import { type JsonObject } from '../../core/json'
+import { type PlanarAudio } from '../../core/render/encode'
+import {
+  dying,
+  harmonics,
+  noise,
+  RATE,
+  shaped,
+  tone,
+} from '../../library/__tests__/fixtures/made-audio'
+import { madeId } from '../../library/__tests__/made-sounds'
+import { inline, type Workers } from '../jobs'
+import { type FoundSound, type PartSound } from '../piece'
+import { type RecordedSound } from '../piece/format'
+import { type PieceReport } from '../report/types'
+import { recipeNamed, renderSound } from '../sound'
+import { soundFinder } from '../tools/finder'
+import { type ToolHost } from '../tools/host'
+import { memoryWorks } from '../tools/memory-works'
+import { filed, hostOf, libraryOf, listed } from './tools-support'
+import { workOf } from './works-cases'
+
+// The first words that are asked load all that can be found by words.
+vi.setConfig({ testTimeout: 30_000 })
+
+const audioOf = (...channels: Float32Array[]): PlanarAudio => ({ channels, sampleRate: RATE })
+/** A hit, and another one for each number. */
+const hit = (seconds: number, number = 1): PlanarAudio =>
+  audioOf(shaped(noise(seconds, 0.5, number), dying(seconds)))
+/** What goes on as it is. */
+const steady = (seconds: number, number = 1): PlanarAudio => audioOf(noise(seconds, 0.2, number))
+
+const found = (host: Partial<ToolHost>, asked: string): Promise<FoundSound> =>
+  soundFinder(hostOf(host)).find(asked)
+
+async function taken(host: Partial<ToolHost>, asked: string): Promise<PartSound> {
+  const its = await found(host, asked)
+  if ('wrong' in its) throw new Error(its.wrong)
+  return its.sound
+}
+
+function recordingOf({ plays }: PartSound): RecordedSound {
+  if (plays.kind !== 'recording') throw new Error('it is no recording')
+  return plays
+}
+
+/** A host with these files, and how often each was read for its samples. */
+function withFiles(files: Readonly<Record<string, PlanarAudio>>) {
+  const read: string[] = []
+  const at = (place: string): PlanarAudio => {
+    if (!Object.hasOwn(files, place)) throw new Error(`There is no file "${place}".`)
+    return files[place]
+  }
+  const host: Partial<ToolHost> = {
+    hearFile: (place) =>
+      new Promise((resolve) => {
+        resolve(filed(place, at(place)).found)
+      }),
+    openFile: (place) =>
+      new Promise((resolve) => {
+        read.push(place)
+        resolve(at(place))
+      }),
+  }
+  return { host, read }
+}
+
+describe('a sound of the library', () => {
+  const deep = hit(0.5, 7)
+  const library = libraryOf({
+    '/music': [
+      filed('Clean Drums/Kick 01.wav', deep),
+      filed('Tape Drums/Kick 01.wav', hit(0.4, 8)),
+      listed('Gone/Kick 09.wav', { number: 3 }),
+    ],
+  })
+
+  it('is found by its id and by its name, and others of its name are told of', async () => {
+    const { id } = filed('', deep).found
+    const sound = await taken({ library }, id)
+    expect(sound).toMatchObject({ id, name: 'Kick 01', content: id, role: 'kick' })
+    expect((await recordingOf(sound).takes())[0]).toEqual(deep)
+
+    expect(await found({ library }, 'Clean Drums/Kick 01')).toMatchObject({ sound: { id } })
+    expect(await found({ library }, 'kick 01')).toMatchObject({
+      sound: { name: 'Kick 01' },
+      said: expect.stringContaining('2 sounds are called "kick 01"') as string,
+    })
+  })
+
+  it('that is not where it was, and an id that nobody has, are refused', async () => {
+    expect(await found({ library }, 'Kick 09')).toMatchObject({
+      wrong: '"Kick 09" is not where it was',
+    })
+    expect(await found({ library }, madeId(99))).toMatchObject({
+      wrong: `the library has nothing with the id ${madeId(99)}`,
+    })
+    expect(await found({}, madeId(99))).toEqual({
+      wrong: `${madeId(99)} is the id of a sound in a library, and there is none here`,
+    })
+  })
+
+  it('is looked for once it is known what lies in its folders now', async () => {
+    const late = libraryOf({ '/music': [filed('Tom 4.wav', deep)] }, [])
+    let looked = 0
+    const refresh = async (): Promise<void> => {
+      looked += 1
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      await late.add('/music')
+    }
+    const finder = soundFinder(hostOf({ library: { ...late, refresh } }))
+    const asked = await Promise.all(['Tom 4', 'tom 4.wav'].map((each) => finder.find(each)))
+    expect(asked).toMatchObject([{ sound: { name: 'Tom 4' } }, { sound: { name: 'Tom 4' } }])
+    expect(looked).toBe(1)
+  })
+})
+
+describe('a file that is named by its place', () => {
+  it('is played as what its name and its sound say it is', async () => {
+    const { host, read } = withFiles({
+      '~/Field/Rain/storm 02.wav': steady(5),
+      'C:\\Drums\\Snare 3.wav': hit(0.3),
+      './takes/hum.wav': audioOf(tone(2, 220)),
+    })
+    const rain = await taken(host, '~/Field/Rain/storm 02.wav')
+    expect(rain).toMatchObject({ id: '~/Field/Rain/storm 02.wav', name: 'storm 02' })
+    expect(recordingOf(rain)).toMatchObject({ loop: 'bed', seconds: 5 })
+    expect(read).toEqual([])
+    expect(await recordingOf(rain).takes()).toEqual([steady(5)])
+    expect(await taken(host, 'C:\\Drums\\Snare 3.wav')).toMatchObject({ role: 'snare' })
+    expect(recordingOf(await taken(host, './takes/hum.wav')).note).toBeCloseTo(57, 1)
+  })
+
+  it('is one with no ending to its name too, and its folder says what it does not', async () => {
+    const { host } = withFiles({ '~/Old Disk/Snares/07': hit(0.3) })
+    expect(await taken(host, '~/Old Disk/Snares/07')).toMatchObject({
+      ...{ id: '~/Old Disk/Snares/07', name: '07', role: 'snare' },
+    })
+  })
+
+  it('is the one of the library where that has it too', async () => {
+    const file = filed('Field/rain.wav', steady(5))
+    const { host } = withFiles({ '/elsewhere/untitled.wav': steady(5) })
+    const its = { ...host, library: libraryOf({ '/music': [file] }) }
+    expect(await found(its, '/elsewhere/untitled.wav')).toMatchObject({
+      sound: { id: file.found.id, name: 'rain' },
+      said: `"/elsewhere/untitled.wav" is in the library, as ${file.found.id}`,
+    })
+  })
+
+  it('can lie beside the piece, once nothing in the library has its name', async () => {
+    const { host } = withFiles({ 'kick.wav': hit(0.3), 'own/snare.wav': hit(0.2, 2) })
+    const library = libraryOf({ '/music': [filed('Kick.wav', hit(0.4, 5))] })
+    expect(await taken({ ...host, library }, 'kick.wav')).toMatchObject({ name: 'Kick' })
+    expect(await taken(host, 'kick.wav')).toMatchObject({ id: 'kick.wav', role: 'kick' })
+    expect(await taken({ ...host, library }, 'own/snare.wav')).toMatchObject({
+      id: 'own/snare.wav',
+    })
+  })
+
+  it('is refused in the words of whoever could not read it, and where no files are read', async () => {
+    const { host } = withFiles({})
+    for (const place of ['/nowhere/kick.wav', 'kick.wav']) {
+      expect(await found(host, place)).toEqual({ wrong: `There is no file "${place}".` })
+      expect(await found({}, place)).toEqual({
+        wrong: `"${place}" is the place of a file, and no files are read here`,
+      })
+    }
+  })
+})
+
+describe('something that was made', () => {
+  const works = memoryWorks()
+  const steps = [hit(0.3, 1), hit(0.5, 2), hit(0.4, 3)]
+  const made = (title: string, number: number, over: JsonObject = {}) => {
+    const work = workOf(title, number, 'sound')
+    return { ...work, document: { ...work.document, ...over } }
+  }
+
+  beforeAll(async () => {
+    await works.keep(made('Footstep', 1), [hit(0.2, 9)])
+    await works.keep(made('Footstep', 2), steps)
+    await works.keep(made('Footstep', 3), [...steps.slice(0, 2), hit(0.4, 4)])
+    await works.keep(made('Drizzle', 1, { loop: true }), [steady(6)])
+    const piece = { key: 'F# dorian', tempo: [90, 90], loop: true } as unknown as PieceReport
+    const keep = async (title: string, its: PieceReport): Promise<void> => {
+      const song = workOf(title, 1)
+      await works.keep({ ...song, report: { ...song.report, piece: its } }, [steady((8 * 60) / 90)])
+    }
+    await keep('Tide', piece)
+    await keep('Ebb', { ...piece, key: null, tempo: [90, 120] })
+    await works.keep(made('Motor', 1, { loop: true }), [audioOf(tone(6, 110, harmonics(1, 3)))])
+    await works.draft({ kind: 'sound', title: 'Squeak', document: {} })
+  })
+
+  it('is found by its name, and plays its variations in turn', async () => {
+    const sound = await taken({ works }, 'footstep@2')
+    expect(sound).toMatchObject({ id: 'footstep@2', name: 'Footstep' })
+    const plays = recordingOf(sound)
+    expect(plays).toMatchObject({ seconds: 0.5, loop: undefined })
+    expect(await plays.takes()).toEqual(steps)
+    const third = await taken({ works }, 'footstep@2-3')
+    expect(third.id).toBe('footstep@2-3')
+    expect(await recordingOf(third).takes()).toEqual([steps[2]])
+  })
+
+  it('is its newest version where none is named, and that is said', async () => {
+    expect(await found({ works }, 'Footstep')).toMatchObject({
+      sound: { id: 'footstep@3' },
+      said: '"Footstep" is footstep@3',
+    })
+  })
+
+  it('is known from another by all that it plays', async () => {
+    const [second, third] = await Promise.all(
+      ['footstep@2', 'footstep@3'].map((name) => taken({ works }, name)),
+    )
+    expect(second.content).not.toBe(third.content)
+  })
+
+  it('goes round as it was made to', async () => {
+    for (const name of ['drizzle@1', 'motor@1']) {
+      const sound = await taken({ works }, name)
+      expect(sound.role).toBe('texture')
+      expect(recordingOf(sound).loop).toBe('bed')
+    }
+    const { seconds, loop } = recordingOf(await taken({ works }, 'tide@1'))
+    expect(loop).toMatchObject({ seconds, tempo: 90, beats: 8, key: { root: 4, mode: 'major' } })
+    // Its beats are not all of one length, so nothing says how it would fit another piece.
+    expect(recordingOf(await taken({ works }, 'ebb@1')).loop).not.toMatchObject({ tempo: 90 })
+  })
+
+  it('is taken for a piece only under the name of a version', async () => {
+    const own = filed('Tide.wav', steady(4, 5))
+    const library = libraryOf({ '/music': [own] })
+    expect((await taken({ works, library }, 'Tide')).id).toBe(own.found.id)
+    expect((await taken({ works, library }, 'tide@1')).id).toBe('tide@1')
+  })
+
+  it('is left for what has a sound, where there is only a draft of it', async () => {
+    const own = filed('Squeak.wav', hit(0.2, 6))
+    const library = libraryOf({ '/music': [own] })
+    expect((await taken({ works, library }, 'Squeak')).id).toBe(own.found.id)
+  })
+
+  it('is refused where it has no sound, or is not there', async () => {
+    expect(await found({ works }, 'squeak@draft')).toEqual({
+      wrong:
+        '"squeak@draft" has no sound: a draft is a document alone. Make it, and ask for the version it becomes.',
+    })
+    expect(await found({ works }, 'footstep@7')).toMatchObject({
+      wrong: '"footstep" has no version 7. It has versions 1 to 3.',
+      near: ['footstep@3', 'footstep@2', 'footstep@1'],
+    })
+  })
+})
+
+describe('a sound effect of the bank', () => {
+  /** Workers that count what they do. */
+  const counting = () => {
+    const done: Record<string, number> = {}
+    const workers: Workers = {
+      width: 1,
+      run: (name, input, run) => {
+        done[name] = (done[name] ?? 0) + 1
+        return inline.run(name, input, run)
+      },
+    }
+    return { done, workers }
+  }
+
+  it('is another take at each stroke, and is made once', async () => {
+    const { done, workers } = counting()
+    const first = await taken({ workers }, 'footstep-wood')
+    expect(first).toMatchObject({ id: 'footstep-wood' })
+    const takes = await recordingOf(first).takes()
+    expect(done.sound).toBe(takes.length)
+    expect(takes.length).toBeGreaterThanOrEqual(4)
+    const recipe = recipeNamed('footstep-wood')?.recipe
+    if (!recipe) throw new Error('the bank has no such recipe')
+    expect(takes[1]).toEqual(await renderSound(recipe, { variation: 1 }))
+
+    // Another piece knows what it is at once, and has it made again where it plays it.
+    const again = await taken({ workers }, 'footstep-wood')
+    expect(again).toMatchObject({ content: first.content, name: first.name })
+    expect(done.sound).toBe(takes.length)
+    expect(await recordingOf(again).takes()).toEqual(takes)
+    // It was asked for by its own name.
+    expect(await found({ workers }, 'footstep-wood')).not.toHaveProperty('said')
+  })
+
+  it('that goes round is one take, for as long as it is wanted', async () => {
+    const { done, workers } = counting()
+    const purr = await taken({ workers }, 'cat-purr')
+    expect(purr.role).toBe('texture')
+    expect(recordingOf(purr).loop).toBe('bed')
+    expect(await recordingOf(purr).takes()).toHaveLength(1)
+    expect(done.sound).toBe(1)
+  })
+
+  it('that could not be made is tried again', async () => {
+    const broken: Workers = {
+      width: 1,
+      run: () => {
+        throw new Error('out of memory')
+      },
+    }
+    await expect(found({ workers: broken }, 'door-knock')).rejects.toThrow('out of memory')
+    const knock = await taken({}, 'door-knock')
+    expect(knock.id).toBe('door-knock')
+    // Nothing in this one says how many of it there are.
+    expect(await recordingOf(knock).takes()).toHaveLength(4)
+  })
+})
+
+describe('plain words', () => {
+  const voice = audioOf(shaped(tone(1, 220, harmonics(1, 2)), dying(1)))
+  const library = libraryOf({
+    '/music': [
+      filed('Drums/Snare Dusty.wav', hit(0.3, 2)),
+      filed('Loops/Dusty snare loop 90bpm.wav', hit((8 * 60) / 90, 3)),
+      filed('Grooves/Smoky groove loop 80bpm.wav', hit((8 * 60) / 80, 4)),
+      listed('Drums/Snare Dusty Away.wav', { number: 4 }),
+      filed('Brass/Trombone C3.wav', audioOf(tone(1, 130.81, harmonics(1, 4)))),
+      filed('Voices/Vox 12.wav', voice),
+    ],
+  })
+
+  it('take what a person has before what ships with the engine', async () => {
+    const its = await found({ library }, 'a dusty snare')
+    const { id } = filed('', hit(0.3, 2)).found
+    expect(its).toMatchObject({
+      sound: { id },
+      said: `"a dusty snare" is the name of no sound, and the nearest to it in the library was taken: ${id} ("Snare Dusty")`,
+    })
+    expect(await found({}, 'a dusty snare')).not.toMatchObject({ sound: { id } })
+  })
+
+  it('take a loop only where they ask for one', async () => {
+    expect(await found({ library }, 'dusty snare loop at 90 bpm')).toMatchObject({
+      sound: { name: 'Dusty snare loop 90bpm' },
+    })
+    // A groove goes round, whether or not they say so.
+    expect(await found({ library }, 'a smoky groove')).toMatchObject({
+      sound: { name: 'Smoky groove loop 80bpm' },
+    })
+  })
+
+  it('are met by what ships where the library has only something of the same kind', async () => {
+    expect(await found({ library }, 'french horn')).toMatchObject({ sound: { id: 'horns' } })
+  })
+
+  it('are met by a sound effect where that is nearer than any instrument', async () => {
+    expect(await found({ library }, 'footsteps on gravel')).toMatchObject({
+      sound: { id: 'footstep-gravel' },
+      said: '"footsteps on gravel" is the name of no sound, and the nearest to it was taken: footstep-gravel',
+    })
+  })
+
+  it('are met by an instrument where that is nearer than any sound effect', async () => {
+    expect(await found({}, 'static')).toMatchObject({ sound: { id: 'shortwave' } })
+  })
+
+  it('that nothing meets are refused, with the nearest of all there is', async () => {
+    expect(await found({ library }, 'blorptangle')).toMatchObject({
+      wrong: 'nothing that a part can play is "blorptangle"',
+    })
+    // A cork that pops is not near enough to be taken for it unasked.
+    expect(await found({}, 'pops')).toHaveProperty('wrong')
+    const its = await found({ library }, 'acapella')
+    const { id } = filed('', voice).found
+    expect(its).toMatchObject({ wrong: 'nothing that a part can play is "acapella"' })
+    const near = 'near' in its ? (its.near ?? []) : []
+    expect(near[0]).toBe(`${id} ("Vox 12")`)
+    expect(near.filter((each) => each.startsWith('lib:'))).toHaveLength(1)
+  })
+
+  it('that are nearly the name of something that was made are told it first, and of nothing else that was', async () => {
+    const works = memoryWorks()
+    for (const title of ['Blorptango', 'Rain on tin']) {
+      await works.keep(workOf(title), [hit(0.3)])
+    }
+    const its = await found({ library, works }, 'blorptangle')
+    const near = 'near' in its ? (its.near ?? []) : []
+    expect(near[0]).toBe('blorptango')
+    expect(near).not.toContain('rain-on-tin')
+  })
+})

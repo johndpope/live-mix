@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto'
 import { access, appendFile, mkdir, open, readdir, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 
-import { ASKS, NAME as CREDIT } from './credits'
+import { NAME as CREDIT, toBeSaid } from './credits'
 import { download, type Request } from './download'
 import { walk } from './inside'
 import { safeName } from './safe-name'
@@ -76,17 +76,6 @@ const isThere = (path: string) =>
     () => false,
   )
 
-/**
- * What has to be known of a library by whoever uses it, for a file beside its
- * sounds. Its makers may have put in one of that name themselves, and not ended
- * its last line.
- */
-function creditOf({ name, page, credit }: PublishedLibrary): string {
-  const line = (begin: string, text?: string) =>
-    text === undefined ? '' : `\n${begin}${text.replace(/\s+/g, ' ').trim()}`
-  return `${line(`${name} is from `, page)}${line(ASKS, credit)}\n`
-}
-
 /** Counts what is in a folder. */
 async function countIn(folder: string): Promise<Pick<Fetched, 'files' | 'bytes'>> {
   let files = 0
@@ -138,7 +127,8 @@ async function make(
       onProgress: (done) =>
         onProgress?.({ doing: 'unpacking', done: Math.round(done * bytes), total: bytes }),
     })
-    await appendFile(join(files, CREDIT), creditOf(library))
+    // Its makers may have put in such a file themselves, and not ended its last line.
+    await appendFile(join(files, CREDIT), `\n${toBeSaid(library)}`)
     await rename(files, folder)
     return left
   } finally {

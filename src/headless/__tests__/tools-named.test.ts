@@ -1,0 +1,118 @@
+// How a tool finds the sound of a library that a call means: by its id, or by
+// its name, which several can have.
+
+import { describe, expect, it } from 'vitest'
+
+import { madeId } from '../../library/__tests__/made-sounds'
+import { entryNamed, folderOf, isFileName, isPlace } from '../tools/named'
+import { type Disk, libraryOf, listed } from './tools-support'
+
+const DISK: Disk = {
+  '/music/Packs': [
+    listed('Tape Drums/Kicks/Kick 01.wav', { number: 1 }),
+    listed('Clean Drums/Kicks/Kick 01.wav', { number: 2 }),
+    listed('Clean Drums/Kicks/Kick 02.wav', { number: 3 }),
+    listed('Tape_Drums/tp_break_dusty_90_Am.wav', { number: 4 }),
+    listed('Keys/E.Piano.wav', { number: 6 }),
+  ],
+  '/music/Mine': [
+    listed('Kick 01.aif', { number: 5 }),
+    ...['C3', 'E3', 'G3', 'C4', 'E4'].map((note, i) =>
+      listed(`Cello/Cello ${note}.wav`, { number: 10 + i }),
+    ),
+  ],
+}
+const library = libraryOf(DISK)
+
+const idFound = async (asked: string): Promise<string | undefined> => {
+  const found = await entryNamed(library, asked)
+  return found && 'entry' in found ? found.entry.id : undefined
+}
+
+describe('a sound of the library that a call names', () => {
+  it('is known by its id', async () => {
+    expect(await idFound(madeId(3))).toBe(madeId(3))
+    expect(await entryNamed(library, madeId(99))).toEqual({
+      wrong: `the library has nothing with the id ${madeId(99)}`,
+      near: [],
+    })
+  })
+
+  it('is known by its name, however that is written, and with the ending of its file', async () => {
+    for (const asked of ['Kick 02', 'kick-02', ' KICK_02 ', 'Kick 02.wav']) {
+      expect(await idFound(asked), asked).toBe(madeId(3))
+    }
+    expect(await idFound('tp_break_dusty_90_Am.wav')).toBe(madeId(4))
+    expect(await idFound('E.Piano')).toBe(madeId(6))
+  })
+
+  it('is looked for in the folder that stands before its name', async () => {
+    expect(await idFound('Clean Drums/Kick 01')).toBe(madeId(2))
+    expect(await idFound('Clean Drums/Kicks/Kick 01.wav')).toBe(madeId(2))
+    expect(await idFound('tape drums\\Kick 01')).toBe(madeId(1))
+    expect(await idFound('Tape Drums/Kick 02')).toBeUndefined()
+  })
+
+  it('is found by its whole path as well, or from the folder that was named', async () => {
+    expect(await idFound('/music/Packs/Clean Drums/Kicks/Kick 01.wav')).toBe(madeId(2))
+    expect(await idFound('~/Packs/Tape Drums/Kicks/Kick 01.wav')).toBe(madeId(1))
+    expect(await idFound('Packs\\Tape Drums\\Kick 01')).toBe(madeId(1))
+    expect(await idFound('/music/Mine/Kick 01.aif')).toBe(madeId(5))
+    expect(await idFound('/music/Mine/Kicks/Kick 01.aif')).toBeUndefined()
+    expect(await idFound('/elsewhere/Kick 01.aif')).toBeUndefined()
+  })
+
+  it('is told of when others have its name, and where they lie', async () => {
+    const found = await entryNamed(library, 'Kick 01')
+    expect(found).toMatchObject({ entry: { name: 'Kick 01' } })
+    if (!found || 'wrong' in found) throw new Error('nothing was found')
+    const others = [1, 2, 5].map(madeId).filter((id) => id !== found.entry.id)
+    expect(found.said).toMatch(/^3 sounds are called "Kick 01", and the one in ".+" was taken\./)
+    for (const id of others) expect(found.said).toContain(id)
+    expect(found.said).not.toContain(found.entry.id)
+    expect(found.said).toContain('Clean Drums/Kicks')
+  })
+
+  it('can be an instrument, which comes before its recordings', async () => {
+    expect(await entryNamed(library, 'cello')).toMatchObject({
+      entry: { type: 'instrument', name: 'Cello' },
+    })
+  })
+
+  it('is not guessed from a name that is only like one', async () => {
+    for (const asked of ['Kick', 'a dusty break', 'Kick 1', '', '/', 'drums/']) {
+      expect(await entryNamed(library, asked), asked).toBeUndefined()
+    }
+  })
+})
+
+describe('a text', () => {
+  it('is the name of a file by how it ends', () => {
+    const files = ['a.wav', 'a.WAVE', 'a.aif', 'a.aiff', 'a.aifc', 'a.flac', 'a.caf', 'a.mp3']
+    const others = ['a.m4a', 'a.aac', 'a.ogg', 'a.opus', 'a.wma', 'a.sfz', 'a.dspreset', 'a.exs']
+    expect([...files, ...others, 'a.adg', 'a.adv'].filter((name) => !isFileName(name))).toEqual([])
+    expect(['kick', 'E.Piano', 'wav', 'a.wav 2', 'a.txt', 'harbour@1'].filter(isFileName)).toEqual(
+      [],
+    )
+  })
+
+  it('can only be a place by how it begins', () => {
+    const places = ['~/Music/a.wav', '/a', './a', '../a', 'C:\\Packs\\a.wav', 'd:/a', ' ~/a', '\\a']
+    expect(places.filter((text) => !isPlace(text))).toEqual([])
+    const others = ['Packs/a.wav', 'kick', 'tape: Hot glue', '.5 of it', 'a/~', '']
+    expect(others.filter(isPlace)).toEqual([])
+  })
+})
+
+describe('where an entry lies', () => {
+  it('is the folder of its file, or of its recordings where it has no file', async () => {
+    const folder = async (asked: string) => {
+      const found = await entryNamed(library, asked)
+      return found && 'entry' in found ? folderOf(library, found.entry) : undefined
+    }
+    expect(await folder(madeId(1))).toBe('Tape Drums/Kicks')
+    expect(await folder('cello')).toBe('Cello')
+    // Nothing is over it but the folder that was named.
+    expect(await folder(madeId(5))).toBe('Mine')
+  })
+})
