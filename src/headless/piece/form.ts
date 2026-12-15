@@ -67,7 +67,8 @@ function readText(
     const names = name === undefined ? lettersOf(word, sections) : [name]
     if (names.length === 0) {
       if (!unknown.has(word)) {
-        reader.wrong(path, `there is no section ${quoted(word)}`, nearestNames(word, sections))
+        const near = () => nearestNames(word, sections)
+        reader.wrong(path, `there is no section ${quoted(word)}`, near)
       }
       unknown.add(word)
     } else if (form.length + count * names.length > MOST_PLACES) {

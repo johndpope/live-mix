@@ -6,7 +6,7 @@
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { applyChange } from '../change'
 import { type Checked, FieldReader, inside } from '../fields'
-import { listed, nearestNames, plainName } from '../names'
+import { listed, nearestNames, sameName } from '../names'
 import { quoted, shown } from '../say'
 import { recipeNamed, RECIPES } from './bank'
 import { LAYER_FIELDS } from './read-layer'
@@ -55,9 +55,7 @@ function isMap(value: JsonValue | undefined): value is JsonObject {
 /** The kind that a layer says it is, in capitals or not. Undefined where there is no such kind. */
 export function kindOf(layer: JsonValue | undefined): KindName | undefined {
   const kind = isMap(layer) ? layer.kind : undefined
-  return typeof kind === 'string'
-    ? KIND_NAMES.find((each) => plainName(each) === plainName(kind))
-    : undefined
+  return typeof kind === 'string' ? sameName(kind, KIND_NAMES) : undefined
 }
 
 /** `written` with what it is made from under it, and without what it leaves out: what is read of it and what is kept. */
@@ -100,12 +98,16 @@ function layersOf(change: JsonObject, base: JsonObject, reader: FieldReader): Js
     const was = Object.hasOwn(base, name) ? base[name] : undefined
     const path = inside('layers', name)
     if (layer === OFF || layer === null) {
-      if (was === undefined) {
-        const names = [...Object.keys(base), ...Object.keys(change)].filter((one) => one !== name)
-        const near = nearestNames(name, names)
-        if (layer === OFF) {
-          reader.wrong(path, 'is "off", and there is no such layer to leave out', near)
-        } else reader.mended(path, 'is null, and there is no such layer to take out')
+      if (was === undefined && layer === OFF) {
+        reader.wrong(path, 'is "off", and there is no such layer to leave out', () => {
+          const names = [...Object.keys(base), ...Object.keys(change)]
+          return nearestNames(
+            name,
+            names.filter((one) => one !== name),
+          )
+        })
+      } else if (was === undefined) {
+        reader.mended(path, 'is null, and there is no such layer to take out')
       }
       // A key that is null is taken away.
       layers[name] = null

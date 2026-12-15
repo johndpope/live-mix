@@ -52,12 +52,13 @@ type Surroundings = Required<Pick<CommandOptions, 'stdout' | 'stderr' | 'signals
 
 /** Does what was typed, and answers with what to exit with. */
 export async function command(options: CommandOptions = {}): Promise<number> {
-  const { args = process.argv.slice(2), cwd = process.cwd(), stdin, pool } = options
+  const { args = process.argv.slice(2), cwd = process.cwd(), stdin } = options
   const { tools = HEADLESS_TOOLS, instructions = TOOL_INSTRUCTIONS, host = nodeHost } = options
   const { stdout = process.stdout, stderr = process.stderr, signals = process } = options
   const around: Surroundings = { stdout, stderr, signals }
   try {
-    const { words, out, ...asked } = readTyped(args)
+    const { words, out, threads, ...asked } = readTyped(args)
+    const pool = threads === undefined ? options.pool : { ...options.pool, threads }
     const [name = 'help', ...rest] = words
     if (asked.version) {
       print(version, stdout)

@@ -3,8 +3,8 @@
 // again in its new place, since it may have other chords or more bars there.
 
 import { type KnownDevices } from '../devices'
-import { FieldReader, type Fields, inside } from '../fields'
-import { at, type Issue } from '../issues'
+import { FieldReader, type Fields, type Finding, inside, MOST_ISSUES } from '../fields'
+import { at } from '../issues'
 import {
   barsOfChords,
   type BarShape,
@@ -33,6 +33,8 @@ export interface SectionContext {
   readonly unread: ReadonlySet<string>
   readonly movables: readonly Movable[]
   readonly motifs: ReadonlyMap<string, Phrase>
+  /** The names of those that are played in a section, which are added as they are read. */
+  readonly playedMotifs: Set<string>
   readonly known: KnownDevices
   readonly tempo: number
   readonly beatsPerBar: number
@@ -153,16 +155,20 @@ export function readSections(
     sections.set(name, fields)
   }
   const read = new Map<string, Section>()
+  const told = new Map<string, readonly Finding[]>()
   /** What was said of each section, so that one like it does not say it again. */
-  const told = new Map<string, readonly Issue[]>()
+  const said = new Map<string, ReadonlySet<string>>()
+  let wrong = 0
   for (const [name, whole] of wholes(sections, reader)) {
-    const own = new SectionReader(name, whole, context, told)
+    const own = new SectionReader(name, whole, context, said, wrong > MOST_ISSUES)
     const section = own.read()
+    wrong += own.told.filter(({ kind }) => kind === 'wrong').length
     told.set(name, own.told)
+    said.set(name, new Set(own.told.map((each) => saidOf(name, each))))
     if (section) read.set(name, section)
   }
   // Each was read after the one it is like, and is told of in the order they are written.
-  for (const name of sections.keys()) reader.add(...(told.get(name) ?? []))
+  for (const name of sections.keys()) for (const each of told.get(name) ?? []) reader.add(each)
   return new Map(
     [...sections.keys()].flatMap((name) => {
       const section = read.get(name)
@@ -171,14 +177,20 @@ export function readSections(
   )
 }
 
+/** What is said of a section and where in it, whichever section that is. */
+const saidOf = (section: string, { path, bar, message }: Finding): string =>
+  JSON.stringify([path.slice(inside('sections', section).length), bar, message])
+
 class SectionReader {
-  readonly told: Issue[] = []
+  readonly told: Finding[] = []
 
   constructor(
     private readonly name: string,
     private readonly whole: Whole,
     private readonly context: SectionContext,
-    private readonly before: ReadonlyMap<string, readonly Issue[]>,
+    private readonly before: ReadonlyMap<string, ReadonlySet<string>>,
+    /** Whether more is wrong already than is told, so that nothing of what is read once more would be. */
+    private readonly full: boolean,
   ) {}
 
   read(): Section | undefined {
@@ -214,16 +226,18 @@ class SectionReader {
     const ends = typeof said === 'number' ? ([said, said] as const) : said
     const chords = this.field('chords', (value, path, found) => chordsOf(value, shape, path, found))
     const lines = new Map<string, readonly Line[]>()
+    const isRead = ({ of }: Written): boolean => of === this.name || !this.full
     for (const [part, written] of play) {
+      if (!isRead(written)) continue
       const line = this.at(inside('play', part), written, (value, path, found) => {
         const sound = context.sounds.get(part)
         if (sound) {
-          const { motifs } = context
-          const against = { sound, shape, tempo: ends, key, chords: chords ?? [], motifs }
-          return readPlay(value, path, against, found)
+          const { motifs, playedMotifs } = context
+          const its = { sound, shape, tempo: ends, key, chords: chords ?? [] }
+          return readPlay(value, path, { ...its, motifs, playedMotifs }, found)
         }
         if (!context.unread.has(part)) {
-          const near = nearestNames(part, context.sounds.keys(), 3, true)
+          const near = () => nearestNames(part, context.sounds.keys(), 3, true)
           found.wrong(path, `there is no part ${quoted(part)}`, near)
         }
         return []
@@ -232,6 +246,7 @@ class SectionReader {
     }
     const { movables, known, unread } = context
     const moving = [...moves].flatMap(([target, written]): Move[] => {
+      if (!isRead(written)) return []
       if ([...unread].some((part) => target.startsWith(`${part}.`))) return []
       const move = this.at(inside('moves', target), written, (value, path, found) =>
         readMove(target, value, path, movables, known, bars * beatsPerBar, found),
@@ -295,18 +310,11 @@ class SectionReader {
     const path = inside(inside('sections', this.name), place)
     const found = new FieldReader()
     const result = read(value, path, found)
-    const there = of === this.name ? [] : (this.before.get(of) ?? [])
-    const start = inside('sections', this.name).length
-    const other = inside('sections', of)
-    for (const issue of found.issues) {
-      const same = (one: Issue): boolean =>
-        one.path === other + issue.path.slice(start) &&
-        one.message === issue.message &&
-        one.bar === issue.bar
-      if (there.some(same)) continue
-      this.told.push(
-        of === this.name ? issue : { ...issue, message: `as ${of} has it, ${issue.message}` },
-      )
+    for (const finding of found.findings) {
+      if (of === this.name) this.told.push(finding)
+      else if (!this.before.get(of)?.has(saidOf(this.name, finding))) {
+        this.told.push({ ...finding, message: `as ${of} has it, ${finding.message}` })
+      }
     }
     return result
   }

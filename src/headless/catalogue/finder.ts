@@ -34,7 +34,7 @@ async function byWords(asked: string): Promise<FoundSound> {
   const sound = best.meets < WELL ? undefined : (bankSound(id) ?? (await ofPack(id)))
   if (!sound) {
     return {
-      wrong: `nothing that a part can play is ${quoted(asked)}`,
+      wrong: `there is no sound ${quoted(asked)} here`,
       near: hits.filter(({ meets }) => meets > 0).map(({ entry }) => written(entry)),
     }
   }

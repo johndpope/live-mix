@@ -136,6 +136,23 @@ describe('one line about a sound', () => {
     )
   })
 
+  it('has first of all that it was turned down, by whom and why', async () => {
+    const library = libraryOf({ '/home/me/My sounds': [listed('Kicks/Kick.wav', { number: 1 })] })
+    const told = async (by: 'person' | 'model', rejected: string | null): Promise<string> => {
+      await library.correct(madeId(1), { by, rejected })
+      const entry = library.get(madeId(1))
+      return entry ? entryLine(library, entry) : ''
+    }
+    const plain = `${madeId(1)} "Kick": kick, one-shot, 1 s, in "Kicks"`
+    expect(await told('model', null)).toBe(plain)
+    expect(await told('model', 'clicks')).toBe(
+      plain.replace(': ', ': not to be used, as a model said ("clicks"), '),
+    )
+    expect(await told('person', 'too "bright"')).toBe(
+      plain.replace(': ', String.raw`: not to be used, as a person said ("too \"bright\""), `),
+    )
+  })
+
   it('ends with the folders right over it, which a search takes as they stand', async () => {
     const pack = 'Organic Things From The North Vol. 2'
     const path = `sounds/packs/${pack}/loops/strings_loops/cello.wav`

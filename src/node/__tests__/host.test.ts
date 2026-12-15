@@ -45,6 +45,7 @@ import { soundFinder } from '../../headless/tools/finder'
 import { makeMusic } from '../../headless/tools/make-music'
 import { type Order } from '../../headless/tools/making'
 import { callTool } from '../../headless/tools/tool'
+import { flacFile } from '../../library/__tests__/fixtures/flac-writer'
 import { harmonics, hertz, tone } from '../../library/__tests__/fixtures/made-audio'
 import { soundId } from '../../library/entry'
 import { version } from '../../../package.json'
@@ -119,6 +120,9 @@ const OTHER_FILE = new Uint8Array(encodeWav(OTHER, { bitDepth: 32 }))
 const PACKED_FILE = Uint8Array.from([0xff, 0xfb, 0x90, 0x64, ...new Uint8Array(600)])
 
 const src = (path: string): string => fileURLToPath(new URL(`../../${path}`, import.meta.url))
+
+const encoded = (audio: PlanarAudio): Uint8Array =>
+  new Uint8Array(encodeWav(audio, { bitDepth: 32 }))
 
 /** Where the script of the threads is. */
 let dist: string
@@ -229,7 +233,8 @@ it('has the files of the package read from disk, unless somebody has them read i
 })
 
 it('keeps what is made in the folder it is given, with the version of the package', async () => {
-  const { works } = await hostIn()
+  const { works, liveMix } = await hostIn()
+  expect(liveMix).toBe(version)
   await works.draft({ kind: 'piece', title: 'Harbour', document: {} })
   const made = await readdir(join(base, 'made'), { recursive: true })
   const draft = made.find((name) => name.endsWith('.json')) ?? ''
@@ -453,13 +458,13 @@ describe('a sound file', () => {
         const audio = { channels: [new Float32Array(11 * 60 * 4000)], sampleRate: 4000 }
         return put('long.wav', new Uint8Array(encodeWav(audio, { bitDepth: 16 })))
       },
-      /\/long\.wav" is longer than 10 minutes/,
+      /\/long\.wav" is longer than 10 minutes, .* measure_audio measures a stretch of it with "from" and "to"\.$/,
     ],
     [
       'larger than half a gigabyte',
       'large.wav',
       async () => truncate(await put('large.wav'), 500 * 2 ** 20 + 1),
-      /\/large\.wav" is larger than 500 MB/,
+      /\/large\.wav" is larger than 500 MB, .* measure_audio measures a stretch of it with "from" and "to"\.$/,
     ],
     [
       'packed for one program alone',
@@ -477,6 +482,99 @@ describe('a sound file', () => {
       const why = await saidBy(open(place))
       expect(why).toMatch(said)
       expect(why).toMatch(/^[A-Z"].*\.$/)
+    }
+  })
+
+  it('is read for a stretch of it and no more, so it can be longer than a sound can be', async () => {
+    const sampleRate = 4000
+    const second = Float32Array.from({ length: sampleRate }, (_, i) => i / sampleRate)
+    const channel = new Float32Array(660 * sampleRate)
+    channel.set(second, 655 * sampleRate)
+    await put('long.wav', encoded({ channels: [channel], sampleRate }))
+    await put('short.wav', encoded({ channels: [channel.subarray(655 * sampleRate)], sampleRate }))
+    const { openFile } = await hostIn()
+    const its = { sampleRate, wholeSeconds: 660 }
+    expect(await openFile('long.wav', { from: 655, to: 656 })).toEqual({
+      ...its,
+      channels: [second],
+    })
+    const half = new Float32Array(sampleRate / 2)
+    for (const to of [undefined, 660, 1000]) {
+      expect(await openFile('long.wav', { from: 659.5, to })).toEqual({ ...its, channels: [half] })
+    }
+    expect(await openFile('long.wav', { to: 0.5 })).toEqual({ ...its, channels: [half] })
+    // Nothing of it is told of by how long it is.
+    for (const from of [660, 700]) {
+      const none = { ...its, channels: [new Float32Array(0)] }
+      expect(await openFile('long.wav', { from })).toEqual(none)
+    }
+    // It is the same with one that could be read whole.
+    expect(await openFile('short.wav', { from: 0.25, to: 0.5 })).toEqual({
+      ...{ sampleRate, wholeSeconds: 5 },
+      channels: [second.slice(sampleRate / 4, sampleRate / 2)],
+    })
+  })
+
+  it('is refused for a stretch that is too long, or that all of it would have to be read for', async () => {
+    const audio = { channels: [new Float32Array(660 * 4000)], sampleRate: 4000 }
+    await put('long.wav', encoded(audio))
+    const silent = { channels: [[0, 0]], codings: [{ kind: 'constant' }] } as const
+    const blocks = Array.from({ length: 100 }, () => silent)
+    await put('packed.flac', flacFile({ bits: 16, rate: 8000, total: 660 * 8000, blocks }))
+    const { openFile } = await hostIn()
+    expect(await saidBy(openFile('long.wav', { from: 1 }))).toBe(
+      'What is asked for of "long.wav" is longer than 10 minutes, which is the most for one sound. Ask for less of it.',
+    )
+    expect(await openFile('long.wav', { from: 1, to: 601 })).toHaveProperty('wholeSeconds', 660)
+    expect(await saidBy(openFile('packed.flac', { from: 1, to: 2 }))).toBe(
+      'All of "packed.flac" has to be unpacked for a stretch of it, and that is longer than 10 minutes. Save it as a WAV file, and ask for the stretch of that.',
+    )
+    expect(await saidBy(openFile('gone.wav', { from: 1, to: 2 }))).toMatch(/^There is no file at /)
+  })
+
+  it('is refused for a stretch that more has to be read for than there is room for', async () => {
+    const large = 500 * 2 ** 20 + 1
+    const silent = { channels: [[0, 0]], codings: [{ kind: 'constant' }] } as const
+    const packed = flacFile({ bits: 16, rate: 8000, total: 500 * 8000, blocks: [silent] })
+    await truncate(await put('packed.flac', packed), large)
+    // Ten minutes with eight channels are 922 MB.
+    const channels = Array.from({ length: 8 }, () => new Float32Array(1))
+    const wide = Buffer.from(encoded({ channels, sampleRate: 48000 }))
+    const bytes = 600 * 48000 * 8 * 4
+    wide.writeUInt32LE(bytes, wide.indexOf('data') + 4)
+    await truncate(await put('wide.wav', wide), wide.length + bytes)
+    const { openFile } = await hostIn()
+    for (const [name, to] of Object.entries({ 'packed.flac': 2, 'wide.wav': 600 })) {
+      expect(await saidBy(openFile(name, { from: 0, to }))).toBe(
+        `More than 500 MB of "${name}" would have to be read for that, which is the most for one sound. Save it as a WAV file where it is none, or ask for less of it.`,
+      )
+    }
+    expect(await openFile('wide.wav', { from: 540, to: 540.5 })).toMatchObject({
+      wholeSeconds: 600,
+    })
+  })
+
+  it('that does not say how long it is is read whole, and whoever asked for a stretch cuts it', async () => {
+    const block = { channels: [[0, 8192, -8192, 4096]], codings: [{ kind: 'verbatim' }] } as const
+    await put('unsaid.flac', flacFile({ bits: 16, rate: 8000, total: 0, blocks: [block] }))
+    const { openFile } = await hostIn()
+    expect(await openFile('unsaid.flac', { from: 0.1, to: 0.2 })).toEqual({
+      ...{ sampleRate: 8000, channels: [Float32Array.of(0, 0.25, -0.25, 0.125)] },
+    })
+  })
+
+  it('is read no further once the call for it is ended, and with the host', async () => {
+    await put('one.wav')
+    const { openFile, hearFile, close } = await hostIn()
+    const part = (name: string, run = {}) => openFile(name, { from: 0.1, ...run })
+    const saidOf = (signal?: AbortSignal) =>
+      Promise.all([openFile, hearFile, part].map((open) => saidBy(open('one.wav', { signal }))))
+    expect(await saidOf(AbortSignal.abort(new Error('never mind')))).toEqual(
+      Array(3).fill('never mind'),
+    )
+    await close()
+    for (const signal of [undefined, new AbortController().signal]) {
+      expect(await saidOf(signal)).toEqual(Array(3).fill('The program was ended.'))
     }
   })
 

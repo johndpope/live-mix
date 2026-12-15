@@ -35,6 +35,14 @@ export interface Work {
   readonly report: Report
   /** The version it was changed from: `harbour-at-six@1`. */
   readonly from?: string
+  /** The version of live-mix that made it. Absent where that was not written down. */
+  readonly liveMix?: string
+  /**
+   * What tells the recordings in it from any others: the id of each, which
+   * comes of its samples, and for a piece what each was taken for as well.
+   * Absent where that was not written down.
+   */
+  readonly recordings?: readonly string[]
 }
 
 /** A work under its name. */
@@ -59,6 +67,8 @@ export interface Draft {
   readonly kind: WorkKind
   readonly title: string
   readonly document: JsonObject
+  /** The version it is a change to, whatever it is called itself: `harbour-at-six@1`. */
+  readonly from?: string
   /** `harbour-at-six@draft`. */
   readonly name: string
 }

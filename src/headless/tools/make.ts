@@ -48,6 +48,8 @@ export interface Read<T> {
   /** The document to keep. Null when none can be kept. */
   readonly document: JsonObject | null
   readonly issues: readonly Issue[]
+  /** What tells the recordings in it from any others. Absent where nothing in it could be one. */
+  readonly recordings?: readonly string[]
 }
 
 /** What one kind of thing has of its own: how it is read, changed and made. */
@@ -125,6 +127,7 @@ export async function makeWith<T>(
 ): Promise<ToolAnswer> {
   const { from, change, check = false, picture = false, stop = false } = args as Asked
   const { field, kind } = craft
+  const { liveMix } = host
   const whole = args[field] as JsonObject | undefined
   if (whole && change) {
     return refused(
@@ -168,8 +171,11 @@ export async function makeWith<T>(
   const thing = stops(start.issues) ? null : read.thing
   const issues = onceEach([...start.issues, ...read.issues])
   const title = typeof document?.title === 'string' ? document.title : ''
+  const origin = start.before ? { from: start.before.name } : {}
+  // In whatever order they are met, and each of them once.
+  const recordings = read.recordings && [...new Set(read.recordings)].sort()
   if (thing === null || document === null || check) {
-    const draft = document && (await host.works.draft({ kind, title, document }))
+    const draft = document && (await host.works.draft({ kind, title, document, ...origin }))
     return thing === null
       ? notMade(craft, issues, draft ?? undefined)
       : checked(craft.outline(thing), issues, draft?.name)
@@ -178,20 +184,20 @@ export async function makeWith<T>(
   const newest = await host.works.newest({ kind, title })
   const order: Order<Made> = {
     name: whileMade(nameOfTitle(title, kind), kind),
-    content: JSON.stringify(canonicalJson(document)),
+    content: JSON.stringify(canonicalJson({ document, recordings: recordings ?? null })),
     make: async (making) => {
       const product = await craft.make(thing, document, host, making)
       making.signal.throwIfAborted()
       const { audio, report, picture: drawn } = product
       const work = await host.works.keep(
-        { kind, title, document, report, ...(start.before ? { from: start.before.name } : {}) },
+        { ...{ kind, title, document, report }, ...origin, liveMix, recordings },
         audio,
         drawn,
       )
       return { work, issues, before: start.before ?? newest, picture: drawn }
     },
   }
-  const isThere = newest && isWhole(newest) && sameJson(newest.document, document)
+  const isThere = newest && isWhole(newest) && isSameWork(newest, { document, recordings, liveMix })
   // What was made since the last call waited for it is answered as made, and not as there already.
   if (isThere && !host.making.hasOrder(order)) {
     const said = `It is the same as ${newest.name}, so nothing was made.`
@@ -220,7 +226,7 @@ async function startOf<T>(
   const base = await baseOf(craft, from, host)
   const lacks = whole && craft.lacks(whole)
   if (whole && lacks === undefined) {
-    return { document: whole, issues: [], before: 'text' in base ? undefined : base.work }
+    return { document: whole, issues: [], before: 'text' in base ? undefined : base.before }
   }
   if ('text' in base) return base
   const { before, work } = base
@@ -277,8 +283,10 @@ async function baseOf<T>(
     return { ...starting, issues: draft ? [{ kind: 'mended', path: 'from', message }] : [] }
   }
   if (draft) {
-    // It is most often a change that went wrong, and is set against the version before it.
-    const before = await works.newest({ kind, title: draft.title })
+    const changed = draft.from === undefined ? undefined : await works.open(draft.from)
+    // One that does not say what it is a change to is set against the version before it.
+    const before =
+      changed && 'work' in changed ? changed.work : await works.newest({ kind, title: draft.title })
     return { name: draft.name, document: draft.document, issues: [], before }
   }
   if (!('wrong' in found)) {
@@ -303,6 +311,22 @@ async function baseOf<T>(
     `${saidWhole(found)} ${quoted(starting.name)} comes with the package, and has no versions: ${asCall({ from: starting.name })} starts from it.`,
   )
 }
+
+/**
+ * Whether a work is what would be made now: of the same document, with the
+ * same recordings at the places it names, by the same live-mix. One that was
+ * kept before that was written down is taken to be.
+ */
+const isSameWork = (
+  work: KeptWork,
+  { document, recordings, liveMix }: Pick<KeptWork, 'document' | 'recordings' | 'liveMix'>,
+): boolean =>
+  sameJson(work.document, document) &&
+  isSameIfSaid(work.recordings?.join(' '), recordings?.join(' ')) &&
+  isSameIfSaid(work.liveMix, liveMix)
+
+const isSameIfSaid = (one: string | undefined, other: string | undefined): boolean =>
+  one === undefined || other === undefined || one === other
 
 /** Whether its sound is all there. A person may have deleted a file of it, and then it can be made again. */
 const isWhole = ({ files, variations }: KeptWork): boolean =>

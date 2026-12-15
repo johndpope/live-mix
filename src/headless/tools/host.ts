@@ -11,6 +11,21 @@ import { type Making } from './making'
 import { type Records } from './records'
 import { type Works } from './works'
 
+/** How a file is read: all of it, unless a stretch is asked for. */
+export interface FileRun {
+  /** Where the stretch begins and where it ends, in seconds. One that goes on past the end of the file stops there. */
+  readonly from?: number
+  readonly to?: number
+  /** Ends the reading. */
+  readonly signal?: AbortSignal
+}
+
+/** What was read of a file. */
+export interface FileAudio extends PlanarAudio {
+  /** How long all of the file is, in seconds, where only the stretch of it that was asked for was read. */
+  readonly wholeSeconds?: number
+}
+
 export interface ToolHost {
   /** Who renders and measures. */
   readonly workers: Workers
@@ -20,18 +35,21 @@ export interface ToolHost {
   readonly works: Works
   /** What is being made now. */
   readonly making: Making
+  /** The version of live-mix, for works that outlive the program. Absent where none do. */
+  readonly liveMix?: string
   /**
    * What a person said, what they do not want again and what they want a piece
    * read beside, kept from one day to the next. Absent where none of it is.
    */
   readonly records?: Records
   /**
-   * Reads a sound file from where a call says it is. It rejects with a
-   * sentence that says what is wrong with it. Absent where there are no files.
+   * Reads a sound file from where a call says it is, or a stretch of one, which
+   * can be longer than a sound can be. It rejects with a sentence that says what
+   * is wrong with it. Absent where there are no files.
    */
-  readonly openFile?: (place: string) => Promise<PlanarAudio>
+  readonly openFile?: (place: string, run?: FileRun) => Promise<FileAudio>
   /** Hears what is in such a file, as a library does. There wherever `openFile` is. */
-  readonly hearFile?: (place: string) => Promise<HeardFile>
+  readonly hearFile?: (place: string, run?: Pick<FileRun, 'signal'>) => Promise<HeardFile>
   /** A person's own sounds. Absent where none are kept. */
   readonly library?: ToolLibrary
   /** The folders on this computer that other programs are known to keep sounds in. Only those that are there. */

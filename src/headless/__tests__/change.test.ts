@@ -48,6 +48,13 @@ describe('a change to a document', () => {
     }
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
   })
+
+  it('finds every one of them, however many there are', () => {
+    const many = Array.from({ length: 200_000 }, () => ({ constructor: 1 }))
+    const found = refusedKeys({ parts: many })
+    expect(found).toHaveLength(200_000)
+    expect(found.at(-1)).toBe('parts[199999].constructor')
+  })
 })
 
 describe('names', () => {

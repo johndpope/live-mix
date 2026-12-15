@@ -10,7 +10,7 @@ import { amount, quoted } from '../say'
 import { type ToolHost } from './host'
 import { dataOf, fileLines, variationLines } from './make'
 import { saidWhole } from './memory-works'
-import { audioNamed, type NamedAudio } from './named-audio'
+import { audioNamed, type NamedAudio, type Stretch } from './named-audio'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type KeptWork, type WorkFiles } from './works'
 
@@ -18,13 +18,8 @@ import { type KeptWork, type WorkFiles } from './works'
 const READ = 0.35
 const MEASURED = 0.9
 
-/** A stretch of a sound, in seconds. Without an end it goes on to that of the sound. */
-interface Span {
-  readonly from: number
-  readonly to?: number
-}
-
-interface Asked extends Partial<Span> {
+/** A stretch is in seconds. Without an end it goes on to that of the sound. */
+interface Asked extends Stretch {
   readonly of: string
   readonly against?: string
   readonly picture?: boolean
@@ -50,7 +45,7 @@ interface Side {
 
 async function measureNamed(
   { of, against, from = 0, to, picture = false }: Asked,
-  host: ToolHost,
+  whole: ToolHost,
   { signal, onProgress }: ToolRun,
 ): Promise<ToolAnswer> {
   const tell = (done: number, said: string): void => {
@@ -58,10 +53,14 @@ async function measureNamed(
     signal?.throwIfAborted()
   }
   tell(0, 'reading')
+  const host = endedBy(signal, whole)
+  const isStretch = from > 0 || to !== undefined
+  const named = (name: string) => audioNamed(name, host, isStretch ? { from, to } : undefined)
   const [its, other] = await Promise.all([
-    audioNamed(of, host),
-    against === undefined ? undefined : audioNamed(against, host),
+    named(of),
+    against === undefined ? undefined : named(against),
   ])
+  signal?.throwIfAborted()
   if ('wrong' in its || (other && 'wrong' in other)) {
     const lost = Object.entries({ of: its, against: other }).flatMap(([field, found]) =>
       found && 'wrong' in found ? [`${field}: ${saidWhole(found)}`] : [],
@@ -88,7 +87,6 @@ async function measureNamed(
   )
   if (picture) tell(MEASURED, 'drawing')
   const drawn = picture ? await draw() : undefined
-  const isStretch = from > 0 || to !== undefined
   return {
     text: [
       `This is ${side.about}.`,
@@ -114,6 +112,16 @@ async function measureNamed(
   }
 }
 
+/** A host whose files are read no further once a call is ended. */
+function endedBy(signal: AbortSignal | undefined, host: ToolHost): ToolHost {
+  const { openFile, hearFile } = host
+  return {
+    ...host,
+    ...(openFile && { openFile: (place, run) => openFile(place, { ...run, signal }) }),
+    ...(hearFile && { hearFile: (place) => hearFile(place, { signal }) }),
+  }
+}
+
 const called = (id: string, title: string): string => `${id} (${quoted(title)})`
 
 /** Something that was made, with the report and the picture it has since then. */
@@ -129,12 +137,14 @@ function kept(work: KeptWork, { title, what }: NamedAudio, { works }: ToolHost):
 /** Reads a sound, or a stretch of it, or says why nothing of it is there. */
 async function cutOut(
   { id, title, what, said, round, read }: NamedAudio,
-  { from, to }: Span,
+  { from = 0, to }: Stretch,
   { workers }: ToolHost,
   signal: AbortSignal | undefined,
 ): Promise<Side | { readonly wrong: string }> {
-  const { channels, sampleRate } = await read()
-  const { length } = channels[0]
+  const { channels, sampleRate, wholeSeconds } = await read()
+  // Of a long file nothing was read but the stretch.
+  const isCutOut = wholeSeconds !== undefined
+  const length = isCutOut ? Math.round(wholeSeconds * sampleRate) : channels[0].length
   const first = Math.round(from * sampleRate)
   const end = to === undefined ? length : Math.min(length, Math.round(to * sampleRate))
   const name = called(id, title)
@@ -149,7 +159,7 @@ async function cutOut(
   const goesRound = round && !isCut
   const heard = channels.slice(0, 2)
   const audio = {
-    channels: isCut ? heard.map((channel) => channel.slice(first, end)) : heard,
+    channels: isCut && !isCutOut ? heard.map((channel) => channel.slice(first, end)) : heard,
     sampleRate,
   }
   return {
@@ -182,7 +192,7 @@ export const measureAudio: HeadlessTool = {
     'Measures a sound that is there already, and answers with a report like the one of what is made: its loudness, its peaks, its balance, its width, its silences, and what is wrong with it. It makes nothing and keeps nothing. "of" is something that was made, a sound of the library, or a file:',
     '{"of":"harbour-at-six@2","from":32,"to":48}',
     '{"of":"harbour-at-six@2","against":"~/Music/reference.wav"}',
-    'The first measures one stretch of it. The second says what is different in it beside another sound, such as a piece it should come near to, or an earlier version. With "from" and "to" the same stretch of both is measured. What was made is answered with the report it has, unless a stretch or one variation of it is asked for.',
+    'The first measures one stretch of it, which is also how a file of more than ten minutes is measured. The second says what is different in it beside another sound, such as a piece it should come near to, or an earlier version. With "from" and "to" the same stretch of both is measured. What was made is answered with the report it has, unless a stretch or one variation of it is asked for.',
   ].join('\n'),
   input: {
     type: 'object',

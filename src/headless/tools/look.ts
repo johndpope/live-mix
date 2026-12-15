@@ -49,7 +49,7 @@ export interface Found {
 }
 
 /** How well a thing has to be what was asked for. Under it is what only goes along with that. */
-const WELL = 0.5
+export const WELL = 0.5
 /** Over it, it is the very thing. */
 const VERY = 0.7
 const NEAREST = 3

@@ -21,9 +21,10 @@ import {
   lookFor,
   SOUND_KINDS,
   type SoundKind,
+  WELL,
 } from './look'
 import { entryNamed } from './named'
-import { placeNamed } from './packs'
+import { noPlace, placeNamed } from './packs'
 import { bankLine } from './say-bank'
 import { entryLine, pieceNamed } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
@@ -99,9 +100,6 @@ function wrongWith(asked: Asked, library: ToolLibrary | undefined): string | und
   return undefined
 }
 
-const orNear = (near: readonly string[]): string =>
-  near.length === 0 ? '' : ` Was ${listed(near, 'or')} meant?`
-
 /** Reads the names in a call, or says what is wrong with one of them. */
 async function namedIn(asked: Asked, library: ToolLibrary | undefined): Promise<Named | string> {
   const told = pieceNamed(asked)
@@ -113,15 +111,19 @@ async function namedIn(asked: Asked, library: ToolLibrary | undefined): Promise<
   if (!library) return { piece }
 
   const place = asked.in === undefined ? undefined : await placeNamed(library, asked.in)
-  if (place && 'near' in place) {
-    return `The library has no folder ${quoted(asked.in ?? '')}.${orNear(place.near.map(quoted))}`
-  }
+  if (place && 'near' in place) return noPlace(asked.in ?? '', place.near)
   if (asked.like === undefined) return { piece, within: place?.within }
   const like = await entryNamed(library, asked.like)
   if (like && 'entry' in like) return { piece, within: place?.within, like: like.entry }
   const { hits } = await library.search({ text: asked.like, limit: NEAREST })
-  const near = hits.map(({ entry }) => `${entry.id} (${quoted(entry.name)})`)
-  return `The library has no sound ${quoted(asked.like)}.${orNear(near)}`
+  const near = hits
+    .filter(({ meets }) => meets >= WELL)
+    .map(({ entry }) => `${entry.id} (${quoted(entry.name)})`)
+  const what =
+    near.length > 0
+      ? `Was ${listed(near, 'or')} meant?`
+      : 'With "text" in the place of "like" it is looked for by what it is.'
+  return `The library has no sound ${quoted(asked.like)}. ${what}`
 }
 
 // --- What is said ---------------------------------------------------------------------------------

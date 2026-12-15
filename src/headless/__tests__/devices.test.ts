@@ -176,5 +176,11 @@ describe('the controls of a device in a document', () => {
     expect(controlNamed(ECHO, 'feedback')).toBe('feedback')
     expect(controlNamed(ECHO, 'repeats')).toBe('feedback')
     expect(controlNamed(ECHO, 'toString')).toBeUndefined()
+    // A key comes before the name of another that is spelled like it.
+    const { time, feedback } = ECHO.params
+    const params = { tone: { ...time, name: 'Colour' }, colour: { ...feedback, name: 'Tone' } }
+    const crossed = { ...ECHO, params }
+    expect(controlNamed(crossed, 'Tone')).toBe('tone')
+    expect(controlNamed(crossed, 'Colour')).toBe('colour')
   })
 })

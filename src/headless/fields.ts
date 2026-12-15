@@ -5,7 +5,7 @@
 // made, and so that all of them are told at once.
 
 import { type Issue, type IssueKind } from './issues'
-import { isName, listed, NAME_RULE, nearestNames, plainName } from './names'
+import { isName, listed, NAME_RULE, nearestNames, sameName } from './names'
 import { amount, quoted, shown } from './say'
 
 /** What was made of a document, and what there is to say about it. Null when nothing could be made of it. */
@@ -39,7 +39,28 @@ export function inside(path: string, key: string | number): string {
 }
 
 /** The most that one document is told of what is wrong in it, and of what was mended. */
-const MOST_ISSUES = 60
+export const MOST_ISSUES = 60
+
+/** The names that are near to a word, or how they are found. */
+export type Near = readonly string[] | (() => readonly string[])
+
+/**
+ * An issue as a reader gathers it. What is near to a word can be looked for
+ * once it is told: a document can hold thousands of wrong words, and that
+ * would take longer than all the rest.
+ */
+export interface Finding extends Omit<Issue, 'near'> {
+  readonly near?: Near
+  /** The end of its message where nothing is near: what there is instead. */
+  readonly none?: string
+  /** How many issues it stands for, where they are counted and not told. */
+  readonly more?: number
+}
+
+function told({ near = [], none = '', more: _, ...issue }: Finding): Issue {
+  const names = typeof near === 'function' ? near() : near
+  return names.length > 0 ? { ...issue, near: names } : { ...issue, message: issue.message + none }
+}
 
 /**
  * Reads fields and gathers what there is to say. Each reader gives the value,
@@ -47,25 +68,32 @@ const MOST_ISSUES = 60
  * then said: whoever reads on can go on with what the field usually is.
  */
 export class FieldReader {
-  private readonly found: Readonly<Record<IssueKind, Issue[]>> = { wrong: [], mended: [] }
+  private readonly kept: Readonly<Record<IssueKind, Finding[]>> = { wrong: [], mended: [] }
   /** How many there were beyond those that are told. */
   private readonly left: Record<IssueKind, number> = { wrong: 0, mended: 0 }
 
   /** What was found, what is wrong first and each kind in the order it was met. */
   get issues(): readonly Issue[] {
-    return (['wrong', 'mended'] as const).flatMap((kind) => [
-      ...this.found[kind],
-      ...(this.left[kind] > 0 ? [{ kind, path: '', message: `and ${this.left[kind]} more` }] : []),
-    ])
+    return this.findings.map(told)
+  }
+
+  /** The same for another reader, which takes it over with `add`. */
+  get findings(): readonly Finding[] {
+    return (['wrong', 'mended'] as const).flatMap((kind) => {
+      const more = this.left[kind]
+      const rest = { kind, path: '', message: `and ${more} more`, more }
+      return [...this.kept[kind], ...(more > 0 ? [rest] : [])]
+    })
   }
 
   /** Whether something is wrong, so that the document cannot be used. */
   get stopped(): boolean {
-    return this.found.wrong.length > 0
+    return this.kept.wrong.length > 0
   }
 
-  wrong(path: string, message: string, near: readonly string[] = []): void {
-    this.add({ kind: 'wrong', path, message, ...(near.length > 0 ? { near } : {}) })
+  /** `none` is the end of the message where nothing is near. */
+  wrong(path: string, message: string, near?: Near, none?: string): void {
+    this.add({ kind: 'wrong', path, message, near, none })
   }
 
   mended(path: string, message: string): void {
@@ -73,11 +101,11 @@ export class FieldReader {
   }
 
   /** Takes over what another reader had to say. */
-  add(...issues: readonly Issue[]): void {
-    for (const issue of issues) {
-      const found = this.found[issue.kind]
-      if (found.length < MOST_ISSUES) found.push(issue)
-      else this.left[issue.kind] += 1
+  add(...findings: readonly Finding[]): void {
+    for (const finding of findings) {
+      const kept = this.kept[finding.kind]
+      if (finding.more === undefined && kept.length < MOST_ISSUES) kept.push(finding)
+      else this.left[finding.kind] += finding.more ?? 1
     }
   }
 
@@ -96,6 +124,7 @@ export class FieldReader {
     known: readonly string[],
     belongs?: (key: string) => string | undefined,
   ): void {
+    const there = `, where ${listed(known)} can stand`
     for (const key of Object.keys(map)) {
       if (known.includes(key)) continue
       const elsewhere = belongs?.(key)
@@ -103,12 +132,8 @@ export class FieldReader {
         this.wrong(inside(path, key), elsewhere)
         continue
       }
-      const near = nearestNames(key, known)
-      this.wrong(
-        inside(path, key),
-        `there is no ${quoted(key)} here${near.length > 0 ? '' : `, where ${listed(known)} can stand`}`,
-        near,
-      )
+      const near = () => nearestNames(key, known)
+      this.wrong(inside(path, key), `there is no ${quoted(key)} here`, near, there)
     }
   }
 
@@ -182,17 +207,17 @@ export class FieldReader {
     words: readonly Word[],
   ): Word | undefined {
     if (value === undefined) return undefined
+    const text = typeof value === 'string' ? value : undefined
     const found =
-      typeof value === 'string'
-        ? (words.find((word) => word === value) ??
-          words.find((word) => plainName(word) === plainName(value)))
-        : undefined
+      text === undefined
+        ? undefined
+        : (words.find((word) => word === text) ?? sameName(text, words))
     if (found !== undefined) return found
-    const near = typeof value === 'string' ? nearestNames(value, words) : []
     this.wrong(
       path,
-      `${shown(value)} is not ${what}${near.length > 0 ? '' : `, which is one of ${listed(words, 'or')}`}`,
-      near,
+      `${shown(value)} is not ${what}`,
+      () => (text === undefined ? [] : nearestNames(text, words)),
+      `, which is one of ${listed(words, 'or')}`,
     )
     return undefined
   }

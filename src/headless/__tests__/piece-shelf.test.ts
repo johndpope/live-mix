@@ -402,16 +402,20 @@ describe('what goes round', () => {
 describe('an entry of the library', () => {
   const snare = unheard('Drums/Snare Tight.wav', 0.3)
 
-  it('is refused in words where it is missing, with those like it', async () => {
+  it('is refused in words where it is missing, with those like it and how they are called', async () => {
+    const like = [1, 2].map((number) => madeSound(`Drums/Snare 0${number}.wav`, { number }))
     const missing = {
       said: '"Snare Tight" cannot be played: its file is not there any more.',
       near: [madeId(1), madeId(2)],
     }
-    const shelf = shelfOf(snare, { missing: () => Promise.resolve(missing) })
+    const shelf = shelfOf(snare, {
+      get: (id) => [snare.entry, ...like].find((entry) => entry.id === id),
+      missing: () => Promise.resolve(missing),
+    })
     const { piece, issues } = await read(shelf, snare.entry.id, 'x...')
     expect(piece).toBeNull()
     expect(issues.map(issueLine)).toEqual([
-      `parts.it.sound: ${missing.said} Nearest: ${madeId(1)}, ${madeId(2)}.`,
+      `parts.it.sound: ${missing.said} Nearest: ${madeId(1)} ("Snare 01"), ${madeId(2)} ("Snare 02").`,
     ])
   })
 

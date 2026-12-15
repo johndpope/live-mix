@@ -36,6 +36,7 @@ import { cleaned } from './words'
 export const UNREADABLE = 'unreadable'
 
 const LONGEST_NAME = 120
+const LONGEST_REASON = 200
 
 /** A file that was read and listened to. */
 export interface FoundSound {
@@ -319,7 +320,7 @@ export class SoundLibrary {
       const sets = [...this.folders.values()]
         .flatMap((directories) => [...directories.values()])
         .flatMap((directory) => this.setsOf(directory))
-        .map((set) => judgeInstrument(set, this.said.get(set.id) ?? []))
+        .map((set) => this.judged(set))
         .sort((a, b) => inOrder(a.name, b.name) || inOrder(a.id, b.id))
       // A folder and its copy make the same instrument.
       const byId = new Map<string, LibraryInstrument>()
@@ -411,17 +412,22 @@ export class SoundLibrary {
       const { id, header, heard, name } = held
       const places = placesOf(held)
       const corrections = this.said.get(id) ?? []
-      held.entry = judge({ id, header, heard, ...namesOf(name, places), places, corrections })
+      held.entry = {
+        ...judge({ id, header, heard, ...namesOf(name, places), places, corrections }),
+        ...turnedDown(corrections),
+      }
     }
     return held.entry
   }
 
   private instrumentOf(held: HeldInstrument): LibraryInstrument {
-    held.entry ??= judgeInstrument(
-      { ...held.made, places: placesOf(held) },
-      this.said.get(held.id) ?? [],
-    )
+    held.entry ??= this.judged({ ...held.made, places: placesOf(held) })
     return held.entry
+  }
+
+  private judged(made: LibraryInstrument): LibraryInstrument {
+    const corrections = this.said.get(made.id) ?? []
+    return { ...judgeInstrument(made, corrections), ...turnedDown(corrections) }
   }
 
   private setsOf(directory: Directory): readonly LibraryInstrument[] {
@@ -468,6 +474,15 @@ function namesOf(given: string | undefined, places: readonly SoundPlace[]) {
   return { name: given, named: mergeNames([readName(given.replaceAll('/', ' ')), first, ...rest]) }
 }
 
+/** Why something is not to be used again. What a person says of that stands over what a model says. */
+function turnedDown(said: readonly Correction[]): Pick<LibraryEntry, 'rejected'> {
+  const words = said.filter(({ rejected }) => rejected !== undefined)
+  const word = words.find(({ by }) => by === 'person') ?? words.at(0)
+  if (typeof word?.rejected !== 'string') return {}
+  const { by, rejected } = word
+  return { rejected: { value: rejected, from: by, sure: by === 'person' ? 1 : 0.9 } }
+}
+
 /** What somebody said before, with what they say now. */
 function added(before: Correction | undefined, now: Correction): Correction {
   const tidy = (tags: readonly string[] = []) =>
@@ -480,6 +495,7 @@ function added(before: Correction | undefined, now: Correction): Correction {
     ...before,
     ...now,
     name: cleaned(now.name ?? '', LONGEST_NAME) || before?.name,
+    ...(typeof now.rejected === 'string' && { rejected: cleaned(now.rejected, LONGEST_REASON) }),
     tag: [...new Set(tag)],
     untag: [...new Set(untag)],
   }

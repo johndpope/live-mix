@@ -29,6 +29,7 @@ export function programHelp(tools: readonly HeadlessTool[], about: string): stri
     '                        For an object or a list the value is JSON, or the path of a JSON file.',
     '',
     '--out <folder> says where what is made is kept: in ./live-mix unless it is given, and in ~/live-mix for mcp.',
+    '--threads <number> says how many threads work at once at most: one for each core of the computer unless it is given.',
     '',
     'The answer goes to the standard output, and how far the call is to the standard error.',
     'The program exits with 0, with 1 when the tool did not do what was asked, with 2 when the command cannot be read, and with 130 when Ctrl-C ended it.',

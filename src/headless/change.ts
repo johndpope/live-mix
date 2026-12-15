@@ -12,15 +12,19 @@ function isMap(value: JsonValue | undefined): value is JsonObject {
 }
 
 /** Where in `value` a key stands that no document may use, at any depth. Empty when there is none. */
-export function refusedKeys(value: JsonValue, path = ''): string[] {
-  if (typeof value !== 'object' || value === null) return []
+export function refusedKeys(value: JsonValue): string[] {
   const found: string[] = []
-  // `Object.keys` gives a `__proto__` that JSON.parse made, which is a key like any other.
-  for (const key of Object.keys(value)) {
-    const place = Array.isArray(value) ? `${path}[${key}]` : path === '' ? key : `${path}.${key}`
-    if (!Array.isArray(value) && REFUSED_KEYS.includes(key)) found.push(place)
-    else found.push(...refusedKeys((value as JsonObject)[key], place))
+  const look = (within: JsonValue, path: string): void => {
+    if (typeof within !== 'object' || within === null) return
+    // `Object.keys` gives a `__proto__` that JSON.parse made, which is a key like any other.
+    for (const key of Object.keys(within)) {
+      const isList = Array.isArray(within)
+      const place = isList ? `${path}[${key}]` : path === '' ? key : `${path}.${key}`
+      if (!isList && REFUSED_KEYS.includes(key)) found.push(place)
+      else look((within as JsonObject)[key], place)
+    }
   }
+  look(value, '')
   return found
 }
 

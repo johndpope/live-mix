@@ -318,7 +318,7 @@ class PlayReader {
     this.reader.wrong(
       path,
       `${quoted(name)} has no ${quoted(voice)}. It has ${listed(has)}${others.length > 0 ? `, and ${listed(others, 'or')} has one` : ''}`,
-      nearestNames(voice, has),
+      () => nearestNames(voice, has),
     )
     return undefined
   }
@@ -451,6 +451,7 @@ class PlayReader {
       )
       return []
     }
+    this.context.playedMotifs.add(name)
     const number = (
       field: 'up' | 'semitones' | 'stretch',
       what: string,

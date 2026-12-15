@@ -146,7 +146,7 @@ function readTarget(
     reader.wrong(
       path,
       `${quoted(asked)} is no part, no space and no group, and a move is named by one and what moves, as in "${names[0] ?? MIX}.level"`,
-      nearestNames(asked, names),
+      () => nearestNames(asked, names),
     )
     return undefined
   }
@@ -171,7 +171,7 @@ function readTarget(
     const keys = Object.keys(descriptor.params)
     const what =
       word === '' ? `names no control of ${name}` : `${name} has no control ${quoted(word)}`
-    reader.wrong(path, `${what}. It has ${listed(keys)}`, nearestNames(word, keys))
+    reader.wrong(path, `${what}. It has ${listed(keys)}`, () => nearestNames(word, keys))
     return undefined
   }
   // A control alone: the first device's own, or that of the only one that has it.
@@ -183,14 +183,17 @@ function readTarget(
 
   const own = ['level', ...(pans ? ['pan', 'dynamics'] : [])]
   const can = [...own, ...named.map(({ name }) => `${name}.…`)]
-  const near = named.flatMap(({ name, index, descriptor }) =>
-    Object.keys(descriptor.params).map((key) => (index === 0 ? key : `${name}.${key}`)),
-  )
+  const near = () => {
+    const controls = named.flatMap(({ name, index, descriptor }) =>
+      Object.keys(descriptor.params).map((key) => (index === 0 ? key : `${name}.${key}`)),
+    )
+    return nearestNames(rest, [...own, ...controls])
+  }
   const message =
     having.length > 1
       ? `${quoted(rest)} is a control of ${listed(having.map(({ name }) => name))}: say which, as in "${of}.${having[0].name}.${rest}"`
       : `${of} has nothing that moves called ${quoted(rest)}. It has ${listed(can)}`
-  reader.wrong(path, message, having.length > 1 ? [] : nearestNames(rest, [...own, ...near]))
+  reader.wrong(path, message, having.length > 1 ? [] : near)
   return undefined
 }
 

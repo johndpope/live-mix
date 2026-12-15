@@ -1,10 +1,14 @@
 // All the tools, in the order a client lists them: first what there is to make
-// things of, then the making, then the measuring, and last what a person hears
-// and says. And what a client is told once, before it has called any of them.
+// things of, then how more of it gets in and gets its right names, then the
+// making, then the measuring, and last what a person hears and says. And what a
+// client is told once, before it has called any of them.
 
+import { addSounds } from './add-sounds'
 import { describeSoundsTool } from './describe-sounds'
+import { fetchSounds } from './fetch-sounds'
 import { findSoundsTool } from './find-sounds'
 import { keepVerdict } from './keep-verdict'
+import { labelSound } from './label-sound'
 import { makeMusic } from './make-music'
 import { makeProfile } from './make-profile'
 import { makeReel } from './make-reel'
@@ -19,6 +23,9 @@ export const HEADLESS_TOOLS: readonly HeadlessTool[] = [
   soundFoldersTool,
   describeSoundsTool,
   trySounds,
+  addSounds,
+  fetchSounds,
+  labelSound,
   makeMusic,
   makeSound,
   measureAudio,

@@ -388,7 +388,8 @@ const readZone = record<InstrumentZone>({
   ),
 })
 
-const readInstrument = record<LibraryInstrument>({
+/** What somebody said of an instrument is kept beside this list, and laid over it when it is read. */
+const readInstrument = record<Omit<LibraryInstrument, 'rejected'>>({
   type: oneOf<'instrument'>({ instrument: true }),
   id: readId,
   name: readText,
@@ -425,6 +426,7 @@ const readSaid = record<Correction>({
   beats: maybe(orNull(readNumber)),
   tag: maybe(list(readText)),
   untag: maybe(list(readText)),
+  rejected: maybe(orNull(readText)),
 })
 
 const readVersion: Read<1> = (value) => (value === 1 ? value : undefined)

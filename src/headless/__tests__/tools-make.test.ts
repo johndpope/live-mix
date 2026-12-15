@@ -181,6 +181,56 @@ describe('a whole document', () => {
     expect(made).toEqual([3])
   })
 
+  it('is made again where other recordings lie at the places it names', async () => {
+    const playing = (...recordings: string[]): Craft<number> => ({
+      ...tunes,
+      read: async (...its) => ({ ...(await tunes.read(...its)), recordings }),
+    })
+    const ask = async (craft: Craft<number>): Promise<string> =>
+      (await makeWith(craft, { tune: RAIN }, host, {})).text
+    expect(await ask(playing('lib:kick', 'lib:rain'))).toMatch(/^rain@1 is made\./)
+    // The same ones, in whatever order they are met and however often.
+    for (const same of [
+      playing('lib:kick', 'lib:rain'),
+      playing('lib:rain', 'lib:kick', 'lib:rain'),
+    ])
+      expect(await ask(same)).toMatch(/^It is the same as rain@1, so nothing was made\./)
+    expect(await ask(playing('lib:kick', 'lib:hail'))).toMatch(/^rain@2 is made\./)
+    expect(await ask(playing('lib:kick'))).toMatch(/^rain@3 is made\./)
+    expect(made).toEqual([3, 3, 3])
+    expect(await keptAs('rain@1')).toMatchObject({ recordings: ['lib:kick', 'lib:rain'] })
+  })
+
+  it('is made again by another version of live-mix', async () => {
+    const by = (liveMix: string | undefined): void => {
+      host = { ...host, liveMix }
+    }
+    by('1.2.0')
+    await done({ tune: RAIN })
+    expect(await keptAs('rain@1')).toMatchObject({ liveMix: '1.2.0' })
+    expect(await done({ tune: RAIN })).toMatch(/^It is the same as rain@1/)
+    by('1.3.0')
+    expect(await done({ from: 'rain@1', change: { number: 3 } })).toMatch(/^rain@2 is made\./)
+    expect(await done({ tune: RAIN })).toMatch(/^It is the same as rain@2/)
+    // One is told again by its name, whoever made it.
+    by('1.4.0')
+    expect(await done({ from: 'rain' })).toMatch(/^This is rain@2\./)
+    by(undefined)
+    expect(await done({ tune: RAIN })).toMatch(/^It is the same as rain@2/)
+  })
+
+  it('is taken for one that was kept before it was written down who made it and of what', async () => {
+    const { report } = workOf('Rain')
+    await host.works.keep({ kind: 'piece', title: 'Rain', document: RAIN, report }, [soundOf(3)])
+    host = { ...host, liveMix: '1.3.0' }
+    const reading: Craft<number> = {
+      ...tunes,
+      read: async (...its) => ({ ...(await tunes.read(...its)), recordings: ['lib:rain'] }),
+    }
+    const { text } = await makeWith(reading, { tune: RAIN }, host, {})
+    expect(text).toMatch(/^It is the same as rain@1, so nothing was made\./)
+  })
+
   it('that comes to one that is there says what was mended on the way', async () => {
     await done({ tune: { title: 'Rain', number: 12 } })
     const text = await done({ from: 'rain', change: { number: 12 } })
@@ -279,6 +329,40 @@ describe('a document with something wrong', () => {
     const text = await done({ from: 'rain@draft', change: { number: 4 } })
     expect(text).toMatch(/^rain@2 is made/)
     expect(text).toContain('since rain@1: ')
+    expect(await keptAs('rain@2')).toMatchObject({ from: 'rain@1' })
+  })
+
+  it('is put right as the change it was, also under another title and to an older version', async () => {
+    await done({ tune: RAIN })
+    await done({ tune: { ...RAIN, number: 5 } })
+    for (const [title, name] of [
+      ['Hail', 'hail'],
+      ['Rain', 'rain'],
+    ]) {
+      await refusal({ from: 'rain@1', change: { title, number: 'four' } })
+      // A second slip is one in the same change.
+      await refusal({ from: `${name}@draft`, change: { number: null } })
+      const text = await done({ from: `${name}@draft`, change: { number: 4 } })
+      expect(text, name).toContain('since rain@1: ')
+      expect(await keptAs(name), name).toMatchObject({ document: { title, number: 4 } })
+      expect(await keptAs(name), name).toMatchObject({ from: 'rain@1' })
+    }
+  })
+
+  it('is put right by a whole one as well, which is then a change to the same version', async () => {
+    await done({ tune: RAIN })
+    await done({ tune: { ...RAIN, number: 5 } })
+    await refusal({ from: 'rain@1', change: { title: 'Hail', number: 'four' } })
+    const text = await done({ from: 'hail@draft', tune: { title: 'Hail', number: 4 } })
+    expect(text).toContain('since rain@1: ')
+    expect(await keptAs('hail@1')).toMatchObject({ from: 'rain@1' })
+  })
+
+  it('is set against the newest of its title where what it was changed from is gone', async () => {
+    await done({ tune: RAIN })
+    const draft = { title: 'Rain', number: 'four' }
+    await host.works.draft({ kind: 'piece', title: 'Rain', document: draft, from: 'hail@3' })
+    expect(await done({ from: 'rain@draft', change: { number: 4 } })).toContain('since rain@1: ')
     expect(await keptAs('rain@2')).toMatchObject({ from: 'rain@1' })
   })
 
@@ -652,6 +736,17 @@ describe('a making that outlasts the call', () => {
     open()
     expect(await done({ tune: RAIN })).toMatch(/^rain@1 is made/)
     expect(made).toEqual([3])
+  })
+
+  it('is not joined by the same document with another recording in it', async () => {
+    const playing = (recording: string): Craft<number> => ({
+      ...tunes,
+      read: async (...its) => ({ ...(await tunes.read(...its)), recordings: [recording] }),
+    })
+    for (const recording of ['lib:rain', 'lib:rain', 'lib:hail'])
+      await makeWith(playing(recording), { tune: RAIN }, host, {})
+    open()
+    expect(made).toEqual([3, 3])
   })
 
   it('has a change to it wait, unless the change says to which version', async () => {

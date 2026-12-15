@@ -15,6 +15,8 @@ import { type LibraryFolder, type LibraryScan } from './library'
 const KINDS = 5
 /** How many of the folders that a computer has are named. */
 const KNOWN = 6
+/** How many are named of those that have nothing in them. */
+const EMPTY = 3
 
 /** A path as it is taken again, so it is never cut off. */
 export const pathSaid = (path: string): string => JSON.stringify(path)
@@ -105,13 +107,35 @@ export function stateSaid({ there, scanning, waiting, lookedMs }: LibraryFolder)
     : []
 }
 
+/** The folders that have nothing in them, in one line. */
+export function emptySaid(empty: readonly LibraryFolder[]): string[] {
+  const paths = empty.map(({ path }) => pathSaid(path))
+  if (paths.length < 2) return paths.map((path) => `${path} has no sounds.`)
+  return [`${paths.length} folders have no sounds: ${listedShort(paths, EMPTY)}.`]
+}
+
+/** The way from a folder to one that is in it, from the first slash on. Undefined where it is in another. */
+const wayFrom = (over: string, path: string): string | undefined => {
+  const way = path.startsWith(over) ? path.slice(over.length) : undefined
+  return way !== undefined && /^$|^[\\/]/.test(way) ? way : undefined
+}
+
+/**
+ * A way through folders that are called by what kind of thing is in them. All
+ * the sounds of a program lie at the end of it, and one pack of them alone lies
+ * in a folder with a name of its own.
+ */
+const ALL_OF_IT = /^(?:[\\/](?:audio|library|loops|packs|samples|sounds))*[\\/]?$/i
+
 /** The folders with sounds that this computer has and nobody named, in a sentence of their own. */
 export function knownSaid({ knownFolders, library }: ToolHost): string[] {
   const named = library?.folders().map(({ path }) => path) ?? []
-  const known = (knownFolders?.() ?? []).filter(
-    ({ path }) =>
-      !named.some((over) => path.startsWith(over) && /^$|^[\\/]/.test(path.slice(over.length))),
-  )
+  const isAdded = (path: string): boolean =>
+    named.some((each) => {
+      const inside = wayFrom(path, each)
+      return wayFrom(each, path) !== undefined || (inside !== undefined && ALL_OF_IT.test(inside))
+    })
+  const known = (knownFolders?.() ?? []).filter(({ path }) => !isAdded(path))
   const all = known.map(({ name, path }) => `${name} (${path})`)
   return all.length === 0
     ? []

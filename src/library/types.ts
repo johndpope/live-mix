@@ -230,6 +230,8 @@ export interface LibrarySound {
   readonly tags: readonly string[]
   /** What cannot be true of it, in words: a kick of nine seconds. */
   readonly doubts: readonly string[]
+  /** Why it is not to be used again, where somebody turned it down. */
+  readonly rejected?: Fact<string>
   readonly places: readonly SoundPlace[]
 }
 
@@ -276,6 +278,8 @@ export interface LibraryInstrument {
   readonly tags: readonly string[]
   /** What was put right or left out, in words. */
   readonly notes: readonly string[]
+  /** Why it is not to be used again, where somebody turned it down. */
+  readonly rejected?: Fact<string>
   /** The instrument's own file, for one that has one. */
   readonly places: readonly SoundPlace[]
 }
@@ -296,4 +300,6 @@ export interface Correction {
   /** Tags put on and taken off. */
   readonly tag?: readonly string[]
   readonly untag?: readonly string[]
+  /** Why it is not to be used again. `null` says that it can be. */
+  readonly rejected?: string | null
 }

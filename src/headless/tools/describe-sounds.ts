@@ -188,13 +188,15 @@ function ownMeant(own: NamedEntry | undefined, { host: { library }, piece }: Cal
 async function whyNothing(
   asked: string,
   made: FoundWork,
-  { host: { library }, bank }: Call,
+  { host: { library, works }, bank }: Call,
 ): Promise<string> {
   const nowhere = 'wrong' in made ? made : { wrong: '', near: [] }
   if (asked === '') {
     return 'No name was given. Each is asked for by its id or its name, as find_sounds gives it.'
   }
-  if (readWorkName(asked).version !== undefined) return saidWhole(nowhere)
+  const { name, version } = readWorkName(asked)
+  // What was made under that name has other versions.
+  if (version !== undefined && !('wrong' in (await works.open(name)))) return saidWhole(nowhere)
   if (isId(asked)) {
     return `${asked} is the id of ${library ? 'nothing in the library' : 'a sound in a library, and there is none here'}.`
   }
@@ -219,8 +221,9 @@ async function whyNothing(
       meets < WELL ? [] : [askedBy(entry)],
     ),
   ]
+  const wrong = version === undefined ? `There is nothing called ${quoted(asked)}.` : nowhere.wrong
   const nearest = near.length === 0 ? '' : ` Nearest: ${[...new Set(near)].join(', ')}.`
-  return `There is nothing called ${quoted(asked)}.${nearest} find_sounds looks for something by what it is.`
+  return `${wrong}${nearest} find_sounds looks for something by what it is.`
 }
 
 const isMisspelled = (asked: string, name: string): boolean => {

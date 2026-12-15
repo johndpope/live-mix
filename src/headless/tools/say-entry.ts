@@ -57,7 +57,10 @@ export function entryLine(
   entry: LibraryEntry,
   { piece, why = [] }: { readonly piece?: ForPiece; readonly why?: readonly string[] } = {},
 ): string {
-  const what = entry.type === 'sound' ? soundSaid(entry) : instrumentSaid(library, entry)
+  const what = [
+    ...rejectedSaid(entry),
+    ...(entry.type === 'sound' ? soundSaid(entry) : instrumentSaid(library, entry)),
+  ]
   const fit = piece && entry.type === 'sound' ? fitSaid(entry, piece) : undefined
   const place = placeSaid(library, entry)
   const said = [entry.name, ...what, place].join(' ').toLowerCase()
@@ -107,6 +110,13 @@ export function stepsOf(drums: readonly string[]): string {
 }
 
 // --- What it is -------------------------------------------------------------------------
+
+/** That it was turned down, by whom and why. It comes before all else, since the rest is then of no use. */
+function rejectedSaid({ rejected }: LibraryEntry): string[] {
+  if (!rejected) return []
+  const whose = rejected.from === 'person' ? 'a person' : 'a model'
+  return [`not to be used, as ${whose} said (${JSON.stringify(rejected.value)})`]
+}
 
 const familySaid = ({ family: { value, sure } }: LibraryEntry): string =>
   value === 'unknown' ? 'of a kind that nobody knows' : inARow([{ said: value, sure }])

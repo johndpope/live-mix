@@ -713,7 +713,7 @@ describe('the whole of it', () => {
       'mended: form: does not name "A", so that is not heard',
       'mended: parts.keys.duck: clap in "drums" never strikes, so there is nothing to make room for',
       'mended: parts.bass.duck: kick in "drums" never strikes, so there is nothing to make room for',
-      'mended: parts.drums: is played by no section, so it is not heard',
+      'mended: parts.drums: is played by no section that the form names, so it is not heard',
       'mended: spaces.hall: no part is sent to it, so it is not heard. A part is with "send": {"hall": -12}',
     ])
     const silent = changed({
@@ -725,6 +725,42 @@ describe('the whole of it', () => {
     expect(await told(silent)).toContain(
       'mended: parts.bass: comes to no note at all in what it plays, so it is not heard',
     )
+  })
+
+  it('says once of each thing in it that it is there for nothing', async () => {
+    const answer: JsonValue = [{ motif: 'answer', up: 2 }, { hold: 'D4' }]
+    const document = changed({
+      parts: { voices: { sound: 'choir', send: { room: -6 } } },
+      spaces: { room: 'plate-reverb', attic: 'hall-reverb' },
+      groups: { air: { effects: ['tape'] } },
+      motifs: { call: 'D4:1 F4:1', answer: 'A4:2', end: 'D4:4', idle: 'C4:4', 'late one': 'E4:4' },
+      sections: {
+        A: { play: { keys: 'call' } },
+        B: { play: { keys: answer } },
+        C: { like: 'A', play: { keys: { motif: 'end' } } },
+        D: { like: 'C' },
+      },
+      form: 'A A B A',
+    })
+    expect(await told(document)).toEqual([
+      'mended: form: does not name "C" and "D", so that is not heard',
+      'mended: motifs.idle: no part plays it, so it is not heard. A part does with {"motif": "idle"}',
+      'mended: motifs.late one: no part plays it, so it is not heard. A part does with {"motif": "late one"}',
+      'mended: parts.voices: is played by no section, so it is not heard',
+      'mended: groups.air: no part is in it, so it is left out. A part is in it with "group": "air"',
+      'mended: spaces.room: no part that is heard is sent to it, so it is not heard',
+      'mended: spaces.attic: no part is sent to it, so it is not heard. A part is with "send": {"attic": -12}',
+    ])
+  })
+
+  it('says nothing of a motif that nothing plays where a slip may be why', async () => {
+    const document = changed({
+      motifs: { call: 'D4:1 F4:1' },
+      sections: { A: { play: { keys: { motif: 'cal' } } } },
+    })
+    expect(await told(document)).toEqual([
+      'wrong: sections.A.play.keys.motif: there is no motif "cal". Nearest: call.',
+    ])
   })
 
   it('refuses one whose parts together sound for longer than can be held', async () => {

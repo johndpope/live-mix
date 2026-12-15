@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 
+import { type JsonSchema } from '../../agent/jsonSchema'
 import { type JsonObject } from '../../core/json'
 import { inline } from '../jobs'
 import { HeldRenders } from '../piece'
@@ -71,13 +72,51 @@ describe('what is sent to a tool', () => {
     expect(await call({ from: '{"tempo": 84}' })).toEqual(ran({ from: '{"tempo": 84}' }))
   })
 
-  it('that is no object is told so', async () => {
+  it('that is no object is told so, and what one looks like', async () => {
     const said = async (sent: unknown) => (await call(sent)).text
     expect(await said([1, 2])).toBe(
-      'echo: its arguments are one JSON object, and a list of 2 was sent',
+      'echo: its arguments are one JSON object, such as {"from": "…"}, and a list of 2 was sent',
     )
     expect(await said('make rain')).toContain('"make rain" was sent')
-    expect(await said({ from: 'rain', piece: 'a song' })).toContain('"piece"')
+    expect(await said({ from: 'rain', piece: 'a song' })).toBe(
+      'echo was not run:\n- "piece": expected object, got string. Write it as {"tempo": …}',
+    )
+  })
+
+  it('is told how an object is written where something else stands in its place', async () => {
+    const input: JsonSchema = {
+      type: 'object',
+      properties: {
+        change: { type: 'object', description: 'What is different.' },
+        cut: {
+          ...{ type: 'object', description: 'A stretch of it.' },
+          properties: {
+            ...{ of: { type: 'string' }, at: { type: 'array' }, to: { type: 'number' } },
+            ...{ how: { type: 'object' }, round: { type: 'boolean' } },
+          },
+        },
+        bare: { type: 'object', required: ['name'] },
+        cuts: { type: 'array' },
+      },
+    }
+    const said = async (sent: unknown) =>
+      (await callTool({ ...echo(), input }, sent, HOST)).text.replace(/^echo[^\n]*\n- /, '')
+    const write = 'expected object, got string. Write it as'
+    for (const [sent, line] of [
+      [{ change: 'louder' }, `"change": ${write} {…}: What is different.`],
+      [
+        { change: [1] },
+        '"change": expected object, got array. Write it as {…}: What is different.',
+      ],
+      [{ cut: '1' }, `"cut": ${write} {"of": "…", "at": […], "to": …, …}: A stretch of it.`],
+      [{ bare: '1' }, `"bare": ${write} {"name": …}`],
+      [{ cuts: '1' }, '"cuts": expected array, got string'],
+    ]) {
+      expect(await said(sent)).toBe(line)
+    }
+    expect(await said('1')).toBe(
+      'echo: its arguments are one JSON object, such as {"change": {…}, "cut": {…}, "bare": {…}, …}, and "1" was sent',
+    )
   })
 })
 

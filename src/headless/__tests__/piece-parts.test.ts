@@ -178,6 +178,11 @@ describe('where a part goes', () => {
     expect(await sends({ hall: -20 })).toEqual([['hall', -20]])
     const { said } = await read(piano({ send: 'hal' }))
     expect(said).toEqual([expect.stringMatching(/no space "hal".*hall/)])
+    expect((await read(piano({ send: ['hall', { echo: -20 }] }))).said).toEqual([
+      expect.stringMatching(
+        /send\[1\]: is an object, .*\{"hall": -12\} in place of the whole list/,
+      ),
+    ])
   })
 
   it('makes room for another part, or for one drum of it', async () => {

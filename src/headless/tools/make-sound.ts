@@ -30,6 +30,7 @@ import { type Craft, makeWith, type Product, type Read } from './make'
 import { type Nowhere } from './memory-works'
 import { inSentences, madeCalled, type Recording, recordingOf } from './named-audio'
 import { type HeadlessTool, type ToolRun } from './tool'
+import { readWorkName } from './works'
 
 /** How much of the way it is when all are rendered and measured. The rest goes by while the first is drawn. */
 const MEASURED = 0.97
@@ -102,10 +103,12 @@ async function readSound(document: JsonObject, host: ToolHost): Promise<Read<Rea
   // It is kept with what was asked for, so that what was taken for it is told when it is made.
   if (value === null || stops(played.issues)) return { thing: null, document: recipe, issues: told }
   const whole = { ...recipe, layers: played.layers }
+  const { recordings } = played
   return {
-    thing: { recipe: whole as unknown as SoundRecipe, recordings: played.recordings },
+    thing: { recipe: whole as unknown as SoundRecipe, recordings },
     document: whole,
     issues: told,
+    recordings: [...recordings.values()].flatMap(({ content }) => content ?? []),
   }
 }
 
@@ -185,19 +188,52 @@ async function withRecordings(
       reader.wrong(inside(path, 'sound'), its.wrong, its.near)
       continue
     }
-    const { id, recording, said } = its
+    const { id, said } = its
     if (said !== undefined) reader.mended(inside(path, 'sound'), said)
-    const { seconds = Infinity } = recording
-    if (typeof layer.start === 'number' && layer.start >= seconds) {
-      reader.wrong(
-        inside(path, 'start'),
-        `is ${amount(layer.start)} s into a sound that is ${amount(seconds)} s long`,
-      )
-    }
-    recordings.set(id, recording)
+    const recording = recordings.get(id) ?? its.recording
+    recordings.set(
+      id,
+      typeof layer.start === 'number' && layer.start > 0
+        ? await begunAt(layer.start, recording, { id, path: inside(path, 'start'), reader })
+        : recording,
+    )
     named[name] = { ...layer, sound: id }
   }
   return { layers: named, recordings, issues: reader.issues }
+}
+
+/**
+ * A recording that a layer begins somewhere in, with the takes that are not
+ * over by then. How long they are is only known once they are read.
+ */
+async function begunAt(
+  start: number,
+  recording: Recording,
+  {
+    id,
+    path,
+    reader,
+  }: { readonly id: string; readonly path: string; readonly reader: FieldReader },
+): Promise<Recording> {
+  const takes = await recording.takes()
+  const lasting = takes.filter(
+    ({ channels, sampleRate }) => Math.round(start * sampleRate) < channels[0].length,
+  )
+  if (lasting.length === 0) {
+    const seconds = takes.map(({ channels, sampleRate }) => channels[0].length / sampleRate)
+    reader.wrong(
+      path,
+      `is ${amount(start)} s into a sound that is ${amount(Math.max(...seconds))} s long`,
+    )
+    return recording
+  }
+  if (lasting.length < takes.length) {
+    reader.mended(
+      path,
+      `the takes of ${id} that are over by ${amount(start)} s are left out, which leaves ${lasting.length}`,
+    )
+  }
+  return { ...recording, takes: () => Promise.resolve(lasting) }
 }
 
 type FoundRecording =
@@ -213,7 +249,7 @@ function recordingIn(asked: string, found: FoundSound, host: ToolHost): FoundRec
     const near = found.near?.filter((each) => {
       const [name] = each.split(' ')
       if (isId(name)) return library?.get(name)?.type === 'sound'
-      return !bankSound(name) && nearestNames(asked, [name]).length > 0
+      return !bankSound(name) && nearestNames(readWorkName(asked).name, [name]).length > 0
     })
     return near?.length === 0
       ? { wrong: `${inSentences(found).wrong} find_sounds finds a recording by words` }
@@ -386,7 +422,7 @@ export const makeSound: HeadlessTool = {
       sound: {
         type: 'object',
         description:
-          'A whole new recipe. It is kept under its title: "Garden gate" is garden-gate@1.',
+          'A whole new recipe: at the least {"title": "…", "layers": {…}}. It is kept under its title: "Garden gate" is garden-gate@1.',
       },
       from: {
         type: 'string',

@@ -32,8 +32,8 @@ export function readEffectOrChain(
     const chain = chainNamed(name)
     const at = map ? inside(path, 'device') : path
     if (!chain) {
-      const names = [...idsOf('effect', known), ...FACTORY_CHAINS.map((each) => each.name)]
-      reader.wrong(at, `there is no effect ${quoted(name)}`, nearestNames(name, names))
+      const names = () => [...idsOf('effect', known), ...FACTORY_CHAINS.map((each) => each.name)]
+      reader.wrong(at, `there is no effect ${quoted(name)}`, () => nearestNames(name, names()))
     } else if (map && Object.keys(map).length > 1) {
       const held = chain.map(({ deviceId }) => deviceId).join(', ')
       reader.wrong(at, `${quoted(name)} is a chain of effects (${held}), and takes no settings`)

@@ -62,6 +62,7 @@ export function soundFinder(host: FinderHost): SoundFinder {
         (await byRecipe(asked, host)) ??
         (library ? await byEntry(asked, library) : idAlone(asked)) ??
         (isFileName(asked) ? await ofFile(asked, host) : undefined) ??
+        (await noVersion(asked, host)) ??
         (await byWords(asked, host))
       )
     },
@@ -73,6 +74,9 @@ export function soundFinder(host: FinderHost): SoundFinder {
 async function byEntry(asked: string, library: ToolLibrary): Promise<FoundSound | undefined> {
   const named = await entryNamed(library, asked)
   if (!named || 'wrong' in named) return named
+  // Signs do not count in a name, and "Tom 7" is no seventh version of "tom".
+  const { version } = readWorkName(asked)
+  if (version !== undefined && readWorkName(named.entry.name).version !== version) return undefined
   const found = await shelfSound(library, named.entry.id)
   return found && 'sound' in found && named.said !== undefined
     ? { ...found, said: named.said }
@@ -117,7 +121,7 @@ async function byWork(asked: string, host: FinderHost): Promise<FoundSound | und
   const { works, workers } = host
   const { version, variation } = readWorkName(asked, 'sound')
   const found = await works.open(asked)
-  if ('wrong' in found) return version === undefined ? undefined : found
+  if ('wrong' in found) return undefined
   // A piece is often called after what is in it: "Rain" has rain, and that is not the piece.
   if (version === undefined && ('draft' in found || found.work.kind !== 'sound')) return undefined
   if ('draft' in found) return { wrong: noSound(readWorkName(asked, found.draft.kind).name) }
@@ -135,6 +139,20 @@ async function byWork(asked: string, host: FinderHost): Promise<FoundSound | und
   const credit = report.credits?.join('; ')
   const sound = await heardSound(heard, { ...known, credit }, read)
   return { sound, ...(version === undefined && { said: `${quoted(asked)} is ${id}` }) }
+}
+
+/** Why there is nothing under the name of a version. A sound can have a name that ends like one, so it is said last. */
+async function noVersion(
+  asked: string,
+  { works, library }: FinderHost,
+): Promise<FoundSound | undefined> {
+  const { name, version } = readWorkName(asked)
+  const found = version === undefined ? undefined : await works.open(asked)
+  if (!found || !('wrong' in found)) return undefined
+  const own = library ? await nearestOwn(asked, library) : []
+  // Where nothing is like the name, it is told of all that was made.
+  const near = [...nearestNames(name, found.near), ...own.map(({ entry }) => written(entry))]
+  return { wrong: found.wrong, near }
 }
 
 /** What is known for sure of something that was made here. */

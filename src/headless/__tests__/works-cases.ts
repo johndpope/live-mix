@@ -30,9 +30,12 @@ const reportOf = (title: string): Report => ({
   },
 })
 
+/** The live-mix that the works here are made by. */
+export const LIVE_MIX = '0.1.0'
+
 /** A work of this title. Its number stands in its document and tells it from the others. */
 export const workOf = (title: string, number = 1, kind: WorkKind = 'piece'): Work => ({
-  ...{ kind, title },
+  ...{ kind, title, liveMix: LIVE_MIX },
   document: documentOf(title, number),
   report: reportOf(title),
 })
@@ -92,7 +95,10 @@ export function worksCases(begin: () => Works): void {
 
   describe('a work', () => {
     it('is the next version of its title, and its name leads back to all of it', async () => {
-      const second = { ...workOf('Harbour at six', 2), from: 'harbour-at-six@1' }
+      const second = {
+        ...{ ...workOf('Harbour at six', 2), from: 'harbour-at-six@1', liveMix: '0.0.9' },
+        recordings: ['lib:aaaaaaaaaaaa', 'lib:bbbbbbbbbbbb'],
+      }
       for (const [index, work] of [workOf('Harbour at six', 1), second].entries()) {
         const name = `harbour-at-six@${index + 1}`
         const kept = await works.keep(work, [soundOf(index + 1)])
@@ -276,6 +282,17 @@ export function worksCases(begin: () => Works): void {
       await draft('Rain', 1)
       expect(await draft('Rain', 2)).toBe('rain@draft')
       expect(await found('rain@draft')).toBe(2)
+    })
+
+    it('says what it was changed from, where it is a change to something', async () => {
+      const its = { kind: 'piece', title: 'Hail', document: documentOf('Hail', 1) } as const
+      const changed = await works.draft({ ...its, from: 'rain@1' })
+      expect(changed).toEqual({ ...its, from: 'rain@1', name: 'hail@draft' })
+      expect(await works.open('hail')).toEqual({ draft: changed })
+      // The next one of its title may be a change to nothing.
+      const written = await works.draft(its)
+      expect(await works.open('hail')).toEqual({ draft: written })
+      expect(written).not.toHaveProperty('from')
     })
 
     it('leaves one of another title where it is, though both titles come to one name', async () => {

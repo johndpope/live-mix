@@ -212,6 +212,17 @@ describe("a sound of a person's own", () => {
     }
   })
 
+  it('is told of where it is like the name of a version that nothing has', async () => {
+    const library = libraryOf({ [PACKS]: [listed('Loops/kick @120.wav', { number: 8 })] })
+    const made = { library, ...(await withMade(['Harbour at six'])) }
+    expect((await told(['kick @120'], made)).found).toMatchObject([{ id: madeId(8) }])
+    const text = await refusedFor('kick @130', made)
+    expect(text).toMatch(/^There is nothing named "kick @130"\. Nearest: .*find_sounds looks for/)
+    expect(text).toContain(`${madeId(8)} ("kick @120")`)
+    expect(text).not.toContain('harbour')
+    expect(await refusedFor('harbor-at-six@2', made)).toMatch(/ Nearest: harbour-at-six[.,]/)
+  })
+
   it('is told for a piece with a tempo and a key', async () => {
     expect((await told([CELLO])).text).not.toContain('\n- in a piece')
     const { text } = await told([CELLO], {}, { tempo: 110, key: 'F# minor' })

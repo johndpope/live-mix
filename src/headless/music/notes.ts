@@ -62,6 +62,20 @@ function inARow(
   return { row, count }
 }
 
+/**
+ * Bars without the empty ones that what stands before them fills: in
+ * `C4:8 | |` the note goes on through the second, which is left empty.
+ */
+function withoutFilled(bars: readonly Bar[], beatsPerBar: number): Bar[] {
+  let left = 0
+  return bars.filter((bar) => {
+    const isEmpty = bar.items.length === 0
+    if (!isEmpty) left = barsIn(bar, beatsPerBar)
+    left -= 1
+    return !isEmpty || left < 0
+  })
+}
+
 interface Placed {
   readonly item: Item
   readonly beat: number
@@ -147,6 +161,29 @@ function checkBars(
   }
 }
 
+/** Bars as they go into a section: what stands in them, and how many of its bars they come to. */
+interface InSection {
+  readonly rest: readonly Placed[]
+  readonly count: number
+  /** How many of them hold nothing, and are rests. */
+  readonly empty: number
+}
+
+/** Bars in a row in a section. A run, which has no bar line, takes as many as it needs. */
+function inSectionRow(bars: readonly Bar[], shape: BarShape, run?: Bar): InSection {
+  const { row, count } = inARow(bars, shape.beatsPerBar)
+  const rest = row.flatMap(({ bar, beat }) => placed(bar, beat))
+  const written = run ? Math.max(1, Math.ceil(run.beats / shape.beatsPerBar - NEAR)) : count
+  const last = rest.at(-1)
+  // One that lasts for as long as it does begins in the section, and may end after it.
+  const goesOn = last?.item.loose && last.beat < shape.bars * shape.beatsPerBar - NEAR
+  return {
+    rest,
+    count: goesOn ? Math.min(written, shape.bars) : written,
+    empty: bars.filter(({ items }) => items.length === 0).length,
+  }
+}
+
 /**
  * Puts what was read into the section: in bars or, where it has no bar line,
  * as one run, after its pickup, and as often as it goes in.
@@ -166,16 +203,13 @@ function laid(
   const run = played.some(isLine) ? undefined : bars[0]
   const begins = !run && pickup > 0 && bars[0].sure && bars[0].beats <= pickup + NEAR
   const early = begins ? bars.shift() : undefined
-  const inRow = inARow(bars, beatsPerBar)
   if (!run) checkBars(bars, beatsPerBar, text, found)
+  const asWritten = inSectionRow(bars, shape, run)
+  const tight = inSectionRow(withoutFilled(bars, beatsPerBar), shape, run)
+  // An empty bar is a rest wherever there is room for it, so that a text means what it always did.
+  const { rest, count, empty } = asWritten.count > shape.bars ? tight : asWritten
 
   const told = new Set<Item>()
-  const rest = inRow.row.flatMap(({ bar, beat }) => placed(bar, beat))
-  const written = run ? Math.max(1, Math.ceil(run.beats / beatsPerBar - NEAR)) : inRow.count
-  const last = rest.at(-1)
-  // One that lasts for as long as it does begins in the section, and may end after it.
-  const goesOn = last?.item.loose && last.beat < shape.bars * beatsPerBar - NEAR
-  const count = goesOn ? Math.min(written, shape.bars) : written
   const first = joined([...(early ? placed(early, -early.beats) : []), ...rest], found, told)
   // A note that is held over from the pickup is struck the next time round.
   const again = early ? joined(rest, found, told) : first
@@ -185,8 +219,11 @@ function laid(
   if (count > shape.bars) {
     const beats = run ? `${counted(run.beats, 'beat')}, which is ` : ''
     const after = early ? ' after its pickup' : ''
+    const { thing, one } = text.called
+    const long = `${one}:${amount(2 * beatsPerBar)} | |`
+    const rests = `, and an empty one is a rest, unless the ${thing} before it is long enough to fill it, as in ${long}`
     found.wrong(
-      `holds ${beats}${counted(count, 'bar')}${after} where the section has ${shape.bars}`,
+      `holds ${beats}${counted(count, 'bar')}${after} where the section has ${shape.bars}${empty > 0 ? rests : ''}`,
     )
     return []
   }
@@ -204,8 +241,10 @@ function laid(
   const end = shape.bars * beatsPerBar
   const all = filled(first, Math.max(1, count) * beatsPerBar, end, again)
   if (count === shape.bars) return all
+  // A bar that could be the one a long note fills was taken for a rest, which is then said.
+  const what = empty > tight.empty ? ` with the empty one${empty > 1 ? 's' : ''}` : ''
   if (count === 0) found.mended('holds its pickup and no bar after it, so the section is a rest')
-  else found.mended(repeats(count, shape.bars))
+  else found.mended(repeats(count, shape.bars, what))
   // What comes again is over as the section is, also what lasts for as long as it does.
   const isOver = ({ beat, beats, loose }: LaidWord): boolean =>
     loose === true && beat + beats > end - NEAR
@@ -247,6 +286,12 @@ function byItself(
   if (!reader || reader.broken.size > 0) return { notes: [], beats: 0 }
   if (bars.length === 0) found.mended(`holds no ${reader.called.thing}s, so nothing is played`)
   const { row, count } = inARow(bars, beatsPerBar)
+  const tight = inARow(withoutFilled(bars, beatsPerBar), beatsPerBar).count
+  // No section says here how many bars there should be, so it is told which way this was taken.
+  if (tight < count) {
+    const rests = `as an empty one is a rest here, also after a ${reader.called.thing} that could fill it`
+    found.mended(`comes to ${count} bars, ${rests}: with those left out it comes to ${tight}`)
+  }
   const items = row.flatMap(({ bar, beat }) => placed(bar, beat))
   const notes = joined(items, found, new Set())
   return { notes, beats: lines ? count * beatsPerBar : (bars.at(0)?.beats ?? 0) }

@@ -4,13 +4,14 @@
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { isId, noteName } from '../../library/entry'
+import { readName } from '../../library/names'
 import { nearestNames } from '../names'
 import { type PartSound, shelfSound } from '../piece'
 import { bankSound } from '../piece/sounds'
 import { quoted } from '../say'
 import { recipeNamed } from '../sound'
 import { soundFinder } from './finder'
-import { type ToolHost } from './host'
+import { type FileAudio, type FileRun, type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { noSound, type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
@@ -20,10 +21,10 @@ import { type KeptWork, readWorkName } from './works'
 
 /** A sound as it was recorded, which is not read yet. */
 export interface Recording {
-  /** How long it is: the longest of its takes, where it has several. Absent where nobody knows before it is read. */
-  readonly seconds?: number
   /** What is to be said wherever it is heard. */
   readonly credit?: string
+  /** What it is known by: another recording has another. */
+  readonly content?: string
   /** Reads it. Several are takes of one thing. */
   readonly takes: () => Promise<readonly PlanarAudio[]>
 }
@@ -34,17 +35,16 @@ export interface Recording {
  * Undefined for an instrument, which has no sound until notes are played on it.
  */
 export function recordingOf(
-  { id, plays, credit }: PartSound,
+  { id, plays, credit, content }: PartSound,
   { library, openFile }: Pick<ToolHost, 'library' | 'openFile'>,
 ): Recording | undefined {
-  if (plays.kind === 'recording') return { seconds: plays.seconds, credit, takes: plays.takes }
-  const entry = library?.get(id)
-  if (library && entry?.type === 'sound') {
-    const { seconds } = entry.heard
-    return { seconds, credit, takes: async () => [await library.audio(id)] }
+  const its = { credit, content }
+  if (plays.kind === 'recording') return { ...its, takes: plays.takes }
+  if (library?.get(id)?.type === 'sound') {
+    return { ...its, takes: async () => [await library.audio(id)] }
   }
   return openFile && (isPlace(id) || isFileName(id))
-    ? { takes: async () => [await openFile(id)] }
+    ? { ...its, takes: async () => [await openFile(id)] }
     : undefined
 }
 
@@ -81,31 +81,40 @@ export interface NamedAudio {
   readonly said?: string
   /** The work, where all of it is meant: it has its report already. */
   readonly work?: KeptWork
-  readonly read: () => Promise<PlanarAudio>
+  readonly read: () => Promise<FileAudio>
 }
+
+/** The part of a sound that is wanted, where that is not all of it. */
+export type Stretch = Pick<FileRun, 'from' | 'to'>
 
 /**
  * What a name leads to: something that was made, a sound of the library or a
  * file, or else why there is nothing to hear under it and what to do about it.
- * What was made comes first.
+ * What was made comes first. A file that is too long to be a sound is one for
+ * whoever wants no more than a stretch of it.
  */
-export async function audioNamed(asked: string, host: ToolHost): Promise<NamedAudio | Nowhere> {
+export async function audioNamed(
+  asked: string,
+  host: ToolHost,
+  stretch?: Stretch,
+): Promise<NamedAudio | Nowhere> {
   const name = asked.trim()
-  if (isPlace(name)) return ofFile(name, host)
+  if (isPlace(name)) return ofFile(name, host, stretch)
   const { library, works } = host
   const found = await works.open(name)
   const { name: plain, version, variation } = readWorkName(name)
   if ('work' in found) return ofWork(found.work, variation, host)
   const own = library && (await ofLibrary(name, library, host))
   if (own) return own
-  if (isFileName(name) || isId(name)) return ofFile(name, host)
+  if (isFileName(name) || isId(name)) return ofFile(name, host, stretch)
   if ('draft' in found) {
     return { wrong: noSound(readWorkName(found.draft.name, found.draft.kind).name), near: [] }
   }
-  if (version !== undefined) return found
+  // What was made under that name has other versions.
+  if (version !== undefined && !('wrong' in (await works.open(plain)))) return found
   if (recipeNamed(plain)) {
     return {
-      wrong: `${quoted(name)} is a recipe, and has no sound until it is made. make_sound makes it with {"from":${quoted(plain)}}, and answers with its report.`,
+      wrong: `${quoted(plain)} is a recipe, and has no sound until it is made. make_sound makes it with {"from":${quoted(plain)}}, and answers with its report.`,
       near: [],
     }
   }
@@ -150,9 +159,23 @@ async function ofLibrary(
   return ofSound(asked, { sound: found.sound, said: named.said }, host)
 }
 
-async function ofFile(asked: string, host: ToolHost): Promise<NamedAudio | Nowhere> {
+async function ofFile(
+  asked: string,
+  host: ToolHost,
+  stretch?: Stretch,
+): Promise<NamedAudio | Nowhere> {
   const found = await soundFinder(host).find(asked)
-  return 'wrong' in found ? inSentences(found) : ofSound(asked, found, host)
+  if (!('wrong' in found)) return ofSound(asked, found, host)
+  const { openFile } = host
+  if (!stretch || !openFile || isId(asked)) return inSentences(found)
+  try {
+    // It was not heard, and may only be too long for that.
+    const audio = await openFile(asked, stretch)
+    const { name: title } = readName(asked)
+    return { id: asked, title, what: 'a file', round: false, read: () => Promise.resolve(audio) }
+  } catch (error) {
+    return inSentences({ wrong: error instanceof Error ? error.message : String(error) })
+  }
 }
 
 /** What was found for a part of a piece, as a sound to be heard by itself. */

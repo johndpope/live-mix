@@ -2,7 +2,8 @@
 // inside that by its path, or any folder by what it is called, such as a pack.
 
 import { type LibraryEntry } from '../../library/types'
-import { nearestNames } from '../names'
+import { listed, nearestNames } from '../names'
+import { quoted } from '../say'
 import { type Lying } from './folder-tree'
 import { type ToolLibrary } from './library'
 import { compared, folderOf, inNamed, namesIn, placesOf, type Within } from './named'
@@ -22,6 +23,14 @@ export async function placeNamed(library: ToolLibrary, asked: string): Promise<F
   }
   return { near: await foldersLike(library, names.at(-1) ?? asked) }
 }
+
+/** What is said where no folder is meant. */
+export const noPlace = (asked: string, near: readonly string[]): string =>
+  `The library has no folder ${quoted(asked)}. ${
+    near.length === 0
+      ? 'sound_folders without "in" tells which there are.'
+      : `Was ${listed(near.map(quoted), 'or')} meant?`
+  }`
 
 /** Something that lies in a place, and the whole path of the folder that is meant by it there. */
 export interface LyingIn extends Lying {

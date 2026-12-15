@@ -30,10 +30,11 @@ export interface Circumstances {
 
 /** The text of a document, with what a person looks for first at its top. */
 export function documentText(of: Version | DraftFields, where: Circumstances): string {
-  const { kind, title, document, from, variations, report }: Partial<Version> & DraftFields = of
+  const { kind, title, document, from, ...its }: Partial<Version> & DraftFields = of
+  const { liveMix = where.liveMix, variations, recordings, report } = its
   const fields = {
-    ...{ format: FORMAT, liveMix: where.liveMix, kind, name: where.name, from },
-    ...{ made: where.made.toISOString(), title, variations, document, report },
+    ...{ format: FORMAT, liveMix, kind, name: where.name, from },
+    ...{ made: where.made.toISOString(), title, variations, recordings, document, report },
   }
   const text = `${JSON.stringify(fields, null, 2)}\n`
   const mb = Math.ceil(Buffer.byteLength(text) / 2 ** 20)
@@ -51,25 +52,29 @@ type Fields = Readonly<Record<string, unknown>>
 export async function readVersion(path: string): Promise<Version | string> {
   const fields = await fieldsIn(path)
   if (typeof fields === 'string') return fields
-  const { from, variations, report } = fields
+  const { liveMix, variations, recordings, report } = fields
   const lacks = lackOf(fields, {
     variations: Number.isInteger(variations) && Number(variations) >= 0,
     report: isJsonObject(report),
   })
   if (lacks !== undefined) return `"${path}" ${lacks}`
   return {
-    ...draftOf(fields),
+    ...{ ...draftOf(fields), ...originOf(fields) },
     ...{ variations: variations as number, report: report as Report },
-    ...(typeof from === 'string' ? { from } : {}),
+    ...(typeof liveMix === 'string' ? { liveMix } : {}),
+    ...(isTexts(recordings) ? { recordings } : {}),
   }
 }
+
+const isTexts = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((each) => typeof each === 'string')
 
 /** Reads the document of a draft, or says what is wrong with it. */
 export async function readDraft(path: string): Promise<DraftFields | string> {
   const fields = await fieldsIn(path)
   if (typeof fields === 'string') return fields
   const lacks = lackOf(fields)
-  return lacks === undefined ? draftOf(fields) : `"${path}" ${lacks}`
+  return lacks === undefined ? { ...draftOf(fields), ...originOf(fields) } : `"${path}" ${lacks}`
 }
 
 /** What a list has of a document: what it is of, when it was kept, and how long its sound is. */
@@ -101,6 +106,9 @@ export async function isCutOff(path: string): Promise<boolean> {
 }
 
 const draftOf = ({ kind, title, document }: Fields) => ({ kind, title, document }) as DraftFields
+
+/** The version it is a change to, where it is one. */
+const originOf = ({ from }: Fields) => (typeof from === 'string' ? { from } : {})
 
 function lackOf(fields: Fields, more: Readonly<Record<string, boolean>> = {}): string | undefined {
   const { kind, title, document } = fields
