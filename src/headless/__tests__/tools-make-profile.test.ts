@@ -149,6 +149,11 @@ describe('a profile', () => {
       expect(text).toContain(`\n- ${place} ("${title}")\n`)
     }
     expect(text).toContain(`{"profile":"${NAME}"}`)
+    expect(text).toContain('is kept: what 2 recordings measure, and not whose they are.\n')
+    expect(text).toContain(`{"name":"${NAME}","add":true,"of":["…"]} adds some.`)
+    expect(await done({ name: 'one alone', of: [SNOW] })).toContain(
+      '"one alone" is kept: what one recording measures, and not whose it is.\n',
+    )
   })
 
   it('takes a sound of the library as well, and what was made here by the report it has', async () => {
@@ -165,10 +170,16 @@ describe('a profile', () => {
   })
 
   it('has null for what a recording has not, and says so', async () => {
-    host = { ...host, ...withFiles({ './One channel.wav': alone(played(1).channels[0]) }) }
-    const text = await done({ name: NAME, of: ['./One channel.wav'] })
+    const ofOne = (seconds: number): PlanarAudio => alone(played(1, seconds).channels[0])
+    const files = { './One channel.wav': ofOne(4), './One second.wav': ofOne(1) }
+    host = { ...host, ...withFiles(files) }
+    const text = await done({ name: NAME, of: Object.keys(files) })
     expect(text).toContain('\n- ./One channel.wav ("One channel"), which has no sides\n')
-    expect(await tracksOf(NAME)).toEqual([expect.objectContaining({ width: null })])
+    expect(text).toContain('\n- ./One second.wav ("One second"), which has no range or sides\n')
+    expect(await tracksOf(NAME)).toEqual([
+      expect.objectContaining({ width: null, range: expect.any(Number) as unknown }),
+      expect.objectContaining({ width: null, range: null }),
+    ])
     expect(text).not.toMatch(/NaN|null|Infinity|sides [-\d]/)
   })
 
@@ -190,6 +201,16 @@ describe('a profile', () => {
       )
     }
     expect(await names()).toHaveLength(5)
+  })
+
+  it('is one name, in whichever of two ways its letters are written', async () => {
+    // As long as a name may be: written the other way, each of these letters is two signs.
+    const name = 'é'.repeat(48)
+    await done({ name: name.normalize('NFD'), of: [SNOW] })
+    expect(await done({ name })).toContain(`"${name}", one recording: `)
+    expect(await records.all('profiles')).toEqual([
+      { name, record: expect.objectContaining({ title: name }) as unknown },
+    ])
   })
 
   it.each([
@@ -264,6 +285,8 @@ describe('a profile that is there', () => {
     expect(text).toContain(`\n- ${SNOW} ("First snow"), which is counted already\n`)
     expect(text).toContain('\n- ./The same thaw.wav ("The same thaw"), which is counted already\n')
     expect(text).toContain(`\n- ${THAW} ("Slow thaw")\n`)
+    // With as many of them no more are asked for.
+    expect(text).not.toContain('adds some')
     const rows = [first, rowOf(await wholeOf(THAW)), rowOf(await wholeOf(ICE))]
     expect(await tracksOf(NAME)).toEqual(rows)
     expect(await done({ name: NAME, add: true, of: [ICE] })).toContain('othing was added')
@@ -305,12 +328,42 @@ describe('a profile that is there', () => {
     await done({ name: 'later', forget: true })
     expect(await names()).toEqual([NAME])
   })
+
+  const text = '-16'
+  it.each<[string, JsonObject]>([
+    ['of another form', { format: 2 }],
+    ['with no name', { title: null }],
+    ['of no recordings', { tracks: [] }],
+    ['whose recordings are a text', { tracks: 'two' }],
+    ['whose recordings are nothing', { tracks: [track(), null] }],
+    ...['loudness', 'range', 'width', 'overLoudness'].map((figure): [string, JsonObject] => [
+      `with a text for the ${figure} of one`,
+      { tracks: [track(), track({ [figure]: text })] },
+    ]),
+    // Seven letters, as there are seven bands.
+    ['with a text for the balance of one', { tracks: [track({ balance: 'nothing' })] }],
+    ['with a balance of two bands', { tracks: [track({ balance: [0, 2] })] }],
+    ['with a text for a band', { tracks: [track({ balance: [0, 2, 0, 0, 0, -3, text] })] }],
+  ])('is told as one that cannot be read, where it was changed to one %s', async (_, changed) => {
+    const kept = { format: 1, title: 'ours', tracks: [track()] }
+    await records.keep('profiles', 'ours', { ...kept, ...changed })
+    expect(await done({})).toMatch(/\n- The profile "ours" cannot be read here: .*make it again\./)
+    expect((await call({})).data).toEqual({ profiles: [] })
+  })
 })
 
 it('says how a first one is made, where there is none', async () => {
   const text = await done({})
   expect(text).toContain('No profile')
   expect(text).toMatch(/\{"name":.*"of":\[/)
+  expect(await refusal({ name: NAME })).toContain('None was made yet')
+})
+
+it('names eight of many where one is not there, and counts the rest', async () => {
+  for (let number = 10; number < 22; number++) await keep(`music ${number}`, track())
+  const text = await refusal({ name: NAME })
+  expect(text.match(/"music \d+"/g)).toHaveLength(8)
+  expect(text).toContain(' and 4 more. ')
 })
 
 // --- What cannot be measured -------------------------------------------------------------------------
@@ -323,15 +376,26 @@ describe('a recording that cannot be measured', () => {
     expect(text).toMatch(/\n- \.\/Knock\.wav \("Knock"\): .*0\.3 s.*0\.4 s/)
     expect(text).not.toContain('snow')
     expect(await names()).toEqual([])
+    expect(text).toMatch(
+      /\nSend all of it again, with what is right in their place or without them\.$/,
+    )
     await keep(NAME, track())
     await refusal({ name: NAME, add: true, of: [SNOW, HUSH] })
     expect(await tracksOf(NAME)).toEqual([track()])
+    expect(await refusal({ name: 'one', of: [HUSH] })).toBe(
+      [
+        'Nothing was kept: the recording cannot be measured.',
+        '- ./Hush.wav ("Hush"): nothing is heard in it',
+        'Send all of it again.',
+      ].join('\n'),
+    )
   })
 
   it('is told of before any is opened, where it is not there', async () => {
-    const text = await refusal({ name: NAME, of: [SNOW, './Gone.wav', 'nobody'] })
+    await host.works.keep(workOf('Harbour at six'), [played(5)])
+    const text = await refusal({ name: NAME, of: [SNOW, './Gone.wav', 'harbour-at-sea'] })
     expect(text).toContain('\n- There is no file at "./Gone.wav".\n')
-    expect(text).toMatch(/\n- There is nothing named "nobody"/)
+    expect(text).toMatch(/\n- There is nothing named "harbour-at-sea".* Nearest: harbour-at-six/)
     expect([opened, jobs, await names()]).toEqual([[], [], []])
   })
 
@@ -375,15 +439,18 @@ it('says that nothing is kept here, where a host keeps nothing', async () => {
 // --- How a call goes ---------------------------------------------------------------------------------
 
 describe('a call that takes long', () => {
-  it('says how many recordings are measured', async () => {
+  it('says how far it is, and how many recordings are measured', async () => {
     const heard: [number, string][] = []
-    const onProgress: ToolRun['onProgress'] = (done, said) => heard.push([done, said])
+    const onProgress: ToolRun['onProgress'] = (done, said) =>
+      heard.push([Number(done.toFixed(2)), said])
     await call({ name: NAME, of: [SNOW, THAW, ICE] }, { onProgress })
-    const dones = heard.map(([done]) => done)
-    expect(dones).toEqual([...dones].sort((a, b) => a - b))
-    expect(dones.every((done) => done >= 0 && done < 1)).toBe(true)
-    const said = heard.map(([, each]) => each)
-    for (const count of [1, 2]) expect(said).toContain(`${count} of 3 recordings are measured`)
+    // Finding them is a tenth of the way, and each of them the same share of the rest.
+    expect(heard).toEqual([
+      [0, 'looking for the recordings'],
+      [0.1, '0 of 3 recordings are measured'],
+      [0.4, '1 of 3 recordings are measured'],
+      [0.7, '2 of 3 recordings are measured'],
+    ])
   })
 
   it.each([1, 2])('keeps nothing once it was ended, with %i of 3 measured', async (count) => {
@@ -412,11 +479,15 @@ describe('a call that takes long', () => {
 
   it('goes on after its answer, and is waited for by the name alone', async () => {
     const open = held()
-    let { text, failed } = await call({ name: NAME, of: [SNOW, THAW] })
+    const begun = await call({ name: NAME, of: [SNOW, THAW] })
+    let { text, failed } = begun
     expect(failed).toBeUndefined()
-    expect(text).toMatch(/^"quiet piano records" is being measured: \d+% /)
+    expect(text).toContain(
+      '"quiet piano records" is being measured: 10% is done, 0 of 2 recordings are measured.\n',
+    )
     expect(text).toContain(`{"name":"${NAME}"}`)
     expect(await names()).toEqual([])
+    expect(await call({ name: NAME })).toEqual(begun)
     open()
     while (text.includes('is being measured')) ({ text, failed } = await call({ name: NAME }))
     expect(failed, text).toBeUndefined()
@@ -434,6 +505,17 @@ describe('a call that takes long', () => {
     while (text.includes('is being measured')) ({ text } = await call(args))
     expect(text).toContain(`\n- ${SNOW} ("First snow")\n`)
     expect(jobs).toEqual(['measure', 'measure'])
+  })
+
+  it('is answered in full to the same call, also where it was over before that came', async () => {
+    const open = held()
+    const args = { name: NAME, of: [SNOW, THAW] }
+    await call(args)
+    open()
+    await vi.waitFor(async () => expect(await names()).toEqual([NAME]), { timeout: 20_000 })
+    expect(await done(args)).toContain(`\n- ${SNOW} ("First snow")\n`)
+    // That was the answer to it. From now on the name is taken.
+    expect(await refusal(args)).toContain('"add": true')
   })
 
   it('is ended where the profile is to be forgotten, and keeps nothing', async () => {
@@ -479,6 +561,22 @@ describe('two calls at once', () => {
     await keep(NAME, track())
     await Promise.all([SNOW, THAW, ICE].map((of) => done({ name: NAME, add: true, of: [of] })))
     expect(await tracksOf(NAME)).toHaveLength(4)
+  })
+
+  it('of which one forgets it leave nothing, though the other was about to keep more', async () => {
+    await keep(NAME, track())
+    const { get } = host.records ?? records
+    const forgetting: Promise<string>[] = []
+    let reads = 0
+    // It is read as the call comes, and once more right before what was added is kept.
+    records.get = (...its) => {
+      reads += 1
+      if (reads === 2) forgetting.push(done({ name: NAME, forget: true }))
+      return get(...its)
+    }
+    await done({ name: NAME, add: true, of: [SNOW] })
+    expect(await Promise.all(forgetting)).toEqual([expect.stringContaining('is forgotten')])
+    expect(await names()).toEqual([])
   })
 
   it('that make one of the same name leave one of them, and the other is told', async () => {

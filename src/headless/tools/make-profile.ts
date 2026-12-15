@@ -95,7 +95,7 @@ async function profiles(
   }
 
   const order: Order<ToolAnswer> = {
-    ...{ name: whileMeasured(title), content: JSON.stringify([add, ...of]) },
+    ...{ name: whileMeasured(title), content: JSON.stringify(of) },
     make: (its) => measured({ title, of, add }, host, records, its),
   }
   if (!making.hasOrder(order)) {
@@ -125,7 +125,7 @@ async function measured(
 
   const rows: Row[] = []
   const wrong: string[] = []
-  // One after another: a long one is a hundred megabytes while it is measured.
+  // One after another: a long one takes some hundred megabytes while it is measured.
   for (const [index, named] of found.entries()) {
     signal.throwIfAborted()
     onProgress(
@@ -146,14 +146,14 @@ async function measured(
 
 /** What is kept of a recording, or why there is nothing to keep. */
 async function trackIn(
-  { title, round, work, read }: NamedAudio,
+  { title, work, read }: NamedAudio,
   { workers }: ToolHost,
   signal: AbortSignal,
 ): Promise<Pick<Row, 'track'> | { readonly wrong: string }> {
   const measure = async () => {
     const { channels, sampleRate } = await read()
     const audio = { channels: channels.slice(0, 2), sampleRate }
-    return (await reportSound(title, { audio, round }, { workers, signal })).report
+    return (await reportSound(title, { audio }, { workers, signal })).report
   }
   try {
     // What was made here was measured when it was made.
@@ -166,7 +166,6 @@ async function trackIn(
           : 'nothing is heard in it',
     }
   } catch (error) {
-    signal.throwIfAborted()
     return { wrong: error instanceof Error ? error.message : String(error) }
   }
 }
@@ -198,13 +197,13 @@ async function kept(
   })
   const profile = { title, tracks }
   const isMore = tracks.length > (before?.tracks.length ?? 0)
-  if (isMore) await records.keep('profiles', title, profileRecord(profile))
+  await records.keep('profiles', title, profileRecord(profile))
   return {
     text: [
       headOf(profile, before, isMore),
       ...lines,
-      `With some room on both sides they span ${spansSaid(tracks)}.`,
-      `make_music and measure_audio read a piece beside them with ${asCall({ profile: title })}, and what is made of that piece is read beside them as well.`,
+      `With some room on both sides the profile spans ${spansSaid(tracks)}.`,
+      `${asCall({ profile: title })} in make_music or measure_audio reads a piece beside it, and each version that comes after that one.`,
       ...(tracks.length < FEW
         ? [
             `Three to ten of one kind are best, and the room narrows with each more. ${asCall({ name: title, add: true, of: ['…'] })} adds some.`,
@@ -217,10 +216,14 @@ async function kept(
 
 function headOf({ title, tracks }: Profile, before: Profile | undefined, isMore: boolean): string {
   const count = recordings(tracks.length)
-  if (!before) return `${quoted(title)} is kept: what ${count} measure, and not whose they are.`
-  return isMore
-    ? `${quoted(title)} is made of ${count} now.`
-    : `Nothing was added: ${quoted(title)} has these already, and is made of ${count}.`
+  if (before) {
+    return isMore
+      ? `${quoted(title)} is made of ${count} now.`
+      : `Nothing was added: ${quoted(title)} is made of ${count}, as before.`
+  }
+  const what =
+    tracks.length === 1 ? 'measures, and not whose it is' : 'measure, and not whose they are'
+  return `${quoted(title)} is kept: what ${count} ${what}.`
 }
 
 /** What is being kept in each place, so that of two calls that add to one profile neither loses what the other has added. */
@@ -304,7 +307,7 @@ const notKept = (wrong: readonly string[], of: number): ToolAnswer =>
 const stillMeasuring = (title: string, { done, said }: HowFar): ToolAnswer => ({
   text: [
     `${quoted(title)} is being measured: ${Math.floor(done * 100)}% is done, ${said}.`,
-    `Call make_profile again with ${asCall({ name: title })} and nothing else: that waits for it, and answers with what they span. ${asCall({ name: title, forget: true })} ends it.`,
+    `Call make_profile again with ${asCall({ name: title })} and nothing else: that waits for it, and answers with what it spans. ${asCall({ name: title, forget: true })} ends it.`,
   ].join('\n'),
   data: { making: title, done },
 })
