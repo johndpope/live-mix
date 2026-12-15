@@ -743,7 +743,7 @@ describe('words that are turned down', () => {
 
   it('are a number where there is nothing to count', async () => {
     await harbour()
-    const all: JsonObject[] = [{ wrong: ['2', 'narrow'] }, { wrong: ['2.'] }, { fine: ['#3'] }]
+    const all: JsonObject[] = [{ wrong: ['2', 'narrow'] }, { wrong: ['2.'] }, { fine: ['#12'] }]
     for (const said of all) {
       expect(await wrong({ of: 'harbour-at-six@1', ...said })).toEqual([
         '"wrong" and "fine" take codes of the report and words, and no numbers. The places of a reel go to "yes" and "no".',
@@ -1449,6 +1449,7 @@ describe('a choice in a trial', () => {
     ['2: so soft', 2, 'so soft'],
     ['2 - so soft', 2, 'so soft'],
     ['2, so soft', 2, 'so soft'],
+    ['2. so soft', 2, 'so soft'],
     ['slow GLASS', 2, undefined],
     ['Slow glass: so soft', 2, 'so soft'],
     ['Low bells', 3, undefined],
@@ -1489,10 +1490,12 @@ describe('a choice in a trial', () => {
 
   it('is of a number that it has, and liked or not', async () => {
     await trial()
-    expect(await wrong({ of: 'trial-of-chords@1', liked: ['2', '9'], wrong: ['2', '8'] })).toEqual([
-      'trial-of-chords@1 has no number 9 and 8. It has 1 to 4.',
-      '2 is in "liked" and in "wrong". Send it in one of the two.',
-    ])
+    expect(await wrong({ of: 'trial-of-chords@1', liked: ['2', '12'], wrong: ['2', '8'] })).toEqual(
+      [
+        'trial-of-chords@1 has no number 12 and 8. It has 1 to 4.',
+        '2 is in "liked" and in "wrong". Send it in one of the two.',
+      ],
+    )
   })
 
   it('is by number where two of its sounds go by one name', async () => {
