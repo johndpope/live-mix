@@ -10,8 +10,8 @@ import { problemNamed } from './compare'
 import { whenSaid } from './moments'
 import { type Outline } from './outline'
 import { besideWhat, otherRemarks, profileLines } from './profile'
-import { clock, listedShort, signed } from './say'
-import { inTurn, type Score } from './score'
+import { clock, listedShort, short, signed } from './say'
+import { inTurn, type Score, seldomSaid } from './score'
 import {
   BALANCE_BANDS,
   type PartOutline,
@@ -29,8 +29,6 @@ import { unseenLines } from './unseen'
 const IN_FULL = 3
 /** A change longer than this is told in words alone, in characters. */
 const LONGEST_TRY = 400
-/** A longer name is cut off in a table. */
-const LONGEST_NAME = 24
 /** From how often the least that is heard of it on a part is clear, and from where on it stands behind the others. */
 const CLEAR = 3.5
 const BEHIND = 1.4
@@ -72,8 +70,9 @@ export function reportText(
       : stretchLine(report)),
     // The line about the recordings it is read beside counts as one of them.
     ...remarkLines(
-      inTurn(otherRemarks(report), score),
+      otherRemarks(report),
       ' in the report',
+      score,
       report.profile ? IN_FULL - 1 : IN_FULL,
     ),
   ]
@@ -183,9 +182,6 @@ const row = (...cells: readonly string[]): string => cells.join(' | ')
 
 const lufs = (loudness: number | null): string => loudness?.toFixed(1) ?? 'silent'
 
-const short = (name: string): string =>
-  name.length > LONGEST_NAME ? `${name.slice(0, LONGEST_NAME - 3)}...` : name
-
 /** One line for each section, wherever it is played. */
 function sectionLines(piece: PieceOutline | PieceReport): string[] {
   const { sections, parts } = piece
@@ -279,13 +275,24 @@ function playsFrom({ range, drums = [] }: PartOutline): string {
 const barsOf = (bars: number, different: number): string =>
   bars < 2 ? String(bars) : `${bars}, ${different === 1 ? 'all alike' : `${different} different`}`
 
-/** What may be looked at. `where` is where the rest of it is, when that can be read. */
-function remarkLines(remarks: readonly Remark[], where: string, most = IN_FULL): string[] {
+/**
+ * What may be looked at. `where` is where the rest of it is, when that can be
+ * read. Then it was made into sound, and the codes stand over it: a person can
+ * answer it, and an answer names what it is on by its code.
+ */
+function remarkLines(
+  remarks: readonly Remark[],
+  where: string,
+  score?: Score,
+  most = IN_FULL,
+): string[] {
   if (remarks.length === 0) return []
-  const more = remarks.slice(most).map(({ code }) => code)
+  const told = inTurn(remarks, score)
+  const more = told.slice(most).map(({ code }) => `${code}${seldomSaid(code, score)}`)
+  const codes = listed([...new Set(told.slice(0, most).map(({ code }) => code))])
   return [
-    ...['', 'worth a look, by taste:'],
-    ...remarks.slice(0, most).map(({ said }) => `- ${said}`),
+    ...['', `worth a look, by taste${where === '' ? '' : ` (${codes})`}:`],
+    ...told.slice(0, most).map(({ code, said }) => `- ${said}${seldomSaid(code, score)}`),
     ...(more.length > 0
       ? [`- and ${more.length} more${where}: ${listedShort([...new Set(more)], 6)}`]
       : []),

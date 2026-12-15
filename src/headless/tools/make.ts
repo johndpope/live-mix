@@ -375,7 +375,7 @@ function mendedLines(issues: readonly Issue[]): string[] {
 const asCall = (value: JsonObject): string => JSON.stringify(value)
 
 /** How a change to something is sent. */
-export const changeTo = (name: string): string => `{"from": ${quoted(name)}, "change": {…}}`
+export const changeTo = (name: string): string => `{"from": "${name}", "change": {…}}`
 
 function notMade<T>(
   craft: Craft<T>,

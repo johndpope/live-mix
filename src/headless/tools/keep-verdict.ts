@@ -1,7 +1,191 @@
 // The tool that keeps what a person said of what they heard, and tells what has
-// come of all they said so far.
+// come of all they said so far. A call is read whole before any of it is kept:
+// where a part of it is wrong nothing is, and all that is wrong is told at once.
 
-import { type HeadlessTool, refused } from './tool'
+import { type JsonObject } from '../../core/json'
+import { isId } from '../../library/entry'
+import { isNumber } from '../listening/labels'
+import { tallyOf, verdictsIn, writeVerdict } from '../listening/verdicts'
+import { listedShort } from '../report/say'
+import { type ToolHost } from './host'
+import { saidWhole } from './memory-works'
+import { isFileName, isPlace } from './named'
+import { type Records } from './records'
+import { readRejections, type SaidOfSounds } from './rejections'
+import { scoreText } from './say-verdict'
+import { type Heard, type Said, takenOf } from './take-verdict'
+import { type HeadlessTool, refused, type ToolAnswer } from './tool'
+import { readWorkName, versionName, type WorkKind, type Works } from './works'
+
+// --- What is sent -------------------------------------------------------------------------------
+
+/** What a call has in it, with nothing that is empty. */
+interface Asked extends Said {
+  readonly of?: string
+  readonly whole?: SaidOfSounds['whole']
+  readonly allow: readonly string[]
+}
+
+function askedIn(args: JsonObject): Asked {
+  const { of = '', said = '', whole, yes = [], no = [], ...lists } = args as Partial<Asked>
+  const texts = (name: 'liked' | 'wrong' | 'fine' | 'reject' | 'allow'): string[] => [
+    ...new Set((lists[name] ?? []).map((text) => text.trim()).filter((text) => text !== '')),
+  ]
+  return {
+    ...(of.trim() !== '' && { of: of.trim() }),
+    // Their words are kept as they were said, with every space in them.
+    ...(said.trim() !== '' && { said }),
+    ...(whole !== undefined && { whole }),
+    ...{ liked: texts('liked'), wrong: texts('wrong'), fine: texts('fine'), yes, no },
+    ...{ reject: texts('reject'), allow: texts('allow') },
+  }
+}
+
+/** Whether something is said of sounds: that they are not to be offered again, or may be. */
+const isOfSounds = ({ reject, allow }: Asked): boolean => reject.length + allow.length > 0
+
+/** Whether something is said of what they heard. */
+const isOfWork = ({ said, liked, wrong, fine, yes, no }: Asked): boolean =>
+  said !== undefined || [liked, wrong, fine, yes, no].some((list) => list.length > 0)
+
+// --- What they heard ------------------------------------------------------------------------------
+
+const NOT_MADE =
+  '"of" is something that was made here, by its name, such as "harbour-at-six@2". A file and a sound of the library are none of these: "reject" takes a sound that is not to be offered again.'
+
+/** What a name means, or a sentence on why nothing can be kept of it. */
+async function heardAs(
+  asked: string,
+  works: Works,
+): Promise<(Heard & { readonly isOnly: boolean }) | string> {
+  const found = await works.open(asked)
+  if ('draft' in found) {
+    return `${found.draft.name} is a draft, which nobody has heard. Make it, and keep what they say of the version it becomes.`
+  }
+  if ('wrong' in found) {
+    return isPlace(asked) || isFileName(asked) || isId(asked) ? NOT_MADE : saidWhole(found)
+  }
+  const { work } = found
+  const { version, variation } = readWorkName(asked, work.kind)
+  const isOnly = version === undefined
+  if (isOnly) {
+    const { name } = readWorkName(work.name)
+    const { versions = [] } = (await works.all()).find((each) => each.name === name) ?? {}
+    if (versions.length > 1) {
+      const names = [...versions].reverse().map((each) => versionName(name, each))
+      return `"${name}" has several versions: ${listedShort(names)}. Say which one they heard.`
+    }
+  }
+  const isOneOfMany = variation !== undefined && work.variations > 1
+  return { work, name: isOneOfMany ? `${work.name}-${variation}` : work.name, isOnly }
+}
+
+// --- Kept --------------------------------------------------------------------------------------------
+
+/** What there is to send for each kind of thing that nothing was said of. */
+const TO_SEND: Readonly<Partial<Record<WorkKind, string>>> = {
+  reel: 'Send the numbers they said yes to in "yes", the others in "no", and their words in "said".',
+  trial:
+    'Send what they liked by its number in "liked", what they did not in "wrong", and their words in "said".',
+}
+const TO_SEND_ELSE =
+  'Send their words in "said", what was wrong in "wrong" and what they liked in "liked".'
+
+/** What is said where their words come with nothing that they can be kept with. */
+const NOT_KEPT =
+  '"said" was not kept: it is kept with what they heard, by its name in "of", or as the reason of a "reject".'
+
+/** What a call lacks, whatever there is to be spoken of. */
+function lacksIn(asked: Asked, heard: Heard | undefined): string[] {
+  const { of, whole, reject } = asked
+  // Their words can also be the reason why they do not want a sound.
+  const spoken = isOfSounds(asked) ? { ...asked, said: undefined } : asked
+  return [
+    ...(of === undefined && isOfWork(spoken)
+      ? ['"of" is missing: say what they heard by its name, such as "harbour-at-six@2".']
+      : []),
+    ...(heard && !isOfWork(asked) && !isOfSounds(asked)
+      ? [`Nothing was said of ${heard.name}. ${TO_SEND[heard.work.kind] ?? TO_SEND_ELSE}`]
+      : []),
+    ...(whole !== undefined && reject.length === 0
+      ? ['"whole" says how much goes with what is in "reject", and that is empty.']
+      : []),
+  ]
+}
+
+async function keep(asked: Asked, host: ToolHost, records: Records): Promise<ToolAnswer> {
+  const { of, said, reject, whole, allow } = asked
+  const when = new Date().toISOString()
+  const before = await verdictsIn(records)
+  const found = of === undefined ? undefined : await heardAs(of, host.works)
+  const heard = typeof found === 'string' ? undefined : found
+  const taken =
+    heard && isOfWork(asked)
+      ? await takenOf(heard, asked, { works: host.works, records, before })
+      : undefined
+  // A number is that of a sound in a trial, and means nothing where that was not found.
+  const [never, again] = [reject, allow].map((names) =>
+    typeof found === 'string' ? names.filter((each) => !isNumber(each)) : names,
+  )
+  const sounds = await readRejections(
+    {
+      ...(never.length > 0 && { reject: never, ...(whole !== undefined && { whole }) }),
+      ...(again.length > 0 && { allow: again }),
+      ...(heard && { of: heard.work }),
+      ...(said !== undefined && { said }),
+      when,
+    },
+    host,
+  )
+  const wrong = new Set([
+    ...lacksIn(asked, heard),
+    ...(typeof found === 'string' ? [found] : []),
+    ...(taken?.wrong ?? []),
+    ...('wrong' in sounds ? sounds.wrong : []),
+  ])
+  if (wrong.size > 0 || 'wrong' in sounds) {
+    return refused(['Nothing was kept:', ...[...wrong].map((each) => `- ${each}`)].join('\n'))
+  }
+
+  // Sent again after an error, a rejection takes the place of the one before. A verdict would be one more.
+  await sounds.keep()
+  if (!heard || !taken) {
+    // What they reject has their words as its reason. What they allow again has none.
+    const isLost = said !== undefined && reject.length === 0
+    return { text: [...sounds.said, ...(isLost ? [NOT_KEPT] : [])].join('\n') }
+  }
+  const { work, name, isOnly } = heard
+  const turn = before.reduce((most, { verdict }) => Math.max(most, verdict.turn), 0) + 1
+  await writeVerdict(records, work, {
+    ...{ of: name, kind: work.kind, title: work.title, ...taken.its, when, turn },
+    ...(said !== undefined && { said }),
+  })
+  const { cutFrom } = taken
+  const what = [
+    `Kept for ${name}`,
+    ...(isOnly ? ['the only version there is'] : []),
+    ...(cutFrom ? [`which was cut from ${cutFrom.name}`] : []),
+  ].join(', ')
+  const gone =
+    cutFrom && !cutFrom.isHere ? ' No report of that is here, so none is kept beside it.' : ''
+  return { text: [`${what}.${gone}`, ...taken.lines, ...sounds.said].join('\n') }
+}
+
+async function score(records: Records): Promise<ToolAnswer> {
+  const tally = tallyOf((await verdictsIn(records)).map(({ verdict }) => verdict))
+  const { works, trials, codes, missed, unseen, blind } = tally
+  // Their words are for them alone, and a program gets the counts.
+  const data = {
+    ...{ works, trials, codes: Object.fromEntries(codes) },
+    ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
+  }
+  return { text: scoreText(tally), data: data as unknown as JsonObject }
+}
+
+// --- The tool --------------------------------------------------------------------------------------
+
+const NOWHERE =
+  'Nothing that a person says can be kept here, so nothing was. Tell them so, and go by what they said for as long as this talk lasts.'
 
 const names = { type: 'array', items: { type: 'string' } } as const
 const numbers = { type: 'array', items: { type: 'integer' } } as const
@@ -11,7 +195,7 @@ export const keepVerdict: HeadlessTool = {
   title: 'Keep what a person said',
   description: [
     'Keeps what a person said of something that was made, beside what the report said of it. Call it whenever they say something of a piece, a reel or a trial:',
-    '{"of":"harbour-at-six@2","said":"nice, but the claps come late","liked":["the groove"],"wrong":["late claps"]}',
+    '{"of":"harbour-at-six@2","said":"nice, but the claps come late","liked":["the groove"],"wrong":["timing: late claps"]}',
     '"reject" names sounds not to be offered again, by their number in a trial, id or name, and "allow" takes that back. {} tells how often the report was right so far.',
   ].join('\n'),
   input: {
@@ -19,7 +203,7 @@ export const keepVerdict: HeadlessTool = {
     properties: {
       of: { type: 'string', description: 'What they heard.' },
       said: { type: 'string', description: 'Their own words, in their language.' },
-      liked: { ...names, description: 'What they liked. In a trial, by number.' },
+      liked: { ...names, description: 'What they liked. In a trial, by number: "2".' },
       wrong: { ...names, description: 'What was wrong: a code of the report, or a few words.' },
       fine: { ...names, description: 'Codes of the report with which nothing was wrong.' },
       yes: { ...numbers, description: 'Places of a reel where they said yes.' },
@@ -35,5 +219,12 @@ export const keepVerdict: HeadlessTool = {
     additionalProperties: false,
   },
   reach: 'write',
-  run: () => Promise.resolve(refused('keep_verdict does nothing yet.')),
+  run: (args, host) => {
+    const { records } = host
+    if (!records) return Promise.resolve(refused(NOWHERE))
+    const asked = askedIn(args)
+    const isEmpty =
+      asked.of === undefined && asked.whole === undefined && !isOfWork(asked) && !isOfSounds(asked)
+    return isEmpty ? score(records) : keep(asked, host, records)
+  },
 }

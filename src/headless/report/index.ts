@@ -20,6 +20,7 @@ import { problemsOf, soundProblems } from './problems'
 import { remarksOf, soundRemarks } from './remarks'
 import { rounded, roundedOr } from './say'
 import { type PieceReport, type Remark, type Report, REPORT_FORMAT } from './types'
+import { unseenOf } from './unseen'
 import { stretchesOf, wholeOf } from './whole'
 
 export { compareReports } from './compare'
@@ -96,7 +97,7 @@ export async function reportEverywhere(
     claims,
     report: {
       ...{ format: REPORT_FORMAT, title, ...saidOf(claims, timeline) },
-      ...{ whole, piece },
+      ...{ whole, piece, unseen: unseenOf(rendered.parts, whole) },
       ...creditsOf(rendered.parts.map(({ part }) => part.sound)),
     },
     picture: () => pictureOf(drawnOf(rendered, measures.bands)),
