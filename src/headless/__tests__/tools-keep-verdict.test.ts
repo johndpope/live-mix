@@ -792,6 +792,21 @@ describe('the answers to a reel', () => {
     })
   })
 
+  it('are on the same work as what was said of the piece while it was here', async () => {
+    for (const document of [{ tempo: 90 }, { tempo: 120 }]) {
+      host = { ...host, works: memoryWorks() }
+      await made('Harbour at six', HARBOUR, 'piece', document)
+      await call({ of: 'harbour-at-six@1', wrong: ['narrow'] })
+    }
+    host = { ...host, works: memoryWorks() }
+    await reel()
+    vi.advanceTimersByTime(1000)
+    await call({ of: NAME, no: [2] })
+    // Nobody can say which of the two it was cut from, and the last one is the likelier.
+    expect(await scoreIn(host)).toEqual({ narrow: { heard: 1, not: 1 } })
+    expect(await told({})).toContain('They spoke of 2 works.')
+  })
+
   it('leave what else is said of a piece that is gone uncounted, and say so', async () => {
     await reel()
     const text = await told({
@@ -1051,6 +1066,19 @@ describe('a choice in a trial', () => {
     expect(inShort(await labels())).toEqual(['+"too slow"', '+"dark"'])
     expect(await scoreIn(host)).toEqual({})
     expect(await told({})).not.toContain('too slow')
+  })
+
+  it('is asked for where they said something else of it, and nothing of a sound', async () => {
+    await trial()
+    const asks =
+      'None of its sounds was chosen in that. It has 1 to 4. What they liked goes to "liked" by its number, and what they did not to "wrong".'
+    expect(await told({ of: 'trial-of-chords@1', said: 'the second one' })).toBe(
+      `Kept for trial-of-chords@1.\n${asks}`,
+    )
+    vi.mocked(readRejections).mockResolvedValue({ said: ['Gone.'], keep: () => Promise.resolve() })
+    expect(await told({ of: 'trial-of-chords@1', said: 'not the first', reject: ['1'] })).toBe(
+      'Kept for trial-of-chords@1.\nGone.',
+    )
   })
 
   it('is of a number that it has, and liked or not', async () => {

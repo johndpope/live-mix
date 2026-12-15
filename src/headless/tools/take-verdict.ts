@@ -276,13 +276,17 @@ function ofTrial({ work, name }: Heard, said: Said): Taken {
   const { sounds, other, wrong } = choicesIn(name, trial, said)
   const has = numbersSaid(trial.sounds)
   const how = 'What they liked goes to "liked" by its number, and what they did not to "wrong".'
+  const named = [...sounds, ...other.liked, ...other.wrong, ...said.reject]
   return {
     its: {
       ...{ work: work.name, digest: digestIn(work), ...likedIn(other.liked) },
       labels: other.wrong.map((words) => ({ words, heard: true, told: false })),
       chosen: { as: trial.as, sounds },
     },
-    lines: choiceLines(trial.as, sounds, { ...other, has, isRejected: said.reject.length > 0 }),
+    lines:
+      named.length === 0
+        ? [`None of its sounds was chosen in that. It has ${has}. ${how}`]
+        : choiceLines(trial.as, sounds, { ...other, has, isRejected: said.reject.length > 0 }),
     wrong: [
       ...(hasNumbers(said)
         ? [

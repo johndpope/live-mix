@@ -315,9 +315,12 @@ const added = <Key>(counts: Map<Key, number>, keys: Iterable<Key>): void => {
 export function tallyOf(verdicts: readonly Verdict[]): Tally {
   const ofTrials = new Set<string>()
   const ofWorks = new Map<string, { words: Word[]; verdicts: Verdict[] }>()
+  const last = new Map<string, string>()
   for (const [turn, verdict] of verdicts.entries()) {
-    const { kind, work, digest = '', labels, blind } = verdict
-    const key = `${work} ${digest}`
+    const { kind, work, digest, labels, blind } = verdict
+    // What is said once a piece is gone has no digest, and is on the last one that had its name.
+    const key = digest === undefined ? (last.get(work) ?? work) : `${work} ${digest}`
+    last.set(work, key)
     const words = labels.flatMap((label) => (label.aside ? [] : [{ label, turn }]))
     if (kind === 'trial') ofTrials.add(key)
     // An answer to a blind reel is a word on an ear, and on the piece only where their own words are.
