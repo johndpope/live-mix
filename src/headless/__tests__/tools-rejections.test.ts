@@ -708,6 +708,31 @@ describe('what is offered again', () => {
     expect(await keptIn(host)).toMatchObject([{ what: 'preset', preset: 'Bare' }])
   })
 
+  it('is named once, where it is what was rejected, also by its number', async () => {
+    const of = await trialOfAll()
+    const called = new Map([
+      ['2', 'felt-piano with the preset "Bare"'],
+      ['3', `${madeId(2)} "Kick 2"`],
+      ['4', 'drum-kit as it comes'],
+      ['5', 'acid-dub-weight'],
+    ])
+    for (const [number, its] of called) {
+      await say(host, { of, reject: [number] })
+      expect(await say(host, { of, allow: [number] })).toBe(`${its} is offered again.`)
+    }
+  })
+
+  it('is a wider one with what was named, which is told as well', async () => {
+    await say(host, { reject: ['Old Piano'], whole: 'folder' })
+    expect(await say(host, { allow: ['Piano C3'] })).toMatch(
+      /^The folder ".*Old Piano" is offered again, and \S+ "Piano C3" with it\.$/,
+    )
+    await say(host, { reject: ['felt-piano'] })
+    expect(await say(host, { allow: ['felt-piano: Hall'] })).toBe(
+      'felt-piano is offered again, and felt-piano with the preset "Hall" with it.',
+    )
+  })
+
   it('is counted against what is rejected in the same call', async () => {
     await say(host, { reject: ['Old Piano'], whole: 'folder' })
     const said = await say(host, { allow: [`${PACKS}/Old Piano`], reject: ['Piano C3'] })

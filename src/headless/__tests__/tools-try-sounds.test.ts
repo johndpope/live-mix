@@ -820,9 +820,12 @@ describe('a sound that was rejected', () => {
       ' It was rejected ("short").',
       ` It was rejected with ${cello} "Cello" ("sour").`,
     ])
-    // Where nothing is kept, nothing was rejected.
+    // Where nothing is kept, the library still knows what was said of its own. Where that is
+    // another one as well, nothing was rejected.
     const other = { ...host, records: undefined }
-    expect((await trialOf(args, other)).text).not.toContain('was rejected')
+    expect((await trialOf(args, other)).text.match(/It was rejected/g)).toHaveLength(1)
+    const bare = { ...other, library: libraryOf(DISK) }
+    expect((await trialOf(args, bare)).text).not.toContain('was rejected')
   })
 })
 
