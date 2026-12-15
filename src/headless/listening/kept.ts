@@ -21,6 +21,8 @@ export interface ReelPlace {
   /** When it is in the piece, and what the report says there. */
   readonly at?: Moment
   readonly code?: ProblemCode | RemarkCode
+  /** It only came near to that, and the report does not say it. "Yes" is more than the report heard there. */
+  readonly near?: true
 }
 
 export interface ReelDocument {

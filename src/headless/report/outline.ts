@@ -28,7 +28,9 @@ export function outlinePiece(piece: Piece): Outline {
   const outline = outlineOf(piece, timeline, parts)
   return {
     ...{ title: piece.title, seconds: rounded(timeline.seconds, 3), piece: outline },
-    remarks: [...slipsIn(parts, timeline, outline), ...samenessIn(parts, timeline, outline)],
+    remarks: [...slipsIn(parts, timeline, outline), ...samenessIn(parts, timeline, outline)].map(
+      ({ its }) => its,
+    ),
   }
 }
 
