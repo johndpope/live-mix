@@ -56,6 +56,7 @@ describe('what a part plays', () => {
       return countNotes(named('keys'), timeline, undefined).different
     }
     expect(await different('C4:1.5 E4:2.5 | C4:2 E4:2 | C4:1.75 E4:2.25 | r:4', STRICT)).toBe(3)
+    expect(await different('C4:1/3 E4:11/3 | C4:1/4 E4:15/4 | r:4 | r:4', STRICT)).toBe(2)
     const loose = { ...STRICT, loose: 1 }
     const chords = '[C4 E4 G4 B4]:4 | [B4 G4 E4 C4]:4 | [C4 E4 G4 B4]:4 | [C4 E4 G4 B4]:4'
     expect(await different(chords, loose)).toBe(1)
@@ -144,23 +145,54 @@ describe('what a part plays of a recording it cuts', () => {
     ['another place in the recording', '0-4 | 2-6 | 0-4 | 2-6', 2],
     ['the other way round', '2-4 r:2 | 2-0 r:2', 2],
     ['another time in the bar', '0-2 r:2 | r:2 0-2', 2],
+    ['a third of a beat, where another is a quarter', 'r:1/3 0-1 r:8/3 | r:1/4 0-1 r:11/4', 2],
+    ['a third of a beat into the recording', '1/3-4/3 r:3 | 1/4-5/4 r:3', 2],
     ['as long as it is heard', '0-4 | 0-4:2 r:2', 2],
+    ['half a beat longer', '0-4:1.5 r:2.5 | 0-4:2 r:2', 2],
     ['a place it comes round to again', '0-12 r:4', 2],
+    ['a place it comes round to backwards', '4-0 | 8-4', 2],
   ])('differs from bar to bar by %s', async (_, play, different) => {
     expect((await counted(play)).different).toBe(different)
+  })
+
+  it('differs by what is heard in a bar, and not by what of it began first', async () => {
+    // Over each bar line but the first a piece goes on, beside one that begins there.
+    const both = ['0-4', '2-4 0-2']
+    expect(await counted(both)).toMatchObject({ pieces: 9, bars: 4, different: 1 })
+  })
+
+  it('is the same bar again however short its pieces are', async () => {
+    // Three sixteenths of a beat are told apart from others as one and a half of an eighth.
+    const short = await counted('0-3/16 r:1/2 4-4.1875 |', { tempo: 97 }, { bars: 16 })
+    expect(short).toMatchObject({ pieces: 32, bars: 16, different: 1 })
   })
 
   it('differs by how the recording is brought to the piece', async () => {
     const speeds = [1, 0.5].map((speed) => ({ bars: 2, play: { a: { cut: '0-4', speed } } }))
     const [A, B] = speeds
     expect((await counted('', { sections: { A, B }, form: 'A B' })).different).toBe(2)
-    const keys = ['0s-2s', { cut: '0s-2s', semitones: 1 }].map((a) => ({ bars: 2, play: { a } }))
+    // Both are let go after two beats, and one is higher.
+    const pitches = ['0s-2s:2', { cut: '0s-2s:2', semitones: 1 }]
+    const keys = pitches.map((a) => ({ bars: 2, play: { a } }))
     const [low, high] = keys
     const moved = { sound: 'horn', sections: { low, high }, form: 'low high' }
     expect((await counted('', moved)).different).toBe(2)
     // Eight beats at 120 are four at 60, so this is all of it there.
     const slow = { bars: 2, tempo: 60, play: { a: '0-4' } }
     expect((await counted('', { sections: { A, slow }, form: 'A slow' })).different).toBe(2)
+  })
+
+  it('is heard from where it begins between two beats as well', async () => {
+    // Half a beat later it is half a beat less far in the bar after, and goes on for as much longer there.
+    const later = await counted({ cut: '0-4', at: [2, 10.5] })
+    expect(later).toMatchObject({ pieces: 2, bars: 4, different: 4 })
+  })
+
+  it('is the same bar again where a long piece has come to what another begins on', async () => {
+    // At double its speed four seconds of it go by in a bar.
+    const fast = { cut: '0s-8s 4s-8s', speed: 2 }
+    const all = { pieces: 2, bars: 3, different: 2 }
+    expect(await counted(fast, { sound: 'horn' }, { bars: 3 })).toMatchObject(all)
   })
 
   it('differs where the key of the piece moves the same piece', async () => {
@@ -179,6 +211,9 @@ describe('what a part plays of a recording it cuts', () => {
   })
 
   it('is heard in each bar it sounds in: before the first, and over the end into the next round', async () => {
+    // An eighth of a second of this one is over the bar line, and nothing of the other.
+    expect(await counted({ cut: '0-4.25', at: 0 })).toMatchObject({ pieces: 1, bars: 2 })
+    expect(await counted({ cut: '0-4', at: 0 })).toMatchObject({ pieces: 1, bars: 1 })
     const long = { cut: '0-6', at: 12 }
     expect(await counted(long)).toMatchObject({ pieces: 1, bars: 1 })
     expect(await counted(long, { loop: true })).toMatchObject({ pieces: 1, bars: 2, different: 2 })

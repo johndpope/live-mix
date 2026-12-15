@@ -26,31 +26,65 @@ export interface Cutting {
   readonly loop: boolean
 }
 
-const NUMBER = String.raw`\d+\/\d+|\d+(?:\.\d+)?|\.\d+`
-const PLACE = `(${NUMBER})(s(?:ec)?)?`
-const TO = String.raw`(?:-|–|—|\.\.)`
+/** With more digits than this it is no place: no recording is a million beats long. */
+const NUMBER = String.raw`\d{1,6}\/\d{1,6}|\d{1,6}(?:\.\d+)?|\.\d+`
+const SEC = 's(?:ec(?:ond)?s?)?'
+const PLACE = `(${NUMBER})(${SEC})?`
+const TO = String.raw`(?:-|–|—|…|\.{2,3})`
 const WRITTEN = new RegExp(`^${PLACE}(?:${TO}${PLACE})?$`, 'i')
 /** What stands before a word and after one. */
 const BEFORE = String.raw`(^|[\s,|(])`
 const AFTER = String.raw`(?=$|[\s,|):@~*])`
 const HELD = new RegExp(`${BEFORE}${PLACE}${TO}${PLACE}${AFTER}`, 'i')
-/** One whose line stands by itself, as the sign of a rest does. */
-const APART = new RegExp(String.raw`${BEFORE}${PLACE}\s+(?:${TO}|to)\s+${PLACE}${AFTER}`, 'gi')
+const ALONE = new RegExp(String.raw`^\s*${PLACE}${TO}${PLACE}(?:[:@]\S*)?\s*$`, 'i')
+const SECONDS = new RegExp(String.raw`\d\s*m?${SEC}(?![a-z])`, 'i')
+/** One that may be in more than one word, with its line apart or the sign of its seconds. */
+const LOOSE = String.raw`(${NUMBER})(?:\s*(${SEC}))?`
+const APART = new RegExp(String.raw`${BEFORE}${LOOSE}\s*(?:${TO}|to)\s*${LOOSE}${AFTER}`, 'gi')
 
 /** A place this far past the end of a recording is meant for its end, in seconds. */
 const OVER_SEC = 0.05
 
-/** Whether a text that stands alone holds a piece of a recording, which no note looks like. */
-export const holdsSpan = (text: string): boolean => HELD.test(text)
+/** A note by its name, and a rest, with what may be said of them. */
+const NOTE = /^[a-g][#♯b♭x]{0,2}-?\d+(?=$|[:@~*])/i
+const REST = /^(?:r|rest|z|[-._])(?=$|[:@*])/i
+
+const wordsOf = (text: string): string[] => text.split(/[\s,|()[\]]+/).filter((word) => word !== '')
+
+export const namesNote = (text: string): boolean => wordsOf(text).some((word) => NOTE.test(word))
+
+/**
+ * Whether a text that stands alone is meant as pieces of a recording: it goes
+ * from one place to another, or says seconds and names no note. A loop plays
+ * no note, so there any text that names none is meant so too.
+ */
+export function holdsSpan(text: string, isLoop = false): boolean {
+  if (HELD.test(text)) return true
+  if (namesNote(text)) return false
+  return SECONDS.test(text) || (isLoop && wordsOf(text).some((word) => !REST.test(word)))
+}
+
+/** Whether it is the text of one piece, and nothing beside it. */
+export const isOnePiece = (text: unknown): text is string =>
+  typeof text === 'string' && ALONE.test(text)
 
 /** A text with each piece in one word, and what is to be said where it was not. */
 export function inOneWord(text: string): { text: string; said?: string } {
   let said: string | undefined
   const whole = text.replace(
     APART,
-    (all: string, before: string, a: string, aSec = '', b: string, bSec = '') => {
-      const word = `${a}${aSec}-${b}${bSec}`
-      said ??= `${quoted(all.slice(before.length))} was read as ${word}, from one place to the other: a rest is written r`
+    (
+      all: string,
+      before: string,
+      a: string,
+      aSec: string | undefined,
+      b: string,
+      bSec?: string,
+    ) => {
+      const written = all.slice(before.length)
+      if (!/\s|to/i.test(written)) return all
+      const word = `${a}${aSec ? 's' : ''}-${b}${bSec ? 's' : ''}`
+      said ??= `${quoted(written)} was read as ${word}, from one place to the other: a rest is written r`
       return before + word
     },
   )
@@ -81,7 +115,9 @@ export function spanWords(cutting: Cutting): {
   const spans: Span[] = []
   const said: string[] = []
   const beats = seconds * perSecond
-  const [one, next, both] = loop ? ['0-4', '4-8', '0-8'] : ['1.5s-4s', '6s-9s', '1.5s-9s']
+  const [one, back, next, both] = loop
+    ? ['0-4', '4-0', '4-8', '0-8']
+    : ['1.5s-4s', '4s-1.5s', '6s-9s', '1.5s-9s']
 
   /** Where a recording with no beat cannot be cut there. */
   const outside = (word: string, { from, to = from }: Span): string | undefined => {
@@ -98,7 +134,7 @@ export function spanWords(cutting: Cutting): {
     if (from === undefined || (b !== undefined && to === undefined)) {
       const places = loop ? 'beat 0 to beat 4 of it' : '1.5 to 4 seconds into it'
       return {
-        wrong: `${quoted(word)} is no piece of ${name}: ${one} is the one from ${places}, and r is a rest`,
+        wrong: `${quoted(word)} is no piece of ${name}: ${one} is the one from ${places}, ${back} the same backwards, and r:2 a rest of two beats`,
       }
     }
     const inSeconds = aSec !== undefined || bSec !== undefined
@@ -128,7 +164,7 @@ export function spanWords(cutting: Cutting): {
   return {
     words: {
       ...{ thing: 'piece', one, row: `${one} ${next}`, bars: `${one} | ${next}`, read },
-      together: `pieces that sound together are rows of their own in a list, as in ["${one}", "${next}"]`,
+      together: `pieces one after the other are written without any, as in ${one} ${next}, and those that sound together are rows of their own in a list, as in ["${one}", "${next}"]`,
       longer: `a piece that goes on is written as one, as in ${both}`,
       takes: loop
         ? 'a piece takes the beats it holds, 4 for 0-4, unless a length stands after it, as in 0-4:2'

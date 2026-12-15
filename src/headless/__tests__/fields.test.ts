@@ -155,4 +155,16 @@ describe('a document read field by field', () => {
     expect(reader.issues.at(-1)?.message).toBe('and 440 more')
     expect(reader.stopped).toBe(true)
   })
+
+  it('can be used however much was mended in it, and is told how much', () => {
+    const reader = new FieldReader()
+    for (let i = 0; i < 70; i += 1) reader.mended(`a${i}`, 'was mended')
+    expect(reader.stopped).toBe(false)
+    expect(reader.issues).toHaveLength(61)
+    expect(reader.issues.at(-1)).toEqual({ kind: 'mended', path: '', message: 'and 10 more' })
+
+    reader.wrong('b', 'is wrong')
+    expect(reader.stopped).toBe(true)
+    expect(reader.issues[0].message).toBe('is wrong')
+  })
 })

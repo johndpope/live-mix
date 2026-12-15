@@ -174,8 +174,8 @@ function laid(
   const written = run ? Math.max(1, Math.ceil(run.beats / beatsPerBar - NEAR)) : inRow.count
   const last = rest.at(-1)
   // One that lasts for as long as it does begins in the section, and may end after it.
-  const isOver = last?.item.loose && last.beat < shape.bars * beatsPerBar - NEAR
-  const count = isOver ? Math.min(written, shape.bars) : written
+  const goesOn = last?.item.loose && last.beat < shape.bars * beatsPerBar - NEAR
+  const count = goesOn ? Math.min(written, shape.bars) : written
   const first = joined([...(early ? placed(early, -early.beats) : []), ...rest], found, told)
   // A note that is held over from the pickup is struck the next time round.
   const again = early ? joined(rest, found, told) : first
@@ -201,9 +201,15 @@ function laid(
       `${holds}, so a rest of ${amount(left)} was added to fill ${counted(count, 'bar')}`,
     )
   }
+  const end = shape.bars * beatsPerBar
+  const all = filled(first, Math.max(1, count) * beatsPerBar, end, again)
+  if (count === shape.bars) return all
   if (count === 0) found.mended('holds its pickup and no bar after it, so the section is a rest')
-  else if (count < shape.bars) found.mended(repeats(count, shape.bars))
-  return filled(first, Math.max(1, count) * beatsPerBar, shape.bars * beatsPerBar, again)
+  else found.mended(repeats(count, shape.bars))
+  // What comes again is over as the section is, also what lasts for as long as it does.
+  const isOver = ({ beat, beats, loose }: LaidWord): boolean =>
+    loose === true && beat + beats > end - NEAR
+  return all.map((word) => (isOver(word) ? { ...word, loose: false } : word))
 }
 
 /** A text about to be read into items, or nothing when it is no text, which is said. */

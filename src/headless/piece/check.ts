@@ -156,16 +156,24 @@ export async function checkPiece(
  * away, and in a whole piece there is nothing to take it from: for what a part
  * plays it is read as a rest, and anywhere else as nothing written.
  */
-function withoutNulls(value: JsonObject, path: readonly string[], reader: FieldReader): JsonObject {
+function withoutNulls(
+  value: JsonObject,
+  path: readonly (string | number)[],
+  reader: FieldReader,
+): JsonObject {
   const out: JsonObject = {}
   for (const [key, child] of Object.entries(value)) {
     const place = [...path, key]
-    const at = place.reduce((before, part) => inside(before, part), '')
     if (child === null) {
+      const at = place.reduce<string>((before, part) => inside(before, part), '')
       const plays = place.length === 4 && place[0] === 'sections' && place[2] === 'play'
       if (plays) out[key] = OFF
       reader.mended(at, plays ? `null was read as "${OFF}"` : 'null was read as left out')
-    } else out[key] = isMap(child) ? withoutNulls(child, place, reader) : structuredClone(child)
+    } else if (Array.isArray(child)) {
+      out[key] = child.map((entry, index) =>
+        isMap(entry) ? withoutNulls(entry, [...place, index], reader) : structuredClone(entry),
+      )
+    } else out[key] = isMap(child) ? withoutNulls(child, place, reader) : child
   }
   return out
 }

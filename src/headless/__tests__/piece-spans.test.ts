@@ -51,6 +51,15 @@ describe('the pieces of a loop', () => {
     })
   })
 
+  it.each(['-', '–', '—', '..', '...', '…'])('are written with %j from place to place', (to) => {
+    const { pieces, said } = read(`4${to}8 0.5${to}0.75:4`, BREAK)
+    expect(pieces).toEqual([
+      [4, 8, 0, 4],
+      [0.5, 0.75, 4, 4],
+    ])
+    expect(said).toBe('')
+  })
+
   it('have a length of their own where one is written, for that one alone', () => {
     const { pieces, said } = read('0-4:1 4-8:1 0-1 r | 0-2:3 6-8:1', BREAK)
     expect(said).toBe('')
@@ -145,13 +154,16 @@ describe('the pieces of a loop', () => {
   })
 
   it.each([
-    ['0-4 C4', '"C4" is no piece of "break": 0-4 is the one from beat 0 to beat 4 of it'],
+    [
+      '0-4 reversed r2',
+      '"reversed" is no piece of "break": 0-4 is the one from beat 0 to beat 4 of it, 4-0 the same backwards, and r:2 a rest of two beats',
+    ],
     ['0-4 1/0', '"1/0" is no piece of "break"'],
     ['3-3 r:3', '"3-3" has no length: it ends where it begins'],
-    [
-      '[0-4 4-8]',
-      'pieces that sound together are rows of their own in a list, as in ["0-4", "4-8"]',
-    ],
+    ['0-4 99999999999999999999', '"99999999999999999999" is no piece of "break"'],
+    ['0-4 x 2', '"x 2" stands alone, and belongs right after a group, as in (0-4 4-8)*2'],
+    ['0-4 * 2', '"* 2" stands alone, and belongs right after a group, as in (0-4 4-8)*2'],
+    ['x 0-4', '"x" is no piece of "break"'],
     ['0-4~ 4-8', 'a piece that goes on is written as one, as in 0-8'],
     ['0-4 4-8*2', 'only a group can, as in (0-4 4-8)*2'],
     ['0-4 :2', '":2" stands alone, and belongs right after a piece, as in 0-4:2'],
@@ -163,6 +175,29 @@ describe('the pieces of a loop', () => {
     ['', 'holds no pieces, so nothing is played'],
   ])('says what is the matter with %j', (text, message) => {
     expect(read(text, BREAK).said).toContain(message)
+  })
+
+  it.each([
+    [
+      '0-4 ~ 4-8',
+      'the ~ of "~" is a tie, which is for notes: a piece that goes on is written as one, as in 0-8',
+    ],
+    [
+      '(0-4 4-8):2',
+      '"):2" ends a group: after it stands * and how often it is played, 1 to 64, as in (0-4 4-8)*2',
+    ],
+  ])('have neither ties nor chords, and none is offered for %j', (text, message) => {
+    expect(read(text, BREAK).said).toBe(message)
+  })
+
+  it.each([
+    ['[0-4, 4-8] [0-2]', '"[0-4, 4-8]" is written as a chord is'],
+    ['[[0,4],[4,8]]', '"[" is written as a chord is'],
+    ['0-4], [4-8]', 'a ] closes no ['],
+  ])('stand in no brackets, which is said once of %j', (text, message) => {
+    expect(read(text, BREAK).said).toBe(
+      `${message}: pieces one after the other are written without any, as in 0-4 4-8, and those that sound together are rows of their own in a list, as in ["0-4", "4-8"]`,
+    )
   })
 })
 
@@ -197,6 +232,30 @@ describe('the pieces of a recording with no beat', () => {
     expect(said).toBe('')
   })
 
+  it('are too many where one of them would begin after the section', () => {
+    // Six seconds are nine beats, where there are eight.
+    const { pieces, said } = read('0s-6s 6s-7s', FLUTE)
+    expect(pieces).toEqual([])
+    expect(said).toBe('holds 11 beats, which is 3 bars where the section has 2')
+  })
+
+  it('are let go at the end of the section where they come again and have no room there', () => {
+    // Six seconds are nine beats, which are three bars and leave one for the second time.
+    const { pieces, said } = read('0s-6s', FLUTE, { beatsPerBar: 4, bars: 4 })
+    expect(pieces).toEqual([
+      [0, 6, 0, 9, true],
+      [0, 6, 12, 4],
+    ])
+    expect(said).toBe('3 bars repeat to fill 4, the last time cut off after 1')
+    // Those that are over by then last for as long as they do.
+    const last = read('0s-2s | 10s-16s', FLUTE, { beatsPerBar: 4, bars: 5 }).pieces
+    expect(last.map(([, , beat, beats, loose]) => [beat, beats, loose])).toEqual([
+      [0, 3, true],
+      [4, 9, true],
+      [16, 3, true],
+    ])
+  })
+
   it('take as many bars as they need where they stand alone between bar lines', () => {
     const { pieces, said } = read('0s-3s | 4s-5s', FLUTE, { beatsPerBar: 4, bars: 3 })
     expect(pieces.map(([from, , beat]) => [from, beat])).toEqual([
@@ -220,9 +279,14 @@ describe('the pieces of a recording with no beat', () => {
     ['0-4', '"0-4" counts beats, and "flute" has none: in seconds it is written 0s-4s'],
     ['12', '"12" counts beats, and "flute" has none: in seconds it is written 12s'],
     ['18s-21s', '"18s-21s" goes past the end: "flute" is 20 s long'],
+    ['18s-20.1s', '"18s-20.1s" goes past the end: "flute" is 20 s long'],
     ['21s:2', '"21s" begins after the end: "flute" is 20 s long'],
+    ['20s', '"20s" begins after the end: "flute" is 20 s long'],
     ['4s-21s:2', '"4s-21s" goes past the end'],
-    ['verse', '"verse" is no piece of "flute": 1.5s-4s is the one from 1.5 to 4 seconds into it'],
+    [
+      'verse',
+      '"verse" is no piece of "flute": 1.5s-4s is the one from 1.5 to 4 seconds into it, 4s-1.5s the same backwards, and r:2 a rest of two beats',
+    ],
   ])('says what is the matter with %j', (text, message) => {
     expect(read(text, FLUTE).said).toContain(message)
   })
@@ -233,14 +297,43 @@ describe('the pieces of a recording with no beat', () => {
 })
 
 describe('a text that stands alone', () => {
-  it.each(['0-4', '0-4 4-8', 'r 2-4:1', '(0-4)*2', '1.5s-4s', '4–0@80', '0..4', '| 1/2-1 |'])(
-    'holds a piece in %j',
+  it.each([
+    ...['0-4', '0-4 4-8', 'r 2-4:1', '(0-4)*2', '1.5s-4s', '4–0@80', '0..4', '| 1/2-1 |'],
+    'C4 0-4',
+  ])('holds a piece in %j', (text) => expect(holdsSpan(text)).toBe(true))
+
+  it.each(['1.5s', 'r 2s:4', '0s - 4s', '0 s to 4 s', '(3sec@80)*2', '500ms-900ms', '2 Seconds'])(
+    'holds a piece in %j, since no note is counted in seconds',
     (text) => expect(holdsSpan(text)).toBe(true),
   )
 
-  it.each(['C4 D4', '60 64 67', 'C-1:4', 'x.x.', '0 4', 'r:2', 'A4-B4', '-4'])(
-    'holds none in %j',
-    (text) => expect(holdsSpan(text)).toBe(false),
+  it.each([
+    'C4 D4',
+    '60 64 67',
+    'C-1:4',
+    'x.x.',
+    '0 4',
+    'r:2',
+    'A4-B4',
+    '-4',
+    '60 - 62',
+    '2 steps',
+    'C4:1s D4',
+    'r:1s C4',
+    '(E4:500ms)*2',
+  ])('holds none in %j', (text) => expect(holdsSpan(text)).toBe(false))
+
+  it.each(['0', '"0-4"', 'bar 1', 'kick', '-4', 'all', '[0, 4]', 'r Am', 'b0-4', 'rewind'])(
+    'is meant as the pieces of a loop in %j, which plays no note',
+    (text) => {
+      expect(holdsSpan(text, true)).toBe(true)
+      expect(holdsSpan(text)).toBe(false)
+    },
+  )
+
+  it.each(['C4', 'c4:2 r', '[C4 E4]:2@80', 'r F#3', '(Bb2~)', 'r', 'r:4 | rest:2 r', '- - _', ''])(
+    'is meant as none of a loop in %j, which names a note or nothing',
+    (text) => expect(holdsSpan(text, true)).toBe(false),
   )
 
   it('is read with each piece in one word, which is said once', () => {
@@ -250,5 +343,21 @@ describe('a text that stands alone', () => {
     })
     // A line between two of them is a rest, and stays one.
     expect(inOneWord('0-4 - 4-8')).toEqual({ text: '0-4 - 4-8' })
+    expect(inOneWord('0–4:2 4..8@80')).toEqual({ text: '0–4:2 4..8@80' })
+  })
+
+  it.each([
+    ['0 -4', '0-4'],
+    ['4- 0', '4-0'],
+    ['2to4', '2-4'],
+    ['0 s-2 s', '0s-2s'],
+    ['0s – 2.5 sec', '0s-2.5s'],
+    ['1 second to 2 seconds', '1s-2s'],
+    ['0 .. 1/2 secs', '0-1/2s'],
+  ])('has %j in one word, whatever is apart in it', (text, word) => {
+    expect(inOneWord(`(${text}:2)*2`)).toEqual({
+      text: `(${word}:2)*2`,
+      said: `${JSON.stringify(text)} was read as ${word}, from one place to the other: a rest is written r`,
+    })
   })
 })

@@ -69,6 +69,16 @@ describe('names', () => {
     expect(nearestNames('zzz', presets)).toEqual([])
     expect(nearestNames('zzz', presets, 2, true)).toEqual(['Felt', 'Bare'])
   })
+
+  it('finds a name of two letters where it is meant, and not in every word that has them', () => {
+    const fields = ['cut', 'speed', 'at']
+    for (const each of ['rate', 'repeat', 'start', 'beats']) {
+      expect(nearestNames(each, fields), each).not.toContain('at')
+    }
+    for (const each of ['att', 'At', 'ta', 'atbeat']) {
+      expect(nearestNames(each, fields)[0], each).toBe('at')
+    }
+  })
 })
 
 describe('an issue as a line', () => {

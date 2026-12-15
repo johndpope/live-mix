@@ -3,6 +3,7 @@
 
 import { type FieldReader, type Fields, inside } from '../fields'
 import { type BarShape, type MusicKey, type Phrase, type TimedChord } from '../music'
+import { MOST_NOTES } from '../music/bars'
 import { amount, counted, quoted } from '../say'
 import { type PartSound } from './format'
 
@@ -23,40 +24,42 @@ export function readVelocity(map: Fields, path: string, reader: FieldReader): nu
   return read === undefined || read <= 1 ? read : read / 127
 }
 
-/** The beats of the section that something begins on, each time it is played. */
+/**
+ * The beats of the section that something begins on, each time it is played,
+ * from the first to the last. `each` is how much is played at every one.
+ */
 export function readPlaces(
   map: Fields,
   path: string,
   { beatsPerBar, bars, pickup = 0 }: BarShape,
   reader: FieldReader,
+  each: number,
 ): number[] {
   const at = inside(path, 'at')
-  const what = 'the beat it begins on, 0 for the first'
-  const rule = { what, least: -pickup, most: beatsPerBar * bars }
-  const places = reader.list(map.at ?? 0, at, 'places', 256) ?? []
-  return places.flatMap(
-    (place, index) =>
-      reader.number(place, Array.isArray(map.at) ? inside(at, index) : at, rule) ?? [],
-  )
+  const what = 'the beat it begins on, 0 for the first,'
+  const end = beatsPerBar * bars
+  const rule = { what, least: -pickup, most: end }
+  const list = reader.list(map.at ?? 0, at, 'places', 256)
+  if (list?.length === 0) reader.mended(at, 'holds no places, so nothing is played')
+  const places = (list ?? []).flatMap((place, index) => {
+    const here = Array.isArray(map.at) ? inside(at, index) : at
+    const beat = reader.number(place, here, rule)
+    if (beat !== end) return beat ?? []
+    const nothing = 'where the section ends, so nothing is played there: its first beat is 0'
+    reader.mended(here, `is ${amount(end)}, ${nothing}`)
+    return []
+  })
+  if (places.length * each > MOST_NOTES) {
+    const most = 'comes to more than 20,000, which is the most there can be'
+    reader.wrong(at, `what is played there ${most}: ${each} at each of ${places.length} places`)
+    return []
+  }
+  return places.sort((a, b) => a - b)
 }
 
-/** What begins before the section ends. It is said where that is not all of it. */
-export function beforeItsEnd<T extends { readonly beat: number }>(
-  all: readonly T[],
-  { beatsPerBar, bars }: BarShape,
-  path: string,
-  reader: FieldReader,
-): T[] {
-  const end = beatsPerBar * bars
-  const inTime = all.filter(({ beat }) => beat < end)
-  if (inTime.length < all.length) {
-    reader.mended(
-      path,
-      `goes on past the end of the section, where it is cut off after ${counted(end, 'beat')}`,
-    )
-  }
-  return inTime
-}
+/** What is said of something that goes on past the end of its section. */
+export const pastItsEnd = ({ beatsPerBar, bars }: BarShape): string =>
+  `goes on past the end of the section, where it is cut off after ${counted(beatsPerBar * bars, 'beat')}`
 
 /** Whether the section has the one tempo that a loop is fitted to. It is said where it has not. */
 export function keepsTempo(

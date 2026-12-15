@@ -23,6 +23,9 @@ const RUBS_FROM = 1
 const LOW = 46
 const THIRD = 4
 
+/** So many steps as a whole number. Half of one is always the next, whatever sum it came from. */
+const whole = (steps: number): number => Math.round(steps + 1e-6)
+
 /** What one part plays, counted. */
 export type PartNotes = Pick<
   PartOutline,
@@ -48,7 +51,7 @@ export function countNotes(
   const [pieces, written] = [notes.filter(isPiece), notes.filter((note) => !isPiece(note))]
   for (const { beat, note } of written) {
     const at = timeline.barAt(beat)
-    enter(at.bar, `${Math.round((at.beat - 1) * PLACES_IN_A_BEAT)} ${note}`)
+    enter(at.bar, `${whole((at.beat - 1) * PLACES_IN_A_BEAT)} ${note}`)
   }
   const all = barsOf(timeline)
   for (const piece of pieces) {
@@ -75,7 +78,7 @@ export function countNotes(
     notes: written.length,
     ...(pieces.length > 0 ? { pieces: pieces.length } : {}),
     bars: bars.size,
-    different: new Set([...bars.values()].map((bar) => bar.join())).size,
+    different: new Set([...bars.values()].map((bar) => bar.sort().join())).size,
   }
 }
 
@@ -97,13 +100,13 @@ function* heardOf(
   const perSec = loop ? loop.plan.beats / loop.seconds : 2 ** (semitones / 12)
   const brought = loop ? [loop.plan.beats, loop.plan.semitones] : [semitones]
   const what = (atBeat: number, sinceSec: number, untilSec: number): string => {
-    const there = Math.round((from + way * sinceSec * perSec) * PLACES_IN_A_BEAT)
+    const there = whole((from + way * sinceSec * perSec) * PLACES_IN_A_BEAT)
     const round = loop ? Math.round(loop.plan.beats * PLACES_IN_A_BEAT) : undefined
     const beats = timeline.beatAt(onSec + untilSec) - timeline.beatAt(onSec + sinceSec)
     return [
-      ...[Math.round(atBeat * PLACES_IN_A_BEAT), way, ...brought],
+      ...[whole(atBeat * PLACES_IN_A_BEAT), way, ...brought],
       round ? ((there % round) + round) % round : there,
-      Math.round(beats * LENGTHS_IN_A_BEAT),
+      whole(beats * LENGTHS_IN_A_BEAT),
     ].join(' ')
   }
   const first = timeline.barAt(beat)

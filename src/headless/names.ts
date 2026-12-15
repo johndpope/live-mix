@@ -57,6 +57,8 @@ function unlike(asked: string, name: string): number {
   const b = plainName(name)
   if (a === b) return 0
   if (a === '' || b === '') return 1
+  // One or two letters are in many words by chance.
+  if (b.length < 3 && a.length > b.length + 1 && !a.startsWith(b)) return 1
   const apart = editDistance(a, b) / Math.max(a.length, b.length)
   // A word of it, or its beginning, is as good as a near spelling.
   const held = b.startsWith(a) || a.startsWith(b) ? 0.3 : b.includes(a) || a.includes(b) ? 0.4 : 1

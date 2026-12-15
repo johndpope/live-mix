@@ -3,8 +3,8 @@
 // fitted to the tempo and the key of the piece as a loop that is held is.
 
 import { beatsTake, type LoopFacts, planFit } from '../../library/fit'
-import { type MusicKey, plainKey } from '../music'
-import { amount } from '../say'
+import { type BarShape, type MusicKey, plainKey } from '../music'
+import { amount, counted } from '../say'
 import { type FittedLoop } from './takes'
 
 /** The furthest a recording is moved in pitch beside what its speed does, in semitones. */
@@ -35,10 +35,12 @@ export function planCut(
   // Keys are whole semitones apart. What the speed leaves of one is made up for with the rest.
   const whole = Math.round(tape)
   const seconds = beatsTake(loop)
+  // What is fitted is counted at half and at double its tempo and no further. A speed may be two octaves away.
+  const twice = 2 ** Math.trunc(Math.log2(speed) / 1.5)
   const plan = planFit(
     {
-      ...{ hits: loop.hits, beats: loop.beats, seconds: seconds / speed },
-      tempo: loop.tempo && loop.tempo * speed,
+      ...{ hits: loop.hits, beats: loop.beats && loop.beats / twice, seconds: seconds / speed },
+      tempo: loop.tempo && (loop.tempo * speed) / twice,
       key: loop.key && { ...loop.key, root: (((loop.key.root + whole) % 12) + 12) % 12 },
     },
     { bpm, key: key ? plainKey(key) : null },
@@ -53,11 +55,30 @@ export function planCut(
     }
   }
   const how = speed === 1 && moved === 0 ? plan.how : loop.hits ? 'cut' : 'stretched'
+  const by = `${counted(Math.abs(semitones), 'semitone')} ${semitones > 0 ? 'up' : 'down'} `
+  const said = `${first}${semitones === 0 ? '' : `${first && 'and '}${by}`}${plan.said}`
   return {
-    plan: { ...plan, how, semitones: tape + moved, said: first + plan.said },
+    plan: { ...plan, how, semitones: tape + moved, said },
     ...{ seconds: (plan.beats * 60) / bpm, hits: loop.hits },
     ...(seconds < loop.seconds && { of: seconds }),
   }
+}
+
+/** The speed nearest its own at which a loop fits where it is to play, and the beats it holds then. Nothing where there is none. */
+export function speedFor(
+  loop: LoopFacts,
+  into: Into,
+  semitones = 0,
+): { readonly speed: number; readonly beats: number } | undefined {
+  const tempo = loop.beats === undefined ? loop.tempo : (loop.beats * 60) / beatsTake(loop)
+  const by = into.bpm / (tempo ?? NaN)
+  // Half and double are the same beat: the nearest of them to its own speed, which is moved the least.
+  const near = by / 2 ** Math.round(Math.log2(by))
+  for (const speed of [1, Math.round(near * 100) / 100]) {
+    const cut = planCut(loop, into, { speed, semitones })
+    if (!('refused' in cut)) return { speed, beats: cut.plan.beats }
+  }
+  return undefined
 }
 
 /**
@@ -65,15 +86,16 @@ export function planCut(
  * it: without what rings on after its last beat, or at the speed that brings it
  * to the tempo of the piece. Nothing where neither does it.
  */
-export function cutInstead(loop: LoopFacts, into: Into): string | undefined {
-  const tempo = loop.beats === undefined ? loop.tempo : (loop.beats * 60) / beatsTake(loop)
-  const by = into.bpm / (tempo ?? NaN)
-  // Half and double are the same beat: the nearest of them to its own speed, which is moved the least.
-  const near = by / 2 ** Math.round(Math.log2(by))
-  for (const speed of [1, Math.round(near * 100) / 100]) {
-    const cut = planCut(loop, into, { speed, semitones: 0 })
-    if ('refused' in cut) continue
-    return `{"cut": "0-${cut.plan.beats}"${speed === 1 ? '' : `, "speed": ${speed}`}}`
-  }
-  return undefined
+export function cutInstead(
+  loop: LoopFacts,
+  into: Into,
+  { beatsPerBar, bars }: BarShape,
+): string | undefined {
+  const found = speedFor(loop, into)
+  if (!found) return undefined
+  const { speed, beats } = found
+  // One that is no whole bars, or more than there are, goes round until the section is full.
+  const all = beatsPerBar * bars
+  const to = beats > all || beats % beatsPerBar > 0 ? all : beats
+  return `{"cut": "0-${to}"${speed === 1 ? '' : `, "speed": ${speed}`}}`
 }

@@ -444,6 +444,11 @@ describe('what cannot be read', () => {
       '(E4:2 G4:2) x2': '(C4:1 D4:1)*2',
       'E4:1 ×4': '(C4:1 D4:1)*2',
       'E4:1 *4': '(C4:1 D4:1)*2',
+      '(E4:2 G4:2) x 2': '"x 2" stands alone, and belongs right after a group',
+      'E4:1 * 4': '"* 4" stands alone, and belongs right after a group',
+      'E4:1 X 16': '"X 16" stands alone, and belongs right after a group',
+      // A row of strokes, which is no group of anything.
+      'x . x .': '"x" is no note',
       // Other words for a rest.
       'E4:2 r2': 'r:1',
       'E4:2 pause:2': 'r:1',

@@ -58,13 +58,15 @@ const SEVERAL =
  * space before it, is part of that, or the 2 of `C4(2)` would be a MIDI note.
  */
 const SAID = String.raw`(?:[^\s,|()[\]~]|\([^\s,|()[\]]*\)|\[[^\s,|()[\]]*\])*~?`
+/** How often something is played, with a space in it. */
+const TIMES = String.raw`[xX×*]\s+\d+(?![^\s,|()])`
 /**
  * What a text is made of: bar lines, the two ends of a group, a chord and a
  * note, each with all that is said of it. The sign of a tie ends a note, with
  * or without a space after it.
  */
 const TOKEN = new RegExp(
-  String.raw`\|+|\(|\)(?:\s*\*\s*\d*)?[^\s,|()[\]~]*~?|\[[^[\]|()]*\]?${SAID}|\]|[^\s,|()[\]~]${SAID}|~`,
+  String.raw`\|+|\(|\)(?:\s*\*\s*\d*)?[^\s,|()[\]~]*~?|\[[^[\]|()]*\]?${SAID}|\]|${TIMES}|[^\s,|()[\]~]${SAID}|~`,
   'g',
 )
 /** A word that was meant as one note, right or wrong, so that it is known to take up time. */
@@ -81,7 +83,7 @@ const alone = ({ thing, one, row, bars }: Called): readonly [RegExp, string][] =
   [/^:/, `a ${thing}, as in ${one}:2`],
   [/^@/, `a ${thing}, as in ${one}@80`],
   [/^~/, `a ${thing}, as in ${one}:2~, and a rest is written r`],
-  [/^[x×*]\d+$/i, `a group, as in (${row})*2`],
+  [/^[x×*]\s*\d+$/i, `a group, as in (${row})*2`],
 ]
 
 /** What stands at one time: notes struck together, or a rest when there are none. */
@@ -176,8 +178,10 @@ export class NoteText {
       else if (sign === '(') this.group()
       else if (sign === ')') this.groupEnd(token)
       else if (sign === ']') {
-        const chord = this.words?.together ?? 'a chord is written as in [C4 E4]:2'
-        this.found.wrong(`a ] closes no [, and ${chord}`, this.bar)
+        if (this.words) this.inBrackets('a ] closes no [', this.words)
+        else {
+          this.found.wrong('a ] closes no [, and a chord is written as in [C4 E4]:2', this.bar)
+        }
       } else if (sign === '[') this.chord(this.once(token))
       else this.word(this.once(token))
       before = sign
@@ -272,12 +276,16 @@ export class NoteText {
     }
   }
 
+  /** Says once that nothing of it stands in brackets: what has one pair of them has more. */
+  private inBrackets(what: string, { together }: Words): void {
+    if (this.told.has('[')) return
+    this.told.add('[')
+    this.found.wrong(`${what}: ${together}`, this.bar)
+  }
+
   private chord(token: string): void {
     if (this.words) {
-      this.found.wrong(
-        `${quoted(token)} is written as a chord is, and ${this.words.together}`,
-        this.bar,
-      )
+      this.inBrackets(`${quoted(token)} is written as a chord is`, this.words)
       this.item(token, '', [], false)
       return
     }
@@ -380,7 +388,7 @@ export class NoteText {
     // none is known until the next is written.
     if (/:|.[([]/.test(text)) this.beats = beats
     const isOwn = this.words !== undefined && length === undefined
-    const lasts = isOwn ? own?.beats : this.words ? beats : this.beats
+    const lasts = isOwn ? own?.beats : this.beats
     const velocity = level === undefined || !read ? this.velocity : this.level(level.slice(1), text)
     this.into(Math.max(1, notes.length))?.push({
       notes: notes.filter((note) => note !== undefined),

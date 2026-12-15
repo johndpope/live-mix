@@ -723,8 +723,9 @@ describe('more than there is room for', () => {
     ]
     const seen = await see({ ...OVER, lanes })
     expect(seen.height).toBeLessThanOrEqual(1600)
-    const shown = rows.filter(([name]) => seen.find(name).length > 0).length
-    expect(shown).toBeLessThan(70)
+    // Each is there once in both lanes, but for the one that is there three times.
+    const shown = (seen.notes().length - 4) / 2
+    expect(shown).toBeGreaterThan(20)
     expect(seen.find('p7')).toHaveLength(2)
     seen.place(`${70 - shown} drums and ${70 - shown} pieces, for want of room`)
   })

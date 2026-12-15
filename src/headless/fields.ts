@@ -38,7 +38,7 @@ export function inside(path: string, key: string | number): string {
   return path === '' ? key : `${path}.${key}`
 }
 
-/** The most issues one document is answered with. */
+/** The most that one document is told of what is wrong in it, and of what was mended. */
 const MOST_ISSUES = 60
 
 /**
@@ -47,20 +47,21 @@ const MOST_ISSUES = 60
  * then said: whoever reads on can go on with what the field usually is.
  */
 export class FieldReader {
-  private readonly found: Issue[] = []
-  private left = 0
+  private readonly found: Readonly<Record<IssueKind, Issue[]>> = { wrong: [], mended: [] }
+  /** How many there were beyond those that are told. */
+  private readonly left: Record<IssueKind, number> = { wrong: 0, mended: 0 }
 
   /** What was found, what is wrong first and each kind in the order it was met. */
   get issues(): readonly Issue[] {
-    const order = (kind: IssueKind): Issue[] => this.found.filter((issue) => issue.kind === kind)
-    const issues = [...order('wrong'), ...order('mended')]
-    if (this.left === 0) return issues
-    return [...issues, { kind: 'wrong', path: '', message: `and ${this.left} more` }]
+    return (['wrong', 'mended'] as const).flatMap((kind) => [
+      ...this.found[kind],
+      ...(this.left[kind] > 0 ? [{ kind, path: '', message: `and ${this.left[kind]} more` }] : []),
+    ])
   }
 
-  /** Whether the document can be used. */
+  /** Whether something is wrong, so that the document cannot be used. */
   get stopped(): boolean {
-    return this.left > 0 || this.found.some((issue) => issue.kind === 'wrong')
+    return this.found.wrong.length > 0
   }
 
   wrong(path: string, message: string, near: readonly string[] = []): void {
@@ -74,8 +75,9 @@ export class FieldReader {
   /** Takes over what another reader had to say. */
   add(...issues: readonly Issue[]): void {
     for (const issue of issues) {
-      if (this.found.length < MOST_ISSUES) this.found.push(issue)
-      else this.left += 1
+      const found = this.found[issue.kind]
+      if (found.length < MOST_ISSUES) found.push(issue)
+      else this.left[issue.kind] += 1
     }
   }
 

@@ -4,11 +4,12 @@
 import { beatsTake, type LoopFacts } from '../../library/fit'
 import { type FieldReader, type Fields, inside } from '../fields'
 import { at as putAt } from '../issues'
-import { type LaidWord, readWords } from '../music'
+import { type BarShape, type LaidWord, readWords } from '../music'
+import { NEAR } from '../music/bars'
 import { quoted } from '../say'
-import { MOST_MOVED, planCut, type Run } from './cut-plan'
+import { MOST_MOVED, planCut, type Run, speedFor } from './cut-plan'
 import { type CutPiece, type Line } from './format'
-import { beforeItsEnd, keepsTempo, type PlayContext, readPlaces, readVelocity } from './play-fields'
+import { keepsTempo, pastItsEnd, type PlayContext, readPlaces, readVelocity } from './play-fields'
 import { type Cutting, inOneWord, type Span, spanWords } from './spans'
 
 /** `written` is where its pieces stand, which is the play itself where that is nothing but their text. */
@@ -48,17 +49,39 @@ export function readCut(
   if (said !== undefined) reader.mended(written, said)
   const cut = spanWords(cutting)
   // Where its places are given it is played at those, and does not come again to fill the section.
-  const places = map.at === undefined ? undefined : readPlaces(map, path, shape, reader)
-  const row = places ? { beatsPerBar: shape.beatsPerBar } : shape
+  const isPlaced = map.at != null
+  const row = isPlaced ? { beatsPerBar: shape.beatsPerBar } : shape
   const { value, issues } = readWords(text, row, cut.words, { velocity })
   reader.add(...putAt(written, issues))
   for (const each of cut.said) reader.mended(written, each)
   const pieces = value.map((word) => pieceOf(word, cut.spans[word.note], cutting))
-  const played = places?.flatMap((place) =>
-    pieces.map((piece) => ({ ...piece, beat: piece.beat + place })),
-  )
-  const all = played ? beforeItsEnd(played, shape, path, reader) : pieces
+  const all = isPlaced ? placed(pieces, map, path, shape, reader) : pieces
   return all.length > 0 ? [{ kind: 'cut', pieces: all, ...run }] : []
+}
+
+/** A row of pieces at each of its places. Where it goes on past the end of the section it is cut off there, which is said. */
+function placed(
+  row: readonly CutPiece[],
+  map: Fields,
+  path: string,
+  shape: BarShape,
+  reader: FieldReader,
+): CutPiece[] {
+  const end = shape.beatsPerBar * shape.bars
+  let isCut = false
+  const all = readPlaces(map, path, shape, reader, row.length).flatMap((place) => {
+    const there = row
+      .map((piece) => ({ ...piece, beat: piece.beat + place }))
+      .filter(({ beat }) => beat < end - NEAR)
+    if (there.length === row.length) return there
+    isCut = true
+    return there.map((piece) => {
+      const left = end - piece.beat
+      return (piece.beats ?? Infinity) > left ? { ...piece, beats: left } : piece
+    })
+  })
+  if (isCut) reader.mended(path, pastItsEnd(shape))
+  return all
 }
 
 /** A piece from where it begins to where it ends, also where only the one is written: then it goes on until its time is up. */
@@ -84,9 +107,12 @@ function loopCut(
   if (!keepsTempo(context, path, reader)) return undefined
   const { sound, key, tempo } = context
   const name = quoted(sound.name)
-  const fitted = planCut(loop, { bpm: tempo[0], key }, run)
+  const into = { bpm: tempo[0], key }
+  const fitted = planCut(loop, into, run)
   if ('refused' in fitted) {
-    reader.wrong(path, `${name} does not fit: ${fitted.refused}`)
+    const at = speedFor(loop, into, run.semitones)
+    const how = at === undefined ? '' : `. With "speed": ${at.speed} it does`
+    reader.wrong(path, `${name} does not fit: ${fitted.refused}${how}`)
     return undefined
   }
   const { plan } = fitted

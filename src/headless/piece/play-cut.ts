@@ -7,6 +7,7 @@ import { applyFeel } from '../music'
 import { planCut } from './cut-plan'
 import { type Line, type PiecePart } from './format'
 import { type PlayedNote } from './perform'
+import { SHORTEST_SEC } from './slurs'
 import { type FittedLoop } from './takes'
 import { type PlacedSection, type Timeline } from './timeline'
 
@@ -52,17 +53,31 @@ export function cutsOf(part: PiecePart, timeline: Timeline, seed: number): Cut[]
     })
     before = after
   }
-  const { loop, seconds } = timeline
-  const begins = all.map(({ atSec }) => atSec)
-  const takesOver = ({ atSec, durSec }: Cut): boolean =>
-    begins.some((sec) => {
-      const apart = sec - atSec - durSec
-      const round = loop ? Math.round(apart / seconds) * seconds : 0
-      return Math.abs(apart - round) < TAKES_OVER
-    })
-  return all
-    .map((each) => (takesOver(each) ? { ...each, cut: { ...each.cut, joins: true } } : each))
-    .sort((a, b) => a.atSec - b.atSec)
+  const round = timeline.loop ? timeline.seconds : undefined
+  all.sort((a, b) => a.atSec - b.atSec)
+  return all.map((each) =>
+    isTakenOver(each, all, round) ? { ...each, cut: { ...each.cut, joins: true } } : each,
+  )
+}
+
+/** Whether one of them begins where this one ends. They are in the order they begin, and go round where there is a round. */
+function isTakenOver(
+  { atSec, durSec }: Cut,
+  all: readonly Cut[],
+  round: number | undefined,
+): boolean {
+  const end = atSec + durSec
+  // A hair before the end of a round is its start, and the other way about.
+  const ends = round === undefined ? [end] : [-round, 0, round].map((by) => (end % round) + by)
+  return ends.some((sec) => {
+    let [low, high] = [0, all.length]
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (all[middle].atSec > sec - TAKES_OVER) high = middle
+      else low = middle + 1
+    }
+    return low < all.length && all[low].atSec < sec + TAKES_OVER
+  })
 }
 
 /** How a loop is brought to a section, the same thing for every section that brings it there alike. */
@@ -87,7 +102,7 @@ function inTime(
   { pieces, speed, semitones }: CutLine,
   loop: FittedLoop | undefined,
   { name, sound, feel }: PiecePart,
-  { section, beat: start, round }: PlacedSection,
+  { section, beat: start, beats: all, round }: PlacedSection,
   timeline: Timeline,
   seed: number,
 ): Cut[] {
@@ -101,14 +116,21 @@ function inTime(
     () => '',
   )
   return swung.map(({ beat, beats, velocity, from, to }, i) => {
-    const on = start + pieces[i].beat
+    const { beat: at, beats: given } = pieces[i]
+    const on = start + at
     const fromSec = timeline.secondsAt(start + beat)
     const cut = { from, to, ...way }
-    const given =
-      pieces[i].beats === undefined ? Infinity : timeline.secondsAt(start + beat + beats) - fromSec
+    // Bars of a half beat more may end on one that swings. What is over there is not late for the next.
+    const ends = Math.min(beat + beats, Math.max(all, at + (given ?? 0)))
+    const room = given === undefined ? Infinity : timeline.secondsAt(start + ends) - fromSec
+    const lasts = Math.min(room, lengthOf(cut))
+    const begins = timeline.heardAt(on, fromSec + feel.late / 1000)
+    const atSec = Math.max(0, begins)
+    // One that goes all the way round has no start. Any other is over when it would have been.
+    const isRound = timeline.loop && Math.abs(lasts - timeline.seconds) < SAME
     return {
-      atSec: Math.max(0, timeline.heardAt(on, fromSec + feel.late / 1000)),
-      durSec: Math.min(given, lengthOf(cut)),
+      atSec,
+      durSec: isRound ? lasts : Math.max(SHORTEST_SEC, begins + lasts - atSec),
       ...{ note, gain: velocity, written: true, cut },
       beat: timeline.loop && on < 0 ? on + timeline.beats : on,
     }
@@ -125,12 +147,12 @@ function lengthOf({ from, to, loop, semitones }: PlayedCut): number {
 function goingOn(one: Cut, next: Cut): Cut | undefined {
   const [was, is] = [one.cut, next.cut]
   const isAlike = is.loop === was.loop && is.semitones === was.semitones && next.gain === one.gain
-  const apart = is.from - was.to
+  const reached = was.from + ((was.to - was.from) * one.durSec) / lengthOf(was)
+  const apart = is.from - reached
   const round = was.loop ? Math.round(apart / was.loop.plan.beats) * was.loop.plan.beats : 0
   const isThere = Math.abs(apart - round) < SAME && is.to > is.from === was.to > was.from
-  const isWhole = Math.abs(one.durSec - lengthOf(was)) < SAME
   const isThen = Math.abs(one.atSec + one.durSec - next.atSec) < SAME
-  if (!isAlike || !isThere || !isWhole || !isThen) return undefined
-  const cut = { ...was, to: was.to + is.to - is.from }
+  if (!isAlike || !isThere || !isThen) return undefined
+  const cut = { ...was, to: reached + is.to - is.from }
   return { ...one, durSec: next.atSec + next.durSec - one.atSec, cut }
 }

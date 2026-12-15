@@ -100,7 +100,7 @@ export function perform(piece: Piece, timeline: Timeline): PlayedPart[] {
     const dynamics = dynamicsOf(part.name, timeline)
     const { notes: struck, strokes } = notesOf(part, piece.seed, timeline, dynamics, swells)
     const notes = [...struck, ...cuts].sort(inOrder)
-    const still = [...held, ...cuts].map((each) => stillOf(each, dynamics, lapSec))
+    const still = stillOf([...held, ...cuts], dynamics, lapSec)
     if (swells === undefined && still.length === 0) return { part, notes, held }
     const swell = swellOf(
       [...strokes, ...still].sort((a, b) => a.atSec - b.atSec),
@@ -118,18 +118,20 @@ const inOrder = (a: PlayedNote, b: PlayedNote): number => a.atSec - b.atSec || a
  * softer, so nothing but its swell says how hard the part plays.
  */
 function stillOf(
-  { atSec, durSec }: Pick<HeldNote, 'atSec' | 'durSec'>,
+  all: readonly Pick<HeldNote, 'atSec' | 'durSec'>[],
   dynamics: readonly Breakpoint[],
   lapSec = Infinity,
-): Stroke {
+): Stroke[] {
   const lane = new ParamLane({ breakpoints: dynamics, defaultValue: 1 })
-  const endSec = atSec + durSec
-  return {
-    ...{ atSec, endSec, still: true },
-    // What comes after its end is nothing to it. Over the end of a piece that loops it is at its start.
-    fullAt: (sec) => lane.valueAt(Math.min(sec, endSec - JUMP_SEC) % lapSec),
-    turns: dynamics.flatMap(({ timeSec }) => [timeSec, timeSec + lapSec]),
-  }
+  const turns = dynamics.flatMap(({ timeSec }) => [timeSec, timeSec + lapSec])
+  return all.map(({ atSec, durSec }) => {
+    const endSec = atSec + durSec
+    return {
+      ...{ atSec, endSec, turns, still: true },
+      // What comes after its end is nothing to it. Over the end of a piece that loops it is at its start.
+      fullAt: (sec) => lane.valueAt(Math.min(sec, endSec - JUMP_SEC) % lapSec),
+    }
+  })
 }
 
 /**
