@@ -32,10 +32,7 @@ export function carrierOf({ role, drums }: Pick<PlayerAt, 'role' | 'drums'>): Ca
  * beat are one stroke, whatever sum that beat came from, and inside it they
  * stand from the lowest note to the highest.
  */
-export function strokesOf<T extends StruckAt>(
-  notes: readonly T[],
-  carrier: Carrier,
-): Stroke<T>[] {
+export function strokesOf<T extends StruckAt>(notes: readonly T[], carrier: Carrier): Stroke<T>[] {
   const byBeat = new Map<number, T[]>()
   for (const note of notes) {
     const moment = momentOf(note.beat)

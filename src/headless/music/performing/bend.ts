@@ -171,11 +171,7 @@ function ending(
 const STOPS = 3
 const LEFT_AT_END = 0.43
 
-function closing(
-  curve: readonly Bend[],
-  sections: readonly SectionAt[],
-  close: number,
-): Bend[] {
+function closing(curve: readonly Bend[], sections: readonly SectionAt[], close: number): Bend[] {
   const last = sections[sections.length - 1]
   if (!last) return [...curve]
   const end = last.beat + last.beats

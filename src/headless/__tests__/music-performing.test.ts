@@ -186,7 +186,9 @@ describe('the clock a piece is played against', () => {
 
   it('leaves a section alone where a loop plays in it and keeps one tempo', () => {
     const steady = [section({ beats: 8, steady: true })]
-    expect(bendTempo(lines(walk([0, 1, 2, 3, 4, 5, 6, 7])), at(steady, { ...piano, close: 0 }))).toEqual([])
+    expect(
+      bendTempo(lines(walk([0, 1, 2, 3, 4, 5, 6, 7])), at(steady, { ...piano, close: 0 })),
+    ).toEqual([])
   })
 
   it('slows at the end of a phrase', () => {
@@ -225,7 +227,13 @@ describe('the clock a piece is played against', () => {
   it('is one clock, made of the phrases of every part together', () => {
     const left = walk([0, 2, 4, 6])
     const right = walk([1, 3, 5, 7])
-    const one = bendTempo([{ ...player, notes: left }, { ...player, notes: right }], at([section({ beats: 8 })], { ...piano, close: 0 }))
+    const one = bendTempo(
+      [
+        { ...player, notes: left },
+        { ...player, notes: right },
+      ],
+      at([section({ beats: 8 })], { ...piano, close: 0 }),
+    )
     const alone = bendTempo(lines(left), at([section({ beats: 8 })], { ...piano, close: 0 }))
     expect(one).not.toEqual(alone)
   })
