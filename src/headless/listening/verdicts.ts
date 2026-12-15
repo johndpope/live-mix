@@ -133,12 +133,12 @@ export interface KeptVerdict {
 
 /** What a report said, for a verdict on it. */
 export function reportSaid(
-  { problems, remarks, close, unseen, whole, piece }: Report,
-  { liveMix, profile }: Pick<ReportSaid, 'liveMix' | 'profile'>,
+  { problems, remarks, close, unseen, whole, piece, profile }: Report,
+  liveMix: string | undefined,
 ): ReportSaid {
   return {
     ...(liveMix !== undefined && { liveMix }),
-    ...(profile !== undefined && { profile }),
+    ...(profile && { profile: profile.title }),
     problems: problems.map(({ try: _change, how: _how, ...its }) => its),
     remarks,
     ...(close && { close }),
@@ -277,11 +277,11 @@ const hasCodeFor = (one: Label, plain: Label): boolean =>
 const standing = (words: readonly Word[]): Word[] =>
   words.filter(
     ({ label, turn }) =>
-      !words.some(
-        (other) =>
-          hasCodeFor(other.label, label) ||
-          (other.turn > turn && other.label.heard !== label.heard && areOnOne(other.label, label)),
-      ),
+      !words.some((other) => {
+        const isBetter = hasCodeFor(other.label, label)
+        if (other.label.heard === label.heard) return isBetter
+        return other.turn > turn && (isBetter || areOnOne(other.label, label))
+      }),
   )
 
 /** What one work comes to. */

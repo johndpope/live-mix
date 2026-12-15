@@ -91,6 +91,10 @@ const TO_SEND: Readonly<Partial<Record<WorkKind, string>>> = {
 const TO_SEND_ELSE =
   'Send their words in "said", what was wrong in "wrong" and what they liked in "liked".'
 
+/** What is said where their words come with nothing that they can be kept with. */
+const NOT_KEPT =
+  '"said" was not kept: it is kept with what they heard, by its name in "of", or as the reason of a "reject".'
+
 /** What a call lacks, whatever there is to be spoken of. */
 function lacksIn(asked: Asked, heard: Heard | undefined): string[] {
   const { of, whole, reject } = asked
@@ -144,7 +148,11 @@ async function keep(asked: Asked, host: ToolHost, records: Records): Promise<Too
 
   // Sent again after an error, a rejection takes the place of the one before. A verdict would be one more.
   await sounds.keep()
-  if (!heard || !taken) return { text: sounds.said.join('\n') }
+  if (!heard || !taken) {
+    // What they reject has their words as its reason. What they allow again has none.
+    const isLost = said !== undefined && reject.length === 0
+    return { text: [...sounds.said, ...(isLost ? [NOT_KEPT] : [])].join('\n') }
+  }
   const { work, name, isOnly } = heard
   const turn = before.reduce((most, { verdict }) => Math.max(most, verdict.turn), 0) + 1
   await writeVerdict(records, work, {

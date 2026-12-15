@@ -114,7 +114,7 @@ async function ofPiece(heard: Heard, said: Said, { records }: Around): Promise<T
   const [, what] = MAKERS[work.kind]
   const codes = codesIn(work.report)
   return {
-    its: { ...(await besideOf(work, records)), ...likedIn(said.liked), labels },
+    its: { ...besideOf(work), ...likedIn(said.liked), labels },
     lines: [
       ...(labels.length === 0 && said.said !== undefined ? [unlabelledLine(codes)] : []),
       ...labelLines(labels, codes),
@@ -138,20 +138,10 @@ const codesIn = ({ problems, remarks }: Report): string[] => [
 ]
 
 /** What is kept of the work that the labels are of: which one it is, and what its report said. */
-async function besideOf(
-  work: KeptWork,
-  records: Records,
-): Promise<Pick<Verdict, 'work' | 'digest' | 'report'>> {
-  // What it was read beside is worth less than the words, and is left out where nobody can say it.
-  const { profile } = (await records.get('beside', recordOf(work)).catch(() => undefined)) ?? {}
-  return {
-    ...{ work: work.name, digest: digestIn(work) },
-    report: reportSaid(work.report, {
-      liveMix: work.liveMix,
-      profile: typeof profile === 'string' ? profile : undefined,
-    }),
-  }
-}
+const besideOf = (work: KeptWork): Pick<Verdict, 'work' | 'digest' | 'report'> => ({
+  ...{ work: work.name, digest: digestIn(work) },
+  report: reportSaid(work.report, work.liveMix),
+})
 
 /** How a change that answers them is sent, where something was wrong. */
 const changeLines = (labels: readonly Label[], { kind, name }: KeptWork): string[] =>
@@ -192,7 +182,7 @@ async function ofReel({ work, name }: Heard, said: Said, around: Around): Promis
     : ofPlain(its)
   return {
     its: {
-      ...(piece ? await besideOf(piece, records) : { work: reel.of }),
+      ...(piece ? besideOf(piece) : { work: reel.of }),
       ...{ ...likedIn(said.liked), labels, ...(blind && { blind }) },
     },
     cutFrom: { name: reel.of, isHere: piece !== undefined },
