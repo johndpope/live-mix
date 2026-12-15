@@ -1,22 +1,30 @@
 // All the tools, in the order a client lists them: first what there is to make
-// things of, then the making, then the measuring. And what a client is told
-// once, before it has called any of them.
+// things of, then the making, then the measuring, and last what a person hears
+// and says. And what a client is told once, before it has called any of them.
 
 import { describeSoundsTool } from './describe-sounds'
 import { findSoundsTool } from './find-sounds'
+import { keepVerdict } from './keep-verdict'
 import { makeMusic } from './make-music'
+import { makeProfile } from './make-profile'
+import { makeReel } from './make-reel'
 import { makeSound } from './make-sound'
 import { measureAudio } from './measure-audio'
 import { soundFoldersTool } from './sound-folders'
 import { type HeadlessTool } from './tool'
+import { trySounds } from './try-sounds'
 
 export const HEADLESS_TOOLS: readonly HeadlessTool[] = [
   findSoundsTool,
   soundFoldersTool,
   describeSoundsTool,
+  trySounds,
   makeMusic,
   makeSound,
   measureAudio,
+  makeProfile,
+  makeReel,
+  keepVerdict,
 ]
 
 /** What a client tells its model of these tools before any is called. */

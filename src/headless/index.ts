@@ -72,6 +72,8 @@ export {
   type HeadlessRenderOptions,
 } from './render'
 export {
+  type Answers,
+  type Close,
   compareReports,
   type Moment,
   type Outline,
@@ -80,12 +82,17 @@ export {
   type PieceReport,
   type Problem,
   type ProblemCode,
+  type ProfileReport,
   type Remark,
+  type RemarkCode,
   type Report,
   type Reported,
   reportPiece,
   reportSound,
   reportText,
+  type Score,
+  type Unseen,
+  type UnseenCode,
   type WholeReport,
   type WordsOptions,
 } from './report'
@@ -113,6 +120,7 @@ export {
 export { HEADLESS_TOOLS, TOOL_INSTRUCTIONS } from './tools/list'
 export { Making } from './tools/making'
 export { memoryWorks } from './tools/memory-works'
+export { type KeptRecord, memoryRecords, type RecordKind, type Records } from './tools/records'
 export {
   callTool,
   type HeadlessTool,

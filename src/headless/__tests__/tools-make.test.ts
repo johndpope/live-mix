@@ -416,6 +416,16 @@ describe('a change', () => {
     )
   })
 
+  it.each([
+    ['reel', 'make_reel'],
+    ['trial', 'try_sounds'],
+  ] as const)('to a %s is told that nothing is changed in one', async (kind, tool) => {
+    await host.works.keep(workOf('Late rain', 1, kind), [soundOf(1)])
+    expect(await refusal({ from: 'late-rain@1', change: { number: 4 } })).toBe(
+      `late-rain@1 is a ${kind}, and nothing is changed in one. ${tool} makes another.`,
+    )
+  })
+
   it('goes to the one of its own kind where another kind has the name', async () => {
     await host.works.keep(workOf('Hail', 1, 'sound'), [soundOf(1)])
     expect(await done({ tune: { title: 'Hail', number: 2 } })).toMatch(/^hail-2@1 is made/)

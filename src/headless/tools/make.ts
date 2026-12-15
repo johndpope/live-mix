@@ -8,15 +8,18 @@ import { canonicalJson, type JsonObject, sameJson } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { refusedKeys } from '../change'
 import { issueLine, type Issue, stops } from '../issues'
+import { scoreIn } from '../listening/verdicts'
 import { nearestNames } from '../names'
 import { compareReports, type Report, reportText } from '../report'
 import { counted, quoted } from '../say'
 import { type ToolHost } from './host'
 import { type HowFar, type Order, type Outcome } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
+import { asTold } from './profiles'
 import { refused, type ToolAnswer, type ToolRun } from './tool'
 import {
   type Draft,
+  isAnswered,
   type KeptWork,
   MAKERS,
   nameOfTitle,
@@ -144,9 +147,9 @@ export async function makeWith<T>(
   const { name = '', version } = from === undefined ? {} : readWorkName(from, kind)
   if (stop) return stopped(name, kind, host)
 
-  const answered = (outcome: Outcome<Made>, title: string): ToolAnswer =>
+  const answered = async (outcome: Outcome<Made>, title: string): Promise<ToolAnswer> =>
     'made' in outcome
-      ? madeAnswer(craft, outcome.made, picture)
+      ? madeAnswer(craft, outcome.made, host, picture)
       : stillMaking(title, outcome.howFar, kind)
   // A name with no version is the newest one, and that is the one being made.
   const inMaking =
@@ -281,7 +284,11 @@ async function baseOf<T>(
   if (!('wrong' in found)) {
     const other = 'work' in found ? found.work : found.draft
     const [tool, what] = MAKERS[other.kind]
-    return refused(`${other.name} is ${what}. A change to it goes to ${tool}.`)
+    return refused(
+      isAnswered(other.kind)
+        ? `${other.name} is ${what}, and nothing is changed in one. ${tool} makes another.`
+        : `${other.name} is ${what}. A change to it goes to ${tool}.`,
+    )
   }
   if (!starting) return refused(saidWhole(found))
   if ('wrong' in starting) {
@@ -361,14 +368,16 @@ const checked = (
   ].join('\n'),
 })
 
-function madeAnswer<T>(
+async function madeAnswer<T>(
   craft: Craft<T>,
   { work, issues, before, picture }: Made,
+  host: ToolHost,
   shown: boolean,
-): ToolAnswer {
+): Promise<ToolAnswer> {
+  const report = await asTold(work, host)
   const since = before && {
     name: before.name,
-    changes: compareReports(before.report, work.report),
+    changes: compareReports(await asTold(before, host), report),
   }
   return {
     text: [
@@ -376,10 +385,10 @@ function madeAnswer<T>(
       ...workLines(craft, work),
       '',
       ...mendedLines(issues),
-      reportText(work.report, { since }),
+      reportText(report, { since, score: await scoreIn(host) }),
       `A change to it is sent as ${changeTo(work.name)}.`,
     ].join('\n'),
-    data: dataOf(work),
+    data: dataOf({ ...work, report }),
     ...(shown && picture ? { pictures: [picture] } : {}),
   }
 }
@@ -391,10 +400,11 @@ async function toldAgain<T>(
   { picture: shown = false, said = `This is ${work.name}.`, issues = [] }: Again,
 ): Promise<ToolAnswer> {
   const picture = shown ? await host.works.picture(work.name) : undefined
+  const report = await asTold(work, host)
   const lines = [...workLines(craft, work), '', ...mendedLines(issues)]
   return {
-    text: [said, ...lines, reportText(work.report)].join('\n'),
-    data: dataOf(work),
+    text: [said, ...lines, reportText(report, { score: await scoreIn(host) })].join('\n'),
+    data: dataOf({ ...work, report }),
     ...(picture ? { pictures: [picture] } : {}),
   }
 }

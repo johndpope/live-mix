@@ -1,0 +1,130 @@
+// What a reel and a trial are kept with. The document lies beside the sound,
+// and whoever reads the answers reads it for what each number was. What a
+// blind reel was made of is no part of its document, because a model that
+// knows it would lead the person who listens. It is kept with the records, and
+// is told once there are answers.
+
+import { isJsonObject, type JsonObject } from '../../core/json'
+import { type Role } from '../piece'
+import { type Moment, type ProblemCode, type RemarkCode } from '../report'
+import { recordOf, type Records } from '../tools/records'
+import { type KeptWork } from '../tools/works'
+
+// --- A reel ------------------------------------------------------------------------------------
+
+/** A place of a reel. One of a blind reel has its number and the question that all of them have. */
+export interface ReelPlace {
+  /** From 1. As many ticks come before it. */
+  readonly number: number
+  /** What the person is asked. "Yes" agrees with the report. */
+  readonly question: string
+  /** When it is in the piece, and what the report says there. */
+  readonly at?: Moment
+  readonly code?: ProblemCode | RemarkCode
+}
+
+export interface ReelDocument {
+  readonly title: string
+  /** What it was cut from: `harbour-at-six@2`. */
+  readonly of: string
+  readonly blind?: true
+  readonly places: readonly ReelPlace[]
+}
+
+/** What a place of a blind reel was. */
+export interface ReelTruth {
+  readonly number: number
+  readonly at: Moment
+  /** Spoilt on purpose, one in which nothing was found, or one that the report speaks of. */
+  readonly what: 'spoilt' | 'clean' | 'found'
+  /** What was done to it, or what the report says there. */
+  readonly said?: string
+  /** What the report calls it, where it was found. */
+  readonly code?: ProblemCode | RemarkCode
+  /** The fault by its name, how strong it was, and what that counts. */
+  readonly fault?: string
+  readonly strength?: number
+  readonly unit?: string
+}
+
+/** What is kept of every reel, by which the blind ones are counted, and the truth of a blind one. */
+export interface ReelRecord {
+  /** `reel-of-harbour-at-six@1`. */
+  readonly name: string
+  readonly of: string
+  readonly blind: boolean
+  /** When it was made, as an ISO date. */
+  readonly when: string
+  readonly truth?: readonly ReelTruth[]
+  /** What the report says of all of the piece, which is heard in every place. */
+  readonly everywhere?: readonly string[]
+}
+
+// --- A trial -----------------------------------------------------------------------------------
+
+export interface TrialSound {
+  /** From 1. As many ticks come before it. */
+  readonly number: number
+  /** What finds it again, and the preset it was heard with where it has one. */
+  readonly id: string
+  readonly preset?: string
+  readonly name: string
+}
+
+export interface TrialDocument {
+  readonly title: string
+  /** What all of them were heard as. */
+  readonly as: Role
+  readonly tempo?: number
+  readonly key?: string
+  readonly sounds: readonly TrialSound[]
+}
+
+// --- Written and read ----------------------------------------------------------------------------
+
+/** The document of a reel or a trial, as a work is kept with it. */
+export const asDocument = (its: ReelDocument | TrialDocument): JsonObject =>
+  its as unknown as JsonObject
+
+type Its = Pick<KeptWork, 'kind' | 'document'>
+
+/** Whether each of a list has a number, and a text under each of these names. */
+const areAll = (list: unknown, ...texts: readonly string[]): boolean =>
+  Array.isArray(list) &&
+  list.every(
+    (each) =>
+      isJsonObject(each) &&
+      typeof each.number === 'number' &&
+      texts.every((name) => typeof each[name] === 'string'),
+  )
+
+/** What a reel asks. Undefined for what is none, or was changed so that it asks nothing any more. */
+export const readReel = ({ kind, document }: Its): ReelDocument | undefined =>
+  kind === 'reel' && typeof document.of === 'string' && areAll(document.places, 'question')
+    ? (document as unknown as ReelDocument)
+    : undefined
+
+/** What was tried in a trial. Undefined for what is none, or does not say it any more. */
+export const readTrial = ({ kind, document }: Its): TrialDocument | undefined =>
+  kind === 'trial' && areAll(document.sounds, 'id', 'name')
+    ? (document as unknown as TrialDocument)
+    : undefined
+
+/** A reel as its record is found by. */
+type Named = Pick<KeptWork, 'name' | 'document'>
+
+export const keepReel = (records: Records, reel: Named, its: ReelRecord): Promise<void> =>
+  records.keep('reels', recordOf(reel), its as unknown as JsonObject)
+
+const asReel = (record: JsonObject | undefined): ReelRecord | undefined =>
+  record && typeof record.name === 'string' && typeof record.blind === 'boolean'
+    ? (record as unknown as ReelRecord)
+    : undefined
+
+/** What was kept of a reel, or undefined where nothing is known of it any more. */
+export const reelRecord = async (records: Records, reel: Named): Promise<ReelRecord | undefined> =>
+  asReel(await records.get('reels', recordOf(reel)))
+
+/** What was kept of every reel that was made here. */
+export const reelsMade = async (records: Records): Promise<ReelRecord[]> =>
+  (await records.all('reels')).flatMap(({ record }) => asReel(record) ?? [])
