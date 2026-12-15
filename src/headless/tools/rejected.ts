@@ -11,7 +11,6 @@ import { type Unwanted } from '../catalogue/search'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { placesOf } from './named'
-import { type Records } from './records'
 import { type RejectedUnit, type Rejection } from './rejections'
 import { asItComes, type Offered } from './sound-names'
 
@@ -97,7 +96,7 @@ function asRejection(record: JsonObject): Rejection | undefined {
 const VARIATION = /^(.+@\d+)-\d+$/
 
 /** Whether it is of something in a library, which goes by an id that nothing else has. */
-const isOfLibrary = ({ what, id }: Rejection): boolean =>
+export const isOfLibrary = ({ what, id }: Unit): boolean =>
   (what === 'sound' || what === 'instrument') && isId(id)
 
 const isEntry = (thing: Offered | LibraryEntry): thing is LibraryEntry => 'places' in thing
@@ -250,32 +249,44 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
   }
 }
 
-/** A rejection, and what its record is called. One that was written by hand can have any name. */
+/** A rejection, and where it is kept. */
 export interface KeptRejection {
-  readonly name: string
   readonly rejection: Rejection
+  /** What its record is called. One that was written by hand can have any name. Absent where only the library says it. */
+  readonly name?: string
 }
 
-/** All rejections there are. A host that keeps no records has none. */
-export async function keptRejections(
-  records: Records | undefined,
-): Promise<readonly KeptRejection[]> {
-  const kept = (await records?.all('rejections')) ?? []
-  return kept.flatMap(({ name, record }) => {
+/** What the library itself says is not to be used again. It knows neither when that was said nor what it was heard in. */
+const labelledIn = (library: ToolLibrary | undefined): readonly Rejection[] =>
+  (library?.rejected() ?? []).map(({ type: what, id, name, rejected }) => ({
+    ...{ what, id, name, why: rejected?.value ?? '', when: '' },
+  }))
+
+/**
+ * All rejections there are. One of a sound in the library stands beside that
+ * sound as well, and whoever labels it can have given another reason since.
+ */
+export async function keptRejections({
+  records,
+  library,
+}: Pick<ToolHost, 'records' | 'library'>): Promise<readonly KeptRejection[]> {
+  const labelled = new Map(labelledIn(library).map((each) => [ofWhat(each), each]))
+  const kept = ((await records?.all('rejections')) ?? []).flatMap(({ name, record }) => {
     const rejection = asRejection(record)
-    return rejection ? [{ name, rejection }] : []
+    if (!rejection) return []
+    const label = labelled.get(ofWhat(rejection))
+    return [{ name, rejection: label ? { ...rejection, why: label.why } : rejection }]
   })
+  for (const { rejection } of kept) labelled.delete(ofWhat(rejection))
+  return [...kept, ...[...labelled.values()].map((rejection) => ({ rejection }))]
 }
 
 /** Answers for all that was rejected so far. It is read once for each question that is asked of all sounds. */
-export async function rejectedIn({
-  records,
-  library,
-}: Pick<ToolHost, 'records' | 'library'>): Promise<Rejected> {
-  const kept = await keptRejections(records)
+export async function rejectedIn(host: Pick<ToolHost, 'records' | 'library'>): Promise<Rejected> {
+  const kept = await keptRejections(host)
   return rejectedBy(
     kept.map(({ rejection }) => rejection),
-    library,
+    host.library,
   )
 }
 

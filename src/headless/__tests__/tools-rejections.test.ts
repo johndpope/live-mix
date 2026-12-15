@@ -18,6 +18,7 @@ import { madeId } from '../../library/__tests__/made-sounds'
 import { asDocument, type TrialDocument } from '../listening/kept'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
+import { labelSound } from '../tools/label-sound'
 import { type ToolLibrary } from '../tools/library'
 import { makeMusic } from '../tools/make-music'
 import { rejectedIn } from '../tools/rejected'
@@ -65,7 +66,11 @@ const DISK: Disk = {
     listed('Upright/Soft Upright.wav', { number: 20, seconds: 3 }),
   ],
 }
-const LIBRARY = libraryOf(DISK)
+/** What is said of a sound stands in the library, so each test has one of its own. */
+let LIBRARY = libraryOf(DISK)
+beforeEach(() => {
+  LIBRARY = libraryOf(DISK)
+})
 
 /** The instrument of the library that is called this. */
 async function instrumentCalled(name: string, library: ToolLibrary = LIBRARY): Promise<string> {
@@ -875,6 +880,99 @@ describe('a piece that names a sound that was rejected', () => {
     expect(failed).toBe(true)
     const [, mended] = text.split('filled in or mended:\n')
     expect(mended).toMatch(/^- parts\.keys\.sound: felt-piano was rejected.*\n- parts\.bass\.pan: /)
+  })
+})
+
+// --- What is said of a sound by its label -------------------------------------------------------------
+
+describe('a sound of the library that is turned down', () => {
+  const KICK = madeId(2)
+  const label = async (args: JsonObject): Promise<string> =>
+    (await callTool(labelSound, args, host)).text
+  const kicks = async (): Promise<string[]> =>
+    (await searched(host, { text: 'kick', from: 'library', limit: 40 })).own
+
+  it('by its label is left out of a search, until the call that the search gives', async () => {
+    const before = await kicks()
+    await label({ sound: KICK, rejected: 'a click in it', person: true })
+    const { own, text } = await searched(host, { text: 'kick', from: 'library', limit: 40 })
+    // What lies beside it comes later now, so the order is another one.
+    expect([...own].sort()).toEqual(before.filter((id) => id !== KICK).sort())
+    expect(text).toContain(
+      `1 was left out, because it was rejected: ${KICK} "Kick 2" ("a click in it"). keep_verdict {"allow":["${KICK}"]} offers it again.`,
+    )
+    expect(await say(host, liftIn(text))).toBe(`${KICK} "Kick 2" is offered again.`)
+    expect(await kicks()).toEqual(before)
+    expect(LIBRARY.get(KICK)).not.toHaveProperty('rejected')
+  })
+
+  it('by a verdict is so wherever the library tells of it, until its label takes that back', async () => {
+    const before = await kicks()
+    await say(host, { reject: ['Kick 2'], said: 'too dull' })
+    expect(LIBRARY.get(KICK)?.rejected).toMatchObject({ value: 'too dull', from: 'person' })
+    // A model does not take back what a person said.
+    expect(await label({ sound: KICK, rejected: null })).toContain('their word stands over yours')
+    expect(await kicks()).not.toContain(KICK)
+    await label({ sound: KICK, rejected: null, person: true })
+    expect(await kicks()).toEqual(before)
+    expect(await keptIn(host)).toEqual([])
+    expect(await say(host, { allow: [KICK] })).toContain('is not rejected')
+  })
+
+  it('by a model is left out too, and the person has the last word', async () => {
+    await label({ sound: KICK, rejected: 'it clips' })
+    expect(await kicks()).not.toContain(KICK)
+    expect(await say(host, { allow: ['Kick 2'] })).toContain('is offered again')
+    expect(await label({ sound: KICK, rejected: 'it clips' })).toContain('stands over yours')
+    expect(await kicks()).toContain(KICK)
+  })
+
+  it('is so for the reason that was given last, whoever was told it', async () => {
+    await say(host, { reject: [KICK], said: 'too dull' })
+    await label({ sound: KICK, rejected: 'it is out of tune', person: true })
+    const search = { text: 'kick', from: 'library' } as const
+    expect((await searched(host, search)).text).toContain('("it is out of tune")')
+    await say(host, { reject: [KICK] })
+    expect((await searched(host, search)).text).toContain('("it is out of tune")')
+    await say(host, { reject: [KICK], said: 'too long' })
+    expect((await searched(host, search)).text).toContain('("too long")')
+    // One that only has a label gets a record of when, with the reason that the label gave.
+    const other = madeId(1)
+    await label({ sound: other, rejected: 'it clicks', person: true })
+    await say(host, { reject: [other] })
+    expect(await keptIn(host)).toContainEqual(
+      expect.objectContaining({ id: other, why: 'it clicks', when: WHEN }),
+    )
+  })
+
+  it('is told with no reason where none was given', async () => {
+    await say(host, { reject: [KICK] })
+    const { text } = await searched(host, { text: 'kick', from: 'library' })
+    expect(text).toContain(`${KICK} "Kick 2" (no reason was given)`)
+    expect(await label({ sound: KICK, family: 'kick' })).toMatch(
+      /"Kick 2": not to be used, as a person said, /,
+    )
+  })
+
+  it('takes the recordings of an instrument along, as a verdict does', async () => {
+    const piano = await instrumentCalled('Piano')
+    const pianos = async (): Promise<string[]> =>
+      (await searched(host, { text: 'piano', from: 'library', limit: 40 })).own
+    expect(await pianos()).toContain(piano)
+    await label({ sound: piano, rejected: 'honky', person: true })
+    const recordings = NOTES.map((_, index) => madeId(100 + index))
+    expect((await pianos()).filter((id) => [piano, ...recordings].includes(id))).toEqual([])
+  })
+
+  it('sets back what lies beside it, as a verdict does', async () => {
+    const [here, there] = [madeId(1), madeId(11)]
+    const order = async (): Promise<string[]> =>
+      (await kicks()).filter((id) => [here, there].includes(id))
+    expect(await order()).toEqual([here, there])
+    await label({ sound: KICK, rejected: 'thin', person: true })
+    expect(await order()).toEqual([there, here])
+    await label({ sound: KICK, rejected: null, person: true })
+    expect(await order()).toEqual([here, there])
   })
 })
 

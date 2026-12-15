@@ -2,7 +2,7 @@
 // with what a piece has to do to it, and then what comes with the package. What
 // is not really what was asked for is said to be so.
 
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { madeId } from '../../library/__tests__/made-sounds'
 import { type HeardSound } from '../../library/types'
@@ -46,7 +46,11 @@ const DISK: Disk = {
     ),
   ],
 }
-const LIBRARY = libraryOf(DISK)
+/** What is said of a sound stands in the library, so each test has one of its own. */
+let LIBRARY = libraryOf(DISK)
+beforeEach(() => {
+  LIBRARY = libraryOf(DISK)
+})
 
 const find = (args: JsonObject, over: Partial<ToolHost> = {}): Promise<ToolAnswer> =>
   callTool(findSoundsTool, args, hostOf({ library: LIBRARY, ...over }))
@@ -558,7 +562,7 @@ describe('what was rejected', () => {
   const NOTES = ['C2', 'E2', 'G#2', 'C3', 'E3', 'G#3', 'C4', 'E4', 'G#4', 'C5', 'E5', 'G#5']
   const kick = (path: string, number: number): Filed =>
     listed(`${path}.wav`, { number, seconds: 0.4 })
-  const library = libraryOf({
+  const DISKS: Disk = {
     [PIANOS]: [
       ...NOTES.map((note, index) =>
         listed(`Old Piano/Piano ${note}.wav`, {
@@ -572,6 +576,10 @@ describe('what was rejected', () => {
       ...[1, 2, 3].map((number) => kick(`One Pack/Kicks/Kick ${number}`, number)),
       ...[1, 2, 3].map((number) => kick(`Other Pack/Kicks/Kick ${number}`, 10 + number)),
     ],
+  }
+  let library = libraryOf(DISKS)
+  beforeEach(() => {
+    library = libraryOf(DISKS)
   })
 
   /** What a host has after a person said this of sounds. */
@@ -755,6 +763,7 @@ describe('what was rejected', () => {
     expect(own.map((each) => each.id)).not.toContain(id)
     expect(leftOut(text)).toContain(`1 was left out, because it was rejected: ${id} `)
     // What is less like it than all that is told was not going to be told either.
+    library = libraryOf(DISKS)
     const far = await after([{ reject: ['Piano'] }])
     expect(leftOut((await find(asked, far)).text)).toBe('')
 

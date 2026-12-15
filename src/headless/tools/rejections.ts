@@ -22,7 +22,7 @@ import {
   wholeOf,
   type Wrong,
 } from './named-units'
-import { keptRejections, ofWhat, pathOf, rejectedBy } from './rejected'
+import { isOfLibrary, keptRejections, ofWhat, pathOf, rejectedBy } from './rejected'
 import { handleOf, liftedSaid, notRejectedSaid, rejectedSaid, unitSaid } from './say-rejected'
 import { type Meant, withoutItsName } from './sound-names'
 import { type KeptWork } from './works'
@@ -46,7 +46,7 @@ export interface Rejection {
   readonly why: string
   /** What it was heard in: `trial-of-pads@2`. */
   readonly of?: string
-  /** When it was said, as an ISO date. */
+  /** When it was said, as an ISO date. Empty where nobody kept that. */
   readonly when: string
 }
 
@@ -185,11 +185,12 @@ function newly(
   { said = '', of, when }: SaidOfSounds,
   before: readonly Rejection[],
 ): readonly Rejection[] {
-  const why = said.trim() === '' ? '' : said
+  const now = said.trim() === '' ? '' : said
   return units.map((unit) => {
     const earlier = before.find((each) => ofWhat(each) === ofWhat(unit))
     // Said again with no word for it, it stays rejected for what was said then.
-    return earlier && why === '' ? earlier : { ...unit, why, ...(of && { of: of.name }), when }
+    if (earlier && now === '' && earlier.when !== '') return earlier
+    return { ...unit, why: now || (earlier?.why ?? ''), ...(of && { of: of.name }), when }
   })
 }
 
@@ -203,7 +204,7 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
 
   const { records, library } = host
   const known: Known = { host, of, entries: await allOf(library) }
-  const kept = await keptRejections(records)
+  const kept = await keptRejections(host)
   const before = kept.map(({ rejection }) => rejection)
   const named = await Promise.all(reject.map((asked) => rejecting(asked, whole, known)))
   const lifts = await Promise.all(allow.map((asked) => lifting(asked, before, known)))
@@ -246,8 +247,17 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   return {
     said: [...new Set(lines)],
     keep: async () => {
+      // The library tells it of its own sounds, wherever one of them is spoken of.
+      const lifted = before.filter((each) => gone.has(ofWhat(each)))
+      for (const { id } of lifted.filter(isOfLibrary)) {
+        await library?.correct(id, { by: 'person', rejected: null })
+      }
+      for (const { id, why } of [...rejected.values()].filter(isOfLibrary)) {
+        await library?.correct(id, { by: 'person', rejected: why })
+      }
       for (const { name, rejection } of kept) {
-        if (!isStill(rejection) && !rejected.has(name)) await records.drop('rejections', name)
+        if (name === undefined || isStill(rejection) || rejected.has(name)) continue
+        await records.drop('rejections', name)
       }
       for (const [name, rejection] of rejected) {
         await records.keep('rejections', name, rejection as unknown as JsonObject)

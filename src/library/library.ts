@@ -283,6 +283,13 @@ export class SoundLibrary {
     return this.workedOut().listed
   }
 
+  /** What is not to be used again, as somebody said, each in the order in which something was first said of it. */
+  rejected(): readonly LibraryEntry[] {
+    return [...this.said]
+      .filter(([, said]) => turnedDown(said).rejected)
+      .flatMap(([id]) => this.get(id) ?? [])
+  }
+
   /** The files that are there and could not be read, with the reason of each. */
   unread(): UnreadFile[] {
     return reasonsOf(this.failed).filter(({ place }) => !place.away)

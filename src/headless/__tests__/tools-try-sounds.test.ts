@@ -3,7 +3,7 @@
 // person can tell them apart by number, and that whatever a search answers with
 // can be sent as it stands. Nobody listens here. The files are measured.
 
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LoudnessAnalyzer } from '../../core/analysis/loudness'
 import { type JsonObject } from '../../core/json'
@@ -85,7 +85,11 @@ const DULL = filed('Low/Organ Dull C3.wav', mono(shaped(tone(2, hertz(48), [[1, 
 const DISK = {
   '/home/me/Sounds': [SNARE, HAT, RAIN, CLICK, NOTHING, SLOW, FAST, ...CELLO, DULL],
 }
-const LIBRARY = libraryOf(DISK)
+/** What is said of a sound stands in the library, so each test has one of its own. */
+let LIBRARY = libraryOf(DISK)
+beforeEach(() => {
+  LIBRARY = libraryOf(DISK)
+})
 
 const idOf = ({ found }: { readonly found: { readonly id: string } }): string => found.id
 

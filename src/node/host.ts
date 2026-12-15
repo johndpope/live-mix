@@ -129,6 +129,7 @@ function onDemand(
     refresh: async () => (await begun())?.refresh(),
     folders: () => opened?.folders() ?? [],
     get: (id) => opened?.get(id),
+    rejected: () => opened?.rejected() ?? [],
     credit: (id) => opened?.credit(id),
     search: async (query) => ((await begun()) ?? new SoundLibrary()).search(query),
     missing: async (id) => (await open()).missing(id),
