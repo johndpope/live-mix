@@ -1,0 +1,949 @@
+// What a person does not want to be offered again: what each name they can say
+// comes to, what goes with it where they mean more than the sound alone, and
+// what takes it back. All that is wrong is told before anything is kept.
+
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { type JsonObject } from '../../core/json'
+import { type PlanarAudio } from '../../core/render/encode'
+import {
+  dying,
+  harmonics,
+  hertz,
+  RATE,
+  shaped,
+  tone,
+} from '../../library/__tests__/fixtures/made-audio'
+import { madeId } from '../../library/__tests__/made-sounds'
+import { asDocument, type TrialDocument } from '../listening/kept'
+import { findSoundsTool } from '../tools/find-sounds'
+import { type ToolHost } from '../tools/host'
+import { type ToolLibrary } from '../tools/library'
+import { makeMusic } from '../tools/make-music'
+import { rejectedIn } from '../tools/rejected'
+import { readRejections, type Rejection, type SaidOfSounds } from '../tools/rejections'
+import { callTool } from '../tools/tool'
+import { type KeptWork } from '../tools/works'
+import { readAssetsFromSource } from './support'
+import { type Disk, type Filed, filed, hostOf, kitOf, libraryOf, listed } from './tools-support'
+import { soundOf, upTo, workOf } from './works-cases'
+
+// The first words that are asked load all that can be found by words, and some open the packs.
+vi.setConfig({ testTimeout: 30_000 })
+// What is in a pack is listened to when it is found.
+beforeAll(readAssetsFromSource)
+
+// --- What there is ------------------------------------------------------------------------------
+
+const PACKS = '/home/me/Packs'
+const MORE = '/home/me/More Packs'
+
+/** Twelve notes in one folder, which make an instrument. */
+const NOTES = ['C2', 'E2', 'G#2', 'C3', 'E3', 'G#3', 'C4', 'E4', 'G#4', 'C5', 'E5', 'G#5']
+const pianoNotes = (folder: string, name: string, from: number): Filed[] =>
+  NOTES.map((note, index) =>
+    listed(`${folder}/${name} ${note}.wav`, {
+      ...{ number: from + index, seconds: 3 },
+      heard: { pitch: { value: 36 + 4 * index, sure: 0.9 } },
+    }),
+  )
+/** A kick for each of these names, with the numbers from `from` on. */
+const kicks = (folder: string, names: readonly string[], from: number): Filed[] =>
+  names.map((name, index) =>
+    listed(`${folder}/Kick ${name}.wav`, { number: from + index, seconds: 0.4 }),
+  )
+
+const DISK: Disk = {
+  [PACKS]: [
+    ...pianoNotes('Old Piano', 'Piano', 100),
+    ...kicks('Kicks', ['1', '2', '3', 'Round'], 1),
+    listed('Dumpster.wav', { number: 5, seconds: 2 }),
+    listed('Hits/808.wav', { number: 6, seconds: 0.5 }),
+  ],
+  [MORE]: [
+    ...kicks('Kicks', ['1', '2', '3'], 11),
+    listed('Upright/Soft Upright.wav', { number: 20, seconds: 3 }),
+  ],
+}
+const LIBRARY = libraryOf(DISK)
+
+/** The instrument of the library that is called this. */
+async function instrumentCalled(name: string, library: ToolLibrary = LIBRARY): Promise<string> {
+  const { hits } = await library.search({ named: name, type: 'instrument', limit: 1 })
+  return hits[0].entry.id
+}
+
+const DOOR = '/home/me/Desktop/door.wav'
+const trialOf = (sounds: readonly (readonly [id: string, name: string, preset?: string])[]) => {
+  const document: TrialDocument = {
+    ...{ title: 'Trial of keys', as: 'chords' },
+    sounds: sounds.map(([id, name, preset], index) => ({
+      ...{ number: index + 1, id, name },
+      ...(preset !== undefined && { preset }),
+    })),
+  }
+  return {
+    ...{ ...workOf(document.title, 1, 'trial'), document: asDocument(document) },
+    ...{ name: 'trial-of-keys@1', variations: 1 },
+  } satisfies KeptWork
+}
+
+/** One of each kind that can be heard in a trial. */
+async function trialOfAll(): Promise<KeptWork> {
+  return trialOf([
+    ['felt-piano', 'Felt Piano'],
+    ['felt-piano', 'Felt Piano: Bare', 'Bare'],
+    [madeId(2), 'Kick 2'],
+    ['drum-kit', 'Drum Kit'],
+    ['acid-dub-weight', 'Acid dub weight'],
+    ['slow-drip@1', 'Slow drip'],
+    [await instrumentCalled('Piano'), 'Piano'],
+    [DOOR, 'door'],
+    ['footstep-gravel', 'Step on gravel'],
+    ['concourse-glass-wall-tines', 'Glass wall tines'],
+  ])
+}
+
+// --- What is said of it ---------------------------------------------------------------------------
+
+const WHEN = '2031-04-05T06:07:08.000Z'
+
+type Said = Partial<SaidOfSounds>
+
+const hostWith = (over: Partial<ToolHost> = {}): ToolHost => hostOf({ library: LIBRARY, ...over })
+
+/** Says it and keeps it, and gives what there is to say of it. */
+async function say(host: ToolHost, said: Said): Promise<string> {
+  const read = await readRejections({ when: WHEN, ...said }, host)
+  if ('wrong' in read) throw new Error(read.wrong.join('\n'))
+  await read.keep()
+  return read.said.join('\n')
+}
+
+/** All that is wrong with it. */
+async function wrongIn(host: ToolHost, said: Said): Promise<readonly string[]> {
+  const read = await readRejections({ when: WHEN, ...said }, host)
+  if (!('wrong' in read)) throw new Error(`nothing is wrong: ${read.said.join('\n')}`)
+  return read.wrong
+}
+
+const keptIn = async ({ records }: ToolHost): Promise<Rejection[]> =>
+  ((await records?.all('rejections')) ?? []).map(({ record }) => record as unknown as Rejection)
+
+/** A search as a program reads it: what is told of, by its id and with its preset, and the text. */
+async function searched(host: ToolHost, args: JsonObject) {
+  const { text, data, failed } = await callTool(findSoundsTool, args, host)
+  if (failed) throw new Error(text)
+  const { library, builtIn } = data as unknown as {
+    library: { id: string }[]
+    builtIn: { id: string; preset?: string }[]
+  }
+  const written = ({ id, preset }: { id: string; preset?: string }): string =>
+    preset === undefined ? id : `${id}: ${preset}`
+  return { text, own: library.map(written), builtIn: builtIn.map(written) }
+}
+
+/** The call that an answer gives to have again what was left out of it. */
+function liftIn(text: string): Said {
+  const call = /keep_verdict (\{.*\}) offers/.exec(text)?.[1]
+  if (call === undefined) throw new Error(`no call is given: ${text}`)
+  return JSON.parse(call) as Said
+}
+
+let host: ToolHost
+beforeEach(async () => {
+  host = hostWith()
+  for (const number of [1, 2]) await host.works.keep(workOf('Slow drip', number, 'sound'), [])
+  await host.works.keep(workOf('Night walk'), [])
+})
+
+// --- What a name comes to -----------------------------------------------------------------------
+
+describe('a name that is rejected', () => {
+  it.each<[asked: string, kept: Partial<Rejection>]>([
+    ['felt-piano', { what: 'instrument', id: 'felt-piano', name: 'Felt Piano' }],
+    ['Felt piano', { what: 'instrument', id: 'felt-piano' }],
+    ['felt-piano: Bare', { what: 'preset', id: 'felt-piano', preset: 'Bare' }],
+    ['Felt Piano: bare', { what: 'preset', id: 'felt-piano', preset: 'Bare' }],
+    ['felt-piano with the preset "Bare"', { what: 'preset', id: 'felt-piano', preset: 'Bare' }],
+    // Of the presets of all devices one alone is called this.
+    ['Airport ah', { what: 'preset', id: 'choir', preset: 'Airport ah' }],
+    ['acid-dub-weight', { what: 'preset', id: 'acid-bass', preset: 'acid-dub-weight' }],
+    ['acid dub weight', { what: 'preset', id: 'acid-bass', preset: 'acid-dub-weight' }],
+    ['acid-bass: Acid dub weight', { what: 'preset', id: 'acid-bass', preset: 'acid-dub-weight' }],
+    ['concourse-glass-wall-tines', { what: 'preset', preset: 'concourse-glass-wall-tines' }],
+    ['Glass wall tines', { what: 'preset', preset: 'concourse-glass-wall-tines' }],
+    ['footstep-gravel', { what: 'sound', id: 'footstep-gravel' }],
+    ['footstep-gravel "Step on gravel"', { what: 'sound', id: 'footstep-gravel' }],
+    ['hall-reverb', { what: 'instrument', id: 'hall-reverb' }],
+    [madeId(2), { what: 'sound', id: madeId(2), name: 'Kick 2' }],
+    [`${madeId(2)} "Kick 2"`, { what: 'sound', id: madeId(2) }],
+    ['Kick Round', { what: 'sound', id: madeId(4), name: 'Kick Round' }],
+    ['More Packs/Kicks/Kick 2', { what: 'sound', id: madeId(12) }],
+    ['Piano', { what: 'instrument', name: 'Piano' }],
+    ['slow-drip@1', { what: 'sound', id: 'slow-drip@1', name: 'Slow drip' }],
+    ['Slow drip', { what: 'sound', id: 'slow-drip@2' }],
+  ])('is %s: that is kept, and nothing else', async (asked, kept) => {
+    await say(host, { reject: [asked], said: 'too dull' })
+    const its = await keptIn(host)
+    expect(its).toHaveLength(1)
+    expect(its[0]).toMatchObject({ why: 'too dull', when: WHEN, ...kept })
+    if (kept.what !== 'preset') expect(its[0]).not.toHaveProperty('preset')
+  })
+
+  it('is what was heard, where it is a number of a trial', async () => {
+    const of = await trialOfAll()
+    const kept: readonly Partial<Rejection>[] = [
+      // It was heard as it comes, which is with this preset.
+      { what: 'preset', id: 'felt-piano', preset: 'Felt' },
+      { what: 'preset', id: 'felt-piano', preset: 'Bare' },
+      { what: 'sound', id: madeId(2), name: 'Kick 2' },
+      { what: 'preset', id: 'drum-kit' },
+      { what: 'preset', id: 'acid-bass', preset: 'acid-dub-weight' },
+      { what: 'sound', id: 'slow-drip@1' },
+      { what: 'instrument', id: await instrumentCalled('Piano') },
+      { what: 'sound', id: DOOR },
+      { what: 'sound', id: 'footstep-gravel' },
+      { what: 'preset', preset: 'concourse-glass-wall-tines' },
+    ]
+    for (const [index, its] of kept.entries()) {
+      const each = hostWith()
+      await say(each, { of, reject: [String(index + 1)], said: 'too dull' })
+      expect(await keptIn(each)).toEqual([
+        expect.objectContaining({ of: 'trial-of-keys@1', why: 'too dull', when: WHEN, ...its }),
+      ])
+      // An instrument that has no preset it comes with is kept as the one that has none.
+      if (its.id === 'drum-kit') expect((await keptIn(each))[0]).not.toHaveProperty('preset')
+    }
+  })
+
+  it.each(['#2', '2.', ' 2 '])('is a number however it is written: %j', async (asked) => {
+    await say(host, { of: await trialOfAll(), reject: [asked] })
+    expect(await keptIn(host)).toMatchObject([{ id: 'felt-piano', preset: 'Bare' }])
+  })
+
+  it('is a sound that is called by a number, where the trial has none of that number', async () => {
+    await say(host, { of: await trialOfAll(), reject: ['808'] })
+    await say(host, { reject: ['808'] })
+    expect(await keptIn(host)).toMatchObject([{ id: madeId(6), name: '808' }])
+  })
+
+  it('is told with what else has its name', async () => {
+    const said = await say(host, { reject: ['Kick 2'] })
+    expect(await keptIn(host)).toMatchObject([{ id: madeId(2) }])
+    expect(said).toContain('2 sounds are called "Kick 2"')
+    expect(said).toContain(madeId(12))
+  })
+})
+
+// --- What goes with it -------------------------------------------------------------------------------
+
+describe('all that goes with a sound', () => {
+  it('is the folder it lies in, by the one that was named and the way from there', async () => {
+    await say(host, { reject: ['Kick Round'], whole: 'folder', said: 'tinny' })
+    expect(await keptIn(host)).toMatchObject([
+      { what: 'folder', within: PACKS, id: 'Kicks', name: 'Kicks', why: 'tinny' },
+    ])
+  })
+
+  it('is all of the folder that was named, for one that lies in no other', async () => {
+    const said = await say(host, { reject: ['Dumpster'], whole: 'folder' })
+    expect(await keptIn(host)).toMatchObject([
+      { what: 'folder', within: PACKS, id: '', name: 'Packs' },
+    ])
+    // Whoever meant less can see how much that is.
+    expect(said).toContain('18 sounds')
+  })
+
+  it.each(['Old Piano', 'Packs/Old Piano', `${PACKS}/Old Piano`, `${PACKS}/Old Piano/`])(
+    'is a folder that is named itself: %s',
+    async (asked) => {
+      await say(host, { reject: [asked], whole: 'folder' })
+      expect(await keptIn(host)).toMatchObject([{ what: 'folder', within: PACKS, id: 'Old Piano' }])
+    },
+  )
+
+  it('is one of two folders of a name only where it is said which', async () => {
+    const [wrong] = await wrongIn(host, { reject: ['Kicks'], whole: 'folder' })
+    expect(wrong).toContain('"Kicks" is the name of 2 folders')
+    expect(wrong).toContain(`"${PACKS}/Kicks"`)
+    expect(wrong).toContain(`"${MORE}/Kicks"`)
+    await say(host, { reject: ['More Packs/Kicks'], whole: 'folder' })
+    expect(await keptIn(host)).toMatchObject([{ within: MORE, id: 'Kicks' }])
+  })
+
+  it('is its series, which is its name without the numbers in that folder', async () => {
+    await say(host, { reject: ['Kick 3'], whole: 'series' })
+    expect(await keptIn(host)).toMatchObject([
+      { what: 'series', within: PACKS, id: 'Kicks', series: 'Kick #' },
+    ])
+  })
+
+  it('is the instrument that plays a recording, and that a preset is of', async () => {
+    await say(host, { reject: ['Piano C3', 'felt-piano: Bare'], whole: 'instrument' })
+    expect(await keptIn(host)).toMatchObject([
+      { what: 'instrument', id: 'felt-piano', name: 'Felt Piano' },
+      { what: 'instrument', id: await instrumentCalled('Piano') },
+    ])
+    const other = hostWith()
+    await say(other, { of: await trialOfAll(), reject: ['1', '5', '7'], whole: 'instrument' })
+    expect((await keptIn(other)).map(({ what, id }) => `${what} ${id}`)).toEqual([
+      'instrument acid-bass',
+      'instrument felt-piano',
+      `instrument ${await instrumentCalled('Piano')}`,
+    ])
+  })
+
+  it.each<[reject: string, whole: NonNullable<Said['whole']>, wrong: RegExp]>([
+    [
+      'felt-piano',
+      'folder',
+      /felt-piano comes with Live Mix and lies in no folder\..*"instrument"/,
+    ],
+    ['felt-piano: Bare', 'series', /lies in no folder\..*"instrument"/],
+    ['footstep-gravel', 'folder', /lies in no folder\. Leave "whole" out/],
+    ['footstep-gravel', 'instrument', /is played by no instrument\. Leave "whole" out/],
+    ['slow-drip@1', 'series', /was made here and lies in no folder\. Leave "whole" out/],
+    ['Kick Round', 'series', /has no number in its name.*"folder"/],
+    ['Kick Round', 'instrument', /is played by no instrument.*"folder"/],
+  ])('is refused where %s has no %s, with what it has', async (reject, whole, wrong) => {
+    const all = await wrongIn(host, { reject: [reject], whole })
+    expect(all).toHaveLength(1)
+    expect(all[0]).toMatch(wrong)
+    expect(await keptIn(host)).toEqual([])
+  })
+
+  it('is told where the sound lies in another folder too, and is still offered from there', async () => {
+    const both = kicks('Kicks', ['1'], 1)
+    const library = libraryOf({ [PACKS]: both, [MORE]: both })
+    const its = hostWith({ library })
+    const asked = { reject: ['Kick 1'], whole: 'folder' } as const
+    const said = await say(its, asked)
+    expect(said).toContain(`lies in "${MORE}/Kicks" too`)
+    expect((await searched(its, { text: 'kick', from: 'library' })).own).toEqual([madeId(1)])
+    // The same said again is of the same folder, and does not go on to the other one.
+    expect(await say(its, asked)).toBe(said)
+    expect(await keptIn(its)).toHaveLength(1)
+    // What the answer says to do leaves it out of both.
+    expect(said).toContain('Rejected without "whole" it is left out everywhere.')
+    await say(its, { reject: ['Kick 1'] })
+    expect((await searched(its, { text: 'kick', from: 'library' })).own).toEqual([])
+  })
+
+  it('is what "reject" names, and says nothing of what is in "allow"', async () => {
+    await say(host, { reject: ['felt-piano'] })
+    await say(host, { reject: ['Kick 1'], whole: 'folder', allow: ['felt-piano'] })
+    expect(await keptIn(host)).toMatchObject([{ what: 'folder', id: 'Kicks' }])
+  })
+
+  it('is not a folder that is called like a number of the trial', async () => {
+    const its = hostWith({ library: libraryOf({ [PACKS]: kicks('1', ['Low'], 1) }) })
+    const [wrong] = await wrongIn(its, { of: await trialOfAll(), reject: ['1'], whole: 'folder' })
+    expect(wrong).toContain('felt-piano with the preset "Felt" comes with Live Mix')
+    // Without a trial it can only be the folder.
+    await say(its, { reject: ['1'], whole: 'folder' })
+    expect(await keptIn(its)).toMatchObject([{ what: 'folder', id: '1' }])
+  })
+
+  it('is every instrument that plays a recording, where several do', async () => {
+    const library = libraryOf({
+      '/kits': [
+        ...kicks('Hits', ['1', '2'], 1),
+        kitOf('First.sfz', [[36, 1]]),
+        kitOf('Second.sfz', [
+          [36, 1],
+          [38, 2],
+        ]),
+      ],
+    })
+    const its = hostWith({ library })
+    await say(its, { reject: ['Kick 1'], whole: 'instrument' })
+    expect((await keptIn(its)).map(({ name }) => name).sort()).toEqual(['First', 'Second'])
+    expect((await searched(its, { text: 'kick', from: 'library' })).own).toEqual([])
+  })
+
+  it('is what lies in a folder of it that was named by itself as well', async () => {
+    const deep = `${PACKS}/Deep`
+    const library = libraryOf({
+      [PACKS]: kicks('Kicks', ['1'], 1),
+      [deep]: kicks('Kicks', ['2'], 2),
+      [`${PACKS} and more`]: kicks('Kicks', ['3'], 3),
+    })
+    const its = hostWith({ library })
+    await say(its, { reject: [PACKS], whole: 'folder' })
+    const { own, text } = await searched(its, { text: 'kick', from: 'library' })
+    expect(own).toEqual([madeId(3)])
+    expect(text).toContain('2 were left out')
+  })
+})
+
+// --- What is wrong ------------------------------------------------------------------------------------
+
+describe('what cannot be read', () => {
+  it('is told all at once, and nothing of the call is kept', async () => {
+    const wrong = await wrongIn(host, {
+      reject: ['felt-piano', 'Kick Rund', 'lib:zzzzzzzzzzzz', ' ', 'felt-piano: Baire'],
+      allow: ['purple'],
+      said: 'none of these',
+    })
+    expect(wrong).toHaveLength(5)
+    expect(wrong[0]).toContain('"Kick Rund" is the name of no sound')
+    expect(wrong[0]).toContain(`Nearest: ${madeId(4)} ("Kick Round")`)
+    expect(wrong[1]).toContain('nothing with the id lib:zzzzzzzzzzzz')
+    expect(wrong[2]).toContain('No name was given')
+    expect(wrong[3]).toMatch(/felt-piano has no preset "Baire"\. Nearest: Bare/)
+    expect(wrong[4]).toContain('"purple"')
+    expect(await keptIn(host)).toEqual([])
+  })
+
+  it.each(['a felt piano', 'soft felt', 'gravel steps'])(
+    'is a name that is only like one, and the near ones are told: %s',
+    async (asked) => {
+      const [wrong] = await wrongIn(host, { reject: [asked] })
+      expect(wrong).toContain(`"${asked}" is the name of no sound`)
+      expect(wrong).toMatch(/Nearest: \S+/)
+    },
+  )
+
+  it('is the name of a folder without "whole", and that is told', async () => {
+    const [wrong] = await wrongIn(host, { reject: ['Old Piano'] })
+    expect(wrong).toBe(
+      '"Old Piano" is the name of no sound, and that of a folder: "whole":"folder" rejects all that lies in it.',
+    )
+  })
+
+  it('is the name of a preset that several devices have, and each of them is told', async () => {
+    const [wrong] = await wrongIn(host, { reject: ['Glass morning'] })
+    expect(wrong).toContain('clock-room: Glass morning')
+    expect(wrong).toContain('wavetable: Glass morning')
+  })
+
+  it('is a number without a trial, or one that it has not', async () => {
+    const [none] = await wrongIn(host, { reject: ['3'] })
+    expect(none).toMatch(/"3" is a number, .*"of".*trial/)
+    const piece = await host.works.open('night-walk@1')
+    if (!('work' in piece)) throw new Error('there is no piece')
+    const [other] = await wrongIn(host, { of: piece.work, reject: ['3'] })
+    expect(other).toMatch(/"3" is a number, and night-walk@1 is a piece and no trial/)
+    const [beyond] = await wrongIn(host, { of: await trialOfAll(), reject: ['11'], allow: ['0'] })
+    expect(beyond).toContain('trial-of-keys@1 has no number 11. It has 10 sounds, 1 to 10.')
+    const lost: KeptWork = { ...(await trialOfAll()), document: { title: 'Trial of keys' } }
+    const [unread] = await wrongIn(host, { of: lost, reject: ['3'] })
+    expect(unread).toMatch(/trial-of-keys@1 does not say any more what its numbers are/)
+  })
+
+  it('is what was made here and is no sound, or has none', async () => {
+    const trial = await host.works.keep(await trialOfAll(), [])
+    const [wrong] = await wrongIn(host, { reject: [trial.name] })
+    expect(wrong).toMatch(/trial-of-keys@1 is a trial.*number/)
+    await host.works.draft({ kind: 'sound', title: 'Squeak', document: {} })
+    expect((await wrongIn(host, { reject: ['squeak@draft'] }))[0]).toContain('has no sound')
+    expect((await wrongIn(host, { reject: ['slow-drip@7'] }))[0]).toContain(
+      '"slow-drip" has no version 7',
+    )
+  })
+
+  it('is one thing in both lists', async () => {
+    const [wrong] = await wrongIn(host, { reject: ['felt-piano'], allow: ['Felt Piano'] })
+    expect(wrong).toMatch(/felt-piano .*"reject".*"allow"/)
+  })
+
+  it('is all that goes with nothing', async () => {
+    const [wrong] = await wrongIn(host, { whole: 'folder' })
+    expect(wrong).toMatch(/"whole".*"reject"/)
+  })
+
+  it('is nothing where nothing is said of any sound', async () => {
+    expect(await say(host, {})).toBe('')
+    expect(await say(host, { reject: [], allow: [], said: 'lovely' })).toBe('')
+    expect(await keptIn(host)).toEqual([])
+  })
+})
+
+// --- What is kept -------------------------------------------------------------------------------------
+
+describe('a rejection', () => {
+  it('is kept once it is asked to be, and not before', async () => {
+    const read = await readRejections({ when: WHEN, reject: ['felt-piano'] }, host)
+    expect(await keptIn(host)).toEqual([])
+    if ('keep' in read) await read.keep()
+    expect(await keptIn(host)).toHaveLength(1)
+  })
+
+  it('is one record however often it is said, with what was said last', async () => {
+    const of = await trialOfAll()
+    await say(host, { of, reject: ['2'], said: 'too dark' })
+    await say(host, {
+      reject: ['felt-piano: Bare', 'Felt Piano: Bare'],
+      said: 'and it clacks',
+      when: '2031-05-01T00:00:00.000Z',
+    })
+    expect(await keptIn(host)).toMatchObject([
+      { preset: 'Bare', why: 'and it clacks', when: '2031-05-01T00:00:00.000Z' },
+    ])
+    // Said again with no word for it, it is still for what was said before.
+    const again = await say(host, { reject: ['felt-piano: Bare'] })
+    expect(await keptIn(host)).toMatchObject([{ why: 'and it clacks' }])
+    expect(again).toContain('("and it clacks")')
+  })
+
+  it('is one record as well where it is said twice at once', async () => {
+    const said = { reject: ['felt-piano'], said: 'too dark' }
+    await Promise.all([say(host, said), say(host, said)])
+    expect(await keptIn(host)).toHaveLength(1)
+    await Promise.all([say(host, { allow: ['felt-piano'] }), say(host, { allow: ['felt-piano'] })])
+    expect(await keptIn(host)).toEqual([])
+  })
+
+  it('says that no reason was given where none was', async () => {
+    const said = await say(host, { reject: ['felt-piano'], said: '  ' })
+    expect(said).toContain('(no reason was given)')
+    expect((await keptIn(host))[0].why).toBe('')
+    expect((await searched(host, { text: 'felt piano', kind: 'instrument' })).text).toContain(
+      'felt-piano (no reason was given)',
+    )
+  })
+
+  it('has the words as they were said, whatever is in them, and tells them cut short', async () => {
+    const words = `zu "dünn" 🎹\nund ${'viel '.repeat(30)}zu laut`
+    const said = await say(host, { reject: ['felt-piano'], said: words })
+    expect((await keptIn(host))[0].why).toBe(words)
+    expect(said).toContain('("zu \\"dünn\\" 🎹 und viel')
+    expect(said).not.toContain('zu laut')
+    expect(said.split('\n')).toHaveLength(1)
+  })
+
+  it('is told by what it is, and by what stays', async () => {
+    const of = await trialOfAll()
+    const lines = async (said: Said): Promise<string> => say(hostWith(), { ...said, said: 'no' })
+    expect(await lines({ of, reject: ['1'] })).toBe(
+      'felt-piano with the preset "Felt" is not offered again ("no"). felt-piano is still offered with its other presets: "whole":"instrument" rejects those too.',
+    )
+    expect(await lines({ of, reject: ['5'] })).toBe(
+      'acid-dub-weight is not offered again ("no"). acid-bass is still offered with its other presets: "whole":"instrument" rejects those too.',
+    )
+    expect(await lines({ of, reject: ['4'] })).toBe(
+      'drum-kit as it comes is not offered again ("no"). drum-kit is still offered with its presets: "whole":"instrument" rejects those too.',
+    )
+    expect(await lines({ reject: ['felt-piano'] })).toBe(
+      'felt-piano is not offered again, nor any preset of it ("no").',
+    )
+    expect(await lines({ reject: ['footstep-gravel', madeId(2)] })).toBe(
+      `footstep-gravel "Step on gravel" is not offered again ("no").\n${madeId(2)} "Kick 2" is not offered again ("no").`,
+    )
+    const piano = await instrumentCalled('Piano')
+    expect(await lines({ reject: [piano] })).toBe(
+      `${piano} "Piano" is not offered again, nor the 12 recordings it plays ("no").`,
+    )
+    expect(await lines({ reject: ['Old Piano'], whole: 'folder' })).toBe(
+      `Nothing in the folder "${PACKS}/Old Piano" is offered again ("no"). That leaves out 12 sounds now, and what comes into it later too.`,
+    )
+    expect(await lines({ reject: ['Kick 1'], whole: 'series' })).toContain(
+      `Nothing of the series "Kick #" in "${PACKS}/Kicks" is offered again ("no"). That leaves out 3 sounds now, and what comes into it later too.`,
+    )
+  })
+
+  it('is said of what has no presets, and of what is all rejected, without what would not be so', async () => {
+    // A chain of effects has no presets, and nothing is said of any.
+    expect(await say(host, { reject: ['singing-hall'], said: 'no' })).toBe(
+      'singing-hall is not offered again ("no").',
+    )
+    // The other presets are not offered where the instrument was rejected before.
+    await say(host, { reject: ['felt-piano'] })
+    expect(await say(host, { reject: ['felt-piano: Bare'], said: 'it clacks' })).toBe(
+      'felt-piano with the preset "Bare" is not offered again ("it clacks").',
+    )
+  })
+
+  it('is of a sound effect, and not of the effect that has the same id', async () => {
+    const effect = { text: 'glitch', kind: 'effect' }
+    const recipe = { text: 'glitch', kind: 'one-shot', from: 'built-in' }
+    expect((await searched(host, effect)).builtIn).toContain('glitch')
+    expect((await searched(host, recipe)).builtIn).toContain('glitch')
+    await say(host, { reject: ['glitch'] })
+    expect((await searched(host, effect)).builtIn).toContain('glitch')
+    expect((await searched(host, recipe)).builtIn).not.toContain('glitch')
+  })
+
+  it('is of every variation of a sound made here, or of one of them', async () => {
+    await host.works.keep(
+      workOf('Step', 1, 'sound'),
+      upTo(4).map((number) => soundOf(number)),
+    )
+    const isOut = async (id: string): Promise<boolean> =>
+      (await rejectedIn(host)).by({ id }) !== undefined
+    await say(host, { reject: ['step@1-3'] })
+    expect(await keptIn(host)).toMatchObject([{ what: 'sound', id: 'step@1-3' }])
+    expect([await isOut('step@1-3'), await isOut('step@1-2'), await isOut('step@1')]).toEqual([
+      true,
+      false,
+      false,
+    ])
+    await say(host, { allow: ['step@1-3'], reject: ['step@1'] })
+    expect([await isOut('step@1-3'), await isOut('step@1'), await isOut('step@2')]).toEqual([
+      true,
+      true,
+      false,
+    ])
+  })
+
+  it('is kept nowhere where a host keeps nothing, and that is said', async () => {
+    const without = hostWith({ records: undefined })
+    const said = await say(without, { reject: ['felt-piano'], said: 'no' })
+    expect(said).toMatch(/nothing is kept here/i)
+    expect((await searched(without, { text: 'felt piano' })).builtIn).toContain('felt-piano')
+    // What is wrong is told all the same.
+    expect(await wrongIn(without, { reject: ['purple'] })).toHaveLength(1)
+  })
+
+  it('is looked for in the library as it is now', async () => {
+    let isFresh = false
+    const fresh: ToolLibrary = {
+      ...LIBRARY,
+      refresh: () => {
+        isFresh = true
+        return Promise.resolve()
+      },
+      get: (id) => (isFresh ? LIBRARY.get(id) : undefined),
+    }
+    await say(hostWith({ library: fresh }), { reject: [madeId(2)] })
+    // One that cannot be opened is in the way of nothing that comes with the package.
+    const broken = {
+      ...LIBRARY,
+      refresh: () => Promise.reject(new Error('it is of a later version')),
+    }
+    await say(hostWith({ library: broken }), { reject: ['felt-piano'] })
+  })
+})
+
+// --- What takes it back ---------------------------------------------------------------------------------
+
+describe('what is offered again', () => {
+  it.each<[what: string, said: Said, search: JsonObject]>([
+    ['a sound of the library', { reject: [madeId(2)] }, { text: 'kick', from: 'library' }],
+    ['an instrument of the library', { reject: ['Piano'] }, { text: 'piano', from: 'library' }],
+    [
+      'a folder',
+      { reject: ['Old Piano'], whole: 'folder' },
+      { text: 'piano', from: 'library', kind: 'one-shot' },
+    ],
+    [
+      'all of a folder that was named',
+      { reject: ['Dumpster'], whole: 'folder' },
+      { text: 'kick', from: 'library' },
+    ],
+    ['a series', { reject: ['Kick 1'], whole: 'series' }, { text: 'kick', from: 'library' }],
+    ['an instrument of the package', { reject: ['felt-piano'] }, { text: 'felt piano' }],
+    ['a preset', { reject: ['felt-piano: Bare'] }, { text: 'felt piano' }],
+    ['an instrument as it comes', { reject: ['1'] }, { text: 'drum kit', kind: 'instrument' }],
+    ['a preset with an id', { reject: ['acid-dub-weight'] }, { text: 'acid dub weight' }],
+    ['a sound effect', { reject: ['footstep-gravel'] }, { text: 'footsteps on gravel' }],
+    ['something made here', { reject: ['slow-drip@2'] }, { text: 'slow drip' }],
+    ['one of a pack', { reject: ['Nose of the court oboe'] }, { text: 'oboe' }],
+  ])('is %s, by the call that a search gives', async (_, said, search) => {
+    const before = await searched(host, search)
+    await say(host, { of: trialOf([['drum-kit', 'Drum Kit']]), ...said })
+    const without = await searched(host, search)
+    expect(without.text).not.toBe(before.text)
+    const lift = liftIn(without.text)
+    expect(lift.allow).toHaveLength(1)
+    const lifted = await say(host, lift)
+    expect(lifted).toMatch(/offered again/)
+    expect(await keptIn(host)).toEqual([])
+    expect(await searched(host, search)).toEqual(before)
+  })
+
+  it.each<[rejected: Said, allowed: Said]>([
+    [{ reject: ['felt-piano: Bare'] }, { allow: ['Felt Piano: Bare'] }],
+    [{ reject: ['felt-piano'] }, { allow: ['Felt Piano'] }],
+    [{ reject: ['1'] }, { allow: ['1'] }],
+    [{ reject: ['1'] }, { allow: ['felt-piano'] }],
+    [{ reject: ['3'] }, { allow: ['Kick 2'] }],
+    [{ reject: ['3'], whole: 'folder' }, { allow: ['3'] }],
+    [{ reject: ['Kick 2'], whole: 'folder' }, { allow: [`${PACKS}/Kicks/`] }],
+    [{ reject: ['Old Piano'], whole: 'folder' }, { allow: ['Old Piano'] }],
+    [{ reject: ['Kick 2'], whole: 'series' }, { allow: ['Kick 1'] }],
+    // One of the things that a wider one keeps out stands for that.
+    [{ reject: ['felt-piano'] }, { allow: ['felt-piano: Hall'] }],
+    [{ reject: ['Old Piano'], whole: 'folder' }, { allow: ['Piano C3'] }],
+    [{ reject: ['Piano'] }, { allow: ['Piano C3'] }],
+  ])('is what %j took away, by %j', async (rejected, allowed) => {
+    const of = await trialOfAll()
+    await say(host, { of, ...rejected })
+    expect(await keptIn(host)).toHaveLength(1)
+    await say(host, { of, ...allowed })
+    expect(await keptIn(host)).toEqual([])
+  })
+
+  it('is told, with what else still keeps some of it out', async () => {
+    await say(host, { reject: ['Kick 2'], said: 'too dull' })
+    await say(host, { reject: ['Kick 2'], whole: 'folder', said: 'tinny' })
+    await say(host, { reject: ['Kick 1'], whole: 'series', said: 'all alike' })
+    const said = await say(host, { allow: [`${PACKS}/Kicks`] })
+    expect(said).toContain(`The folder "${PACKS}/Kicks" is offered again.`)
+    expect(said).toContain('3 of it are still left out')
+    expect(said).toContain(`${madeId(2)} "Kick 2" ("too dull")`)
+    expect(said).toContain('2 of the series "Kick #" ("all alike")')
+    expect(said).toContain(
+      `keep_verdict {"allow":["${PACKS}/Kicks/Kick #","${madeId(2)}"]} offers them again.`,
+    )
+    expect(await keptIn(host)).toHaveLength(2)
+    // What stays in the way of a single one is told of that, which is not offered again yet.
+    expect(await say(host, { allow: [madeId(2)] })).toBe(
+      `${madeId(2)} "Kick 2" is not rejected by itself any more. It is still left out, because it was rejected: the series "Kick #" ("all alike"). keep_verdict {"allow":["${PACKS}/Kicks/Kick #"]} offers it again.`,
+    )
+  })
+
+  it('is a whole instrument, and its presets that were rejected by themselves are not', async () => {
+    await say(host, { reject: ['felt-piano: Bare'], said: 'it clacks' })
+    await say(host, { reject: ['felt-piano'], said: 'too dark' })
+    const said = await say(host, { allow: ['felt-piano'] })
+    expect(said).toContain('felt-piano is offered again.')
+    expect(said).toContain('felt-piano with the preset "Bare" ("it clacks")')
+    expect(await keptIn(host)).toMatchObject([{ what: 'preset', preset: 'Bare' }])
+  })
+
+  it('is counted against what is rejected in the same call', async () => {
+    await say(host, { reject: ['Old Piano'], whole: 'folder' })
+    const said = await say(host, { allow: [`${PACKS}/Old Piano`], reject: ['Piano C3'] })
+    expect(said).toContain('1 of it is still left out')
+    expect(await keptIn(host)).toMatchObject([{ what: 'sound', name: 'Piano C3' }])
+  })
+
+  it('is nothing where it was not rejected, and that is no mistake', async () => {
+    const said = await say(host, { allow: ['felt-piano', 'Kick 2'] })
+    expect(said).toContain('felt-piano is not rejected, so nothing was changed.')
+    expect(said).toContain(`${madeId(2)} "Kick 2" is not rejected, so nothing was changed.`)
+    await say(host, { reject: ['felt-piano: Bare'], said: 'it clacks' })
+    const some = await say(host, { allow: ['felt-piano'] })
+    expect(some).toContain('felt-piano is not rejected')
+    expect(some).toContain('felt-piano with the preset "Bare" ("it clacks")')
+    expect(await keptIn(host)).toHaveLength(1)
+  })
+
+  it('is refused for a name that nothing rejected has, with those that are', async () => {
+    await say(host, { reject: ['Old Piano'], whole: 'folder' })
+    const [wrong] = await wrongIn(host, { allow: ['Old Pianos'] })
+    expect(wrong).toContain('"Old Pianos"')
+    expect(wrong).toContain(`Nearest: ${PACKS}/Old Piano`)
+    const [far] = await wrongIn(host, { allow: ['purple'] })
+    expect(far).toContain(`${PACKS}/Old Piano`)
+    // Where nothing is rejected there is nothing to name.
+    const [none] = await wrongIn(hostWith(), { allow: ['purple'] })
+    expect(none).toContain('Nothing is rejected')
+  })
+
+  it('is one of two that have the same name only where it is said which', async () => {
+    await say(host, { reject: ['Kick 2', 'More Packs/Kicks/Kick 2'] })
+    expect(await keptIn(host)).toHaveLength(2)
+    const [wrong] = await wrongIn(host, { allow: ['Kick 2'] })
+    expect(wrong).toContain('"Kick 2" is the name of 2 things that were rejected.')
+    expect(wrong).toContain(madeId(2))
+    expect(wrong).toContain(madeId(12))
+    await say(host, { allow: [madeId(12)] })
+    expect(await keptIn(host)).toMatchObject([{ id: madeId(2) }])
+  })
+
+  it('can be what is not in the library any more', async () => {
+    await say(host, { reject: ['Kick Round'] })
+    await say(host, { reject: ['Old Piano'], whole: 'folder' })
+    const { records } = host
+    const gone = hostOf({ records, library: libraryOf({ [MORE]: DISK[MORE] }) })
+    for (const allow of [madeId(4), `${PACKS}/Old Piano`]) await say(gone, { allow: [allow] })
+    expect(await keptIn(gone)).toEqual([])
+    // With no library at all as well.
+    await say(host, { reject: ['Kick Round'] })
+    await say(hostOf({ records }), { allow: ['Kick Round'] })
+    expect(await keptIn(host)).toEqual([])
+  })
+})
+
+// --- What is played all the same ------------------------------------------------------------------------
+
+describe('a piece that names a sound that was rejected', () => {
+  const beep = (pitch: number): PlanarAudio => ({
+    channels: [shaped(tone(0.4, hertz(pitch), harmonics(1, 4)), dying(0.2))],
+    sampleRate: RATE,
+  })
+  const [low, high] = [
+    filed('Beeps/Beep Low.wav', beep(48)),
+    filed('Beeps/Beep High.wav', beep(72)),
+  ]
+  const OWN = libraryOf({ [PACKS]: [low, high] })
+
+  /** What is told of a piece whose one part plays this. */
+  async function told(its: ToolHost, part: JsonObject, over: JsonObject = {}): Promise<string> {
+    const piece = {
+      ...{ title: 'One bar', tempo: 240, parts: { keys: part } },
+      sections: { A: { bars: 1, play: { keys: 'C4:2 E4:2' } } },
+    }
+    const { text, failed } = await callTool(makeMusic, { piece, check: true, ...over }, its)
+    if (failed) throw new Error(text)
+    return text
+  }
+
+  it.each<[said: Said, part: JsonObject, line: string, lift: string]>([
+    [{ reject: ['felt-piano'] }, { sound: 'felt-piano' }, 'felt-piano was rejected', 'felt-piano'],
+    [
+      { reject: ['felt-piano'] },
+      { sound: 'Felt Piano', preset: 'Bare' },
+      'felt-piano with the preset "Bare" was rejected with felt-piano',
+      'felt-piano',
+    ],
+    [
+      { reject: ['felt-piano: Bare'] },
+      { sound: 'felt-piano', preset: 'Bare' },
+      'felt-piano with the preset "Bare" was rejected',
+      'felt-piano: Bare',
+    ],
+    // As it comes, an instrument has one of its presets.
+    [
+      { reject: ['felt-piano: Felt'] },
+      { sound: 'felt-piano' },
+      'felt-piano was rejected',
+      'felt-piano: Felt',
+    ],
+    // A preset with an id of its own, and the instrument that plays it with that beside it, are one sound.
+    [
+      { reject: ['acid-dub-weight'] },
+      { sound: 'acid-bass', preset: 'Acid dub weight' },
+      'acid-dub-weight was rejected',
+      'acid-dub-weight',
+    ],
+    [
+      { reject: ['acid-bass'] },
+      { sound: 'acid-dub-weight' },
+      'acid-dub-weight was rejected with acid-bass',
+      'acid-bass',
+    ],
+    [
+      { reject: ['Nose of the court oboe'] },
+      { sound: 'Nose of the court oboe' },
+      'reeds-never-stop-nose-of-the-court-oboe "Nose of the court oboe" was rejected',
+      'reeds-never-stop-nose-of-the-court-oboe',
+    ],
+    [
+      { reject: ['footstep-gravel'] },
+      { sound: 'footstep-gravel' },
+      'footstep-gravel "Step on gravel" was rejected',
+      'footstep-gravel',
+    ],
+    [{ reject: ['beep@1'] }, { sound: 'beep@1' }, 'beep@1 was rejected', 'beep@1'],
+    [
+      { reject: ['Beep Low'] },
+      { sound: low.found.id },
+      `${low.found.id} "Beep Low" was rejected`,
+      low.found.id,
+    ],
+    [
+      { reject: ['Beep Low'], whole: 'folder' },
+      { sound: 'beep high' },
+      `${high.found.id} "Beep High" was rejected with the folder "Beeps"`,
+      `${PACKS}/Beeps`,
+    ],
+  ])('is told so after %j, where it plays %j', async (said, part, line, lift) => {
+    const its = hostWith({ library: OWN })
+    await its.works.keep(workOf('Beep', 1, 'sound'), [beep(60)])
+    expect(await told(its, part)).not.toContain('was rejected')
+    await say(its, { ...said, said: 'too dark' })
+    expect(await told(its, part)).toContain(
+      `- parts.keys.sound: ${line} ("too dark") and is played all the same. keep_verdict ${JSON.stringify({ allow: [lift] })} lifts that\n`,
+    )
+    await say(its, { allow: [lift] })
+    expect(await told(its, part)).not.toContain('was rejected')
+  })
+
+  it('is made, and is told so again where it is asked for again', async () => {
+    await say(host, { reject: ['felt-piano'], said: 'too dark' })
+    const line = '- parts.keys.sound: felt-piano was rejected ("too dark")'
+    const made = await told(host, { sound: 'felt-piano' }, { check: false })
+    expect(made).toMatch(/^one-bar@1 is made\./)
+    expect(made).toContain(line)
+    const again = await told(host, { sound: 'felt-piano' }, { check: false })
+    expect(again).toContain('It is the same as one-bar@1')
+    expect(again).toContain(line)
+  })
+
+  it('is told of it before all else that was mended, and also where something is wrong', async () => {
+    await say(host, { reject: ['felt-piano'] })
+    const piece = {
+      ...{ title: 'One bar', tempo: 240 },
+      parts: { bass: { sound: 'sub-bass', pan: 40 }, keys: { sound: 'felt-piano' } },
+      sections: { A: { bars: 1, play: { keys: 'C4:2 H4:2' } } },
+    }
+    const { text, failed } = await callTool(makeMusic, { piece }, host)
+    expect(failed).toBe(true)
+    const [, mended] = text.split('filled in or mended:\n')
+    expect(mended).toMatch(/^- parts\.keys\.sound: felt-piano was rejected.*\n- parts\.bass\.pan: /)
+  })
+})
+
+// --- Names of every kind ------------------------------------------------------------------------------
+
+describe('names in another alphabet, with quotes and with signs', () => {
+  const NAMES = ['Flügel „alt“ 1', 'Τύμπανο 2', '太鼓 3', 'Kick "hot" 4', '🥁 boom 5']
+  const FOLDER = 'Größe "XL" 🎹'
+  const inSpelling = (form: 'NFC' | 'NFD'): ToolLibrary =>
+    libraryOf({
+      '/home/me/Müll': NAMES.map((name, index) =>
+        listed(`${FOLDER}/${name}.wav`.normalize(form), { number: 40 + index, seconds: 0.4 }),
+      ),
+    })
+
+  it('are rejected and offered again as any other', async () => {
+    const its = hostWith({ library: inSpelling('NFC') })
+    for (const name of NAMES) {
+      for (const whole of [undefined, 'series', 'folder'] as const) {
+        await say(its, { reject: [name], ...(whole && { whole }), said: 'nein, „so“ nicht' })
+        const { own, text } = await searched(its, { in: FOLDER, limit: 40 })
+        expect(own).toHaveLength(whole === 'folder' ? 0 : NAMES.length - 1)
+        await say(its, liftIn(text))
+        expect((await searched(its, { in: FOLDER, limit: 40 })).own).toHaveLength(NAMES.length)
+      }
+    }
+  })
+
+  it('are the same however a letter with its accent is written', async () => {
+    const its = hostWith({ library: inSpelling('NFD') })
+    await say(its, { reject: ['Flügel „alt“ 1'], whole: 'folder' })
+    const other = hostOf({ records: its.records, library: inSpelling('NFC') })
+    expect((await searched(other, { in: FOLDER })).own).toEqual([])
+    await say(other, { allow: [`/home/me/Müll/${FOLDER}`] })
+    expect(await keptIn(other)).toEqual([])
+  })
+})
+
+// --- What was changed by hand -----------------------------------------------------------------------------
+
+describe('a record that cannot be read', () => {
+  const WHOLE = { what: 'instrument', id: 'felt-piano', name: 'Felt Piano', why: 'no', when: WHEN }
+  const without = (field: string): JsonObject =>
+    Object.fromEntries(Object.entries(WHOLE).filter(([name]) => name !== field))
+
+  it.each<[string, JsonObject]>([
+    ['has a unit that nobody knows', { ...WHOLE, what: 'maker' }],
+    ['has no unit', without('what')],
+    ['has no id', without('id')],
+    ['has a number for an id', { ...WHOLE, id: 7 }],
+    ['has no name', without('name')],
+    ['has nothing that was said', without('why')],
+    ['has a preset that is no text', { ...WHOLE, what: 'preset', preset: ['Felt'] }],
+    ['is of a folder in none', { ...WHOLE, what: 'folder' }],
+    ['is of a series that is not said', { ...WHOLE, what: 'series', within: PACKS }],
+  ])('is passed over, and stops no search: it %s', async (_, record) => {
+    const before = await searched(host, { text: 'felt piano' })
+    await host.records?.keep('rejections', 'by hand', record)
+    expect(await searched(host, { text: 'felt piano' })).toEqual(before)
+    await say(host, { reject: ['felt-piano'] })
+    expect((await searched(host, { text: 'felt piano' })).builtIn).not.toContain('felt-piano')
+  })
+
+  it('is taken away under whatever name it was kept', async () => {
+    await host.records?.keep('rejections', 'a copy of it', WHOLE)
+    await host.records?.keep('rejections', 'and another', WHOLE)
+    expect((await searched(host, { text: 'felt piano' })).builtIn).not.toContain('felt-piano')
+    await say(host, { allow: ['felt-piano'] })
+    expect((await searched(host, { text: 'felt piano' })).builtIn).toContain('felt-piano')
+    expect(await host.records?.all('rejections')).toEqual([])
+  })
+})

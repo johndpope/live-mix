@@ -352,7 +352,7 @@ const isSameIfSaid = (one: string | undefined, other: string | undefined): boole
   one === undefined || other === undefined || one === other
 
 /** Whether its sound is all there. A person may have deleted a file of it, and then it can be made again. */
-const isWhole = ({ files, variations }: KeptWork): boolean =>
+export const isWhole = ({ files, variations }: KeptWork): boolean =>
   files === undefined || files.audio.length === variations
 
 // --- Answers -----------------------------------------------------------------------------

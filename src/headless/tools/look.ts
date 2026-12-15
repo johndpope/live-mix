@@ -4,11 +4,25 @@
 
 import { type SearchHit, type SoundQuery } from '../../library/search'
 import { type LibraryEntry } from '../../library/types'
-import { type CatalogueEntry, type CatalogueKind, findInBank } from '../catalogue'
+import {
+  type CatalogueEntry,
+  type CatalogueHit,
+  type CatalogueKind,
+  findInBank,
+} from '../catalogue'
+import { type Unwanted } from '../catalogue/search'
 import { recipeNamed } from '../sound'
 import { type ToolHost } from './host'
 import { type LibraryScan, type ToolLibrary } from './library'
 import { folderOf } from './named'
+import {
+  type Beside,
+  type LeftOut,
+  leftOutOf,
+  NONE_LEFT_OUT,
+  type Rejected,
+  seriesOf,
+} from './rejected'
 import { type ToolRun } from './tool'
 
 /** What can be asked for. A sound effect that comes with the package is a `recipe`, and an `effect` is what others go through. */
@@ -40,6 +54,10 @@ export interface Looked<T> {
   readonly isAny: boolean
   /** Words that nothing meets. */
   readonly unused: readonly string[]
+  /** What was rejected of what is asked for. */
+  readonly out: LeftOut
+  /** What was rejected of what comes nearest, where nothing is what is asked for. */
+  readonly nearestOut: LeftOut
 }
 
 export interface Found {
@@ -67,25 +85,33 @@ export const canBeOwn = (kind: SoundKind): boolean => OWN_KINDS[kind] !== undefi
 export const bankKind = (kind: SoundKind): CatalogueKind =>
   kind === 'instrument' ? 'sound' : kind === 'effect' ? 'effect' : 'recipe'
 
+const entryOf = <T>({ entry }: { readonly entry: T }): T => entry
+
 /** Those that come nearest, the best first. One that meets nothing is as near as any other. */
 const nearestOf = <T extends { readonly meets: number }>(hits: readonly T[]): T[] =>
   hits.filter(({ meets }) => meets > 0).slice(0, NEAREST)
 
-/** Looks in both, or in the one that is meant. */
-export async function lookFor(look: Look, host: ToolHost, run: ToolRun): Promise<Found> {
+/** Looks in both, or in the one that is meant. What was rejected is left out, and what lies beside it comes later. */
+export async function lookFor(
+  look: Look,
+  host: ToolHost,
+  run: ToolRun,
+  rejected: Rejected,
+): Promise<Found> {
   const { library } = host
   const isOwn = library && library.folders().length > 0 && look.where !== 'built-in'
   // With no words, all that ships is as good as any of it.
   const isShipped = look.text !== undefined && look.where !== 'library'
   return {
-    own: isOwn ? await amongOwn(library, look) : undefined,
-    bank: isShipped ? await amongBank(look, host, run) : undefined,
+    own: isOwn ? await amongOwn(library, look, rejected) : undefined,
+    bank: isShipped ? await amongBank(look, host, run, rejected) : undefined,
   }
 }
 
 async function amongOwn(
   library: ToolLibrary,
   { kind, like, text, seconds, piece, within, limit }: Look,
+  rejected: Rejected,
 ): Promise<NonNullable<Found['own']>> {
   const { hits, unused, scan } = await library.search({
     ...{ text, seconds, piece, within, like: like?.id, limit: Infinity },
@@ -93,14 +119,24 @@ async function amongOwn(
   })
   // There is no end to what is like another. The first are the most like it.
   const isAny = like !== undefined && text === undefined
-  const well = isAny ? hits : hits.filter(({ meets }) => meets >= WELL)
+  const met = isAny ? hits : hits.filter(({ meets }) => meets >= WELL)
+  const gone = new Set(hits.filter(({ entry }) => rejected.by(entry)))
+  const isLeft = (hit: SearchHit): boolean => !gone.has(hit)
+  const outOf = (its: readonly SearchHit[]): LeftOut =>
+    leftOutOf(its.filter((hit) => gone.has(hit)).map(entryOf), rejected)
+  const asLeft = (hit: SearchHit): SearchHit => ({ ...hit, entry: rejected.left(hit.entry) })
+  const well = met.filter(isLeft)
   // An instrument stands for all of its recordings.
   const whole = new Set(well.map(({ entry }) => entry.id))
-  const good = well.filter(({ partOf }) => partOf === undefined || !whole.has(partOf))
+  const good = well.filter(({ partOf }) => partOf === undefined || !whole.has(partOf)).map(asLeft)
   return {
-    good: spread(library, good, limit),
+    good: spread(library, good, limit, rejected),
     count: good.filter(({ meets }) => meets >= VERY).length,
-    ...{ nearest: nearestOf(hits), isAny: hits.length > 0, unused, scan },
+    ...{ nearest: nearestOf(hits.filter(isLeft)).map(asLeft), isAny: hits.length > 0 },
+    ...{ unused, scan },
+    // Of what is only like another no more is missed than would have been told.
+    out: outOf(isAny ? met.slice(0, limit) : met),
+    nearestOut: met.length > 0 ? NONE_LEFT_OUT : outOf(nearestOf(hits)),
   }
 }
 
@@ -110,18 +146,30 @@ const OF_ONE_SERIES = 0.05
 /** More than any score and all that a sound can be set back by. */
 const OVER = 10
 
+/** How much a sound is set back by what was rejected beside it. That is no more than the best score, however much it was. */
+function setBack({ folder, series }: Beside): number {
+  return Math.min(1, OF_ONE_FOLDER * folder + OF_ONE_SERIES * series)
+}
+
 /**
  * The best first, but not eight numbers of one series where others are as good:
- * whoever chooses wants to see what there is to choose between.
+ * whoever chooses wants to see what there is to choose between. What lies beside
+ * something that was rejected comes later, as if that had been told before it.
  */
-function spread(library: ToolLibrary, hits: readonly SearchHit[], limit: number): SearchHit[] {
+function spread(
+  library: ToolLibrary,
+  hits: readonly SearchHit[],
+  limit: number,
+  rejected: Rejected,
+): SearchHit[] {
   const told = new Map<string, number>()
   const left = new Set(
     hits.map((hit) => {
       const { entry, score, meets, away } = hit
       // What is only of the same kind comes after the thing itself, and what is away after all that is here.
-      const rank = score + (away ? 0 : 2 * OVER) + (meets >= VERY ? OVER : 0)
-      const series = entry.name.replace(/\d+/g, '#')
+      const kind = (away ? 0 : 2 * OVER) + (meets >= VERY ? OVER : 0)
+      const rank = kind + score - setBack(rejected.beside(entry))
+      const series = seriesOf(entry.name)
       return { hit, rank, folder: `in ${folderOf(library, entry)}`, series: `as ${series}` }
     }),
   )
@@ -151,19 +199,28 @@ async function amongBank(
   { text, kind, seconds, limit }: Look,
   { workers }: ToolHost,
   { signal }: ToolRun,
+  rejected: Rejected,
 ): Promise<Looked<CatalogueEntry>> {
   const isSplit = kind === 'loop' || kind === 'one-shot'
-  const found = await findInBank(
-    {
-      ...{ text, seconds, kind: kind && bankKind(kind) },
-      limit: isSplit ? Infinity : Math.max(limit, NEAREST),
-    },
-    { workers, signal },
-  )
-  const hits = found.hits.filter(({ entry }) => isOfKind(entry, kind))
+  const query = {
+    ...{ text, seconds, kind: kind && bankKind(kind) },
+    limit: isSplit ? Infinity : Math.max(limit, NEAREST),
+  }
+  const search = async (unwanted?: Unwanted) => {
+    const { hits, unused } = await findInBank(query, { workers, signal }, unwanted)
+    return { hits: hits.filter(({ entry }) => isOfKind(entry, kind)), unused }
+  }
+  // What would be told if nothing was rejected says how many were left out.
+  const all = await search()
+  const { hits } = rejected.ofBank ? await search(rejected.ofBank) : all
+  const goodOf = (its: readonly CatalogueHit[]) => its.filter(({ meets }) => meets >= WELL)
+  const met = goodOf(all.hits)
   return {
-    good: hits.filter(({ meets }) => meets >= WELL).map(({ entry }) => entry),
-    nearest: nearestOf(hits).map(({ entry }) => entry),
-    ...{ isAny: hits.length > 0, unused: found.unused },
+    good: goodOf(hits).map(entryOf),
+    nearest: nearestOf(hits).map(entryOf),
+    ...{ isAny: all.hits.length > 0, unused: all.unused },
+    out: leftOutOf(met.map(entryOf), rejected),
+    nearestOut:
+      met.length > 0 ? NONE_LEFT_OUT : leftOutOf(nearestOf(all.hits).map(entryOf), rejected),
   }
 }

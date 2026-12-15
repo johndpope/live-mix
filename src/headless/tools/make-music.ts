@@ -9,6 +9,7 @@ import { outlinePiece, outlineText, reportPiece } from '../report'
 import { quoted } from '../say'
 import { soundFinder } from './finder'
 import { type Craft, makeWith } from './make'
+import { rejectedParts } from './say-rejected'
 import { type HeadlessTool } from './tool'
 
 /** How much of the way the render is. The rest of it goes by while the piece is measured and drawn. */
@@ -20,7 +21,10 @@ const PIECES: Craft<Piece> = {
   field: 'piece',
   async read(written, host) {
     const { piece, document, issues } = await checkPiece(written, { finder: soundFinder(host) })
-    return { thing: piece, document, issues, recordings: piece?.parts.flatMap(knownBy) }
+    return {
+      ...{ thing: piece, document, recordings: piece?.parts.flatMap(knownBy) },
+      issues: [...(await rejectedParts(document, host)), ...issues],
+    }
   },
   change: changePiece,
   lacks(document) {

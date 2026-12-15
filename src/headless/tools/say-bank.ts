@@ -35,12 +35,16 @@ const MIDDLE = [300, 1000] as const
 export const bankName = ({ id, preset }: Pick<CatalogueEntry, 'id' | 'preset'>): string =>
   preset === undefined ? id : `${id} with the preset ${quoted(preset)}`
 
+/** What is written to have it, with what it is called where that says more. */
+export function calledBy({ id, preset, name }: Pick<CatalogueEntry, 'id' | 'preset' | 'name'>) {
+  const isCalledSo = preset !== undefined || plainName(name) === plainName(id)
+  return isCalledSo ? bankName({ id, preset }) : `${id} ${quoted(name)}`
+}
+
 /** What it is called, what it is and its figures. */
 export function bankHead(entry: CatalogueEntry): string {
-  const { id, preset, name, kind, family } = entry
-  const isCalledSo = preset !== undefined || plainName(name) === plainName(id)
-  const called = isCalledSo ? bankName(entry) : `${id} ${quoted(name)}`
-  return `${called}: ${[`${THINGS[kind]} (${family})`, ...figuresSaid(entry)].join(', ')}`
+  const { kind, family } = entry
+  return `${calledBy(entry)}: ${[`${THINGS[kind]} (${family})`, ...figuresSaid(entry)].join(', ')}`
 }
 
 /** A thing that comes with the package in one line. */

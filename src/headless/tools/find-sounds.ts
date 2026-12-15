@@ -25,9 +25,11 @@ import {
 } from './look'
 import { entryNamed } from './named'
 import { noPlace, placeNamed } from './packs'
+import { type LeftOut, leftOutOf, type Rejected, rejectedIn } from './rejected'
 import { bankLine } from './say-bank'
 import { entryLine, pieceNamed } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
+import { leftOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type ListedWork } from './works'
 
@@ -101,7 +103,11 @@ function wrongWith(asked: Asked, library: ToolLibrary | undefined): string | und
 }
 
 /** Reads the names in a call, or says what is wrong with one of them. */
-async function namedIn(asked: Asked, library: ToolLibrary | undefined): Promise<Named | string> {
+async function namedIn(
+  asked: Asked,
+  library: ToolLibrary | undefined,
+  rejected: Rejected,
+): Promise<Named | string> {
   const told = pieceNamed(asked)
   if (typeof told === 'string') return told
   const words = readWords(asked.text ?? '')
@@ -115,9 +121,10 @@ async function namedIn(asked: Asked, library: ToolLibrary | undefined): Promise<
   if (asked.like === undefined) return { piece, within: place?.within }
   const like = await entryNamed(library, asked.like)
   if (like && 'entry' in like) return { piece, within: place?.within, like: like.entry }
-  const { hits } = await library.search({ text: asked.like, limit: NEAREST })
+  const { hits } = await library.search({ text: asked.like, limit: Infinity })
   const near = hits
-    .filter(({ meets }) => meets >= WELL)
+    .filter(({ entry, meets }) => meets >= WELL && !rejected.by(entry))
+    .slice(0, NEAREST)
     .map(({ entry }) => `${entry.id} (${quoted(entry.name)})`)
   const what =
     near.length > 0
@@ -140,29 +147,38 @@ async function inTheWay(
   named: Named,
   host: ToolHost,
   run: ToolRun,
+  rejected: Rejected,
 ): Promise<string[]> {
   const names: string[] = []
   for (const name of CONDITIONS) {
     if (asked[name] === undefined) continue
-    const { own, bank } = await lookFor(lookOf({ ...asked, [name]: undefined }, named), host, run)
+    const look = lookOf({ ...asked, [name]: undefined }, named)
+    const { own, bank } = await lookFor(look, host, run, rejected)
     if ((own?.good.length ?? 0) + (bank?.good.length ?? 0) > 0) names.push(`"${name}"`)
   }
   return names.length === 0 ? [] : [`There is something without ${listed(names, 'or without')}.`]
 }
 
-/** Everything of a kind that comes with the package, by its family. */
-function bankListed({ kind, seconds }: Asked): string {
-  const families = new Map<string, string[]>()
-  for (const entry of catalogueEntries()) {
-    const { id, preset, instrument, words, facts } = entry
-    if (kind !== undefined && (entry.kind !== bankKind(kind) || !isOfKind(entry, kind))) continue
+/** Everything of a kind that comes with the package. */
+const bankOf = ({ kind, seconds }: Asked): readonly CatalogueEntry[] =>
+  catalogueEntries().filter((entry) => {
+    const { preset, instrument, words, facts } = entry
+    if (kind !== undefined && (entry.kind !== bankKind(kind) || !isOfKind(entry, kind)))
+      return false
     // Presets, and chains of effects, are made of what is listed.
-    if ((preset ?? instrument) !== undefined || (entry.kind === 'effect' && words)) continue
-    if (seconds && facts && (facts.seconds < seconds[0] || facts.seconds > seconds[1])) continue
-    families.set(entry.family, [...(families.get(entry.family) ?? []), id])
+    if ((preset ?? instrument) !== undefined || (entry.kind === 'effect' && words)) return false
+    return !(seconds && facts && (facts.seconds < seconds[0] || facts.seconds > seconds[1]))
+  })
+
+/** The same by its family, without what was rejected. */
+function bankListed(all: readonly CatalogueEntry[], { kind }: Asked, rejected: Rejected): string {
+  const families = new Map<string, string[]>()
+  for (const entry of all) {
+    if (rejected.by(entry)) continue
+    families.set(entry.family, [...(families.get(entry.family) ?? []), entry.id])
   }
   if (families.size === 0) {
-    return 'Nothing that comes with Live Mix is of that kind and lasts that long.'
+    return `Nothing${all.length > 0 ? ' else' : ''} that comes with Live Mix is of that kind and lasts that long.`
   }
   const isPlayed = kind === 'instrument' || kind === 'effect'
   return headed(
@@ -204,6 +220,22 @@ const askNext = ({ own, bank }: Found): string =>
     ...(bank ? ['A "kind" alone lists what comes with Live Mix.'] : []),
   ].join(' ')
 
+/** The sounds that were made here before, and what was rejected of them. A work goes by its newest version, which is all that is told of it. */
+async function madeHere(asked: Asked, { works }: ToolHost, rejected: Rejected) {
+  const all = await works.all()
+  const isOut = (work: ListedWork): boolean => rejected.by({ id: newestOf(work) }) !== undefined
+  const among = (its: readonly ListedWork[]): Promise<ListedWork[]> =>
+    madeSounds({ all: () => Promise.resolve(its) }, asked)
+  const out = await among(all.filter(isOut))
+  return {
+    made: await among(all.filter((work) => !isOut(work))),
+    out: leftOutOf(
+      out.map((work) => ({ id: newestOf(work) })),
+      rejected,
+    ),
+  }
+}
+
 /** What is told of: no more of any than was asked for. */
 interface Told {
   readonly own: readonly SearchHit[]
@@ -230,18 +262,23 @@ async function findSounds(asked: Asked, host: ToolHost, run: ToolRun): Promise<T
   const { library } = host
   const wrong = wrongWith(asked, library)
   if (wrong !== undefined) return refused(wrong)
-  if (asked.from === 'made') return findMade(host.works, asked.text, asked.limit ?? LIMIT)
+  const rejected = await rejectedIn(host)
+  if (asked.from === 'made') {
+    return findMade(host.works, asked.text, asked.limit ?? LIMIT, rejected)
+  }
   // A library that cannot be opened stops nobody who looks elsewhere.
   if (asked.from !== 'built-in') await library?.refresh()
-  const named = await namedIn(asked, library)
+  const named = await namedIn(asked, library, rejected)
   if (typeof named === 'string') return refused(named)
   const look = lookOf(asked, named)
-  const found = await lookFor(look, host, run)
+  const found = await lookFor(look, host, run, rejected)
   const { own, bank } = found
   if (look.where === 'library' && !own) return refused(noFolders(host))
 
   const isAnywhere = asked.from === undefined && ofLibrary(asked).length === 0
-  const made = isAnywhere ? await madeSounds(host.works, asked) : []
+  const ofMade = isAnywhere ? await madeHere(asked, host, rejected) : undefined
+  const made = ofMade?.made ?? []
+  const outs: (LeftOut | undefined)[] = [own?.out, ofMade?.out, bank?.out]
   const told = toldOf(found, made, look.limit)
   const ownLine = ({ entry, why }: SearchHit): string =>
     library ? entryLine(library, entry, { piece: named.piece, why }) : ''
@@ -249,14 +286,16 @@ async function findSounds(asked: Asked, host: ToolHost, run: ToolRun): Promise<T
   if (own && told.own.length > 0) {
     said.push(headed(ownHeading(told.own, own, look), told.own.map(ownLine)))
   } else if (own && made.length + told.bank.length > 0) {
-    said.push('Nothing in the library is that.')
+    said.push(`Nothing${own.out.size > 0 ? ' else' : ''} in the library is that.`)
   }
   if (made.length > 0) said.push(headed('Made here before:', told.made.map(listedLine)))
   if (told.bank.length > 0) said.push(headed('What comes with Live Mix:', told.bank.map(bankLine)))
   const isListed = look.text === undefined && look.where !== 'library'
   let without: readonly string[] = []
   if (isListed && (!own || asked.kind === 'instrument')) {
-    said.push(bankListed(asked))
+    const all = bankOf(asked)
+    said.push(bankListed(all, asked, rejected))
+    outs.push(leftOutOf(all, rejected))
   } else if (told.own.length + made.length + told.bank.length === 0) {
     const near = (heading: string, lines: readonly string[] = []): string[] =>
       lines.length === 0 ? [] : [headed(heading, lines)]
@@ -264,12 +303,16 @@ async function findSounds(asked: Asked, host: ToolHost, run: ToolRun): Promise<T
       ...near('The nearest in the library:', own?.nearest.map(ownLine)),
       ...near('The nearest of what comes with Live Mix:', bank?.nearest.map(bankLine)),
     ]
-    without = await inTheWay(asked, named, host, run)
+    without = await inTheWay(asked, named, host, run, rejected)
     const next = without.length + nearest.length === 0 ? [askNext(found)] : []
-    said.push(['Nothing is really that.', ...without, ...next].join(' '), ...nearest)
+    const isElse = outs.some((out) => out && out.size > 0)
+    const none = `Nothing${isElse ? ' else' : ''} is really that.`
+    said.push([none, ...without, ...next].join(' '), ...nearest)
+    outs.push(own?.nearestOut, bank?.nearestOut)
   }
   const isAnyNamed = said.some((part) => part.includes('\n- '))
   said.push(
+    ...leftOutSaid(new Map(outs.flatMap((out) => [...(out ?? [])]))),
     ...(without.length + made.length === 0 ? unmet(found) : []),
     ...(own?.scan ? [scanSaid(own.scan)] : []),
     ...(library && !own && look.where !== 'built-in' ? [noFolders(host)] : []),

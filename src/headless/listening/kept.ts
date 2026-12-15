@@ -73,6 +73,26 @@ export interface TrialSound {
   readonly name: string
 }
 
+/** A sound of a trial as it was heard: where it is in the file, and what was measured of it. */
+export interface HeardSound {
+  readonly number: number
+  /** In seconds from the start of the file. */
+  readonly from: number
+  readonly to: number
+  /** How far its highest peak lies over its loudness, in dB. Null for one that makes no sound. */
+  readonly overLoudness: number | null
+  /** What was done so that it could be played, and what was found of it, a sentence each. */
+  readonly said: readonly string[]
+}
+
+/** What came of a trial. With it a trial is told again, and nothing is rendered for that. */
+export interface TrialHeard {
+  /** How loud each of its sounds is, in LUFS. Null where none of them makes a sound. */
+  readonly loudness: number | null
+  /** As many as were tried, in their order. */
+  readonly sounds: readonly HeardSound[]
+}
+
 export interface TrialDocument {
   readonly title: string
   /** What all of them were heard as. */
@@ -80,6 +100,7 @@ export interface TrialDocument {
   readonly tempo?: number
   readonly key?: string
   readonly sounds: readonly TrialSound[]
+  readonly heard?: TrialHeard
 }
 
 // --- Written and read ----------------------------------------------------------------------------
@@ -111,6 +132,28 @@ export const readTrial = ({ kind, document }: Its): TrialDocument | undefined =>
   kind === 'trial' && areAll(document.sounds, 'id', 'name')
     ? (document as unknown as TrialDocument)
     : undefined
+
+const isNumber = (value: unknown): value is number => typeof value === 'number'
+
+/** What came of a trial. Undefined where its document does not say it any more of each of its sounds. */
+export function heardIn(trial: TrialDocument): TrialHeard | undefined {
+  const heard: unknown = trial.heard
+  if (!isJsonObject(heard) || !areAll(heard.sounds)) return undefined
+  const { loudness, sounds } = heard as unknown as TrialHeard
+  const isWhole = sounds.every(
+    ({ from, to, overLoudness, said }) =>
+      isNumber(from) &&
+      isNumber(to) &&
+      (overLoudness === null || isNumber(overLoudness)) &&
+      Array.isArray(said) &&
+      said.every((each) => typeof each === 'string'),
+  )
+  return isWhole &&
+    sounds.length === trial.sounds.length &&
+    (loudness === null || isNumber(loudness))
+    ? { loudness, sounds }
+    : undefined
+}
 
 /** A reel as its record is found by. */
 type Named = Pick<KeptWork, 'name' | 'document'>
