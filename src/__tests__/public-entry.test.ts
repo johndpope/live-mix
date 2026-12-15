@@ -869,10 +869,15 @@ const visualsSymbols = [
 
 const headlessSymbols = [
   'asAudioContext',
+  'bankByWords',
   'bankFinder',
   'bounceScore',
+  'CATALOGUE_FAMILIES',
+  'catalogueEntries',
   'changePiece',
   'checkPiece',
+  'describeEntry',
+  'findInBank',
   'HeadlessBuffer',
   'HeadlessContext',
   'headlessContext',
@@ -884,6 +889,7 @@ const headlessSymbols = [
   'presetSound',
   'renderPiece',
   'ROLES',
+  'searchCatalogue',
   'seededDevices',
 ] as const
 

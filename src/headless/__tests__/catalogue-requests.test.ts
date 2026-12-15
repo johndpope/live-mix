@@ -165,7 +165,7 @@ describe('what people ask the bank for', () => {
     ['an earthquake', 'impacts'],
     ['undo', 'interface'],
     ['quest complete', 'interface'],
-    ['neon sign', 'machines'],
+    ['a dying fluorescent tube', 'machines'],
     ['a scream', 'creatures'],
     ['a baby crying', 'creatures'],
     ['an air horn', 'machines'],
@@ -175,6 +175,7 @@ describe('what people ask the bank for', () => {
     ['toast', 'objects'],
     ['the metro', 'machines'],
     ['a glass bottle', 'water'],
+    ['someone blowing across a bottle', 'colour'],
     // What a word stands for first comes before what it can stand for too.
     ['bright arpeggio pluck for a retro synth track', 'plucked'],
     // In many languages how a thing is comes after it.

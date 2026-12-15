@@ -16,6 +16,25 @@ export {
   HeadlessContext,
   type HeadlessContextOptions,
 } from './context'
+export {
+  bankByWords,
+  CATALOGUE_FAMILIES,
+  type CatalogueControl,
+  type CatalogueDescription,
+  catalogueEntries,
+  type CatalogueEntry,
+  type CatalogueFacts,
+  type CatalogueFamily,
+  type CatalogueFound,
+  type CatalogueHit,
+  type CatalogueKind,
+  type CatalogueQuery,
+  describeEntry,
+  type DescribeOptions,
+  findInBank,
+  type MeasureOptions,
+  searchCatalogue,
+} from './catalogue'
 export { issueLine, type Issue, type IssueKind } from './issues'
 export { inline, type JobRun, type Jobs, type PatchJob, type Workers } from './jobs'
 export {

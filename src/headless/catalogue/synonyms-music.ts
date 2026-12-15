@@ -179,6 +179,7 @@ export const PLAYED = {
     bagpipe, bagpipes, highland pipes = bagpipe ~ drone pipe, shawm (drone)
     harmonica, mouth organ, blues harp = harmonica ~ harmonium, reed (organ)
     ocarina = ocarina ~ recorder, whistle
+    blown bottle, blowing a bottle, blowing across a bottle, blowing into a bottle, blowing over a bottle, jug = blown bottle ~ shakuhachi, breath (texture colour)
     melodica = melodica ~ harmonium, accordion (organ)
     brass, brass section, brass band, horn section, marching band, military band, big band = brass, horns ! piano
     trumpet, trumpeter, cornet, bugle = trumpet ~ flugelhorn
