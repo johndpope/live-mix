@@ -210,6 +210,13 @@ describe('what a person said of a piece', () => {
     expect((await kept())[0].report).toMatchObject({ liveMix: '9.8.7', profile: 'late nights' })
   })
 
+  it('is kept without what it was read beside where that is no name', async () => {
+    const work = await harbour()
+    await host.records?.keep('beside', recordOf(work), { profile: { form: 2 } })
+    await call({ of: 'harbour-at-six@1', said: 'nice' })
+    expect((await kept())[0].report).not.toHaveProperty('profile')
+  })
+
   it('is answered with the version it is kept for, and with what follows from it', async () => {
     await harbour()
     const text = await told({
@@ -685,8 +692,11 @@ describe('what a verdict is of', () => {
 
   it('is one of several variations, where they said which', async () => {
     await made('Footstep', report('Footstep', { piece: undefined }), 'sound', { number: 1 }, 3)
-    expect(await told({ of: 'footstep@1-2', wrong: ['too bright'] })).toContain(
-      'Kept for footstep@1-2.\n',
+    const text = await told({ of: 'footstep@1-2', wrong: ['too bright'] })
+    expect(text).toContain('Kept for footstep@1-2.\n')
+    // A change goes to all of its variations.
+    expect(text).toContain(
+      '\nA change that answers what is wrong goes to make_sound: {"from": "footstep@1", "change": {…}}',
     )
     expect((await kept())[0]).toMatchObject({ of: 'footstep@1-2', work: 'footstep@1' })
     expect((await kept())[0].report).not.toHaveProperty('limited')
@@ -782,7 +792,11 @@ describe('the answers to a reel', () => {
   it('go with what else they say of the piece', async () => {
     await harbour()
     await reel()
-    await call({ of: NAME, yes: [2], wrong: ['one_bar: hats', 'late claps'] })
+    const all = { yes: [2], wrong: ['one_bar: hats', 'late claps'], liked: ['it all'] }
+    expect(await told({ of: NAME, ...all })).toContain(
+      '\n- what the report said: hidden_part, narrow and one_bar\n',
+    )
+    expect((await kept())[0]).toMatchObject({ liked: ['it all'] })
     expect(inShort(await labels())).toEqual([
       ...['+one_bar hats told', '+"late claps"', '+narrow told'],
     ])
@@ -1101,8 +1115,24 @@ describe('the answers to a blind reel', () => {
     expect(text).toContain(
       'does not count for harbour-at-six@1, because a place of this reel can be spoilt. If they hear it in the piece itself, send it with "of": "harbour-at-six@1".',
     )
+    // What nobody heard in the piece itself is nothing to change there.
+    expect(text).not.toContain('make_music')
     expect(await scoreIn(host)).toEqual({})
     expect(await told({})).not.toContain('odd tail')
+  })
+
+  it('are not kept with words that say both of one thing, or with a code that is written wrong', async () => {
+    await blindReel()
+    const all = { of: NAME, yes: [3], no: [1, 2] }
+    expect(await wrong({ ...all, wrong: ['hidden_part'], fine: ['hidden part'] })).toEqual([
+      'hidden_part of "bass" is in it as heard and as not heard. Send one of the two.',
+      'hidden_part of "strings" is in it as heard and as not heard. Send one of the two.',
+    ])
+    expect(await wrong({ ...all, wrong: ['hiden_part'] })).toEqual([
+      '"hiden_part" in "wrong" is no code of a report. Was "hidden_part" meant? If not, say it in other words.',
+    ])
+    // Nothing was told by that, so it is still their first answer.
+    expect(await told(all)).toContain('Now it can be told')
   })
 
   it('are waited for: words without a number bring out nothing', async () => {
@@ -1116,8 +1146,35 @@ describe('the answers to a blind reel', () => {
     expect(await told({})).toContain('to what was spoilt 1 time in 1')
   })
 
+  it('are waited for no longer once it was told what each place was', async () => {
+    await blindReel()
+    await call({ of: NAME, yes: [2], no: [1, 3] })
+    expect(await told({ of: NAME, said: 'I knew it' })).toBe(
+      `Kept for ${NAME}, which was cut from harbour-at-six@1.`,
+    )
+  })
+
+  it('are the first where nobody could say what each place was when they were given before', async () => {
+    await blindReel()
+    const { records } = host
+    const get = () => Promise.reject(new Error('it was cut off'))
+    if (records) host = { ...host, records: { ...records, get } }
+    await call({ of: NAME, yes: [2], no: [1, 3] })
+    host = { ...host, records }
+    expect(await told({ of: NAME, yes: [2], no: [1, 3] })).toContain('Now it can be told')
+    expect(await told({})).toContain('to what was spoilt 1 time in 1')
+  })
+
   it.each<[string, () => Promise<void>]>([
     ['is not there', async () => undefined],
+    [
+      'has none of its places',
+      async () => {
+        const found = await host.works.open(NAME)
+        const its = { ...TRUTH, truth: undefined }
+        if (host.records && 'work' in found) await keepReel(host.records, found.work, its)
+      },
+    ],
     [
       'cannot be read',
       async () => {
@@ -1286,7 +1343,7 @@ describe('what is not to be offered again', () => {
     })
     answerWith({ said: ['"Felt Piano" is not offered any more.'], keep })
     const text = await told({
-      ...{ of: 'trial-of-chords@1', said: 'never again', liked: ['2'] },
+      ...{ of: 'trial-of-chords@1', said: 'never again', liked: ['2'], wrong: ['4'] },
       ...{ reject: ['1', ' '], whole: 'instrument', allow: ['Low bells'] },
     })
     expect(vi.mocked(readRejections).mock.lastCall?.[0]).toEqual({
@@ -1294,9 +1351,13 @@ describe('what is not to be offered again', () => {
       ...{ of: work, said: 'never again', when: NOW },
     })
     expect(keep).toHaveBeenCalledOnce()
-    expect(text).toMatch(
-      /^Kept for trial-of-chords@1\.\n.*Slow glass.*\n"Felt Piano" is not offered any more\.$/,
-    )
+    // Whoever sends "reject" knows of it, and is not told how to use it.
+    expect(text.split('\n')).toEqual([
+      'Kept for trial-of-chords@1.',
+      expect.stringMatching(/^They liked 2, "Slow glass"/),
+      'They did not like 4, "Upright soft", as chords.',
+      '"Felt Piano" is not offered any more.',
+    ])
     expect(await kept()).toHaveLength(1)
   })
 
