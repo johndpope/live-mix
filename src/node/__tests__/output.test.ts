@@ -65,7 +65,10 @@ const saidBy = (call: Promise<unknown>): Promise<string> =>
   )
 
 describe('a folder on a disk', () => {
-  worksCases(() => folder())
+  worksCases(() => {
+    let now = NOON.getTime()
+    return new OutputFolder(out, '0.1.0', () => new Date((now += 1000)))
+  })
 })
 
 describe('what lies in the folder', () => {

@@ -11,6 +11,13 @@ import { type Report } from '../report'
 /** What can be made. */
 export type WorkKind = 'piece' | 'sound' | 'rehearsal'
 
+/** Who makes each kind of thing, and what it is called. */
+export const MAKERS: Readonly<Record<WorkKind, readonly [tool: string, what: string]>> = {
+  piece: ['make_music', 'a piece'],
+  sound: ['make_sound', 'a sound'],
+  rehearsal: ['rehearse_game_audio', 'a rehearsal'],
+}
+
 /** Something that was made. */
 export interface Work {
   readonly kind: WorkKind
@@ -54,6 +61,20 @@ export type FoundWork =
   | { readonly draft: Draft }
   | { readonly wrong: string; readonly near: readonly string[] }
 
+/** What stands under one name, as a list tells of it. */
+export interface ListedWork {
+  /** `harbour-at-six`, which leads to its newest version, or to its draft where it has none. */
+  readonly name: string
+  readonly kind: WorkKind
+  readonly title: string
+  /** The numbers of its versions, the newest last. None where there is only a draft. */
+  readonly versions: readonly number[]
+  /** What its newest version was made from, or its draft. */
+  readonly document: JsonObject
+  /** How long its newest version lasts. Absent where there is only a draft. */
+  readonly seconds?: number
+}
+
 /** Where what was made is kept. */
 export interface Works {
   /**
@@ -78,6 +99,8 @@ export interface Works {
    * `rain` is something else. Undefined where there is none that can be read.
    */
   newest(its: Pick<Work, 'kind' | 'title'>): Promise<KeptWork | undefined>
+  /** All there is by its names, the one that was kept last first. What cannot be read is left out. */
+  all(): Promise<readonly ListedWork[]>
   /** The sound of one that is kept, in its variations. */
   audio(name: string): Promise<readonly PlanarAudio[]>
   /** Its picture, as a PNG file. Undefined where it has none, or none any more. */

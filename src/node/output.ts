@@ -30,13 +30,14 @@ import {
   type Draft,
   type FoundWork,
   type KeptWork,
+  type ListedWork,
   versionName,
   type Work,
   type Works,
 } from '../headless/tools/works'
 import { decodeSound, SoundFileError } from '../library/decode'
 import { wholePath } from './library/places'
-import { documentText, readDraft, readVersion, type Version } from './output/document'
+import { documentText, readDraft, readListed, readVersion, type Version } from './output/document'
 import {
   claim,
   clear,
@@ -221,15 +222,31 @@ export class OutputFolder implements Works {
       : { draft: { ...draft, name: versionName(name, version) } }
   }
 
-  async newest(its: Titled): Promise<KeptWork | undefined> {
-    try {
+  newest(its: Titled): Promise<KeptWork | undefined> {
+    return this.reading(async () => {
       const found = await this.open(nameInTurn(its, await this.shelves.turnOf(its)))
       return 'work' in found && isSameTitle(found.work, its) ? found.work : undefined
-    } catch (error) {
-      throw isOfSystem(error)
-        ? new Error(`${notRead(this.folder, error)}, or name another folder.`, { cause: error })
-        : error
-    }
+    })
+  }
+
+  async all(): Promise<readonly ListedWork[]> {
+    const there = await this.reading(async () => {
+      const listed: { readonly made: number; readonly work: ListedWork }[] = []
+      for (const name of new Set(await this.shelves.names())) {
+        const { versions, hasDraft } = await this.shelves.at(name)
+        // Where a person broke the newest, what is said of the name is as the one before it has it.
+        for (const version of versions.length > 0 ? [...versions].reverse() : ['draft' as const]) {
+          if (version === 'draft' && !hasDraft) continue
+          const its = await readListed(this.shelves.documentOf(name, version))
+          if (!its) continue
+          const { made, ...document } = its
+          listed.push({ made, work: { name, versions, ...document } })
+          break
+        }
+      }
+      return listed
+    })
+    return there.sort((a, b) => b.made - a.made).map(({ work }) => work)
   }
 
   async audio(text: string): Promise<readonly PlanarAudio[]> {
@@ -253,6 +270,17 @@ export class OutputFolder implements Works {
     const path = 'work' in found ? found.work.files?.picture : undefined
     const content = path === undefined ? undefined : await contentOf(path)
     return typeof content === 'string' ? undefined : content
+  }
+
+  /** Does what reads the folder. Where the system does not let it, the folder is named with what to do. */
+  private async reading<T>(read: () => Promise<T>): Promise<T> {
+    try {
+      return await read()
+    } catch (error) {
+      throw isOfSystem(error)
+        ? new Error(`${notRead(this.folder, error)}, or name another folder.`, { cause: error })
+        : error
+    }
   }
 
   /** Reads a name against what is on the disk. */

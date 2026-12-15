@@ -207,6 +207,7 @@ describe('a folder that this program may not use', () => {
     })
     expect(await found('snow')).toBe(5)
     const whole = `${denied(out)}, or name another folder.`
+    await expect(folder().all()).rejects.toThrow(new Error(whole))
     expect(await found('rain')).toBe(1)
     expect(await keep('Rain', 2)).toBe('rain@2')
     expect(await keep('Hail', 3)).toBe('hail@1')

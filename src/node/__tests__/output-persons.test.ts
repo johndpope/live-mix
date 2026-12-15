@@ -93,6 +93,7 @@ describe('a name that something else has', () => {
       wrong: 'There is nothing named "rain".',
       near: ['rain-5'],
     })
+    expect(await folder().all()).toMatchObject([{ name: 'rain-5', versions: [1, 2] }])
   })
 
   it('is not taken by a title that went to another one, when it is free again', async () => {
@@ -199,10 +200,15 @@ describe('what a person did to a version', () => {
         /^"rain@3" cannot be opened\..* Nearest: /,
       )
       expect(await found('rain@2')).toBe(2)
+      expect(await folder().all()).toMatchObject([{ name: 'rain', versions: [1, 2, 3] }])
     }
+    const isListedAs = async (number: number) =>
+      expect(await folder().all()).toMatchObject([{ document: { number } }])
+    await isListedAs(3)
     const becomes = (content: string) => writeFile(path, content)
     await becomes(text.slice(0, 300))
     await isSaid(/ is not JSON any more: .+\. Put/)
+    await isListedAs(2)
     await becomes('')
     await isSaid(/ is not JSON any more: /)
     for (const other of ['[1, 2]', 'null']) {
@@ -340,6 +346,17 @@ describe('what a person did to a version', () => {
     expect((await keep('Rain', 4)).name).toBe('rain-2@2')
   })
 
+  it('puts it at the end of the list where it took away when it was made', async () => {
+    for (const title of ['Rain', 'Snow', 'Hail']) {
+      await keep(title)
+      const path = at(`${title}/${title}@1.json`.toLowerCase())
+      const its = JSON.parse(await readFile(path, 'utf8')) as object
+      const made = title === 'Hail' ? undefined : `2026-0${title === 'Rain' ? 5 : 4}-01T10:00:00Z`
+      await writeFile(path, JSON.stringify({ ...its, made }))
+    }
+    expect((await folder().all()).map(({ name }) => name)).toEqual(['rain', 'snow', 'hail'])
+  })
+
   it('makes no difference where it put files of its own beside them', async () => {
     await keep('Rain', 1)
     await put(
@@ -365,6 +382,7 @@ describe('what a person did to a version', () => {
         near: [],
       })
     }
+    expect(await folder().all()).toEqual([])
     // It holds no name any more, and is still not written over.
     expect((await keep('Rain', 2)).name).toBe('rain@1')
     expect(await readFile(path, 'utf8')).toBe('{')

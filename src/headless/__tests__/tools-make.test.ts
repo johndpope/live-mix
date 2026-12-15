@@ -154,7 +154,7 @@ describe('a whole document', () => {
     host = hostOf({
       ...{ keep: works.keep.bind(works), draft: works.draft.bind(works) },
       ...{ open: works.open.bind(works), audio: works.audio.bind(works) },
-      picture: works.picture.bind(works),
+      ...{ picture: works.picture.bind(works), all: works.all.bind(works) },
       newest: async (its) => {
         const newest = await works.newest(its)
         return newest && { ...newest, files: gone }

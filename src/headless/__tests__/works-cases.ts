@@ -331,6 +331,50 @@ export function worksCases(begin: () => Works): void {
     })
   })
 
+  describe('the list of all', () => {
+    const listed = (name: string, title: string, number: number, versions: readonly number[]) => ({
+      ...{ name, kind: 'piece', title, versions, document: documentOf(title, number) },
+      ...(versions.length > 0 && { seconds: 0.01 }),
+    })
+
+    it('has every name once, as its newest version is, and what was kept last first', async () => {
+      expect(await works.all()).toEqual([])
+      for (const number of [1, 2]) await keep('Harbour at six', number)
+      await keep('Rain', 3, 'sound')
+      await draft('Fog', 4)
+      expect(await works.all()).toEqual([
+        listed('fog', 'Fog', 4, []),
+        { ...listed('rain', 'Rain', 3, [1]), kind: 'sound' },
+        listed('harbour-at-six', 'Harbour at six', 2, [1, 2]),
+      ])
+      // A draft of something that was made is not what its name leads to, and one that was made is no draft.
+      await draft('Rain', 5, 'sound')
+      await keep('Harbour at six', 6)
+      await keep('Fog', 7)
+      expect(await works.all()).toEqual([
+        listed('fog', 'Fog', 7, [1]),
+        listed('harbour-at-six', 'Harbour at six', 6, [1, 2, 3]),
+        { ...listed('rain', 'Rain', 3, [1]), kind: 'sound' },
+      ])
+    })
+
+    it('says of two of one title which is which', async () => {
+      await keep('Rain', 1, 'sound')
+      await keep('Rain', 2, 'piece')
+      expect((await works.all()).map(({ name, kind }) => [name, kind])).toEqual([
+        ['rain-2', 'piece'],
+        ['rain', 'sound'],
+      ])
+    })
+
+    it('stays as it was, whatever is done to it', async () => {
+      await keep('Rain')
+      const [{ document }] = await works.all()
+      document.number = 99
+      expect(await works.all()).toEqual([listed('rain', 'Rain', 1, [1])])
+    })
+  })
+
   describe('a name that leads nowhere', () => {
     const answers = async (name: string, wrong: string, near: readonly string[]): Promise<void> => {
       expect(await works.open(name), name).toEqual({ wrong, near })

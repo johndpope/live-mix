@@ -72,6 +72,24 @@ export async function readDraft(path: string): Promise<DraftFields | string> {
   return lacks === undefined ? draftOf(fields) : `"${path}" ${lacks}`
 }
 
+/** What a list has of a document: what it is of, when it was kept, and how long its sound is. */
+export interface ListedDocument extends DraftFields {
+  /** In milliseconds since 1970. 0 where it does not say it. */
+  readonly made: number
+  readonly seconds?: number
+}
+
+/** Reads what a list has of a document. Nothing for one that cannot be read. */
+export async function readListed(path: string): Promise<ListedDocument | undefined> {
+  const fields = await fieldsIn(path)
+  if (typeof fields === 'string' || lackOf(fields) !== undefined) return undefined
+  const { whole } = (fields.report ?? {}) as Partial<Report>
+  return {
+    ...{ ...draftOf(fields), made: Date.parse(String(fields.made)) || 0 },
+    ...(whole && { seconds: whole.seconds }),
+  }
+}
+
 /**
  * Whether a document stops before the bracket that closes it, which has a line
  * of its own. So does one that is still being written, or that nobody will

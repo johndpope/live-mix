@@ -12,6 +12,7 @@ import { quoted } from '../say'
 import {
   type Draft,
   type FoundWork,
+  type ListedWork,
   nameOfTitle,
   readWorkName,
   versionName,
@@ -217,6 +218,8 @@ interface HeldShelf {
   readonly its: Titled
   readonly works: Held[]
   draft?: string
+  /** How many things were kept before the last one that its name leads to. */
+  turn: number
 }
 
 const copied = ({ channels, sampleRate }: PlanarAudio): PlanarAudio => ({
@@ -227,6 +230,7 @@ const copied = ({ channels, sampleRate }: PlanarAudio): PlanarAudio => ({
 /** Keeps what is made in memory, for as long as this is held. */
 export function memoryWorks(): Works {
   const shelves = new Map<string, HeldShelf>()
+  let turns = 0
 
   /** The name of a title, and what is there: the first name that is free or its own, and has room. */
   const shelfOf = (
@@ -235,7 +239,7 @@ export function memoryWorks(): Works {
   ): readonly [name: string, shelf: HeldShelf] => {
     for (let turn = 1; ; turn += 1) {
       const name = nameInTurn({ kind, title }, turn)
-      const shelf = shelves.get(name) ?? { its: { kind, title }, works: [] }
+      const shelf = shelves.get(name) ?? { its: { kind, title }, works: [], turn: 0 }
       if (!isSameTitle(shelf.its, { kind, title }) || !hasRoom(shelf)) continue
       shelves.set(name, shelf)
       return [name, shelf]
@@ -259,9 +263,10 @@ export function memoryWorks(): Works {
           ...{ text: JSON.stringify(work), audio: audio.map(copied) },
           picture: picture?.slice(),
         }
-        const [name, { works }] = shelfOf(work)
-        works.push(held)
-        resolve({ ...work, name: versionName(name, works.length), variations: audio.length })
+        const [name, shelf] = shelfOf(work)
+        shelf.works.push(held)
+        shelf.turn = turns += 1
+        resolve({ ...work, name: versionName(name, shelf.works.length), variations: audio.length })
       }),
 
     draft: (draft) =>
@@ -272,6 +277,7 @@ export function memoryWorks(): Works {
           ({ draft: before }) => !before || isNextDraft(draft, JSON.parse(before) as Titled),
         )
         shelf.draft = text
+        if (shelf.works.length === 0) shelf.turn = turns += 1
         resolve({ ...draft, name: versionName(name, 'draft') })
       }),
 
@@ -300,6 +306,21 @@ export function memoryWorks(): Works {
         return 'work' in found ? found.work : undefined
       }
     },
+
+    all: () =>
+      Promise.resolve(
+        [...shelves]
+          .sort(([, a], [, b]) => b.turn - a.turn)
+          .map(([name, { works, draft = '' }]): ListedWork => {
+            const last = works.at(-1)
+            const { kind, title, document, report } = JSON.parse(last?.text ?? draft) as Work
+            const versions = works.map((_, index) => index + 1)
+            return {
+              ...{ name, kind, title, versions, document },
+              ...(last && { seconds: report.whole.seconds }),
+            }
+          }),
+      ),
 
     async audio(text) {
       const found = await find(text)
