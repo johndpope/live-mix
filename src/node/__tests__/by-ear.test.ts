@@ -1,0 +1,241 @@
+// The three ways in which a person's ear comes into it, each gone through with
+// the tools alone, on a disk that had nothing on it. A call that an answer
+// gives is sent as it stands there, so what one tool writes is what the next
+// one takes. Nobody listens here: what the person says is made up.
+
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { build } from 'esbuild'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+
+import { type JsonObject } from '../../core/json'
+import { setAssetReader } from '../../dsp/assets'
+import { readAssetsFromSource } from '../../headless/__tests__/support'
+import { HEADLESS_TOOLS } from '../../headless/tools/list'
+import { callTool } from '../../headless/tools/tool'
+import {
+  dying,
+  harmonics,
+  hertz,
+  noise,
+  shaped,
+  tone,
+} from '../../library/__tests__/fixtures/made-audio'
+import { type NodeHost, nodeHost } from '../host'
+import { wavOf } from './library-kit'
+
+// Much else can be going on at the machine.
+vi.setConfig({ testTimeout: 120_000 })
+
+const src = (path: string): string => fileURLToPath(new URL(`../../${path}`, import.meta.url))
+
+/** Of its notes one is wrong, in the sixth bar, and two that lie low are a third apart, in the second. */
+const PIECE: JsonObject = {
+  ...{ title: 'Late light', tempo: 120, key: 'D minor' },
+  parts: { keys: { sound: 'felt-piano' }, bass: { sound: 'sub-bass' } },
+  sections: {
+    A: {
+      ...{ bars: 4, chords: 'Dm7 | Bbmaj7 | F6 | C6' },
+      play: { keys: 'D4:2 A4:2 | [Bb1 D2]:4 | C5:2 A4:2 | G4:4', bass: { follow: 'bass' } },
+    },
+    B: {
+      ...{ bars: 4, chords: 'Gm7 | Am7 | Bbmaj7 | Dm7' },
+      play: { keys: 'D5:2 Bb4:2 | [A4 G#5]:4 | F5:2 D5:2 | [F4 A4]:4', bass: { follow: 'bass' } },
+    },
+  },
+  form: 'A B',
+}
+const louder = (loudness: number): JsonObject => ({ change: { mix: { loudness } } })
+
+/** A time in a piece, as a person counts it. */
+const TIME = /\d:\d\d/
+
+/** A folder laid out as a build is, with the script of the threads in it. */
+let dist: string
+/** All that a test has on disk. It is the home folder too. */
+let base: string
+let host: NodeHost
+
+beforeAll(async () => {
+  readAssetsFromSource()
+  dist = await mkdtemp(join(tmpdir(), 'live-mix-by-ear-dist-'))
+  await symlink(src('dsp/wasm'), join(dist, 'wasm'))
+  await build({
+    entryPoints: [src('node/pool-worker.ts')],
+    outfile: join(dist, 'node/pool-worker.mjs'),
+    ...{ bundle: true, format: 'esm', platform: 'node', target: 'es2022' },
+  })
+})
+
+beforeEach(async () => {
+  base = await realpath(await mkdtemp(join(tmpdir(), 'live-mix-by-ear-')))
+  vi.stubEnv('HOME', base)
+  vi.stubEnv('LIVE_MIX_HOME', join(base, 'the usual home'))
+  host = await nodeHost({
+    ...{ out: join(base, 'made'), home: join(base, 'home'), cwd: base },
+    ...{ ffmpeg: null, waitMs: Infinity },
+    pool: { threads: 2, script: pathToFileURL(join(dist, 'node/pool-worker.mjs')) },
+  })
+})
+
+afterEach(async () => {
+  await host.close()
+  await rm(base, { recursive: true })
+  vi.unstubAllEnvs()
+})
+
+afterAll(async () => {
+  setAssetReader(undefined)
+  await rm(dist, { recursive: true })
+})
+
+/** What the tool of this name answers. */
+async function answer(name: string, args: JsonObject = {}) {
+  const [tool] = HEADLESS_TOOLS.filter((each) => each.name === name)
+  return callTool(tool, args, host)
+}
+
+/** The same, where it did what was asked. */
+async function call(name: string, args?: JsonObject): Promise<string> {
+  const { text, failed } = await answer(name, args)
+  expect(failed, text).toBeUndefined()
+  return text
+}
+
+/** The call of a tool that an answer gives, as it stands there. */
+function given(text: string, tool: string): JsonObject {
+  const from = text.indexOf('{', text.indexOf(tool))
+  for (let end = text.indexOf('}', from); end > from; end = text.indexOf('}', end + 1)) {
+    try {
+      return JSON.parse(text.slice(from, end + 1)) as JsonObject
+    } catch {
+      // It goes on behind the next one.
+    }
+  }
+  throw new Error(`no call of ${tool} is given: ${text}`)
+}
+
+/** Writes a sound into a folder, and gives its place. */
+async function recorded(folder: string, name: string, samples: Float32Array): Promise<string> {
+  const place = join(base, folder, `${name}.wav`)
+  await mkdir(join(base, folder), { recursive: true })
+  await writeFile(place, wavOf(samples))
+  return place
+}
+
+it('what is said of a piece is asked about where it is heard, and one place is spoilt every fourth time', async () => {
+  expect(await call('make_music', { piece: PIECE })).toContain('late-light@1 is made.')
+  for (const nth of [1, 2, 3]) {
+    const reel = await call('make_reel', { of: 'late-light' })
+    expect(reel).toContain(`reel-of-late-light@${nth} is made`)
+    expect(reel).toMatch(/\n1\. from \d:\d\d \(bar \d\): Do(es)? .*\?\n/)
+    const kept = await call('keep_verdict', given(reel, 'keep_verdict'))
+    expect(kept).toContain(`Kept for reel-of-late-light@${nth}, which was cut from late-light@1.`)
+    expect(kept).toContain('\nThe report was right about ')
+  }
+
+  const blind = await call('make_reel', { of: 'late-light' })
+  expect(blind).toContain('It is a blind one, as every fourth is.')
+  // Whoever sends the answers cannot tell which place it is, nor find out.
+  expect(blind).not.toMatch(TIME)
+  expect((await answer('measure_audio', { of: 'reel-of-late-light@4' })).failed).toBe(true)
+  const beside = join(base, 'made/reel-of-late-light')
+  const texts = (await readdir(beside)).filter((name) => name.endsWith('@4.json'))
+  expect(texts).toHaveLength(1)
+  expect(await readFile(join(beside, texts[0]), 'utf8')).not.toMatch(/spoil|truth|clean|"at"/)
+  const said = given(blind, 'keep_verdict')
+  const told = await call('keep_verdict', said)
+  const spoilt = /\n- (\d), at \d:\d\d in [AB], bar \d: it was spoilt on purpose/.exec(told)
+  expect(spoilt, told).not.toBeNull()
+
+  const score = await call('keep_verdict')
+  expect(score).toMatch(/\n- (wrong_notes|low_thirds): heard 1 time\n/)
+  const isHeard = (said.yes as number[]).includes(Number(spoilt?.[1]))
+  const times = isHeard ? '1 time' : '0 times'
+  expect(score).toContain(`\nIn blind reels they said yes to what was spoilt ${times} in 1`)
+})
+
+it('a sound is chosen among others by ear, and what is turned down is not offered again', async () => {
+  const note = (midi: number, fall: number): Float32Array =>
+    shaped(tone(1.5, hertz(midi), harmonics(1, 6)), (at) => 0.3 * dying(fall)(at))
+  const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+  for (let midi = 36; midi <= 80; midi += 4) {
+    const name = `Piano ${names[midi % 12]}${Math.floor(midi / 12) - 1}`
+    await recorded('Packs/Old Piano', name, note(midi, 2))
+  }
+  await recorded('Packs/Upright', 'Soft Upright Piano C4', note(60, 4))
+  const added = await call('add_sounds', { folder: join(base, 'Packs') })
+  expect(added).toContain('1 instrument and 13 sounds')
+
+  const pianos = async (): Promise<string[]> =>
+    [
+      ...(await call('find_sounds', { text: 'piano', from: 'library' })).matchAll(
+        /^- \S+ "([^"]*)"/gm,
+      ),
+    ].map(([, name]) => name)
+  expect(await pianos()).toEqual(['Piano', 'Soft Upright Piano C4'])
+
+  const sounds = ['felt-piano', 'Piano', 'Soft Upright Piano C4']
+  const trial = await call('try_sounds', { sounds, as: 'chords' })
+  for (const [index, name] of sounds.entries()) {
+    expect(trial).toMatch(new RegExp(`\\n${index + 1}\\. .*${name}.*, from \\d:\\d\\d`))
+  }
+  const { of } = given(trial, 'keep_verdict')
+  const said = { said: 'the second one is tinny', liked: ['1'], reject: ['2'], whole: 'folder' }
+  const kept = await call('keep_verdict', { of, ...said })
+  expect(kept).toContain('A part plays it with {"sound":"felt-piano"}.')
+  expect(kept).toContain('is offered again ("the second one is tinny").')
+  expect(await pianos()).toEqual(['Soft Upright Piano C4'])
+
+  const text = await call('find_sounds', { text: 'piano', from: 'library' })
+  expect(text).toContain('12 were left out')
+  await call('keep_verdict', given(text, 'keep_verdict'))
+  expect(await pianos()).toEqual(['Piano', 'Soft Upright Piano C4'])
+})
+
+it('a piece is read beside recordings that a person names, in what it is asked about too', async () => {
+  const takes = await Promise.all(
+    [1, 2, 3].map((nth) => {
+      const low = tone(3, 80 + 20 * nth, [[1, 0.2]])
+      const all = noise(3, 0.3, nth).map((value, i) => value + low[i])
+      return recorded('Takes', `Take ${nth}`, all)
+    }),
+  )
+  const made = await call('make_profile', { name: 'evening takes', of: takes })
+  expect(made).toContain('"evening takes" is kept')
+  const { profile } = given(made, 'evening takes" is kept')
+  expect(profile).toBe('evening takes')
+
+  // Recordings of noise are denser than any piece.
+  const beside = '\nbeside "evening takes", 3 recordings (too_peaky'
+  const first = await call('make_music', { piece: { ...PIECE, mix: { loudness: -12 } }, profile })
+  expect(first).toContain(beside)
+  expect(first).toMatch(/its peaks are [\d.]+ dB too high to be as dense as the densest/)
+  const next = await call('make_music', { from: 'late-light', ...louder(-8) })
+  expect(next).toContain(beside)
+  expect(next).toContain('\nsince late-light@1: ')
+
+  // It is asked about where the peaks are held down, which as loud as that is done hard.
+  const only = ['too_peaky']
+  const reel = await call('make_reel', { of: 'late-light', only })
+  expect(reel).toContain('Do the hits stick out here, or sound pressed flat?')
+  const kept = await call('keep_verdict', given(reel, 'keep_verdict'))
+  expect(kept).toContain('\nThe report was right about too_peaky')
+
+  // An even mix knows nothing of that, once it is asked for, and neither does what is made after it.
+  const plain = await call('measure_audio', { of: 'late-light', profile: 'none' })
+  expect(plain).toContain('\nbalance, in dB beside an even mix that is as loud: ')
+  expect((await answer('make_reel', { of: 'late-light', only })).text).toContain('has no too_peaky')
+  expect(await call('make_music', { from: 'late-light', ...louder(-14) })).not.toContain(beside)
+})
