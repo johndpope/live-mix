@@ -16,7 +16,7 @@
 // A written length is not a sounding length. Inside a phrase one note is held
 // into the next; at the end of one the last note is let go early.
 
-import { type PerformedNote, type Performing } from './types'
+import { type Performing, type StruckAt } from './types'
 import { type Stroke } from './voices'
 
 /**
@@ -59,7 +59,7 @@ const SHORTEST_SEC = 0.001
 const leadMsOf = (db: number): number => (db === 0 ? 0 : LEAD_MS_PER_DB * db + LEAD_MS_AT_LEVEL)
 
 /** How many decibels the carrying note of a stroke stands over the mean of the rest. */
-function overOf<T extends PerformedNote>(stroke: Stroke<T>): number {
+function overOf<T extends StruckAt>(stroke: Stroke<T>): number {
   const rest = stroke.notes.filter((_, place) => place !== stroke.carries)
   if (rest.length === 0) return 0
   const mean = rest.reduce((sum, { gain }) => sum + gain, 0) / rest.length
@@ -77,7 +77,7 @@ const spreadMsOf = (notes: number): number =>
  * each stroke rolled from its lowest note to its highest, and nothing moved so
  * far that it reaches the stroke after it.
  */
-export function struck<T extends PerformedNote>(
+export function struck<T extends StruckAt>(
   strokes: readonly Stroke<T>[],
   performing: Performing,
 ): Stroke<T>[] {
@@ -118,7 +118,7 @@ export function struck<T extends PerformedNote>(
  * A note that is written to ring far past the next stroke is left alone: it is
  * held on purpose.
  */
-export function lengths<T extends PerformedNote>(
+export function lengths<T extends StruckAt>(
   strokes: readonly Stroke<T>[],
   performing: Performing,
 ): Stroke<T>[] {

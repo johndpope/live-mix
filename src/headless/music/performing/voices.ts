@@ -4,10 +4,10 @@
 // highest note, in a bass the lowest, and in a kit no note carries at all.
 
 import { momentOf } from '../feel'
-import { type PerformedNote, type PerformingContext } from './types'
+import { type PlayerAt, type StruckAt } from './types'
 
 /** Notes struck for one beat, from the lowest note to the highest. */
-export interface Stroke<T extends PerformedNote = PerformedNote> {
+export interface Stroke<T extends StruckAt = StruckAt> {
   /** The beat they are written on. */
   readonly beat: number
   readonly notes: readonly T[]
@@ -22,7 +22,7 @@ export type Carrier = 'top' | 'bottom' | 'none'
 const FROM_BELOW = ['bass', 'sub', 'low']
 
 /** What carries a part: nothing in a kit, the lowest note of a bass, the highest of the rest. */
-export function carrierOf({ role, drums }: Pick<PerformingContext, 'role' | 'drums'>): Carrier {
+export function carrierOf({ role, drums }: Pick<PlayerAt, 'role' | 'drums'>): Carrier {
   if (drums) return 'none'
   return FROM_BELOW.some((low) => role === low || role.endsWith(`-${low}`)) ? 'bottom' : 'top'
 }
@@ -32,7 +32,7 @@ export function carrierOf({ role, drums }: Pick<PerformingContext, 'role' | 'dru
  * beat are one stroke, whatever sum that beat came from, and inside it they
  * stand from the lowest note to the highest.
  */
-export function strokesOf<T extends PerformedNote>(
+export function strokesOf<T extends StruckAt>(
   notes: readonly T[],
   carrier: Carrier,
 ): Stroke<T>[] {
@@ -51,9 +51,9 @@ export function strokesOf<T extends PerformedNote>(
 }
 
 /** The note of a stroke that carries the line, where one does. */
-export const carrying = <T extends PerformedNote>({ notes, carries }: Stroke<T>): T | undefined =>
+export const carrying = <T extends StruckAt>({ notes, carries }: Stroke<T>): T | undefined =>
   carries < 0 ? undefined : notes[carries]
 
 /** How many notes of a stroke stand under the one that carries it. */
-export const underOf = (stroke: Stroke<PerformedNote>): number =>
+export const underOf = (stroke: Stroke<StruckAt>): number =>
   stroke.carries < 0 ? stroke.notes.length : stroke.notes.length - 1

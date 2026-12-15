@@ -15,7 +15,7 @@
 // pianists on a measuring grand (Vienna 4x22, CC BY 4.0), 12,301 strokes,
 // read in decibels at 0.35 dB to the velocity unit.
 
-import { type PerformedNote, type Performing } from './types'
+import { type Performing, type StruckAt } from './types'
 import { carrying, type Stroke, underOf } from './voices'
 
 /**
@@ -56,18 +56,18 @@ export const byDb = (gain: number, db: number): number =>
   Math.min(1, Math.max(SOFTEST, gain * 10 ** (db / 20)))
 
 /** The strokes with each note struck as a hand strikes it. */
-export function touched<T extends PerformedNote>(
+export function touched<T extends StruckAt>(
   strokes: readonly Stroke<T>[],
   performing: Performing,
+  full: (beat: number) => number,
 ): Stroke<T>[] {
   const voice = performing.amount * performing.voice
   const contour = performing.amount * performing.contour
   if (voice <= 0 && contour <= 0) return [...strokes]
-  const full = fullness(strokes)
   // The highest note any line of this part reaches, which nothing is cut against.
   const top = Math.max(...strokes.map((stroke) => carrying(stroke)?.note ?? 0))
   return strokes.map((stroke) => {
-    const lean = voice > 0 ? leanOf(voice, full(stroke)) : 0
+    const lean = voice > 0 ? leanOf(voice, full(stroke.beat)) : 0
     const low = contour > 0 ? highOf(stroke, top, contour) : 0
     const notes = stroke.notes.map((note, place) => ({
       ...note,
@@ -75,22 +75,6 @@ export function touched<T extends PerformedNote>(
     }))
     return { ...stroke, notes }
   })
-}
-
-/**
- * How far a stroke stands towards the fullest of its part, from 0 at the
- * quietest to 1 at the loudest, read off the carrying note's own loudness.
- * The phrase and the bar are already in that loudness when this is read, so
- * it says where in the phrase the stroke lies without reading the phrase
- * again.
- */
-function fullness<T extends PerformedNote>(
-  strokes: readonly Stroke<T>[],
-): (stroke: Stroke<T>) => number {
-  const gains = strokes.map((stroke) => stroke.notes[stroke.carries]?.gain ?? 0)
-  const [least, most] = [Math.min(...gains), Math.max(...gains)]
-  if (!(most - least > 0)) return () => 0.5
-  return (stroke) => ((stroke.notes[stroke.carries]?.gain ?? 0) - least) / (most - least)
 }
 
 /** How many decibels the line stands over the rest of its stroke, at that fullness. */
@@ -109,7 +93,7 @@ const leanOf = (voice: number, full: number): number =>
  * loudness it was written at afterwards, so cutting the rest and lifting the
  * line come to the same thing everywhere else.
  */
-function dbOf<T extends PerformedNote>(place: number, stroke: Stroke<T>, lean: number): number {
+function dbOf<T extends StruckAt>(place: number, stroke: Stroke<T>, lean: number): number {
   if (stroke.carries < 0 || underOf(stroke) === 0) return 0
   if (place === stroke.carries) return 0
   // How far from the line it stands, in notes: 1 for the one next to it.
@@ -127,7 +111,7 @@ function dbOf<T extends PerformedNote>(place: number, stroke: Stroke<T>, lean: n
  * octaves. A line that climbs towards its highest note comes out brighter and
  * fuller as it goes, which is what a hand does without meaning to.
  */
-function highOf<T extends PerformedNote>(stroke: Stroke<T>, top: number, contour: number): number {
+function highOf<T extends StruckAt>(stroke: Stroke<T>, top: number, contour: number): number {
   const note = carrying(stroke)?.note
   if (note === undefined) return 0
   const under = Math.min(REACHES, Math.max(0, top - note))

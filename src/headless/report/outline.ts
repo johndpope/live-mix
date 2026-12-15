@@ -3,10 +3,11 @@
 // moment where a render takes a while, so a piece can be looked at first.
 
 import { keyName } from '../music'
+import { timelineOf } from '../piece/clock'
 import { type Piece } from '../piece/format'
 import { levelInGroup } from '../piece/levels'
 import { perform, type PlayedPart } from '../piece/perform'
-import { Timeline } from '../piece/timeline'
+import { type Timeline } from '../piece/timeline'
 import { countNotes, notesPerBar, playsIn, strangeNotes } from './notes'
 import { samenessIn, slipsIn } from './remarks'
 import { rounded } from './say'
@@ -22,7 +23,7 @@ export interface Outline {
 
 /** What a piece comes to, with nothing rendered. */
 export function outlinePiece(piece: Piece): Outline {
-  const timeline = new Timeline(piece.form, piece.loop)
+  const timeline = timelineOf(piece)
   const parts = perform(piece, timeline).filter(({ notes, held }) => notes.length + held.length > 0)
   const outline = outlineOf(piece, timeline, parts)
   return {

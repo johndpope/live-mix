@@ -4,8 +4,12 @@
 // left out is what that hand does.
 
 import { type FieldReader, inside } from '../../fields'
-import { handOf } from './hands'
-import { HANDS, type HandName, NOT_PERFORMED, type Performing } from './types'
+import { HANDS, type Performing } from './types'
+
+/** Everything as far as the hand that plays it goes, which is what `true` asks for. */
+const FULLY: Performing = {
+  ...{ amount: 1, lead: 1, spread: 1, voice: 1, bend: 1, close: 1, length: 1, contour: 1 },
+}
 
 /** The shares, each a number from none to twice what was measured. */
 const SHARES = ['amount', 'lead', 'spread', 'voice', 'bend', 'close', 'length', 'contour'] as const
@@ -26,35 +30,35 @@ const WHAT: Readonly<Record<(typeof SHARES)[number], string>> = {
 
 /**
  * `"piano"`, or `{hand, amount, lead, spread, voice, bend, close, length,
- * contour}`, each as `base` has it where it is left out. Nothing at all leaves
- * the notes exactly as they are written.
+ * contour}`, each as `base` has it where it is left out. Nothing at all, or
+ * `false`, leaves the notes exactly as they are written.
  */
 export function readPerforming(
   value: unknown,
   path: string,
   reader: FieldReader,
-  base: Performing = NOT_PERFORMED,
-): Performing {
+  base?: Performing,
+): Performing | undefined {
   if (value === undefined) return base
   if (typeof value === 'string' || typeof value === 'boolean') {
-    if (value === false) return { ...handOf(base.hand), amount: 0 }
-    if (value === true) return handOf(base.hand)
+    if (value === false) return undefined
+    if (value === true) return base ?? FULLY
     const hand = reader.word(value, path, 'a hand that plays it', HANDS)
-    return hand === undefined ? base : handOf(hand)
+    return hand === undefined ? base : { ...(base ?? FULLY), hand }
   }
   const map = reader.map(value, path, 'how it is performed')
   if (!map) return base
   reader.only(map, path, FIELDS)
   const named = reader.word(map.hand, inside(path, 'hand'), 'a hand that plays it', HANDS)
-  const hand: HandName = named ?? base.hand
-  // A hand that is named brings all of its own numbers with it, and the map changes those.
-  const from = named === undefined ? base : handOf(hand)
+  const hand = named ?? base?.hand
+  const from = base ?? FULLY
   const read = (share: (typeof SHARES)[number]): number =>
     reader.number(map[share], inside(path, share), {
       ...{ what: WHAT[share], least: 0, most: 2, bring: true },
     }) ?? from[share]
   return {
-    ...{ hand, amount: read('amount'), lead: read('lead'), spread: read('spread') },
+    ...(hand === undefined ? {} : { hand }),
+    ...{ amount: read('amount'), lead: read('lead'), spread: read('spread') },
     ...{ voice: read('voice'), bend: read('bend'), close: read('close') },
     ...{ length: read('length'), contour: read('contour') },
   }

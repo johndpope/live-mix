@@ -4,6 +4,8 @@
 // difference at once. What is here is what was measured of players, so each
 // number means something that was counted and not a taste.
 
+import { type MusicKey } from '../types'
+
 /** The hands these notes are played by: each moves time and touch its own way. */
 export type HandName = 'piano' | 'keys' | 'strings' | 'winds' | 'guitar' | 'plucked' | 'drums'
 
@@ -18,8 +20,12 @@ export const HANDS: readonly HandName[] = [
  * says what each is where the document leaves it out.
  */
 export interface Performing {
-  /** Whose hand it is. */
-  readonly hand: HandName
+  /**
+   * Whose hand it is, where a document says so. Left out, it is the hand the
+   * part's own sound is played by, and the shares below are multiplied by what
+   * that hand does.
+   */
+  readonly hand?: HandName
   /** How much of all of it at once: each share below is multiplied by this. */
   readonly amount: number
   /** How far the note that carries the line lies ahead of what is struck with it. */
@@ -38,47 +44,57 @@ export interface Performing {
   readonly contour: number
 }
 
-/** What `performing` is where a document says nothing at all. */
-export const NOT_PERFORMED: Performing = {
-  ...{ hand: 'keys', amount: 0, lead: 0, spread: 0, voice: 0 },
-  ...{ bend: 0, close: 0, length: 0, contour: 0 },
-}
-
-/** A note as it is performed. The beat it is written on never changes. */
-export interface PerformedNote {
+/** A note as it is about to be struck. */
+export interface StruckAt {
+  /** When it is struck, in seconds from the start of the piece, with the feel of its part on it. */
   readonly atSec: number
+  /** How long its key is held down. */
   readonly durSec: number
   readonly note: number
+  /** How hard, 0 to 1, as its notes say it. What its section and its phrase make of that comes after. */
   readonly gain: number
+  /** The beat of the piece it is written on. */
   readonly beat: number
 }
 
-/** A section as the performing reads it: where it lies and how it is counted. */
-export interface PerformedSection {
+/** A section at one of the places it has in the form. */
+export interface SectionAt {
   readonly name: string
-  /** How often it was played before this one: 0 the first time. */
+  /** How often it was played before this: 0 the first time. */
   readonly round: number
   /** The beat of the piece it begins on, and how many it has. */
   readonly beat: number
   readonly beats: number
   readonly beatsPerBar: number
-  /** Beats per minute where it begins and where it ends. */
-  readonly bpm: readonly [number, number]
+  /** Beats per minute at its start and at its end, as they are written. */
+  readonly bpm: readonly [from: number, to: number]
+  readonly key?: MusicKey
+  /** A loop plays in it, which keeps one tempo, so the beat is not bent here whatever is asked. */
+  readonly steady: boolean
 }
 
-/** What a part is performed against: itself, the piece's clock, and the piece's form. */
-export interface PerformingContext {
-  /** The part's name, for the draws that are its own. */
-  readonly part: string
-  /** What it is in the mix: `lead`, `chords`, `bass` and the rest. */
-  readonly role: string
-  /** The id of the sound it plays. */
-  readonly instrument: string
-  /** It is a kit: its notes are drums and not pitches. */
-  readonly drums: boolean
+/** What is known of the piece while it is performed. */
+export interface PieceAt {
   readonly seed: number
-  readonly sections: readonly PerformedSection[]
+  readonly key?: MusicKey
+  readonly loop: boolean
+  /** In the order they are played. */
+  readonly sections: readonly SectionAt[]
+  /** The second a beat of the piece falls on, and the beat that is played at a second. */
   readonly secondsAt: (beat: number) => number
   readonly beatAt: (sec: number) => number
   readonly performing: Performing
+}
+
+/** Who plays. */
+export interface PlayerAt {
+  /** The name of the part. */
+  readonly part: string
+  readonly role: string
+  /** The id of its sound. */
+  readonly instrument: string
+  /** Its keys are drums. */
+  readonly drums: boolean
+  /** Whose hand plays its sound, where the document names none. */
+  readonly hand?: HandName
 }

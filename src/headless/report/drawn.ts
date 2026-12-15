@@ -22,9 +22,12 @@ export function drawnOf(
       : [note]
   return {
     ...{ title: piece.title, audio, bands, flats },
-    sections: places.map(({ section: { name, bars, tempo }, bar, startSec, endSec }) => ({
-      ...{ name, bar, bars, startSec, endSec, tempo },
-    })),
+    sections: places.map(
+      ({ section: { name, bars, beatsPerBar }, bar, beat, startSec, endSec }) => ({
+        ...{ name, bar, bars, startSec, endSec },
+        barsSec: Array.from({ length: bars }, (_, n) => timeline.secondsAt(beat + n * beatsPerBar)),
+      }),
+    ),
     lanes: parts.map((part) => {
       const lane = piecesOf(part, flats) ?? notesOf(part)
       // A drum is shown where it is struck, and not for as long as it rings.

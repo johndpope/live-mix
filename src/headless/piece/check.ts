@@ -9,6 +9,7 @@ import { type KnownDevices } from '../devices'
 import { FieldReader, type Fields, inside } from '../fields'
 import { type Issue } from '../issues'
 import { type Phrase, readPhrase } from '../music'
+import { readPerforming } from '../music/performing'
 import { listed } from '../names'
 import { amount, quoted, shown } from '../say'
 import { BY_NAME } from './change'
@@ -28,7 +29,7 @@ import {
 } from './format'
 import { readForm } from './form'
 import { type Movable } from './moves'
-import { readFeel, readParts, readPiecePerforming } from './parts'
+import { readFeel, readParts } from './parts'
 import { perform, type PlayedPart } from './perform'
 import { OFF } from './plays'
 import { readKeyAt, readMeter, readSections, readTempo } from './sections'
@@ -58,8 +59,7 @@ export interface CheckedPiece {
 const USUAL = { tempo: 100, seed: 1, loudness: -16, peak: -1 } as const
 const FIELDS = [
   ...['format', 'title', 'about', 'tempo', 'meter', 'key', 'feel', 'performing', 'seed'],
-  ...['parts', 'groups'],
-  ...['spaces', 'motifs', 'sections', 'form', 'loop', 'mix'],
+  ...['parts', 'groups', 'spaces', 'motifs', 'sections', 'form', 'loop', 'mix'],
 ]
 const MOST_GROUPS = 16
 const MOST_SPACES = 8
@@ -101,7 +101,7 @@ export async function checkPiece(
   const beatsPerBar = readMeter(document.meter, 'meter', reader) ?? 4
   const key = readKeyAt(document.key, 'key', reader)
   const feel = readFeel(document.feel, 'feel', reader)
-  const performing = readPiecePerforming(document.performing, reader)
+  const performing = readPerforming(document.performing, 'performing', reader)
   const seed =
     reader.number(document.seed, 'seed', {
       what: 'a seed for what is left to chance',
@@ -138,7 +138,7 @@ export async function checkPiece(
   const form = formOf(document.form, sections, reader)
   const piece: Piece = {
     title: title === '' ? 'Untitled' : title,
-    ...{ seed, key, loop, groups, spaces, form },
+    ...{ seed, performing, key, loop, groups, spaces, form },
     parts: parts.read,
     mix: loop ? { ...mix, fadeIn: 0, fadeOut: 0 } : mix,
   }

@@ -1,11 +1,12 @@
 // What a piece comes to before any of it is made into sound: where everything
 // lies in time, what each part plays, and what has to be rendered for it.
 
+import { timelineOf } from './clock'
 import { type Piece, type PieceGroup, type PieceSpace } from './format'
 import { type Course, coursesOf } from './lanes'
 import { perform, type PlayedPart } from './perform'
 import { STOCK_DEVICES } from './sounds'
-import { Timeline } from './timeline'
+import { type Timeline } from './timeline'
 import { type Work, workOf } from './work'
 
 export interface PreparedPiece {
@@ -25,7 +26,7 @@ export interface PreparedPiece {
 
 export function prepare(piece: Piece, sampleRate: number): PreparedPiece {
   const { seed } = piece
-  const timeline = new Timeline(piece.form, piece.loop)
+  const timeline = timelineOf(piece)
   const lap = piece.loop ? Math.round(timeline.seconds * sampleRate) : undefined
   const courses = coursesOf(piece, timeline, STOCK_DEVICES)
   const how = { sampleRate, seed, lapSec: lap === undefined ? undefined : lap / sampleRate }

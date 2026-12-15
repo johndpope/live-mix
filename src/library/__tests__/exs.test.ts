@@ -257,8 +257,8 @@ describe('a zone of an .exs file', () => {
 
 describe('a zone whose loop lies behind its end', () => {
   const packed = [
-    { file: 'packed.caf', frames: 40000 },
-    { file: 'other.caf', frames: 40000 },
+    { folder: '/music', file: 'packed.caf', frames: 40000 },
+    { folder: '/music', file: 'other.caf', frames: 40000 },
   ]
   const cut = { loops: true, frames: [0, 4000], loop: [16000, 17000] } as const
   const played = (zones: ExsParts['zones']) => {

@@ -6,7 +6,7 @@ import { type PatchDevice } from '../../core/devices/patch'
 import { hasPreset } from '../../core/devices/presets'
 import { type KnownDevices, namedPreset, readControls } from '../devices'
 import { FieldReader, type Fields, inside } from '../fields'
-import { handFor, NOT_PERFORMED, type Performing, readPerforming } from '../music/performing'
+import { type Performing, readPerforming } from '../music/performing'
 import { nearestNames } from '../names'
 import { amount, quoted, shown } from '../say'
 import { drumNamed } from './drums'
@@ -32,7 +32,7 @@ export interface PartsContext {
   readonly finder: SoundFinder
   readonly devices: KnownDevices
   readonly feel: PartFeel
-  readonly performing: Performing
+  readonly performing?: Performing
   readonly groups: readonly string[]
   readonly spaces: readonly string[]
   readonly reader: FieldReader
@@ -97,6 +97,12 @@ async function readPart(
   reader.only(fields, path, FIELDS)
   const group = readGroup(fields.group, inside(path, 'group'), groups, reader)
   const feel = readFeel(fields.feel, inside(path, 'feel'), reader, context.feel)
+  const performing = readPerforming(
+    fields.performing,
+    inside(path, 'performing'),
+    reader,
+    context.performing,
+  )
   const effects = readEffects(fields.effects, inside(path, 'effects'), devices, reader)
   const sends = readSends(fields.send, inside(path, 'send'), spaces, reader)
   const level = reader.number(fields.level, inside(path, 'level'), LEVEL) ?? 0
@@ -110,17 +116,9 @@ async function readPart(
   const found = await readSound(fields, path, context)
   if (!found) return undefined
   const { sound, kept } = found
-  const its = role ?? roleByName(name, sound)
-  // Whose hand it is comes from the sound it plays, unless the part names one.
-  // What the piece says of performing is how far each thing goes.
-  const hand = handFor(sound.id, its, its === 'drums')
-  const performing = readPerforming(fields.performing, inside(path, 'performing'), reader, {
-    ...context.performing,
-    hand,
-  })
   return {
     part: {
-      ...{ name, sound, role: its, group },
+      ...{ name, sound, role: role ?? roleByName(name, sound), group },
       ...{ level, pan, effects, sends, feel, performing },
     },
     duck: fields.duck,
@@ -406,10 +404,3 @@ function readSwing(value: unknown, path: string, reader: FieldReader): number | 
   }
   return reader.number(value, path, { what, least: 0.5, most: 0.75 })
 }
-
-/**
- * `performing` as a whole piece says it, which is the base every part reads its
- * own against. A piece that says nothing is played exactly as it is written.
- */
-export const readPiecePerforming = (written: unknown, reader: FieldReader): Performing =>
-  readPerforming(written, 'performing', reader, NOT_PERFORMED)

@@ -11,7 +11,7 @@
 
 import { type Arc, arcsOf, liftAt } from '../arcs'
 import { type BeatNote } from '../types'
-import { type PerformedNote, type PerformedSection, type Performing } from './types'
+import { type PieceAt, type PlayerAt, type SectionAt, type StruckAt } from './types'
 
 /** A point of the clock: from this beat of the piece on, the tempo is this much of what is written. */
 export type Bend = readonly [beat: number, factor: number]
@@ -57,10 +57,10 @@ const NEAR = 1e-6
  * tempo it is written at.
  */
 export function bendTempo(
-  lines: readonly (readonly PerformedNote[])[],
-  sections: readonly PerformedSection[],
-  performing: Performing,
+  parts: readonly (PlayerAt & { readonly notes: readonly StruckAt[] })[],
+  { sections, performing }: PieceAt,
 ): Bend[] {
+  const lines = parts.map(({ notes }) => notes)
   const bend = performing.amount * performing.bend
   const close = performing.amount * performing.close
   if (bend <= 0 && close <= 0) return []
@@ -71,7 +71,8 @@ export function bendTempo(
   // otherwise be slowed on top of.
   const ends = last ? last.beat + last.beats : 0
   for (const section of sections) {
-    if (bend <= 0) continue
+    // A loop plays in it and keeps one tempo, so nothing of it is bent.
+    if (bend <= 0 || section.steady) continue
     const notes = notesIn(lines, section)
     if (notes.length === 0) continue
     const arcs = arcsOf(notes, section.beatsPerBar)
@@ -87,8 +88,8 @@ export function bendTempo(
 
 /** The notes of every line that lie in a section, counted from the section's own first beat. */
 function notesIn(
-  lines: readonly (readonly PerformedNote[])[],
-  { beat: start, beats }: PerformedSection,
+  lines: readonly (readonly StruckAt[])[],
+  { beat: start, beats }: SectionAt,
 ): BeatNote[] {
   const inside: BeatNote[] = []
   for (const line of lines) {
@@ -107,7 +108,7 @@ function notesIn(
  * written to take and the piece keeps its tempo. Only the closing slowing adds
  * time.
  */
-function archOf(arc: Arc, section: PerformedSection, bend: number, ends: number): Bend[] {
+function archOf(arc: Arc, section: SectionAt, bend: number, ends: number): Bend[] {
   const { from, to } = arc
   const beats = to - from
   if (beats < NEAR) return []
@@ -142,7 +143,7 @@ function archOf(arc: Arc, section: PerformedSection, bend: number, ends: number)
  */
 function ending(
   arc: Arc,
-  section: PerformedSection,
+  section: SectionAt,
   bend: number,
   arch: (beat: number) => number,
 ): Bend[] {
@@ -172,7 +173,7 @@ const LEFT_AT_END = 0.43
 
 function closing(
   curve: readonly Bend[],
-  sections: readonly PerformedSection[],
+  sections: readonly SectionAt[],
   close: number,
 ): Bend[] {
   const last = sections[sections.length - 1]

@@ -165,8 +165,8 @@ export interface PiecePart {
   readonly group?: string
   readonly duck?: Duck
   readonly feel: PartFeel
-  /** How it is performed in time and touch, beside what its notes say. */
-  readonly performing: Performing
+  /** How it is performed. Absent: as it is written, with its feel. */
+  readonly performing?: Performing
 }
 
 export interface PieceSpace {
@@ -282,6 +282,8 @@ export interface PieceMix {
 export interface Piece {
   readonly title: string
   readonly seed: number
+  /** How it is performed as a whole, its beat with it. Absent: the beat is as it is written. */
+  readonly performing?: Performing
   readonly key?: MusicKey
   readonly parts: readonly PiecePart[]
   readonly groups: readonly PieceGroup[]

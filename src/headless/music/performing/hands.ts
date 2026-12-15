@@ -50,6 +50,21 @@ const HANDS: Readonly<Record<HandName, Omit<Performing, 'hand'>>> = {
 /** What a hand does, where nothing else is said. */
 export const handOf = (hand: HandName): Performing => ({ hand, ...HANDS[hand] })
 
+/**
+ * What a hand makes of what was asked for: each share multiplied by the hand's
+ * own. So `{"bend": 0.5}` is half of what a hand bends, and a wind, which has
+ * no chord to spread, spreads nothing however much is asked for.
+ */
+export function byHand(performing: Performing, hand: HandName): Performing {
+  const its = HANDS[hand]
+  return {
+    ...{ hand, amount: performing.amount * its.amount, lead: performing.lead * its.lead },
+    ...{ spread: performing.spread * its.spread, voice: performing.voice * its.voice },
+    ...{ bend: performing.bend * its.bend, close: performing.close * its.close },
+    ...{ length: performing.length * its.length, contour: performing.contour * its.contour },
+  }
+}
+
 /** Words in the name of a sound that say whose hand plays it. */
 const BY_NAME: readonly (readonly [HandName, readonly string[]])[] = [
   ['drums', ['kit', 'drum', 'kick', 'snare', 'hat', 'tom', 'clap', 'perc', 'break', 'beat']],
