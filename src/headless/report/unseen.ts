@@ -84,11 +84,15 @@ export function unseenOf(
 
 /**
  * What was not looked at, in the words of a report: the notes nobody could
- * read, because a model can ask about those. One or another of the rest is
- * true of nearly every piece, and a line that is always there is not read.
+ * read, because a model can ask about those. Nobody can say it of a part that
+ * is not heard, and the report has a problem with that. One or another of the
+ * rest is true of nearly every piece, and a line that is always there is not
+ * read.
  */
-export function unseenLines({ unseen = [] }: Report): readonly string[] {
-  const { parts = [] } = unseen.find(({ code }) => code === 'recorded_notes') ?? {}
+export function unseenLines({ unseen = [], problems }: Report): readonly string[] {
+  const silent = problems.flatMap((its) => (its.code === 'silent_part' ? (its.parts ?? []) : []))
+  const unread = unseen.find(({ code }) => code === 'recorded_notes')?.parts ?? []
+  const parts = unread.filter((name) => !silent.includes(name))
   if (parts.length === 0) return []
   const named = listedShort(
     parts.map((name) => quoted(short(name))),

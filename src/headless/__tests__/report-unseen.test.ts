@@ -197,6 +197,34 @@ describe('the line a report has for it', () => {
     }
   })
 
+  it('asks for no recording that is not heard, since nobody can say whether its notes fit', async () => {
+    const quiet = await reporter.of(
+      piece({
+        singer: ['phrase', 'C4:4 | G4:4'],
+        roof: ['rain', HELD],
+        keys: ['felt-piano', 'C4:8'],
+      }),
+    )
+    const [both, one, none] = [
+      quiet.report,
+      ...(await Promise.all(
+        [['roof'], ['roof', 'singer']].map(async (off) => {
+          const parts = Object.fromEntries(off.map((name) => [name, { level: -60 }]))
+          return (await reporter.changed(quiet.document, { parts })).report
+        }),
+      )),
+    ]
+    const asked = [both, one, none].map((its) => /not looked at: .+/.exec(reportText(its))?.[0])
+    expect(asked).toEqual([
+      'not looked at: the notes in "singer" and "roof", which are recordings. Ask the person whether they fit.',
+      'not looked at: the notes in "singer", which is a recording. Ask the person whether they fit.',
+      undefined,
+    ])
+    // They were not looked at all the same, and the report has both.
+    expect(partsOf('recorded_notes', none.unseen ?? [])).toEqual(['singer', 'roof'])
+    expect(none.problems.map(({ code }) => code)).toEqual(['silent_part', 'silent_part'])
+  })
+
   it('is not there where all that is left is true of every piece, and in a report from before it', () => {
     expect(reportText(report([{ code: 'timing' }, { code: 'one_speaker' }]))).not.toContain(
       'not looked at',
