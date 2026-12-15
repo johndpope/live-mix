@@ -1,8 +1,8 @@
 // The tool that measures what is there already: something that was made, a
 // sound of the library or a file, whole or a stretch of it, alone or beside
-// another. It makes nothing and keeps nothing. What was made has its report
-// since then, which knows more of it than its samples do, so that is told
-// again and not measured.
+// another. It makes nothing, and keeps no more than which recordings a piece was
+// to be read beside. What was made has its report since then, which knows more
+// of it than its samples do, so that is told again and not measured.
 
 import { scoreIn } from '../listening/verdicts'
 import { compareReports, type Report, reportSound, reportText } from '../report'
@@ -12,6 +12,7 @@ import { dataOf, fileLines, variationLines } from './make'
 import { whyUnmeasured } from './make-reel'
 import { saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio, type Stretch } from './named-audio'
+import { notBeside, toldBeside } from './profiles'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type KeptWork, type WorkFiles } from './works'
 
@@ -24,6 +25,7 @@ interface Asked extends Stretch {
   readonly of: string
   readonly against?: string
   readonly picture?: boolean
+  readonly profile?: string
 }
 
 /** A sound that only has to be measured. */
@@ -38,6 +40,8 @@ interface Side {
   readonly lines: readonly string[]
   /** Whether nobody is asked to change it. */
   readonly found: boolean
+  /** The piece that all of it is, whose next version is read beside the same. */
+  readonly piece?: KeptWork
   readonly measure: () => Promise<{
     readonly report: Report
     readonly picture: () => Promise<Uint8Array | undefined>
@@ -45,7 +49,7 @@ interface Side {
 }
 
 async function measureNamed(
-  { of, against, from = 0, to, picture = false }: Asked,
+  { of, against, from = 0, to, picture = false, profile }: Asked,
   whole: ToolHost,
   { signal, onProgress }: ToolRun,
 ): Promise<ToolAnswer> {
@@ -57,16 +61,17 @@ async function measureNamed(
   const host = endedBy(signal, whole)
   const isStretch = from > 0 || to !== undefined
   const named = (name: string) => audioNamed(name, host, isStretch ? { from, to } : undefined)
-  const [its, other] = await Promise.all([
+  const [its, other, unknown] = await Promise.all([
     named(of),
     against === undefined ? undefined : named(against),
+    notBeside(profile, host),
   ])
   signal?.throwIfAborted()
-  if ('wrong' in its || (other && 'wrong' in other)) {
+  if ('wrong' in its || (other && 'wrong' in other) || unknown !== undefined) {
     const lost = Object.entries({ of: its, against: other }).flatMap(([field, found]) =>
       found && 'wrong' in found ? [`${field}: ${saidWhole(found)}`] : [],
     )
-    return refused(lost.join('\n'))
+    return refused([...lost, ...(unknown === undefined ? [] : [unknown])].join('\n'))
   }
 
   const isAll = ({ report: { whole } }: KeptWork): boolean =>
@@ -85,9 +90,10 @@ async function measureNamed(
   const [side, beside] = read.flatMap((side) => ('wrong' in side ? [] : [side]))
 
   tell(READ, 'measuring')
-  const [{ report, picture: draw }, set] = await Promise.all(
+  const [{ report: plain, picture: draw }, set] = await Promise.all(
     [side, ...(beside ? [beside] : [])].map(({ measure }) => measure()),
   )
+  const { report, lines } = await toldBeside(plain, profile, host, side.piece)
   if (picture) tell(MEASURED, 'drawing')
   const drawn = picture ? await draw() : undefined
   return {
@@ -95,6 +101,7 @@ async function measureNamed(
       `This is ${side.about}.`,
       ...fileLines(side.files),
       ...side.lines,
+      ...lines,
       ...(from > 0 ? [`The times below are counted from ${amount(from)} s of it.`] : []),
       ...(beside ? [`It is set beside ${beside.about}.`, ...beside.lines] : []),
       // "Nothing is different" would else be read as a word on a stretch beside all of it.
@@ -106,7 +113,7 @@ async function measureNamed(
       '',
       reportText(report, {
         found: side.found,
-        beside: set && { name: beside.name, changes: compareReports(set.report, report) },
+        beside: set && { name: beside.name, changes: compareReports(set.report, plain) },
         score: await scoreIn(host),
       }),
     ].join('\n'),
@@ -133,6 +140,7 @@ function kept(work: KeptWork, { title, what }: NamedAudio, { works }: ToolHost):
   const name = called(id, title)
   return {
     ...{ id, files, name, about: `${name}, ${what}`, lines: variationLines(work), found: false },
+    ...(work.kind === 'piece' && { piece: work }),
     measure: () => Promise.resolve({ report, picture: () => works.picture(id) }),
   }
 }
@@ -192,7 +200,7 @@ export const measureAudio: HeadlessTool = {
   name: 'measure_audio',
   title: 'Measure a sound',
   description: [
-    'Measures a sound that is there already, and answers with a report like the one of what is made: its loudness, its peaks, its balance, its width, its silences, and what is wrong with it. It makes nothing and keeps nothing. "of" is something that was made, a sound of the library, or a file:',
+    'Measures a sound that is there already, and answers with a report like the one of what is made: its loudness, its peaks, its balance, its width, its silences, and what is wrong with it. It makes nothing. "of" is something that was made, a sound of the library, or a file:',
     '{"of":"harbour-at-six@2","from":32,"to":48}',
     '{"of":"harbour-at-six@2","against":"~/Music/reference.wav"}',
     'The first measures one stretch of it, which is also how a file of more than ten minutes is measured. The second says what is different in it beside another sound, such as a piece it should come near to, or an earlier version. With "from" and "to" the same stretch of both is measured. What was made is answered with the report it has, unless a stretch or one variation of it is asked for.',
@@ -223,6 +231,11 @@ export const measureAudio: HeadlessTool = {
       picture: {
         type: 'boolean',
         description: 'Shows its picture: the sound over time and its spectrum.',
+      },
+      profile: {
+        type: 'string',
+        description:
+          'What it is read beside in place of an even mix: recordings, by their name in make_profile. The next version of a piece is then read beside them too, until "none" is asked for.',
       },
     },
     required: ['of'],

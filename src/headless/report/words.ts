@@ -9,7 +9,7 @@ import { counted } from '../say'
 import { problemNamed } from './compare'
 import { whenSaid } from './moments'
 import { type Outline } from './outline'
-import { besideWhat, profileLines } from './profile'
+import { besideWhat, otherRemarks, profileLines } from './profile'
 import { clock, listedShort, signed } from './say'
 import { inTurn, type Score } from './score'
 import {
@@ -70,7 +70,12 @@ export function reportText(
           ...levelLines(piece),
         ]
       : stretchLine(report)),
-    ...remarkLines(inTurn(report.remarks, score), ' in the report'),
+    // The line about the recordings it is read beside counts as one of them.
+    ...remarkLines(
+      inTurn(otherRemarks(report), score),
+      ' in the report',
+      report.profile ? IN_FULL - 1 : IN_FULL,
+    ),
   ]
   return [
     `${title}: ${found}. ${aboutIt(report)}`,
@@ -136,7 +141,8 @@ function problemLines(problems: readonly Problem[]): string[] {
 
 function wholeLines(report: Report): string[] {
   const { whole, piece } = report
-  const { loudness, loudest, peak, range, width, balance } = whole
+  const { loudness, loudest, peak, range, width } = whole
+  const { balance } = report.profile ?? whole
   const of = (value: number | null, said: (value: string) => string): string[] =>
     value === null ? [] : [said(value.toFixed(1))]
   const known = balance.flatMap((each, band) =>
@@ -154,10 +160,10 @@ function wholeLines(report: Report): string[] {
   ]
   return [
     ...(figures.length > 0 ? [`whole: ${figures.join(', ')}`] : []),
+    ...profileLines(report),
     ...(known.length > 1
       ? [`balance, in dB beside ${besideWhat(report)}: ${known.join(', ')}`]
       : []),
-    ...profileLines(report),
   ]
 }
 
@@ -274,12 +280,12 @@ const barsOf = (bars: number, different: number): string =>
   bars < 2 ? String(bars) : `${bars}, ${different === 1 ? 'all alike' : `${different} different`}`
 
 /** What may be looked at. `where` is where the rest of it is, when that can be read. */
-function remarkLines(remarks: readonly Remark[], where: string): string[] {
+function remarkLines(remarks: readonly Remark[], where: string, most = IN_FULL): string[] {
   if (remarks.length === 0) return []
-  const more = remarks.slice(IN_FULL).map(({ code }) => code)
+  const more = remarks.slice(most).map(({ code }) => code)
   return [
     ...['', 'worth a look, by taste:'],
-    ...remarks.slice(0, IN_FULL).map(({ said }) => `- ${said}`),
+    ...remarks.slice(0, most).map(({ said }) => `- ${said}`),
     ...(more.length > 0
       ? [`- and ${more.length} more${where}: ${listedShort([...new Set(more)], 6)}`]
       : []),

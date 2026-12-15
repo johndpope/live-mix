@@ -91,6 +91,11 @@ export const makeMusic: HeadlessTool = {
           'Shows its picture: the sound over time, its spectrum, and the notes of every part. It is kept beside the sound in any case.',
       },
       stop: { type: 'boolean', description: 'Ends the making of the one in "from".' },
+      profile: {
+        type: 'string',
+        description:
+          'What it is read beside, with each version after it, in place of an even mix: recordings, by their name in make_profile. "none" ends that.',
+      },
     },
     additionalProperties: false,
   },
