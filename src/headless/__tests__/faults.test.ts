@@ -21,7 +21,8 @@ import { type Made, problemsIn, Reporter } from './report-support'
 import { answerTo } from './report-survey'
 import { readAssetsFromSource } from './support'
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 })
+// Ten pieces are rendered before the first test.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 300_000 })
 
 const reporter = new Reporter(recording('a sound with no note', { seconds: 1 }))
 const made = new Map<string, Made>()
@@ -74,6 +75,13 @@ function places(fault: Fault, name: string, strength = fault.strengths[0]): Plan
   const said = new Map(all.flatMap((planted) => (planted ? [[planted.said, planted]] : [])))
   return [...said.values()]
 }
+
+/** Each of these at each strength of a fault. One test for each: every one of them renders a piece. */
+const atEach = <T extends object>(
+  { strengths }: Fault,
+  all: readonly T[],
+): (T & { readonly strength: number })[] =>
+  all.flatMap((each) => strengths.map((strength) => ({ ...each, strength })))
 
 describe('every fault', () => {
   it('has a name of its own, and strengths that rise', () => {
@@ -553,22 +561,19 @@ describe('the mix asked too loud', () => {
 describe('a filter over the whole', () => {
   const fault = faultNamed('filtered')
 
-  it('takes away what lies over the frequency it is said to, and leaves what lies under it', async () => {
-    const { document } = pieceNamed('station')
-    const tops = [4000, 2000, 1000, 500]
-    for (const [n, strength] of fault.strengths.entries()) {
-      const planted = plant(fault, pieceNamed('station'), strength)
-      expect(planted.said).toContain(`${tops[n]} Hz`)
-      const change = changeIn(
-        pieceNamed('station'),
-        await reporter.changed(document, planted.change),
-      )
-      const kept = change.slice(0, bandAt(tops[n] / 2))
-      const gone = change.slice(bandAt(tops[n] * 2) + 1)
+  it.each([4000, 2000, 1000, 500].map((top, n) => ({ top, strength: fault.strengths[n] })))(
+    'takes away what lies over $top Hz, and leaves what lies under it',
+    async ({ top, strength }) => {
+      const piece = pieceNamed('station')
+      const planted = plant(fault, piece, strength)
+      expect(planted.said).toContain(`${top} Hz`)
+      const change = changeIn(piece, await reporter.changed(piece.document, planted.change))
+      const kept = change.slice(0, bandAt(top / 2))
+      const gone = change.slice(bandAt(top * 2) + 1)
       expect(Math.max(...kept) - Math.min(...kept)).toBeLessThan(1.5)
       expect(Math.max(...gone)).toBeLessThan(Math.min(...kept) - 20)
-    }
-  })
+    },
+  )
 
   it('comes after the effects that are there', async () => {
     const { document, report } = pieceNamed('harbour')
@@ -587,18 +592,16 @@ describe('a filter over the whole', () => {
 
 describe('one band of the whole lifted', () => {
   const fault = faultNamed('tilt')
+  const middleOf = ({ said }: Planted): number => Number(/around (\d+) Hz/.exec(said)?.[1])
 
-  it('is lifted by the strength where it is said to be, and all the rest is as it was', async () => {
-    const { document } = pieceNamed('station')
-    const lifted = new Set<number>()
-    for (const [pick, strength] of [3, 6, 9, 12, 12, 12].entries()) {
-      const planted = plant(fault, pieceNamed('station'), strength, pick)
+  it.each([3, 6, 9, 12, 12, 12].map((strength, pick) => ({ strength, pick })))(
+    'is lifted by $strength dB where it is said to be, and all the rest is as it was: number $pick',
+    async ({ strength, pick }) => {
+      const piece = pieceNamed('station')
+      const planted = plant(fault, piece, strength, pick)
       expect(planted.said).toContain(`${strength} dB`)
-      const at = Number(/around (\d+) Hz/.exec(planted.said)?.[1])
-      const change = changeIn(
-        pieceNamed('station'),
-        await reporter.changed(document, planted.change),
-      )
+      const at = middleOf(planted)
+      const change = changeIn(piece, await reporter.changed(piece.document, planted.change))
       const lift = change.map((each) => each - Math.min(...change))
       const most = Math.max(...lift)
       // A band is wider than the middle of what is lifted, so its strength over all of it is a little less.
@@ -609,30 +612,38 @@ describe('one band of the whole lifted', () => {
       for (const far of [at / 5, at * 5].filter((hz) => hz > 25 && hz < 17_000)) {
         expect(lift[bandAt(far)]).toBeLessThan(2)
       }
-      lifted.add(at)
-    }
-    expect(lifted.size).toBe(6)
+    },
+  )
+
+  it('is another one for each of six numbers, and then the first again', () => {
+    const middles = Array.from({ length: 7 }, (_, pick) =>
+      middleOf(plant(fault, pieceNamed('station'), 3, pick)),
+    )
+    expect(new Set(middles).size).toBe(6)
+    expect(middles[6]).toBe(middles[0])
   })
 })
 
 describe('everything moved to the middle', () => {
   const fault = faultNamed('to_the_middle')
 
-  it('takes the share of the sides that its strength says, and at last all of them', async () => {
-    const { document, report } = pieceNamed('harbour')
-    const width = report.whole.width ?? Number.NaN
-    for (const strength of fault.strengths) {
+  it.each(fault.strengths.slice(0, 3))(
+    'has %s in 100 of its sides taken away',
+    async (strength) => {
+      const { document, report } = pieceNamed('harbour')
+      const width = report.whole.width ?? Number.NaN
       const planted = plant(fault, pieceNamed('harbour'), strength)
       const { whole } = (await reporter.changed(document, planted.change)).report
-      if (strength === 100) expect(whole.width).toBeNull()
-      else expect(whole.width).toBeCloseTo(width + 20 * Math.log10(1 - strength / 100), 0)
-    }
-    expect(fault.strengths[3]).toBe(100)
-  })
+      expect(whole.width).toBeCloseTo(width + 20 * Math.log10(1 - strength / 100), 0)
+    },
+  )
 
-  it('fits nothing that has no sides', async () => {
+  it('has no sides at its strongest, and fits nothing that has none', async () => {
     const { document } = pieceNamed('harbour')
-    const middle = await reporter.changed(document, plant(fault, pieceNamed('harbour'), 100).change)
+    const planted = plant(fault, pieceNamed('harbour'), fault.strengths[3])
+    const middle = await reporter.changed(document, planted.change)
+    expect(fault.strengths[3]).toBe(100)
+    expect(middle.report.whole.width).toBeNull()
     expect(fault.plant(middle, 100, 0)).toBeUndefined()
   })
 })
@@ -712,30 +723,28 @@ function silences({ rendered: { audio }, report }: Made): { name: string; second
 
 describe('a section that falls silent, and everything at rest', () => {
   // In the first B is like A and says nothing of a level, and in the second A is played three times.
-  it.each([
-    ['A', 'bedroom', 0],
-    ['B', 'harbour', 1],
-  ])(
-    'emptied has %s of %s silent for the share of its bars that its strength says, and no other',
-    async (emptied, name, pick) => {
-      const fault = faultNamed('emptied')
+  const EMPTIED = [
+    { emptied: 'A', name: 'bedroom', pick: 0 },
+    { emptied: 'B', name: 'harbour', pick: 1 },
+  ]
+  it.each(atEach(faultNamed('emptied'), EMPTIED))(
+    'emptied has $emptied of $name silent for $strength in 100 of its bars, and no other',
+    async ({ emptied, name, pick, strength }) => {
       const before = silences(pieceNamed(name))
-      for (const strength of fault.strengths) {
-        const { change, said } = plant(fault, pieceNamed(name), strength, pick)
-        const after = await reporter.changed(pieceNamed(name).document, change)
-        const { power } = hear(after.rendered.audio)
-        expect(said).toMatch(new RegExp(`^${emptied} `))
-        silences(after).forEach(({ name: section, seconds }, at) => {
-          const { startSec = 0, endSec = 0 } = after.report.piece?.sections[at] ?? {}
-          const more = section === emptied ? ((endSec - startSec) * strength) / 100 : 0
-          expect(Math.abs(seconds - before[at].seconds - more)).toBeLessThan(0.35)
-          if (section !== emptied || strength === 100) return
-          // It is the end of it that is silent, and it is heard until then.
-          const [from, to] = [startSec, endSec].map((sec) => Math.round(sec / HOP_SEC))
-          expect(loudnessOf(power, from + 1, from + 5)).toBeGreaterThan(-65)
-          expect(loudnessOf(power, to - 5, to - 1)).toBeLessThan(-65)
-        })
-      }
+      const { change, said } = plant(faultNamed('emptied'), pieceNamed(name), strength, pick)
+      const after = await reporter.changed(pieceNamed(name).document, change)
+      const { power } = hear(after.rendered.audio)
+      expect(said).toMatch(new RegExp(`^${emptied} `))
+      silences(after).forEach(({ name: section, seconds }, at) => {
+        const { startSec = 0, endSec = 0 } = after.report.piece?.sections[at] ?? {}
+        const more = section === emptied ? ((endSec - startSec) * strength) / 100 : 0
+        expect(Math.abs(seconds - before[at].seconds - more)).toBeLessThan(0.35)
+        if (section !== emptied || strength === 100) return
+        // It is the end of it that is silent, and it is heard until then.
+        const [from, to] = [startSec, endSec].map((sec) => Math.round(sec / HOP_SEC))
+        expect(loudnessOf(power, from + 1, from + 5)).toBeGreaterThan(-65)
+        expect(loudnessOf(power, to - 5, to - 1)).toBeLessThan(-65)
+      })
     },
   )
 
@@ -745,28 +754,27 @@ describe('a section that falls silent, and everything at rest', () => {
     expect(fault.plant(pieceNamed('waltz'), 100, 0)).toBeUndefined()
   })
 
-  it.each(['bedroom', 'glasshouse', 'waltz'])(
-    'a rest is as many beats long as its strength says, inside the section of %s it is said to be in',
-    async (name) => {
-      const fault = faultNamed('rest')
+  const RESTING = [{ name: 'bedroom' }, { name: 'glasshouse' }, { name: 'waltz' }]
+  it.each(atEach(faultNamed('rest'), RESTING))(
+    'a rest is $strength beats long, inside the section of $name it is said to be in',
+    async ({ name, strength }) => {
       const { document, report } = pieceNamed(name)
       const beat = 60 / (report.piece?.tempo[0] ?? Number.NaN)
       const before = silences(pieceNamed(name))
-      for (const strength of fault.strengths) {
-        const { change, said } = plant(fault, pieceNamed(name), strength)
-        expect(said).toContain(`${strength} beat`)
-        const after = await reporter.changed(document, change)
-        const { power } = hear(after.rendered.audio)
-        silences(after).forEach(({ name: section, seconds }, at) => {
-          const more = section === 'A' ? strength * beat : 0
-          expect(Math.abs(seconds - before[at].seconds - more)).toBeLessThan(0.35)
-          const { startSec = 0, endSec = 0 } = after.report.piece?.sections[at] ?? {}
-          // It is in the middle: something is heard before it and after it.
-          const [from, to] = [startSec, endSec].map((sec) => Math.round(sec / HOP_SEC))
-          expect(loudnessOf(power, from + 1, from + 5)).toBeGreaterThan(-65)
-          expect(loudnessOf(power, to - 5, to - 1)).toBeGreaterThan(-65)
-        })
-      }
+      const { change, said } = plant(faultNamed('rest'), pieceNamed(name), strength)
+      expect(said).toContain(`${strength} beat`)
+      expect(said).toMatch(/ A$/)
+      const after = await reporter.changed(document, change)
+      const { power } = hear(after.rendered.audio)
+      silences(after).forEach(({ name: section, seconds }, at) => {
+        const more = section === 'A' ? strength * beat : 0
+        expect(Math.abs(seconds - before[at].seconds - more)).toBeLessThan(0.35)
+        const { startSec = 0, endSec = 0 } = after.report.piece?.sections[at] ?? {}
+        // It is in the middle: something is heard before it and after it.
+        const [from, to] = [startSec, endSec].map((sec) => Math.round(sec / HOP_SEC))
+        expect(loudnessOf(power, from + 1, from + 5)).toBeGreaterThan(-65)
+        expect(loudnessOf(power, to - 5, to - 1)).toBeGreaterThan(-65)
+      })
     },
   )
 

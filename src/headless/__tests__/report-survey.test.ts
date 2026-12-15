@@ -276,7 +276,7 @@ describe('the page about the report', () => {
         'write the page again with SURVEY=write',
       ).toBe(`${fault.name} ${strength}: ${answer}`)
     }
-  }, 120_000)
+  }, 300_000)
 
   it('has it between its two marks, and stays as it is around them', async () => {
     const [before, , after] = page().split(/(?<=<!-- survey:start -->)|(?=<!-- survey:end -->)/)

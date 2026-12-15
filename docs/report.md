@@ -171,8 +171,8 @@ noticed.
 
 All of this ran on Linux with Node 22, with sounds that come with the package or
 are made by the tests. On four cores that others use as well the whole survey
-takes about twenty minutes, and the part of it that runs with all other tests
-half a minute. What a person hears of these faults is another question, and
-nothing here answers it.
+takes about twenty minutes. The part of it in the suite takes half a minute by
+itself, and three times that among all other tests. What a person hears of these
+faults is another question, and nothing here answers it.
 
 ## What ran, and what nobody has heard
