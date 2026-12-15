@@ -155,7 +155,7 @@ async function keep(asked: Asked, host: ToolHost, records: Records): Promise<Too
     return { text: [...sounds.said, ...(isLost ? [NOT_KEPT] : [])].join('\n') }
   }
   const { work, name, isOnly } = heard
-  const turn = before.reduce((most, { verdict }) => Math.max(most, verdict.turn), 0) + 1
+  const turn = before.reduce((most, each) => Math.max(most, each.turn), 0) + 1
   await writeVerdict(records, work, {
     ...{ of: name, kind: work.kind, title: work.title, ...taken.its, when, turn },
     ...(said !== undefined && { said }),
@@ -172,7 +172,7 @@ async function keep(asked: Asked, host: ToolHost, records: Records): Promise<Too
 }
 
 async function score(records: Records): Promise<ToolAnswer> {
-  const tally = tallyOf((await verdictsIn(records)).map(({ verdict }) => verdict))
+  const tally = tallyOf(await verdictsIn(records))
   const { works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
