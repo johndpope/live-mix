@@ -64,8 +64,9 @@ What is said in one call is a file of its own, in the folder `verdicts` beside
 the library's index: in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME`
 names. Nothing that comes later changes it. It is not kept beside what was made,
 since that folder can be one that others read, and live-mix sends none of it
-anywhere. No error has a person's words in it, and what turns a call down has
-none but a code that is written wrong.
+anywhere. What turns a call down leaves out what a person said, and so does an
+error. It tells back only what is to be put right, such as a name that nothing
+has, or a code that is written wrong.
 
 The file has their words, what was counted of them, and a copy of what the
 report said: each problem and remark with its times, what was measured and what
