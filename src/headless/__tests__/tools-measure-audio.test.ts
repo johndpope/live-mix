@@ -15,6 +15,7 @@ import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
 import { makeMusic } from '../tools/make-music'
 import { measureAudio } from '../tools/measure-audio'
+import { memoryRecords, recordOf, type Records } from '../tools/records'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { type Work, type Works } from '../tools/works'
 import { readAssetsFromSource } from './support'
@@ -552,6 +553,142 @@ describe('a sound beside another', () => {
       '\nbeside ./Steady.wav ("Steady"): ',
     )
     expect(jobs).toEqual(['measure'])
+  })
+})
+
+// --- Beside recordings that were kept as numbers --------------------------------------------------
+
+describe('a sound beside the recordings of a profile', () => {
+  const NAME = 'late pianos'
+  let records: Records
+
+  beforeEach(() => {
+    records = memoryRecords()
+    host = { ...host, records }
+  })
+
+  /** Keeps recordings that are alike but for their bass, which lies so far over an even mix. */
+  const keep = (name: string, ...bass: readonly number[]): Promise<void> =>
+    records.keep('profiles', name, {
+      ...{ format: 1, title: name },
+      tracks: bass.map((over) => ({
+        ...{ loudness: -16, range: 6, width: -12, overLoudness: 14, seconds: 200 },
+        balance: [0, over, 0, 0, 0, 0, 0],
+      })),
+    })
+  /** A piece that measures the same, with its bass so far over an even mix, and is told of that. */
+  function heavy(title: string, over: number): Work {
+    const { report, ...work } = pieceOf(title)
+    const whole = { ...report.whole, loudness: -16, peak: -2, range: 6, width: -12 }
+    const remarks = [{ code: 'lopsided' as const, said: 'the bass is over all the rest' }]
+    return {
+      ...work,
+      report: { ...report, remarks, whole: { ...whole, balance: [0, over, 0, 0, 0, 0, 0] } },
+    }
+  }
+  const beside = async (): Promise<unknown> =>
+    (await records.all('beside')).map(({ record }) => record)
+
+  it.each([
+    [4, 3, 6],
+    [9, 7, 11],
+  ])(
+    'has nothing said against a bass %i dB over an even mix, where theirs are %i to %i',
+    async (over, low, high) => {
+      await keep(NAME, low, high)
+      await host.works.keep(heavy('Night', over), [steady(1)])
+      const text = await done({ of: 'night', profile: NAME })
+      expect(text).toContain('\nbeside "late pianos", 2 recordings: inside all that they span\n')
+      expect(text).not.toContain('the bass is over')
+      expect((await given({ of: 'night', profile: NAME })).report.remarks).toEqual([])
+      expect(jobs).toEqual([])
+    },
+  )
+
+  it('is told what lies outside of them', async () => {
+    await keep(NAME, 3, 6)
+    await host.works.keep(heavy('Night', 9), [steady(1)])
+    // Beside two recordings a band has 4 dB of room over the higher one, and none is left here.
+    await host.works.keep(heavy('Day', 12.5), [steady(1)])
+    expect(await done({ of: 'night', profile: NAME })).toContain('inside all that they span')
+    const text = await done({ of: 'day', profile: NAME })
+    expect(text).toContain('\nbeside "late pianos", 2 recordings: outside in bass +2.5 dB\n')
+    const { report } = await given({ of: 'day', profile: NAME })
+    expect(report.profile?.outside).toEqual([{ figure: 'bass', by: 2.5 }])
+  })
+
+  it('is told as it is where none is named, whatever it was read beside before', async () => {
+    await keep(NAME, 3, 6)
+    const { report } = await host.works.keep(heavy('Night', 9), [steady(1)])
+    const plain = await call({ of: 'night' })
+    expect(plain.data).toEqual({ name: 'night@1', report })
+    expect(plain.text).toContain('the bass is over all the rest')
+    expect(await beside()).toEqual([])
+    await done({ of: 'night', profile: NAME })
+    expect(await beside()).toEqual([{ profile: NAME }])
+    expect(await call({ of: 'night' })).toEqual(plain)
+    expect(await beside()).toEqual([{ profile: NAME }])
+    // An even mix that is asked for is what the next version is read beside.
+    expect(await done({ of: 'night', profile: 'none' })).toBe(plain.text)
+    expect(await beside()).toEqual([{ profile: null }])
+  })
+
+  it('is remembered of a whole piece alone, which has a next version', async () => {
+    await keep(NAME, 3, 6)
+    const library = libraryOf({ '/music': [filed('Tone.wav', steady(1))] })
+    host = { ...host, library, ...withFiles({ './Hum.wav': steady(2) }) }
+    await made('Tap', [hit(0.5), hit(0.5, 2)])
+    await host.works.keep(heavy('Night', 4), [steady(1)])
+    const calls: readonly JsonObject[] = [
+      ...[{ of: 'Tone' }, { of: './Hum.wav' }, { of: 'tap' }, { of: 'tap@1-2' }],
+      { of: 'night', from: 0.5 },
+      { of: './Hum.wav', against: 'night' },
+    ]
+    for (const args of calls) {
+      expect(await done({ ...args, profile: NAME })).toMatch(
+        /\nbeside "late pianos", 2 recordings: /,
+      )
+    }
+    expect(await beside()).toEqual([])
+    const { document } = heavy('Night', 4)
+    await done({ of: 'night', from: 0, to: 60, profile: NAME })
+    expect((await records.all('beside')).map(({ name }) => name)).toEqual([
+      recordOf({ name: 'night@1', document }),
+    ])
+  })
+
+  it('is as different from another sound as it is without them', async () => {
+    await keep(NAME, 3, 6)
+    await host.works.keep(heavy('Night', 2), [steady(1)])
+    await host.works.keep(heavy('Night', 9), [steady(1)])
+    const args = { of: 'night@2', against: 'night@1' }
+    const differs = (text: string): unknown => /^beside night@1 .*$/m.exec(text)?.[0]
+    const text = await done({ ...args, profile: NAME })
+    expect(differs(text)).toContain('beside night@1 ("Night"): in its balance bass +7.0 dB;')
+    expect(differs(await done(args))).toBe(differs(text))
+  })
+
+  it('that is silent has nothing to compare', async () => {
+    await keep(NAME, 3, 6)
+    host = { ...host, ...withFiles({ './Hush.wav': alone(new Float32Array(RATE)) }) }
+    const text = await done({ of: './Hush.wav', profile: NAME })
+    expect(text).toContain('\nbeside "late pianos", 2 recordings: nothing is heard in it')
+    expect(text).not.toMatch(/NaN|Infinity/)
+  })
+
+  it('is not measured where no profile is called so, and is told all that leads nowhere', async () => {
+    await keep(NAME, 3, 6)
+    host = { ...host, ...withFiles({ './Hum.wav': steady(2) }) }
+    expect(await refusal({ of: './Hum.wav', profile: 'late piano' })).toMatch(
+      /^profile: There is no profile "late piano"\. There is "late pianos"\./,
+    )
+    expect(await refusal({ of: 'neither', profile: 'loud' })).toMatch(
+      /^of: .*"neither".*\nprofile: .*"loud"/,
+    )
+    expect(opened).toEqual([])
+    expect(jobs).toEqual([])
+    host = { ...host, records: undefined }
+    expect(await refusal({ of: './Hum.wav', profile: NAME })).toContain('nothing is kept here')
   })
 })
 

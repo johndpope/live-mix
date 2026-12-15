@@ -1,14 +1,17 @@
-// Profiles where the tools use them: how they are kept and found.
+// Profiles where the tools use them: how they are kept and found, and which
+// one a piece is read beside.
 
 import { isJsonObject, type JsonObject } from '../../core/json'
 import { nearestNames } from '../names'
 import { BALANCE_BANDS, type Report } from '../report'
-import { type Profile } from '../report/profile'
+import { besideProfile, type Profile } from '../report/profile'
 import { listedShort } from '../report/say'
 import { quoted } from '../say'
 import { type ToolHost } from './host'
-import { recordName, type Records } from './records'
+import { recordName, recordOf, type Records } from './records'
 import { type KeptWork } from './works'
+
+type Host = Pick<ToolHost, 'records'>
 
 // --- A profile by its name -----------------------------------------------------------------------
 
@@ -70,12 +73,128 @@ export async function noneCalled(name: string, records: Records): Promise<string
   return `There is no profile ${quoted(name)}. ${there}.`
 }
 
+/** Why nothing can be read beside what a call names. Undefined where it can, and where nothing is named. */
+export async function notBeside(
+  asked: string | undefined,
+  { records }: Host,
+): Promise<string | undefined> {
+  const name = profileName(asked ?? EVEN_MIX)
+  if (name === EVEN_MIX) return undefined
+  if (!records) return 'profile: nothing is kept here, so there is none. Leave it out.'
+  if (await profileCalled(name, records)) return undefined
+  return `profile: ${await noneCalled(name, records)} make_profile makes one of recordings that a person names, and "${EVEN_MIX}" stands for an even mix.`
+}
+
+// --- What a piece is read beside -------------------------------------------------------------------
+
+/** A piece or the draft of one, as what is kept beside it is found by. */
+type Named = Pick<KeptWork, 'name' | 'document'>
+
+const saidBy = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
 /**
- * The report of a work as it is told: read beside the recordings it was last
- * read beside, where there are any. What is kept with the work is the report
- * without them.
+ * What was kept of a piece: the name of a profile, or `none` where an even mix
+ * was asked for. Undefined where nothing was, and also where it cannot be read:
+ * a piece is made in any case, and its report says what it is read beside.
  */
-export const asTold = (
-  { report }: Pick<KeptWork, 'name' | 'document' | 'report'>,
-  _host: Pick<ToolHost, 'records'>,
-): Promise<Report> => Promise.resolve(report)
+async function besideOf(piece: Named, { records }: Host): Promise<string | undefined> {
+  const record = await records?.get('beside', recordOf(piece)).catch(() => undefined)
+  if (!record) return undefined
+  return typeof record.profile === 'string' ? record.profile : EVEN_MIX
+}
+
+/**
+ * What a new version is read beside: what is asked for, or else what the first
+ * of these was read beside of which that is known.
+ */
+export async function besideFor(
+  asked: string | undefined,
+  from: readonly (Named | undefined)[],
+  host: Host,
+): Promise<string | undefined> {
+  let name = asked
+  for (const piece of from) if (piece) name ??= await besideOf(piece, host)
+  return name
+}
+
+/**
+ * Keeps what a piece is read beside, by which its next version finds it. An
+ * even mix is kept as null. It answers with what there is to say where that
+ * fails, which stops nothing.
+ */
+export async function keepBeside(
+  piece: Named,
+  asked: string | undefined,
+  { records }: Host,
+): Promise<readonly string[]> {
+  if (asked === undefined || !records) return []
+  const name = profileName(asked)
+  try {
+    await records.keep('beside', recordOf(piece), { profile: name === EVEN_MIX ? null : name })
+    return []
+  } catch (error) {
+    return [
+      `What this is read beside could not be kept, so the next version has to name it again. ${saidBy(error)}`,
+    ]
+  }
+}
+
+/** What a name stands for now. `said` is what there is to say where it stands for an even mix and did not before. */
+interface Meant {
+  readonly profile?: Profile
+  readonly said: readonly string[]
+  /** Whether it is there and cannot be read. Somebody can see to that, and then it stands for the same again. */
+  readonly isUnread?: boolean
+}
+
+async function meantBy(name: string, records: Records): Promise<Meant> {
+  if (name === EVEN_MIX) return { said: [] }
+  try {
+    const profile = await profileCalled(name, records)
+    return profile
+      ? { profile, said: [] }
+      : {
+          said: [
+            `The profile ${quoted(name)} was forgotten, so this is read beside an even mix. "profile" names another one.`,
+          ],
+        }
+  } catch (error) {
+    return { said: [`${saidBy(error)} This is read beside an even mix.`], isUnread: true }
+  }
+}
+
+/** A report as it is told. */
+export interface Told {
+  readonly report: Report
+  /** What there is to say of what it is read beside that the report does not. */
+  readonly lines: readonly string[]
+}
+
+/**
+ * A report beside what is asked for. Where it is that of `piece`, this is kept
+ * for the next version of it. With nothing asked for the report is told as it
+ * is, and nothing is kept.
+ */
+export async function toldBeside(
+  report: Report,
+  asked: string | undefined,
+  host: Host,
+  piece?: Named,
+): Promise<Told> {
+  const { records } = host
+  if (asked === undefined || !records) return { report, lines: [] }
+  const name = profileName(asked)
+  const { profile, said, isUnread = false } = await meantBy(name, records)
+  const unkept = piece && !isUnread ? await keepBeside(piece, profile ? name : EVEN_MIX, host) : []
+  return {
+    report: profile ? besideProfile(report, profile) : report,
+    lines: [...said, ...unkept],
+  }
+}
+
+/** The report of a piece as it is told: beside what is asked for, or else beside what the piece was last read beside. */
+export const asTold = async (
+  work: Pick<KeptWork, 'name' | 'document' | 'report'>,
+  host: Host,
+  asked?: string,
+): Promise<Told> => toldBeside(work.report, await besideFor(asked, [work], host), host, work)
