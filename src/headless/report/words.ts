@@ -53,13 +53,10 @@ export function reportText(
   report: Report,
   { since, beside, found: foundHere = false }: WordsOptions = {},
 ): string {
-  const { title, problems, piece } = report
+  const { title, problems, piece, credits } = report
   const found =
     problems.length === 0 ? 'no problem found' : `${counted(problems.length, 'problem')}`
-  return [
-    `${title}: ${found}. ${aboutIt(report)}`,
-    ...problemLines(problems),
-    '',
+  const figures = [
     ...wholeLines(report),
     ...(piece
       ? [
@@ -68,8 +65,15 @@ export function reportText(
         ]
       : stretchLine(report)),
     ...remarkLines(report.remarks, ' in the report'),
+  ]
+  return [
+    `${title}: ${found}. ${aboutIt(report)}`,
+    ...problemLines(problems),
+    // One that is silent has none.
+    ...(figures.length > 0 ? ['', ...figures] : []),
     ...(since ? ['', againstLine('since', since)] : []),
     ...(beside ? ['', againstLine('beside', beside)] : []),
+    ...(credits ? ['', `to be said wherever it is heard: ${credits.join('; ')}`] : []),
     '',
     foundHere ? 'This was measured, and not heard.' : askedOf(problems),
   ].join('\n')
@@ -92,8 +96,10 @@ const askedOf = (problems: readonly Problem[]): string =>
     ? 'This was measured, and nobody has heard it. Ask the person to listen before you change more.'
     : 'This was measured, and nobody has heard it. Answer the problems, in three rounds at most, then ask the person to listen.'
 
-const lengthOf = (seconds: number): string =>
-  seconds < 60 ? `${seconds.toFixed(1)} s` : clock(seconds)
+function lengthOf(seconds: number): string {
+  if (seconds >= 60) return clock(seconds)
+  return `${seconds < 1 ? Number(seconds.toPrecision(2)) : seconds.toFixed(1)} s`
+}
 
 const aboutIt = ({ whole: { seconds, channels, sampleRate }, piece }: Report): string =>
   `${lengthOf(seconds)}, ${piece ? aboutPiece(piece) : `${counted(channels, 'channel')}, ${sampleRate / 1000} kHz`}`

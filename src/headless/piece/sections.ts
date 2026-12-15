@@ -145,7 +145,11 @@ export function readSections(
     const path = inside('sections', name)
     const fields = reader.map(written, path, 'a section')
     if (!fields) continue
-    reader.only(fields, path, FIELDS)
+    reader.only(fields, path, FIELDS, (part) =>
+      context.sounds.has(part) || context.unread.has(part)
+        ? `is the name of a part, and what a part plays stands in "play", as in {"play": {${JSON.stringify(part)}: …}}`
+        : undefined,
+    )
     sections.set(name, fields)
   }
   const read = new Map<string, Section>()

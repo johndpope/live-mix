@@ -68,6 +68,7 @@ export async function reportPiece(
       ...{ format: REPORT_FORMAT, title, problems: problemsOf(heard) },
       remarks: whole.loudness === null ? [] : remarksOf(heard, whole, piece),
       ...{ whole, piece },
+      ...creditsOf(rendered.parts.map(({ part }) => part.sound)),
     },
     picture: () => pictureOf(drawnOf(rendered, measures.bands)),
   }
@@ -90,6 +91,12 @@ export async function reportSound(
     },
     picture: () => pictureOf({ title, audio, bands: measures.bands, sections: [], lanes: [] }),
   }
+}
+
+/** What is to be said wherever some sounds are heard, as the report on what plays them has it. */
+export function creditsOf(sounds: Iterable<{ readonly credit?: string }>): Pick<Report, 'credits'> {
+  const credits = [...new Set([...sounds].flatMap(({ credit }) => credit ?? []))]
+  return credits.length > 0 ? { credits } : {}
 }
 
 function pieceOf({ rendered, measures, masking, places, crowds }: HeardPiece): PieceReport {

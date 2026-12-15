@@ -203,4 +203,6 @@ export interface Report {
   readonly piece?: PieceReport
   /** How loud each twelfth of any other sound is. */
   readonly stretches?: readonly { readonly startSec: number; readonly loudness: number | null }[]
+  /** What those who made the recordings in it ask to be said wherever it is heard. Absent where nobody asks. */
+  readonly credits?: readonly string[]
 }

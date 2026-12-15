@@ -220,8 +220,11 @@ function treatmentSaid({ piece: { parts, spaces, mix }, groups }: PreparedPiece)
   ]
 }
 
-/** The longest silence inside a sound, between two things that are heard. */
-function longestGap({ power, silence, whole }: SoundMeasures): { atSec: number; seconds: number } {
+/** The longest silence between two things that are heard. In one that goes round, its start comes after its end. */
+function longestGap({ power, silence, whole, endsUnder }: SoundMeasures): {
+  atSec: number
+  seconds: number
+} {
   const last = Math.floor((whole.seconds - silence[1]) * 10)
   let best = { atSec: 0, seconds: 0 }
   let run = 0
@@ -229,5 +232,8 @@ function longestGap({ power, silence, whole }: SoundMeasures): { atSec: number; 
     run = 10 * Math.log10(power[row]) < SILENCE ? run + 1 : 0
     if (run / 10 > best.seconds) best = { atSec: (row + 1 - run) / 10, seconds: run / 10 }
   }
-  return best
+  const [before, after] = silence
+  const around = endsUnder === null ? before + after : 0
+  if (around <= best.seconds) return best
+  return { atSec: after > 0 ? whole.seconds - after : 0, seconds: around }
 }

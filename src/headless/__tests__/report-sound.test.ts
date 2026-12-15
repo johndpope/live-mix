@@ -33,8 +33,14 @@ describe('the report on a sound', () => {
     expect(short.whole.peak).toBeCloseTo(-6.1, 0)
     expect(short.whole.loudest).not.toBeNull()
     const text = reportText(short)
+    expect(text).toMatch(/^a sound: [^\n]*\. 0\.2 s, /)
     expect(text).toMatch(/whole: loudest moment -\d+\.\d LUFS, peak -6\.\d dBTP/)
     expect(text).not.toMatch(/null|NaN|undefined|Infinity/)
+  })
+
+  it('tells the length of a very short one', async () => {
+    const tick = await report(0.034, struck(0))
+    expect(reportText(tick)).toMatch(/^a sound: [^\n]*\. 0\.034 s, /)
   })
 
   it('says what was cut off, at its end and at its peaks', async () => {
@@ -52,7 +58,7 @@ describe('the report on a sound', () => {
     const nothing = await report(3, () => 0)
     expect(problemsIn(nothing)).toEqual(['silent'])
     expect(nothing.remarks).toEqual([])
-    expect(reportText(nothing)).not.toMatch(/null|NaN|undefined|Infinity/)
+    expect(reportText(nothing)).not.toMatch(/null|NaN|undefined|Infinity|\n\n\n/)
   })
 
   it('remarks on the silence before it and inside it', async () => {
@@ -66,6 +72,26 @@ describe('the report on a sound', () => {
   it('does not take the silence around it for silence inside it', async () => {
     const { remarks } = await report(12, struck(4))
     expect(remarks.map(({ code }) => code)).toEqual(['silence_before'])
+  })
+
+  it('takes the silence at both ends of one that goes round for silence inside it', async () => {
+    const heard =
+      (from: number, to: number) =>
+      (sec: number): number =>
+        sec < from || sec >= to ? 0 : tone(330, 0.3)(sec)
+    for (const [from, to, said] of [
+      [0, 8, 'it is silent for 4 seconds from 0:08'],
+      [2, 10, 'it is silent for 4 seconds from 0:10'],
+      [4, 12, 'it is silent for 4 seconds from 0:00'],
+    ] as const) {
+      const { remarks } = await report(12, heard(from, to), true)
+      const inside = remarks.filter(({ code }) => code === 'silence_inside')
+      expect(inside.map((remark) => remark.said)).toEqual([said])
+    }
+    // A longer one between two things is the one that is told of.
+    const two = (sec: number): number => heard(1, 2)(sec) + heard(8, 11)(sec)
+    const { remarks } = await report(12, two, true)
+    expect(remarks.at(-1)?.said).toMatch(/^it is silent for (6|5\.9) seconds from 0:02$/)
   })
 
   it('remarks on a peak that lies between the samples and over full scale', async () => {

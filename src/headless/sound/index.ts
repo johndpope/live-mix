@@ -2,7 +2,7 @@
 // with everything that is wrong with it at once, and made into samples, the
 // same ones every time.
 
-export { readRecipe, type ReadRecipeOptions } from './check'
+export { kindOf, type ReadRecipe, readRecipe, type ReadRecipeOptions } from './check'
 export { recipeNamed, RECIPES } from './bank'
 export { KINDS } from './kinds'
 export {

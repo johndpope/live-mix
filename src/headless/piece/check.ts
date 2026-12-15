@@ -11,6 +11,7 @@ import { type Issue } from '../issues'
 import { type Phrase, readPhrase } from '../music'
 import { listed } from '../names'
 import { amount, quoted, shown } from '../say'
+import { BY_NAME } from './change'
 import { allWet, readEffectOrChain, readEffects } from './effects'
 import {
   type Duck,
@@ -77,7 +78,14 @@ export async function checkPiece(
   if (!given || refused.length > 0) return { piece: null, document: null, issues: reader.issues }
 
   const document = withoutNulls(given as JsonObject, [], reader)
-  reader.only(document, '', FIELDS)
+  reader.only(document, '', FIELDS, (name) => {
+    const field = BY_NAME.find((each) => {
+      const named = document[each]
+      return isMap(named) && Object.hasOwn(named, name)
+    })
+    const example = `{"${field}": {${JSON.stringify(name)}: {…}}}`
+    return field && `is one of the ${field}, which stand in "${field}", as in ${example}`
+  })
   const format = document.format ?? PIECE_FORMAT
   if (Number(format) !== PIECE_FORMAT) {
     reader.wrong('format', `is ${shown(format)}, and pieces are written in format ${PIECE_FORMAT}`)

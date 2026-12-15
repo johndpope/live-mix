@@ -89,10 +89,20 @@ export class FieldReader {
     return undefined
   }
 
-  /** Says which keys of a map nothing here knows. */
-  only(map: Fields, path: string, known: readonly string[]): void {
+  /** Says which keys of a map nothing here knows. `belongs` says of one that has another place where that is. */
+  only(
+    map: Fields,
+    path: string,
+    known: readonly string[],
+    belongs?: (key: string) => string | undefined,
+  ): void {
     for (const key of Object.keys(map)) {
       if (known.includes(key)) continue
+      const elsewhere = belongs?.(key)
+      if (elsewhere !== undefined) {
+        this.wrong(inside(path, key), elsewhere)
+        continue
+      }
       const near = nearestNames(key, known)
       this.wrong(
         inside(path, key),

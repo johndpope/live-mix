@@ -102,9 +102,28 @@ describe('a change put into a piece', () => {
     expect(said).toEqual([])
   })
 
+  it('takes no list for the parts, and leaves those that are there', () => {
+    const parts = [{ name: 'keys', level: -4 }]
+    const { document, said } = changed({ title: 'Other', parts, sections: 'A B' })
+    expect(document).toEqual({ ...BASE, title: 'Other' })
+    expect(said).toEqual([
+      'parts: is a list of 1, where parts by their names are meant, written as an object',
+      'sections: is "A B", where sections by their names are meant, written as an object',
+    ])
+  })
+
+  it('takes all of them away for null, and puts in what there was none of', () => {
+    const motifs = ['D4 E4']
+    const { document, said } = changed({ spaces: null, motifs })
+    // What is wrong with those is said when the piece is read.
+    expect(document).toEqual({ parts: BASE.parts, sections: BASE.sections, motifs })
+    expect(said).toEqual([])
+  })
+
   it('leaves what it was handed as it was', () => {
-    const before = structuredClone(BASE)
-    changed({ parts: { keys: { sound: 'harp' } } })
-    expect(BASE).toEqual(before)
+    const change = { parts: { keys: { sound: 'harp' } }, sections: 'A B' }
+    const before = structuredClone([BASE, change])
+    changed(change)
+    expect([BASE, change]).toEqual(before)
   })
 })

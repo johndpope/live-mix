@@ -121,6 +121,15 @@ describe('a document read field by field', () => {
     ])
   })
 
+  it('says where a key belongs that has its place elsewhere', () => {
+    const { said } = read((reader) => {
+      reader.only({ title: 'x', level: -3, levl: -3 }, '', ['title'], (key) =>
+        ['title', 'level'].includes(key) ? 'is said of a part' : undefined,
+      )
+    })
+    expect(said).toEqual(['is said of a part', 'there is no "levl" here, where title can stand'])
+  })
+
   it('leaves out an entry whose key is no name, and keeps the others', () => {
     const { value, said } = read((reader) =>
       reader.named({ bass: 1, '../bass': 2, '': 3, 'lead 2': 4 }, 'parts', 'a part', 10),

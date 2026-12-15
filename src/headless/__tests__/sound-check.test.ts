@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { type Issue } from '../issues'
-import { readRecipe, RECIPES, type SoundRecipe } from '../sound'
+import { readRecipe, recipeNamed, RECIPES, type SoundRecipe } from '../sound'
 
 /** Reads, and gives the issues by their place with nothing lost where two stand at one. */
 function said(value: unknown) {
@@ -136,6 +136,86 @@ describe('a recipe made from another', () => {
     expect(issues[0].message).toContain('pitch')
   })
 
+  it('keeps the handles of a layer whose kind is only written in another way, or was none', () => {
+    const one = { kind: 'struck', size: 0.2, material: 'wood' }
+    const changed = (was: string, kind: string) =>
+      readRecipe(
+        { from: 'mine', layers: { one: { kind } } },
+        { from: () => ({ title: 'Own', layers: { one: { ...one, kind: was } } }) as never },
+      )
+    for (const [was, kind] of [
+      ['struck', 'Struck'],
+      ['stuck', 'struck'],
+    ]) {
+      const { value, issues } = changed(was, kind)
+      expect(issues).toEqual([])
+      expect(value?.layers.one).toEqual(one)
+    }
+    // A kind that is none is a slip, and takes nothing away before it is put right.
+    const { value, document } = changed('struck', 'stuck')
+    expect(value).toBeNull()
+    expect(document?.layers).toEqual({ one: { ...one, kind: 'stuck' } })
+  })
+
+  it('loses no layer to something else in the place of one, or of them all', () => {
+    const wrong = [
+      [[{ level: -9 }], 'layers'],
+      ['quieter', 'layers'],
+      [{ [first]: 'quieter' }, `layers.${first}`],
+      [{ [first]: [] }, `layers.${first}`],
+    ] as const
+    for (const [layers, path] of wrong) {
+      const { value, document, issues } = readRecipe({ from: 'door-close', layers })
+      expect(value).toBeNull()
+      expect(issues.map((issue) => [issue.kind, issue.path])).toEqual([['wrong', path]])
+      expect(document).toEqual(base)
+    }
+  })
+
+  it('is told once of something else in the place of layers where it has none of its own', () => {
+    for (const [layers, path] of [
+      [[{ kind: 'struck' }], 'layers'],
+      [{ bell: 'struck' }, 'layers.bell'],
+    ] as const) {
+      const written = { title: 'Bell', layers }
+      const { document, issues } = readRecipe(written)
+      expect(issues.map((issue) => [issue.kind, issue.path])).toEqual([['wrong', path]])
+      expect(document).toEqual(written)
+    }
+  })
+
+  it('loses all its layers to null', () => {
+    const { document, issues } = readRecipe({ from: 'door-close', layers: null })
+    expect(issues).toHaveLength(1)
+    expect(issues[0].message).toMatch(/^is missing: /)
+    expect(document).not.toHaveProperty('layers')
+  })
+
+  it('is told of the handles that a layer lost, and of none where it lost none', () => {
+    const turned = (was: object) =>
+      readRecipe(
+        { from: 'mine', layers: { one: { kind: 'humming', pitch: 100 } } },
+        { from: () => ({ title: 'Own', layers: { one: { kind: 'tone', ...was } } }) as never },
+      )
+    const lost = turned({ pitch: 'A3', wave: 'saw' })
+    expect(lost.value?.layers.one).toEqual({ kind: 'humming', pitch: 100 })
+    expect(lost.issues.map(({ message }) => message)).toEqual([
+      'was "tone" and is "humming" now, so it lost its wave',
+    ])
+    expect(turned({ level: -3, pitch: 'A3' }).issues).toEqual([])
+  })
+
+  it('says so where null takes out a layer that is not there', () => {
+    const { recipe, issues } = said({ from: 'door-close', layers: { bell: null, [first]: null } })
+    expect(issues).toEqual([
+      {
+        ...{ kind: 'mended', path: 'layers.bell' },
+        message: 'is null, and there is no such layer to take out',
+      },
+    ])
+    expect(Object.keys(recipe?.layers ?? {})).toEqual(Object.keys(base.layers).slice(1))
+  })
+
   it('begins from the one recipe that has the id', () => {
     const ids = RECIPES.map(({ id }) => id)
     expect(ids.filter((id, n) => ids.indexOf(id) !== n)).toEqual([])
@@ -156,6 +236,46 @@ describe('a recipe made from another', () => {
     const { recipe } = said({ from: 'door-close', layers: { [first]: { level: -9 } } })
     ;(recipe?.layers[first] as Record<string, unknown>).level = 3
     expect(JSON.stringify(RECIPES)).toBe(before)
+  })
+})
+
+describe('what is kept of a recipe', () => {
+  const kept = (value: unknown) => readRecipe(value).document
+
+  it('is the recipe itself where nothing is wrong with it', () => {
+    const { value, document } = readRecipe({ from: 'door-close', title: 'Door', level: 3 })
+    expect(value).toMatchObject({ format: 1, title: 'Door', level: 0 })
+    expect(document).toBe(value)
+  })
+
+  it('is all that was written where something is, with what it is made from under it', () => {
+    const [first] = Object.keys(recipeNamed('door-close')?.recipe.layers ?? {})
+    const layers = { [first]: { level: 'loud' }, bell: { kind: 'struck', ring: null } }
+    const base = recipeNamed('door-close')?.recipe
+    expect(kept({ from: 'door-close', tags: null, layers })).toEqual({
+      ...{ ...base, tags: undefined },
+      layers: {
+        ...base?.layers,
+        [first]: { ...base?.layers[first], level: 'loud' },
+        bell: { kind: 'struck' },
+      },
+    })
+    const gone = { ...KNOCK.layers, hush: 'off', rest: null }
+    expect(kept({ ...KNOCK, colour: 'blue', layers: gone })).toEqual({ ...KNOCK, colour: 'blue' })
+  })
+
+  it('is what was written as it is where nobody knows what it is made from', () => {
+    const written = { from: 'dor-close', tags: null, layers: { latch: 'off', slab: { size: 0.9 } } }
+    expect(kept(written)).toEqual(written)
+  })
+
+  it('is nothing where it is no recipe, or holds what no document can', () => {
+    const never = JSON.parse(
+      '{"title":"x","layers":{"a":{"kind":"tone","__proto__":1}}}',
+    ) as unknown
+    for (const value of [undefined, null, 'a door', [KNOCK], never, { ...KNOCK, level: () => 3 }]) {
+      expect(kept(value)).toBeNull()
+    }
   })
 })
 
@@ -222,6 +342,53 @@ describe('a recipe with mistakes', () => {
     )
     expect(said('a door').issues[0]).toMatchObject({ kind: 'wrong', path: '' })
     expect(said(null).recipe).toBeNull()
+  })
+
+  it('says what is missing of a title that has nothing in it', () => {
+    for (const title of ['', '  ']) {
+      const { recipe, issues } = said({ ...KNOCK, title })
+      expect(recipe).toBeNull()
+      expect(issues.map(({ path, message }) => `${path} ${message}`)).toEqual([
+        'title is missing: one line that names the sound',
+      ])
+    }
+  })
+
+  it.each([
+    [
+      'is said of a layer, with one that is there',
+      { ...KNOCK, hardness: 0.8 },
+      'is said of a layer, as in {"layers": {"knock": {"hardness": …}}}',
+    ],
+    [
+      'is said of every kind of layer',
+      { ...KNOCK, pan: -1 },
+      'is said of a layer, as in {"layers": {"knock": {"pan": …}}}',
+    ],
+    [
+      'is one of the layers',
+      { ...KNOCK, knock: { size: 0.5 } },
+      'is a layer, and layers stand in "layers", as in {"layers": {"knock": {…}}}',
+    ],
+    [
+      'has a kind, as a layer has',
+      { ...KNOCK, rattle: { kind: 'scattered' } },
+      'is a layer, and layers stand in "layers", as in {"layers": {"rattle": {…}}}',
+    ],
+    ['is nothing that there is', { ...KNOCK, levle: -3 }, 'there is no "levle" here'],
+    ['has no kind', { ...KNOCK, reverb: { wet: 0.3 } }, 'there is no "reverb" here'],
+  ])('says where that belongs which stands beside the layers and %s', (_, written, told) => {
+    const { issues, recipe } = said(written)
+    expect(recipe).toBeNull()
+    expect(issues).toHaveLength(1)
+    expect(issues[0].message.slice(0, told.length)).toBe(told)
+  })
+
+  it('shows a layer of its own where what belongs in one has none', () => {
+    const { at } = said({ title: 'Knock', kind: 'struck', layers: [{ kind: 'struck' }] })
+    expect(at('kind')[0].message).toBe(
+      'is said of a layer, as in {"layers": {"body": {"kind": …}}}',
+    )
   })
 
   it('says when a repeat has no end', () => {

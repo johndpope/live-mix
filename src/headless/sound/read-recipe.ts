@@ -4,9 +4,17 @@
 
 import { SPACES, type SpaceName } from '../../game/spaces'
 import { type JsonValue } from '../../core/json'
-import { type FieldReader, inside } from '../fields'
+import { type FieldReader, type Fields, inside } from '../fields'
 import { shown } from '../say'
-import { type AroundLayer, LONGEST, LONGEST_LOOP, readEffects, readLayer } from './read-layer'
+import { KINDS } from './kinds'
+import {
+  type AroundLayer,
+  LAYER_FIELDS,
+  LONGEST,
+  LONGEST_LOOP,
+  readEffects,
+  readLayer,
+} from './read-layer'
 import { type SoundLayer, type SoundRecipe, type SoundSpace } from './types'
 
 /** The places a sound can be in. */
@@ -33,6 +41,26 @@ const FIELDS = [
   'seed',
 ]
 
+/** What can be said of a layer, whatever its kind, and not of the whole sound. */
+const OF_A_LAYER: ReadonlySet<string> = new Set([
+  ...LAYER_FIELDS,
+  ...Object.values(KINDS).flatMap(({ handles }) => Object.keys(handles)),
+])
+
+const isMap = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Where a key of a recipe belongs that is the name of a layer, or is said of one. */
+function ofLayers(key: string, { [key]: value, layers }: Fields): string | undefined {
+  const names = isMap(layers) ? Object.keys(layers) : []
+  if (names.includes(key) || (isMap(value) && value.kind !== undefined)) {
+    return `is a layer, and layers stand in "layers", as in {"layers": {${JSON.stringify(key)}: {…}}}`
+  }
+  if (!OF_A_LAYER.has(key)) return undefined
+  const [name = 'body'] = names
+  return `is said of a layer, as in {"layers": {${JSON.stringify(name)}: {${JSON.stringify(key)}: …}}}`
+}
+
 /** What `plain` made of a document as a recipe, where it is one. What is wrong with it is told to `reader`. */
 export function readWhole(
   value: JsonValue | undefined,
@@ -44,13 +72,15 @@ export function readWhole(
   }
   const map = reader.map(value, '', 'a recipe')
   if (!map) return undefined
-  reader.only(map, '', FIELDS)
+  reader.only(map, '', FIELDS, (key) => ofLayers(key, map))
 
   if (map.format !== undefined && Number(map.format) !== 1) {
     reader.wrong('format', `is ${shown(map.format)}, and the only format there is, is 1`)
   }
   const title = reader.text(map.title, 'title', 'a title')
-  if (map.title === undefined) reader.wrong('title', 'is missing: one line that names the sound')
+  if (map.title === undefined || title?.trim() === '') {
+    reader.wrong('title', 'is missing: one line that names the sound')
+  }
   const about = reader.text(map.about, 'about', 'a line about the sound', 300)
   const tags = reader
     .list(map.tags, 'tags', 'tags', MOST_TAGS)

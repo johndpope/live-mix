@@ -9,7 +9,11 @@ import { applyChange } from '../change'
 import { inside } from '../fields'
 import { type Issue } from '../issues'
 import { listed } from '../names'
+import { shown } from '../say'
 import { OFF, waysIn } from './plays'
+
+/** What a piece has several of, each by a name of its own. */
+export const BY_NAME = ['parts', 'groups', 'spaces', 'motifs', 'sections']
 
 const isMap = (value: JsonValue | undefined): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -59,11 +63,20 @@ function restsOf(
 /** `base` with `change` put into it, and what was left out of it because of that. */
 export function changePiece(
   base: JsonObject,
-  change: JsonObject,
+  asked: JsonObject,
 ): { document: JsonObject; issues: readonly Issue[] } {
   // Changed in place from here on, which leaves what was handed in as it was.
   const document = applyChange({}, base) as JsonObject
+  const change = { ...asked }
   const issues: Issue[] = []
+  // A list of parts is a slip, and would take the place of all the parts there are.
+  for (const field of BY_NAME) {
+    const value = change[field] ?? null
+    if (value === null || isMap(value) || !isMap(document[field])) continue
+    delete change[field]
+    const message = `is ${shown(value)}, where ${field} by their names are meant, written as an object`
+    issues.push({ kind: 'wrong', path: field, message })
+  }
   const drop = (from: JsonObject, keys: readonly string[], path: string, why: string): void => {
     const gone = keys.filter((key) => Object.hasOwn(from, key))
     for (const key of gone) delete from[key]

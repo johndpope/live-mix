@@ -104,6 +104,30 @@ describe('a piece with a slip in it', () => {
     )
   })
 
+  it('has a part, a space or a section at the top, where none of them stands', async () => {
+    const own = { bass: { level: -3 }, hall: { level: -6 }, B: { bars: 2 } }
+    const [none, ...said] = await told(changed({ valueOf: 1, ...own }))
+    expect(none).toMatch(/^wrong: valueOf: there is no "valueOf" here/)
+    expect(said).toEqual([
+      'wrong: bass: is one of the parts, which stand in "parts", as in {"parts": {"bass": {…}}}',
+      'wrong: hall: is one of the spaces, which stand in "spaces", as in {"spaces": {"hall": {…}}}',
+      'wrong: B: is one of the sections, which stand in "sections", as in {"sections": {"B": {…}}}',
+    ])
+  })
+
+  it('has what a part plays beside "play"', async () => {
+    const beside = { bass: 'D2:4 | Bb1:4', hall: 'D4:4' }
+    const [bass, hall, ...more] = await told(changed({ sections: { B: beside } }))
+    expect(bass).toBe(
+      'wrong: sections.B.bass: is the name of a part, and what a part plays stands in "play", as in {"play": {"bass": …}}',
+    )
+    expect(hall).toMatch(/^wrong: sections\.B\.hall: there is no "hall" here, where /)
+    expect(more).toEqual([])
+    // So it is for a part that has a mistake of its own.
+    const unread = changed({ parts: { bass: { sound: 'no such one' } }, sections: { B: beside } })
+    expect((await told(unread)).join()).toContain('sections.B.bass: is the name of a part')
+  })
+
   it('names an instrument there is not', async () => {
     expect(await told(changed({ parts: { keys: { sound: 'felt-paino', preset: null } } }))).toEqual(
       [
