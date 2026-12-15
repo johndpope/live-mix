@@ -487,6 +487,7 @@ describe('what a person said of a piece', () => {
       { code: 'same_again', said: '"A" is played 3 times and is written once' },
       { code: 'one_bar', said: '"hats" play the same bar', at: [{ seconds: 90, section: 'B' }] },
       { code: 'wrong_notes', said: 'one note is outside the key: F4 ("keys" in A, bar 1, beat 4)' },
+      { code: 'low_thirds', said: '"claps" play thirds low down' },
     ]
     const outside = [
       { part: 'lead', section: 'A', bar: 1, beat: 4, note: 'F4', times: 1, over: null },
@@ -498,7 +499,7 @@ describe('what a person said of a piece', () => {
       ...['empty_section: the end', 'empty_section: A', 'hidden_part: lead in A'],
       'hidden_part: the Bass',
       ...['same_again: A', 'same_again: B', 'one_bar in B', 'one_bar in A'],
-      ...['wrong_notes in A', 'wrong_notes in B'],
+      ...['wrong_notes in A', 'wrong_notes in B', 'low_thirds in B'],
     ]
     await call({ of: 'rain@1', wrong: wrongs })
     expect(inShort(await labels())).toEqual([
@@ -506,7 +507,7 @@ describe('what a person said of a piece', () => {
       ...['+far_part lead told', '+empty_section the end told', '+empty_section A'],
       ...['+hidden_part lead', '+hidden_part bass told'],
       ...['+same_again A told', '+same_again B', '+one_bar hats told'],
-      ...['+one_bar A', '+wrong_notes lead told', '+wrong_notes B'],
+      ...['+one_bar A', '+wrong_notes lead told', '+wrong_notes B', '+low_thirds claps told'],
     ])
     // A letter by itself is a section only as that is written.
     expect(await wrong({ of: 'rain@1', wrong: ['hidden_part: a bit too soft'] })).toEqual([
@@ -1169,6 +1170,15 @@ describe('the answers to a blind reel', () => {
       { number: 2, heard: true, truth: TRUTH.truth?.[1] },
       { number: 3, heard: false, truth: TRUTH.truth?.[2] },
     ])
+  })
+
+  it('say that they heard something where the report speaks of a place, and not that it was that', async () => {
+    await blindReel()
+    const text = await told({ of: NAME, yes: [2, 3], no: [1] })
+    expect(text).toContain('"lead" is turned down 12 dB. They said yes, so they heard it.')
+    expect(text).toContain(
+      '"strings" is covered in bridge. They said yes, so they heard something there.',
+    )
   })
 
   it('are counted by themselves, and are no word on the piece', async () => {

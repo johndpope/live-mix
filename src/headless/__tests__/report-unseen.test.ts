@@ -220,6 +220,10 @@ describe('the line a report has for it', () => {
       'not looked at: the notes in "singer", which is a recording. Ask the person whether they fit.',
       undefined,
     ])
+    // One that is covered is heard, and somebody can say it of that.
+    const covered = { code: 'hidden_part', said: '"singer" is covered', parts: ['singer'] } as const
+    const its = report([{ code: 'recorded_notes', parts: ['singer'] }])
+    expect(reportText({ ...its, problems: [covered] })).toContain(asked[1])
     // They were not looked at all the same, and the report has both.
     expect(partsOf('recorded_notes', none.unseen ?? [])).toEqual(['singer', 'roof'])
     expect(none.problems.map(({ code }) => code)).toEqual(['silent_part', 'silent_part'])

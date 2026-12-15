@@ -187,7 +187,9 @@ function answerSaid({ what }: ReelTruth, answer: BlindAnswer | undefined, of?: s
   }
   const { heard } = answer
   if (what !== 'clean') {
-    return heard ? 'They said yes, so they heard it.' : 'They said no, so they did not hear it.'
+    if (!heard) return 'They said no, so they did not hear it.'
+    // They were not asked what it was. Where nothing was spoilt it can be something else.
+    return `They said yes, so they heard ${what === 'spoilt' ? 'it' : 'something there'}.`
   }
   if (!heard) return 'They said no.'
   return of === undefined
