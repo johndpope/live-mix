@@ -24,11 +24,9 @@ import { labelsOf, saidBothWays, type Subject, subjectOf } from '../listening/la
 import {
   type BlindAnswer,
   isUnseen,
-  type KeptVerdict,
   type Label,
   reportSaid,
   type Verdict,
-  verdictsOn,
 } from '../listening/verdicts'
 import { type Report } from '../report'
 import { changeTo } from './make'
@@ -69,7 +67,7 @@ export interface Around {
   readonly works: Works
   readonly records: Records
   /** All that was said before. */
-  readonly before: readonly KeptVerdict[]
+  readonly before: readonly Verdict[]
 }
 
 export interface Taken {
@@ -177,8 +175,9 @@ async function ofReel({ work, name }: Heard, said: Said, around: Around): Promis
   const { answered, wrong } = answersIn(name, reel.places, said)
   const { labels: words, wrong: unread } = labelsOf(said, subject)
   const its = { reel, piece, subject, answered, words }
+  const record = reel.blind ? await reelRecord(records, work).catch(() => undefined) : undefined
   const { labels, blind, lines } = reel.blind
-    ? ofBlind(its, await reelRecord(records, work).catch(() => undefined), wasTold(work, before))
+    ? ofBlind(its, record, wasTold(work, record, before))
     : ofPlain(its)
   return {
     its: {
@@ -223,9 +222,21 @@ function ofPlain({ reel: { places }, piece, subject, answered, words }: OfReel):
   }
 }
 
-/** Whether a person was told before what the places of a blind reel were. */
-const wasTold = (reel: KeptWork, before: readonly KeptVerdict[]): boolean =>
-  verdictsOn(reel, before).some(({ blind = [] }) => blind.some(({ truth }) => truth !== undefined))
+/**
+ * Whether a person was told before what the places of a blind reel were. One
+ * that was thrown away can have had its name, and other places.
+ */
+const wasTold = (
+  { name }: KeptWork,
+  record: ReelRecord | undefined,
+  before: readonly Verdict[],
+): boolean => {
+  const places = new Set(record?.truth?.map((place) => JSON.stringify(place)))
+  return before.some(({ of, blind = [] }) => {
+    const told = blind.flatMap(({ truth }) => (truth ? [JSON.stringify(truth)] : []))
+    return of === name && told.length > 0 && told.every((place) => places.has(place))
+  })
+}
 
 function ofBlind(
   { reel, piece, subject, answered, words }: OfReel,

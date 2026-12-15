@@ -1245,6 +1245,33 @@ describe('the answers to a blind reel', () => {
     expect(score).not.toContain('late claps')
   })
 
+  it('count once for each place, by the first, also where two calls come at one moment', async () => {
+    await blindReel()
+    const first = call({ of: NAME, yes: [2] })
+    vi.advanceTimersByTime(1)
+    await Promise.all([first, call({ of: NAME, no: [1, 2] })])
+    // Neither came after it was told, so what the first one left out counts as well.
+    const answers = (await kept()).flatMap(({ blind = [] }) => blind)
+    expect(answers.map(({ number }) => number).sort()).toEqual([1, 2, 2])
+    expect(answers.some(({ aside }) => aside)).toBe(false)
+    expect(await told({})).toBe(
+      'In blind reels they said yes to what was spoilt 1 time in 1 and to what was clean 0 times in 1.',
+    )
+  })
+
+  it('are the first to a reel that has the name of one that was thrown away', async () => {
+    await blindReel()
+    await call({ of: NAME, yes: [2], no: [1, 3] })
+    // The folder was emptied. What is made in it next has the same names, and asks the same.
+    host = { ...host, works: memoryWorks() }
+    const [clean, spoilt, found] = TRUTH.truth ?? []
+    const truth = [{ ...spoilt, number: 1 }, { ...clean, number: 2 }, found]
+    await blindReel({ ...TRUTH, truth })
+    expect(await told({ of: NAME, yes: [1], no: [2, 3] })).toContain('Now it can be told')
+    expect(await told({})).toContain('to what was spoilt 2 times in 2')
+    expect(await told({ of: NAME, yes: [2] })).toContain('It was told before what each place was')
+  })
+
   it('are the first to each reel, whatever was told of the one before', async () => {
     await blindReel()
     await call({ of: NAME, yes: [2], no: [1, 3] })

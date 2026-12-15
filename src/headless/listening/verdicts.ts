@@ -125,12 +125,6 @@ export interface Verdict {
   readonly report?: ReportSaid
 }
 
-/** A verdict under the name it is kept by. */
-export interface KeptVerdict {
-  readonly name: string
-  readonly verdict: Verdict
-}
-
 /** What a report said, for a verdict on it. */
 export function reportSaid(
   { problems, remarks, close, unseen, whole, piece, profile }: Report,
@@ -151,13 +145,10 @@ export function reportSaid(
 
 // --- Written and read ---------------------------------------------------------------------------
 
-/** What was heard, as its records are found. */
-type Heard = Pick<KeptWork, 'name' | 'document'>
-
 /** Keeps a verdict under a name that begins with that of the record beside the work, and that no other one has. */
 export async function writeVerdict(
   records: Records,
-  heard: Heard,
+  heard: Pick<KeptWork, 'name' | 'document'>,
   its: Omit<Verdict, 'form'>,
 ): Promise<void> {
   const verdict: Verdict = { form: FORM, ...its }
@@ -167,18 +158,14 @@ export async function writeVerdict(
 }
 
 /** All verdicts there are, in the order in which they were said. */
-export async function verdictsIn(records: Records): Promise<KeptVerdict[]> {
-  const kept = (await records.all('verdicts')).flatMap(({ name, record }) =>
-    isVerdict(record) ? [{ name, verdict: record as unknown as Verdict }] : [],
+export async function verdictsIn(records: Records): Promise<Verdict[]> {
+  const kept = (await records.all('verdicts')).flatMap(({ record }) =>
+    isVerdict(record) ? [record as unknown as Verdict] : [],
   )
-  const order = ({ verdict: a }: KeptVerdict, { verdict: b }: KeptVerdict): number =>
+  const order = (a: Verdict, b: Verdict): number =>
     a.when < b.when ? -1 : a.when > b.when ? 1 : a.turn - b.turn
   return kept.sort(order)
 }
-
-/** Those of one thing that was heard. */
-export const verdictsOn = (heard: Heard, all: readonly KeptVerdict[]): Verdict[] =>
-  all.flatMap(({ name, verdict }) => (name.startsWith(`${recordOf(heard)} `) ? [verdict] : []))
 
 /** Whether each of these is a text, or is not there. */
 const areTexts = (...values: readonly unknown[]): boolean =>
@@ -312,6 +299,18 @@ const added = <Key>(counts: Map<Key, number>, keys: Iterable<Key>): void => {
   for (const key of new Set(keys)) counts.set(key, (counts.get(key) ?? 0) + 1)
 }
 
+/** The first answer to each place of each blind reel. Two calls that come at one moment can both have one. */
+function firstAnswers(verdicts: readonly Verdict[]): BlindAnswer[] {
+  const first = new Map<string, BlindAnswer>()
+  for (const { of, blind = [] } of verdicts) {
+    for (const answer of blind) {
+      const place = JSON.stringify([of, answer.truth])
+      if (!answer.aside && !first.has(place)) first.set(place, answer)
+    }
+  }
+  return [...first.values()]
+}
+
 /** Counts verdicts, which are in the order in which they were said. */
 export function tallyOf(verdicts: readonly Verdict[]): Tally {
   const ofTrials = new Set<string>()
@@ -362,10 +361,9 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
     )
   }
 
+  const answers = firstAnswers(verdicts)
   const answersTo = (what: ReelTruth['what']): Answers => {
-    const all = verdicts.flatMap(({ blind = [] }) =>
-      blind.filter(({ aside, truth }) => !aside && truth?.what === what),
-    )
+    const all = answers.filter(({ truth }) => truth?.what === what)
     const heard = all.filter((answer) => answer.heard).length
     return { heard, not: all.length - heard }
   }
@@ -385,7 +383,7 @@ export async function scoreIn({ records }: Pick<ToolHost, 'records'>): Promise<S
   // A report is worth telling without it, whatever is wrong with the records.
   const kept = records ? await verdictsIn(records).catch(() => []) : []
   if (kept.length === 0) return undefined
-  const { codes } = tallyOf(kept.map(({ verdict }) => verdict))
+  const { codes } = tallyOf(kept)
   return Object.fromEntries(
     [...codes].flatMap(([code, { heard, not }]) =>
       heard + not > 0 ? [[code, { heard, not }]] : [],
