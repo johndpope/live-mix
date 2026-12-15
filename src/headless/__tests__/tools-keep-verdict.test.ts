@@ -237,6 +237,32 @@ describe('what a person said of a piece', () => {
     ])
   })
 
+  it('is answered once for each thing, however often it is in it', async () => {
+    await harbour()
+    const wrongs = ['narrow', 'too narrow', 'dark', 'dry', 'timing: hats', 'timing: claps']
+    const text = await told({ of: 'harbour-at-six@1', wrong: wrongs })
+    expect(text.split('\n').slice(1)).toEqual([
+      'The report was right about narrow.',
+      'They heard dark and dry, which the report did not say: it missed them.',
+      'Nothing looks for timing yet. What they said is kept in their words: "timing: hats" and "timing: claps".',
+      expect.stringMatching(/^A change that answers what is wrong goes to make_music: /),
+    ])
+  })
+
+  it('is answered without the codes of a report that has none', async () => {
+    await made('Rain')
+    const text = await told({ of: 'rain@1', wrong: ['late claps'], fine: ['the groove'] })
+    expect(text.split('\n').slice(1)).toEqual([
+      expect.stringMatching(
+        /^"late claps" has no code, so it stands under what nothing looks for\. /,
+      ),
+      expect.stringMatching(/^- what it did not say: silent, .+ and over_full_scale$/),
+      expect.stringMatching(/^- what no report looks at: recorded_notes, /),
+      '"the groove" in "fine" is no code of a report, so it answers nothing. The report has no code in it. What they liked goes into "liked".',
+      expect.stringMatching(/^A change that answers what is wrong goes to make_music: /),
+    ])
+  })
+
   it('stands under what nothing looks for, where the report has no word for it', async () => {
     await harbour()
     await call({ of: 'harbour-at-six@1', said: 'the claps are late', wrong: ['late claps'] })
@@ -552,6 +578,16 @@ describe('what a person said of a piece', () => {
     expect(await told({})).toContain('- harbour-at-six@1: "late claps"')
   })
 
+  it('is kept as the next one also where one before it was thrown away', async () => {
+    await harbour()
+    for (const said of ['one', 'two']) await call({ of: 'harbour-at-six@1', said })
+    const all = (await host.records?.all('verdicts')) ?? []
+    const { name = '' } = all.find(({ record }) => record.said === 'one') ?? {}
+    await host.records?.drop('verdicts', name)
+    await call({ of: 'harbour-at-six@1', said: 'three' })
+    expect((await kept()).map(({ said, turn }) => `${said} ${turn}`)).toEqual(['two 2', 'three 3'])
+  })
+
   it('is kept as it was said, however long it is and whatever signs are in it, and told cut', async () => {
     await harbour()
     const words = `"He said:\n\t'no'" ${'la '.repeat(1700)}\\ end`
@@ -694,9 +730,9 @@ describe('what a verdict is of', () => {
     ])
     const mine =
       '"of" is something that was made here, by its name, such as "harbour-at-six@2". A file and a sound of the library are none of these: "reject" takes a sound that is not to be offered again.'
-    expect(await wrong({ of: '/home/me/song.wav', said: 'nice' })).toEqual([mine])
-    expect(await wrong({ of: 'song.flac', said: 'nice' })).toEqual([mine])
-    expect(await wrong({ of: 'lib:aaaabbbbcccc', said: 'nice' })).toEqual([mine])
+    for (const of of ['/home/me/song.wav', '/home/me/songs', 'song.flac', 'lib:aaaabbbbcccc']) {
+      expect(await wrong({ of, said: 'nice' })).toEqual([mine])
+    }
   })
 
   it('is one of several variations, where they said which', async () => {
@@ -709,6 +745,8 @@ describe('what a verdict is of', () => {
     )
     expect((await kept())[0]).toMatchObject({ of: 'footstep@1-2', work: 'footstep@1' })
     expect((await kept())[0].report).not.toHaveProperty('limited')
+    await made('Door', report('Door', { piece: undefined }), 'sound')
+    expect(await told({ of: 'door@1-1', liked: ['it'] })).toBe('Kept for door@1.')
     expect(await wrong({ of: 'footstep@1-9', said: 'nice' })).toEqual([
       '"footstep@1" has no variation 9. It has 3. Nearest: footstep@1-3, footstep@1-2, footstep@1-1.',
     ])
@@ -793,7 +831,9 @@ describe('the answers to a reel', () => {
     await reel()
     await call({ of: NAME, yes: [3] })
     expect(inShort(await labels())).toEqual(['+far_part lead'])
-    await call({ of: NAME, no: [3] })
+    expect(await told({ of: NAME, no: [3] })).toBe(
+      `Kept for ${NAME}, which was cut from harbour-at-six@1.\nThey did not hear far_part of "lead" (place 3), and the report did not say it.`,
+    )
     expect(inShort(await labels())).toEqual(['-far_part lead'])
     expect(await scoreIn(host)).toEqual({})
   })
@@ -1042,6 +1082,14 @@ describe('the answers to a blind reel', () => {
     )
   })
 
+  it('are told of nothing that was spoilt where nothing was', async () => {
+    const [clean, , found] = TRUTH.truth ?? []
+    await blindReel({ ...TRUTH, truth: [clean, found] })
+    const text = await told({ of: NAME, yes: [3], no: [1] })
+    expect(text).toContain('- 3, at 0:30: the report says hidden_part there')
+    expect(text).not.toContain('spoilt')
+  })
+
   it('ask for what they heard in a place in which nothing was found', async () => {
     await blindReel()
     expect(await told({ of: NAME, yes: [1, 2], no: [3] })).toContain(
@@ -1099,6 +1147,18 @@ describe('the answers to a blind reel', () => {
     ])
     expect(text).toContain('The report was right about hidden_part of "strings" (place 3).')
     expect(await scoreIn(host)).toEqual({ hidden_part: { heard: 1, not: 0 } })
+  })
+
+  it('leave the other words uncounted where one of them counts', async () => {
+    await blindReel()
+    const wrongs = ['hidden part', 'an odd tail', 'dark']
+    const text = await told({ of: NAME, yes: [2, 3], no: [1], wrong: wrongs })
+    expect(inShort(await labels())).toEqual([
+      ...['+hidden_part strings told', '+"an odd tail" aside', '+dark aside'],
+    ])
+    expect(text).toContain(
+      '\n"an odd tail" and "dark" do not count for harbour-at-six@1, because a place of this reel can be spoilt. If they hear them in the piece itself, send them with "of": "harbour-at-six@1".',
+    )
   })
 
   it('count for a code that several parts have there, whichever of them they name', async () => {
@@ -1383,6 +1443,16 @@ describe('what is not to be offered again', () => {
     expect(await kept()).toEqual([])
   })
 
+  it.each<JsonObject>([{ reject: ['Click 3'] }, { allow: ['Click 3'] }])(
+    'is all that a call needs to have in it: %j',
+    async (said) => {
+      answerWith({ said: ['It is as they want it.'], keep: () => Promise.resolve() })
+      expect(await told(said)).toBe('It is as they want it.')
+      await trial()
+      expect(await told({ of: 'trial-of-chords@1', ...said })).toBe('It is as they want it.')
+    },
+  )
+
   it('is no verdict where nothing else is said of the work', async () => {
     await trial()
     answerWith({ said: ['It is not offered any more.'], keep: () => Promise.resolve() })
@@ -1408,11 +1478,25 @@ describe('what is not to be offered again', () => {
     expect(keep).not.toHaveBeenCalled()
   })
 
+  it('is looked for by its name also where the trial is not there, and not by its number', async () => {
+    await trial()
+    vi.mocked(readRejections).mockImplementation(({ reject = [] }) =>
+      Promise.resolve({ wrong: reject.map((each) => `there is no sound called "${each}"`) }),
+    )
+    expect(await wrong({ of: 'trial-of-chords@7', reject: ['1', 'Klick'] })).toEqual([
+      expect.stringMatching(/^"trial-of-chords" has no version 7\. /),
+      'there is no sound called "Klick"',
+    ])
+  })
+
   it('goes with all of a kind only where something is named', async () => {
     answerWith({ said: [], keep: () => Promise.resolve() })
-    expect(await wrong({ whole: 'folder', allow: ['Kicks'] })).toEqual([
-      '"whole" says how much goes with what is in "reject", and that is empty.',
-    ])
+    const all: JsonObject[] = [{ whole: 'folder' }, { whole: 'folder', allow: ['Kicks'] }]
+    for (const said of all) {
+      expect(await wrong(said)).toEqual([
+        '"whole" says how much goes with what is in "reject", and that is empty.',
+      ])
+    }
   })
 })
 
@@ -1521,6 +1605,26 @@ describe('the score', () => {
     ])
   })
 
+  it('says of a remark that it is told last now, and of no problem', async () => {
+    for (const title of ['One', 'Two', 'Three', 'Four']) {
+      const { name } = await made(title, HARBOUR)
+      await call({ of: name, fine: ['hidden_part', 'narrow'] })
+    }
+    const lines = (await told({})).split('\n')
+    expect(lines).toContain('- hidden_part: heard 0 times, not heard 4 times')
+    expect(lines).toContain(
+      '- narrow: heard 0 times, not heard 4 times. It is told after the other remarks now',
+    )
+  })
+
+  it('names each thing that would have caught as much as any', async () => {
+    await harbour()
+    await call({ of: 'harbour-at-six@1', wrong: ['timing: late', 'rooms: two of them'] })
+    expect(await told({})).toContain(
+      'Of what a report does not look at they spoke of timing in 1 work and rooms in 1 work: a look at timing or rooms would have caught most.',
+    )
+  })
+
   it('asks for what has an answer in one work and none in another, and for nothing else', async () => {
     const its = report('Rain', { remarks: [NARROW, { code: 'dry', said: 'it is dry' }] })
     await made('Rain', its)
@@ -1575,7 +1679,10 @@ describe('the score', () => {
 
   it('tells the newest of many complaints, and how many more there are', async () => {
     await harbour()
-    for (let n = 1; n <= 9; n += 1) await call({ of: 'harbour-at-six@1', wrong: [`odd ${n}`] })
+    for (let n = 1; n <= 9; n += 1) {
+      await call({ of: 'harbour-at-six@1', wrong: [`odd ${n}`] })
+      if (n === 6) expect(await told({})).toMatch(/"odd 1"\nNo answer yet/)
+    }
     // Said again it is no other one.
     await call({ of: 'harbour-at-six@1', wrong: ['Odd 9!'] })
     const lines = (await told({})).split('\n')
@@ -1593,7 +1700,7 @@ describe('the score', () => {
     await host.records?.keep('verdicts', 'odd', { form: 2, labels: 'none' })
     expect(await told({})).toMatch(/^Nothing was answered yet\./)
     await call({ of: 'harbour-at-six@1', wrong: ['narrow'] })
-    expect(await told({})).toContain('- narrow: heard 1 time')
+    expect((await told({})).split('\n')).toContain('- narrow: heard 1 time')
     const { records } = host
     const all = () => Promise.reject(new Error('"verdicts" cannot be read: it is no folder'))
     if (records) host = { ...host, records: { ...records, all } }
