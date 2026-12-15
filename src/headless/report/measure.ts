@@ -3,7 +3,7 @@
 // of its own can do it while another one answers.
 
 import { measure, type Measurement } from '../../analysis'
-import { LOUDNESS_OFFSET_LU } from '../../core/analysis/loudness'
+import { ABSOLUTE_GATE_LUFS, LOUDNESS_OFFSET_LU } from '../../core/analysis/loudness'
 import { type PlanarAudio } from '../../core/render/encode'
 import { bandsOf } from '../piece/bands'
 import { hear } from '../piece/series'
@@ -33,6 +33,13 @@ export interface SoundMeasures {
   /** How often it is flat at its peak, at full scale: what lay over it is lost. */
   readonly flats: number
 }
+
+/**
+ * Whether nothing is heard in a sound. What lies under where loudness is
+ * measured at all counts as nothing: a recording of silence has a little noise.
+ */
+export const isSilent = ({ loudest }: Pick<SoundMeasures, 'loudest'>): boolean =>
+  loudest === null || loudest < ABSOLUTE_GATE_LUFS
 
 /** What is this far under the peak is silence. */
 const SILENT_UNDER = 0.001

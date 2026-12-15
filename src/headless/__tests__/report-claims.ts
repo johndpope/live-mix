@@ -327,6 +327,16 @@ export const CLAIMS = {
       when: 'a file with nothing in it, and not one with a single knock',
       said: /^nothing is heard in it/,
     },
+    {
+      // A full tone on one side is -3 LUFS, and these are 68 and 66 dB softer. Loudness is
+      // measured of nothing that lies under -70.
+      ...sound(
+        () => take(1, tone(1000, 0.0004)),
+        () => take(1, tone(1000, 0.0005)),
+      ),
+      when: 'a file at -71 LUFS, and not one at -69',
+      said: /^nothing is heard in it/,
+    },
   ],
   silent_part: [
     {
@@ -462,6 +472,14 @@ export const CLAIMS = {
       ...sound(letOutIn(0.002), letOutIn(0.003)),
       when: 'a tone that is let out in two thousandths of a second, and not in three',
       said: /^it stops 0(\.\d)? dB under its loudest/,
+    },
+    {
+      ...sound(
+        () => take(1, HUM),
+        () => take(1, tone(1000, 0.0004)),
+      ),
+      when: 'a tone that stops while it is loud, and not one at -71 LUFS',
+      said: /^it stops 0 dB under its loudest/,
     },
   ],
 

@@ -11,7 +11,7 @@ import { loudnessOf } from '../piece/series'
 import { clearnessOf } from './crowd'
 import { drawnOf } from './drawn'
 import { heardPiece, type HeardPiece } from './heard'
-import { type MeasureJob } from './measure'
+import { isSilent, type MeasureJob } from './measure'
 import { outlineOf } from './outline'
 import { pictureOf } from './picture'
 import { problemsOf, soundProblems } from './problems'
@@ -93,7 +93,7 @@ export async function reportSound(
   return {
     report: {
       ...{ format: REPORT_FORMAT, title, problems: soundProblems(measures) },
-      remarks: measures.whole.silent ? [] : soundRemarks(measures, whole),
+      remarks: isSilent(measures) ? [] : soundRemarks(measures, whole),
       ...{ whole, stretches: stretchesOf(measures) },
     },
     picture: () => pictureOf({ title, audio, bands: measures.bands, sections: [], lanes: [] }),
