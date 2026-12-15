@@ -71,6 +71,7 @@ interface Figure {
 }
 
 const PEAKS = 'peaks over loudness'
+const RANGE = 'range'
 const SIDES = 'sides'
 const HIGHS = 'highs'
 /**
@@ -83,7 +84,7 @@ const HIGHS = 'highs'
 const FIGURES: readonly Figure[] = [
   { name: 'loudness', room: 3, of: ({ loudness }) => loudness },
   { name: PEAKS, room: 3, of: ({ overLoudness }) => overLoudness },
-  { name: 'range', room: 4, of: ({ range }) => range },
+  { name: RANGE, room: 4, of: ({ range }) => range },
   { name: SIDES, room: 6, of: ({ width }) => width, canLack: true },
   ...BALANCE_BANDS.map(([name], band) => ({
     ...{ name, room: 6, canLack: true },
@@ -167,6 +168,26 @@ function spanOf(
     canLack,
   }
 }
+
+/** Between which figures a sound lies that is inside of what recordings span. `low` is null where it can have as little of it as it likes. */
+export interface ProfileSpan {
+  readonly figure: string
+  readonly low: number | null
+  readonly high: number
+}
+
+/** What recordings span of each figure that any of them has. */
+export const spansOf = (tracks: Profile['tracks']): readonly ProfileSpan[] =>
+  FIGURES.flatMap((figure) => {
+    const { low, high } = spanOf(figure, tracks) ?? {}
+    if (low === undefined || high === undefined) return []
+    const isOpen = low === -Infinity || (figure.name === RANGE && low <= 0)
+    return [{ figure: figure.name, low: isOpen ? null : rounded(low), high: rounded(high) }]
+  })
+
+/** What a recording has not, by the names of the figures. */
+export const lackedBy = (track: ProfileTrack): readonly string[] =>
+  FIGURES.flatMap(({ name, of }) => (of(track) === null ? [name] : []))
 
 /** How far a value lies over a span, or under it. Null for none where there has to be some, and 0 for one that is unknown. */
 function beyond(value: number | null, { low, high, canLack }: Span): number | null {
@@ -279,6 +300,24 @@ export function profileLines(report: Report): readonly string[] {
     }),
   )
   return [lines.find(({ length }) => length <= LONGEST_LINE) ?? lines[lines.length - 1]]
+}
+
+/** What the figures of a list count. The others are in dB. */
+const UNITS: Readonly<Record<string, string>> = {
+  ...{ loudness: 'LUFS', [RANGE]: 'LU', [SIDES]: 'dB beside the middle' },
+}
+
+/** What recordings span, in one line. */
+export function spansSaid(tracks: Profile['tracks']): string {
+  const said = ({ figure, low, high }: ProfileSpan): string => `${figure} ${low ?? 'up'} to ${high}`
+  const spans = spansOf(tracks)
+  const bands = spans.filter(({ figure }) => BANDS.includes(figure))
+  return [
+    ...spans.flatMap((span) =>
+      bands.includes(span) ? [] : [`${said(span)} ${UNITS[span.figure] ?? 'dB'}`],
+    ),
+    `and beside an even mix ${bands.map(said).join(', ')} dB`,
+  ].join(', ')
 }
 
 /** Where it lies beside the recordings: all of it, and then with a figure less each time. */
