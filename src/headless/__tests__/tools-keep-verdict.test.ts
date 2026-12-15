@@ -649,6 +649,16 @@ describe('words that are turned down', () => {
     },
   )
 
+  it('are answered with a name that can be sent as it stands there, however long it is', async () => {
+    const long = 'the strings that hold the last chord for so long'
+    const its = { problems: [hidden(long, 3)], piece: { ...PIECE, parts: [part(long)] } }
+    await made('Rain', report('Rain', its))
+    const [asks] = await wrong({ of: 'rain@1', wrong: ['hidden_part: those'] })
+    const [, name = ''] = /Name the one they mean, "([^"]+)"/.exec(asks) ?? []
+    await call({ of: 'rain@1', wrong: [name] })
+    expect(inShort(await labels())).toEqual([`+hidden_part ${long} told`])
+  })
+
   it('are wrong and fine at once', async () => {
     await harbour()
     const both = { wrong: ['hidden_part', 'late claps'], fine: ['hidden_part: bass', 'Late claps'] }

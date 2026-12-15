@@ -232,7 +232,7 @@ function readOne(text: string, heard: boolean, subject: Subject): Label[] | [str
   const of = [...new Set(said.flatMap((claim) => claim.of))]
   if (names.length === 0 && of.length > 0 && /[\p{L}\p{N}]/u.test(behind)) {
     return [
-      `The report says ${code} of ${listed(of.map(quoted))}, and what stands behind it in ${list} names no part or section. Name the one they mean, ${quoted(`${code}: ${of[0]}`)}, or send ${quoted(code)} alone for all that the report says of it.`,
+      `The report says ${code} of ${listed(of.map(quoted))}, and what stands behind it in ${list} names no part or section. Name the one they mean, "${code}: ${of[0]}", or send ${quoted(code)} alone for all that the report says of it.`,
     ]
   }
   const label = (told: boolean, about: string | undefined): Label => ({
