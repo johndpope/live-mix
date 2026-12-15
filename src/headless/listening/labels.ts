@@ -85,8 +85,12 @@ function remarkClaim({ code, said, at = [] }: Remark, piece?: PieceReport): Clai
     return { code, of, within: notes.map(({ section }) => section), at, told: true }
   }
   const [, first = '', more] = NAMES_FIRST.exec(said) ?? []
-  const of = [...first.matchAll(/"([^"]+)"/g)].map(([, name]) => name)
-  const isPart = (name: string): boolean => (piece?.parts ?? []).some((each) => each.name === name)
+  const { parts = [], sections = [] } = piece ?? {}
+  // The words have one space in a name where it has more of them.
+  const named = (told: string): string =>
+    [...parts, ...sections].find(({ name }) => quoted(name) === quoted(told))?.name ?? told
+  const of = [...first.matchAll(/"([^"]+)"/g)].map(([, told]) => named(told))
+  const isPart = (name: string): boolean => parts.some((each) => each.name === name)
   return {
     ...{ code, of, at, told: true },
     ...(more !== undefined && { more: true }),
@@ -165,8 +169,6 @@ const spaced = (text: string): string =>
 /** Which of some names stand in a text as whole words, in its order. Of two that begin with one word it is the longer. */
 function namesIn(text: string, names: readonly string[]): string[] {
   const byWords = new Map(names.map((name) => [spaced(name).trim(), name]))
-  // One that is signs alone cannot be found by its words.
-  byWords.delete('')
   const any = [...byWords.keys()].sort((a, b) => b.length - a.length).join('|')
   const found = spaced(text).matchAll(new RegExp(`(?<= )(?:${any})(?= )`, 'gu'))
   return [...found].flatMap(([words]) => byWords.get(words) ?? [])

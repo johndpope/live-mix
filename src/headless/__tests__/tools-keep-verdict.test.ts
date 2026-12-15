@@ -349,15 +349,6 @@ describe('what a person said of a piece', () => {
     },
   )
 
-  it('is of each of them as well where a part has no letter in its name', async () => {
-    const piece = { ...PIECE, parts: [...PIECE.parts, part('\u{1F3B9}')] }
-    await made('Harbour at six', { ...HARBOUR, piece })
-    await call({ of: 'harbour-at-six@1', wrong: ['hidden_part'] })
-    expect(inShort(await labels())).toEqual([
-      ...['+hidden_part bass told', '+hidden_part strings told'],
-    ])
-  })
-
   it.each([
     'hidden_part: bass',
     'hidden_part "bass"',
@@ -481,6 +472,27 @@ describe('what a person said of a piece', () => {
     ])
     await call({ of: 'tune@1', fine: ['wrong_notes in part one', 'low_thirds: flute'] })
     expect(inShort(await labels())).toEqual(['-wrong_notes keys told', '-low_thirds flute'])
+  })
+
+  it('is of a part and a section with any name they can have, though the words of a report have it on one line', async () => {
+    const names = ['4', "le piano d'été", 'low  end', 'R&B_keys +', 'クリック']
+    const [end, play] = ['the  very end', Object.fromEntries(names.map((name) => [name, 'C4:4']))]
+    const outline = outlinePiece(
+      await pieceOf({
+        ...{ tempo: 96, key: 'C major' },
+        parts: Object.fromEntries(names.map((name) => [name, 'felt-piano'])),
+        sections: { [end]: { bars: 4, play } },
+        form: [end, end, end],
+      }),
+    )
+    const piece = { ...PIECE, ...outline.piece } as PieceReport
+    await made('Tune', report('Tune', { remarks: outline.remarks, piece }))
+    await call({ of: 'tune@1', wrong: ['one_bar', 'same_again'] })
+    const about = async () => (await labels()).map((label) => [label.about, label.told])
+    expect(await about()).toEqual([...names, end].map((name) => [name, true]))
+    const each = [...names.map((name) => `one_bar: ${name}`), 'same_again: the very end']
+    await call({ of: 'tune@1', wrong: each })
+    expect(await about()).toEqual([...names, end].map((name) => [name, true]))
   })
 
   it('is read by a code that only this report has', async () => {
@@ -630,9 +642,7 @@ describe('words that are turned down', () => {
   it.each(['my secret words', 'the bassoon', 'the dog'])(
     'are a code with words behind it that name nobody it was said of: %s',
     async (words) => {
-      // A part that has no letter in its name cannot be named here, and is nobody else either.
-      const piece = { ...PIECE, parts: [...PIECE.parts, part('\u{1F3B9}')] }
-      await made('Harbour at six', { ...HARBOUR, piece })
+      await harbour()
       expect(await wrong({ of: 'harbour-at-six@1', fine: [`hidden_part: ${words}`] })).toEqual([
         'The report says hidden_part of "bass" and "strings", and what stands behind it in "fine" names no part or section. Name the one they mean, "hidden_part: bass", or send "hidden_part" alone for all that the report says of it.',
       ])
