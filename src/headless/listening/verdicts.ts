@@ -197,13 +197,12 @@ const isLabel = ({ words, heard, told, code, about }: JsonObject): boolean =>
 
 /** Whether a record can be counted. A person can have changed it, and a later version can have written it. */
 function isVerdict(record: JsonObject): boolean {
-  const { form, of, work, when, turn, digest, labels, blind, report } = record
+  const { form, of, work, when, turn, labels, blind, report } = record
   const said = report === undefined ? {} : report
   return (
     form === FORM &&
     [of, work, when].every((each) => typeof each === 'string') &&
     typeof turn === 'number' &&
-    areTexts(digest) &&
     Array.isArray(labels) &&
     isListOf(labels, isLabel) &&
     isListOf(blind, ({ heard }) => typeof heard === 'boolean') &&
@@ -221,8 +220,6 @@ export interface Complaint {
   /** The work it was said of: `harbour-at-six@2`. */
   readonly work: string
   readonly words: string
-  /** What a report says that it does not look at, where it is that. */
-  readonly code?: string
 }
 
 /** All that was said so far, counted. One work counts once for each code. */
@@ -357,10 +354,7 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
     const once = new Map(besides.map((each) => [compared(each.label.words), each]))
     const [{ work }] = its.verdicts
     complaints.push(
-      ...[...once.values()].map(({ label: { words, code }, turn }) => ({
-        ...{ work, words, turn },
-        ...(code !== undefined && { code }),
-      })),
+      ...[...once.values()].map(({ label: { words }, turn }) => ({ work, words, turn })),
     )
   }
 

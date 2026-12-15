@@ -32,7 +32,7 @@ const inBoth = (
   [one, first]: readonly [list: string, numbers: readonly number[]],
   [other, second]: readonly [list: string, numbers: readonly number[]],
 ): string[] =>
-  [...new Set(first)]
+  first
     .filter((number) => second.includes(number))
     .map((number) => `${number} is in "${one}" and in "${other}". Send it in one of the two.`)
 
@@ -118,7 +118,7 @@ export function blindLabels(
         (label) =>
           label.code === truth.code &&
           label.heard === heard &&
-          (about === undefined || label.about === undefined || label.about === about),
+          (about === undefined || label.about === about),
       ),
     )
     return there.length > 0
@@ -189,7 +189,7 @@ export function choicesIn(
       })),
     )
   const others = (all: ReturnType<typeof read>): string[] =>
-    all.flatMap(({ its, number, text }) => (its.length === 0 && number === undefined ? [text] : []))
+    all.flatMap(({ its, text }) => (its.length === 0 ? [text] : []))
   const asked = [...yes, ...no]
   return {
     sounds: [...chosen(yes, true), ...chosen(no, false)],

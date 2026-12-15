@@ -94,7 +94,10 @@ function remarkClaim({ code, said, at = [] }: Remark, piece?: PieceReport): Clai
   }
 }
 
-/** What a report says by this code nearest to a moment, and what it does say before what it came near to. */
+/**
+ * What a report says by this code nearest to a moment. Of two that are as near
+ * it is the first, and what a report says is before what it came near to.
+ */
 export function claimAt(
   claims: readonly Claim[],
   code: string | undefined,
@@ -104,7 +107,7 @@ export function claimAt(
     Math.min(Infinity, ...at.map(({ seconds }) => Math.abs(seconds - (moment?.seconds ?? 0))))
   return claims
     .filter((claim) => claim.code === code)
-    .sort((a, b) => apart(a) - apart(b) || Number(b.told) - Number(a.told))
+    .sort((a, b) => apart(a) - apart(b))
     .at(0)
 }
 
@@ -162,8 +165,8 @@ const spaced = (text: string): string =>
 /** Which of some names stand in a text as whole words, in its order. Of two that begin with one word it is the longer. */
 function namesIn(text: string, names: readonly string[]): string[] {
   const byWords = new Map(names.map((name) => [spaced(name).trim(), name]))
+  // One that is signs alone cannot be found by its words.
   byWords.delete('')
-  if (byWords.size === 0) return []
   const any = [...byWords.keys()].sort((a, b) => b.length - a.length).join('|')
   const found = spaced(text).matchAll(new RegExp(`(?<= )(?:${any})(?= )`, 'gu'))
   return [...found].flatMap(([words]) => byWords.get(words) ?? [])
@@ -189,8 +192,8 @@ export const isNumber = (text: string): boolean => /^#?\d+$/.test(text)
 /** Reads a person's words against what a report says. */
 export function labelsOf({ wrong, fine }: Words, subject: Subject): ReadWords {
   const read = [
-    ...wrong.map((text) => (isNumber(text) ? [] : readOne(text, true, subject))),
-    ...fine.map((text) => (isNumber(text) ? [] : readOne(text, false, subject))),
+    ...wrong.map((text) => readOne(text, true, subject)),
+    ...fine.map((text) => readOne(text, false, subject)),
   ].flat()
   const numbers = [...wrong, ...fine].some(isNumber)
     ? [
@@ -264,21 +267,21 @@ function meantOf(
 
 /** What is said to be there and not to be there in one breath, as sentences. */
 export function saidBothWays(labels: readonly Label[]): string[] {
-  const pairs = labels
-    .filter(({ heard }) => heard)
-    .flatMap((one) =>
-      labels
+  const isTakenBack = (one: Label): boolean =>
+    labels.some(
+      (other) =>
+        !other.heard &&
+        areOnOne(one, other) &&
         // Two places of a reel can differ in it, and each has its own answer.
-        .filter(({ number }) => number === undefined || one.number === undefined)
-        .filter((other) => !other.heard && areOnOne(one, other))
-        .map((other) => (one.about === undefined ? other : one)),
+        (one.number === undefined || other.number === undefined),
     )
-  const said = pairs.map((label) =>
-    label.code === undefined
-      ? 'The same words are in "wrong" and in "fine". Send them in one of the two.'
-      : `${onWhat({ ...label, number: undefined })} is in it as heard and as not heard. Send one of the two.`,
-  )
-  return [...new Set(said)]
+  return labels
+    .filter((label) => label.heard && isTakenBack(label))
+    .map((label) =>
+      label.code === undefined
+        ? 'The same words are in "wrong" and in "fine". Send them in one of the two.'
+        : `${onWhat(label)} is in it as heard and as not heard. Send one of the two.`,
+    )
 }
 
 /** What a label with a code is on, in short: `hidden_part of "bass" (place 1)`. */

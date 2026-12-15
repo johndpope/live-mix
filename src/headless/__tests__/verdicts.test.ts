@@ -98,10 +98,22 @@ describe('how often a report was right', () => {
       verdict('rain@1', [said('hidden_part', true, at(12)), said('hidden_part', false, at(40))]),
     )
     expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
-    await keep(verdict('rain@1', [said('hidden_part', false, at(12))], { when: day(2) }))
-    expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
-    await keep(verdict('rain@1', [said('hidden_part', true)], { when: day(3) }))
+    // What they do not hear in one place, they can still hear in the other.
+    await keep(verdict('rain@1', [said('hidden_part', false, at(40))], { when: day(2) }))
     expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
+    await keep(verdict('rain@1', [said('hidden_part', false, at(12))], { when: day(3) }))
+    expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
+    await keep(verdict('rain@1', [said('hidden_part', true)], { when: day(4) }))
+    expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
+    await keep(verdict('rain@1', [said('hidden_part', true, at(12))], { when: day(5) }))
+    await keep(verdict('rain@1', [said('hidden_part', false)], { when: day(6) }))
+    expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
+  })
+
+  it('has what they heard in one place, where they did not in another of the same breath', async () => {
+    const [one, other] = [said('narrow', true, { number: 1 }), said('narrow', false, { number: 2 })]
+    await keep(verdict('rain@1', [one, other]))
+    expect(await score()).toEqual({ narrow: { heard: 1, not: 0 } })
   })
 
   it('counts a document that was changed under one name as another work', async () => {
@@ -125,19 +137,26 @@ describe('how often a report was right', () => {
     expect(await score()).toEqual({})
   })
 
-  it.each<[string, JsonObject]>([
-    ['of a later form', { ...verdict('rain@1', [said('dry', true)]), form: 2 } as never],
-    ['with no labels', { ...verdict('rain@1', []), labels: 'none' } as never],
-    ['with a label that is none', { ...verdict('rain@1', []), labels: [5] } as never],
-    [
-      'with a label that says neither',
-      { ...verdict('rain@1', []), labels: [{ words: 'x' }] } as never,
-    ],
-    ['of nothing', { ...verdict('rain@1', [said('dry', true)]), of: null } as never],
-    ['with no date', { ...verdict('rain@1', [said('dry', true)]), when: 5 } as never],
-    ['that is something else', { mood: 'good' }],
-  ])('passes over a record %s', async (_, record) => {
-    await keep(record)
+  it.each<[string, Readonly<Record<string, unknown>>]>([
+    ['of a later form', { form: 2 }],
+    ['of nothing', { of: null }],
+    ['of no work', { work: 5 }],
+    ['with no date', { when: 5 }],
+    ['with no turn', { turn: null }],
+    ['with labels that are none', { labels: 'none' }],
+    ['with no labels', { labels: null }],
+    ['with a label that is none', { labels: [5] }],
+    ['with a label of no words', { labels: [{ heard: true, told: true, code: 'dry' }] }],
+    ['with a label that they did not say', { labels: [{ words: 'dry', told: true, code: 'dry' }] }],
+    ['with a label of no report', { labels: [{ words: 'dry', heard: true, code: 'dry' }] }],
+    ['with a code that is none', { labels: [{ ...said('dry', true), code: ['dry'] }] }],
+    ['with a part that is none', { labels: [{ ...said('dry', true), about: 5 }] }],
+    ['with answers that are none', { blind: 5 }],
+    ['with a report that is none', { report: null }],
+    ['with problems that are none', { report: { problems: 5 } }],
+    ['with a remark that is none', { report: { remarks: [null] } }],
+  ])('passes over a record %s', async (_, wrong) => {
+    await keep({ ...verdict('rain@1', [said('dry', true)]), ...wrong })
     expect(await score()).toBeUndefined()
     await keep(verdict('rain@1', [said('narrow', true)]))
     expect(await score()).toEqual({ narrow: { heard: 1, not: 0 } })
