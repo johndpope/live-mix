@@ -66,6 +66,17 @@ describe('the balance of a piece', () => {
     expect(at(-6) - at(0)).toBeCloseTo(-6)
   })
 
+  it('puts a part in its place that was recorded so softly that it counts as silence', () => {
+    // 80 dB under full scale: the drums of a room whose microphone was far away.
+    const soft = part('kick', 1e-8, 0, 50)
+    expect(loudnessOf(soft.power)).toBe(-Infinity)
+    const at = (kick: HeardPart): number => {
+      const parts = [part('pad', 0.2), kick]
+      return loudness(parts, [1]) - loudness(parts, [0])
+    }
+    expect(at(soft)).toBeCloseTo(at(part('kick', 0.1, 0, 50)))
+  })
+
   it('leaves a part that is never heard as it is, and out of the rest', () => {
     const parts = [part('pad', 0.2), part('lead', 0)]
     expect(balance(parts)).toEqual([balance([parts[0]])[0], 1])
