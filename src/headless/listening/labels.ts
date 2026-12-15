@@ -170,8 +170,14 @@ const spaced = (text: string): string =>
     .filter((word) => word !== '')
     .join(' ')} `
 
-/** Which of some names stand in a text as whole words, in its order. Of two that begin with one word it is the longer. */
-function namesIn(text: string, names: readonly string[]): string[] {
+/**
+ * Which of some names stand in a text as whole words, in its order. Of two that
+ * begin with one word it is the longer. Of two that have the same letters it is
+ * one of the later kind, and in one kind the one that is written there as it is.
+ */
+function namesIn(text: string, ...kinds: readonly (readonly string[])[]): string[] {
+  const asWritten = (name: string): number => (text.includes(name) ? name.length : 0)
+  const names = kinds.flatMap((kind) => [...kind].sort((a, b) => asWritten(a) - asWritten(b)))
   const byWords = new Map(names.map((name) => [spaced(name).trim(), name]))
   const any = [...byWords.keys()].sort((a, b) => b.length - a.length).join('|')
   const found = spaced(text).matchAll(new RegExp(`(?<= )(?:${any})(?= )`, 'gu'))
@@ -227,7 +233,7 @@ function readOne(text: string, heard: boolean, subject: Subject): Label[] | [str
       : [{ words: text, heard, told: false }]
   }
   const { code, behind } = found
-  const names = namesIn(behind, [...sections, ...parts])
+  const names = namesIn(behind, sections, parts)
   const named = {
     parts: names.filter((name) => parts.includes(name)),
     sections: names.filter((name) => !parts.includes(name)),

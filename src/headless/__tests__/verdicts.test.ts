@@ -82,13 +82,15 @@ describe('how often a report was right', () => {
   it('leaves an earlier word where the later one is on something else', async () => {
     await keep(
       verdict('rain@1', [said('hidden_part', true, { about: 'bass' }), said('dry', true)]),
-      verdict('rain@1', [said('hidden_part', false, { about: 'pad' })], { when: day(2) }),
+      ...['pad', 'Bass', 'bass+'].map((about) =>
+        verdict('rain@1', [said('hidden_part', false, { about })], { when: day(2) }),
+      ),
     )
-    // The bass is still hidden to them, though the pad is not.
+    // The bass is still hidden to them, though the others are not.
     expect(await score()).toEqual({
       ...{ hidden_part: { heard: 1, not: 0 }, dry: { heard: 1, not: 0 } },
     })
-    await keep(verdict('rain@1', [said('hidden_part', false, { about: 'Bass' })], { when: day(3) }))
+    await keep(verdict('rain@1', [said('hidden_part', false, { about: 'bass' })], { when: day(3) }))
     expect(await score()).toMatchObject({ hidden_part: { heard: 0, not: 1 } })
   })
 

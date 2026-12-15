@@ -262,8 +262,7 @@ function areOnePlace(a: Moment, b: Moment): boolean {
 export function areOnOne(a: Label, b: Label): boolean {
   if (a.code !== b.code) return false
   if (a.code === undefined) return compared(a.words) === compared(b.words)
-  const isOnePart =
-    a.about === undefined || b.about === undefined || plainName(a.about) === plainName(b.about)
+  const isOnePart = a.about === undefined || b.about === undefined || a.about === b.about
   return isOnePart && (a.at === undefined || b.at === undefined || areOnePlace(a.at, b.at))
 }
 

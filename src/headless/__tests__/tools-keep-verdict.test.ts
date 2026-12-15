@@ -424,6 +424,23 @@ describe('what a person said of a piece', () => {
     )
   })
 
+  it.each([[['pad', 'pad+', 'Keys', 'keys']], [['keys', 'Keys', 'pad+', 'pad']]])(
+    'is of the part that is written as it is, where another has the same letters: %j',
+    async (names) => {
+      const its = { problems: [hidden('pad', 3), hidden('keys', 9)], piece: PIECE }
+      await made('Rain', report('Rain', { ...its, piece: { ...PIECE, parts: names.map(part) } }))
+      const wrongs = ['pad', 'pad+', 'keys', 'Keys'].map((name) => `hidden_part: ${name}`)
+      await call({ of: 'rain@1', wrong: wrongs })
+      expect(inShort(await labels())).toEqual([
+        ...['+hidden_part pad told', '+hidden_part pad+'],
+        ...['+hidden_part keys told', '+hidden_part Keys'],
+      ])
+      // What is said of one of them later is not said of the other.
+      await call({ of: 'rain@1', fine: ['hidden_part: pad+', 'hidden_part: Keys'] })
+      expect(await scoreIn(host)).toEqual({ hidden_part: { heard: 1, not: 0 } })
+    },
+  )
+
   it('is of every name that a remark begins with, and of those it has no room for', async () => {
     const many = (said: string): Report => report('Many', { remarks: [{ code: 'one_bar', said }] })
     await harbour()
@@ -479,6 +496,7 @@ describe('what a person said of a piece', () => {
     const wrongs = [
       ...['hidden_part in A', 'hidden_part: the bass, in B', 'hidden_part: B', 'far_part in B'],
       ...['empty_section: the end', 'empty_section: A', 'hidden_part: lead in A'],
+      'hidden_part: the Bass',
       ...['same_again: A', 'same_again: B', 'one_bar in B', 'one_bar in A'],
       ...['wrong_notes in A', 'wrong_notes in B'],
     ]
@@ -486,7 +504,8 @@ describe('what a person said of a piece', () => {
     expect(inShort(await labels())).toEqual([
       ...['+hidden_part bass told', '+hidden_part bass told', '+hidden_part B'],
       ...['+far_part lead told', '+empty_section the end told', '+empty_section A'],
-      ...['+hidden_part lead', '+same_again A told', '+same_again B', '+one_bar hats told'],
+      ...['+hidden_part lead', '+hidden_part bass told'],
+      ...['+same_again A told', '+same_again B', '+one_bar hats told'],
       ...['+one_bar A', '+wrong_notes lead told', '+wrong_notes B'],
     ])
     // A letter by itself is a section only as that is written.
@@ -958,17 +977,19 @@ describe('the answers to a reel', () => {
   })
 
   it('are on whoever the question names, where the report says it of two at about one time', async () => {
-    const problems = [hidden('strings', 13), hidden('strings low', 12), hidden('bass', 14)]
+    const names = ['bass', 'bass+', 'strings', 'strings low']
+    const problems = [14, 12, 13, 12].map((seconds, n) => hidden(names[n], seconds))
     await made('Harbour at six', report('Harbour at six', { problems }))
     // A place begins a little before what it asks about.
-    const places = ['bass', 'strings', 'strings low'].map((name, n) => ({
+    const places = names.map((name, n) => ({
       ...{ number: n + 1, code: 'hidden_part' as const, at: { seconds: 11.9, lasts: 4 } },
       question: `Do you find the ${name} hard to hear here?`,
     }))
     await reel({ ...REEL, places })
-    await call({ of: NAME, yes: [1], no: [2, 3] })
+    await call({ of: NAME, yes: [1], no: [2, 3, 4] })
     expect(inShort(await labels())).toEqual([
-      ...['+hidden_part bass told', '-hidden_part strings told', '-hidden_part strings low told'],
+      ...['+hidden_part bass told', '-hidden_part bass+ told'],
+      ...['-hidden_part strings told', '-hidden_part strings low told'],
     ])
   })
 
