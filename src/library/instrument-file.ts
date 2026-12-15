@@ -40,7 +40,7 @@ import { cleaned, quoted } from './words'
  * that it is read again: to another instrument, or to a better reason why it is
  * none. So it does when a kind of sound file can be read that could not.
  */
-export const INSTRUMENT_VERSION = 2
+export const INSTRUMENT_VERSION = 3
 
 /** A sentence with eight names in it is no longer than this. */
 const LONGEST_SENTENCE = 600

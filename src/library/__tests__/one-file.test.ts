@@ -36,9 +36,9 @@ const zones = NOTES.map((note, i): ExsZone => {
       keys: [note - 1, note + 1],
       frames: [from, from + LONG],
     },
-    // The second goes round in itself. The loop of the third lies behind its end.
+    // The second goes round in itself. The loop of the third goes on behind its end.
     ...(i === 1 && { loops: true, loop: [from + 10000, from + 30000] as const }),
-    ...(i === 2 && { loops: true, loop: [from + LONG, from + RATE] as const }),
+    ...(i === 2 && { loops: true, loop: [from + 10000, from + RATE] as const }),
   }
 })
 
@@ -104,8 +104,8 @@ describe('an instrument that cuts its notes out of one file', () => {
     const bytes = exsFile({
       samples: [{ folder: '/Library/Sounds/Small Piano', file: 'all.caf', frames: FRAMES }],
       zones: [
-        // One lies behind its own note, and the other behind the end of the file.
-        { frames: [0, LONG], loops: true, loop: [LONG, RATE] },
+        // One goes on behind its own note, and the other behind the end of the file.
+        { frames: [0, LONG], loops: true, loop: [10000, RATE] },
         { frames: [5 * RATE, 7 * RATE], loops: true, loop: [6 * RATE, 7 * RATE] },
       ],
     })

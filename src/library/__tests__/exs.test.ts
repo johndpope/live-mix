@@ -230,8 +230,8 @@ describe('a zone of an .exs file', () => {
       zones: [
         { options: 4 },
         { pan: -20, group: 0 },
-        // Behind the end of it, across that, and from before its start.
-        { ...loops, loop: [30000, 40000] },
+        // Behind the end of its sound, across its own, and from before its start.
+        { ...loops, loop: [30000, 90000] },
         { ...loops, loop: [15000, 20001] },
         { ...loops, loop: [999, 20000] },
         // It goes round nothing, so nothing is missed.
@@ -252,6 +252,51 @@ describe('a zone of an .exs file', () => {
       { name: 'a place to the left or the right', count: 1 },
       { name: 'loops that lie outside of what is played', count: 3 },
     ])
+  })
+})
+
+describe('a zone whose loop lies behind its end', () => {
+  const packed = [
+    { file: 'packed.caf', frames: 40000 },
+    { file: 'other.caf', frames: 40000 },
+  ]
+  const cut = { loops: true, frames: [0, 4000], loop: [16000, 17000] } as const
+  const played = (zones: ExsParts['zones']) => {
+    const { map, unsupported } = read({ samples: packed, zones })
+    return { ends: map.zones.map(({ end, loop }) => [end, loop?.start, loop?.end]), unsupported }
+  }
+
+  it('plays on to where that ends, since all of the recording up to there is its own', () => {
+    const next = { ...cut, frames: [20000, 24000], loop: [36000, 37000] } as const
+    // Two begin at one place, as a soft and a hard one of a recording do, and two are of another file.
+    const other = { sample: 1, frames: [9000, 10000] } as const
+    const { ends, unsupported } = played([
+      ...[cut, next, { ...cut, velocities: [1, 64] } as const],
+      ...[other, { ...other, frames: [12000, 13000] } as const],
+    ])
+    expect(ends).toEqual([
+      [17000, 16000, 17000],
+      [37000, 36000, 37000],
+      [17000, 16000, 17000],
+      ...[10000, 13000].map((end) => [end, undefined, undefined]),
+    ])
+    expect(unsupported).toEqual([])
+  })
+
+  it('ends where it says it does, where another begins before that or the sound is over', () => {
+    const { ends, unsupported } = played([
+      cut,
+      { frames: [16500, 18000] },
+      { ...cut, frames: [30000, 34000], loop: [39000, 40001] },
+      { ...cut, frames: [18000, 22000], loop: [21999, 29000] },
+    ])
+    expect(ends).toEqual([
+      [4000, undefined, undefined],
+      [18000, undefined, undefined],
+      [34000, undefined, undefined],
+      [22000, undefined, undefined],
+    ])
+    expect(unsupported).toEqual([{ name: 'loops that lie outside of what is played', count: 3 }])
   })
 })
 

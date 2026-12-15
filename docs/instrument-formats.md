@@ -225,6 +225,11 @@ that is the library of `@kieranklaassen/live-mix/node`.
   its frames count from where it begins. Nothing outside of a stretch is ever heard: a
   loop that does not lie in its stretch is left out, and so is a zone that begins
   behind the end of its file. Both are said.
+- **An end that comes seconds before the loop is not the end.** In some `.exs` pianos
+  every zone says it is over after 4 s, and has its loop at 18 s, right before the next
+  recording in the file begins. What lies between is the same note as it dies away. So
+  where the loop lies behind the end of a zone and no other zone begins before it, the
+  zone plays on to where the loop ends.
 - **How notes come and go** (`envelope`) and **how far the pitch follows the keys**
   (`pitchTrack`) are kept as the file has them.
 - **How loud the zones are beside each other** is kept too. A zone is turned up by 24 dB
