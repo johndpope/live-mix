@@ -152,7 +152,7 @@ export const wrongNote: Fault = {
       return (
         found && {
           change: text.change(found.text),
-          said: `${quoted(text.part)} plays ${pitchName(found.to, flats)} for ${amount(strength)} beats where ${note[1]} is written, in ${text.section.name}`,
+          said: `${quoted(text.part)} plays ${pitchName(found.to, flats)} for ${counted(strength, 'beat')} where ${note[1]} is written, in ${text.section.name}`,
         }
       )
     })

@@ -261,6 +261,7 @@ describe('a wrong note', () => {
       expect(planted.said).toContain(`"${part}" plays ${note} for 0.5 beats`)
       expect(planted.said).toMatch(new RegExp(`in ${section}$`))
     }
+    expect(plant(fault, pieceNamed('waltz'), 1).said).toContain('for 1 beat where')
   })
 
   it('is one that the part plays elsewhere at least as low or as high as', () => {
