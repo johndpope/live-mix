@@ -1,0 +1,813 @@
+// Sounds heard side by side through the tool: that each is heard as a piece
+// would play it, all of them equally loud and none of them held down, that a
+// person can tell them apart by number, and that whatever a search answers with
+// can be sent as it stands. Nobody listens here. The files are measured.
+
+import { describe, expect, it, vi } from 'vitest'
+
+import { LoudnessAnalyzer } from '../../core/analysis/loudness'
+import { type JsonObject } from '../../core/json'
+import { type PlanarAudio } from '../../core/render/encode'
+import { FACTORY_PRESETS, loadFactoryPacks } from '../../dsp/factory'
+import {
+  dying,
+  harmonics,
+  hertz,
+  laid,
+  noise,
+  RATE,
+  shaped,
+  thump,
+  tick,
+  tone,
+} from '../../library/__tests__/fixtures/made-audio'
+import { inline, type Workers } from '../jobs'
+import { readTrial } from '../listening/kept'
+import { passageFor } from '../listening/passages'
+import { type PartSound, type Role } from '../piece'
+import { checkPiece } from '../piece/check'
+import { renderPiece } from '../piece/render'
+import { shelfSound } from '../piece/shelf'
+import { findSoundsTool } from '../tools/find-sounds'
+import { type ToolHost } from '../tools/host'
+import { type ToolLibrary } from '../tools/library'
+import { Making } from '../tools/making'
+import { measureAudio } from '../tools/measure-audio'
+import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
+import { trySounds } from '../tools/try-sounds'
+import { finderOf } from './piece-support'
+import { readAssetsFromSource } from './support'
+import { filed, hostOf, libraryOf, listed } from './tools-support'
+import { workOf } from './works-cases'
+
+vi.setConfig({ testTimeout: 60_000 })
+readAssetsFromSource()
+
+// --- A person's own sounds, all made here -------------------------------------------------------
+
+const mono = (channel: Float32Array): PlanarAudio => ({ channels: [channel], sampleRate: RATE })
+
+const SNARE = filed(
+  'Kit/Snare Crisp.wav',
+  mono(
+    laid(0.3, [
+      [0, tick(0.25)],
+      [0, thump(260, 180, 0.15), 0.4],
+    ]),
+  ),
+)
+const HAT = filed('Kit/Hat Thin.wav', mono(tick(0.06, 0.5, 5)))
+const RAIN = filed('Field/Rain On A Roof.wav', mono(noise(5, 0.2, 9)))
+/** One sample that stands alone in half a second of silence: nothing has peaks further over its loudness. */
+const CLICK = filed('Kit/Click Dry.wav', mono(laid(0.5, [[0.01, Float32Array.of(0.9)]])))
+const NOTHING = filed('Kit/Snare Muted.wav', mono(new Float32Array(RATE / 4)))
+/** Two bars of a beat with a low drum on one and three and a snare on two and four. */
+const beatAt = (bpm: number) => {
+  const beat = 60 / bpm
+  const hits = Array.from({ length: 8 }, (_, at) =>
+    at % 2 === 0
+      ? ([at * beat, thump(150, 50, 0.3)] as const)
+      : ([at * beat, tick(0.2, 0.6, 7)] as const),
+  )
+  return filed(`Loops/Break ${bpm}bpm loop.wav`, mono(laid(8 * beat, hits)))
+}
+const SLOW = beatAt(90)
+const FAST = beatAt(140)
+/** Three notes of an instrument that has no others. */
+const CELLO = [48, 52, 55].map((note, index) =>
+  filed(
+    `Small Cello/Cello ${['C3', 'E3', 'G3'][index]}.wav`,
+    mono(shaped(tone(2, hertz(note), harmonics(1, 5)), dying(4))),
+  ),
+)
+const DULL = filed('Low/Organ Dull C3.wav', mono(shaped(tone(2, hertz(48), [[1, 0.5]]), dying(6))))
+const DISK = {
+  '/home/me/Sounds': [SNARE, HAT, RAIN, CLICK, NOTHING, SLOW, FAST, ...CELLO, DULL],
+}
+const LIBRARY = libraryOf(DISK)
+
+const idOf = ({ found }: { readonly found: { readonly id: string } }): string => found.id
+
+/** The instrument that the names of the three notes make. */
+async function celloIn(library: ToolLibrary): Promise<string> {
+  const { hits } = await library.search({ text: 'cello', type: 'instrument', limit: 1 })
+  return hits[0].entry.id
+}
+
+// --- A trial ------------------------------------------------------------------------------------
+
+interface Tried {
+  readonly number: number
+  readonly id: string
+  readonly preset?: string
+  readonly name: string
+  readonly from: number
+  readonly to: number
+}
+
+const call = (args: JsonObject, host: ToolHost, run?: ToolRun): Promise<ToolAnswer> =>
+  callTool(trySounds, args, host, run)
+
+const hostWith = (over: Partial<ToolHost> = {}): ToolHost => hostOf({ library: LIBRARY, ...over })
+
+/** What came of a trial: its text, the sounds in it and its samples. */
+async function trialOf(args: JsonObject, host: ToolHost = hostWith()) {
+  const answer = await call(args, host)
+  if (answer.failed || !answer.data) throw new Error(answer.text)
+  const { name, sounds } = answer.data as unknown as { name: string; sounds: Tried[] }
+  const [audio] = await host.works.audio(name)
+  return { text: answer.text, name, sounds, audio }
+}
+
+/** The line of an answer about a number. */
+const lineOf = (text: string, number: number): string =>
+  text.split('\n').find((line) => line.startsWith(`${number}. `)) ?? ''
+
+const between = ({ channels, sampleRate }: PlanarAudio, from: number, to: number): PlanarAudio => ({
+  channels: channels.map((channel) =>
+    channel.subarray(Math.round(from * sampleRate), Math.round(to * sampleRate)),
+  ),
+  sampleRate,
+})
+
+/** How loud a sound is by the meter of the engine, in LUFS, and its highest peak, in dBTP. */
+function metered({ channels, sampleRate }: PlanarAudio): { loudness: number; peak: number } {
+  const meter = new LoudnessAnalyzer(sampleRate)
+  meter.process(channels[0], channels[1] ?? channels[0])
+  return {
+    loudness: meter.integrated,
+    peak: 20 * Math.log10(meter.read().maxTruePeak),
+  }
+}
+
+const highestOf = ({ channels }: PlanarAudio): number =>
+  channels.reduce(
+    (most, channel) => channel.reduce((peak, x) => Math.max(peak, Math.abs(x)), most),
+    0,
+  )
+
+/** The passage of a sound as a piece makes it, so soft that nothing in it could be held down. */
+async function passageOf(sound: PartSound, as: Role): Promise<PlanarAudio> {
+  const passage = passageFor({ sound }, as)
+  if ('wrong' in passage) throw new Error(passage.wrong)
+  const { piece } = await checkPiece(passage.document, { finder: finderOf(sound) })
+  if (!piece) throw new Error('its passage is no piece')
+  return (await renderPiece({ ...piece, mix: { ...piece.mix, loudness: -70 } })).audio
+}
+
+/** How far one sound is from another that is only turned up or down, in dB under it. */
+function apartFrom(one: PlanarAudio, other: PlanarAudio): number {
+  let both = 0
+  let its = 0
+  let own = 0
+  one.channels.forEach((channel, side) => {
+    const against = other.channels[side]
+    channel.forEach((x, i) => {
+      both += x * against[i]
+      its += against[i] ** 2
+      own += x ** 2
+    })
+  })
+  const gain = both / its
+  let left = 0
+  one.channels.forEach((channel, side) => {
+    const against = other.channels[side]
+    channel.forEach((x, i) => (left += (x - gain * against[i]) ** 2))
+  })
+  return 10 * Math.log10(left / own)
+}
+
+/** What was kept: the names and versions of all that a host made. */
+const keptIn = async ({ works }: ToolHost): Promise<string[]> =>
+  (await works.all()).map(({ name, versions }) => `${name}@${versions.join(',')}`)
+
+/** Workers that say which jobs they were given. */
+function counting(): { readonly workers: Workers; readonly jobs: string[] } {
+  const jobs: string[] = []
+  const workers: Workers = {
+    width: 2,
+    run: (name, input, run) => {
+      jobs.push(
+        `${name} ${JSON.stringify(input, (_, value: unknown) =>
+          value instanceof Float32Array ? value.length : value,
+        )}`,
+      )
+      return inline.run(name, input, run)
+    },
+  }
+  return { workers, jobs }
+}
+
+// --- What is heard -------------------------------------------------------------------------------
+
+describe('a trial of a snare, a hat and rain', () => {
+  const host = hostWith()
+  const made = trialOf({ sounds: [idOf(SNARE), 'Hat Thin', 'Rain On A Roof'] }, host)
+
+  it('is kept as one file under what its sounds are heard as, which the first of them says', async () => {
+    const { name, text } = await made
+    expect(name).toBe('trial-of-snares@1')
+    expect(text).toContain('trial-of-snares@1 is made: 3 sounds heard as snare')
+    const found = await host.works.open(name)
+    const work = 'work' in found ? found.work : undefined
+    expect(work).toMatchObject({ kind: 'trial', title: 'Trial of snares', variations: 1 })
+    expect(work && readTrial(work)).toMatchObject({
+      ...{ title: 'Trial of snares', as: 'snare' },
+      sounds: [
+        { number: 1, id: idOf(SNARE), name: 'Snare Crisp' },
+        { number: 2, id: idOf(HAT), name: 'Hat Thin' },
+        { number: 3, id: idOf(RAIN), name: 'Rain On A Roof' },
+      ],
+    })
+  })
+
+  it('says of each when it begins, and there it does, after silence', async () => {
+    const { audio, sounds, text } = await made
+    expect(sounds.map(({ number }) => number)).toEqual([1, 2, 3])
+    for (const { number, from, to } of sounds) {
+      expect(highestOf(between(audio, from - 0.4, from))).toBe(0)
+      // A snare is struck on the second beat of a bar, and its passage begins with the first. Rain is there at once.
+      const begins = number === 3 ? from : from + 60 / 132
+      expect(highestOf(between(audio, from, begins - 0.01))).toBe(0)
+      expect(highestOf(between(audio, begins - 0.01, begins + 0.1))).toBeGreaterThan(0.001)
+      expect(to - from).toBeGreaterThan(8)
+      expect(highestOf(between(audio, to, to + 0.2))).toBe(0)
+      const clock = `0:${String(Math.round(from)).padStart(2, '0')}`
+      expect(lineOf(text, number)).toContain(`from ${clock}`)
+    }
+  })
+
+  it('has all of them equally loud, within half a decibel', async () => {
+    const { audio, sounds, text } = await made
+    const loud = sounds.map(({ from, to }) => metered(between(audio, from, to)).loudness)
+    expect(Math.max(...loud) - Math.min(...loud)).toBeLessThan(0.5)
+    const told = Number(/equally loud, at (-[\d.]+) LUFS/.exec(text)?.[1])
+    for (const each of loud) expect(each).toBeCloseTo(told, 0)
+  })
+
+  it('is as loud as it can be with no peak held down', async () => {
+    const { audio, sounds } = await made
+    const { peak } = metered(audio)
+    expect(peak).toBeLessThanOrEqual(-1)
+    expect(peak).toBeGreaterThan(-1.2)
+    for (const { id, from, to } of sounds) {
+      const found = await shelfSound(LIBRARY, id)
+      if (!found || !('sound' in found)) throw new Error(`there is no ${id}`)
+      const alone = await passageOf(found.sound, 'snare')
+      const heard = between(audio, from, to)
+      expect(heard.channels[0]).toHaveLength(alone.channels[0].length)
+      // A limiter would have bent it. What one gain leaves over is the last digit of each sample.
+      expect(apartFrom(heard, alone)).toBeLessThan(-100)
+    }
+  })
+
+  it('chooses none, and tells what to ask the person and where what they say goes', async () => {
+    const { text } = await made
+    expect(text).toContain('keep_verdict')
+    expect(text).toContain('"of":"trial-of-snares@1"')
+    expect(text).toContain('"liked":["…"]')
+    expect(text).toMatch(/nobody has/i)
+    expect(text).not.toMatch(/!|\b(best|better|good|great|nice|recommend\w*|winner)\b/i)
+  })
+})
+
+describe('what is said of each', () => {
+  it('has its notes moved by whole octaves where it has a small range, and all are played', async () => {
+    const cello = await celloIn(LIBRARY)
+    const { text } = await trialOf({ sounds: [cello, 'felt-piano'], as: 'chords' })
+    expect(lineOf(text, 1)).toContain(`${cello} "Cello"`)
+    expect(lineOf(text, 1)).toMatch(
+      /It has \w+ to \w+, so .*notes.* (are moved by whole octaves|are left out)/,
+    )
+    expect(lineOf(text, 2)).not.toContain('octave')
+  })
+
+  it('is what was found of it, and nothing of what only plays under it', async () => {
+    const { text } = await trialOf({ sounds: ['Snare Muted', 'Snare Crisp', 'Organ Dull C3'] })
+    expect(lineOf(text, 1)).toContain('It plays and makes no sound that can be heard.')
+    expect(lineOf(text, 2)).not.toContain('makes no sound')
+    expect(text).not.toContain('"it"')
+    for (const other of ['"bass"', '"chords"', '"pad"', '"drums"']) {
+      expect(lineOf(text, 1) + lineOf(text, 2)).not.toContain(other)
+    }
+  })
+
+  it('tells how far its balance is from an even one, where that is far', async () => {
+    const { text } = await trialOf({ sounds: ['Organ Dull C3', 'Hat Thin'], as: 'effect' })
+    expect(lineOf(text, 1)).toMatch(
+      /far more (sub|bass|low mids|mids) \([\d.]+ dB\)|little over 4 kHz/,
+    )
+  })
+})
+
+describe('sounds that are very unlike', () => {
+  it('are still equally loud, and it is said that the file is soft and why', async () => {
+    const { audio, sounds, text } = await trialOf({
+      sounds: ['Click Dry', 'aurora'],
+      as: 'effect',
+    })
+    const loud = sounds.map(({ from, to }) => metered(between(audio, from, to)).loudness)
+    expect(Math.abs(loud[0] - loud[1])).toBeLessThan(0.5)
+    expect(loud[1]).toBeLessThan(-26)
+    expect(metered(audio).peak).toBeLessThanOrEqual(-1)
+    expect(text).toMatch(/soft.*number 1/s)
+    expect(text).toContain('turn it up')
+  })
+
+  it('are as loud as the others allow where one of them makes no sound', async () => {
+    const { audio, sounds, text } = await trialOf({
+      sounds: ['Loops/Break 90bpm loop', 'Snare Muted'],
+      as: 'snare',
+    })
+    const [first] = sounds
+    expect(metered(between(audio, first.from, first.to)).peak).toBeGreaterThan(-1.2)
+    expect(text).not.toMatch(/Infinity|NaN|null|undefined/)
+  })
+})
+
+// --- Loops ----------------------------------------------------------------------------------------
+
+describe('loops in one trial', () => {
+  const BEATS = { slow: 60 / 90, fast: 60 / 140 }
+
+  it('play as they are, each at its own tempo, with nothing under them, to the end of a bar', async () => {
+    const { audio, sounds, text } = await trialOf({ sounds: [idOf(SLOW), idOf(FAST)] })
+    for (const [{ from, to }, beat, file] of [
+      [sounds[0], BEATS.slow, SLOW],
+      [sounds[1], BEATS.fast, FAST],
+    ] as const) {
+      // Its last stroke has died away before its last bar is over, and nothing is heard after that.
+      const bars = Math.round((to - from) / (4 * beat))
+      expect(bars).toBe(4)
+      expect(highestOf(between(audio, from + bars * 4 * beat + 0.03, to + 0.4))).toBe(0)
+      const its = file.audio?.channels[0] ?? new Float32Array()
+      const [heard] = between(audio, from, to).channels
+      // At its own tempo a sound is its own samples, at another rate and level: the hits stand where they stood.
+      const strongestAt = (samples: Float32Array, rate: number, at: number): number => {
+        const [start, end] = [at - 0.02, at + 0.05].map((sec) =>
+          Math.max(0, Math.round(sec * rate)),
+        )
+        return samples.subarray(start, end).reduce((sum, x) => sum + x * x, 0)
+      }
+      for (let hit = 0; hit < 4 * bars; hit += 1) {
+        const on = strongestAt(heard, audio.sampleRate, hit * beat)
+        const off = strongestAt(heard, audio.sampleRate, (hit + 0.5) * beat)
+        expect(on).toBeGreaterThan(20 * off)
+        expect(strongestAt(its, RATE, (hit % 8) * beat)).toBeGreaterThan(0)
+      }
+    }
+    expect(text).not.toContain('BPM is')
+  })
+
+  it('are fitted to a tempo that is given, and each says what that did to it', async () => {
+    const { audio, sounds, text } = await trialOf({ sounds: [idOf(SLOW), idOf(FAST)], tempo: 120 })
+    const [first, second] = sounds.map(({ from, to }) => to - from)
+    expect(first).toBeCloseTo(second, 1)
+    expect(lineOf(text, 1)).toContain('at 90 BPM')
+    expect(lineOf(text, 1)).toContain('120')
+    expect(lineOf(text, 2)).toContain('at 140 BPM')
+    // In the second half others play under it, so it is never as silent between the hits as it is alone.
+    for (const { from, to } of sounds) {
+      const middle = (from + to) / 2
+      const quietest = (start: number, end: number): number => {
+        let least = Infinity
+        for (let at = start; at + 0.05 <= end; at += 0.05) {
+          least = Math.min(least, highestOf(between(audio, at, at + 0.05)))
+        }
+        return least
+      }
+      expect(quietest(middle + 0.2, to - 1.5)).toBeGreaterThan(4 * quietest(from, middle - 0.6))
+    }
+  })
+
+  it('are the only ones that a tempo and a key say anything of', async () => {
+    const host = hostWith()
+    const { name, text } = await trialOf({ sounds: ['Hat Thin'], tempo: 120, key: 'A minor' }, host)
+    expect(text).toContain('"tempo" and "key" changed nothing')
+    // So it is the same trial without them.
+    expect((await call({ sounds: ['Hat Thin'] }, host)).text).toContain(`the same as ${name}`)
+  })
+})
+
+// --- What can be sent -------------------------------------------------------------------------------
+
+describe('what a search answers with', () => {
+  const works = hostWith().works
+  const host = hostWith({ works })
+
+  /** What each hit of a search begins with, as it stands in the text, beside what the data has of it. */
+  async function hitsOf(args: JsonObject) {
+    const { text, data } = await callTool(findSoundsTool, args, host)
+    const {
+      library,
+      builtIn,
+      made = [],
+    } = data as unknown as {
+      library: { id: string }[]
+      builtIn: { id: string; preset?: string; kind: string }[]
+      made?: { id: string }[]
+    }
+    const written = text
+      .split('\n')
+      .flatMap((line) => /^- (\S+(?: with the preset "[^"]*"| "[^"]*")?): /.exec(line)?.[1] ?? [])
+    return { written, hits: [...library, ...made, ...builtIn] }
+  }
+
+  it.each([
+    ['a sound of the library', { text: 'rain', from: 'library', limit: 1 }],
+    ['an instrument of the library', { text: 'cello', kind: 'instrument', from: 'library' }],
+    [
+      'an instrument of the package',
+      { text: 'felt piano', kind: 'instrument', from: 'built-in', limit: 3 },
+    ],
+    [
+      'a preset of the bank',
+      { text: 'acid dub weight', kind: 'instrument', from: 'built-in', limit: 2 },
+    ],
+    ['a sound effect', { text: 'door slam', kind: 'recipe', limit: 2 }],
+  ])('can be sent as it stands: %s', async (_, args) => {
+    const { written, hits } = await hitsOf(args)
+    expect(written.length).toBeGreaterThan(0)
+    expect(written).toHaveLength(hits.length)
+    const { sounds, text } = await trialOf({ sounds: written, as: 'effect' }, host)
+    // A list has an instrument and the preset it comes with. The two are one sound, which is heard once.
+    const isLeftOut = (hit: string): boolean => text.includes(`${hit} was left out`)
+    const its = hits.filter((_, index) => !isLeftOut(written[index]))
+    expect(its.length).toBeGreaterThanOrEqual(Math.max(1, hits.length - 1))
+    expect(sounds.map(({ id, preset }) => ({ id, preset }))).toEqual(
+      its.map((hit) => ({ id: hit.id, preset: 'preset' in hit ? hit.preset : undefined })),
+    )
+  })
+
+  it('can be sent as it stands: something that was made here', async () => {
+    const drip = workOf('Slow drip', 1, 'sound')
+    await works.keep(drip, [mono(tick(0.3))])
+    const { written, hits } = await hitsOf({ text: 'slow drip', kind: 'one-shot', limit: 1 })
+    expect(hits[0]).toMatchObject({ id: 'slow-drip@1' })
+    const { sounds } = await trialOf({ sounds: [written[0]], as: 'effect' }, host)
+    expect(sounds).toMatchObject([{ id: 'slow-drip@1', name: 'Slow drip' }])
+  })
+
+  it('is refused where it is an effect, with where that is heard', async () => {
+    const { written } = await hitsOf({ text: 'plate reverb', kind: 'effect', limit: 3 })
+    expect(written).toHaveLength(3)
+    const { text, failed } = await call({ sounds: written }, host)
+    expect(failed).toBe(true)
+    for (const each of written) expect(text).toContain(each.split(' ')[0])
+    expect(text).toContain('has no sound of its own')
+    expect(text).toContain('"effects"')
+  })
+})
+
+describe('a sound of the package', () => {
+  it.each([
+    ['felt-piano', undefined],
+    ['Felt piano', undefined],
+    ['felt-piano with the preset "Bare"', 'Bare'],
+    ['felt-piano: Bare', 'Bare'],
+    ['Felt piano: bare', 'Bare'],
+  ])('is named as %s', async (asked, preset) => {
+    const { sounds } = await trialOf({ sounds: [asked], as: 'effect' })
+    expect(sounds).toMatchObject([
+      { id: 'felt-piano', name: preset === undefined ? 'Felt Piano' : `Felt Piano: ${preset}` },
+    ])
+    expect(sounds[0].preset).toBe(preset)
+  })
+
+  it('is refused by a preset it has not, with those that are near', async () => {
+    const { text, failed } = await call({ sounds: ['felt-piano: Intimat'] }, hostWith())
+    expect(failed).toBe(true)
+    expect(text).toContain('felt-piano has no preset "Intimat"')
+    expect(text).toContain('Nearest: Intimate')
+  })
+
+  it('is heard once where it is named as it comes and with the preset it comes with', async () => {
+    const [plain, felt] = await Promise.all(
+      ['felt-piano', 'felt-piano: Felt'].map((asked) => trialOf({ sounds: [asked], as: 'effect' })),
+    )
+    // Nobody could choose between the two.
+    expect(apartFrom(plain.audio, felt.audio)).toBe(-Infinity)
+    for (const [asked, left] of [
+      [['felt-piano', 'felt-piano: Hall', 'felt-piano: Felt'], 'felt-piano with the preset "Felt"'],
+      [['felt-piano: Felt', 'felt-piano: Hall', 'felt-piano'], 'felt-piano'],
+    ] as const) {
+      const { sounds, text } = await trialOf({ sounds: [...asked], as: 'effect' })
+      expect(sounds.map(({ number, preset }) => [number, preset])).toEqual([
+        [1, asked[0] === 'felt-piano' ? undefined : 'Felt'],
+        [2, 'Hall'],
+      ])
+      expect(text).toContain(`\n${left} was left out, since number 1 is the same sound`)
+    }
+  })
+
+  it('is a preset of the bank that is written as one of the instrument that plays it', async () => {
+    const [bank] = FACTORY_PRESETS.filter(({ id }) => id === 'acid-dub-weight')
+    const asked = `${bank.instrument.deviceId}: ${bank.name}`
+    const { sounds } = await trialOf({ sounds: [asked], as: 'effect' })
+    expect(sounds).toMatchObject([{ id: 'acid-dub-weight', name: bank.name }])
+    expect(sounds[0].preset).toBeUndefined()
+  })
+
+  it('is one of a pack by its id, where the library has something that its words are near to', async () => {
+    const packed = (await loadFactoryPacks()).find(
+      ({ category, name }) => category === 'pad' && /\bpad\b/i.test(name),
+    )
+    if (!packed) throw new Error('no pack has a pad')
+    const own = filed(`Pads/${packed.name} Warm Pad.wav`, mono(noise(3, 0.2, 9)))
+    const host = hostWith({ library: libraryOf({ '/home/me/Sounds': [own] }) })
+    const { sounds, text } = await trialOf({ sounds: [packed.id], as: 'effect' }, host)
+    expect(sounds).toMatchObject([{ id: packed.id, name: packed.name }])
+    expect(text).not.toContain('is the name of no sound')
+  })
+})
+
+describe('what cannot be tried', () => {
+  const host = hostWith()
+  const refusedWith = async (args: JsonObject): Promise<string> => {
+    const { text, failed } = await call(args, host)
+    expect(failed).toBe(true)
+    expect(await keptIn(host)).toEqual([])
+    return text
+  }
+
+  it('is none, or more than six', async () => {
+    expect(await refusedWith({ sounds: [] })).toContain('"sounds": expected at least 1 items')
+    const seven = ['harp', 'flute', 'organ', 'choir', 'horns', 'ice', 'dusk']
+    expect(await refusedWith({ sounds: seven })).toContain('"sounds": expected at most 6 items')
+    expect(await refusedWith({})).toContain('"sounds" is required')
+  })
+
+  it.each([
+    [['felt-piano', 'felt-piano']],
+    [['felt-piano', 'Felt Piano']],
+    [['Hat Thin', idOf(HAT)]],
+    [['felt-piano: Bare', 'felt-piano with the preset "Bare"']],
+    // Neither is the name of a sound, and one is nearest to both.
+    [['rain on a tin roof', 'rain on an old tin roof']],
+  ])('is one sound twice: %j', async (sounds) => {
+    const text = await refusedWith({ sounds })
+    expect(text).toContain(`${JSON.stringify(sounds[0])} and ${JSON.stringify(sounds[1])}`)
+    expect(text).toMatch(/are the same sound, \S.*\. Name it once\./)
+  })
+
+  it('is no name at all', async () => {
+    const text = await refusedWith({ sounds: ['', ' ', 'Hat Thin'] })
+    expect(text).toContain('one thing is wrong')
+    expect(text).toContain('No name was given')
+  })
+
+  it('is never one of two presets of one instrument', async () => {
+    const { sounds } = await trialOf({
+      sounds: ['felt-piano: Bare', 'felt-piano: Hall', 'felt-piano'],
+      as: 'effect',
+    })
+    expect(sounds.map(({ preset }) => preset)).toEqual(['Bare', 'Hall', undefined])
+  })
+
+  it('is a name that leads nowhere, told with what is near and with all else that is wrong', async () => {
+    const text = await refusedWith({
+      sounds: ['zzqx vrumpf', 'hall', 'lib:aaaaaaaaaaaa', 'Hat Thin', 'fdn-reverb'],
+    })
+    expect(text).toContain('4 things are wrong')
+    expect(text).toMatch(/"zzqx vrumpf"\. find_sounds finds one by words\./)
+    expect(text).toMatch(/"hall"\. Nearest: \S+-hall, /)
+    expect(text).toContain('nothing with the id lib:aaaaaaaaaaaa')
+    expect(text).toContain('fdn-reverb')
+    expect(text).not.toContain('Hat Thin')
+  })
+
+  it('is a sound that is not where it was', async () => {
+    const library = libraryOf({ '/music': [listed('Gone/Kick 09.wav', { number: 3 })] })
+    const { text, failed } = await call({ sounds: ['Kick 09'] }, hostWith({ library }))
+    expect(failed).toBe(true)
+    expect(text).toContain('"Kick 09" is not where it was')
+  })
+
+  it('is a kit that is asked for a tune, and a key that is none', async () => {
+    expect(await refusedWith({ sounds: ['drum-kit', 'harp'], as: 'lead' })).toContain(
+      'which has drums and no notes. Hear it as "drums".',
+    )
+    expect(await refusedWith({ sounds: ['harp'], key: 'H minor' })).toContain('"H minor" is no key')
+  })
+
+  it('is told where a name was only like one, and the nearest is taken', async () => {
+    const { sounds, text } = await trialOf({ sounds: ['rain on a tin roof'], as: 'effect' })
+    expect(sounds).toHaveLength(1)
+    expect(lineOf(text, 1)).toContain('"rain on a tin roof" is the name of no sound')
+  })
+})
+
+// --- The same again --------------------------------------------------------------------------------
+
+describe('a trial that is asked for again', () => {
+  it('is told again with nothing made, and all that was said of its sounds', async () => {
+    const { workers, jobs } = counting()
+    const host = hostWith({ workers })
+    const first = await trialOf({ sounds: ['Snare Muted', 'Hat Thin'] }, host)
+    const before = jobs.length
+    const again = await trialOf({ sounds: [idOf(NOTHING), idOf(HAT)], as: 'snare' }, host)
+    expect(jobs.slice(before).filter((job) => !job.startsWith('hear'))).toEqual([])
+    expect(again.text).toContain('the same as trial-of-snares@1, so nothing was made')
+    expect(again.sounds).toEqual(first.sounds)
+    for (const number of [1, 2]) expect(lineOf(again.text, number)).toBe(lineOf(first.text, number))
+    expect(await keptIn(host)).toEqual(['trial-of-snares@1'])
+  })
+
+  it('is one work for two that ask at once, and each is told of it', async () => {
+    const host = hostWith()
+    const args = { sounds: ['Snare Crisp', 'Hat Thin'] }
+    const [one, two] = await Promise.all([trialOf(args, host), trialOf(args, host)])
+    expect(one.text).toBe(two.text)
+    expect(await keptIn(host)).toEqual(['trial-of-snares@1'])
+  })
+
+  it('is waited for by the same call, where it takes longer than a call waits', async () => {
+    const host = hostWith({ making: new Making(1) })
+    const args = { sounds: ['Snare Crisp', 'Hat Thin'], title: 'Two of them' }
+    const first = await call(args, host)
+    expect(first.failed).toBeUndefined()
+    expect(first.text).toMatch(/^two-of-them is being made: \d+% is done/)
+    expect(first.text).toContain('same call again')
+    expect(first.text).not.toContain('"from"')
+    let last = first
+    while (last.text.includes('is being made')) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      last = await call(args, host)
+    }
+    expect(last.text).toContain('two-of-them@1 is made')
+    expect(await keptIn(host)).toEqual(['two-of-them@1'])
+  })
+
+  it('leaves nothing where the call was ended in the middle, and is made by the next one', async () => {
+    const host = hostWith()
+    const args = { sounds: ['Snare Crisp', 'Hat Thin'] }
+    const ending = new AbortController()
+    const told: number[] = []
+    const ended = call(args, host, {
+      signal: ending.signal,
+      onProgress: (done) => {
+        told.push(done)
+        if (told.length === 2) ending.abort(new Error('the person has gone'))
+      },
+    })
+    await expect(ended).rejects.toThrow('the person has gone')
+    expect(await keptIn(host)).toEqual([])
+    expect((await trialOf(args, host)).name).toBe('trial-of-snares@1')
+  })
+
+  it('says how far it is, always rising', async () => {
+    const told: number[] = []
+    const host = hostWith()
+    const said: string[] = []
+    await call({ sounds: ['Snare Crisp', 'Hat Thin'] }, host, {
+      onProgress: (done, words) => {
+        told.push(done)
+        said.push(words)
+      },
+    })
+    expect(told.length).toBeGreaterThan(3)
+    expect(told).toEqual([...told].sort((a, b) => a - b))
+    expect(Math.min(...told)).toBeGreaterThanOrEqual(0)
+    expect(Math.max(...told)).toBeLessThanOrEqual(1)
+    expect(said.at(-1)).toContain('2 of 2')
+  })
+
+  it('is the next version where it has other sounds, and has the title that is given', async () => {
+    const host = hostWith()
+    expect((await trialOf({ sounds: ['Hat Thin'], as: 'hats' }, host)).name).toBe('trial-of-hats@1')
+    expect((await trialOf({ sounds: ['Snare Crisp'], as: 'hats' }, host)).name).toBe(
+      'trial-of-hats@2',
+    )
+    const titled = await trialOf({ sounds: ['Hat Thin'], as: 'hats', title: 'Which hat?' }, host)
+    expect(titled.name).toBe('which-hat@1')
+  })
+
+  it('is told again as well where others were made under its title since then', async () => {
+    const { workers, jobs } = counting()
+    const host = hostWith({ workers })
+    await trialOf({ sounds: ['Hat Thin'], as: 'hats' }, host)
+    await trialOf({ sounds: ['Snare Crisp'], as: 'hats' }, host)
+    const before = jobs.filter((job) => job.startsWith('stretch')).length
+    // A title of nothing but spaces is none.
+    const { text, name } = await trialOf({ sounds: ['Hat Thin'], as: 'hats', title: '  ' }, host)
+    expect(name).toBe('trial-of-hats@1')
+    expect(text).toContain('the same as trial-of-hats@1, so nothing was made')
+    expect(jobs.filter((job) => job.startsWith('stretch'))).toHaveLength(before)
+    expect(await keptIn(host)).toEqual(['trial-of-hats@1,2'])
+  })
+
+  it.each<[string, (document: JsonObject) => JsonObject]>([
+    ['lost what came of it', ({ heard: _, ...document }) => document],
+    [
+      'says it of fewer sounds',
+      (document) => ({ ...document, heard: { loudness: -20, sounds: [] } }),
+    ],
+    [
+      'says it in a way that cannot be read',
+      (document) => ({
+        ...document,
+        heard: { loudness: -20, sounds: [{ number: 1, from: 'soon', to: 3, said: 'dull' }] },
+      }),
+    ],
+  ])('is made again where its document was changed by hand and %s', async (_, changed) => {
+    const host = hostWith()
+    const { name } = await trialOf({ sounds: ['Hat Thin'], as: 'hats' }, host)
+    const { works } = host
+    const byHand: ToolHost = {
+      ...host,
+      works: {
+        ...works,
+        open: async (asked) => {
+          const found = await works.open(asked)
+          if (!('work' in found) || found.work.name !== name) return found
+          return { work: { ...found.work, document: changed(found.work.document) } }
+        },
+      },
+    }
+    const again = await trialOf({ sounds: ['Hat Thin'], as: 'hats' }, byHand)
+    expect(again.name).toBe('trial-of-hats@2')
+    expect(again.text).toContain('trial-of-hats@2 is made')
+  })
+
+  it('is made again where a person deleted its file', async () => {
+    const host = hostWith()
+    await trialOf({ sounds: ['Hat Thin'], as: 'hats' }, host)
+    const { works } = host
+    const files = { audio: [], document: '/made/trial-of-hats@1.json' }
+    const without: ToolHost = {
+      ...host,
+      works: {
+        ...works,
+        open: async (asked) => {
+          const found = await works.open(asked)
+          return 'work' in found ? { work: { ...found.work, files } } : found
+        },
+      },
+    }
+    expect((await trialOf({ sounds: ['Hat Thin'], as: 'hats' }, without)).name).toBe(
+      'trial-of-hats@2',
+    )
+  })
+})
+
+describe('the making of a trial', () => {
+  it('makes what is the same for all of them once', async () => {
+    const { workers, jobs } = counting()
+    await trialOf({ sounds: ['Snare Crisp', 'Hat Thin', 'Click Dry'] }, hostWith({ workers }))
+    const made = jobs.filter((job) => job.startsWith('stretch'))
+    expect(made.length).toBeGreaterThan(5)
+    expect(new Set(made).size).toBe(made.length)
+  })
+
+  it('makes nothing again that is held from the trial before', async () => {
+    const { workers, jobs } = counting()
+    const host = hostWith({ workers })
+    await trialOf({ sounds: ['Snare Crisp', 'Hat Thin'], as: 'snare' }, host)
+    const before = jobs.filter((job) => job.startsWith('stretch')).length
+    await trialOf({ sounds: ['Hat Thin', 'Snare Crisp'], as: 'snare' }, host)
+    expect(jobs.filter((job) => job.startsWith('stretch'))).toHaveLength(before)
+  })
+
+  it('keeps a report of the whole file, which measure_audio tells', async () => {
+    const host = hostWith()
+    const { name, audio } = await trialOf({ sounds: ['Snare Crisp', 'Hat Thin'] }, host)
+    const { text } = await callTool(measureAudio, { of: name }, host)
+    const seconds = audio.channels[0].length / audio.sampleRate
+    expect(text).toContain(`${seconds.toFixed(1)} s`)
+    expect(text).toContain('no problem found')
+  })
+
+  it('tells where the file is, where files are written', async () => {
+    const host = hostWith()
+    const { works } = host
+    const files = { audio: ['/made/trial-of-hats@1.wav'], document: '/made/trial-of-hats@1.json' }
+    const onDisk: ToolHost = {
+      ...host,
+      works: { ...works, keep: async (...its) => ({ ...(await works.keep(...its)), files }) },
+    }
+    const { text } = await call({ sounds: ['Hat Thin'], as: 'hats' }, onDisk)
+    expect(text).toContain('file: /made/trial-of-hats@1.wav')
+  })
+
+  it('keeps what a sound asks to be said wherever it is heard', async () => {
+    const library = {
+      ...LIBRARY,
+      credit: (id: string) => (id === idOf(HAT) ? 'made by nobody' : undefined),
+    }
+    const host = hostWith({ library })
+    const { name, text } = await trialOf({ sounds: ['Snare Crisp', 'Hat Thin'] }, host)
+    expect(text).toContain('to be said wherever it is heard: made by nobody')
+    const found = await host.works.open(name)
+    expect('work' in found && found.work.report.credits).toEqual(['made by nobody'])
+  })
+})
+
+describe('one sound alone', () => {
+  it('can be heard in its passage as well, and nothing is said of others', async () => {
+    const { text, sounds } = await trialOf({ sounds: ['Hat Thin'] })
+    expect(sounds).toHaveLength(1)
+    expect(text).toContain('1 sound heard as hats')
+    expect(text).not.toContain('equally')
+    expect(text).not.toContain('which they like')
+  })
+})

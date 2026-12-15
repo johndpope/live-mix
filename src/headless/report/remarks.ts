@@ -27,10 +27,10 @@ const HELD_HARD = 6
  * A band this far over where an even mix has it, in dB, colours all of it. One
  * that holds all there is lies about ten over, since that is as loud.
  */
-const LOPSIDED = 6
+export const LOPSIDED = 6
 /** With so little of this band beside an even mix, in dB, it sounds as if behind a curtain. */
-const CLEAR_BAND = BALANCE_BANDS.findIndex(([name]) => name === 'highs')
-const DARK = -12
+export const CLEAR_BAND = BALANCE_BANDS.findIndex(([name]) => name === 'highs')
+export const DARK = -12
 /** Sides this far under the middle are hardly heard as sides, in dB. */
 const NARROW = -16
 /** Sections that lie this near to each other are one loudness to an ear, in LU. */

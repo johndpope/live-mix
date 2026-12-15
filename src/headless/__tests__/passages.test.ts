@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { issueLine } from '../issues'
-import { type Candidate, type FitTo, passageFor } from '../listening/passages'
+import { type Candidate, type FitTo, inPlainWords, passageFor } from '../listening/passages'
 import { pitchName } from '../music'
 import { type Role, ROLES } from '../piece'
 import { checkPiece } from '../piece/check'
@@ -633,10 +633,41 @@ describe('a loop', () => {
     expect(underIn(piece.form[1]).length).toBeGreaterThan(0)
   })
 
+  it.each([0.1, 400])('of %d s that no tempo makes whole beats of is refused', (seconds) => {
+    const odd = { sound: recording('lib:odd', { seconds, loop: { seconds, hits: true } }) }
+    expect(wrongOf(odd, 'drums')).toMatch(
+      new RegExp(`does not go round: it lasts ${seconds} s.*20.*300`),
+    )
+  })
+
   it('that cannot be brought to a tempo is refused with those it can', () => {
     const wrong = wrongOf(loopOf(60, 8, { key: null }), 'drums', { tempo: 90 })
     expect(wrong).toMatch(/from 68 to 112 BPM would fit/)
     expect(wrong).toMatch(/Leave out "tempo"/)
+  })
+})
+
+describe('what a report says of a passage', () => {
+  it.each([
+    [
+      '"it" plays and makes no sound that can be heard',
+      'It plays and makes no sound that can be heard.',
+    ],
+    [
+      '"it" is covered in together: 2% of its loudness is left beside the rest, where 6% is the least, most of it lost to "chords" between 220 and 890 Hz',
+      'It is covered where the others play: 2% of its loudness is left beside the rest, where 6% is the least, most of it lost to the piano between 220 and 890 Hz.',
+    ],
+    [
+      '"it" is as strong as "bass" under 112 Hz, where that one lives',
+      'It is as strong as the bass under 112 Hz, where that one lives.',
+    ],
+    [
+      '"pad" is 3 dB stronger than "it" under 112 Hz in alone and together',
+      'The organ is 3 dB stronger than it under 112 Hz where it is alone and where the others play.',
+    ],
+    ['"it" is far away most of the time.', 'It is far away most of the time.'],
+  ])('is told with none of the names in it: %s', (said, told) => {
+    expect(inPlainWords(said)).toBe(told)
   })
 })
 

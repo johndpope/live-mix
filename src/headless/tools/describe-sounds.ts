@@ -77,12 +77,12 @@ interface BankNames {
 }
 
 /** What stands between a device and its preset where an answer tells of the two. */
-const BETWEEN = /\s(?:with the )?preset\s/i
+export const BETWEEN = /\s(?:with the )?preset\s/i
 
 const askedBy = ({ id, preset }: CatalogueEntry): string =>
   preset === undefined ? id : `${id}: ${preset}`
 
-function bankNames(): BankNames {
+export function bankNames(): BankNames {
   const written = new Map<string, CatalogueEntry[]>()
   const called = new Map<string, CatalogueEntry[]>()
   const spelled = new Map<string, string>()

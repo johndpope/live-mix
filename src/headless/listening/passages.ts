@@ -55,16 +55,21 @@ interface Wrong {
   readonly wrong: string
 }
 
+/** What is known of a loop that has a beat. Undefined for any other sound. */
+const loopIn = ({ plays }: PartSound): LoopFacts | undefined =>
+  plays.kind === 'recording' && plays.loop !== 'bed' ? plays.loop : undefined
+
+/** Whether a tempo and a key that are given change the passage of a sound. */
+export const isFitted = (sound: PartSound): boolean => loopIn(sound) !== undefined
+
 /** The passage that a sound is heard through as something. */
 export function passageFor(
   candidate: Candidate,
   as: Role,
   fit: FitTo = {},
 ): Passage | { readonly wrong: string } {
-  const { plays } = candidate.sound
-  if (plays.kind === 'recording' && plays.loop !== undefined && plays.loop !== 'bed') {
-    return ofLoop(candidate, plays.loop, as, fit)
-  }
+  const loop = loopIn(candidate.sound)
+  if (loop) return ofLoop(candidate, loop, as, fit)
   const heard = heardAs(candidate, as)
   return 'wrong' in heard ? heard : { document: songOf(candidate, as, heard), said: heard.said }
 }
@@ -223,19 +228,34 @@ const STRUCK_AT: Readonly<Record<Drum, number>> = { kick: 36, snare: 60, hats: 6
 
 type Under = 'bass' | 'chords' | 'pad' | 'drums'
 
-/** The parts that can be under the sound that is tried, and what each plays. They come in a beat before the bar. */
-const UNDER: Readonly<Record<Under, { readonly sound: JsonObject; readonly play: JsonValue }>> = {
+/** A part that can be under the sound that is tried. */
+interface Other {
+  readonly sound: JsonObject
+  /** What it is called where a person is told of it. */
+  readonly called: string
+  /** What it plays. It comes in a beat before the bar. */
+  readonly play: JsonValue
+}
+
+const UNDER: Readonly<Record<Under, Other>> = {
   bass: {
     sound: { sound: 'string-bass' },
+    called: 'the bass',
     play: 'C3:1 | F2:1.5 F2:0.5 Bb2:1.5 C3:0.5 | F2:4',
   },
   chords: {
     sound: { sound: 'felt-piano' },
+    called: 'the piano',
     play: '[A3 C4 E4 G4]:2 [Bb3 D4 F4 A4]:2 | [A3 C4 F4 G4]:4',
   },
-  pad: { sound: { sound: 'organ' }, play: '[A3 C4 F4 G4]:4 | [A3 C4 F4]:4' },
+  pad: {
+    sound: { sound: 'organ' },
+    called: 'the organ',
+    play: '[A3 C4 F4 G4]:4 | [A3 C4 F4]:4',
+  },
   drums: {
     sound: { sound: 'drum-kit', preset: 'Brushed' },
+    called: 'the drums',
     play: {
       steps: {
         kick: '....|x.......x.x.....|x...............',
@@ -284,6 +304,23 @@ function partsOf({ sound, preset }: Candidate, as: Role, under: readonly Under[]
 }
 
 const titleOf = (as: Role): string => `A passage for ${as}`
+
+/** The names in a passage, as whoever only hears it knows them. */
+const PLAIN: readonly (readonly [name: RegExp, plain: string])[] = [
+  [new RegExp(`"${TRIED}"`, 'g'), 'it'],
+  ...Object.entries(UNDER).map(
+    ([name, { called }]) => [new RegExp(`"${name}"`, 'g'), called] as const,
+  ),
+  [/\bin alone\b/g, 'where it is alone'],
+  [/\bin together\b/g, 'where the others play'],
+  [/\band together\b/g, 'and where the others play'],
+]
+
+/** What a report says of a passage, as a sentence that can be read with nothing known of how that is written. */
+export function inPlainWords(said: string): string {
+  const plain = PLAIN.reduce((text, [name, word]) => text.replace(name, word), said)
+  return `${plain[0].toUpperCase()}${plain.slice(1)}${plain.endsWith('.') ? '' : '.'}`
+}
 
 /** What the sound that is tried plays. */
 interface Heard {
@@ -488,6 +525,8 @@ const LOOP_SEC = 8
 /** A tempo that most would count, for a loop of which nothing says it. */
 const LIKELY = 110
 const MOST_BEATS = 64
+/** The slowest and the fastest that a piece can be. */
+const [SLOWEST, FASTEST] = [20, 300]
 /** The beats of a bar that a loop can be made of, the likeliest first. */
 const BARS = [4, 3, 5, 7]
 
@@ -524,13 +563,17 @@ const barsIn = (seconds: number, barSec: number): number =>
 
 function ofLoop(candidate: Candidate, loop: LoopFacts, as: Role, fit: FitTo): Passage | Wrong {
   const { name } = candidate.sound
-  const isFitted = fit.tempo !== undefined || fit.key !== undefined
+  const isAsked = fit.tempo !== undefined || fit.key !== undefined
   const key = fit.key === undefined ? undefined : readKey(fit.key)
   const tempo = fit.tempo ?? ownTempo(loop)
   const going = goingAt(loop, tempo ?? loop.tempo ?? LIKELY, key)
-  if (tempo === undefined || 'refused' in going) {
-    const why = 'refused' in going ? going.refused : 'it holds no whole number of beats'
-    const instead = isFitted
+  const isPlayed = tempo !== undefined && tempo >= SLOWEST && tempo <= FASTEST
+  if (!isPlayed || 'refused' in going) {
+    const why =
+      'refused' in going
+        ? going.refused
+        : `it lasts ${amount(Number(loop.seconds.toFixed(2)))} s, and as whole beats that is no tempo from ${SLOWEST} to ${FASTEST}`
+    const instead = isAsked
       ? 'Leave out "tempo" and "key", and each loop is heard as it is.'
       : 'No piece can play it like that, so leave it out.'
     return { wrong: `${quoted(name)} does not go round: ${why}. ${instead}` }
@@ -548,7 +591,7 @@ function ofLoop(candidate: Candidate, loop: LoopFacts, as: Role, fit: FitTo): Pa
     const all = going.beats / beatsPerBar
     return all > bars ? [`Only the first ${bars} of its ${counted(all, 'bar')} are heard.`] : []
   }
-  if (!isFitted) {
+  if (!isAsked) {
     const bars = barsIn(LOOP_SEC, barSec)
     return {
       document: {
