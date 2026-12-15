@@ -675,14 +675,14 @@ describe('what a person said of a piece', () => {
 
   it('is kept as it was said, however long it is and whatever signs are in it, and told cut', async () => {
     await harbour()
-    const words = `"He said:\n\t'no'" ${'la '.repeat(1700)}\\ end`
+    const words = `"We said:\n\t'no'" ${'la '.repeat(1700)}\\ end`
     expect(words.length).toBeGreaterThan(5000)
     const text = await told({ of: 'harbour-at-six@1', said: words, wrong: [words] })
     expect((await kept())[0]).toMatchObject({ said: words, labels: [{ words }] })
     expect(text.length).toBeLessThan(800)
     const score = await told({})
     expect(score).toContain(
-      `- harbour-at-six@1: "\\"He said: 'no'\\" la la la la la la la la la la..."`,
+      `- harbour-at-six@1: "\\"We said: 'no'\\" la la la la la la la la la la..."`,
     )
     expect(score.length).toBeLessThan(700)
   })
