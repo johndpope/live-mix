@@ -279,6 +279,42 @@ describe('what was said of a sound', () => {
     })
   })
 
+  it('can be why it is not to be used again, until that is taken back', () => {
+    const library = libraryOf('Snare.wav', 'Kick.wav')
+    expect(sound(library, 0)).not.toHaveProperty('rejected')
+    library.correct(madeId(0), { by: 'model', rejected: ' clicks\nat its end ' })
+    library.correct(madeId(0), { by: 'model', family: 'rim' })
+    expect(sound(reopened(library), 0)).toMatchObject({
+      family: { value: 'rim' },
+      rejected: { value: 'clicks at its end', from: 'model', sure: 0.9 },
+    })
+    // What the person says stands over it, also where that is that nothing is wrong with it.
+    library.correct(madeId(0), { by: 'person', rejected: null })
+    expect(sound(reopened(library), 0)).not.toHaveProperty('rejected')
+    library.correct(madeId(0), { by: 'person', rejected: 'sounds cheap' })
+    library.correct(madeId(0), { by: 'model', rejected: null })
+    expect(sound(reopened(library), 0).rejected).toEqual({
+      ...{ value: 'sounds cheap', from: 'person', sure: 1 },
+    })
+    expect(sound(library, 1)).not.toHaveProperty('rejected')
+  })
+
+  it.each(['of files that are named by note', 'with a file of its own'])(
+    'can be why an instrument %s is not to be used again',
+    (made) => {
+      const library = libraryOf('Cello/C2.wav', 'Cello/G2.wav', 'Cello/C3.wav')
+      const [byName] = library.instruments()
+      const own = { ...byName, id: madeId(77), made: 'sfz' as const, name: 'Own cello' }
+      library.putInstrument(own, madePlace('Own.sfz'))
+      const { id } = made.startsWith('of') ? byName : own
+      library.correct(id, { by: 'person', rejected: 'out of tune' })
+      expect(reopened(library).get(id)).toMatchObject({
+        type: 'instrument',
+        rejected: { value: 'out of tune', from: 'person', sure: 1 },
+      })
+    },
+  )
+
   it('names an instrument as well', () => {
     const library = libraryOf('Cello/C2.wav', 'Cello/G2.wav', 'Cello/C3.wav')
     const [{ id }] = library.instruments()
@@ -678,6 +714,7 @@ describe('what is kept', () => {
       beats: 6,
       tag: ['cold'],
       untag: ['warm'],
+      rejected: 'too cold',
     }
     library.correct(madeId(0), said)
     const later = reopened(library)
@@ -693,6 +730,7 @@ describe('what is kept', () => {
       tempo: null,
       beats: { value: 6 },
       tags: ['cold'],
+      rejected: { value: 'too cold' },
     })
   })
 

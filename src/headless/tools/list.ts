@@ -1,9 +1,13 @@
 // All the tools, in the order a client lists them: first what there is to make
-// things of, then the making, then the measuring. And what a client is told
-// once, before it has called any of them.
+// things of, then how more of it gets in and gets its right names, then the
+// making, then the measuring. And what a client is told once, before it has
+// called any of them.
 
+import { addSounds } from './add-sounds'
 import { describeSoundsTool } from './describe-sounds'
+import { fetchSounds } from './fetch-sounds'
 import { findSoundsTool } from './find-sounds'
+import { labelSound } from './label-sound'
 import { makeMusic } from './make-music'
 import { makeSound } from './make-sound'
 import { measureAudio } from './measure-audio'
@@ -14,6 +18,9 @@ export const HEADLESS_TOOLS: readonly HeadlessTool[] = [
   findSoundsTool,
   soundFoldersTool,
   describeSoundsTool,
+  addSounds,
+  fetchSounds,
+  labelSound,
   makeMusic,
   makeSound,
   measureAudio,
