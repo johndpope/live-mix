@@ -43,6 +43,8 @@ export interface KeptWork extends Work {
   readonly name: string
   /** How many sounds it has. `files.audio` names those that are still there. */
   readonly variations: number
+  /** The version of live-mix that made it. Absent where that is not known. */
+  readonly liveMix?: string
   /** Where its files are, for a person to open. Absent where nothing is written to a disk. */
   readonly files?: WorkFiles
 }

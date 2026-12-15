@@ -268,13 +268,18 @@ function playsFrom({ range, drums = [] }: PartOutline): string {
 const barsOf = (bars: number, different: number): string =>
   bars < 2 ? String(bars) : `${bars}, ${different === 1 ? 'all alike' : `${different} different`}`
 
-/** What may be looked at. `where` is where the rest of it is, when that can be read. */
+/**
+ * What may be looked at. `where` is where the rest of it is, when that can be
+ * read. Then it was made into sound, and the codes stand over it: a person can
+ * answer it, and an answer names what it is on by its code.
+ */
 function remarkLines(remarks: readonly Remark[], where: string, score?: Score): string[] {
   if (remarks.length === 0) return []
   const told = inTurn(remarks, score)
   const more = told.slice(IN_FULL).map(({ code }) => `${code}${seldomSaid(code, score)}`)
+  const codes = listed([...new Set(told.slice(0, IN_FULL).map(({ code }) => code))])
   return [
-    ...['', 'worth a look, by taste:'],
+    ...['', `worth a look, by taste${where === '' ? '' : ` (${codes})`}:`],
     ...told.slice(0, IN_FULL).map(({ code, said }) => `- ${said}${seldomSaid(code, score)}`),
     ...(more.length > 0
       ? [`- and ${more.length} more${where}: ${listedShort([...new Set(more)], 6)}`]

@@ -182,6 +182,25 @@ async function answered(code: string, heard: number, of: number): Promise<Score 
 const remarksIn = (text: string): string[] =>
   text.split('\n').filter((line) => line.startsWith('- '))
 
+describe('a remark in a report', () => {
+  const headOf = (text: string): string | undefined =>
+    text.split('\n').find((line) => line.startsWith('worth a look'))
+
+  it('has its code over it, by which an answer can name it, in the order they are told in', async () => {
+    const codes = ['narrow', 'dry', 'all_play', 'dark'] as const
+    const told = report(codes)
+    expect(headOf(reportText(told))).toBe('worth a look, by taste (narrow, dry and all_play):')
+    // The fourth is named under them.
+    expect(reportText(told)).toContain('- and 1 more in the report: dark')
+    const scored = await answered('narrow', 0, 4)
+    expect(headOf(reportText(told, { score: scored }))).toBe(
+      'worth a look, by taste (dry, all_play and dark):',
+    )
+    const twice = report(['same_again', 'same_again'])
+    expect(headOf(reportText(twice))).toBe('worth a look, by taste (same_again):')
+  })
+})
+
 describe('a remark that they mostly do not hear', () => {
   const codes = ['narrow', 'dry', 'all_play'] as const
   const asItWas = [

@@ -51,7 +51,10 @@ export interface Label {
   readonly heard: boolean
   /** Whether the report said it. */
   readonly told: boolean
-  /** It counts for nothing: it was said of a file in which something was spoilt. */
+  /**
+   * It counts for nothing: it was said of a file in which something was spoilt,
+   * or nobody knows any more what the report said.
+   */
   readonly aside?: true
 }
 
@@ -152,7 +155,7 @@ export function reportSaid(
 type Heard = Pick<KeptWork, 'name' | 'document'>
 
 /** Keeps a verdict under a name that begins with that of the record beside the work, and that no other one has. */
-export async function keepVerdict(
+export async function writeVerdict(
   records: Records,
   heard: Heard,
   its: Omit<Verdict, 'form'>,
@@ -244,11 +247,12 @@ interface Word {
   readonly turn: number
 }
 
-const isUnseen = (code: string | undefined): boolean =>
+/** Whether nothing here looks for what was said: it has no code, or that of something no report looks at. */
+export const isUnseen = ({ code }: Pick<Label, 'code'>): boolean =>
   code === undefined || Object.hasOwn(UNSEEN, code)
 
 /** Whether two words are on one thing. A word that names no part and no place is on all of them. */
-function areOnOne(a: Label, b: Label): boolean {
+export function areOnOne(a: Label, b: Label): boolean {
   if (a.code !== b.code) return false
   if (a.code === undefined) return plainName(a.words) === plainName(b.words)
   const isAny = (one: unknown, other: unknown): boolean => one === undefined || other === undefined
@@ -326,7 +330,7 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
       codes.set(code, count)
     }
     const [besides, missing] = [true, false].map((is) =>
-      heardBesides.filter(({ label }) => isUnseen(label.code) === is),
+      heardBesides.filter(({ label }) => isUnseen(label) === is),
     )
     added(
       missed,

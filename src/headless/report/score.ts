@@ -19,7 +19,8 @@ const ENOUGH = 4
 /** The share of its answers in which a remark is heard at most to be told after the others. A choice as well. */
 const SELDOM = 1 / 4
 
-const isSeldom = (answers: Answers | undefined): answers is Answers => {
+/** Whether there are enough answers to go by, and few of them say that it was heard. */
+export const isSeldom = (answers: Answers | undefined): answers is Answers => {
   if (!answers) return false
   const all = answers.heard + answers.not
   return all >= ENOUGH && answers.heard <= SELDOM * all
