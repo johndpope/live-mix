@@ -231,6 +231,19 @@ describe('what is worth a look beside recordings', () => {
     expect(timesBeside(8)).toEqual({ dark: at, narrow: at })
   })
 
+  it('has the times at which the peaks were held down, where they are too high', () => {
+    const at = [{ seconds: 12.5, bar: 5 }]
+    const first = (...remarks: readonly Remark[]): Remark => {
+      const its = { ...piece({ overLoudness: 23 }), remarks }
+      return besideProfile(its, profile(dense(13))).remarks[0]
+    }
+    expect(first(DRY, { ...LIMITED, at })).toMatchObject({ code: 'too_peaky', at })
+    for (const its of [first(LIMITED), first()]) {
+      expect(its.code).toBe('too_peaky')
+      expect(its).not.toHaveProperty('at')
+    }
+  })
+
   it('has no time where the one it had is of another band', () => {
     const its = report({ balance: [0, 8, 0, 0, 0, 1, 0] }, { remarks: [LOPSIDED] })
     const [other] = besideProfile(its, profile(track({ balance: [0, 8, 0, 0, 0, -9, 0] }))).remarks

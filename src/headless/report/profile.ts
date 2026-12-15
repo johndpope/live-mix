@@ -265,7 +265,9 @@ function remarksBeside({ remarks, whole, piece }: Report, profile: ProfileReport
   const most = whole.balance.indexOf(Math.max(...whole.balance.map((each) => each ?? -Infinity)))
   const isOther = BANDS[most] !== over[0]?.figure
   return words.flatMap(([code, said]) => {
-    const at = remarks.find((each) => each.code === code)?.at
+    // Peaks that are too high are heard where they are held down.
+    const timed = code === 'too_peaky' ? 'limited' : code
+    const at = remarks.find((each) => each.code === timed)?.at
     const isTimed = at !== undefined && !(code === 'lopsided' && isOther)
     return said === undefined ? [] : [{ code, said, ...(isTimed ? { at } : {}) }]
   })
