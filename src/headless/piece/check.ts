@@ -28,7 +28,7 @@ import {
 } from './format'
 import { readForm } from './form'
 import { type Movable } from './moves'
-import { readFeel, readParts } from './parts'
+import { readFeel, readParts, readPiecePerforming } from './parts'
 import { perform, type PlayedPart } from './perform'
 import { OFF } from './plays'
 import { readKeyAt, readMeter, readSections, readTempo } from './sections'
@@ -57,7 +57,8 @@ export interface CheckedPiece {
 /** What a piece has when its document says nothing. */
 const USUAL = { tempo: 100, seed: 1, loudness: -16, peak: -1 } as const
 const FIELDS = [
-  ...['format', 'title', 'about', 'tempo', 'meter', 'key', 'feel', 'seed', 'parts', 'groups'],
+  ...['format', 'title', 'about', 'tempo', 'meter', 'key', 'feel', 'performing', 'seed'],
+  ...['parts', 'groups'],
   ...['spaces', 'motifs', 'sections', 'form', 'loop', 'mix'],
 ]
 const MOST_GROUPS = 16
@@ -100,6 +101,7 @@ export async function checkPiece(
   const beatsPerBar = readMeter(document.meter, 'meter', reader) ?? 4
   const key = readKeyAt(document.key, 'key', reader)
   const feel = readFeel(document.feel, 'feel', reader)
+  const performing = readPiecePerforming(document.performing, reader)
   const seed =
     reader.number(document.seed, 'seed', {
       what: 'a seed for what is left to chance',
@@ -111,7 +113,7 @@ export async function checkPiece(
   const groups = readGroups(document.groups, devices, reader)
   const spaces = readSpaces(document.spaces, devices, reader)
   const parts = await readParts(document.parts, {
-    ...{ finder, devices, feel, reader },
+    ...{ finder, devices, feel, performing, reader },
     groups: groups.map(({ name }) => name),
     spaces: spaces.map(({ name }) => name),
   })

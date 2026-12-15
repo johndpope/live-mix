@@ -7,6 +7,7 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { type PreparedZoneLoad } from '../../dsp/zones/zone-map'
 import { type LoopFacts } from '../../library/fit'
 import { type BeatNote, type FollowOptions, type MusicKey, type TimedChord } from '../music'
+import { type Performing } from '../music/performing'
 import { type Role } from './roles'
 
 /** The version of the format a document is written in. */
@@ -164,6 +165,8 @@ export interface PiecePart {
   readonly group?: string
   readonly duck?: Duck
   readonly feel: PartFeel
+  /** How it is performed in time and touch, beside what its notes say. */
+  readonly performing: Performing
 }
 
 export interface PieceSpace {

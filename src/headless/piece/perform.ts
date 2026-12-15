@@ -25,6 +25,7 @@ import {
   type Piece,
   type PiecePart,
 } from './format'
+import { performNotes, type PerformedSection } from '../music/performing'
 import { dynamicsOf, JUMP_SEC } from './lanes'
 import { cutsOf, type PlayedCut } from './play-cut'
 import { onEachBeat, SHORTEST_SEC, slurred, slursOf } from './slurs'
@@ -99,7 +100,14 @@ export function perform(piece: Piece, timeline: Timeline): PlayedPart[] {
     const swells = plays.kind === 'instrument' ? plays.swells : undefined
     const dynamics = dynamicsOf(part.name, timeline)
     const { notes: struck, strokes } = notesOf(part, piece.seed, timeline, dynamics, swells)
-    const notes = [...struck, ...cuts].sort(inOrder)
+    const played = performNotes(struck, {
+      ...{ part: part.name, role: part.role, instrument: part.sound.id },
+      ...{ drums: part.role === 'drums', seed: piece.seed },
+      ...{ sections: sectionsOf(timeline), performing: part.performing },
+      secondsAt: (beat: number) => timeline.secondsAt(beat),
+      beatAt: (sec: number) => timeline.beatAt(sec),
+    })
+    const notes = [...played, ...cuts].sort(inOrder)
     const still = stillOf([...held, ...cuts], dynamics, lapSec)
     if (swells === undefined && still.length === 0) return { part, notes, held }
     const swell = swellOf(
@@ -109,6 +117,13 @@ export function perform(piece: Piece, timeline: Timeline): PlayedPart[] {
     return { part, notes, held, ...(swell.length > 0 ? { swell } : {}) }
   })
 }
+
+/** The piece's sections as the performing reads them: where each lies and how it is counted. */
+const sectionsOf = (timeline: Timeline): PerformedSection[] =>
+  timeline.places.map(({ section, round, beat, beats }) => ({
+    ...{ name: section.name, round, beat, beats },
+    ...{ beatsPerBar: section.beatsPerBar, bpm: section.tempo },
+  }))
 
 /** Notes as they are struck, and those of one time from the lowest. */
 const inOrder = (a: PlayedNote, b: PlayedNote): number => a.atSec - b.atSec || a.note - b.note
