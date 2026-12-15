@@ -348,7 +348,7 @@ In how many pieces the report says what the fault is, at each strength. A fault 
 | `late`          | a part that comes late (ms)                                               | nothing                      | 15: 0 of 9   | 30: 0 of 9    | 45: 0 of 9   | 60: 0 of 9   | 36 of 36 |
 | `low_thirds`    | two low notes a third apart where one stood (beats)                       | `low_thirds`                 | 1: 7 of 9    | 2: 7 of 9     | 4: 6 of 8    | 8: 5 of 7    |  8 of 33 |
 | `rest`          | everything silent for a moment in the middle of a section (beats)         | nothing                      | 1: 0 of 10   | 2: 0 of 10    | 4: 0 of 10   | 8: 0 of 10   | 40 of 40 |
-| `silenced`      | a part turned down until nothing of it is left (dB)                       | `hidden_part`, `silent_part` | 28: 4 of 9   | 32: 7 of 9    | 36: 8 of 9   | 40: 9 of 9   |  4 of 36 |
+| `silenced`      | a part turned far down (dB)                                               | `hidden_part`, `silent_part` | 28: 4 of 9   | 32: 7 of 9    | 36: 8 of 9   | 40: 9 of 9   |  4 of 36 |
 | `one_bar`       | a part that plays one of its bars over and over (bars in a row)           | `one_bar`                    | 4: 2 of 9    | 8: 4 of 9     | 12: 6 of 6   | 16: 5 of 5   |  6 of 29 |
 | `emptied`       | a section that falls silent before it is over (% of its bars)             | `empty_section`              | 25: 0 of 10  | 50: 0 of 10   | 75: 10 of 10 | 100: 4 of 4  | 18 of 34 |
 | `too_loud`      | the mix asked louder than it was (LUFS)                                   | `limited`, `loudness_missed` | -12: 5 of 10 | -10: 10 of 10 | -8: 10 of 10 | -6: 10 of 10 |  5 of 40 |
@@ -462,8 +462,9 @@ problem names. With the table of claims and `report-answers.test.ts` all 112 are
 noticed.
 
 All of this ran on Linux with Node 22, with sounds that come with the package or
-are made by the tests. The whole survey takes about twenty minutes on four cores
-that others use as well. What a person hears of these faults is another question,
-and nothing here answers it.
+are made by the tests. On four cores that others use as well the whole survey
+takes about twenty minutes, and the part of it that runs with all other tests
+half a minute. What a person hears of these faults is another question, and
+nothing here answers it.
 
 ## What ran, and what nobody has heard

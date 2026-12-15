@@ -59,8 +59,8 @@ export const turnedUp: Fault = {
 
 export const silenced: Fault = {
   name: 'silenced',
-  said: 'a part turned down until nothing of it is left',
-  // Whoever does not know the piece cannot miss what was never heard.
+  said: 'a part turned far down',
+  // Whoever does not know the piece cannot tell that a part of it is missing.
   of: 'whole',
   unit: 'dB',
   strengths: [28, 32, 36, 40],
@@ -71,7 +71,7 @@ export const silenced: Fault = {
       return (
         change && {
           change,
-          said: `${quoted(name)} is turned down ${amount(strength)} dB, out of hearing`,
+          said: `${quoted(name)} is turned far down, by ${amount(strength)} dB`,
         }
       )
     }),
