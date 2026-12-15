@@ -84,8 +84,8 @@ export function unseenOf(
 
 /**
  * What was not looked at, in the words of a report: the notes nobody could
- * read, because a model can ask about those. The others are true of nearly
- * every piece, and a line that is always there is not read any more.
+ * read, because a model can ask about those. One or another of the rest is
+ * true of nearly every piece, and a line that is always there is not read.
  */
 export function unseenLines({ unseen = [] }: Report): readonly string[] {
   const { parts = [] } = unseen.find(({ code }) => code === 'recorded_notes') ?? {}
