@@ -15,6 +15,8 @@ import {
 } from '../library/hear-file'
 import { type RenderedStretch, renderStretch, type StretchJob } from './piece/stretch-job'
 import { type MeasureJob, measureSound, type SoundMeasures } from './report/measure'
+import { renderSound, type RenderSoundOptions } from './sound/render'
+import { type SoundRecipe } from './sound/types'
 
 /** How a job is done: when to end it early, and how long it keeps the thread at a time. */
 export type JobRun = Pick<RenderPatchOptions, 'signal' | 'sliceMs'>
@@ -24,12 +26,25 @@ export interface PatchJob extends Omit<RenderPatchOptions, keyof JobRun | 'descr
   patch: Patch
 }
 
+/** A recipe, and which of its variations is to be made. */
+export interface SoundJob extends Pick<RenderSoundOptions, 'variation' | 'sampleRate'> {
+  recipe: SoundRecipe
+  /** The recordings in it, each by what a layer of it calls it. */
+  recorded?: Readonly<Record<string, PlanarAudio>>
+}
+
 export const JOBS = {
   /** Renders a patch. */
   patch: ({ patch, ...options }: PatchJob, run: JobRun): Promise<PlanarAudio> =>
     renderPatch(patch, { ...options, ...run }),
   /** Renders a stretch of a part, with all its effects, and hears it. */
   stretch: (job: StretchJob, run: JobRun): Promise<RenderedStretch> => renderStretch(job, run),
+  /** Renders a sound from its recipe. */
+  sound: ({ recipe, recorded = {}, ...options }: SoundJob, run: JobRun): Promise<PlanarAudio> =>
+    renderSound(recipe, {
+      ...{ ...options, ...run },
+      sounds: (reference) => (Object.hasOwn(recorded, reference) ? recorded[reference] : undefined),
+    }),
   /** Reads a sound file and hears what is in it. */
   hear: (job: SoundFile): Promise<HeardFile | RefusedFile> => Promise.resolve(hearFile(job)),
   /** Reads a sound file for its samples. */

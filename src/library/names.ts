@@ -512,20 +512,26 @@ function settleLetters(part: Part, family: SoundFamily | undefined): void {
 /** Whether a number can be a tempo, by itself and by what is beside it: not 01, Part 80 or 90s. */
 function looksLikeTempo(all: readonly Piece[], at: number): boolean {
   const { text, number } = all[at]
+  const after = all[at + 1]
   return (
     isTempo(number) &&
     !text.startsWith('0') &&
-    !LABELS.has(all[at - 1]?.low) &&
-    !UNITS.has(all[at + 1]?.low)
+    // `strings_group_100_Em` is played by a group, at 100 in E minor.
+    (!LABELS.has(all[at - 1]?.low) || after?.use === 'key') &&
+    !UNITS.has(after?.low)
   )
 }
+
+/** How sure a number is to be a tempo in the name of a loop, or beside a key. */
+const WRITTEN = 0.8
 
 /** A number alone is a tempo when it can be one and something else speaks for it. */
 function settleTempo(part: Part, loopAround: boolean): void {
   if (part.tempo) return
   const all = part.pieces
   const letter = part.note !== null && part.note.value.midi === null
-  const sure = part.loop?.value === true || part.key ? 0.8 : loopAround ? 0.6 : letter ? 0.5 : 0
+  const spoken = part.loop?.value === true || part.key
+  const sure = spoken ? WRITTEN : loopAround ? 0.6 : letter ? 0.5 : 0
   if (sure === 0) return
   const at = all.findIndex(({ use: used }, i) => !used && looksLikeTempo(all, i))
   if (at < 0) return
@@ -625,11 +631,15 @@ export function readName(path: string): NamedFacts {
   const family = best ? { value: best.family, sure: rounded(best.sure) } : beat
   // The key of a kit is not the key of its hats.
   const drums = (family ? SOUND_FAMILIES[family.value] : group) === 'drums'
+  // A folder of drum loops often holds the single drums they were made of, with no tempo to
+  // their names. It only guesses then, and how the sound ends has to tell.
+  const guessed =
+    looping && !file.loop && drums && family?.value !== 'beat' && (tempo?.sure ?? 0) < WRITTEN
   return {
     name: cleaned(own, LONGEST_NAME) || 'unnamed',
     family,
     group: family ? null : group,
-    loop,
+    loop: loop && guessed ? { ...loop, sure: rounded(loop.sure / 2) } : loop,
     note: nearest([file], (part) => part.note),
     key: nearest(drums ? [file] : parts, (part) => part.key),
     tempo,

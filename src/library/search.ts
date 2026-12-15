@@ -6,10 +6,12 @@
 //
 // A wish is never a condition: the nearest are found when nothing fits, and
 // the words that no entry meets are handed back. What is given as a field is a
-// condition and always holds.
+// condition and always holds, but for the piece that a sound is for.
 
 import { camelotDistance } from '../core/music/camelot'
 import { keyName, noteName, pitchClassName } from './entry'
+import { planFit, semitonesBetween } from './fit'
+import { loopOf } from './loop'
 import { readWords, wordsOf, type NamedNote } from './names'
 import {
   SOUND_FAMILIES,
@@ -22,9 +24,15 @@ import {
 } from './types'
 import { characterOf, stem, type Figure } from './words'
 
-/** What to look for. `text` is wished for, and every other field has to hold. */
+/** What to look for. `text` and `piece` are wished for, and every other field has to hold. */
 export interface SoundQuery {
   readonly text?: string
+  /** The piece it is for. What has to be changed least to go round in it comes first. */
+  readonly piece?: { readonly bpm?: number; readonly key?: SoundKey }
+  /** What it is called, however that is written: `dusty-kick-01` is "Dusty Kick 01". */
+  readonly named?: string
+  /** An instrument, or a recording. */
+  readonly type?: LibraryEntry['type']
   readonly family?: SoundFamily
   readonly loop?: boolean
   /** The key itself first, then its relative, then the keys next to it. */
@@ -36,6 +44,13 @@ export interface SoundQuery {
   readonly brightness?: readonly [low: number, high: number]
   /** The id of an entry: others of its group that measure like it. */
   readonly like?: string
+  /** Where it lies: in a folder that was named, by its id, and in one whose path has these words, such as the name of a pack. */
+  readonly within?: {
+    readonly folder?: string
+    readonly path?: string
+    /** Only in a folder that is called this and nothing more. */
+    readonly whole?: boolean
+  }
   /** 10 unless given. */
   readonly limit?: number
 }
@@ -44,8 +59,19 @@ export interface SearchHit {
   readonly entry: LibraryEntry
   /** The share of what was wished for that it meets, 0 to 1. */
   readonly score: number
+  /**
+   * How well it is the thing that was asked for, whatever else was said of it
+   * and whatever piece it is for, 0 to 1: for "sad cello" all there is to say of
+   * a cello. A door is none of "footsteps", though both are foley. Where no thing
+   * was named it is the share of the words, and 1 without any.
+   */
+  readonly meets: number
   /** What of it was met, in a few words each. */
   readonly why: readonly string[]
+  /** The instrument that it is one of the recordings of, by its id. */
+  readonly partOf?: string
+  /** Whether it was not there when it was last looked for. */
+  readonly away: boolean
 }
 
 export interface SearchResult {
@@ -74,6 +100,8 @@ interface Wish {
   readonly why: (card: Card) => string
   /** What to hand back when no entry meets it. */
   readonly word?: string
+  /** Whether it says what thing is wanted, or how that goes into a piece. The others say what it is like. */
+  readonly of?: 'thing' | 'piece'
 }
 
 // --- What is read of an entry ---------------------------------------------------------------
@@ -209,8 +237,7 @@ function familyWish(family: SoundFamily, word: string): Wish {
   const called = (card: Card) =>
     byWord(card) ?? (card.entry.tags.includes(family) ? `tagged ${family}` : null)
   return {
-    weight: 1,
-    word,
+    ...{ weight: 1, word, of: 'thing' },
     grade: (card) => {
       const { value, sure } = card.entry.family
       if (value === family) return trust(sure)
@@ -333,6 +360,55 @@ function keyWish(asked: SoundKey): Wish {
   }
 }
 
+// What is played once, and rain, go into a piece of any tempo, and what plays
+// notes into one of any key. A loop goes into one that is near enough.
+
+/** How much less a loop is worth that has to be changed as much as one can be. */
+const CHANGED = 0.5
+/** What one is worth that nobody knows the key of: it is left where it is, and may be out of tune with the rest. */
+const NO_KEY_KNOWN = 0.3
+/** As much as the length of a loop can be changed, as a part of it, and its pitch, in semitones. */
+const MOST = { length: 0.25, pitch: 6 }
+
+function pieceTempoWish(bpm: number): Wish {
+  const planOf = ({ entry }: Card) => {
+    const loop = entry.type === 'sound' ? loopOf(entry) : undefined
+    return loop === undefined || loop === 'bed' ? null : planFit(loop, { bpm })
+  }
+  return {
+    ...{ weight: 0.5, of: 'piece' },
+    grade: (card) => {
+      const plan = planOf(card)
+      if (!plan || card.entry.type === 'instrument') return 1
+      if ('refused' in plan) return 0
+      const { beats, tempo } = card.entry
+      const changed = Math.min(1, Math.abs(plan.ratio - 1) / MOST.length)
+      return (1 - CHANGED * changed) * trust(Math.max(beats?.sure ?? 0, tempo?.sure ?? 0))
+    },
+    why: (card) => (planOf(card) ? `goes round at ${String(bpm)} BPM` : ''),
+  }
+}
+
+function pieceKeyWish(asked: SoundKey): Wish {
+  /** The key it has to leave, null for what goes into any, and undefined where nobody knows which it is in. */
+  const keyOf = ({ entry }: Card): LibrarySound['key'] | undefined => {
+    if (entry.type === 'instrument' || (entry.note && !entry.loop.value)) return null
+    const group = SOUND_FAMILIES[entry.family.value]
+    return group === 'drums' || group === 'effects' ? null : (entry.key ?? undefined)
+  }
+  return {
+    ...{ weight: 0.5, of: 'piece' },
+    grade: (card) => {
+      const key = keyOf(card)
+      if (key === null) return 1
+      if (key === undefined) return NO_KEY_KNOWN
+      const changed = Math.abs(semitonesBetween(key.value, asked)) / MOST.pitch
+      return (1 - CHANGED * changed) * trust(key.sure)
+    },
+    why: (card) => (keyOf(card) ? `can be in ${keyName(asked)}` : ''),
+  }
+}
+
 function noteWish({ pitchClass, midi }: NamedNote): Wish {
   const asked = midi === null ? pitchClassName(pitchClass) : noteName(midi)
   return {
@@ -380,7 +456,7 @@ const goesRound = (entry: LibraryEntry): boolean => entry.type === 'sound' && en
 function likeWish(model: Card): Wish {
   return {
     // It says more of what is wanted than any one word beside it.
-    weight: 2,
+    ...{ weight: 2, of: 'thing' },
     grade: ({ entry, heard }) => {
       if (!heard || !model.heard) return 0
       const off = apart(heard, model.heard) + (goesRound(entry) === goesRound(model.entry) ? 0 : 1)
@@ -392,9 +468,44 @@ function likeWish(model: Card): Wish {
 
 // --- The search --------------------------------------------------------------------------------
 
+/** A name as names are compared: its letters, small and without accents, and its digits. */
+const plain = (name: string): string =>
+  name
+    .normalize('NFD')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '')
+
+/** The folders of a path as they are compared, with a slash before each. */
+const foldersOf = (path: string): string =>
+  path
+    .split(/[\\/]/)
+    .map(plain)
+    .filter((name) => name !== '')
+    .map((name) => `/${name}`)
+    .join('')
+
+/** Whether an entry lies where it is looked for. An instrument with no file of its own lies where its recordings do. */
+function liesIn(
+  library: Searchable,
+  entry: LibraryEntry,
+  { folder, path = '', whole = false }: NonNullable<SoundQuery['within']>,
+): boolean {
+  const isMade = entry.type === 'instrument' && entry.places.length === 0
+  const { places } = (isMade ? library.get(entry.zones[0].sound) : undefined) ?? entry
+  // The first of them can be a part of a name: "Vol. 2" is in "Dusty Breaks Vol. 2".
+  const asked = whole ? `${foldersOf(path)}/` : foldersOf(path).slice(1)
+  return places.some(
+    (place) =>
+      (folder === undefined || place.folder === folder) &&
+      `${foldersOf(place.path.slice(0, place.path.lastIndexOf('/') + 1))}/`.includes(asked),
+  )
+}
+
 /** What an entry has to be, whatever is wished for. */
 function holds({ entry, heard }: Card, query: SoundQuery, like: Card | undefined): boolean {
-  const { family, loop, key, tempo, seconds, brightness } = query
+  const { named, type, family, loop, key, tempo, seconds, brightness } = query
+  if (type !== undefined && entry.type !== type) return false
+  if (named !== undefined && plain(entry.name) !== plain(named)) return false
   if (family !== undefined && entry.family.value !== family) return false
   if (like) {
     const group = SOUND_FAMILIES[like.entry.family.value]
@@ -422,26 +533,38 @@ function wishesOf(query: SoundQuery, library: Searchable, like: Card | undefined
   const words = readWords(query.text ?? '')
   const wishes: Wish[] = []
   const [first] = words.families
+  // A cello is of the strings, and more than any of them.
+  const isKind = (word: string) => first !== undefined && stems([word]) === stems([first.word])
   if (first) {
+    // Every drum of the family is a kick. A door and a footstep are both foley, and only that.
+    const isLoose = SOUND_FAMILIES[first.family] === 'effects' && words.words.some(isKind)
     // The others are among the words.
-    wishes.push(familyWish(first.family, first.word))
+    wishes.push({ ...familyWish(first.family, first.word), ...(isLoose && { of: undefined }) })
   } else if (words.group) {
     const { group } = words
     wishes.push({
-      weight: 1,
-      word: group,
+      ...{ weight: 1, word: group, of: 'thing' },
       grade: ({ entry }) => (SOUND_FAMILIES[entry.family.value] === group ? 1 : 0),
       why: ({ entry }) => entry.family.value,
     })
   }
-  for (const word of words.words) wishes.push(wordWish(word, library.sounds()))
+  for (const word of words.words) {
+    wishes.push({ ...wordWish(word, library.sounds()), ...(isKind(word) && { of: 'thing' }) })
+  }
   if (words.loop !== null) wishes.push(loopWish(words.loop))
   const tempo = typeof query.tempo === 'number' ? query.tempo : words.tempo
   if (tempo !== null) wishes.push(tempoWish(tempo))
   const key = query.key ?? words.key
   if (key) wishes.push(keyWish(key))
+  const { piece } = query
+  if (piece?.bpm !== undefined) wishes.push(pieceTempoWish(piece.bpm))
+  if (piece?.key) wishes.push(pieceKeyWish(piece.key))
   if (words.note) wishes.push(noteWish(words.note))
-  if (like) wishes.push(likeWish(like))
+  if (like) {
+    // Where the words name a thing, the other says which of those.
+    const isNamed = wishes.some(({ of }) => of === 'thing')
+    wishes.push({ ...likeWish(like), ...(isNamed && { of: undefined }) })
+  }
   return wishes
 }
 
@@ -466,6 +589,7 @@ function partsOf(
 interface Graded {
   readonly card: Card
   readonly score: number
+  readonly meets: number
   readonly grades: readonly number[]
 }
 
@@ -485,20 +609,29 @@ export function searchLibrary(library: Searchable, query: SoundQuery): SearchRes
   const model = query.like === undefined ? undefined : library.get(query.like)
   const like = model && cardOf(library, model)
   const wishes = wishesOf(query, library, like)
-  const weight = wishes.reduce((sum, wish) => sum + wish.weight, 0)
+  // Where no thing is named, the words that say what it is like are all there is to go by.
+  const meant = wishes.some((wish) => wish.of === 'thing') ? 'thing' : undefined
   const best = wishes.map(() => 0)
 
   const grade = (entry: LibraryEntry): Graded | null => {
     const card = cardOf(library, entry)
     if (!holds(card, query, like)) return null
-    let met = 0
+    if (query.within && !liesIn(library, entry, query.within)) return null
     const grades = wishes.map((wish, i) => {
       const grade = wish.grade(card)
-      met += grade * wish.weight
       if (grade > best[i]) best[i] = grade
       return grade
     })
-    return { card, grades, score: weight > 0 ? met / weight : 1 }
+    const met = (counts: (wish: Wish) => boolean): number => {
+      let [sum, weight] = [0, 0]
+      wishes.forEach((wish, i) => {
+        if (!counts(wish)) return
+        sum += grades[i] * wish.weight
+        weight += wish.weight
+      })
+      return weight > 0 ? sum / weight : 1
+    }
+    return { card, grades, score: met(() => true), meets: met(({ of }) => of === meant) }
   }
 
   const graded: Graded[] = []
@@ -524,12 +657,19 @@ export function searchLibrary(library: Searchable, query: SoundQuery): SearchRes
   const hits = graded
     .sort(byRank)
     .slice(0, query.limit ?? DEFAULT_LIMIT)
-    .map(({ card, score, grades }): SearchHit => {
-      const why = wishes.flatMap((wish, i) => (grades[i] > NOT_MET ? [wish.why(card)] : []))
+    .map(({ card, score, meets, grades }): SearchHit => {
+      const why = wishes
+        .flatMap((wish, i) => (grades[i] > NOT_MET ? [wish.why(card)] : []))
+        .filter((said) => said !== '')
       const whole = card.entry.type === 'sound' ? part.get(card.entry.id) : undefined
       if (whole) why.push(`a recording of the instrument ${whole.name}`)
       if (card.away) why.push('away: it was not there when last looked for')
-      return { entry: card.entry, score: Math.round(score * 1000) / 1000, why: [...new Set(why)] }
+      const rounded = (share: number) => Math.round(share * 1000) / 1000
+      return {
+        ...{ entry: card.entry, score: rounded(score), meets: rounded(meets) },
+        ...{ why: [...new Set(why)], away: card.away },
+        ...(whole && { partOf: whole.id }),
+      }
     })
   const unused = wishes.flatMap(({ word }, i) => (word && best[i] <= NOT_MET ? [word] : []))
   if (query.like !== undefined && !like) unused.unshift(query.like)

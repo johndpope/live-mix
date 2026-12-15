@@ -323,6 +323,8 @@ const MUSIC = [
   'dn b>drum and bass, d n b>drum and bass, future bass, bass house, bass music, deep bass house',
   'piano house, boom bap, big beat, big room, break core, afro beat, break dance, synth wave',
   'synth pop, hip hop, trip hop, 2 step, two step, chill beat, street soul',
+  // And a section of a piece, whose name begins as that of a drum break does.
+  'break down>breakdown',
 ]
 
 // Beats that are counted, which say how long a sound is and not that it is drums.
@@ -348,6 +350,8 @@ const NOTHING = [
   'about, near, called, named, which, have, has, get, us, we, you, can, good, nice, very, really',
   'look, looking, maybe, should, would, could, be, are, this, these, those, there, just, only, but',
   'also, so, too, more, most, much, many, lot, little, quite, as, than, if, into, use, make, one',
+  // What is sung, and no drums.
+  'break it',
 ]
 
 // --- Characters, and what they mean in figures ------------------------------------------

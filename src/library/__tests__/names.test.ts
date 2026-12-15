@@ -387,6 +387,10 @@ const CLOSE_CALLS: [path: string, says: Says][] = [
   ['Loops/Bass Pattern 101.wav', { family: 'bass', loop: true }],
   ['Loops/Route 66/Bass 1.wav', { family: 'bass', loop: true }],
   ['Drum Loops/One Shots/Kick 100.wav', { family: 'kick', loop: false }],
+  // What makes a number the label of a version does not where a key stands by it.
+  ['Cello Loop Group 100 Em.wav', { family: 'strings', loop: true, key: 'E minor', tempo: 100 }],
+  ['Cello Loop Group 100.wav', { family: 'strings', loop: true }],
+  ['Cello Part 80 Dry Em.wav', { family: 'strings', key: 'E minor' }],
   // How hard it was played, and which take it is.
   ['cello_A2_1_mezzo-piano_arco.wav', { family: 'strings', note: 'A2', velocity: 4, take: 1 }],
   ['viola_C4_1_mezzo-forte_arco.wav', { family: 'strings', note: 'C4', velocity: 5, take: 1 }],
@@ -407,6 +411,8 @@ const CLOSE_CALLS: [path: string, says: Says][] = [
   ['Without You Vocal 124bpm Am.wav', { family: 'voice', key: 'A minor', tempo: 124 }],
   ['No One Vocal Loop 120.wav', { family: 'voice', loop: true, tempo: 120 }],
   ['No More Vox 3.wav', { family: 'voice' }],
+  ['VO 50 Wake Up.wav', { family: 'voice' }],
+  ['Breakdown Synth 120bpm.wav', { family: 'synth', tempo: 120, tags: ['breakdown'] }],
   // Other forms of a word, and two words that are one.
   ['Basses/01.wav', { family: 'bass' }],
   ['Whooshes/01.wav', { family: 'whoosh' }],
@@ -504,7 +510,7 @@ describe('what a name says', () => {
 })
 
 describe('how sure a name is', () => {
-  const sure = (path: string, fact: 'family' | 'note' | 'key' | 'tempo') =>
+  const sure = (path: string, fact: 'family' | 'loop' | 'note' | 'key' | 'tempo') =>
     readName(path)[fact]?.sure ?? 0
 
   it('is surer of the file than of its folder, and of a near folder than of a far one', () => {
@@ -536,6 +542,20 @@ describe('how sure a name is', () => {
   it('is surer of a tempo with bpm by it than of a number a loop speaks for', () => {
     expect(sure('Bass Loop 120.wav', 'tempo')).toBeLessThan(sure('Bass 120bpm.wav', 'tempo'))
     expect(sure('Loops/Bass 120.wav', 'tempo')).toBeLessThan(sure('Bass Loop 120.wav', 'tempo'))
+  })
+
+  it('only guesses that a single drum goes round where nothing but a folder says so', () => {
+    // Under a half it gives way to what is heard.
+    expect(sure('Loops/House Pack/Kick 02.wav', 'loop')).toBeLessThan(0.5)
+    expect(sure('Drum Loops/Kicks/Deep 02.wav', 'loop')).toBeLessThan(0.5)
+    expect(sure('Drum Loops/Kick 100.wav', 'loop')).toBeLessThan(0.5)
+    // Nobody writes a tempo on what is hit once.
+    expect(sure('Drum Loops/Hat 124bpm 02.wav', 'loop')).toBeGreaterThan(0.8)
+    expect(sure('Drum Loops/124 BPM/Hat 02.wav', 'loop')).toBeGreaterThan(0.7)
+    expect(sure('Drum Loops/Hat Loop 02.wav', 'loop')).toBeGreaterThan(0.9)
+    // And what plays a tune, or is a whole beat, is seldom there by itself.
+    expect(sure('Loops/House Pack/Bass 02.wav', 'loop')).toBeGreaterThan(0.7)
+    expect(sure('Drum Loops/Dusty Beat 02.wav', 'loop')).toBeGreaterThan(0.8)
   })
 })
 
