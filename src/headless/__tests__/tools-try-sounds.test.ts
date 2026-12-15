@@ -285,13 +285,24 @@ describe('what is said of each', () => {
 
   it('is what was found of it, and nothing of what only plays under it', async () => {
     const { text } = await trialOf({ sounds: ['Snare Muted', 'Snare Crisp', 'Organ Dull C3'] })
-    expect(lineOf(text, 1)).toContain('It plays and makes no sound that can be heard.')
+    // The bass comes in before the bar, while the sound that is tried still has its own.
+    expect(lineOf(text, 1)).toBe(
+      `1. ${idOf(NOTHING)} "Snare Muted", from 0:01. It plays and makes no sound that can be heard.`,
+    )
     expect(lineOf(text, 2)).not.toContain('makes no sound')
     expect(text).not.toContain('"it"')
     for (const other of ['"bass"', '"chords"', '"pad"', '"drums"']) {
       expect(lineOf(text, 1) + lineOf(text, 2)).not.toContain(other)
     }
   })
+
+  it.each<Role>(['chords', 'pluck', 'bass', 'effect'])(
+    'is nothing of what comes in before the bar, or a little before its beat, under one heard as %s',
+    async (as) => {
+      const { text } = await trialOf({ sounds: ['Snare Muted'], as })
+      expect(lineOf(text, 1)).toMatch(/It plays and makes no sound that can be heard\.$/)
+    },
+  )
 
   it('tells how far its balance is from an even one, where that is far', async () => {
     const { text } = await trialOf({ sounds: ['Organ Dull C3', 'Hat Thin'], as: 'effect' })

@@ -86,11 +86,9 @@ export async function renderTrial(
     const [{ report }, ...said] = await Promise.all([
       reportSound(title, { audio }, measuring),
       ...level.map(async (rendered, index) => {
-        const [first] = rendered.prepared.timeline.places
-        const alone = excerpt(rendered.audio, first.startSec, first.endSec)
         const [passage, its] = await Promise.all([
           reportPiece(rendered, passages[index].document, measuring),
-          reportSound(title, { audio: alone }, measuring),
+          reportSound(title, { audio: aloneIn(rendered) }, measuring),
         ])
         const { said: done } = passages[index]
         return [...done, ...foundOfIt(passage.report), ...balanceSaid(its.report)]
@@ -133,6 +131,14 @@ function turnedTo(rendered: RenderedPiece, loudness: number): RenderedPiece {
 }
 
 // --- What is said of each -------------------------------------------------------------------
+
+/** The start of a passage, for as long as nothing is heard but the sound that is tried. The others come in before their bar. */
+function aloneIn({ audio, prepared }: RenderedPiece): PlanarAudio {
+  const { timeline, parts, sampleRate } = prepared
+  const others = parts.filter(({ played }) => played.part.name !== TRIED)
+  const begin = others.flatMap(({ work }) => work.map(({ stretch }) => stretch.at / sampleRate))
+  return excerpt(audio, 0, Math.min(timeline.places[0].endSec, ...begin))
+}
 
 /** What a report on a passage found of the sound that is tried. What it found of the others is nothing to choose by. */
 function foundOfIt({ problems }: Report): string[] {
