@@ -191,8 +191,8 @@ describe('what is worth a look beside recordings', () => {
     const beside = besideProfile(its, profile(track({ width: 0, balance: [0, -5, 0, 0, 0, 1, 0] })))
     expect(codes(beside).sort()).toEqual(['dark', 'dry', 'lopsided', 'narrow'])
     expect(said(beside, 'lopsided')).toContain('more bass (3 dB) than')
-    expect(said(beside, 'dark')).toMatch(/3 dB under .*: brighter sounds/)
-    expect(said(beside, 'narrow')).toMatch(/6 dB under .*: "pan"/)
+    expect(said(beside, 'dark')).toMatch(/ lie 3 dB under .*: brighter sounds/)
+    expect(said(beside, 'narrow')).toMatch(/ lie 6 dB under .*: "pan"/)
     for (const code of ['lopsided', 'dark', 'narrow']) {
       expect(said(beside, code)).toContain('"quiet piano records"')
       expect(said(beside, code)).not.toMatch(/even mix/)
@@ -215,11 +215,24 @@ describe('what is worth a look beside recordings', () => {
     expect(said(beside, 'dark')).toMatch(/^it has no highs/)
   })
 
-  it('keeps the time it had, where that is of the same band', () => {
+  it('keeps the time it had', () => {
+    const at = [{ seconds: 30, bar: 12 }]
+    const its = report(
+      { width: -30, balance: [0, 8, 0, 0, 0, -14, null] },
+      { remarks: [LOPSIDED, { ...DARK, at }, { ...NARROW, at }] },
+    )
+    const timesBeside = (bass: number): object => {
+      const one = track({ balance: [0, bass, 0, 0, 0, 0, null] })
+      return Object.fromEntries(
+        besideProfile(its, profile(one)).remarks.map((each) => [each.code, each.at]),
+      )
+    }
+    expect(timesBeside(0)).toEqual({ lopsided: LOPSIDED.at, dark: at, narrow: at })
+    expect(timesBeside(8)).toEqual({ dark: at, narrow: at })
+  })
+
+  it('has no time where the one it had is of another band', () => {
     const its = report({ balance: [0, 8, 0, 0, 0, 1, 0] }, { remarks: [LOPSIDED] })
-    const [same] = besideProfile(its, profile(track({ balance: EVEN }))).remarks
-    expect(same).toMatchObject({ code: 'lopsided', at: LOPSIDED.at })
-    expect(same.said).toContain('(2 dB)')
     const [other] = besideProfile(its, profile(track({ balance: [0, 8, 0, 0, 0, -9, 0] }))).remarks
     expect(other.said).toContain('highs (4 dB)')
     expect(other).not.toHaveProperty('at')
@@ -243,13 +256,16 @@ describe('peaks that are too high to be as dense', () => {
     const beside = besideProfile(its, profile(dense(13)))
     expect(codes(beside)).toEqual(['too_peaky'])
     expect(said(beside, 'too_peaky')).toMatch(/-14 LUFS.* 8 dB.* 6 .* 2 .*parts, groups or/)
+    expect(said(beside, 'too_peaky')).toContain('as dense as that of "quiet piano records": 6 ')
     expect(beside.profile?.tooHigh).toBe(8)
   })
 
   it('are set beside the densest of them', () => {
     const its = piece({ overLoudness: 21 })
     const beside = besideProfile(its, profile(dense(16), dense(11.5), dense(13)))
-    expect(said(beside, 'too_peaky')).toMatch(/ 9\.5 dB.* 3\.5 /)
+    expect(said(beside, 'too_peaky')).toMatch(
+      / 9\.5 dB .* as dense as the densest of "quiet piano records": 6 .* 3\.5 /,
+    )
   })
 
   it('are not told of where the last limiter can take all of it', () => {
@@ -306,6 +322,9 @@ describe('the text of a report beside recordings', () => {
     expect(line(besideProfile(report(), profile(track(), track())), 'beside ')).toBe(
       'beside "quiet piano records", 2 recordings: inside all that they span',
     )
+    expect(line(besideProfile(report(), profile(track())), 'beside ')).toBe(
+      'beside "quiet piano records", one recording alone: inside all that it spans',
+    )
   })
 
   it('says that one is one', () => {
@@ -322,6 +341,12 @@ describe('the text of a report beside recordings', () => {
     )
     // It is said once, and not again among what is worth a look.
     expect(reportText(beside)).not.toContain('worth a look')
+    // Its peaks lie outside in its file as well here, which comes of the same.
+    const looser = besideProfile(piece({ overLoudness: 21 }), profile(dense(9)))
+    expect(looser.profile?.outside).toEqual([{ figure: 'peaks over loudness', by: 1 }])
+    expect(line(looser, 'beside ')).toMatch(
+      /, one recording alone: at -14 LUFS its peaks are 12 dB /,
+    )
   })
 
   it('says what makes a finished piece denser, where nothing else is in the way of that', () => {
@@ -365,6 +390,7 @@ describe('the text of a report beside recordings', () => {
   it('is as it was where no recordings are named', () => {
     expect(line(its, 'beside ')).toBeUndefined()
     expect(line(its, 'balance')).toContain('beside an even mix that is as loud: sub 0.0, bass +7.4')
+    expect(reportText({ ...its, remarks: [LOPSIDED] })).toContain(`:\n- ${LOPSIDED.said}\n`)
   })
 })
 
@@ -395,14 +421,34 @@ describe('how much longer a report is beside recordings', () => {
     }
   })
 
+  it('is so with a name of any length, though all of the balance takes more room', () => {
+    // An even one is told as 0.0 in each band, and beside these as +42.0 or -42.0.
+    const its = { ...piece({ overLoudness: 41.5 }), whole: { ...WHOLE, balance: EVEN } }
+    for (const tracks of [far, far.slice(1, 2)]) {
+      const by = Array.from({ length: 48 }, (_, n) => longer(its, 'x'.repeat(n + 1), tracks))
+      expect(Math.max(...by)).toBeLessThanOrEqual(250)
+    }
+  })
+
+  const crowded = (title: string): string =>
+    line(besideProfile(piece({ overLoudness: 41.5 }), { title, tracks: far }), 'beside ') ?? ''
+
   it('names what lies furthest outside where not all has room, and counts the rest', () => {
-    const its = piece({ overLoudness: 41.5 })
-    const told = line(besideProfile(its, { title: LONG, tracks: far }), 'beside ')
-    expect(told).toMatch(/: outside in [a-z ]+ [+-][\d.]+( dB|, .* dB) and \d more; at -14 LUFS/)
-    const named = (title: string): number =>
-      line(besideProfile(its, { title, tracks: far }), 'beside ')?.match(/[+-]\d+\.\d/g)?.length ??
-      0
+    expect(crowded(LONG)).toMatch(
+      /: outside in [a-z ]+ [+-][\d.]+( dB|, .* dB) and \d more; at -14 LUFS/,
+    )
+    const named = (title: string): number => crowded(title).match(/[+-]\d+\.\d/g)?.length ?? 0
     expect(named('ours')).toBeGreaterThan(named(LONG))
+  })
+
+  it('has the start of a long name where all of it has no room', () => {
+    const roomy = besideProfile(report(), { title: LONG, tracks: [track()] })
+    expect(line(roomy, 'beside ')).toContain(`"${LONG}", one recording alone: inside`)
+    expect(crowded(LONG)).toMatch(/^beside "slow and quiet piano reco\.\.\.", 3 recordings: /)
+    expect(crowded('x'.repeat(28))).toContain(`"${'x'.repeat(28)}"`)
+    // What is written as two signs is one letter, and is cut off whole.
+    const [some, more] = ['x'.repeat(24), 'x'.repeat(22)]
+    expect(crowded(`${some}🎹${more}`)).toContain(`"${some}🎹..."`)
   })
 })
 

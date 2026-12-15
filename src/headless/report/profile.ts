@@ -204,10 +204,9 @@ function tooHighOf(
   piece: PieceReport | undefined,
   tracks: Profile['tracks'],
 ): Pick<ProfileReport, 'tooHigh'> {
-  const dense = tracks.flatMap(({ overLoudness }) => overLoudness ?? [])
-  const its = piece?.overLoudness ?? null
-  if (its === null || dense.length === 0) return {}
-  const tooHigh = rounded(its - Math.min(...dense))
+  const densest = Math.min(...tracks.flatMap(({ overLoudness }) => overLoudness ?? []))
+  // Where nobody knows one of the two, this is without end under it, and nothing is said.
+  const tooHigh = rounded((piece?.overLoudness ?? -Infinity) - densest)
   return tooHigh > HELD_HARD ? { tooHigh } : {}
 }
 
