@@ -198,9 +198,13 @@ describe('a part turned down or up', () => {
     expect(down?.change).toEqual({ parts: { drums: { level: -24 } } })
   })
 
-  it('is silenced from where turning it down ends', () => {
+  it('is silenced from where turning it down ends, and says no more than what was done to it', () => {
     const [down, silenced] = [faultNamed('turned_down'), faultNamed('silenced')]
     expect(silenced.strengths[0]).toBeGreaterThan(down.strengths[3])
+    // Whether anything of it can still be heard is for a report to say, or for whoever listens.
+    expect(plant(silenced, pieceNamed('harbour'), 28).said).toBe(
+      '"keys" is turned far down, by 28 dB',
+    )
   })
 
   it.each(['turned_down', 'turned_up', 'silenced', 'late'])(
