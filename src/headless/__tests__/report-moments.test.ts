@@ -884,4 +884,23 @@ describe('the text of a report', () => {
     expect(first).toMatch(/^1\. hidden_part: .* Hz, worst at 0:\d\d \(bar \d+\)$/)
     expect(second).toMatch(/^ {3}change: /)
   })
+
+  it('has the worst time of each of three problems, and of nothing else that has one', async () => {
+    const { report } = await reporter.changed(CLEAN_PIECES.station, level('stabs', 14))
+    const times: Moment[] = [
+      { seconds: 643.2, lasts: 4, section: 'B', bar: 117 },
+      { seconds: 3, lasts: 4, section: 'A', bar: 2 },
+    ]
+    const said = 'as it was measured'
+    const textAt = (at?: readonly Moment[]): string =>
+      reportText({
+        ...report,
+        problems: Array.from({ length: 5 }, () => ({ ...report.problems[0], at })),
+        remarks: [{ code: 'limited', said, at }],
+        close: [{ code: 'silent_part', said, at }],
+      })
+    const worst = ', worst at 10:43 (bar 117)'
+    expect(textAt(times).split(worst)).toHaveLength(4)
+    expect(textAt(times).replaceAll(worst, '')).toBe(textAt())
+  })
 })
