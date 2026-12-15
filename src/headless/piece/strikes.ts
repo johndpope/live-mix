@@ -1,0 +1,232 @@
+// What a part strikes: every note that its lines say, each at the time a hand
+// strikes it. Chords go on from where the ones before them left off, and the
+// feel of the part moves the notes. A part that is performed has each of its
+// notes placed by its player after that. How hard they are struck beside what
+// is written, and what is held beside them, is made of them later.
+
+import { applyFeel, type BeatNote, follow, momentOf, strokeOf } from '../music'
+import { performNotes, type Performing, type PieceAt, type PlayerAt } from '../music/performing'
+import { type Line, type Piece, type PiecePart, type Section } from './format'
+import { type PlayedNote } from './perform'
+import { SHORTEST_SEC } from './slurs'
+import { type PlacedSection, type Timeline } from './timeline'
+
+/** How far the loosest part strays from its time at most, in seconds, and in how hard it plays. */
+const LOOSEST_SEC = 0.03
+const LOOSEST_TOUCH = 0.4
+/**
+ * The most a note strays of the way to the one nearest to it. Two of them never
+ * change places, and half of the time between them is left for a chord to roll in.
+ */
+const NEAREST = 0.25
+
+/** A note of a section as it is played, and as it is written there. */
+export interface Strike {
+  readonly note: PlayedNote
+  readonly of: BeatNote
+  /** It sounds until the next of its kind, or until it has rung out. */
+  readonly ring?: boolean
+}
+
+/** What a part strikes in one place of the form. */
+export interface StruckIn {
+  readonly place: PlacedSection
+  /** Its notes as they are written there, line by line. */
+  readonly lines: readonly (readonly BeatNote[])[]
+  readonly strikes: readonly Strike[]
+}
+
+export const linesOf = (part: PiecePart, { section }: PlacedSection): readonly Line[] =>
+  section.lines.get(part.name) ?? []
+
+/** Notes a part plays in a section, before a hand is on them. */
+interface Said {
+  readonly notes: readonly BeatNote[]
+  readonly written: boolean
+  readonly ring?: boolean
+}
+
+/** What a part strikes from the start of the piece to its end, one place of the form after another. */
+export function strikesOf(piece: Piece, part: PiecePart, timeline: Timeline): StruckIn[] {
+  const written = writtenBy(piece, part, timeline)
+  const notes = written.flatMap(({ strikes }) => strikes.map(({ note }) => note))
+  if (part.performing === undefined || notes.length === 0) return written
+  const performed = performNotes(notes, {
+    ...playerOf(part),
+    ...pieceAt(piece, timeline, part.performing),
+  })
+  if (performed.length !== notes.length) {
+    throw new Error(`live-mix: ${notes.length} notes were performed as ${performed.length}`)
+  }
+  let next = 0
+  return written.map((all) => ({
+    ...all,
+    strikes: all.strikes.map((strike) => {
+      const { atSec, durSec, gain } = performed[next++]
+      const note = {
+        ...strike.note,
+        ...{ atSec: Math.max(0, atSec), durSec: Math.max(SHORTEST_SEC, durSec), gain },
+      }
+      return { ...strike, note }
+    }),
+  }))
+}
+
+/** The same before anybody performs it: as it is written, with the feel of the part. */
+export function writtenBy({ seed }: Piece, part: PiecePart, timeline: Timeline): StruckIn[] {
+  /** What each thing the part does ended on, by its place among them: the chords after it go on from there. */
+  const voicings = new Map<number, readonly number[]>()
+  return timeline.places.map((place) => {
+    const said = saidIn(part, place, seed, timeline, voicings)
+    return {
+      ...{ place, lines: said.map(({ notes }) => notes) },
+      strikes: inTime(said, part, place, seed, timeline),
+    }
+  })
+}
+
+// --- Who plays, and what -------------------------------------------------------------
+
+export const playerOf = ({ name, role, sound }: PiecePart): PlayerAt => ({
+  ...{ part: name, role, instrument: sound.id, drums: sound.drums !== undefined },
+})
+
+/** What a player knows of the piece. */
+export function pieceAt(piece: Piece, timeline: Timeline, performing: Performing): PieceAt {
+  const { seed, key, loop } = piece
+  return {
+    ...{ seed, key, loop, performing },
+    sections: timeline.places.map(({ section, round, beat, beats }) => ({
+      ...{ name: section.name, round, beat, beats, beatsPerBar: section.beatsPerBar },
+      ...{ bpm: section.tempo, key: section.key, steady: isSteady(piece, section) },
+    })),
+    secondsAt: (beat) => timeline.secondsAt(beat),
+    beatAt: (sec) => timeline.beatAt(sec),
+  }
+}
+
+/** Whether a loop plays in a section, whole or in pieces. It is fitted to one tempo, and would come apart from any other. */
+export const isSteady = ({ parts }: Piece, section: Section): boolean =>
+  parts.some(({ name, sound: { plays } }) => {
+    if (plays.kind !== 'recording' || !plays.loop || plays.loop === 'bed') return false
+    const lines = section.lines.get(name) ?? []
+    return lines.some(({ kind }) => kind === 'hold' || kind === 'cut')
+  })
+
+// --- One section ---------------------------------------------------------------------
+
+/** What is struck in a section as it is played: with the feel of the part, and in seconds. */
+function inTime(
+  said: readonly Said[],
+  { name, feel }: PiecePart,
+  place: PlacedSection,
+  seed: number,
+  timeline: Timeline,
+): Strike[] {
+  const { section, beat: start } = place
+  const struck = said.flatMap(({ notes, ...line }) => {
+    const high = feel.roll > 0 ? rolls(notes) : []
+    return notes.map((of, i) => ({ of, high: high[i] ?? 0, ...line }))
+  })
+  // The strings of a strum are moved as the chord that they are, which begins with the first of them.
+  const notes = struck.map(({ of }) => {
+    const beat = strokeOf(of)
+    return { ...of, beat, beats: of.beats + (of.beat - beat) }
+  })
+  const secondsAt = (beat: number): number => timeline.secondsAt(start + beat)
+  const { loop, beats: all } = timeline
+  const draws = [name, section.name, place.round]
+  const hand = { swing: feel.swing, grid: feel.grid, loud: feel.touch * LOOSEST_TOUCH }
+  const felt = applyFeel(notes, hand, seed, draws, ({ note }) => note)
+  // How far each strays is drawn in shares of the most it can, and is in seconds whatever the tempo.
+  const strayed = applyFeel(notes, { shift: 1 }, seed, draws, ({ note }) => note)
+  const most = roomOf(
+    felt.map(({ beat }, i) => [momentOf(notes[i].beat), secondsAt(beat)]),
+    feel.loose * LOOSEST_SEC,
+  )
+  return struck.map(({ of, high, written, ring }, i) => {
+    const { beat, beats, note, velocity } = felt[i]
+    const on = start + of.beat
+    const whole = notes[i]
+    const strays = (strayed[i].beat - whole.beat) * (most.get(momentOf(whole.beat)) ?? 0)
+    const from = secondsAt(beat)
+    const clock = from + strays + feel.late / 1000
+    const lasts = secondsAt(beat + beats) - from
+    const begins = timeline.heardAt(on, clock)
+    // Half of its time at most, so that the last note of a short chord is heard as well.
+    const roll = Math.min(feel.roll / 1000, lasts / 2)
+    const strum = secondsAt(beat + (beats * (of.beat - whole.beat)) / whole.beats) - from
+    // The first beat of all strays to one side only.
+    const atSec = Math.max(0, begins + high * roll + strum)
+    const durSec = Math.max(SHORTEST_SEC, begins + lasts - atSec)
+    const played = { atSec, durSec, note, gain: velocity, beat: loop && on < 0 ? on + all : on }
+    return { of, ring, note: { ...played, written } }
+  })
+}
+
+/** How far each moment can stray, in seconds: `most`, and less where another is near it. */
+function roomOf(
+  moments: readonly (readonly [moment: number, sec: number])[],
+  most: number,
+): ReadonlyMap<number, number> {
+  const sorted = [...new Map(moments)].sort(([a], [b]) => a - b)
+  return new Map(
+    sorted.map(([moment, sec], i) => {
+      const [before, after] = [sorted[i - 1]?.[1] ?? -Infinity, sorted[i + 1]?.[1] ?? Infinity]
+      return [moment, Math.min(most, NEAREST * Math.min(sec - before, after - sec))]
+    }),
+  )
+}
+
+/** Where each note is in its chord from its lowest to its highest, 0 to 1. */
+function rolls(notes: readonly BeatNote[]): number[] {
+  const chords = new Map<number, number[]>()
+  for (const { beat, note } of notes) chords.set(beat, [...(chords.get(beat) ?? []), note])
+  for (const chord of chords.values()) chord.sort((a, b) => a - b)
+  return notes.map(({ beat, note }) => {
+    const chord = chords.get(beat) ?? []
+    return chord.length > 1 ? chord.indexOf(note) / (chord.length - 1) : 0
+  })
+}
+
+/** What a part is to strike in a section, line by line. `voicings` is what each line ended on before it. */
+function saidIn(
+  part: PiecePart,
+  place: PlacedSection,
+  seed: number,
+  timeline: Timeline,
+  voicings: Map<number, readonly number[]>,
+): Said[] {
+  return linesOf(part, place).flatMap((line, index): Said[] => {
+    if (line.kind === 'hold' || line.kind === 'cut') return []
+    if (line.kind === 'notes') return [{ notes: line.notes, written: true, ring: line.ring }]
+    const followed = following(line.options, part, place, seed, timeline, voicings.get(index))
+    voicings.set(index, followed.last)
+    return [{ notes: followed.notes, written: false }]
+  })
+}
+
+/** What a line that follows the chords plays in a section. */
+function following(
+  options: Extract<Line, { kind: 'follow' }>['options'],
+  part: PiecePart,
+  { section, round, index }: PlacedSection,
+  seed: number,
+  { places, loop }: Timeline,
+  from: readonly number[] | undefined,
+): ReturnType<typeof follow> {
+  const end = section.bars * section.beatsPerBar
+  // A walk arrives somewhere: at the end of a section, on the first chord of the next.
+  const next =
+    options.line === 'walk' ? (places[index + 1] ?? (loop ? places[0] : undefined)) : undefined
+  const chord = next?.section.chords.find(({ beat }) => beat === 0)?.chord
+  const ahead = chord ? [{ beat: end, beats: 1, chord }] : []
+  const { notes, last } = follow([...section.chords, ...ahead], {
+    ...options,
+    seed,
+    place: [part.name, section.name, round],
+    from,
+    shape: section,
+  })
+  return { notes: notes.filter(({ beat }) => beat < end), last }
+}

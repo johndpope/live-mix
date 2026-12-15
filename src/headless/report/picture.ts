@@ -33,8 +33,8 @@ export interface PictureSection {
   readonly bars: number
   readonly startSec: number
   readonly endSec: number
-  /** The tempo it begins with and ends with. Where they differ its bars are not all as long. */
-  readonly tempo?: readonly [from: number, to: number]
+  /** Where each of its bars begins, in seconds. Left out, they are all as long as each other. */
+  readonly barsSec?: readonly number[]
 }
 
 export interface PictureLane {
@@ -303,8 +303,8 @@ function linesOf(
   const perSec = (to - from) / seconds
   const lines: BarLine[] = []
   let last = -Infinity
-  for (const { bar, bars, startSec, endSec, tempo } of sections) {
-    const at = (n: number): number => startSec + (endSec - startSec) * timeShare(n / bars, tempo)
+  for (const { bar, bars, startSec, endSec, barsSec } of sections) {
+    const at = (n: number): number => barsSec?.[n] ?? startSec + ((endSec - startSec) * n) / bars
     /** How many bars, of 1, 2, 4 and so on, are this wide. Where the tempo changes they are narrowest at one end. */
     const barsIn = (dots: number): number => {
       const least = dots / perSec
@@ -325,12 +325,6 @@ function linesOf(
     }
   }
   return lines
-}
-
-/** The share of its time that a section has gone through once it is this far in its beats. */
-function timeShare(beats: number, [from, to]: readonly [number, number] = [1, 1]): number {
-  const grows = to / from - 1
-  return Math.abs(grows) < 1e-6 ? beats : Math.log1p(beats * grows) / Math.log1p(grows)
 }
 
 // --- The sound --------------------------------------------------------------------

@@ -6,6 +6,7 @@ import { type PatchDevice } from '../../core/devices/patch'
 import { hasPreset } from '../../core/devices/presets'
 import { type KnownDevices, namedPreset, readControls } from '../devices'
 import { FieldReader, type Fields, inside } from '../fields'
+import { type Performing, readPerforming } from '../music/performing'
 import { nearestNames } from '../names'
 import { amount, quoted, shown } from '../say'
 import { drumNamed } from './drums'
@@ -17,7 +18,7 @@ import { bankPreset, bankSound, type SoundFinder } from './sounds'
 const MOST_PARTS = 32
 const FIELDS = [
   ...['sound', 'preset', 'params', 'role', 'group', 'level', 'pan', 'effects', 'send'],
-  ...['duck', 'feel'],
+  ...['duck', 'feel', 'performing'],
 ]
 const LEVEL = { what: 'a level in dB', least: -40, most: 12, bring: true } as const
 /** How much goes to a space that is named with nothing said about it, in dB. */
@@ -31,6 +32,7 @@ export interface PartsContext {
   readonly finder: SoundFinder
   readonly devices: KnownDevices
   readonly feel: PartFeel
+  readonly performing?: Performing
   readonly groups: readonly string[]
   readonly spaces: readonly string[]
   readonly reader: FieldReader
@@ -95,6 +97,12 @@ async function readPart(
   reader.only(fields, path, FIELDS)
   const group = readGroup(fields.group, inside(path, 'group'), groups, reader)
   const feel = readFeel(fields.feel, inside(path, 'feel'), reader, context.feel)
+  const performing = readPerforming(
+    fields.performing,
+    inside(path, 'performing'),
+    reader,
+    context.performing,
+  )
   const effects = readEffects(fields.effects, inside(path, 'effects'), devices, reader)
   const sends = readSends(fields.send, inside(path, 'send'), spaces, reader)
   const level = reader.number(fields.level, inside(path, 'level'), LEVEL) ?? 0
@@ -111,7 +119,7 @@ async function readPart(
   return {
     part: {
       ...{ name, sound, role: role ?? roleByName(name, sound), group },
-      ...{ level, pan, effects, sends, feel },
+      ...{ level, pan, effects, sends, feel, performing },
     },
     duck: fields.duck,
     document: { ...(fields as JsonObject), ...kept },

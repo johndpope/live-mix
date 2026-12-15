@@ -43,26 +43,37 @@ const notesOf = ({ lanes }: PictureOf, lane = 0): number[][] =>
   )
 
 describe('what is drawn of a piece', () => {
-  it('is each of its sections, where it lies and at its tempo', async () => {
+  it('is each of its sections, where it lies and where its bars begin', async () => {
     const { title, sections } = await drawn({
       ...playing('C4:4 | E4:4'),
       title: 'Two rooms',
       sections: {
         A: { bars: 2, play: { keys: 'C4:4 | E4:4' } },
-        B: { bars: 1, tempo: [120, 60], play: { keys: 'C4:4' } },
+        B: { bars: 2, tempo: [120, 60], play: { keys: 'C4:4' } },
       },
       form: 'A B A',
     })
     expect(title).toBe('Two rooms')
-    expect(sections.map(({ name, bar, bars, tempo }) => [name, bar, bars, tempo])).toEqual([
-      ['A', 1, 2, [120, 120]],
-      ['B', 3, 1, [120, 60]],
-      ['A', 4, 2, [120, 120]],
+    expect(sections.map(({ name, bar, bars }) => [name, bar, bars])).toEqual([
+      ['A', 1, 2],
+      ['B', 3, 2],
+      ['A', 5, 2],
     ])
+    // From 120 to 60 over 8 beats: the first four take 8 ln(4/3) seconds, and all of them 8 ln 2.
+    const again = 4 + 8 * Math.log(2)
+    const bars = [
+      [0, 2],
+      [4, 4 + 8 * Math.log(4 / 3)],
+      [again, again + 2],
+    ]
+    sections.forEach(({ barsSec = [] }, i) => {
+      expect(barsSec).toHaveLength(2)
+      barsSec.forEach((sec, n) => expect(sec).toBeCloseTo(bars[i][n], 9))
+    })
     expect(sections.map(({ startSec, endSec }) => [startSec, endSec])).toEqual([
       [0, 4],
       [4, sections[2].startSec],
-      [expect.closeTo(6.77, 2), expect.closeTo(10.77, 2)],
+      [expect.closeTo(again, 9), expect.closeTo(again + 4, 9)],
     ])
   })
 

@@ -662,7 +662,7 @@ describe('its sections and bars', () => {
       if (n % (4 / beat) === 0) starts.push(sec)
       sec += (60 * beat) / (from + ((to - from) * (n + 0.5) * beat) / 160)
     }
-    const all = { ...section('A', 1, 0, 40), endSec: sec, tempo: [from, to] as const }
+    const all = { ...section('A', 1, 0, 40), endSec: sec, barsSec: starts }
     const audio = sound(sec, tone(1, 0.5), undefined, 400)
     const seen = await see({ audio, bands: new Float32Array(BANDS), sections: [all] })
     const x = seen.axis(sec)

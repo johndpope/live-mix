@@ -22,7 +22,8 @@ export function parseExs(bytes: Uint8Array, name = ''): ParsedFile {
   const parts = partsOf(bytes)
   if (typeof parts === 'string') return nothing(parts)
   const of = (kind: number): Part[] => parts.filter((part) => part.kind === kind)
-  const [zones, groups, samples] = [of(1).map(zoneAt), of(2).map(groupAt), of(3).map(sampleAt)]
+  const [groups, samples] = [of(2).map(groupAt), of(3).map(sampleAt)]
+  const zones = toTheirLoops(of(1).map(zoneAt), samples)
   if (zones.length === 0) return { ...nothing(), without: 'an empty instrument of a sampler' }
   if (!parts[0].little && !makeSense(zones, groups, samples)) return nothing(NO_SENSE)
 
@@ -161,6 +162,35 @@ interface ExsZone {
   /** What it is counted as among the groups, and none of them for one that is in none. */
   readonly group: number
   readonly sample: number
+}
+
+/**
+ * The end of a zone can lie seconds before its loop, with nothing else in
+ * between: the pianos of one maker say 4 s of recordings of 18, each with its
+ * loop at the very end of it. All of that is one struck note as it dies away,
+ * so it plays on to where the loop ends.
+ */
+function toTheirLoops(zones: readonly ExsZone[], samples: readonly ExsSample[]): ExsZone[] {
+  const next = nextOf(zones)
+  return zones.map((zone) => {
+    const { loops, loop, to, sample } = zone
+    if (!loops || loop[0] < to || loop[1] > (next.get(zone) ?? 0)) return zone
+    return loop[1] > (samples.at(sample)?.frames ?? 0) ? zone : { ...zone, to: loop[1] }
+  })
+}
+
+/** Where the next stretch of the same sound begins, for every zone. */
+function nextOf(zones: readonly ExsZone[]): Map<ExsZone, number> {
+  const next = new Map<ExsZone, number>()
+  let [sample, from, after] = [-1, 0, Infinity]
+  for (const zone of [...zones].sort((a, b) => b.sample - a.sample || b.from - a.from)) {
+    if (zone.sample !== sample) after = Infinity
+    else if (zone.from < from) after = from
+    sample = zone.sample
+    from = zone.from
+    next.set(zone, after)
+  }
+  return next
 }
 
 const rangeAt = (part: Part, at: number): Range => [byteAt(part, at), byteAt(part, at + 1)]
