@@ -8,6 +8,7 @@ import { type Workers } from '../jobs'
 import { type HeldRenders } from '../piece'
 import { type FetchSounds, type KnownSounds, type ToolLibrary } from './library'
 import { type Making } from './making'
+import { type Records } from './records'
 import { type Works } from './works'
 
 export interface ToolHost {
@@ -19,6 +20,11 @@ export interface ToolHost {
   readonly works: Works
   /** What is being made now. */
   readonly making: Making
+  /**
+   * What a person said, what they do not want again and what they want a piece
+   * read beside, kept from one day to the next. Absent where none of it is.
+   */
+  readonly records?: Records
   /**
    * Reads a sound file from where a call says it is. It rejects with a
    * sentence that says what is wrong with it. Absent where there are no files.

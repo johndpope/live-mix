@@ -35,6 +35,7 @@ import {
 import { takeIn, type TakeInOptions, type TakenIn } from './library/take-in'
 import { OutputFolder } from './output'
 import { Pool, type PoolOptions } from './pool'
+import { diskRecords } from './records'
 
 // The parts of a piece are rendered on threads, and it is mixed on this one. Who
 // has the files of the package in other places sets another reader after this.
@@ -46,7 +47,7 @@ export interface NodeHostOptions {
   readonly out: string
   /** How long a call waits for what it makes, in milliseconds. Infinity for a caller that has all the time there is. */
   readonly waitMs?: number
-  /** Where the library is kept: `LIVE_MIX_HOME` or `~/.live-mix` unless given. */
+  /** Where the library is kept, and what a person said: `LIVE_MIX_HOME` or `~/.live-mix` unless given. */
   readonly home?: string
   /** The whole path of ffmpeg, or null to start no other program. It is looked for unless given. */
   readonly ffmpeg?: string | null
@@ -76,7 +77,7 @@ export function nodeHost(options: NodeHostOptions): Promise<NodeHost> {
   const { openFile, hearFile } = filesFrom(cwd, reader, signal)
   return Promise.resolve({
     ...{ workers, works, making, library, openFile, hearFile },
-    held: new HeldRenders(),
+    ...{ held: new HeldRenders(), records: diskRecords(home) },
     knownFolders: () => knownFolders().filter(({ there }) => there),
     fetchSounds: fetchingInto(works.folder, ffmpeg, signal),
     async close() {

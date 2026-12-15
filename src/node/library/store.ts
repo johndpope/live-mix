@@ -267,7 +267,11 @@ async function stampOf(path: string): Promise<string> {
   }
 }
 
-async function writeWhole(path: string, content: string | Uint8Array): Promise<void> {
+/**
+ * Writes a file beside the one of its name, and then in its place: whoever
+ * reads it meanwhile finds the old one or the new one, and both are whole.
+ */
+export async function writeWhole(path: string, content: string | Uint8Array): Promise<void> {
   // A name that nobody else has: whoever lost the lock without knowing may be writing too.
   const fresh = `${path}.${randomUUID()}.new`
   try {

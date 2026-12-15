@@ -19,6 +19,7 @@ import { type ToolHost } from '../tools/host'
 import { type LibraryCounts, type ToolLibrary } from '../tools/library'
 import { Making } from '../tools/making'
 import { memoryWorks } from '../tools/memory-works'
+import { memoryRecords } from '../tools/records'
 
 /** A file of a folder: what a scan finds in it, and its samples where it is to be played. */
 export interface Filed {
@@ -145,5 +146,5 @@ export function libraryOf(disk: Disk, named: readonly string[] = Object.keys(dis
 /** A host as a test needs one: the jobs are done on this thread, and every call is waited for. */
 export const hostOf = (over: Partial<ToolHost> = {}): ToolHost => ({
   ...{ workers: inline, held: new HeldRenders(), works: memoryWorks() },
-  ...{ making: new Making(Infinity), ...over },
+  ...{ making: new Making(Infinity), records: memoryRecords(), ...over },
 })
