@@ -11,7 +11,7 @@ import { perform } from '../piece/perform'
 import { type Role } from '../piece/roles'
 import { Timeline } from '../piece/timeline'
 import { clearnessOf, type Crowd, crowdsIn } from '../report/crowd'
-import { Masking } from '../report/masking'
+import { Masking, type Rows } from '../report/masking'
 import { type PartRows } from '../report/rows'
 import { voicesIn } from '../report/voices'
 import { bowed, pieceOf, recording, STRICT } from './piece-support'
@@ -156,10 +156,14 @@ const ROWS = 4
 const OWN = (index: number): string =>
   index < 12 ? `${36 + index}:4 | ${36 + index}:4` : `r:1 ${36 + index}:3 | r:4`
 
+/** A part that is as strong as is said all through, or as strong in each tenth of a second. */
+type Power = number | readonly number[]
+
 /** Some parts, all in one place and as strong as is said: how each of them stands. */
 async function stand(
-  each: readonly { role?: Role; power?: number }[],
+  each: readonly { role?: Role; power?: Power }[],
   tune: (index: number) => string = OWN,
+  stretches: readonly Rows[] = [{ from: 0, to: ROWS }],
 ): Promise<Crowd> {
   const names = each.map((_, index) => `part ${index}`)
   const { parts, timeline } = await played(
@@ -169,14 +173,20 @@ async function stand(
     ),
   )
   const rows = parts.map((part, index) => {
+    const { power = 0.01 } = each[index]
     const bands = new Float32Array(ROWS * BANDS)
-    for (let row = 0; row < ROWS; row += 1) bands[row * BANDS + 8] = each[index].power ?? 0.01
+    for (let row = 0; row < ROWS; row += 1) {
+      bands[row * BANDS + 8] = typeof power === 'number' ? power : power[row]
+    }
     return { part, bands } as unknown as PartRows
   })
   const file = new Float32Array(ROWS * BANDS)
   for (const { bands } of rows) bands.forEach((power, at) => (file[at] += power))
-  const places = timeline.places.map((place) => ({ place, from: 0, to: ROWS }))
-  const [crowd] = crowdsIn(new Masking(rows, file), places)
+  const [place] = timeline.places
+  const [crowd] = crowdsIn(
+    new Masking(rows, file),
+    stretches.map((stretch) => ({ place, ...stretch })),
+  )
   return crowd
 }
 
@@ -196,6 +206,22 @@ describe('who stands in a section', () => {
     const alone = (await stand([{ power: 0.01 }])).standing.get(0)?.alone
     expect(loud.alone).toBeCloseTo(alone ?? 0, 8)
     expect(soft.alone).toBeLessThan(loud.alone / 2)
+  })
+
+  it('stands as it does in all the places where that section is played, together', async () => {
+    const places = [
+      { from: 0, to: 2 },
+      { from: 2, to: 4 },
+    ]
+    // It is by itself in the first of them, and is all but gone in the second.
+    const parts = [{ power: 0.01 }, { power: [0, 0, 10, 10] }]
+    const { stretches, standing } = await stand(parts, OWN, places)
+    expect(stretches).toMatchObject(places)
+    expect(standing.get(0)?.share).toBeGreaterThan(0.5)
+    expect(standing.get(0)?.share).toBeLessThan(0.51)
+    const [once] = places
+    const inOne = (await stand(parts, OWN, [once])).standing.get(0)
+    expect(standing.get(0)?.alone).toBeCloseTo(2 * (inOne?.alone ?? 0), 8)
   })
 })
 

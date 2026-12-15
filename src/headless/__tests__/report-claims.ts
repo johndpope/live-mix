@@ -101,7 +101,7 @@ export type Claims = Readonly<Record<ProblemCode | RemarkCode, Rows<Said>>> &
 // --- Pieces of plain tones ------------------------------------------------------------
 
 /** A tone that is held for as long as it is played, up to sixteen seconds. */
-const hum = (id: string, hz: number, role: Role): PartSound =>
+export const hum = (id: string, hz: number, role: Role): PartSound =>
   recording(
     id,
     { seconds: 16, note: 60, takes: () => Promise.resolve([take(16, tone(hz, 0.2))]) },
@@ -127,13 +127,17 @@ const piece = (document: JsonObject, change: JsonObject): Twice => ({
 })
 
 /** What else there is lies under this one: it is most of what is heard. */
-const LEAD = { lead: { sound: 'mid' } }
+export const LEAD = { lead: { sound: 'mid' } }
 
 const allPlay = (parts: JsonObject, play: JsonValue): JsonObject =>
   Object.fromEntries(Object.keys(parts).map((name) => [name, play]))
 
 /** A piece of one section, two bars or four seconds long, in which each part holds one note, the same for all. */
-const tones = (parts: JsonObject, more: JsonObject = {}, section: JsonObject = {}): JsonObject => ({
+export const tones = (
+  parts: JsonObject,
+  more: JsonObject = {},
+  section: JsonObject = {},
+): JsonObject => ({
   ...{ tempo: 120, feel: STRICT, parts },
   sections: { A: { bars: 2, play: allPlay(parts, 'C4:8'), ...section } },
   ...more,
@@ -202,9 +206,11 @@ const COVERED = tones(
   { play: { lead: 'C4:8', under: 'C#4:8' } },
 )
 
-const level = (part: string, to: number): JsonObject => ({ parts: { [part]: { level: to } } })
+export const level = (part: string, to: number): JsonObject => ({
+  parts: { [part]: { level: to } },
+})
 const asked = (loudness: number): JsonObject => ({ mix: { loudness } })
-const plays = (section: string, play: JsonObject): JsonObject => ({
+export const plays = (section: string, play: JsonObject): JsonObject => ({
   sections: { [section]: { play } },
 })
 const moves = (section: string, to: JsonObject): JsonObject => ({
@@ -409,6 +415,20 @@ export const CLAIMS = {
       ),
       when: 'a part as strong as the bass where both are 11 dB under the whole, and not 13',
       said: /^"pad" is as strong as "bass" under 112 Hz/,
+    },
+    {
+      // The place of a drone is a decibel under that of a pad.
+      ...piece(
+        tones({
+          ...LEAD,
+          drone: { sound: 'deep', role: 'drone' },
+          pad: { sound: 'as deep', level: -1 },
+        }),
+        level('pad', -4),
+      ),
+      when: 'a part a decibel under a drone where that one lives, and not four',
+      said: /^"pad" is as strong as "drone" under 112 Hz/,
+      measured: [-1.3, -1],
     },
   ],
   empty_section: [
