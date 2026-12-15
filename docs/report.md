@@ -28,14 +28,15 @@ lists them all with what they span. `make_music` and `measure_audio` take the
 name as `profile`. The report then says where the piece lies:
 
 ```
-beside "quiet piano records", 3 recordings: outside in loudness +0.3 dB; at -10 LUFS its peaks are 6.5 dB too high to be as dense as the densest: 6 for the last limiter, 0.5 for tape or drive on parts, groups or the mix
-balance, in dB beside their middle: sub -1.7, bass +0.4, low mids +0.3, mids +0.6, upper mids +2.2, highs +1.9, air +2.7
+beside "quiet piano records", 3 recordings: outside in air +3.9, sub +1.4 and highs +0.6 dB; at -12 LUFS its peaks are 5.9 dB too high to be as dense as the densest: 3.8 for the last limiter, 2.1 for tape or drive on parts, groups or the mix
+balance, in dB beside their middle: sub +5.0, bass -0.2, low mids +0.1, mids -0.3, upper mids +6.4, highs +13.4, air +14.1
 ```
 
-The first line names what lies outside of all that they span, and how far. The
-second has each of the seven bands beside the middle one of the recordings.
-Nothing is rendered or measured again for this, so what was made last week can
-be read beside recordings that are named today.
+The first line names what lies outside of all that they span, and how far. Where
+the piece cannot be [as loud and as dense](#as-loud-and-as-dense) as it should,
+it ends with what is missing. The second has each of the seven bands beside the
+middle one of the recordings. Nothing is rendered or measured again for this, so
+what was made last week can be read beside recordings that are named today.
 
 Three things that are said beside an even mix are then said beside the
 recordings alone: `lopsided` is a band over what they span, `dark` is highs
@@ -107,13 +108,21 @@ too, and nothing is kept of that.
 The less the peaks of a sound lie over its loudness, the denser it is. A piece
 that is asked to be loud gets there through a last limiter, which holds its
 peaks down, and more than 6 dB of that is told as `limited`. `too_peaky` says
-whether those 6 dB would make the piece as dense as the recordings. It takes how
-far its peaks lie over its loudness before the limiter, less the same of the
-densest recording. Where that is more than 6 dB it is told, with what is left
-over for the piece itself.
+that those 6 dB would not make the piece as dense as the densest recording. It
+takes how far the peaks of the piece lie over its loudness before the limiter,
+and the same of that recording. In the lines above there are 5.9 dB between the
+two. The limiter can take 3.8 of them, and 2.1 are left for the piece itself.
 
-Tape and drive take that off, and this compressor does not. Here is how far the
-peaks of three pieces of the tests lie over their loudness, before the limiter:
+The limiter takes less than it holds, because loudness goes along with the
+peaks. Held down by 6 dB, eleven pieces came out 2.4 to 5.0 dB denser. How much
+it is for a piece is worked out from what the limiter did to that very piece.
+Where it held the peaks down by 6 to 12 dB, that was within 1 dB of what was
+measured. Where it held them by less, it was up to 2.4 dB too much, so a little
+that is missing can go unsaid there.
+
+Tape and drive bring the peaks nearer to the loudness, and this compressor does
+not. Here is how far they lie over it in three pieces of the tests, before the
+limiter:
 
 | Added to it                                  |  `four` | `harbour` | `bedroom` |
 | -------------------------------------------- | ------: | --------: | --------: |
