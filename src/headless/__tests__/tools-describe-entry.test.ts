@@ -185,9 +185,14 @@ describe('the hits of a recording', () => {
 describe('what a piece does to it', () => {
   it.each<[string, string, ForPiece]>([
     [
-      'at 104 BPM in F# minor: it holds 16 beats at 100 BPM and is cut at its hits to play at 104 and moved up 2 semitones, from E minor to F# minor',
+      'at 104 BPM in F# minor: it holds 16 beats at 100 BPM and is stretched to play at 104 and moved up 2 semitones, from E minor to F# minor',
       CELLO,
       { bpm: 104, key: { root: 6, mode: 'minor' } },
+    ],
+    [
+      'at 104 BPM in E minor: it holds 16 beats at 100 BPM and is cut at its hits to play at 104',
+      'Drum loop 100bpm.wav',
+      { bpm: 104, key: E_MINOR },
     ],
     ['in C minor: 4 semitones down to C minor', CELLO, { key: { root: 0, mode: 'minor' } }],
     [

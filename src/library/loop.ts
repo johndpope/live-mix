@@ -2,15 +2,33 @@
 // long as it is wanted, as rain does. Most do not.
 
 import { type LoopFacts } from './fit'
-import { type LibrarySound, SOUND_FAMILIES } from './types'
+import { type LibrarySound, SOUND_FAMILIES, type SoundFamily } from './types'
 
 /** A recording of a place that is shorter than this is one sound that was heard there, in seconds. */
 const PLACE_SEC = 4
+/**
+ * A loop that is struck again and again is cut at its hits, which keeps each of
+ * them as it is, and one that rings or sings on is stretched whole: moving the
+ * few hits it has leaves what lies between them less smooth. From so many a
+ * second it is the first, and from more of them where one note runs into the
+ * next. Found by holding both against recordings: bowed and blown ones come
+ * 7 to 14 dB nearer to themselves stretched, struck ones are the same or nearer cut.
+ */
+const STRUCK_A_SEC = 1.2
+const RUNS_ON_A_SEC = 2.5
+const RUNS_ON: ReadonlySet<SoundFamily> = new Set([
+  ...(['strings', 'brass', 'winds', 'organ', 'pad', 'voice', 'choir'] as const),
+])
 
 export const isDrum = ({ family }: LibrarySound): boolean =>
   SOUND_FAMILIES[family.value] === 'drums'
 
 const hasHits = ({ heard }: LibrarySound): boolean => heard.onsetsSec.length > 1
+const isStruck = (sound: LibrarySound): boolean => {
+  if (isDrum(sound)) return hasHits(sound)
+  const enough = RUNS_ON.has(sound.family.value) ? RUNS_ON_A_SEC : STRUCK_A_SEC
+  return sound.heard.onsetsSec.length >= Math.max(2, enough * sound.heard.seconds)
+}
 const hasBeat = ({ tempo, beats }: LibrarySound): boolean => tempo !== null || beats !== null
 
 /** What goes on, whether or not it was made to go round: what a piece wants of rain is that it rains. */
@@ -33,11 +51,10 @@ export const isHeld = (sound: LibrarySound): boolean =>
 export function loopOf(sound: LibrarySound): LoopFacts | 'bed' | undefined {
   if (isPlace(sound)) return 'bed'
   if (!sound.loop.value) return undefined
-  const hits = hasHits(sound)
   const effect = SOUND_FAMILIES[sound.family.value] === 'effects'
-  if (!hasBeat(sound) && (effect || !hits)) return 'bed'
+  if (!hasBeat(sound) && (effect || !hasHits(sound))) return 'bed'
   return {
-    ...{ seconds: sound.heard.seconds, hits },
+    ...{ seconds: sound.heard.seconds, hits: isStruck(sound) },
     ...{ tempo: sound.tempo?.value, beats: sound.beats?.value },
     key: isDrum(sound) ? null : sound.key?.value,
   }

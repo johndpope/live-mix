@@ -361,7 +361,9 @@ describe('a recording of a place', () => {
 
 describe('what goes round', () => {
   const told = (by: 'person' | 'model', loop: boolean): Making => ({ corrections: [{ by, loop }] })
-  const hits: Making = { heard: { onsetsSec: [0, 1, 2] } }
+  const struck = (count: number): Making => ({
+    heard: { onsetsSec: Array.from({ length: count }, (_, i) => (3 * i) / count) },
+  })
 
   it.each<[what: string, path: string, seconds: number, making: Making, loop: unknown]>([
     ['a place of four seconds', 'Field/Forest.wav', 4, {}, 'bed'],
@@ -370,12 +372,18 @@ describe('what goes round', () => {
     ['a texture', 'Textures/Crackle.wav', 5, {}, 'bed'],
     ['a place a person calls no loop', 'Field/Forest.wav', 9, told('person', false), undefined],
     ['one a model calls no loop', 'Field/Forest.wav', 9, told('model', false), undefined],
-    ['an effect that goes round', 'FX/Siren Loop.wav', 3, hits, 'bed'],
+    ['an effect that goes round', 'FX/Siren Loop.wav', 3, struck(3), 'bed'],
     ['a loop of one long sound', 'Loops/Pad Loop.wav', 3, {}, 'bed'],
-    ['one with hits', 'Loops/Keys Loop.wav', 3, hits, { seconds: 3, hits: true }],
+    ['one that is struck on and on', 'Loops/Keys Loop.wav', 3, struck(4), { hits: true }],
+    ['one that rings on after a few', 'Loops/Keys Loop.wav', 3, struck(3), { hits: false }],
+    ['one that is bowed', 'Loops/Cello Loop.wav', 3, struck(7), { hits: false }],
+    ['short strokes of a bow', 'Loops/Cello Loop.wav', 3, struck(8), { hits: true }],
+    ['one that is sung', 'Loops/Vocal Loop.wav', 3, struck(7), { hits: false }],
+    ['drums, however few', 'Loops/Drum Loop.wav', 3, struck(2), { hits: true, key: null }],
     ['what is hit once', 'Keys/Piano C4.wav', 9, {}, undefined],
   ])('is right for %s', async (_, path, seconds, making, loop) => {
-    expect((await recordingOf(unheard(path, seconds, making))).loop).toEqual(loop)
+    const { loop: found } = await recordingOf(unheard(path, seconds, making))
+    expect(found).toEqual(typeof loop === 'object' ? { seconds, ...loop } : loop)
   })
 
   it('keeps the beat of a texture that is named for its tempo, and not one that was only heard', async () => {
