@@ -152,17 +152,17 @@ function momentOf({ startSec, endSec, worst, beat }: Spot, timeline: Timeline | 
   const [first, last] = inside[1] > inside[0] ? inside : [begins, begins + 1]
   return {
     ...{ seconds: rounded(first / 10), lasts: rounded((last - first) / 10) },
-    ...(timeline ? barAt(from, beat, timeline) : {}),
+    ...(timeline ? barAt(from + AFTER_SEC, timeline, beat) : {}),
   }
 }
 
 /** The section and the bar that are played at a second, or on a beat of the piece when that is known. */
-function barAt(
+export function barAt(
   sec: number,
-  beat: number | undefined,
   timeline: Timeline,
+  beat?: number,
 ): Pick<Moment, 'section' | 'bar' | 'beat'> {
-  const at = beat ?? timeline.beatAt(sec + AFTER_SEC)
+  const at = beat ?? timeline.beatAt(sec)
   const place = placeOf(at, timeline)
   if (!place) return {}
   const inBar = timeline.barAt(at)
