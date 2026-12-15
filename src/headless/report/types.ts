@@ -27,11 +27,25 @@ export const PROBLEMS = {
 
 export type ProblemCode = keyof typeof PROBLEMS
 
+/** A place in a finished sound. */
+export interface Moment {
+  /** Seconds into the file, and how long it lasts. */
+  readonly seconds: number
+  readonly lasts?: number
+  /** The section it is in, where the sound has any. */
+  readonly section?: string
+  /** Its bar, counted from 1 over the whole piece as the outline counts them, and the beat of that bar. */
+  readonly bar?: number
+  readonly beat?: number
+}
+
 /** Something that is wrong, and what answers it. */
 export interface Problem {
   readonly code: ProblemCode
   /** What was measured and what was wanted, in words that can be read alone. */
   readonly said: string
+  /** Where it is heard, the worst place first. */
+  readonly at?: readonly Moment[]
   readonly parts?: readonly string[]
   readonly sections?: readonly string[]
   readonly measured?: number
@@ -46,6 +60,8 @@ export interface Problem {
 export interface Remark {
   readonly code: RemarkCode
   readonly said: string
+  /** Where it is heard, the plainest place first. */
+  readonly at?: readonly Moment[]
 }
 
 export type RemarkCode =

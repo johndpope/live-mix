@@ -25,6 +25,7 @@ export { type MeasureJob, type SoundMeasures } from './measure'
 export { type Outline, outlinePiece } from './outline'
 export {
   BALANCE_BANDS,
+  type Moment,
   type NoteReport,
   type PartOutline,
   type PartReport,

@@ -73,6 +73,7 @@ export {
 } from './render'
 export {
   compareReports,
+  type Moment,
   type Outline,
   outlinePiece,
   outlineText,
