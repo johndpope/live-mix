@@ -9,6 +9,7 @@ import { compareReports, type Report, reportSound, reportText } from '../report'
 import { amount, quoted } from '../say'
 import { type ToolHost } from './host'
 import { dataOf, fileLines, variationLines } from './make'
+import { whyUnmeasured } from './make-reel'
 import { saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio } from './named-audio'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
@@ -72,11 +73,13 @@ async function measureNamed(
   const isAll = ({ report: { whole } }: KeptWork): boolean =>
     from === 0 && (to === undefined || to >= whole.seconds)
   const read = await Promise.all(
-    [its, ...(other ? [other] : [])].map(async (named) =>
-      named.work && isAll(named.work)
+    [its, ...(other ? [other] : [])].map(async (named) => {
+      const wrong = await whyUnmeasured(named, host)
+      if (wrong !== undefined) return { wrong }
+      return named.work && isAll(named.work)
         ? kept(named.work, named, host)
-        : cutOut(named, { from, to }, host, signal),
-    ),
+        : cutOut(named, { from, to }, host, signal)
+    }),
   )
   const outside = read.flatMap((side) => ('wrong' in side ? [side.wrong] : []))
   if (outside.length > 0) return refused(outside.join('\n'))

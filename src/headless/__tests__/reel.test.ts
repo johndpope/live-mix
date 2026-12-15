@@ -767,6 +767,25 @@ describe('a blind reel', () => {
     }
   })
 
+  it('leaves room for its clean place wherever there is some', async () => {
+    // Seven bars of which nothing is said. A place in the middle of them leaves too little on both sides.
+    const lead = 'C4 D4 E4 F4 | G4 A4 B4 C5 | D5 E5 F5 G5 | A5 B5 C6 D6 | C5 G4 E4 C4 | F4 A4 C5 F5'
+    const pad = 'E4:4 | G4:4 | E4:4 | G4:4 | E4:4 | G4:4 | E4:4'
+    const narrow = await unspoilt({
+      ...DOUBTFUL,
+      sections: {
+        ...{ A: covered(1, {}, 8) },
+        B: { bars: 7, play: { pad, lead: `${lead} | G4 D4 B3 G3` } },
+      },
+      form: 'A B',
+    })
+    for (let n = 1; n <= 12; n += 1) {
+      const reel = await blind(narrow, `narrow@${n}`)
+      const taken = [...those(reel, 'spoilt'), ...those(reel, 'clean')]
+      expect(taken.map(({ at }) => at.seconds).sort()).toEqual([17.9, 23.9])
+    }
+  })
+
   it('keeps away from what came near as well, and asks nothing about it', async () => {
     const near = await unspoilt(twice(3, 1))
     expect(near.report.problems).toEqual([])

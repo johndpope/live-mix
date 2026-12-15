@@ -180,12 +180,13 @@ export function withTimes<Its extends Problem | Remark | Close>(
   return where.length === 0 ? its : { ...its, at: worstOf(where, timeline) }
 }
 
-/** When a problem is heard worst, to be said after it. Nothing where it has no time. */
-export function whenSaid(at: readonly Moment[] | undefined): string {
-  if (!at || at.length === 0) return ''
-  const [{ seconds, bar }] = at
-  // In a short sound with no bars a whole second is no place.
-  const isShort = bar === undefined && rounded(seconds) < 60
-  const when = isShort ? `${seconds.toFixed(1)} s` : clock(seconds)
-  return `, ${at.length > 1 ? 'worst ' : ''}at ${when}${bar === undefined ? '' : ` (bar ${bar})`}`
+/** A time as it is told: `0:43 (bar 17)`, or `3.4 s` in a short sound that has no bars. */
+export function timeSaid({ seconds, bar }: Moment): string {
+  if (bar !== undefined) return `${clock(seconds)} (bar ${bar})`
+  // A whole second is no place in a short sound.
+  return rounded(seconds) < 60 ? `${seconds.toFixed(1)} s` : clock(seconds)
 }
+
+/** When a problem is heard worst, to be said after it. Nothing where it has no time. */
+export const whenSaid = (at: readonly Moment[] = []): string =>
+  at.length === 0 ? '' : `, ${at.length > 1 ? 'worst ' : ''}at ${timeSaid(at[0])}`

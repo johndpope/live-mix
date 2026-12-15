@@ -3,6 +3,7 @@
 // it was made from. A draft is told in the same way, as far as it goes.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { readReel } from '../listening/kept'
 import { clock } from '../report/say'
 import { changeTo, fileLines } from './make'
 import { versionsSaid } from './memory-works'
@@ -56,7 +57,8 @@ export function madeTold(work: KeptWork, { all, isAlone }: Telling): string {
           `it has ${variations} variations, ${name}-1 to ${name}-${variations}, and measure_audio measures one by its name`,
         ]
       : []),
-    `what was measured of it: ${measured}`,
+    // What is wrong in a blind reel is for a person to find.
+    ...(readReel(work)?.blind ? [] : [`what was measured of it: ${measured}`]),
     ...(isAnswered(kind) ? [] : [changeSaid(work)]),
     ...inPiece(work),
     documentSaid(work.document, isAlone, files?.document),

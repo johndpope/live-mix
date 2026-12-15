@@ -124,9 +124,11 @@ export async function blindReel(
     ({ where }) => where,
   )
   const free = all.filter((cut) => !said.some((stretch) => overlaps(cut, stretch)))
+  // One that leaves no room for a clean one is spoilt only where there is none that does.
+  const roomy = free.filter((cut) => free.some((other) => !overlaps(cut, other)))
 
   const spoilt = await spoil(piece, {
-    ...{ all, places: free.length > 0 ? free : all, heard },
+    ...{ all, places: [roomy, free].find((each) => each.length > 0) ?? all, heard },
     ...{ random, finder, making },
   })
   if (!spoilt) return { wrong: 'nothing that is spoilt in it would be heard' }
