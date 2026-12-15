@@ -95,11 +95,11 @@ describe('how often a report was right', () => {
   it('takes a word on all of a piece for each part and each place of it', async () => {
     const at = (seconds: number) => ({ at: { seconds }, about: 'bass' })
     await keep(
-      verdict('rain@1', [said('hidden_part', true, at(12)), said('hidden_part', false, at(40))]),
+      verdict('rain@1', [said('hidden_part', true, at(12)), said('hidden_part', false, at(14))]),
     )
     expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
     // What they do not hear in one place, they can still hear in the other.
-    await keep(verdict('rain@1', [said('hidden_part', false, at(40))], { when: day(2) }))
+    await keep(verdict('rain@1', [said('hidden_part', false, at(14))], { when: day(2) }))
     expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
     await keep(verdict('rain@1', [said('hidden_part', false, at(12))], { when: day(3) }))
     expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
@@ -108,7 +108,28 @@ describe('how often a report was right', () => {
     await keep(verdict('rain@1', [said('hidden_part', true, at(12))], { when: day(5) }))
     await keep(verdict('rain@1', [said('hidden_part', false)], { when: day(6) }))
     expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
+    // What is said of one part in one place later on is on it as well.
+    await keep(verdict('rain@1', [said('hidden_part', true)], { when: day(7) }))
+    await keep(verdict('rain@1', [said('hidden_part', false, at(12))], { when: day(8) }))
+    expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
   })
+
+  it.each<[string, number, number, { readonly heard: number; readonly not: number }]>([
+    ['begins in the other', 11, 5, { heard: 0, not: 1 }],
+    ['goes on into the other', 5, 4, { heard: 0, not: 1 }],
+    ['begins where the other ends', 12, 6, { heard: 1, not: 0 }],
+    ['ends where the other begins', 4, 4, { heard: 1, not: 0 }],
+  ])(
+    'takes two places for one where they have a moment in common, as one that %s',
+    async (_, seconds, lasts, limited) => {
+      const [first, other] = [
+        said('limited', true, { at: { seconds: 8, lasts: 4 } }),
+        said('limited', false, { at: { seconds, lasts } }),
+      ]
+      await keep(verdict('rain@1', [first]), verdict('rain@1', [other], { when: day(2) }))
+      expect(await score()).toEqual({ limited })
+    },
+  )
 
   it('has what they heard in one place, where they did not in another of the same breath', async () => {
     const [one, other] = [said('narrow', true, { number: 1 }), said('narrow', false, { number: 2 })]
@@ -151,6 +172,8 @@ describe('how often a report was right', () => {
     ['with a label of no report', { labels: [{ words: 'dry', heard: true, code: 'dry' }] }],
     ['with a code that is none', { labels: [{ ...said('dry', true), code: ['dry'] }] }],
     ['with a part that is none', { labels: [{ ...said('dry', true), about: 5 }] }],
+    ['with a place that is none', { labels: [{ ...said('dry', true), at: null }] }],
+    ['with a place at no time', { labels: [{ ...said('dry', true), at: { bar: 5 } }] }],
     ['with answers that are none', { blind: 5 }],
     ['with a report that is none', { report: null }],
     ['with problems that are none', { report: { problems: 5 } }],

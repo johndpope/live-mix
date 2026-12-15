@@ -189,11 +189,12 @@ const isListOf = (list: unknown, has: (each: JsonObject) => boolean): boolean =>
   list === undefined ||
   (Array.isArray(list) && list.every((each) => isJsonObject(each) && has(each)))
 
-const isLabel = ({ words, heard, told, code, about }: JsonObject): boolean =>
+const isLabel = ({ words, heard, told, code, about, at }: JsonObject): boolean =>
   typeof words === 'string' &&
   typeof heard === 'boolean' &&
   typeof told === 'boolean' &&
-  areTexts(code, about)
+  areTexts(code, about) &&
+  (at === undefined || (isJsonObject(at) && typeof at.seconds === 'number'))
 
 /** Whether a record can be counted. A person can have changed it, and a later version can have written it. */
 function isVerdict(record: JsonObject): boolean {
@@ -251,15 +252,19 @@ export const isUnseen = ({ code }: Pick<Label, 'code'>): boolean =>
 /** What is compared of words: their letters and digits, or their signs where they are nothing else. */
 const compared = (words: string): string => plainName(words) || words
 
+/** Whether two places have a moment in common. What two reels ask about is cut out longer by one of them. */
+function areOnePlace(a: Moment, b: Moment): boolean {
+  const [first, next] = a.seconds <= b.seconds ? [a, b] : [b, a]
+  return next.seconds === first.seconds || next.seconds < first.seconds + (first.lasts ?? 0)
+}
+
 /** Whether two words are on one thing. A word that names no part and no place is on all of them. */
 export function areOnOne(a: Label, b: Label): boolean {
   if (a.code !== b.code) return false
   if (a.code === undefined) return compared(a.words) === compared(b.words)
-  const isAny = (one: unknown, other: unknown): boolean => one === undefined || other === undefined
-  return (
-    (isAny(a.about, b.about) || plainName(a.about ?? '') === plainName(b.about ?? '')) &&
-    (isAny(a.at, b.at) || a.at?.seconds === b.at?.seconds)
-  )
+  const isOnePart =
+    a.about === undefined || b.about === undefined || plainName(a.about) === plainName(b.about)
+  return isOnePart && (a.at === undefined || b.at === undefined || areOnePlace(a.at, b.at))
 }
 
 /** Whether one of them is the other one with a code in front of it. */

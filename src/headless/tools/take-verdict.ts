@@ -32,6 +32,7 @@ import {
 } from '../listening/verdicts'
 import { type Report } from '../report'
 import { changeTo } from './make'
+import { asTold } from './profiles'
 import { recordOf, type Records } from './records'
 import {
   asideLines,
@@ -98,9 +99,17 @@ const likedIn = (liked: readonly string[]): Pick<Verdict, 'liked'> =>
 
 const hasNumbers = ({ yes, no }: Said): boolean => yes.length + no.length > 0
 
+/** Something with the report that was told of it. The one it is kept with is another where it is read beside recordings. */
+const withTold = async (work: KeptWork, records: Records): Promise<KeptWork> => ({
+  ...work,
+  report: await asTold(work, { records }),
+})
+
 // --- A piece ---------------------------------------------------------------------------------------
 
-async function ofPiece({ work, name }: Heard, said: Said, { records }: Around): Promise<Taken> {
+async function ofPiece(heard: Heard, said: Said, { records }: Around): Promise<Taken> {
+  const { name } = heard
+  const work = await withTold(heard.work, records)
   const { labels, wrong } = labelsOf(said, subjectOf(work.report))
   const [, what] = MAKERS[work.kind]
   const codes = codesIn(work.report)
@@ -173,7 +182,7 @@ async function ofReel({ work, name }: Heard, said: Said, around: Around): Promis
   }
   const { works, records, before } = around
   const found = await works.open(reel.of)
-  const piece = 'work' in found ? found.work : undefined
+  const piece = 'work' in found ? await withTold(found.work, records) : undefined
   const subject = piece ? subjectOf(piece.report) : askedAbout(reel)
   const { answered, wrong } = answersIn(name, reel.places, said)
   const { labels: words, wrong: unread } = labelsOf(said, subject)

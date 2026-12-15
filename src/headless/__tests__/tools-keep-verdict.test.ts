@@ -11,6 +11,7 @@ import {
   keepReel,
   type ReelDocument,
   type ReelRecord,
+  type ReelTruth,
   type TrialDocument,
 } from '../listening/kept'
 import { type Label, scoreIn, type Verdict } from '../listening/verdicts'
@@ -27,6 +28,7 @@ import { keepVerdict } from '../tools/keep-verdict'
 import { makeMusic } from '../tools/make-music'
 import { measureAudio } from '../tools/measure-audio'
 import { memoryWorks } from '../tools/memory-works'
+import { asTold } from '../tools/profiles'
 import { digestOf, memoryRecords, recordOf } from '../tools/records'
 import { readRejections, type ReadRejections } from '../tools/rejections'
 import { callTool, type ToolAnswer } from '../tools/tool'
@@ -36,6 +38,7 @@ import { readAssetsFromSource } from './support'
 import { hostOf } from './tools-support'
 import { soundOf } from './works-cases'
 
+vi.mock('../tools/profiles', { spy: true })
 vi.mock('../tools/rejections', { spy: true })
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -51,6 +54,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+  vi.mocked(asTold).mockReset()
   vi.mocked(readRejections).mockReset()
 })
 
@@ -208,6 +212,23 @@ describe('what a person said of a piece', () => {
     host = { ...host, works: { ...host.works, open } }
     await call({ of: 'harbour-at-six@1', said: 'nice' })
     expect((await kept())[0].report).toMatchObject({ liveMix: '9.8.7', profile: 'late nights' })
+  })
+
+  it('is held against the report as it was told, which is another one beside recordings', async () => {
+    await harbour()
+    await reel()
+    // Beside them it is dark, and as narrow as they are.
+    const remarks: Remark[] = [
+      { code: 'dark', said: 'its highs lie 4 dB under what "late nights" spans' },
+    ]
+    vi.mocked(asTold).mockResolvedValue({ ...HARBOUR, remarks })
+    const text = await told({ of: 'harbour-at-six@1', wrong: ['dark', 'late'], fine: ['narrow'] })
+    expect(inShort(await labels())).toEqual(['+dark told', '+"late"', '-narrow'])
+    expect(text).toContain('\n- what the report said: hidden_part and dark\n')
+    expect((await kept())[0].report?.remarks).toEqual(remarks)
+    await call({ of: NAME, no: [2], fine: ['dark'] })
+    expect(inShort(await labels())).toEqual(['-dark told', '-narrow'])
+    expect((await kept())[1].report?.remarks).toEqual(remarks)
   })
 
   it('is kept without what it was read beside where that is no name', async () => {
@@ -919,6 +940,21 @@ describe('the answers to a reel', () => {
     ])
   })
 
+  it('are on whoever the question names, where the report says it of two at about one time', async () => {
+    const problems = [hidden('strings', 13), hidden('strings low', 12), hidden('bass', 14)]
+    await made('Harbour at six', report('Harbour at six', { problems }))
+    // A place begins a little before what it asks about.
+    const places = ['bass', 'strings', 'strings low'].map((name, n) => ({
+      ...{ number: n + 1, code: 'hidden_part' as const, at: { seconds: 11.9, lasts: 4 } },
+      question: `Do you find the ${name} hard to hear here?`,
+    }))
+    await reel({ ...REEL, places })
+    await call({ of: NAME, yes: [1], no: [2, 3] })
+    expect(inShort(await labels())).toEqual([
+      ...['+hidden_part bass told', '-hidden_part strings told', '-hidden_part strings low told'],
+    ])
+  })
+
   it('are kept and count for nothing at a place that does not say what it asks about', async () => {
     await harbour()
     await reel({ ...REEL, places: [{ number: 1, question: 'Is it?' }] })
@@ -1071,8 +1107,8 @@ const TRUTH: ReelRecord = {
 }
 
 /** A blind reel of Harbour at six, with what each of its places was. */
-async function blindReel(truth: ReelRecord = TRUTH): Promise<void> {
-  await harbour()
+async function blindReel(truth: ReelRecord = TRUTH, piece = HARBOUR): Promise<void> {
+  await made('Harbour at six', piece)
   const work = await reel(BLIND)
   if (host.records) await keepReel(host.records, work, truth)
 }
@@ -1200,6 +1236,18 @@ describe('the answers to a blind reel', () => {
     await blindReel({ ...TRUTH, truth: [clean, { number: 2, what: 'found', at, code: 'one_bar' }] })
     await call({ of: NAME, yes: [2], no: [1], wrong: ['one_bar: hats'] })
     expect(inShort(await labels())).toEqual(['+one_bar told'])
+  })
+
+  it.each<[string, Partial<ReelTruth>]>([
+    ['its words name', { at: { seconds: 11.9 }, said: '"strings" is covered in bridge by "bass"' }],
+    ['is nearest in time, where it has no words', { at: { seconds: 13.2 } }],
+  ])('count for the one that %s, of two that the report speaks of there', async (_, its) => {
+    const [clean] = TRUTH.truth ?? []
+    const found = { number: 2, what: 'found', code: 'hidden_part', at: { seconds: 0 } } as const
+    const problems = [hidden('bass', 12), hidden('strings', 13)]
+    await blindReel({ ...TRUTH, truth: [clean, { ...found, ...its }] }, { ...HARBOUR, problems })
+    await call({ of: NAME, yes: [2], no: [1], wrong: ['hidden_part'] })
+    expect(inShort(await labels())).toEqual(['+hidden_part strings told'])
   })
 
   it.each<[string, JsonObject]>([

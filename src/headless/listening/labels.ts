@@ -99,20 +99,24 @@ function remarkClaim({ code, said, at = [] }: Remark, piece?: PieceReport): Clai
 }
 
 /**
- * What a report says by this code nearest to a moment. Of two that are as near
- * it is the first, and what a report says is before what it came near to.
+ * What a report says by this code in a place that is told of in some words: of
+ * the first that they name, and else nearest to its time, since a place begins
+ * before what it is about. Of two that are as near it is the first, and what a
+ * report says is before what it came near to.
  */
 export function claimAt(
   claims: readonly Claim[],
   code: string | undefined,
   moment: Moment | undefined,
+  words = '',
 ): Claim | undefined {
   const apart = ({ at }: Claim): number =>
     Math.min(Infinity, ...at.map(({ seconds }) => Math.abs(seconds - (moment?.seconds ?? 0))))
-  return claims
-    .filter((claim) => claim.code === code)
-    .sort((a, b) => apart(a) - apart(b))
-    .at(0)
+  const its = claims.filter((claim) => claim.code === code)
+  const all = its.flatMap(({ of }) => of)
+  const [who] = namesIn(words, all)
+  const named = its.filter(({ of }) => of.includes(who))
+  return (named.length > 0 ? named : its).sort((a, b) => apart(a) - apart(b)).at(0)
 }
 
 // --- What words name ------------------------------------------------------------------------------

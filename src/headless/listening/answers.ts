@@ -66,7 +66,7 @@ export const placeLabels = (
   places.flatMap(({ number, question, at, code }) => {
     const heard = answered.get(number)
     if (heard === undefined) return []
-    const claim = claimAt(claims, code, at)
+    const claim = claimAt(claims, code, at, question)
     return {
       words: question,
       ...(code !== undefined && { code }),
@@ -108,7 +108,7 @@ export function blindLabels(
 ): Label[] {
   const found = answers.flatMap(({ number, heard, truth, aside }) =>
     truth?.what === 'found' && !aside
-      ? [{ number, heard, truth, ...aboutOf(claimAt(claims, truth.code, truth.at)) }]
+      ? [{ number, heard, truth, ...aboutOf(claimAt(claims, truth.code, truth.at, truth.said)) }]
       : [],
   )
   return [...new Set(labels.map(({ words }) => words))].flatMap((words): Label[] => {

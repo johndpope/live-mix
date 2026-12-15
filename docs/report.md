@@ -72,8 +72,10 @@ report said: each problem and remark with its times, what was measured and what
 was wanted, the figures of the whole, the profile it was read beside and the
 version of live-mix that made it. So it still counts when the piece was thrown
 away, and a limit can be looked at again with the figures that were held against
-it. A host without a disk keeps them in memory, for as long as it runs. One that
-keeps no records says that nothing was kept.
+it. What a report said is what was told of the piece, which can be something else
+beside recordings than beside an even mix. A host without a disk keeps them in
+memory, for as long as it runs. One that keeps no records says that nothing was
+kept.
 
 ### What comes of it
 
@@ -111,7 +113,8 @@ limit of a report moves: the answers of one person are too few for that.
 ### Answers by number
 
 The places of a reel are answered in `yes` and `no`. Each answer is on what the
-report says there, at that time.
+report says there, of the part that the question names. Where two reels ask
+about the same moment, the later answer counts.
 
 A place of a blind reel can be spoilt, so an answer to it is no word on the
 piece. These are counted by themselves: how often they said yes to what was
