@@ -9,7 +9,7 @@ import { counted, quoted } from '../say'
 import { barsAtWork, type HeardPiece, heldDown, mapIn, meanOf } from './heard'
 import { hiddenParts } from './hidden'
 import { crowdedLowEnd } from './low-end'
-import { type SoundMeasures } from './measure'
+import { isSilent, type SoundMeasures } from './measure'
 import { holding, joined, type Spot, tenthFrom, type Wrong } from './moments'
 import { type PartRows } from './rows'
 import { rounded } from './say'
@@ -56,14 +56,15 @@ export function problemsOf(heard: HeardPiece): Wrong[] {
 
 /** What is wrong with a sound that came from anywhere, and what came near to it. */
 export function soundProblems({
-  whole: { silent: isSilent, seconds },
+  whole: { seconds },
+  loudest,
   flats,
   flatAt,
   cut,
   stops,
   endsUnder,
 }: SoundMeasures): Wrong[] {
-  if (isSilent) return [silent]
+  if (isSilent({ loudest })) return [silent]
   const problems: Wrong[] = []
   if (flats >= FLAT_ENOUGH) {
     problems.push({

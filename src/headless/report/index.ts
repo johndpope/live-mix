@@ -12,7 +12,7 @@ import { type Timeline } from '../piece/timeline'
 import { clearnessOf } from './crowd'
 import { drawnOf } from './drawn'
 import { heardPiece, type HeardPiece } from './heard'
-import { type MeasureJob } from './measure'
+import { isSilent, type MeasureJob } from './measure'
 import { type Claims, type Found, withTimes, type Wrong } from './moments'
 import { outlineOf } from './outline'
 import { pictureOf } from './picture'
@@ -130,7 +130,7 @@ export async function reportSound(
   const { audio } = sound
   const claims = claimsOf(
     soundProblems(measures),
-    measures.whole.silent ? [] : soundRemarks(measures, whole),
+    isSilent(measures) ? [] : soundRemarks(measures, whole),
   )
   return {
     report: {

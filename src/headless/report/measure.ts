@@ -3,7 +3,7 @@
 // of its own can do it while another one answers.
 
 import { measure, type Measurement } from '../../analysis'
-import { LOUDNESS_OFFSET_LU } from '../../core/analysis/loudness'
+import { ABSOLUTE_GATE_LUFS, LOUDNESS_OFFSET_LU } from '../../core/analysis/loudness'
 import { type PlanarAudio } from '../../core/render/encode'
 import { bandsOf } from '../piece/bands'
 import { type PeakOver, peaksOver } from '../piece/finish'
@@ -39,6 +39,13 @@ export interface SoundMeasures {
   /** Where it goes over full scale between its samples. */
   readonly over: readonly PeakOver[]
 }
+
+/**
+ * Whether nothing is heard in a sound. What lies under where loudness is
+ * measured at all counts as nothing: a recording of silence has a little noise.
+ */
+export const isSilent = ({ loudest }: Pick<SoundMeasures, 'loudest'>): boolean =>
+  loudest === null || loudest < ABSOLUTE_GATE_LUFS
 
 /** What is this far under the peak is silence. */
 const SILENT_UNDER = 0.001

@@ -273,12 +273,16 @@ function lopsidedIn({ looks, measures }: HeardPiece, balance: WholeReport['balan
   return joined(holding(loud, ({ weight }) => weight - LOPSIDED))
 }
 
-/** What nothing in a piece does to its sounds. What came with a sound counts as well. */
-function treatmentSaid({ piece: { parts, spaces, mix }, groups }: PreparedPiece): Found<Remark>[] {
+/**
+ * What nothing in a piece does to its sounds. What came with a sound counts as
+ * well, and what no sound goes through does not: the effects of a part that
+ * plays nothing, and a space that no part is sent to.
+ */
+function treatmentSaid({ piece: { mix }, parts, groups, spaces }: PreparedPiece): Found<Remark>[] {
   const devices = [
-    ...parts.flatMap(({ sound: { plays }, effects }) => [
-      ...(plays.kind === 'instrument' ? plays.patch.effects : []),
-      ...effects,
+    ...parts.flatMap(({ played: { part } }) => [
+      ...(part.sound.plays.kind === 'instrument' ? part.sound.plays.patch.effects : []),
+      ...part.effects,
     ]),
     ...groups.flatMap(({ effects }) => effects),
     ...spaces.flatMap((space) => space.devices),

@@ -87,6 +87,14 @@ describe('what is heard of a part', () => {
     expect(more / less).toBeCloseTo(10 ** (0.6 * 0.3), 4)
   })
 
+  it('shares it by how long ago each part was sent as well: a space gives back less and less', () => {
+    const parts = [0, 2].map((row) => part('a', { 8: 0.01 }, { rows: [row], send: -6 }))
+    const masking = together(parts, { [3 * BANDS + 8]: 0.005 })
+    const [early, late] = [0, 1].map((index) => masking.heard([index], [{ from: 3, to: 4 }]).alone)
+    // A space that has died away after six seconds, which is 60 dB, falls 2 dB in two tenths of one.
+    expect(early / late).toBeCloseTo(10 ** (-0.2 * 0.3), 1)
+  })
+
   it('counts what is lost in the low end for less than what is lost in the middle', () => {
     const under = (band: number): number =>
       shareOf(together([part('a', { 0: 0.01, 12: 0.01 }), part('b', { [band]: 1 })]), 0)
