@@ -134,6 +134,22 @@ describe('every fault', () => {
   })
 })
 
+describe('a fault in what is written', () => {
+  it.each(['wrong_note', 'low_thirds', 'one_bar'])(
+    '%s is looked for in no part that is silent, where nobody could hear it',
+    (name) => {
+      const { document, report } = pieceNamed('alone')
+      const { piece, ...rest } = report
+      if (!piece) throw new Error('no piece')
+      const parts = piece.parts.map((part) => ({ ...part, loudness: null }))
+      const silent = { document, report: { ...rest, piece: { ...piece, parts } } }
+      const fault = faultNamed(name)
+      expect(fault.plant({ document, report }, fault.strengths[0], 0)).toBeDefined()
+      expect(fault.plant(silent, fault.strengths[0], 0)).toBeUndefined()
+    },
+  )
+})
+
 describe('a part turned down or up', () => {
   const level = (piece: Piece, name: string): number | undefined =>
     piece.parts.find((part) => part.name === name)?.level

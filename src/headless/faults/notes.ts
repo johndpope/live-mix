@@ -123,11 +123,11 @@ function bent(
   return undefined
 }
 
-/** The lowest and the highest note of each part that plays any, as the report has them. */
+/** The lowest and the highest note of each part that plays any and can be heard, as the report has them. */
 const rangesOf = ({ report: { piece } }: FinishedPiece): Map<string, readonly [number, number]> =>
   new Map(
-    (piece?.parts ?? []).flatMap(({ name, range }) => {
-      const [low, high] = (range ?? []).map((end) => readPitch(end))
+    (piece?.parts ?? []).flatMap(({ name, range, loudness }) => {
+      const [low, high] = loudness === null ? [] : (range ?? []).map((end) => readPitch(end))
       return low === undefined || high === undefined ? [] : [[name, [low, high] as const]]
     }),
   )
