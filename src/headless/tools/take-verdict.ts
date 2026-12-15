@@ -232,10 +232,12 @@ const wasTold = (
   before: readonly Verdict[],
 ): boolean => {
   const places = new Set(record?.truth?.map((place) => JSON.stringify(place)))
-  return before.some(({ of, blind = [] }) => {
-    const told = blind.flatMap(({ truth }) => (truth ? [JSON.stringify(truth)] : []))
-    return of === name && told.length > 0 && told.every((place) => places.has(place))
-  })
+  return before.some(
+    ({ of, blind = [] }) =>
+      of === name &&
+      blind.length > 0 &&
+      blind.every(({ truth }) => places.has(JSON.stringify(truth))),
+  )
 }
 
 function ofBlind(
