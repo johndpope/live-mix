@@ -73,7 +73,7 @@ export const placeLabels = (
       ...aboutOf(claim),
       number,
       ...(at && { at }),
-      ...{ heard, told: claim?.told ?? true },
+      ...{ heard, told: claim?.told ?? false },
       // Without a code nobody can say what it is an answer to.
       ...(code === undefined && { aside: true as const }),
     }

@@ -158,9 +158,7 @@ async function keep(asked: Asked, host: ToolHost, records: Records): Promise<Too
     ...(cutFrom ? [`which was cut from ${cutFrom.name}`] : []),
   ].join(', ')
   const gone =
-    cutFrom && !cutFrom.isHere
-      ? ' That is not here any more, so nothing of its report is kept beside it.'
-      : ''
+    cutFrom && !cutFrom.isHere ? ' No report of that is here, so none is kept beside it.' : ''
   return { text: [`${what}.${gone}`, ...taken.lines, ...sounds.said].join('\n') }
 }
 

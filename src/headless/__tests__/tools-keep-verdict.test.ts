@@ -263,6 +263,17 @@ describe('what a person said of a piece', () => {
     expect(score).toContain('- harbour-at-six@1: "?!"')
   })
 
+  it('can be a sign alone, which is not every other sign', async () => {
+    await harbour()
+    await call({ of: 'harbour-at-six@1', wrong: ['\u{1F44E}', '\u{1F634}'], fine: ['\u{1F44D}'] })
+    const score = await told({})
+    expect(score).toContain('- harbour-at-six@1: "\u{1F44E}"')
+    expect(score).toContain('- harbour-at-six@1: "\u{1F634}"')
+    expect(
+      await wrong({ of: 'harbour-at-six@1', wrong: ['\u{1F44E}'], fine: ['\u{1F44E}'] }),
+    ).toEqual(['The same words are in "wrong" and in "fine". Send them in one of the two.'])
+  })
+
   it('is right, missed or a complaint where it was wrong, by what the report said', async () => {
     await harbour()
     await call({ of: 'harbour-at-six@1', wrong: ['narrow', 'dark', 'too long', 'timing'] })
@@ -326,6 +337,26 @@ describe('what a person said of a piece', () => {
     expect(inShort(await labels())).toEqual(['+one_bar lead told'])
   })
 
+  it('is of two parts that are in each other’s way, whichever is named, and not of one that covers another', async () => {
+    const crowded = (name: string): Problem => ({
+      ...{ code: 'crowded_low_end', said: `"${name}" is as strong as "bass"` },
+      parts: [name, 'bass'],
+    })
+    const covered: Problem = { code: 'hidden_part', said: '"lead" is covered by "strings"' }
+    const problems = [
+      crowded('strings'),
+      crowded('claps'),
+      { ...covered, parts: ['lead', 'strings'] },
+    ]
+    await made('Rain', report('Rain', { problems }))
+    const wrongs = ['crowded_low_end: the bass', 'crowded_low_end: claps', 'hidden_part: strings']
+    await call({ of: 'rain@1', wrong: wrongs })
+    expect(inShort(await labels())).toEqual([
+      ...['+crowded_low_end strings told', '+crowded_low_end claps told'],
+      ...['+crowded_low_end claps told', '+hidden_part strings'],
+    ])
+  })
+
   it('is read with the section it names, for whatever the report says it of there', async () => {
     const [verse] = PIECE.sections
     const sections = ['A', 'B', 'the end'].map((name) => ({ ...verse, name }))
@@ -348,7 +379,7 @@ describe('what a person said of a piece', () => {
     ])
     // A letter by itself is a section only as that is written.
     expect(await wrong({ of: 'rain@1', wrong: ['hidden_part: a bit too soft'] })).toEqual([
-      'The report says hidden_part of "bass", and what stands behind it in "wrong" names no part. Name the one they mean, "hidden_part: bass", or send "hidden_part" alone for all that the report says of it.',
+      'The report says hidden_part of "bass", and what stands behind it in "wrong" names no part or section. Name the one they mean, "hidden_part: bass", or send "hidden_part" alone for all that the report says of it.',
     ])
   })
 
@@ -502,7 +533,7 @@ describe('words that are turned down', () => {
     await harbour()
     expect(await wrong({ of: 'harbour-at-six@1', fine: ['hidden_part: my secret words'] })).toEqual(
       [
-        'The report says hidden_part of "bass" and "strings", and what stands behind it in "fine" names no part. Name the one they mean, "hidden_part: bass", or send "hidden_part" alone for all that the report says of it.',
+        'The report says hidden_part of "bass" and "strings", and what stands behind it in "fine" names no part or section. Name the one they mean, "hidden_part: bass", or send "hidden_part" alone for all that the report says of it.',
       ],
     )
   })
@@ -678,6 +709,14 @@ describe('the answers to a reel', () => {
     })
   })
 
+  it('are to nothing that the report said where it does not have the code that is asked about', async () => {
+    await made('Harbour at six', report('Harbour at six', { remarks: [NARROW] }))
+    await reel()
+    await call({ of: NAME, yes: [1], no: [2, 4] })
+    expect(inShort(await labels())).toEqual(['+hidden_part', '-narrow told', '-hidden_part'])
+    expect(await scoreIn(host)).toEqual({ narrow: { heard: 0, not: 1 } })
+  })
+
   it('are against its limits where it only came near to it and they heard it', async () => {
     await harbour()
     await reel()
@@ -732,10 +771,17 @@ describe('the answers to a reel', () => {
     ])
   })
 
-  it('are still counted where the piece is not here any more', async () => {
+  it('are still counted where the piece is not here any more, or was never made here', async () => {
+    const song = { ...REEL, title: 'Reel of a song', of: '/home/me/song.wav' }
+    await reel(song)
+    expect(await told({ of: 'reel-of-a-song@1', yes: [1] })).toContain(
+      'Kept for reel-of-a-song@1, which was cut from /home/me/song.wav. No report of that is here, so none is kept beside it.\n',
+    )
+    expect(await scoreIn(host)).toEqual({ hidden_part: { heard: 1, not: 0 } })
+    host = hostOf()
     await reel()
     expect(await told({ of: NAME, yes: [1], no: [2] })).toContain(
-      `Kept for ${NAME}, which was cut from harbour-at-six@1. That is not here any more, so nothing of its report is kept beside it.\n`,
+      `Kept for ${NAME}, which was cut from harbour-at-six@1. No report of that is here, so none is kept beside it.\n`,
     )
     const [its] = await kept()
     expect(its).toMatchObject({ work: 'harbour-at-six@1' })

@@ -29,6 +29,8 @@ export interface Claim {
   readonly of: readonly string[]
   /** Whether it is of others as well, which the report has no room to name. */
   readonly more?: true
+  /** Parts that are as much in it, and name it as well: of two in each other's way it is of one. */
+  readonly beside?: readonly string[]
   /** The sections it is heard in, where the report has them. */
   readonly within: readonly string[]
   readonly at: readonly Moment[]
@@ -57,13 +59,17 @@ export function subjectOf({ problems, remarks, close = [], piece }: Report): Sub
 
 const sectionsAt = (at: readonly Moment[]): string[] => at.flatMap(({ section }) => section ?? [])
 
-/** Its first part is the one it is of. Another one is what is in the way of that. */
+/**
+ * Its first part is the one it is of. Another one is in the way of that, and
+ * names it as well. One that covers a hidden part does not: it is heard.
+ */
 const problemClaim = (
   { code, at = [], parts = [], sections = [] }: Omit<Problem, 'said'>,
   told: boolean,
 ): Claim => ({
   ...{ code, at, told },
   of: parts.length > 0 ? parts.slice(0, 1) : sections,
+  beside: code === 'hidden_part' ? [] : parts.slice(1),
   within: [...sections, ...sectionsAt(at)],
 })
 
@@ -221,7 +227,7 @@ function readOne(text: string, heard: boolean, subject: Subject): Label[] | [str
   const of = [...new Set(said.flatMap((claim) => claim.of))]
   if (names.length === 0 && of.length > 0 && /[\p{L}\p{N}]/u.test(behind)) {
     return [
-      `The report says ${code} of ${listed(of.map(quoted))}, and what stands behind it in ${list} names no part. Name the one they mean, ${quoted(`${code}: ${of[0]}`)}, or send ${quoted(code)} alone for all that the report says of it.`,
+      `The report says ${code} of ${listed(of.map(quoted))}, and what stands behind it in ${list} names no part or section. Name the one they mean, ${quoted(`${code}: ${of[0]}`)}, or send ${quoted(code)} alone for all that the report says of it.`,
     ]
   }
   const label = (told: boolean, about: string | undefined): Label => ({
@@ -240,7 +246,7 @@ function readOne(text: string, heard: boolean, subject: Subject): Label[] | [str
  * parts and some sections. Nobody where they are on something else.
  */
 function meantOf(
-  { of, more, within }: Claim,
+  { of, more, beside = [], within }: Claim,
   { parts, sections }: Pick<Subject, 'parts' | 'sections'>,
 ): readonly (string | undefined)[] {
   const named = [...parts, ...sections]
@@ -249,6 +255,7 @@ function meantOf(
   if (named.length === 0) return of
   const both = of.filter((name) => named.includes(name))
   if (both.length > 0) return both
+  if (beside.some((name) => parts.includes(name))) return of
   if (more) return [named[0]]
   // Where they name a section alone, it is whoever the report says it of there.
   const isThere = within.length === 0 || within.some((name) => sections.includes(name))

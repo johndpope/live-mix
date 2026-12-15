@@ -251,10 +251,13 @@ interface Word {
 export const isUnseen = ({ code }: Pick<Label, 'code'>): boolean =>
   code === undefined || Object.hasOwn(UNSEEN, code)
 
+/** What is compared of words: their letters and digits, or their signs where they are nothing else. */
+const compared = (words: string): string => plainName(words) || words
+
 /** Whether two words are on one thing. A word that names no part and no place is on all of them. */
 export function areOnOne(a: Label, b: Label): boolean {
   if (a.code !== b.code) return false
-  if (a.code === undefined) return plainName(a.words) === plainName(b.words)
+  if (a.code === undefined) return compared(a.words) === compared(b.words)
   const isAny = (one: unknown, other: unknown): boolean => one === undefined || other === undefined
   return (
     (isAny(a.about, b.about) || plainName(a.about ?? '') === plainName(b.about ?? '')) &&
@@ -263,11 +266,10 @@ export function areOnOne(a: Label, b: Label): boolean {
 }
 
 /** Whether one of them is the other one with a code in front of it. */
-function hasCodeFor(one: Label, plain: Label): boolean {
-  if (one.code === undefined || plain.code !== undefined) return false
-  const words = plainName(plain.words)
-  return words !== '' && plainName(one.words).endsWith(words)
-}
+const hasCodeFor = (one: Label, plain: Label): boolean =>
+  one.code !== undefined &&
+  plain.code === undefined &&
+  compared(one.words).endsWith(compared(plain.words))
 
 /** The words that still stand: those that nobody took back later, and that nobody said better. */
 const standing = (words: readonly Word[]): Word[] =>
@@ -349,7 +351,7 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
       besides.flatMap(({ label }) => label.code ?? []),
     )
     // Said twice of one work it is one complaint.
-    const once = new Map(besides.map((each) => [plainName(each.label.words), each]))
+    const once = new Map(besides.map((each) => [compared(each.label.words), each]))
     const [{ work }] = its.verdicts
     complaints.push(
       ...[...once.values()].map(({ label: { words, code }, turn }) => ({
