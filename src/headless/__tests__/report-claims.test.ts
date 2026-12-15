@@ -16,13 +16,16 @@ beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
 
 describe('the table of claims', () => {
-  it('has a row for every code, and is none without it', () => {
-    const short: Omit<typeof CLAIMS, 'hidden_part'> = CLAIMS
+  it('has a row for every code and every figure, and is none without one of them', () => {
+    const noCode: Omit<typeof CLAIMS, 'hidden_part'> = CLAIMS
+    const noFigure: Omit<typeof CLAIMS, 'part.heard'> = CLAIMS
     // @ts-expect-error the row of a code is missing
-    const table: Claims = short
+    const tables: Claims[] = [noCode]
+    // @ts-expect-error the row of a figure is missing
+    tables.push(noFigure)
     // @ts-expect-error a code that is new has no row yet
     const longer: Readonly<Record<ProblemCode | RemarkCode | 'new_code', unknown>> = CLAIMS
-    expect(table).toBe(longer)
+    expect(tables).toEqual([longer, longer])
   })
 })
 
