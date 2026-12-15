@@ -192,7 +192,7 @@ function answerSaid({ what }: ReelTruth, answer: BlindAnswer | undefined, of?: s
   if (!heard) return 'They said no.'
   return of === undefined
     ? 'They said yes.'
-    : `They said yes: ask what they heard there, and send it with "of": ${quoted(of)}.`
+    : `They said yes: ask what they heard there, and send it with "of": "${of}".`
 }
 
 /** What there is to say of words on a blind reel that count for nothing. */
@@ -206,7 +206,7 @@ export function asideLines(all: readonly Label[], of: string | undefined): strin
       `${asSaid(words)} ${does} not count for ${of ?? 'the piece'}, because a place of this reel can be spoilt.`,
       ...(of === undefined
         ? []
-        : [`If they hear ${it} in the piece itself, send ${it} with "of": ${quoted(of)}.`]),
+        : [`If they hear ${it} in the piece itself, send ${it} with "of": "${of}".`]),
     ].join(' '),
   ]
 }

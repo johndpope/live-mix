@@ -263,6 +263,19 @@ describe('what a person said of a piece', () => {
     ])
   })
 
+  it('is answered with the whole name of the piece where that is to be sent again', async () => {
+    const { name } = await made('A song about the harbour at seven in the morning', HARBOUR)
+    expect(name).toHaveLength(50)
+    expect(await told({ of: name, wrong: ['narrow'] })).toContain(
+      `make_music: {"from": "${name}", "change": {…}}`,
+    )
+    const work = await reel({ ...BLIND, of: name })
+    if (host.records) await keepReel(host.records, work, TRUTH)
+    const text = await told({ of: work.name, yes: [1, 2, 3], wrong: ['an odd tail'] })
+    expect(text).toContain(`ask what they heard there, and send it with "of": "${name}".`)
+    expect(text).toContain(`If they hear it in the piece itself, send it with "of": "${name}".`)
+  })
+
   it('stands under what nothing looks for, where the report has no word for it', async () => {
     await harbour()
     await call({ of: 'harbour-at-six@1', said: 'the claps are late', wrong: ['late claps'] })
