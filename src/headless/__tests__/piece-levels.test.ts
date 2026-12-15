@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { balance, type HeardPart } from '../piece/levels'
+import { balance, type HeardPart, powerOver } from '../piece/levels'
 import { placeOf, type Role } from '../piece/roles'
 import { addTo, gainOf, loudnessOf } from '../piece/series'
 
@@ -71,5 +71,16 @@ describe('the balance of a piece', () => {
     expect(balance(parts)).toEqual([balance([parts[0]])[0], 1])
     expect(balance([])).toEqual([])
     expect(balance([part('lead', 0)])).toEqual([1])
+  })
+})
+
+describe('the power of a part over a piece', () => {
+  it('has what is not over at the end at the start of one that goes round, and nowhere in any other', () => {
+    const heard = { power: Float32Array.of(1, 2, 3), common: new Float32Array(3) }
+    const over = (round: boolean): number[] => [
+      ...powerOver(6, [{ atSec: 0.4, heard }], () => 0, round),
+    ]
+    expect(over(true)).toEqual([3, 0, 0, 0, 1, 2])
+    expect(over(false)).toEqual([0, 0, 0, 0, 1, 2])
   })
 })

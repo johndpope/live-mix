@@ -7,10 +7,11 @@ import { type Patch, patchDeviceParams } from '../../core/devices/patch'
 import { type PatchMove } from '../../dsp/patch-render'
 import { describeStockWasmDevice } from '../../dsp/registry'
 import { livesInContext } from './chain'
-import { NEAR_SEC } from './cuts'
+import { LEADS_SEC } from './cuts'
 import {
   type HandedNote,
   type InstrumentSound,
+  type PartSound,
   type RecordedSound,
   type StruckNote,
 } from './format'
@@ -19,7 +20,7 @@ import { between, type Course } from './lanes'
 import { type PlayedPart, semitonesFor } from './perform'
 import { type RecordedHold, type Recordings } from './recordings'
 import { type Hand, type JobNote, type StretchJob } from './stretch-job'
-import { type Sounding, type Stretch, stretchesOf, TAIL_SEC } from './stretches'
+import { isPiece, type Sounding, type Stretch, stretchesOf, TAIL_SEC } from './stretches'
 import { type FittedLoop, planLoop } from './takes'
 
 /** Something that has to be made into sound. */
@@ -77,7 +78,7 @@ export function workOf(
       plays.kind === 'instrument' ? plays.ready?.(writtenIn(written, sampleRate)) : undefined
     const stretch = ready
       ? handedOver(written, ready.handed, sampleRate, goesRound)
-      : withRoom(written, sampleRate, goesRound)
+      : withRoom(written, part.sound, sampleRate, goesRound)
     const { at, frames, before = 0, ring, sounds } = stretch
     const played = (those: readonly Sounding[]): JobNote[] =>
       those.map((each) => noteOf(each, frames / sampleRate, patch))
@@ -98,7 +99,8 @@ export function workOf(
     const job: StretchJob = {
       ...{ sampleRate, frames, before, ring },
       patch: ready ? setFor(patch, ready.settings) : patch,
-      ofSound: ofSound?.effects.length ?? 0,
+      // Where it has none of its own they all belong to what plays, and nothing has to be told.
+      ...(part.effects.length > 0 && { ofSound: ofSound?.effects.length ?? 0 }),
       tail: ring ? 0 : TAIL_SEC * sampleRate,
       seed: seedFor(effects, seed),
       moves: [
@@ -224,14 +226,19 @@ function handedOver(
  * the piece begins with may be heard: a little before its time. At the start
  * of a piece that does not go round there is nothing before it.
  */
-function withRoom(stretch: Stretch, sampleRate: number, goesRound: boolean): Stretch {
+function withRoom(
+  stretch: Stretch,
+  sound: PartSound,
+  sampleRate: number,
+  goesRound: boolean,
+): Stretch {
   const { at, frames, ring, sounds } = stretch
-  const near = Math.round(NEAR_SEC * sampleRate)
+  const near = Math.round(LEADS_SEC * sampleRate)
   const room = goesRound ? near : Math.min(near, at)
-  if (ring || !sounds.some((sound) => sound.cut && sound.at < near)) return stretch
+  if (ring || !sounds.some((each) => isPiece(each, sound) && each.at < near)) return stretch
   return {
     ...{ at: at - room, frames: frames + room },
-    sounds: sounds.map((sound) => ({ ...sound, at: sound.at + room })),
+    sounds: sounds.map((each) => ({ ...each, at: each.at + room })),
   }
 }
 

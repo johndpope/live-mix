@@ -6,6 +6,8 @@
 // Everything in a stretch is counted in frames from its own start, so one that
 // is moved in the piece is still the same stretch.
 
+import { LEADS_SEC } from './cuts'
+import { type PartSound } from './format'
 import { type HeldNote, HELD_GAIN, type PlayedPart } from './perform'
 import { type PlayedCut } from './play-cut'
 
@@ -13,6 +15,8 @@ import { type PlayedCut } from './play-cut'
 export const TAIL_SEC = 12
 /** The end of something that goes round is crossed with its start over this. */
 export const JOIN_SEC = 0.2
+/** Two sounds that are no further apart than this have no rest between them. */
+const NO_REST_SEC = 0.002
 
 /** Something that sounds: from frame `at` of its stretch on, let go after `frames`. */
 export interface Sounding {
@@ -53,9 +57,15 @@ export interface Stretch {
   readonly sounds: readonly Sounding[]
 }
 
+/** Whether it is cut out of a recording, as a loop that is held is as well: that is one long piece of itself. */
+export const isPiece = ({ cut, hold }: Sounding, { plays }: PartSound): boolean => {
+  const loop = plays.kind === 'recording' ? plays.loop : undefined
+  return cut !== undefined || (hold !== undefined && loop !== undefined && loop !== 'bed')
+}
+
 /** What a part plays, cut where it rests. `lap` is the frames of a piece that loops. */
 export function stretchesOf(
-  { notes, held }: PlayedPart,
+  { part, notes, held }: PlayedPart,
   sampleRate: number,
   lap?: number,
 ): Stretch[] {
@@ -86,10 +96,12 @@ export function stretchesOf(
   if (sounds.length === 0) return []
   const rest = frames(TAIL_SEC)
   if (lap === undefined) return split(sounds, rest)
-  // Nothing of it ever begins, so there is nowhere to cut it.
-  if (sounds.some(({ hold }) => hold?.round))
-    return [goingRound(sounds, lap, rest, frames(JOIN_SEC))]
-  return split(opened(sounds, lap), rest)
+  const { row, quiet } = opened(sounds, lap)
+  // Nothing of it ever begins, so there is nowhere to cut it. Nor is there where each piece of a recording takes over from another.
+  const isCut = quiet <= frames(NO_REST_SEC) && sounds.some((sound) => isPiece(sound, part.sound))
+  if (isCut || sounds.some(({ hold }) => hold?.round))
+    return [goingRound(sounds, lap, rest, frames(JOIN_SEC), frames(LEADS_SEC))]
+  return split(row, rest)
 }
 
 /** Cuts what is sounding where nothing has for longer than `rest`. */
@@ -115,39 +127,43 @@ function split(sounds: readonly Sounding[], rest: number): Stretch[] {
  * before the one that comes after the longest quiet, and what is before that
  * comes a round later.
  */
-function opened(sounds: readonly Sounding[], lap: number): Sounding[] {
+function opened(sounds: readonly Sounding[], lap: number): { row: Sounding[]; quiet: number } {
   const inside = sounds
     .map((sound) => ({ ...sound, at: sound.at % lap }))
     .sort((a, b) => a.at - b.at)
   let until = Math.max(...inside.map(({ at, frames }) => at + frames)) - lap
-  let longest = -Infinity
+  let quiet = -Infinity
   let first = 0
   inside.forEach(({ at, frames }, index) => {
-    if (at - until > longest) {
-      longest = at - until
+    if (at - until > quiet) {
+      quiet = at - until
       first = index
     }
     until = Math.max(until, at + frames)
   })
-  return [
-    ...inside.slice(first),
-    ...inside.slice(0, first).map((sound) => ({ ...sound, at: sound.at + lap })),
-  ]
+  const later = inside.slice(0, first).map((sound) => ({ ...sound, at: sound.at + lap }))
+  return { row: [...inside.slice(first), ...later], quiet }
 }
 
-/** One round of sounds some of which never end, with as many of the rounds beside it as are heard in its render. */
+/**
+ * One round of sounds some of which never end, with as many of the rounds
+ * beside it as are heard in its render. A piece of a recording can be heard
+ * `leads` frames before it begins.
+ */
 function goingRound(
   sounds: readonly Sounding[],
   lap: number,
   before: number,
   after: number,
+  leads: number,
 ): Stretch {
   const total = before + lap + after
   const all = sounds.flatMap((sound): Sounding[] => {
     if (sound.hold?.round) return [{ ...sound, at: 0, frames: total }]
     const rounds: Sounding[] = []
     const ends = before + sound.at + sound.frames
-    for (let at = before + sound.at - Math.floor(ends / lap) * lap; at < total; at += lap) {
+    const until = total + (sound.cut ? leads : 0)
+    for (let at = before + sound.at - Math.floor(ends / lap) * lap; at < until; at += lap) {
       // One that ends where the render begins is not heard in it, and takes no turn.
       if (at + sound.frames > 0) rounds.push({ ...sound, at })
     }

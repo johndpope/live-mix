@@ -2,15 +2,14 @@
 // begins is seldom right on a beat, and a cut there would take its start off
 // or leave a click of it at the end of the piece before. So a piece that is cut
 // by a stroke begins with the whole of that stroke, as early or as late as it
-// was played, and ends before the next one is heard. Everywhere else a piece is
-// eased in and out, over the sound that goes on beside it in the recording.
+// was played, and ends before the next one is heard. Where one piece takes over
+// from another the two are crossed just before that, over what led up to it in
+// the recording: there is no hole between them then, and nothing of it is lost.
 
 import { type PlanarAudio } from '../../core/render/encode'
-import { around } from '../../library/fit-round'
-import { findHits } from '../../library/fit-cut'
-import { fade } from './ends'
+import { crossed } from '../../library/fit-round'
 import { type PlayedCut } from './play-cut'
-import { add, type Channels, type FittedLoop, goRound, loopOf, read } from './takes'
+import { type Channels, HAIR_SEC, roundOf, runOf, type Tape } from './takes'
 
 /** A piece of a recording. Its place and its length are in frames of the render. */
 export interface RecordedCut extends PlayedCut {
@@ -19,41 +18,53 @@ export interface RecordedCut extends PlayedCut {
   readonly gain: number
 }
 
-/** A stroke this near to where a piece is cut is the one that is meant. */
-export const NEAR_SEC = 0.025
-/** A stroke comes in over this, all of it before anything of it is heard, and ends as short where it is played backwards. */
-const STROKE_SEC = 0.0005
+/** A stroke that was played this near to where a piece is cut is the one that is meant. */
+const NEAR_SEC = 0.025
+/** The slowest a recording is run, beside how it was played: at a quarter of its speed, and 7 semitones under that. */
+const SLOWEST = 6
 /** What has strokes is eased over this where it is cut beside them, and what is held over this. */
 const EASED_SEC = { strokes: 0.005, held: 0.012 } as const
-/** What nothing takes over from goes on for so long while it goes out: a loop, and a recording with no beat. */
+/** What nothing takes over from goes on for so long at the most while it goes out: a loop, and a recording with no beat. */
 const GOES_SEC = { loop: 0.03, free: 0.15 } as const
 /** The shortest it can be, where the recording is over. */
 const ENDS_SEC = 0.002
-/** What is read of a recording on each side of a piece, so that the strokes there are found. */
-const BESIDE_SEC = 0.25
-/** At a stroke the sound moves this many times as much in so long after as it did before. */
-const RISES = 4
-const SIDE_SEC = 0.01
+/** One that begins this near the end of another takes over from it. */
+const FOLLOWS_SEC = 1e-4
+/** How much of a piece can be heard before its time. */
+export const LEADS_SEC = NEAR_SEC * SLOWEST + EASED_SEC.held
 
-/** A recording at the pitch and the speed it is played at. Its frames are those of the render. */
-interface Tape {
-  /** The frame that a place of the recording lies on. */
-  readonly frameOf: (place: number) => number
-  /** The frames that its strokes begin on, from one frame up to another, in order. */
-  readonly strokes: (from: number, to: number) => number[]
-  readonly read: (from: number, frames: number) => Channels
-  /** The frame it ends on. A loop has no end and no start. */
-  readonly end: number
+/** What a piece is read from, on or back from frame `start` of its tape, which lies on frame `at` of the render. */
+interface Placed {
+  readonly start: number
+  readonly at: number
+  readonly frames: number
 }
 
-/** What of a tape is heard for a piece, and over how many frames it comes and goes. */
+/** What of a tape can be heard for a piece, in frames of the render. */
 interface Heard {
-  readonly from: number
-  readonly to: number
-  readonly comes: number
-  readonly goes: number
-  /** How many frames after its time it begins. */
-  readonly late: number
+  /** Where it is whole: at its time, or where the stroke begins that it is cut by. */
+  readonly first: number
+  readonly isStruck: boolean
+  /** What leads up to that can be heard from here on, and nothing after the other. Beyond them other strokes may be. */
+  readonly since: number
+  readonly until: number
+  /** Where the stroke is that it ends with, up to which it is whole. */
+  readonly strikes?: number
+  /** The recording is over where it has to be gone. */
+  readonly isOver?: boolean
+}
+
+type Span = readonly [from: number, to: number]
+
+/** A piece as it is laid: it comes over one span, goes over another and is whole between them. */
+interface Voice extends Placed, Heard {
+  readonly isBack: boolean
+  readonly gain: number
+  /** How long it is eased where it is cut, and how long it goes on where nothing takes over from it. */
+  readonly ease: number
+  readonly rings: number
+  comes: Span
+  goes: Span
 }
 
 /** Adds the pieces of a take to two channels. */
@@ -64,39 +75,70 @@ export function layCuts(
   onsetsSec: readonly number[],
   sampleRate: number,
 ): void {
-  const loops = new Map<string, Tape>()
-  const tapeOf = (cut: RecordedCut): Tape => {
-    if (!cut.loop) return runOf(take, cut, onsetsSec, sampleRate)
-    const name = JSON.stringify(cut.loop)
-    const tape = loops.get(name) ?? roundOf(take, cut.loop, onsetsSec, sampleRate)
-    loops.set(name, tape)
-    return tape
+  const tapes = new Map<string, { tape: Tape; voices: Voice[] }>()
+  const all: Voice[] = []
+  // Of those that begin at once the longest is the first, so that it takes over from the longest that ends there.
+  for (const cut of [...cuts].sort((a, b) => a.at - b.at || b.frames - a.frames)) {
+    const { loop, semitones } = cut
+    const name = JSON.stringify(loop ?? semitones)
+    const those = tapes.get(name) ?? {
+      tape: loop
+        ? roundOf(take, loop, onsetsSec, sampleRate)
+        : runOf(take, semitones, onsetsSec, sampleRate),
+      voices: [],
+    }
+    tapes.set(name, those)
+    const voices = voicesOf(those.tape, cut, sampleRate)
+    those.voices.push(...voices)
+    all.push(...voices)
   }
-  for (const cut of cuts) {
-    const tape = tapeOf(cut)
-    const isBack = cut.to < cut.from
-    const { from, to, comes, goes, late } = (isBack ? backwards : forwards)(tape, cut, sampleRate)
-    const voice = tape.read(from, to - from)
-    if (isBack) for (const channel of voice) channel.reverse()
-    fade(voice, comes, goes)
-    const at = cut.at + late
-    // A stroke that would begin before the render does begins with it, as no more than the hair before one
-    // can be missed. What was under way by then goes on as it is.
-    const missed = cut.at < 0 ? 0 : Math.max(0, -at - Math.round(STROKE_SEC * sampleRate))
-    add(out, voice, at + missed, cut.gain)
+  const heard = new Set(takingTurns(all, sampleRate))
+  for (const { tape, voices } of tapes.values()) {
+    const read = tape.sounding()
+    for (const alike of alikeIn(voices.filter((voice) => heard.has(voice)))) {
+      const parts = alike.map((voice) => partOf(voice, out[0].length))
+      const from = Math.min(...parts.map(([first]) => first))
+      const to = Math.max(...parts.map(([, last]) => last))
+      if (from >= to) continue
+      const sound = read(from, to - from)
+      for (const voice of alike) lay(out, sound, from, voice)
+    }
   }
 }
 
 // --- Where a piece begins and ends ---------------------------------------------------
 
-/** How long a piece is eased where it is cut, and how long it goes on where nothing takes over from it. */
-function lengthsOf(
-  { loop, joins }: RecordedCut,
-  sampleRate: number,
-): { ease: number; goes: number } {
+/** A piece as it would be heard alone. One whose first stroke has no time before it is two. */
+function voicesOf(tape: Tape, cut: RecordedCut, sampleRate: number): Voice[] {
   const frames = (seconds: number): number => Math.round(seconds * sampleRate)
-  const ease = frames(loop?.hits ? EASED_SEC.strokes : EASED_SEC.held)
-  return { ease, goes: joins ? ease : frames(loop ? GOES_SEC.loop : GOES_SEC.free) }
+  const { loop, gain } = cut
+  const isBack = cut.to < cut.from
+  const [near, hair] = [frames(NEAR_SEC * tape.slower), frames(HAIR_SEC)]
+  const [ease, most] = [loop?.hits ? EASED_SEC.strokes : EASED_SEC.held, GOES_SEC.free].map(frames)
+  const voice = (placed: Placed): Voice => {
+    // Nothing takes longer to come or to go than it lasts, or rests between short pieces are none.
+    const rings = Math.min(placed.frames, loop ? frames(GOES_SEC.loop) : most)
+    const heard = (isBack ? backwards : forwards)(tape, placed, { near, ease, most })
+    // Where the render begins nothing has led up to it, and what is held has to be eased in after that.
+    const since = placed.at < 0 || heard.isStruck ? heard.since : Math.max(0, heard.since)
+    const alone: Voice = {
+      ...{ ...placed, ...heard, since, isBack, gain, ease, rings },
+      ...{ comes: [0, 0], goes: [0, 0] },
+    }
+    const over = heard.isStruck ? 0 : Math.min(placed.frames, ease)
+    return { ...alone, comes: comingBy(alone, wholeBy(alone), over, hair) }
+  }
+
+  const start = Math.round(tape.frameOf(cut.from))
+  const whole = voice({ start, at: cut.at, frames: cut.frames })
+  if (cut.at < 0 || whole.first >= -hair) return [whole]
+  // The render begins with the stroke, as no more than the hair before it can be missed. From the next one on it is in time.
+  const stroke = start + whole.first - cut.at
+  const end = cut.at + cut.frames
+  const next = tape.strokes(stroke + 1, start + cut.frames - near)[0]
+  const then = next === undefined ? end : cut.at + next - start
+  const late = voice({ start: stroke, at: -hair, frames: then + hair })
+  return next === undefined ? [late] : [late, voice({ start: next, at: then, frames: end - then })]
 }
 
 /** The one of them that is nearest to a frame. */
@@ -105,120 +147,147 @@ const nearest = (strokes: readonly number[], to: number): number | undefined =>
     ? undefined
     : strokes.reduce((best, at) => (Math.abs(at - to) < Math.abs(best - to) ? at : best))
 
-function forwards(tape: Tape, cut: RecordedCut, sampleRate: number): Heard {
-  const near = Math.round(NEAR_SEC * sampleRate)
-  const { ease, goes } = lengthsOf(cut, sampleRate)
-  const start = Math.round(tape.frameOf(cut.from))
-  const stroke = nearest(tape.strokes(start - near, start + near), start)
-  const from = stroke ?? start
-  const end = start + cut.frames
-  const next = tape.strokes(end - near, end + goes).find((at) => at > from)
-  const to = Math.min(tape.end, next ?? end + goes)
+/** How far from a cut its stroke may be, how long a piece is eased there, and how long it can go on past its end. */
+type Lengths = Readonly<Record<'near' | 'ease' | 'most', number>>
+
+function forwards(tape: Tape, { start, at, frames }: Placed, { near, ease, most }: Lengths): Heard {
+  const end = start + frames
+  // A stroke in a piece that is shorter than that belongs to the one of its ends that it is nearer to.
+  const inside = Math.min(near, frames >> 1)
+  const stroke = nearest(tape.strokes(start - near, start + inside), start)
+  const first = stroke ?? start
+  // The one before it can be over as soon as a stroke can come early.
+  const leads = start - near - ease
+  const before = tape.strokes(leads, first).at(-1) ?? leads
+  const next = tape.strokes(end - inside, end + most)[0] ?? end + most
+  const until = Math.min(tape.end, next)
   return {
-    ...{ from, to, late: from - start },
-    comes: stroke === undefined ? ease : Math.round(STROKE_SEC * sampleRate),
-    goes: Math.max(to === tape.end ? Math.round(ENDS_SEC * sampleRate) : ease, to - end),
+    ...{ first: at + first - start, isStruck: stroke !== undefined },
+    ...{ since: at + Math.max(tape.start, before) - start, until: at + until - start },
+    isOver: until === tape.end,
   }
 }
 
 /**
  * Backwards what a stroke leaves is heard before the stroke is. So a piece
  * begins under the start of one that lies there, and ends with the start of
- * one, which is the loudest of it.
+ * one, which is the loudest of it. What leads up to a piece comes after it in
+ * the recording, as far as the next stroke there.
  */
-function backwards(tape: Tape, cut: RecordedCut, sampleRate: number): Heard {
-  const near = Math.round(NEAR_SEC * sampleRate)
-  const { ease, goes } = lengthsOf(cut, sampleRate)
-  const start = Math.round(tape.frameOf(cut.from))
-  const to = Math.min(tape.end, tape.strokes(start - near, start).at(-1) ?? start)
-  const end = start - cut.frames
-  const stroke = nearest(tape.strokes(end - near, end + near), end)
-  const heard = { to, comes: ease, late: start - to }
-  if (stroke !== undefined && stroke < to) {
-    return { ...heard, from: stroke, goes: Math.round(STROKE_SEC * sampleRate) }
-  }
-  // It is gone before it comes to the stroke before that.
-  const before = tape.strokes(end - goes, end - near).at(-1) ?? -Infinity
-  const from = Math.max(tape.end === Infinity ? -Infinity : 0, end - goes, before + near)
-  return { ...heard, from, goes: Math.max(ease, end - from) }
-}
-
-// --- What it is cut from -----------------------------------------------------------
-
-/** A loop that is fitted to the piece, going round and round. */
-function roundOf(
-  take: PlanarAudio,
-  loop: FittedLoop,
-  onsetsSec: readonly number[],
-  sampleRate: number,
-): Tape {
-  const turn = loopOf(take, loop, onsetsSec, sampleRate)
-  const { span, sound } = turn
-  const { seconds, of = take.channels[0].length / take.sampleRate } = loop
-  const inRound = onsetsSec.filter((onset) => onset < of).map((onset) => (onset * seconds) / of)
-  const strokes = strokesOf(sound, sampleRate, inRound)
+function backwards(
+  tape: Tape,
+  { start, at, frames }: Placed,
+  { near, ease, most }: Lengths,
+): Heard {
+  const end = start - frames
+  const inside = Math.min(near, frames >> 1)
+  const under = tape.strokes(start - inside, start).at(-1)
+  const first = Math.min(tape.end, under ?? start)
+  const leads = start + near + ease
+  const above = under ?? tape.strokes(start, leads)[0] ?? leads
+  const stroke = nearest(tape.strokes(end - Math.min(near, frames), end + inside), end)
+  // After it comes what led up to it, for a moment. Where it ends on none it is gone before it comes to one.
+  const lowest = end - near - most
+  const before = tape.strokes(lowest, end).at(-1) ?? lowest
+  const last = stroke === undefined ? Math.min(end, before + near) : stroke - ease
   return {
-    frameOf: (beat) => (beat * span) / loop.plan.beats,
-    strokes: (from, to) => {
-      const all: number[] = []
-      for (let round = Math.floor(from / span) - 1; round * span < to; round += 1) {
-        all.push(...strokes.map((at) => Math.round(round * span) + at))
-      }
-      return all.filter((at) => at >= from && at < to)
-    },
-    read: (from, frames) => goRound(turn, frames, from),
-    end: Infinity,
+    ...{ first: at + start - first, isStruck: false },
+    since: at + start - Math.min(tape.end, above),
+    until: at + start - Math.max(tape.start, last),
+    ...(stroke !== undefined && { strikes: at + start - stroke }),
   }
 }
 
-/** A recording with no beat, as much of it as a piece is cut from. Before its start and after its end there is silence. */
-function runOf(
-  { channels, sampleRate: own }: PlanarAudio,
-  { from: place, to: until, frames, semitones }: RecordedCut,
-  onsetsSec: readonly number[],
-  sampleRate: number,
-): Tape {
-  const faster = 2 ** (semitones / 12)
-  const beside = BESIDE_SEC * faster
-  const lasts = (frames / sampleRate) * faster + beside
-  const isBack = until < place
-  const first = Math.floor((place - (isBack ? lasts : beside)) * own)
-  const last = Math.ceil((place + (isBack ? beside : lasts)) * own)
-  const those = channels.map((channel) => {
-    const part = new Float32Array(last - first)
-    part.set(channel.subarray(Math.max(0, first), last), Math.max(0, -first))
-    return part
-  })
-  const sound = read({ channels: those, sampleRate: own }, semitones, sampleRate)
-  const frameOf = (seconds: number): number => (seconds / faster) * sampleRate
-  const offset = Math.round(frameOf(first / own))
-  const inside = onsetsSec
-    .map((onset) => (frameOf(onset) - offset) / sampleRate)
-    .filter((onset) => onset >= 0 && onset * sampleRate < sound[0].length)
-  const strokes = strokesOf(sound, sampleRate, inside).map((at) => offset + at)
-  return {
-    frameOf,
-    strokes: (from, to) => strokes.filter((at) => at >= from && at < to),
-    read: (from, count) =>
-      sound.map((channel) => channel.slice(from - offset, from - offset + count)),
-    end: Math.round(frameOf(channels[0].length / own)),
-  }
+/** When a voice is whole at the soonest: what is no stroke is eased in, after its start where there is nothing before it. */
+const wholeBy = ({ first, isStruck, since, ease }: Voice): number =>
+  isStruck ? first : Math.max(first, since + ease)
+
+/** How a voice comes to be whole `by` a frame, `over` so many. A stroke that nothing leads up to comes in over the hair before it. */
+function comingBy({ since, first, isStruck }: Voice, by: number, over: number, hair: number): Span {
+  const from = Math.max(since, by - over)
+  return isStruck && from >= first ? [first, first + hair] : [from, Math.max(by, from + hair)]
 }
 
-/** Where strokes begin in a sound, of what was heard to begin there: a soft one is none, and is eased as all else is. */
-function strokesOf(sound: Channels, sampleRate: number, onsetsSec: readonly number[]): number[] {
-  const side = Math.round(SIDE_SEC * sampleRate)
-  const length = sound[0].length
-  const moved = (from: number): number => {
-    let power = 0
-    for (let i = from; i < from + side; i += 1) {
-      const at = around(i, length)
-      // The step from a loop's end to its start is the file's and not the sound's.
-      for (const x of sound) if (at > 0) power += (x[at] - x[at - 1]) ** 2
+// --- Taking turns -------------------------------------------------------------------
+
+/** The voices that are heard, each of which gives way to the one that takes over from it. */
+function takingTurns(voices: readonly Voice[], sampleRate: number): Voice[] {
+  const [hair, shortest, beside] = [HAIR_SEC, ENDS_SEC, FOLLOWS_SEC].map((seconds) =>
+    Math.round(seconds * sampleRate),
+  )
+  const after = new Map<Voice, Voice>()
+  const open: Voice[] = []
+  for (const voice of voices) {
+    const index = open.findIndex(({ at, frames }) => Math.abs(at + frames - voice.at) <= beside)
+    if (index >= 0) after.set(open.splice(index, 1)[0], voice)
+    open.push(voice)
+  }
+  const heard = new Set<Voice>()
+  for (const voice of [...voices].reverse()) {
+    let next = after.get(voice)
+    // One that begins so early that the one before it has not begun by then is heard in its place.
+    while (next && !heard.has(next)) next = after.get(next)
+    // Crossed over less than a hair the next would come as a click.
+    if (next && voice.until - next.since >= hair) giveWay(voice, next, hair)
+    else goOut(voice, shortest)
+    if (voice.goes[1] - voice.first >= hair) heard.add(voice)
+  }
+  return voices.filter((voice) => heard.has(voice))
+}
+
+/** Crosses a voice with the next. A stroke that the one ends with is not eased, and neither is one that the other begins with. */
+function giveWay(voice: Voice, next: Voice, hair: number): void {
+  const { first, until, strikes, ease } = voice
+  const by = Math.min(until, wholeBy(next))
+  const over = Math.min(ease, next.ease, by - first)
+  voice.goes = strikes === undefined ? [by - over, by] : [strikes, until]
+  // One that has nothing to be heard up to there leaves the next as it is alone.
+  if (over >= hair) next.comes = comingBy(next, by, over, hair)
+}
+
+/** Lets a voice go where nothing takes over from it. */
+function goOut(voice: Voice, shortest: number): void {
+  const { at, frames, first, until, strikes, isOver, ease, rings } = voice
+  const gone = strikes === undefined ? Math.min(until, at + frames + rings) : until
+  const over = isOver && gone === until ? shortest : Math.min(frames, ease)
+  voice.goes = [strikes ?? Math.max(first, Math.min(at + frames, gone - over)), gone]
+}
+
+// --- Laying them out ----------------------------------------------------------------
+
+/** Voices that are the same piece of a tape, which is then read once. */
+function alikeIn(voices: readonly Voice[]): Voice[][] {
+  const alike = new Map<string, Voice[]>()
+  for (const voice of voices) {
+    const name = `${voice.start} ${voice.frames} ${voice.isBack}`
+    const those = alike.get(name) ?? []
+    alike.set(name, [...those, voice])
+  }
+  return [...alike.values()]
+}
+
+/** The frames of its tape that are heard of a voice in a render of so many. */
+function partOf(voice: Voice, total: number): Span {
+  const { start, at, isBack, since, comes, goes } = voice
+  const [from, to] = [Math.max(0, since, comes[0]) - at, Math.min(total, goes[1]) - at]
+  return isBack ? [start - to, start - from] : [start + from, start + to]
+}
+
+/** Adds a voice to two channels from what was read of its tape from a frame of that on. */
+function lay(out: readonly Float32Array[], sound: Channels, begins: number, voice: Voice): void {
+  const { start, at, isBack, gain, since } = voice
+  const {
+    comes: [from, whole],
+    goes: [leaves, gone],
+  } = voice
+  out.forEach((channel, c) => {
+    const x = sound[c] ?? sound[0]
+    const last = Math.min(gone, channel.length)
+    for (let i = Math.max(0, since, from); i < last; i += 1) {
+      let share = gain
+      if (i < whole) share *= crossed(i - from, whole - from)
+      if (i >= leaves) share *= 1 - crossed(i - leaves, gone - leaves)
+      channel[i] += share * x[(isBack ? start - 1 - i + at : start + i - at) - begins]
     }
-    return power
-  }
-  return findHits(sound, sampleRate, onsetsSec)
-    .map(({ at }) => at)
-    .filter((at) => moved(at) > RISES * moved(at - side))
+  })
 }

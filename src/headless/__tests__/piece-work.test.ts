@@ -99,6 +99,8 @@ describe('the work of a part', () => {
     expect(await counted({})).toEqual([0, 1])
     // This one brings a tape and a plate.
     expect(await counted({ sound: 'Soft brass pad' })).toEqual([2, 3])
+    // Where it has none of its own there is nothing to tell, and it is the work that it was before they were told apart.
+    expect(await counted({ sound: 'Soft brass pad', effects: [] })).toEqual([undefined, 2])
   })
 
   it('has what moves in it: controls of what plays, of its effects and of those after', async () => {
@@ -197,22 +199,30 @@ describe('the work of a part that plays recordings', () => {
   })
 
   it('brings a loop to the tempo it is held at', async () => {
-    const loop = { seconds: 2, tempo: 120, beats: 4, hits: true }
-    const { hit } = await workIn(
-      { ...document({ hold: true }), tempo: 125 },
-      recording('a-hit', { seconds: 2, loop }),
-    )
-    const [held] = (await hit[0].job()).recordings?.held ?? []
-    expect(held.loop).toMatchObject({ plan: { beats: 4 }, hits: true })
-    expect((held.loop as { seconds: number }).seconds).toBeCloseTo((4 * 60) / 125)
+    for (const hits of [true, false]) {
+      const loop = { seconds: 2, tempo: 120, beats: 4, hits }
+      const { hit } = await workIn(
+        { ...document({ hold: true }), tempo: 125 },
+        recording('a-hit', { seconds: 2, loop, onsetsSec: [0, 1.5] }),
+      )
+      const { held = [], onsetsSec } = (await hit[0].job()).recordings ?? {}
+      expect(held[0].loop).toMatchObject({ plan: { beats: 4 }, hits })
+      expect((held[0].loop as { seconds: number }).seconds).toBeCloseTo((4 * 60) / 125)
+      // Where its hits are goes with it, to cut it at.
+      expect(onsetsSec).toEqual([0, 1.5])
+    }
   })
 })
 
 describe('the work of a part that cuts a recording', () => {
   const loop = { seconds: 4, tempo: 120, beats: 8, hits: true }
   const BREAK = recording('break', { seconds: 4, loop })
-  /** A stroke that a piece begins with can come this much before its time. */
-  const NEAR = 0.025 * RATE
+  /**
+   * A piece can be heard this much before its time: its stroke was played 25 ms
+   * early, which is six times as much at the slowest it is run, and it is eased
+   * in over 12 ms before that.
+   */
+  const NEAR = 0.162 * RATE
   const BEAT = RATE / 2
 
   const WRITTEN = '0-4 | 2-6 | 4-0 | 0-4'
@@ -239,18 +249,26 @@ describe('the work of a part that cuts a recording', () => {
     const [first] = await works(WRITTEN)
     expect(first.stretch).toMatchObject({ at: 0, frames: 16 * BEAT })
     expect((await cutsIn(first))[0]).toBe(0)
-    // Before the start of one that goes round is its end.
-    const [round] = await works(WRITTEN, { loop: true })
+    // Before the start of one that goes round is its end, where it rests.
+    const [round] = await works(WRITTEN, { form: 'A rest', loop: true })
     expect(round.stretch).toMatchObject({ at: -NEAR, frames: 16 * BEAT + NEAR })
     expect((await cutsIn(round))[0]).toBe(NEAR)
   })
 
-  it('begins where it does when what it begins with is no piece', async () => {
+  it('begins before a loop that is held as well, whose first stroke can be as early', async () => {
     const [held] = await works({ hold: true }, { form: 'rest A' })
-    expect(held.stretch).toMatchObject({ at: 4 * BEAT, frames: 16 * BEAT })
-    const [later] = await works([{ hold: true }, { cut: '4-8', at: 4 }], { form: 'rest A' })
-    expect(later.stretch).toMatchObject({ at: 4 * BEAT, frames: 16 * BEAT })
-    expect(await cutsIn(later)).toEqual([4 * BEAT])
+    expect(held.stretch).toMatchObject({ at: 4 * BEAT - NEAR, frames: 16 * BEAT + NEAR })
+    expect((await held.job()).recordings?.held).toMatchObject([{ at: NEAR, frames: 16 * BEAT }])
+  })
+
+  it('begins where it does when what it begins with is no piece', async () => {
+    const wind = recording('break', { seconds: 4, loop: 'bed' })
+    const parts = [{ hold: true }, [{ hold: true }, { cut: '1s-3s', at: 4 }]]
+    for (const play of parts as JsonValue[]) {
+      const { a } = await workIn(cutting(play, { form: 'rest A' }), wind)
+      expect(a[0].stretch).toMatchObject({ at: 4 * BEAT, frames: 16 * BEAT })
+      expect(await cutsIn(a[0])).toEqual(Array.isArray(play) ? [4 * BEAT] : [])
+    }
   })
 
   it('has every round of its pieces where something else in it goes all the way round', async () => {

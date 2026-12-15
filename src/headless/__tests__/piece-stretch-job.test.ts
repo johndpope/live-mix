@@ -294,6 +294,19 @@ describe('the effects of a part', () => {
     }
   })
 
+  it('hear what is all but silent as they hear anything else, or their own noise is all there is of it', async () => {
+    const take = tone(220, 1)
+    const soft24 = { deviceId: 'saturator', params: { curve: 0, driveDb: 24 } }
+    for (const effect of [soft24, { deviceId: 'noise-floor' }]) {
+      const at = (gain: number): Promise<PlanarAudio> =>
+        render(driven(played(take, gain), { patch: patch([effect]) }))
+      const usual = await at(1)
+      // No louder than 90 dB under full scale, where a loudness is measured to be none.
+      const soft = await at(1e-4)
+      expect(apartFrom(soft, usual, 1e-4) / 1e-4, effect.deviceId).toBeLessThan(0.02)
+    }
+  })
+
   it('come after those of the sound itself, which hear it as it is', async () => {
     const [soft, loud] = [played(tone(220, 1), 0.05), played(tone(220, 1), 1)]
     for (const [ofSound, isAlike] of [
@@ -354,6 +367,20 @@ describe('the effects of a part', () => {
     // The softer half comes before it once more than the other, and as often.
     const [uneven, even] = [await round(3), await round(4)]
     expect(apartFrom(uneven, even, 1)).toBeLessThan(1e-5)
+  })
+
+  it('hear nothing over full scale of the rounds beside it either', async () => {
+    const take = click()
+    const ring = { before: 2 * RATE, frames: RATE, after: RATE / 5 }
+    const rounds = (times: number, ofSound: number): Promise<PlanarAudio> => {
+      // The one that is heard is struck half as hard as that before it and that after it.
+      const hits = [1, 0.5, 1].map((gain, i) => ({
+        ...{ at: (1.05 + i) * RATE, frames: RATE, turn: 0, semitones: 0, gain: gain * times },
+      }))
+      return render(driven({ takes: [take], hits, held: [] }, { ring, ofSound }))
+    }
+    const toFull = 1 / peakOf(take.channels)
+    expect(apartFrom(await rounds(1, 0), await rounds(toFull, 1), 1 / toFull)).toBeLessThan(1e-5)
   })
 
   it('leave silence as it is', async () => {

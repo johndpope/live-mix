@@ -215,11 +215,11 @@ export function fitLoop(
   const frames = Math.round(to.seconds * sampleRate)
   const hits = findHits(audio, sampleRate, onsetsSec)
   const loop = mendJoin(audio, sampleRate, hits)
-  if (plan.how === 'as it is') return atLength(loop, frames)
   const moved = atPitch(loop, plan.semitones)
-  // Read slower or faster it may be as long as it has to be, and then nothing else is done to it.
+  // As it is, or read slower or faster, it may be as long as it has to be, and then nothing else is
+  // done to it. Its file can be another one than was planned for, and is brought there all the same.
   if (Math.abs(frames / moved[0].length - 1) <= SAME) return atLength(moved, frames)
-  if (plan.how === 'stretched' || hits.length === 0) return stretchLoop(moved, sampleRate, frames)
+  if (plan.how !== 'cut' || hits.length === 0) return stretchLoop(moved, sampleRate, frames)
   // Moved in pitch a loop is shorter or longer, and its hits lie that much closer or further apart.
   const by = moved[0].length / loop[0].length
   const there = hits.map(({ at, struck }) => ({ at: Math.round(at * by), struck }))

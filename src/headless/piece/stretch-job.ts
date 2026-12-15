@@ -121,9 +121,7 @@ async function sounding(job: StretchJob, total: number, run: JobRun): Promise<Pl
   const { ofSound = effects.length, ring } = job
   const audio = await through(job, await playing(job, total, run), [0, ofSound], run)
   if (ofSound === effects.length) return audio
-  // Of what goes round more than one round is there, and not all of each.
-  const [from, to] = ring ? [ring.before, ring.before + ring.frames] : [0, total]
-  const gain = intoEffects({ ...audio, channels: audio.channels.map((x) => x.subarray(from, to)) })
+  const gain = intoEffects(audio, ring)
   turn(audio, gain)
   const made = await through(job, audio, [ofSound, effects.length], run)
   turn(made, 1 / gain)
@@ -136,11 +134,15 @@ async function sounding(job: StretchJob, total: number, run: JobRun): Promise<Pl
  * tape is hardly one. A short stroke that stands alone is no louder than full
  * scale by then, which is what they are made for at the most.
  */
-function intoEffects(audio: PlanarAudio): number {
-  const loud = loudnessOf(hear(audio).power)
-  return Number.isFinite(loud)
-    ? Math.min(gainOf(INTO_EFFECTS - loud), 1 / peakOf(audio.channels))
-    : 1
+function intoEffects({ channels, sampleRate }: PlanarAudio, ring?: Ring): number {
+  const peak = peakOf(channels)
+  if (peak === 0) return 1
+  // Of what goes round more than one round is there, and not all of each.
+  const [from, to] = ring ? [ring.before, ring.before + ring.frames] : []
+  const { power } = hear({ channels: channels.map((x) => x.subarray(from, to)), sampleRate })
+  // As loud as it is at full scale: where it lies the softest note would count as silence.
+  const loud = loudnessOf(power.map((each) => each / peak ** 2))
+  return Math.min(gainOf(INTO_EFFECTS - loud), 1) / peak
 }
 
 /** What plays, before any effect hears it. */

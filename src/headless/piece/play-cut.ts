@@ -20,8 +20,6 @@ export interface PlayedCut {
   readonly loop?: FittedLoop
   /** How far such a recording is moved in pitch, its speed going with it. */
   readonly semitones: number
-  /** Another one begins where it ends. */
-  readonly joins?: boolean
 }
 
 export type Cut = PlayedNote & { readonly cut: PlayedCut }
@@ -29,8 +27,6 @@ type CutLine = Extract<Line, { kind: 'cut' }>
 
 /** Two times are the same one this near each other, in seconds, and two places in a recording in its own measure. */
 const SAME = 1e-6
-/** One that begins this near the end of another takes over from it, in seconds. */
-const TAKES_OVER = 1e-4
 
 /** Every piece of its recording that a part plays, in the order they begin. */
 export function cutsOf(part: PiecePart, timeline: Timeline, seed: number): Cut[] {
@@ -53,31 +49,7 @@ export function cutsOf(part: PiecePart, timeline: Timeline, seed: number): Cut[]
     })
     before = after
   }
-  const round = timeline.loop ? timeline.seconds : undefined
-  all.sort((a, b) => a.atSec - b.atSec)
-  return all.map((each) =>
-    isTakenOver(each, all, round) ? { ...each, cut: { ...each.cut, joins: true } } : each,
-  )
-}
-
-/** Whether one of them begins where this one ends. They are in the order they begin, and go round where there is a round. */
-function isTakenOver(
-  { atSec, durSec }: Cut,
-  all: readonly Cut[],
-  round: number | undefined,
-): boolean {
-  const end = atSec + durSec
-  // A hair before the end of a round is its start, and the other way about.
-  const ends = round === undefined ? [end] : [-round, 0, round].map((by) => (end % round) + by)
-  return ends.some((sec) => {
-    let [low, high] = [0, all.length]
-    while (low < high) {
-      const middle = (low + high) >> 1
-      if (all[middle].atSec > sec - TAKES_OVER) high = middle
-      else low = middle + 1
-    }
-    return low < all.length && all[low].atSec < sec + TAKES_OVER
-  })
+  return all.sort((a, b) => a.atSec - b.atSec)
 }
 
 /** How a loop is brought to a section, the same thing for every section that brings it there alike. */

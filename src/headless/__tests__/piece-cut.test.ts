@@ -414,26 +414,6 @@ describe('the pieces of a loop as they are played', () => {
     ])
   })
 
-  it('know where another begins as they end, over the end of a piece that loops too', async () => {
-    const joins = async (play: JsonValue, loop: boolean, tempo = 120): Promise<boolean[]> =>
-      (await performed(song(play, { loop, tempo }))).notes.map(({ cut }) => cut?.joins === true)
-    expect(await joins('0-4 0-2 r:2 4-8 4-8', false)).toEqual([true, false, true, false])
-    expect(await joins('0-4 0-2 r:2 4-8 4-8', true)).toEqual([true, false, true, true])
-    expect(await joins('r:4 0-4 0-4 0-4', true)).toEqual([true, true, false])
-    // At this tempo the last is over a hair before the piece is.
-    expect(await joins('0-1:1/3 1-2:2/3 2-3 0-2', true, 102)).toEqual(Array(16).fill(true))
-    // The one that begins there may be in another line, whichever of them is written first.
-    for (const play of [
-      ['r:4 2-4 r:10', '0-4 r:12'],
-      ['0-4 r:12', 'r:4 2-4 r:10'],
-    ]) {
-      expect(await joins(play, false)).toEqual([true, false])
-    }
-    // A twentieth of a millisecond between two is none, and two milliseconds are a gap.
-    expect(await joins('0-4:4.0001 0-2 r:9.9999', false)).toEqual([true, false])
-    expect(await joins('0-4:4.004 0-2 r:9.996', false)).toEqual([false, false])
-  })
-
   it('are as loud as they are said to be, in a part that gets louder', async () => {
     const levels = { moves: { 'a.dynamics': ['p', 'f'] } }
     const cut = await performed(song('0-8 0-8', {}, levels))
@@ -585,7 +565,6 @@ describe('the pieces of a loop as they are played', () => {
       [slow, slow, near(0)],
       [slow, slow, near(3)],
     ])
-    expect(notes[0].cut?.joins).toBe(true)
   })
 })
 

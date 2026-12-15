@@ -324,6 +324,11 @@ const sines = (partials: readonly number[], seconds: number, turn = 0): Float32A
     ),
   )
 
+/** Whether two recordings are the same to the last bit. The runner takes longer to say so of seconds than any fit does. */
+const isSame = (a: readonly Float32Array[], b: readonly Float32Array[]): boolean =>
+  a.length === b.length &&
+  a.every((x, c) => x.length === b[c].length && x.every((value, i) => Object.is(value, b[c][i])))
+
 const noise = (seconds: number, gain: number, seed: number): Float32Array => {
   const chance = seededRandom(seed, 'noise')
   return Float32Array.from({ length: framesOf(seconds) }, () => gain * (2 * chance() - 1))
@@ -781,6 +786,29 @@ describe('a loop with hits, cut at them', () => {
     }
   })
 
+  it.each([
+    [7, 1.25, 0.12],
+    [-7, 0.747, 0.06],
+  ])(
+    'moved %i semitones and made %f as long has each hit once, with hits %f s apart',
+    (semitones, ratio, apart) => {
+      // The two together make what rings on nearly twice as long, or leave less than half of it.
+      const hits = Array.from({ length: 8 }, (_, i) => (i + 0.5) * apart)
+      const x = new Float32Array(framesOf(8 * apart))
+      for (const at of hits) lay(x, framesOf(at), knock(at))
+      const seconds = 8 * apart * ratio
+      const [out] = fitLoop([x], RATE, plan('cut', semitones), { seconds }, hits)
+      expect(out.every(Number.isFinite)).toBe(true)
+      for (const hit of hits) {
+        const at = hit * ratio
+        expect(toDb(powerAt([out], framesOf(at + 0.002), 0.004)), `at ${hit}`).toBeGreaterThan(-20)
+        for (let t = at + 0.036; t < at + apart * ratio - 0.004; t += 0.001) {
+          expect(toDb(powerAt([out], framesOf(t), 0.004)), `${t.toFixed(3)} s`).toBeLessThan(-45)
+        }
+      }
+    },
+  )
+
   it('knows a first hit that nobody heard, since the last ones still ring there', () => {
     // Three struck bars, each at its loudest from its first frame on.
     const hits = [0, 0.6, 1.3]
@@ -791,7 +819,8 @@ describe('a loop with hits, cut at them', () => {
     const out = fitLoop([x], RATE, plan('cut'), { seconds: 2.4 }, hits.slice(1))
     expect(copiedAt(out, [x], 0, framesOf(0.05), 0)).not.toBeNull()
     // Nor is it taken for a file that breaks off there, and faded in.
-    expect(fitLoop([x], RATE, plan('as it is'), { seconds: 2 }, hits.slice(1))).toEqual([x])
+    const asItIs = fitLoop([x], RATE, plan('as it is'), { seconds: 2 }, hits.slice(1))
+    expect(isSame(asItIs, [x])).toBe(true)
   })
 
   it.each([
@@ -983,12 +1012,14 @@ describe('a loop whose pitch alone brings it to its length', () => {
 describe('a loop played as it is', () => {
   it('is the same frames at its own length', () => {
     const audio = [sines([110, 220], 1), sines([165, 330], 1)]
-    expect(fitLoop(audio, RATE, plan('as it is'), { seconds: 1 }, [])).toEqual(audio)
+    const out = fitLoop(audio, RATE, plan('as it is'), { seconds: 1 }, [])
+    expect(isSame(out, audio)).toBe(true)
   })
 
   it('is the same frames with a hit at its join, where what rings on goes round under it', async () => {
     const audio = await drums(120)
-    expect(fitLoop(audio, RATE, plan('as it is'), { seconds: 4 }, [0])).toEqual(audio)
+    const out = fitLoop(audio, RATE, plan('as it is'), { seconds: 4 }, [0])
+    expect(isSame(out, audio)).toBe(true)
     // A low note of whole waves under plucks that begin with a step, a small one beside the note,
     // and under knocks that begin anywhere. On the first frame the step is the hit's own.
     const hits = [0, 0.5, 1, 1.5]
@@ -996,7 +1027,7 @@ describe('a loop played as it is', () => {
     for (const sound of sounds) {
       const x = sines([110, 220], 2)
       for (const at of hits) lay(x, framesOf(at), sound)
-      expect(fitLoop([x], RATE, plan('as it is'), { seconds: 2 }, hits)).toEqual([x])
+      expect(isSame(fitLoop([x], RATE, plan('as it is'), { seconds: 2 }, hits), [x])).toBe(true)
     }
   })
 
@@ -1006,7 +1037,7 @@ describe('a loop played as it is', () => {
       const x = noise(2, 0.3, seed).map(
         (value, i) => value * (0.5 - 0.5 * Math.cos((2 * Math.PI * 16 * i) / RATE)),
       )
-      expect(fitLoop([x], RATE, plan('as it is'), { seconds: 2 }, [])).toEqual([x])
+      expect(isSame(fitLoop([x], RATE, plan('as it is'), { seconds: 2 }, []), [x])).toBe(true)
     }
   })
 
@@ -1017,7 +1048,8 @@ describe('a loop played as it is', () => {
       return value * Math.max(0, Math.min(1, t / 0.003, (0.5 - t) / 0.006))
     })
     const hits = [0, 0.5, 1, 1.5]
-    expect(fitLoop([notes], RATE, plan('as it is'), { seconds: 2 }, hits)).toEqual([notes])
+    const out = fitLoop([notes], RATE, plan('as it is'), { seconds: 2 }, hits)
+    expect(isSame(out, [notes])).toBe(true)
   })
 
   it.each([96, -96, 2999, -2999])(
@@ -1036,6 +1068,24 @@ describe('a loop played as it is', () => {
         const level = toDb(powerAt(out, framesOf(ms / 1000), 0.02))
         expect(Math.abs(level - toDb(0.15 ** 2)), `${ms} ms`).toBeLessThan(0.5)
       }
+    },
+  )
+
+  it('is itself again once it has as many frames as it was to have', () => {
+    // Read slower all the way through, one frame in so many would take hundreds of megabytes of weights.
+    const x = sines([110, 220], 2)
+    const [out] = fitLoop([x], RATE, plan('as it is'), { seconds: 2 + 1 / RATE }, [])
+    expect(isSame([out.subarray(4097)], [x.subarray(4096)])).toBe(true)
+  })
+
+  it.each([0.3, 0.9, 1.1, 3])(
+    'is stretched where its file is %f times as long as was said of it',
+    (times) => {
+      const partials = [220, 330]
+      const out = fitLoop([sines(partials, 2 * times)], RATE, plan('as it is'), { seconds: 2 }, [])
+      expect(out[0]).toHaveLength(framesOf(2))
+      for (const hz of partials) expect(Math.abs(centsOff(out[0], hz))).toBeLessThan(5)
+      expect(Math.abs(toDb(powerAt(out, RATE, 1)) - toDb(0.15 ** 2))).toBeLessThan(1)
     },
   )
 })
@@ -1095,7 +1145,7 @@ describe('a loop whose file does not go round', () => {
   it.each([0.012, 1.94])('lays nothing over a hit at %f s of 2, nor any of it again', (hit) => {
     const x = eased(noise(2, 0.02, 7), 8)
     lay(x, framesOf(hit), knock(1))
-    expect(fitLoop([x], RATE, plan('as it is'), { seconds: 2 }, [hit])).toEqual([x])
+    expect(isSame(fitLoop([x], RATE, plan('as it is'), { seconds: 2 }, [hit]), [x])).toBe(true)
   })
 
   it('does where it is a low note cut out of a longer one, which is heard as an onset at its start', () => {

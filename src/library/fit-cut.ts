@@ -199,7 +199,12 @@ function laySlice(
   out: readonly Float32Array[],
   [place, placeEnd]: readonly [number, number],
 ): void {
-  const kept = Math.min(Math.round(KEPT_SECONDS * sampleRate), (end - start) >> 1)
+  const kept = Math.min(
+    Math.round(KEPT_SECONDS * sampleRate),
+    (end - start) >> 1,
+    // Made half as long it still has something to ring on in.
+    Math.floor(((placeEnd - place) * 2) / 3),
+  )
   const rings = end - start - kept
   const wanted = placeEnd - place - kept
   const longer = wanted - rings
@@ -208,7 +213,12 @@ function laySlice(
     return
   }
   // From here on a frame of the slice is counted from its hit, in the file and as it is laid.
-  const jumps = Math.max(2, Math.ceil(Math.abs(longer) / (JUMP_SECONDS * sampleRate)))
+  const jumps = Math.max(
+    2,
+    Math.ceil(Math.abs(longer) / (JUMP_SECONDS * sampleRate)),
+    // Where it is made more than twice as long, as many as keep each of them inside what rings on.
+    Math.ceil((2 * longer) / rings),
+  )
   const part = wanted / (jumps + 1)
   const fade = Math.floor(Math.min(FADE_SECONDS * sampleRate, part, rings / (jumps + 1)))
   const fadeAt = (jump: number): number => kept + Math.round(part * jump - fade / 2)

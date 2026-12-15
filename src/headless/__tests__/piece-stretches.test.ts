@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
+import { type JsonObject } from '../../core/json'
 import { type HeldNote, type PlayedNote, type PlayedPart } from '../piece/perform'
 import { type Sounding, stretchesOf } from '../piece/stretches'
 
 const RATE = 1000
 
-/** What a part plays, where that is all there is to it. */
-const part = (notes: Partial<PlayedNote>[], held: Partial<HeldNote>[] = []): PlayedPart =>
+/** What a part plays, where that is all there is to it. An instrument plays it unless told otherwise. */
+const part = (
+  notes: Partial<PlayedNote>[],
+  held: Partial<HeldNote>[] = [],
+  plays: JsonObject = { kind: 'instrument' },
+): PlayedPart =>
   ({
+    part: { sound: { plays } },
     notes: notes.map((each) => ({ durSec: 1, note: 60, gain: 0.5, ...each })),
     held: held.map((each) => ({ durSec: 1, note: 48, round: false, bpm: 120, ...each })),
   }) as unknown as PlayedPart
@@ -121,6 +127,46 @@ describe('the stretches of a part in a piece that loops', () => {
     // The note that is still held where the render begins, and one in each round after that.
     expect(strokes.map(({ at }) => at)).toEqual([0, 5000, 10_000, 15_000])
     expect(strokes.every(({ turn, frames }) => turn === 0 && frames === 2000)).toBe(true)
+  })
+
+  it('go round with it where one piece of a recording takes over from another all the way', () => {
+    const loop = { kind: 'recording', loop: { seconds: 2, tempo: 120, beats: 4, hits: true } }
+    const bed = { kind: 'recording', loop: 'bed' }
+    const cut = { from: 0, to: 4, semitones: 0 }
+    const [first, second] = [
+      { atSec: 1, durSec: 2 },
+      { atSec: 3, durSec: 3 },
+    ]
+    const isRing = (...of: Parameters<typeof part>): boolean => {
+      const [{ ring }, ...more] = stretchesOf(part(...of), RATE, 5000)
+      expect(more).toEqual([])
+      return ring !== undefined
+    }
+    // The last of them ends where the first begins, or a frame from there.
+    for (const durSec of [2.999, 3, 3.001, 3.5]) {
+      const pieces = [first, { ...second, durSec }].map((each) => ({ ...each, cut }))
+      expect(isRing(pieces, [], loop), `${durSec}`).toBe(true)
+      expect(isRing([], [first, { ...second, durSec }], loop), `${durSec}`).toBe(true)
+    }
+    // Where there is a rest it is cut there, and what rings on goes over the end by itself.
+    expect(isRing([first, { ...second, durSec: 2.99 }].map((each) => ({ ...each, cut })))).toBe(
+      false,
+    )
+    expect(isRing([], [first, second], bed)).toBe(false)
+    expect(isRing([first, second], [first, second])).toBe(false)
+  })
+
+  it('have the piece of a recording that comes after the render ends, which is heard before its time', () => {
+    const cut = { from: 0, to: 4, semitones: 0 }
+    const last = (atSec: number, each: Partial<PlayedNote>): number | undefined => {
+      const drone = { atSec: 0, durSec: 5, round: true }
+      const [{ sounds }] = stretchesOf(part([{ atSec, ...each }], [drone]), RATE, 5000)
+      return sounds.at(-1)?.at
+    }
+    // The render ends 200 frames into the next round, and a piece can be heard 162 ms before it begins.
+    expect(last(0.361, { cut })).toBe(17_361)
+    expect(last(0.362, { cut })).toBe(12_362)
+    expect(last(0.2, {})).toBe(12_200)
   })
 
   it('have what is sounding from before the render begins', () => {

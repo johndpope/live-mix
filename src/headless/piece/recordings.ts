@@ -14,8 +14,6 @@ import { add, type Channels, type FittedLoop, goRound, loopOf, read, type Turn }
 const LET_GO_SEC = 0.03
 /** What has come to its own end is eased over this much of it: few recordings end quite at rest. */
 const ENDS_SEC = 0.002
-/** A loop with no hits has no attack to lose, and comes in over this. */
-const COMES_SEC = 0.005
 /** A bed comes and goes slowly, and goes round with this much of its end over its start. */
 const BED_COMES_SEC = 0.25
 const BED_GOES_SEC = 1
@@ -88,39 +86,39 @@ export function layRecordings(
       continue
     }
     const going = round ? lap : undefined
-    if (!going && loop !== 'bed') {
-      // A loop that begins and ends in the piece is one long piece of itself.
-      const to = (until / (loop.seconds * sampleRate)) * loop.plan.beats
-      pieces.push({ at, frames: until, semitones: 0, gain, loop, from: 0, to })
-      continue
-    }
     const lasts = going?.frames ?? until
-    const bed = loop === 'bed'
-    const comes = frames(bed ? BED_COMES_SEC : loop.hits ? 0 : COMES_SEC)
-    const goes = frames(bed ? BED_GOES_SEC : LET_GO_SEC)
-    const turn = bed
-      ? bedOf(takes[0], semitones, sampleRate, going ? { fills: lasts } : { lasts: lasts + goes })
-      : loopOf(takes[0], loop, onsetsSec, sampleRate)
-    if (!going) {
-      const voice = goRound(turn, lasts + goes)
-      fade(voice, comes, goes)
-      add(channels, voice, at, gain)
+    const starts = going ? startsOf(going, total) : [at]
+    const span = loop === 'bed' ? lasts : loop.seconds * sampleRate
+    const isWhole = Math.abs(Math.round(lasts / span) * span - lasts) < 1
+    if (loop !== 'bed' && !(going && isWhole)) {
+      // A loop that begins and ends in the piece, or in each round of one that loops, is one long piece of itself.
+      const to = (lasts / span) * loop.plan.beats
+      for (const start of starts) {
+        pieces.push({ at: start, frames: lasts, semitones: 0, gain, loop, from: 0, to })
+      }
       continue
     }
-    // A whole number of its rounds in one of the piece: it goes on by itself from one into the next.
-    const joins = Math.abs(Math.round(lasts / turn.span) * turn.span - lasts) < 1
-    const voice = goRound(turn, joins ? lasts : lasts + goes)
-    if (!joins) fade(voice, comes, goes)
-    const before = Math.ceil(going.start / lasts) * lasts
-    for (let start = going.start - before; start < total; start += lasts) {
-      add(channels, voice, start, gain)
-    }
+    const goes = frames(BED_GOES_SEC)
+    const turn =
+      loop === 'bed'
+        ? bedOf(takes[0], semitones, sampleRate, going ? { fills: lasts } : { lasts: lasts + goes })
+        : loopOf(takes[0], loop, onsetsSec, sampleRate)
+    // What fills a round of the piece goes on by itself from one into the next.
+    const voice = goRound(turn, going ? lasts : lasts + goes)
+    if (!going) fade(voice, frames(BED_COMES_SEC), goes)
+    for (const start of starts) add(channels, voice, start, gain)
   }
   layCuts(channels, pieces, takes[0], onsetsSec, sampleRate)
   return { channels, sampleRate }
 }
 
 // --- What goes round ---------------------------------------------------------------
+
+/** The frames that the rounds of a piece begin on in a render of so many, the first of them before it or with it. */
+function startsOf({ start, frames }: NonNullable<Recordings['lap']>, total: number): number[] {
+  const first = start - Math.ceil(start / frames) * frames
+  return Array.from({ length: Math.ceil((total - first) / frames) }, (_, i) => first + i * frames)
+}
 
 /**
  * A bed as something that goes round, with its end laid over its start. It
