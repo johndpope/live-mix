@@ -4,6 +4,7 @@
 // heard. What was heard in each of them says by how much, so all of that is
 // put right before any of them is read.
 
+import { noteFrequency } from '../dsp/note-frequency'
 import {
   type HeardSound,
   type InstrumentZone,
@@ -73,6 +74,8 @@ const BEFORE = 0.002
 /** A note is set right when it is surely heard, and so far out of tune, in cents. */
 const SURE = 0.6
 const OUT_OF_TUNE = [4, 60] as const
+/** The most waves of a note that say by their length how far off it is. With more, one of them too many could be as near. */
+const MOST_WAVES = 13
 /** A recording that is over within this many seconds is of a short note. */
 const SHORT_SEC = 1.6
 /** How many takes a short note has at least, and how far away the ones it borrows can be, in semitones. */
@@ -167,12 +170,15 @@ const asRecorded = (zones: readonly InstrumentZone[], isKit: boolean): Playable 
 const followsKeys = ({ pitchTrack = 1 }: InstrumentZone): boolean => pitchTrack > 0
 
 /**
- * Whether most of these are for the notes of several keys. A drum of a kit has a
+ * Whether a recording is for the notes of several keys. A drum of a kit has a
  * key of its own, or one for each hand, or sounds the same on all that it has.
  */
+export const isWide = (zone: InstrumentZone): boolean =>
+  followsKeys(zone) && zone.highNote - zone.lowNote > 1
+
+/** Whether most of these are for the notes of several keys. */
 export const areWide = (zones: readonly InstrumentZone[]): boolean =>
-  2 * zones.filter((zone) => followsKeys(zone) && zone.highNote - zone.lowNote > 1).length >
-  zones.length
+  2 * zones.filter(isWide).length > zones.length
 
 /**
  * Whether these drums have a pitch, and are played by notes and not by names:
@@ -312,17 +318,35 @@ function heardOff({ zone, heard: { pitch } }: Recording): number[] {
 }
 
 /**
- * The zones with each recording at the note it is for. One that was not surely
- * heard is as far off as the rest of its note: a key that is struck softly is
+ * The same, also for a recording that is hardly more than a few waves which go
+ * round. That is too short to be heard well, or at all. But a note that is held
+ * goes by so many times a second as they do, and their length says how many.
+ */
+function knownOff(recording: Recording): number[] {
+  const { zone, heard } = recording
+  const { loop, rootNote, tuneCents = 0 } = zone
+  const { seconds, sampleRate } = heard
+  if (!loop || loop.startFrame > UNDER_WAY * sampleRate) return heardOff(recording)
+  const frames = Math.min(loop.endFrame, Math.round(seconds * sampleRate)) - loop.startFrame
+  const waves = (frames / sampleRate) * noteFrequency(rootNote - tuneCents / 100)
+  const whole = Math.round(waves)
+  const off = 1200 * Math.log2(whole / waves)
+  const isTold = whole <= MOST_WAVES && Math.abs(off) <= OUT_OF_TUNE[1]
+  return isTold ? [off] : heardOff(recording)
+}
+
+/**
+ * The zones with each recording at the note it is for. One of which nothing is
+ * known is as far off as the rest of its note: a key that is struck softly is
  * out of tune by as much as it is when it is struck hard.
  */
 function inTune(recordings: readonly Recording[]): Recording[] {
   const ofNotes = grouped(recordings, ({ zone }) => `${zone.rootNote}`)
-  const known = new Map(ofNotes.map((those) => [those[0].zone.rootNote, those.flatMap(heardOff)]))
+  const known = new Map(ofNotes.map((those) => [those[0].zone.rootNote, those.flatMap(knownOff)]))
   return recordings.map((one) => {
     const { zone, heard } = one
     const rest = known.get(zone.rootNote) ?? []
-    const [off = rest.length > 0 ? median(rest) : 0] = heardOff(one)
+    const [off = rest.length > 0 ? median(rest) : 0] = knownOff(one)
     if (Math.abs(off) < OUT_OF_TUNE[0]) return one
     return { heard, zone: { ...zone, tuneCents: round((zone.tuneCents ?? 0) - off) } }
   })

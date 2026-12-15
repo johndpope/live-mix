@@ -16,6 +16,7 @@ import {
   calledBy,
   type Effects,
   goesRound,
+  isPlugIn,
   isSet,
   type Played,
   THERE_AND_BACK,
@@ -197,7 +198,7 @@ const isInstrument = ({ Device: device }: RackPreset): boolean =>
 /** The devices of a preset that is neither a sampler nor a rack of instruments, as far as they are on. */
 function othersIn(preset: RackPreset): string[] {
   if (isInstrument(preset)) return []
-  const isOn = preset.Device?.['*']?.[0]?.On !== false
+  const isOn = deviceOf(preset)?.On !== false
   // A rack of effects is the effects in it.
   return isOn
     ? devicesIn(preset)
@@ -207,13 +208,23 @@ function othersIn(preset: RackPreset): string[] {
     : []
 }
 
+/**
+ * The device of a preset. A plug-in of another maker has none: its own preset
+ * stands in its place, and is called by what kind of plug-in it is.
+ */
+function deviceOf({ is, Device: device, BranchPresets: chains, IsOn }: RackPreset) {
+  const [its] = device?.['*'] ?? []
+  return its ?? (device || chains ? undefined : { is, On: IsOn })
+}
+
 /** Every device of a preset and of those in it, the outermost first. */
-const devicesIn = ({ Device: device, BranchPresets: chains }: RackPreset): RackDevice[] => [
-  ...(device?.['*'] ?? []),
-  ...(chains?.['*'] ?? []).flatMap((chain) =>
+function devicesIn(preset: RackPreset): RackDevice[] {
+  const device = deviceOf(preset)
+  const inside = (preset.BranchPresets?.['*'] ?? []).flatMap((chain) =>
     (chain.DevicePresets?.['*'] ?? []).flatMap(devicesIn),
-  ),
-]
+  )
+  return device ? [device, ...inside] : inside
+}
 
 /** What a chain lets through of what is around it, or undefined where that is nothing. */
 function throughChain(chain: RackChain, around: Around): Around | undefined {
@@ -397,6 +408,7 @@ function whatItIs([outermost, ...inside]: readonly RackDevice[]): string {
   if (is.endsWith('GroupDevice') && !INSTRUMENT_RACKS.has(is)) return 'a rack of effects'
   if (!INSTRUMENT_RACKS.has(is)) return `a preset of ${calledBy(is)}`
   if (inside.some((device) => SYNTHESIZERS.has(device.is))) return 'a rack with a synthesizer in it'
+  if (inside.some((device) => isPlugIn(device.is))) return 'a rack with a plug-in in it'
   const isOther = (device: RackDevice): boolean =>
     !SAMPLERS.has(device.is) && !INSTRUMENT_RACKS.has(device.is)
   return inside.some(isOther) ? 'a rack with no recordings in it' : 'an empty rack'

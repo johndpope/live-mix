@@ -5,14 +5,23 @@
 // ./instrument-file.ts reads it.
 
 import { idOfText, noteName } from './entry'
+import { familyOf, isCalledSkin } from './formats/family'
+import {
+  agreedOn,
+  AS_A_SKIN,
+  distanceInWords,
+  keysOf,
+  mostAgree,
+  pitchOf,
+  SAME_NOTE,
+  toldNote,
+} from './formats/heard-notes'
 import { listed, short } from './formats/sentences'
 import { readName, type NamedFacts, type NamedNote } from './names'
 import {
-  type Fact,
   type InstrumentZone,
   type LibraryInstrument,
   type LibrarySound,
-  type SoundFamily,
   type SoundPlace,
 } from './types'
 import { cleaned, plain, quoted } from './words'
@@ -35,8 +44,12 @@ interface Recording {
 const FEWEST_NOTES = 3
 /** An instrument goes on past its last recordings for an octave. */
 const PAST_THE_END = 12
-/** How far a recording may be from the note it is named for, in semitones. */
-const SAME_NOTE = 0.6
+/** The root note that many a program writes into a file where nobody gave it one. */
+const NOBODYS_ROOT = 60
+/** From here on the library takes the pitch that was heard for the octave of a note. */
+const HEARD = 0.5
+/** From here on a pitch is reason enough to leave a recording out. */
+const SURE = 0.7
 
 /** The folder a file lies in: its path without the last part. */
 export function directoryOf(path: string): string {
@@ -89,7 +102,7 @@ export function instrumentsIn(files: readonly FolderFile[]): LibraryInstrument[]
       else sets.set(key, [recording])
     }
     left = [...sets.values()].flatMap((set) => {
-      const made = setOf(set[0].named[shared] || otherwise, set)
+      const made = setOf(set[0].named[shared] || otherwise, folder, set)
       if (!made) return set
       found.push(made)
       return []
@@ -98,66 +111,101 @@ export function instrumentsIn(files: readonly FolderFile[]): LibraryInstrument[]
   return found
 }
 
-/** The note that a person or a model said a recording is. */
-function toldNote({ sound: { note } }: Recording): number | null {
-  return note?.from === 'person' || note?.from === 'model' ? note.value : null
-}
+/** The note with the same letter that is nearest to another. */
+const inOctaveOf = (note: number, near: number): number =>
+  note + 12 * Math.round((near - note) / 12)
 
-/** The pitch of a recording: what somebody said it is, or what was heard when that is as sure as `sure`. */
-function pitchOf(recording: Recording, sure: number): number | null {
-  const { pitch } = recording.sound.heard
-  return toldNote(recording) ?? (pitch && pitch.sure >= sure ? pitch.value : null)
-}
+/** Whether two notes have the same letter, in whatever octave each of them is. */
+const haveOneLetter = (a: number, b: number): boolean => Math.abs(inOctaveOf(a, b) - b) <= SAME_NOTE
 
-/** The note a recording is named for, taken to the octave heard when the name has a letter alone. */
-function namedNote(recording: Recording): number | null {
-  const { midi, pitchClass } = recording.note
-  const pitch = pitchOf(recording, 0)
-  if (midi !== null || pitch === null) return midi
-  return pitchClass + 12 * Math.round((pitch - pitchClass) / 12)
+/**
+ * The root note that a file has in it. It shows where no pitch was heard, or
+ * another: of any other recording the library says the note in the octave heard.
+ */
+function rootOf({ note, heard: { pitch } }: LibrarySound): number | null {
+  if (note?.from !== 'file') return null
+  const isHeard = pitch && pitch.sure >= HEARD && Math.abs(pitch.value - note.value) <= SAME_NOTE
+  return isHeard ? null : note.value
 }
 
 /**
- * How far the recordings sound from their names, in semitones, where most of
- * those that can be checked agree on it. Null when they agree on nothing: then
- * what looked like notes are labels.
+ * The note of a recording in a set that is so far from its names. A letter alone
+ * is in the octave that the file gives, or else in the one that was heard.
  */
-function shiftOf(set: readonly Recording[]): number | null {
-  const offs = set.flatMap((recording) => {
-    const named = namedNote(recording)
-    const pitch = pitchOf(recording, 0.5)
-    if (named === null || pitch === null) return []
-    // Who says that one file is another note says nothing of the rest, unless it is octaves off.
-    if (toldNote(recording) !== null && (pitch - named) % 12 !== 0) return []
-    return [pitch - named]
-  })
-  if (offs.length === 0) return 0
-  let best = { shift: 0, files: offs.filter((off) => Math.abs(off) <= SAME_NOTE).length }
-  for (const shift of new Set(offs.map((off) => Math.round(off)))) {
-    const files = offs.filter((off) => Math.abs(off - shift) <= SAME_NOTE).length
-    // Makers count octaves in two ways. Any other distance takes several files to believe.
-    const likely = shift % 12 === 0 || files >= FEWEST_NOTES
-    if (likely && files > best.files) best = { shift, files }
-  }
-  return best.files * 2 >= offs.length ? best.shift : null
+function noteOf({ sound, note: { midi, pitchClass } }: Recording, by: number): number | null {
+  const told = toldNote(sound)
+  if (told !== null) return told
+  if (midi !== null) return midi + by
+  const near = rootOf(sound) ?? pitchOf(sound, 0)
+  return near === null ? null : inOctaveOf(pitchClass + by, near)
 }
 
-function setOf(name: string, set: readonly Recording[]): LibraryInstrument | null {
-  const shift = shiftOf(set)
-  if (shift === null) return null
+/** How far a set is from its names, in semitones, and what says so. */
+interface Moved {
+  readonly by: number
+  readonly to: 'the root notes in the files' | 'the notes that were heard'
+}
+
+/**
+ * Makers count octaves in two ways, and so does who reads their names. The root
+ * notes in the files tell which it is, and what somebody said of one of them.
+ */
+function givenOctaves(set: readonly Recording[]): Moved | null {
+  const given = set.flatMap(({ sound, note: { midi } }) => {
+    const told = toldNote(sound)
+    const root = told ?? rootOf(sound)
+    if (midi === null || root === null) return []
+    return [{ note: midi, off: root - midi, isChosen: told !== null || root !== NOBODYS_ROOT }]
+  })
+  const { by, those } = mostAgree(given, (by) => by % 12 === 0)
+  const isGiven = those.some(({ isChosen }) => isChosen) && 2 * those.length > given.length
+  return isGiven ? { by, to: 'the root notes in the files' } : null
+}
+
+/**
+ * How far a set is from its names, or null where most of what was heard in it is
+ * not what it is called: then what looked like notes are labels.
+ */
+function movedFrom(name: string, set: readonly Recording[]): Moved | null {
+  const heard = set.flatMap(({ sound, note: { midi, pitchClass } }) => {
+    // Who says that one file is another note says nothing of the rest.
+    const pitch = toldNote(sound) === null ? pitchOf(sound, HEARD) : null
+    if (pitch === null) return []
+    const note = midi ?? inOctaveOf(pitchClass, pitch)
+    return [{ note, off: pitch - note, hasOctave: midi !== null }]
+  })
+  // A letter alone says nothing of how the others count octaves.
+  const inOctaves = heard.filter(({ hasOctave }) => hasOctave)
+  const areSkins = isCalledSkin({ name, sounds: set.map(({ sound }) => sound) })
+  // Three that agree are enough, or half of a few where they are one octave off.
+  const { by, those } = agreedOn(inOctaves, (by, count) => {
+    const areEnough = count >= FEWEST_NOTES || (Math.abs(by) === 12 && 2 * count >= set.length)
+    return areEnough && !(areSkins && by === AS_A_SKIN)
+  })
+  const agreed = 2 * those.length >= inOctaves.length ? by : 0
+  const isCalledSo = ({ by }: Moved): boolean =>
+    2 * heard.filter(({ off }) => haveOneLetter(off, by)).length >= heard.length
+  const given = givenOctaves(set)
+  const ways = [...(given ? [given] : []), { by: agreed, to: 'the notes that were heard' } as const]
+  return ways.find(isCalledSo) ?? null
+}
+
+function setOf(name: string, folder: string, set: readonly Recording[]): LibraryInstrument | null {
+  const moved = movedFrom(name, set)
+  if (!moved) return null
   const byNote = new Map<number, Recording[]>()
   const wrong: string[] = []
   const unplaced: string[] = []
   for (const recording of set) {
     const called = quoted(short(recording.named.name))
-    const named = namedNote(recording)
-    const note = toldNote(recording) ?? (named === null ? -1 : named + shift)
-    if (note < 0 || note > 127) {
+    const note = noteOf(recording, moved.by)
+    if (note === null || note < 0 || note > 127) {
       unplaced.push(called)
       continue
     }
-    const pitch = pitchOf(recording, 0.7)
-    if (pitch !== null && Math.abs(pitch - note) > SAME_NOTE) {
+    // A low note can have hardly any of itself, and is heard an octave up.
+    const pitch = pitchOf(recording.sound, SURE)
+    if (pitch !== null && !haveOneLetter(note, pitch)) {
       wrong.push(`${called} (${noteName(pitch)})`)
       continue
     }
@@ -204,7 +252,7 @@ function setOf(name: string, set: readonly Recording[]): LibraryInstrument | nul
     })
   })
   const notes: string[] = []
-  if (shift !== 0) notes.push(movedBy(shift))
+  if (moved.by !== 0) notes.push(saidOf(moved))
   if (wrong.length > 0) {
     notes.push(`Left out, since the note heard is not the one in the name: ${listed(wrong, 5)}.`)
   }
@@ -214,33 +262,15 @@ function setOf(name: string, set: readonly Recording[]): LibraryInstrument | nul
     )
   }
   const sounds = [...byNote.values()].flat().map(({ sound }) => sound)
-  return instrumentOf({ name, made: 'names', zones, notes, sounds, family: familyOfMost(sounds) })
+  const family = familyOf({ name, made: 'names', zones, folder, sounds })
+  return instrumentOf({ name, made: 'names', zones, notes, sounds, family })
 }
 
-function movedBy(shift: number): string {
-  const way = shift > 0 ? 'up' : 'down'
-  const far = Math.abs(shift)
-  if (far % 12 === 0) {
-    const octaves = far === 12 ? 'an octave' : `${far / 12} octaves`
-    return `The names count octaves another way, so the set was moved ${way} ${octaves}, to the notes that were heard.`
-  }
-  const steps = far === 1 ? 'a semitone' : `${far} semitones`
-  return `The files sound ${steps} ${shift > 0 ? 'over' : 'under'} their names, so the set was moved ${way} to the notes that were heard.`
-}
-
-/** The family that most of some sounds are. It is as sure as they are of it together. */
-export function familyOfMost(sounds: readonly LibrarySound[]): Fact<SoundFamily> {
-  const all = new Map<SoundFamily, { sure: number; surest: Fact<SoundFamily> }>()
-  for (const { family } of sounds) {
-    const so = all.get(family.value)
-    all.set(family.value, {
-      sure: (so?.sure ?? 0) + family.sure,
-      surest: so && so.surest.sure >= family.sure ? so.surest : family,
-    })
-  }
-  const [most] = [...all.values()].sort((a, b) => b.sure - a.sure)
-  const { value, from } = most.surest
-  return { value, from, sure: Math.round((100 * most.sure) / sounds.length) / 100 }
+function saidOf({ by, to }: Moved): string {
+  const [way, far] = [by > 0 ? 'up' : 'down', distanceInWords(by)]
+  return Math.abs(by) === 12
+    ? `The names count octaves another way, so the set was moved ${way} ${far}, to ${to}.`
+    : `The names are ${far} ${by > 0 ? 'under' : 'over'} ${to}, so the set was moved ${way} ${far}.`
 }
 
 /** What some sounds and their zones make together, with the tags that all of those sounds have. */
@@ -261,8 +291,7 @@ export function instrumentOf(
     made: made.made,
     zones,
     ...(envelope && { envelope }),
-    lowNote: zones.reduce((low, zone) => Math.min(low, zone.lowNote), 127),
-    highNote: zones.reduce((high, zone) => Math.max(high, zone.highNote), 0),
+    ...keysOf(zones),
     tags: [...new Set([...(made.tags ?? []), ...shared])],
     notes: [...notes, ...unheard(zones)],
     places: [],

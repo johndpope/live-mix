@@ -28,17 +28,42 @@ export interface Effects {
   readonly around?: Effects
 }
 
-/** What a person knows some devices by. Others go by the words of the name that a file has for them. */
+/** What the devices are that a file has names of its own for, in plain words. Three go by the names that a person knows them by. */
 const CALLED: Readonly<Record<string, string>> = {
-  InstrumentVector: 'Wavetable',
-  UltraAnalog: 'Analog',
-  DrumCell: 'Drum Sampler',
+  ...{ InstrumentVector: 'Wavetable', UltraAnalog: 'Analog', DrumCell: 'Drum Sampler' },
+  ...called('a compressor', 'Compressor2', 'GlueCompressor', 'MultibandDynamics'),
+  ...called('an equaliser', 'Eq8', 'ChannelEq', 'FilterEQ3'),
+  ...called('a filter', 'AutoFilter'),
+  ...called('a gate', 'Gate'),
+  ...called('a gain', 'StereoGain'),
+  ...called('a panner', 'AutoPan'),
+  ...called('a delay', 'CrossDelay', 'Delay', 'Echo', 'FilterDelay', 'GrainDelay'),
+  ...called('a reverb', 'Hybrid', 'Reverb'),
+  ...called('a chorus', 'Chorus', 'Chorus2'),
+  ...called('a resonator', 'Corpus', 'Resonator'),
+  ...called('a distortion', 'Overdrive', 'Redux', 'Saturator', 'Tube', 'Vinyl'),
+  ...called('an amplifier', 'Amp'),
+  ...called('a speaker', 'Cabinet'),
+  ...called('a drum bus', 'DrumBuss'),
+  ...called('a view of the spectrum', 'SpectrumAnalyzer'),
+  ...called(
+    'a device made in Max',
+    ...['MxDeviceAudioEffect', 'MxDeviceInstrument', 'MxDeviceMidiEffect'],
+  ),
 }
 
-/** A device by the name that a person knows it by. */
+function called(what: string, ...names: readonly string[]): Record<string, string> {
+  return Object.fromEntries(names.map((name) => [name, what]))
+}
+
+/** Whether a name that a file has is that of a plug-in of another maker, by the kinds that there are of them. */
+export const isPlugIn = (is: string): boolean =>
+  /^(?:Au|Vst)(?![a-z])/.test(is) || /plug-?in/i.test(is)
+
+/** A device in plain words, or by the words of the name that a file has for it. */
 export function calledBy(is: string): string {
   if (Object.hasOwn(CALLED, is)) return CALLED[is]
-  if (/plug-?in/i.test(is)) return 'a plug-in'
+  if (isPlugIn(is)) return 'a plug-in'
   const words = is.replace(/([a-z])(?=[A-Z\d])/g, '$1 ').replace(/([A-Z\d])(?=[A-Z][a-z])/g, '$1 ')
   return short(words)
 }

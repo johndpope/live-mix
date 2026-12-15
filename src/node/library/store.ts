@@ -13,15 +13,24 @@ import { mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promis
 import { join } from 'node:path'
 
 import { type LibraryIndex } from '../../library/entry'
+import { HEARING_VERSION } from '../../library/hear/index'
+import { INSTRUMENT_VERSION } from '../../library/instrument-file'
 import { type NamedSound } from '../../library/instrument-host'
 import { SoundLibrary } from '../../library/library'
 import { type Correction } from '../../library/types'
 import { cannotBe, codeOf, Lock, type Holder } from './lock'
+import { canHoldSounds } from './passed'
 import { type FileStamp } from './read-file'
 
 const INDEX = 'index.json'
 const FOLDERS = 'folders.json'
 const CORRECTIONS = 'corrections.json'
+
+/**
+ * The version of all that reads files here. Each of the two in it only goes up,
+ * so what has a lower number than this, or none, was read by an older one.
+ */
+export const READERS = HEARING_VERSION + INSTRUMENT_VERSION
 
 /** What a file of a fetched library asks to be said. */
 export interface Credit extends FileStamp {
@@ -65,6 +74,8 @@ export interface InstrumentFile {
   readonly unsure?: readonly NamedSound[]
   /** The first thing it names that lies outside the folder, cut. */
   readonly outside?: string
+  /** The `READERS` that read it. None where that was before there was such a number. */
+  readonly readers?: number
 }
 
 /** What of a folder waits to be read: a scan is going on, or was broken off. */
@@ -139,7 +150,13 @@ export class Store {
     if (!Array.isArray(all) || whole.length < all.length) this.strange.add(FOLDERS)
     // Without an index nobody knows what was found in them: they are to be looked through anew.
     const folders = isOurs(index) ? whole : whole.map((each) => ({ ...each, lookedMs: null }))
-    const library = SoundLibrary.from(index, await this.read(CORRECTIONS))
+    // What an older version could not read may be read now, so it counts as not looked at. But what
+    // is too long to be one sound is so still, and instruments of other folders have their notes in it.
+    const its =
+      isOurs(index) && isOfOlder(index)
+        ? { ...index, unreadable: listOf(index.unreadable, isTooMuch) }
+        : index
+    const library = SoundLibrary.from(its, await this.read(CORRECTIONS))
     const known = new Set(folders.map(({ id }) => id))
     // Nobody can say where the others are, and a later folder could get the same id.
     for (const folder of foldersIn(library.index())) if (!known.has(folder)) library.forget(folder)
@@ -152,7 +169,7 @@ export class Store {
   }
 
   async saveIndex({ index, instrumentFiles, waiting }: KeptIndex): Promise<void> {
-    await this.write(INDEX, { ...index, instrumentFiles, waiting })
+    await this.write(INDEX, { ...index, instrumentFiles, waiting, readers: READERS })
   }
 
   async saveFolders(folders: readonly KeptFolder[]): Promise<void> {
@@ -299,6 +316,10 @@ const has = (value: unknown, types: Readonly<Record<string, string>>): value is 
 const isOurs = (kept: unknown): kept is Fields =>
   has(kept, { version: 'number' }) && kept.version === 1
 
+/** Whether an older version read what is kept here, an index or the file of an instrument. */
+export const isOfOlder = (kept: object): boolean =>
+  !has(kept, { readers: 'number' }) || Number(kept.readers) < READERS
+
 /** The items of a list that are what they should be. */
 const listOf = <T>(list: unknown, is: (item: unknown) => item is T): T[] =>
   Array.isArray(list) ? list.filter(is) : []
@@ -333,6 +354,10 @@ const isWaiting = (value: unknown): value is Waiting =>
   has(value, { folder: 'string', done: 'number', total: 'number' }) &&
   isAll(value.directories, isText) &&
   isAll(value.instruments, isText)
+
+/** Whether a file that gives no sound is known as too long or too large to be one. */
+const isTooMuch = (value: unknown): value is Fields =>
+  has(value, { reason: 'string' }) && canHoldSounds(String(value.reason))
 
 /** The ids of all folders that something of an index lies in. */
 function foldersIn({ sounds, instruments, unreadable }: LibraryIndex): Set<string> {

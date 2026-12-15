@@ -26,7 +26,7 @@ import { instrumentKind } from './kinds'
 import { asRemembered, canHoldSounds, isOfDecoder } from './passed'
 import { notOpened, type Passed, type Reader, type Taken, type Unread } from './read-file'
 import { shown } from './scan-report'
-import { type GivenFile, type InstrumentFile } from './store'
+import { type GivenFile, type InstrumentFile, READERS } from './store'
 
 /** A folder while its files are read into a library. */
 export interface OpenFolder {
@@ -74,7 +74,7 @@ export async function readInstrument(
   if ('passed' in read) {
     if (!read.file) return read
     // What is wrong lies in the file, as where its reader refuses it. It named nothing by then.
-    const file: InstrumentFile = { folder, path, given: [], lacked: [] }
+    const file: InstrumentFile = { folder, path, given: [], lacked: [], readers: READERS }
     return { place: { folder, ...read.file, path }, made: { refused: asRemembered(read) }, file }
   }
   const names = new Names(at, path)
@@ -83,8 +83,11 @@ export async function readInstrument(
     sound: (named, stretch) => names.sound(named, stretch),
   }
   const name = path.slice(path.lastIndexOf('/') + 1, -1 - kind.length)
-  const made = await readInstrumentFile(read.made, kind, host, name).finally(() => names.settled())
-  return { place: { folder, ...read.file, path }, made, file: { folder, path, ...names.found } }
+  const made = await readInstrumentFile(read.made, kind, host, name, directoryOf(path)).finally(
+    () => names.settled(),
+  )
+  const file: InstrumentFile = { folder, path, ...names.found, readers: READERS }
+  return { place: { folder, ...read.file, path }, made, file }
 }
 
 /** The sound that lies at a place, as it is by what the library knows. */
@@ -127,7 +130,7 @@ class Names implements InstrumentHost {
   }
 
   /** What came of it: the files that were there, and what was not. */
-  get found(): Omit<InstrumentFile, 'folder' | 'path'> {
+  get found(): Omit<InstrumentFile, 'folder' | 'path' | 'readers'> {
     const { given, lacked, unsure, outside } = this
     return {
       ...{ given: [...given.values()], lacked: [...lacked.values()] },

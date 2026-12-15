@@ -80,12 +80,17 @@ describe('files named by note', () => {
       )
     const roots = (by: number, heard?: number) =>
       moved(by, heard).map(({ zones }) => zones.map(({ rootNote }) => rootNote))
-    expect(moved(24)[0].notes[0]).toMatch(/up 2 octaves/)
-    expect(moved(-3)[0].notes[0]).toMatch(/3 semitones under their names.*down/)
+    // Two ways of counting octaves are one apart, and no more.
+    expect(moved(24)[0].notes).toEqual([
+      'The names are 2 octaves under the notes that were heard, so the set was moved up 2 octaves.',
+    ])
+    expect(moved(-3)[0].notes).toEqual([
+      'The names are 3 semitones over the notes that were heard, so the set was moved down 3 semitones.',
+    ])
     expect(roots(-3)).toEqual([TWELVE.map((note) => note - 3)])
-    // Where one alone could be heard, an octave is likely and three semitones are not.
-    expect(roots(12, 1)).toEqual([TWELVE.map((note) => note + 12)])
-    expect(roots(-3, 1)).toEqual([])
+    // Three that agree are enough for any distance, and two are not.
+    expect(roots(-3, 3)).toEqual([TWELVE.map((note) => note - 3)])
+    expect(roots(-3, 2)).toEqual([])
   })
 
   it('leaves out a file that disagrees with the rest, and says which', () => {
@@ -102,6 +107,18 @@ describe('files named by note', () => {
     expect(piano.notes[0]).toMatch(/B4/)
     // What was hardly heard is no reason to.
     expect(findInstruments([...twelve, wrong(0.6)])[0].zones).toHaveLength(13)
+  })
+
+  it('keeps a file that is heard at its own letter in another octave, at the note of its name', () => {
+    // The lowest strings have hardly any of the note itself, and are heard an octave up.
+    const low = TWELVE.map((note, number) =>
+      recording(`Felt/Felt Piano ${noteName(note)}.wav`, number < 4 ? note + 12 : note, { number }),
+    )
+    const [piano] = findInstruments(low)
+    expect(piano.zones.map(({ rootNote }) => rootNote)).toEqual(TWELVE)
+    expect(piano.notes).toEqual([])
+    const far = recording('Felt/Felt Piano E4.wav', 64 - 24.3, { number: 40 })
+    expect(plays(findInstruments([...twelve, far])[0], 64)).toEqual([far.id])
   })
 
   it('names five of the files it leaves out, and counts the others', () => {
@@ -209,12 +226,17 @@ describe('files named by note', () => {
   })
 
   it('believes the names where no pitch was heard, or hardly', () => {
-    for (const pitch of [null, { value: 50, sure: 0.3 }]) {
-      const unheard = TWELVE.map((note, number) =>
-        recording(`Felt/Felt Piano ${noteName(note)}.wav`, null, { number, heard: { pitch } }),
+    const heardAs = (pitch: { value: number; sure: number } | null) =>
+      findInstruments(
+        TWELVE.map((note, number) =>
+          recording(`Felt/Felt Piano ${noteName(note)}.wav`, null, { number, heard: { pitch } }),
+        ),
       )
-      expect(findInstruments(unheard)[0].zones.map((zone) => zone.rootNote)).toEqual(TWELVE)
+    for (const pitch of [null, { value: 50, sure: 0.49 }]) {
+      expect(heardAs(pitch)[0].zones.map((zone) => zone.rootNote)).toEqual(TWELVE)
     }
+    // What is heard half surely in all of them says that they are labels.
+    expect(heardAs({ value: 50, sure: 0.5 })).toEqual([])
   })
 
   it('needs three different notes', () => {
@@ -368,10 +390,11 @@ describe('files named by note', () => {
         : sound,
     )
     expect(findInstruments(sounds)[0].family).toMatchObject({ value: 'bell', from: 'person' })
-    // Whichever of them comes first.
+    // Whichever of them comes first, where their names say nothing.
     for (const odd of sounds.keys()) {
-      const all = sounds.map((sound, number) => {
+      const all = TWELVE.map((note, number) => {
         const value = number === odd ? ('pad' as const) : ('bell' as const)
+        const sound = recording(`Felt/Felt ${noteName(note)}.wav`, note, { number })
         return { ...sound, family: { value, from: 'sound' as const, sure: 0.5 } }
       })
       // Eleven of the twelve are half sure of it.

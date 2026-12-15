@@ -26,7 +26,7 @@ const REASONS = {
   rex: 'These are REX loops, which are not read here. Export them as WAV files from a program that plays them.',
   soundfont: 'These are SoundFonts, which are not read here yet.',
   preset:
-    'These are presets with no recordings in them, such as those of a synthesizer. There is nothing in them that can be played here.',
+    'These are presets with no recordings in them, such as those of a synthesizer or of plug-ins of other makers. There is nothing in them that can be played here.',
   hidden:
     'These are hidden: their names begin with a dot, or a Mac has packed them beside the others.',
   other: 'These are neither sounds nor instruments of a kind that is read here.',

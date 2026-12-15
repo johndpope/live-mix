@@ -9,6 +9,12 @@ import { type NamedSound } from '../instrument-host'
 /** A zone, and what its file calls it. */
 export interface NamedZone extends Zone {
   name?: string
+  /**
+   * What its group is called, where that lies apart: it is chosen another way than
+   * what the instrument is played by, and has keys that this leaves out. It can have
+   * the notes of those, or chords and noises that lie there to be at hand.
+   */
+  apart?: string
 }
 
 export interface NamedZoneMap extends ZoneMap {

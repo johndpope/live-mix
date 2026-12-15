@@ -32,6 +32,7 @@ import {
   concernedBy,
   isAnother,
   isAsItWas,
+  keyOf,
   type ListedFolder,
   mayLieIn,
   type OtherFolder,
@@ -45,7 +46,7 @@ import {
   type ReadInstrument,
 } from './scan-instruments'
 import { countsIn, type ScanReport, type Tally } from './scan-report'
-import { type GivenFile, type InstrumentFile, type Waiting } from './store'
+import { type GivenFile, type InstrumentFile, isOfOlder, type Waiting } from './store'
 
 /** How far a scan is. */
 export interface ScanProgress {
@@ -202,7 +203,7 @@ export class Scan {
   // --- What has to be read --------------------------------------------------------------------------
 
   private async compare(): Promise<void> {
-    const { library, reader, folder, files, tally } = this.given
+    const { library, reader, folder, files, tally, instrumentFiles } = this.given
     const { decoder } = reader
     const index = library.index()
     /** Those that were heard by the ear of today. */
@@ -241,7 +242,12 @@ export class Scan {
     // is not away. What is hidden is in no listing, and is taken to be there still.
     const hidden = [...filesOf(index, folder).keys()].filter(isHidden)
     library.looked(folder, [...files.keys(), ...hidden])
-    await this.compareInstruments(instruments, reasons, thatPlayOthers(heard, index))
+    const madeByOlder = [...instrumentFiles.values()].filter(isOfOlder)
+    const old = new Set([
+      ...thatPlayOthers(heard, index),
+      ...madeByOlder.map(({ path }) => keyOf(folder, path)),
+    ])
+    await this.compareInstruments(instruments, reasons, old)
     // What was written again and is not read yet is away: nobody knows what it is now.
     library.looked(folder, this.seen)
     this.total = this.waiting.length + this.instruments.size

@@ -18,7 +18,9 @@ import {
   type ZoneLoop,
 } from '../dsp/zones/zone-map'
 import { parseExs } from './formats/exs'
-import { type ParsedFile } from './formats/parsed'
+import { familyOf, isCalledSkin } from './formats/family'
+import { atHeardNotes } from './formats/heard-notes'
+import { type NamedZone, type ParsedFile } from './formats/parsed'
 import { parseRack } from './formats/rack'
 import { listed, namesListed, short } from './formats/sentences'
 import {
@@ -29,9 +31,16 @@ import {
   type NamedStretch,
 } from './instrument-host'
 import { readName } from './names'
-import { familyOfMost, instrumentOf } from './sets'
+import { instrumentOf } from './sets'
 import { type InstrumentZone, type LibrarySound, type SoundStretch } from './types'
 import { cleaned, quoted } from './words'
+
+/**
+ * Goes up when a file that was read before would come to something else now, so
+ * that it is read again: to another instrument, or to a better reason why it is
+ * none. So it does when a kind of sound file can be read that could not.
+ */
+export const INSTRUMENT_VERSION = 2
 
 /** A sentence with eight names in it is no longer than this. */
 const LONGEST_SENTENCE = 600
@@ -53,13 +62,15 @@ const NOTHING_TO_PLAY: Readonly<Record<InstrumentFileKind, string>> = {
 /**
  * The instrument that a file makes of the sounds it names, or why it makes none,
  * in a sentence. What it is to be handed, a text or bytes, is in
- * `INSTRUMENT_FILES`. `notes` says what was left out.
+ * `INSTRUMENT_FILES`. `folder` is the path of the folder it lies in, which can
+ * say what it is where its name does not. `notes` says what was left out.
  */
 export async function readInstrumentFile(
   content: string | Uint8Array,
   kind: InstrumentFileKind,
   host: InstrumentHost,
   name: string,
+  folder = '',
 ): Promise<MadeInstrument> {
   const called = cleaned(name, 120) || 'Instrument'
   // A sound is asked for once, however often it is wanted.
@@ -87,15 +98,21 @@ export async function readInstrumentFile(
   const notes = missing.length > 0 ? [notFound(missing, all)] : []
   if (found.size === 0) return { refused: notes.join('') }
   const sounds = [...found.values()]
-  const named = readName(called.replaceAll('/', ' '))
   const { attackSec, releaseSec } = read.hints
-  return instrumentOf({
+  const apart = new Map<InstrumentZone, string>()
+  const laid = zones.flatMap((zone, i) => {
+    const sound = found.get(zone.sample)
+    if (!sound) return []
+    const made = zoneOf(zone, sound)
+    // Where a group lies apart, each zone of the file has a sound and a root, and is still here.
+    const group = split[i].apart
+    if (group !== undefined) apart.set(made, group)
+    return [made]
+  })
+  const asItsFileSays = instrumentOf({
     name: called,
     made: kind,
-    zones: zones.flatMap((zone) => {
-      const sound = found.get(zone.sample)
-      return sound ? [zoneOf(zone, sound)] : []
-    }),
+    zones: laid,
     ...((attackSec ?? releaseSec) !== undefined && {
       envelope: {
         ...(attackSec !== undefined && { attackSec }),
@@ -104,9 +121,12 @@ export async function readInstrumentFile(
     }),
     notes: [...notes, ...leftOut(read, zones, unkept)],
     sounds,
-    family: named.family ? { ...named.family, from: 'name' } : familyOfMost(sounds),
-    tags: named.tags,
+    family: familyOf({ name: called, made: kind, zones: laid, folder, sounds }),
+    tags: readName(called.replaceAll('/', ' ')).tags,
   })
+  const byId = new Map(sounds.map((sound) => [sound.id, sound]))
+  const isSkin = isCalledSkin({ name: called, sounds })
+  return atHeardNotes(asItsFileSays, (id) => byId.get(id), isSkin, apart)
 }
 
 // --- Reading ------------------------------------------------------------------------------
@@ -234,7 +254,7 @@ function stretchOf({ start = 0, end = 0 }: Zone, frames = TO_THE_END): SoundStre
  * each stretch is a sound of its own, whose frames count from where it begins.
  */
 function soundsOf({ map: { zones }, sounds }: ParsedFile): {
-  readonly zones: Zone[]
+  readonly zones: NamedZone[]
   readonly wanted: ReadonlyMap<string, Wanted>
   /** What its zones ask for that a sound does not have, in words. */
   readonly unkept: readonly string[]
@@ -255,7 +275,7 @@ function soundsOf({ map: { zones }, sounds }: ParsedFile): {
     partsOf.set(zone.sample, (partsOf.get(zone.sample) ?? new Set()).add(part))
   }
   const wanted = new Map<string, Wanted>()
-  const split = played.map(({ zone, called, named, frames, stretch, part }): Zone => {
+  const split = played.map(({ zone, called, named, frames, stretch, part }): NamedZone => {
     const { from, to } = stretch
     const goesToItsEnd = to === frames
     // And nobody reads all of so long a file for a part of it.

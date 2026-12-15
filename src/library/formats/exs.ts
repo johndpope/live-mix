@@ -67,8 +67,11 @@ export function parseExs(bytes: Uint8Array, name = ''): ParsedFile {
   }
   return {
     map: {
-      zones: struck.flatMap(({ zone, runs }) =>
-        runs.map((run) => asZone(zone, groups.at(zone.group), run)),
+      zones: struck.flatMap(({ zone, runs, apart }) =>
+        runs.map((run) => ({
+          ...asZone(zone, groups.at(zone.group), run),
+          ...(apart !== undefined && { apart }),
+        })),
       ),
     },
     sounds: new Map(samples.map((sample, i) => [String(i), soundOf(sample, name)])),
@@ -194,7 +197,8 @@ interface ExsGroup {
   readonly keys: Range
   readonly velocities: Range
   readonly onRelease: boolean
-  /** Where the controller has to stand that chooses it. */
+  /** Whether a controller chooses it, and where that has to stand. */
+  readonly isChosen: boolean
   readonly stands: Range
   /** Which string of a guitar it is, or for which of several tempos its sounds were recorded. */
   readonly variant: number
@@ -208,14 +212,15 @@ function groupAt(part: Part): ExsGroup {
   return {
     ...{ name, volume: signedAt(part, 84), voices: byteAt(part, 86), cuts: byteAt(part, 88) },
     ...{ velocities: rangeAt(part, 89), onRelease: byteAt(part, 157) === 1 },
-    ...{ stands: rangeAt(part, 170), keys: rangeAt(part, 172) },
+    ...{ isChosen: byteAt(part, 169) !== 0, stands: rangeAt(part, 170) },
+    keys: rangeAt(part, 172),
     ...{ variant: byteAt(part, 174), way: byteAt(part, 175) },
   }
 }
 
 const NO_GROUP: ExsGroup = {
   ...{ name: '', volume: 0, voices: 0, cuts: 0, keys: ALL, velocities: ALL },
-  ...{ onRelease: false, stands: ALL, variant: 0, way: 0 },
+  ...{ onRelease: false, isChosen: false, stands: ALL, variant: 0, way: 0 },
 }
 
 interface ExsSample {
@@ -289,6 +294,8 @@ interface Run {
 interface Struck {
   readonly zone: ExsZone
   readonly runs: Run[]
+  /** What its group is called, where that lies apart. */
+  readonly apart?: string
 }
 
 /**
@@ -317,6 +324,7 @@ function chosen(
     return [{ zone, group, keys, velocities, runs: [] as Run[] }]
   })
   let count = 0
+  const onEachKey: ReadonlySet<ExsGroup>[] = []
   for (let key = 0; key <= 127; key += 1) {
     const here = all.filter(({ keys: [first, last] }) => first <= key && key <= last)
     const rest = lowest(here.map(({ group }) => group.stands[0]))
@@ -327,6 +335,7 @@ function chosen(
     for (const one of here) if (!isOfIt.has(one)) left.notChosen.add(one.group)
     const variant = lowest(ofOneWay.map(({ group }) => group.variant))
     const playing = ofOneWay.filter(({ group }) => group.variant === variant)
+    onEachKey.push(new Set(playing.map(({ group }) => group)))
 
     // A velocity that nothing on a key is for is taken by what is nearest to it.
     const softest = lowest(playing.map(({ velocities }) => velocities[0]))
@@ -345,7 +354,10 @@ function chosen(
     }
     if (count > MOST_ZONES) return undefined
   }
-  const struck = all.filter(({ runs }) => runs.length > 0)
+  const apart = lyingApart(onEachKey)
+  const struck = all
+    .filter(({ runs }) => runs.length > 0)
+    .map((one) => (apart.has(one.group) ? { ...one, apart: one.group.name } : one))
   // A string that another one stands in for on some keys is not left out.
   const heard = new Set(struck.map(({ group }) => group))
   for (const { group } of all) if (!heard.has(group)) left.notChosen.add(group)
@@ -356,6 +368,33 @@ function chosen(
 
 const lowest = (numbers: readonly number[]): number =>
   numbers.reduce((least, number) => Math.min(least, number), Infinity)
+
+/** What a group is chosen by. Those of the registers of a piano are all chosen the same way. */
+const chosenBy = ({ isChosen, stands, way, variant }: ExsGroup): string =>
+  [isChosen, stands[0], way, variant].join(' ')
+
+/**
+ * The groups that lie apart. What plays most of the keys is what an instrument is
+ * played by. Another string or another way of playing can go on where that has no
+ * notes. And chords and noises can lie there, to be at hand. So a group that is
+ * chosen another way, and has more keys without the first than with it, is named
+ * for what is heard in it to tell.
+ */
+function lyingApart(onEachKey: readonly ReadonlySet<ExsGroup>[]): ReadonlySet<ExsGroup> {
+  const keys = new Map<string, number>()
+  for (const groups of onEachKey) {
+    const ways = new Set([...groups].map(chosenBy))
+    for (const way of ways) keys.set(way, (keys.get(way) ?? 0) + 1)
+  }
+  let [first, most] = ['', 0]
+  for (const [way, count] of keys) if (count > most) [first, most] = [way, count]
+  const alone = new Map<ExsGroup, number>()
+  for (const groups of onEachKey) {
+    const isWithIt = [...groups].some((group) => chosenBy(group) === first)
+    for (const group of groups) alone.set(group, (alone.get(group) ?? 0) + (isWithIt ? -1 : 1))
+  }
+  return new Set([...alone].flatMap(([group, more]) => (more > 0 ? [group] : [])))
+}
 
 // --- What they come to ----------------------------------------------------------------------
 

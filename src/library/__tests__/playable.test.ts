@@ -361,6 +361,68 @@ describe('how an instrument is tuned', () => {
     const cents = zones.map(({ tuneCents = 0 }) => tuneCents)
     expect(cents).toEqual([-28, -30, -34, -30, -30, -25, 0, 0, 20, 20, 0])
   })
+
+  /** Some waves of a note in a whole number of frames, which go round from the first or after some more of them. */
+  const round = (note: number, waves: number, before = 0, over: Partial<InstrumentZone> = {}) => {
+    const frames = Math.round((waves * RATE) / hertz(note))
+    const loop = { startFrame: before * frames, endFrame: (before + 1) * frames }
+    const sound = tone(loop.endFrame / RATE, (waves * RATE) / frames, harmonics(1, 6))
+    // So many frames go round, with so many waves in them: that is what is heard for as long as it is held.
+    const off = 1200 * Math.log2((waves * RATE) / frames / hertz(note))
+    const [{ tuneCents = 0 }] = instrumentOf('synth', [{ note, sound, zone: { loop, ...over } }])
+      .ready()
+      .zones.slice(0, 1)
+    return { off, tuneCents }
+  }
+
+  it('is told by how long a few waves are that go round: too short a sound to be heard well', () => {
+    for (const [note, waves] of [1, 4].flatMap((waves) =>
+      [23, 28, 45, 58, 70, 73, 79, 90].map((note) => [note, waves] as const),
+    )) {
+      const { off, tuneCents } = round(note, waves)
+      const what = `${waves} waves at ${note}`
+      if (Math.abs(off) < 4) expect(tuneCents, what).toBe(0)
+      else expect(tuneCents, what).toBeCloseTo(-off, 1)
+    }
+    // One wave at 73 is 79.55 frames long, and 80 of them are nearly 10 cents lower.
+    expect(round(73, 1).tuneCents).toBeCloseTo(9.76, 1)
+    // A file can have seen to that itself.
+    expect(round(73, 1, 0, { tuneCents: 9.6 }).tuneCents).toBe(9.6)
+    expect(round(73, 1, 0, { tuneCents: -20 }).tuneCents).toBeCloseTo(9.76, 1)
+    // It goes round where its sound ends, also where its loop is said to end a frame later.
+    const late = { loop: { startFrame: 0, endFrame: 81 } }
+    expect(round(73, 1, 0, late).tuneCents).toBeCloseTo(9.76, 1)
+    // A softer take of the same note of which nothing is known is as far off.
+    const wave = tone(80 / RATE, RATE / 80, harmonics(1, 6))
+    const takes = instrumentOf('synth', [
+      { note: 73, sound: wave, zone: { ...{ lowVelocity: 64 }, loop: late.loop } },
+      { note: 73, sound: noise(0.5), zone: { highVelocity: 63 } },
+    ]).ready().zones
+    for (const { tuneCents } of takes) expect(tuneCents).toBeCloseTo(9.76, 1)
+  })
+
+  it('is told by what was heard where more comes before that, or there are more waves than can be told apart', () => {
+    // A tenth of a second before it is what is heard of a note as well.
+    const heard = { pitch: { value: 60.3, sure: 0.9 } }
+    const frames = Math.round((2 * RATE) / hertz(60))
+    const after = (startFrame: number) => {
+      const zone = { loop: { startFrame, endFrame: startFrame + frames } }
+      return tuned(0, { zone, heard })
+    }
+    // Two waves of it are 337.1 frames long: as good as in tune.
+    expect(frames).toBe(337)
+    expect(after(0.09 * RATE)).toBe(0)
+    expect(after(0.11 * RATE)).toBe(-30)
+    const waves = (count: number) => {
+      const zone = { loop: { startFrame: 0, endFrame: Math.round((count * RATE) / hertz(60)) } }
+      return tuned(0, { zone, heard })
+    }
+    expect(waves(13)).toBe(0)
+    expect(waves(40)).toBe(-30)
+    // Half a wave goes round an octave over the note: it is not that note which is out of tune.
+    expect(waves(0.5)).toBe(-30)
+    expect(waves(1.5)).toBe(-30)
+  })
 })
 
 // --- More than one take -------------------------------------------------------------

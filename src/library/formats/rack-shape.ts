@@ -106,6 +106,8 @@ const CHAIN = {
 /** Written out as a type, since a preset has presets in itself. */
 type PresetShape = Readonly<{
   Device: Readonly<{ '*': typeof DEVICE }>
+  /** Whether a plug-in is on. Its preset has that and no `Device`. */
+  IsOn: 'truth'
   BranchPresets: Readonly<{
     '*': typeof CHAIN & Readonly<{ DevicePresets: Readonly<{ '*': PresetShape }> }>
   }>
@@ -113,6 +115,7 @@ type PresetShape = Readonly<{
 
 const PRESET: PresetShape = {
   Device: { '*': DEVICE },
+  IsOn: 'truth',
   BranchPresets: {
     '*': {
       ...CHAIN,

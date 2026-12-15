@@ -205,8 +205,11 @@ import { INSTRUMENT_FILES, readInstrumentFile } from '@kieranklaassen/live-mix/l
 
 // INSTRUMENT_FILES says what each kind is handed over as: a text, a text that was
 // packed with gzip and is unpacked by now, or bytes.
-const made = await readInstrumentFile(content, 'adg', host, 'Rainy kit')
+const made = await readInstrumentFile(content, 'adg', host, 'Rainy kit', 'Drums/Rain')
 ```
+
+The last two are what the file is called and the path of its folder, which can be left
+out. They say [what the instrument is](#what-it-is).
 
 It opens nothing. For each sound it asks `host.sound(named, stretch?)`, with all
 that the file says of where the sound lay: its name, its path from the instrument,
@@ -236,15 +239,117 @@ that is the library of `@kieranklaassen/live-mix/node`.
   12 of its 14 sounds were not found. They belong to the pack "Tin Roof", which is in none of the folders you named that are there now.
   ```
 
-- **A file in order that plays no recordings**, such as the preset of a synthesizer
-  or an empty rack, is answered as `{ without: 'a preset of a synthesizer' }`, and one
-  that makes no instrument for another reason as `{ refused }` with a sentence.
+- **A file in order that plays no recordings**, such as the preset of a synthesizer,
+  a rack with a plug-in in it or an empty one, is answered as
+  `{ without: 'a preset of a synthesizer' }`, and one that makes no instrument for
+  another reason as `{ refused }` with a sentence.
 
 - **A file that was made to be large is refused**: an `.exs` that comes to more than
   20,000 zones, and a rack with more than 100,000 samples, chains and devices in it or
   with elements more than 500 deep.
 
 What a file asks for that is not played stands in the instrument's `notes`.
+
+### The note that is written is the note that is heard
+
+A recording can be put on the keys by ear. It then stays at the root that its device has
+when nobody gives another, which is 60, or an octave off, since makers count octaves in
+two ways. A hand hears what it plays. Whoever writes a part for the instrument writes the
+notes that are to be heard. So all of it is moved to where it sounds
+(`src/library/formats/heard-notes.ts`), and its `notes` say so:
+
+```text
+Its recordings sound an octave under the notes that its file has them at, so all of it was moved down an octave: the note that is written is the note that is heard.
+```
+
+- **When.** At least half of the zones that follow the keys were heard at one distance
+  from their roots, and fewer than those anywhere else. The distance is a whole number of
+  semitones, give or take 0.6, and the tuning that the file gives is counted in. A pitch
+  counts that was surely heard, and so does a note that a person or a model said.
+- **By any distance**, not by octaves alone. Who put a single recording of a G at the root
+  60 struck 60 for it, and what sounded was the G. So its key is now that of the G.
+- **Not by low notes that are heard an octave up.** A low note can have hardly anything of
+  its lowest partial. However many do, it is the higher half of the recordings that tells
+  the octave.
+- **Not by what is laid over it.** A recording that lies on the keys of another one, which
+  is at its root, can sound anywhere: an octave or a fifth was laid there on purpose.
+- **Not down an octave by a drum with a skin.** A skin does not ring in harmonics. That of a
+  kettledrum rings nearly as a note an octave lower does, and that is what is heard. So what
+  is called a tom, a drum or percussion, by its own name or else by those of most of its
+  sounds, stays there. A kick is moved as anything else is, since hardly more is heard of it
+  than one partial, which is its note.
+- **Not by a tune.** Recordings at several roots bear each other out. At one root alone
+  only a single note counts: one with fewer than four hits, or no longer than 15 seconds.
+- **Not drums** that have no pitch, and not what keeps its pitch on every key.
+- **At the ends of the keyboard** a range that went on to the end still does, and any
+  other is cut there. A zone that has no key left is left out, which is said. A root that
+  would lie past an end is held there, and its recording is tuned by what is missing.
+- **Its id stays** that of what its file says, so that what a person said of it and the
+  pieces that play it still find it.
+
+### What it is
+
+An instrument is of a family, as a sound is, or it is a `kit`
+(`src/library/formats/family.ts`). A word for that is looked for in its own name, then in
+what its sounds are called, then in its folders, the nearest first. Last comes what was
+heard. Files that are named by note give their instrument its name, so there they come
+first. The first word is taken that can be true of what lies on the keys:
+
+- **Several drums are a kit**, whatever the first word of its name is. Where one kind of
+  drum has more than three quarters of the keys, it is that drum.
+- **What has its notes over more than 27 keys** is no drum and no effect. "Triangle" is
+  then the shape of a wave.
+- **What has its notes** is also no drum for sounding like one. And "boom" says only how a
+  bass sounds, where another word says that it is one.
+
+The last two do not hold against what a person or a model said of most of its sounds.
+Several drums are a kit all the same.
+
+### Files that are named by note
+
+Files of one folder whose names differ in nothing but the note, the velocity and the take
+make an instrument that has no file of its own (`src/library/sets.ts`). Names count
+octaves in two ways, so a set can be an octave off. In this order it is told by:
+
+1. the root notes that its files carry, and what a person or a model said one of them is,
+   where more than half of those agree. The root 60 alone says nothing, since many a
+   program writes it where nobody gave one;
+2. the pitches that were heard, where at least three agree and they are half or more of
+   all that was heard. For one octave two are enough in a set of three or four. Low notes,
+   and drums with a skin, count here as they do above.
+
+The root of a file is known here only where no pitch was surely heard, or another one. Of
+every other sound the library keeps the note in the octave that was heard.
+
+A recording that was heard at another letter than that of its name is left out, and that
+is said. One that was heard whole octaves off stays: a low note can have hardly any of its
+lowest partial, and is heard an octave up. Where most were heard at other letters, what
+looked like notes are labels, and there is no instrument.
+
+### A few waves that go round
+
+Some sets have one wave for each note, or a few, in some hundredths of a second or less,
+which go round for as long as the note is held. That is too short for a pitch to be heard
+well, or at all. But how often the waves go by follows from how long the loop is. So a
+recording whose loop begins in its first tenth of a second, and holds no more than 13
+waves of its root, is tuned by the length of the loop and not by what was heard
+(`src/library/playable.ts`). One that has no loop in its file plays once, and is over
+before anybody hears a note.
+
+### Read again by a later version
+
+A library keeps what it made of each file. `INSTRUMENT_VERSION` goes up when one would come
+to something else now, if only to a better reason why it makes no instrument. The next time
+that a folder is looked through, the instruments that an older version made are read again,
+and so is every file that it could not read, but for one that is too long or too large for
+a sound and is so still. The time after that they are known. An instrument whose file is
+read with the same zones keeps its id, and so what a person said of it. Nothing is read
+again before its folder is looked through.
+
+An instrument of files that are named by note is kept nowhere. It is put together from its
+sounds whenever a library is opened, and its id is that of its zones. Where a later version
+puts it at other notes it is another one: what a person said of it is not said of that, and
+a piece that plays the one before is told that there is no such entry.
 
 ### Where its sounds are looked for
 
@@ -284,8 +389,12 @@ paths of older files, which is 57 MB of text, was read in a second and a half wi
   `Speaker` is off does not, nor does a device (`On`) or a part (`IsActive`) that is
   off.
 - **Chains with other devices.** A chain in which a synthesizer or a plug-in makes the
-  sound is left out and said by the name of that device. Devices beside a sampler are
-  effects, and are said as such.
+  sound is left out and said by what that is. A plug-in of another maker has no `Device`:
+  a preset of its own, `AuPreset`, stands in the chain. Devices beside a sampler are
+  effects, and are said as such. A file has names of its own for many of them, so what
+  they are is said in plain words, such as a delay for `CrossDelay`. The table for that is
+  in `src/library/formats/rack-played.ts`. What is not in it is called by the words of its
+  name.
 - **The selector.** What it lets through where it stands is read, and what it keeps out
   is said. But many racks keep the takes of one sound apart with it, which nothing in
   the file says. Where the parts or the chains differ in nothing that is played, lie on
@@ -351,6 +460,12 @@ Not known:
 - How the values of `LoopModulators` are counted, and whether the `Crossfade` of a loop is
   a number of frames. It is read as such.
 - How a path looks in a rack that was saved under Windows.
+- What other plug-ins than an `AuPreset` are called. One whose name begins with `Vst` or
+  has `Plugin` in it is taken for one. Whether one is on is read from its `IsOn`, of which
+  no value was seen.
+- Whether these devices are called so, which are in the table of plain words and were in no
+  file that was seen: `ChannelEq`, `FilterEQ3`, `Delay`, `Echo`, `Chorus`, `Chorus2`,
+  `Resonator`, `MxDeviceAudioEffect` and `MxDeviceInstrument`.
 
 ## Instruments of the sampler in Logic and GarageBand
 
@@ -385,7 +500,8 @@ begins. All numbers have the low byte first.
 | 88         | Groups with one number here stop each other. 0 is none                    |
 | 89, 90     | The lowest velocity and the highest                                       |
 | 157        | 1 for what plays when a key is let go                                     |
-| 170, 171   | Where the controller has to stand that chooses the group (169 says which) |
+| 169        | The number of the controller that chooses the group. 0 is none            |
+| 170, 171   | Where that controller has to stand for it                                 |
 | 172, 173   | The lowest key and the highest                                            |
 | 174        | The number of a guitar's string, or of one of several tempos              |
 | 175        | The number of an articulation. 0 is none                                  |
@@ -409,6 +525,16 @@ begins. All numbers have the low byte first.
 - **One string for each note.** A guitar has most of its notes on several strings, each
   of them a group with a number of its own, and some sounds were recorded for several
   tempos in the same way. On each key the group with the lowest number sounds.
+- **Groups that lie apart.** What plays on the most keys is what an instrument is played
+  by. On keys where that has nothing, a group can come in that is chosen another way: a
+  string that goes on from there, or chords and taps that were laid there to be at hand. No
+  number that was found tells the one from the other. So where the rest was heard at its
+  notes, such a group is left out, and said by its name, when more of its recordings are
+  heard to be other notes than their own. What is heard an octave over its own counts for
+  neither: a low note can be heard there, and a chord as well. It is also left out when any
+  of it is heard to be several notes at once, unless one recording is heard to be its own
+  note: low notes can be taken for chords too. A group in which nothing is heard stays, as
+  the strings do that a hand holds down.
 - **What plays when a key is let go** is left out and said by name.
 - **Ringing.** Where every zone rings to its end, so does the instrument, for as long as
   the sampler lets a note ring, which is twelve seconds. Where only some do, they end
@@ -487,9 +613,32 @@ were held against each other. For CAF there is Apple's page as well. No other pr
 source was read.
 
 That was done on another computer, and none of those files was at hand where the
-readers were written. So **no reader here has been run on a file that one of these
-programs wrote**. The tests are made of bytes and lines put down by hand from what was
+readers were written. The tests are made of bytes and lines put down by hand from what was
 found, with the numbers that must come out worked out by hand.
+
+Then the readers ran over what one person has of these three programs on a Mac. 63 `.exs`
+files, 8 `.adg` and 8 `.adv` each made an instrument, and files named by note made 50 more.
+Nothing crashed, no instrument lacked a sound, and but for what follows nearly every
+recording with a pitch to hear was within a tenth of a semitone of its root. 97 files made
+none: 27 name sounds that were in no folder that had been named, and 70 have no recordings
+in them. This was wrong, and was mended then:
+
+- Two basses sounded an octave under their roots, and some presets and racks with one
+  recording or four were at the root that their device had.
+- Some zones of two guitars were heard an octave or more from their roots. Nothing was
+  read wrongly there: they are chords and taps, in groups that lie apart.
+- Low notes were left out of a set since they were heard an octave up, and two sets were
+  moved by octaves where the root notes in their files said otherwise.
+- A drum kit and a rack of drums were called after one of their drums, and some basses,
+  voices and synthesizers after a word in their names that can mean a drum or an effect.
+- Racks of plug-ins were said to be empty, and effects had names that only their program
+  uses.
+
+The mended readers have not run over those files. What was at hand of them are the zones
+and the groups of three guitars, byte for byte, and the pitch that had been heard in each
+zone. Read again, what stays and had a pitch lies within 0.2 of a semitone of its root.
+Three chords of one guitar stay too, since none had a pitch. Whether several notes had been
+heard in them was not told. The rest was tried with made files.
 
 Nobody has listened to what comes out beside the program that wrote the file.
 
@@ -506,4 +655,13 @@ every test file was written here.
 line, beside those that a writer makes. `formats-damage.test.ts` cuts and changes
 files some hundreds of times, from a seed, and has paths in them that lead out of
 every folder. `one-file.test.ts` reads an instrument whose notes lie in one file, and
-`loops.test.ts` finds a loop by its words.
+`loops.test.ts` finds a loop by its words. `heard-notes.test.ts` has instruments that sound
+off their roots, `heard-right.test.ts` those that are right and have to stay, and
+`heard-apart.test.ts` the groups that lie apart. `instrument-family.test.ts` says what they
+are. `sets.test.ts` has files named by note, and `sets-octaves.test.ts` how their names count
+octaves.
+
+`src/node/__tests__/`: `library-disk-heard.test.ts` makes recordings of known notes, has
+them read and heard from a disk, plays the instruments in a piece, and measures that each
+note is the one that was written. `library-scan-older.test.ts` looks through folders that
+an older version has read.

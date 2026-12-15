@@ -554,7 +554,7 @@ describe('what is read again', () => {
     expect(passedFor(passed, 'unreadable')?.examples).toMatchObject([{ path: 'Keys/Low.sfz' }])
     expect(await openedBy(() => library.add(samples))).toEqual([])
 
-    await put('Keys/Map/low.txt', '<region> sample=../C4.wav key=48')
+    await put('Keys/Map/low.txt', '<region> sample=../C4.wav key=60')
     expect(await openedBy(() => library.add(samples))).toEqual(['Keys/Low.sfz', 'Keys/Map/low.txt'])
     await rm(at('high.txt'))
     await put('high.txt', '<region> sample=C4.wav key=72')
@@ -567,7 +567,7 @@ describe('what is read again', () => {
     const notes = hits
       .filter(({ entry }) => entry.type === 'instrument')
       .map(({ entry }) => [entry.name, zonesOf(entry).map(({ rootNote }) => rootNote)])
-    expect(Object.fromEntries(notes)).toEqual({ Low: [48], High: [72, 71], Kit: [60, 36] })
+    expect(Object.fromEntries(notes)).toEqual({ Low: [60], High: [72, 71], Kit: [60, 36] })
     expect(await library.add(samples)).toMatchObject({ known: 5, read: 0, passed: [] })
   })
 
@@ -880,7 +880,7 @@ describe('a search in the middle of a scan', () => {
     await put('C4.wav', wav(note(60)))
     await put('Keys.sfz', '<region> sample=C4.wav key=60')
     await (await opening()).add(samples)
-    await put('Keys.sfz', '<region> sample=C4.wav key=72')
+    await put('Keys.sfz', '<region> sample=C4.wav key=60 <region> sample=C4.wav key=61')
     await put('E4.wav', wav(note(64)))
     const { queue, workers } = gate()
     const library = await opening(workers)
@@ -894,7 +894,7 @@ describe('a search in the middle of a scan', () => {
     expect(await instruments()).toEqual([])
     queue[0].go()
     await scan
-    expect(await instruments()).toEqual([72])
+    expect(await instruments()).toEqual([60, 61])
   })
 })
 
