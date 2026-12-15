@@ -192,9 +192,13 @@ export async function toldBeside(
   }
 }
 
-/** The report of a piece as it is told: beside what is asked for, or else beside what the piece was last read beside. */
-export const asTold = async (
-  work: Pick<KeptWork, 'name' | 'document' | 'report'>,
-  host: Host,
-  asked?: string,
-): Promise<Told> => toldBeside(work.report, await besideFor(asked, [work], host), host, work)
+/** Something that was made, with the report that it has by itself. */
+type Reported = Named & Pick<KeptWork, 'report'>
+
+/** What is told of it now: its report beside what is asked for, or else beside what it was last read beside. */
+export const toldNow = async (work: Reported, host: Host, asked?: string): Promise<Told> =>
+  toldBeside(work.report, await besideFor(asked, [work], host), host, work)
+
+/** Its report as it was told last. To ask for that changes nothing of what is kept. */
+export const asTold = async (work: Reported, host: Host): Promise<Report> =>
+  (await toldBeside(work.report, await besideFor(undefined, [work], host), host)).report

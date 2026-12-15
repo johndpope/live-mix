@@ -95,10 +95,10 @@ const FIGURES: readonly Figure[] = [
 const BANDS: readonly string[] = BALANCE_BANDS.map(([name]) => name)
 
 /**
- * A limiter takes loudness along with the peaks, and that grows faster than what
- * it holds: with this power of it. Told so from pieces that were held down by 6
- * to 12 dB, what 6 dB made of them lay within a dB of what was measured. Eleven
- * were, and it made them 2.4 to 5.0 dB denser.
+ * The loudness that a limiter takes along with the peaks grows faster than how
+ * far it holds them down: with this power of it. Eleven pieces were held down by
+ * 6 to 12 dB, and what 6 dB make of each was worked out from that with it. It
+ * lay within a dB of what was measured, which was 2.4 to 5.0 dB.
  */
 const LOSS_GROWS = 1.5
 

@@ -13,6 +13,7 @@ import { type ToolHost } from '../tools/host'
 import { makeMusic } from '../tools/make-music'
 import { Making } from '../tools/making'
 import { measureAudio } from '../tools/measure-audio'
+import { asTold } from '../tools/profiles'
 import { memoryRecords, type Records } from '../tools/records'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { readAssetsFromSource } from './support'
@@ -381,6 +382,18 @@ describe('a piece that is read beside recordings', () => {
     host = hostOf()
     expect(said).toContain('"bass" -')
     expect(await since({})).toBe(said)
+  })
+
+  it('has the report that was told of it for whoever asks, and that asking changes nothing', async () => {
+    await done({ piece: SHORT, profile: PIANOS })
+    const found = await host.works.open('short')
+    if (!('work' in found)) throw new Error('The piece is not there.')
+    expect((await asTold(found.work, host)).profile).toMatchObject({ title: PIANOS, of: 2 })
+    expect(await asTold(found.work, {})).toEqual(plain)
+    await records.drop('profiles', PIANOS)
+    expect(await asTold(found.work, host)).toEqual(plain)
+    // Nobody was told that they are gone, so the next version still says it.
+    expect(await done({ from: 'short', ...softer(1) })).toContain('"late pianos" was forgotten')
   })
 
   it('is made and told also where nothing can be read or written beside it', async () => {

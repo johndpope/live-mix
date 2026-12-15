@@ -15,7 +15,7 @@ import { counted, quoted } from '../say'
 import { type ToolHost } from './host'
 import { type HowFar, type Order, type Outcome } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
-import { asTold, besideFor, keepBeside, notBeside } from './profiles'
+import { besideFor, keepBeside, notBeside, toldNow } from './profiles'
 import { refused, type ToolAnswer, type ToolRun } from './tool'
 import {
   type Draft,
@@ -397,7 +397,7 @@ async function madeAnswer<T>(
   host: ToolHost,
   asked: Pick<Asked, 'picture' | 'profile'>,
 ): Promise<ToolAnswer> {
-  const { report, lines } = await asTold(work, host, asked.profile)
+  const { report, lines } = await toldNow(work, host, asked.profile)
   // Nothing of what is different rests on what they are read beside.
   const since = before && {
     name: before.name,
@@ -425,7 +425,7 @@ async function toldAgain<T>(
   { picture: shown = false, said = `This is ${work.name}.`, issues = [], profile }: Again,
 ): Promise<ToolAnswer> {
   const picture = shown ? await host.works.picture(work.name) : undefined
-  const { report, lines: about } = await asTold(work, host, profile)
+  const { report, lines: about } = await toldNow(work, host, profile)
   const lines = [...workLines(craft, work), ...about, '', ...mendedLines(issues)]
   return {
     text: [said, ...lines, reportText(report, { score: await scoreIn(host) })].join('\n'),
