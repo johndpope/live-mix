@@ -291,10 +291,10 @@ describe('what was said of a sound', () => {
     // What the person says stands over it, also where that is that nothing is wrong with it.
     library.correct(madeId(0), { by: 'person', rejected: null })
     expect(sound(reopened(library), 0)).not.toHaveProperty('rejected')
-    library.correct(madeId(0), { by: 'person', rejected: 'sounds cheap' })
+    library.correct(madeId(0), { by: 'person', rejected: 'a click in it' })
     library.correct(madeId(0), { by: 'model', rejected: null })
     expect(sound(reopened(library), 0).rejected).toEqual({
-      ...{ value: 'sounds cheap', from: 'person', sure: 1 },
+      ...{ value: 'a click in it', from: 'person', sure: 1 },
     })
     expect(sound(library, 1)).not.toHaveProperty('rejected')
   })
