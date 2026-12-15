@@ -29,6 +29,7 @@ import { soundId } from '../../library/entry'
 import { joinBytes, little } from '../../library/__tests__/fixtures/byte-writer'
 import { flacFile } from '../../library/__tests__/fixtures/flac-writer'
 import { hertz, RATE, tone } from '../../library/__tests__/fixtures/made-audio'
+import { ffmpegAt } from '../library/ffmpeg'
 import { Reader } from '../library/read-file'
 
 // Much else can be going on at the machine. A wait ends as soon as what it is for has come.
@@ -118,7 +119,7 @@ const A = tone(0.1, hertz(57))
 const E = tone(0.1, hertz(64))
 
 const reader = (ffmpeg: string | null = null, workers: Workers = inline) =>
-  new Reader(workers, () => ffmpeg)
+  new Reader(workers, () => (ffmpeg === null ? null : ffmpegAt(ffmpeg)))
 
 /** A program in the place of ffmpeg, which is told where the file is by the word after `-i`. */
 async function standIn(script: string): Promise<string> {
@@ -251,7 +252,7 @@ describe('a file that is passed over', () => {
     const { size, mtimeMs } = await stat(at('half.wav'))
     expect(await reader().hear(folder, 'text.wav')).toMatchObject({
       passed: 'unreadable',
-      said: 'This file is not a WAV, AIFF or FLAC file, whatever its name says.',
+      said: 'This file is not a WAV, AIFF, FLAC or CAF file, whatever its name says.',
       file: { path: 'text.wav' },
     })
     expect(await reader().hear(folder, 'empty.wav')).toMatchObject({
@@ -274,9 +275,9 @@ describe('a file that is passed over', () => {
       delete disk.meanwhile
       await truncate(at('short.wav'), 1000)
     }
-    expect(await reader().hear(folder, 'short.wav')).toMatchObject({
+    expect(await reader().hear(folder, 'short.wav')).toEqual({
       passed: 'unreadable',
-      said: expect.stringContaining('cut off'),
+      said: 'It could not be read: it became shorter while it was read.',
     })
   })
 
@@ -325,10 +326,13 @@ describe('a file that is passed over', () => {
   it('is larger than is read', async () => {
     await put('huge.wav', wav(A))
     await truncate(at('huge.wav'), 500 * 2 ** 20 + 1)
-    expect(await reader().hear(folder, 'huge.wav')).toEqual({ passed: 'large' })
+    expect(await reader().hear(folder, 'huge.wav')).toMatchObject({
+      passed: 'large',
+      file: { path: 'huge.wav', size: 500 * 2 ** 20 + 1 },
+    })
     await put('huge.sfz', '<region>')
     await truncate(at('huge.sfz'), 5 * 2 ** 20 + 1)
-    expect(await reader().text(folder, 'huge.sfz')).toEqual({ passed: 'large' })
+    expect(await reader().text(folder, 'huge.sfz')).toMatchObject({ passed: 'large' })
   })
 
   it('is gone, or leads outside, and nothing outside is asked about', async () => {
@@ -367,7 +371,10 @@ describe('a file that is passed over', () => {
 describe('a file that only ffmpeg reads', () => {
   it('is passed over where there is none', async () => {
     await put('loop.mp3', MP3)
-    expect(await reader().hear(folder, 'loop.mp3')).toEqual({ passed: 'ffmpeg' })
+    expect(await reader().hear(folder, 'loop.mp3')).toMatchObject({
+      passed: 'ffmpeg',
+      file: { path: 'loop.mp3', size: MP3.length },
+    })
   })
 
   it('is heard as what ffmpeg makes of it, whatever its name says', async () => {

@@ -13,6 +13,7 @@ import { mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promis
 import { join } from 'node:path'
 
 import { type LibraryIndex } from '../../library/entry'
+import { type NamedSound } from '../../library/instrument-host'
 import { SoundLibrary } from '../../library/library'
 import { type Correction } from '../../library/types'
 import { cannotBe, codeOf, Lock, type Holder } from './lock'
@@ -38,14 +39,30 @@ export interface KeptFolder {
   readonly credits: readonly Credit[]
 }
 
+/** A file that an instrument was made of. */
+export interface GivenFile extends FileStamp {
+  /** The folder that it lies in, when that is not the instrument's own. */
+  readonly folder?: string
+}
+
 /** An instrument's own file, and what it was made of when it was read. */
 export interface InstrumentFile {
   readonly folder: string
   readonly path: string
   /** The files that it was made of, sounds and texts. When one of them changes it is read again. */
-  readonly given: readonly FileStamp[]
-  /** What it names and could not have, as it names that. When one of them can be had it is read again. */
-  readonly lacked: readonly string[]
+  readonly given: readonly GivenFile[]
+  /**
+   * What it names and could not have. A path is one from its own folder. All
+   * else that it says of a sound is kept too, since that can lie in any folder.
+   * When one of them can be had it is read again.
+   */
+  readonly lacked: readonly (string | NamedSound)[]
+  /**
+   * What it names and was given another file for than it says, by its place or by
+   * its length. One that could be meant as well can turn up, and then it is read
+   * again.
+   */
+  readonly unsure?: readonly NamedSound[]
   /** The first thing it names that lies outside the folder, cut. */
   readonly outside?: string
 }
@@ -111,7 +128,7 @@ export class Store {
     return (await this.isNew(INDEX)) || (await this.isNew(FOLDERS))
   }
 
-  /** Reads all of it. What cannot be understood counts as not there. */
+  /** Reads all of it. What cannot be understood counts as not there, but for what a newer live-mix wrote. */
   async load(): Promise<Kept> {
     // A new folder is written before what is in it, so that none is missing here.
     const index = await this.read(INDEX)
@@ -189,6 +206,12 @@ export class Store {
       throw cannotBe('read', path, error)
     }
     const kept = parsed(text)
+    if (has(kept, { version: 'number' }) && Number(kept.version) > 1) {
+      // It is in order, and two programs that each set the other's aside would go on for ever.
+      throw new Error(
+        `"${path}" was written by a newer live-mix, and this one would not understand it. Update this one, or name another folder in LIVE_MIX_HOME.`,
+      )
+    }
     if (!isOurs(kept)) this.strange.add(name)
     return kept
   }
@@ -281,6 +304,8 @@ const listOf = <T>(list: unknown, is: (item: unknown) => item is T): T[] =>
   Array.isArray(list) ? list.filter(is) : []
 
 const isText = (value: unknown): value is string => typeof value === 'string'
+const isMaybe = (value: unknown, type: string): boolean =>
+  value === undefined || typeof value === type
 const isAll = (list: unknown, is: (item: unknown) => boolean): boolean =>
   Array.isArray(list) && list.every(is)
 
@@ -292,10 +317,17 @@ const isFolder = (value: unknown): value is KeptFolder =>
   has(value, { id: 'string', path: 'string' }) &&
   (value.lookedMs === null || typeof value.lookedMs === 'number') &&
   isAll(value.credits, isCredit)
+const isGiven = (value: unknown): value is GivenFile =>
+  isStamp(value) && isMaybe((value as GivenFile).folder, 'string')
+const isNamed = (value: unknown): value is NamedSound =>
+  has(value, { name: 'string' }) &&
+  ['beside', 'within', 'pack', 'whole'].every((each) => isMaybe(value[each], 'string')) &&
+  ['bytes', 'frames', 'sampleRate'].every((each) => isMaybe(value[each], 'number'))
 const isInstrumentFile = (value: unknown): value is InstrumentFile =>
   has(value, { folder: 'string', path: 'string' }) &&
-  isAll(value.given, isStamp) &&
-  isAll(value.lacked, isText) &&
+  isAll(value.given, isGiven) &&
+  isAll(value.lacked, (each) => isText(each) || isNamed(each)) &&
+  isAll(value.unsure ?? [], isNamed) &&
   (value.outside === undefined || isText(value.outside))
 const isWaiting = (value: unknown): value is Waiting =>
   has(value, { folder: 'string', done: 'number', total: 'number' }) &&

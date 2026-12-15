@@ -8,6 +8,7 @@ import { SoundFileError } from './error'
 import {
   type GatheredFacts,
   MOST_MARKERS,
+  addFiling,
   addText,
   asBeats,
   asMeter,
@@ -16,7 +17,7 @@ import {
 } from './facts'
 import { type OpenFile, type SampleLayout, checkShape, framesThere } from './pcm'
 
-const ONCE: ReadonlySet<string> = new Set(['COMM', 'MARK', 'INST', 'basc'])
+const ONCE: ReadonlySet<string> = new Set(['COMM', 'MARK', 'INST', 'basc', 'cate', 'trns'])
 
 /** How a kind of AIFC writes its samples. A plain AIFF is of the kind NONE. */
 function layoutOf(kind: string, width: number): SampleLayout | undefined {
@@ -127,6 +128,10 @@ function aiffFacts(
   const places = marks ? readMarks(marks, frames, facts) : new Map<number, number>()
   const instrument = open('INST', 14)
   if (instrument) readInstrument(instrument, places, facts)
+  const filing = open('cate', 222)
+  if (filing) readFiling(filing, facts)
+  const hits = open('trns', 76)
+  if (hits) readHits(hits, frames, facts)
   return facts
 }
 
@@ -189,4 +194,35 @@ function readLoop(chunk: Bytes, facts: GatheredFacts): void {
   if (scale === 1 || scale === 2) {
     facts.key = { root: root % 12, mode: scale === 1 ? 'minor' : 'major' }
   }
+}
+
+// How the next two are laid out is known from a single file, the only one that
+// was ever looked at. The words in it are those of newer loops, and its hits
+// lay on an even grid over its whole length.
+
+/** What a loop is filed under, each text in fifty bytes. The fourth one was empty. */
+function readFiling(chunk: Bytes, facts: GatheredFacts): void {
+  const text = (): string => readText(chunk.bytes(50))
+  chunk.skip(4)
+  const [category, subcategory, genre] = [text(), text(), text()]
+  chunk.skip(66)
+  const descriptors: string[] = []
+  for (let left = chunk.u16(); left > 0 && chunk.left >= 50; left -= 1) descriptors.push(text())
+  addFiling(facts, { category, subcategory, genre, descriptors })
+}
+
+/** Where a loop is hit. They join the marks of the file, if it has some. */
+function readHits(chunk: Bytes, frames: number, facts: GatheredFacts): void {
+  chunk.skip(72)
+  const hits: { frame: number }[] = []
+  const count = Math.min(chunk.u32(), MOST_MARKERS)
+  for (let i = 0; i < count && chunk.left >= 24; i += 1) {
+    const isHit = chunk.u16() === 1
+    chunk.skip(2)
+    const frame = chunk.u32()
+    chunk.skip(16)
+    if (isHit && frame <= frames) hits.push({ frame })
+  }
+  if (hits.length === 0) return
+  facts.markers = [...(facts.markers ?? []), ...hits].sort((a, b) => a.frame - b.frame)
 }

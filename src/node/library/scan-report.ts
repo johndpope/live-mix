@@ -16,13 +16,24 @@ const REASONS = {
     'Only ffmpeg reads files of this kind, and none was found on this computer. Install it, then look through the folder again.',
   cloud:
     'These are only in a cloud, and to open them would fetch them. Have them kept on this computer, then look through the folder again.',
+  pack: 'These are packs of Live that are not installed. Open each of them in Live, which installs it, then look through the folder that it was installed in.',
   outside:
     'These lead out of the folder, or are instruments that name a file outside it or by its whole path, and none of that is opened. Name a folder that holds both, and have an instrument name its files from where it lies itself.',
   gone: 'These went away or were changed while the folder was looked through. Look through it again.',
+  live: 'Only Live opens these samples, since it packed them in a way of its own. Export from Live what you want to use here, as WAV files.',
+  kontakt:
+    'These are files of Kontakt, and only Kontakt opens them. Recordings that lie beside them as WAV, AIFF, FLAC or CAF files are read all the same.',
+  rex: 'These are REX loops, which are not read here. Export them as WAV files from a program that plays them.',
+  soundfont: 'These are SoundFonts, which are not read here yet.',
+  preset:
+    'These are presets with no recordings in them, such as those of a synthesizer. There is nothing in them that can be played here.',
   hidden:
     'These are hidden: their names begin with a dot, or a Mac has packed them beside the others.',
   other: 'These are neither sounds nor instruments of a kind that is read here.',
-} satisfies Record<Unread | 'hidden' | 'other', string>
+} satisfies Record<
+  Unread | 'pack' | 'kontakt' | 'rex' | 'soundfont' | 'preset' | 'hidden' | 'other',
+  string
+>
 
 export type PassedWhy = keyof typeof REASONS
 
@@ -107,8 +118,10 @@ export function countsIn(
   library: SoundLibrary,
   folder: string,
 ): Pick<ScanReport, 'sounds' | 'loops' | 'families' | 'instruments' | 'away'> {
-  const isHere = (place: SoundPlace) => place.folder === folder && !place.away
-  const all = library.sounds().filter(({ places }) => places.some((each) => each.folder === folder))
+  // A note of an instrument can be a file of its own in another folder, and counts for that one.
+  const isOwn = (place: SoundPlace) => place.folder === folder && !place.stretch
+  const isHere = (place: SoundPlace) => isOwn(place) && !place.away
+  const all = library.sounds().filter(({ places }) => places.some(isOwn))
   const sounds = all.filter(({ places }) => places.some(isHere))
   const families = new Map<SoundFamily, number>()
   for (const { family } of sounds) {

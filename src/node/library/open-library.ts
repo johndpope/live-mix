@@ -11,8 +11,9 @@ import { realpathSync } from 'node:fs'
 import { type LibraryIndex } from '../../library/entry'
 import { SoundLibrary } from '../../library/library'
 import { type Correction, type SoundPlace } from '../../library/types'
+import { filesOf, isFolder } from './listing'
 import { type FileStamp } from './read-file'
-import { isFolder, type Scan } from './scan'
+import { type Scan } from './scan'
 import {
   type InstrumentFile,
   type Kept,
@@ -54,6 +55,11 @@ export class HeldFolder {
     return this.scan ? this.scan.left : this.rest
   }
 
+  /** Whether it is there and has been looked through to its end, so that it is known what is in it. */
+  get isKnown(): boolean {
+    return this.last === null && this.kept.lookedMs !== null
+  }
+
   /** A scan begins, for which the folder has to be there. Until it ends, what is in it is for the scan to say. */
   begin(library: SoundLibrary): void {
     this.mark(library, true)
@@ -85,10 +91,22 @@ export class HeldFolder {
     const last = [...(this.last?.values() ?? [])]
     const same = last.filter(({ path, size, changedMs }) => {
       const now = files.get(path)
-      return now?.size === size && now.changedMs === changedMs
+      return now?.size === size && isSameTime(now.changedMs, changedMs)
     })
     return same.length > 0 && same.length >= SAME_FOLDER * last.length
   }
+}
+
+/**
+ * How exactly some disks, and some programs that copy, keep the time of a file:
+ * to two seconds, to one, to a hundredth or to a thousandth.
+ */
+const EXACT_MS = [2_000, 1_000, 10, 1]
+
+/** Whether a file has the time that it had on another disk, as exactly as this one keeps it. */
+function isSameTime(nowMs: number, thenMs: number): boolean {
+  const exactMs = EXACT_MS.find((each) => nowMs % each === 0) ?? 0.001
+  return Math.abs(nowMs - thenMs) < exactMs
 }
 
 /** A library that this program has open. */
@@ -114,9 +132,10 @@ export class OpenLibrary {
     return library
   }
 
-  /** What waits to be read in all of its folders. */
+  /** What waits to be read in all of its folders, and what may be read again in one when a scan of another ends. */
   get waiting(): readonly Waiting[] {
-    return waitingIn(this.folders)
+    const elsewhere = this.folders.flatMap(({ scan }) => scan?.leftElsewhere ?? [])
+    return [...waitingIn(this.folders), ...elsewhere]
   }
 
   /** The folders as they are kept. */
@@ -240,19 +259,6 @@ export function realOf(path: string): string {
 
 /** Whether two paths lead to one folder. */
 export const isSame = (one: string, other: string): boolean => realOf(one) === realOf(other)
-
-/** The files of a folder that are there, by their paths. */
-function filesOf(
-  { sounds, instruments, unreadable }: LibraryIndex,
-  folder: string,
-): ReadonlyMap<string, SoundPlace> {
-  const places = [...sounds, ...instruments].flatMap(({ places }) => places)
-  return new Map(
-    [...places, ...unreadable.map(({ place }) => place)]
-      .filter((place) => place.folder === folder && !place.away)
-      .map((place) => [place.path, place]),
-  )
-}
 
 /**
  * An index as it was when each folder was there last. By it what had gone from a

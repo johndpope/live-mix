@@ -18,13 +18,16 @@ import { type Correction, type LibraryEntry } from '../../library/types'
 import { cleaned } from '../../library/words'
 import { Pool } from '../pool'
 import { creditOf, readCredits } from './credits'
-import { findFfmpeg } from './ffmpeg'
+import { decoderOf } from './decoder'
 import { refusal } from './inside'
+import { list } from './listing'
 import { isSame, OpenLibrary, realOf, type HeldFolder } from './open-library'
 import { home as homeOf, wholePath } from './places'
+import { takeIn } from './passed'
 import { missingOf, samplesOf, type Looking, type Missing } from './play'
 import { Reader } from './read-file'
-import { list, Scan, takeIn, type ScanProgress } from './scan'
+import { Scan, type ScanProgress } from './scan'
+import { type OtherFolder } from './scan-again'
 import { searchFinal } from './scan-answers'
 import { countsIn, Tally, type ScanReport } from './scan-report'
 import { Store } from './store'
@@ -35,7 +38,11 @@ export interface LibraryOptions {
   readonly home?: string
   /** Who hears and opens the files: threads of its own unless given. */
   readonly workers?: Workers
-  /** The whole path of ffmpeg, or null to do without. It is looked for unless given. */
+  /**
+   * The whole path of ffmpeg, which unpacks what is not read here. It is looked
+   * for unless given, and where a Mac has none its own program is taken. With
+   * null no other program is started.
+   */
   readonly ffmpeg?: string | null
 }
 
@@ -127,7 +134,7 @@ export class DiskLibrary {
     // It starts no thread before there is work for one.
     const pool = new Pool()
     const all = workers ?? pool
-    const reader = new Reader(all, ffmpeg === undefined ? findFfmpeg : () => ffmpeg)
+    const reader = new Reader(all, () => decoderOf(ffmpeg))
     return new DiskLibrary(open, store.folder, reader, all, pool, closing)
   }
 
@@ -318,6 +325,7 @@ export class DiskLibrary {
     folder.scan = await Scan.prepare({
       ...{ library: open.library, reader, folder: kept.id, root, signal },
       ...{ files, tally, instrumentFiles, onProgress },
+      others: () => open.folders.filter((each) => each !== folder).map(asOther),
       // Each thread has a file waiting while it is at another.
       lanes: 2 * this.workers.width,
       keep: () => open.saveIndex(),
@@ -378,7 +386,8 @@ export class DiskLibrary {
     const anew: Looking['anew'] = []
     try {
       const { signal } = this.closing
-      return await work({ library, folders: named, waiting, reader, signal, anew })
+      const looked: Looking['looked'] = new Map()
+      return await work({ library, folders: named, waiting, reader, signal, anew, looked })
     } finally {
       if (anew.length > 0) {
         await open
@@ -392,6 +401,11 @@ export class DiskLibrary {
       }
     }
   }
+}
+
+/** A folder of the library, as the scan of another one needs to know it. */
+function asOther({ kept, instrumentFiles, isKnown }: HeldFolder): OtherFolder {
+  return { id: kept.id, root: kept.path, instrumentFiles, isKnown }
 }
 
 /** The whole path of a folder that somebody names. */

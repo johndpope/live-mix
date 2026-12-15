@@ -8,33 +8,44 @@
 // is called by the first of its places, so two copies of one would otherwise be
 // called by whichever was read quicker.
 
-import { stat } from 'node:fs/promises'
-
 import { type HeardFile } from '../../library/hear-file'
 import { HEARING_VERSION } from '../../library/hear/index'
-import { UNREADABLE, type SoundLibrary } from '../../library/library'
+import { UNREADABLE } from '../../library/library'
 import { type SoundQuery } from '../../library/search'
 import { directoryOf } from '../../library/sets'
 import { type LibrarySound, type SoundFamily, type SoundPlace } from '../../library/types'
 import { isCredit } from './credits'
-import { walk } from './inside'
+import { Finder, isHidden, type NamedFolder, nameOf } from './find-sound'
+import { isReadHere, kindOf } from './kinds'
+import { filesOf, isFolder } from './listing'
+import { asRemembered, isWorthAnother, takeIn, whyOf, withoutRecordings } from './passed'
 import {
+  MOST_INSTRUMENT_BYTES,
   MOST_SOUND_BYTES,
-  MOST_TEXT_BYTES,
   type FileStamp,
   type Passed,
   type Taken,
 } from './read-file'
+import { Room } from './room'
+import {
+  type Concerned,
+  concernedBy,
+  isAnother,
+  isAsItWas,
+  type ListedFolder,
+  mayLieIn,
+  type OtherFolder,
+  thatPlayOthers,
+} from './scan-again'
 import { byName, nearest } from './scan-answers'
 import {
-  instrumentKind,
-  isAsItWas,
-  nameOf,
-  readInstrument,
+  type InstrumentsFolder,
   type OpenFolder,
+  readInstrument,
+  type ReadInstrument,
 } from './scan-instruments'
 import { countsIn, type ScanReport, type Tally } from './scan-report'
-import { type InstrumentFile, type Waiting } from './store'
+import { type GivenFile, type InstrumentFile, type Waiting } from './store'
 
 /** How far a scan is. */
 export interface ScanProgress {
@@ -49,34 +60,6 @@ export interface ScanProgress {
   readonly doing: 'listing' | 'reading' | 'waiting'
   readonly done: number
   readonly total: number
-}
-
-/** The endings of the files that are read here, and of those that ffmpeg is needed for. */
-const SOUNDS = new Set(['wav', 'wave', 'bwf', 'aif', 'aiff', 'aifc', 'flac'])
-const FOR_FFMPEG = new Set(['mp3', 'aac', 'ogg', 'oga', 'opus', 'm4a', 'caf'])
-
-const endingOf = (path: string) => path.slice(path.lastIndexOf('.') + 1).toLowerCase()
-
-/** Whether a file is of a kind that only ffmpeg reads, by its name. */
-export const isForFfmpeg = (path: string): boolean => FOR_FFMPEG.has(endingOf(path))
-
-/** What is remembered of a file that is too long, to know it by the next time. */
-const TOO_LONG = 'It is longer than ten minutes.'
-const reasonOf = ({ passed, said }: Passed) => (passed === 'long' ? TOO_LONG : (said ?? ''))
-
-/**
- * Puts what was read of a file into a library: a sound, or the reason why it is
- * none. Where that lies in the file, it is not read again until it changes.
- */
-export function takeIn(
-  library: SoundLibrary,
-  { folder, path }: SoundPlace,
-  read: Taken<HeardFile> | Passed,
-): void {
-  if (!read.file) return
-  const place = { folder, ...read.file, path }
-  if ('passed' in read) library.unreadable(place, reasonOf(read))
-  else library.put({ ...read.made, place })
 }
 
 /** The least time between one writing of the index and the next. */
@@ -98,44 +81,17 @@ export interface ScanStart extends OpenFolder {
   readonly tally: Tally
   /** What is known of the instruments' files of this folder, by their paths. It is kept up to date. */
   readonly instrumentFiles: Map<string, InstrumentFile>
+  /**
+   * The other folders of the library. An instrument can name sounds in any of
+   * them. It is asked each time, since one can be forgotten meanwhile.
+   */
+  readonly others?: () => readonly OtherFolder[]
   /** How many files are worked on at a time. */
   readonly lanes: number
   /** Writes the index. */
   readonly keep: () => Promise<void>
   readonly onProgress?: (progress: ScanProgress) => void
 }
-
-/** What is said where the folder has a name, and behind it no file or folder that can be looked at. */
-const NOTHING_HERE =
-  'Nothing can be read here. It may be a link that leads to nothing, or closed to this program.'
-
-/** Lists the files of a folder by their paths, and counts what is passed over. */
-export async function list(
-  root: string,
-  tally: Tally,
-  signal: AbortSignal,
-  onFound: (files: number) => void,
-): Promise<Map<string, FileStamp>> {
-  const files = new Map<string, FileStamp>()
-  for await (const found of walk(root, { signal })) {
-    if ('passed' in found) {
-      const { passed, path } = found
-      tally.add(passed, path, passed === 'unreadable' ? { said: NOTHING_HERE } : {})
-      continue
-    }
-    const { path, size, changedMs } = found
-    files.set(path, { path, size, changedMs })
-    onFound(files.size)
-  }
-  return files
-}
-
-/** Whether a folder is there. */
-export const isFolder = (path: string): Promise<boolean> =>
-  stat(path).then(
-    (found) => found.isDirectory(),
-    () => false,
-  )
 
 /** A scan of one folder whose files have been listed. */
 export class Scan {
@@ -144,12 +100,18 @@ export class Scan {
   private readonly instruments = new Set<string>()
   /** How many sounds wait in each directory. */
   private readonly directories = new Map<string, number>()
+  /** The instruments of other folders that may be other ones when this has ended. */
+  private readonly concerned = new Set<Concerned>()
   /** The files that are there and that the library has. */
   private readonly seen = new Set<string>()
   /** Those of other kinds. An instrument's file can name one of them even so. */
   private readonly others: string[] = []
   /** The files of instruments that make none, with the reason, and those that name something outside. */
   private readonly odd: { readonly file: InstrumentFile; readonly refused?: string }[] = []
+  /** The names of all files that are listed, as names are compared. */
+  private readonly names: ReadonlySet<string>
+  /** For what instruments ask to have heard. Whoever wants a sound meanwhile does not wait for all of it. */
+  private readonly room: Room
   private known = 0
   private read = 0
   private done = 0
@@ -160,7 +122,10 @@ export class Scan {
   /** When the index is to be written again. */
   private keepAtMs = 0
 
-  private constructor(private readonly given: ScanStart) {}
+  private constructor(private readonly given: ScanStart) {
+    this.names = new Set([...given.files.keys()].map(nameOf))
+    this.room = new Room(given.lanes)
+  }
 
   /** Finds out which of the files have to be read. */
   static async prepare(given: ScanStart): Promise<Scan> {
@@ -183,6 +148,13 @@ export class Scan {
     return { folder, done, total, ...names }
   }
 
+  /** What can still become another instrument in other folders. They are told of in the same form. */
+  get leftElsewhere(): readonly Waiting[] {
+    return [...this.concerned].map(({ folder, path }) => {
+      return { folder, done: 0, total: 0, directories: [], instruments: [path] }
+    })
+  }
+
   /** Reads what waits, and says what was found. What was read is kept, however it ends. */
   async run(): Promise<Omit<ScanReport, 'seconds'>> {
     const { root, library, folder, lanes, tally, keep } = this.given
@@ -194,11 +166,17 @@ export class Scan {
       // A search may have asked for some that are not done yet.
       await Promise.all(this.waiting.map((file) => this.hear(file)))
       this.takeInAll()
+      // It knows by now what is here.
+      const finder = this.finder()
       for (const path of [...this.instruments]) {
-        await this.readInstrument(path)
+        await this.readInstrument(path, finder)
         await this.keepNowAndThen()
       }
       library.looked(folder, this.seen)
+      for (const each of [...this.concerned]) {
+        await this.readElsewhere(each, finder)
+        await this.keepNowAndThen()
+      }
       this.tellOfTheRest()
     } finally {
       // Some can have been done before one that comes before them.
@@ -224,72 +202,96 @@ export class Scan {
   // --- What has to be read --------------------------------------------------------------------------
 
   private async compare(): Promise<void> {
-    const { library, reader, folder, root, files, tally, instrumentFiles } = this.given
-    const { ffmpeg } = reader
+    const { library, reader, folder, files, tally } = this.given
+    const { decoder } = reader
     const index = library.index()
-    const heardBefore = new Set(
-      index.sounds.filter(({ heard }) => heard.version < HEARING_VERSION).map(({ id }) => id),
+    /** Those that were heard by the ear of today. */
+    const heard = new Set(
+      index.sounds.filter(({ heard }) => heard.version >= HEARING_VERSION).map(({ id }) => id),
     )
     const reasons = new Map(
       index.unreadable
-        .filter(({ place }) => place.folder === folder)
+        .filter(({ place }) => place.folder === folder && !place.stretch)
         .map(({ place, reason }) => [place.path, reason]),
     )
-    const instruments: { place: SoundPlace; known: string | undefined }[] = []
+    const instruments: SoundPlace[] = []
     for (const [path, file] of files) {
       const place = { folder, ...file }
+      const kind = kindOf(path)
       const known = library.known(place)
-      if (instrumentKind(path)) {
-        if (file.size > MOST_TEXT_BYTES) tally.add('large', path)
-        else instruments.push({ place, known })
-        continue
-      }
-      if (known !== undefined) {
+      if (kind === 'instrument') {
+        if (file.size > MOST_INSTRUMENT_BYTES) tally.add('large', path)
+        else instruments.push(place)
+      } else if (known !== undefined) {
         this.seen.add(path)
-        if (known === UNREADABLE) this.tell(path, reasons.get(path) ?? '')
-        else if (heardBefore.has(known)) this.wait(place)
-        else this.known += 1
-      } else if (isCredit(path)) continue
-      else if (!SOUNDS.has(endingOf(path)) && !isForFfmpeg(path)) this.others.push(path)
-      else if (file.size > MOST_SOUND_BYTES) tally.add('large', path)
-      else if (isForFfmpeg(path) && ffmpeg === null) tally.add('ffmpeg', path)
+        const reason = known === UNREADABLE ? (reasons.get(path) ?? '') : undefined
+        const isToBeHeard =
+          reason === undefined ? !heard.has(known) : isWorthAnother(reason, place, decoder)
+        if (isToBeHeard) this.wait(place)
+        else if (reason === undefined) this.known += 1
+        else this.tell(path, reason)
+      } else if (isCredit(path) || kind === 'silent') continue
+      else if (kind === 'other') this.others.push(path)
+      else if (kind !== 'sound' && kind !== 'packed') tally.add(kind, path)
+      else if (file.size > MOST_SOUND_BYTES) this.passOver(place, { passed: 'large', file })
+      else if (!isReadHere(path, decoder)) tally.add('ffmpeg', path)
       else this.wait(place)
     }
+    // What an instrument lacked can be back as it was, and is found only when it
+    // is not away. What is hidden is in no listing, and is taken to be there still.
+    const hidden = [...filesOf(index, folder).keys()].filter(isHidden)
+    library.looked(folder, [...files.keys(), ...hidden])
+    await this.compareInstruments(instruments, reasons, thatPlayOthers(heard, index))
+    // What was written again and is not read yet is away: nobody knows what it is now.
+    library.looked(folder, this.seen)
+    this.total = this.waiting.length + this.instruments.size
+  }
 
-    const isRead = ({ path, size }: FileStamp) =>
-      size <= MOST_SOUND_BYTES && !(isForFfmpeg(path) && ffmpeg === null)
-    const names = new Set([...files.values()].filter(isRead).map(({ path }) => nameOf(path)))
-    const wasHeardBefore = (each: FileStamp) =>
-      heardBefore.has(library.known({ folder, ...each }) ?? '')
-    for (const { place, known } of instruments) {
+  /** Finds out which instruments have to be read again, here and in the other folders. */
+  private async compareInstruments(
+    instruments: readonly SoundPlace[],
+    reasons: ReadonlyMap<string, string>,
+    old: ReadonlySet<string>,
+  ): Promise<void> {
+    const { library, files, instrumentFiles, others = () => [] } = this.given
+    // One that is gone is read again when it is back. All that is kept of it would
+    // add up with every folder that gets another name.
+    for (const path of instrumentFiles.keys()) if (!files.has(path)) instrumentFiles.delete(path)
+    const listed: ListedFolder = {
+      ...this.given,
+      ...{ files, names: this.names, others: others(), old, finder: this.finder() },
+      waiting: new Set(this.waiting.map(({ place }) => nameOf(place.path))),
+    }
+    for (const place of instruments) {
       const { path } = place
+      const known = library.known(place)
       const file = instrumentFiles.get(path)
-      const isSame =
-        known !== undefined &&
-        file !== undefined &&
-        // Its family can come from what was heard, and some of its sounds are in no listing.
-        !file.given.some(wasHeardBefore) &&
-        (await isAsItWas(file, { root, files, isRead, names }))
-      if (!isSame) {
+      if (known === undefined || !file || !(await isAsItWas(listed, file))) {
         this.instruments.add(path)
         continue
       }
-      for (const each of [place, ...file.given]) this.seen.add(each.path)
+      this.hasSeen(file)
       if (known === UNREADABLE) this.odd.push({ file, refused: reasons.get(path) })
       else {
         this.known += 1
         if (file.outside !== undefined) this.odd.push({ file })
       }
     }
-    // What was written again and is not read yet is away: nobody knows what it is now.
-    library.looked(folder, this.seen)
-    this.total = this.waiting.length + this.instruments.size
+    const { concerned, given } = await concernedBy(listed)
+    for (const each of concerned) this.concerned.add(each)
+    for (const path of given) this.seen.add(path)
   }
 
   private wait(place: SoundPlace): void {
     this.waiting.push({ place, isIn: false })
     const directory = directoryOf(place.path)
     this.directories.set(directory, (this.directories.get(directory) ?? 0) + 1)
+  }
+
+  /** An instrument's file is there, and what it was made of here. */
+  private hasSeen({ path, given }: InstrumentFile): void {
+    this.seen.add(path)
+    for (const each of given) if (each.folder === undefined) this.seen.add(each.path)
   }
 
   // --- Reading ----------------------------------------------------------------------------------------
@@ -357,35 +359,6 @@ export class Scan {
     this.read += 1
   }
 
-  private async readInstrument(path: string): Promise<void> {
-    const { library, reader, folder, root, signal, files, tally, instrumentFiles } = this.given
-    const read = await readInstrument(this.given, path, async (place) => {
-      // It is opened once, however many instruments name it. One that is hidden was not opened.
-      if (![undefined, 'hidden'].includes(tally.why(place.path))) return
-      this.put(place, await reader.hear(root, place.path, { signal }))
-    })
-    if ('passed' in read || read.file.lacked.length > 0) await this.mustBeThere()
-    this.instruments.delete(path)
-    this.step()
-    if ('passed' in read) {
-      const listed = files.get(path)
-      if (listed) this.passOver({ folder, ...listed }, read)
-      return
-    }
-    const { place, made, file } = read
-    if ('refused' in made || 'without' in made) {
-      const refused = 'refused' in made ? made.refused : made.without
-      library.unreadable(place, refused)
-      this.odd.push({ file, refused })
-    } else {
-      library.putInstrument(made, place)
-      this.read += 1
-      if (file.outside !== undefined) this.odd.push({ file })
-    }
-    instrumentFiles.set(path, file)
-    for (const each of [place, ...file.given]) this.seen.add(each.path)
-  }
-
   private step(): void {
     this.done += 1
     this.given.onProgress?.(this.progress)
@@ -401,6 +374,123 @@ export class Scan {
     this.keepAtMs = to + Math.max(KEEP_MS, 9 * (to - from))
   }
 
+  // --- Reading instruments ----------------------------------------------------------------------------
+
+  private async readInstrument(path: string, finder: Finder): Promise<void> {
+    const { folder, root, files, instrumentFiles } = this.given
+    const read = await this.make({ id: folder, root }, path, finder)
+    if ('passed' in read || read.file.lacked.length > 0) await this.mustBeThere()
+    this.instruments.delete(path)
+    this.step()
+    if ('passed' in read) {
+      const listed = files.get(path)
+      if (listed) this.passOver({ folder, ...listed }, read)
+      return
+    }
+    const { file } = read
+    const refused = this.putInstrument(read)
+    if (refused !== undefined) this.odd.push({ file, refused })
+    else {
+      this.read += 1
+      if (file.outside !== undefined) this.odd.push({ file })
+    }
+    instrumentFiles.set(path, file)
+    this.hasSeen(file)
+  }
+
+  /** Reads an instrument of another folder again, when it can be more than it was by what is here. */
+  private async readElsewhere(concerned: Concerned, finder: Finder): Promise<void> {
+    const { folder, path, isChanged } = concerned
+    const other = this.otherFolder(folder)
+    const file = other?.instrumentFiles.get(path)
+    if (other?.isKnown && file) {
+      const isToBeRead = isChanged || (await isAnother({ ...this.given, finder }, other, file))
+      const read = isToBeRead && (await this.make(other, path, finder))
+      // One that cannot be read is for a look through its own folder to tell of.
+      if (read && 'made' in read && this.otherFolder(folder)) {
+        this.putInstrument(read)
+        other.instrumentFiles.set(path, read.file)
+      }
+    }
+    this.concerned.delete(concerned)
+  }
+
+  /**
+   * Reads an instrument's file. When a folder was forgotten meanwhile that it has
+   * a sound from, it is read once more, and has what there is without that.
+   */
+  private async make(
+    folder: NamedFolder,
+    path: string,
+    finder: Finder,
+  ): Promise<ReadInstrument | Passed> {
+    const at = this.instrumentsIn(folder, finder)
+    const isForgotten = ({ folder: its = this.given.folder }: GivenFile) =>
+      its !== this.given.folder && !this.otherFolder(its)
+    let read = await readInstrument(at, path)
+    while ('made' in read && read.file.given.some(isForgotten)) {
+      read = await readInstrument(at, path)
+    }
+    return read
+  }
+
+  /** Takes in what a file makes, or the reason why it makes none, and answers with that. */
+  private putInstrument({ place, made }: ReadInstrument): string | undefined {
+    const { library } = this.given
+    if (!('refused' in made) && !('without' in made)) {
+      library.putInstrument(made, place)
+      return undefined
+    }
+    const refused = 'refused' in made ? made.refused : withoutRecordings(made.without)
+    library.unreadable(place, refused)
+    return refused
+  }
+
+  /** A folder while its instruments are read, this one or another. */
+  private instrumentsIn({ id: folder, root }: NamedFolder, finder: Finder): InstrumentsFolder {
+    const { library, reader, signal } = this.given
+    return {
+      ...{ library, reader, folder, root, signal, finder },
+      ...(folder === this.given.folder && { mayLie: mayLieIn(this.names) }),
+      hear: (place, from) => this.hearNamed(place, from),
+      take: (place, read, name) => this.takeNamed(place, read, name),
+    }
+  }
+
+  /** Reads a file that an instrument names, or a stretch of one. One that was passed over is not opened again. */
+  private async hearNamed(
+    { folder, path, stretch }: SoundPlace,
+    root: string,
+  ): Promise<Taken<HeardFile> | Passed | undefined> {
+    const { reader, signal, tally } = this.given
+    const why = folder === this.given.folder ? tally.why(path) : undefined
+    // One that is hidden was not opened, and a part of one that is too long is another sound.
+    const isOpen =
+      why === undefined || why === 'hidden' || (stretch && (why === 'long' || why === 'large'))
+    if (!isOpen) return undefined
+    return this.room.for(1, () => reader.hear(root, path, { stretch, signal }))
+  }
+
+  private takeNamed(place: SoundPlace, read: Taken<HeardFile> | Passed, name?: string): void {
+    const { library, folder } = this.given
+    if (place.folder === folder && !place.stretch) return this.put(place, read)
+    // Nothing is put into a folder that was forgotten meanwhile. And a stretch is
+    // no file: the instrument says that it lacks it, and nobody is told of it twice.
+    if (place.folder !== folder && !this.otherFolder(place.folder)) return
+    if (!place.stretch || 'made' in read) takeIn(library, place, read, name)
+  }
+
+  private otherFolder(folder: string): OtherFolder | undefined {
+    return this.given.others?.().find(({ id }) => id === folder)
+  }
+
+  /** Looks for sounds in all folders that can be looked in, by what the library knows of them now. */
+  private finder(): Finder {
+    const { library, reader, folder: id, root, others = () => [] } = this.given
+    const folders = () => [{ id, root }, ...others().filter(({ isKnown }) => isKnown)]
+    return new Finder(library, reader, folders)
+  }
+
   // --- What is passed over ------------------------------------------------------------------------------
 
   private passOver(place: SoundPlace, read: Passed): void {
@@ -412,12 +502,12 @@ export class Scan {
     }
     takeIn(this.given.library, place, read)
     this.seen.add(path)
-    this.tell(path, reasonOf(read))
+    this.tell(path, asRemembered(read))
   }
 
   private tell(path: string, reason: string): void {
-    if (reason === TOO_LONG) this.given.tally.add('long', path)
-    else this.given.tally.add('unreadable', path, { said: reason })
+    const { why, said } = whyOf(reason)
+    this.given.tally.add(why, path, said === undefined ? {} : { said })
   }
 
   /** Says what can be said once all that is in the folder has been read. */
@@ -426,7 +516,7 @@ export class Scan {
     // Many instruments are written in several files. One that makes nothing by itself is a part of another.
     const parts = new Set(
       [...instrumentFiles.values()].flatMap(({ path, given }) =>
-        given.flatMap((each) => (each.path === path || !this.seen.has(path) ? [] : each.path)),
+        given.flatMap((each) => (each.path === path || each.folder !== undefined ? [] : each.path)),
       ),
     )
     for (const { file, refused } of this.odd) {

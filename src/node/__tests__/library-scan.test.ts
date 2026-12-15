@@ -2,7 +2,7 @@
 // what is read again and what is not, instruments that name files wherever they
 // like, a search in the middle of it, and a scan that does not get to its end.
 
-import { renameSync } from 'node:fs'
+import { renameSync, truncateSync } from 'node:fs'
 import {
   mkdir,
   mkdtemp,
@@ -16,6 +16,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { encodeWav } from '../../core/render/encode'
@@ -26,8 +27,9 @@ import { HEARING_VERSION } from '../../library/hear/index'
 import { SoundLibrary } from '../../library/library'
 import { type LibraryEntry } from '../../library/types'
 import { DiskLibrary } from '../library/disk-library'
+import { list } from '../library/listing'
 import { Reader } from '../library/read-file'
-import { list, Scan } from '../library/scan'
+import { Scan } from '../library/scan'
 import { Tally, type PassedFiles } from '../library/scan-report'
 
 // Much else can be going on at the machine. A wait ends as soon as what it is for has come.
@@ -70,6 +72,11 @@ const computer = vi.hoisted((): { ffmpeg: string | null } => ({ ffmpeg: null }))
 vi.mock('../library/ffmpeg', async (original) => ({
   ...(await original<object>()),
   findFfmpeg: () => computer.ffmpeg,
+}))
+// Whoever runs this on a Mac has the other program too.
+vi.mock('../library/afconvert', async (original) => ({
+  ...(await original<object>()),
+  findAfconvert: () => null,
 }))
 
 let base: string
@@ -227,7 +234,7 @@ describe('what a scan says', () => {
         [
           {
             path: 'Broken.wav',
-            said: 'This file is not a WAV, AIFF or FLAC file, whatever its name says.',
+            said: 'This file is not a WAV, AIFF, FLAC or CAF file, whatever its name says.',
           },
         ],
       ],
@@ -263,6 +270,11 @@ describe('what a scan says', () => {
     // From where the first lies, the sound that the second part names is outside.
     expect(passedFor(passed, 'outside')?.examples.map(({ path }) => path)).toEqual(['Keys.sfz'])
     expect((await library.add(samples)).passed).toEqual(passed)
+    // Once that is gone they are parts of none.
+    await rm(at('Keys.sfz'))
+    const { passed: then } = await library.add(samples)
+    expect(passedFor(then, 'unreadable')?.count).toBe(3)
+    expect(passedFor(then, 'outside')?.examples.map(({ path }) => path)).toEqual(['two.sfz'])
   })
 
   it('has the reason beside each that could not be read, also where there was nothing to open', async () => {
@@ -273,9 +285,18 @@ describe('what a scan says', () => {
       count: 2,
       examples: [
         { path: 'Link.wav', said: expect.stringContaining('a link that leads to nothing') },
-        { path: 'Broken.wav', said: expect.stringContaining('not a WAV, AIFF or FLAC file') },
+        { path: 'Broken.wav', said: expect.stringContaining('not a WAV, AIFF, FLAC or CAF file') },
       ],
     })
+  })
+
+  it('is that an instrument is too large also where it has grown since it was listed', async () => {
+    await put('Keys.sfz', '<region> sample=C4.wav')
+    disk.before = (path) => {
+      if (path.endsWith('Keys.sfz')) truncateSync(path, 5 * 2 ** 20 + 1)
+    }
+    const { passed } = await (await opening()).add(samples)
+    expect(passed).toMatchObject([{ why: 'large', examples: [{ path: 'Keys.sfz' }] }])
   })
 
   it('counts each file once, also one that is hidden and that an instrument names for nothing', async () => {
@@ -327,18 +348,25 @@ describe('what is read again', () => {
 
   it('is what only ffmpeg reads, once that is there and works while the library is open', async () => {
     await put('Loop.mp3', Uint8Array.of(0xff, 0xfb, 0x90, 0x64, 0, 0, 0, 0))
+    // Only what is in it says that of this one.
+    await put('Take.wav', Uint8Array.of(0xff, 0xfb, 0x90, 0x64, 0, 0, 0, 0))
     const library = await DiskLibrary.open({ home, workers: inline })
     libraries.push(library)
     const { passed } = await library.add(samples)
+    expect(passedFor(passed, 'ffmpeg')?.count).toBe(2)
     expect(passedFor(passed, 'ffmpeg')?.said).toContain('Install it, then look through the folder')
+    expect(await openedBy(() => library.add(samples))).toEqual([])
     await writeFile(join(base, 'made.wav'), wav(KICK))
     computer.ffmpeg = join(base, 'ffmpeg')
     // It lacks a library of its own, say, and ends before it has read anything.
     await writeFile(computer.ffmpeg, '#!/bin/sh\nexit 127\n', { mode: 0o755 })
     const broken = await library.add(samples)
-    expect(passedFor(broken.passed, 'unreadable')?.examples).toMatchObject([{ path: 'Loop.mp3' }])
+    expect(passedFor(broken.passed, 'unreadable')?.examples).toMatchObject([
+      { path: 'Loop.mp3' },
+      { path: 'Take.wav' },
+    ])
     await writeFile(computer.ffmpeg, `#!/bin/sh\ncat '${join(base, 'made.wav')}'\n`)
-    expect(await library.add(samples)).toMatchObject({ sounds: 1, passed: [] })
+    expect(await library.add(samples)).toMatchObject({ sounds: 1, read: 2, passed: [] })
   })
 
   it('is an instrument too when its sounds were heard by one, and those that it alone names', async () => {
@@ -440,6 +468,49 @@ describe('what is read again', () => {
       expect(await openedBy(() => library.add(samples)), path).toEqual(['Keys.sfz'])
       expect(await keys()).toEqual(whole)
     }
+  })
+
+  it('is an instrument whose own file is back, since what one named is not kept once it is gone', async () => {
+    await put('Kick.wav', wav(KICK))
+    await put('Old/Keys.sfz', '<region> sample=../Kick.wav')
+    const library = await opening()
+    await library.add(samples)
+    const kept = async () => {
+      const index = JSON.parse(await readFile(join(home, 'library/index.json'), 'utf8')) as {
+        instrumentFiles: { path: string }[]
+      }
+      return index.instrumentFiles.map(({ path }) => path)
+    }
+    // Each folder that gets another name would leave all that its instruments name behind.
+    for (const [now, then] of [
+      ['Old', 'New'],
+      ['New', 'Old'],
+    ]) {
+      await rename(at(now), at(then))
+      expect(await openedBy(() => library.add(samples))).toEqual([`${then}/Keys.sfz`])
+      expect(await kept()).toEqual([`${then}/Keys.sfz`])
+      expect(library.folders()).toMatchObject([{ sounds: 1, instruments: 1 }])
+    }
+  })
+
+  it('is an instrument that cannot be unpacked, once it was saved again, and not before', async () => {
+    const packed = gzipSync('<Made/>'.repeat(200))
+    await put('A.adg', packed)
+    await put('B.adg', packed.subarray(0, -10))
+    const library = await opening()
+    const { passed } = await library.add(samples)
+    expect(await openedBy(() => library.add(samples))).toEqual([])
+    expect((await library.add(samples)).passed).toEqual(passed)
+    const said = passed[0].examples.map(({ path, said }) => [path, said])
+    expect(said).toEqual([
+      ['A.adg', expect.stringContaining('This is not a rack')],
+      ['B.adg', expect.stringContaining('it cannot be unpacked')],
+    ])
+    await put('B.adg', packed)
+    expect(await openedBy(() => library.add(samples))).toEqual(['B.adg'])
+    expect((await library.add(samples)).passed).toMatchObject([
+      { why: 'unreadable', examples: [{ said: said[0][1] }, { said: said[0][1] }] },
+    ])
   })
 
   it('is an instrument when what it lacked can be read here at last, and not before', async () => {
@@ -889,24 +960,27 @@ describe('a scan that does not get to its end', () => {
     expect(library.folders()).toMatchObject([{ there: true, sounds: 2, away: 0, waiting: 1 }])
   })
 
-  it('says so too when that was while an instrument was read, which then waits still', async () => {
-    await put('Sounds/C4.wav', wav(note(60)))
-    await put('Sounds/E4.wav', wav(note(64)))
-    await put('First.sfz', '<region> sample=Sounds/C4.wav key=60')
-    await put('Keys.sfz', '#include "low.txt"\n<region> sample=Sounds/E4.wav key=64')
-    await put('low.txt', '<region> sample=Sounds/C4.wav key=60')
-    const library = await opening()
-    disk.before = (path) => {
-      if (path.endsWith('low.txt')) renameSync(samples, join(base, 'Unplugged'))
-    }
-    await expect(library.add(samples)).rejects.toThrow(`"${samples}" went away`)
-    expect(library.folders()).toMatchObject([{ there: false, waiting: 1 }])
-    delete disk.before
-    await rename(join(base, 'Unplugged'), samples)
-    expect(await library.add(samples)).toMatchObject({ known: 3, read: 1, passed: [] })
-    const { hits } = await library.search({ text: 'keys' })
-    expect(zonesOf(hits.find(({ entry }) => entry.name === 'Keys')?.entry)).toHaveLength(2)
-  })
+  it.each(['Keys.sfz', 'low.txt'])(
+    'says so too when that was right before an instrument had its %s read, and waits still',
+    async (last) => {
+      await put('Sounds/C4.wav', wav(note(60)))
+      await put('Sounds/E4.wav', wav(note(64)))
+      await put('First.sfz', '<region> sample=Sounds/C4.wav key=60')
+      await put('Keys.sfz', '#include "low.txt"\n<region> sample=Sounds/E4.wav key=64')
+      await put('low.txt', '<region> sample=Sounds/C4.wav key=60')
+      const library = await opening()
+      disk.before = (path) => {
+        if (path.endsWith(last)) renameSync(samples, join(base, 'Unplugged'))
+      }
+      await expect(library.add(samples)).rejects.toThrow(`"${samples}" went away`)
+      expect(library.folders()).toMatchObject([{ there: false, waiting: 1 }])
+      delete disk.before
+      await rename(join(base, 'Unplugged'), samples)
+      expect(await library.add(samples)).toMatchObject({ known: 3, read: 1, passed: [] })
+      const { hits } = await library.search({ text: 'keys' })
+      expect(zonesOf(hits.find(({ entry }) => entry.name === 'Keys')?.entry)).toHaveLength(2)
+    },
+  )
 
   it('reads no more when what it reads cannot be kept', async () => {
     for (let i = 10; i < 30; i += 1) await put(`Tone ${i}.wav`, wav(tone(0.02, 300 + i)))

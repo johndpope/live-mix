@@ -19,7 +19,7 @@ import { spectrumOf } from './spectrum'
 import { hitsOf, roundOf, tempoOf } from './tempo'
 
 /** Goes up when a figure's meaning or method changes, so that what was kept is heard again. */
-export const HEARING_VERSION = 2
+export const HEARING_VERSION = 3
 
 /** A sound that never gets over this is silent: 80 dB under full scale, or three steps of 16 bits. */
 const SILENT_PEAK = 1e-4

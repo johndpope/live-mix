@@ -4,13 +4,14 @@ import { describe, expect, it } from 'vitest'
 
 import { encodeWav } from '../../core/render/encode'
 import { inline } from '../../headless/jobs'
-import { openSamples, stretchOf } from '../decode'
+import { openSamples, packedSound, stretchOf } from '../decode'
 import { soundId } from '../entry'
 import { type HeardFile, type RefusedFile } from '../hear-file'
 import { type SoundStretch } from '../types'
 import { joinBytes } from './fixtures/byte-writer'
+import { cafFile, loopHits, loopTags } from './fixtures/caf-writer'
 import { comments, flacFile } from './fixtures/flac-writer'
-import { hertz, RATE, tone } from './fixtures/made-audio'
+import { hertz, laid, RATE, tick, tone } from './fixtures/made-audio'
 
 const hear = (bytes: Uint8Array, maxSeconds = 600): Promise<HeardFile | RefusedFile> =>
   inline.run('hear', { bytes, maxSeconds })
@@ -33,7 +34,7 @@ describe('a file that is heard', () => {
     const text = new TextEncoder().encode('<!doctype html><title>Not here</title>')
     expect(await hear(text)).toEqual({
       unread: 'not-sound',
-      said: 'This file is not a WAV, AIFF or FLAC file, whatever its name says.',
+      said: 'This file is not a WAV, AIFF, FLAC or CAF file, whatever its name says.',
     })
   })
 
@@ -84,16 +85,28 @@ describe('a stretch of a file', () => {
   })
 
   it('says nothing of what its file says of all that is in it', async () => {
-    const tempo = flacFile({
+    const packed = flacFile({
       ...{ bits: 16, rate: RATE, total: 4096, more: [comments('BPM=120')] },
       blocks: [{ channels: [new Array<number>(4096).fill(0)], codings: [{ kind: 'constant' }] }],
     })
-    const found = await hear(tempo)
-    expect(found).toMatchObject({ header: { facts: { tempo: 120 } } })
-    const part = { bytes: tempo, maxSeconds: 600, stretch: { from: 0, to: 1000 } }
-    expect(await inline.run('hear', part)).toMatchObject({ header: { frames: 1000, facts: {} } })
+    const open = cafFile({
+      data: new Uint8Array(4 * 4096),
+      before: [loopTags(['beat count', '4'])],
+    })
+    expect(await hear(packed)).toHaveProperty('header.facts.tempo', 120)
+    expect(await hear(open)).toHaveProperty('header.facts.beats', 4)
+    const part: SoundStretch = { from: 0, to: 1000 }
+    for (const job of [
+      { bytes: packed, maxSeconds: 600, stretch: part },
+      { bytes: open, maxSeconds: 600, stretch: part },
+      alone(open, part),
+    ]) {
+      const found = await inline.run('hear', job)
+      expect(found).toHaveProperty('header.frames', 1000)
+      expect(found).toHaveProperty('header.facts', {})
+    }
     // One whose samples are packed has no bytes that are those of a stretch alone.
-    expect(openSamples(tempo, tempo.length)).toBeUndefined()
+    expect(openSamples(packed, packed.length)).toBeUndefined()
   })
 
   it('ends where its file does, and is refused where there is nothing of it', async () => {
@@ -112,6 +125,72 @@ describe('a stretch of a file', () => {
         unread: 'broken',
       })
       expect(() => alone(bytes, none)).toThrow('are asked for, and this file has')
+    }
+  })
+})
+
+describe('a packed file that was unpacked elsewhere', () => {
+  // Four beats at 120 to the minute, hit on every one but the first, which comes late.
+  const FRAMES = 88_200
+  const hits = [9300, 22_050, 44_100, 66_150]
+  const loop = laid(
+    FRAMES / RATE,
+    hits.map((frame, i) => [frame / RATE, tick(0.2, 0.5, i + 1)]),
+  )
+  const packed = packedSound(
+    cafFile({
+      ...{ kind: 'aac ', packetBytes: 0, packetFrames: 1024, bits: 0, data: new Uint8Array(9) },
+      table: [FRAMES, 2112, 824],
+      after: [loopTags(['beat count', '4'], ['category', 'Drums']), loopHits(...hits)],
+    }),
+  )
+  if (!packed) throw new Error('it says nothing of itself')
+  const unpacked = (before: number, behind: number) => ({
+    bytes: wav(
+      new Float32Array([...new Float32Array(before), ...loop, ...new Float32Array(behind)]),
+    ),
+    maxSeconds: 600,
+    packed,
+  })
+
+  it('is what it says it is, whether or not its ends were cut off', async () => {
+    for (const job of [unpacked(0, 0), unpacked(2112, 824)]) {
+      const found = await inline.run('hear', job)
+      if ('unread' in found) throw new Error(found.said)
+      expect(found.id).toBe(soundId([loop], RATE))
+      expect(found.header).toMatchObject({ format: 'caf', frames: FRAMES, facts: packed.facts })
+      // Its first hit is where it is heard.
+      const [first] = found.heard.onsetsSec
+      expect(Math.abs(first * RATE - 9300)).toBeLessThan(0.01 * RATE)
+      expect(found.header.facts.markers?.[0]).toEqual({ frame: 9300 })
+      expect(await inline.run('open', job)).toEqual({
+        id: found.id,
+        audio: { channels: [loop], sampleRate: RATE },
+      })
+    }
+  })
+
+  it('has no place known in it when a decoder gave back some other number of frames', async () => {
+    const found = await inline.run('hear', {
+      ...unpacked(2112, 0),
+      packed: { ...packed, facts: { ...packed.facts, loop: { startFrame: 5, endFrame: 900 } } },
+    })
+    expect(found).toMatchObject({ header: { format: 'caf', frames: FRAMES + 2112 } })
+    expect(found).toHaveProperty('header.facts', {
+      beats: 4,
+      oneShot: false,
+      kinds: ['Drums'],
+      texts: ['Drums'],
+    })
+  })
+
+  it('is cut at its own ends before a stretch is taken out of it', async () => {
+    const stretch = { from: 9000, to: 20_000 }
+    const own = await hear(wav(loop.slice(9000, 20_000)))
+    for (const job of [unpacked(0, 0), unpacked(2112, 824)]) {
+      const found = await inline.run('hear', { ...job, stretch })
+      expect(found).toHaveProperty('id', 'id' in own && own.id)
+      expect(found).toHaveProperty('header.facts', {})
     }
   })
 })

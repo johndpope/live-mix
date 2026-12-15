@@ -371,6 +371,7 @@ describe('a folder that is gone', () => {
 
   it('is another one as long as the first is there, or when something of it is not in it', async () => {
     await put('Kick.wav', wav(KICK))
+    await utimes(join(samples, 'Kick.wav'), 1_700_000_000.4, 1_700_000_000.4)
     await put('Snare.wav', wav(SNARE))
     const library = await opening()
     await library.add(samples)
@@ -388,12 +389,16 @@ describe('a folder that is gone', () => {
     expect(await library.add(less)).toMatchObject({ known: 0, read: 1 })
     expect(library.folders().map(({ path }) => path)).toEqual([samples, copy, less])
 
-    // Two files can have one name and one size, and be of two makers.
-    const later = join(base, 'Later')
-    await rename(less, later)
-    await utimes(join(later, 'Kick.wav'), 1, 1)
-    expect(await library.add(later)).toMatchObject({ known: 0, read: 1 })
-    expect(library.folders()).toHaveLength(4)
+    // Two files can have one name and one size, and be made one right after the other.
+    let last = less
+    for (const [i, seconds] of [1_700_000_001.6, 1_700_000_000.4005].entries()) {
+      const later = join(base, `Later ${i}`)
+      await rename(last, later)
+      last = later
+      await utimes(join(later, 'Kick.wav'), seconds, seconds)
+      expect(await library.add(later)).toMatchObject({ known: 0, read: 1 })
+      expect(library.folders()).toHaveLength(4 + i)
+    }
   })
 })
 
@@ -767,14 +772,14 @@ describe('the own files of a library', () => {
 })
 
 describe('a library whose index is lost', () => {
-  it.each(['damaged', 'of a later version', 'gone'])(
+  it.each(['damaged', 'of an earlier version', 'gone'])(
     'says that its folders wait to be looked through when it is %s',
     async (how) => {
       const index = join(home, 'library/index.json')
       await put('Kick.wav', wav(KICK))
       await (await opening()).add(samples)
       if (how === 'gone') await rm(index)
-      else await writeFile(index, how === 'damaged' ? '{"version":1,"so' : '{"version":2}')
+      else await writeFile(index, how === 'damaged' ? '{"version":1,"so' : '{"version":0}')
       const library = await opening()
       // Nobody knows what is in it now, which is not the same as nothing.
       expect(await library.search({ text: 'kick' })).toMatchObject({

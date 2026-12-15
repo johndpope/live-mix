@@ -10,7 +10,9 @@ import {
   realpath,
   rename,
   rm,
+  stat,
   symlink,
+  truncate,
   utimes,
   writeFile,
 } from 'node:fs/promises'
@@ -36,17 +38,22 @@ import { DiskLibrary } from '../library/disk-library'
 // Much else can be going on at the machine.
 vi.setConfig({ testTimeout: 30_000 })
 
-/** Every file that was opened, and one that the system does not let anybody open. */
-const disk = vi.hoisted((): { opened: string[]; refuses?: string } => ({ opened: [] }))
+/** Every file that was opened, one that the system does not let anybody open, and what is done before. */
+const disk = vi.hoisted(
+  (): { opened: string[]; refuses?: string; before?: (path: unknown) => Promise<void> } => ({
+    opened: [],
+  }),
+)
 
 vi.mock('node:fs/promises', async (original) => {
   const real = await original<Record<string, (...given: unknown[]) => unknown>>()
-  const open = (path: unknown, ...more: unknown[]) => {
+  const open = async (path: unknown, ...more: unknown[]) => {
     disk.opened.push(String(path))
     if (path === disk.refuses) {
       const error = new Error('EACCES: permission denied')
-      return Promise.reject(Object.assign(error, { code: 'EACCES', syscall: 'open' }))
+      throw Object.assign(error, { code: 'EACCES', syscall: 'open' })
     }
+    await disk.before?.(path)
     return real.open(path, ...more)
   }
   return { ...real, open }
@@ -64,6 +71,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   delete disk.refuses
+  delete disk.before
   await Promise.all(libraries.splice(0).map((library) => library.close()))
   await rm(base, { recursive: true })
 })
@@ -210,7 +218,7 @@ describe('a sound that cannot be had', () => {
     // Here it is `audio` that finds out.
     await put('Two.wav', 'no sound at all')
     await expect(library.audio(idOf(snare(1)))).rejects.toThrow(
-      `"Two" cannot be played: its file "${at('Two.wav')}" was written over. This file is not a WAV, AIFF or FLAC file, whatever its name says.`,
+      `"Two" cannot be played: its file "${at('Two.wav')}" was written over. This file is not a WAV, AIFF, FLAC or CAF file, whatever its name says.`,
     )
     // It is known to the next as well.
     const next = await opening()
@@ -246,6 +254,13 @@ describe('a sound that cannot be had', () => {
     disk.opened.length = 0
     expect(await library.missing(idOf(KICK))).toBeNull()
     expect(disk.opened.filter((path) => path.startsWith(samples))).toEqual([])
+    // It can be written once more between the look at it and the reading.
+    await utimes(at('Kick.wav'), 6, 6)
+    disk.before = async (path) => {
+      if (path === at('Kick.wav')) await utimes(path, 7, 7)
+    }
+    expect(await library.missing(idOf(KICK))).toBeNull()
+    expect(library.get(idOf(KICK))?.places).toMatchObject([{ changedMs: 7000 }])
   })
 
   it('is said to be on a disk that is not there', async () => {
@@ -266,6 +281,7 @@ describe('a sound that cannot be had', () => {
     await put('Loop.mp3', Uint8Array.of(0xff, 0xfb, 0x90, 0x64, 0, 0, 0, 0))
     await put('Kick.wav', wav(KICK))
     await put('Snare.wav', wav(snare(0)))
+    await put('Far.wav', wav(snare(1)))
     await (await opening(ffmpeg)).add(samples)
 
     const library = await opening()
@@ -280,6 +296,14 @@ describe('a sound that cannot be had', () => {
     await symlink(join(base, 'Snare.wav'), at('Snare.wav'))
     expect((await refused(library, idOf(snare(0)))).said).toBe(
       `"Snare" cannot be played: "${at('Snare.wav')}" leads out of the folder now, and nothing outside it is opened. Look through the folder that it is in now.`,
+    )
+    // What is moved to a cloud keeps its name, its size and its time, and takes up no room.
+    const { size, atime, mtime } = await stat(at('Far.wav'))
+    await truncate(at('Far.wav'), 0)
+    await truncate(at('Far.wav'), size)
+    await utimes(at('Far.wav'), atime, mtime)
+    expect((await refused(library, idOf(snare(1)))).said).toBe(
+      `"Far" cannot be played: its file "${at('Far.wav')}" is only in a cloud now, and to open it would fetch it. Have it kept on this computer.`,
     )
   })
 

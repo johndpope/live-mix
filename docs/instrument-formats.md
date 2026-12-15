@@ -1,9 +1,22 @@
 # Instrument file formats
 
-Readers and writers for multi-sample instrument files, to and from the zone
-map [`zone-sampler`](./zone-sampler.md) plays. They are pure functions over
-text: no network, no file access, no dependencies. Decoding the audio the
-zones name is the host's business.
+Two kinds of files say more than a sound does: those that put sounds together
+into an instrument, and loops that say their own beats and key. Below is what is
+read of each, what is left out, where that was learned, and what has not been
+tried.
+
+| Format                                                   | Read | Write | Module                                 |
+| -------------------------------------------------------- | ---- | ----- | -------------------------------------- |
+| SFZ (`.sfz`)                                             | yes  | yes   | `src/dsp/zones/sfz.ts`                 |
+| Decent Sampler (`.dspreset`)                             | yes  | yes   | `src/dsp/zones/dspreset.ts`            |
+| Racks and presets of Live (`.adg`, `.adv`)               | yes  | no    | `src/library/formats/rack.ts`          |
+| Instruments of the sampler in Logic, GarageBand (`.exs`) | yes  | no    | `src/library/formats/exs.ts`           |
+| Apple's loops (`.caf`, `.aif`)                           | yes  | no    | `src/library/decode/caf.ts`, `aiff.ts` |
+
+The first two are read to and written from the zone map that
+[`zone-sampler`](./zone-sampler.md) plays. They are pure functions over text: no
+network, no file access, no dependencies. Decoding the audio the zones name is the
+host's business.
 
 ```ts
 import { parseSfz, writeSfz, parseDspreset, writeDspreset } from '@kieranklaassen/live-mix/dsp'
@@ -19,11 +32,8 @@ in `warnings`; anything a file asks for that a zone map cannot say is counted
 in `unsupported` by the name the file uses, and the rest of the file is still
 read. Writing reports what the format could not hold.
 
-| Format                       | Read | Write | Module                      |
-| ---------------------------- | ---- | ----- | --------------------------- |
-| SFZ (`.sfz`)                 | yes  | yes   | `src/dsp/zones/sfz.ts`      |
-| Decent Sampler (`.dspreset`) | yes  | yes   | `src/dsp/zones/dspreset.ts` |
-| EXS24 (`.exs`)               | no   | no    | left out, see below         |
+The others are read by [the sound library](#in-the-sound-library), which takes SFZ
+and Decent Sampler files as well.
 
 ## SFZ
 
@@ -185,12 +195,303 @@ a preset another tool made. Three readings are assumptions until one is:
 and `<sample>` is multiplied together rather than the nearest winning; and
 note names are read with C4 as 60.
 
-## EXS24
+## In the sound library
 
-Left out. It is an undocumented binary format; what is known of its layout
-comes from reverse engineering, and a reader written from memory of that,
-with no file to test against, would be wrong in ways nobody could see. It
-wants real files and a reference to check against first.
+`readInstrumentFile` makes an instrument of the sounds that any of these files
+names:
+
+```ts
+import { INSTRUMENT_FILES, readInstrumentFile } from '@kieranklaassen/live-mix/library'
+
+// INSTRUMENT_FILES says what each kind is handed over as: a text, a text that was
+// packed with gzip and is unpacked by now, or bytes.
+const made = await readInstrumentFile(content, 'adg', host, 'Rainy kit')
+```
+
+It opens nothing. For each sound it asks `host.sound(named, stretch?)`, with all
+that the file says of where the sound lay: its name, its path from the instrument,
+from the top of a library or a pack and from the top of the disk, its size and its
+length. Whoever opens files looks for it and decides what may be opened. In Node
+that is the library of `@kieranklaassen/live-mix/node`.
+
+- **Each sound is asked for once, and all of them at the same time.**
+- **A file can hold every note of an instrument**, one after another. Where the
+  zones play two or more stretches of one file, each stretch is asked for as a sound
+  of its own. So is a single stretch of a file that is longer than a zone can count,
+  which is 16.8 million frames. It has an id, a loudness and a pitch of its own, and
+  its frames count from where it begins. Nothing outside of a stretch is ever heard: a
+  loop that does not lie in its stretch is left out, and so is a zone that begins
+  behind the end of its file. Both are said.
+- **How notes come and go** (`envelope`) and **how far the pitch follows the keys**
+  (`pitchTrack`) are kept as the file has them.
+- **How loud the zones are beside each other** is kept too. A zone is turned up by 24 dB
+  at most, so where one is over that, all of them are turned down by as much.
+- **More than the sampler plays is said.** For a note it looks at no more than 16 zones
+  and plays at most 4 of them at once. An instrument that has more layers, or more takes
+  and layers together, on one key keeps them all, and its notes say how many are heard.
+- **What was not found is said**, and for sounds that belong to a pack of Live, which
+  pack that is:
+
+  ```text
+  12 of its 14 sounds were not found. They belong to the pack "Tin Roof", which is in none of the folders you named that are there now.
+  ```
+
+- **A file in order that plays no recordings**, such as the preset of a synthesizer
+  or an empty rack, is answered as `{ without: 'a preset of a synthesizer' }`, and one
+  that makes no instrument for another reason as `{ refused }` with a sentence.
+
+- **A file that was made to be large is refused**: an `.exs` that comes to more than
+  20,000 zones, and a rack with more than 100,000 samples, chains and devices in it or
+  with elements more than 500 deep.
+
+What a file asks for that is not played stands in the instrument's `notes`.
+
+### Where its sounds are looked for
+
+A file says where each sound lay when the instrument was saved, and by now it can lie
+somewhere else. The library of `@kieranklaassen/live-mix/node` looks for it in this
+order, and only inside the folders that a person named:
+
+1. at its whole path, where that leads into one of those folders;
+2. beside the instrument, at the path from there;
+3. at its path in its pack or library: from the folders above the instrument, the
+   nearest first, then from the top of every other folder that was named, then from any
+   folder that is called like the pack;
+4. anywhere by its name, where its size is the same, or its length and its rate.
+
+Where files that fit equally well hold different sounds, none of them is taken: a wrong
+note is worse than one that is missing. An instrument that lacks sounds is read again
+once they can be had, such as when the folder of its pack has been named.
+
+## Racks and presets of Live
+
+Both are XML packed with gzip. An `.adg` holds a rack with its chains, and an
+`.adv` one device. Read are drum racks, instrument racks, and the two samplers
+(`MultiSampler`, `OriginalSimpler`), alone or anywhere in a rack. The XML is walked
+through and no tree is built of it, a document type is refused, and only the five
+named entities and numeric ones are read. A made-up rack of 25,600 samples with the
+paths of older files, which is 57 MB of text, was read in a second and a half with
+105 MB of memory beside that text.
+
+### What plays
+
+- **Pads.** The key of a pad is 128 less its `ReceivingNote`. Its device hears
+  `SendingNote`, so the pad sounds as far from how it was recorded as that note lies
+  from the root.
+- **Racks inside of racks** are walked into. The ranges of keys and velocities are cut
+  by those of the chains around them, levels are multiplied, and layers sound together.
+- **What is off.** Where chains or parts are soloed, only those sound. A chain whose
+  `Speaker` is off does not, nor does a device (`On`) or a part (`IsActive`) that is
+  off.
+- **Chains with other devices.** A chain in which a synthesizer or a plug-in makes the
+  sound is left out and said by the name of that device. Devices beside a sampler are
+  effects, and are said as such.
+- **The selector.** What it lets through where it stands is read, and what it keeps out
+  is said. But many racks keep the takes of one sound apart with it, which nothing in
+  the file says. Where the parts or the chains differ in nothing that is played, lie on
+  ranges of the selector that do not touch, and have samples whose names differ only in
+  the number of a take (`RR1`, `take 2`, `_3`), they are played in turn, and that is
+  said.
+- **Pitch.** `RootKey`, `Detune`, `TransposeKey` in semitones and `TransposeFine` in
+  cents. At a `TuneScale` of 100 the pitch follows the keys, at 0 it stays, and
+  between the two it follows by that much. Over 100 it is played as at 100.
+- **Level.** The `Volume` of a part and of a chain is a gain. That of a device is in dB
+  and counts from -12, which is what it has until somebody moves it.
+- **Where a sample begins, ends and goes round.** `SampleEnd` and the end of
+  `SustainLoop` name the last frame, where a zone map names the one behind it. `Mode` 1
+  goes round forwards. `Mode` 2 goes there and back: it is played forwards, with a fade
+  of 20 ms where the file has none.
+- **The attack and the release** of the volume, in milliseconds. An instrument has one
+  of each, so where samples differ the middle one is taken. Where the longest is over
+  50 ms and more than twice the shortest, that is said.
+
+### Where the samples lie
+
+`RelativePathType` says what the path is counted from: 1 the preset, 5 a pack, 6 the
+person's own library, 7 what comes with the program, 0 nothing. A path of type 6 is
+tried from the folder of the preset as well, since some were written that way. In older
+files the path is a list of folders, where one without a name is the folder above.
+`SearchHint` and `Path` have the whole path on the computer where the rack was saved.
+`LivePackName` is what the pack is called. Where it is empty, the pack goes by the
+folder of the whole path that the shorter one is counted from. `FileSize`,
+`DefaultDuration` and `DefaultSampleRate` tell two files of one name apart.
+
+### What is left out
+
+Said in one sentence, what is heard the most first: samples played backwards or
+stretched to the tempo, a start, a length or a loop that is set on the device
+(`LoopModulators`), a pitch that moves by more than a semitone for each key, effects,
+filters, an envelope that falls while a key is held, the envelope of the pitch, the
+oscillator beside the samples, distortion, notes doubled to both sides (`SpreadAmount`),
+notes that glide into each other (`PortamentoMode`), loops of any other `Mode`, fades
+from one sample to the next, places to the left and the right, LFOs, and what the key or
+the velocity moves.
+
+Not read, and not said:
+
+- macros, which pads stop each other, and the chains that others send to, since how a
+  file has these was not seen. What a macro moves is read as it stands in the file;
+- what a controller moves (`MidiCtrl`), since nothing is moved at rest;
+- how far the level follows the velocity (`VolumeVelScale`). It does here, for every
+  instrument alike;
+- what is played once a key is let go (`ReleaseLoop`), and a shift of the keys
+  (`KeyZoneShift`) and a tuning of the loop alone (its `Detune`), which were 0 where
+  they were seen;
+- how many notes sound at once (`NumVoices`), since what its numbers stand for was not
+  seen, and an envelope that goes round (its `LoopMode`).
+
+Not known:
+
+- What a `PlaybackMode` other than 0 is. A sample can be played once or in slices, and
+  which number is which was not seen. Such a sample is played as the others are, and
+  that is said.
+- How the drum sampler (`DrumCell`) names its samples. A rack with nothing else in it is
+  refused with a sentence that says so.
+- What the values of `Panorama` stand for. All that were seen were 0.
+- How the values of `LoopModulators` are counted, and whether the `Crossfade` of a loop is
+  a number of frames. It is read as such.
+- How a path looks in a rack that was saved under Windows.
+
+## Instruments of the sampler in Logic and GarageBand
+
+An `.exs` file is a run of parts that ends exactly where the file does. How they are
+built is not documented, so here is what is read, counted in bytes from where a part
+begins. All numbers have the low byte first.
+
+| In a head | What it is                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| 0         | The kind in bits 24 to 27: 1 a zone, 2 a group, 3 a sample. The low three bytes are 01 01 00      |
+| 4         | The size of what follows these 84 bytes. With bit 31 of the number before it set, its low 15 bits |
+| 16        | `TBOS`, or `JBOS` in files that have that bit set                                                 |
+| 20        | The name, in 64 bytes                                                                             |
+
+| In a zone  | What it is                                                                        |
+| ---------- | --------------------------------------------------------------------------------- |
+| 84         | Bit 0: it rings to its end. Bit 1: its pitch stays on every key. Bit 2: backwards |
+| 85, 86     | The root, and the fine tune in cents                                              |
+| 87, 88     | A place to the left or the right, and the level in dB                             |
+| 90, 91     | The lowest key and the highest                                                    |
+| 93, 94     | The lowest velocity and the highest                                               |
+| 96, 100    | The first frame, and the one behind the last                                      |
+| 104 to 112 | The start of its loop, the end, and the length of the fade                        |
+| 117        | Bit 0: it goes round                                                              |
+| 164        | The coarse tune in semitones                                                      |
+| 172, 176   | Which group it is in, and which sample it plays, counted from 0                   |
+
+| In a group | What it is                                                                |
+| ---------- | ------------------------------------------------------------------------- |
+| 84         | The level in dB                                                           |
+| 86         | How many of its notes sound at once, as it seems: 1 on a guitar's strings |
+| 88         | Groups with one number here stop each other. 0 is none                    |
+| 89, 90     | The lowest velocity and the highest                                       |
+| 157        | 1 for what plays when a key is let go                                     |
+| 170, 171   | Where the controller has to stand that chooses the group (169 says which) |
+| 172, 173   | The lowest key and the highest                                            |
+| 174        | The number of a guitar's string, or of one of several tempos              |
+| 175        | The number of an articulation. 0 is none                                  |
+
+| In a sample | What it is                                 |
+| ----------- | ------------------------------------------ |
+| 88, 92, 96  | Its frames, its rate and its bits          |
+| 164, 420    | Its folder and its file, in 256 bytes each |
+
+### What plays
+
+- **Level and tune** are those of the zone and the group together. Keys and velocities
+  are those of the zone, cut by those of the group.
+- **Velocities that nothing on a key is for** go to the layer nearest to them: some old
+  instruments leave out the hardest. Keys that nothing is for have no zone, and
+  [the sampler](./zone-sampler.md#what-plays) plays there what lies nearest.
+- **One way of playing for each key.** With nothing moved, a group sounds that its
+  controller chooses at 0, and on a key where there is none the one it chooses lowest.
+  Of groups with articulations those with the lowest number sound. What was left out
+  is said by the names of the groups.
+- **One string for each note.** A guitar has most of its notes on several strings, each
+  of them a group with a number of its own, and some sounds were recorded for several
+  tempos in the same way. On each key the group with the lowest number sounds.
+- **What plays when a key is let go** is left out and said by name.
+- **Ringing.** Where every zone rings to its end, so does the instrument, for as long as
+  the sampler lets a note ring, which is twelve seconds. Where only some do, they end
+  with the key, and that is said. They also do where one of them goes round, which has
+  no end, or is in a group that sounds one note at a time, where the next note would end
+  the one before it.
+- **Where samples lie.** The file has the whole path of each. Where a folder on it is
+  called as the instrument is, the path from there is tried beside the instrument's own
+  file.
+
+Files whose mark is `SOBT` or `SOBJ` have the high byte first. None was there to learn
+from. One is read when every number in it makes sense that way, and refused
+otherwise.
+
+### What is left out
+
+Said: zones played backwards (they are played forwards), groups that stop each other or
+sound one note at a time, places to the left and the right, and loops that lie outside
+of what their zone plays. A loop with nothing between its start and its end is none.
+
+Not known:
+
+- What is in the parts of kind 4 and 7 to 9, in most of the bytes of a zone and a
+  group, and in what looks like envelopes. None of it is read.
+- Takes in turn. Nothing in the files that were seen does that.
+- How the sampler chooses a string, or one of the tempos. The numbers fit the names of
+  the groups, and what sets them was not found.
+- Where the notes of some pianos end. Their zones have a loop that lies behind their end
+  and is switched on. Played as the file says they last four seconds. Whether the
+  sampler goes on to that loop is open, and most of these loops end in the sound of the
+  next note.
+- Whether the fade of a loop is counted in frames. It is read as such.
+
+## Loops of Apple
+
+A loop in a CAF file has the head `caff` and chunks with sizes of eight bytes, as
+[Apple's page on the format](https://developer.apple.com/library/archive/documentation/MusicAudio/Reference/CAFSpec/CAF_spec/CAF_spec.html)
+says. Samples that lie open (`lpcm`) are read: whole numbers of 8 to 32 bits and
+floats of 32 and 64, with either byte first. A stretch of them can be read from the
+head of the file and the bytes of that stretch, however long the file is.
+
+Packed samples are not unpacked here. `packedSound` of `src/library/decode` says what
+such a file holds: how many frames are its own, and how many a decoder gives before
+and behind them (the chunk `pakt`). What another program gives back is cut by that.
+Where it gives any other number of frames, it is taken as it is and the places in it
+are left out.
+
+Two chunks of the kind `uuid` make it a loop. Apple's page does not describe them.
+Both lie behind the samples, so they are only read with all of the file.
+
+- `29819273-b5bf-4aef-b78d-62d1ef90bb2c`: a count, then pairs of texts with a zero byte
+  behind each. Read are `category` and `subcategory` (the kinds of the sound), `genre`
+  and `descriptors` (tags, with the kinds), `beat count`, `time signature`, and
+  `key signature` with `key type`. A key is read only with `major` or `minor` beside it.
+  The tempo is not there. It follows from the beats and the length.
+- `0352811b-9d5d-42e1-882d-6af61a6b330c`: 20 bytes, a count at 16 of those, then 12 bytes
+  for each hit: 1 in two bytes, two empty bytes, and the frame in eight, counted from
+  the first frame of the sound itself. They are kept as `markers`. Nothing in the
+  library listens to those yet: where a sound is hit is heard in it.
+
+In an AIFF file the same stands in three chunks: `basc` has the beats, the key and the
+meter, `cate` what the loop is filed under, in fifty bytes a text, and `trns` its hits.
+
+Left out: the chunk `midi`, in which some loops have their notes, `info`, `mark`,
+`inst` and `regn`, and what a loop says of the instrument it was made with. A loop that
+is notes for an instrument of the program is heard as it was recorded.
+
+## Where this was learned, and what has not been tried
+
+SFZ and Decent Sampler have published descriptions. For the rest, what is said above
+was found by looking at real files that Live 8 to 12 and Logic and GarageBand had
+written, and at Apple's loops: more than a hundred racks and presets, some sixty
+instruments, and some 1,800 CAF files. `trns` and `cate` stood in a single AIFF file. What
+holds in every file is read, and where a name in one says what a number means, the two
+were held against each other. For CAF there is Apple's page as well. No other program's
+source was read.
+
+That was done on another computer, and none of those files was at hand where the
+readers were written. So **no reader here has been run on a file that one of these
+programs wrote**. The tests are made of bytes and lines put down by hand from what was
+found, with the numbers that must come out worked out by hand.
+
+Nobody has listened to what comes out beside the program that wrote the file.
 
 ## Tests
 
@@ -199,3 +500,10 @@ inheritance at every level, and odd input (empty files, a byte-order mark,
 unterminated elements, ranges the wrong way round, keys out of range, unknown
 opcodes). No instrument file made by another tool is in the repository, so
 every test file was written here.
+
+`src/library/__tests__/`: `rack*.test.ts`, `exs.test.ts`, `decode-caf.test.ts` and
+`decode-aiff.test.ts` each have a file that is written out byte by byte or line by
+line, beside those that a writer makes. `formats-damage.test.ts` cuts and changes
+files some hundreds of times, from a seed, and has paths in them that lead out of
+every folder. `one-file.test.ts` reads an instrument whose notes lie in one file, and
+`loops.test.ts` finds a loop by its words.

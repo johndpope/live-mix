@@ -6,10 +6,12 @@ import { type PlanarAudio } from '../core/render/encode'
 import {
   decodeSound,
   type OpenFile,
+  type PackedSound,
   readSoundHeader,
   SoundFileError,
   type SoundFileReason,
 } from './decode'
+import { type GatheredFacts } from './decode/facts'
 import { partOf, readSamples } from './decode/pcm'
 import { soundId } from './entry'
 import { hearSound } from './hear'
@@ -33,6 +35,8 @@ export interface SoundFile {
    * lie in its file. `stretchOf` gives it, and says which bytes those are.
    */
   readonly samples?: OpenFile
+  /** What the file said before it was unpacked elsewhere. `bytes` are then what came of that. */
+  readonly packed?: PackedSound
 }
 
 /** Why a file could not be read: in a word, and in a sentence. */
@@ -83,15 +87,36 @@ function reading<Found>(
   }
 }
 
-function decoded({ bytes, maxSeconds, stretch, samples }: SoundFile): DecodedSound {
+function decoded({ bytes, maxSeconds, stretch, samples, packed }: SoundFile): DecodedSound {
   if (samples) return { ...samples.header, audio: readSamples(bytes, samples) }
   const { channels, sampleRate } = readSoundHeader(bytes)
-  const whole = decodeSound(bytes, {
+  const given = decodeSound(bytes, {
     maxSeconds: Math.min(maxSeconds, MOST_SAMPLES / channels / sampleRate),
   })
+  const whole = packed ? asPacked(given, packed) : given
   if (!stretch) return whole
   const { from, frames } = partOf(whole.frames, stretch)
   const audio = whole.audio.map((channel) => channel.slice(from, from + frames))
   // What the file says of itself it says of all that is in it.
   return { ...whole, facts: {}, frames, audio }
+}
+
+/**
+ * What a decoder gave back, as the file says it is that it was packed in. Some
+ * decoders give the frames before and behind the sound as well, and others cut
+ * them off. One that gives another number did neither, or something else, and
+ * then nobody knows where in the sound a place is that the file names.
+ */
+function asPacked(given: DecodedSound, packed: PackedSound): DecodedSound {
+  const { format, frames, before, behind } = packed
+  const said = { ...given, format, facts: packed.facts }
+  if (given.frames === frames) return said
+  if (given.frames === before + frames + behind) {
+    const audio = given.audio.map((channel) => channel.slice(before, before + frames))
+    return { ...said, frames, audio }
+  }
+  const facts: GatheredFacts = { ...packed.facts }
+  delete facts.markers
+  delete facts.loop
+  return { ...said, facts }
 }

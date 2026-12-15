@@ -4,7 +4,16 @@
 // part needs ffmpeg itself and is skipped where there is none.
 
 import { getEventListeners } from 'node:events'
-import { mkdir, mkdtemp, readdir, readFile, readlink, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  readlink,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join, relative, type PlatformPath } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -176,6 +185,14 @@ describe('how it is started', () => {
     const before = words.slice(0, words.indexOf('-i')).join(' ')
     expect(before).toBe('-nostdin -v error -protocol_whitelist file,pipe -f mp3')
     expect((await readdir(base)).sort()).toEqual([name, 'ffmpeg', 'out.wav', 'told'].sort())
+  })
+
+  it("is started where what it leaves behind lies among nobody's sounds", async () => {
+    await writeFile(at('a.mp3'), bytesOf(MP3_FRAME))
+    const ffmpeg = await standIn(`pwd > '${at('where')}'\ncat '${at('out.wav')}'`)
+    await decodeWith(ffmpeg, at('a.mp3'), { maxSeconds: 600 })
+    // This program can have been started in a folder of samples, and ffmpeg writes a log where it is when it is told to.
+    expect(await readFile(at('where'), 'utf8')).toBe(`${await realpath(tmpdir())}\n`)
   })
 
   it.each([

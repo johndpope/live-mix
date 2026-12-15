@@ -3,6 +3,9 @@
 // another sound was saved over it. So nothing is taken for granted but the id,
 // which is made of the samples themselves. And whoever asks for what cannot be
 // had is told why, in words that they can do something with.
+//
+// A sound can be a part of a file that holds many. It is read by itself then, as
+// it was when it was heard, and what is so of its file is so of it.
 
 import { join } from 'node:path'
 
@@ -12,8 +15,10 @@ import { UNREADABLE, type SoundLibrary } from '../../library/library'
 import { type LibraryEntry, type LibrarySound, type SoundPlace } from '../../library/types'
 import { cleaned, quoted } from '../../library/words'
 import { openInside } from './inside'
-import { notOpened, type Passed, type Reader, type Taken } from './read-file'
-import { isFolder, isForFfmpeg, takeIn } from './scan'
+import { canUnpack, kindOf } from './kinds'
+import { isFolder } from './listing'
+import { takeIn } from './passed'
+import { type FileStamp, notOpened, type Passed, type Reader, type Taken } from './read-file'
 import { searchFinal } from './scan-answers'
 import { shown } from './scan-report'
 import { type KeptFolder, type Waiting } from './store'
@@ -33,6 +38,8 @@ export interface Looking {
   readonly signal: AbortSignal
   /** What was read again on the way. The library has it, and it is not on disk yet. */
   readonly anew: ReadAnew[]
+  /** What was looked for on the way, by where it lies. Many sounds can be parts of one file. */
+  readonly looked: Map<string, Promise<FileStamp | Trouble>>
 }
 
 /** Why an entry cannot be played now, in a sentence, and others like it that can. */
@@ -74,7 +81,7 @@ export async function samplesOf(at: Looking, id: string): Promise<PlanarAudio> {
     )
   }
   const troubles: Trouble[] = []
-  for (const place of entry.places) {
+  for (const place of placesOf(at, entry)) {
     const got = (await troubleAt(at, entry, place)) ?? (await samplesAt(at, entry, place))
     if ('channels' in got) return got
     troubles.push(got)
@@ -121,12 +128,25 @@ async function near(at: Looking, { id }: LibraryEntry): Promise<LibraryEntry[]> 
 /** Why a sound cannot be read from any of its places, by the first of them. Null when it can. */
 async function troubleWith(at: Looking, sound: LibrarySound): Promise<Trouble | null> {
   const troubles: Trouble[] = []
-  for (const place of sound.places) {
+  for (const place of placesOf(at, sound)) {
     const trouble = await troubleAt(at, sound, place)
     if (!trouble) return null
     troubles.push(trouble)
   }
   return troubles[0]
+}
+
+/**
+ * The places of a sound. A part of a file is known only where an instrument
+ * asked for it, and it lies in every copy of that file just as well.
+ */
+function* placesOf({ library }: Looking, { places }: LibrarySound): Generator<SoundPlace> {
+  yield* places
+  for (const { stretch, ...file } of places) {
+    const id = stretch && library.known(file)
+    const whole = id === undefined || id === UNREADABLE ? undefined : library.get(id)
+    for (const copy of whole?.places ?? []) yield { ...copy, stretch }
+  }
 }
 
 /**
@@ -140,35 +160,61 @@ async function troubleAt(
   doubted = false,
 ): Promise<Trouble | null> {
   const { library, folders, reader, signal, anew } = at
-  const { folder, path } = place
+  const { folder, path, stretch } = place
   const root = folders.find(({ id }) => id === folder)?.path ?? ''
-  if (!(await isFolder(root))) return notThere(root, path)
-  const found = await openInside(root, path)
-  if ('refused' in found) return notRead(notOpened(found.refused), root, path)
-  if (isForFfmpeg(path) && reader.ffmpeg === null) return notRead({ passed: 'ffmpeg' }, root, path)
+  const found = await fileOf(at, root, path)
+  if ('fact' in found) return found
 
-  let now: SoundPlace = { folder, path, size: found.size, changedMs: found.changedMs }
+  let now: SoundPlace = { folder, path, size: found.size, changedMs: found.changedMs, stretch }
   if (doubted || library.known(now) === undefined) {
-    const read = await reader.hear(root, path, { signal })
+    const read = await reader.hear(root, path, { stretch, signal })
     if ('passed' in read && !read.file) return notRead(read, root, path)
     takeIn(library, place, read)
     anew.push({ place, read })
     // It can have been written again since it was looked at.
     const { file = now } = read
-    now = { folder, path, size: file.size, changedMs: file.changedMs }
+    now = { folder, path, size: file.size, changedMs: file.changedMs, stretch }
   }
   const known = library.known(now)
   if (known === id) return null
   const file = fileAt(root, path)
   if (known !== UNREADABLE) {
-    const other = `is another sound now, with the id ${known}`
-    return { fact: `its file ${file} was written over, and ${other}.`, again: root }
+    const its = stretch ? 'the part of it that this was is' : 'is'
+    const now = `${its} another sound now, with the id ${known}`
+    return { fact: `its file ${file} was written over, and ${now}.`, again: root }
   }
-  const { reason } =
-    library
-      .index()
-      .unreadable.find(({ place }) => place.folder === folder && place.path === path) ?? {}
+  const { reason } = library.index().unreadable.find(({ place }) => isSamePlace(place, now)) ?? {}
   return { fact: `its file ${file} was written over. ${reason}`, again: root }
+}
+
+/** A file as it is now, or why it cannot be read. It is looked for once, however many sounds it holds. */
+function fileOf(at: Looking, root: string, path: string): Promise<FileStamp | Trouble> {
+  const key = join(root, path)
+  const file = at.looked.get(key) ?? lookFor(at, root, path)
+  at.looked.set(key, file)
+  return file
+}
+
+async function lookFor(at: Looking, root: string, path: string): Promise<FileStamp | Trouble> {
+  if (!(await isFolder(root))) return notThere(root, path)
+  const found = await openInside(root, path)
+  if ('refused' in found) return notRead(notOpened(found.refused), root, path)
+  return (await isShut(at, root, path)) ? notRead({ passed: 'ffmpeg' }, root, path) : found
+}
+
+const isSamePlace = (one: SoundPlace, other: SoundPlace): boolean =>
+  one.folder === other.folder &&
+  one.path === other.path &&
+  one.stretch?.from === other.stretch?.from &&
+  one.stretch?.to === other.stretch?.to
+
+/** Whether a file has to be unpacked elsewhere, as it was when it was heard, and nothing here does that any more. */
+async function isShut({ reader, signal }: Looking, root: string, path: string): Promise<boolean> {
+  const { decoder } = reader
+  if (kindOf(path) === 'packed') return !canUnpack(decoder, path)
+  // A CAF file says only inside whether it is packed. Its samples have no depth then.
+  if (decoder !== null || !/\.caf$/i.test(path)) return false
+  return (await reader.header(root, path, signal))?.bits === 0
 }
 
 /** The samples of a sound from one of its places, where everything looks as it did. */
@@ -178,16 +224,16 @@ async function samplesAt(
   place: SoundPlace,
 ): Promise<PlanarAudio | Trouble> {
   const { library, folders, reader, signal } = at
-  const { folder, path } = place
+  const { folder, path, stretch } = place
   const root = folders.find(({ id }) => id === folder)?.path ?? ''
-  const read = await reader.open(root, path, { signal })
+  const read = await reader.open(root, path, { stretch, signal })
   if ('passed' in read) {
     if (!read.file) return notRead(read, root, path)
   } else {
-    const { file, made, byFfmpeg } = read
+    const { file, made, byOther } = read
     if (made.id === sound.id) return made.audio
-    // Another version of ffmpeg comes to other samples, and the file is the same.
-    if (byFfmpeg && library.known({ folder, ...file, path }) === sound.id) return made.audio
+    // Another version of what unpacks it comes to other samples, and the file is the same.
+    if (byOther && library.known({ folder, ...file, path, stretch }) === sound.id) return made.audio
   }
   // Its size and its time are as they were, and yet it holds something else.
   const trouble = await troubleAt(at, sound, place, true)
@@ -240,8 +286,9 @@ function notRead({ passed, said }: Passed, root: string, path: string): Trouble 
       }
     case 'long':
     case 'large':
+    case 'live':
       return {
-        fact: `its file ${file} was written over, and is larger now than what is read.`,
+        fact: `its file ${file} was written over, and is none now that is read.`,
         again: root,
       }
     case 'unreadable':

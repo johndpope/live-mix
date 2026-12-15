@@ -5,11 +5,13 @@
 
 import { type DecodedSound, type SoundFormat, type SoundHeader } from '../types'
 import { openAiff } from './aiff'
+import { openCaf, type PackedSound } from './caf'
 import { SoundFileError } from './error'
 import { flacStart, openFlac, readFlac } from './flac'
 import { inWords, type OpenFile, readSamples } from './pcm'
 import { openWav } from './wav'
 
+export { type PackedSound } from './caf'
 export { SoundFileError, type SoundFileReason } from './error'
 export { type OpenFile, stretchOf } from './pcm'
 
@@ -25,6 +27,8 @@ export function sniffSound(bytes: Uint8Array): SoundFormat | undefined {
   const form = tagAt(bytes, 8)
   if (['RIFF', 'RIFX', 'RF64', 'BW64'].includes(first) && form === 'WAVE') return 'wav'
   if (first === 'FORM' && (form === 'AIFF' || form === 'AIFC')) return 'aiff'
+  // Its version follows. A text about coffee begins with the same four letters.
+  if (first === 'caff' && bytes[4] === 0) return 'caf'
   const start = flacStart(bytes)
   return start !== undefined && tagAt(bytes, start) === 'fLaC' ? 'flac' : undefined
 }
@@ -53,6 +57,20 @@ function open(bytes: Uint8Array, fileSize: number): Opened {
       const file = openFlac(bytes, fileSize)
       return { header: file.header, samples: (most) => readFlac(bytes, file, most) }
     }
+    case 'caf': {
+      const file = openCaf(bytes, fileSize)
+      if ('lies' in file) return lyingOpen(bytes, file.lies)
+      const { header, kind } = file
+      return {
+        header,
+        samples: () => {
+          throw new SoundFileError(
+            'unsupported',
+            `This CAF file has its samples packed as ${JSON.stringify(kind)}, and only those that lie open are read here. Export it as WAV.`,
+          )
+        },
+      }
+    }
     case undefined:
       throw bytes.length < fileSize && flacStart(bytes) === undefined
         ? new SoundFileError(
@@ -61,7 +79,7 @@ function open(bytes: Uint8Array, fileSize: number): Opened {
           )
         : new SoundFileError(
             'not-sound',
-            'This file is not a WAV, AIFF or FLAC file, whatever its name says.',
+            'This file is not a WAV, AIFF, FLAC or CAF file, whatever its name says.',
           )
   }
 }
@@ -69,8 +87,9 @@ function open(bytes: Uint8Array, fileSize: number): Opened {
 /**
  * What the start of a file says of it. `bytes` can be only the first part, with
  * the size of the whole file as `fileSize`: facts that stand after the samples
- * are not in that part. `frames` is 0 for a FLAC stream that was never finished
- * and does not say how long it is.
+ * are not in that part. `frames` is 0 where they do not say how long it is: for
+ * a FLAC stream that was never finished, and for packed samples whose table of
+ * frames is not in that part or is missing.
  */
 export function readSoundHeader(bytes: Uint8Array, fileSize = bytes.length): SoundHeader {
   return open(bytes, fileSize).header
@@ -83,6 +102,23 @@ export function readSoundHeader(bytes: Uint8Array, fileSize = bytes.length): Sou
  */
 export function openSamples(bytes: Uint8Array, fileSize: number): OpenFile | undefined {
   return open(bytes, fileSize).lies
+}
+
+/**
+ * What a file says of itself whose samples another program has to unpack. From
+ * all the bytes of it: what makes it a loop lies behind its samples. Undefined
+ * for a file that says nothing of the kind.
+ */
+export function packedSound(bytes: Uint8Array): PackedSound | undefined {
+  if (sniffSound(bytes) !== 'caf') return undefined
+  try {
+    const file = openCaf(bytes, bytes.length)
+    return 'packed' in file ? file.packed : undefined
+  } catch (error) {
+    // What is wrong with it is said by whoever is to unpack it.
+    if (error instanceof SoundFileError) return undefined
+    throw error
+  }
 }
 
 /**

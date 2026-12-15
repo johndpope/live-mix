@@ -30,7 +30,8 @@ export {
   type NamedSound,
   type NamedStretch,
 } from './instrument-host'
-export { type FolderFile, readInstrumentFile } from './sets'
+export { readInstrumentFile } from './instrument-file'
+export { type FolderFile } from './sets'
 export {
   type Correction,
   type DecodedSound,

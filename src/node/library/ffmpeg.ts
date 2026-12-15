@@ -8,14 +8,14 @@
 // list of files that is dressed as an MP3 is then a broken MP3. And it is started
 // by its whole path with a list of words, so that no shell sees a file's name.
 
-import { spawn } from 'node:child_process'
 import { accessSync, constants, statSync } from 'node:fs'
 import { open, rm } from 'node:fs/promises'
-import { delimiter, isAbsolute, join, resolve } from 'node:path'
+import { delimiter, join, resolve } from 'node:path'
 
 import { flacStart } from '../../library/decode/flac'
 import { readSoundHeader } from '../../library/decode/index'
-import { cleaned } from '../../library/words'
+import { codeOf } from './lock'
+import { type Ended, itsWords, run } from './program'
 
 /** What ffmpeg calls its reader for each kind of file that it is given. */
 const READERS = { mp3: 'mp3', aac: 'aac', ogg: 'ogg', m4a: 'mov', caf: 'caf' } as const
@@ -33,13 +33,33 @@ export type FfmpegFormat = keyof typeof READERS
 /** A kind of sound file that it writes for a game. */
 export type WrittenFormat = keyof typeof WRITERS
 
-/** After so long something is wrong: ten minutes of sound take it a few seconds. */
-const LIMIT_SEC = 120
+/** A limit to what is read, and how to call it off. */
+export interface DecodeOptions {
+  /** A sound that is longer is refused, and not cut short. */
+  readonly maxSeconds: number
+  readonly signal?: AbortSignal
+}
+
+/** A program that unpacks sound files of kinds that are not read here. */
+export interface Decoder {
+  readonly name: 'ffmpeg' | 'afconvert'
+  /** The kinds that it is given. */
+  readonly reads: ReadonlySet<FfmpegFormat>
+  /**
+   * The sound in a file, as a WAV file of 32 bit floats. Every error is a
+   * sentence about the file that names no path.
+   */
+  decode(file: string, options: DecodeOptions): Promise<Uint8Array>
+}
+
 /**
  * The most that comes of a second: two channels of 192,000 floats. A small file
  * can hold silence on a hundred.
  */
 const MOST_BYTES_A_SEC = 2 * 192_000 * 4
+
+/** The most that a decoder may write for a sound. A second more than is taken shows that one goes on. */
+export const mostBytesFor = (maxSeconds: number): number => (maxSeconds + 1) * MOST_BYTES_A_SEC
 
 // --- Finding it ---------------------------------------------------------------------------------
 
@@ -119,100 +139,53 @@ async function startOf(file: string): Promise<Uint8Array> {
   }
 }
 
+/** The kind of a file that a program is to read, or an error when that is none it is given. */
+export async function formatOf(
+  file: string,
+  program: string,
+  reads: readonly FfmpegFormat[],
+): Promise<FfmpegFormat> {
+  const start = await startOf(file).catch((error: unknown) => {
+    throw new Error(`This file could not be opened: the system says ${codeOf(error)}.`)
+  })
+  const kind = sniffForFfmpeg(start)
+  if (kind && reads.includes(kind)) return kind
+  const names = reads.map((each) => each.toUpperCase())
+  throw new Error(
+    `This file is none of the kinds that ${program} reads here: ${names.slice(0, -1).join(', ')} and ${names.slice(-1).join()}.`,
+  )
+}
+
+// --- Reading what it makes ------------------------------------------------------------------------
+
+/** What a decoder made of a file, unless there is nothing in it or it goes on for too long. */
+export function soundIn(wav: Uint8Array, called: string, maxSeconds: number): Uint8Array {
+  let header
+  try {
+    header = readSoundHeader(wav)
+  } catch {
+    // The reader refuses what a decoder wrote only when no sound is in it.
+    throw new Error(`${called} has no sound in it.`)
+  }
+  if (header.frames > maxSeconds * header.sampleRate) {
+    throw new Error(
+      `This sound is longer than ${maxSeconds} seconds, which is the most that is read.`,
+    )
+  }
+  return wav
+}
+
 // --- Running it --------------------------------------------------------------------------------
 
-/** What the system calls it that went wrong. */
-const codeOf = (error: unknown) =>
-  error instanceof Error && 'code' in error ? String(error.code) : String(error)
-
-interface Ended {
-  readonly well: boolean
-  /** What it said went wrong. */
-  readonly said: string
-  readonly out: Uint8Array
-}
-
-async function run(
-  ffmpeg: string,
+/** Has ffmpeg do something. It asks nobody, and opens files and no addresses. */
+function ffmpegDo(
+  path: string,
   words: readonly string[],
-  signal: AbortSignal | undefined,
-  mostBytes = Infinity,
+  signal?: AbortSignal,
+  mostBytes?: number,
 ): Promise<Ended> {
-  signal?.throwIfAborted()
-  if (!isAbsolute(ffmpeg)) {
-    throw new Error(
-      `"${ffmpeg}" is not the whole path of a program, and by a part of one anybody's could be meant. Give the whole path of ffmpeg.`,
-    )
-  }
   const always = ['-nostdin', '-v', 'error', '-protocol_whitelist', 'file,pipe']
-  const child = spawn(ffmpeg, [...always, ...words], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    windowsHide: true,
-  })
-  let why = ''
-  const end = (because: string) => {
-    why = because
-    child.kill('SIGKILL')
-    // It may have started another, which holds on to these and is not waited for.
-    child.stdout.destroy()
-    child.stderr.destroy()
-  }
-  const timer = setTimeout(() => {
-    end(`ffmpeg was ended, since it was not done after ${LIMIT_SEC} seconds.`)
-  }, LIMIT_SEC * 1000)
-  const calledOff = () => {
-    end('The work was called off.')
-  }
-  signal?.addEventListener('abort', calledOff)
-
-  const parts: Uint8Array[] = []
-  let length = 0
-  child.stdout.on('data', (part: Uint8Array) => {
-    length += part.length
-    if (length <= mostBytes) parts.push(part)
-    else end('This file holds more sound than is read at once.')
-  })
-  let said = ''
-  child.stderr.setEncoding('utf8').on('data', (text: string) => {
-    if (said.length < 10_000) said += text
-  })
-  try {
-    const code = await new Promise<number | null>((ended, failed) => {
-      child.on('error', failed)
-      child.on('close', ended)
-    })
-    signal?.throwIfAborted()
-    if (why !== '') throw new Error(why)
-    const out = new Uint8Array(length)
-    let at = 0
-    for (const part of parts) {
-      out.set(part, at)
-      at += part.length
-    }
-    return { well: code === 0, said, out }
-  } catch (error) {
-    if (!(error instanceof Error && 'syscall' in error && 'code' in error)) throw error
-    throw new Error(
-      `ffmpeg could not be started at "${ffmpeg}": the system says ${String(error.code)}.`,
-    )
-  } finally {
-    clearTimeout(timer)
-    signal?.removeEventListener('abort', calledOff)
-  }
-}
-
-/** What ffmpeg says went wrong, in one line that names no file by its path. */
-function itsWords(said: string, ...files: string[]): string {
-  let line = said
-    .trim()
-    .split('\n')[0]
-    .replace(/^(\[[^\]]*\]\s*)+/, '')
-  for (const file of files) {
-    line = line.replaceAll(`file:${file}`, 'the file').replaceAll(file, 'the file')
-  }
-  // Any other path may have spaces in it, so the rest of the line goes with it.
-  line = cleaned(line.replace(/(^|[\s'"(])(file:)?([a-z]:)?[\\/].*$/i, ''), 200)
-  return line === '' ? 'ffmpeg says nothing of why.' : `ffmpeg says: ${line.replace(/\.?$/, '.')}`
+  return run({ name: 'ffmpeg', path }, [...always, ...words], { signal, mostBytes })
 }
 
 /** The first sound in a file, and nothing else of it: no picture, and none of what it says of itself. */
@@ -221,22 +194,6 @@ const ONLY_SOUND = [
   // And nothing of ffmpeg's own, which would be another with each version of it.
   ...['-fflags', '+bitexact', '-flags:a', '+bitexact'],
 ]
-
-/** The header of a WAV file that ffmpeg wrote. It is refused by the reader only when no sound is behind it. */
-function headerOf(wav: Uint8Array, called: string) {
-  try {
-    return readSoundHeader(wav)
-  } catch {
-    throw new Error(`${called} has no sound in it.`)
-  }
-}
-
-/** A limit to what is read, and how to call it off. */
-export interface DecodeOptions {
-  /** A sound that is longer is refused, and not cut short. */
-  readonly maxSeconds: number
-  readonly signal?: AbortSignal
-}
 
 /**
  * The sound in a file that only ffmpeg reads, as a WAV file of 32 bit floats.
@@ -248,35 +205,27 @@ export async function decodeWith(
   { maxSeconds, signal }: DecodeOptions,
 ): Promise<Uint8Array> {
   const whole = resolve(file)
-  const start = await startOf(whole).catch((error: unknown) => {
-    throw new Error(`This file could not be opened: the system says ${codeOf(error)}.`)
-  })
-  const kind = sniffForFfmpeg(start)
-  if (!kind) {
-    throw new Error(
-      'This file is none of the kinds that ffmpeg reads here: MP3, AAC, OGG, M4A and CAF.',
-    )
-  }
-  const { well, said, out } = await run(
+  const kind = await formatOf(whole, 'ffmpeg', Object.keys(READERS) as FfmpegFormat[])
+  const { well, said, out } = await ffmpegDo(
     ffmpeg,
     [
       ...['-f', READERS[kind], '-i', `file:${whole}`, ...ONLY_SOUND],
-      // A second more than is taken shows that a sound goes on.
       ...['-t', String(maxSeconds + 1), '-c:a', 'pcm_f32le', '-f', 'wav', 'pipe:1'],
     ],
     signal,
-    (maxSeconds + 1) * MOST_BYTES_A_SEC,
+    mostBytesFor(maxSeconds),
   )
   const called = `This ${kind.toUpperCase()} file`
-  if (!well) throw new Error(`${called} could not be read. ${itsWords(said, whole)}`)
-  const { frames, sampleRate } = headerOf(out, called)
-  if (frames > maxSeconds * sampleRate) {
-    throw new Error(
-      `This sound is longer than ${maxSeconds} seconds, which is the most that is read.`,
-    )
-  }
-  return out
+  if (!well) throw new Error(`${called} could not be read. ${itsWords('ffmpeg', said, whole)}`)
+  return soundIn(out, called, maxSeconds)
 }
+
+/** ffmpeg as a decoder, by its whole path. */
+export const ffmpegAt = (path: string): Decoder => ({
+  name: 'ffmpeg',
+  reads: new Set(Object.keys(READERS) as FfmpegFormat[]),
+  decode: (file, options) => decodeWith(path, file, options),
+})
 
 /** What to write, and how to call it off. */
 export interface EncodeOptions {
@@ -311,7 +260,7 @@ export async function encodeWith(
   let done = false
   try {
     const rate = kbps === undefined || format === 'flac' ? [] : ['-b:a', `${kbps}k`]
-    const { well, said } = await run(
+    const { well, said } = await ffmpegDo(
       ffmpeg,
       [
         ...['-f', 'wav', '-i', `file:${from}`, ...ONLY_SOUND],
@@ -327,7 +276,7 @@ export async function encodeWith(
           ? ''
           : ` It may not be able to do ${kbps} kbit/s for this sound: name another rate, or none.`
       throw new Error(
-        `The ${format.toUpperCase()} file could not be written. ${itsWords(said, from, whole)}${advice}`,
+        `The ${format.toUpperCase()} file could not be written. ${itsWords('ffmpeg', said, from, whole)}${advice}`,
       )
     }
     done = true

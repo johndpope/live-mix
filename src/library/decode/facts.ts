@@ -43,6 +43,21 @@ export function addText(facts: GatheredFacts, text: string): void {
   facts.texts = [...texts, text]
 }
 
+/** What a music program files a loop under. A field it left open is an empty text. */
+export interface Filing {
+  readonly category: string
+  readonly subcategory: string
+  readonly genre: string
+  readonly descriptors: readonly string[]
+}
+
+/** Adds what a loop is filed under: its kinds by themselves, and all of it among the texts. */
+export function addFiling(facts: GatheredFacts, filing: Filing): void {
+  const kinds = [filing.subcategory, filing.category].filter((kind) => kind !== '')
+  if (kinds.length > 0) facts.kinds = kinds
+  for (const text of [...kinds, filing.genre, ...filing.descriptors]) addText(facts, text)
+}
+
 /** A count or a tempo someone could have meant, or undefined for what is left when nobody did. */
 export function within(value: number, least: number, most: number): number | undefined {
   return value >= least && value <= most ? value : undefined

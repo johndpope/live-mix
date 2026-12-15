@@ -4,8 +4,19 @@
 // what it leaves must not keep everybody else out.
 
 import { randomUUID } from 'node:crypto'
-import { link, open, readFile, rename, rm, stat, utimes, type FileHandle } from 'node:fs/promises'
+import {
+  link,
+  mkdir,
+  open,
+  readFile,
+  rename,
+  rm,
+  stat,
+  utimes,
+  type FileHandle,
+} from 'node:fs/promises'
 import { hostname } from 'node:os'
+import { dirname } from 'node:path'
 import { setTimeout as after } from 'node:timers/promises'
 
 /** A lock that was not touched for so long has been left. */
@@ -115,6 +126,8 @@ interface Found {
 async function make(path: string, text: string): Promise<boolean> {
   let file: FileHandle | undefined
   try {
+    // A person can have thrown the folder away while the library was open.
+    await mkdir(dirname(path), { recursive: true })
     file = await open(path, 'wx')
     await file.writeFile(text)
     return true

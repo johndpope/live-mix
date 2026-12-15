@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SoundLibrary, UNREADABLE, type FoundSound } from '../library'
-import { readInstrumentFile } from '../sets'
+import { readInstrumentFile } from '../instrument-file'
 import { type Correction, type LibrarySound } from '../types'
 import { madeFile, madeId, madePlace, madeSound, manyFiles, type Making } from './made-sounds'
 
@@ -445,30 +445,30 @@ describe('what is kept', () => {
   /** A library with something of everything in it. */
   function full(): SoundLibrary {
     const library = libraryOf('Cello/C2 pp.wav', 'Cello/G2 pp.wav', 'Cello/C3 pp.wav', 'Kick.wav')
-    library.put(
-      madeFile('Loops/Dusty Loop 92bpm Am.wav', {
-        number: 10,
-        seconds: (16 * 60) / 92,
-        facts: {
-          tempo: 92,
-          beats: 16,
-          meter: [4, 4],
-          oneShot: false,
-          rootNote: 57,
-          fineCents: 12,
-          key: { root: 9, mode: 'minor' },
-          loop: { startFrame: 10, endFrame: 4000 },
-          markers: [{ frame: 5, name: 'one' }, { frame: 50 }],
-          texts: ['Dusty'],
-        },
-        heard: {
-          pitch: { value: 57.1, sure: 0.7 },
-          key: { value: { root: 9, mode: 'minor' }, sure: 0.5 },
-          tempo: { value: { bpm: 92.1, beats: 16 }, sure: 0.8 },
-          onsetsSec: [0, 0.5, 1.25],
-        },
-      }),
-    )
+    const loop = madeFile('Loops/Dusty Loop 92bpm Am.caf', {
+      number: 10,
+      seconds: (16 * 60) / 92,
+      facts: {
+        tempo: 92,
+        beats: 16,
+        meter: [4, 4],
+        oneShot: false,
+        rootNote: 57,
+        fineCents: 12,
+        key: { root: 9, mode: 'minor' },
+        loop: { startFrame: 10, endFrame: 4000 },
+        markers: [{ frame: 5, name: 'one' }, { frame: 50 }],
+        kinds: ['Drum Kit', 'Drums'],
+        texts: ['Dusty'],
+      },
+      heard: {
+        pitch: { value: 57.1, sure: 0.7 },
+        key: { value: { root: 9, mode: 'minor' }, sure: 0.5 },
+        tempo: { value: { bpm: 92.1, beats: 16 }, sure: 0.8 },
+        onsetsSec: [0, 0.5, 1.25],
+      },
+    })
+    library.put({ ...loop, header: { ...loop.header, format: 'caf' } })
     library.put({ ...madeFile('export 7.wav', { number: 11 }), name: 'Warm pad in D minor' })
     library.put(madeFile('Copies/Kick.wav', { number: 3 }))
     library.put({

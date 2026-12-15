@@ -5,10 +5,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { seededRandom } from '../../core/clips/chance'
-import { SoundFileError, decodeSound, readSoundHeader, sniffSound } from '../decode'
+import { SoundFileError, decodeSound, packedSound, readSoundHeader, sniffSound } from '../decode'
 import { type DecodedSound } from '../types'
 import { fromBase64 } from './fixtures/base64'
 import { big, joinBytes, little } from './fixtures/byte-writer'
+import { cafFile, loopHits, loopTags } from './fixtures/caf-writer'
 import {
   AIFC_FLOAT_MONO,
   AIFF_16_STEREO,
@@ -65,6 +66,8 @@ function fullAiff(): Uint8Array {
   body.chunk('INST', big().raw([57, 3, 0, 127, 0, 127, 0, 0]).u16(1).u16(1).u16(2).zeros(6).done())
   body.chunk('basc', big().u32(1).u32(4).u16(57).u16(1).u16(4).u16(4).zeros(68).done())
   body.chunk('NAME', big().text('Name').done())
+  body.chunk('cate', big().u32(1).text('Drums').zeros(211).u16(1).text('Dark').zeros(46).done())
+  body.chunk('trns', big().zeros(72).u32(2).u16(1).zeros(22).u16(1).u16(0).u32(90).zeros(16).done())
   body.chunk(
     'SSND',
     big()
@@ -75,7 +78,14 @@ function fullAiff(): Uint8Array {
   return joinBytes(big().text('FORM').u32(inside.length).done(), inside)
 }
 
+/** What stands behind the samples of a loop. */
+const LOOP = [
+  loopTags(['category', 'Drums'], ['beat count', '4'], ['time signature', '4/4'], ['key type', '']),
+  loopHits(0, 90, 400),
+]
+
 const FILES: readonly (readonly [name: string, file: Uint8Array])[] = [
+  ['CAF', cafFile({ data: new Uint8Array(1600), after: LOOP })],
   ['WAV', fullWav()],
   ['AIFF', fullAiff()],
   ['AIFF of another program', fromBase64(AIFF_16_STEREO)],
@@ -123,6 +133,7 @@ describe('files that are no sound', () => {
     ['a text', 'Dear reader, this was never a sound.'],
     ['a web page', '<!doctype html><title>Not found</title>'],
     ['a text that begins like a sound', 'RIFF raff and other words of the street'],
+    ['a text about coffee', 'caffeine, and what it does to the hand that plays'],
     ['one letter', 'R'],
     ['a film in the wrapping of a WAV file', 'RIFF\x10\0\0\0AVI LIST\0\0\0\0'],
     ['a picture in the wrapping of an AIFF file', 'FORM\0\0\0\x10ILBMBMHD\0\0\0\0'],
@@ -134,7 +145,7 @@ describe('files that are no sound', () => {
     }
   })
 
-  it.each(['fLaC', 'RIFF\0\0\0\0WAVE', 'FORM\0\0\0\0AIFF'])(
+  it.each(['fLaC', 'RIFF\0\0\0\0WAVE', 'FORM\0\0\0\0AIFF', 'caff\0\x01\0\0'])(
     'refuses a file that ends after its first words: %j',
     (text) => {
       for (const read of [readSoundHeader, decodeSound]) {
@@ -144,6 +155,16 @@ describe('files that are no sound', () => {
       }
     },
   )
+
+  it.each([
+    ['an AIFF file', fullAiff().fill(255, 28, 38)],
+    ['a CAF file', cafFile({ data: new Uint8Array(1600), rate: NaN })],
+    ['a CAF file with 300 digits', cafFile({ data: new Uint8Array(1600), rate: 1e300 })],
+  ])('says of a rate that nobody could read out that it is none: %s', (_what, file) => {
+    expect(() => readSoundHeader(file)).toThrow(
+      / says it runs at no sensible number of frames a second, and a sound runs at 8,000 to 384,000\.$/,
+    )
+  })
 
   it('refuses noise of any length', () => {
     const random = seededRandom(1, 'noise')
@@ -184,6 +205,54 @@ describe.each(FILES)('%s, damaged', (name, file) => {
       if (!readOrRefused(kept)) refused += 1
     }
     expect(refused).toBeGreaterThan(50)
+  })
+})
+
+describe('a packed file, damaged', () => {
+  const parts = { kind: 'aac ', packetBytes: 0, packetFrames: 1024, bits: 0 }
+  const file = cafFile({
+    ...{ ...parts, data: new Uint8Array(90), after: LOOP },
+    table: [4032, 2112, 0],
+  })
+  /** What it says of itself, held to what can be said. */
+  const said = (bytes: Uint8Array): boolean => {
+    const packed = packedSound(bytes)
+    if (!packed) return false
+    const { frames, before, behind, channels, facts } = packed
+    for (const count of [frames, before, behind]) expect(count).toBeGreaterThanOrEqual(0)
+    expect(channels).toBeLessThanOrEqual(32)
+    for (const { frame } of facts.markers ?? []) expect(frame).toBeLessThanOrEqual(frames)
+    expect(JSON.stringify(facts).length).toBeLessThan(5000)
+    return true
+  }
+
+  it('says something or nothing at every length it could be cut to', () => {
+    expect(said(file)).toBe(true)
+    for (let length = 0; length < file.length; length += 1) said(file.subarray(0, length))
+  })
+
+  it('says something or nothing with a few bytes changed, 600 times', () => {
+    const random = seededRandom(4, 'packed')
+    let nothing = 0
+    for (let i = 0; i < 600; i += 1) {
+      const bytes = file.slice()
+      for (let left = 1 + Math.floor(6 * random()); left > 0; left -= 1) {
+        const value = [0, 255, 127, 128][Math.floor(8 * random())] ?? 256 * random()
+        bytes[Math.floor(file.length * random())] = value
+      }
+      if (!said(bytes)) nothing += 1
+    }
+    expect(nothing).toBeGreaterThan(50)
+  })
+
+  it('takes no room for tags and hits that it only says it has', () => {
+    const bytes = file.slice()
+    const text = String.fromCharCode(...bytes)
+    // The count of its tags, and that of its hits, which is at the end of their head.
+    bytes.fill(255, text.indexOf('category') - 4, text.indexOf('category'))
+    bytes.fill(255, bytes.length - 40, bytes.length - 36)
+    expect(packedSound(bytes)?.facts).toMatchObject({ beats: 4, kinds: ['Drums'] })
+    expect(packedSound(bytes)?.facts.markers).toHaveLength(3)
   })
 })
 

@@ -108,9 +108,25 @@ const groupOf = (family: SoundFamily) => SOUND_FAMILIES[family]
 const sameFamily = (a: SoundFamily, b: SoundFamily): number =>
   a === b ? 1 : groupOf(a) === groupOf(b) ? 0 : -1
 
+/** Whoever filed a loop chose its kind from a list. Only a word of its own name that can be nothing else is surer. */
+const FILED = 0.88
+
+/** The family that a music program files a loop under. Several drums together are a beat. */
+function filedFamily({ kinds = [] }: FileFacts): Claim<SoundFamily>[] {
+  for (const kind of kinds) {
+    const { families, group } = readWords(kind)
+    const family = families.at(0)?.family ?? (group === 'drums' ? 'beat' : undefined)
+    if (family) return [{ value: family, from: 'file', sure: FILED }]
+  }
+  return []
+}
+
 function familyOf({ header, heard, named, corrections }: Evidence): Fact<SoundFamily> {
-  // A title or a comment is written once and copied along, so it is a guess.
-  const texts = (header.facts.texts ?? []).flatMap((text): Claim<SoundFamily>[] => {
+  const filed = filedFamily(header.facts)
+  // A title or a comment is written once and copied along, so it is a guess. Beside a kind
+  // there are other words: an ensemble can be of drums, and a style be called after them.
+  const texts = header.facts.kinds ? [] : (header.facts.texts ?? [])
+  const guesses = texts.flatMap((text): Claim<SoundFamily>[] => {
     const found = readWords(text).families.at(0)
     return found ? [{ value: found.family, from: 'file', sure: 0.45 * found.weight }] : []
   })
@@ -119,10 +135,11 @@ function familyOf({ header, heard, named, corrections }: Evidence): Fact<SoundFa
     const same = groupOf(heard.family.value) === named.group
     sure = same ? surer(sure, 0.5) : sure * 0.5
   }
+  const called = named.family ? [{ ...named.family, from: 'name' as const }] : []
   const claims: Claim<SoundFamily>[] = [
     ...told(corrections, 'family'),
-    ...texts,
-    ...(named.family ? [{ ...named.family, from: 'name' as const }] : []),
+    ...guesses,
+    ...[...filed, ...called].sort((a, b) => b.sure - a.sure),
   ]
   // "Unknown" is no word against anything.
   if (heard.family.value !== 'unknown' || claims.length === 0) {
@@ -159,10 +176,24 @@ function tempoOfBeats(beats: number | undefined, seconds: number): number | unde
   return bpm >= 20 && bpm <= 400 ? bpm : undefined
 }
 
-function loopOf(
-  { header: { facts }, heard, named, corrections }: Evidence,
-  family: SoundFamily,
-): Fact<boolean> {
+/** No bar of music is over sooner than this, in seconds. */
+const SHORTEST_BAR = 1
+
+/**
+ * Whether its name says that a sound goes round. Hits that were cut out of a
+ * break are named for it, so what was hit once and is over before a bar could
+ * be is a loop by its name only as a guess, unless it has whole beats.
+ */
+function loopNamed({ heard, named }: Evidence, hasBeats: boolean): Claim<boolean>[] {
+  if (!named.loop) return []
+  const { value, sure } = named.loop
+  const isHit = heard.seconds < SHORTEST_BAR && heard.onsetsSec.length < 2 && !hasBeats
+  return [{ value, from: 'name', sure: value && isHit ? Math.min(sure, 0.4) : sure }]
+}
+
+function loopOf(evidence: Evidence, family: SoundFamily): Fact<boolean> {
+  const { header, heard, named, corrections } = evidence
+  const { facts } = header
   const claims: Claim<boolean>[] = told(corrections, 'loop')
   const beats = (tempo: number | undefined) =>
     tempo === undefined ? 0 : barBeats(heard.seconds, tempo, facts)
@@ -178,8 +209,12 @@ function loopOf(
   } else if (barred(tempo)) {
     claims.push({ value: true, from: 'file', sure: 0.6 })
   }
-  if (named.loop) claims.push({ ...named.loop, from: 'name' })
-  else if (barred(named.tempo?.value)) claims.push({ value: true, from: 'name', sure: 0.65 })
+  const called = loopNamed(evidence, beats(named.tempo?.value) > 0)
+  claims.push(...called)
+  // A tempo that makes bars also bears out a name that only guessed at a loop.
+  if (called.every(({ value, sure }) => value && sure < GUESS) && barred(named.tempo?.value)) {
+    claims.push({ value: true, from: 'name', sure: 0.65 })
+  }
   claims.push({ ...heard.loop, from: 'sound' })
   return settle(claims, (a, b) => (a === b ? 1 : -1)) ?? { value: false, from: 'sound', sure: 0 }
 }
@@ -463,7 +498,9 @@ export function judge(evidence: Evidence): LibrarySound {
   const key = keyOf(evidence, roots, family.value, loop.value)
   const believed: Believed = { family, loop, note, key, tempo, beats }
 
-  const sustain = header.facts.loop
+  const { loop: sustain, kinds, texts = [] } = header.facts
+  // The texts of a loop that was filed are words from lists. Any other is a title or a sentence.
+  const filed = kinds ? texts.map((text) => text.toLowerCase()) : []
   const held = sustain && sustain.startFrame < sustain.endFrame && sustain.endFrame <= header.frames
   return {
     type: 'sound',
@@ -474,7 +511,7 @@ export function judge(evidence: Evidence): LibrarySound {
     format: header.format,
     bits: header.bits,
     ...(held && { sustain }),
-    tags: tagsOf(named.tags, corrections),
+    tags: tagsOf([...named.tags, ...filed], corrections),
     doubts: doubtsOf(evidence, roots, believed),
     places,
   }

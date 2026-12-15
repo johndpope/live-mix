@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { madeFile, madeId } from '../../library/__tests__/made-sounds'
 import { SoundLibrary } from '../../library/library'
-import { type Lock } from '../library/lock'
+import { Lock } from '../library/lock'
 import { Store, type KeptFolder, type KeptIndex } from '../library/store'
 
 // Much else can be going on at the machine. A wait ends as soon as what it is for has come.
@@ -104,6 +104,18 @@ describe('what is kept', () => {
       ...{ folder: 'packs', path: 'Keys.sfz' },
       ...{ given: [stamp], lacked: ['Map/low.txt'] },
     }
+    const ofOthers = {
+      ...{ folder: 'packs', path: 'Keys.adg', outside: '../../etc' },
+      given: [stamp, { ...stamp, folder: 'others' }],
+      lacked: [
+        { name: 'B3.wav' },
+        {
+          ...{ name: 'C4.wav', beside: '../C4.wav', within: 'Keys/C4.wav', pack: 'Made Up' },
+          ...{ whole: '/Elsewhere/Keys/C4.wav', bytes: 10, frames: 5, sampleRate: 48_000 },
+        },
+      ],
+      unsure: [{ name: 'A3.wav', frames: 5 }],
+    }
     const waiting = {
       folder: 'packs',
       done: 2,
@@ -115,14 +127,14 @@ describe('what is kept', () => {
     await store.saveFolders([folder])
     await store.saveIndex({
       ...indexOf('Kick.wav'),
-      instrumentFiles: [instrumentFile, { ...instrumentFile, outside: '../../etc' }],
+      instrumentFiles: [instrumentFile, ofOthers],
       waiting: [waiting],
     })
     const { library, ...rest } = await (await Store.open(home)).load()
     expect(library.sounds().map(({ name }) => name)).toEqual(['Kick'])
     expect(rest).toEqual({
       folders: [folder],
-      instrumentFiles: [instrumentFile, { ...instrumentFile, outside: '../../etc' }],
+      instrumentFiles: [instrumentFile, ofOthers],
       waiting: [waiting],
     })
     expect(await names()).toEqual(['folders.json', 'index.json'])
@@ -159,6 +171,17 @@ describe('what is kept', () => {
     expect(await kept()).toEqual([])
   })
 
+  it('is kept again after a person threw its folder away while it was open', async () => {
+    const store = await filled()
+    await rm(join(home, 'library'), { recursive: true })
+    const lock = await store.take()
+    if (!(lock instanceof Lock)) throw new Error('Somebody else has the lock.')
+    await store.saveIndex(indexOf('Clap.wav'))
+    await store.saveFolders([PACKS])
+    await lock.release()
+    expect(await kept()).toEqual(['Clap'])
+  })
+
   it('is known to be new when another program has written it', async () => {
     const mine = await filled()
     expect(await mine.isIndexNew()).toBe(false)
@@ -192,9 +215,9 @@ describe('what is kept', () => {
 describe('what cannot be understood', () => {
   it('is set aside when it is an index, and the folders are to be looked through anew', async () => {
     await (await filled()).saveFolders([{ ...PACKS, lookedMs: 12 }])
-    const later = JSON.stringify({ version: 2, sounds: 'another way' })
     const broken = (await textOf('index.json')).slice(0, 200)
-    for (const [i, text] of [broken, later].entries()) {
+    const other = JSON.stringify({ version: 0, sounds: 'another way' })
+    for (const [i, text] of [broken, other].entries()) {
       await writeFile(at('index.json'), text)
       const store = await Store.open(home)
       const { library, folders } = await store.load()
@@ -216,6 +239,26 @@ describe('what cannot be understood', () => {
     ])
   })
 
+  it('is left as it is when a newer live-mix wrote it, and whoever asks is told', async () => {
+    const store = await filled()
+    await store.correct(madeId(0), { by: 'person', name: 'Mine' })
+    const later = JSON.stringify({ version: 2, sounds: 'another way' })
+    for (const name of ['index.json', 'folders.json', 'corrections.json']) {
+      const before = await textOf(name)
+      await writeFile(at(name), later)
+      await expect((await Store.open(home)).load()).rejects.toThrow(
+        `"${at(name)}" was written by a newer live-mix, and this one would not understand it. Update this one, or name another folder in LIVE_MIX_HOME.`,
+      )
+      expect(await textOf(name)).toBe(later)
+      await writeFile(at(name), before)
+    }
+    await writeFile(at('corrections.json'), later)
+    const saying = store.correct(madeId(1), { by: 'person', name: 'New' })
+    await expect(saying).rejects.toThrow('a newer live-mix')
+    expect(await textOf('corrections.json')).toBe(later)
+    expect(await names()).toEqual(['corrections.json', 'folders.json', 'index.json'])
+  })
+
   it('is set aside when it is the list of folders, and what else is in it is kept', async () => {
     await filled()
     const damaged = [{ path: '/No id' }, { ...PACKS, id: 'others', credits: [{ say: 'Me' }] }]
@@ -233,7 +276,12 @@ describe('what cannot be understood', () => {
     const whole = { folder: 'packs', path: 'Keys.sfz', given: [], lacked: [] }
     const damaged = [
       { ...whole, given: [{ path: 'A3.wav' }] },
+      { ...whole, given: [{ path: 'A3.wav', size: 10, changedMs: 5, folder: 1 }] },
       { ...whole, lacked: [1] },
+      { ...whole, lacked: [{ beside: 'A3.wav' }] },
+      { ...whole, lacked: [{ name: 'A3.wav', whole: 1 }] },
+      { ...whole, lacked: [{ name: 'A3.wav', bytes: '10' }] },
+      { ...whole, unsure: ['A3.wav'] },
       { ...whole, outside: 1 },
       'Keys.sfz',
     ]

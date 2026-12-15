@@ -11,10 +11,11 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { decodeSound, readSoundHeader, sniffSound } from '../../library/decode/index'
+import { decodeSound, packedSound, readSoundHeader, sniffSound } from '../../library/decode/index'
 import { type SoundFormat } from '../../library/types'
+import { decoderOf, packedKind } from './decoder'
 import { download, type Request } from './download'
-import { decodeWith, findFfmpeg, sniffForFfmpeg, type FfmpegFormat } from './ffmpeg'
+import { type Decoder, type FfmpegFormat } from './ffmpeg'
 import { safeName } from './safe-name'
 
 /** Where a sound is kept, and under what name. */
@@ -25,7 +26,10 @@ export interface TakeInOptions {
   readonly name: string
   /** The largest file that is taken, 100 MB when nothing is said. */
   readonly maxBytes?: number
-  /** Where ffmpeg is, or null to do without. It is looked for when nothing is said. */
+  /**
+   * Where ffmpeg is, or null to start no other program. When nothing is said it
+   * is looked for, and where a Mac has none its own program is taken.
+   */
   readonly ffmpeg?: string | null
   /** In place of `request` of `node:https`. The checks of where a link leads run before it. */
   readonly request?: Request
@@ -64,31 +68,37 @@ function notSound(bytes: Uint8Array, host: string): string {
   const isText = bytes.subarray(0, 1000).every((byte) => byte > 31 || (byte > 8 && byte < 14))
   return isText
     ? `What came from ${host} is a page of text and no sound. Many links to a file work for a short time only and lead to such a page after it: make a new one.`
-    : `What came from ${host} is no sound file that can be read. WAV, AIFF, FLAC, MP3, OGG and M4A files can.`
+    : `What came from ${host} is no sound file that can be read. WAV, AIFF, FLAC, CAF, MP3, OGG and M4A files can.`
 }
 
 /** What kind of sound a file is and how long it lasts, after all of it was read. */
 async function listenTo(
   file: string,
   host: string,
-  ffmpeg: string | null,
+  decoder: Decoder | null,
   signal?: AbortSignal,
 ): Promise<Pick<TakenIn, 'format' | 'seconds'>> {
   const bytes = await readFile(file)
-  const own = sniffSound(bytes)
-  const format = own ?? sniffForFfmpeg(bytes)
+  const packed = packedKind(bytes)
+  const format = packed ?? sniffSound(bytes)
   if (!format) throw new Error(notSound(bytes, host))
-  if (!own && ffmpeg === null) {
+  if (packed && !decoder?.reads.has(packed)) {
     throw new Error(
-      `What came from ${host} is an ${format.toUpperCase()} file, and ffmpeg, which reads those, is not on this computer. Install it, or take in a WAV, AIFF or FLAC file.`,
+      `What came from ${host} is ${packed === 'caf' ? 'a' : 'an'} ${format.toUpperCase()} file, and ffmpeg, which reads those, is not on this computer. Install it, or take in a WAV, AIFF, FLAC or CAF file.`,
     )
   }
   try {
     const { frames, sampleRate } =
-      own || ffmpeg === null
-        ? decodeSound(bytes, { maxSeconds: MOST_SECONDS })
-        : readSoundHeader(await decodeWith(ffmpeg, file, { maxSeconds: MOST_SECONDS, signal }))
-    return { format, seconds: frames / sampleRate }
+      packed && decoder
+        ? readSoundHeader(await decoder.decode(file, { maxSeconds: MOST_SECONDS, signal }))
+        : decodeSound(bytes, { maxSeconds: MOST_SECONDS })
+    const seconds = frames / sampleRate
+    // A decoder can give frames before and behind the sound as well, and then the file says how long it is.
+    const own = packedSound(bytes)
+    return {
+      format,
+      seconds: own?.frames ? Math.min(seconds, own.frames / own.sampleRate) : seconds,
+    }
   } catch (error) {
     signal?.throwIfAborted()
     throw new Error(
@@ -126,7 +136,8 @@ async function nameIt(file: string, path: string, ending: string): Promise<strin
  * the person, and none has a part of the link in it but its host.
  */
 export async function takeIn(address: string, options: TakeInOptions): Promise<TakenIn> {
-  const { into, name, maxBytes = 100 * 2 ** 20, ffmpeg = findFfmpeg(), request, signal } = options
+  const { into, name, maxBytes = 100 * 2 ** 20, request, signal } = options
+  const decoder = decoderOf(options.ffmpeg)
   // A hidden name, which a walk through the folder passes over meanwhile.
   const part = join(into, `.${randomUUID()}.part`)
   try {
@@ -138,7 +149,7 @@ export async function takeIn(address: string, options: TakeInOptions): Promise<T
         request,
         signal,
       }).finally(() => to.close())
-      const { format, seconds } = await listenTo(part, host, ffmpeg, signal)
+      const { format, seconds } = await listenTo(part, host, decoder, signal)
       const path = await nameIt(part, join(into, safeName(name, ENDING, 'sound')), format)
       return { path, bytes, format, seconds }
     } finally {

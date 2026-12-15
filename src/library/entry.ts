@@ -282,7 +282,7 @@ const readPlace: Read<SoundPlace> = (value, lost) => {
 }
 
 const readHeader = record<SoundHeader>({
-  format: oneOf<SoundFormat>({ wav: true, aiff: true, flac: true }),
+  format: oneOf<SoundFormat>({ wav: true, aiff: true, flac: true, caf: true }),
   sampleRate: readNumber,
   channels: readNumber,
   frames: readNumber,
@@ -304,6 +304,7 @@ const readHeader = record<SoundHeader>({
         }),
       ),
     ),
+    kinds: maybe(list(readText)),
     texts: maybe(list(readText)),
   }),
 })

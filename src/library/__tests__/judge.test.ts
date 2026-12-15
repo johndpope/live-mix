@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { seededRandom } from '../../core/clips/chance'
 import { soundId } from '../entry'
-import { type Correction, type SoundFamily } from '../types'
+import { type Correction, type FileFacts, type SoundFamily } from '../types'
 import { madeSound } from './made-sounds'
 
 /** How long `beats` last at a tempo. */
@@ -126,6 +126,50 @@ describe('who is believed', () => {
     expect(sound.tags).toEqual(['dusty', 'lofi', 'mine'])
     expect(sound.name).toBe('My snare')
     expect(sound.note).toBeNull()
+  })
+})
+
+describe('a loop that a music program filed', () => {
+  // Among its words are the style and the way it is played, which can be the names of other sounds.
+  const filed = (path: string, kinds: string[], corrections: Correction[] = []) =>
+    madeSound(path, {
+      ...{ seconds: 8, corrections },
+      facts: { beats: 16, oneShot: false, kinds, texts: [...kinds, 'Slow Breaks', 'Ensemble'] },
+      heard: { family: { value: 'texture', sure: 0.7 }, loop: { value: true, sure: 0.8 } },
+    })
+
+  it.each([
+    ['Evening 04.caf', ['Piano', 'Keyboards'], 'piano', 'file'],
+    ['Evening 04.caf', ['Other', 'Keyboards'], 'keys', 'file'],
+    // A kit is several drums together.
+    ['Evening 04.caf', ['Drum Kit', 'Drums'], 'beat', 'file'],
+    // The mood in a name and the style of a folder say less of it than the list of a program.
+    ['Night Street 02.caf', ['Electric Bass', 'Bass'], 'bass', 'file'],
+    ['Slow Breaks/Evening 04.caf', ['Synthesizer', 'Keyboards'], 'synth', 'file'],
+    // And its own name can say more than such a list has.
+    ['Riser 3.caf', ['Sound Effect'], 'riser', 'name'],
+    ['Evening 04.caf', ['Mixed'], 'texture', 'sound'],
+  ])('%s under %j is a %s, by its %s', (path, kinds, value, from) => {
+    expect(filed(path, kinds).family).toMatchObject({ value, from })
+  })
+
+  it('is not guessed from its style where its kind says nothing, as it is from a comment', () => {
+    const texts = ['Mixed', 'Slow Breaks']
+    const heard = { family: { value: 'unknown', sure: 0 } } as const
+    const family = (facts: FileFacts) => madeSound('Evening 04.wav', { facts, heard }).family.value
+    expect(family({ texts, kinds: ['Mixed'] })).toBe('unknown')
+    expect(family({ texts })).toBe('beat')
+  })
+
+  it('has what it is filed under for tags, as a title or a comment is not', () => {
+    const tags = ['evening', 'electric guitar', 'guitars', 'slow breaks']
+    const kinds = ['Electric Guitar', 'Guitars']
+    expect(filed('Evening 04.caf', kinds).tags).toEqual([...tags, 'ensemble'])
+    const untag: Correction = { by: 'person', untag: ['ensemble'] }
+    expect(filed('Evening 04.caf', kinds, [untag]).tags).toEqual(tags)
+    expect(madeSound('Evening 04.wav', { facts: { texts: ['Take one'] } }).tags).toEqual([
+      'evening',
+    ])
   })
 })
 
@@ -321,6 +365,33 @@ describe('whether a sound goes round', () => {
     expect(loop('Bass 120bpm.wav', 1)).toMatchObject({ value: false, from: 'sound' })
     expect(loop('Bass 120bpm.wav', 17)).toMatchObject({ value: false, from: 'sound' })
     expect(loop('Riser 120bpm.wav', 16)).toMatchObject({ value: false, from: 'sound' })
+  })
+
+  it('is told by such a tempo also where a folder of loops only lets it be guessed', () => {
+    const loop = (path: string, beats: number) =>
+      madeSound(path, { seconds: secondsOf(beats, 120), heard: once }).loop
+    expect(loop('Drum Loops/Shuffle Hat 120.wav', 8)).toMatchObject({ value: true, from: 'name' })
+    expect(loop('Drum Loops/Shuffle Hat 120.wav', 1)).toMatchObject({ value: false, from: 'sound' })
+    expect(loop('Drum Loops/Shuffle Hat.wav', 8)).toMatchObject({ value: false, from: 'sound' })
+    // What says that it is hit once is no guess at a loop.
+    expect(loop('One Shots/Boom 120bpm.wav', 8)).toMatchObject({ value: false, from: 'name' })
+  })
+
+  it('is a guess by the name of what was hit once and is over sooner than a bar', () => {
+    const loop = (path: string, seconds: number, onsetsSec: number[], heard = once) =>
+      madeSound(path, { seconds, heard: { ...heard, onsetsSec } }).loop
+    // A single hit out of a break is named for it.
+    expect(loop('Dusty Break 03.wav', 0.4, [0])).toMatchObject({ value: false, from: 'sound' })
+    expect(loop('Dusty Break 03.wav', 0.4, [])).toMatchObject({ value: false, from: 'sound' })
+    expect(loop('Dusty Break 03.wav', 0.9, [0, 0.4])).toMatchObject({ value: true, from: 'name' })
+    expect(loop('Dusty Break 03.wav', 2.5, [0])).toMatchObject({ value: true, from: 'name' })
+    expect(loop('Saw Loop.wav', 0.4, [0], round)).toMatchObject({ value: true, from: 'sound' })
+    expect(loop('Kick Loop 150.wav', 0.4, [0])).toMatchObject({ value: true, from: 'name' })
+    // That it is hit once is as sure as it was.
+    expect(loop('Snare One Shot.wav', 0.4, [0], round)).toMatchObject({
+      value: false,
+      from: 'name',
+    })
   })
 })
 

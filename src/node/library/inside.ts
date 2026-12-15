@@ -54,7 +54,7 @@ const IN_A_HOME: Partial<Record<NodeJS.Platform, readonly string[]>> = {
  * A name in the one form that it comes to in every case and in both forms of its
  * accents. Some small letters have a capital in common, and one has two.
  */
-const folded = (name: string) => name.normalize('NFD').toLowerCase().toUpperCase()
+export const folded = (name: string): string => name.normalize('NFD').toLowerCase().toUpperCase()
 
 /** A name as the disks of a system take it. Those of these two do not tell cases apart. */
 const onDisk = (name: string, platform = process.platform) =>
@@ -185,6 +185,16 @@ function behind(folder: string, path: string): string[] | undefined {
   const parts = partsOf(path)
   const its = parts.splice(0, partsOf(folder).length)
   return onDisk(its.join(sep)) === onDisk(partsOf(folder).join(sep)) ? parts : undefined
+}
+
+/**
+ * Says where in a folder a whole path leads, as it is written, or undefined when
+ * that is elsewhere. The folder counts by the name it was given and by where it
+ * really is. The disk is asked about the folder alone, and once.
+ */
+export async function leadsInto(folder: string): Promise<(path: string) => string | undefined> {
+  const { named, real } = await rootOf(folder)
+  return (path) => (behind(named, path) ?? behind(real, path))?.join('/')
 }
 
 /**

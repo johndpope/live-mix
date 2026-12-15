@@ -31,6 +31,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { encodeWav } from '../../core/render/encode'
 import { fromBase64 } from '../../library/__tests__/fixtures/base64'
+import { cafFile } from '../../library/__tests__/fixtures/caf-writer'
 import { AIFF_16_STEREO, FLAC_16_MONO } from '../../library/__tests__/fixtures/ffmpeg-files'
 import { download, isPublic, type Internet, type Request } from '../library/download'
 import { takeIn } from '../library/take-in'
@@ -52,6 +53,14 @@ vi.mock('node:dns/promises', () => ({
           Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: 'ENOTFOUND' }),
         )
   },
+}))
+
+/** Where a Mac has its own program for this, and null for a computer that has none. */
+const mac = vi.hoisted((): { afconvert: string | null } => ({ afconvert: null }))
+
+vi.mock('../library/afconvert', async (original) => ({
+  ...(await original<object>()),
+  findAfconvert: () => mac.afconvert,
 }))
 
 interface Answer {
@@ -123,6 +132,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  mac.afconvert = null
   vi.useRealTimers()
   vi.unstubAllEnvs()
   const unclosed = await stillOpen()
@@ -237,6 +247,33 @@ describe('taking in a link', () => {
     expect(new Uint8Array(await readFile(taken.path))).toEqual(MP3)
     const { said } = await refused({ [HERE]: { body: [MP3] } }, { ffmpeg: null })
     expect(said).toMatch(/files\.example is an MP3 file.* ffmpeg/)
+  })
+
+  it('takes a CAF file that is packed for as long as it says the sound in it is', async () => {
+    // Two seconds at 8,000 frames, with what a decoder gives before and behind them: 17 packets.
+    const packed = cafFile({
+      ...{ data: new Uint8Array(400), kind: 'aac ', rate: 8000, packetBytes: 0, bits: 0 },
+      ...{ packetFrames: 1024, table: [16_000, 1408, 0] },
+    })
+    const ffmpeg = join(base, 'ffmpeg')
+    for (const frames of [16_000, 17_408]) {
+      await writeFile(join(base, 'decoded.wav'), wav(frames / 8000))
+      await writeFile(ffmpeg, `#!/bin/sh\ncat '${join(base, 'decoded.wav')}'\n`, { mode: 0o755 })
+      const { request } = network({ [HERE]: { body: [packed] } })
+      const taken = await takeIn(LINK, { into, name: 'loop.caf', request, ffmpeg })
+      expect(taken).toMatchObject({ format: 'caf', seconds: 2 })
+      expect(new Uint8Array(await readFile(taken.path))).toEqual(packed)
+    }
+    expect(await readdir(into)).toEqual(['loop 2.caf', 'loop.caf'])
+    const { said } = await refused({ [HERE]: { body: [packed] } }, { ffmpeg: null })
+    expect(said).toMatch(/files\.example is a CAF file.* ffmpeg/)
+  })
+
+  it('names ffmpeg also where a Mac has its own program, when that does not read the file', async () => {
+    vi.stubEnv('PATH', base)
+    mac.afconvert = join(base, 'afconvert')
+    const { said } = await refused({ [HERE]: { body: [text('OggS\0\x02')] } })
+    expect(said).toMatch(/files\.example is an OGG file, and ffmpeg, .* Install it/)
   })
 
   it('says so in a sentence when the folder takes no file', async () => {

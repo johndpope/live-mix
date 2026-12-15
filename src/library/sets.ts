@@ -1,19 +1,11 @@
-// Sounds that together are one instrument. Some lie in a folder as one file for
-// each note, named for it, and the names say how they fit. For others a file of
-// its own says so, in one of two formats the package reads. Either way the
-// sounds stay what they are in the library, and the instrument points at them.
+// Sounds that together are one instrument, found by the names of their files:
+// they lie in a folder as one file for each note, named for it, and the names
+// say how they fit. The sounds stay what they are in the library, and the
+// instrument points at them. Where a file of its own says how they fit,
+// ./instrument-file.ts reads it.
 
-import { parseDspreset } from '../dsp/zones/dspreset'
-import { type ParsedInstrument } from '../dsp/zones/report'
-import { parseSfz } from '../dsp/zones/sfz'
-import { normalizeZoneMap, type ResolvedZone } from '../dsp/zones/zone-map'
 import { idOfText, noteName } from './entry'
-import {
-  type InstrumentFileKind,
-  type InstrumentHost,
-  type MadeInstrument,
-  type NamedSound,
-} from './instrument-host'
+import { listed, short } from './formats/sentences'
 import { readName, type NamedFacts, type NamedNote } from './names'
 import {
   type Fact,
@@ -24,18 +16,6 @@ import {
   type SoundPlace,
 } from './types'
 import { cleaned, plain, quoted } from './words'
-
-/** A text that came out of a file or a name, short enough for a sentence. */
-const short = (text: string): string => cleaned(text, 80)
-
-/** A sentence with eight names in it is no longer than this. */
-const LONGEST_SENTENCE = 600
-
-/** The first of some texts, and how many more there are. */
-const listed = (all: readonly string[], most: number): string =>
-  all.length > most
-    ? `${all.slice(0, most).join(', ')} and ${all.length - most} more`
-    : all.join(', ')
 
 // --- Files named by note --------------------------------------------------------------------
 
@@ -249,7 +229,7 @@ function movedBy(shift: number): string {
 }
 
 /** The family that most of some sounds are. It is as sure as they are of it together. */
-function familyOfMost(sounds: readonly LibrarySound[]): Fact<SoundFamily> {
+export function familyOfMost(sounds: readonly LibrarySound[]): Fact<SoundFamily> {
   const all = new Map<SoundFamily, { sure: number; surest: Fact<SoundFamily> }>()
   for (const { family } of sounds) {
     const so = all.get(family.value)
@@ -263,205 +243,75 @@ function familyOfMost(sounds: readonly LibrarySound[]): Fact<SoundFamily> {
   return { value, from, sure: Math.round((100 * most.sure) / sounds.length) / 100 }
 }
 
-function instrumentOf(
-  made: Pick<LibraryInstrument, 'name' | 'made' | 'zones' | 'notes' | 'family'> & {
+/** What some sounds and their zones make together, with the tags that all of those sounds have. */
+export function instrumentOf(
+  made: Pick<LibraryInstrument, 'name' | 'made' | 'zones' | 'envelope' | 'notes' | 'family'> & {
     readonly sounds: readonly LibrarySound[]
     readonly tags?: readonly string[]
   },
 ): LibraryInstrument {
-  const { name, zones, notes, family, sounds } = made
+  const { name, zones, envelope, notes, family, sounds } = made
   const [first, ...rest] = sounds
   const shared = first.tags.filter((tag) => rest.every(({ tags }) => tags.includes(tag)))
   return {
     type: 'instrument',
-    id: idOfText(JSON.stringify(zones)),
+    id: idOfText(JSON.stringify(envelope ? { zones, envelope } : zones)),
     name,
     family,
     made: made.made,
     zones,
+    ...(envelope && { envelope }),
     lowNote: zones.reduce((low, zone) => Math.min(low, zone.lowNote), 127),
     highNote: zones.reduce((high, zone) => Math.max(high, zone.highNote), 0),
     tags: [...new Set([...(made.tags ?? []), ...shared])],
-    notes,
+    notes: [...notes, ...unheard(zones)],
     places: [],
   }
 }
 
-// --- Files that say how sounds fit together -----------------------------------------------------
+/** How many zones the sampler looks at for a note, and how many it plays (cpp/devices/zone-sampler/zone_sampler.h). */
+const [LOOKS_AT, PLAYS] = [16, 4]
 
-/** A sound that a file names by its path alone, with the file's own `default_path` before it. */
-const beside = (path: string): NamedSound => ({
-  name: path.split(/[\\/]/).at(-1) ?? path,
-  beside: path,
-})
-
-/**
- * How much text one reading may include, each file counting for a thousand
- * signs more than it has. A file that includes itself twice doubles with every
- * level, so without an end to it one short file could take all the memory there
- * is. Ten thousand sounds at a hundred signs each are a fifth of this.
- */
-const MOST_INCLUDED = 5_000_000
-
-/**
- * Reads an sfz file whose includes are asked for between one reading and the
- * next, and then the sounds it plays: where a held one repeats, its own file
- * may be the only one to say.
- */
-async function readSfz(
-  text: string,
-  host: Pick<InstrumentHost, 'include'> & {
-    sound(path: string): Promise<LibrarySound | undefined>
-  },
-): Promise<ParsedInstrument> {
-  const texts = new Map<string, string | undefined>()
-  const loops = new Map<string, { start: number; end: number }>()
-  for (;;) {
-    const missing = new Set<string>()
-    let included = 0
-    const read = parseSfz(text, {
-      include: (path) => {
-        const known = texts.get(path)
-        if (!texts.has(path)) missing.add(path)
-        if (known === undefined) return undefined
-        included += 1000 + known.length
-        return included > MOST_INCLUDED ? undefined : known
-      },
-      loop: (sample) => loops.get(sample),
-    })
-    for (const path of missing) texts.set(path, await host.include(path))
-    if (missing.size > 0) continue
-    if (loops.size > 0) return read
-    for (const { sample } of read.map.zones) {
-      const { sustain } = (await host.sound(sample)) ?? {}
-      if (sustain) loops.set(sample, { start: sustain.startFrame, end: sustain.endFrame })
-    }
-    if (loops.size === 0) return read
-  }
-}
-
-/** Whether a reader says something in a whole sentence, as of what plays only under some condition. */
-const isSentence = (warning: string): boolean => /^[A-Z\d].*\.$/.test(warning)
-
-/**
- * The instrument that a file makes of the sounds it names, or why it makes none,
- * in a sentence. What it is to be handed, a text or bytes, is in
- * `INSTRUMENT_FILES`. `notes` says what was left out.
- */
-export async function readInstrumentFile(
-  content: string | Uint8Array,
-  kind: InstrumentFileKind,
-  host: InstrumentHost,
-  name: string,
-): Promise<MadeInstrument> {
-  if (kind === 'adg' || kind === 'adv' || kind === 'exs' || typeof content !== 'string') {
-    return { refused: 'Instruments of this kind are not read yet.' }
-  }
-  const text = content
-  // A sound is asked for once, however often it is wanted.
-  const asked = new Map<string, Promise<LibrarySound | undefined>>()
-  const soundAt = (path: string): Promise<LibrarySound | undefined> => {
-    const answer = asked.get(path) ?? host.sound(beside(path))
-    asked.set(path, answer)
-    return answer
-  }
-  const read =
-    kind === 'sfz'
-      ? await readSfz(text, { include: (path) => host.include(path), sound: soundAt })
-      : parseDspreset(text)
-  const { zones } = normalizeZoneMap(read.map).map
-  if (zones.length === 0) {
-    const why = read.warnings.find(isSentence)
-    if (why !== undefined) return { refused: cleaned(why, LONGEST_SENTENCE) }
-    const wanted = kind === 'sfz' ? 'a <region> with a sample=' : 'a <sample> with a path'
-    return { refused: `The file names no sound to play: there would be ${wanted} for each.` }
-  }
-  const paths = [...new Set(zones.map((zone) => zone.sample))]
-  const found = new Map<string, LibrarySound>()
-  for (const path of paths) {
-    const sound = await soundAt(path)
-    if (sound) found.set(path, sound)
-  }
-  const missing = paths.filter((path) => !found.has(path)).map((path) => quoted(short(path)))
-  if (found.size === 0) {
-    return {
-      refused: `None of the ${paths.length} sounds it names was found. The first is ${missing[0]}.`,
-    }
-  }
-  const sounds = [...found.values()]
-  const called = cleaned(name, 120) || 'Instrument'
-  const named = readName(called.replaceAll('/', ' '))
-  return instrumentOf({
-    name: called,
-    made: kind,
-    zones: zones.flatMap((zone) => {
-      const sound = found.get(zone.sample)
-      return sound ? [zoneOf(zone, sound)] : []
-    }),
-    notes: leftOut(read, zones, missing, paths.length),
-    sounds,
-    family: named.family ? { ...named.family, from: 'name' } : familyOfMost(sounds),
-    tags: named.tags,
+/** What is said of an instrument that has more on a key than the sampler plays there. */
+function unheard(zones: readonly InstrumentZone[]): string[] {
+  // Of takes that play in turn those of one turn sound at once.
+  const turns = new Map<number, number>()
+  const ofOneTurn = zones.filter(({ turn }) => {
+    if (!turn) return true
+    if (!turns.has(turn.group)) turns.set(turn.group, turn.position)
+    return turns.get(turn.group) === turn.position
   })
-}
-
-function zoneOf(zone: ResolvedZone, sound: LibrarySound): InstrumentZone {
-  const { seconds, sampleRate } = sound.heard
-  const { loop, roundRobin: robin } = zone
-  const frames = Math.round(seconds * sampleRate)
-  // A file that gives no points means the ones its sounds carry.
-  const points =
-    loop?.start === 0 && loop.end === 0 && sound.sustain
-      ? sound.sustain
-      : loop && { startFrame: loop.start, endFrame: loop.end || zone.end || frames }
-  const crossfadeSec = loop && (loop.crossfade / sampleRate || loop.crossfadeSec)
-  return {
-    sound: sound.id,
-    rootNote: zone.rootKey,
-    ...(zone.tuneCents !== 0 && { tuneCents: zone.tuneCents }),
-    lowNote: zone.loKey,
-    highNote: zone.hiKey,
-    ...((zone.loVel > 0 || zone.hiVel < 127) && {
-      lowVelocity: zone.loVel,
-      highVelocity: zone.hiVel,
-    }),
-    ...(zone.gainDb !== 0 && { gainDb: zone.gainDb }),
-    ...(zone.pan !== 0 && { pan: zone.pan }),
-    ...(zone.start > 0 && { startFrame: zone.start }),
-    ...(zone.end > 0 && { endFrame: zone.end }),
-    ...(points && { loop: { ...points, ...(crossfadeSec && { crossfadeSec }) } }),
-    ...(robin && { turn: { group: robin.group, position: robin.position, of: robin.length } }),
-  }
-}
-
-/** What an instrument's file asks for that was not found or cannot be kept, in words. */
-function leftOut(
-  { unsupported, hints, warnings }: ParsedInstrument,
-  zones: readonly ResolvedZone[],
-  missing: readonly string[],
-  sounds: number,
-): string[] {
-  const notes: string[] = []
-  if (missing.length > 0) {
-    const were = missing.length === 1 ? 'was' : 'were'
-    notes.push(
-      `${missing.length} of its ${sounds} sounds ${were} not found: ${listed(missing, 3)}.`,
+  const [layers, all] = [mostOnOneKey(ofOneTurn), mostOnOneKey(zones)]
+  const said: string[] = []
+  if (layers > PLAYS) {
+    said.push(
+      `Some of its keys have as many as ${layers} layers at once, and no more than ${PLAYS} of them are played.`,
     )
   }
-  const unkept = unsupported.map(({ name }) => cleaned(name, 40))
-  if (hints.attackSec !== undefined) unkept.push('its attack')
-  if (hints.releaseSec !== undefined) unkept.push('its release')
-  if (zones.some(({ pitchTrack }) => pitchTrack < 1)) unkept.push('a pitch that stays on every key')
-  if (zones.some(({ loop }) => loop?.mode === 'sustain')) unkept.push('loops that end with the key')
-  if (unkept.length > 0)
-    notes.push(`The file also asks for what is not kept: ${listed(unkept, 8)}.`)
-  notes.push(...warnings.filter(isSentence).map((said) => cleaned(said, LONGEST_SENTENCE)))
-  // Where a loop has no points, those of the sound were taken.
-  const other = new Set(
-    warnings
-      .filter((said) => !isSentence(said) && !said.includes('loop points kept in the audio'))
-      .map(short),
-  )
-  if (other.size > 0) notes.push(`Its reader says: ${listed([...other], 3)}.`)
-  return notes
+  if (all > LOOKS_AT && all > layers) {
+    said.push(
+      `Some of its keys have as many as ${all} takes and layers to choose from, and only the first ${LOOKS_AT} are played.`,
+    )
+  }
+  return said
+}
+
+/** How many zones lie on one key at one velocity, where that are the most. */
+function mostOnOneKey(zones: readonly InstrumentZone[]): number {
+  let most = 0
+  for (let key = 0; key <= 127; key += 1) {
+    // How many more there are at each velocity than at the one before it.
+    const more = new Array<number>(129).fill(0)
+    for (const { lowNote, highNote, lowVelocity = 0, highVelocity = 127 } of zones) {
+      if (key < lowNote || key > highNote) continue
+      more[lowVelocity] += 1
+      more[highVelocity + 1] -= 1
+    }
+    let here = 0
+    for (const change of more) {
+      here += change
+      most = Math.max(most, here)
+    }
+  }
+  return most
 }

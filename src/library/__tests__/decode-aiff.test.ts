@@ -22,6 +22,7 @@ import {
   AIFF_16_STEREO,
 } from './fixtures/ffmpeg-files'
 import { sourceSound } from './fixtures/source-sound'
+import { writtenBytes } from './fixtures/written-bytes'
 
 /** A rate as the 80-bit float AIFF keeps it in: the power of two, then 64 bits with the one in front. */
 function rateBytes(rate: number): Uint8Array {
@@ -309,5 +310,50 @@ describe('what an AIFF file says of itself', () => {
   it('gives no key when the loop fits neither scale or no root is set', () => {
     expect(facts([basic(8, 50, 3, [4, 4])])).toEqual({ beats: 8, rootNote: 50, meter: [4, 4] })
     expect(facts([basic(8, 0, 2, [4, 4])])).toEqual({ beats: 8, meter: [4, 4] })
+  })
+
+  const FILED = writtenBytes(`
+    00000001
+    "Percussion" 00*40                  | its kind, in fifty bytes
+    "Shaker" 00*44                      | which of those
+    "Slow Ones" 00*41                   | its style
+    00*66                               | a fourth text that is empty, and zeros
+    0002
+    "Single" 00*44 "Dark" 00*46
+    "Nobody" 00*44                      | one more than it counts
+  `)
+  const HIT = writtenBytes(`
+    0001 0000 0010 0000 00000000 00*60
+    00000005
+    0001 0000 00000000 00*16
+    0001 0000 000000FA 00*16            | frame 250
+    0000 0000 000000FB 00*16            | without a one in front of it
+    0001 0000 000003E8 00*16            | frame 1,000, which is the end
+    0001 0000 000003E9 00*16            | and one behind that
+  `)
+
+  it('reads what a loop is filed under, and where it is hit', () => {
+    expect(facts([basic(32, 0, 3, [4, 4]), ['cate', FILED], ['trns', HIT]])).toEqual({
+      beats: 32,
+      meter: [4, 4],
+      kinds: ['Shaker', 'Percussion'],
+      texts: ['Shaker', 'Percussion', 'Slow Ones', 'Single', 'Dark'],
+      markers: [{ frame: 0 }, { frame: 250 }, { frame: 1000 }],
+    })
+  })
+
+  it('keeps the marks of a loop beside its hits, and reads no more of either than is there', () => {
+    const cut = [['cate', FILED.subarray(0, 300)] as const, ['trns', HIT.subarray(0, 120)] as const]
+    expect(facts([...cut, marks([[1, 200, 'here']])])).toEqual({
+      kinds: ['Shaker', 'Percussion'],
+      texts: ['Shaker', 'Percussion', 'Slow Ones', 'Single'],
+      markers: [{ frame: 0 }, { frame: 200, name: 'here' }],
+    })
+    expect(
+      facts([
+        ['cate', FILED.subarray(0, 150)],
+        ['trns', HIT.subarray(0, 74)],
+      ]),
+    ).toEqual({})
   })
 })

@@ -90,9 +90,11 @@ export function checkShape(format: string, channels: number, sampleRate: number)
     )
   }
   if (!(sampleRate >= 1000 && sampleRate < 2 ** 20)) {
+    // Damage can leave what is no number at all, or is one of three hundred digits.
+    const rate = Math.abs(sampleRate) < 2 ** 32 ? inWords(sampleRate) : 'no sensible number of'
     throw new SoundFileError(
       'broken',
-      `This ${format} file says it runs at ${inWords(sampleRate)} frames a second, and a sound runs at 8,000 to 384,000.`,
+      `This ${format} file says it runs at ${rate} frames a second, and a sound runs at 8,000 to 384,000.`,
     )
   }
 }

@@ -68,7 +68,7 @@ export interface SoundKey {
 
 // --- What a file says of itself ------------------------------------------------------
 
-export type SoundFormat = 'wav' | 'aiff' | 'flac'
+export type SoundFormat = 'wav' | 'aiff' | 'flac' | 'caf'
 
 /**
  * What a file carries beside its samples, as its maker wrote it. It is their
@@ -93,6 +93,8 @@ export interface FileFacts {
   readonly loop?: { readonly startFrame: number; readonly endFrame: number }
   /** Places the file marks, in frames, in order. */
   readonly markers?: readonly { readonly frame: number; readonly name?: string }[]
+  /** What a music program files a loop under, from its own list of kinds, the more particular first: a piano, keyboards. */
+  readonly kinds?: readonly string[]
   /** Text the file carries: a title, a comment, a kind. At most a few hundred characters each. */
   readonly texts?: readonly string[]
 }
