@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { type Section } from '../piece/format'
-import { Timeline } from '../piece/timeline'
+import { type Bend, Timeline } from '../piece/timeline'
 
 const section = (name: string, how: Partial<Section>): Section => ({
   ...{ name, bars: 4, beatsPerBar: 4, pickup: 0, tempo: [120, 120] as const },
@@ -71,5 +71,72 @@ describe('where a piece is at each beat', () => {
     expect(line.beatAt(14 + 8.5)).toBeCloseTo(22 + 16.5, 9)
     expect(line.barAt(22 + 4)).toEqual({ bar: 2, beat: 1 })
     expect(line.tempoAt(22 + 17)).toBe(60)
+  })
+})
+
+describe('a beat that gives and takes', () => {
+  /** Slower into the end of the first section, back in tempo at once, and held back a little at the very end. */
+  const BEND: Bend = [
+    [10, 1],
+    [16, 0.5],
+    [16, 1],
+    [24, 1.2],
+    [32, 0.8],
+  ]
+  const factorAt = (beat: number): number => {
+    if (beat < 10) return 1
+    if (beat < 16) return 1 - (0.5 * (beat - 10)) / 6
+    if (beat < 24) return 1 + (0.2 * (beat - 16)) / 8
+    return beat < 32 ? 1.2 - (0.4 * (beat - 24)) / 8 : 0.8
+  }
+  /** The seconds between two beats, a thousandth of a beat at a time. */
+  const summed = (from: number, to: number, tempoAt: (beat: number) => number): number => {
+    const steps = Math.round((to - from) * 1000)
+    let sec = 0
+    for (let n = 0; n < steps; n += 1) sec += 0.06 / tempoAt(from + (n + 0.5) / 1000)
+    return sec
+  }
+
+  it.each<[string, Section, (beat: number) => number]>([
+    ['one tempo', section('A', {}), () => 120],
+    ['a tempo that changes', RISE, (beat) => 60 + (60 * (beat % 16)) / 16],
+  ])('lies where all of it adds up to, with %s', (_, a, written) => {
+    const line = new Timeline([a, a], false, () => BEND)
+    const paceAt = (beat: number): number => written(beat) * factorAt(beat)
+    for (const beat of [3, 10, 13.5, 16, 20, 25.25, 32]) {
+      expect(line.secondsAt(beat)).toBeCloseTo(summed(0, beat, paceAt), 3)
+      expect(line.beatAt(line.secondsAt(beat))).toBeCloseTo(beat, 9)
+      expect(line.tempoAt(beat)).toBeCloseTo(beat === 32 ? written(31.9999) * 0.8 : paceAt(beat), 1)
+    }
+    expect(line.places.map(({ startSec }) => startSec)).toEqual([0, line.secondsAt(16)])
+    expect(line.seconds).toBe(line.places[1].endSec)
+    expect(line.barAt(17)).toEqual({ bar: 5, beat: 2 })
+  })
+
+  it('goes on past the end as it ended, and before the start as it began', () => {
+    const led = section('A', { pickup: 2 })
+    const line = new Timeline([led], false, () => [
+      [0, 0.5],
+      [16, 0.25],
+    ])
+    expect(line.secondsAt(-2)).toBeCloseTo(0, 9)
+    expect(line.secondsAt(0)).toBeCloseTo(2, 9)
+    expect(line.secondsAt(17) - line.seconds).toBeCloseTo(2, 9)
+    expect(line.beatAt(line.seconds + 2)).toBeCloseTo(17, 9)
+  })
+
+  it('goes round where it loops, as long each time', () => {
+    const line = new Timeline([section('A', {})], true, () => [[8, 0.5]])
+    expect(line.seconds).toBe(16)
+    expect(line.secondsAt(16 + 3)).toBeCloseTo(16 + 3, 9)
+    expect(line.secondsAt(-1)).toBeCloseTo(-1, 9)
+    expect(line.beatAt(16 + 3)).toBeCloseTo(16 + 3, 9)
+  })
+
+  it('is bent in some of its sections and not in others', () => {
+    const steady = section('B', {})
+    const bends = (its: Section): Bend => (its === steady ? [] : [[0, 0.5]])
+    const line = new Timeline([section('A', {}), steady, section('C', {})], false, bends)
+    expect(line.places.map(({ startSec, endSec }) => endSec - startSec)).toEqual([16, 8, 16])
   })
 })
