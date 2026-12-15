@@ -62,7 +62,9 @@ describe('what made a work', () => {
     expect(await make('Rain')).toMatchObject({ liveMix: '0.1.0' })
     const { works } = program('0.2.0')
     expect(await works.open('rain@1')).toMatchObject({ work: { liveMix: '0.1.0' } })
-    const { files: its } = await works.keep(workOf('Rain', 2), [soundOf(2)])
+    // Whoever keeps something that says nothing of it writes down that it is theirs.
+    const second = { ...workOf('Rain', 2), liveMix: undefined }
+    const { files: its } = await works.keep(second, [soundOf(2)])
     expect(await works.open('rain@2')).toMatchObject({ work: { liveMix: '0.2.0' } })
 
     // A person can have changed the document, or taken the line out of it.

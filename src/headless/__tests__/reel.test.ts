@@ -862,22 +862,33 @@ describe('a blind reel', () => {
     }
   })
 
-  it('is none where nothing can be spoilt that is heard, or where there is no room', async () => {
-    const alone = await unspoilt({
-      ...{ title: 'Alone', tempo: 120, parts: { pad: { sound: 'soft' } } },
-      sections: { A: { bars: 8, play: { pad: { hold: 'C4' } } } },
-      form: 'A A',
-    })
-    expect(await tryBlind(alone, 'one')).toEqual({
-      wrong: expect.stringMatching(/spoil/) as unknown,
-    })
-    const short = await unspoilt({
-      ...twice(3, 0),
-      form: 'A',
-      sections: { A: { bars: 2, play: { pad: 'C4:4 | E4:4', bass: 'C4:4 | G3:4' } } },
-    })
-    expect(await tryBlind(short, 'one')).toEqual({
-      wrong: expect.stringMatching(/room/) as unknown,
-    })
+  it('is none where there is no room for two places', async () => {
+    // Four seconds have no place of five, and six have one.
+    for (const bars of [2, 3]) {
+      const line = (...notes: string[]): string => notes.slice(0, bars).join(' | ')
+      const play = { pad: line('C4:4', 'E4:4', 'G4:4'), bass: line('C4:4', 'G3:4', 'C4:4') }
+      const short = await unspoilt({
+        ...twice(3, 0),
+        ...{ form: 'A', sections: { A: { bars, play } } },
+      })
+      expect(short.report.whole.seconds).toBeLessThan(10)
+      expect(await tryBlind(short, 'one')).toEqual({
+        wrong: expect.stringMatching(/room/) as unknown,
+      })
+    }
+  })
+
+  it('is none where nothing can be spoilt, or nothing that is heard', async () => {
+    const none = { wrong: expect.stringMatching(/spoil/) as unknown }
+    for (const fault of FAULTS) vi.spyOn(fault, 'plant').mockReturnValue(undefined)
+    expect(await tryBlind(piece, 'one')).toEqual(none)
+    // The part that nobody hears goes, which nobody hears.
+    const change = { parts: { ghost: { level: -40 } } }
+    for (const fault of FAULTS) {
+      vi.spyOn(fault, 'plant').mockImplementation((_, strength, pick) => ({
+        ...{ change, said: `"ghost" is turned down, for the ${strength}th and ${pick}th time` },
+      }))
+    }
+    expect(await tryBlind(piece, 'one')).toEqual(none)
   })
 })
