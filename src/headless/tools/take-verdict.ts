@@ -33,7 +33,14 @@ import {
 import { type Report } from '../report'
 import { changeTo } from './make'
 import { recordOf, type Records } from './records'
-import { asideLines, choiceLines, labelLines, truthLines, unlabelledLine } from './say-verdict'
+import {
+  asideLines,
+  choiceLines,
+  labelLines,
+  truthLines,
+  unknownLines,
+  unlabelledLine,
+} from './say-verdict'
 import { type KeptWork, MAKERS, type Works } from './works'
 
 /** What a person said of what they heard, with nothing in it that is empty. */
@@ -211,7 +218,8 @@ function ofPlain({ reel: { places }, piece, subject, answered, words }: OfReel):
         : [
             `None of its places has an answer in that. It has ${numbersSaid(places)}: those they said yes to go to "yes", and the others to "no".`,
           ]),
-      ...labelLines(labels, piece ? codesIn(piece.report) : []),
+      ...labelLines(labels, piece && codesIn(piece.report)),
+      ...unknownLines(labels),
     ],
   }
 }
@@ -232,7 +240,7 @@ function ofBlind(
     ...{ labels, blind },
     lines: [
       ...placesLines(reel, record, blind, { isLate, of: piece?.name }),
-      ...labelLines(labels, piece ? codesIn(piece.report) : []),
+      ...labelLines(labels, piece && codesIn(piece.report)),
       ...asideLines(labels, piece?.name),
     ],
   }

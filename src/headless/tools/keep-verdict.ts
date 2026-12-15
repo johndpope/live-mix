@@ -132,14 +132,14 @@ async function keep(asked: Asked, host: ToolHost, records: Records): Promise<Too
     },
     host,
   )
-  const wrong = [
+  const wrong = new Set([
     ...lacksIn(asked, heard),
     ...(typeof found === 'string' ? [found] : []),
     ...(taken?.wrong ?? []),
     ...('wrong' in sounds ? sounds.wrong : []),
-  ]
-  if (wrong.length > 0 || 'wrong' in sounds) {
-    return refused(['Nothing was kept:', ...wrong.map((each) => `- ${each}`)].join('\n'))
+  ])
+  if (wrong.size > 0 || 'wrong' in sounds) {
+    return refused(['Nothing was kept:', ...[...wrong].map((each) => `- ${each}`)].join('\n'))
   }
 
   // Sent again after an error, a rejection takes the place of the one before. A verdict would be one more.
@@ -196,7 +196,7 @@ export const keepVerdict: HeadlessTool = {
     properties: {
       of: { type: 'string', description: 'What they heard.' },
       said: { type: 'string', description: 'Their own words, in their language.' },
-      liked: { ...names, description: 'What they liked. In a trial, by number.' },
+      liked: { ...names, description: 'What they liked. In a trial, by number: "2".' },
       wrong: { ...names, description: 'What was wrong: a code of the report, or a few words.' },
       fine: { ...names, description: 'Codes of the report with which nothing was wrong.' },
       yes: { ...numbers, description: 'Places of a reel where they said yes.' },

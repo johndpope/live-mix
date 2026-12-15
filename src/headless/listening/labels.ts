@@ -154,7 +154,7 @@ const spaced = (text: string): string =>
     .join(' ')} `
 
 /** Which of some names stand in a text as whole words, in its order. Of two that begin with one word it is the longer. */
-export function namesIn(text: string, names: readonly string[]): string[] {
+function namesIn(text: string, names: readonly string[]): string[] {
   const byWords = new Map(names.map((name) => [spaced(name).trim(), name]))
   byWords.delete('')
   if (byWords.size === 0) return []
@@ -162,10 +162,6 @@ export function namesIn(text: string, names: readonly string[]): string[] {
   const found = spaced(text).matchAll(new RegExp(`(?<= )(?:${any})(?= )`, 'gu'))
   return [...found].flatMap(([words]) => byWords.get(words) ?? [])
 }
-
-/** The codes of a report whose words are somewhere in a text. */
-export const codesNamedIn = (text: string): string[] =>
-  namesIn(text, [...Object.keys(PROBLEMS), ...Object.keys(REMARKS)])
 
 // --- Words as labels --------------------------------------------------------------------------------
 

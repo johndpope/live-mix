@@ -262,13 +262,21 @@ export function areOnOne(a: Label, b: Label): boolean {
   )
 }
 
-/** The words that still stand: those that nobody took back later. */
+/** Whether one of them is the other one with a code in front of it. */
+function hasCodeFor(one: Label, plain: Label): boolean {
+  if (one.code === undefined || plain.code !== undefined) return false
+  const words = plainName(plain.words)
+  return words !== '' && plainName(one.words).endsWith(words)
+}
+
+/** The words that still stand: those that nobody took back later, and that nobody said better. */
 const standing = (words: readonly Word[]): Word[] =>
   words.filter(
     ({ label, turn }) =>
       !words.some(
-        (later) =>
-          later.turn > turn && later.label.heard !== label.heard && areOnOne(later.label, label),
+        (other) =>
+          hasCodeFor(other.label, label) ||
+          (other.turn > turn && other.label.heard !== label.heard && areOnOne(other.label, label)),
       ),
   )
 
