@@ -18,6 +18,7 @@ import { problemsOf, soundProblems } from './problems'
 import { remarksOf, soundRemarks } from './remarks'
 import { rounded, roundedOr } from './say'
 import { type PieceReport, type Report, REPORT_FORMAT } from './types'
+import { unseenOf } from './unseen'
 import { stretchesOf, wholeOf } from './whole'
 
 export { compareReports } from './compare'
@@ -74,7 +75,7 @@ export async function reportPiece(
     report: {
       ...{ format: REPORT_FORMAT, title, problems: problemsOf(heard) },
       remarks: whole.loudness === null ? [] : remarksOf(heard, whole, piece),
-      ...{ whole, piece },
+      ...{ whole, piece, unseen: unseenOf(rendered.parts, whole) },
       ...creditsOf(rendered.parts.map(({ part }) => part.sound)),
     },
     picture: () => pictureOf(drawnOf(rendered, measures.bands)),

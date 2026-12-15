@@ -1,0 +1,246 @@
+// How often a report was right, counted over records that are made by hand
+// here, and what that changes in how the next one is told.
+
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { type JsonObject } from '../../core/json'
+import { type Label, scoreIn, type Verdict } from '../listening/verdicts'
+import { type ProblemCode, type RemarkCode, type Report, reportText, type Score } from '../report'
+import { memoryRecords, type Records } from '../tools/records'
+
+let records: Records
+beforeEach(() => {
+  records = memoryRecords()
+})
+
+const day = (number: number): string => new Date(Date.UTC(2026, 11, number)).toISOString()
+
+/** A word on a code that the report said. */
+const said = (code: string, heard: boolean, more: Partial<Label> = {}): Label => ({
+  ...{ words: code, code, heard, told: true },
+  ...more,
+})
+
+/** What a person said of a piece. */
+const verdict = (of: string, labels: readonly Label[], more: Partial<Verdict> = {}): Verdict => ({
+  ...{ form: 1, of, kind: 'piece', title: of, work: of, digest: 'aaaabbbbcccc' },
+  ...{ when: day(1), turn: 1, labels },
+  ...more,
+})
+
+let count = 0
+/** Keeps verdicts in this order, each under a name of its own. */
+async function keep(...verdicts: readonly (Verdict | JsonObject)[]): Promise<void> {
+  for (const each of verdicts) {
+    count += 1
+    await records.keep('verdicts', `record ${count}`, each as unknown as JsonObject)
+  }
+}
+
+const score = (): Promise<Score | undefined> => scoreIn({ records })
+
+describe('how often a report was right', () => {
+  it('is not known while nobody has answered', async () => {
+    expect(await score()).toBeUndefined()
+    expect(await scoreIn({})).toBeUndefined()
+  })
+
+  it('is counted for each code, over the works they spoke of', async () => {
+    await keep(
+      verdict('rain@1', [said('narrow', true), said('dry', false)]),
+      verdict('rain@2', [said('narrow', false)]),
+      verdict('harbour@1', [said('narrow', true), said('hidden_part', true)]),
+    )
+    expect(await score()).toEqual({
+      narrow: { heard: 2, not: 1 },
+      dry: { heard: 0, not: 1 },
+      hidden_part: { heard: 1, not: 0 },
+    })
+  })
+
+  it('counts one work once, by the later word, whichever was kept first', async () => {
+    const [first, last] = [
+      verdict('rain@1', [said('narrow', true)], { when: day(1) }),
+      verdict('rain@1', [said('narrow', false)], { when: day(2) }),
+    ]
+    await keep(first, last)
+    expect(await score()).toEqual({ narrow: { heard: 0, not: 1 } })
+    records = memoryRecords()
+    await keep(last, first)
+    expect(await score()).toEqual({ narrow: { heard: 0, not: 1 } })
+  })
+
+  it('takes two of one moment in the order in which they were said', async () => {
+    const [first, last] = [
+      verdict('rain@1', [said('narrow', false)], { turn: 9 }),
+      verdict('rain@1', [said('narrow', true)], { turn: 10 }),
+    ]
+    await keep(last, first)
+    expect(await score()).toEqual({ narrow: { heard: 1, not: 0 } })
+  })
+
+  it('leaves an earlier word where the later one is on something else', async () => {
+    await keep(
+      verdict('rain@1', [said('hidden_part', true, { about: 'bass' }), said('dry', true)]),
+      verdict('rain@1', [said('hidden_part', false, { about: 'pad' })], { when: day(2) }),
+    )
+    // The bass is still hidden to them, though the pad is not.
+    expect(await score()).toEqual({
+      ...{ hidden_part: { heard: 1, not: 0 }, dry: { heard: 1, not: 0 } },
+    })
+    await keep(verdict('rain@1', [said('hidden_part', false, { about: 'Bass' })], { when: day(3) }))
+    expect(await score()).toMatchObject({ hidden_part: { heard: 0, not: 1 } })
+  })
+
+  it('takes a word on all of a piece for each part and each place of it', async () => {
+    const at = (seconds: number) => ({ at: { seconds }, about: 'bass' })
+    await keep(
+      verdict('rain@1', [said('hidden_part', true, at(12)), said('hidden_part', false, at(40))]),
+    )
+    expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
+    await keep(verdict('rain@1', [said('hidden_part', false, at(12))], { when: day(2) }))
+    expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
+    await keep(verdict('rain@1', [said('hidden_part', true)], { when: day(3) }))
+    expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
+  })
+
+  it('counts a document that was changed under one name as another work', async () => {
+    await keep(
+      verdict('rain@1', [said('narrow', true)]),
+      verdict('rain@1', [said('narrow', false)], { digest: 'ddddeeeeffff', when: day(2) }),
+    )
+    expect(await score()).toEqual({ narrow: { heard: 1, not: 1 } })
+  })
+
+  it('has nothing of what no report said, of a trial, and of what is not to count', async () => {
+    await keep(
+      verdict('rain@1', [
+        said('dark', true, { told: false }),
+        said('dry', false, { told: false }),
+        { words: 'late claps', heard: true, told: false },
+        said('narrow', true, { aside: true }),
+      ]),
+      verdict('trial-of-pads@1', [said('narrow', true)], { kind: 'trial' }),
+    )
+    expect(await score()).toEqual({})
+  })
+
+  it.each<[string, JsonObject]>([
+    ['of a later form', { ...verdict('rain@1', [said('dry', true)]), form: 2 } as never],
+    ['with no labels', { ...verdict('rain@1', []), labels: 'none' } as never],
+    ['with a label that is none', { ...verdict('rain@1', []), labels: [5] } as never],
+    [
+      'with a label that says neither',
+      { ...verdict('rain@1', []), labels: [{ words: 'x' }] } as never,
+    ],
+    ['of nothing', { ...verdict('rain@1', [said('dry', true)]), of: null } as never],
+    ['with no date', { ...verdict('rain@1', [said('dry', true)]), when: 5 } as never],
+    ['that is something else', { mood: 'good' }],
+  ])('passes over a record %s', async (_, record) => {
+    await keep(record)
+    expect(await score()).toBeUndefined()
+    await keep(verdict('rain@1', [said('narrow', true)]))
+    expect(await score()).toEqual({ narrow: { heard: 1, not: 0 } })
+  })
+
+  it('stops nothing where the records cannot be read', async () => {
+    const all = () => Promise.reject(new Error('"verdicts" cannot be read: it is no folder'))
+    expect(await scoreIn({ records: { ...records, all } })).toBeUndefined()
+  })
+})
+
+// --- What it changes ------------------------------------------------------------------------
+
+const REMARKS = {
+  narrow: 'the sides lie 20 dB under the middle',
+  dry: 'nothing in it stands in a room',
+  all_play: 'every part plays in every section',
+} as const
+
+/** A report with these remarks, in this order. */
+const report = (codes: readonly RemarkCode[], problems: readonly ProblemCode[] = []): Report => ({
+  ...{ format: 1, title: 'Rain' },
+  problems: problems.map((code) => ({ code, said: `this is ${code}` })),
+  remarks: codes.map((code) => ({
+    code,
+    said: `${(REMARKS as Partial<Record<RemarkCode, string>>)[code] ?? `this is ${code}`}`,
+  })),
+  whole: {
+    ...{ seconds: 8, sampleRate: 48_000, channels: 2, loudness: -16, loudest: -12, peak: -1 },
+    ...{ range: 3, width: -9, balance: [], silence: [0, 0] },
+  },
+})
+
+/** Records in which `heard` works of `of` had it right, and the others not. */
+async function answered(code: string, heard: number, of: number): Promise<Score | undefined> {
+  await keep(
+    ...Array.from({ length: of }, (_, n) => verdict(`${code}@${n + 1}`, [said(code, n < heard)])),
+  )
+  return score()
+}
+
+const remarksIn = (text: string): string[] =>
+  text.split('\n').filter((line) => line.startsWith('- '))
+
+describe('a remark that they mostly do not hear', () => {
+  const codes = ['narrow', 'dry', 'all_play'] as const
+  const asItWas = [
+    '- the sides lie 20 dB under the middle',
+    '- nothing in it stands in a room',
+    '- every part plays in every section',
+  ]
+
+  it.each([
+    [0, 3],
+    [2, 5],
+    [2, 7],
+    [4, 4],
+  ])('is told as ever where they heard it %i times in %i', async (heard, of) => {
+    const scored = await answered('narrow', heard, of)
+    expect(scored).toEqual({ narrow: { heard, not: of - heard } })
+    const text = reportText(report(codes), { score: scored })
+    expect(remarksIn(text)).toEqual(asItWas)
+    expect(text).toBe(reportText(report(codes)))
+  })
+
+  it.each([
+    [0, 4, 'heard 0 times in 4'],
+    [1, 4, 'heard 1 time in 4'],
+    [1, 5, 'heard 1 time in 5'],
+    [2, 8, 'heard 2 times in 8'],
+  ])(
+    'comes after the others where they heard it %i times in %i, and says so',
+    async (heard, of, told) => {
+      const text = reportText(report(codes), { score: await answered('narrow', heard, of) })
+      expect(remarksIn(text)).toEqual([asItWas[1], asItWas[2], `${asItWas[0]} (${told})`])
+    },
+  )
+
+  it('says so as well where only its code is told', async () => {
+    const more = ['narrow', 'limited', 'dry', 'dark', 'all_play'] as const
+    const text = reportText(report(more), { score: await answered('narrow', 1, 5) })
+    expect(remarksIn(text)).toEqual([
+      ...['- this is limited', '- nothing in it stands in a room', '- this is dark'],
+      '- and 2 more in the report: all_play and narrow (heard 1 time in 5)',
+    ])
+  })
+
+  it('keeps its place among others of its kind, which all come last', async () => {
+    await answered('dry', 0, 4)
+    const text = reportText(report(['narrow', 'dry', 'all_play']), {
+      score: await answered('narrow', 1, 4),
+    })
+    expect(remarksIn(text)).toEqual([
+      '- every part plays in every section',
+      '- the sides lie 20 dB under the middle (heard 1 time in 4)',
+      '- nothing in it stands in a room (heard 0 times in 4)',
+    ])
+  })
+
+  it('is no problem, which keeps its place whatever they hear', async () => {
+    const wrong = report([], ['hidden_part', 'far_part'])
+    const scored = await answered('hidden_part', 0, 9)
+    expect(scored).toEqual({ hidden_part: { heard: 0, not: 9 } })
+    expect(reportText(wrong, { score: scored })).toBe(reportText(wrong))
+  })
+})

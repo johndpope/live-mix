@@ -30,6 +30,13 @@ export function clock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
+/** A longer name is cut off where it stands beside others, in a table and in a line. */
+const LONGEST_NAME = 24
+
+/** A name as a table has it, cut off where it is long. */
+export const short = (name: string): string =>
+  name.length > LONGEST_NAME ? `${name.slice(0, LONGEST_NAME - 3)}...` : name
+
 /** A list that stays short: `A, B, C and 5 more`. */
 export const listedShort = (names: readonly string[], most = 4): string =>
   names.length <= most + 1
