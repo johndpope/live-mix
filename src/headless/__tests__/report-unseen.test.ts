@@ -130,6 +130,9 @@ describe('what was not looked at in a piece', () => {
     expect(partsOf('hit_pitch', await unseenIn(piece({ drums, keys })))).toEqual(['drums'])
     expect(await codesIn(piece({ drums }))).not.toContain('hit_pitch')
     expect(await codesIn(piece({ keys }))).not.toContain('hit_pitch')
+    const whoosh = recorded('whoosh', 'effect', 1, hiss(0.3))
+    const { report } = await new Reporter(whoosh).of(piece({ whoosh: ['whoosh', 'C4:8'], keys }))
+    expect(partsOf('hit_pitch', report.unseen ?? [])).toEqual(['whoosh'])
   })
 
   it('is how good the recordings are, also those that an instrument plays', async () => {
