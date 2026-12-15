@@ -525,11 +525,30 @@ export const CLAIMS = {
       when: 'a piece with no room, and not one that is sent to one',
       said: /^nothing in it stands in a room/,
     },
+    {
+      ...piece(tones(LEAD, { spaces: { hall: 'hall-reverb' } }), {
+        parts: { lead: { send: { hall: -12 } } },
+      }),
+      when: 'a piece with a room that no part is sent to, and not once one is',
+      said: /^nothing in it stands in a room/,
+    },
   ],
   clean: [
     {
       ...piece(tones(LEAD), { mix: { effects: ['tape'] } }),
       when: 'a piece that goes through nothing, and not one that goes through tape',
+      said: /^it is as clean as it was made/,
+    },
+    {
+      ...piece(
+        tones(
+          { ...LEAD, driven: { sound: 'low', effects: ['tape'] } },
+          {},
+          { play: { lead: 'C4:8' } },
+        ),
+        plays('A', { driven: 'C4:8' }),
+      ),
+      when: 'a piece whose one driven part plays nothing, and not once it does',
       said: /^it is as clean as it was made/,
     },
   ],

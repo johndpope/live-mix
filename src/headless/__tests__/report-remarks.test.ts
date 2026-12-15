@@ -39,6 +39,9 @@ const piano = (play: string, more: JsonObject = {}): JsonObject => ({
   ...more,
 })
 
+/** The same piano as it is sent to a space. */
+const SENT = { keys: { sound: 'felt-piano', send: { space: -12 } } }
+
 /** The same piano in a group, which goes through some effects. */
 const grouped = (...effects: readonly string[]): JsonObject =>
   piano('C4:4 | E4:4', {
@@ -125,9 +128,9 @@ const REMARKED: readonly Remarked[] = [
   {
     code: 'dry',
     when: 'a space of it is no room',
-    of: piano('C4:4 | E4:4', { spaces: { dirt: 'saturator' } }),
+    of: piano('C4:4 | E4:4', { parts: SENT, spaces: { space: 'saturator' } }),
     said: /^nothing in it stands in a room/,
-    not: piano('C4:4 | E4:4', { spaces: { room: 'plate-reverb' } }),
+    not: piano('C4:4 | E4:4', { parts: SENT, spaces: { space: 'plate-reverb' } }),
   },
   {
     code: 'dry',
