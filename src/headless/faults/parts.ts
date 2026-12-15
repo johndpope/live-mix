@@ -57,6 +57,26 @@ export const turnedUp: Fault = {
     }),
 }
 
+export const silenced: Fault = {
+  name: 'silenced',
+  said: 'a part turned down until nothing of it is left',
+  // Whoever does not know the piece cannot miss what was never heard.
+  of: 'whole',
+  unit: 'dB',
+  strengths: [28, 32, 36, 40],
+  raises: ['hidden_part', 'silent_part'],
+  plant: (piece, strength, pick) =>
+    firstFrom(heardParts(piece), pick, ({ name }) => {
+      const change = turned(piece.document, name, -strength)
+      return (
+        change && {
+          change,
+          said: `${quoted(name)} is turned down ${amount(strength)} dB, out of hearing`,
+        }
+      )
+    }),
+}
+
 /** What the second bass is in the mix: the first of these that is nothing else there, so that no other part gives way to it. */
 const STANDS_AS: readonly Role[] = ['pad', 'chords', 'pluck', 'bell', 'lead', 'voice', 'effect']
 

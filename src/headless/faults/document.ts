@@ -22,6 +22,10 @@ export interface WrittenSection {
   readonly play: JsonObject
   /** The parts of which it says so itself, and not the section it is like. */
   readonly own: readonly string[]
+  /** What moves in it, by what is moved. */
+  readonly moves: JsonObject
+  /** The section it is like, the one that is like, and so on: what it does not say it has from these. */
+  readonly after: readonly string[]
 }
 
 /** A number of a map, also one that is written as a text. */
@@ -39,7 +43,7 @@ export const partIn = (document: JsonObject, name: string): JsonObject =>
 export function sectionsOf({ document, report: { piece } }: FinishedPiece): WrittenSection[] {
   const bars = new Map((piece?.sections ?? []).map((section) => [section.name, section.bars]))
   return [...bars].map(([name, count]) => {
-    const { play, ...fields } = wholeOf(document, name)
+    const { play, moves, ...fields } = wholeOf(document, name)
     const said = (field: string): JsonValue | undefined => fields[field] ?? document[field]
     const key = said('key')
     const shape = {
@@ -49,20 +53,51 @@ export function sectionsOf({ document, report: { piece } }: FinishedPiece): Writ
     }
     const { chords } = fields
     return {
-      ...{ name, shape, play: play as JsonObject },
+      ...{ name, shape, play: play as JsonObject, moves: moves as JsonObject },
       key: typeof key === 'string' ? readKey(key) : undefined,
       chords: chords === undefined ? [] : readChords(chords as string | string[], shape).value,
       own: Object.keys(mapIn(mapIn(mapIn(document, 'sections'), name), 'play')),
+      after: likeOf(document, name).slice(1),
     }
   })
 }
 
+/** A section, the one it is like, the one that is like, and so on. */
+function likeOf(document: JsonObject, name: string, after: readonly string[] = []): string[] {
+  const { like } = mapIn(mapIn(document, 'sections'), name)
+  const trail = [...after, name]
+  return typeof like === 'string' && !trail.includes(like) ? likeOf(document, like, trail) : trail
+}
+
 /** A section with everything it has from the one it is like. */
-function wholeOf(document: JsonObject, name: string, after: readonly string[] = []): JsonObject {
-  const own = mapIn(mapIn(document, 'sections'), name)
-  const like = typeof own.like === 'string' && !after.includes(own.like) ? own.like : undefined
-  const from = like === undefined ? {} : wholeOf(document, like, [...after, name])
-  return { ...from, ...own, play: { ...mapIn(from, 'play'), ...mapIn(own, 'play') } }
+function wholeOf(document: JsonObject, name: string): JsonObject {
+  return likeOf(document, name).reduceRight<JsonObject>((from, each) => {
+    const own = mapIn(mapIn(document, 'sections'), each)
+    const both = (field: string): JsonObject => ({ ...mapIn(from, field), ...mapIn(own, field) })
+    return { ...from, ...own, play: both('play'), moves: both('moves') }
+  }, {})
+}
+
+/**
+ * A change to one thing of some sections, by their names, in which it stays as
+ * it was in all others: one that is like a changed one would take it over, so
+ * it is told what it had before, or `none` where that was nothing.
+ */
+export function changeIn(
+  sections: readonly WrittenSection[],
+  field: 'play' | 'moves',
+  thing: string,
+  changed: ReadonlyMap<string, JsonValue>,
+  none: JsonValue,
+): JsonObject {
+  const said = sections.flatMap((section) => {
+    const { name, after } = section
+    const now = changed.get(name)
+    if (now === undefined && !after.some((each) => changed.has(each))) return []
+    const was = Object.hasOwn(section[field], thing) ? section[field][thing] : none
+    return [[name, { [field]: { [thing]: now ?? was } }] as const]
+  })
+  return { sections: Object.fromEntries(said) }
 }
 
 /** Whether a section has a part play something. */

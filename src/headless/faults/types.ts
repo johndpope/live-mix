@@ -28,7 +28,9 @@ export interface Fault {
   /**
    * What it is done to: to a part or a bar, so that it is heard in the bars
    * where that plays and all others are as they were, or to the piece as a
-   * whole. One that is done to a place moves no bar.
+   * whole. One that is done to a place moves no bar. One that no single place
+   * gives away is of the whole too: a part that is gone, or a bar that is
+   * heard for the fourth time, is missed only by whoever knows the rest.
    */
   readonly of: 'place' | 'whole'
   /** What its strength counts: `dB`. */
