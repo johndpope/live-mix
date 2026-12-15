@@ -87,6 +87,7 @@ describe('a question', () => {
     ['rubbing_notes', ['lead'], 'Does a note of the lead clash with the others here?'],
     ['low_thirds', ['keys'], 'Do the low notes of the keys sound muddy here?'],
     ['limited', [], 'Do the hits sound pressed flat here?'],
+    ['too_peaky', [], 'Do the hits stick out here, or sound pressed flat?'],
     ['lopsided', [], 'Is there too much bass here?'],
     [
       'same_again',
@@ -102,7 +103,7 @@ describe('a question', () => {
 
   it.each(ASKED)('about %s agrees with the report where it is answered with yes', (...asked) => {
     const [code, parts, question] = asked
-    expect(questionOf(claim(code, [43.2], ...parts), AT, report)).toBe(question)
+    expect(questionOf(claim(code, [43.2], ...parts) as Claim, AT, report)).toBe(question)
   })
 
   it('names three parts at the most, any one of which is enough for a yes', () => {
@@ -119,7 +120,7 @@ describe('a question', () => {
   it('is there for every code but those that are true of all of a sound', () => {
     const codes = [...Object.keys(PROBLEMS), ...Object.keys(REMARKS)] as Code[]
     const without = codes.filter(
-      (code) => questionOf(claim(code, [43.2], 'keys', 'bass'), AT, report) === undefined,
+      (code) => questionOf(claim(code, [43.2], 'keys', 'bass') as Claim, AT, report) === undefined,
     )
     expect(without).toEqual([
       ...['silent', 'dark', 'dry', 'clean', 'narrow', 'one_loudness', 'all_play'],
@@ -129,7 +130,7 @@ describe('a question', () => {
 
   it('is one that anybody understands: one line, no code and no figure in dB', () => {
     for (const [code, parts] of ASKED) {
-      const question = questionOf(claim(code, [43.2], ...parts), AT, report)
+      const question = questionOf(claim(code, [43.2], ...parts) as Claim, AT, report)
       expect(question).toMatch(/^[A-Z][^\n_]{10,90}\?$/)
       expect(question).not.toMatch(/\d ?dB|LUFS|Hz|_/)
     }

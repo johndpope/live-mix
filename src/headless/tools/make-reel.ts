@@ -19,7 +19,8 @@ import { BLIND_QUESTION, type Claim } from '../listening/questions'
 import { type Choice, choose, cutOut, type LeftOut, mostPlaces } from '../listening/reel'
 import { listed } from '../names'
 import { checkPiece, type Piece, renderPiece } from '../piece'
-import { Timeline } from '../piece/timeline'
+import { timelineOf } from '../piece/clock'
+import { type Timeline } from '../piece/timeline'
 import { type Report, reportEverywhere, reportSound } from '../report'
 import { timeSaid } from '../report/moments'
 import { listedShort, rounded } from '../report/say'
@@ -30,6 +31,7 @@ import { dataOf, fileLines } from './make'
 import { type HowFar } from './making'
 import { saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio } from './named-audio'
+import { asTold } from './profiles'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { isAnswered, type KeptWork, MAKERS, nameOfTitle, readWorkName, versionName } from './works'
 
@@ -176,7 +178,9 @@ async function whatIsKnown(
     const wrong = 'one place of it would be rendered again, which is done with a piece'
     return { report, remade: () => Promise.resolve({ wrong: `${wrong} that was made here` }) }
   }
-  const { document, report } = work
+  const { document } = work
+  // What the person was told of it, which can be beside recordings of theirs.
+  const report = await asTold(work, host)
   const { piece, issues } = await checkPiece(document, { finder: soundFinder(host) })
   if (!piece) {
     const why = issues.filter(({ kind }) => kind === 'wrong').map(issueLine)
@@ -190,16 +194,13 @@ async function whatIsKnown(
   }
   const make = async (its: Piece): Promise<Unspoilt> => {
     const rendered = await renderPiece(its, { workers, held, signal })
-    return {
-      rendered,
-      document,
-      ...(await reportEverywhere(rendered, document, { workers, signal })),
-    }
+    const { report, claims } = await reportEverywhere(rendered, document, { workers, signal })
+    return { rendered, document, claims, report: await asTold({ ...work, report }, host) }
   }
   let made: Promise<Unspoilt> | undefined
   const remade = (): Promise<Unspoilt> => (made ??= make(piece))
   return {
-    ...{ timeline: new Timeline(piece.form, piece.loop), remade },
+    ...{ timeline: timelineOf(piece), remade },
     report: report.close ? report : (await remade()).report,
   }
 }

@@ -31,6 +31,7 @@ import {
   type SectionReport,
   type WholeReport,
 } from '../report'
+import { besideProfile } from '../report/profile'
 import { click, recording, STRICT, take, tone } from './piece-support'
 import { Reporter } from './report-support'
 
@@ -125,6 +126,17 @@ const piece = (document: JsonObject, change: JsonObject): Twice => ({
   of: async () => (await reporter.of(document)).report,
   without: async () => (await reporter.changed(document, change)).report,
 })
+
+/** The same two beside one recording, of which nothing is known but how far its peak lies over its loudness. */
+const besideDense = (overLoudness: number, { of, without, ...twice }: Twice): Twice => {
+  const track = {
+    ...{ loudness: null, range: null, width: null, overLoudness, seconds: 100 },
+    balance: BALANCE_BANDS.map(() => null),
+  }
+  const laid = async (its: Promise<Report>): Promise<Report> =>
+    besideProfile(await its, { title: 'some', tracks: [track] })
+  return { ...twice, of: () => laid(of()), without: () => laid(without()) }
+}
 
 /** What else there is lies under this one: it is most of what is heard. */
 export const LEAD = { lead: { sound: 'mid' } }
@@ -538,6 +550,13 @@ export const CLAIMS = {
       ...piece(clacks(-10, -17), asked(-18)),
       when: 'peaks that are held down by more than 6 dB, and not by less',
       said: /^its peaks are held down by 6(\.\d)? dB to make it this loud/,
+    },
+  ],
+  too_peaky: [
+    {
+      ...besideDense(16, piece(clacks(-10, -17), level('clacks', -11))),
+      when: 'peaks that are held down by 6.1 dB to be as dense as a recording, and not by 4.8',
+      said: /^at -17 LUFS its peaks are 3\.\d dB too high to be as dense as that of "some": 3\.\d for the last limiter, 0\.\d for tape /,
     },
   ],
   lopsided: [

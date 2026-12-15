@@ -62,6 +62,7 @@ const QUESTIONS = {
     `Does a note of ${oneOf(playing(claim, 'rubbing', at, report))} clash with the others here?`,
   low_thirds: ({ parts }) => `Do the low notes of ${oneOf(parts)} sound muddy here?`,
   limited: () => 'Do the hits sound pressed flat here?',
+  too_peaky: () => 'Do the hits stick out here, or sound pressed flat?',
   lopsided: (_, __, { whole: { balance } }) => {
     const over = balance.map((each) => each ?? -Infinity)
     return TOO_MUCH[BALANCE_BANDS[over.indexOf(Math.max(...over))][0]]
