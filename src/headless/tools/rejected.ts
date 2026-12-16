@@ -364,7 +364,7 @@ export async function openLeft(
   const { works } = host
   const found = await works.open(name)
   if (!('wrong' in found)) return found
-  return { ...found, near: await namesLeft(found.near, works, await rejectedIn(host)) }
+  return { ...found, near: await namesLeft(found.near, works, await rejectedOrNone(host)) }
 }
 
 /** Those of some names that lead to nothing that was rejected: of what was made here, and of recipes. */
@@ -477,6 +477,14 @@ export async function rejectedIn(host: Pick<ToolHost, 'records' | 'library'>): P
     host.library,
   )
 }
+
+/**
+ * The same for whoever only tells what is near to a name that leads nowhere.
+ * That it leads nowhere is to be told in any case, so where nobody can read what
+ * was rejected, nothing is held back.
+ */
+export const rejectedOrNone = (host: Pick<ToolHost, 'records' | 'library'>): Promise<Rejected> =>
+  rejectedIn(host).catch(() => rejectedBy([], host.library))
 
 // --- How many were left out -----------------------------------------------------------------------
 

@@ -369,6 +369,22 @@ describe('a name with a letter wrong', () => {
     expect(after).not.toContain(near)
   })
 
+  it.each<readonly [asked: string, how: 'made anew' | 'measured', near: string]>([
+    ['owll', 'made anew', 'owl'],
+    ['lattch', 'made anew', 'latch'],
+    ['lattch', 'measured', 'latch'],
+    ['kick onee', 'measured', `${KICK.found.id} ("Kick One")`],
+  ])('is told of where nobody can read what was rejected: %s, where it is %s', async (...each) => {
+    const [asked, how, near] = each
+    await host.works.keep(workOf('Latch', 1, 'sound'), [beep(60)])
+    const [tool, args] = SENT[how](asked)
+    const { text } = await callTool(tool, args, host)
+    expect(text).toContain(near)
+    const all = (): Promise<never> => Promise.reject(new Error('The folder is closed.'))
+    const records = host.records && { ...host.records, all }
+    expect((await callTool(tool, args, { ...host, records })).text).toBe(text)
+  })
+
   it('is near to a part that is called like something that was rejected', async () => {
     const sections = { A: { bars: 1, play: { harpp: 'C4:4' } } }
     const piece = pieceOf({ harp: { sound: 'organ' } }, { sections })
