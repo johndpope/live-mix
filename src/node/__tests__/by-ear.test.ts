@@ -230,12 +230,14 @@ it('a piece is read beside recordings that a person names, in what it is asked a
   const { profile } = given(made, 'evening takes" is kept')
   expect(profile).toBe('evening takes')
 
-  // Recordings of noise are denser than any piece.
+  // Only a last limiter that holds it hard makes a piece as dense as recordings of noise.
   const beside = '\nbeside "evening takes", 3 recordings (too_peaky'
-  const first = await call('make_music', { piece: { ...PIECE, mix: { loudness: -12 } }, profile })
+  const first = await call('make_music', { piece: { ...PIECE, mix: { loudness: -9 } }, profile })
   expect(first).toContain(beside)
-  expect(first).toMatch(/its peaks are [\d.]+ dB too high to be as dense as the densest/)
-  const next = await call('make_music', { from: 'late-light', ...louder(-8) })
+  expect(first).toMatch(
+    /its last limiter holds [\d.]+ dB and makes it [\d.]+ dB denser, as dense as they are: leave /,
+  )
+  const next = await call('make_music', { from: 'late-light', ...louder(-9.5) })
   expect(next).toContain(beside)
   expect(next).toContain('\nsince late-light@1: ')
 

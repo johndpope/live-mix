@@ -4,6 +4,7 @@
 // a part has moved when it moved against the others.
 
 import { counted, quoted } from '../say'
+import { figureRemarks } from './profile'
 import { listedShort, rounded, signed } from './say'
 import {
   BALANCE_BANDS,
@@ -29,13 +30,14 @@ const TOGETHER = 0.25
 /** What is different in `after`, in words, what matters most first. Nothing when they measure the same. */
 export function compareReports(before: Report, after: Report): string[] {
   const louder = change(loudnessIn(before), loudnessIn(after))
+  const problems = [before, after].map((report) => report.problems.map(problemNamed))
   return [
     ...told(Math.abs(louder) >= LOUDER, `the whole ${signed(louder)} dB`),
     ...(before.piece && after.piece ? partsApart(before.piece, after.piece, louder) : []),
     ...(before.piece && after.piece ? sectionsApart(before.piece, after.piece, louder) : []),
     ...figuresApart(before, after, louder),
-    ...cameAndWent(before.problems, after.problems, ['answered', 'new']),
-    ...cameAndWent(before.remarks, after.remarks, ['no longer worth a look', 'worth a look now']),
+    ...cameAndWent(problems, ['answered', 'new']),
+    ...remarksApart(before, after),
   ]
 }
 
@@ -171,13 +173,35 @@ function sectionsApart(was: PieceReport, is: PieceReport, louder: number): strin
 
 // --- What is wrong and what is worth a look ------------------------------------------
 
+/**
+ * What is worth a look in one of them alone. Of two that are read beside the same
+ * recordings, each figure that lies outside of those in one of them alone is
+ * named, and so is no remark that says it of such a figure.
+ */
+function remarksApart(before: Report, after: Report): string[] {
+  const both = [before, after]
+  const [was, is] = both.map(({ profile }) => profile?.title)
+  const isBesideOne = was !== undefined && was === is
+  const outside = both.map(({ profile }) =>
+    isBesideOne && profile ? profile.outside.map(({ figure }) => figure) : [],
+  )
+  const remarks = both.map((report) =>
+    report.remarks
+      .filter(({ code }) => !(isBesideOne && figureRemarks.includes(code)))
+      .map(problemNamed),
+  )
+  return [
+    ...cameAndWent(outside, ['no longer outside', 'outside now']),
+    ...cameAndWent(remarks, ['no longer worth a look', 'worth a look now']),
+  ]
+}
+
 /** Those that are gone and those that are new, each under what is said of it. */
 function cameAndWent(
-  before: readonly (Problem | Remark)[],
-  after: readonly (Problem | Remark)[],
+  names: readonly (readonly string[])[],
   [gone, fresh]: readonly [gone: string, fresh: string],
 ): string[] {
-  const [was, is] = [before, after].map((all) => [...new Set(all.map(problemNamed))])
+  const [was, is] = names.map((all) => [...new Set(all)])
   const left = was.filter((each) => !is.includes(each))
   const came = is.filter((each) => !was.includes(each))
   return [

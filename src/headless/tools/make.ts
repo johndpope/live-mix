@@ -15,7 +15,7 @@ import { counted, quoted } from '../say'
 import { type ToolHost } from './host'
 import { type HowFar, type Order, type Outcome } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
-import { besideFor, keepBeside, notBeside, toldNow } from './profiles'
+import { besideFor, keepBeside, notBeside, toldBeside, toldNow } from './profiles'
 import { refused, type ToolAnswer, type ToolRun } from './tool'
 import {
   type Draft,
@@ -429,10 +429,13 @@ async function madeAnswer<T>(
   asked: Pick<Asked, 'picture' | 'profile'>,
 ): Promise<ToolAnswer> {
   const { report, lines } = await toldNow(work, host, asked.profile, beside)
-  // Nothing of what is different rests on what they are read beside.
   const since = before && {
     name: before.name,
-    changes: compareReports(before.report, work.report),
+    // What is worth a look in both can be compared only where they are read beside the same.
+    changes: compareReports(
+      (await toldBeside(before.report, report.profile?.title, host)).report,
+      report,
+    ),
   }
   return {
     text: [

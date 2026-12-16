@@ -7,6 +7,7 @@ import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { compareReports, type Remark, type Report, reportSound } from '../report'
+import { type Outside, type ProfileReport } from '../report/profile'
 import { hiss, recording, STRICT, take, tone } from './piece-support'
 import { Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
@@ -226,6 +227,35 @@ describe('two versions of a piece', () => {
     // The same words with other figures in them are the same remark.
     const drier = { ...dry, said: 'It is drier.' }
     expect(compareReports(remarked(dry), remarked(drier))).toEqual([])
+  })
+
+  it('differ in what lies outside of the recordings that both are read beside', async () => {
+    const { report } = await reporter.of(THREE)
+    const outside = (...figures: readonly string[]): readonly Outside[] =>
+      figures.map((figure, n) => ({ figure, by: n + 1 }))
+    const codes = (...all: readonly Remark['code'][]): readonly Remark[] =>
+      all.map((code) => ({ code, said: `It is ${code}.` }))
+    const beside = (its: Partial<ProfileReport>, remarks: readonly Remark[] = []): Report => ({
+      ...{ ...report, remarks },
+      profile: { ...{ title: 'evenings', of: 3, balance: [], outside: [] }, ...its },
+    })
+    const before = beside({ outside: outside('air', 'bass', 'sides') }, codes('narrow', 'dry'))
+    const after = beside({ outside: outside('loudness', 'bass') }, codes('lopsided', 'too_peaky'))
+    // Which band, or how narrow, is told by the figure, and its code says no more than that.
+    expect(compareReports(before, after)).toEqual([
+      'no longer outside: air and sides',
+      'outside now: loudness',
+      'no longer worth a look: dry',
+      'worth a look now: too_peaky',
+    ])
+    // By how much one lies outside is another thing, and is in the line on the recordings.
+    const further = beside({ outside: outside('sub', 'bass').slice(1) })
+    expect(compareReports(beside({ outside: outside('bass') }), further)).toEqual([])
+    // Beside other recordings, and beside an even mix, the same figures say nothing of each other.
+    const others = beside({ title: 'mornings', outside: outside('air') })
+    expect(compareReports(before, others).join()).not.toContain('outside')
+    const plain = { ...report, remarks: codes('narrow') }
+    expect(compareReports(plain, others)).toEqual(['no longer worth a look: narrow'])
   })
 })
 

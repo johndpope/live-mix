@@ -270,8 +270,9 @@ is answered with the error -32602.
 
 - **A tool** has a `name`, a `title`, a `description` and an `inputSchema`. Its
   annotations are `readOnlyHint`, true for `find_sounds`, `sound_folders` and
-  `describe_sounds`, `destructiveHint`, false for all, and `openWorldHint`, true for the
-  one that goes to the network, `fetch_sounds`.
+  `describe_sounds`, `destructiveHint`, true for the one that can delete what was kept,
+  `make_profile`, and `openWorldHint`, true for the one that goes to the network,
+  `fetch_sounds`.
 - **An answer** has a text first. With `"picture": true` a PNG picture follows it,
   as `image/png` in base64.
 - **`isError`** is true when a tool did not do what was asked. The text says why, and

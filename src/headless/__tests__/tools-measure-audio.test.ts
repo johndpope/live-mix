@@ -746,15 +746,22 @@ describe('a sound beside the recordings of a profile', () => {
     ])
   })
 
-  it('is as different from another sound as it is without them', async () => {
+  it('is set against another sound that is read beside them too', async () => {
     await keep(NAME, 3, 6)
     await host.works.keep(heavy('Night', 2), [steady(1)])
-    await host.works.keep(heavy('Night', 9), [steady(1)])
-    const args = { of: 'night@2', against: 'night@1' }
-    const differs = (text: string): unknown => /^beside night@1 .*$/m.exec(text)?.[0]
-    const text = await done({ ...args, profile: NAME })
-    expect(differs(text)).toContain('beside night@1 ("Night"): in its balance bass +7.0 dB;')
-    expect(differs(await done(args))).toBe(differs(text))
+    await host.works.keep(heavy('Night', 12.5), [steady(1)])
+    const differs = async (of: string, against: string, profile = NAME): Promise<unknown> =>
+      / in its balance .*$/m.exec(await done({ of, against, profile }))?.[0]
+    const end = 'no other figure is much different'
+    expect(await differs('night@2', 'night@1')).toBe(
+      ` in its balance bass +10.5 dB; outside now: bass; ${end}`,
+    )
+    expect(await differs('night@1', 'night@2')).toBe(
+      ` in its balance bass -10.5 dB; no longer outside: bass; ${end}`,
+    )
+    expect(await differs('night@2', 'night@1', 'none')).toBe(
+      ` in its balance bass +10.5 dB; ${end}`,
+    )
   })
 
   it('that is silent has nothing to compare', async () => {

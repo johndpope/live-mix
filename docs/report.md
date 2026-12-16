@@ -724,7 +724,9 @@ counted, since each part that moves colours the whole. A part that came or went
 is named, and so is one that has another sound or another preset, or that plays
 something else: more or fewer notes, in more or fewer bars, in another range or
 on other drums. Each problem and each remark that came or went is named by its
-code.
+code. [Beside recordings](#beside-recordings) both are read beside the same ones,
+and the line names each figure that lies outside of those in one of the two alone,
+as in `no longer outside: loudness; outside now: bass`.
 
 The line ends with `no other figure moved by much`, and that is all it can say.
 Other notes that are as many and in the same range, and a control of an

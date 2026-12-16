@@ -116,6 +116,8 @@ const LOSS_GROWS = 1.5
 
 /** What is made beside the recordings where there are any, and not beside an even mix. */
 const BESIDE: readonly RemarkCode[] = ['too_peaky', 'lopsided', 'dark', 'narrow']
+/** Those of them that say no more than that a figure lies outside. */
+export const figureRemarks: readonly RemarkCode[] = ['lopsided', 'dark', 'narrow']
 
 /** The lowest that "mix.peak" can be, in dBTP. */
 const LOWEST_PEAK = -12

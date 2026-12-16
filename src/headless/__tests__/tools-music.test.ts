@@ -473,17 +473,36 @@ describe('a piece that is read beside recordings', () => {
     expect(jobs.filter((job) => job === 'measure')).toHaveLength(1)
   })
 
-  it('is kept with the report it has by itself, and is as different from the one before', async () => {
-    const since = async (args: JsonObject): Promise<string | undefined> => {
-      await done({ piece: SHORT, ...args })
-      return /^since short@1: .*$/m.exec(await done({ from: 'short', ...softer(6) }))?.[0]
-    }
-    const said = await since({ profile: PIANOS })
+  /** What a text says is different from the first version. */
+  const since = (text: string): string | undefined => /^since short@1: .*$/m.exec(text)?.[0]
+
+  it('is kept with the report it has by itself, and its figures move by as much', async () => {
+    await done({ piece: SHORT, profile: PIANOS })
+    const beside = since(await done({ from: 'short', ...softer(6) }))
     const found = await host.works.open('short@1')
     expect('work' in found && found.work.report).toEqual(plain)
     host = hostOf()
-    expect(said).toContain('"bass" -')
-    expect(await since({})).toBe(said)
+    await done({ piece: SHORT })
+    const evenly = since(await done({ from: 'short', ...softer(6) }))
+    expect(beside).toContain('"bass" -')
+    // Only what is worth a look is another thing beside each.
+    expect(evenly).toContain('; no longer worth a look: narrow; worth a look now: lopsided; ')
+    expect(evenly?.replace(/ (no longer worth a look|worth a look now): \w+;/g, '')).toBe(beside)
+  })
+
+  it('says what of it came to lie among them since the version before, and what left them', async () => {
+    const at = (loudness: number): JsonObject => ({ change: { mix: { loudness } } })
+    await done({ piece: SHORT })
+    // The one before is read beside what this one is, also where nobody had asked for that then.
+    expect(since(await done({ from: 'short', ...at(-12), profile: GUITARS }))).toContain(
+      '; no longer outside: loudness; ',
+    )
+    expect(await done({ from: 'short', ...at(-15) })).toMatch(
+      /^since short@2: .*; outside now: loudness; /m,
+    )
+    expect(since(await done({ from: 'short@1', ...at(-13), profile: 'none' }))).not.toContain(
+      'outside',
+    )
   })
 
   it('has the report that was told of it for whoever asks, and that asking changes nothing', async () => {

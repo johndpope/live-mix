@@ -94,6 +94,8 @@ async function measureNamed(
     [side, ...(beside ? [beside] : [])].map(({ measure }) => measure()),
   )
   const { report, lines } = await toldBeside(plain, profile, host, side.piece)
+  // What is worth a look in both can be compared only where they are read beside the same.
+  const setBeside = set && (await toldBeside(set.report, report.profile?.title, host)).report
   if (picture) tell(MEASURED, 'drawing')
   const drawn = picture ? await draw() : undefined
   return {
@@ -113,7 +115,7 @@ async function measureNamed(
       '',
       reportText(report, {
         found: side.found,
-        beside: set && { name: beside.name, changes: compareReports(set.report, plain) },
+        beside: setBeside && { name: beside.name, changes: compareReports(setBeside, report) },
         score: await scoreIn(host),
       }),
     ].join('\n'),
