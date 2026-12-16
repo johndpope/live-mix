@@ -9,6 +9,7 @@ import { type Fault, FAULTS, type Planted } from '../faults'
 import { BAND_EDGES, BANDS, bandsOf } from '../piece/bands'
 import { changePiece } from '../piece/change'
 import { checkPiece } from '../piece/check'
+import { timelineOf } from '../piece/clock'
 import { type BeatNote, readPitch } from '../music'
 import { type Line, type Piece } from '../piece/format'
 import { perform } from '../piece/perform'
@@ -135,6 +136,36 @@ describe('every fault', () => {
       }
     },
   )
+
+  describe('in a piece that somebody plays', () => {
+    /** When each note comes that a piece has, by its part, its beat and its pitch. */
+    const times = (piece: Piece): Map<string, number> =>
+      new Map(
+        perform(piece, timelineOf(piece)).flatMap(({ part, notes }) =>
+          notes.map(({ beat, note, atSec }) => [`${part.name} ${beat} ${note}`, atSec] as const),
+        ),
+      )
+    let performed: Made
+    beforeAll(async () => {
+      performed = await reporter.of({ ...CLEAN_PIECES.harbour, performing: true })
+    })
+
+    // The player gives and takes by what is played, so one note more could move all that comes after it.
+    it.each(FAULTS.filter(({ of }) => of === 'place'))(
+      '$name moves nothing but the part that it is done to',
+      async (fault) => {
+        const { document } = performed
+        const before = times(await read(document, { change: {}, said: '' }))
+        const planted = plant(fault, performed, fault.strengths[3])
+        const after = times(await read(document, planted))
+        const still = [...before].filter(([note]) => after.has(note))
+        expect(still.length).toBeGreaterThan(0.95 * before.size)
+        const moved = still.filter(([note, at]) => Math.abs((after.get(note) ?? 0) - at) > 0.001)
+        const parts = new Set(moved.map(([note]) => note.split(' ')[0]))
+        expect([...parts]).toEqual(fault.name === 'late' ? ['drums'] : [])
+      },
+    )
+  })
 
   it.each(FAULTS)('$name is in the same place when it is planted again', (fault) => {
     for (const name of made.keys()) {

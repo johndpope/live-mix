@@ -20,6 +20,8 @@ import {
 } from '../listening/kept'
 import { BLIND_QUESTION } from '../listening/questions'
 import { bankFinder, checkPiece, HeldRenders } from '../piece'
+import { timelineOf } from '../piece/clock'
+import { Timeline } from '../piece/timeline'
 import {
   type Moment,
   type Problem,
@@ -553,6 +555,26 @@ describe('a reel of a piece that make_music made', () => {
     const counts = covers.map((second) => places.filter((place) => isIn(place, second)).length)
     // A report keeps three times of each thing it says.
     expect(counts.sort()).toEqual([0, 1, 1, 1])
+  })
+
+  it('has its bars where somebody plays them, and not where they are written', async () => {
+    host = hostOf({ held })
+    const performed = { ...DOUBTED, title: 'Performed', performing: true }
+    await callTool(makeMusic, { piece: performed }, host)
+    await done({ of: 'performed', only: ['hidden_part'] })
+    const { places } = await documentOf('reel-of-performed')
+    const { piece } = await checkPiece((await kept('performed@1')).document, { finder: bankFinder })
+    if (!piece) throw new Error('it has something wrong')
+    const written = new Timeline(piece.form, piece.loop)
+    const [byHand, byThePage] = [timelineOf(piece), written].map((timeline) =>
+      places.map(({ at }) =>
+        Math.abs(timeline.secondsAt(4 * ((at?.bar ?? 0) - 1)) - (at?.seconds ?? 0)),
+      ),
+    )
+    // Each begins with the bar it is said to begin in.
+    expect(places.map(({ at }) => at?.beat ?? 1)).toEqual([1, 1, 1])
+    expect(Math.max(...byHand)).toBeLessThan(0.15)
+    expect(Math.max(...byThePage)).toBeGreaterThan(0.5)
   })
 
   it('is measured again where its report is from before times were kept, and that stays as it was', async () => {
