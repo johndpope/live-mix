@@ -40,9 +40,13 @@ const SPEAKER = new RegExp(
 const PLACE =
   /\b(?:the|(?:(?<!\b(?:com|cam|fad|kick|join)\p{L}*\s+)in|of|from)(?:\s+(?:part|section))?)\s+$/iu
 
+/** How many letters are looked at on each side of a word. What is further off does not tell which of the two it is. */
+const NEAR = 80
+
 /** Whether a word that stands in a text from one place to another is one of its own there, whatever is called so. */
 export function isOwnWord(text: string, from: number, to: number): boolean {
-  const [before, word, behind] = [text.slice(0, from), text.slice(from, to), text.slice(to)]
+  const word = text.slice(from, to)
+  const [before, behind] = [text.slice(Math.max(0, from - NEAR), from), text.slice(to, to + NEAR)]
   if (/^\p{N}+$/u.test(word)) {
     // Not in "part 2 of the song".
     const isSome = OF.test(behind) && !/\b(?:part|section)\s+$/i.test(before)

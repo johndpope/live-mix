@@ -254,6 +254,12 @@ describe('a section that is named behind a code', () => {
     ['by 1,2 dB the bass', ['1', '2', '3'], '3', ['bass told']],
     ['the bass is gone at 2:30', ['1', '2', '3'], '3', ['bass told']],
     ['the bass is gone at 1.2', ['1', '2', '3'], '3', ['bass told']],
+    [
+      'in bar 2 the bass is gone as if somebody had pulled the plug on it for a good while there',
+      ['1', '2', '3'],
+      '3',
+      ['bass told'],
+    ],
   ])(
     'is not meant by a word or a figure that is written as its name: %s',
     async (words, names, where, whom) => {
@@ -360,7 +366,8 @@ describe('a section that is named behind a code', () => {
   it.each<[string, string]>([
     ['the bass is 2 or 3 dB too low', 'hidden_part bass told'],
     ['the bass is between 2 and 3 dB too low', 'hidden_part bass told'],
-  ])('is not meant by one figure of two that count together: %s', async (words, label) => {
+    ['the bass is gone for 2 or 4 or 6 or 8 whole bars', 'hidden_part bass told'],
+  ])('is not meant by one figure of several that count together: %s', async (words, label) => {
     const { made, told, labels } = talk()
     const sections = ['1', '2', '3'].map((name) => ({ ...PIECE.sections[0], name }))
     await made('Song', song({ problems: [covered('bass', ['3'])] }, { sections }))
@@ -1027,6 +1034,23 @@ describe('an entry with more in it than a code', () => {
       expect(await labels()).toEqual(['+dry claps told'])
     }
   })
+})
+
+it('an entry takes no longer to read than its length explains, a hundred thousand letters of it', async () => {
+  const { made, told } = talk()
+  const sections = ['A', 'I', '2'].map((name) => ({ ...PIECE.sections[0], name }))
+  await made('Song', song({ problems: [covered('bass', ['A'])] }, { sections }))
+  const began = process.cpuUsage()
+  for (const words of [
+    ...['is gone ', 'has a lot less ', 'in A and ', 'I lose it '],
+    ...['in 2 and ', 'in bar 2, ', '2, 3, '],
+  ]) {
+    const long = `hidden_part: the bass ${words.repeat(100_000 / words.length)}`
+    expect((await told({ of: OF, wrong: [long] })).join().length).toBeLessThan(900)
+  }
+  // What this process worked, whatever else the machine was doing.
+  const { user, system } = process.cpuUsage(began)
+  expect((user + system) / 1e6).toBeLessThan(8)
 })
 
 it('their words are kept with every space that is in them', async () => {
