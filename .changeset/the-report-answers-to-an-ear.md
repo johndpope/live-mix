@@ -20,9 +20,10 @@ for in words: a sound, a preset, an instrument, a folder or a series. `keep_verd
 back too.
 
 A piece can be read beside recordings that a person names, in place of an even mix. `make_profile`
-keeps twelve numbers of each of them and none of its sound. With `profile` in `make_music` and
-`measure_audio` the report says where a piece lies outside of what they span, and what is missing
-where it cannot be as loud and as dense as they are.
+keeps twelve numbers of each of them and none of its sound. With `profile` in `make_music` a piece
+goes by them: each report of it says how far it lies from the nearest of them and what brings it
+nearer, and what is missing where it cannot be as loud and as dense as they are. `measure_audio`
+reads any sound beside them once.
 
 `HEADLESS_TOOLS` has these four tools too, and any of its hosts can run them. What they keep lies
 beside the library's index, in `~/.live-mix` or in the folder that `LIVE_MIX_HOME` names, and

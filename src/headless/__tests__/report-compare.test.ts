@@ -7,7 +7,7 @@ import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { compareReports, type Remark, type Report, reportSound } from '../report'
-import { type Outside, type ProfileReport } from '../report/profile'
+import { type Past, type ProfileReport } from '../report/profile'
 import { hiss, recording, STRICT, take, tone } from './piece-support'
 import { Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
@@ -231,13 +231,13 @@ describe('two versions of a piece', () => {
 
   it('differ in what lies outside of the recordings that both are read beside', async () => {
     const { report } = await reporter.of(THREE)
-    const outside = (...figures: readonly string[]): readonly Outside[] =>
+    const outside = (...figures: readonly string[]): readonly Past[] =>
       figures.map((figure, n) => ({ figure, by: n + 1 }))
     const codes = (...all: readonly Remark['code'][]): readonly Remark[] =>
       all.map((code) => ({ code, said: `It is ${code}.` }))
     const beside = (its: Partial<ProfileReport>, remarks: readonly Remark[] = []): Report => ({
       ...{ ...report, remarks },
-      profile: { ...{ title: 'evenings', of: 3, balance: [], outside: [] }, ...its },
+      profile: { ...{ title: 'evenings', of: 3, balance: [], outside: [], near: [] }, ...its },
     })
     const before = beside({ outside: outside('air', 'bass', 'sides') }, codes('narrow', 'dry'))
     const after = beside({ outside: outside('loudness', 'bass') }, codes('lopsided', 'too_peaky'))
@@ -266,7 +266,7 @@ describe('two sounds that are no versions of one', () => {
     if (!piece) throw new Error('there is no piece in the report')
     const [low, high, wind] = piece.parts
     const beside = (figure: string): ProfileReport => ({
-      ...{ title: 'evenings', of: 3, balance: [], outside: [{ figure, by: 2 }] },
+      ...{ title: 'evenings', of: 3, balance: [], outside: [{ figure, by: 2 }], near: [] },
     })
     const covered = (part: string): Report['problems'][number] => ({
       ...{ code: 'hidden_part', said: 'It is covered.', parts: [part, 'low'] },

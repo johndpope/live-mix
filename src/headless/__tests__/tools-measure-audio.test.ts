@@ -663,8 +663,13 @@ describe('a sound beside the recordings of a profile', () => {
       report: { ...report, remarks, whole: { ...whole, balance: [0, over, 0, 0, 0, 0, 0] } },
     }
   }
+  /** Has a piece go by recordings, or by an even mix. */
+  const goBy = ({ document }: Work, name: string, profile: string | null): Promise<void> =>
+    records.keep('beside', recordOf({ name, document }), { profile })
   const beside = async (): Promise<unknown> =>
     (await records.all('beside')).map(({ record }) => record)
+  const inside = (name: string, count = 2): string =>
+    `\nbeside "${name}", ${count} recordings: inside all that they span\n`
 
   it.each([
     [4, 3, 6],
@@ -675,7 +680,8 @@ describe('a sound beside the recordings of a profile', () => {
       await keep(NAME, low, high)
       await host.works.keep(heavy('Night', over), [steady(1)])
       const text = await done({ of: 'night', profile: NAME })
-      expect(text).toContain('\nbeside "late pianos", 2 recordings: inside all that they span\n')
+      expect(text).toContain('\nbeside "late pianos", 2 recordings: ')
+      expect(text).not.toContain('outside')
       expect(text).not.toContain('the bass is over')
       expect((await given({ of: 'night', profile: NAME })).report.remarks).toEqual([])
       expect(jobs).toEqual([])
@@ -684,65 +690,142 @@ describe('a sound beside the recordings of a profile', () => {
 
   it('is told what lies outside of them', async () => {
     await keep(NAME, 3, 6)
-    await host.works.keep(heavy('Night', 9), [steady(1)])
-    // Beside two recordings a band has 4 dB of room over the higher one, and none is left here.
-    await host.works.keep(heavy('Day', 12.5), [steady(1)])
-    expect(await done({ of: 'night', profile: NAME })).toContain('inside all that they span')
+    await host.works.keep(heavy('Night', 10), [steady(1)])
+    // Beside two recordings a band has 4 dB of room over the higher one, and here it is more than that.
+    await host.works.keep(heavy('Day', 10.5), [steady(1)])
+    expect(await done({ of: 'night', profile: NAME })).toContain(
+      '\nbeside "late pianos", 2 recordings: near enough in all, with bass +4.0 dB from the nearest\n',
+    )
     const text = await done({ of: 'day', profile: NAME })
     expect(text).toContain(
-      '\nbeside "late pianos", 2 recordings (lopsided): outside in bass +2.5 dB\n',
+      '\nbeside "late pianos", 2 recordings (lopsided): outside in bass +4.5 dB from the nearest\n',
     )
     const { report } = await given({ of: 'day', profile: NAME })
-    expect(report.profile?.outside).toEqual([{ figure: 'bass', by: 2.5 }])
+    expect(report.profile?.outside).toEqual([{ figure: 'bass', by: 4.5 }])
   })
 
-  it('is told as it is where none is named, whatever it was read beside before', async () => {
+  it('of a piece is read beside what that goes by, whole and in a stretch of it', async () => {
     await keep(NAME, 3, 6)
-    const { report } = await host.works.keep(heavy('Night', 9), [steady(1)])
+    const night = heavy('Night', 9)
+    const { report } = await host.works.keep(night, [steady(4)])
     const plain = await call({ of: 'night' })
     expect(plain.data).toEqual({ name: 'night@1', report })
     expect(plain.text).toContain('the bass is over all the rest')
-    expect(await beside()).toEqual([])
-    await done({ of: 'night', profile: NAME })
-    expect(await beside()).toEqual([{ profile: NAME }])
+    await goBy(night, 'night@1', NAME)
+    const text = await done({ of: 'night' })
+    expect(text).toContain(
+      '\nbeside "late pianos", 2 recordings: near enough in all, with bass +3.0 ',
+    )
+    expect(text).not.toContain('the bass is over all the rest')
+    expect((await given({ of: 'night' })).report.profile).toMatchObject({ title: NAME, of: 2 })
+    expect(await done({ of: 'night', from: 1, to: 3 })).toContain('outside "late pianos" in ')
+    // Whoever names what it goes by anyway is told nothing else.
+    expect(await done({ of: 'night', profile: 'Late-Pianos' })).toBe(text)
+    // They can have been forgotten, and measured again under the name in other capitals.
+    await records.drop('profiles', NAME)
+    await keep('Late Pianos', 3, 6)
+    const again = await done({ of: 'night' })
+    expect(again).toBe(text.replaceAll(NAME, 'Late Pianos'))
+    expect(await done({ of: 'night', profile: 'late pianos' })).toBe(again)
+    // An even mix that was asked for is no profile, and what goes by none is told as it is.
+    await goBy(night, 'night@1', null)
     expect(await call({ of: 'night' })).toEqual(plain)
+    expect(await call({ of: 'night', profile: 'none' })).toEqual(plain)
+  })
+
+  it('of a piece is read beside something else once, and says what that goes by', async () => {
+    await keep(NAME, 9, 9)
+    await keep('loud guitars', 9, 9, 9)
+    const night = heavy('Night', 9)
+    await host.works.keep(night, [steady(4)])
+    const plain = await done({ of: 'night' })
+    const lasts = (profile: string): string =>
+      ` here, this once. {"from":"night@1","profile":"${profile}"} in make_music has it go by that, with each version after it.\n`
+    const once = await done({ of: 'night', profile: NAME })
+    expect(once).toContain(`\nIt is read beside "late pianos"${lasts(NAME)}`)
+    expect(once).toContain(inside(NAME))
+    expect(await beside()).toEqual([])
+    expect(await done({ of: 'night' })).toBe(plain)
+
+    await goBy(night, 'night@1', NAME)
+    const own = await done({ of: 'night' })
+    const evenly = await done({ of: 'night', profile: 'none' })
+    expect(evenly).toContain(
+      `\nIt goes by "late pianos", and is read beside an even mix${lasts('none')}`,
+    )
+    expect(evenly).toContain('the bass is over all the rest')
+    expect(evenly).not.toContain('beside "late pianos",')
+    const others = await done({ of: 'night', from: 1, profile: 'Loud guitars' })
+    expect(others).toContain(
+      `\nIt goes by "late pianos", and is read beside "loud guitars"${lasts('loud guitars')}`,
+    )
+    expect(others).toContain('outside "loud guitars" in ')
     expect(await beside()).toEqual([{ profile: NAME }])
-    // An even mix that is asked for is what the next version is read beside.
-    expect(await done({ of: 'night', profile: 'none' })).toBe(plain.text)
-    expect(await beside()).toEqual([{ profile: null }])
+    expect(await done({ of: 'night' })).toBe(own)
   })
 
-  it('is told beside them all the same where that cannot be kept for the next version', async () => {
-    await keep(NAME, 3, 6)
-    await host.works.keep(heavy('Night', 9), [steady(1)])
-    const keeping = (): Promise<never> => Promise.reject(new Error('The disk is full.'))
-    host = { ...host, records: { ...records, keep: keeping } }
-    const text = await done({ of: 'night', profile: NAME })
-    expect(text).toMatch(/\n.*could not be kept, .*next version.* The disk is full\.\n/)
-    expect(text).toContain('\nbeside "late pianos", 2 recordings: inside all that they span\n')
-  })
-
-  it('is remembered of a whole piece alone, which has a next version', async () => {
+  it('keeps nothing of what was read beside them, whatever it is', async () => {
     await keep(NAME, 3, 6)
     const library = libraryOf({ '/music': [filed('Tone.wav', steady(1))] })
+    const keeping = (): Promise<never> => Promise.reject(new Error('The disk is full.'))
     host = { ...host, library, ...withFiles({ './Hum.wav': steady(2) }) }
     await made('Tap', [hit(0.5), hit(0.5, 2)])
     await host.works.keep(heavy('Night', 4), [steady(1)])
+    host = { ...host, records: { ...records, keep: keeping } }
     const calls: readonly JsonObject[] = [
       ...[{ of: 'Tone' }, { of: './Hum.wav' }, { of: 'tap' }, { of: 'tap@1-2' }],
-      { of: 'night', from: 0.5 },
-      { of: './Hum.wav', against: 'night' },
+      ...[{ of: 'night' }, { of: 'night', from: 0.5 }, { of: './Hum.wav', against: 'night' }],
     ]
     for (const args of calls) {
-      expect(await done({ ...args, profile: NAME })).toContain(
-        '\nbeside "late pianos", 2 recordings',
-      )
+      const text = await done({ ...args, profile: NAME })
+      expect(text).toMatch(/\nbeside (?:"late pianos", 2|those 2) recordings(?: \([a-z, ]+\))?: /)
+      expect(text).not.toContain('full')
+      // What is no piece goes by nothing, and has no next version.
+      expect(text.includes('make_music')).toBe(args.of === 'night')
     }
     expect(await beside()).toEqual([])
-    const { document } = heavy('Night', 4)
-    await done({ of: 'night', from: 0, to: 60, profile: NAME })
-    expect((await records.all('beside')).map(({ name }) => name)).toEqual([
-      recordOf({ name: 'night@1', document }),
+  })
+
+  it('is measured also where nobody can say which profiles there are', async () => {
+    await keep(NAME, 3, 6)
+    const night = heavy('Night', 9)
+    await host.works.keep(night, [steady(1)])
+    await goBy(night, 'night@1', NAME)
+    const calls: readonly JsonObject[] = [
+      { of: 'night' },
+      { of: 'night', profile: NAME },
+      { of: 'night', profile: 'none' },
+    ]
+    const texts = await Promise.all(calls.map((args) => done(args)))
+    const denied = (): Promise<never> => Promise.reject(new Error('The folder is closed.'))
+    host = { ...host, records: { ...records, all: denied } }
+    expect(await Promise.all(calls.map((args) => done(args)))).toEqual(texts)
+  })
+
+  it('that is one of them is read beside the others, and beside an even mix where there is none', async () => {
+    host = { ...host, ...withFiles({ './Hum.wav': steady(2) }) }
+    const { whole } = (await given({ of: './Hum.wav' })).report
+    const its = {
+      ...{ loudness: whole.loudness, range: whole.range, width: whole.width },
+      ...{ balance: [...whole.balance], seconds: whole.seconds },
+      overLoudness: Number(((whole.peak ?? NaN) - (whole.loudness ?? NaN)).toFixed(1)),
+    }
+    const put = (...tracks: readonly JsonObject[]): Promise<void> =>
+      records.keep('profiles', NAME, { format: 1, title: NAME, tracks: [...tracks] })
+    const louder = { ...its, loudness: (whole.loudness ?? NaN) + 9 }
+    await put(its, louder, { ...louder, seconds: 9 })
+    const text = await done({ of: './Hum.wav', profile: NAME })
+    expect(text).toContain(
+      '\nbeside "late pianos": it is one of the 3, and is read beside the other 2: outside in loudness -9.0 dB',
+    )
+    await put(its)
+    const plain = (await done({ of: './Hum.wav' })).split('\n')
+    const only =
+      'This is the only recording of "late pianos", so there is no other one to read it beside, and it is read beside an even mix.'
+    expect((await done({ of: './Hum.wav', profile: NAME })).split('\n')).toEqual([
+      ...plain.slice(0, 2),
+      only,
+      ...plain.slice(2),
     ])
   })
 
@@ -770,6 +853,29 @@ describe('a sound beside the recordings of a profile', () => {
     const text = await done({ of: './Hush.wav', profile: NAME })
     expect(text).toContain('\nbeside "late pianos", 2 recordings: nothing is heard in it')
     expect(text).not.toMatch(/NaN|Infinity/)
+  })
+
+  it('is told how it is read beside them, where a name of a sound is that of a profile', async () => {
+    await keep(NAME, 3, 6)
+    host = { ...host, ...withFiles({ './Hum.wav': steady(2) }) }
+    const said = '"late pianos" is a profile of 2 recordings, and no sound is kept of one.'
+    expect(await refusal({ of: './Hum.wav', against: 'Late pianos', from: 1 })).toBe(
+      `against: ${said} {"of":"./Hum.wav","from":1,"profile":"late pianos"} reads a sound beside it.`,
+    )
+    expect(await refusal({ of: NAME, against: 'neither' })).toMatch(
+      /^of: "late pianos" is a profile .* one\. \{"of":"…","profile":"late pianos"\} reads a sound beside it\.\nagainst: There is nothing named "neither"/,
+    )
+    // What was made is meant by its name before a profile is.
+    await made('Late pianos', [hit(0.5)])
+    expect(await done({ of: './Hum.wav', against: NAME })).toContain('\nbeside late-pianos@1 ')
+    // Where nobody can say what is a profile, a name that leads nowhere is told of as any other.
+    const nowhere = await refusal({ of: 'neither' })
+    expect(nowhere).toMatch(/^of: There is nothing named "neither"/)
+    const denied = (): Promise<never> => Promise.reject(new Error('The folder is closed.'))
+    for (const none of [{ ...records, all: denied, get: denied }, undefined]) {
+      host = { ...host, records: none }
+      expect(await refusal({ of: 'neither' })).toBe(nowhere)
+    }
   })
 
   it('is not measured where no profile is called so, and is told all that leads nowhere', async () => {

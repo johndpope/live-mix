@@ -485,21 +485,21 @@ which keeps what is made in memory, and `making: new Making()`.
 All three run the same tools and answer with the same words. The names have
 underscores in code and over the protocol. In a terminal dashes do as well.
 
-| Tool              | What it does                                            | What it touches                                                                                          |
-| ----------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `find_sounds`     | Finds sounds by ordinary words                          | Reads. Changes nothing                                                                                   |
-| `sound_folders`   | Tells what is in the person's own folders               | Reads. Changes nothing                                                                                   |
-| `describe_sounds` | Tells all that is known of up to six sounds             | Reads. Changes nothing                                                                                   |
-| `try_sounds`      | Plays up to six sounds through one passage, in one file | Reads files that the call names. Writes to the output folder                                             |
-| `add_sounds`      | Takes a folder of sounds into the library               | Reads the folder that the call names. Writes the library's own files                                     |
-| `fetch_sounds`    | Gets a sound or a library from a link                   | Goes to the network. Writes what it fetched under the output folder, and the library's own files         |
-| `label_sound`     | Says what a sound is, where the library has it wrong    | Writes the library's own files                                                                           |
-| `make_music`      | Makes a piece                                           | Reads files that the piece names. Writes to the output folder                                            |
-| `make_sound`      | Makes a sound effect                                    | Reads files that the recipe names. Writes to the output folder                                           |
-| `measure_audio`   | Measures a sound that is there already                  | Reads a file that the call names. Keeps nothing of it                                                    |
-| `make_profile`    | Measures recordings, for a piece to be read beside      | Reads files that the call names. Writes figures of them to the records                                   |
-| `make_reel`       | Cuts out the seconds that a report is in doubt about    | Reads a file that the call names. Writes to the output folder, and what a blind one hides to the records |
-| `keep_verdict`    | Keeps what a person said of what they heard             | Writes to the records                                                                                    |
+| Tool              | What it does                                            | What it touches                                                                                                                  |
+| ----------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `find_sounds`     | Finds sounds by ordinary words                          | Reads. Changes nothing                                                                                                           |
+| `sound_folders`   | Tells what is in the person's own folders               | Reads. Changes nothing                                                                                                           |
+| `describe_sounds` | Tells all that is known of up to six sounds             | Reads. Changes nothing                                                                                                           |
+| `try_sounds`      | Plays up to six sounds through one passage, in one file | Reads files that the call names. Writes to the output folder                                                                     |
+| `add_sounds`      | Takes a folder of sounds into the library               | Reads the folder that the call names. Writes the library's own files                                                             |
+| `fetch_sounds`    | Gets a sound or a library from a link                   | Goes to the network. Writes what it fetched under the output folder, and the library's own files                                 |
+| `label_sound`     | Says what a sound is, where the library has it wrong    | Writes the library's own files                                                                                                   |
+| `make_music`      | Makes a piece                                           | Reads files that the piece names. Writes to the output folder                                                                    |
+| `make_sound`      | Makes a sound effect                                    | Reads files that the recipe names. Writes to the output folder                                                                   |
+| `measure_audio`   | Measures a sound that is there already                  | Reads a file that the call names. Keeps nothing of it                                                                            |
+| `make_profile`    | Measures recordings, for a piece to be read beside      | Reads files that the call names, or that lie in a folder it names. Writes figures of them to the records, and deletes them there |
+| `make_reel`       | Cuts out the seconds that a report is in doubt about    | Reads a file that the call names. Writes to the output folder, and what a blind one hides to the records                         |
+| `keep_verdict`    | Keeps what a person said of what they heard             | Writes to the records                                                                                                            |
 
 A tool says which of these it does in its `reach`: `read`, `write`, `open` (it
 also reads a place on the computer that the call names) or `reach` (it goes to
@@ -569,13 +569,13 @@ the name was not that of one thing.
 
 ### `measure_audio`
 
-| Input of `measure_audio` | What it is                                                                                                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `of`                     | Needed. Something that was made (`first-light@2`, `deep-snow@1-3` for a third variation), a sound of the library, or a file by its place                                                    |
-| `against`                | Another sound, named the same way. The report says what is different                                                                                                                        |
-| `from`, `to`             | A stretch in seconds. With `against`, the same stretch of both. A file of more than ten minutes is measured this way                                                                        |
-| `picture`                | `true` sends the picture with the answer, as above                                                                                                                                          |
-| `profile`                | The name of recordings that `make_profile` measured, which it is read beside in place of an even mix. The next version of a piece is then read beside them too, until `"none"` is asked for |
+| Input of `measure_audio` | What it is                                                                                                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `of`                     | Needed. Something that was made (`first-light@2`, `deep-snow@1-3` for a third variation), a sound of the library, or a file by its place                                                                   |
+| `against`                | Another sound, named the same way. The report says what is different                                                                                                                                       |
+| `from`, `to`             | A stretch in seconds. With `against`, the same stretch of both. A file of more than ten minutes is measured this way                                                                                       |
+| `picture`                | `true` sends the picture with the answer, as above                                                                                                                                                         |
+| `profile`                | What it is read beside, this once: recordings, by their name in `make_profile`, or `"none"` for an even mix. Unless given, a piece is read beside what it goes by, which `profile` of `make_music` changes |
 
 What was made here is answered with the report it was kept with, unless a
 stretch or one variation is asked for. Of a file with more than two channels the
@@ -629,7 +629,7 @@ back, and [report.md](./report.md) has them in full.
 | Tool           | Its input                                                                                                                                                                                                                                                                                                                                                                                                              |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `try_sounds`   | `sounds` (needed): one to six, each named as a part of a piece names its sound. `as`: the role they are heard in, that of the first unless given. `tempo` and `key`: what loops are fitted to. `title`: what it is kept under                                                                                                                                                                                          |
-| `make_profile` | `name`: what the person calls that music. `of`: the recordings, each named as in `measure_audio`. `add: true` adds them to what is kept under that name, and `forget: true` deletes it. With nothing in it a call lists all there are                                                                                                                                                                                  |
+| `make_profile` | `name`: what the person calls that music. `of`: the recordings, each named as in `measure_audio`, or a folder for those that lie in it. `add: true` adds them to what is kept under that name. `forget: true` takes out what `of` names, and without `of` it deletes all of it. With nothing in it a call lists all there are                                                                                          |
 | `make_reel`    | `of` (needed): named as in `measure_audio`. `only`: a list of codes of its report to ask about. `seconds`: how long the file is, about, 25 unless given. `blind`: whether one place in it is spoilt on purpose, which every fourth has unless given                                                                                                                                                                    |
 | `keep_verdict` | `of`: what they heard. `said`: their own words. `liked`, `wrong` and `fine`: what they liked, what was wrong and what was not, each a list. `yes` and `no`: the places of a reel by their numbers. `reject`: sounds that no search is to offer again, with `whole` for all of a `series`, a `folder` or an `instrument`, and `allow` to take that back. With nothing in it a call tells how often the report was right |
 

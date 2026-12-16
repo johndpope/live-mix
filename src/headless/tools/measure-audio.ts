@@ -1,8 +1,8 @@
 // The tool that measures what is there already: something that was made, a
 // sound of the library or a file, whole or a stretch of it, alone or beside
-// another. It makes nothing, and keeps no more than which recordings a piece was
-// to be read beside. What was made has its report since then, which knows more
-// of it than its samples do, so that is told again and not measured.
+// another. It makes nothing and keeps nothing. What was made has its report
+// since then, which knows more of it than its samples do, so that is told again
+// and not measured.
 
 import { scoreIn } from '../listening/verdicts'
 import { compareReports, type Report, reportSound, reportText, withoutItsEnd } from '../report'
@@ -10,9 +10,9 @@ import { amount, quoted } from '../say'
 import { type ToolHost } from './host'
 import { dataOf, fileLines, variationLines } from './make'
 import { whyUnmeasured } from './make-reel'
-import { saidWhole } from './memory-works'
+import { type Nowhere, saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio, type Stretch } from './named-audio'
-import { notBeside, toldBeside } from './profiles'
+import { notBeside, profileInstead, toldBeside, toldOnce } from './profiles'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type KeptWork, type WorkFiles } from './works'
 
@@ -40,8 +40,6 @@ interface Side {
   readonly lines: readonly string[]
   /** Whether nobody is asked to change it. */
   readonly found: boolean
-  /** The piece that all of it is, whose next version is read beside the same. */
-  readonly piece?: KeptWork
   readonly measure: () => Promise<{
     readonly report: Report
     readonly picture: () => Promise<Uint8Array | undefined>
@@ -49,10 +47,11 @@ interface Side {
 }
 
 async function measureNamed(
-  { of, against, from = 0, to, picture = false, profile }: Asked,
+  asked: Asked,
   whole: ToolHost,
   { signal, onProgress }: ToolRun,
 ): Promise<ToolAnswer> {
+  const { of, against, from = 0, to, picture = false, profile } = asked
   const tell = (done: number, said: string): void => {
     onProgress?.(done, said)
     signal?.throwIfAborted()
@@ -68,10 +67,11 @@ async function measureNamed(
   ])
   signal?.throwIfAborted()
   if ('wrong' in its || (other && 'wrong' in other) || unknown !== undefined) {
-    const lost = Object.entries({ of: its, against: other }).flatMap(([field, found]) =>
-      found && 'wrong' in found ? [`${field}: ${saidWhole(found)}`] : [],
-    )
-    return refused([...lost, ...(unknown === undefined ? [] : [unknown])].join('\n'))
+    const lost = await Promise.all([
+      ...('wrong' in its ? [lostSaid('of', its, asked, host)] : []),
+      ...(other && 'wrong' in other ? [lostSaid('against', other, asked, host)] : []),
+    ])
+    return refused([...lost, ...(unknown === undefined ? [] : [`profile: ${unknown}`])].join('\n'))
   }
 
   const isAll = ({ report: { whole } }: KeptWork): boolean =>
@@ -93,7 +93,8 @@ async function measureNamed(
   const [{ report: plain, picture: draw }, set] = await Promise.all(
     [side, ...(beside ? [beside] : [])].map(({ measure }) => measure()),
   )
-  const { report, lines } = await toldBeside(plain, profile, host, side.piece)
+  const piece = its.work?.kind === 'piece' ? its.work : undefined
+  const { report, lines } = await toldOnce(plain, profile, host, piece)
   // What is worth a look in both can be compared only where they are read beside the same.
   const setBeside = set && (await toldBeside(set.report, report.profile?.title, host)).report
   if (picture) tell(MEASURED, 'drawing')
@@ -137,6 +138,20 @@ function endedBy(signal: AbortSignal | undefined, host: ToolHost): ToolHost {
   }
 }
 
+/** Why a field leads to no sound. With the name of a profile in it, that is said, and the call that reads a sound beside one. */
+async function lostSaid(
+  field: 'of' | 'against',
+  lost: Nowhere,
+  { against, ...asked }: Asked,
+  host: ToolHost,
+): Promise<string> {
+  const instead = await profileInstead((field === 'of' ? asked.of : against) ?? '', host)
+  if (!instead) return `${field}: ${saidWhole(lost)}`
+  const { title, said } = instead
+  const call = JSON.stringify({ ...asked, ...(field === 'of' && { of: '…' }), profile: title })
+  return `${field}: ${said} ${call} reads a sound beside it.`
+}
+
 const called = (id: string, title: string): string => `${id} (${quoted(title)})`
 
 /** Something that was made, with the report and the picture it has since then. */
@@ -145,7 +160,6 @@ function kept(work: KeptWork, { title, what }: NamedAudio, { works }: ToolHost):
   const name = called(id, title)
   return {
     ...{ id, files, name, about: `${name}, ${what}`, lines: variationLines(work), found: false },
-    ...(work.kind === 'piece' && { piece: work }),
     measure: () => Promise.resolve({ report, picture: () => works.picture(id) }),
   }
 }
@@ -237,7 +251,7 @@ export const measureAudio: HeadlessTool = {
       profile: {
         type: 'string',
         description:
-          'What it is read beside in place of an even mix: recordings, by their name in make_profile. The next version of a piece is then read beside them too, until "none" is asked for.',
+          'What it is read beside, this once: recordings, by their name in make_profile, or "none" for an even mix. Unless given, a piece is read beside what it goes by, which "profile" in make_music changes.',
       },
     },
     required: ['of'],

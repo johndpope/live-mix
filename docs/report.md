@@ -203,36 +203,49 @@ they measure under what the person calls that music:
 { "name": "quiet piano records", "of": ["~/Music/one.wav", "~/Music/two.wav"] }
 ```
 
-`of` takes files, sounds of the library and what was made here. `"add": true`
-adds to a profile, `"forget": true` deletes one and ends what is still being
-measured for it, and a call with nothing in it lists them all with what they
-span. `make_music` and `measure_audio` take the name as `profile`. The report
-then says where the piece lies:
+`of` takes files, sounds of the library, what was made here, and a folder for
+the sound files that lie in it. `"add": true` adds to a profile. `"forget": true`
+takes out what `of` names, and without `of` it deletes the profile and ends what
+is still being measured for it. A call with nothing in it lists them all, with
+what the recordings reached and how much room there is past that. `make_music`
+and `measure_audio` take the name as `profile`. The report then says where the
+piece lies, in its first line and in one of its own:
 
 ```
-beside "quiet piano records", 3 recordings (too_peaky and lopsided): outside in air +3.9, sub +1.4 and highs +0.6 dB; at -12 LUFS its last limiter holds 12 dB and makes it 5.8 dB denser, as dense as they are: leave 3.8 dB of that to the limiter, and 2 dB to tape or drive on parts, groups or the mix
+Harbour at six: 1 problem, and outside "quiet piano records" in air, sub and highs. 11.8 s, 4 bars, 84 BPM, D minor
+
+beside those 3 recordings (too_peaky and lopsided): outside in air +6.9, sub +4.4 and highs +3.6 dB from the nearest; at -12 LUFS its last limiter holds 12 dB and makes it 5.8 dB denser: leave 3.8 dB of that to the limiter, and 2 dB to tape or drive; duller sounds, a filter that closes, or an EQ that lowers "presence" and "air" take back its highs
 balance, in dB beside their middle: sub +5.0, bass -0.2, low mids +0.1, mids -0.3, upper mids +6.4, highs +13.4, air +14.1
 ```
 
-The first line names what lies outside of all that they span, and how far, with
-the codes that [an answer](#what-a-person-said) can give for it. What cannot be
-compared is named after that: what the piece has and none of the recordings has,
-and what nobody knows of it, as the loudness of a sound of a quarter of a
-second. For a piece the line ends with what brings it among them:
-[how it gets as dense](#as-loud-and-as-dense), and what gives it loudness, sides
-or highs. A file is what it is, and is told nothing of that. Where the report
-would get more than 250 characters longer than it is beside an even mix, the
-line says less: the last of what to do goes first, and then what lies least far
-outside is counted and not named.
+Each distance is told from the lowest or the highest of the recordings, and
+never from the edge of [the room](#how-far-they-span) past them. The line begins
+with the codes that [an answer](#what-a-person-said) can give for what it says.
+What lies in that room is near enough, and is told as that, with how far it is.
+What cannot be compared is named after it: what the piece has and none of the
+recordings has, and what nobody knows of it, as the loudness of a sound of a
+quarter of a second. For a piece the line ends with what brings it nearer: [how
+it gets as dense](#as-loud-and-as-dense), and what changes its loudness, its
+sides or its highs. A file is what it is, and is told nothing of that. The line
+under it has each of the seven bands beside the middle one of the recordings.
 
-The second line has each of the seven bands beside the middle one of the
-recordings. Nothing is rendered or measured again for this, so what was made
-last week can be read beside recordings that are named today.
+A report is to get no more than 250 characters longer than it is beside an even
+mix. Where there is no room for all of it, what is near enough goes first where
+something else lies outside, and then the words get fewer. What lies least far
+outside is counted then and not named, the last of what to do goes after that,
+and at the very end all that lies outside is only counted.
 
-Three things that are said beside an even mix are then said beside the
-recordings alone: `lopsided` is a band over what they span, `dark` is highs
-under it, and `narrow` is sides under it. In the text they are part of the first
-line, and are not told again among what is worth a look.
+Three things that are said beside an even mix are said beside the recordings
+alone: `lopsided` is a band over what they span, `dark` is highs under it, and
+`narrow` is sides under it. In the text they are part of the line above, and are
+not told again among what is worth a look. No other advice leads away from the
+recordings either. A piece that has to stay as loud is not told to come down
+because its peaks are held hard, but what leaves its last limiter less to do.
+One that is wider than all of them is not told that nothing stands in a room.
+
+Nothing is rendered or measured again for this, so what was made last week can
+be read beside recordings that are named today. One of the recordings itself is
+read beside the others, which the line says. It is known by what it measures.
 
 ### What is kept of a recording
 
@@ -251,14 +264,15 @@ sends none of this anywhere.
 ### How far they span
 
 A figure lies inside where it is between the lowest and the highest of the
-recordings, or within the room on both sides of them. A few recordings are not
-all that there are of their kind, so the room is there, and it narrows with each
-more: with `n` of them it is the one below times `2 / (n + 1)`. That is all of
-it beside one, half of it beside three and a third beside five.
+recordings. On both sides of that there is some room, in which it is near
+enough, and what is further lies outside. A few recordings are not all that
+there are of their kind, so the room is there, and it narrows with each more:
+with `n` of them it is the one below times `2 / (n + 1)`. That is all of it
+beside one, half of it beside three and a third beside five.
 
 | Figure                                                | Room beside one |
 | ----------------------------------------------------- | --------------: |
-| Loudness                                              |            3 LU |
+| Loudness                                              |            3 dB |
 | How far the peak lies over it (`peaks over loudness`) |            3 dB |
 | Range                                                 |            4 LU |
 | Sides beside the middle                               |            6 dB |
@@ -279,21 +293,26 @@ often in its air and its highs. What lies outside is a place to look at, and no
 mistake. With 12 dB of room for a band 52 of the 60 would lie outside in one
 figure at most, and only 413 of the 540 in three or more.
 
-### What a piece is read beside
+### What a piece goes by
 
-What a piece was last read beside is kept as well, in the folder `beside` next
-to the profiles. Its next version is read beside the same, whether it is changed
+A piece goes by the profile that `make_music` was last given for it. That is
+kept in the folder `beside` next to the profiles. The piece is read beside those
+recordings from then on, and so is each version after it, whether it is changed
 from that piece, written anew under its title, or put right from a draft.
 `profile` names another one, and `"none"` goes back to an even mix.
-`measure_audio` without it tells the report as it is kept, and changes nothing
-of this. With it, it does: a piece that was made beside an even mix can be
-measured beside recordings later, and its next version is read beside them.
-Where this cannot be kept, as on a full disk, the answer says so.
+`describe_sounds` says which one a piece goes by. Where it cannot be kept, as on
+a full disk, the answer says so.
 
-A name that no profile has is refused before anything is made. Where a profile
-was deleted since, the report says so once, and is told beside an even mix. A
-stretch of a piece, a file and a sound effect can be measured beside recordings
-too, and nothing is kept of that.
+`measure_audio` reads a piece beside what it goes by, all of it or a stretch.
+With `profile` it reads it beside that once and keeps nothing, and the answer
+says what the piece goes by and how to change it. A file and a sound effect go
+by nothing, and can be read beside recordings in the same way.
+
+A profile is meant by its name whatever its capitals, accents and signs are.
+With a name that no profile has nothing is made, and the piece is kept as a
+draft, so that only the name has to be sent again. Where a profile was deleted
+since, a piece that goes by it is read beside an even mix, and its report says
+so, until there is one of that name again.
 
 ### As loud, and as dense
 
@@ -303,11 +322,11 @@ peaks down and makes it denser by that, and more than 6 dB of it is told as
 `limited`. `too_peaky` says that those 6 dB would not make the piece as dense as
 the recordings are. It takes how far the peaks of the piece lie over its
 loudness before the limiter, and how far they may: as far as they do in the
-finished piece where that lies inside of what the recordings span, and else as
-far as the edge of it. In the lines above the piece came out as dense as they
-are, and there are 5.8 dB between the two. The limiter can take 3.8 of them, and
-2 are left for the piece itself. A piece that is denser than each of the
-recordings is told nothing of this.
+finished piece where that is near enough to the recordings, and else as far as
+in the least dense of them. In the lines above the piece came out as dense as
+they are, and there are 5.8 dB between the two. The limiter can take 3.8 of
+them, and 2 are left for the piece itself. A piece that is denser than each of
+the recordings is told nothing of this.
 
 The limiter takes less than it holds, because loudness goes along with the
 peaks. Held down by 6 dB, eleven pieces came out 2.4 to 5.0 dB denser. How much

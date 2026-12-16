@@ -9,8 +9,8 @@ import { idOfText } from '../../library/entry'
 import { type Work } from './works'
 
 /**
- * What is kept. `beside` holds which profile something that was made was last
- * read beside, and `reels` what a person is only told once they have answered:
+ * What is kept. `beside` holds which profile a piece goes by, and each version
+ * after it, and `reels` what a person is only told once they have answered:
  * which place of a reel was spoilt, and how.
  */
 export type RecordKind = 'profiles' | 'beside' | 'verdicts' | 'rejections' | 'reels'

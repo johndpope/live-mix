@@ -1,6 +1,7 @@
 // The tool that measures recordings a person names: what is kept of them and
-// what is not, how one is added to, listed and forgotten, and what becomes of a
-// call that names something which cannot be measured, or takes long.
+// what is not, how one is added to, taken out of, listed and forgotten, and what
+// becomes of a call that names a folder or something which cannot be measured,
+// or takes long.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -134,11 +135,13 @@ it('does what its description shows, one call after another', async () => {
   const [one, two, three] = ['~/Music/one.wav', '~/Music/two.wav', '~/Music/three.wav']
   host = { ...host, ...withFiles({ [one]: FILES[SNOW], [two]: FILES[THAW], [three]: FILES[ICE] }) }
   const shown = makeProfile.description.match(/\{.*?\}/g)?.map((each) => JSON.parse(each) as object)
-  expect(shown).toHaveLength(4)
-  const [make, add, forget, list] = shown as JsonObject[]
+  expect(shown).toHaveLength(5)
+  const [make, add, takeOut, forget, list] = shown as JsonObject[]
   await done(make)
   await done(add)
   expect(await done(list)).toContain('"quiet piano records", 3 recordings: ')
+  await done(takeOut)
+  expect(await done(list)).toContain('"quiet piano records", 2 recordings: ')
   await done(forget)
   expect(await names()).toEqual([])
 })
@@ -161,7 +164,7 @@ describe('a profile', () => {
     ]) {
       expect(text).toContain(`\n- ${place} ("${title}")\n`)
     }
-    expect(text).toContain(`{"profile":"${NAME}"}`)
+    expect(text).toContain(`{"profile":"${NAME}"} in make_music `)
     expect(text).toContain('is kept: what 2 recordings measure, and not whose they are.\n')
     expect(text).toContain(`{"name":"${NAME}","add":true,"of":["…"]} adds some.`)
     expect(await done({ name: 'one alone', of: [SNOW] })).toContain(
@@ -241,6 +244,13 @@ describe('a profile', () => {
       expect(said).toBeDefined()
       expect(text).toContain(`. ${said}\n`)
     }
+    // It is said of one that is to be taken out as well, whether it is among them or not.
+    const channels = './Room.wav has 6 channels, and the first two were measured.'
+    const out = { name: NAME, forget: true, of: ['./Room.wav'] }
+    expect(await done(out)).toContain(`\n- ./Room.wav ("Room"), which was taken out. ${channels}\n`)
+    expect(await refusal(out)).toContain(
+      `\n- ./Room.wav ("Room") is not one of them. ${channels}\n`,
+    )
     // Of one that cannot be measured it is said after what is wrong with it.
     const broken = (): Promise<never> => Promise.reject(new Error('It could not be read.'))
     host = { ...host, library: { ...library, audio: broken } }
@@ -276,10 +286,31 @@ describe('a profile', () => {
     ])
   })
 
+  it('is one name with any capitals and signs, and keeps the ones it was given first', async () => {
+    const [first, again] = ['Café by path', 'CAFE, by-path']
+    await done({ name: first, of: [SNOW] })
+    expect(await refusal({ name: again, of: [THAW] })).toContain(`a profile "${first}" already`)
+    expect(await done({ name: again, add: true, of: [THAW] })).toContain(
+      `"${first}" is made of 2 recordings now.`,
+    )
+    expect(await done({ name: again })).toContain(`"${first}", 2 recordings: `)
+    expect(await names()).toEqual([first])
+    // Two that are there, which only their signs tell apart, are each asked for as they are written.
+    await keep('café by path', track())
+    expect(await done({ name: 'café by path', forget: true })).toContain('"café by path" is forgot')
+    expect(await names()).toEqual([first])
+    // A name that is all signs is no other one that is.
+    await done({ name: '♥', of: [SNOW] })
+    expect(await refusal({ name: '★' })).toContain('no profile "★"')
+    expect(await done({ name: again, forget: true })).toContain(`"${first}" is forgotten`)
+    expect(await names()).toEqual(['♥'])
+  })
+
   it.each([
     ['', /"name" is/],
     ['   ', /"name" is/],
     ['None', /"none" .*even mix/i],
+    ['none!', /"none" .*even mix/i],
     ['x'.repeat(49), /48/],
   ])('is not called %j', async (name, said) => {
     expect(await refusal({ name, of: [SNOW] })).toMatch(said)
@@ -290,16 +321,16 @@ describe('a profile', () => {
 // --- One that is there ----------------------------------------------------------------------------
 
 describe('a profile that is there', () => {
-  it('is told with what a piece beside it can lie between', async () => {
+  it('is told with what its recordings reached, and how far past that a piece is near enough', async () => {
     await keep(
       NAME,
       ...[track(), track({ loudness: -20, width: null }), track({ range: null, width: -17 })],
     )
     await keep('loud guitars', track({ loudness: -9, overLoudness: 8, range: 3 }))
-    const quiet =
-      '"quiet piano records", 3 recordings: loudness -21.5 to -14.5 LUFS, peaks over loudness 12.5 to 15.5 dB, range 2.3 to 7.7 LU, sides up to -10 dB beside the middle, and beside an even mix sub -3 to 3, bass -1 to 5, low mids -3 to 3, mids -3 to 3, upper mids -3 to 3, highs -6 to 0, air -9 to -3 dB'
-    const loud =
-      '"loud guitars", one recording: loudness -12 to -6 LUFS, peaks over loudness 5 to 11 dB, range up to 7 LU, sides -20 to -8 dB beside the middle, and beside an even mix sub -6 to 6, bass -4 to 8, low mids -6 to 6, mids -6 to 6, upper mids -6 to 6, highs -9 to 3, air -12 to 0 dB'
+    const bands = 'sub 0, bass 2, low mids 0, mids 0, upper mids 0, highs -3, air -6 dB'
+    // Two of the three have a range and sides, and beside two there is more room than beside three.
+    const quiet = `"quiet piano records", 3 recordings: loudness -20 to -16 LUFS, peaks over loudness 14 dB, range 5 LU, sides up to -14 dB beside the middle, and beside an even mix ${bands}. What lies past that by up to 2.7 LU in range, 4 dB in sides, 1.5 dB in loudness and peaks over loudness and 3 dB in the others is near enough`
+    const loud = `"loud guitars", one recording: loudness -9 LUFS, peaks over loudness 8 dB, range 3 LU, sides -14 dB beside the middle, and beside an even mix ${bands}. What lies past that by up to 4 LU in range, 3 dB in loudness and peaks over loudness and 6 dB in the others is near enough`
     const lines = (await done({})).split('\n')
     expect(lines[0]).toMatch(/^2 profiles .*"profile".*make_music/)
     expect(lines.slice(1)).toEqual([`- ${loud}`, `- ${quiet}`])
@@ -307,31 +338,40 @@ describe('a profile that is there', () => {
     expect(await done({ name: NAME })).not.toContain('guitars')
     expect((await call({})).data).toMatchObject({
       profiles: [
-        { name: 'loud guitars', recordings: 1, spans: { loudness: [-12, -6] } },
-        { name: NAME, recordings: 3, spans: { loudness: [-21.5, -14.5], sides: [null, -10] } },
+        {
+          ...{ name: 'loud guitars', recordings: 1 },
+          ...{ spans: { loudness: [-9, -9] }, room: { loudness: 3, range: 4 } },
+        },
+        {
+          ...{ name: NAME, recordings: 3 },
+          ...{ spans: { loudness: [-20, -16], sides: [null, -14] }, room: { loudness: 1.5 } },
+        },
       ],
     })
   })
 
-  it('is held to the same that a report is read beside', async () => {
-    const text = await done({ name: NAME, of: [SNOW, THAW, ICE] })
-    const [, low, high] = /loudness ([-\d.]+) to ([-\d.]+) LUFS/.exec(text) ?? []
-    const known = await Promise.all([SNOW, THAW, ICE].map(wholeOf))
+  it('says what its recordings measure, from the lowest to the highest of them, as it is made', async () => {
+    const { channels, sampleRate } = FILES[THAW]
+    const soft = { channels: channels.map((each) => each.map((x) => x / 4)), sampleRate }
+    host = { ...host, ...withFiles({ ...FILES, './Soft.wav': soft }) }
+    const text = await done({ name: NAME, of: [SNOW, './Soft.wav', ICE] })
+    const [, low, high] = /\nWhat they measure: loudness (\S+) to (\S+) LUFS, /.exec(text) ?? []
+    const known = await Promise.all([SNOW, './Soft.wav', ICE].map(wholeOf))
     const loudness = known.map((whole) => whole.loudness ?? NaN)
-    // Around three recordings there is half of the room that one has.
-    expect([Number(low), Number(high)]).toEqual([
-      ...[
-        Number((Math.min(...loudness) - 1.5).toFixed(1)),
-        Number((Math.max(...loudness) + 1.5).toFixed(1)),
-      ],
-    ])
+    expect([low, high].map(Number)).toEqual([Math.min(...loudness), Math.max(...loudness)])
+    expect(Number(high) - Number(low)).toBeGreaterThan(11)
+    expect(text).toContain(' and 3 dB in the others is near enough.\n')
+    expect(await done({ name: 'one alone', of: [SNOW] })).toMatch(
+      /\nWhat it measures: loudness -[\d.]+ LUFS, .* and 6 dB in the others is near enough\.\n/,
+    )
   })
 
   it('is not written over: a call that would is told how it is added to', async () => {
     await keep(NAME, track(), track({ loudness: -20 }))
     const text = await refusal({ name: NAME, of: [SNOW] })
     expect(text).toMatch(/"quiet piano records".* 2 recordings/)
-    expect(text).toContain('"add": true')
+    expect(text).toContain('"add": true adds to it, "forget": true takes out what is in "of", ')
+    expect(text).toContain(`{"name":"${NAME}","forget":true} deletes it`)
     expect(await tracksOf(NAME)).toEqual([track(), track({ loudness: -20 })])
     expect([opened, jobs]).toEqual([[], []])
   })
@@ -362,10 +402,57 @@ describe('a profile that is there', () => {
     expect(await done({ name: NAME, add: true, of: [THAW] })).not.toContain('adds some')
   })
 
-  it('is forgotten alone', async () => {
+  it('has fewer of them with "forget" and what is to be taken out, and keeps the others', async () => {
+    host = { ...host, ...withFiles({ ...FILES, './The same thaw.wav': FILES[THAW] }) }
+    await done({ name: NAME, of: [SNOW, THAW, ICE] })
+    const [snow, , ice] = await tracksOf(NAME)
+    // It is known by what it measures, wherever it lies.
+    const { text, data } = await call({ name: NAME, forget: true, of: ['./The same thaw.wav'] })
+    expect(text).toMatch(/^"quiet piano records" is made of 2 recordings now\.\n/)
+    expect(text).toContain('\n- ./The same thaw.wav ("The same thaw"), which was taken out\n')
+    expect(text).toMatch(/\nWhat they measure: loudness .*\n.*\n.* adds some\.$/)
+    expect(data).toMatchObject({ name: NAME, recordings: 2 })
+    expect(await tracksOf(NAME)).toEqual([snow, ice])
+    expect(await done({ name: NAME, forget: true, of: [SNOW] })).toContain('of one recording now.')
+    expect(await tracksOf(NAME)).toEqual([ice])
+  })
+
+  it('is left as it is where not all that is to be taken out is among them, and says how they are known', async () => {
+    await done({ name: NAME, of: [SNOW, THAW] })
+    const before = await tracksOf(NAME)
+    const known =
+      'What they are called is not kept. One is known by its file alone, so name that by its place, or ask the person where it is. A file that was changed since is another one.'
+    expect(await refusal({ name: NAME, forget: true, of: [SNOW, ICE] })).toBe(
+      [
+        `Nothing was taken out of "${NAME}", which is made of 2 recordings.`,
+        '- ./Ice.wav ("Ice") is not one of them',
+        known,
+      ].join('\n'),
+    )
+    const byName = (await refusal({ name: NAME, forget: true, of: ['Slow thaw', HUSH] })).split(
+      '\n',
+    )
+    expect(byName[0]).toBe(`Nothing was taken out of "${NAME}", which is made of 2 recordings.`)
+    expect(byName[1]).toMatch(/^- There is nothing named "Slow thaw"/)
+    expect(byName.slice(2)).toEqual([known])
+    expect(await refusal({ name: NAME, forget: true, of: [HUSH] })).toContain(
+      `\n- ./Hush.wav ("Hush"): nothing is heard in it\n${known}`,
+    )
+    expect(await tracksOf(NAME)).toEqual(before)
+  })
+
+  it('is not left without any, and says how all of it is deleted', async () => {
+    await done({ name: NAME, of: [SNOW, THAW] })
+    expect(await refusal({ name: NAME, forget: true, of: [THAW, SNOW] })).toBe(
+      `Nothing was taken out: that would leave none of "${NAME}". {"name":"${NAME}","forget":true} deletes it.`,
+    )
+    expect(await tracksOf(NAME)).toHaveLength(2)
+  })
+
+  it('is forgotten alone, and says what becomes of the pieces that go by it', async () => {
     for (const name of ['quiet piano', NAME, 'loud guitars']) await keep(name, track())
-    expect(await done({ name: 'quiet piano', forget: true })).toContain(
-      '"quiet piano" is forgotten',
+    expect(await done({ name: 'quiet piano', forget: true })).toBe(
+      '"quiet piano" is forgotten. A piece that goes by it is read beside an even mix until there is a profile of that name again.',
     )
     expect(await names()).toEqual(['loud guitars', NAME])
   })
@@ -373,7 +460,9 @@ describe('a profile that is there', () => {
   it('is neither added to, told nor forgotten where its name is another', async () => {
     await keep('loud guitars', track())
     await keep(NAME, track())
-    const calls: readonly JsonObject[] = [{ add: true, of: [SNOW] }, { forget: true }, {}]
+    const calls: readonly JsonObject[] = [
+      ...[{ add: true, of: [SNOW] }, { forget: true, of: [SNOW] }, { forget: true }, {}],
+    ]
     for (const args of calls) {
       const text = await refusal({ name: 'quiet pianos', ...args })
       expect(text).toContain('no profile "quiet pianos"')
@@ -435,6 +524,142 @@ it('names eight of many where one is not there, and counts the rest', async () =
   expect(text).toContain(' and 4 more. ')
 })
 
+// --- A folder ------------------------------------------------------------------------------------------
+
+describe('a folder', () => {
+  /** A disk with these folders, and what lies in each of them by name. */
+  function withFolders(
+    folders: Readonly<Record<string, readonly [sounds: string[], folders: string[]]>>,
+  ) {
+    const openFolder: ToolHost['openFolder'] = (place) =>
+      Promise.resolve(
+        Object.hasOwn(folders, place)
+          ? { sounds: folders[place][0], folders: folders[place][1] }
+          : undefined,
+      )
+    host = { ...host, openFolder }
+  }
+  const [EVENING, LATER] = ['~/Music/Evening', '~/Music/Later']
+
+  it('stands for the sound files that lie in it, beside what else is named', async () => {
+    host = {
+      ...host,
+      ...withFiles({
+        ...FILES,
+        [`${EVENING}/a.wav`]: FILES[SNOW],
+        [`${EVENING}/b.wav`]: FILES[THAW],
+      }),
+    }
+    withFolders({ [EVENING]: [['a.wav', 'b.wav'], ['Old']], [`${EVENING}/`]: [['a.wav'], []] })
+    const text = await done({ name: NAME, of: [` ${EVENING} `, ICE] })
+    for (const each of [`${EVENING}/a.wav ("a")`, `${EVENING}/b.wav ("b")`, './Ice.wav ("Ice")']) {
+      expect(text).toContain(`\n- ${each}\n`)
+    }
+    expect(await tracksOf(NAME)).toHaveLength(3)
+    // It is one to be taken out as well, however the way to it ends.
+    expect(await done({ name: NAME, forget: true, of: [`${EVENING}/`] })).toContain(
+      `\n- ${EVENING}/a.wav ("a"), which was taken out\n`,
+    )
+    expect(await tracksOf(NAME)).toHaveLength(2)
+  })
+
+  it('that holds more than one call takes is told with what lies in it, and nothing is measured', async () => {
+    const many = Array.from({ length: 24 }, (_, n) => `take ${n + 1}.wav`)
+    withFolders({ [EVENING]: [many, []], [LATER]: [['last.wav'], []] })
+    const text = await refusal({ name: NAME, of: [EVENING, LATER] })
+    expect(text).toBe(
+      [
+        'These are 25 recordings, and one call takes 24 at most. Three to ten of one kind are best, so name those by their places.',
+        `- "${EVENING}" has 24 sound files: ${many
+          .slice(0, -1)
+          .map((name) => `"${name}"`)
+          .join(', ')} and "take 24.wav"`,
+        `- "${LATER}" has 1 sound file: "last.wav"`,
+      ].join('\n'),
+    )
+    expect([opened, jobs, await names()]).toEqual([[], [], []])
+    // As many as one call takes are looked for.
+    withFolders({ [EVENING]: [many, []] })
+    expect(await refusal({ name: NAME, of: [EVENING] })).toMatch(
+      /^Nothing was kept: 24 of the 24 recordings cannot be measured\./,
+    )
+  })
+
+  it('has as many of its names told as there is room for, and the rest counted', async () => {
+    const short = Array.from({ length: 900 }, (_, n) => String(n).padStart(3, '0'))
+    const long = short.map((name) => `${name} ${'x'.repeat(40)}.wav`)
+    withFolders({ [EVENING]: [long, []] })
+    const text = await refusal({ name: NAME, of: [EVENING] })
+    const told = text.match(/"\d{3} x+\.wav"/g) ?? []
+    expect(text).toContain(` has 900 sound files: "000 xx`)
+    expect(text).toMatch(new RegExp(` and ${900 - told.length} more$`))
+    expect(told.length).toBeGreaterThan(40)
+    expect(text.length).toBeLessThan(3500)
+    // Two of them share the room, and it is that of names as they are written.
+    withFolders({ [EVENING]: [short, []], [LATER]: [short, []] })
+    const both = await refusal({ name: NAME, of: [EVENING, LATER] })
+    expect(both.match(/ and \d+ more$/gm)).toHaveLength(2)
+    expect(both.length).toBeLessThan(3500)
+  })
+
+  it.each<[string, string[], string]>([
+    [
+      'has others in it',
+      ['Early', 'Late'],
+      `There is no sound file in "${EVENING}" itself. The folders in it: "Early" and "Late". Name one of them by its place, or the files.`,
+    ],
+    [
+      'has another one in it',
+      ['Early'],
+      `There is no sound file in "${EVENING}" itself. The folder in it: "Early". Name one of them by its place, or the files.`,
+    ],
+    [
+      'is empty',
+      [],
+      `There is no sound file in "${EVENING}", and no folder. Name another one, or the files.`,
+    ],
+  ])('without a sound file is told as one that %s', async (_, folders, said) => {
+    withFolders({ [EVENING]: [[], folders], [LATER]: [['last.wav'], []] })
+    expect(await refusal({ name: NAME, of: [LATER, EVENING] })).toBe(said)
+    expect([opened, await names()]).toEqual([[], []])
+  })
+
+  it('in which something cannot be measured is told with the names of all else in it', async () => {
+    host = {
+      ...host,
+      ...withFiles({ [`${EVENING}/a.wav`]: FILES[SNOW], [`${EVENING}/hush.wav`]: FILES[HUSH] }),
+    }
+    withFolders({ [EVENING]: [['a.wav', 'gone.wav', 'hush.wav'], []] })
+    const again = 'Send all of it again, with what is right in their place or without them'
+    expect(await refusal({ name: NAME, of: [EVENING] })).toBe(
+      [
+        'Nothing was kept: 1 of the 3 recordings cannot be measured.',
+        `- There is no file at "${EVENING}/gone.wav".`,
+        `${again}: "of": ["${EVENING}/a.wav","${EVENING}/hush.wav"]`,
+      ].join('\n'),
+    )
+    withFolders({ [EVENING]: [['a.wav', 'hush.wav'], []] })
+    expect(await refusal({ name: NAME, of: [EVENING] })).toContain(
+      `\n- ${EVENING}/hush.wav ("hush"): nothing is heard in it\n${again}: "of": ["${EVENING}/a.wav"]`,
+    )
+    withFolders({ [EVENING]: [['hush.wav'], []] })
+    expect(await refusal({ name: NAME, of: [EVENING] })).toMatch(/\nSend all of it again\.$/)
+  })
+
+  it('that cannot be read is told as one, and the name of a sound is looked for in no folder', async () => {
+    const asked: string[] = []
+    const openFolder = (place: string): Promise<never> => {
+      asked.push(place)
+      return Promise.reject(new Error(`"${place}" cannot be read.`))
+    }
+    host = { ...host, openFolder }
+    expect(await refusal({ name: NAME, of: ['harbour', EVENING] })).toBe(
+      `make_profile failed: "${EVENING}" cannot be read.`,
+    )
+    expect(asked).toEqual([EVENING])
+  })
+})
+
 // --- What cannot be measured -------------------------------------------------------------------------
 
 describe('a recording that cannot be measured', () => {
@@ -468,6 +693,14 @@ describe('a recording that cannot be measured', () => {
     expect([opened, jobs, await names()]).toEqual([[], [], []])
   })
 
+  it('is told as recordings that are kept as figures alone, where it has the name of a profile', async () => {
+    await keep('loud guitars', track(), track())
+    expect(await refusal({ name: NAME, of: [SNOW, 'Loud guitars'] })).toContain(
+      '\n- "loud guitars" is a profile of 2 recordings, and no sound is kept of one. Name its recordings themselves.\n',
+    )
+    expect(await names()).toEqual(['loud guitars'])
+  })
+
   it('is told of by its name, where it cannot be opened any more', async () => {
     const openFile = (place: string): Promise<PlanarAudio> =>
       place === THAW
@@ -487,8 +720,8 @@ it.each<[JsonObject, RegExp]>([
   [{ forget: true }, /"name" is/],
   [{ add: true }, /"name" is/],
   [{ name: NAME, add: true }, /"add" needs "of"/],
-  [{ name: NAME, forget: true, of: [SNOW] }, /"forget"/],
-  [{ name: NAME, forget: true, add: true }, /"forget"/],
+  [{ name: NAME, forget: true, add: true }, /"add" .*"forget"/],
+  [{ name: NAME, forget: true, add: true, of: [SNOW] }, /"add" .*"forget"/],
 ])('does nothing for %j, and says what is wrong with it', async (args, said) => {
   await keep(NAME, track())
   expect(await refusal(args)).toMatch(said)
@@ -624,10 +857,14 @@ describe('a call that takes long', () => {
     const waits = `"${NAME}" is being measured. make_profile with {"name":"${NAME}"} and nothing else waits for it`
     const others: readonly JsonObject[] = [{ add: true, of: [ICE] }, { of: [ICE] }]
     for (const args of others) {
-      expect(await refusal({ name: NAME, ...args })).toBe(
+      expect(await refusal({ name: NAME.toUpperCase(), ...args })).toBe(
         `${waits}, and then "add": true adds to it. Another name makes another one.`,
       )
     }
+    // To take out what is being put in is another call than the one that puts it in.
+    expect(await refusal({ name: NAME, forget: true, of: [SNOW, THAW] })).toBe(
+      `${waits}, and then some can be taken out.`,
+    )
     expect(await done({})).toBe(`No profile is kept yet.\n- ${waits}.`)
     // Whoever asks for another one hears of it as well.
     expect(await refusal({ name: 'loud guitars' })).toBe(
@@ -639,8 +876,8 @@ describe('a call that takes long', () => {
       `- ${waits}.`,
     ])
     const beside: readonly ToolAnswer[] = [
-      await callTool(measureAudio, { of: ICE, profile: NAME }, host),
-      await callTool(makeMusic, { piece: {}, profile: NAME }, host),
+      await callTool(measureAudio, { of: ICE, profile: NAME.toUpperCase() }, host),
+      await callTool(makeMusic, { from: 'short', profile: NAME }, host),
     ]
     for (const { text, failed } of beside) {
       expect([text, failed]).toEqual([`profile: ${waits}, and then it can be named here.`, true])

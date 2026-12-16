@@ -1,8 +1,9 @@
 // Profiles where the tools use them: how they are kept and found, and which
-// one a piece is read beside.
+// one a piece goes by. That is what it is read beside, and each version after it
+// as well, until another one is named or an even mix.
 
 import { isJsonObject, type JsonObject } from '../../core/json'
-import { nearestNames } from '../names'
+import { nearestNames, plainName } from '../names'
 import { BALANCE_BANDS, type Report } from '../report'
 import { besideProfile, type Profile } from '../report/profile'
 import { listedShort } from '../report/say'
@@ -24,8 +25,11 @@ const MOST_NAMES = 8
 /** What a profile is called, in the one way it is written here. An even mix can be asked for in capitals. */
 export function profileName(text: string): string {
   const name = recordName(text).trim().replace(/\s+/g, ' ')
-  return name.toLowerCase() === EVEN_MIX ? EVEN_MIX : name
+  return plainName(name) === EVEN_MIX ? EVEN_MIX : name
 }
+
+export const recordings = (count: number): string =>
+  count === 1 ? 'one recording' : `${count} recordings`
 
 /** The form of what is kept. One with another number is not understood here. */
 const FORMAT = 1
@@ -56,8 +60,26 @@ export const readProfile = (record: JsonObject): Profile | undefined =>
 export const notUnderstood = (name: string): string =>
   `The profile ${quoted(name)} cannot be read here: a later live-mix wrote it, or it was changed by hand. Update this one, or forget the profile and make it again.`
 
-/** The profile with a name. Undefined where there is none, and it rejects for one that cannot be read. */
-export async function profileCalled(name: string, records: Records): Promise<Profile | undefined> {
+/**
+ * The one of `names` that a name stands for: the very same, or else the one that
+ * differs from it in its capitals, its accents and its signs alone.
+ */
+const oneOf = (names: readonly string[], name: string): string | undefined =>
+  names.find((each) => each === name) ??
+  names.find((each) => plainName(each) !== '' && plainName(each) === plainName(name))
+
+const namesIn = async (records: Records): Promise<readonly string[]> =>
+  (await records.all('profiles')).map(({ name }) => name)
+
+/** What one is called that is there or is being measured, for a name that stands for it. The name itself where there is none, and where nobody can say which there are. */
+export async function meantIn(name: string, records: Records, making?: Making): Promise<string> {
+  const there = await namesIn(records).catch(() => [])
+  return oneOf([...there, ...(making ? measuredIn(making) : [])], name) ?? name
+}
+
+/** The profile that a name stands for. Undefined where there is none, and it rejects for one that cannot be read. */
+export async function profileCalled(asked: string, records: Records): Promise<Profile | undefined> {
+  const name = await meantIn(asked, records)
   const record = await records.get('profiles', name)
   if (record === undefined) return undefined
   const profile = readProfile(record)
@@ -67,7 +89,7 @@ export async function profileCalled(name: string, records: Records): Promise<Pro
 
 /** What is said of a name that no profile has, with those that there are, the likeliest first. */
 export async function noneCalled(name: string, records: Records, making: Making): Promise<string> {
-  const names = (await records.all('profiles')).map((each) => each.name)
+  const names = await namesIn(records)
   const likely = [...new Set([...nearestNames(name, names), ...names])].map(quoted)
   const there =
     likely.length === 0 ? 'None was made yet' : `There is ${listedShort(likely, MOST_NAMES)}`
@@ -81,12 +103,24 @@ export async function notBeside(
 ): Promise<string | undefined> {
   const name = profileName(asked ?? EVEN_MIX)
   if (name === EVEN_MIX) return undefined
-  if (!records) return 'profile: nothing is kept here, so there is none. Leave it out.'
+  if (!records) return 'nothing is kept here, so there is none. Leave it out.'
   if (await profileCalled(name, records)) return undefined
-  if (making.has(whileMeasured(name))) {
-    return `profile: ${notYet(name)}, and then it can be named here.`
-  }
-  return `profile: ${await noneCalled(name, records, making)} make_profile makes one of recordings that a person names, and "${EVEN_MIX}" stands for an even mix.`
+  const title = oneOf(measuredIn(making), name)
+  if (title !== undefined) return `${notYet(title)}, and then it can be named here.`
+  return `${await noneCalled(name, records, making)} make_profile makes one of recordings that a person names, and "${EVEN_MIX}" stands for an even mix.`
+}
+
+/** What is said of a name that leads to no sound and is the name of a profile. Undefined for any other. */
+export async function profileInstead(
+  asked: string,
+  { records }: Host,
+): Promise<{ readonly title: string; readonly said: string } | undefined> {
+  const profile =
+    records && (await profileCalled(profileName(asked), records).catch(() => undefined))
+  if (!profile) return undefined
+  const { title, tracks } = profile
+  const said = `${quoted(title)} is a profile of ${recordings(tracks.length)}, and no sound is kept of one.`
+  return { title, said }
 }
 
 // --- One that is being measured ------------------------------------------------------------------
@@ -97,20 +131,21 @@ const MEASURED = 'profile '
 /** What the measuring for a profile is called while it goes on. */
 export const whileMeasured = (title: string): string => `${MEASURED}${title}`
 
+/** What those are called that are being measured. */
+const measuredIn = (making: Making): readonly string[] =>
+  making.names().flatMap((name) => (name.startsWith(MEASURED) ? [name.slice(MEASURED.length)] : []))
+
 /** What is said of one that is being measured: which call it is there after. */
 export const notYet = (title: string): string =>
   `${quoted(title)} is being measured. make_profile with ${JSON.stringify({ name: title })} and nothing else waits for it`
 
 /** The same of each that is being measured and is not among those that are there. */
 export const notYetThere = (making: Making, there: readonly string[]): readonly string[] =>
-  making
-    .names()
-    .filter((name) => name.startsWith(MEASURED))
-    .map((name) => name.slice(MEASURED.length))
+  measuredIn(making)
     .filter((title) => !there.includes(title))
     .map((title) => `${notYet(title)}.`)
 
-// --- What a piece is read beside -------------------------------------------------------------------
+// --- What a piece goes by --------------------------------------------------------------------------
 
 /** A piece or the draft of one, as what is kept beside it is found by. */
 type Named = Pick<KeptWork, 'name' | 'document'>
@@ -118,9 +153,10 @@ type Named = Pick<KeptWork, 'name' | 'document'>
 const saidBy = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 /**
- * What was kept of a piece: the name of a profile, or `none` where an even mix
- * was asked for. Undefined where nothing was, and also where it cannot be read:
- * a piece is made in any case, and its report says what it is read beside.
+ * What a piece goes by: the name of a profile, or `none` where an even mix was
+ * asked for. Undefined where nothing is kept of that, and also where it cannot
+ * be read: a piece is made in any case, and its report says what it is read
+ * beside.
  */
 async function besideOf(piece: Named, { records }: Host): Promise<string | undefined> {
   const record = await records?.get('beside', recordOf(piece)).catch(() => undefined)
@@ -129,8 +165,8 @@ async function besideOf(piece: Named, { records }: Host): Promise<string | undef
 }
 
 /**
- * What a new version is read beside: what is asked for, or else what the first
- * of these was read beside of which that is known.
+ * What a new version goes by: what is asked for, or else what the first of
+ * these goes by of which that is known.
  */
 export async function besideFor(
   asked: string | undefined,
@@ -143,9 +179,10 @@ export async function besideFor(
 }
 
 /**
- * Keeps what a piece is read beside, by which its next version finds it. An
- * even mix is kept as null. It answers with what there is to say where that
- * fails, which stops nothing.
+ * Keeps what a piece goes by, by which its next version finds it. An even mix
+ * is kept as null, and a profile also when it was forgotten: one of that name
+ * can be made again. It answers with what there is to say where that fails,
+ * which stops nothing.
  */
 export async function keepBeside(
   piece: Named,
@@ -153,8 +190,8 @@ export async function keepBeside(
   { records }: Host,
 ): Promise<readonly string[]> {
   if (asked === undefined || !records) return []
-  const name = profileName(asked)
   try {
+    const name = await meantIn(profileName(asked), records)
     await records.keep('beside', recordOf(piece), { profile: name === EVEN_MIX ? null : name })
     return []
   } catch (error) {
@@ -164,28 +201,32 @@ export async function keepBeside(
   }
 }
 
-/** What a name stands for now. `said` is what there is to say where it stands for an even mix and did not before. */
-interface Meant {
-  readonly profile?: Profile
-  readonly said: readonly string[]
-  /** Whether it is there and cannot be read. Somebody can see to that, and then it stands for the same again. */
-  readonly isUnread?: boolean
-}
-
-async function meantBy(name: string, records: Records): Promise<Meant> {
-  if (name === EVEN_MIX) return { said: [] }
+/** The recordings a name stands for now, or what there is to say where they are not to be had. Neither for an even mix. */
+async function meantBy(
+  name: string,
+  records: Records,
+): Promise<{ readonly profile?: Profile; readonly said?: string }> {
+  if (name === EVEN_MIX) return {}
   try {
     const profile = await profileCalled(name, records)
     return profile
-      ? { profile, said: [] }
+      ? { profile }
       : {
-          said: [
-            `The profile ${quoted(name)} was forgotten, so this is read beside an even mix. "profile" names another one.`,
-          ],
+          said: `The profile ${quoted(name)} was forgotten, so this is read beside an even mix until there is one of that name again. "profile" in make_music names another one, or "${EVEN_MIX}".`,
         }
   } catch (error) {
-    return { said: [`${saidBy(error)} This is read beside an even mix.`], isUnread: true }
+    return { said: `${saidBy(error)} This is read beside an even mix.` }
   }
+}
+
+/** What is said of a piece that goes by a profile, for whoever asks what the piece is. */
+export async function goesBySaid(piece: Named, host: Host): Promise<string | undefined> {
+  const name = await besideOf(piece, host)
+  if (name === undefined || !host.records) return undefined
+  const { profile, said } = await meantBy(name, host.records)
+  return profile
+    ? `it goes by the profile ${quoted(profile.title)}: its report is read beside those recordings, and so is that of each version after it`
+    : said
 }
 
 /** A report as it is told. */
@@ -195,25 +236,24 @@ export interface Told {
   readonly lines: readonly string[]
 }
 
-/**
- * A report beside what is asked for. Where it is that of `piece`, this is kept
- * for the next version of it. With nothing asked for the report is told as it
- * is, and nothing is kept.
- */
+/** A report beside what is asked for, or as it is where nothing is. */
 export async function toldBeside(
   report: Report,
   asked: string | undefined,
-  host: Host,
-  piece?: Named,
+  { records }: Host,
 ): Promise<Told> {
-  const { records } = host
   if (asked === undefined || !records) return { report, lines: [] }
-  const name = profileName(asked)
-  const { profile, said, isUnread = false } = await meantBy(name, records)
-  const unkept = piece && !isUnread ? await keepBeside(piece, profile ? name : EVEN_MIX, host) : []
+  const { profile, said } = await meantBy(profileName(asked), records)
+  if (!profile) return { report, lines: said === undefined ? [] : [said] }
+  const beside = besideProfile(report, profile)
+  const isAlone = beside.profile === undefined
   return {
-    report: profile ? besideProfile(report, profile) : report,
-    lines: [...said, ...unkept],
+    report: beside,
+    lines: isAlone
+      ? [
+          `This is the only recording of ${quoted(profile.title)}, so there is no other one to read it beside, and it is read beside an even mix.`,
+        ]
+      : [],
   }
 }
 
@@ -221,18 +261,50 @@ export async function toldBeside(
 type Reported = Named & Pick<KeptWork, 'report'>
 
 /**
- * What is told of it now: its report beside what is asked for, or else beside
- * what it was last read beside. `meant` is what it was made to be read beside,
- * and stands where nothing is kept of that.
+ * What is told of it now: its report beside what is asked for, which it goes by
+ * from then on, or else beside what it goes by. `meant` is what it was made to
+ * go by, and stands where nothing is kept of that.
  */
-export const toldNow = async (
+export async function toldNow(
   work: Reported,
   host: Host,
   asked?: string,
   meant?: string,
-): Promise<Told> =>
-  toldBeside(work.report, (await besideFor(asked, [work], host)) ?? meant, host, work)
+): Promise<Told> {
+  const name = (await besideFor(asked, [work], host)) ?? meant
+  const { report, lines } = await toldBeside(work.report, name, host)
+  return { report, lines: [...lines, ...(await keepBeside(work, name, host))] }
+}
 
 /** Its report as it was told last. To ask for that changes nothing of what is kept. */
 export const asTold = async (work: Reported, host: Host): Promise<Report> =>
   (await toldBeside(work.report, await besideFor(undefined, [work], host), host)).report
+
+/**
+ * What was measured beside what is asked for, or else beside what the piece
+ * goes by that it is of. Nothing of that is kept, and where the piece goes by
+ * something else, that is said with it.
+ */
+export async function toldOnce(
+  report: Report,
+  asked: string | undefined,
+  host: Host,
+  piece: Named | undefined,
+): Promise<Told> {
+  const kept = piece && (await besideOf(piece, host))
+  const { report: beside, lines } = await toldBeside(report, asked ?? kept, host)
+  if (!piece || asked === undefined || !host.records) return { report: beside, lines }
+  const name = await meantIn(profileName(asked), host.records)
+  const goesBy = await meantIn(kept ?? EVEN_MIX, host.records)
+  if (name === goesBy) return { report: beside, lines }
+  const its = goesBy === EVEN_MIX ? 'is' : `goes by ${quoted(goesBy)}, and is`
+  const what = name === EVEN_MIX ? 'an even mix' : quoted(name)
+  const call = JSON.stringify({ from: piece.name, profile: name })
+  return {
+    report: beside,
+    lines: [
+      ...lines,
+      `It ${its} read beside ${what} here, this once. ${call} in make_music has it go by that, with each version after it.`,
+    ],
+  }
+}

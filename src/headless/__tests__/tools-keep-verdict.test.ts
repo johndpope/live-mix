@@ -214,7 +214,7 @@ describe('what a person said of a piece', () => {
     const open = async () => ({ work: { ...work, liveMix: '9.8.7' } })
     host = { ...host, works: { ...host.works, open } }
     // Of the recordings a report can say more than their name, and that is all that is kept.
-    const profile = { title: 'late nights', of: 3, balance: [], outside: [] }
+    const profile = { title: 'late nights', of: 3, balance: [], outside: [], near: [] }
     vi.mocked(asTold).mockResolvedValue({ ...HARBOUR, profile })
     await call({ of: 'harbour-at-six@1', said: 'nice' })
     expect((await kept())[0].report).toMatchObject({ liveMix: '9.8.7', profile: 'late nights' })
