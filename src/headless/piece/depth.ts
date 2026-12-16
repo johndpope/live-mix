@@ -1,11 +1,13 @@
 // How deep a part goes: how much louder each of its notes is for how much
 // harder its player strikes it. Every instrument answers a strike in a way of
 // its own. Most of those made here answer with half of what a piano does, so a
-// phrase that a hand strikes from soft to full comes out nearly level. A part
-// that is performed is therefore heard first: the same note, struck from soft
-// to hard. From that follows how hard each of its notes has to be struck so
-// that the next one is louder by as much as its player means. What the player
-// does stays what it is. Only the instrument is given it otherwise.
+// phrase that a hand strikes from soft to full comes out nearly level. And some
+// answer otherwise from one key to the next, so that a line which is even while
+// it is full falls to pieces once it is soft. A part that is performed is
+// therefore heard first: the same note, struck from soft to hard. From that
+// follows how hard each of its notes has to be struck so that the next one is
+// louder by as much as its player means. What the player does stays what it is.
+// Only the instrument is given it otherwise.
 
 import { handed } from '../music/performing'
 import { HELD_GAIN, type PlayedNote, type PlayedPart } from './perform'
@@ -34,13 +36,35 @@ const OF_A_BASS = 0.5
 const FULL = 127
 /** How hard a note is struck to hear how the instrument answers, of those. */
 const STRIKES = [12, 24, 38, 54, 70, 88, 106, 127] as const
+/** Of those, how hard every note is struck first, which says whether they all answer alike. */
+const TRIED = [38, 127] as const
+/** They do where each gets softer by as much as the others, to within so many dB. */
+const ALIKE_DB = 2
 /** How long each of them is held, in seconds. */
 const HELD_SEC = 0.8
 /** Two beats this near each other are the same one. */
 const NEAR = 1e-6
 
-/** How an instrument answers: how loud it is in dB for how hard it is struck, softest first. Each is louder than the one before it. */
-type Answers = readonly { readonly strike: number; readonly loud: number }[]
+/** How loud something is, in dB, for how hard it is struck. */
+interface Answer {
+  readonly strike: number
+  readonly loud: number
+}
+
+/**
+ * How one note of an instrument answers, softest first: how far it is under
+ * its own fullest, in dB, for how hard it is struck. Each is louder than the
+ * one before it, and the last is 0.
+ */
+type Answers = readonly Answer[]
+
+/** How an instrument answers to what a part plays on it. */
+interface Instrument {
+  /** As its notes usually do. */
+  readonly usual: Answers
+  /** Each of its notes, where they do not all answer alike. */
+  readonly notes: ReadonlyMap<number, Answers>
+}
 
 /**
  * A piece with each part struck so that it goes as deep as its player does.
@@ -49,6 +73,10 @@ type Answers = readonly { readonly strike: number; readonly loud: number }[]
  * is played softly is as soft as its instrument makes it, and its line goes as
  * deep as that leaves room for.
  *
+ * Where the notes of an instrument do not all answer alike, each is struck so
+ * that it is as far under its own fullest as the others are. A soft line is
+ * then as even as a loud one, since every instrument is evened for that.
+ *
  * Nothing changes for a part that nobody performs, for drums, for a recording,
  * for what grows while it is held, and for an instrument that answers with more
  * than that by itself.
@@ -56,16 +84,19 @@ type Answers = readonly { readonly strike: number; readonly loud: number }[]
 export async function inDepth(prepared: PreparedPiece, hears: Hears): Promise<PreparedPiece> {
   const deep = prepared.parts.flatMap(({ played }) => {
     const depth = depthOf(played)
-    return depth > 0 ? [{ played, depth, probes: probesOf(prepared, played) }] : []
+    return depth > 0 ? [{ played, depth }] : []
   })
   if (deep.length === 0) return prepared
-  const heard = await hears(deep.flatMap(({ probes }) => probes))
+  const instruments = await instrumentsOf(
+    prepared,
+    deep.map(({ played }) => played),
+    hears,
+  )
   const struck = new Map<PlayedPart, readonly Work[]>()
   deep.forEach(({ played, depth }, n) => {
-    const from = n * STRIKES.length
-    const answers = answersOf(heard.slice(from, from + STRIKES.length))
-    if (rangeOf(answers) < ANSWERS_DB) return
-    struck.set(played, workIn(prepared, struckFor(played, answers, depth, prepared)))
+    const instrument = instruments[n]
+    if (rangeOf(instrument.usual) < ANSWERS_DB) return
+    struck.set(played, workIn(prepared, struckFor(played, instrument, depth, prepared)))
   })
   const parts = prepared.parts.map(({ played, work }) => ({
     played,
@@ -96,46 +127,128 @@ const isStruck = ({ cut }: PlayedNote): boolean => cut === undefined
 
 // --- How an instrument answers ----------------------------------------------------------
 
+/** What is struck of a part to hear its instrument: these notes, each as hard as that. */
+interface Probes {
+  readonly played: PlayedPart
+  readonly notes: readonly number[]
+  readonly strikes: readonly number[]
+}
+
 /**
- * What is heard of a part to know how its instrument answers: the note in the
- * middle of all that it plays, struck from soft to hard. Its own effects are
- * left out, since they are not what is struck.
+ * How the instruments of these parts answer. Every note that a part plays is
+ * struck softly and hard. Where they all get softer by the same, which most
+ * do, the one in the middle speaks for the others. Where they do not, each is
+ * heard from soft to hard.
  */
-function probesOf(prepared: PreparedPiece, { part, notes }: PlayedPart): Asked[] {
-  const pitches = notes
-    .filter(isStruck)
-    .map(({ note }) => note)
-    .sort((a, b) => a - b)
-  const note = pitches[Math.floor(pitches.length / 2)]
-  const beside = { ...{ atSec: 0, durSec: HELD_SEC, note }, ...{ beat: 0, written: true } }
-  return STRIKES.flatMap((strike) =>
-    workIn(
-      { ...prepared, courses: [], lap: undefined },
-      {
-        part: { ...part, effects: [] },
-        notes: [{ ...beside, gain: strike / FULL }],
-        held: [],
-      },
-    ),
-  ).map(({ key, stretch, job }) => ({
-    key: `heard ${key}`,
-    frames: stretch.frames,
-    job: async () => ({ ...(await job()), onlyHeard: true, tail: 0 }),
-  }))
-}
-
-/** How an instrument answers, from what was heard of it. What does not sound, or no louder than something softer, says nothing. */
-function answersOf(heard: readonly Heard[]): Answers {
-  const answers: { strike: number; loud: number }[] = []
-  heard.forEach(({ power }, n) => {
-    const loud = 10 * Math.log10(power.reduce((sum, each) => sum + each, 0))
-    if (loud > (answers.at(-1)?.loud ?? -Infinity)) answers.push({ strike: STRIKES[n], loud })
+async function instrumentsOf(
+  prepared: PreparedPiece,
+  parts: readonly PlayedPart[],
+  hears: Hears,
+): Promise<Instrument[]> {
+  const loudOf = async (probes: readonly Probes[]): Promise<Map<number, Answer[]>[]> => {
+    const heard = await hears(probes.flatMap((each) => probesOf(prepared, each)))
+    let next = 0
+    return probes.map(
+      ({ notes, strikes }) =>
+        new Map(
+          notes.map((note) => [
+            note,
+            strikes.map((strike) => ({ strike, loud: loudnessOf(heard[next++]) })),
+          ]),
+        ),
+    )
+  }
+  const tried = await loudOf(
+    parts.map((played) => ({ played, notes: notesOf(played), strikes: TRIED })),
+  )
+  const heard = await loudOf(
+    parts.map((played, n) => ({
+      ...{ played, strikes: STRIKES },
+      notes: speakingOf(played, tried[n]),
+    })),
+  )
+  return parts.map((played, n) => {
+    const notes = new Map([...heard[n]].map(([note, each]) => [note, answersOf(each)]))
+    const usual = usualOf(struckIn(played).map((note) => notes.get(note) ?? []))
+    // One that speaks for the others says nothing of itself.
+    return { usual, notes: notes.size > 1 ? notes : new Map() }
   })
-  return answers
 }
 
-const rangeOf = (answers: Answers): number =>
-  answers.length === 0 ? 0 : answers[answers.length - 1].loud - answers[0].loud
+/** The notes that say how an instrument answers: the middle one of all that sound where they answer alike, or else each of them. */
+function speakingOf(played: PlayedPart, tried: ReadonlyMap<number, readonly Answer[]>): number[] {
+  if (!areAlike([...tried.values()])) return notesOf(played)
+  const sounding = struckIn(played).filter((note) => tried.get(note)?.some(isHeard))
+  return sounding.length === 0 ? [] : [middleOf(sounding)]
+}
+
+const isHeard = ({ loud }: Answer): boolean => loud > -Infinity
+
+/** The notes that a part strikes, each as often as it does. */
+const struckIn = ({ notes }: PlayedPart): number[] => notes.filter(isStruck).map(({ note }) => note)
+
+/** Each note that a part plays or holds, once. */
+const notesOf = (played: PlayedPart): number[] => [
+  ...new Set([...struckIn(played), ...played.held.map(({ note }) => note)]),
+]
+
+const middleOf = (those: readonly number[]): number =>
+  [...those].sort((a, b) => a - b)[Math.floor(those.length / 2)]
+
+/**
+ * What has to be made into sound to hear that. The effects of the part itself
+ * are left out, since they are not what is struck.
+ */
+function probesOf(prepared: PreparedPiece, { played: { part }, notes, strikes }: Probes): Asked[] {
+  const still = { ...prepared, courses: [], lap: undefined }
+  const beside = { ...{ atSec: 0, durSec: HELD_SEC }, ...{ beat: 0, written: true } }
+  return notes
+    .flatMap((note) => strikes.map((strike) => ({ ...beside, note, gain: strike / FULL })))
+    .map((struck) => {
+      const played = { part: { ...part, effects: [] }, notes: [struck], held: [] }
+      const [{ key, stretch, job }] = workIn(still, played)
+      return {
+        key: `heard ${key}`,
+        frames: stretch.frames,
+        job: async () => ({ ...(await job()), onlyHeard: true, tail: 0 }),
+      }
+    })
+}
+
+const loudnessOf = ({ power }: Heard): number =>
+  10 * Math.log10(power.reduce((sum, each) => sum + each, 0))
+
+/** Whether some notes get softer by the same. One that makes no sound at all has no say in it. */
+function areAlike(notes: readonly (readonly Answer[])[]): boolean {
+  const falls = notes
+    .map((tried) => tried[tried.length - 1].loud - tried[0].loud)
+    .filter((fall) => !Number.isNaN(fall))
+  return falls.length === 0 || Math.max(...falls) - Math.min(...falls) < ALIKE_DB
+}
+
+/** How a note answers, from how loud it was heard. What does not sound, or no softer than something harder, says nothing. */
+function answersOf(heard: readonly Answer[]): Answers {
+  const fullest = Math.max(...heard.map(({ loud }) => loud))
+  let softest = Infinity
+  const answers = [...heard].reverse().flatMap(({ strike, loud }) => {
+    if (!isHeard({ strike, loud }) || loud >= softest) return []
+    softest = loud
+    return [{ strike, loud: loud - fullest }]
+  })
+  return answers.reverse()
+}
+
+/** How the notes of an instrument answer that is in the middle of these at every strike. */
+function usualOf(notes: readonly Answers[]): Answers {
+  const sounding = notes.filter((answers) => answers.length > 0)
+  if (sounding.length === 0) return []
+  return STRIKES.map((strike) => ({
+    strike,
+    loud: middleOf(sounding.map((answers) => between(answers, 'strike', 'loud', strike))),
+  })).filter(({ loud }, n, all) => n === all.length - 1 || loud < all[n + 1].loud)
+}
+
+const rangeOf = (answers: Answers): number => (answers.length === 0 ? 0 : -answers[0].loud)
 
 /** What `of` comes to at a value of `by`, in straight lines from one answer to the next. */
 function between(
@@ -157,7 +270,7 @@ function between(
 /** What a part plays, each note struck as hard as it takes to be heard as it is meant. */
 function struckFor(
   played: PlayedPart,
-  answers: Answers,
+  { usual, notes: own }: Instrument,
   depth: number,
   { timeline }: PreparedPiece,
 ): PlayedPart {
@@ -177,14 +290,23 @@ function struckFor(
         .map(({ note }) => note.gain),
       held.some((one) => one.place === place) ? HELD_GAIN : 0,
     )
-    return strikeFor(answers, FULL * hardest, depth)
+    return strikeFor(usual, FULL * hardest, depth)
   })
+  /** As hard as this note has to be struck to be as far under its fullest as another is that is struck so. */
+  const evened = (note: number, gain: number): number => {
+    const answers = own.get(note) ?? []
+    if (answers.length === 0) return gain
+    return between(answers, 'loud', 'strike', between(usual, 'strike', 'loud', FULL * gain)) / FULL
+  }
   return {
     ...played,
     notes: notes.map(({ note, place }) =>
-      isStruck(note) ? { ...note, gain: strikes[place](note.gain) } : note,
+      isStruck(note) ? { ...note, gain: evened(note.note, strikes[place](note.gain)) } : note,
     ),
-    held: held.map(({ each, place }) => ({ ...each, gain: strikes[place](HELD_GAIN) })),
+    held: held.map(({ each, place }) => ({
+      ...each,
+      gain: evened(each.note, strikes[place](HELD_GAIN)),
+    })),
   }
 }
 
