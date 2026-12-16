@@ -45,7 +45,7 @@ import { Reporter } from './report-support'
  */
 type GivenOfPiece = 'bars' | 'tempo' | 'key' | 'loop' | 'asked' | 'sections' | 'parts'
 type GivenOfSection = 'name' | 'bar' | 'bars' | 'startSec' | 'endSec'
-type GivenOfPart = 'name' | 'sound' | 'role' | 'level'
+type GivenOfPart = 'name' | 'sound' | 'preset' | 'role' | 'level'
 
 /** The fields of something but for some of them, all of which it has. */
 type FieldsBut<Of, Some extends keyof Of> = Exclude<keyof Of, Some>

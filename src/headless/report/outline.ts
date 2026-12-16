@@ -4,14 +4,14 @@
 
 import { keyName } from '../music'
 import { timelineOf } from '../piece/clock'
-import { type Piece } from '../piece/format'
+import { type PartSound, type Piece } from '../piece/format'
 import { levelInGroup } from '../piece/levels'
 import { perform, type PlayedPart } from '../piece/perform'
 import { type Timeline } from '../piece/timeline'
 import { countNotes, notesPerBar, playsIn, strangeNotes } from './notes'
 import { samenessIn, slipsIn } from './remarks'
 import { rounded } from './say'
-import { type PieceOutline, type Remark } from './types'
+import { type PartOutline, type PieceOutline, type Remark } from './types'
 
 /** A piece as it stands on paper. */
 export interface Outline {
@@ -54,10 +54,14 @@ export function outlineOf(
       parts: parts.filter(({ part }) => playsIn(part, place.section)).map(({ part }) => part.name),
     })),
     parts: parts.map((played) => ({
-      ...{ name: played.part.name, sound: played.part.sound.id, role: played.part.role },
-      level: levelInGroup(played.part, groups),
+      ...{ name: played.part.name, sound: played.part.sound.id },
+      ...presetOf(played.part.sound),
+      ...{ role: played.part.role, level: levelInGroup(played.part, groups) },
       ...countNotes(played, timeline, key),
     })),
     ...strangeNotes(parts, timeline),
   }
 }
+
+const presetOf = ({ plays }: PartSound): Pick<PartOutline, 'preset'> =>
+  plays.kind === 'instrument' ? { preset: plays.patch.instrument.preset ?? null } : {}

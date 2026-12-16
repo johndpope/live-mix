@@ -87,7 +87,7 @@ describe('a question', () => {
     ['rubbing_notes', ['lead'], 'Does a note of the lead clash with the others here?'],
     ['low_thirds', ['keys'], 'Do the low notes of the keys sound muddy here?'],
     ['limited', [], 'Do the hits sound pressed flat here?'],
-    ['too_peaky', [], 'Do the hits stick out here, or sound pressed flat?'],
+    ['too_peaky', [], 'Do the hits stick out from the rest here?'],
     ['lopsided', [], 'Is there too much bass here?'],
     [
       'same_again',

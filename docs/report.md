@@ -5,7 +5,8 @@ wrong with a piece and what answers that, how loud it and each of its parts
 are, and what its notes show. Whoever made the piece cannot hear it, and works
 from this. The report is measured and nobody listened, so this page says what
 it rests on: when in a piece it speaks of, what it compares with, how a person
-is asked, what their answers are kept for, and how often it stays silent.
+is asked, what their answers are kept for, what it says of two versions, and how
+often it stays silent.
 
 ## When it is heard
 
@@ -118,7 +119,7 @@ report said.
 | `empty_section`, `silence_inside`             | From here on it is silent for 6 seconds. Is that too long?                                                                                                                                                                          |
 | `loudness_missed`                             | Do the loudest moments stick out too far here?                                                                                                                                                                                      |
 | `limited`                                     | Do the hits sound pressed flat here?                                                                                                                                                                                                |
-| `too_peaky`                                   | Do the hits stick out here, or sound pressed flat?                                                                                                                                                                                  |
+| `too_peaky`                                   | Do the hits stick out from the rest here?                                                                                                                                                                                           |
 | `clipped`, `over_full_scale`                  | Does it crackle or sound torn here?                                                                                                                                                                                                 |
 | `cut_ending`, `sudden_end`                    | It ends here. Does it stop too suddenly?                                                                                                                                                                                            |
 | `wrong_notes`                                 | Does a note of the lead sound wrong here?                                                                                                                                                                                           |
@@ -679,6 +680,35 @@ verdicts took 0.1 to 0.2 seconds from a disk and 0.03 seconds from memory, on a
 computer with four cores that had other work as well. Every answer that has a
 report in it does that once. No person has answered yet, and nobody has listened
 to anything.
+
+## What is different since the version before
+
+Where a piece is made anew, a line that begins with `since` says what is
+different from the version it was changed from. With `"against"`,
+`measure_audio` says the same of any two sounds, in a line that begins with
+`beside`. Both are worked out from the two reports alone.
+
+| What is told                                             | From how much on |
+| -------------------------------------------------------- | ---------------- |
+| The loudness of the whole                                | 0.2 dB           |
+| A part against the rest, and a section against the whole | 0.5 dB           |
+| The highest peak over the loudness                       | 0.5 dB           |
+| How far the last limiter holds the peaks of a piece down | 0.5 dB           |
+| A band of the balance                                    | 1.5 dB           |
+| The range                                                | 1 LU             |
+| The sides                                                | 1 dB             |
+| The length                                               | 0.05 s           |
+
+Of a piece only the two bands that moved most are named, and the others are
+counted, since each part that moves colours the whole. A part that came or went
+is named, and so is one that has another sound or another preset, or that plays
+something else: more or fewer notes, in more or fewer bars, in another range or
+on other drums. Each problem and each remark that came or went is named by its
+code.
+
+The line ends with `no other figure moved by much`, and that is all it can say.
+Other notes that are as many and in the same range, and a control of an
+instrument that was turned a little, are not seen in a report.
 
 ## How often it stays silent
 

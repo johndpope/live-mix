@@ -10,7 +10,9 @@ purpose. `keep_verdict` keeps what a person said, in their words and by the code
 beside what the report said of that very version. It then tells how often they heard what a report
 says, what they heard that it did not say, and, once the answers are in, which place was spoilt.
 `unseen` in a report names what nothing looked at. A new remark, `sudden_end`, is made of a piece or
-a recording that is gone within a second of being nearly as loud as the rest.
+a recording that is gone within a second of being nearly as loud as the rest. What is said of a
+version beside the one before it names every figure that moved, the parts that play something else
+or another preset, and the problems and remarks that came or went.
 
 Sounds are chosen by ear. `try_sounds` plays up to six of them through one and the same passage,
 all equally loud. What a person turns down stays out of every search, and out of what a piece asks

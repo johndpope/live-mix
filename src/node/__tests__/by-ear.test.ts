@@ -229,7 +229,7 @@ it('a piece is read beside recordings that a person names, in what it is asked a
   // It is asked about where the peaks are held down, which as loud as that is done hard.
   const only = ['too_peaky']
   const reel = await call('make_reel', { of: 'late-light', only })
-  expect(reel).toContain('Do the hits stick out here, or sound pressed flat?')
+  expect(reel).toContain('Do the hits stick out from the rest here?')
   const kept = await call('keep_verdict', given(reel, 'keep_verdict'))
   expect(kept).toContain('\nThe report was right about too_peaky')
 

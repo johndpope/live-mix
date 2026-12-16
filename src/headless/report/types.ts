@@ -189,6 +189,11 @@ export interface PartOutline {
   readonly name: string
   /** What finds its sound again. */
   readonly sound: string
+  /**
+   * The preset it plays of an instrument, or null where none is named. Absent
+   * for a recording, and in a report from before this was kept.
+   */
+  readonly preset?: string | null
   readonly role: Role
   /** As the document has it, with the level of its group in it. */
   readonly level: number

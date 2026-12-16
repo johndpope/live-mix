@@ -44,6 +44,20 @@ describe('the outline of a piece', () => {
     ])
   })
 
+  it('has the preset of each instrument, and none for a recording', async () => {
+    const bed = recording('bed', { seconds: 2, loop: 'bed' }, { role: 'texture' })
+    const parts = { a: 'ember', b: { sound: 'ember', preset: 'Warm pad' }, c: 'bed' }
+    const play = { a: 'C3:4', b: 'C4:4', c: { hold: true } }
+    const { piece } = outlinePiece(
+      await pieceOf({ parts, sections: { A: { bars: 1, play } }, form: 'A' }, bed),
+    )
+    expect(piece.parts.map(({ name, preset }) => [name, preset])).toEqual([
+      ['a', null],
+      ['b', 'Warm pad'],
+      ['c', undefined],
+    ])
+  })
+
   it('has a part as far from its place as its own level and that of its group put it', async () => {
     const grouped = { ...TUNE, groups: { low: { level: -4 } } }
     const { piece } = outlinePiece(

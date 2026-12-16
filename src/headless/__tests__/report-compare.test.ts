@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
-import { compareReports, type Report, reportSound } from '../report'
+import { compareReports, type Remark, type Report, reportSound } from '../report'
 import { hiss, recording, STRICT, take, tone } from './piece-support'
 import { Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
@@ -86,17 +86,59 @@ describe('two versions of a piece', () => {
     expect(by([-2, -2, -2])).toEqual([])
   })
 
-  it('say little of the whole beside what their parts did', async () => {
+  it('differ in each figure of the whole that moved, as two files do', async () => {
     const { report } = await reporter.of(THREE)
     const { whole } = report
     const sides = (width: number, more: Partial<Report> = {}): Report => ({
       ...{ ...report, ...more },
       whole: { ...whole, width },
     })
-    expect(compareReports(sides(-12), sides(-10))).toEqual([])
-    expect(compareReports(sides(-12), sides(-8))).toEqual(['its sides +4.0 dB'])
-    const file = { piece: undefined }
-    expect(compareReports(sides(-12, file), sides(-10, file))).toEqual(['its sides +2.0 dB'])
+    for (const its of [{}, { piece: undefined }]) {
+      expect(compareReports(sides(-12, its), sides(-10, its))).toEqual(['its sides +2.0 dB'])
+      expect(compareReports(sides(-12, its), sides(-11.2, its))).toEqual([])
+    }
+  })
+
+  it('differ in the two bands that moved most, and in how many others did', async () => {
+    const { report } = await reporter.of(THREE)
+    const { whole } = report
+    const banded = (...balance: readonly number[]): Report => ({
+      ...report,
+      whole: { ...whole, balance },
+    })
+    const even = banded(0, 0, 0, 0, 0, 0, 0)
+    expect(compareReports(even, banded(0, 1.4, 0, 0, 0, -1.4, 2.6))).toEqual([
+      'in its balance air +2.6 dB',
+    ])
+    expect(compareReports(even, banded(0, 0, 0, 0, 2, -4.1, -4.4))).toEqual([
+      'in its balance highs -4.1 and air -4.4 dB, and in 1 more band',
+    ])
+    expect(compareReports(even, banded(6, 2, 0, 0, 2, -4.1, -2))).toEqual([
+      'in its balance sub +6.0 and highs -4.1 dB, and in 3 more bands',
+    ])
+    // Of a file there is no more to tell than this.
+    const file = (its: Report): Report => ({ ...its, piece: undefined })
+    expect(compareReports(file(even), file(banded(6, 2, 0, 0, 0, -4.1, 0)))).toEqual([
+      'in its balance sub +6.0, bass +2.0 and highs -4.1 dB',
+    ])
+  })
+
+  it('differ in how far their peaks are held down', async () => {
+    const { report } = await reporter.of(THREE)
+    const { whole, piece } = report
+    if (!piece) throw new Error('there is no piece in the report')
+    const held = (limited: number, peak: number): Report => ({
+      ...{ ...report, piece: { ...piece, limited } },
+      whole: { ...whole, peak },
+    })
+    expect(compareReports(held(2.8, -1), held(4.5, -2))).toEqual([
+      'its peaks -1.0 dB over its loudness',
+      'its peaks held down 4.5 dB, before 2.8',
+    ])
+    expect(compareReports(held(2.8, -1), held(0, -1))).toEqual([
+      'its peaks no longer held down, before 2.8 dB',
+    ])
+    expect(compareReports(held(2.8, -1), held(3.2, -1))).toEqual([])
   })
 
   it('differ in the parts that came, went and were given another sound', async () => {
@@ -107,6 +149,41 @@ describe('two versions of a piece', () => {
     expect(said).toContain('"more" new')
     expect(said).toContain('"high" gone')
     expect(said).toContain('another sound for "low"')
+  })
+
+  it('differ in the parts that play something else, unless only the form is another', async () => {
+    const plays = (names: string): string => `${names} something else`
+    expect(await since({ sections: { B: { play: { low: null } } } })).toContain(
+      plays('"low" plays'),
+    )
+    expect(await since({ sections: { B: { play: { low: null, wind: null } } } })).toContain(
+      plays('"low" and "wind" play'),
+    )
+    expect(await since({ parts: { low: { level: 4 } } })).not.toContain(plays('"low" plays'))
+    const longer = await since({ form: 'A B A B' })
+    expect(longer).toContain('its form A, B, A and B, before A, B and A')
+    expect(longer.join()).not.toContain('something else')
+  })
+
+  it('differ in the parts that were given another preset', async () => {
+    const { report } = await reporter.of(THREE)
+    const { piece } = report
+    if (!piece) throw new Error('there is no piece in the report')
+    const [part] = piece.parts
+    const played = (preset?: string | null, sound = part.sound): Report => ({
+      ...report,
+      piece: { ...piece, parts: [{ ...part, preset, sound }, ...piece.parts.slice(1)] },
+    })
+    const another = `another preset for "${part.name}"`
+    expect(compareReports(played(null), played('Warm pad'))).toEqual([another])
+    expect(compareReports(played('Warm pad'), played(null))).toEqual([another])
+    expect(compareReports(played('Warm pad'), played('Warm pad'))).toEqual([])
+    // A report from before it was kept knows nothing of one.
+    expect(compareReports(played(), played('Warm pad'))).toEqual([])
+    // Another sound has other presets, which is no second thing to tell.
+    expect(compareReports(played(null), played('Warm pad', 'other'))).toEqual([
+      `another sound for "${part.name}"`,
+    ])
   })
 
   it('differ in the sections that are played, and in one that became softer', async () => {
@@ -133,6 +210,22 @@ describe('two versions of a piece', () => {
       'answered: hidden_part "wind"',
       'new: hidden_part "more"',
     ])
+  })
+
+  it('differ in what is worth a look now, and in what is no longer', async () => {
+    const { report } = await reporter.of(THREE)
+    const remarked = (...remarks: readonly Remark[]): Report => ({ ...report, remarks })
+    const dry: Remark = { code: 'dry', said: 'It is dry.' }
+    const strange = (part: string): Remark => ({
+      ...{ code: 'wrong_notes', said: 'They lie outside.', parts: [part] },
+    })
+    expect(compareReports(remarked(strange('bell'), dry), remarked(dry, strange('bass')))).toEqual([
+      'no longer worth a look: wrong_notes "bell"',
+      'worth a look now: wrong_notes "bass"',
+    ])
+    // The same words with other figures in them are the same remark.
+    const drier = { ...dry, said: 'It is drier.' }
+    expect(compareReports(remarked(dry), remarked(drier))).toEqual([])
   })
 })
 

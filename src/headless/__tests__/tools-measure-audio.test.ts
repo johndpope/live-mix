@@ -591,9 +591,9 @@ describe('a sound beside another', () => {
     expect(text).toContain(
       '\nIt is set beside ./Steady.wav ("Steady"), a file, from 0.2 s to 0.8 s.\n',
     )
-    expect(text).toContain('): the whole -6.0 dB; the rest is alike\n')
+    expect(text).toContain('): the whole -6.0 dB; no other figure is much different\n')
     expect(await done({ ...its, from: 1.2, to: 1.8 })).toContain(
-      '): the whole +6.0 dB; the rest is alike\n',
+      '): the whole +6.0 dB; no other figure is much different\n',
     )
     expect(await refusal({ ...its, from: 2 })).toMatch(
       /^rising@1 .* is 2 s long\..*\n\.\/Steady\.wav .* is 2 s long\./,
@@ -606,7 +606,7 @@ describe('a sound beside another', () => {
     for (const of of ['tone', 'tone@1-2']) {
       const text = await done({ of, against: of })
       expect(text).toContain(`${same}\n`)
-      expect(text).toContain('nothing that is measured here is different')
+      expect(text).toContain('no figure is much different')
     }
     // A stretch that was to be set beside all of it is set beside that stretch.
     for (const span of [{ from: 0.5 }, { to: 0.5 }] as JsonObject[]) {

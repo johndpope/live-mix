@@ -307,10 +307,9 @@ function remarkLines(
   ]
 }
 
+/** It ends with no more than was looked at: a preset or a few notes can be others in the same figures. */
 const againstLine = (how: 'since' | 'beside', { name, changes }: Against): string => {
-  const [same, rest] =
-    how === 'since'
-      ? ['nothing that is measured here has moved', 'the rest as it was']
-      : ['nothing that is measured here is different', 'the rest is alike']
-  return `${how} ${name}: ${changes.length === 0 ? same : `${changes.join('; ')}; ${rest}`}`
+  const figure = changes.length === 0 ? 'no figure' : 'no other figure'
+  const alike = how === 'since' ? 'moved by much' : 'is much different'
+  return `${how} ${name}: ${[...changes, `${figure} ${alike}`].join('; ')}`
 }

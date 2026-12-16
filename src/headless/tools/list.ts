@@ -36,4 +36,4 @@ export const HEADLESS_TOOLS: readonly HeadlessTool[] = [
 
 /** What a client tells its model of these tools before any is called. */
 export const TOOL_INSTRUCTIONS =
-  'Live Mix makes music and sound effects from documents that you write, with the sounds a person owns and those that come with it. Begin with music_guide: it has the whole format and how to write and mix well. Nothing here is heard by you. What you get back was measured, so when the report finds nothing wrong any more, ask the person to listen.'
+  'Live Mix makes music and sound effects from documents that you write, with the sounds a person owns and those that come with it. Begin with music_guide: it has the whole format and how to write and mix well. Nothing here is heard by you. What you get back was measured, so when the report finds nothing wrong any more, ask the person to listen: try_sounds plays them sounds side by side, make_reel cuts out the seconds in doubt, and keep_verdict keeps what they say.'
