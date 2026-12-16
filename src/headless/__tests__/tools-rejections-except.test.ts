@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { madeId } from '../../library/__tests__/made-sounds'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
+import { memoryRecords, type Records } from '../tools/records'
 import { rejectedIn } from '../tools/rejected'
 import { readRejections } from '../tools/rejections'
 import { type KeptWork } from '../tools/works'
@@ -329,6 +330,18 @@ describe('several calls that are read before any of them is kept', () => {
     await atOnce({ allow: [high] }, { reject: [low], said: 'boomy' }, { allow: [NOTES[0]] })
     expect(await offered()).toEqual(sorted(high, NOTES[0]))
     expect((await keptIn(host)).map(({ why }) => why).sort()).toEqual(['boomy', 'horrible'])
+  })
+
+  it('are kept also where the one before them could not be', async () => {
+    const { records = memoryRecords() } = host
+    let isFull = true
+    const keep: Records['keep'] = (...its) =>
+      isFull ? Promise.reject(new Error('the disk is full')) : records.keep(...its)
+    const full: ToolHost = { ...host, records: { ...records, keep } }
+    await expect(say(full, { allow: [KICKS[0]] })).rejects.toThrow('the disk is full')
+    isFull = false
+    await say(full, { allow: [KICKS[1]] })
+    expect(await offered()).toEqual([KICKS[1]])
   })
 })
 
