@@ -859,7 +859,7 @@ Measured, each on the machine that is named:
 
 | What                                                 | Time                                | Memory at most                     | Where                                                   |
 | ---------------------------------------------------- | ----------------------------------- | ---------------------------------- | ------------------------------------------------------- |
-| An install from git, with the build in it            | 90 s                                | 1.9 GB, and 1.5 GB for the build   | A Linux container, 4 processors, Node 22, npm 12        |
+| An install from git, with the build in it            | 90 s from a copy on the same disk   | 1.9 GB, and 1.5 GB for the build   | A Linux container, 4 processors, Node 22, npm 12        |
 | "First light": 30 s, 4 parts                         | 8.3 s, with 4.0 s of processor time | 585 MB, and 351 MB with one thread | The same, while other work kept it busy five times over |
 | A piece of 3 minutes with 8 parts                    | under 30 s                          | not measured                       | The same, with nothing else running                     |
 | A piece of 2:24 with 14 parts out of real recordings | one to three minutes                | not measured                       | The same                                                |
