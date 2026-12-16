@@ -344,18 +344,20 @@ export async function nearLeft(
   const rejected = await rejectedIn(host)
   if (!rejected.isAny) return issues
   const at = new Map(played.map((each) => [each.path.replace(/\.sound$/, ''), each]))
-  /** What a name that is near means. Nothing where it is that of a section, a setting or the like. */
-  function meantAt(path: string, name: string): readonly Meant[] {
+  /** What a name that is near means there. Nothing where it is that of a section, a setting or the like. */
+  function meantAt(path: string, name: string): Meant | undefined {
     const [, over = path, field] = NAMED_AT.exec(path) ?? []
     const its = at.get(over)
-    if (its && field === 'preset') return bankNamed(writtenOf({ id: its.id, preset: name }))
-    return its?.isEffect || path === 'from' ? bankNamed(name) : []
+    // What a preset is called after its instrument, another sound can be called as well.
+    if (its && field === 'preset') return bankNamed(writtenOf({ id: its.id, preset: name }))[0]
+    const kind = its?.isEffect ? 'effect' : path === 'from' ? 'recipe' : undefined
+    return kind && bankNamed(name).find((each) => each.kind === kind)
   }
   return issues.map((issue) => ({
     ...issue,
     near: issue.near?.filter((name) => {
       const meant = meantAt(issue.path, name)
-      return meant.length === 0 || meant.some((each) => !rejected.by(each))
+      return !meant || !rejected.by(meant)
     }),
   }))
 }

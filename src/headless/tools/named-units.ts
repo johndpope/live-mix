@@ -117,7 +117,7 @@ export function isHeardAs(asked: string, of: KeptWork | undefined): boolean {
 }
 
 /** What begins with a number and is written as a list or a person can write it: "3) too bright", "number 3", "3 and 4". */
-const BEGINS = /^(?:(?:number|no|nr|sound)(?!\p{L}))?[^\p{L}\p{N}]*(\d+)(?![\p{L}\p{N}])/iu
+const BEGINS = /^(?:number|no|nr|sound)?[^\p{L}\p{N}]*(\d+)(?![\p{L}\p{N}])/iu
 
 /**
  * How a number of the trial goes, for a text that is nobody's name and begins
@@ -178,7 +178,8 @@ export async function meantBy(asked: string, known: Known): Promise<readonly Thi
   const [, number, why] = NUMBER.exec(name) ?? []
   const heard = number === undefined ? undefined : numbered(Number(number), of)
   if (heard && isRight(heard)) return [{ ...(await asHeard(heard, host)), why }]
-  const found = await calledSo(name, host, isOut)
+  const called = await calledSo(name, host, isOut)
+  const found = isSeries(name, called, known) ? undefined : called
   const things = found && !('wrong' in found) ? found.map(thingOf) : undefined
   // Where no trial was named, that was forgotten more often than a sound is called by a number.
   if (heard && !of && things) {
@@ -381,12 +382,13 @@ function foldersIn({ host: { library }, entries }: Known): ReadonlyMap<string, W
 
 /** The folders of a library that are called this. One is meant by its whole path, and by the end of that. */
 export function foldersCalled(asked: string, known: Known): readonly WhatIsOut[] {
-  const folders = foldersIn(known)
-  const whole = folders.get(asked.trim().replace(/[\\/]+$/, ''))
-  if (whole) return [whole]
+  const folders = [...foldersIn(known)]
+  const whole = composed(asked.trim().replace(/[\\/]+$/, ''))
+  const found = folders.find(([path]) => composed(path) === whole)
+  if (found) return [found[1]]
   const end = compared(namesIn(asked))
   const isMeant = (path: string): boolean => compared(namesIn(path)).endsWith(end)
-  return end === '' ? [] : [...folders].flatMap(([path, its]) => (isMeant(path) ? [its] : []))
+  return end === '' ? [] : folders.flatMap(([path, its]) => (isMeant(path) ? [its] : []))
 }
 
 /** The name of a series, with what stands before it: the path of its folder, or nothing. */
@@ -411,18 +413,30 @@ export function seriesCalled(asked: string, known: Known): readonly WhatIsOut[] 
   if (!series.includes('#')) return []
   const { host, entries } = known
   const roots = rootsOf(host.library)
-  // One that has the sign in its name and no number is of no series.
-  const isOne = ({ name }: LibraryEntry): boolean =>
-    composed(name) !== series && composed(seriesOf(name)) === series
   const lie = new Set(
     entries
-      .filter(isOne)
+      .filter(({ name }) => seriesOf(name) === series)
       .flatMap((entry) => placesIn(entry, host).map((place) => folderAt(roots, place))),
   )
   const folders = path === '' ? [...foldersIn(known).values()] : foldersCalled(path, known)
   return folders
     .filter(({ within = '', id }) => lie.has(pathOf(within, id)))
     .map((lies) => seriesAt(lies, series))
+}
+
+/**
+ * Whether a text is what a series is called, and of all that was found no sound
+ * has just that name: "Snare #" is "Snare 2" and "Snare 3", and not the "Snare"
+ * beside them.
+ */
+function isSeries(
+  asked: string,
+  found: readonly Meant[] | Nowhere | undefined,
+  known: Known,
+): boolean {
+  const { series } = seriesIn(asked)
+  const isNamed = found && !('wrong' in found) && found.some(({ name }) => name === series)
+  return !isNamed && seriesCalled(asked, known).length > 0
 }
 
 /** The paths of the folders that are called much like this. */

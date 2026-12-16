@@ -637,10 +637,11 @@ A name that something made here shares with something of the package means both,
 and with a version, as in `owl@1`, only what was made here. One drum of a kit
 cannot be rejected by itself, and the answer says what can. An answer writes a
 series with a sign for its number, such as `Kick #`, and it is meant by that too,
-with the path of its folder before it or with `whole`. Where `whole` can mean
-nothing of one of the names, nothing is rejected, and the answer has the two
-calls to send in place of the one. Nor is anything rejected where a sound that is
-in `liked` would go with it. Then `allow` in the same call keeps that sound.
+with the path of its folder before it or with `whole`. Only a sound that is
+called just that comes first. Where `whole` can mean nothing of one of the names,
+nothing is rejected, and the answer has the two calls to send in place of the
+one. Nor is anything rejected where a sound that is in `liked` would go with it.
+Then `allow` in the same call keeps that sound.
 
 What comes into a rejected folder or series later is rejected too. `allow`
 offers again what it names, and no more. A sound that was rejected with its

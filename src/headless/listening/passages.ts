@@ -590,12 +590,6 @@ function barOf(beats: number, said = 0): number {
 /** Whether a piece can have bars of so many beats: whole sixteenths, and none that is very short or long. */
 const isBar = (beats: number): boolean => beats >= 0.5 && beats <= 16 && Number.isInteger(4 * beats)
 
-/** A bar of so many quarters as a piece writes it: six of them are 6/4, and four and a half are 9/8. */
-function meterOf(beatsPerBar: number): string {
-  const note = [4, 8].find((each) => Number.isInteger((beatsPerBar * each) / 4)) ?? 16
-  return `${(beatsPerBar * note) / 4}/${note}`
-}
-
 function ofLoop(candidate: Candidate, loop: LoopFacts, as: Role, fit: FitTo): Passage | Wrong {
   const { name } = candidate.sound
   const isAsked = fit.tempo !== undefined || fit.key !== undefined
@@ -620,7 +614,8 @@ function ofLoop(candidate: Candidate, loop: LoopFacts, as: Role, fit: FitTo): Pa
     going.isCut ? { cut: `${from * beatsPerBar}-${(from + bars) * beatsPerBar}` } : { hold: true }
   const top = {
     ...{ title: titleOf(as), tempo },
-    ...(beatsPerBar !== 4 && { meter: meterOf(beatsPerBar) }),
+    // In sixteenths, of which each bar here has a whole number.
+    ...(beatsPerBar !== 4 && { meter: `${4 * beatsPerBar}/16` }),
   }
   const said = (bars: number): string[] => {
     const all = going.beats / beatsPerBar

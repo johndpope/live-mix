@@ -254,6 +254,14 @@ describe('all that goes with several sounds', () => {
     expect(await keptIn(host)).toMatchObject([kept])
   })
 
+  it('is refused with the name of what they liked where a sound is called by a number', async () => {
+    const own = [...kicks('Loud', ['1'], 1), listed('Loud/77.wav', { number: 9 })]
+    host = hostOf({ library: libraryOf({ [SAMPLES]: own }) })
+    expect(await wrongIn(host, { of, liked: ['77'], reject: [`${SAMPLES}/Loud`] })).toEqual([
+      '"77" is in "liked", and it goes with the folder "Loud", which would be rejected. "allow":["77"] in the same call keeps it.',
+    ])
+  })
+
   it('leaves alone what they liked that does not go with it', async () => {
     await say(host, { of, liked: ['1', 'the way it ends'], reject: ['3'], whole: 'folder' })
     expect(await keptIn(host)).toMatchObject([{ what: 'folder', id: 'Bright Keys' }])

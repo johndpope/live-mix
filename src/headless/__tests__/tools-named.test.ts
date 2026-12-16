@@ -115,6 +115,27 @@ describe('a name that a search takes for that of several', () => {
     })
   })
 
+  it.each([
+    ['NFC', 'NFC'],
+    ['NFD', 'NFC'],
+    ['NFC', 'NFD'],
+  ] as const)(
+    'is told from one with another sign or in another case, however an accent is written: %s on the disk, and asked for as %s',
+    async (onDisk, asked) => {
+      const own = ['Bär C', 'Bär C#', 'BÄR C'].map((name, index) =>
+        listed(`${name}.wav`.normalize(onDisk), { number: 40 + index }),
+      )
+      const bears = libraryOf({ '/music/Bears': own })
+      const means = async (name: string): Promise<unknown> => {
+        const found = await entryNamed(bears, name.normalize(asked))
+        return found && 'entry' in found ? [found.entry.id, found.said] : found
+      }
+      expect(await means('Bär C')).toEqual([madeId(40), undefined])
+      expect(await means('BÄR C')).toEqual([madeId(42), undefined])
+      expect(await means('bär_c#')).toEqual([madeId(41), undefined])
+    },
+  )
+
   it('is that of all of them where none is written so, and the others are told', async () => {
     const found = await entryNamed(alike, 'Thump1')
     if (!found || 'wrong' in found) throw new Error('nothing was found')

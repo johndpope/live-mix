@@ -399,6 +399,17 @@ describe('an instrument of the package with one of its presets', () => {
       })
     }
   })
+
+  it('is none where the preset is that of an effect, though a sound has the id of that too', async () => {
+    const its = await found({}, 'overtone-singer: Overtone melody')
+    expect(its).toMatchObject({
+      sound: { id: 'overtone-singer' },
+      said: expect.stringContaining(
+        '"overtone-singer: Overtone melody" is the name of no sound',
+      ) as unknown,
+    })
+    expect(its).not.toHaveProperty('preset')
+  })
 })
 
 describe('plain words', () => {
