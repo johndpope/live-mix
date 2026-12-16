@@ -8,10 +8,12 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { setAssetReader } from '../../dsp/assets'
 import { type Fault, FAULTS } from '../faults'
+import { wrongNote } from '../faults/notes'
+import { turnedUp } from '../faults/parts'
 import { BANDS, tilt } from '../faults/whole'
 import { CLEAN_PIECES } from './report-pieces'
 import {
@@ -237,16 +239,26 @@ describe('the page about the report', () => {
   })
 
   it('says of the weakest and the strongest faults in one piece what a report says of them', async () => {
-    const isWanted = ({ piece, fault: { strengths }, place, strength }: Tried): boolean =>
-      piece === 'waltz' &&
-      ['', 'harp', 'A', 'low mids'].includes(place) &&
-      [strengths[0], strengths[3]].includes(strength)
-    const some = await survey(new Reporter(), isWanted)
-    expect(some).toHaveLength(2 * FAULTS.length)
+    const isWanted = ({ piece, fault, place, strength }: Tried): boolean =>
+      piece === 'waltz'
+        ? ['', 'harp', 'A', 'low mids'].includes(place) &&
+          [fault.strengths[0], fault.strengths[3]].includes(strength)
+        : // It is too loud to be turned up so far, and the part that comes next has a turn of its own.
+          piece === 'loop' && fault === turnedUp && place === 'sea' && strength === 12
+    const reporter = new Reporter()
+    const planted = vi.spyOn(reporter, 'changed')
+    const some = await survey(reporter, isWanted)
+    expect(some).toHaveLength(2 * FAULTS.length + 1)
     expect(some.map(({ answer }) => answer)).toEqual(expect.arrayContaining(['named', 'nothing']))
     const said = (each: Answered): string => `${inWords(each)}: ${each.answer} ${each.news.join()}`
     expect(kept().filter(isWanted).map(said), AGAIN).toEqual(some.map(said))
-  }, 300_000)
+    // It is the fourth of the pieces, so what is planted once is planted at its fourth place.
+    const clean = await reporter.of(CLEAN_PIECES.waltz)
+    const [first, fourth] = [0, 3].map((pick) => wrongNote.plant(clean, 0.25, pick)?.change)
+    const changes = planted.mock.calls.map(([, change]) => change)
+    expect(changes).toContainEqual(fourth)
+    expect(changes).not.toContainEqual(first)
+  }, 600_000)
 
   it('names the bands that it says nothing of when they are lifted', () => {
     const told = kept().filter(({ fault, answer }) => fault === tilt && answer === 'named')

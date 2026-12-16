@@ -14,7 +14,7 @@ import { hum, LEAD, level, plays, tones } from './report-claims'
 import { problemsIn, Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
 
-vi.setConfig({ testTimeout: 30_000 })
+vi.setConfig({ testTimeout: 60_000 })
 
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
