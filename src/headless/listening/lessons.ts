@@ -109,17 +109,48 @@ function lessonOf(matter: string, told: readonly Telling[]): Lesson[] {
   ]
 }
 
+/** Every matter they have spoken of, with its tellings in the order they were said. */
+function byMatter(verdicts: readonly Verdict[]): Map<string, Telling[]> {
+  const all = new Map<string, Telling[]>()
+  for (const telling of tellings(verdicts)) {
+    const its = all.get(telling.matter) ?? []
+    its.push(telling)
+    all.set(telling.matter, its)
+  }
+  return all
+}
+
 /** The lessons the verdicts leave, those that stand on most material first. */
 export function lessonsOf(verdicts: readonly Verdict[]): Lesson[] {
-  const byMatter = new Map<string, Telling[]>()
-  for (const telling of tellings(verdicts)) {
-    const its = byMatter.get(telling.matter) ?? []
-    its.push(telling)
-    byMatter.set(telling.matter, its)
-  }
-  return [...byMatter]
+  return [...byMatter(verdicts)]
     .flatMap(([matter, told]) => lessonOf(matter, told))
     .sort((one, other) => other.standing - one.standing)
+}
+
+/** How the lessons stand, which is how the loop is seen to be working. */
+export interface LessonCounts {
+  /** Matters a later verdict spoke of and did not call wrong. */
+  readonly stopped: number
+  /** Lessons that hold and that no later verdict has spoken of at all. */
+  readonly unspoken: number
+}
+
+/**
+ * What has stopped coming back and what has had no later word. Silence is
+ * counted apart and never as repair: a matter nobody has spoken of since is a
+ * lesson with no later word, not one they are done complaining of.
+ */
+export function lessonCounts(verdicts: readonly Verdict[]): LessonCounts {
+  let stopped = 0
+  let unspoken = 0
+  for (const told of byMatter(verdicts).values()) {
+    const last = told.at(-1)
+    if (last === undefined) continue
+    if (!last.label.heard) {
+      if (told.some(({ label }) => label.heard)) stopped += 1
+    } else if (new Set(told.map(({ turn }) => turn)).size === 1) unspoken += 1
+  }
+  return { stopped, unspoken }
 }
 
 /** The lessons a person's own verdicts leave, read from the records. */

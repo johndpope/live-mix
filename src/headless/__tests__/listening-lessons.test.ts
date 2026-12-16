@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { lessonsOf } from '../listening/lessons'
+import { lessonCounts, lessonsOf } from '../listening/lessons'
 import { type Label, type Verdict } from '../listening/verdicts'
 
 /** A complaint, with the part it is of. */
@@ -142,5 +142,37 @@ describe('the lessons a person has left', () => {
 
   it('answers nothing for no verdicts at all', () => {
     expect(lessonsOf([])).toEqual([])
+  })
+})
+
+describe('how the lessons stand', () => {
+  it('counts a matter they spoke of again and no longer call wrong', () => {
+    const all = history(
+      said('harbour', 1, wrong(SHORT, 'pad')),
+      said('low tide', 1, fine(SHORT, 'pad')),
+    )
+    expect(lessonCounts(all)).toEqual({ stopped: 1, unspoken: 0 })
+  })
+
+  it('counts a matter nobody has spoken of since apart, and never as repair', () => {
+    expect(lessonCounts(history(said('harbour', 1, wrong(SHORT, 'pad'))))).toEqual({
+      stopped: 0,
+      unspoken: 1,
+    })
+  })
+
+  it('counts a matter said wrong again in neither', () => {
+    const all = history(
+      said('harbour', 1, wrong(SHORT, 'pad')),
+      said('low tide', 1, wrong(SHORT, 'strings')),
+    )
+    expect(lessonCounts(all)).toEqual({ stopped: 0, unspoken: 0 })
+  })
+
+  it('counts nothing of what was never called wrong', () => {
+    expect(lessonCounts(history(said('harbour', 1, fine(SHORT, 'pad'))))).toEqual({
+      stopped: 0,
+      unspoken: 0,
+    })
   })
 })
