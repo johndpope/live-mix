@@ -5,7 +5,7 @@
 import { readReel, reelRecord } from '../listening/kept'
 import { onWhat } from '../listening/labels'
 import { blindSoFar, onBlindReels, onReel, openIn, reelOf } from '../listening/reel-answers'
-import { standingOf } from '../listening/standing'
+import { isOnSame, standingOf } from '../listening/standing'
 import {
   byWork,
   digestIn,
@@ -144,8 +144,11 @@ function standingIn(
   own: readonly Verdict[],
   all: readonly Verdict[],
 ): { readonly wrong: readonly string[]; readonly fine: readonly string[] } {
-  const words = byWork(all).flatMap((turns) => standingOf(wordsIn(turns)))
-  const labels = words.flatMap(({ label, turn }) => (own.includes(all[turn]) ? [label] : []))
+  const standing = byWork(all).flatMap((turns) => standingOf(wordsIn(turns)))
+  const theirs = standing.filter(({ turn }) => own.includes(all[turn]))
+  const labels = theirs.map(({ label }) => label)
+  // What they heard in another variation of a sound is no word on this one.
+  const words = standing.filter((word) => theirs.some((its) => isOnSame(its, word)))
   const isHeard = ({ code, about }: Label): boolean =>
     words.some(
       ({ label: its }) =>

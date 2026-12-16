@@ -291,6 +291,12 @@ describe('words in "fine" that take something back', () => {
     expect((await told({ of: OF, fine: ['the claps'] })).at(-1)).toBe(
       `What they heard before still stands: hidden_part of "claps", hidden_part of "bass" and dark. ${how}`,
     )
+    // The same goes for a report with no code in it.
+    await made('Quiet', report('Quiet'))
+    await told({ of: 'quiet@1', wrong: ['dark'] })
+    expect((await told({ of: 'quiet@1', fine: ['the end'] })).at(-1)).toBe(
+      `What they heard before still stands: dark. ${how}`,
+    )
   })
 
   it('take back a yes in a reel by what was asked there, which are the words of that one', async () => {
@@ -525,6 +531,36 @@ describe('a word on one variation of a sound', () => {
     expect(complaintsIn(await its.told({}))).toEqual([
       ...['- steps@1-3: "material: it clicks"', '- steps@1-2: "it clicks"'],
     ])
+  })
+
+  it.each<[string, 'fine' | 'liked', string]>([
+    ['steps@1-1', 'fine', 'it clicks'],
+    ['steps@1-1', 'fine', 'material: it clicks'],
+    ['steps@1', 'liked', 'it clicks'],
+  ])('is told as taken back in their words where %s has the same: %s', async (of, list, words) => {
+    const its = talk()
+    await steps(its)
+    await its.told({ of, wrong: [words] })
+    await its.told({ of: 'steps@1-3', wrong: [words] })
+    expect(await its.told({ of: 'steps@1-3', [list]: [words] })).toContain(
+      `That takes back what they said before: "${words}".`,
+    )
+    expect(complaintsIn(await its.told({}))).toEqual([`- ${of}: "${words}"`])
+  })
+
+  it.each([
+    ['it clicks', 'Under what nothing looks for there is still "it clicks".'],
+    ['cut_ending', 'What they heard before still stands: cut_ending.'],
+  ])('is not told as still there for words on another one: %s', async (words, stands) => {
+    const its = talk()
+    await steps(its)
+    await its.told({ of: 'steps@1-3', wrong: [words] })
+    const isTold = async (of: string, fine: string): Promise<boolean> =>
+      (await its.told({ of, fine: [fine] })).join('\n').includes(stands)
+    // The same words do not take it off there, whoever sends them again.
+    expect(await isTold('steps@1-1', words)).toBe(false)
+    expect(await isTold('steps@1-3', 'quiet')).toBe(true)
+    expect(await isTold('steps@1', 'quiet')).toBe(true)
   })
 
   it.each([

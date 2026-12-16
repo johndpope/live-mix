@@ -41,7 +41,7 @@ import {
   openIn,
   reelOf,
 } from '../listening/reel-answers'
-import { standingOf, takenBackBy, type Word } from '../listening/standing'
+import { isOnSame, standingOf, takenBackBy, type Word } from '../listening/standing'
 import {
   byWork,
   digestIn,
@@ -160,8 +160,10 @@ const asKnown = (labels: readonly Label[]): Label[] =>
 interface Back {
   /** What they take back of it: all of them, or one of them alone. */
   readonly takenBy: (label?: Label) => readonly Word[]
-  /** What still stands of it. */
+  /** What still stands of it. What was said of another variation of a sound is none of that. */
   readonly left: readonly Word[]
+  /** Whether one of them stands by itself. What another entry says better stands there alone. */
+  readonly stands: (label: Label) => boolean
 }
 
 function backOf(
@@ -174,10 +176,15 @@ function backOf(
   const words = wordsIn(turns)
   const now = words.filter(({ turn }) => turn === before.length)
   const earlier = words.filter(({ turn }) => turn < before.length)
+  const standing = standingOf(words)
   return {
     takenBy: (label) =>
       takenBackBy(label ? now.filter((word) => word.label === label) : now, earlier),
-    left: standingOf(words).filter(({ label, turn }) => label.heard && turn < before.length),
+    left: standing.filter(
+      (word) =>
+        word.label.heard && word.turn < before.length && now.some((its) => isOnSame(its, word)),
+    ),
+    stands: (label) => standing.some((word) => word.label === label),
   }
 }
 
@@ -185,7 +192,7 @@ function backOf(
 function wordLines(
   read: ReadWords,
   labels: readonly Label[],
-  { takenBy, left }: Back,
+  { takenBy, left, stands }: Back,
   report: ReportCodes,
 ): string[] {
   // What takes back something else is told of with that.
@@ -195,13 +202,14 @@ function wordLines(
   const takes = idle.filter((label) => takenBy(label).length > 0)
   return [
     ...labelLines(
-      labels.filter((label) => !takes.includes(label)),
+      labels.filter((label) => (label.heard ? stands(label) : !takes.includes(label))),
       report,
     ),
     ...takenBackLines(takenBy(), labels, left),
     ...stillLines(
       idle.filter((label) => !takes.includes(label)),
       left,
+      report,
     ),
     ...readLines(read),
   ]
