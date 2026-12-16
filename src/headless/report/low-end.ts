@@ -123,15 +123,17 @@ function madeInBands(
   { sounds }: PartRows['part'],
   share?: (hz: number) => number,
 ): Float32Array {
-  const rows = new Float32Array(measures.bands.length)
+  const startOf = (at: number): number => Math.round(at / prepared.sampleRate / HOP_SEC) * BANDS
+  const ends = sounds.map(({ at, made }) => startOf(at) + made.bands.length)
+  const { length } = measures.bands
+  // What comes past the end of a piece counts for how loud the part is. One that goes round has it at its start.
+  const rows = new Float32Array(prepared.lap === undefined ? Math.max(length, ...ends) : length)
   const heard = new Map<string, Float32Array>()
   for (const { at, key, made } of sounds) {
     // A section that comes again has the sound that it had.
     const own = heard.get(key) ?? (share ? bandsOf(made.audio, share) : made.bands)
     heard.set(key, own)
-    const start = Math.round(at / prepared.sampleRate / HOP_SEC) * BANDS
-    // What rings on past the end has no row.
-    own.forEach((power, n) => (rows[start + n] += power))
+    own.forEach((power, n) => (rows[(startOf(at) + n) % rows.length] += power))
   }
   return rows
 }
