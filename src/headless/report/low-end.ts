@@ -7,7 +7,7 @@ import { BAND_EDGES, BANDS, bandsOf } from '../piece/bands'
 import { groupOf } from '../piece/roles'
 import { dbOf, HOP_SEC, loudnessOf } from '../piece/series'
 import { quoted } from '../say'
-import { BAND_WEIGHTS } from './ear'
+import { weighed } from './ear'
 import { type HeardPiece, mapIn } from './heard'
 import { playsIn } from './notes'
 import { type PartRows } from './rows'
@@ -140,11 +140,7 @@ function madeInBands(
 
 /** How loud a part is by what it has in each band, in LUFS. */
 const loudnessIn = (bands: Float32Array): number =>
-  loudnessOf(
-    Array.from({ length: bands.length / BANDS }, (_, row) =>
-      BAND_WEIGHTS.reduce((sum, weight, band) => sum + weight * bands[row * BANDS + band], 0),
-    ),
-  )
+  loudnessOf(Array.from({ length: bands.length / BANDS }, (_, row) => weighed(bands, row)))
 
 /** The effects of a part as its document has them, with the low end cut away after them. */
 function withLowCut(document: JsonObject, part: string, cut: number): JsonValue {

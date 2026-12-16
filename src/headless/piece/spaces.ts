@@ -27,11 +27,15 @@ const TRIED_AT = -30
 export const EDGE_SEC = 0.01
 /** The most that what comes out of devices is turned up by, in dB. What gives back still less is meant to be that soft. */
 export const MOST_DB = 24
+/** How often it is put right when what is sent comes back. After as many it is told by the tenth of a second. */
+const ROUNDS = 30
 
 /** A part in a space, to be heard. */
 export interface Trial extends Asked {
   /** How much of the part goes in: the sum of its power. */
   readonly sent: number
+  /** The same in each tenth of a second. */
+  readonly into: Float32Array
 }
 
 /** How much of a sound there is in all. */
@@ -53,13 +57,14 @@ export function trialOf(
   const gain = gainOf(TRIED_AT - loudnessOf(power))
   const sent = sumOf(power) * gain * gain
   if (!Number.isFinite(sent)) return undefined
+  const into = power.map((each) => each * gain * gain)
   const hop = Math.round(HOP_SEC * sampleRate)
   const start = from * hop
   const end = Math.min(to * hop, made.audio.channels[0].length)
   const drawn = seedFor(devices, seed)
   const tried = { space: devices, of, from, sampleRate, seed: drawn }
   return {
-    sent,
+    ...{ sent, into },
     key: JSON.stringify(canonicalJson(tried as unknown as JsonValue)),
     frames: end - start + RINGS_SEC * sampleRate,
     job: () => {
@@ -104,6 +109,40 @@ export function fullest(power: ArrayLike<number>): { from: number; to: number; s
     if (sum > best.sum) best = { from: Math.max(0, n + 1 - width), to: n + 1, sum }
   }
   return best
+}
+
+/**
+ * What comes back of a sound in each tenth of a second, when so much of it is
+ * sent there and each share of that comes back so many tenths later.
+ */
+function comingBack(into: Float32Array, shares: Float64Array): Float64Array {
+  const back = new Float64Array(shares.length)
+  into.forEach((power, at) => {
+    if (power === 0) return
+    for (let late = 0; at + late < back.length; late += 1) back[at + late] += power * shares[late]
+  })
+  return back
+}
+
+/**
+ * When a space gives back what a part sends it: how much of it so many tenths
+ * of a second later. What went in is known, and what came out, so these are the
+ * shares that make the one of the other. Each is put right by how much more
+ * came out than they make, where it has a part in that, over and over.
+ */
+export function sharesBack({ sent, into }: Trial, { power }: Heard): Float64Array {
+  let shares = new Float64Array(power.length).fill(1)
+  for (let round = 0; round < ROUNDS; round += 1) {
+    const back = comingBack(into, shares)
+    shares = shares.map((share, late) => {
+      let sum = 0
+      for (let at = 0; at < into.length && at + late < power.length; at += 1) {
+        if (back[at + late] > 0) sum += (into[at] * power[at + late]) / back[at + late]
+      }
+      return (share * sum) / sent
+    })
+  }
+  return shares
 }
 
 /** What a part is turned up by in a space so that it gets back as much as it sends, in dB. */

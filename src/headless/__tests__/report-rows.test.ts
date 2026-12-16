@@ -4,13 +4,14 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { bandsOf, BANDS } from '../piece/bands'
 import { mixOf } from '../piece/mix'
 import { type RenderedPiece, renderPiece } from '../piece/render'
 import { gainOf, hear } from '../piece/series'
-import { rowsOf } from '../report/rows'
+import { weighed } from '../report/ear'
+import { type PartRows, rowsOf } from '../report/rows'
 import { click, hiss, pieceOf, recording, STRICT, take, tone } from './piece-support'
 import { readAssetsFromSource } from './support'
 
@@ -37,19 +38,36 @@ const RINGING = {
 }
 const RING = recording('ring', { ...RINGING, note: 69 })
 const KNOCK = recording('knock', RINGING)
+/** Less than half a second of noise with an end to it. A tone would be louder or softer by how it meets what comes back of it. */
+const PUFF = recording(
+  'puff',
+  {
+    seconds: 0.4,
+    takes: () => {
+      const noise = hiss(0.2)
+      return Promise.resolve([take(0.4, (sec) => noise() * Math.min(1, 20 * (0.4 - sec)))])
+    },
+  },
+  { role: 'percussion' },
+)
+/** An echo that gives back nothing for more than a second. */
+const LATE = { device: 'tape-echo', preset: 'Long dark trail' }
+const LOUDER = { device: 'utility', params: { gainDb: 9 } }
 
 const made = async (document: JsonObject): Promise<RenderedPiece> =>
   renderPiece(
     await pieceOf(
       { feel: STRICT, mix: { loudness: -30 }, ...document },
-      ...[HISS, CLACK, RING, KNOCK],
+      ...[HISS, CLACK, RING, KNOCK, PUFF],
     ),
     { sliceMs: 0 },
   )
 
+const rowsIn = (rendered: RenderedPiece): PartRows[] => rowsOf(rendered, bandsOf(rendered.audio))
+
 /** The rows of a part, and what is measured of it when it is alone in the file. */
 async function beside(rendered: RenderedPiece, name: string) {
-  const rows = rowsOf(rendered).find(({ part }) => part.part.name === name)
+  const rows = rowsIn(rendered).find(({ part }) => part.part.name === name)
   if (!rows) throw new Error(`no part is named ${name}`)
   const alone = await mixOf(
     rendered.prepared,
@@ -64,11 +82,11 @@ async function beside(rendered: RenderedPiece, name: string) {
   return { rows, power: hear(audio).power, bands: bandsOf(audio) }
 }
 
-/** How far two rows of numbers lie apart at most, in dB, where there is anything in the second. */
-function apart(one: ArrayLike<number>, other: ArrayLike<number>): number {
-  const most = Math.max(...Array.from(other))
+/** How far two rows of numbers lie apart at most, in dB, where the second is no more than so far under its most. */
+function apart(one: ArrayLike<number>, other: ArrayLike<number>, under = 30): number {
+  const least = Math.max(...Array.from(other)) * 10 ** (-under / 10)
   return Array.from({ length: Math.min(one.length, other.length) }, (_, at) =>
-    other[at] < most / 1000 ? 0 : Math.abs(10 * Math.log10(one[at] / other[at])),
+    other[at] < least ? 0 : Math.abs(10 * Math.log10(one[at] / other[at])),
   ).reduce((furthest, each) => Math.max(furthest, each), 0)
 }
 
@@ -80,6 +98,11 @@ const spreadOf = (bands: Float32Array): number[] =>
 const all = (power: ArrayLike<number>): number[] => [
   Array.from(power).reduce((sum, each) => sum + each, 0),
 ]
+/** How strong it is in each tenth of a second, as the ear weighs it. */
+const inTime = (bands: Float32Array): number[] =>
+  Array.from({ length: bands.length / BANDS }, (_, row) => weighed(bands, row))
+const withWet = ({ bands, wet }: PartRows): Float32Array =>
+  bands.map((power, at) => power + wet[at])
 
 describe('a part in the finished piece', () => {
   it('is as loud as it is measured alone, with its moves and its place', async () => {
@@ -145,7 +168,7 @@ describe('a part in the finished piece', () => {
       },
       form: 'A B',
     })
-    const [wind, bell] = rowsOf(rendered)
+    const [wind, bell] = rowsIn(rendered)
     // Half of the time it is 24 dB softer: that leaves it half its power.
     expect(wind.moved).toBeCloseTo(-3, 0)
     expect(bell.moved).toBeCloseTo(0, 5)
@@ -172,6 +195,106 @@ describe('a part in the finished piece', () => {
     expect([rows.levelAt(5), rows.levelAt(60)]).toEqual([gainOf(-3), gainOf(-3)])
   })
 
+  it.each<[string, JsonValue, JsonObject[]]>([
+    ['at once', 'hall-reverb', []],
+    ['late', LATE, []],
+    ['late, and turned up with the whole', LATE, [LOUDER]],
+  ])(
+    'is given back by a space when that does, here %s, and by none it is not sent to',
+    async (_, space, effects) => {
+      const strokes = { steps: 'x......x........|................' }
+      const rendered = await made({
+        parts: { puff: { sound: 'puff', send: { space: -3 } }, wind: 'hiss' },
+        spaces: { space },
+        sections: { A: { bars: 2, play: { puff: strokes, wind: { hold: true } } } },
+        mix: { loudness: -30, effects },
+      })
+      const { rows, bands } = await beside(rendered, 'puff')
+      expect(apart(inTime(withWet(rows)), inTime(bands), 10)).toBeLessThan(1)
+      expect(Math.max(...rowsIn(rendered)[1].wet)).toBe(0)
+    },
+  )
+
+  it('is given back as loud as the space and the whole are by then', async () => {
+    const rendered = await made({
+      parts: { puff: { sound: 'puff', send: { echo: 0 } }, wind: 'hiss' },
+      spaces: { echo: { ...LATE, level: 3 } },
+      sections: {
+        A: { bars: 1, play: { puff: { steps: '............x...' }, wind: { hold: true } } },
+        B: {
+          ...{ bars: 1, play: { wind: { hold: true } } },
+          moves: { 'echo.level': -6, 'mix.level': -9 },
+        },
+      },
+      form: 'A B',
+    })
+    const { rows, bands } = await beside(rendered, 'puff')
+    // It is struck in the first two seconds, and comes back in the next two.
+    const next = (each: Float32Array): number[] => inTime(each).slice(20)
+    expect(apart(next(withWet(rows)), next(bands), 10)).toBeLessThan(1)
+  })
+
+  /** One tone that is held in a hall which gives back as much as it is sent, and what is in the file. */
+  const inHall = async (note: string) => {
+    const notes = [0, 1, 2, 3, 4, 5].map((beat) => [beat, 2, note])
+    const rendered = await made({
+      parts: { bell: { sound: 'ring', role: 'pad', send: { hall: 0 } } },
+      spaces: { hall: 'hall-reverb' },
+      sections: { A: { bars: 2, play: { bell: { notes } } } },
+    })
+    const file = bandsOf(rendered.audio)
+    /** What is told of it if the file had so many times as much in it. */
+    const told = (times: number): Float32Array => {
+      const [bell] = rowsOf(
+        rendered,
+        file.map((power) => power * times),
+      )
+      return withWet(bell)
+    }
+    return { file, told }
+  }
+
+  it.each([
+    ['louder', 'F#5'],
+    ['softer', 'A3'],
+  ])('is %s where a tone meets what a space gives back of it, as here', async (_, note) => {
+    const { file, told } = await inHall(note)
+    // The two by themselves are up to 1.7 dB off here.
+    expect(apart(inTime(told(1)), inTime(file), 10)).toBeLessThan(0.6)
+  })
+
+  it('has no more than half of what the two could make of each other from what no part explains', async () => {
+    const { told } = await inHall('F#5')
+    const [most, least] = [told(100), told(0)]
+    // By themselves the two come to what lies in the middle.
+    const parts = Array.from(most, (each, at) => each / ((each + least[at]) / 2)).filter(
+      Number.isFinite,
+    )
+    // Alike and in step they could make 3 dB of it, and out of step nothing at all.
+    expect(Math.max(...parts)).toBeGreaterThan(1.45)
+    expect(Math.max(...parts)).toBeLessThan(1.501)
+  })
+
+  it.each([
+    // The mix is brought to its loudness behind it, so the file has none of this gain.
+    ['turns all of it up', LOUDER],
+    [
+      'lifts the band that a part lies in',
+      { device: 'parametric-eq', params: { band1Freq: 440, band1Gain: 12 } },
+    ],
+  ])('is as loud as it is measured alone where an effect over the whole %s', async (_, effect) => {
+    const rendered = await made({
+      parts: { wind: 'hiss', bell: { sound: 'ring', level: -12 } },
+      sections: { A: { bars: 2, play: { wind: { hold: true }, bell: 'A4:4 | A4:4' } } },
+      mix: { loudness: -30, effects: [effect] },
+    })
+    for (const name of ['wind', 'bell']) {
+      const { rows, power, bands } = await beside(rendered, name)
+      expect(apart(all(rows.power), all(power)), name).toBeLessThan(1.2)
+      expect(apart(spreadOf(rows.bands), spreadOf(bands)), name).toBeLessThan(1.2)
+    }
+  })
+
   it('comes round over the join of a piece that loops', async () => {
     const rendered = await made({
       loop: true,
@@ -187,6 +310,25 @@ describe('a part in the finished piece', () => {
     expect(apart(all(rows.power), all(power))).toBeLessThan(0.3)
   })
 
+  it('is given back at the start of a piece that loops where it is struck at the end, and of no other', async () => {
+    const struck = (more: JsonObject): Promise<RenderedPiece> =>
+      made({
+        parts: { puff: { sound: 'puff', send: { echo: 0 } }, wind: 'hiss' },
+        spaces: { echo: LATE },
+        sections: {
+          A: { bars: 1, play: { puff: { steps: '............x...' }, wind: { hold: true } } },
+        },
+        ...more,
+      })
+    const { rows, bands } = await beside(await struck({ loop: true }), 'puff')
+    expect(apart(inTime(withWet(rows)), inTime(bands), 10)).toBeLessThan(1)
+    expect(Math.max(...inTime(rows.wet).slice(8, 12))).toBeGreaterThan(0)
+    // One that fades out is over with its last bar, before the echo comes.
+    const [puff] = rowsIn(await struck({ mix: { loudness: -30, fadeOut: 1 } }))
+    expect(puff.wet).toHaveLength(20 * BANDS)
+    expect(Math.max(...inTime(puff.wet).slice(0, 12))).toBe(0)
+  })
+
   it('makes no sound where nothing was made for it', async () => {
     const silent = recording('none', {
       seconds: 1,
@@ -199,7 +341,7 @@ describe('a part in the finished piece', () => {
       },
       ...[silent, HISS],
     )
-    const [a, b] = rowsOf(await renderPiece(piece, { sliceMs: 0 }))
+    const [a, b] = rowsIn(await renderPiece(piece, { sliceMs: 0 }))
     expect([a.sounds, b.sounds]).toEqual([false, true])
   })
 })

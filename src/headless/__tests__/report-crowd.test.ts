@@ -178,7 +178,7 @@ async function stand(
     for (let row = 0; row < ROWS; row += 1) {
       bands[row * BANDS + 8] = typeof power === 'number' ? power : power[row]
     }
-    return { part, bands } as unknown as PartRows
+    return { part, bands, wet: new Float32Array(bands.length) } as unknown as PartRows
   })
   const file = new Float32Array(ROWS * BANDS)
   for (const { bands } of rows) bands.forEach((power, at) => (file[at] += power))

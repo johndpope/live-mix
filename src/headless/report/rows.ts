@@ -1,7 +1,9 @@
 // How each part is heard in the finished piece, in tenths of a second. The
-// parts were heard once, where they were rendered. What was done to them
-// since is a gain that changes over time, so how loud each is in the file,
-// and where it lies from low to high, follows without rendering it again.
+// parts were heard once, where they were rendered, and once in each space that
+// they are sent to. What was done to them since is a gain that changes over
+// time, so how loud each is in the file, and where it lies from low to high,
+// follows without rendering it again. Effects over the whole do more than
+// that. What they make of the parts is read off the file.
 
 import { ParamLane } from '../../core/automation/ParamLane'
 import { BANDS } from '../piece/bands'
@@ -11,6 +13,7 @@ import { levelInGroup } from '../piece/levels'
 import { type SoundingPart } from '../piece/mix'
 import { type RenderedPiece } from '../piece/render'
 import { gainOf, HOP_SEC, loudnessOf, pannedPower } from '../piece/series'
+import { weighed } from './ear'
 
 /** How often in a tenth of a second the gain of a part is looked at: it can step back and be back in three of them. */
 const LOOKS = 4
@@ -22,6 +25,8 @@ export interface PartRows {
   readonly power: Float64Array
   /** The same in each band, not weighed, in rows of `BANDS`. */
   readonly bands: Float32Array
+  /** What its spaces add to that, in the same rows: what they give back of it, and what the two come to where they meet. */
+  readonly wet: Float32Array
   /** Whether what was made for it can be heard at all. If not, the mix could not bring it to its place either. */
   readonly sounds: boolean
   /** What its moves and those of its group make of its loudness over the whole piece, in dB, and what is left when it steps back for another. */
@@ -33,15 +38,44 @@ export interface PartRows {
   readonly groupAt: (row: number) => number
 }
 
-/** Every part of a finished piece as it is in the file. */
-export function rowsOf({ prepared, parts, audio, gainDb }: RenderedPiece): PartRows[] {
-  const { sampleRate, lap, courses, timeline } = prepared
+/** Every part of a finished piece as it is in the file, which is `file` in rows of `BANDS`. */
+export function rowsOf(
+  { prepared, parts, audio, gainDb }: RenderedPiece,
+  file: Float32Array,
+): PartRows[] {
+  const { sampleRate, lap, courses, timeline, spaces } = prepared
   const hops = Math.ceil(audio.channels[0].length / sampleRate / HOP_SEC)
   const lapSec = lap === undefined ? undefined : lap / sampleRate
   const seconds = hops * HOP_SEC
   const ofMix = valueOver(courses, { kind: 'level', of: MIX }, 1, lapSec)
+  /** A level that moves, as a factor on power in each tenth of a second. */
+  const inRows = (at: (sec: number) => number): Float64Array =>
+    Float64Array.from({ length: hops }, (_, row) => at((row + 0.5) * HOP_SEC) ** 2)
+  const whole = inRows(ofMix)
+  const ofSpaces = spaces.map(({ name, level }) => ({
+    name,
+    up: inRows(valueOver(courses, { kind: 'level', of: name }, gainOf(level), lapSec)),
+  }))
+  /** What its spaces give back of a part that has this in its bands. */
+  const givenBack = ({ back }: SoundingPart, bands: Float32Array): Float32Array => {
+    const wet = new Float32Array(bands.length)
+    for (const { name, up } of ofSpaces) {
+      back.get(name)?.forEach((share, late) => {
+        for (let row = 0; share > 0 && row < hops; row += 1) {
+          const to = lap === undefined ? row + late : (row + late) % hops
+          if (to >= hops) break
+          // It is as loud as the space and the whole are when it comes back.
+          const gain = (share * up[to] * whole[to]) / whole[row]
+          for (let band = 0; band < BANDS; band += 1) {
+            wet[to * BANDS + band] += bands[row * BANDS + band] * gain
+          }
+        }
+      })
+    }
+    return wet
+  }
   const turnedUp = gainOf(gainDb)
-  return parts.map((part) => {
+  const rows = parts.map((part): PartRows => {
     const { name, level, pan, duck } = part.part
     const group = part.within?.group
     const own = valueOver(courses, { kind: 'level', of: name }, gainOf(level), lapSec)
@@ -90,10 +124,63 @@ export function rowsOf({ prepared, parts, audio, gainDb }: RenderedPiece): PartR
     const left = (after: number): number => (all > 0 ? 10 * Math.log10(after / all) : 0)
     const still = levelInGroup(part.part, prepared.groups)
     return {
-      ...{ part, power, bands, sounds },
+      ...{ part, power, bands, wet: givenBack(part, bands), sounds },
       ...{ moved: all > 0 ? left(afterMoves) - still : 0, ducked: left(afterDucking) },
       levelAt: (row) => own((row + 0.5) * HOP_SEC),
       groupAt: (row) => ofGroup((row + 0.5) * HOP_SEC),
     }
   })
+  return meeting(prepared.piece.mix.effects.length > 0 ? behindEffects(rows, file) : rows, file)
+}
+
+/**
+ * The parts behind effects over the whole. What those make of a sound is not
+ * known here, but what they were given is, and what came of it is in the file.
+ * Whatever they do to a band at a moment, they do to every part in it.
+ */
+function behindEffects(rows: readonly PartRows[], file: Float32Array): PartRows[] {
+  const made = madeOf(file, rows)
+  const behind = (bands: Float32Array): Float32Array => bands.map((power, at) => power * made[at])
+  return rows.map((each) => {
+    const bands = behind(each.bands)
+    const power = each.power.map((was, row) => {
+      const before = weighed(each.bands, row)
+      return before > 0 ? (was * weighed(bands, row)) / before : 0
+    })
+    return { ...each, power, bands, wet: behind(each.wet) }
+  })
+}
+
+/**
+ * What the file has in each band and row for what the parts come to there, as
+ * a factor on their power. The rows before and after count with each: a stroke
+ * on the edge between two can lie in the one here and in the other there.
+ */
+function madeOf(file: Float32Array, parts: readonly PartRows[]): Float32Array {
+  const around = (bands: Float32Array, at: number): number =>
+    (bands[at - BANDS] ?? 0) + bands[at] + (bands[at + BANDS] ?? 0)
+  return file.map((_, at) => {
+    const all = parts.reduce((sum, { bands, wet }) => sum + around(bands, at) + around(wet, at), 0)
+    return all > 0 ? around(file, at) / all : 0
+  })
+}
+
+/**
+ * The parts where each meets what its spaces give back of it. In step the two
+ * come to more than they are by themselves, and out of step to less. Which it
+ * is shows in the file alone, as what that has over all of them, or lacks. A
+ * plain tone can come to twice the root of the product of the two, and a sound
+ * of many tones to far less. So no more than half of it is put down to that.
+ */
+function meeting(rows: readonly PartRows[], file: Float32Array): PartRows[] {
+  const most = rows.map(({ bands, wet }) => wet.map((back, at) => Math.sqrt(back * bands[at])))
+  const inStep = file.map((power, at) => {
+    const all = rows.reduce((sum, { bands, wet }) => sum + bands[at] + wet[at], 0)
+    const could = most.reduce((sum, each) => sum + each[at], 0)
+    return could > 0 ? Math.max(-1, Math.min(1, (power - all) / could)) : 0
+  })
+  return rows.map((each, n) => ({
+    ...each,
+    wet: each.wet.map((back, at) => back + most[n][at] * inStep[at]),
+  }))
 }
