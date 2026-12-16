@@ -1330,17 +1330,19 @@ describe('one bar over and over', () => {
   })
 
   it('is nowhere beside a bar that is not written note by note, since that can be the same', async () => {
-    const then = (low: JsonObject['x']): Promise<Made> =>
+    const beside = (low: JsonObject['x'], form: string): Promise<Made> =>
       reporter.of({
-        ...{ tempo: 240, parts: { low: { sound: 'string-bass' } }, form: 'A B' },
+        ...{ tempo: 240, parts: { low: { sound: 'string-bass' } }, form },
         sections: {
           A: { bars: 4, play: { low: 'C2:4 | D2:4 | E2:4 | F2:4' } },
           B: { bars: 4, chords: 'C | F | G | C', play: { low } },
         },
       })
-    // The bass of B begins with a C, which would be the fifth in a row.
-    expect(fault.plant(await then({ follow: 'bass' }), 4, 0)).toBeUndefined()
-    expect(fault.plant(await then('G2:4 | A2:4 | B2:4 | C3:4'), 4, 0)).toBeDefined()
+    // The bass of B begins and ends with a C, which would be the fifth in a row.
+    for (const form of ['A B', 'B A']) {
+      expect(fault.plant(await beside({ follow: 'bass' }, form), 4, 0), form).toBeUndefined()
+      expect(fault.plant(await beside('G2:4 | A2:4 | B2:4 | C3:4', form), 4, 0), form).toBeDefined()
+    }
   })
 
   it.each([
