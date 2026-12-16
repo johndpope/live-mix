@@ -3,7 +3,9 @@
 // note of the line it takes the chord's nearest note under it (or over it), or
 // the next but one: a line with a bell of its own. The other rules keep one
 // distance: thirds, sixths, fifths or fourths of the key, or, in Fauxbourdon,
-// two voices that make first-inversion triads with the line.
+// two voices that make first-inversion triads with the line. In Unison it is
+// the note itself, which is heard where the companion has an instrument of its
+// own: two instruments under one hand.
 //
 // Fifths and fourths are perfect: where the scale has only a tritone, a fifth
 // gives way to a fourth and a fourth to a fifth. Fauxbourdon keeps the one
@@ -28,7 +30,7 @@ const PARAMS = {
     id: 0,
     name: 'Rule',
     min: 0,
-    max: 7,
+    max: 8,
     default: 0,
     taper: 'linear',
     unit: '',
@@ -41,9 +43,10 @@ const PARAMS = {
       'Fifths',
       'Fourths',
       'Fauxbourdon',
+      'Unison',
     ],
     description:
-      'The nearest note of the tonic triad, the second or the third one from the line; one interval of the key; or two voices that make an inverted triad with the line.',
+      'The nearest note of the tonic triad, the second or the third from the line; an interval of the key; two voices that make an inverted triad with it; or the note itself.',
   },
   side: {
     id: 1,
@@ -170,7 +173,7 @@ const PARAMS = {
   },
 } as const satisfies NoteMakerDescriptor['params']
 
-const [THIRD_TRIAD, THIRDS, SIXTHS, FIFTHS, FOURTHS] = [2, 3, 4, 5, 6]
+const [THIRD_TRIAD, THIRDS, SIXTHS, FIFTHS, FOURTHS, UNISON] = [2, 3, 4, 5, 6, 8]
 const [ABOVE, ALTERNATE, BEHIND] = [1, 2, 3]
 const [ALL, TOP] = [0, 1]
 const [HELD, ON_TONIC, HELD_TONIC] = [1, 2, 3]
@@ -540,6 +543,7 @@ class CompanionVoice extends MakerBase {
       return [outer(nthOfClasses(classes, this.placed(voice), way, count) + shift)]
     }
     const octaveAway = snapNote(this.key, voice.note) + way * 12 + shift
+    if (rule === UNISON) return [outer(voice.opened ? octaveAway : voice.note + shift)]
     if (rule >= THIRDS && rule <= FOURTHS) {
       if (voice.opened) return [outer(octaveAway)]
       if (rule === THIRDS) return [outer(by(THIRD))]
@@ -620,7 +624,7 @@ export const COMPANION_VOICE: NoteMakerDescriptor<typeof PARAMS> = {
   id: 'companion-voice',
   name: 'Companion Voice',
   description:
-    'Writes a second voice beside a line by rule: the nearest note of one triad, like a bell of its own, or thirds, sixths, fifths, fourths, or two voices of fauxbourdon.',
+    'Writes a second voice beside a line by rule: the nearest note of one triad, like a bell of its own, or thirds, sixths, fifths, fourths, two voices of fauxbourdon, or the note itself.',
   kind: 'answers',
   version: 1,
   params: PARAMS,
@@ -661,6 +665,8 @@ export const COMPANION_VOICE: NoteMakerDescriptor<typeof PARAMS> = {
     'Three rising': { rule: 7, side: 1, cadence: 2, level: 0.6 },
     'Over the bass': { rule: 7, side: 1, follow: 2, delay: 0.5, ring: 1, level: 0.7 },
     'Distant choirbook': { rule: 7, side: 2, melody: 0.6, delay: 3, ring: 2, level: 0.5 },
+    'Under one hand': { rule: 8, follow: 0, level: 1 },
+    'An octave under': { rule: 8, follow: 2, octave: -1, level: 0.8 },
   },
   create: (options?: MakerOptions) => new CompanionVoice(COMPANION_VOICE, options),
 }

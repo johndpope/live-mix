@@ -273,6 +273,16 @@
       "tone": 0.4,
       "drive": 0.85,
       "volume": -2
+    },
+    "Clean and open": {
+      "bell": 0.15,
+      "bark": 0.6,
+      "decay": 1.5,
+      "release": 0.7,
+      "hardness": 1,
+      "tremolo": 0,
+      "tone": 0.5,
+      "drive": 0
     }
   },
   "origin": {
