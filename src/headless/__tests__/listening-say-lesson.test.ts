@@ -50,6 +50,14 @@ describe('what is said of one lesson', () => {
     expect(lessonLine(lesson({ words: '' }))).toContain('something they put in no words of pad')
   })
 
+  it('cuts words too long for a line, and writes no call that would take nothing off', () => {
+    const long = lesson({ words: `cut too short ${'la '.repeat(40)}end` })
+    const line = lessonLine(long)
+    expect(line.length).toBeLessThan(200)
+    expect(line).not.toContain('keep_verdict {')
+    expect(line).toContain('It is taken off by its very words in "fine", with harbour@2 in "of".')
+  })
+
   it('names the version they last said it of in the call that takes it off', () => {
     expect(liftCall(lesson({ versions: ['harbour@1', 'low-tide@3'] }))).toBe(
       'keep_verdict {"of":"low-tide@3","fine":["the phrases are cut too short"]}',

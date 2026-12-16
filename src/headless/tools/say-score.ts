@@ -40,8 +40,16 @@ const inVersions = (counts: ReadonlyMap<string, number>): string =>
     MOST_NAMED,
   )
 
-/** All a person said so far: in counts, and in their words what has no code. `turnedDown` are lines on what they never want again. */
-export function scoreText(tally: Tally, turnedDown: readonly string[] = []): string {
+/**
+ * All a person said so far: in counts, and in their words what has no code.
+ * `turnedDown` are lines on what they never want again, and `lessons` how what
+ * they said stands: both are theirs, so they come before what there is room for.
+ */
+export function scoreText(
+  tally: Tally,
+  turnedDown: readonly string[] = [],
+  lessons: readonly string[] = [],
+): string {
   const { codes, missed, unseen, complaints, liked, blind } = tally
   const before = [
     ...spokenLine(tally),
@@ -50,6 +58,7 @@ export function scoreText(tally: Tally, turnedDown: readonly string[] = []): str
     ...complaintLines(complaints),
     ...unseenLine(unseen),
     ...turnedDown,
+    ...lessons,
   ]
   const after = [...blindLine(blind), ...waitingLine(tally), ...openLines(tally)]
   const lines = [

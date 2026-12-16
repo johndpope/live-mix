@@ -3,11 +3,18 @@
 // that call, so that whoever is told one can see how it goes: their word takes it
 // off, and nobody else's. The maker never sends that call for them.
 
-import { counted, quoted } from '../say'
+import { counted, quoted, quotedUpTo } from '../say'
 import { type Lesson, type LessonCounts, type Scope } from './lessons'
 
 /** How many lessons are named at once, before the rest are counted in a tail. */
 export const MOST_SAID = 6
+
+/**
+ * How much of their words a line holds, in characters. What is longer is cut,
+ * and then no call is written out: a call with their words cut short in it would
+ * take nothing off.
+ */
+const MOST_LETTERS = 72
 
 /** Where a lesson holds, said plainly. */
 export function whereOf(scope: Scope): string {
@@ -27,7 +34,7 @@ export function whereOf(scope: Scope): string {
 
 /** What the matter is, in their words where they gave any. */
 const saidOf = ({ words, code }: Lesson): string => {
-  if (words !== '') return quoted(words)
+  if (words !== '') return quotedUpTo(words, MOST_LETTERS)
   return code === undefined
     ? 'something they put in no words'
     : `what ${quoted(code)} looks for, which they put in no words`
@@ -42,7 +49,13 @@ export const liftCall = ({ words, versions }: Lesson): string =>
   `keep_verdict {"of":${JSON.stringify(versions.at(-1) ?? '')},"fine":[${JSON.stringify(words)}]}`
 
 /** How a lesson goes, said at the end of every sentence about one. */
-const offWith = (lesson: Lesson): string => `If they say it is fine now: ${liftCall(lesson)}.`
+const offWith = (lesson: Lesson): string => {
+  const { words, versions } = lesson
+  const of = versions.at(-1) ?? ''
+  return words === '' || words.length > MOST_LETTERS
+    ? `It is taken off by its very words in "fine", with ${of} in "of".`
+    : `If they say it is fine now: ${liftCall(lesson)}.`
+}
 
 /** One lesson, as the maker is told it before a piece is made. */
 export const lessonLine = (lesson: Lesson): string =>
