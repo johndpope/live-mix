@@ -679,11 +679,49 @@ describe('a reel whose piece was thrown away', () => {
     [{ yes: [1], no: [4], wrong: ['hidden_part: bass'] }, ['+', '+', '-']],
     [{ yes: [1], no: [4], fine: ['hidden_part: strings'] }, ['-', '+', '-']],
     [{ no: [4], wrong: ['hidden_part: bass'] }, ['+', '-']],
+    [
+      { yes: [4], no: [1], wrong: ['hidden_part: strings'], fine: ['hidden_part: bass'] },
+      ['+', '-', '-', '+'],
+    ],
   ])('is answered with words that one of its places can be of: %j', async (said, all) => {
     const { reel, told, labels } = later(talk())
     await reel()
     await told({ of: NAME, ...said })
     expect(await labels()).toEqual(all.map((is) => `${is}hidden_part told`))
+  })
+
+  it.each([
+    ['both of them', false],
+    ['the later one', true],
+  ])('takes no word on one part for one on another, thrown away before %s', async (_, isHere) => {
+    const first = talk()
+    const next = later(first)
+    if (isHere) await first.made(HARBOUR.title, HARBOUR)
+    for (const { reel } of [first, next]) await reel()
+    await (isHere ? first : next).told({ of: NAME, wrong: ['hidden_part: strings'] })
+    await next.told({ of: NAME, fine: ['hidden_part: bass'] })
+    expect(await next.score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
+    await next.told({ of: NAME, fine: ['hidden_part: the strings'] })
+    expect(await next.score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
+  })
+
+  it.each<[string, boolean, JsonObject, readonly string[]]>([
+    ['a blind one', false, { yes: [1] }, ['+hidden_part told aside', '-hidden_part told aside']],
+    [
+      'where another one has its name now',
+      true,
+      { yes: [4], no: [1] },
+      ['+', '-', '-', '+'].map((is) => `${is}hidden_part aside`),
+    ],
+  ])('is answered with words on two parts that count for nothing: %s', async (...row) => {
+    const [, isOther, numbers, all] = row
+    const { made, reel, blindReel, told, labels } = later(talk())
+    const other = report(HARBOUR.title, { problems: [hidden('hats', 50)] })
+    if (isOther) await made(other.title, other)
+    await (isOther ? reel() : blindReel())
+    const [wrong, fine] = [['hidden_part: strings'], ['hidden_part: bass']]
+    await told({ of: NAME, ...numbers, wrong, fine })
+    expect(await labels()).toEqual(all)
   })
 
   it.each<[JsonObject, string]>([
@@ -694,6 +732,8 @@ describe('a reel whose piece was thrown away', () => {
       { yes: [1], no: [4], wrong: ['hidden_part: bass'], fine: ['hidden_part: bass'] },
       'hidden_part',
     ],
+    [{ wrong: ['hidden_part: the bass'], fine: ['hidden_part: bass'] }, 'hidden_part'],
+    [{ wrong: ['hidden_part: bass'], fine: ['hidden_part: the bass'] }, 'hidden_part'],
     [{ no: [2], wrong: ['narrow: flat as a board'] }, 'narrow'],
   ])('takes no words that are against each place they can be of: %j', async (said, what) => {
     const { reel, turnedDown } = later(talk())

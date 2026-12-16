@@ -167,6 +167,16 @@ const isOnSame = (later: Word, word: Word): boolean =>
   later.variation === undefined || later.variation === word.variation
 
 /**
+ * Whether what stands behind the same code in a later word is something else, as
+ * far as the words tell by themselves. Where the report is gone nothing more
+ * does: nobody knows any more whom they name.
+ */
+function isOnOther(later: Word, word: Word): boolean {
+  const [one = '', other = ''] = [later.behind, word.behind]
+  return !later.report && !one.includes(other) && !other.includes(one)
+}
+
+/**
  * Whether some words take back that something was heard. They do with the very
  * same words, and with the same code where they are on every place that it is
  * on. A code alone is on all that was said under it before. `all` are the words
@@ -194,7 +204,7 @@ export function isTakenBack(
         ),
     )
   }
-  const same = those.filter((its) => its.label.code === label.code)
+  const same = those.filter((its) => its.label.code === label.code && !isOnOther(its, word))
   // In one breath with what they do hear, a code alone is on what the report says and on nothing else.
   const isAll = same.some((its) => its.behind === '' && (label.told || its.turn > word.turn))
   if (isUnseen(label)) {

@@ -194,7 +194,9 @@ that place was answered in the same way.
 
 A reel names the piece that it was cut from. A yes and a no are on what the
 report said then. So they count also where the piece goes by other recordings by
-now and its report does not say that any more, and where it was thrown away.
+now and its report does not say that any more, and where it was thrown away. The
+names of its parts went with it then: words on two of them are told apart by the
+words alone, and of a number and words under the same code the later one counts.
 Another piece can have its name by now. Where a reel asks about something that is
 wrong, and the report on that one says nothing of what the reel asks about, they
 are kept and do not count. By a reel that asks about remarks alone the two cannot
