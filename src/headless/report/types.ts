@@ -102,7 +102,7 @@ export interface WholeReport {
   readonly peak: number | null
   /** How far the soft stretches lie under the loud ones, in LU. */
   readonly range: number | null
-  /** How strong the sides are beside the middle, in dB. Null for one that has no sides. */
+  /** How strong the sides are beside the middle, in dB. Null for one that has no sides, and 200 for one with nothing in its middle. */
   readonly width: number | null
   /**
    * How far each of `BALANCE_BANDS` lies over or under what an even mix has

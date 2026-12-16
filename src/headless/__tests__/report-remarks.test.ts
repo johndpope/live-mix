@@ -29,7 +29,17 @@ const RAIN = recording(
   { seconds: 8, takes: () => Promise.resolve([take(8, hiss(0.2))]) },
   { role: 'texture' },
 )
-const reporter = new Reporter(WHISTLE, RAIN)
+/** The same tone with one side upside down: nothing of it is in the middle. */
+const [LEFT] = take(8, tone(3000, 0.2)).channels
+const OPPOSED = recording(
+  'opposed',
+  {
+    seconds: 8,
+    takes: () => Promise.resolve([{ sampleRate: 48_000, channels: [LEFT, LEFT.map((x) => -x)] }]),
+  },
+  { role: 'lead' },
+)
+const reporter = new Reporter(WHISTLE, RAIN, OPPOSED)
 
 /** A piece for one piano in C, and what that plays. */
 const piano = (play: string, more: JsonObject = {}): JsonObject => ({
@@ -172,6 +182,13 @@ const REMARKED: readonly Remarked[] = [
       parts: { one: { sound: 'whistle', pan: 0.5 }, bass: 'string-bass' },
       sections: { A: { bars: 2, play: { one: 'C4:4 | C4:4', bass: 'C2:4 | C2:4' } } },
     },
+  },
+  {
+    code: 'narrow',
+    when: 'left and right are the same, and not that one is the other upside down',
+    of: { parts: { one: 'whistle' }, sections: { A: { bars: 1, play: { one: 'C4:4' } } } },
+    said: /^left and right are the same: /,
+    not: { parts: { one: 'opposed' }, sections: { A: { bars: 1, play: { one: 'C4:4' } } } },
   },
   {
     code: 'one_loudness',
