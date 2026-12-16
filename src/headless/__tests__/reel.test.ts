@@ -157,7 +157,9 @@ describe('a question', () => {
     const NOTE = { note: 'C#4', over: 'Dm', times: 2 }
     const strange = [
       { ...NOTE, part: 'keys', section: 'A', bar: 1, beat: 2.5 },
+      { ...NOTE, part: 'keys', section: 'A', bar: 3, beat: 2.5 },
       { ...NOTE, part: 'lead', section: 'B', bar: 3, beat: 2.5 },
+      { ...NOTE, part: 'lead', section: 'B', bar: 3, beat: 2.5, note: 'E4' },
       { ...NOTE, part: 'pad', section: 'B', bar: 3, beat: 1 },
       { ...NOTE, part: 'bell', section: 'B', bar: 4, beat: 2.5 },
     ]
@@ -323,6 +325,19 @@ describe('the places of a reel', () => {
       expect(left).toEqual([{ claim: rubbing, at: { seconds: 100.5, lasts: 2 }, number: 1 }])
     })
 
+    it('and it is heard there where a second of it is', () => {
+      // From 97.9 to 102.9.
+      const crowded = claim('crowded_low_end', [100], 'pad', 'bass')
+      const thirds = { ...claim('low_thirds', [], 'keys'), at: [{ seconds: 101.5, lasts: 8 }] }
+      const silent = { ...claim('silent_part', [], 'keys'), at: [{ seconds: 102.2, lasts: 8 }] }
+      const { asked, left } = asking(saying([crowded, thirds], [silent]), source)
+      expect(asked.map(({ startSec, endSec }) => [startSec, endSec])).toEqual([[97.9, 102.9]])
+      expect(left.map(({ claim: { code }, number }) => [code, number])).toEqual([
+        ['low_thirds', 1],
+        ['silent_part', undefined],
+      ])
+    })
+
     it('and at another of its times it is asked about after all, before any other is again', () => {
       const claims = [
         claim('crowded_low_end', [100, 60], 'pad', 'bass'),
@@ -347,7 +362,9 @@ describe('the places of a reel', () => {
   })
 
   it('leave out what there is no room for, and say that no other place has it', () => {
-    const claims = Array.from({ length: 7 }, (_, n) => claim('hidden_part', [20 * n + 10], 'pad'))
+    const claims = Array.from({ length: 7 }, (_, n) =>
+      claim('hidden_part', [20 * n + 10, 20 * n + 16], 'pad'),
+    )
     const { asked, left } = asking(saying(claims), source)
     expect(asked).toHaveLength(5)
     expect(left).toEqual([
@@ -409,6 +426,29 @@ describe('the places of a reel', () => {
       expect(begins(at(40.1, 1), wide)).toEqual({ startSec: 38.9, section: 'A', bar: 6 })
     })
 
+    /** Where the places of five such things begin, which last 3.6 seconds each. */
+    const beginsAt = (seconds: readonly number[], lasts: number, from: Source): number[] => {
+      const { asked } = asking(saying(seconds.map((each) => at(each, lasts))), from)
+      expect(asked.map(({ startSec, endSec }) => (endSec - startSec).toFixed(1))).toEqual(
+        Array(5).fill('3.6'),
+      )
+      return asked.map(({ startSec }) => startSec)
+    }
+
+    it('on the bar line also where it asks about more than it has room for', () => {
+      const starts = beginsAt([20, 40, 60, 80, 100], 16, source)
+      expect(starts).toEqual([19.9, 39.9, 59.9, 79.9, 99.9])
+    })
+
+    it('a second before, where the bar line leaves less than a second after it', async () => {
+      const waltz = await sourceOf({
+        ...{ tempo: 60, meter: '3/4', sections: { A: { bars: 40 } }, form: 'A' },
+      })
+      // Bars of three seconds, and something in the last third of a second of each fifth one.
+      const starts = beginsAt([14.7, 29.7, 44.7, 59.7, 74.7], 0.1, waltz)
+      expect(starts).toEqual([13.7, 28.7, 43.7, 58.7, 73.7])
+    })
+
     it('a second before, in a sound without bars', () => {
       const { asked } = asking(saying([claim('clipped', [40.5])]), { seconds: 180 })
       expect(asked[0].at).toEqual({ seconds: 39.5, lasts: 5 })
@@ -442,9 +482,11 @@ describe('the places of a reel', () => {
       expect(bare.map(({ startSec }) => startSec)).toEqual([107.9])
     })
 
-    it('with what is heard before a silence', () => {
+    it('with what is heard before a silence', async () => {
+      const slow = await sourceOf({ tempo: 60, sections: { A: { bars: 10 } }, form: 'A A A' })
+      expect(begins(at(40, 12), slow).startSec).toBe(39.9)
       for (const code of ['empty_section', 'silence_inside'] as const) {
-        expect(begins(at(60, 12, code)).startSec, code).toBeLessThan(59.7)
+        expect(begins(at(40, 12, code), slow).startSec, code).toBe(39)
       }
       expect(begins(at(0, 3, 'silence_before'))).toEqual({ startSec: 0, section: 'A', bar: 1 })
     })

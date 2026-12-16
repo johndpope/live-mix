@@ -98,7 +98,7 @@ function oneOf(parts: readonly string[] = []): string {
 }
 
 /** How long something lasts, as a person would count it. */
-const long = ({ lasts = 0 }: Moment): string => counted(Math.max(1, Math.round(lasts)), 'second')
+const long = ({ lasts = 0 }: Moment): string => counted(Math.round(lasts), 'second')
 
 /**
  * Which of the parts a claim is about have such a note at a moment. A note
