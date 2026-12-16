@@ -747,8 +747,11 @@ describe('what was rejected', () => {
     expect(own.map((each) => each.id)).not.toContain(id)
     expect(leftOut(text)).toContain(`1 was left out, because it was rejected: ${id} `)
     // What is less like it than all that is told was not going to be told either.
-    const far = await after([{ reject: ['Piano'] }])
-    expect(leftOut((await find(asked, far)).text)).toBe('')
+    const { data: more } = await find({ ...asked, limit: 40 }, { library })
+    const all = (more as unknown as typeof first).library
+    expect(all.length).toBeGreaterThan(4)
+    const last = all.at(-1)?.id ?? ''
+    expect(leftOut((await find(asked, await after([{ reject: [last] }]))).text)).toBe('')
 
     const wrong = { like: 'Upright Pianoo' }
     expect((await find(wrong, { library })).text).toContain(`Was ${madeId(120)}`)
@@ -815,6 +818,11 @@ describe('what was rejected', () => {
     const { text } = await find({ from: 'made', text: 'slow' }, over)
     expect(text).toMatch(/^Nothing else/)
     expect(leftOut(text)).toContain(out)
+    // Where all of it was rejected there is nothing else, and that is no word that nothing has.
+    const none = await after([{ reject: ['fast-drip@1'] }], over)
+    const { text: nothing } = await find({ from: 'made' }, none)
+    expect(nothing).toMatch(/^Nothing else was made here\.\n/)
+    expect(leftOut(nothing)).toContain('2 were left out')
     // A later version is another sound.
     await works.keep(workOf('Slow drip', 2, 'sound'), [])
     expect((await find({ from: 'made' }, over)).text).toContain('- slow-drip@2')
@@ -945,6 +953,16 @@ describe('what lies beside something that was rejected', () => {
     ])
     expect(after[0]).not.toBe('modal-bells: Kalimba')
     expect(after).toContain('modal-bells: Kalimba')
+  })
+
+  it('is told also where all others of its instrument were rejected', async () => {
+    const others = catalogueEntries().flatMap(({ kind, id, preset, instrument }) => {
+      if (kind !== 'sound' || preset === 'Kalimba') return []
+      if (instrument === 'modal-bells') return [id]
+      return id === 'modal-bells' && preset !== undefined ? [`${id}: ${preset}`] : []
+    })
+    expect(others.length).toBeGreaterThan(20)
+    expect(await inBank({ text: 'kalimba' }, others)).toContain('modal-bells: Kalimba')
   })
 
   it('is one of two that are called the same', async () => {

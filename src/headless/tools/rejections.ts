@@ -150,9 +150,10 @@ async function lifting(
   }
   const { its, alone } = thing
   const own = rejections.filter((each) => ofWhat(each) === ofWhat(alone))
+  if (own.length > 0) return { lifted: own }
   // One of the things that something wider keeps out stands for all of that.
   const wide = rejectedBy(rejections, known.host.library).by(its.entry ?? its)
-  return { lifted: own.length > 0 ? own : wide ? [wide] : [], thing }
+  return { lifted: wide ? [wide] : [], thing }
 }
 
 function neverRejected(asked: string, rejections: readonly Rejection[]): Wrong {
