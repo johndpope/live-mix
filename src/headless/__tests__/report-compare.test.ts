@@ -100,6 +100,117 @@ describe('two versions of a piece', () => {
     }
   })
 
+  it('differ in sides, a middle and a band that only one of them has', async () => {
+    const { report } = await reporter.of(THREE)
+    const { whole } = report
+    const its = (more: Partial<Report['whole']>): Report => ({
+      ...report,
+      whole: { ...whole, width: -12, ...more },
+    })
+    const only = (there: Report, here: Report): readonly string[] => [
+      ...compareReports(there, here),
+      ...compareReports(here, there),
+      ...compareReports(there, here, 'beside'),
+    ]
+    const [none, some] = [its({ width: null }), its({})]
+    expect(only(none, some)).toEqual(['its sides new', 'its sides gone', 'its sides here alone'])
+    // 200 is what stands for one that has nothing in its middle.
+    const hollow = its({ width: 200 })
+    expect(only(hollow, some)).toEqual([
+      'its middle new',
+      'its middle gone',
+      'its middle here alone',
+    ])
+    expect(compareReports(hollow, none)).toEqual(['its sides gone', 'its middle new'])
+    expect(compareReports(hollow, hollow)).toEqual([])
+    expect(compareReports(none, none)).toEqual([])
+    const banded = (...balance: readonly (number | null)[]): Report => its({ balance })
+    const low = banded(0, 0, 0, 0, 0, null, null)
+    expect(only(low, banded(0, 2, 0, 0, 0, -3, null))).toEqual([
+      ...['in its balance bass +2.0 dB', 'its highs new'],
+      ...['in its balance bass -2.0 dB', 'its highs gone'],
+      ...['in its balance bass +2.0 dB', 'its highs here alone'],
+    ])
+    expect(compareReports(low, banded(0, 0, 0, 0, 0, -3, -9))).toEqual(['its highs and air new'])
+    // One that is silent has none of it, and that is said once.
+    const silent = {
+      ...its({ width: null, balance: whole.balance.map(() => null), loudness: null }),
+      problems: [{ code: 'silent', said: 'Nothing is heard.' }],
+    } as const
+    const quiet: Report = { ...silent, whole: { ...silent.whole, loudest: null, peak: null } }
+    expect(compareReports(some, quiet)).toEqual(['new: silent'])
+  })
+
+  it('differ in their tempo and in their key', async () => {
+    const { report } = await reporter.of(THREE)
+    const { piece } = report
+    if (!piece) throw new Error('there is no piece in the report')
+    const its = (tempo: readonly [number, number], key: string | null): Report => ({
+      ...report,
+      piece: { ...piece, tempo, key },
+    })
+    expect(compareReports(its([84, 84], 'D minor'), its([100, 100], 'D minor'))).toEqual([
+      'its tempo 100 BPM, before 84',
+    ])
+    expect(compareReports(its([84, 84], 'D minor'), its([84, 60], 'F major'))).toEqual([
+      'its tempo 84 to 60 BPM, before 84',
+      'its key F major, before D minor',
+    ])
+    expect(compareReports(its([84, 84], null), its([84, 84], 'F major'), 'beside')).toEqual([
+      'its key F major, there none',
+    ])
+    expect(compareReports(its([84, 84], 'F major'), its([84, 84], null))).toEqual([
+      'its key none, before F major',
+    ])
+  })
+
+  it('differ in how far a new part pushes the others down', async () => {
+    const { report } = await reporter.of(THREE)
+    const { piece } = report
+    if (!piece) throw new Error('there is no piece in the report')
+    const [low, high, wind] = piece.parts
+    const down = [low, high].map((part) => ({ ...part, loudness: (part.loudness ?? 0) - 2.4 }))
+    const two = { ...report, piece: { ...piece, parts: [low, high] } }
+    const three = { ...report, piece: { ...piece, parts: [...down, wind] } }
+    expect(compareReports(two, three)).toEqual(['"wind" new', 'the rest -2.4 dB against the whole'])
+    expect(compareReports(three, two)).toEqual([
+      '"wind" gone',
+      'the rest +2.4 dB against the whole',
+    ])
+    // Where no part is in both there is no rest.
+    const other = { ...report, piece: { ...piece, parts: [wind] } }
+    expect(compareReports(two, other)).toEqual(['"wind" new', '"low" and "high" gone'])
+  })
+
+  it('have nothing to tell of a part or a section that is silent in both', async () => {
+    const { report } = await reporter.of(THREE)
+    const { piece, whole } = report
+    if (!piece) throw new Error('there is no piece in the report')
+    const quiet = (loudness: number, silent: readonly string[]): Report => ({
+      ...report,
+      whole: { ...whole, loudness, peak: (whole.peak ?? 0) + loudness - (whole.loudness ?? 0) },
+      piece: {
+        ...piece,
+        parts: piece.parts.map((part) => ({
+          ...part,
+          loudness: silent.includes(part.name)
+            ? null
+            : (part.loudness ?? 0) + loudness - (whole.loudness ?? 0),
+        })),
+        sections: piece.sections.map((section) => ({
+          ...section,
+          loudness: silent.includes(section.name) ? null : loudness,
+        })),
+      },
+    })
+    const silent = ['wind', 'B']
+    expect(compareReports(quiet(-18, silent), quiet(-22, silent))).toEqual(['the whole -4.0 dB'])
+    expect(compareReports(quiet(-18, []), quiet(-18, ['B']))).toEqual(['section B silent now'])
+    expect(compareReports(quiet(-18, ['A']), quiet(-18, []), 'beside')).toEqual([
+      'section A heard here alone',
+    ])
+  })
+
   it('differ in the two bands that moved most, and in how many others did', async () => {
     const { report } = await reporter.of(THREE)
     const { whole } = report
@@ -166,6 +277,32 @@ describe('two versions of a piece', () => {
     expect(longer.join()).not.toContain('something else')
   })
 
+  it('differ in what does not grow with the form where that is another one of the same sections', async () => {
+    const { report } = await reporter.of(THREE)
+    const { piece } = report
+    if (!piece) throw new Error('there is no piece in the report')
+    const [part, ...others] = piece.parts
+    const [a, b] = piece.sections
+    const its = (form: typeof piece.sections, more: Partial<typeof part>): Report => ({
+      ...report,
+      piece: { ...piece, sections: form, parts: [{ ...part, ...more }, ...others] },
+    })
+    const once = its([a, b], { notes: 8, bars: 2, different: 2, range: ['C3', 'G3'] })
+    const twice = { notes: 16, bars: 4, different: 2, range: ['C3', 'G3'] } as const
+    const form = 'its form A, B, A and B, before A and B'
+    const isOther = `"${part.name}" plays something else`
+    expect(compareReports(once, its([a, b, a, b], twice))).toEqual([form])
+    for (const more of [{ range: ['C3', 'A3'] }, { different: 1 }] as const) {
+      expect(compareReports(once, its([a, b, a, b], { ...twice, ...more }))).toEqual([
+        isOther,
+        form,
+      ])
+    }
+    // Another section plays other notes, and none of the others has to play any.
+    const more = its([a, b, { ...a, name: 'C' }], { ...twice, different: 3, range: ['C3', 'A4'] })
+    expect(compareReports(once, more)).toEqual(['its form A, B and C, before A and B'])
+  })
+
   it('differ in the parts that were given another preset', async () => {
     const { report } = await reporter.of(THREE)
     const { piece } = report
@@ -184,6 +321,29 @@ describe('two versions of a piece', () => {
     // Another sound has other presets, which is no second thing to tell.
     expect(compareReports(played(null), played('Warm pad', 'other'))).toEqual([
       `another sound for "${part.name}"`,
+    ])
+  })
+
+  it('are set beside the parts that play as before, where another was given another preset', async () => {
+    const { report } = await reporter.of(THREE)
+    const { piece } = report
+    if (!piece) throw new Error('there is no piece in the report')
+    const [low, high] = piece.parts
+    const two = (preset: string, ...by: readonly [number, number]): Report => ({
+      ...report,
+      piece: {
+        ...piece,
+        parts: [
+          { ...low, preset, loudness: (low.loudness ?? 0) + by[0] },
+          { ...high, loudness: (high.loudness ?? 0) + by[1] },
+        ],
+      },
+    })
+    // It came out 6 dB louder, and the whole was brought back to where it was.
+    expect(compareReports(two('Soft', 0, 0), two('Hard', 2, -4))).toEqual([
+      'another preset for "low"',
+      '"low" +6.0 dB against the rest',
+      'the rest -4.0 dB against the whole',
     ])
   })
 
@@ -229,6 +389,54 @@ describe('two versions of a piece', () => {
     expect(compareReports(remarked(dry), remarked(drier))).toEqual([])
   })
 
+  it('differ in each part that a remark is about, whichever stands first in it', async () => {
+    const { report } = await reporter.of(THREE)
+    const strange = (...parts: readonly string[]): Report => ({
+      ...report,
+      remarks: [{ code: 'wrong_notes', said: 'They lie outside.', parts }],
+    })
+    expect(compareReports(strange('keys', 'lead'), strange('lead'))).toEqual([
+      'no longer worth a look: wrong_notes "keys"',
+    ])
+    expect(compareReports(strange('keys'), strange('keys', 'lead'))).toEqual([
+      'worth a look now: wrong_notes "lead"',
+    ])
+    expect(compareReports(strange('keys', 'lead'), strange('lead', 'keys'))).toEqual([])
+  })
+
+  it('have nothing to tell of what the report of an older version could not say', async () => {
+    const { report } = await reporter.of(THREE)
+    const { unseen, ...older } = report
+    expect(unseen).toBeDefined()
+    // It had no parts on a remark, and nobody looked at how a piece ends.
+    const before: Report = {
+      ...older,
+      remarks: [
+        { code: 'wrong_notes', said: '"keys" plays Gb4 in bar 2.' },
+        { code: 'dry', said: 'It is dry.' },
+      ],
+    }
+    const slip = {
+      code: 'wrong_notes',
+      said: '"keys" plays Gb4 in bar 2.',
+      parts: ['keys'],
+    } as const
+    const [end, peaks] = (['sudden_end', 'too_peaky'] as const).map((code) => ({
+      ...{ code, said: `It is ${code}.` },
+    }))
+    const its = (...remarks: readonly Remark[]): Report => ({ ...report, remarks })
+    expect(compareReports(before, its(slip, end, peaks))).toEqual(['no longer worth a look: dry'])
+    expect(compareReports(its(slip, end), before, 'beside')).toEqual([
+      'worth a look here alone: dry',
+    ])
+    expect(compareReports(before, its())).toEqual(['no longer worth a look: wrong_notes and dry'])
+    // Of a file nothing is known but what was measured, now as then.
+    const file = (...remarks: readonly Remark[]): Report => ({
+      ...{ ...older, piece: undefined, remarks },
+    })
+    expect(compareReports(file(), file(end))).toEqual(['worth a look now: sudden_end'])
+  })
+
   it('differ in what lies outside of the recordings that both are read beside', async () => {
     const { report } = await reporter.of(THREE)
     const outside = (...figures: readonly string[]): readonly Past[] =>
@@ -251,11 +459,38 @@ describe('two versions of a piece', () => {
     // By how much one lies outside is another thing, and is in the line on the recordings.
     const further = beside({ outside: outside('sub', 'bass').slice(1) })
     expect(compareReports(beside({ outside: outside('bass') }), further)).toEqual([])
-    // Beside other recordings, and beside an even mix, the same figures say nothing of each other.
-    const others = beside({ title: 'mornings', outside: outside('air') })
-    expect(compareReports(before, others).join()).not.toContain('outside')
-    const plain = { ...report, remarks: codes('narrow') }
-    expect(compareReports(plain, others)).toEqual(['no longer worth a look: narrow'])
+  })
+
+  it('are not told apart by what lies outside of recordings that only one is read beside', async () => {
+    const { report } = await reporter.of(THREE)
+    const codes = (...all: readonly Remark['code'][]): readonly Remark[] =>
+      all.map((code) => ({ code, said: `It is ${code}.` }))
+    const beside = (its: Partial<ProfileReport>, ...remarks: readonly Remark['code'][]): Report => {
+      const outside = [{ figure: 'air', by: 3 }]
+      const even = { problems: [], remarks: codes('dark', 'clean') }
+      const profile = { ...{ title: 'evenings', of: 3, balance: [], near: [] }, outside }
+      return {
+        ...{ ...report, remarks: codes(...remarks) },
+        profile: { ...profile, besideEvenMix: even, ...its },
+      }
+    }
+    const its = beside({}, 'lopsided', 'too_peaky', 'dry')
+    const plain = { ...report, remarks: codes('narrow', 'clean', 'dry') }
+    // Another set, a recording of the set itself, which is read beside the others, and an even mix.
+    for (const other of [
+      beside({ title: 'mornings' }, 'narrow'),
+      beside({ of: 2, oneOf: 3 }, 'narrow'),
+      beside({ of: 4 }, 'narrow'),
+    ]) {
+      expect(compareReports(its, other)).toEqual([])
+      expect(compareReports(other, its, 'beside')).toEqual([])
+    }
+    // Two of the recordings are read beside each other as well, and beside nothing that is the same.
+    const [one, two] = [beside({ of: 2, oneOf: 3 }), beside({ of: 2, oneOf: 3, outside: [] })]
+    expect(compareReports(one, two)).toEqual([])
+    // What an even mix has for both is compared: drive is no matter of what they are read beside.
+    expect(compareReports(its, plain)).toEqual(['worth a look now: dry'])
+    expect(compareReports(plain, its)).toEqual(['no longer worth a look: dry'])
   })
 })
 

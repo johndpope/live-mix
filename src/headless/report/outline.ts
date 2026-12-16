@@ -7,6 +7,7 @@ import { timelineOf } from '../piece/clock'
 import { type PartSound, type Piece } from '../piece/format'
 import { levelInGroup } from '../piece/levels'
 import { perform, type PlayedPart } from '../piece/perform'
+import { asItComes } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { countNotes, notesPerBar, playsIn, strangeNotes } from './notes'
 import { samenessIn, slipsIn } from './remarks'
@@ -63,5 +64,8 @@ export function outlineOf(
   }
 }
 
-const presetOf = ({ plays }: PartSound): Pick<PartOutline, 'preset'> =>
-  plays.kind === 'instrument' ? { preset: plays.patch.instrument.preset ?? null } : {}
+function presetOf({ plays }: PartSound): Pick<PartOutline, 'preset'> {
+  if (plays.kind !== 'instrument') return {}
+  const { deviceId, preset } = plays.patch.instrument
+  return { preset: preset ?? asItComes(deviceId) ?? null }
+}

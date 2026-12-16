@@ -190,8 +190,9 @@ export interface PartOutline {
   /** What finds its sound again. */
   readonly sound: string
   /**
-   * The preset it plays of an instrument, or null where none is named. Absent
-   * for a recording, and in a report from before this was kept.
+   * The preset it plays of an instrument, also where that is the one it comes
+   * with, or null for one that begins from settings no preset has. Absent for a
+   * recording, and in a report from before this was kept.
    */
   readonly preset?: string | null
   readonly role: Role

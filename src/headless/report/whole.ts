@@ -13,7 +13,7 @@ const SHORTEST_STRETCH = 1
 /** The decibels an even mix falls with each octave, up from its low end. */
 const FALLS = 4.5
 /** How far the sides are said to lie over a middle with nothing in it, in dB: no number is far enough. */
-const NO_MIDDLE = 200
+export const NO_MIDDLE = 200
 
 export function wholeOf(measures: SoundMeasures): WholeReport {
   const { whole, loudest, silence } = measures

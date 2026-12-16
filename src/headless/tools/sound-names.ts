@@ -4,7 +4,6 @@
 // both are the same one. So whatever an answer calls a sound by can be sent
 // back as it stands.
 
-import { defaultPreset, listPresets, presetParams } from '../../core/devices/presets'
 import { isId } from '../../library/entry'
 import { type LibraryEntry } from '../../library/types'
 import { catalogueEntries, type CatalogueEntry, type CatalogueKind } from '../catalogue'
@@ -14,7 +13,7 @@ import { namedPreset } from '../devices'
 import { FieldReader } from '../fields'
 import { type TrialSound } from '../listening/kept'
 import { plainName } from '../names'
-import { STOCK_DEVICES } from '../piece/sounds'
+import { asItComes, STOCK_DEVICES } from '../piece/sounds'
 import { bankNames, BETWEEN } from './describe-sounds'
 import { type ToolHost } from './host'
 import { type Nowhere } from './memory-works'
@@ -174,22 +173,6 @@ export const hasPresets = (device: string): boolean =>
     ({ id, preset, instrument }) =>
       instrument === device || (id === device && preset !== undefined),
   )
-
-/**
- * The preset that an instrument comes with. It plays the same samples with that
- * as with none, so the two are one sound. Undefined for one that begins from
- * settings no preset has, and for all that has no presets.
- */
-export function asItComes(id: string): string | undefined {
-  const device = STOCK_DEVICES.describe(id)
-  if (!device) return undefined
-  const plain = Object.entries(defaultPreset(device).params)
-  const its = listPresets(device).find((preset) => {
-    const params = presetParams(device, preset)
-    return plain.every(([name, value]) => params[name] === value)
-  })
-  return its?.name
-}
 
 /** A sound as it is asked for, where a line of a list was sent with what the sound is called after it. */
 export function withoutItsName(asked: string): string {

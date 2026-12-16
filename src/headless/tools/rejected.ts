@@ -8,11 +8,12 @@ import { isId } from '../../library/entry'
 import { type LibraryEntry, type SoundPlace } from '../../library/types'
 import { type CatalogueEntry } from '../catalogue'
 import { type Unwanted } from '../catalogue/search'
+import { asItComes } from '../piece/sounds'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { placesOf } from './named'
 import { type RejectedUnit, type Rejection } from './rejections'
-import { asItComes, type Offered } from './sound-names'
+import { type Offered } from './sound-names'
 
 /** How many rejections are of something in the folder of a sound, and how many of those are of its series. */
 export interface Beside {

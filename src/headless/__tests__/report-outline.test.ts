@@ -46,16 +46,29 @@ describe('the outline of a piece', () => {
 
   it('has the preset of each instrument, and none for a recording', async () => {
     const bed = recording('bed', { seconds: 2, loop: 'bed' }, { role: 'texture' })
-    const parts = { a: 'ember', b: { sound: 'ember', preset: 'Warm pad' }, c: 'bed' }
-    const play = { a: 'C3:4', b: 'C4:4', c: { hold: true } }
+    const warm = { sound: 'ember', preset: 'Warm pad' }
+    const parts = { a: 'drum-kit', b: warm, c: 'bed' }
+    const play = { a: { steps: { kick: 'X...' } }, b: 'C4:4', c: { hold: true } }
     const { piece } = outlinePiece(
       await pieceOf({ parts, sections: { A: { bars: 1, play } }, form: 'A' }, bed),
     )
+    // A kit begins from settings of its own, which none of its presets has.
     expect(piece.parts.map(({ name, preset }) => [name, preset])).toEqual([
       ['a', null],
       ['b', 'Warm pad'],
       ['c', undefined],
     ])
+  })
+
+  it('has the preset that an instrument comes with, where none is named', async () => {
+    const parts = { a: 'sub-bass', b: { sound: 'sub-bass', preset: 'Soft sub' } }
+    const { piece } = outlinePiece(
+      await pieceOf({
+        ...{ parts, form: 'A' },
+        sections: { A: { bars: 1, play: { a: 'C2:4', b: 'C2:4' } } },
+      }),
+    )
+    expect(piece.parts.map(({ preset }) => preset)).toEqual(['Soft sub', 'Soft sub'])
   })
 
   it('has a part as far from its place as its own level and that of its group put it', async () => {
