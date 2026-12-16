@@ -74,6 +74,7 @@ export {
 export {
   type Answers,
   type Close,
+  type Compared,
   compareReports,
   type Moment,
   type Outline,

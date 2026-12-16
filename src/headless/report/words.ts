@@ -6,7 +6,7 @@
 
 import { listed } from '../names'
 import { counted } from '../say'
-import { problemNamed } from './compare'
+import { type Compared, problemNamed } from './compare'
 import { whenSaid } from './moments'
 import { type Outline } from './outline'
 import { besideEvenMix, besideWhat, otherRemarks, profileLines } from './profile'
@@ -320,7 +320,7 @@ function remarkLines(
 }
 
 /** It ends with no more than was looked at: a preset or a few notes can be others in the same figures. */
-const againstLine = (how: 'since' | 'beside', { name, changes }: Against): string => {
+const againstLine = (how: Compared, { name, changes }: Against): string => {
   const figure = changes.length === 0 ? 'no figure' : 'no other figure'
   const alike = how === 'since' ? 'moved by much' : 'is much different'
   return `${how} ${name}: ${[...changes, `${figure} ${alike}`].join('; ')}`

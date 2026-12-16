@@ -23,7 +23,7 @@ import { type PieceReport, type Remark, type Report, REPORT_FORMAT } from './typ
 import { unseenOf } from './unseen'
 import { stretchesOf, wholeOf } from './whole'
 
-export { compareReports } from './compare'
+export { type Compared, compareReports } from './compare'
 export { type MeasureJob, type SoundMeasures } from './measure'
 export { type Close } from './moments'
 export { type Outline, outlinePiece } from './outline'

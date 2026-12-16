@@ -115,7 +115,10 @@ async function measureNamed(
       '',
       reportText(report, {
         found: side.found,
-        beside: setBeside && { name: beside.name, changes: compareReports(setBeside, report) },
+        beside: setBeside && {
+          name: beside.name,
+          changes: compareReports(setBeside, report, 'beside'),
+        },
         score: await scoreIn(host),
       }),
     ].join('\n'),

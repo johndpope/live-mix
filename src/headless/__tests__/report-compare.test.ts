@@ -259,6 +259,52 @@ describe('two versions of a piece', () => {
   })
 })
 
+describe('two sounds that are no versions of one', () => {
+  it('are told apart by what is there alone and here alone, and nothing of them came or went', async () => {
+    const { report } = await reporter.of(THREE)
+    const { whole, piece } = report
+    if (!piece) throw new Error('there is no piece in the report')
+    const [low, high, wind] = piece.parts
+    const beside = (figure: string): ProfileReport => ({
+      ...{ title: 'evenings', of: 3, balance: [], outside: [{ figure, by: 2 }] },
+    })
+    const covered = (part: string): Report['problems'][number] => ({
+      ...{ code: 'hidden_part', said: 'It is covered.', parts: [part, 'low'] },
+    })
+    const other: Report = {
+      ...{ ...report, profile: beside('loudness'), problems: [covered('wind')] },
+      ...{ remarks: [{ code: 'dry', said: 'It is dry.' }], piece: { ...piece, limited: 2.8 } },
+    }
+    const its: Report = {
+      ...{ ...report, profile: beside('bass'), problems: [covered('high')], whole },
+      remarks: [{ code: 'too_peaky', said: 'It has peaks.' }],
+      piece: {
+        ...{ ...piece, limited: 4.5, sections: piece.sections.slice(0, 2) },
+        parts: [low, high, { ...wind, name: 'rain' }],
+      },
+    }
+    const said = compareReports(other, its, 'beside')
+    expect(said).toEqual([
+      '"rain" here alone',
+      '"wind" there alone',
+      'its form A and B, there A, B and A',
+      'its peaks held down 4.5 dB, there 2.8',
+      'a problem there alone: hidden_part "wind"',
+      'a problem here alone: hidden_part "high"',
+      'outside there alone: loudness',
+      'outside here alone: bass',
+      'worth a look there alone: dry',
+      'worth a look here alone: too_peaky',
+    ])
+    const held = { ...its, piece: { ...piece, limited: 0 } }
+    expect(compareReports(other, held, 'beside')).toContain('its peaks not held down, there 2.8 dB')
+    expect(said.join('; ')).not.toMatch(/\b(new|gone|now|before|longer|answered)\b/)
+    // What has no word for before and after is said of both in the same way.
+    const louder = { ...report, whole: { ...whole, loudness: -10, width: whole.width } }
+    expect(compareReports(report, louder, 'beside')).toEqual(compareReports(report, louder))
+  })
+})
+
 describe('two files', () => {
   const file = async (audio: PlanarAudio): Promise<Report> =>
     (await reportSound('a file', { audio })).report

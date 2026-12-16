@@ -749,7 +749,10 @@ something else: more or fewer notes, in more or fewer bars, in another range or
 on other drums. Each problem and each remark that came or went is named by its
 code. [Beside recordings](#beside-recordings) both are read beside the same ones,
 and the line names each figure that lies outside of those in one of the two alone,
-as in `no longer outside: loudness; outside now: bass`.
+as in `no longer outside: loudness; outside now: bass`. Of two sounds that were
+not made one from the other nothing came or went, so with `"against"` the same is
+told as `outside there alone: loudness; outside here alone: bass`, where `there`
+is the sound that the other is set against.
 
 The line ends with `no other figure moved by much`, and that is all it can say.
 Other notes that are as many and in the same range, and a control of an

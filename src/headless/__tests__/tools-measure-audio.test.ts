@@ -754,10 +754,10 @@ describe('a sound beside the recordings of a profile', () => {
       / in its balance .*$/m.exec(await done({ of, against, profile }))?.[0]
     const end = 'no other figure is much different'
     expect(await differs('night@2', 'night@1')).toBe(
-      ` in its balance bass +10.5 dB; outside now: bass; ${end}`,
+      ` in its balance bass +10.5 dB; outside here alone: bass; ${end}`,
     )
     expect(await differs('night@1', 'night@2')).toBe(
-      ` in its balance bass -10.5 dB; no longer outside: bass; ${end}`,
+      ` in its balance bass -10.5 dB; outside there alone: bass; ${end}`,
     )
     expect(await differs('night@2', 'night@1', 'none')).toBe(
       ` in its balance bass +10.5 dB; ${end}`,
