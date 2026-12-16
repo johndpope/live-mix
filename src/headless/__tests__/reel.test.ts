@@ -135,6 +135,16 @@ describe('a question', () => {
     }
   })
 
+  it('about a silence says how long it is, to the nearest second', () => {
+    const asked = [2.6, 5.4].map((lasts) =>
+      questionOf(claim('silence_inside', [43.2]), { seconds: 43.2, lasts }, report),
+    )
+    expect(asked).toEqual([
+      'From here on it is silent for 3 seconds. Is that too long?',
+      'From here on it is silent for 5 seconds. Is that too long?',
+    ])
+  })
+
   it('about a balance is one for each band, for the one that is furthest over', () => {
     const bands = ['sub', 'bass', 'low mids', 'mids', 'upper mids', 'highs', 'air']
     const questions = bands.map((_, most) => {
@@ -348,6 +358,21 @@ describe('the places of a reel', () => {
       expect(choice.left).toEqual([])
     })
 
+    it('and one can begin right where another ends', async () => {
+      const slow = await sourceOf({
+        tempo: 60,
+        meter: '5/4',
+        sections: { A: { bars: 10 } },
+        form: 'A',
+      })
+      const claims = [claim('hidden_part', [11], 'pad'), claim('limited', [16])]
+      const { asked } = asking(saying(claims), slow)
+      expect(asked.map(({ startSec, endSec }) => [startSec, endSec])).toEqual([
+        [9.9, 14.9],
+        [14.9, 19.9],
+      ])
+    })
+
     it('and no two of them have a second in common', () => {
       const seconds = [40, 41, 43, 44.5, 46, 47, 50, 52, 53.5, 58]
       const report = saying(seconds.map((each) => claim('hidden_part', [each], 'pad')))
@@ -362,13 +387,14 @@ describe('the places of a reel', () => {
   })
 
   it('leave out what there is no room for, and say that no other place has it', () => {
-    const claims = Array.from({ length: 7 }, (_, n) =>
-      claim('hidden_part', [20 * n + 10, 20 * n + 16], 'pad'),
+    // The one is before all of the places, and the other after them.
+    const claims = [30, 50, 70, 90, 110, 10, 130].map((seconds) =>
+      claim('hidden_part', [seconds, seconds + 6], 'pad'),
     )
     const { asked, left } = asking(saying(claims), source)
     expect(asked).toHaveLength(5)
     expect(left).toEqual([
-      { claim: claims[5], at: { seconds: 110, lasts: 2 } },
+      { claim: claims[5], at: { seconds: 10, lasts: 2 } },
       { claim: claims[6], at: { seconds: 130, lasts: 2 } },
     ])
   })
@@ -637,6 +663,15 @@ describe('a blind reel', () => {
   /** Twenty of them, each by another name. */
   let reels: readonly BlindReel[]
 
+  /** Has each of the faults do this to a piece, wherever and however strong it is asked for. */
+  const plantOnly = (parts: JsonObject): void => {
+    for (const fault of FAULTS) {
+      vi.spyOn(fault, 'plant').mockImplementation((_, strength, pick) => ({
+        ...{ change: { parts }, said: `it is done for the ${strength}th and ${pick}th time` },
+      }))
+    }
+  }
+
   afterEach(() => {
     vi.restoreAllMocks()
   })
@@ -814,6 +849,35 @@ describe('a blind reel', () => {
     expect(secondsOf(audio)).toBeCloseTo(besideSounds(3) + 3 * 5, 3)
   })
 
+  it('has places of one length also where one of them is at the very end', async () => {
+    // The piece ends between two tenths of a second.
+    const { report, rendered } = piece
+    const { channels, sampleRate } = rendered.audio
+    const end = Math.round(90.063 * sampleRate)
+    const audio = { channels: channels.map((channel) => channel.slice(0, end)), sampleRate }
+    const problems = [{ ...claim('cut_ending'), at: [{ seconds: 88, lasts: 2 }] }]
+    const its = { ...piece, rendered: { ...rendered, audio }, report: { ...report, problems } }
+    const { truth } = await blind(its, 'one')
+    expect(truth.filter(({ what }) => what === 'found')).toMatchObject([{ code: 'cut_ending' }])
+    expect(truth.map(({ at }) => at.lasts)).toEqual([5, 5, 5])
+  })
+
+  it('asks about a time beside its own two places, and not over them', async () => {
+    // Four seconds of the second section. A place for them begins two before, unless that is taken.
+    const hidden = { ...claim('hidden_part', [], 'pad'), at: [{ seconds: 24, lasts: 4 }] }
+    const its = { ...piece, report: { ...piece.report, problems: [hidden], remarks: [] } }
+    plantOnly({ lead: { level: -12 } })
+    const begins = new Set<number>()
+    for (const name of ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']) {
+      const { truth } = await blind(its, name)
+      const [found] = truth.filter(({ what }) => what === 'found')
+      const own = truth.filter((each) => each !== found)
+      expect(own.filter((each) => overlap(stretchOf(each), stretchOf(found)))).toEqual([])
+      begins.add(found.at.seconds)
+    }
+    expect([...begins].sort()).toEqual([21.9, 23.9])
+  })
+
   it('has two places at the least, however short it is to be', async () => {
     const { truth, audio } = await blind(piece, 'short', { seconds: 8 })
     expect(truth.map(({ what }) => what).sort()).toEqual(['clean', 'spoilt'])
@@ -839,6 +903,10 @@ describe('a blind reel', () => {
       expect(those(reel, 'found').length).toBeGreaterThan(1)
       expect(new Set(reel.truth.map(({ at }) => at.lasts)).size).toBe(1)
     }
+    // One more that is asked about takes its place, where there is one.
+    const often = claim('limited', [1, 5, 9, 13, 17, 21, 25, 29])
+    const report = { ...doubted.report, remarks: [often] }
+    expect(those(await blind({ ...doubted, report }, 'one'), 'found')).toHaveLength(4)
   })
 
   it('leaves room for its clean place wherever there is some', async () => {
@@ -919,17 +987,84 @@ describe('a blind reel', () => {
     }
   })
 
+  it('is not spoilt at one place each time, also where one thing is done to it', async () => {
+    plantOnly({ pad: { level: 2 } })
+    const spoilt: ReelTruth[] = []
+    for (const name of ['one', 'two', 'three', 'four', 'five', 'six']) {
+      spoilt.push(...those(await blind(piece, name), 'spoilt'))
+    }
+    expect(new Set(spoilt.map(({ at }) => at.seconds)).size).toBeGreaterThan(2)
+  })
+
+  it('is spoilt elsewhere where nothing came of it the first time', async () => {
+    for (const fault of FAULTS) {
+      const plant = vi.spyOn(fault, 'plant')
+      if (fault.name === 'turned_up') plant.mockReturnValueOnce(undefined)
+      else plant.mockReturnValue(undefined)
+    }
+    expect(those(await blind(piece, 'one'), 'spoilt')).toMatchObject([{ fault: 'turned_up' }])
+  })
+
   it('is none where nothing can be spoilt, or nothing that is heard', async () => {
     const none = { wrong: expect.stringMatching(/spoil/) as unknown }
     for (const fault of FAULTS) vi.spyOn(fault, 'plant').mockReturnValue(undefined)
     expect(await tryBlind(piece, 'one')).toEqual(none)
-    // The part that nobody hears goes, which nobody hears.
-    const change = { parts: { ghost: { level: -40 } } }
-    for (const fault of FAULTS) {
-      vi.spyOn(fault, 'plant').mockImplementation((_, strength, pick) => ({
-        ...{ change, said: `"ghost" is turned down, for the ${strength}th and ${pick}th time` },
-      }))
+    // The part that nobody hears goes, which nobody hears. Nor is a tenth of a dB heard anywhere.
+    for (const [part, level] of [
+      ['ghost', -40],
+      ['lead', 0.1],
+    ] as const) {
+      plantOnly({ [part]: { level } })
+      expect(await tryBlind(piece, 'one')).toEqual(none)
     }
-    expect(await tryBlind(piece, 'one')).toEqual(none)
+  })
+
+  it('is none where it is only heard where something is said, or by itself', async () => {
+    // One part covers the other in two bars of each eight, and is next to nothing in the rest.
+    const cover = bars((bar) => (bar === 3 || bar === 4 ? 'D4:4' : 'D4:4@1'))
+    const faint = await unspoilt({
+      ...DOUBTFUL,
+      parts: { pad: { sound: 'soft', level: -8 }, cover: { sound: 'cover', level: 12 } },
+      sections: { A: covered(3, { cover }), B: covered(3, { cover }) },
+      form: 'A B',
+    })
+    expect(faint.claims.problems.map(({ its, where }) => [its.code, where.length])).toEqual([
+      ['hidden_part', 2],
+    ])
+    const none = { wrong: expect.stringMatching(/spoil/) as unknown }
+    plantOnly({ cover: { level: -40 } })
+    expect(await tryBlind(faint, 'one')).toEqual(none)
+    // The other one is softer everywhere, and beside it there is nothing to tell that by.
+    plantOnly({ pad: { level: -14 } })
+    expect(await tryBlind(faint, 'one')).toEqual(none)
+  })
+
+  it('has its own two places where all is there to hear', async () => {
+    // Sixteen seconds that go round, with a part in them that is struck once, from 6.5 to 7.
+    const once = await unspoilt({
+      ...{ ...DOUBTFUL, form: 'A', loop: true },
+      parts: { pad: { sound: 'soft' }, bell: { sound: 'high' } },
+      sections: {
+        A: {
+          bars: 8,
+          play: {
+            pad: bars((bar) => (bar % 2 ? 'E4:4' : 'G4:4')),
+            bell: bars((bar) => (bar === 4 ? 'r:1 C4:1 r:2' : 'r:4')),
+          },
+        },
+      },
+    })
+    const nothing = { problems: [], remarks: [], close: [] }
+    const its = { ...once, claims: nothing, report: { ...once.report, ...nothing } }
+    plantOnly({ bell: { level: -12 } })
+    const begin = { spoilt: new Set<number>(), clean: new Set<number>() }
+    for (const name of ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']) {
+      for (const { what, at } of (await blind(its, name)).truth) {
+        if (what !== 'found') begin[what].add(at.seconds)
+      }
+    }
+    // Of the place from 1.9 to 6.9 the last alone would be spoilt, and the one from 11.9 has no end.
+    expect([...begin.spoilt].sort()).toEqual([3.9, 5.9])
+    expect([...begin.clean].sort()).toEqual([0, 9.9])
   })
 })
