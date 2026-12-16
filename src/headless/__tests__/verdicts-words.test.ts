@@ -138,6 +138,16 @@ describe('a section that is named behind a code', () => {
     ])
   })
 
+  it('is told as taken back by the code alone, also where the report says it of the same part elsewhere', async () => {
+    const { made, told } = talk()
+    await made('Song', song({ problems: [covered('bass', ['chorus'])] }))
+    await told({ of: OF, wrong: ['hidden_part: bass in verse'] })
+    expect(await told({ of: OF, fine: ['hidden_part'] })).toEqual([
+      ...[`Kept for ${OF}.`, 'They did not hear hidden_part of "bass", which the report said.'],
+      'That takes back what they said before: hidden_part of "bass" in "verse".',
+    ])
+  })
+
   it('goes with the part whose note is in it', async () => {
     const { made, told, labels } = talk()
     const remarks: Remark[] = [{ code: 'wrong_notes', said: '2 notes are outside the key' }]

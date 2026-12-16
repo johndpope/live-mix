@@ -196,6 +196,15 @@ describe('what a person said of a piece', () => {
     expect((await kept())[1].report?.remarks).toEqual(remarks)
   })
 
+  it('takes back what they heard of the report also where that does not say it any more, and says so', async () => {
+    await harbour()
+    await call({ of: 'harbour-at-six@1', wrong: ['narrow'] })
+    vi.mocked(asTold).mockResolvedValue({ ...HARBOUR, remarks: [] })
+    expect(await told({ of: 'harbour-at-six@1', fine: ['narrow'] })).toBe(
+      'Kept for harbour-at-six@1.\nThat takes back what they said before: narrow.',
+    )
+  })
+
   it('is on a reel that asks what the report says with recordings beside it, or without', async () => {
     await harbour()
     const [narrow] = REEL.places.slice(1)
@@ -932,6 +941,18 @@ describe('the answers to a reel', () => {
     ])
     expect(await wrong({ of: NAME, yes: [2], fine: ['narrow'] })).toEqual([
       'narrow (place 2) is in it as heard and as not heard. Send one of the two.',
+    ])
+  })
+
+  it('are turned down with words against one of them, also where another place asks for that code', async () => {
+    await harbour()
+    await reel()
+    // Its first and its last place both ask about a hidden part, and the report tells of whom.
+    expect(await wrong({ of: NAME, yes: [1], fine: ['hidden_part: bass'] })).toEqual([
+      'hidden_part of "bass" (place 1) is in it as heard and as not heard. Send one of the two.',
+    ])
+    expect(await wrong({ of: NAME, no: [4], wrong: ['hidden_part: strings'] })).toEqual([
+      'hidden_part of "strings" is in it as heard and as not heard. Send one of the two.',
     ])
   })
 

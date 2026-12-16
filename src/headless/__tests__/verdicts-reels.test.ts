@@ -164,6 +164,16 @@ it.each<[string, readonly Moment[]]>([
   },
 )
 
+it('a no at a place that has no moment is on what it asks about, and not on all that is under its code', async () => {
+  const { made, reel, told, score } = talk()
+  await made(HARBOUR.title, HARBOUR)
+  await reel({ ...REEL, places: [{ number: 1, question: 'Hidden part?', code: 'hidden_part' }] })
+  await told({ of: OF, wrong: ['hidden_part: the hats'] })
+  await told({ of: NAME, no: [1] })
+  expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
+  expect((await told({})).join()).toContain('did not say: hidden_part in 1 version')
+})
+
 it('a no at a place with two moments in it is on both of them', async () => {
   const { made, reel, told, score } = talk()
   await made(HARBOUR.title, hiddenAt([{ seconds: 12 }, { seconds: 14 }]))
@@ -688,6 +698,13 @@ describe('a reel whose piece was thrown away', () => {
     await reel()
     await told({ of: NAME, ...said })
     expect(await labels()).toEqual(all.map((is) => `${is}hidden_part told`))
+  })
+
+  it('is answered with such words also where a place on something else has that answer too', async () => {
+    const { reel, told, labels } = later(talk())
+    await reel()
+    await told({ of: NAME, yes: [1, 2], fine: ['hidden_part: strings'] })
+    expect(await labels()).toEqual(['-hidden_part told', '+hidden_part told', '+narrow told'])
   })
 
   it.each([
