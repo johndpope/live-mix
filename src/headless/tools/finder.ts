@@ -2,7 +2,8 @@
 // person's library by its id or its name, a file by its place, something that
 // was made before, a recipe of the bank. What has none of these names is read
 // as a wish in plain words. What a person has comes before what ships with the
-// engine, whose own names the piece knows by itself.
+// engine, whose own names the piece knows by itself. What they said no to is
+// played where it is named, and passed over where words would lead to it.
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { isId } from '../../library/entry'
@@ -10,21 +11,30 @@ import { type HeardFile } from '../../library/hear-file'
 import { readWords } from '../../library/names'
 import { type SearchHit } from '../../library/search'
 import { type LibraryEntry } from '../../library/types'
-import { bankByWords, catalogueEntries, searchCatalogue } from '../catalogue'
+import { bankByWords, type CatalogueEntry, catalogueEntries, searchCatalogue } from '../catalogue'
+import { type Unwanted } from '../catalogue/search'
 import { plainKey, readKey } from '../music'
-import { nearestNames } from '../names'
+import { nearestNames, plainName } from '../names'
 import { type FoundSound, type PartSound, shelfSound, type SoundFinder } from '../piece'
 import { quoted } from '../say'
 import { recipeNamed, type StartingRecipe } from '../sound'
 import { heardOnce, heardSound, type HeardTakes, heardTakes, type KnownFacts } from './heard-sound'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
+import { setBack } from './look'
 import { noSound } from './memory-works'
 import { entryNamed, isFileName, isPlace } from './named'
+import { type Rejected, rejectedIn } from './rejected'
+import { bankName } from './say-bank'
+import { saidOfRejected } from './say-rejected'
+import { type Played } from './sound-names'
 import { type KeptWork, readWorkName } from './works'
 
 /** What it looks in. */
-export type FinderHost = Pick<ToolHost, 'workers' | 'works' | 'library' | 'openFile' | 'hearFile'>
+export type FinderHost = Pick<
+  ToolHost,
+  'workers' | 'works' | 'library' | 'openFile' | 'hearFile' | 'records'
+>
 
 /**
  * How well a sound of the library has to meet plain words. Over it lies what is
@@ -49,20 +59,22 @@ const saidOf = (error: unknown): string => (error instanceof Error ? error.messa
 /** A finder over all that a host has. */
 export function soundFinder(host: FinderHost): SoundFinder {
   const { library } = host
-  let known: Promise<void> | undefined
+  let known: Promise<Rejected> | undefined
   return {
     async find(asked) {
       // The sounds of a piece are asked for side by side, and looked up in one state of the library.
       // Where that cannot be opened, all else is found without it, and a search of it says why.
-      known ??= library?.refresh().catch(() => undefined) ?? Promise.resolve()
-      await known
+      known ??= (library?.refresh().catch(() => undefined) ?? Promise.resolve()).then(() =>
+        rejectedIn(host),
+      )
+      const rejected = await known
       return (
         (await byPlace(asked, host)) ??
         (await byWork(asked, host)) ??
         (await byRecipe(asked, host)) ??
-        (library ? await byEntry(asked, library) : idAlone(asked)) ??
+        (library ? await byEntry(asked, library, rejected) : idAlone(asked)) ??
         (isFileName(asked) ? await ofFile(asked, host) : undefined) ??
-        (await byWords(asked, host))
+        (await byWords(asked, host, rejected))
       )
     },
   }
@@ -70,14 +82,24 @@ export function soundFinder(host: FinderHost): SoundFinder {
 
 // --- The library -----------------------------------------------------------------------
 
-async function byEntry(asked: string, library: ToolLibrary): Promise<FoundSound | undefined> {
-  const named = await entryNamed(library, asked)
+async function byEntry(
+  asked: string,
+  library: ToolLibrary,
+  rejected: Rejected,
+): Promise<FoundSound | undefined> {
+  const isOut = (entry: LibraryEntry): boolean => rejected.by(entry) !== undefined
+  const named = await entryNamed(library, asked, isOut)
   if (!named || 'wrong' in named) return named
+  if (isOut(named.entry) && isKind(asked)) return undefined
   const found = await shelfSound(library, named.entry.id)
   return found && 'sound' in found && named.said !== undefined
     ? { ...found, said: named.said }
     : found
 }
+
+/** Whether a text is the word for a kind of sound and no more, as "piano" is. Whoever writes that wants any of them. */
+const isKind = (asked: string): boolean =>
+  readWords(asked).families.some(({ word }) => plainName(word) === plainName(asked))
 
 const idAlone = (asked: string): FoundSound | undefined =>
   isId(asked.trim())
@@ -193,50 +215,150 @@ async function ofRecipe(
 
 // --- Plain words --------------------------------------------------------------------------------
 
-async function byWords(
-  asked: string,
-  { library, workers, works }: FinderHost,
-): Promise<FoundSound> {
-  const near = library ? await nearestOwn(asked, library) : []
-  for (const { entry, score } of near) {
-    const found = library && score >= OWN ? await shelfSound(library, entry.id) : undefined
-    if (found && 'sound' in found) {
-      return {
-        sound: found.sound,
-        said: `${quoted(asked)} is the name of no sound, and the nearest to it in the library was taken: ${written(entry)}`,
-      }
-    }
-  }
-  const query = { text: asked, limit: 1 } as const
-  const entries = catalogueEntries()
-  const [recipe] = searchCatalogue(entries, { ...query, kind: 'recipe' }).hits
-  const [sound] = searchCatalogue(entries, { ...query, kind: 'sound' }).hits
-  const starting = recipeNamed(recipe.entry.id)
-  if (starting && recipe.meets >= WELL && recipe.meets > sound.meets) {
-    return {
-      sound: await ofRecipe(starting, workers),
-      said: `${quoted(asked)} is the name of no sound, and the nearest to it was taken: ${starting.id}`,
-    }
-  }
-  const found = await bankByWords().find(asked)
-  if ('sound' in found) return found
-  const made = await works.open(asked)
-  // Where nothing is like the name, it is told of all that was made.
-  const own = 'wrong' in made ? nearestNames(asked, made.near) : []
-  const kept = near.map(({ entry }) => written(entry))
-  return { ...found, near: [...own, ...kept, ...(found.near ?? [])] }
+/** What some words lead to, by what it is asked for. */
+interface Led extends Played {
+  /** What there is to say of it. Nothing where the words are its name. */
+  readonly said?: string
+  /** What plays it. A sound effect is made once it is taken. */
+  readonly sound: () => PartSound | Promise<PartSound>
 }
 
-const written = ({ id, name }: LibraryEntry): string => `${id} (${quoted(name)})`
+/** Why some words lead nowhere, with what is near. */
+type Refused = Extract<FoundSound, { readonly wrong: string }>
+
+/** What is written to have it, with what it is called where its id does not tell. */
+const written = ({ id, name, preset }: Played): string =>
+  isId(id) ? `${id} (${quoted(name)})` : bankName({ id, preset })
+
+async function byWords(asked: string, host: FinderHost, rejected: Rejected): Promise<FoundSound> {
+  const { library, works } = host
+  // All that is rejected can come before the one that is taken.
+  const most = rejected.isAny ? Infinity : NEAREST
+  const hits = library ? await nearestOwn(asked, library, most) : []
+  const near = leftOf(hits, rejected)
+  const led =
+    (await firstOf(near, asked, library)) ??
+    (await inBank(asked, host, butNamed(asked, rejected.ofBank)))
+  const passed = rejected.isAny ? await passedOver(asked, hits, led, host, rejected) : undefined
+  if ('wrong' in led) {
+    const made = await works.open(asked)
+    // Where nothing is like the name, it is told of all that was made.
+    const own = 'wrong' in made ? nearestNames(asked, made.near) : []
+    const kept = near.map(({ entry }) => written(entry))
+    return {
+      wrong: passed === undefined ? led.wrong : `${passed}. Beside it, ${led.wrong}`,
+      near: [...own, ...kept, ...(led.near ?? [])],
+    }
+  }
+  const { preset } = led
+  const said =
+    passed === undefined ? led.said : `${passed}. The next nearest was taken: ${written(led)}`
+  return {
+    sound: await led.sound(),
+    ...(preset !== undefined && { preset }),
+    ...(said !== undefined && { said }),
+  }
+}
 
 /** The sounds of a library that are nearest to some words, where they say what kind of sound it is. */
-async function nearestOwn(asked: string, library: ToolLibrary): Promise<readonly SearchHit[]> {
+async function nearestOwn(
+  asked: string,
+  library: ToolLibrary,
+  most = NEAREST,
+): Promise<readonly SearchHit[]> {
   const { families, loop } = readWords(asked)
   if (families.length === 0) return []
   const { hits } = await library.search({
-    ...{ text: asked, limit: NEAREST },
+    ...{ text: asked, limit: most },
     // What goes round plays by itself, so it is taken where it was asked for.
     ...(loop !== true && families[0].family !== 'beat' && { loop: false }),
   })
   return hits.filter(({ score }) => score >= LIKE)
+}
+
+/** More than the best score and all that a sound is set back by. */
+const STEP = 2
+
+/** The nearest that were not rejected. What lies beside one that was comes after what is as near. */
+function leftOf(hits: readonly SearchHit[], rejected: Rejected): readonly SearchHit[] {
+  const rankOf = ({ entry, score, away }: SearchHit): number =>
+    (away ? 0 : 2 * STEP) + (score >= OWN ? STEP : 0) + score - setBack(rejected.beside(entry))
+  return hits
+    .filter(({ entry }) => !rejected.by(entry))
+    .map((hit) => ({ hit, rank: rankOf(hit) }))
+    .sort((a, b) => b.rank - a.rank)
+    .slice(0, NEAREST)
+    .map(({ hit }) => hit)
+}
+
+/** The first of the nearest that is what the words say, and is where it was. */
+async function firstOf(
+  hits: readonly SearchHit[],
+  asked: string,
+  library: ToolLibrary | undefined,
+): Promise<Led | undefined> {
+  for (const { entry, score } of hits.slice(0, NEAREST)) {
+    const found = library && score >= OWN ? await shelfSound(library, entry.id) : undefined
+    if (!found || 'wrong' in found) continue
+    const { id, name } = entry
+    const said = `${quoted(asked)} is the name of no sound, and the nearest to it in the library was taken: ${written(entry)}`
+    return { id, name, said, sound: () => found.sound }
+  }
+  return undefined
+}
+
+/** What of all that comes with the package is nearest to some words, or that nothing is near. */
+async function inBank(
+  asked: string,
+  { workers }: FinderHost,
+  unwanted?: Unwanted,
+): Promise<Led | Refused> {
+  const nearest = (kind: 'recipe' | 'sound') =>
+    searchCatalogue(catalogueEntries(), { text: asked, kind, limit: 1 }, unwanted).hits.at(0)
+  const recipe = nearest('recipe')
+  const isNearer = recipe && recipe.meets >= WELL && recipe.meets > (nearest('sound')?.meets ?? 0)
+  const starting = isNearer ? recipeNamed(recipe.entry.id) : undefined
+  if (starting) {
+    return {
+      ...{ id: starting.id, name: starting.recipe.title },
+      said: `${quoted(asked)} is the name of no sound, and the nearest to it was taken: ${starting.id}`,
+      sound: () => ofRecipe(starting, workers),
+    }
+  }
+  const found = await bankByWords(unwanted).find(asked)
+  if ('wrong' in found) return found
+  const { sound, preset, said } = found
+  return { ...{ id: sound.id, name: sound.name, preset, said }, sound: () => sound }
+}
+
+/** What is called just this was named, so it is found although it was rejected. */
+function butNamed(asked: string, unwanted: Unwanted | undefined): Unwanted | undefined {
+  const name = plainName(asked)
+  const isOut = (entry: CatalogueEntry): boolean =>
+    unwanted?.isOut(entry) === true && plainName(entry.name) !== name
+  return unwanted && { ...unwanted, isOut }
+}
+
+/** What the words would lead to if it was not rejected, and how that is lifted. Undefined where they lead to what is taken. */
+async function passedOver(
+  asked: string,
+  hits: readonly SearchHit[],
+  taken: Led | Refused,
+  host: FinderHost,
+  rejected: Rejected,
+): Promise<string | undefined> {
+  const { library } = host
+  const named = library && (await entryNamed(library, asked))
+  const first: Played | Refused | undefined =
+    named && 'entry' in named
+      ? named.entry
+      : ((await firstOf(hits, asked, library)) ??
+        (rejected.ofBank ? await inBank(asked, host) : undefined))
+  if (!first || 'wrong' in first) return undefined
+  const isTaken = 'id' in taken && taken.id === first.id && taken.preset === first.preset
+  if (isTaken) return undefined
+  const its = await saidOfRejected(first, rejected, host)
+  return (
+    its && `${quoted(asked)} would be ${its.called}, which ${its.was}: ${its.lift} offers it again`
+  )
 }

@@ -160,6 +160,19 @@ person's own words, and what to send to have them again:
 12 were left out, because they were rejected: the folder "Old Piano" ("tinny, like a toy"). keep_verdict {"allow":["/home/me/Pianos/Old Piano"]} offers them again.
 ```
 
+The same holds wherever a sound is asked for in words: in a part of a piece, in
+a layer of a sound effect and in a trial. What was rejected is passed over, the
+next nearest is played, and the answer says what it would have been:
+
+```
+"piano" would be lib:abcdefghijkl "Piano", which was rejected with the folder "Old Piano" ("tinny, like a toy"): keep_verdict {"allow":["/home/me/Pianos/Old Piano"]} offers it again. The next nearest was taken: lib:mnopqrstuvwx ("Upright Piano")
+```
+
+The word for a kind of sound and no more, such as `piano`, is taken for words
+even where a sound of the library is called just that. Of several sounds that
+have the name that is sent, one that was not rejected is played. Where nothing
+else is near, nothing is made, and the answer says what was passed over.
+
 What only lies beside something that was rejected, in its folder, in its series
 or among the presets of its instrument, is still offered, after what is as good
 and lies elsewhere. A trial or a piece that names a rejected sound by its id or

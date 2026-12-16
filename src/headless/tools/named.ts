@@ -27,10 +27,15 @@ const PLACE = /^(?:~|\.{0,2}[\\/]|[a-z]:[\\/])/i
 /** How many others of one name are told of. */
 const OTHERS = 3
 
-/** The entry with this id or this name, also with the folders it is in before it. Undefined for a text that is neither. */
+/**
+ * The entry with this id or this name, also with the folders it is in before it.
+ * Undefined for a text that is neither. Of several with one name, one that is
+ * `out` is taken only where all of them are.
+ */
 export async function entryNamed(
   library: ToolLibrary,
   asked: string,
+  isOut: (entry: LibraryEntry) => boolean = () => false,
 ): Promise<NamedEntry | undefined> {
   const text = asked.trim()
   if (isId(text)) {
@@ -46,7 +51,9 @@ export async function entryNamed(
   const place = path && hits.length === 0 ? inNamed(library, namesIn(path)) : undefined
   if (place) hits = (await called(place)).hits
   if (hits.length === 0) return undefined
-  const [{ entry }, ...others] = hits
+  const [{ entry }, ...others] = [...hits].sort(
+    (a, b) => Number(isOut(a.entry)) - Number(isOut(b.entry)),
+  )
   if (others.length === 0) return { entry }
   const told = others
     .slice(0, OTHERS)

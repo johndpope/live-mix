@@ -147,7 +147,7 @@ const OF_ONE_SERIES = 0.05
 const OVER = 10
 
 /** How much a sound is set back by what was rejected beside it. That is no more than the best score, however much it was. */
-function setBack({ folder, series }: Beside): number {
+export function setBack({ folder, series }: Beside): number {
   return Math.min(1, OF_ONE_FOLDER * folder + OF_ONE_SERIES * series)
 }
 

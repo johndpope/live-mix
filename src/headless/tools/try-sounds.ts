@@ -37,7 +37,7 @@ import { inSentences } from './named-audio'
 import { isRight, isWrong, type Wrong } from './named-units'
 import { bankName, calledBy } from './say-bank'
 import { pieceNamed, secondsSaid } from './say-entry'
-import { playedAnyway, type PlayedAnyway } from './say-rejected'
+import { playedAnyway, type SaidRejected } from './say-rejected'
 import { asItComes, soundCalled, withoutItsName } from './sound-names'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type KeptWork, nameOfTitle, readWorkName, versionName, type Works } from './works'
@@ -268,7 +268,7 @@ function answered(
   { kept, isNew }: Made,
   asked: Asked,
   { all, left }: Once,
-  anyway: readonly (PlayedAnyway | undefined)[],
+  anyway: readonly (SaidRejected | undefined)[],
 ): ToolAnswer {
   const { work, trial, heard } = kept
   const { report, name, files } = work
