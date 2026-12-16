@@ -4,13 +4,13 @@
 // anybody listens, and it never stops the piece being made.
 
 import { issueLine } from '../issues'
-import { likedFor, lessonsFor, type InHand } from '../listening/for-piece'
-import { lessonsOf } from '../listening/lessons'
+import { type InHand, lessonsFor, likedFor, madeSince } from '../listening/for-piece'
+import { type Lesson, lessonsOf } from '../listening/lessons'
 import { makerLine } from '../listening/say-lesson'
 import { type Liked, verdictsOrNone } from '../listening/verdicts'
 import { type Piece } from '../piece'
 import { holdsBroken, isHeld } from '../piece/holds'
-import { quoted, quotedUpTo } from '../say'
+import { counted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
 import { nameOfTitle } from './works'
 
@@ -18,12 +18,13 @@ import { nameOfTitle } from './works'
 const MOST_OWN = 8
 const MOST_OTHERS = 5
 /** How many are told of what they liked, in this piece and in others. */
+const MOST_LIKED_OWN = 6
 const MOST_LIKED = 3
 /** How much of their words on this very piece a line holds, in characters. Those on others are cut shorter. */
 const LETTERS = 160
 const LETTERS_LIKED = 100
 
-const listed = (head: string, all: readonly string[], most: number): string[] => [
+const toldUnder = (head: string, all: readonly string[], most: number): string[] => [
   ...(all.length > 0 ? [head] : []),
   ...all.slice(0, most).map((line) => `- ${line}`),
   ...(all.length > most ? [`- and ${all.length - most} more`] : []),
@@ -35,13 +36,18 @@ const likedLine = ({ of, sound, as, words }: Liked): string => {
 }
 
 /** All of it in lines, and none where they said nothing yet. */
-export async function saidBefore(piece: Piece, host: Pick<ToolHost, 'records'>): Promise<string[]> {
+export async function saidBefore(
+  piece: Piece,
+  host: Pick<ToolHost, 'records' | 'works'>,
+): Promise<string[]> {
   const verdicts = await verdictsOrNone(host)
   if (verdicts.length === 0) return []
   const lessons = lessonsOf(verdicts)
   const inHand: InHand = {
     name: nameOfTitle(piece.title, 'piece'),
     roles: piece.parts.map(({ role }) => role),
+    // A folder that cannot be read says so where something is kept in it.
+    made: await host.works.all().catch(() => []),
   }
   const broken = holdsBroken(piece, lessons).map(issueLine)
   // One that can be measured is told where the piece breaks it, and has been kept where it does not.
@@ -49,26 +55,46 @@ export async function saidBefore(piece: Piece, host: Pick<ToolHost, 'records'>):
     lessons.filter((lesson) => !isHeld(lesson)),
     inHand,
   )
+  const ownLine = (lesson: Lesson): string => {
+    const since = madeSince(lesson.versions.at(-1) ?? '', inHand)
+    const made = since > 0 ? `, ${counted(since, 'version')} made since` : ''
+    return `${makerLine(lesson, LETTERS)}${made}`
+  }
   const liked = likedFor(verdicts, inHand)
-  const isToldWrong = broken.length + said.own.length + said.others.length > 0
-  return [
-    ...listed('This piece does again what they called wrong:', broken, broken.length),
-    ...listed(
-      'What they called wrong in this piece before:',
-      said.own.map((lesson) => makerLine(lesson, LETTERS)),
-      MOST_OWN,
-    ),
-    ...listed(
+  const wrong = [
+    ...toldUnder('This piece does again what they called wrong:', broken, broken.length),
+    ...toldUnder('What they called wrong in this piece before:', said.own.map(ownLine), MOST_OWN),
+    ...toldUnder(
       'What they called wrong in others, the nearest to this one first:',
       said.others.map((lesson) => makerLine(lesson)),
       MOST_OTHERS,
     ),
-    ...listed('What they liked in this piece, to be kept:', liked.own.map(likedLine), MOST_LIKED),
-    ...listed('What they liked in others:', liked.others.map(likedLine), MOST_LIKED),
-    ...(isToldWrong
-      ? [
-          'Nothing here measures what has no figure beside it, so act on their words. Not said again means they were silent on it, and not that it is mended. Only their own word takes one off. keep_verdict with a name in "of" tells all they said of it.',
-        ]
-      : []),
   ]
+  return [
+    ...wrong,
+    ...toldUnder(
+      'What they liked in this piece, to be kept:',
+      liked.own.map(likedLine),
+      MOST_LIKED_OWN,
+    ),
+    ...toldUnder('What they liked in others:', liked.others.map(likedLine), MOST_LIKED),
+    ...howToTake(wrong),
+  ]
+}
+
+/** How what they called wrong is to be taken, with what a mark on a line means only where one has it. */
+function howToTake(wrong: readonly string[]): string[] {
+  if (wrong.length === 0) return []
+  const has = (mark: string): boolean => wrong.some((line) => line.includes(mark))
+  const said = [
+    'Nothing here measures what has no figure beside it, so act on their words.',
+    ...(has(', not said again of ')
+      ? ['Not said again means they were silent on it, and not that it is mended.']
+      : []),
+    ...(has(' made since')
+      ? ['Made since means that it may be answered already: look at what was changed for it first.']
+      : []),
+    'Only their own word takes one off. keep_verdict with a name in "of" tells all they said of it.',
+  ]
+  return [said.join(' ')]
 }

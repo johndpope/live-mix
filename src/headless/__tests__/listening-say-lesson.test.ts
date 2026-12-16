@@ -21,6 +21,8 @@ const lesson = (its: Partial<Lesson> = {}): Lesson => ({
   ...its,
 })
 
+const TWO = { works: ['harbour', 'low-tide'], versions: ['low-tide@1', 'harbour@2'] }
+
 describe('what is said of one lesson', () => {
   it('is their own words, where it holds, and the call that takes it off', () => {
     expect(lessonLine(lesson())).toBe(
@@ -36,11 +38,11 @@ describe('what is said of one lesson', () => {
   })
 
   it('counts the material it stands on, and says how wide it has grown', () => {
-    const wide = lesson({ scope: { of: 'role', role: 'pad' }, standing: 1 })
+    const wide = lesson({ scope: { of: 'role', role: 'pad' }, standing: 1, ...TWO })
     expect(lessonLine(wide)).toContain('of any pad, said of 2 pieces')
-    expect(lessonLine(lesson({ scope: { of: 'piece' }, standing: 2 }))).toContain(
-      'anywhere in a piece, said of 3 pieces',
-    )
+    expect(
+      lessonLine(lesson({ scope: { of: 'piece' }, standing: 2, works: ['a', 'b', 'c'] })),
+    ).toContain('anywhere in a piece, said of 3 pieces')
   })
 
   it('says so rather than quoting nothing, where they put it in no words', () => {
@@ -70,7 +72,7 @@ describe('the line a maker is told', () => {
     expect(makerLine(lesson())).toBe(
       '"the phrases are cut too short" of pad, last said of harbour@2',
     )
-    const wide = lesson({ scope: { of: 'role', role: 'pad' }, standing: 1 })
+    const wide = lesson({ scope: { of: 'role', role: 'pad' }, standing: 1, ...TWO })
     expect(makerLine(wide)).toBe(
       '"the phrases are cut too short" of any pad, said of 2 pieces, last said of harbour@2',
     )
@@ -82,6 +84,22 @@ describe('the line a maker is told', () => {
     expect(brokenLine(lesson({ unsaidOf: 'harbour@4' }), 'it is')).toContain(line)
     expect(lessonLine(lesson({ unsaidOf: 'harbour@4' }))).toContain(
       'said once, not said again of harbour@4. If they say',
+    )
+  })
+
+  it('counts one message about many pieces as said once, and names no place for it', () => {
+    const seven = { works: ['a', 'b', 'c'], scope: { of: 'work', work: 'a' } } as const
+    expect(makerLine(lesson(seven))).toBe(
+      '"the phrases are cut too short", said once, of 3 pieces, last said of harbour@2',
+    )
+    expect(makerLine(lesson({ ...seven, scope: { of: 'piece' }, standing: 1 }))).toContain(
+      'anywhere in a piece, said 2 times, of 3 pieces',
+    )
+  })
+
+  it('tells a later version from one of the same name', () => {
+    expect(makerLine(lesson({ unsaidOf: 'harbour@2' }))).toContain(
+      'last said of harbour@2, not said again of a later harbour@2',
     )
   })
 

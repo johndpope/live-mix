@@ -26,6 +26,9 @@ interface Said {
   readonly version: number
   readonly labels: readonly Label[]
   readonly kind?: Verdict['kind']
+  readonly said?: string
+  readonly when?: string
+  readonly digest?: string
 }
 
 const said = (work: string, version: number, ...labels: readonly Label[]): Said => ({
@@ -35,11 +38,11 @@ const said = (work: string, version: number, ...labels: readonly Label[]): Said 
 })
 
 const history = (...all: readonly Said[]): Verdict[] =>
-  all.map(({ work, version, labels, kind = 'piece' }, index) => ({
+  all.map(({ work, version, labels, kind = 'piece', ...its }, index) => ({
     ...{ form: 1 as const, of: `${work}@${version}`, kind, title: work },
     // A verdict names the version it is of, and a work is all of its versions.
     work: `${work}@${version}`,
-    ...{ digest: `digest-${version}`, when: '2026-12-16T10:00:00.000Z', turn: index },
+    ...{ digest: `digest-${version}`, when: '2026-12-16T10:00:00.000Z', turn: index, ...its },
     labels,
   }))
 
@@ -83,6 +86,46 @@ describe('the lessons a person has left', () => {
     // A reel asks about its own places, and nothing of the rest.
     expect(of({ ...said('harbour', 4), kind: 'reel' })).toBeUndefined()
     expect(of(said('harbour', 4), said('harbour', 5, wrong(SHORT, 'pad')))).toBeUndefined()
+  })
+
+  it('reads titles with a number at the end as one work', () => {
+    const [lesson] = lessonsOf(
+      history(
+        said('harbour 2', 1, wrong(SHORT, 'pad')),
+        said('harbour 3', 1, wrong(SHORT, 'strings')),
+      ),
+    )
+    expect(lesson.works).toEqual(['harbour'])
+    expect(lesson.standing).toBe(0)
+    const [odd] = lessonsOf(
+      history(said('harbour 2', 3, wrong(SHORT, 'pad')), said('harbour 3', 1)),
+    )
+    expect(odd.unsaidOf).toBe('harbour 3@1')
+  })
+
+  it('tells two versions of one number apart by what they were made from', () => {
+    const [lesson] = lessonsOf(
+      history(said('harbour', 3, wrong(SHORT, 'pad')), {
+        ...said('harbour', 3),
+        digest: 'another',
+      }),
+    )
+    expect(lesson.unsaidOf).toBe('harbour@3')
+  })
+
+  it('counts one message about many works as one telling, and the same words of another day as two', () => {
+    const message = { said: 'all of these are chopped' }
+    const all = ['harbour', 'low tide', 'night ferry'].map((work) => ({
+      ...{ ...said(work, 1, wrong(SHORT)), ...message },
+    }))
+    const [once] = lessonsOf(history(...all))
+    expect(once.standing).toBe(0)
+    expect(once.works).toEqual(['harbour', 'low-tide', 'night-ferry'])
+    expect(lessonCounts(history(...all)).unspoken).toBe(1)
+    const later = { ...said('slow glass', 1, wrong(SHORT)), ...message }
+    const [again] = lessonsOf(history(...all, { ...later, when: '2026-12-19T10:00:00.000Z' }))
+    expect(again.standing).toBe(1)
+    expect(again.scope).toEqual({ of: 'piece' })
   })
 
   it('widens to the whole piece on a third work', () => {

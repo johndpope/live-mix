@@ -40,13 +40,23 @@ const saidOf = ({ words, code }: Lesson, letters = MOST_LETTERS): string => {
     : `what ${quoted(code)} looks for, which they put in no words`
 }
 
-/** What a lesson stands on: the material that has borne it out. */
-const standingSaid = ({ standing }: Lesson): string =>
-  standing < 1 ? ', said once' : `, said of ${counted(standing + 1, 'piece')}`
+/** How often it was said and of how much. Nothing is said of a matter that was said once, of one piece. */
+const oftenSaid = ({ standing, works }: Lesson): string | undefined => {
+  const of = counted(works.length, 'piece')
+  if (works.length < 2) return undefined
+  if (standing + 1 >= works.length) return `said of ${of}`
+  return standing < 1 ? `said once, of ${of}` : `said ${standing + 1} times, of ${of}`
+}
+
+/** Where it holds, or nothing where one message was on several whole pieces: then none of them is the place. */
+const placed = ({ scope, works }: Lesson): string =>
+  scope.of === 'work' && works.length > 1 ? '' : ` ${whereOf(scope)}`
 
 /** That a later version was heard and it was not said of that one, which is silence and no more. */
-const unsaid = ({ unsaidOf }: Lesson): string =>
-  unsaidOf === undefined ? '' : `, not said again of ${unsaidOf}`
+const unsaid = ({ unsaidOf, versions }: Lesson): string => {
+  if (unsaidOf === undefined) return ''
+  return `, not said again of ${unsaidOf === versions.at(-1) ? 'a later ' : ''}${unsaidOf}`
+}
 
 /** The call that takes a lesson off, which is theirs to make and nobody else's. */
 export const liftLesson = ({ words, versions }: Lesson): string =>
@@ -63,7 +73,7 @@ const offWith = (lesson: Lesson): string => {
 
 /** One lesson, as a person is told it who asks how their lessons stand. */
 export const lessonLine = (lesson: Lesson): string =>
-  `${saidOf(lesson)} ${whereOf(lesson.scope)}${standingSaid(lesson)}${unsaid(lesson)}. ${offWith(lesson)}`
+  `${saidOf(lesson)}${placed(lesson)}, ${oftenSaid(lesson) ?? 'said once'}${unsaid(lesson)}. ${offWith(lesson)}`
 
 /** What a lesson was last said of, and whether it was said again after that. */
 const lastSaid = (lesson: Lesson): string =>
@@ -71,13 +81,13 @@ const lastSaid = (lesson: Lesson): string =>
 
 /** One lesson, as whoever makes a piece is told it. */
 export const makerLine = (lesson: Lesson, letters?: number): string => {
-  const several = lesson.standing < 1 ? '' : `said of ${counted(lesson.standing + 1, 'piece')}, `
-  return `${saidOf(lesson, letters)} ${whereOf(lesson.scope)}, ${several}${lastSaid(lesson)}`
+  const often = oftenSaid(lesson)
+  return `${saidOf(lesson, letters)}${placed(lesson)}, ${often ? `${often}, ` : ''}${lastSaid(lesson)}`
 }
 
 /** What is told of a piece that breaks a lesson, with what was found in it. */
 export const brokenLine = (lesson: Lesson, found: string): string =>
-  `they said ${saidOf(lesson)} ${whereOf(lesson.scope)}, ${lastSaid(lesson)}, and ${found}`
+  `they said ${saidOf(lesson)}${placed(lesson)}, ${lastSaid(lesson)}, and ${found}`
 
 /** The lessons named up to `most`, with a tail that counts the rest. */
 const named = (lessons: readonly Lesson[], most: number): string[] => {

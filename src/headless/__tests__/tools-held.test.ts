@@ -229,6 +229,46 @@ describe('a piece read against what a person said before', () => {
     expect(text).not.toContain('Only their own word')
   })
 
+  it('finds what was said of a piece under a title with another number', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    await spoke(records, 'one-bar-3@1', 1, { wrong: [{ words: 'it is dull' }], liked: ['the end'] })
+    const text = await told(host, { ...WHOLE, title: 'One bar 5' })
+    expect(under(text, OWN)).toEqual(['- "it is dull" of one-bar, last said of one-bar-3@1'])
+    expect(text).toContain('What they liked in this piece, to be kept:\n- one-bar-3@1: "the end"')
+  })
+
+  it('says how many versions were made since they said it', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    await told(host, WHOLE, { check: false })
+    await spoke(records, 'one-bar@1', 1, { wrong: [{ words: 'it is dull' }] })
+    expect(under(await told(host, WHOLE), OWN)[0]).not.toContain('made since')
+    await told(host, { ...WHOLE, tempo: 200 }, { check: false })
+    await told(host, { ...WHOLE, tempo: 180 }, { check: false })
+    expect(under(await told(host, WHOLE), OWN)).toEqual([
+      '- "it is dull" of one-bar, last said of one-bar@1, 2 versions made since',
+    ])
+  })
+
+  it('is told first what they liked in pieces with parts like these, and one message once', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    await told(host, { ...WHOLE, title: 'Low tide' }, { check: false })
+    const beat = {
+      ...{ title: 'Night ferry', tempo: 240, parts: { bass: { sound: 'string-bass' } } },
+      sections: { A: { bars: 1, play: { bass: 'C2:4' } } },
+    }
+    await told(host, beat, { check: false })
+    await spoke(records, 'low-tide@1', 1, { liked: ['it tells a story', 'so patient'] })
+    await spoke(records, 'night-ferry@1', 2, { liked: ['it moves', 'so patient'] })
+    expect(under(await told(host, WHOLE), 'What they liked in others:')).toEqual([
+      '- low-tide@1: "so patient"',
+      '- low-tide@1: "it tells a story"',
+      '- night-ferry@1: "it moves"',
+    ])
+  })
+
   it('counts what there is no room for', async () => {
     const records = memoryRecords()
     const host = hostOf({ records })
