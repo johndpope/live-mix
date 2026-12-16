@@ -161,10 +161,8 @@ export function takenBackLines(
         [about, undefined].includes(its.about) &&
         [section, undefined].includes(its.section),
     )
-  const restOf = ({ label, turn }: Word): Word[] =>
-    isUnseen(label)
-      ? left.filter((its) => its.turn === turn && its.label.words === label.words)
-      : []
+  const restOf = ({ label, letters }: Word): Word[] =>
+    isUnseen(label) ? left.filter((its) => its.letters === letters) : []
   const all = words.filter((word) => !isToldOf(word))
   if (all.length === 0) return []
   // Their words name both parts, so here it is told whom each of the two is of.
