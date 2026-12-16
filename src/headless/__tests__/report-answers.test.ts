@@ -229,7 +229,7 @@ describe('a part that is covered', () => {
     expect(report.problems[0].said).toMatch(/^"first", with "second" along, is covered in A:/)
   })
 
-  it('is passed over in a section where it is a tenth as loud as in its loudest, and not before', async () => {
+  it('is told of in a section where it is far down, and passed over where it is as good as taken out', async () => {
     /** A pad beside the lead for two bars, and then so far down for eight. */
     const down = async (by: number): Promise<string[]> => {
       const { report } = await reporter.of(
@@ -250,9 +250,9 @@ describe('a part that is covered', () => {
       )
       return report.problems.map(({ code, sections }) => [code, ...(sections ?? [])].join(' '))
     }
-    // Ten dB is half as loud, so a tenth is 33.
-    expect(await down(-32)).toEqual(['hidden_part B'])
-    expect(await down(-35)).toEqual([])
+    // It is taken out where it lies 60 dB under where it is highest.
+    expect(await down(-59)).toEqual(['hidden_part B'])
+    expect(await down(-61)).toEqual([])
   })
 })
 

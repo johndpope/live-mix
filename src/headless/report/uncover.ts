@@ -16,9 +16,9 @@ import { type PartRows } from './rows'
 import { rounded } from './say'
 import { type Problem } from './types'
 
-/** How much more than the least a change has to leave of a part, and how much more in each bar: what is reckoned comes out a sixth lower at times. */
+/** How much more than the least a change has to leave of a part, and how much more in each bar: what is reckoned comes out a twentieth lower at times. */
 const ENOUGH = 1.5
-const ENOUGH_IN_A_BAR = 1.2
+const ENOUGH_IN_A_BAR = 1.1
 /** How far a part is turned up at most, and what covers it down, in dB from where their roles put them. */
 const MOST_UP = 6
 const MOST_DOWN = -6
