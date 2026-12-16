@@ -22,7 +22,7 @@ page finds it only from there ([more on installing it](./headless.md#install-it)
 Then make a door into the folder that your page is served from:
 
 ```sh
-npm install github:kieranklaassen/live-mix
+npm install --allow-git=root github:kieranklaassen/live-mix
 export PATH="$PWD/node_modules/.bin:$PATH"
 live-mix make-sound from=door-creak --out public
 ```

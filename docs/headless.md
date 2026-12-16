@@ -34,14 +34,16 @@ In a folder of its own:
 ```sh
 mkdir live-mix-program && cd live-mix-program
 npm init -y && npm pkg set type=module
-npm install github:kieranklaassen/live-mix
+npm install --allow-git=root github:kieranklaassen/live-mix
 export PATH="$PWD/node_modules/.bin:$PATH"
 live-mix --version
 ```
 
 The last line prints `0.1.0`. The third one fetches the repository and builds
-the package on the spot, which takes a few minutes and up to 6.3 GB of memory.
-It is the way that works today: the package is not on the public npm registry,
+the package on the spot, which takes a few minutes and up to 7.3 GB of memory.
+npm 12 takes a package from a repository only when it is told to, as
+`--allow-git=root` does. It may warn at the end that a script of the package was
+blocked: that script has run by then. This is the way that works today: the package is not on the public npm registry,
 and `npx live-mix` would ask there for a name that is not this one.
 
 `export PATH` holds for the terminal it is typed in. Without it the program is
@@ -848,7 +850,7 @@ Measured, each on the machine that is named:
 
 | What                                                 | Time                                | Memory at most                     | Where                                                   |
 | ---------------------------------------------------- | ----------------------------------- | ---------------------------------- | ------------------------------------------------------- |
-| The build of an install from git                     | a few minutes                       | 6.3 GB                             | A Linux container, 4 processors, Node 22                |
+| The build of an install from git                     | a few minutes                       | 7.3 GB                             | A Linux container, 4 processors, Node 22                |
 | "First light": 30 s, 4 parts                         | 8.3 s, with 4.0 s of processor time | 585 MB, and 351 MB with one thread | The same, while other work kept it busy five times over |
 | A piece of 3 minutes with 8 parts                    | under 30 s                          | not measured                       | The same, with nothing else running                     |
 | A piece of 2:24 with 14 parts out of real recordings | one to three minutes                | not measured                       | The same                                                |
@@ -883,5 +885,5 @@ sent through a device that is late, as a bounce does. With only one of them doin
 so, it lay 42.6 dB under it.
 
 Also run on an Apple M4 with 32 GB and Node 26. Not tried: Windows, a computer
-with less than 6 GB of memory, the package from a registry. Nobody has listened
+with less than 14 GB of memory, the package from a registry. Nobody has listened
 to the pieces on this page.

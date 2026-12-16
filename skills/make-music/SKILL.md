@@ -24,15 +24,15 @@ live-mix find-sounds text="rain on a roof"
 
 What is too long for a line goes into a file as JSON: `live-mix make-music piece.json`, where the file holds `{"piece": {…}}`.
 
-If neither is there, ask the person whether you may install it, and where. It runs on their computer and needs Node 22. Today it is built from its repository, which takes a few minutes and about 6 GB of memory. Give it a folder of its own, outside of any project:
+If neither is there, ask the person whether you may install it, and where. It runs on their computer and needs Node 22. Today it is built from its repository, which takes a few minutes and about 7 GB of memory, in a folder of its own, outside of any project:
 
 ```sh install
 mkdir live-mix-program && cd live-mix-program && npm init -y
-npm install github:kieranklaassen/live-mix
+npm install --allow-git=root github:kieranklaassen/live-mix
 ./node_modules/.bin/live-mix --version
 ```
 
-From then on type the command with its place, as in the last line. Do not type `npx live-mix`: outside of that folder it asks npm for a package called `live-mix`, and that is not this one. If they would rather not, say that you cannot make any sound without it, and stop there.
+If npm says that a script of it was blocked, leave that so: it has run by then. From then on type the command with its place, as in the last line, and not `npx live-mix`, which is another package. If they would rather not, say that you cannot make any sound without it, and stop there.
 
 <!-- /getting the tools -->
 

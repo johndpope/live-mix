@@ -40,12 +40,14 @@ later, in a folder of its own:
 ```sh
 mkdir live-mix-program && cd live-mix-program
 npm init -y && npm pkg set type=module
-npm install github:kieranklaassen/live-mix
+npm install --allow-git=root github:kieranklaassen/live-mix
 export PATH="$PWD/node_modules/.bin:$PATH"
 ```
 
 The third line builds the package on the spot, which takes a few minutes and up
-to 6.3 GB of memory. Then this makes four bars of piano and bass:
+to 7.3 GB of memory. npm 12 takes a package from a repository only when it is told
+to, as `--allow-git=root` does. It may warn at the end that a script of the package
+was blocked: that script has run by then. Then this makes four bars of piano and bass:
 
 ```sh
 live-mix make-music '{"piece": {
@@ -91,8 +93,8 @@ The skills are folders that you copy to where your agent looks for them, or that
 put there. An agent that has the tools and no skills reads the same pages with
 `music_guide`.
 
-Once the package is on npm, Claude Code takes the program and the skills together, as a
-plug-in that starts `npx -y @kieranklaassen/live-mix mcp`:
+Once the package is on the public npm registry, Claude Code takes the program and the
+skills together, as a plug-in that starts `npx -y @kieranklaassen/live-mix mcp`:
 
 ```sh
 claude plugin marketplace add kieranklaassen/live-mix
@@ -254,12 +256,16 @@ run in Node with no DOM shim.
 ```sh
 # Today: a pinned commit from the public repository. No token; the prepare
 # script builds dist/ with Node alone (the .wasm artefacts are committed).
-npm install github:kieranklaassen/live-mix#<sha>
+npm install --allow-git=root github:kieranklaassen/live-mix#<sha>
 ```
 
 ```json
 "@kieranklaassen/live-mix": "github:kieranklaassen/live-mix#<sha>"
 ```
+
+npm 12 refuses a dependency that comes from a repository until it is told
+otherwise: with `--allow-git=root` on the command, or, for `npm ci` as well, with
+the line `allow-git=root` in the project's `.npmrc`.
 
 Once published, the same package comes from GitHub Packages
 (`@kieranklaassen:registry=https://npm.pkg.github.com` in `.npmrc`, then
