@@ -54,14 +54,18 @@ export interface GameAudioOptions {
   players?: Record<string, MakePlayer>
   /**
    * Finds an instrument or an effect by its id, for music that is played note by
-   * note. Left out there are none, and such music is missing. A game hands in the
-   * few it uses, or `describeStockWasmDevice` of `./dsp`, which has all of the
-   * engine's own and is several times the size of this.
+   * note. Left out there are none, and such music is missing. A game hands in
+   * `describeStockWasmDevice` of `./dsp`, which has all of the engine's own and is
+   * several times the size of this. As the package is built, one device taken out
+   * of `./dsp` brings as much.
    */
   device?: DescribeDevice
   /** What chance is drawn from (default 1): the same seed and the same calls sound the same. */
   seed?: number
-  /** How much decoded sound is held at most (default 96 MB). */
+  /**
+   * How much decoded sound is held (default 96 MB). It can be more: what plays is
+   * never dropped, and a quarter of this is left to the rest beside it.
+   */
   budgetBytes?: number
   /** Told of each thing as it happens. It may ask for the next thing at once. */
   onEvent?: (event: GameEvent) => void

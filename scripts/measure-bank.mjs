@@ -1,7 +1,7 @@
 // Measures what ships with the package and writes it to
 // src/headless/catalogue/facts.gen.ts: how loud and how bright each sound is,
 // how it begins and ends and which notes it is good for, what each effect does
-// to one phrase, and how each starting recipe comes out. What the figures mean
+// to one phrase, and how each sound recipe comes out. What the figures mean
 // is said in src/headless/catalogue/types.ts. It plays the sources as they
 // are, not a build of them, which may be older.
 //

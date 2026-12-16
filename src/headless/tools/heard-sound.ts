@@ -1,6 +1,6 @@
 // A sound that lies in no library, as something a part of a piece can play: a
-// file that is named by its place, something that was made before, a starting
-// recipe. It is judged as a sound of a library is, by what it is called and by
+// file that is named by its place, something that was made before, a recipe that
+// ships. It is judged as a sound of a library is, by what it is called and by
 // what is heard in it, so a part plays it as it would play that one.
 
 import { encodeWav, type PlanarAudio } from '../../core/render/encode'

@@ -174,7 +174,8 @@ export function createLife({ make, report, build }: LifeOptions): Life {
     if (here === standing) here = null
     stopLooking(standing)
     standing.callOffRest?.()
-    live?.removeEventListener('statechange', standing.onState)
+    // A stand-in for a context may have no events. What sounds is given back all the same.
+    report.quietly(() => live?.removeEventListener('statechange', standing.onState))
     report.quietly(() => session.dispose())
     void live?.close().catch(() => {})
   }

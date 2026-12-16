@@ -73,7 +73,7 @@ export interface LayerFields {
   kind: KindName
   /** When it begins, in seconds (0). */
   at?: number
-  /** How long it lasts, for a kind that goes on until it is stopped. */
+  /** How long it lasts. What rings out by itself is cut off there. Left out, its kind says. */
   seconds?: number
   /**
    * In dB. Layers at 0 are equally loud, whatever their kind: each is brought
@@ -137,7 +137,7 @@ export interface StartingRecipe {
   readonly recipe: SoundRecipe & { readonly about: string; readonly tags: readonly string[] }
 }
 
-/** What starting recipes are grouped by. */
+/** What the recipes that ship are grouped by. */
 export const SOUND_EFFECT_FAMILIES = [
   'interface',
   'objects',

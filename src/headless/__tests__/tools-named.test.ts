@@ -17,6 +17,8 @@ const DISK: Disk = {
   ],
   '/music/Mine': [
     listed('Kick 01.aif', { number: 5 }),
+    listed('Low tide.bwf', { number: 7 }),
+    listed('Gulls.oga', { number: 8 }),
     ...['C3', 'E3', 'G3', 'C4', 'E4'].map((note, i) =>
       listed(`Cello/Cello ${note}.wav`, { number: 10 + i }),
     ),
@@ -44,6 +46,8 @@ describe('a sound of the library that a call names', () => {
     }
     expect(await idFound('tp_break_dusty_90_Am.wav')).toBe(madeId(4))
     expect(await idFound('E.Piano')).toBe(madeId(6))
+    expect(await idFound('low tide.bwf')).toBe(madeId(7))
+    expect(await idFound('Gulls.oga')).toBe(madeId(8))
   })
 
   it('is looked for in the folder that stands before its name', async () => {
@@ -88,9 +92,11 @@ describe('a sound of the library that a call names', () => {
 
 describe('a text', () => {
   it('is the name of a file by how it ends', () => {
-    const files = ['a.wav', 'a.WAVE', 'a.aif', 'a.aiff', 'a.aifc', 'a.flac', 'a.caf', 'a.mp3']
-    const others = ['a.m4a', 'a.aac', 'a.ogg', 'a.opus', 'a.wma', 'a.sfz', 'a.dspreset', 'a.exs']
-    expect([...files, ...others, 'a.adg', 'a.adv'].filter((name) => !isFileName(name))).toEqual([])
+    const read = ['a.wav', 'a.WAVE', 'a.bwf', 'a.aif', 'a.aiff', 'a.aifc', 'a.flac', 'a.caf']
+    const packed = ['a.mp3', 'a.m4a', 'a.aac', 'a.ogg', 'a.oga', 'a.opus', 'a.wma']
+    const instruments = ['a.sfz', 'a.dspreset', 'a.exs', 'a.adg', 'a.adv']
+    const files = [...read, ...packed, ...instruments]
+    expect(files.filter((name) => !isFileName(name))).toEqual([])
     expect(['kick', 'E.Piano', 'wav', 'a.wav 2', 'a.txt', 'harbour@1'].filter(isFileName)).toEqual(
       [],
     )

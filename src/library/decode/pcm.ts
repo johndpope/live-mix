@@ -94,7 +94,7 @@ export function checkShape(format: string, channels: number, sampleRate: number)
     const rate = Math.abs(sampleRate) < 2 ** 32 ? inWords(sampleRate) : 'no sensible number of'
     throw new SoundFileError(
       'broken',
-      `This ${format} file says it runs at ${rate} frames a second, and a sound runs at 8,000 to 384,000.`,
+      `This ${format} file says it runs at ${rate} frames a second, and from 1,000 to 1,048,575 are read.`,
     )
   }
 }

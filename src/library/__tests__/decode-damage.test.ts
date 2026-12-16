@@ -162,8 +162,18 @@ describe('files that are no sound', () => {
     ['a CAF file with 300 digits', cafFile({ data: new Uint8Array(1600), rate: 1e300 })],
   ])('says of a rate that nobody could read out that it is none: %s', (_what, file) => {
     expect(() => readSoundHeader(file)).toThrow(
-      / says it runs at no sensible number of frames a second, and a sound runs at 8,000 to 384,000\.$/,
+      / says it runs at no sensible number of frames a second, and from 1,000 to 1,048,575 are read\.$/,
     )
+  })
+
+  it('reads the rates that it says are read, and no others', () => {
+    const at = (rate: number) => cafFile({ data: new Uint8Array(1600), rate })
+    for (const rate of [1000, 1_048_575]) {
+      expect(readSoundHeader(at(rate)).sampleRate).toBe(rate)
+    }
+    for (const rate of [999, 1_048_576]) {
+      expect(() => readSoundHeader(at(rate))).toThrow(/ and from 1,000 to 1,048,575 are read\.$/)
+    }
   })
 
   it('refuses noise of any length', () => {

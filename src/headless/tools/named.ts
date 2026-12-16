@@ -19,7 +19,10 @@ export type NamedEntry =
   | { readonly wrong: string; readonly near: readonly string[] }
 
 /** How the name of a file ends that has a sound in it, or an instrument. */
-const ENDING = /\.(?:wave?|aif[cf]?|flac|caf|mp3|m4a|aac|ogg|opus|wma|sfz|dspreset|exs|ad[gv])$/i
+const ENDING =
+  /\.(?:wave?|bwf|aif[cf]?|flac|caf|mp3|m4a|aac|og[ga]|opus|wma|sfz|dspreset|exs|ad[gv])$/i
+/** The one ending that the library leaves in what it calls a sound (`readName`). */
+const LEFT_IN = /\.oga$/i
 /** A name, with the folders it is in where they are written before it. */
 const WRITTEN = /^(?:(.*)[\\/])?([^\\/]+)$/s
 /** A place that can be nothing else: in a home folder, from the top of a disk, or from where one is. */
@@ -37,7 +40,7 @@ export async function entryNamed(
     const entry = library.get(text)
     return entry ? { entry } : { wrong: `the library has nothing with the id ${text}`, near: [] }
   }
-  const [, path, name] = WRITTEN.exec(text.replace(ENDING, '')) ?? []
+  const [, path, name] = WRITTEN.exec(LEFT_IN.test(text) ? text : text.replace(ENDING, '')) ?? []
   if (name === undefined) return undefined
   const called = (within?: Within) =>
     library.search({ text: name, named: name, limit: Infinity, within })
