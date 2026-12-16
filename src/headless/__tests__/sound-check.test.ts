@@ -417,6 +417,15 @@ describe('a recipe with mistakes', () => {
     expect(at('layers.knok')[0].near).toEqual(['knock'])
   })
 
+  it('names no layer that is not there either for one that is off and not there', () => {
+    const { at } = said({
+      ...KNOCK,
+      layers: { ...KNOCK.layers, knok: 'off', knokk: null, nock: 'off' },
+    })
+    expect(at('layers.knok')[0].near).toEqual(['knock'])
+    expect(at('layers.nock')[0].near).toEqual(['knock'])
+  })
+
   it('holds a recipe to what there can be', () => {
     const many = (count: number) =>
       Object.fromEntries(Array.from({ length: count }, (_, i) => [`l${i}`, { kind: 'tone' }]))

@@ -44,8 +44,8 @@ npm install --allow-git=root github:kieranklaassen/live-mix
 export PATH="$PWD/node_modules/.bin:$PATH"
 ```
 
-The third line builds the package on the spot, which takes a few minutes and up
-to 7.3 GB of memory. npm 12 takes a package from a repository only when it is told
+The third line builds the package on the spot, which takes a minute or two and
+2 GB of memory. npm 12 takes a package from a repository only when it is told
 to, as `--allow-git=root` does. It may warn at the end that a script of the package
 was blocked: that script has run by then. Then this makes four bars of piano and bass:
 
@@ -765,7 +765,7 @@ and
 
 ## Performance and bundle size
 
-The scripts were measured on a build of 15 December 2026 (Node 22,
+The scripts were measured on a build of 16 December 2026 (Node 22,
 `esbuild --bundle --minify --format=esm` over `dist/`, React and the optional
 peers external), and the `.wasm` files counted at this commit:
 
@@ -777,7 +777,7 @@ peers external), and the `.wasm` files counted at this commit:
 | Engine + score + `AgentController`                                             | 378 KB / 108 KB                        |
 | The whole `.` entry, nothing shaken                                            | 710 KB / 217 KB                        |
 | `./dsp` entry alone, without the packs of its bank, which load when asked for  | 2,340 KB / 603 KB                      |
-| `./react` entry alone                                                          | 1,707 KB / 655 KB                      |
+| `./react` entry alone                                                          | 1,713 KB / 658 KB                      |
 | Worklets: `wasm-device`, `ducker`, `meter`, `recorder`                         | 17.1 / 11.8 / 24.4 / 3.2 KB            |
 | The 191 committed `.wasm` files (a page loads those of its devices)            | 6.5 MB (each of them from 4 to 128 KB) |
 
