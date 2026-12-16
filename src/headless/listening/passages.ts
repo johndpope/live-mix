@@ -8,7 +8,9 @@
 // it is in real music.
 //
 // All of them are the same five bars of one tune, so that what is under a tune
-// is what is under a chord as well.
+// is what is under a chord as well. Only an effect that is recorded has no tune:
+// it is alone for as long as it lasts, and is then heard once more with the
+// others.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { beatsTake, type LoopFacts } from '../../library/fit'
@@ -34,6 +36,8 @@ export interface Candidate {
   readonly preset?: string
   /** The notes it is of use in, where that is known and the sound does not say it itself. */
   readonly range?: Range
+  /** How many beats a bar of it has, for a loop whose file says so. */
+  readonly beatsPerBar?: number
 }
 
 /** What loops are fitted to. With neither each of them is played as it is. */
@@ -84,6 +88,8 @@ const BAR_SEC = (BEATS * 60) / TEMPO
 /** How long a sound is heard alone, and with the others, in bars. */
 const ALONE = 3
 const TOGETHER = 2
+/** The most bars that a recording is alone for, so that it is over when the others come in. */
+const MOST_ALONE = 5
 
 /**
  * What is played in one go. It is written as a piece writes its notes, and is
@@ -233,7 +239,7 @@ interface Other {
   readonly sound: JsonObject
   /** What it is called where a person is told of it. */
   readonly called: string
-  /** What it plays. It comes in a beat before the bar. */
+  /** What it plays. The bass and the drums come in a beat before the bar. */
   readonly play: JsonValue
 }
 
@@ -363,7 +369,9 @@ function heardAs({ sound, range: known }: Candidate, as: Role): Heard | Wrong {
   const { plays, drums, name } = sound
   if (drums) return onKit(name, drums, as)
   const recorded = plays.kind === 'recording' ? plays : undefined
-  if (recorded?.loop === 'bed') return { alone: HELD, together: HELD, bars: ALONE, said: [] }
+  if (recorded?.loop === 'bed') {
+    return { alone: HELD, together: HELD, bars: ALONE, said: onlyFirst(recorded.seconds) }
+  }
   const range = sound.range ?? known
   if (groupOf(as) === groupOf('drums')) {
     const drum = isDrum(as) ? as : isDrum(sound.role) ? sound.role : 'percussion'
@@ -386,21 +394,22 @@ function heardAs({ sound, range: known }: Candidate, as: Role): Heard | Wrong {
 const within = (note: number, [low, high]: Range = [0, 127]): number =>
   Math.min(high, Math.max(low, note))
 
-/** An effect or a texture that is recorded: once by itself, and once more with the others where it is over by then. */
+/** An effect or a texture that is recorded: once by itself, and once more with the others. A long one goes on under them instead. */
 function playedOnce(seconds: number): Heard {
   // The others come in on the last beat of its bars, and by then it is over.
-  const beats = Math.ceil((seconds * TEMPO) / 60) + 1
-  const bars = Math.min(ALONE, Math.ceil(beats / BEATS))
+  const bars = Math.ceil((Math.ceil((seconds * TEMPO) / 60) + 1) / BEATS)
   const once = (count: number): JsonObject => ({
     steps: ['x', ...Array.from({ length: count * 4 * BEATS - 1 }, () => '.')].join(''),
   })
-  if (beats <= bars * BEATS) return { alone: once(bars), together: once(TOGETHER), bars, said: [] }
-  const heard = Math.floor((bars + TOGETHER) * BAR_SEC)
-  const said =
-    seconds > heard
-      ? [`Only the first ${heard} of its ${amount(Math.round(seconds))} s are heard.`]
-      : []
-  return { alone: once(bars), bars, said }
+  return bars <= MOST_ALONE
+    ? { alone: once(bars), together: once(TOGETHER), bars, said: [] }
+    : { alone: once(ALONE), bars: ALONE, said: onlyFirst(seconds) }
+}
+
+/** How much is heard of a recording that is longer than all of its passage. */
+function onlyFirst(seconds: number): string[] {
+  const [heard, all] = [Math.floor((ALONE + TOGETHER) * BAR_SEC), Math.round(seconds)]
+  return all > heard ? [`Only the first ${heard} of its ${amount(all)} s are heard.`] : []
 }
 
 // --- Notes ------------------------------------------------------------------------------------------
@@ -462,7 +471,9 @@ function inReach({ alone, together }: Tune, name: string, range: Range = [0, 127
   const names = [...without].sort((a, b) => a - b).map((note) => pitchName(note, true).slice(0, -2))
   const said = [
     ...(isMoved ? [`It has ${ends}, so notes of the passage are moved by whole octaves.`] : []),
-    ...(names.length > 0 ? [`It has ${ends}, so ${listed(names)} are left out.`] : []),
+    ...(names.length > 0
+      ? [`It has ${ends}, so ${listed(names)} ${names.length === 1 ? 'is' : 'are'} left out.`]
+      : []),
   ]
   return { alone: written(heard.alone), together: written(heard.together), bars: ALONE, said }
 }
@@ -528,8 +539,10 @@ const LIKELY = 110
 const MOST_BEATS = 64
 /** The slowest and the fastest that a piece can be. */
 const [SLOWEST, FASTEST] = [20, 300]
-/** The beats of a bar that a loop can be made of, the likeliest first. */
+/** The beats of a bar that a loop is made of where its file does not say it, the likeliest first. */
 const BARS = [4, 3, 5, 7]
+/** How many bars nearly every loop has. */
+const USUAL = [1, 2, 4, 8]
 
 /** How a loop goes at a tempo: how many beats it holds, and whether it is cut because it rings on after them. */
 interface Going {
@@ -563,6 +576,26 @@ function ownTempo(loop: LoopFacts): number | undefined {
 const barsIn = (seconds: number, barSec: number): number =>
   2 ** Math.max(0, Math.round(Math.log2(seconds / barSec)))
 
+/**
+ * How many beats a bar of a loop has: what its file says, or else what makes it
+ * as many bars as loops have. Twelve beats are four bars of three, and not three of four.
+ */
+function barOf(beats: number, said = 0): number {
+  if (isBar(said) && beats % said === 0) return said
+  const whole = BARS.filter((bar) => beats % bar === 0)
+  const [bar = BARS[0]] = whole
+  return whole.find((each) => USUAL.includes(beats / each)) ?? bar
+}
+
+/** Whether a piece can have bars of so many beats: whole sixteenths, and none that is very short or long. */
+const isBar = (beats: number): boolean => beats >= 0.5 && beats <= 16 && Number.isInteger(4 * beats)
+
+/** A bar of so many quarters as a piece writes it: six of them are 6/4, and four and a half are 9/8. */
+function meterOf(beatsPerBar: number): string {
+  const note = [4, 8].find((each) => Number.isInteger((beatsPerBar * each) / 4)) ?? 16
+  return `${(beatsPerBar * note) / 4}/${note}`
+}
+
 function ofLoop(candidate: Candidate, loop: LoopFacts, as: Role, fit: FitTo): Passage | Wrong {
   const { name } = candidate.sound
   const isAsked = fit.tempo !== undefined || fit.key !== undefined
@@ -581,13 +614,13 @@ function ofLoop(candidate: Candidate, loop: LoopFacts, as: Role, fit: FitTo): Pa
     return { wrong: `${quoted(name)} does not go round: ${why}. ${instead}` }
   }
 
-  const beatsPerBar = BARS.find((beats) => going.beats % beats === 0) ?? BARS[0]
+  const beatsPerBar = barOf(going.beats, candidate.beatsPerBar)
   const barSec = (beatsPerBar * 60) / tempo
   const run = (from: number, bars: number): JsonValue =>
     going.isCut ? { cut: `${from * beatsPerBar}-${(from + bars) * beatsPerBar}` } : { hold: true }
   const top = {
     ...{ title: titleOf(as), tempo },
-    ...(beatsPerBar !== 4 && { meter: `${beatsPerBar}/4` }),
+    ...(beatsPerBar !== 4 && { meter: meterOf(beatsPerBar) }),
   }
   const said = (bars: number): string[] => {
     const all = going.beats / beatsPerBar
@@ -678,7 +711,8 @@ function chordsOf(key: MusicKey, move: boolean, bars: number): string[] {
 /** A plain beat for so many bars, however many beats they have. */
 function beatOf(beatsPerBar: number, bars: number): JsonObject {
   const row = (signs: (beat: number) => string): string => {
-    const bar = Array.from({ length: beatsPerBar }, (_, beat) => signs(beat)).join('')
+    const beats = Array.from({ length: Math.ceil(beatsPerBar) }, (_, beat) => signs(beat))
+    const bar = beats.join('').slice(0, 4 * beatsPerBar)
     return Array.from({ length: bars }, () => bar).join('|')
   }
   return {

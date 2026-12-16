@@ -1,0 +1,122 @@
+// What a person rejected in a library on a disk, once its folders are renamed,
+// moved or taken out of it, or a recording comes to an instrument. The library
+// finds out by itself what became of its files, and what was rejected stays so.
+
+import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { liftIn, say, searched } from '../../headless/__tests__/rejections-support'
+import { readAssetsFromSource } from '../../headless/__tests__/support'
+import { hostOf } from '../../headless/__tests__/tools-support'
+import { inline } from '../../headless/jobs'
+import { type ToolHost } from '../../headless/tools/host'
+import { dying, harmonics, hertz, shaped, tone } from '../../library/__tests__/fixtures/made-audio'
+import { DiskLibrary } from '../library/disk-library'
+import { wavOf } from './library-kit'
+
+vi.setConfig({ testTimeout: 60_000 })
+beforeAll(readAssetsFromSource)
+
+let base: string
+let library: DiskLibrary
+let host: ToolHost
+
+beforeEach(async () => {
+  base = await realpath(await mkdtemp(join(tmpdir(), 'live-mix-rejected-')))
+  library = await DiskLibrary.open({ home: join(base, 'home'), workers: inline, ffmpeg: null })
+  host = hostOf({ library })
+})
+afterEach(async () => {
+  await library.close()
+  await rm(base, { recursive: true })
+})
+
+/** Writes sounds of one pitch each, by their paths. */
+async function put(sounds: Readonly<Record<string, number>>): Promise<void> {
+  for (const [path, pitch] of Object.entries(sounds)) {
+    await mkdir(dirname(join(base, path)), { recursive: true })
+    // No two of them are as long, so only their names can make an instrument of them.
+    const seconds = pitch / 60
+    const struck = shaped(tone(seconds, hertz(pitch), harmonics(1, 4)), dying(0.3))
+    await writeFile(join(base, path), wavOf(struck))
+  }
+}
+
+/** What is offered of the library, by what it is called and where it lies. */
+async function offered(text: string): Promise<readonly string[]> {
+  const { own } = await searched(host, { text, from: 'library', limit: 40 })
+  const all = own.flatMap((id) => library.get(id)?.places.filter(({ away }) => !away) ?? [])
+  return all.map(({ path }) => path).sort()
+}
+
+const PIANOS = {
+  'Sounds/Keys/Piano dull.wav': 60,
+  'Sounds/Keys/Piano tinny.wav': 64,
+  'Sounds/Upright/Piano warm.wav': 62,
+}
+
+describe('a library on a disk', () => {
+  it('has a folder rejected by the name that it was given since', async () => {
+    await put(PIANOS)
+    await library.add(join(base, 'Sounds'))
+    await rename(join(base, 'Sounds/Keys'), join(base, 'Sounds/Old Piano'))
+    await library.add(join(base, 'Sounds'))
+
+    const said = await say(host, { reject: ['Old Piano'], whole: 'folder', said: 'like a toy' })
+    expect(said).toContain('That leaves out 2 sounds now')
+    expect(await offered('piano')).toEqual(['Upright/Piano warm.wav'])
+  })
+
+  it('keeps what was rejected in it when all of it is moved', async () => {
+    await put(PIANOS)
+    await library.add(join(base, 'Sounds'))
+    await say(host, { reject: ['Keys'], whole: 'folder', said: 'like a toy' })
+    await rename(join(base, 'Sounds'), join(base, 'Samples'))
+    // It is known again by what is in it, and nothing of that is read anew.
+    expect(await library.add(join(base, 'Samples'))).toMatchObject({ known: 3, read: 0 })
+
+    expect(await offered('piano')).toEqual(['Upright/Piano warm.wav'])
+    const { text } = await searched(host, { text: 'piano', from: 'library' })
+    expect(liftIn(text)).toEqual({ allow: [join(base, 'Samples/Keys')] })
+  })
+
+  it('has nothing rejected in a folder that was named after another was taken out', async () => {
+    await put({
+      'One/Kicks/Kick 1.wav': 40,
+      'Two/Kicks/Kick 1.wav': 43,
+      'Two/Kicks/Kick 2.wav': 45,
+    })
+    await library.add(join(base, 'One'))
+    await say(host, { reject: [join(base, 'One/Kicks')], whole: 'folder', said: 'too soft' })
+    const [one] = library.folders()
+    await library.forget(join(base, 'One'))
+    await library.add(join(base, 'Two'))
+    // It goes by the id of the other one.
+    expect(library.folders()).toMatchObject([{ id: one.id, path: join(base, 'Two') }])
+    expect(await offered('kick')).toEqual(['Kicks/Kick 1.wav', 'Kicks/Kick 2.wav'])
+
+    await library.add(join(base, 'One'))
+    expect(await offered('kick')).toEqual(['Kicks/Kick 1.wav', 'Kicks/Kick 2.wav'])
+  })
+
+  it('has an instrument rejected still once one more recording came to it', async () => {
+    const notes = { C4: 60, D4: 62, E4: 64, F4: 65, G4: 67 }
+    const pathOf = (note: string): string => `Sounds/Toy Piano/Toy Piano ${note}.wav`
+    await put(Object.fromEntries(Object.entries(notes).map(([note, at]) => [pathOf(note), at])))
+    await library.add(join(base, 'Sounds'))
+    const search = { text: 'toy piano', kind: 'instrument', from: 'library' }
+    const [was] = (await searched(host, search)).own
+    await say(host, { reject: [was], said: 'like a toy' })
+
+    await put({ [pathOf('A4')]: 69 })
+    await library.add(join(base, 'Sounds'))
+    const { hits } = await library.search({ text: 'toy piano', type: 'instrument', limit: 5 })
+    expect(hits).toHaveLength(1)
+    expect(hits[0].entry.id).not.toBe(was)
+    expect(await offered('toy piano')).toEqual([])
+    const { text } = await searched(host, search)
+    expect(text).toContain(`${hits[0].entry.id} "Toy Piano" ("like a toy")`)
+  })
+})

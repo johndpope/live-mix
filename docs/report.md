@@ -11,29 +11,31 @@ often it stays silent.
 ## When it is heard
 
 A problem or a remark that is heard somewhere has `at` in the report: its
-times, the worst first and three at the most. No two of them are in one bar, or
+times, the worst first and three at the most. No two of them begin in one bar, or
 within two seconds where a sound has no bars.
 
 ```json
 {
   "code": "hidden_part",
   "said": "\"pad\" is covered in 2 bars of B: 4% of its loudness is left …",
-  "at": [{ "seconds": 20, "lasts": 2, "section": "B", "bar": 11 }]
+  "at": [{ "seconds": 20, "lasts": 4, "section": "B", "bar": 11 }]
 }
 ```
 
 `seconds` is where that begins in the file and `lasts` how long it goes on, both
 to a tenth of a second. `bar` is counted from 1 over the whole piece, as the
 table of sections counts, and what is struck on a beat has its `beat` too. A
-sound that is no piece has seconds alone. The words of a report say the worst
-time of each problem that they tell in full, `at 0:20 (bar 11)`, or `worst at`
-where there are more, and no time of a remark.
+sound that is no piece has seconds alone. Where a remark names some parts and not
+all of them are meant at one of its times, that time has those that are, as
+`parts`. The words of a report say the worst time of each problem that they tell
+in full, `at 0:20 (bar 11)`, or `worst at` where there are more, and no time of a
+remark.
 
 A time is found by what found the problem, from the figures it had already. In a
-piece that is done bar by bar. Bars that follow on each other are one place, and
-the worst of them is told: `lasts` is how long that bar goes on, and not all of
-them. For `crowded_low_end` and `lopsided` bars shorter than two seconds are taken
-together until they last that long.
+piece that is done bar by bar. Bars that follow on each other are told as one
+stretch, from where the first of them begins, and it counts for as much as the
+worst of them. For `crowded_low_end` and `lopsided` bars shorter than two seconds
+are taken together until they last that long.
 
 | What is said                              | When that is                                                                           |
 | ----------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -44,7 +46,7 @@ together until they last that long.
 | `empty_section`                           | The longest silence of the section, each time it is played                             |
 | `loudness_missed`, `limited`, `too_peaky` | The peaks that are held down hard, each on its beat                                    |
 | `clipped`, `over_full_scale`              | The tenth of a second in which it is flat, or goes over full scale                     |
-| `cut_ending`, `sudden_end`                | The last two seconds                                                                   |
+| `cut_ending`, `sudden_end`                | The last two seconds. In words it is the second at which the sound ends                |
 | `wrong_notes`, `rubbing_notes`            | Each of those notes, wherever it is played. The longest first                          |
 | `low_thirds`                              | The bars that have them                                                                |
 | `lopsided`                                | The bars in which the band that is furthest over an even mix is over it                |
@@ -53,22 +55,69 @@ together until they last that long.
 | `silence_before`, `silence_inside`        | That silence                                                                           |
 
 `silent`, `dark`, `dry`, `clean`, `narrow`, `one_loudness` and `all_play` are
-true of all of a piece, so they have no time. Neither has `too_peaky` where no
+true of all of a piece, so they have no time. `struck_at_once` and `one_touch` are
+true of all that a part plays, and have none either. Nor has `too_peaky` where no
 peak is held down so hard that `limited` is said too.
 
 `hidden_part` is said where too little of a part is left over a whole section,
 and also where that is so for two bars in a row that last two seconds together.
-So a part behind a filter that opens slowly can be told of for the bars in which
-the filter is closed.
+So a part behind a filter that opens slowly is told of for the bars in which the
+filter is closed, and one whose level swells, or was put down for some bars, for
+the bars in which it is lost. Two things are passed over:
+
+- **A part that comes in or dies away.** Its level goes one way over 15 dB or more,
+  and at the highest level of that way it would be heard. Where it stays down for
+  two bars beside those it is told of for these, unless it is less than a tenth as
+  loud there as where it is loudest: then it waits to come in, or is gone.
+- **A part that was taken out.** Its level lies 60 dB under its highest.
+
+The change that a report names for a part that is covered is for those bars, and
+leaves the others as they were written. The level is held there to one that
+uncovers the part, and for as much longer as it takes to come to that by itself.
+What it leaves of the part was worked out from what was measured: half as much again
+as has to be left, or for some bars of a section a fifth more where no level leaves
+that, and never less than a tenth more in two bars in a row. Where no level does
+that the report says so, and what to do instead.
 
 What came near to being a problem is in `close`, with its times: a part that is
-covered for one bar alone, and a figure within a tenth of its limit. The words of
-a report have nothing of it. Of the nearly 500 bars that parts play in the ten
-pieces with nothing wrong, three lie under the limit of `hidden_part`, and never
-two in a row.
+covered for one bar alone, or while it comes in or dies away, and a figure within a
+tenth of its limit. The words of a report have nothing of it. Of the 494 bars in
+which a part sounds in the ten pieces with nothing wrong, three lie under the limit
+of `hidden_part`, all of one part, and never two in a row.
 
 A report that was kept before there were times has neither `at` nor `close`, and
 is read as it always was.
+
+## Whether a hand plays it
+
+Two remarks are about how notes are struck. They are known before any of it is heard,
+so `"check": true` tells them as well.
+
+`struck_at_once` says that the notes of each chord of a part begin in one instant. It
+is said of a part with eight chords or more where the middle one of them takes less
+than 10 ms from its first note to its last. In 88 recorded performances by 22 pianists
+(the corpus that [performing](performing.md) names) that is so of 3 in a thousand
+stretches of eight chords, and of no performance as a whole: in the closest of them the
+middle chord takes 17 ms. A part that is told to be played by hand is passed over, since
+its `performing` says how far apart its chords are struck.
+
+`one_touch` says that a part strikes all of its notes about as hard. It is said from
+twelve strikes on, a chord being one of them and counted by its hardest note. A tenth of
+them is left aside at either end, the softest and the hardest. What is left is even
+where the hardest of it is less than one and a half times the softest. None of 44
+recorded performances of two slow pieces was as even as that: the most even of them came
+to 1.6. In two other pieces of that corpus the strengths lie on another scale, so they
+were left out. Of twelve strikes in a row four in ten stretches were as even, so it
+says less of a short phrase than of a whole piece.
+
+In the ten pieces that [faults are planted in](#how-often-it-stays-silent) the hardest
+notes of a part are 1.3 to 1.55 times its softest, counted in this way. That is what the
+`feel` makes of notes for which nothing is written, and it is said of 13 of the 15
+parts that are looked at. So expect it wherever nobody wrote how hard a note is struck.
+
+Both leave out a kit, what lies behind the others by its role, an instrument that grows
+into its notes, and pieces of a recording. Neither is a fault. A stab can be meant to
+be as even as that, and a line for a synthesizer as well.
 
 ## The seconds in doubt
 
@@ -80,36 +129,52 @@ file, as one short file for a person to hear:
 ```
 
 `of` takes what `measure_audio` takes: something that was made, a sound of the
-library, a file by its place. What comes out is about 25 seconds long, or as long
-as `seconds` says, from 8 to 60, and shorter where there is less to ask about.
+library, a file by its place. What was made here is known by the place of its file
+as well as by its name. What comes out is about 25 seconds long, or as long as
+`seconds` says, from 8 to 60, and shorter where there is less to ask about.
 
 As many ticks come before each place as its number. They have no pitch, so that
 none of them is a wrong note, and lie 12 dB under the loudest moment of what is
 heard. A place is what the finished file has there, to the sample, but for the
 20 ms in which it is let in and out. Of a file with more than two channels it has
-the first two.
+the first two. What a 32-bit float file has over full scale is cut off, and the
+answer says in which places.
 
-A place lasts three to five seconds. It begins just before a bar line where one
-is near, and a little before what it asks about, because what is wrong somewhere
-is heard against what came before it. A section that comes again is asked about
-from its own first bar on. The worst time of each problem comes first, then that
-of each remark, then what only came near, and then their second times, until the
-file is full. Each place asks about one thing: a yes to two at once says nothing
-of either. The answer names what is heard in the place of another and what there
-was no room for, with the call that asks about those. `{"only": ["hidden_part"]}`
-asks about some codes alone.
+A place lasts three to five seconds, and is about one thing: a yes to two at once
+says nothing of either. What it asks about begins 0.3 to 1.6 seconds into it,
+because what is wrong somewhere is heard against what came before that. Only what
+comes at the very start of a sound has less before it. Where a bar line lies so long
+before it the place begins just before that line, and else just before the beat that
+leaves the nearest to a second. Where a sound has no beats the place begins a second
+before. A section that comes again is asked about from its own first bar on, and a
+sudden end in about the last three seconds of the sound. The answer has the time and
+the bar of what was found, and the document has the seconds that were cut out for it
+as well, as `cut`.
+
+The worst time of each problem comes first, then that of each remark, then what
+only came near, and then their second times. The places are as long as leaves room
+for the most of these things, so a longer file never asks about fewer.
+
+The answer names what is not asked about, with its part or its section where it has
+one: what is heard in the place of another, what is too near to another for a place
+of its own, and what there was no room for. It has the call that asks about those,
+but for one that is of the same part in the same section as what was asked about.
+`{"of": "harbour-at-six@2", "only": ["hidden_part pad"]}` asks about some of a
+report alone: `only` takes codes, and a code with a part after it, with a section,
+or with both.
 
 Nothing is made of a sound that is over in ten seconds, or of one with nothing to
-ask about: the answer says to let the person hear it whole. A report from before
+ask about: the answer says to let the person hear it whole. What they say is kept of
+what was made here, and of no file and no sound of the library. A report from before
 there were times is measured again for it, and the one that is kept stays as it
 was.
 
 ### What is asked
 
-The answer has a question for each number. "Yes" agrees with the report in each
-of them, and none has a word that only a report uses. Where something only came
-near, the answer and the document (`near`) say so: a yes there is more than the
-report said.
+The answer has a question for each number, which a person answers with yes, no or
+cannot tell. "Yes" agrees with the report in each of them, and none has a word that
+only a report uses. Where something only came near, the answer and the document
+(`near`) say so: a yes there means that the report missed it.
 
 | What is said                                  | What is asked                                                                                                                                                                                                                       |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -131,8 +196,24 @@ report said.
 | `one_bar`                                     | By the time the piece gets here, do you miss a change in the hats?                                                                                                                                                                  |
 | `silence_before`                              | It begins with 2 seconds of silence. Is that too long?                                                                                                                                                                              |
 
-What is true of all of a piece is heard as much in one place as in the next, so
-nothing is asked about it and the answer names it.
+What is true of all of a sound, or of all that a part plays, is heard as much in one
+place as in the next. The answer names it, and has a question about the whole. A yes to
+that goes to `wrong` and a no to `fine`, with the name of that sound and not of the file
+that was cut out of it. Where there is nothing else to ask about no file is made, and
+the answer has those questions alone. Of a sound or a file of which no answer is kept it
+has none.
+
+| What is said     | What is asked about the whole                                            |
+| ---------------- | ------------------------------------------------------------------------ |
+| `silent`         | Is there nothing to hear in it, from beginning to end?                   |
+| `struck_at_once` | Do the chords of the piano sound to you as if a machine strikes them?    |
+| `one_touch`      | Do the notes of the piano sound too even to you, all about as loud?      |
+| `dark`           | Does all of it sound dark to you, as if from behind a curtain?           |
+| `dry`            | Does all of it sound dry to you, as if there were no room around it?     |
+| `clean`          | Does all of it sound too clean to you, with nothing rough or warm in it? |
+| `narrow`         | Does all of it sound narrow to you, as if it came from one spot?         |
+| `one_loudness`   | Does it stay equally loud to you, from beginning to end?                 |
+| `all_play`       | Do you miss a stretch of it in which something stays out for a while?    |
 
 ### One place that was spoilt on purpose
 
@@ -142,10 +223,11 @@ being asked for. `blind` asks for one, or says that it is to be none.
 One place in it was spoilt on purpose, one is where nothing was found, and the
 report speaks of the others. All are asked the same: "Does anything sound wrong
 to you here?" The person has to be told that before they listen, and the answer
-says so.
+says so. They can answer one place at a time. Of two that are asked for at the same
+moment each can be the fourth.
 
-What each place is, nobody is told before the answers are kept. The tool answers
-a model, and one that knew would lead the person. So the answer and the document
+What each place is, nobody is told before every place has an answer. The tool
+answers a model, and one that knew would lead the person. So the answer and the document
 of a blind file have numbers and that one question, and no time, section, bar or
 code: beside the report a time would say as much as a name. All places are as
 long as each other, and their order is drawn. Neither `measure_audio` nor
@@ -155,10 +237,12 @@ it asks and nothing of what was measured.
 
 What each was is kept with the records, where `keep_verdict` finds it by the
 name and the document of the file. Another file can have that name, in another
-folder or once the first was thrown away, so the document has a `digest` of the
-piece and of what was asked for. The next blind file of the piece has the same
-one: it says nothing of what was spoilt. All this guards against a slip and not
-against intent, because the record lies on the disk for whoever goes looking.
+folder or once the first was thrown away, so the document has a `digest` of its
+own, which says nothing of what was spoilt. What was spoilt is written down before
+there is a file, and where that cannot be done no blind one is made. A file that is
+not blind is handed over all the same, and the answer says that it is not counted.
+All this guards against a slip and not against intent, because the record lies on
+the disk for whoever goes looking.
 
 - **How a place is spoilt.** One of the faults that are done to a place
   ([below](#how-often-it-stays-silent)) is planted in the document and the piece
@@ -170,24 +254,33 @@ against intent, because the record lies on the disk for whoever goes looking.
   the place has both.
 - **Where it may lie.** Outside every bar of which anything is said, and not only
   outside the three times a report keeps, and outside what came near. So does the
-  place in which nothing was found. Where something is said of every bar there is
-  no such place, which the answer says, and the one that is spoilt lies anywhere.
+  place in which nothing was found. Both keep clear of the places that a file that
+  is not blind would ask about, so that those are in it too. Where there is room for
+  one of the two alone, or something is said of nearly every bar, there is no place
+  in which nothing was found. The answer says so and why, and where nothing is free
+  the one that is spoilt lies anywhere.
 - **What is left to chance.** The fault, its strength, the places and their order
-  are drawn from the name and the number of the file, so the next one is another.
+  are drawn anew each time. What was done in the last blind file of the piece is not
+  done in the same place again, unless nothing else can be.
 - **Where there is none.** Of a sound or a file, which has no document to plant
-  anything in, where no records are kept, where two places have no room, and
-  where nothing that is planted would be heard. The answer says which it is where
-  one was asked for, and makes one that is not blind where it was only its turn.
+  anything in, where no records are kept, where two places have no room, where
+  nothing that is planted would be heard, and where the piece does not come out as
+  it was, because a recording that it plays is another one now. The answer says
+  which it is where one was asked for, and makes one that is not blind where it was
+  only its turn.
 
 ### What was tried
 
 Everything on this page above was measured and tried in tests and with the
 program as a client starts it (`live-mix mcp`), on a machine with four cores.
-Nobody listened. A piece of three minutes with four parts was made in 15 to 22
-seconds there. A file of its seconds in doubt took half a second to a second and
-a half, and a blind one 14 to 22 seconds, because the piece is rendered twice for
-it. Of each of the ten pieces with nothing wrong three blind files were made, and
-each had its spoilt place and its clean one.
+Nobody listened. A piece of three minutes with four parts was made in 15 to 36
+seconds there, the longer the more the machine had to do beside it. A file of its
+seconds in doubt took half a second to three and a half, and a blind one 14 to 28,
+because the piece is rendered twice for it. Of each of the ten pieces with
+nothing wrong three blind files were made, and each had its spoilt place and its
+clean one. In 40 pieces that were drawn by chance, in which a part that is sent to
+no space is covered while its level moves, the change that the report names answered
+it at once.
 
 Not known is whether three to five seconds are enough to judge a place by, whether
 the ticks are counted without trouble, whether a question means to a person what
@@ -415,21 +508,23 @@ counts. The sound is alone for three bars: soft and low, then plain, then quick
 and high. In the last two it has two others under it, whose places in the mix
 lie 6 LU or more under its own. All of it goes into one small room.
 
-| Heard as                              | What it plays                                                                                                                              | What is under it            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
-| `chords`                              | Chords of three and four notes: held, in a slow rhythm, and struck short                                                                   | `string-bass`, `drum-kit`   |
-| `pad`                                 | Chords that are held for a bar                                                                                                             | `string-bass`, `drum-kit`   |
-| `drone`                               | A low note that lies on, and others that come over it                                                                                      | `string-bass`, `drum-kit`   |
-| `lead`, `voice`                       | A tune                                                                                                                                     | `felt-piano`, `string-bass` |
-| `pluck`, `bell`                       | Broken chords, an octave higher for a bell                                                                                                 | `organ`, `string-bass`      |
-| `bass`                                | A line of a bass                                                                                                                           | `felt-piano`, `drum-kit`    |
-| `drums`                               | A beat of its low drum, its snare and its hats                                                                                             | `felt-piano`, `string-bass` |
-| `kick`, `snare`, `hats`, `percussion` | A figure of that one drum                                                                                                                  | `felt-piano`, `string-bass` |
-| `effect`, `texture`                   | A recording from its start, for as many bars as it takes, and again with the others where it is over by then. An instrument two long notes | `felt-piano`, `string-bass` |
+| Heard as                              | What it plays                                                                                                                                                            | What is under it            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| `chords`                              | Chords of three and four notes: held, in a slow rhythm, and struck short                                                                                                 | `string-bass`, `drum-kit`   |
+| `pad`                                 | Chords that are held for a bar                                                                                                                                           | `string-bass`, `drum-kit`   |
+| `drone`                               | A low note that lies on, and others that come over it                                                                                                                    | `string-bass`, `drum-kit`   |
+| `lead`, `voice`                       | A tune                                                                                                                                                                   | `felt-piano`, `string-bass` |
+| `pluck`, `bell`                       | Broken chords, an octave higher for a bell                                                                                                                               | `organ`, `string-bass`      |
+| `bass`                                | A line of a bass                                                                                                                                                         | `felt-piano`, `drum-kit`    |
+| `drums`                               | A beat of its low drum, its snare and its hats                                                                                                                           | `felt-piano`, `string-bass` |
+| `kick`, `snare`, `hats`, `percussion` | A figure of that one drum                                                                                                                                                | `felt-piano`, `string-bass` |
+| `effect`, `texture`                   | A recording from its start, alone for as many bars as it takes, up to five, and once more with the others. A longer one goes on under them. An instrument two long notes | `felt-piano`, `string-bass` |
 
-From one sound to the next nothing changes but the part that plays it. The
-others are rendered once, and they are the same to the sample under each sound
-until the whole of its passage is turned up or down.
+From one sound to the next nothing changes but the part that plays it. Only a
+recording that is heard as an effect or a texture is alone for as long as it
+needs, and not for three bars. The others are rendered once, and they are the
+same to the sample under each sound until the whole of its passage is turned up
+or down.
 
 Not every sound has the notes of its passage. A phrase is moved by whole octaves
 to where the sound has all of it, or else each of its notes by itself, and a
@@ -441,7 +536,10 @@ be heard as.
 
 A loop with a beat is played as it is: at its own tempo and pitch, with nothing
 under it, for as many bars, of 1, 2, 4 and so on, as come nearest to eight
-seconds. With `tempo`, with `key` or with both it is fitted to them as a piece
+seconds. A bar is as long as its file says, where that makes whole bars of the
+loop: one of 9/8 is four and a half quarter notes. Else it has as many beats as
+make 1, 2, 4 or 8 bars of it: twelve beats are four bars of three, and not three
+of four. With `tempo`, with `key` or with both it is fitted to them as a piece
 fits it. Then it is alone for the first half and has others under it for the
 second: notes under a beat, and a beat under notes. What rings on in its file
 after its last beat is not heard. A loop without a beat, such as rain, goes on
@@ -470,7 +568,7 @@ peak at -1 dB. One trial for each passage came out at:
 | `snare`      | `drum-kit`, `club-kit`, a recording of a snare                                 | -23.2 LUFS | 30.6 s   | 5.4 s   |
 | `hats`       | `drum-kit`, `club-kit`, a recording of a hat                                   | -24.5 LUFS | 30.6 s   | 4.7 s   |
 | `percussion` | `drum-kit`, `yarn-marimba`                                                     | -15.9 LUFS | 20.2 s   | 3.8 s   |
-| `effect`     | `door-close`, `whale-song`, `footstep-gravel`                                  | -22.2 LUFS | 23.3 s   | 12.5 s  |
+| `effect`     | `door-close`, `whale-song`, `footstep-gravel`                                  | -22.2 LUFS | 27 s     | 9.1 s   |
 | `texture`    | `rain-light`, `radio-static`                                                   | -18.8 LUFS | 20.2 s   | 7.0 s   |
 
 Another program's loudness meter was held to each stretch of these files by
@@ -495,8 +593,10 @@ single click beside a choir came out at -31.2 LUFS.
   piece, and a single sound is past one of them more often than not: 29 of the
   46 sounds in the table have little over 4 kHz. So that is no fault of a sound,
   and the figure is for setting one beside another.
-- That it was rejected before, and why. It is played all the same, since it was
-  named.
+
+One that was [rejected](#left-out-of-every-search) before is played all the
+same, since it was named. The answer says so before all else, with its number
+and what was said against it.
 
 The file `trial-of-chords@1.json` beside the sound has what was done and found
 of each too, and when each number begins and ends, in seconds, under `heard` in
@@ -508,22 +608,47 @@ rendered for it.
 What a person never wants to hear again goes to `keep_verdict` in `reject`: by
 its number in a trial, by its id, or by its whole name. A name that is only like
 one is not taken, and the near ones are told, because what is rejected is not
-seen again.
+seen again. Where a sign alone tells two names apart, as in `Bass C1` and
+`Bass C-1`, the one that is written as it was sent is meant. After a number can
+stand what was said of that one alone: `"3: sounds like a toy"`. The reason of
+all the others is `said`. A number that is written in another way, such as
+`"3) like a toy"`, is not taken, and the answer shows how it is.
 
-| What is sent                                                 | What is rejected                                                                                    |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| A recording, a sound effect, or something that was made here | That one                                                                                            |
-| An instrument of a person's own library                      | It, and every recording it plays                                                                    |
-| A preset, or the number of an instrument that has presets    | The preset that was named or heard. The instrument keeps its others                                 |
-| An instrument of the package, by its id or its name          | It, with all of its presets                                                                         |
-| With `"whole": "folder"`                                     | All that lies in the folder of that sound, or in one that is named itself, and in the folders in it |
-| With `"whole": "series"`                                     | All in that folder whose names are the same but for their numbers                                   |
-| With `"whole": "instrument"`                                 | The instrument that the preset or the recording belongs to                                          |
+| What is sent                                                 | What is rejected                                                                                                              |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| A recording, a sound effect, or something that was made here | That one                                                                                                                      |
+| An instrument of a person's own library                      | It, and every recording it plays                                                                                              |
+| A preset, or the number of an instrument that has presets    | The preset that was named or heard, and what plays it as it is with effects behind it. The instrument keeps its other presets |
+| An instrument of the package, by its id or its name          | It, with all of its presets                                                                                                   |
+| The path of a folder                                         | All that lies in it and in the folders in it                                                                                  |
+| With `"whole": "folder"`                                     | The same of the folder that a sound lies in, or of one that is named without its path                                         |
+| With `"whole": "series"`                                     | All in that folder whose names are the same but for their numbers                                                             |
+| With `"whole": "instrument"`                                 | The instrument that the preset or the recording belongs to                                                                    |
 
-What comes into a rejected folder or series later is rejected too. `allow` takes
-any of it back, by the same names. Where a sound was rejected with its folder,
-naming the sound takes back the folder. The answer says what is offered again,
-and what still keeps some of it out where more than one rejection is of it.
+A name that something made here shares with something of the package means both,
+and with a version, as in `owl@1`, only what was made here. One drum of a kit
+cannot be rejected by itself, and the answer says what can. An answer writes a
+series with a sign for its number, such as `Kick #`, and it is meant by that too,
+with the path of its folder before it or with `whole`. Where `whole` can mean
+nothing of one of the names, nothing is rejected, and the answer has the two
+calls to send in place of the one. Nor is anything rejected where a sound that is
+in `liked` would go with it. Then `allow` in the same call keeps that sound.
+
+What comes into a rejected folder or series later is rejected too. `allow`
+offers again what it names, and no more. A sound that was rejected with its
+folder comes back alone, and the rest of the folder stays out until the folder
+is named itself. So one call can reject a folder but for one sound in it:
+
+```json
+{ "of": "trial-of-keys@1", "reject": ["1"], "whole": "folder", "allow": ["3"] }
+```
+
+That sound is an exception until the folder itself is offered again, until the
+sound is rejected by itself, or until the folder is rejected once more by a call
+that does not allow it. The answer says what is offered again, and what still
+keeps some of it out where more than one rejection is of it. Where a name in
+`allow` is that of nothing that was rejected, it tells the nearest that are, and
+`keep_verdict` with nothing in it [lists them all](#what-comes-of-it).
 
 From then on a search leaves it out, and says how many were left out, why in the
 person's own words, and what to send to have them again:
@@ -532,70 +657,115 @@ person's own words, and what to send to have them again:
 12 were left out, because they were rejected: the folder "Old Piano" ("tinny, like a toy"). keep_verdict {"allow":["/home/me/Pianos/Old Piano"]} offers them again.
 ```
 
+A model can turn a sound of a library down too, with
+[`label_sound`](./sound-library.md#putting-it-right). That is left out as
+well, but it is not the word of the person, and nothing here tells it as theirs.
+Wherever it is told it says `(a model said "it hums")`, and the call beside it is
+the one that takes a label back.
+
 The same holds wherever a sound is asked for in words: in a part of a piece, in
 a layer of a sound effect and in a trial. What was rejected is passed over, the
 next nearest is played, and the answer says what it would have been:
 
 ```
-"piano" would be lib:abcdefghijkl "Piano", which was rejected with the folder "Old Piano" ("tinny, like a toy"): keep_verdict {"allow":["/home/me/Pianos/Old Piano"]} offers it again. The next nearest was taken: lib:mnopqrstuvwx ("Upright Piano")
+"piano" would be lib:abcdefghijkl "Piano", which was rejected with the folder "Old Piano" ("tinny, like a toy"): keep_verdict {"allow":["lib:abcdefghijkl"]} offers it again. The next nearest was taken: lib:mnopqrstuvwx ("Upright Piano")
 ```
 
 The word for a kind of sound and no more, such as `piano`, is taken for words
-even where a sound of the library is called just that. Of several sounds that
-have the name that is sent, one that was not rejected is played. Where nothing
-else is near, nothing is made, and the answer says what was passed over.
+where the sound of the library that is called just that was rejected. Of several
+sounds that have the name that is sent, one that was not rejected is played, and
+that is the one that `reject` means by it. Where nothing else is near, nothing
+is made, and the answer says what was passed over. Where a name has a letter
+wrong, no sound and no effect that was rejected is told as near to it, but by
+`keep_verdict` itself.
 
 What only lies beside something that was rejected, in its folder, in its series
 or among the presets of its instrument, is still offered, after what is as good
-and lies elsewhere. A trial or a piece that names a rejected sound by its id or
-its whole name plays it, and its answer says that it was rejected and why.
-`sound_folders` and `describe_sounds` go on telling all there is, and with
-nothing rejected every search answers as it did before.
+and lies elsewhere.
+
+What is named by its id or its whole name is played, whatever was said of it: as
+the sound of a part, in a trial, as a layer of a sound effect, as the recipe that
+one begins from, and as an effect behind any of these. The answer says so before
+all else, with the place where each stands:
+
+```
+They asked never to hear this again, and it is played all the same:
+- parts.keys.sound: felt-piano with the preset "Bare" was rejected ("it clacks")
+Take another in its place. Only if they say that it may come back does keep_verdict {"allow":["felt-piano: Bare"]} offer it again.
+```
+
+Of what a model turned down it says that the person did not.
+
+A few presets are written just as the id of a sound that begins from them, and a
+piece that asks for `aurora: Wide strings` plays `aurora-wide-strings`. Where
+that preset was rejected, the answer says that what plays begins from it.
+
+`sound_folders` and `describe_sounds` go on telling all there is. They say of a
+folder and of a sound that it was rejected and why, and of a folder how many of
+its sounds were. With nothing rejected every search answers as it did before.
 
 ### Where a rejection is kept
 
 Each is a file of its own in the folder `rejections` beside the library's index:
 in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME` names. It has what is
-rejected, what the person said, what they heard it in, and when. The same thing
-rejected again is the same file with the later reason. live-mix sends none of it
-anywhere. A host of your own keeps them in memory for as long as it runs, once it
-is given [`records`](./headless.md#the-tools-as-functions). Without that it keeps no rejection,
-and says so.
+rejected, what the person said, what they heard it in, when, and what of it is
+offered all the same. The same thing rejected again is the same file with the
+later reason. live-mix sends none of it anywhere. A host of your own keeps them in
+memory for as long as it runs, once it is given
+[`records`](./headless.md#the-tools-as-functions). Without that it keeps no
+rejection, and says so. Calls that are sent at once are kept one after another,
+so none of them undoes another. Two programs that keep at the same moment are not
+held apart: of two exceptions to one folder, one can be lost.
 
 That of a sound or an instrument of a library stands beside it in the library as
 well, where `find_sounds` tells of it, and `sound_folders` in a folder with few
 sounds. So `label_sound` with `rejected` is the same no, and is left out by every search
 too. `allow` takes either back. So does `label_sound` with `"rejected": null`, and with
 `"person": true` where a person had said it, as they have in all that `keep_verdict`
-was told: no word of a model stands over theirs.
+was told: no word of a model stands over theirs. Where they turn down without a
+word what a model had labelled, the reason of the model does not become theirs.
+
+Where the library cannot be written to, since a newer live-mix wrote it, what
+the person said is kept all the same and counts. The answer says then that the
+library was not told, and that the call is to be sent again once it can be.
 
 A recording goes by what is in it and not by where it lies, whether a library
 has it or not. So a file that was rejected in a trial stays rejected under
 another path, and once its folder is added to the library. Another recording that
 is put in its place was not rejected.
 
-A folder goes by its whole path. So of two packs that each have a folder `Kicks`
-one can be rejected and the other not. A sound that lies in both is still
-offered from the other. A folder that is moved is another folder, and what is in
-it is offered again.
+A folder goes by the one that was named to the library and the way from there. So
+of two packs that each have a folder `Kicks` one can be rejected and the other
+not. A sound that lies in both is still offered from the other. Where the folder
+that was named is moved on the disk and named to the library again, what was
+rejected in it stays so. A folder in it that gets another name or another place
+is another folder, and what is in it is offered again.
+
+An instrument that the names of recordings make goes by those recordings. It
+stays rejected when one more comes into its folder, for as long as one
+instrument plays more than half of those it had.
 
 ### What it does not know
 
-Nobody has listened to a trial. Whether nine seconds are enough to choose by,
-whether the phrases suit each kind of sound, and whether 6 LU leave it enough
-room is not known. Equally loud is what a meter says over all of a passage. A
-drum that is struck four times and a pad that is held can be as loud as each
-other there and not seem so to an ear.
+One person has listened to one trial, which settles nothing. Whether nine
+seconds are enough to choose by, whether the phrases suit each kind of sound,
+and whether 6 LU leave it enough room is not known. Equally loud is what a meter
+says over all of a passage. A drum that is struck four times and a pad that is
+held can be as loud as each other there and not seem so to an ear.
 
-No tool lists all that was rejected. The files do, and where a name in `allow`
-is that of nothing that was rejected, the answer tells the nearest that are.
-`describe_sounds` does not say that a sound was rejected.
+Whether two sounds are one to an ear is not known either. 155 of the 1,908
+sounds of the bank that are built on an instrument of the package play one of
+its presets with no setting changed, and go with that preset. 462 more change
+nothing but how loud it is. They count as other sounds and are still offered.
 
 The tests make their recordings themselves, in memory, and use sounds that come
 with the package. The tools were also used through `live-mix mcp`, from an empty
-folder, with a library of 29 recordings that were made for it. A library of
-50,000 made-up entries was searched in 0.2 to 0.6 seconds, with 75 rejections as
-with none.
+folder, with a library of 29 recordings that were made for it.
+
+A search of a library of 50,000 made-up entries took 0.12 to 0.50 seconds of a
+processor's time with nothing rejected, and 0.19 to 0.66 with 75 rejections. A
+piece with one part that asks for its sound in words took 0.4 to 0.6, and 0.9 to
+1.2 with them.
 
 ## What a person said
 
@@ -634,21 +804,26 @@ said nothing of.
 A code is read as a report writes it, `hidden_part`, or as words, "hidden part".
 As words it has to stand alone or have a sign behind it: "dry" is a code, and
 "dry vocals" is not. An entry has one code. One with several is turned down, and
-of one that goes on with something else, "dry, and the claps come late", the
-code alone is counted and the answer says so. Where a part or a section is
-called like a code, "clean: too loud" is about that part. The codes of the
-remarks stand over them in a report, so that an answer can name them. Words
-without a code are answered with all the codes that a report on such a thing can
-have. Sent again with one of those in front, they stand under that code alone.
+of one that goes on with something else, "dry, and the claps come late" or
+"dry: it hurts and the claps come late", the code alone is counted and the answer
+says so. Where a part or a section is called like a code, "clean: too loud" is
+about that part. The codes of the remarks stand over them in a report, so that an
+answer can name them. Words without a code are answered with all the codes that a
+report on such a thing can have. Sent again with one of those in front, they
+stand under that code alone.
 
 The names behind a code say whom and where it is of. This is an answer for each of
 the two parts, in that section and in no other:
-`hidden_part: bass and claps in the bridge`. A code alone is one for every part
-and every section that the report said it of. Where a report says that a part is
-covered `with "flute" along`, it says it of the flute too. A person can hear
-something in the verse and not in the chorus: both are kept, and the report was
-right, since one place is enough. If it spoke of the chorus alone, it missed the
-verse.
+`hidden_part: bass and claps in the bridge`. Where more is said of the second one,
+"the bass and the claps come late", that can be something else. So the bass alone
+is counted, and the answer says so. "The bass in verse 1 and 2" is one for each of
+those two. A section that is called "A" or "2" is meant by "A has no bass" and by
+"the bass in 2", and not by "A lot of it" or by "2 dB". A code alone is one for
+every part and every section that the report said it of. Where a report says that a
+part is covered `with "flute" along`, it says it of the flute too. A person can
+hear something in the verse and not in the chorus: both are kept, and the report
+was right, since one place is enough. If it spoke of the chorus alone, it missed
+the verse.
 
 A sound can have several variations, and its report is on the first, with what
 is wrong with the others. What is said of `footstep@1-3` is held against a report
@@ -659,16 +834,20 @@ second.
 
 What they say later takes the place of what they said before on the same thing,
 and of no more than that. So a bass that is fine in the chorus is still gone in
-the verse. In `fine`, the very words of a complaint take it off, with its code or
-without. A code alone takes off everything that was said under it. The answer
-says what that took back, and where it was nothing, what still stands. What is
-said again after that counts again.
+the verse. In `fine`, the very words of an entry take it off, with its code or
+without. That is all of its words: "the chorus" is none on
+`hidden_part: the bass in the chorus`. A code alone takes off everything that was
+said under it before, what the report had missed as well. The answer says what
+was taken back. Where an entry in `fine` takes nothing back and is no answer to
+the report either, it says what still stands. A complaint that nothing looks for
+is also taken back by its very words in `liked`. What is said again after that
+counts again.
 
 ### Where it is kept
 
 What is said in one call is a file of its own, in the folder `verdicts` beside
 the library's index: in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME`
-names. Nothing that comes later changes it. It is not kept beside what was made,
+names. Nothing that is said later changes it. It is not kept beside what was made,
 since that folder can be one that others read, and live-mix sends none of it
 anywhere. What turns a call down leaves out what a person said, and so does an
 error. It tells back only what is to be put right, such as a name that nothing
@@ -688,10 +867,12 @@ kept.
 
 A report on something that was spoken of ends with that, whichever tool tells it:
 when they heard it, their words, what was wrong, what they liked and what was
-fine. That has 320 characters at most, so what is long is cut there. It does not
-say then that nobody has heard it, and asks nobody to listen. Where they answered
-no more than a reel of it, it says that they heard places of it. A new version is
-heard by nobody yet, whatever was said of the one before.
+fine. That has 320 characters at most, so what is long is cut there. Of a list
+that has no room it names the first few and counts the others, and what was wrong
+goes before the rest. It does not say then that nobody has heard it, and asks
+nobody to listen. Where they answered no more than a reel of it, it says that they
+heard places of it. A new version is heard by nobody yet, whatever was said of the
+one before.
 
 With `of` and nothing else the tool tells everything that was said of that one,
 the newest first: each time by itself, with its date and their words whole, and
@@ -716,7 +897,7 @@ What nothing looks for, in their words, the newest first:
 - waltz@1: "it goes nowhere for a minute"
 - station@1: "timing: the clap drags"
 - harbour-at-six@1: "timing: late claps"
-One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole.
+One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.
 Of what a report does not look at they spoke of timing in 2 versions and hit_pitch in 1: a look at timing would have caught most.
 What they liked, the newest first:
 - mill@1: "the wheel"
@@ -733,6 +914,12 @@ in their words. There are a dozen of them at most, and fewer where there is much
 else to tell, since all of it is to stay about a page. For the same reason eight
 codes at most have a line of their own, those with the most answers, and any other
 line names nine at most and counts the rest.
+
+Before that come the sounds they [never want to hear
+again](#left-out-of-every-search), the newest first: each as `allow` takes it,
+with all they said against it, what they heard it in and when, and what of it is
+offered all the same. A dozen are told like that, and the others are counted.
+What a model turned down comes after them, under a heading of its own.
 
 The score moves one thing in a report. A remark that has an answer in four
 versions or more, and was heard in a quarter of them at most, is told after the
@@ -765,10 +952,15 @@ answers are held against the places at the end as well. They count for the piece
 in one case: where they name a code that the report has at one of the places, and
 that place was answered in the same way.
 
-A reel names the piece that it was cut from. Where that was thrown away, a yes
-and a no count for what the reel asks. Where another piece has its name by now,
-and the report on that one says nothing of what the reel asks about, they are
-kept and do not count.
+A reel names the piece that it was cut from. A yes and a no are on what the
+report said then. So they count also where the piece goes by other recordings by
+now and its report does not say that any more, and where it was thrown away. The
+names of its parts went with it then: words on two of them are told apart by the
+words alone, and of a number and words under the same code the later one counts.
+Another piece can have its name by now. Where a reel asks about something that is
+wrong, and the report on that one says nothing of what the reel asks about, they
+are kept and do not count. By a reel that asks about remarks alone the two cannot
+be told apart.
 
 In a trial, `liked` and `wrong` take the numbers of its sounds. What they chose
 is kept by the sound and its preset, with what it was heard as. A sound they did
@@ -810,11 +1002,16 @@ there.
 The tests keep made-up words on made-up reports and on small pieces that they
 make themselves, in memory and on a disk. The tool was also used through
 `live-mix mcp`, from an empty folder, on pieces that were made there and on
-reels and a trial that were written by hand. Reading and counting a thousand
-verdicts took 0.1 to 0.2 seconds from a disk and under 0.1 seconds from memory,
-on a computer with four cores that had other work as well, and up to 0.6 seconds
-where all of them were on one version. Every answer that has a report in it does
-that once. No person has answered yet, and nobody has listened to anything.
+reels and a trial that were written by hand. Of what people really said it has
+kept a few words so far, which is too little for any count to mean something.
+
+Reading and counting a thousand verdicts took 0.1 to 0.3 seconds from a disk and
+about 0.1 seconds from memory, on a computer with four cores that had other work
+as well. Where all of them are on one version it depends on what is in them, since
+each thing that was said there is held against all the others. From a disk that
+took up to 0.2 seconds with one or two things in each, 0.4 with three codes in
+each and 1.3 with two complaints beside those. The longest was 3.6 seconds, with
+ten things in each. Every answer that has a report in it does that once.
 
 ## What is different since the version before
 
@@ -888,42 +1085,42 @@ that is new it is no miss, but whoever reads it is not told what is wrong.
 
 <!-- survey:start -->
 
-Of 1153 faults that were planted the report missed 539, which is 47 in 100.
+Of 1153 faults that were planted the report missed 547, which is 47 in 100.
 
 | What the report says of a fault                                  | Faults | Missed |
 | ---------------------------------------------------------------- | -----: | -----: |
-| What it is                                                       |    431 |      0 |
-| Something else that is new                                       |    183 |      0 |
-| Nothing new, and it said the same of the piece without the fault |     43 |     43 |
-| Nothing new                                                      |    420 |    420 |
+| What it is                                                       |    427 |      0 |
+| Something else that is new                                       |    179 |      0 |
+| Nothing new, and it said the same of the piece without the fault |     38 |     38 |
+| Nothing new                                                      |    433 |    433 |
 | No code looks for it                                             |     76 |     76 |
-| All                                                              |   1153 |    539 |
+| All                                                              |   1153 |    547 |
 
 At how many of the places where it was planted the report says what the fault is, at each strength. `turned_down`, `turned_up`, `silenced`, `emptied`, `tilt` are planted at each place that they fit: each part, each section or each band. The others are planted once in a piece: at its first place in the first piece, at its second in the second and so on, or at the next one that they fit. Another part, note, chord or moment of a piece may be told of from another strength on.
 
 | Fault              | What is done                                                              | Looked for by                    | Weakest      | Second        | Third        | Strongest    |     Missed |
 | ------------------ | ------------------------------------------------------------------------- | -------------------------------- | ------------ | ------------- | ------------ | ------------ | ---------: |
-| `turned_down`      | a part turned down (dB)                                                   | `hidden_part`, `silent_part`     | 6: 2 of 40   | 12: 9 of 40   | 18: 14 of 40 | 24: 22 of 40 |  78 of 160 |
-| `turned_up`        | a part turned up over the others (dB)                                     | `hidden_part`, `crowded_low_end` | 3: 0 of 40   | 6: 2 of 40    | 9: 3 of 40   | 12: 6 of 39  | 100 of 159 |
+| `turned_down`      | a part turned down (dB)                                                   | `hidden_part`, `silent_part`     | 6: 2 of 40   | 12: 9 of 40   | 18: 14 of 40 | 24: 22 of 40 |  79 of 160 |
+| `turned_up`        | a part turned up over the others (dB)                                     | `hidden_part`, `crowded_low_end` | 3: 0 of 40   | 6: 2 of 40    | 9: 3 of 40   | 12: 6 of 39  | 103 of 159 |
 | `wrong_note`       | a written note a half step off its chord and its key (beats)              | `wrong_notes`                    | 0.25: 9 of 9 | 0.5: 9 of 9   | 1: 9 of 9    | 2: 9 of 9    |    0 of 36 |
-| `second_bass`      | a second part that plays as low as the bass (dB beside the bass)          | `crowded_low_end`                | -12: 0 of 9  | -6: 3 of 9    | 0: 9 of 9    | 6: 9 of 9    |   11 of 36 |
+| `second_bass`      | a second part that plays as low as the bass (dB beside the bass)          | `crowded_low_end`                | -12: 0 of 9  | -6: 3 of 9    | 0: 9 of 9    | 6: 9 of 9    |    8 of 36 |
 | `late`             | a part that comes late (ms)                                               | nothing                          | 15: 0 of 9   | 30: 0 of 9    | 45: 0 of 9   | 60: 0 of 9   |   36 of 36 |
 | `low_thirds`       | two low notes a third apart where one stood (beats)                       | `low_thirds`                     | 1: 7 of 9    | 2: 7 of 9     | 4: 6 of 8    | 8: 5 of 7    |    8 of 33 |
 | `rest`             | everything silent for a moment in the middle of a section (beats)         | nothing                          | 1: 0 of 10   | 2: 0 of 10    | 4: 0 of 10   | 8: 0 of 10   |   40 of 40 |
 | `silenced`         | a part turned far down (dB)                                               | `hidden_part`, `silent_part`     | 28: 29 of 40 | 32: 35 of 40  | 36: 39 of 40 | 40: 36 of 36 |   9 of 156 |
-| `one_bar`          | a part that plays one of its bars over and over (bars in a row)           | `one_bar`                        | 4: 0 of 7    | 8: 0 of 5     | 12: 1 of 2   | 16: 5 of 5   |    5 of 19 |
-| `emptied`          | a section that falls silent before it is over (% of its bars)             | `empty_section`                  | 25: 0 of 14  | 50: 0 of 14   | 75: 13 of 14 | 100: 7 of 8  |   13 of 50 |
+| `one_bar`          | a part that plays one of its bars over and over (bars in a row)           | `one_bar`                        | 4: 0 of 7    | 8: 0 of 5     | 12: 1 of 2   | 16: 5 of 5   |    4 of 19 |
+| `emptied`          | a section that falls silent before it is over (% of its bars)             | `empty_section`                  | 25: 0 of 14  | 50: 0 of 14   | 75: 13 of 14 | 100: 7 of 8  |   11 of 50 |
 | `too_loud`         | the mix asked louder than it was (LUFS)                                   | `limited`, `loudness_missed`     | -12: 5 of 10 | -10: 10 of 10 | -8: 10 of 10 | -6: 10 of 10 |    5 of 40 |
 | `filtered`         | a filter over the whole that takes away its highs (octaves under 8000 Hz) | `dark`                           | 1: 4 of 10   | 2: 4 of 10    | 3: 4 of 10   | 4: 4 of 10   |   23 of 40 |
 | `tilt`, bass       | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   28 of 40 |
-| `tilt`, low mids   | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 2 of 10    | 9: 4 of 10   | 12: 7 of 10  |   21 of 40 |
-| `tilt`, mids       | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 4 of 10   | 12: 6 of 10  |   19 of 40 |
+| `tilt`, low mids   | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 2 of 10    | 9: 4 of 10   | 12: 7 of 10  |   23 of 40 |
+| `tilt`, mids       | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 4 of 10   | 12: 6 of 10  |   20 of 40 |
 | `tilt`, upper mids | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 1 of 10  |   27 of 40 |
 | `tilt`, highs      | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   34 of 40 |
 | `tilt`, sub        | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   35 of 40 |
 | `to_the_middle`    | everything moved to the middle (% of the sides taken away)                | `narrow`                         | 50: 5 of 10  | 75: 7 of 10   | 90: 7 of 10  | 100: 7 of 10 |   14 of 40 |
-| `no_rooms`         | its rooms turned down, and at last taken away (dB)                        | `dry`                            | 6: 0 of 8    | 12: 0 of 8    | 24: 0 of 8   | 60: 8 of 8   |   16 of 32 |
-| `short_fade`       | the end faded out, and faster than it died away (halvings of 32 beats)    | `sudden_end`                     | 1: 0 of 9    | 2: 3 of 9     | 3: 7 of 9    | 4: 7 of 9    |   17 of 36 |
+| `no_rooms`         | its rooms turned down, and at last taken away (dB)                        | `dry`                            | 6: 0 of 8    | 12: 0 of 8    | 24: 0 of 8   | 60: 8 of 8   |   20 of 32 |
+| `short_fade`       | the end faded out, and faster than it died away (halvings of 32 beats)    | `sudden_end`                     | 1: 0 of 9    | 2: 1 of 9     | 3: 4 of 9    | 4: 8 of 9    |   20 of 36 |
 
 Where each code begins to speak: the weakest strength at which it is said at any of those places, and the one from which on it is said at half of them and at all of them.
 
@@ -951,46 +1148,47 @@ Where each code begins to speak: the weakest strength at which it is said at any
 | `lopsided`        | `tilt`, sub        | dB                        |           never |                never |               never |
 | `narrow`          | `to_the_middle`    | % of the sides taken away |              50 |                   50 |               never |
 | `dry`             | `no_rooms`         | dB                        |              60 |                   60 |                  60 |
-| `sudden_end`      | `short_fade`       | halvings of 32 beats      |               2 |                    3 |               never |
+| `sudden_end`      | `short_fade`       | halvings of 32 beats      |               2 |                    4 |               never |
 
 Each fault in each piece, from its weakest strength to its strongest. Where each part or each section has its turn it has four signs of its own, in the order in which the piece names them. `x`: the report says what the fault is. `o`: it says something else that is new. `=`: it says nothing new, and said what the fault is of the piece without it. `.`: it says nothing new. `-`: the fault fits nowhere.
 
 | Fault              | harbour             | glasshouse          | station                  | waltz               | bedroom                  | arcade                   | alone | chapel              | four                     | loop                |
 | ------------------ | ------------------- | ------------------- | ------------------------ | ------------------- | ------------------------ | ------------------------ | ----- | ------------------- | ------------------------ | ------------------- |
-| `turned_down`      | ...x ...x oooo ..oo | .... .... ..xx .xxx | oooo .... .xxx ..xx xxxx | ...x .xxx .xxx .... | ooox oooo oooo .... ...x | .oxx .xxx ...x xxxx ..xx | ----  | ..oo .xxx .... .ooo | ..xx .... ...x oooo oooo | .... .... ...x .xxx |
-| `turned_up`        | oooo oooo .... oooo | .... .... ..oo .... | .ooo ..xx .xxx .xxx .... | ...o .... ...x .ooo | ...o ..oo .ooo oooo .... | ...o oooo ...x .... ..oo | ----  | ...x .... .... .... | ..oo oooo oooo .... .... | .... .... .... ...- |
+| `turned_down`      | ...x ...x oooo ..o. | .... .... ..xx .xxx | oooo .... .xxx ..xx xxxx | ...x .xxx .xxx .... | ooox oooo oooo .... ...x | .oxx .xxx ...x xxxx ..xx | ----  | ..oo .xxx .... .ooo | ..xx .... ...x oooo oooo | .... .... ...x .xxx |
+| `turned_up`        | oooo oooo .... oooo | .... .... ..oo .... | .ooo ..xx .xxx .xxx .... | ...o .... ...x .ooo | ...o ..oo .ooo oooo .... | ...o ..o. ...x .... ..oo | ----  | ...x .... .... .... | ..oo oooo oooo .... .... | .... .... .... ...- |
 | `wrong_note`       | xxxx                | xxxx                | xxxx                     | xxxx                | xxxx                     | xxxx                     | xxxx  | xxxx                | ----                     | xxxx                |
-| `second_bass`      | oxxx                | ..xx                | oxxx                     | .xxx                | ..xx                     | ..xx                     | ----  | ..xx                | ..xx                     | ooxx                |
+| `second_bass`      | oxxx                | ooxx                | oxxx                     | oxxx                | ..xx                     | ..xx                     | ----  | ..xx                | ..xx                     | ooxx                |
 | `late`             | ....                | ....                | ....                     | ....                | ....                     | ....                     | ----  | ....                | ....                     | ....                |
 | `low_thirds`       | xxxx                | ....                | xx--                     | xxxx                | xxxx                     | ----                     | xxx-  | xxxx                | xxxx                     | ....                |
 | `rest`             | oooo                | ....                | ....                     | ....                | ....                     | ....                     | ....  | ....                | ....                     | ....                |
 | `silenced`         | xxxx xxx- ooxx xxxx | xxxx .xx- xxxx xxxx | xxxx .xxx xxxx xxxx xxxx | xxxx xxxx xxxx .xxx | xxxx ooxx xxxx ..xx xxxx | xxxx xxxx xxxx xxxx xxxx | ----  | xxxx xxxx .xx- ooox | xxxx .xxx xxxx xxxx oxxx | xxx- ..xx xxxx xxxx |
-| `one_bar`          | oo-x                | o-x-                | ooox                     | .--x                | =--x                     | o--x                     | -.--  | -o--                | ----                     | ..--                |
-| `emptied`          | ooxx o.xx           | ooxx ..xx           | ..xx oooo                | ..x-                | ..xx ooxx                | oox-                     | oox-  | oox-                | ..x-                     | ..x-                |
+| `one_bar`          | oo-x                | o-x-                | ooox                     | .--x                | =--x                     | o--x                     | -.--  | -o--                | ----                     | .o--                |
+| `emptied`          | ooxx o.xx           | ooxx ..xx           | ..xx oooo                | oox-                | ..xx ooxx                | oox-                     | oox-  | oox-                | ..x-                     | ..x-                |
 | `too_loud`         | xxxx                | .xxx                | xxxx                     | .xxx                | xxxx                     | xxxx                     | .xxx  | .xxx                | xxxx                     | .xxx                |
 | `filtered`         | ====                | ====                | xxxx                     | ===o                | xxxx                     | xxxx                     | ====  | ====                | xxxx                     | ====                |
 | `tilt`, bass       | oooo                | ...o                | ..oo                     | ..oo                | ..oo                     | ...o                     | ....  | ....                | ....                     | ....                |
-| `tilt`, low mids   | oxxx                | ..xx                | .oox                     | ..xx                | ...o                     | ..oo                     | .xxx  | ....                | ...x                     | ...x                |
-| `tilt`, mids       | oooo                | ..xx                | ooox                     | ..xx                | .ooo                     | ..xx                     | ...o  | ...x                | ....                     | ..xx                |
+| `tilt`, low mids   | oxxx                | ..xx                | .oox                     | ..xx                | ...o                     | ....                     | .xxx  | ....                | ...x                     | ...x                |
+| `tilt`, mids       | oooo                | ..xx                | ooox                     | ..xx                | .ooo                     | ..xx                     | ....  | ...x                | ....                     | ..xx                |
 | `tilt`, upper mids | oooo                | ...x                | ...o                     | ....                | .ooo                     | ..oo                     | ....  | ....                | ..oo                     | ....                |
 | `tilt`, highs      | o...                | ....                | ....                     | ....                | ..oo                     | ....                     | ....  | ....                | .ooo                     | ....                |
 | `tilt`, sub        | ....                | ....                | ..oo                     | ...o                | ...o                     | ...o                     | ....  | ....                | ....                     | ....                |
 | `to_the_middle`    | ====                | .xxx                | xxxx                     | xxxx                | ====                     | xxxx                     | xxxx  | xxxx                | ====                     | .xxx                |
-| `no_rooms`         | ooox                | ...x                | ...x                     | ...x                | .oox                     | ----                     | ooox  | ...x                | ----                     | ...x                |
-| `short_fade`       | oxxx                | ..xx                | .xxx                     | ====                | ..xx                     | .xxx                     | ..xx  | ..xx                | o===                     | ----                |
+| `no_rooms`         | ooox                | ...x                | ...x                     | ...x                | ...x                     | ----                     | ..ox  | ...x                | ----                     | ...x                |
+| `short_fade`       | ooxx                | ...x                | ..xx                     | ..xx                | ...x                     | .xxx                     | ...x  | ...x                | o.==                     | ----                |
 
 What is new where the report says something else. One fault can bring more than one of them.
 
 | What else is new  | Faults |
 | ----------------- | -----: |
 | `limited`         |     55 |
-| `one_loudness`    |     46 |
-| `sudden_end`      |     35 |
+| `one_loudness`    |     47 |
+| `sudden_end`      |     24 |
 | `dark`            |     21 |
 | `narrow`          |     16 |
 | `hidden_part`     |     14 |
 | `lopsided`        |     12 |
 | `rubbing_notes`   |      7 |
+| `one_touch`       |      5 |
 | `loudness_missed` |      4 |
 | `silent_part`     |      1 |
 
@@ -1034,8 +1232,8 @@ them than what is kept.
 - **A loop beside other bars.** `one_bar` is said of a part that plays one bar,
   twelve times at least, and nothing else in all of the piece.
 - **More of what was so before.** Some of the pieces are dark, narrow or dry as
-  they are, and two end suddenly. A fault that makes one more so brings nothing
-  new.
+  they are, one ends suddenly, and in eight a part strikes all of its notes about
+  as hard. A fault that makes one more so brings nothing new.
 
 A miss is not a failing each time. At its weakest a fault may be too slight for
 an ear, and nobody has listened to any of them.
@@ -1086,40 +1284,23 @@ well, with the sounds of the package and with sounds that the tests make.
   as well, that were read from MP3 files and are not in this repository.
 - Others than those who wrote them used each of these parts by this page and by
   what the tools answer, and changed them one line at a time to see whether a
-  test notices. What follows was found by that and is not mended yet.
+  test notices. What they found is mended, but for what stands here.
 
-What is known to be wrong with a time, and with a reel:
+What is known not to be right yet:
 
-- `cut_ending` is told with the start of the last two seconds, at which the sound
-  still goes on.
-- A peak on the first beat of a piece can be told without its section and bar.
-- A part whose level moves by more than half a decibel in a bar is passed over
-  there, in a slow swell of many bars as well. A blind file can then have those
-  bars as the place in which nothing was found.
-- Where one code is said of two parts in the same bars, the call that is named
-  for what was left out asks about the first of them again.
-- A file can leave something out for want of room though it could be longer, and
-  has it with other `seconds`.
-- A piece that is named by the place of its file is asked about as a sound from
-  elsewhere is, without what its own report says.
-- Two blind files of one piece that are asked for at the same moment are spoilt
-  in the same way.
+- **An effect over the whole mix that makes it louder**, such as a gain, or a
+  compressor that makes up for what it takes, is counted as a sound of nobody
+  that lies over every part. Parts that nothing hides can be said to be hidden
+  then, and the changes that are named turn them up against each other.
+- **A slow echo** counts in the same way with what comes back of a part more than
+  about a second later. So the more of a part such an echo gives back, the less
+  of it is said to be left.
+- **A trial calls an instrument by its title** and a rejection by the preset it
+  comes with: `organ "Reed Organ"` and `organ with the preset "Harmonium"` are one
+  sound.
 
-What is known to be wrong with sounds that were rejected, and with a trial:
-
-- A folder that was renamed or moved inside a library cannot be rejected by the
-  name it has now, and one that was rejected before is offered again.
-- An instrument that a library made of a folder is offered again once a
-  recording comes into that folder. With `"whole": "folder"` it stays out.
-- Once one of two sounds is rejected whose names only a sign tells apart, as `C3`
-  and `C#3`, the other one is taken for it. Their ids are not.
-- What a search calls a preset of a pack by leads to another sound where it is
-  sent with its title. Its id alone does not.
-- A loop in three is played for as many bars as if it were in four.
-- A recording of five to nine seconds that is heard as an effect is over before
-  the others come in, and nothing says so.
-
-Nobody has listened to any of it. The questions of a reel, how long a place of it
-is, how strong a planted fault has to be to be heard, the room there is beside
-recordings and the loudness of a trial were set by measuring and by thought. The
-first answers of a person will say more about them than all of the above.
+Nobody has listened to a reel, and one person to one trial. The questions of a
+reel, how long a place of it is, how strong a planted fault has to be to be
+heard, the room there is beside recordings and the loudness of a trial were set
+by measuring and by thought. The first answers of a person will say more about
+them than all of the above.

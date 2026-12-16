@@ -136,7 +136,7 @@ function complaintLines(complaints: readonly Complaint[]): string[] {
     'What nothing looks for, in their words, the newest first:',
     ...complaints.slice(0, MOST_COMPLAINTS).map(({ work, words }) => `- ${work}: ${quoted(words)}`),
     ...(more > 0 ? [`- and ${more} more`] : []),
-    'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole.',
+    'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.',
   ]
 }
 

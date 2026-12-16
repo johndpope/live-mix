@@ -17,9 +17,10 @@ import {
   verdictsOrNone,
   wordsIn,
 } from '../listening/verdicts'
+import { listed } from '../names'
 import { type WordsOptions } from '../report'
 import { listedShort } from '../report/say'
-import { quoted, quotedUpTo } from '../say'
+import { counted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
 import { type Records } from './records'
 import { closedLines, leftLine, toldLine, UNKNOWN_PLACES } from './say-verdict'
@@ -105,24 +106,37 @@ function ownLine(name: string, own: readonly Verdict[], all: readonly Verdict[])
   const rest = askFor(name)
   const { wrong, fine } = standingIn(own, all)
   const liked = likedIn(own).flatMap(({ sound, words = sound }) => words ?? [])
-  const clauses = [
-    ...(wrong.length > 0 ? [`Wrong: ${listedShort(wrong, NAMED)}.`] : []),
-    ...(liked.length > 0 ? [`They liked ${listedShort(liked.map(quoted), NAMED)}.`] : []),
-    ...(fine.length > 0 ? [`Fine: ${listedShort(fine, NAMED)}.`] : []),
+  const lists: readonly (readonly [what: string, those: readonly string[]])[] = [
+    ['Wrong:', wrong],
+    ['They liked', liked.map(quoted)],
+    ['Fine:', fine],
   ]
   const around = said === undefined ? '. ' : ' and said "...". '
   const least = Math.min(LEAST_SAID, said?.length ?? 0)
   let room = LONGEST_LINE - heard.length - around.length - rest.length
   const told: string[] = []
-  for (const clause of clauses) {
-    // What was fine would read by itself as if nothing had been wrong.
-    if (clause.length + 1 > room - least) break
+  for (const [what, those] of lists) {
+    const clause = waysToTell(those)
+      .map((way) => `${what} ${way}.`)
+      .find(({ length }) => length + 1 <= room - least)
+    if (clause === undefined) continue
     told.push(clause)
     room -= clause.length + 1
   }
   const words =
     said === undefined ? '' : ` and said ${quotedUpTo(said, Math.min(LONGEST_SAID, room))}`
   return [`${heard}${words}.`, ...told, rest].join(' ')
+}
+
+/** A list in one line, each way shorter than the one before: with fewer of them and the others counted, and at last with nothing but how many there are. */
+function waysToTell(those: readonly string[]): string[] {
+  if (those.length === 0) return []
+  const fewer = [...those.keys()].slice(1, NAMED + 1).reverse()
+  return [
+    listedShort(those, NAMED),
+    ...fewer.map((most) => listed([...those.slice(0, most), `${those.length - most} more`])),
+    counted(those.length, 'thing'),
+  ]
 }
 
 /** What still stands of what they said of something by its own name: what was wrong, and which codes of a report were not. */

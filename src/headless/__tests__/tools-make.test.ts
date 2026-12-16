@@ -57,6 +57,7 @@ const tunes: Craft<number> = {
   },
   change: (base, change) => ({ document: applyChange(base, change) as JsonObject, issues: [] }),
   lacks: ({ number }) => (number === undefined ? '"number"' : undefined),
+  plays: () => [],
   outline: (number) => `It comes to ${number}.`,
   async make(number, { title }, _, { onProgress }) {
     made.push(number)

@@ -86,6 +86,22 @@ describe('what is in the catalogue', () => {
     )
   })
 
+  it('says of a preset of the bank which one of its instrument it plays, where it changes nothing of that', () => {
+    const plays = (id: string) => named('sound', id).plays
+    expect(plays('drum-felt-small-room')).toEqual({ preset: 'Felt kit' })
+    // It begins from a preset as well, and sets something of it.
+    expect(plays('drum-tight-small')).toBeUndefined()
+    // One that writes a setting just as the preset has it changes nothing.
+    expect(plays('whistle-in-a-booth')).toEqual({ preset: 'One whistle' })
+    // With no name it is the kit as that comes.
+    expect(plays('glitch-clicks-small-room')).toEqual({})
+    const silent = FACTORY_PRESETS.filter(({ instrument: { params = {} } }) =>
+      Object.values(params).every((value) => value === undefined),
+    )
+    expect(silent.length).toBeGreaterThan(100)
+    expect(silent.filter(({ id }) => plays(id) === undefined)).toEqual([])
+  })
+
   it('calls a preset by its instrument as well, and says in one sentence what that is', () => {
     const plain = named('sound', 'atmosphere')
     const { name, about } = named('sound', 'atmosphere', 'Bonfire')

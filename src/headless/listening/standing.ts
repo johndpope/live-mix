@@ -6,11 +6,17 @@
 import { plainName } from '../names'
 import { type Moment, type NoteReport, UNSEEN } from '../report'
 import { quoted } from '../say'
+import { behindCode } from './reading'
 import { type Label, type ReportSaid } from './verdicts'
 
 /** A word, with what it was said beside. */
 export interface Word {
   readonly label: Label
+  /** What is compared of it: its letters, and those behind the code that it was given with, where it was. */
+  readonly letters: string
+  readonly behind: string | undefined
+  /** They liked it, in these words. */
+  readonly isLiked?: true
   /** Which of all verdicts it is from. The later one has the higher number. */
   readonly turn: number
   /** The variation of a sound that they heard, where that is one of several. */
@@ -110,40 +116,72 @@ function isOn(word: Word, spot: Spot): boolean {
   return section === undefined || section === spot.section
 }
 
-// --- Taken back -----------------------------------------------------------------------------------
+// --- Compared -------------------------------------------------------------------------------------
 
 /** What is compared of words: their letters and digits, or their signs where they are nothing else. */
 export const compared = (words: string): string => plainName(words) || words
 
-/** Whether one of them is the other one with a code in front of it. What a reel asks is no word of theirs. */
-const hasCodeFor = (one: Label, plain: Label): boolean =>
-  one.code !== undefined &&
-  one.number === undefined &&
-  plain.code === undefined &&
-  compared(one.words).endsWith(compared(plain.words))
+/** The letters behind the code of a label. One at a place of a reel is on that place alone, whatever its words are. */
+const lettersBehind = ({ words, code, number, at }: Label): string | undefined =>
+  code === undefined || number !== undefined || at ? undefined : behindCode(words, code)
 
 /** Whether they are the code and nothing else, and on no one place. */
-export const isBare = ({ words, code, at }: Label): boolean => {
-  if (code === undefined || at) return false
-  const [said, name] = [words, code].map((each) => plainName(each).replace(/s$/, ''))
-  return said.replace(/^too/, '') === name
-}
+export const isBare = (label: Label): boolean => lettersBehind(label) === ''
+
+/** A word out of a label. Each is held against all the others, so what is compared of it is worked out once. */
+export const wordOf = (
+  label: Label,
+  beside: Pick<Word, 'turn' | 'variation' | 'report'>,
+): Word => ({
+  ...{ label, letters: compared(label.words), behind: lettersBehind(label) },
+  ...beside,
+})
+
+/**
+ * Whether one of them is the other one with a code in front of it. "dark the end"
+ * begins with one already, and lacks no more than the sign that makes it a code.
+ */
+const hasCodeFor = (one: Word, plain: Word): boolean =>
+  one.label.code !== undefined &&
+  plain.label.code === undefined &&
+  [one.behind, one.letters].includes(plain.letters)
 
 /** Whether two of them are the same words, whether or not each has its code in front. */
-const areAlike = (a: Label, b: Label): boolean =>
-  a.code === b.code
-    ? isUnseen(a) && compared(a.words) === compared(b.words)
+const areAlike = (a: Word, b: Word): boolean =>
+  a.label.code === b.label.code
+    ? isUnseen(a.label) && a.letters === b.letters
     : hasCodeFor(a, b) || hasCodeFor(b, a)
+
+// --- Taken back -----------------------------------------------------------------------------------
+
+/**
+ * Whether these are the very words of another one. What they like is taken for
+ * what it says as a whole: hats that they like can still come late, and what a
+ * report says of a piece can be there and be liked.
+ */
+const areItsWords = (its: Word, word: Word): boolean =>
+  its.isLiked ? isUnseen(word.label) && its.letters === word.letters : areAlike(its, word)
 
 /** Whether a later word can be on the same: what is said of one variation is on no other. */
 const isOnSame = (later: Word, word: Word): boolean =>
   later.variation === undefined || later.variation === word.variation
 
 /**
+ * Whether what stands behind the same code in a later word is something else, as
+ * far as the words tell by themselves. Where the report is gone nothing more
+ * does: nobody knows any more whom they name.
+ */
+function isOnOther(later: Word, word: Word): boolean {
+  const [one = '', other = ''] = [later.behind, word.behind]
+  return !later.report && !one.includes(other) && !other.includes(one)
+}
+
+/**
  * Whether some words take back that something was heard. They do with the very
  * same words, and with the same code where they are on every place that it is
- * on. `all` are the words there are: of what nothing looks for, one that has its
- * own words said again is meant alone.
+ * on. A code alone is on all that was said under it before. `all` are the words
+ * there are: of what nothing looks for, one that has its own words said again is
+ * meant alone.
  */
 export function isTakenBack(
   word: Word,
@@ -152,13 +190,13 @@ export function isTakenBack(
 ): boolean {
   const { label } = word
   const those = later.filter((its) => isOnSame(its, word))
-  if (those.some((its) => areAlike(its.label, label))) return true
+  if (those.some((its) => areItsWords(its, word))) return true
   if (label.code === undefined) {
     // What was given a code before that is taken back with it.
     return all.some(
       (its) =>
         its.label.heard &&
-        hasCodeFor(its.label, label) &&
+        hasCodeFor(its, word) &&
         isTakenBack(
           its,
           those.filter(({ turn }) => turn > its.turn),
@@ -166,14 +204,19 @@ export function isTakenBack(
         ),
     )
   }
-  const same = those.filter((its) => its.label.code === label.code)
+  const same = those.filter((its) => its.label.code === label.code && !isOnOther(its, word))
+  // In one breath with what they do hear, a code alone is on what the report says and on nothing else.
+  const isAll = same.some((its) => its.behind === '' && (label.told || its.turn > word.turn))
   if (isUnseen(label)) {
     const { about, section } = label
-    return same.some((its) => {
-      const isOfOthers = all.some((other) => other.label.heard && areAlike(its.label, other.label))
-      if (isOfOthers) return false
-      return its.label.about === undefined ? isBare(its.label) : isOn(its, { about, section })
-    })
+    return (
+      isAll ||
+      same.some((its) => {
+        const isOfOthers = all.some((other) => other.label.heard && areAlike(its, other))
+        if (isOfOthers) return false
+        return its.label.about === undefined ? its.behind === '' : isOn(its, { about, section })
+      })
+    )
   }
   if (label.told && !word.report && !label.at && label.section === undefined) {
     // Nobody knows any more where the report said it, so any place can be all there was.
@@ -182,9 +225,9 @@ export function isTakenBack(
         about === undefined || label.about === undefined || about === label.about,
     )
   }
-  // The code alone is all that the report says of it, of whoever that is.
-  if (label.told && same.some((its) => isBare(its.label))) return true
-  return same.length > 0 && spotsOf(word).every((spot) => same.some((its) => isOn(its, spot)))
+  return (
+    isAll || (same.length > 0 && spotsOf(word).every((spot) => same.some((its) => isOn(its, spot))))
+  )
 }
 
 const after = (word: Word, words: readonly Word[]): Word[] =>
@@ -194,11 +237,11 @@ const after = (word: Word, words: readonly Word[]): Word[] =>
 const isBetter = (one: Word, other: Word): boolean =>
   one.label.heard === other.label.heard &&
   one.variation === other.variation &&
-  (hasCodeFor(one.label, other.label) ||
+  (hasCodeFor(one, other) ||
     (isUnseen(one.label) &&
       one.label.code === other.label.code &&
-      isBare(other.label) &&
-      !isBare(one.label)))
+      other.behind === '' &&
+      one.behind !== ''))
 
 /** The words that still stand: those that nobody took back later, and that nobody said better. */
 export function standingOf(words: readonly Word[]): Word[] {

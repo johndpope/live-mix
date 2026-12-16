@@ -41,6 +41,8 @@ export interface Moment {
   /** Its bar, counted from 1 over the whole piece as the outline counts them, and the beat of that bar. */
   readonly bar?: number
   readonly beat?: number
+  /** The parts that are meant there, where it is not all of those that are named. */
+  readonly parts?: readonly string[]
 }
 
 /** Something that is wrong, and what answers it. */
@@ -75,6 +77,8 @@ export const REMARKS = {
   wrong_notes: 'Written notes lie outside both the chord and the key.',
   rubbing_notes: 'Long notes lie a half step over a note of the chord.',
   low_thirds: 'A part plays notes a third or less apart far down.',
+  struck_at_once: 'The notes of each chord of a part begin in one instant.',
+  one_touch: 'A part strikes all of its notes about as hard.',
   limited: 'Its peaks are held far down to make it as loud as was asked.',
   too_peaky:
     'Before its last limiter its peaks are too high to make it as loud as was asked and as dense as the recordings it is read beside.',
@@ -91,7 +95,7 @@ export const REMARKS = {
   silence_before: 'It begins with more than a second of silence.',
   silence_inside: 'It is silent for long between two things that are heard.',
   sudden_end:
-    'It is gone within a second of being nearly as loud as the rest, so it stops and does not die away.',
+    'From 20 to 40 dB under the whole takes it less than half a second, so it stops and does not die away.',
   over_full_scale: 'Its peaks go over full scale between the samples.',
 } as const
 

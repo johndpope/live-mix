@@ -71,9 +71,9 @@ export function crowdsIn(
   })
 }
 
-/** What has to be left of a part that sounds beside so many voices, its own among them. */
+/** What has to be left of a part that sounds beside so many voices, its own among them: one at least. */
 function leastOf(role: Role, voices: number): number {
-  const equal = voices ** GROWS - (voices - 1) ** GROWS
+  const equal = Math.max(1, voices) ** GROWS - Math.max(0, voices - 1) ** GROWS
   const least = FOLLOWED.has(role) ? HIDDEN : Math.min(HIDDEN, OF_EQUALS * equal)
   return COLOURS.has(role) ? least * COLOUR : least
 }

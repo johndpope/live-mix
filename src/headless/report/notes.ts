@@ -9,7 +9,7 @@ import { type Section } from '../piece/format'
 import { type HeldNote, type PlayedNote, type PlayedPart } from '../piece/perform'
 import { type Cut } from '../piece/play-cut'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
-import { type Bar, barsOf, placeOf, type Spot } from './moments'
+import { type Bar, barsOf, type InBar, placeOf, type Spot } from './moments'
 import { type NoteReport, type PartOutline } from './types'
 
 /** Two notes of a bar that lie this near are in one place: a beat has so many. */
@@ -230,8 +230,8 @@ const chordAt = (chords: readonly TimedChord[], at: number): TimedChord['chord']
 export function thirdsIn(
   { part, notes }: PlayedPart,
   timeline: Timeline,
-): ReadonlyMap<number, Spot> {
-  const bars = new Map<number, Spot>()
+): ReadonlyMap<number, InBar> {
+  const bars = new Map<number, InBar>()
   if (!isPitched(part.sound)) return bars
   const low = notes.filter((each) => !isPiece(each) && each.note < LOW + THIRD)
   low.forEach((one, index) => {
@@ -242,13 +242,18 @@ export function thirdsIn(
       const apart = Math.abs(one.note - other.note)
       if (apart === 0 || apart > THIRD || Math.min(one.note, other.note) >= LOW) continue
       if (together < Math.min(one.durSec, other.durSec) / 2) continue
-      const { bar } = timeline.barAt(one.beat)
+      const { beat } = one
+      const { bar: number } = timeline.barAt(beat)
       const [startSec, endSec] = [other.atSec, endsAt(other.atSec + together, timeline)]
-      const before = bars.get(bar) ?? { startSec, endSec, weight: 0, beat: one.beat }
-      bars.set(bar, {
+      const before = bars.get(number) ?? {
+        ...{ startSec, endSec, weight: 0, beat },
+        ...{ number, place: placeOf(beat, timeline) },
+      }
+      bars.set(number, {
+        ...before,
         startSec: Math.min(before.startSec, startSec),
         endSec: Math.max(before.endSec, endSec),
-        ...{ weight: before.weight + together, beat: before.beat },
+        weight: before.weight + together,
       })
     }
   })

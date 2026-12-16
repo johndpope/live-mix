@@ -6,6 +6,7 @@
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { issueLine } from '../issues'
+import { isAlike } from '../listening/alike'
 import { blindReel, type Unspoilt } from '../listening/blind-reel'
 import {
   asDocument,
@@ -16,23 +17,31 @@ import {
   reelsMade,
 } from '../listening/kept'
 import { BLIND_QUESTION, type Claim } from '../listening/questions'
-import { type Choice, choose, cutOut, type LeftOut, mostPlaces } from '../listening/reel'
+import {
+  type AskedPlace,
+  type Choice,
+  choose,
+  cutOut,
+  heardFrom,
+  mostPlaces,
+  nameBeside,
+  namesOf,
+} from '../listening/reel'
 import { listed } from '../names'
 import { checkPiece, type Piece, renderPiece } from '../piece'
 import { timelineOf } from '../piece/clock'
 import { type Timeline } from '../piece/timeline'
 import { type Report, reportEverywhere, reportSound, withoutItsEnd } from '../report'
-import { timeSaid } from '../report/moments'
-import { listedShort, rounded } from '../report/say'
-import { amount, counted } from '../say'
+import { rounded } from '../report/say'
+import { amount } from '../say'
 import { soundFinder } from './finder'
 import { type ToolHost } from './host'
-import { dataOf, fileLines } from './make'
 import { type HowFar } from './making'
 import { saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio } from './named-audio'
 import { asTold } from './profiles'
-import { digestOf } from './records'
+import { digestOf, recordOf, type Records } from './records'
+import { blindAnswer, type BlindOne, nothingToAsk, plainAnswer, WHOLE } from './reel-said'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { isAnswered, type KeptWork, MAKERS, nameOfTitle, readWorkName, versionName } from './works'
 
@@ -52,7 +61,7 @@ const CUT = 0.9
 
 /** What a reel is asked to be. */
 interface Wish {
-  /** The codes to ask about. All of them unless given. */
+  /** What to ask about, by a code or by one with a part or a section after it. All that is said unless given. */
   readonly only?: readonly string[]
   readonly seconds: number
   readonly blind?: boolean
@@ -64,16 +73,22 @@ interface Known {
   /** Its bars, where it is a piece that can still be read. */
   readonly timeline?: Timeline
   /** The piece made once more, with all that is said of it, or why it cannot be made. */
-  readonly remade: () => Promise<Unspoilt | { readonly wrong: string }>
+  readonly remade: () => Promise<Unspoilt | Wrong>
+}
+
+/** Why something cannot be, as a clause. */
+interface Wrong {
+  readonly wrong: string
 }
 
 /** A reel before it is kept. */
 interface Cut {
   readonly audio: PlanarAudio
   readonly document: ReelDocument
-  /** What only the records say of it. */
-  readonly hidden?: Pick<ReelRecord, 'truth' | 'everywhere'>
 }
+
+/** What only the records say of a blind one. */
+type Hidden = Required<Pick<ReelRecord, 'truth' | 'everywhere'>>
 
 async function reelOf(
   { of, only = [], seconds = USUAL_SEC, blind }: Partial<Wish> & { readonly of: string },
@@ -94,26 +109,28 @@ async function reelOf(
 }
 
 async function makeOne(
-  named: NamedAudio,
+  asked: NamedAudio,
   wish: Wish,
   host: ToolHost,
   run: Required<ToolRun>,
 ): Promise<ToolAnswer> {
-  const { id, work, read } = named
-  const made = await madeHere(named, host)
+  const made = await madeHere(asked, host)
   if (made && isAnswered(made.kind)) {
     return refused(
       `${made.name} is ${MAKERS[made.kind][1]}, which a person hears whole. make_reel cuts one out of a piece, a sound or a file.`,
     )
   }
   run.onProgress(0, 'reading')
-  const { channels, sampleRate } = await read()
-  const audio = { channels: channels.slice(0, 2), sampleRate }
+  const sound = await asked.read()
+  const named = (await underItsName(asked, sound, host)) ?? asked
+  const { id, work } = named
+  const audio = { ...sound, channels: sound.channels.slice(0, 2) }
   const seconds = secondsOf(audio)
+  // What they say is kept of what was made here, and of nothing else.
+  const isMade = 'work' in (await host.works.open(id))
   if (seconds <= SHORT_SEC) {
-    return refused(
-      `${id} is over in ${amount(rounded(seconds))} s. ${WHOLE.slice(0, -1)}, and send what they say to keep_verdict with ${JSON.stringify({ of: id })}.`,
-    )
+    const send = `, and send what they say to keep_verdict with ${JSON.stringify({ of: id, said: '…' })}`
+    return refused(`${id} is over in ${amount(rounded(seconds))} s. ${WHOLE}${isMade ? send : ''}.`)
   }
   run.onProgress(READ, 'measuring')
   const known = await whatIsKnown(named, audio, host, run)
@@ -123,31 +140,35 @@ async function makeOne(
   run.onProgress(KNOWN, 'cutting')
 
   const choice = choose(report, { seconds, timeline }, wish)
-  const keep = (cut: Cut): Promise<KeptWork> => keptReel(named, report, cut, host, run)
   const aside = [
     ...(work && !work.report.close
       ? [`${id} was measured again for it, because its report is from before times were kept.`]
       : []),
-    ...(channels.length > 2 ? [`It has the first two of its ${channels.length} channels.`] : []),
+    ...(sound.channels.length > 2
+      ? [`It has the first two of its ${sound.channels.length} channels.`]
+      : []),
   ]
   if (wish.blind ?? (await isDue(choice, wish, report, host))) {
-    const cut = await blindCut(named, wish, known, host, run)
-    if (!('wrong' in cut)) return blindAnswer(await keep(cut), cut, wish, aside)
+    const blind = await blindOne(named, audio, wish, known, host, run)
+    if (!('wrong' in blind)) return blindAnswer(blind, wish.blind === true, aside)
     if (wish.blind) {
-      return refused(`There is no blind reel of ${id}: ${cut.wrong}. Send it without "blind".`)
+      const why = blind.wrong.replace(/\.$/, '')
+      return refused(`There is no blind reel of ${id}: ${why}. Send it without "blind".`)
     }
   }
-  const { asked } = choice
-  if (asked.length === 0) return refused(nothingToAsk(id, choice))
+  const { asked: places } = choice
+  if (places.length === 0) return refused(nothingToAsk(id, choice, isMade))
   const document: ReelDocument = {
     ...{ title: titleOf(named), of: id },
-    places: asked.map(({ claim, question, at }, index) => ({
-      ...{ number: index + 1, question, at, code: claim.code },
-      ...(isNear(claim, report) && { near: true }),
+    places: places.map((place, index) => ({
+      ...{ number: index + 1, question: place.question },
+      ...{ at: place.at, code: place.claim.code, cut: heardFrom(place) },
+      ...(isNear(place.claim, report) && { near: true }),
     })),
   }
-  const reel = await keep({ audio: cutOut(audio, asked), document })
-  return plainAnswer(reel, document, choice, aside)
+  const cut = { audio: cutOut(audio, places), document }
+  const { reel, lost } = await keptPlain(cut, report, host, run)
+  return plainAnswer(reel, document, choice, [...aside, ...overIn(audio, places), ...lost])
 }
 
 const secondsOf = ({ channels: [{ length }], sampleRate }: PlanarAudio): number =>
@@ -159,7 +180,39 @@ const titleOf = ({ title }: NamedAudio): string => `Reel of ${title}`
 const isNear = (claim: Claim, { close = [] }: Report): boolean =>
   close.some((each) => each === claim)
 
+/** Says in which places a sound goes over full scale, as a file of fractions can and a reel cannot. */
+function overIn({ channels, sampleRate }: PlanarAudio, places: readonly AskedPlace[]): string[] {
+  const isOver = ({ startSec, endSec }: AskedPlace): boolean =>
+    channels.some((channel) =>
+      channel
+        .subarray(Math.round(startSec * sampleRate), Math.round(endSec * sampleRate))
+        .some((x) => Math.abs(x) > 1),
+    )
+  const over = places.flatMap((place, index) => (isOver(place) ? [String(index + 1)] : []))
+  return over.length === 0
+    ? []
+    : [
+        `What it was cut from goes over full scale in number ${listed(over)}, and what is over is cut off here.`,
+      ]
+}
+
 // --- What is said of the sound --------------------------------------------------------------------
+
+/**
+ * What was made here under its name, where a call names it by the place of its
+ * file: by its name it has a report of its own. Undefined for what comes from
+ * elsewhere, and for a file that has become another since.
+ */
+async function underItsName(
+  { id, work }: NamedAudio,
+  sound: PlanarAudio,
+  host: ToolHost,
+): Promise<NamedAudio | undefined> {
+  const name = work ? undefined : fileNamed(id)
+  if (name === undefined || !('work' in (await host.works.open(name)))) return undefined
+  const own = await audioNamed(name, host)
+  return 'wrong' in own || !isAlike(sound, await own.read()) ? undefined : own
+}
 
 /**
  * The report of a sound, with the times of what it says. One that was kept
@@ -206,15 +259,22 @@ async function whatIsKnown(
   }
 }
 
-/** What is wrong with the codes that are asked for. Undefined where the report has all of them. */
+/** What is wrong with what is asked for. Undefined where the report has all of it. */
 function lacking(only: readonly string[] = [], report: Report): string | undefined {
   const { problems, remarks, close = [] } = report
-  const has = new Set<string>([...problems, ...remarks, ...close].map(({ code }) => code))
-  const lacks = only.filter((code) => !has.has(code))
+  const all: readonly Claim[] = [...problems, ...remarks, ...close]
+  const names = new Set(all.flatMap(namesOf))
+  const lacks = only.filter((name) => !names.has(name))
   if (lacks.length === 0) return undefined
-  const its = has.size === 0 ? NOTHING : `It has ${listed([...has])}.`
+  const has = all.map((claim) => {
+    const others = all.filter((other) => other !== claim)
+    return nameBeside(claim, others) ?? claim.code
+  })
+  const its = has.length === 0 ? NOTHING : `It has ${listed([...new Set(has)])}.`
   return `has no ${listed(lacks, 'or')}. ${its}`
 }
+
+const NOTHING = 'It has no problem and no remark.'
 
 // --- A blind one -------------------------------------------------------------------------------------
 
@@ -227,50 +287,69 @@ async function isDue(
 ): Promise<boolean> {
   const isAsked = asked.some(({ claim }) => !isNear(claim, report))
   if (!records || !isAsked || mostPlaces(seconds) < LEAST_BLIND) return false
-  const made = [...(await reelsMade(records))].sort((a, b) => (a.when < b.when ? -1 : 1))
-  const last = made.slice(1 - ONE_IN)
+  const last = (await inTurn(records)).slice(1 - ONE_IN)
   return last.length === ONE_IN - 1 && !last.some(({ blind }) => blind)
 }
 
-async function blindCut(
+/** Every reel that was made here, the last one last. */
+const inTurn = async (records: Records): Promise<readonly ReelRecord[]> =>
+  [...(await reelsMade(records))].sort((a, b) => (a.when < b.when ? -1 : 1))
+
+async function blindOne(
   named: NamedAudio,
+  sound: PlanarAudio,
   { seconds, only }: Wish,
-  { remade }: Known,
+  { report, remade }: Known,
   host: ToolHost,
-  { signal, onProgress }: Required<ToolRun>,
-): Promise<Cut | { readonly wrong: string }> {
-  const { workers, held, works, records } = host
+  run: Required<ToolRun>,
+): Promise<BlindOne | Wrong> {
+  const { signal, onProgress } = run
+  const { workers, held, records } = host
   if (!records) {
     return { wrong: 'which place was spoilt is kept for later, and nothing is kept here' }
   }
   const piece = await remade()
   if ('wrong' in piece) return piece
+  // All of its places are cut out of what is made now, and are said to be out of what was made then.
+  if (!isAlike(piece.rendered.audio, sound)) {
+    return {
+      wrong:
+        'it is made once more for that, and does not come out as it was, so something that it plays has changed since',
+    }
+  }
   onProgress(KNOWN, 'making it')
-  const title = titleOf(named)
-  const newest = await works.newest({ kind: 'reel', title })
-  const { name, version } = newest
-    ? readWorkName(newest.name, 'reel')
-    : { name: nameOfTitle(title, 'reel'), version: 0 }
+  const { id } = named
+  const before = (await inTurn(records)).filter((made) => made.blind && made.of === id).at(-1)
+  // Nothing that is told says what it was. Two that are made at the same time are drawn apart as well.
+  const draw = String(Math.random())
   const reel = await blindReel(piece, {
-    // The name it gets, so that the next one is another.
-    name: versionName(name, Number(version) + 1),
+    ...{ draw, before: before?.truth?.find(({ what }) => what === 'spoilt') },
     ...{ seconds, only, finder: soundFinder(host), workers, held, signal },
   })
   if ('wrong' in reel) return reel
-  const { audio, truth, everywhere } = reel
+  const { audio, truth, everywhere, noClean } = reel
   const places = truth.map(({ number }) => ({ number, question: BLIND_QUESTION }))
   // Another one can have its name and as many places, and what was spoilt is found by its document.
-  const digest = digestOf(JSON.stringify([piece.document, seconds, only]))
-  const document: ReelDocument = { ...{ title, of: named.id, blind: true, digest }, places }
-  return { audio, document, hidden: { truth, everywhere } }
+  const digest = digestOf(JSON.stringify([piece.document, seconds, only, draw]))
+  const document: ReelDocument = {
+    ...{ title: titleOf(named), of: id, blind: true, digest, places },
+  }
+  const cut = { audio, document }
+  const kept = await keptBlind(records, cut, { truth, everywhere }, report, host, run)
+  if ('wrong' in kept) return kept
+  const found = truth.filter(({ what }) => what === 'found').length
+  return { reel: kept, document, found, noClean }
 }
+
+/** The name that a file has without its ending. Undefined for what is no such file. */
+const fileNamed = (id: string): string | undefined => /([^/\\]+)\.wav$/i.exec(id)?.[1]
 
 /** What was made here that a call names, by its name or by the place of its file. Undefined for what comes from elsewhere. */
 async function madeHere(
   { id, work }: NamedAudio,
   { works }: Pick<ToolHost, 'works'>,
 ): Promise<KeptWork | undefined> {
-  const [, file] = /([^/\\]+)\.wav$/i.exec(id) ?? []
+  const file = fileNamed(id)
   if (file === undefined) return work
   const found = await works.open(file)
   return 'work' in found ? found.work : undefined
@@ -283,151 +362,106 @@ export async function whyUnmeasured(
 ): Promise<string | undefined> {
   const made = await madeHere(named, host)
   return made && readReel(made)?.blind
-    ? `${made.name} is a blind reel, and is not measured: what is wrong in it is for the person to find. keep_verdict tells it once their answers are kept.`
+    ? `${made.name} is a blind reel, and is not measured: what is wrong in it is for the person to find. keep_verdict tells it once every place of it has an answer.`
     : undefined
 }
 
 // --- Kept --------------------------------------------------------------------------------------------
 
-async function keptReel(
-  { id }: NamedAudio,
+/** Keeps one with its report. A blind one has nothing of what was measured but for its loudness. */
+async function keptWork(
+  { audio, document }: Cut,
   { credits }: Report,
-  { audio, document, hidden }: Cut,
-  { workers, works, records }: ToolHost,
+  { workers, works }: ToolHost,
   { signal, onProgress }: Required<ToolRun>,
 ): Promise<KeptWork> {
   onProgress(CUT, 'measuring')
-  const { title } = document
+  const { title, blind } = document
   const measured = await reportSound(title, { audio, round: false }, { workers, signal })
   const report = withoutItsEnd(measured.report)
   const { format, whole } = report
   signal.throwIfAborted()
-  const reel = await works.keep(
+  return works.keep(
     {
       ...{ kind: 'reel', title, document: asDocument(document) },
       report: {
-        ...(hidden ? { format, title, problems: [], remarks: [], whole } : report),
+        ...(blind ? { format, title, problems: [], remarks: [], whole } : report),
         ...(credits && { credits }),
       },
     },
     [audio],
   )
-  const when = new Date().toISOString()
-  const record = { name: reel.name, of: id, blind: hidden !== undefined, when, ...hidden }
-  if (records) await keepReel(records, reel, record)
-  return reel
 }
 
-// --- What is answered ----------------------------------------------------------------------------------
+/** Keeps one, and writes down that it was made. Where that cannot be done it is as good without. */
+async function keptPlain(
+  cut: Cut,
+  report: Report,
+  host: ToolHost,
+  run: Required<ToolRun>,
+): Promise<{ readonly reel: KeptWork; readonly lost: readonly string[] }> {
+  const reel = await keptWork(cut, report, host, run)
+  try {
+    if (host.records) await keepReel(host.records, reel, recordOfReel(reel.name, cut.document))
+    return { reel, lost: [] }
+  } catch (error) {
+    const lost = `That it was made is not written down, by which it is known when a blind one is due: ${messageOf(error)}`
+    return { reel, lost: [lost] }
+  }
+}
 
-const WHOLE = 'Let the person hear the whole of it.'
-const NOTHING = 'It has no problem and no remark.'
+/**
+ * Keeps a blind one. What was spoilt is written down before there is a file of
+ * it, because where that cannot be done nobody could ever be told.
+ */
+async function keptBlind(
+  records: Records,
+  cut: Cut,
+  hidden: Hidden,
+  report: Report,
+  host: ToolHost,
+  run: Required<ToolRun>,
+): Promise<KeptWork | Wrong> {
+  const { document } = cut
+  const { title } = document
+  const newest = await host.works.newest({ kind: 'reel', title })
+  const { name, version } = newest
+    ? readWorkName(newest.name, 'reel')
+    : { name: nameOfTitle(title, 'reel'), version: 0 }
+  const next = { name: versionName(name, Number(version) + 1), document: asDocument(document) }
+  try {
+    await keepReel(records, next, recordOfReel(next.name, document, hidden))
+  } catch (error) {
+    return { wrong: `what was spoilt in it cannot be written down. ${messageOf(error)}` }
+  }
+  let kept: string | undefined
+  try {
+    const reel = await keptWork(cut, report, host, run)
+    if (reel.name !== next.name) {
+      await keepReel(records, reel, recordOfReel(reel.name, document, hidden))
+    }
+    kept = reel.name
+    return reel
+  } finally {
+    // Another one was kept under that name in between, or this one was not.
+    if (kept !== next.name) await records.drop('reels', recordOf(next))
+  }
+}
+
+const recordOfReel = (name: string, { of }: ReelDocument, hidden?: Hidden): ReelRecord => ({
+  ...{ name, of, blind: hidden !== undefined, when: new Date().toISOString() },
+  ...hidden,
+})
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+// --- What is answered ----------------------------------------------------------------------------------
 
 const stillMaking = (named: NamedAudio, { done }: HowFar): ToolAnswer => ({
   text: `The reel of ${named.id} is being made: ${Math.floor(done * 100)}% is done. Send the same call again: that waits for it, and answers with it.`,
   data: { making: nameOfTitle(titleOf(named), 'reel'), done },
 })
-
-const madeLines = (
-  { name, files, report }: KeptWork,
-  { of, places: { length } }: ReelDocument,
-  aside: readonly string[],
-): string[] => [
-  `${name} is made: ${report.whole.seconds.toFixed(1)} s cut out of ${of}, in ${counted(length, 'place')}. ${length === 1 ? 'One tick comes before it.' : 'As many ticks come before each as its number.'}`,
-  ...fileLines(files),
-  ...aside,
-]
-
-/** How the answers to a reel are sent on: every other number a yes, for an example. */
-function answersTo({ name }: KeptWork, { places }: ReelDocument): string {
-  const numbers = places.map(({ number }) => number)
-  const [yes, no] = [1, 0].map((odd) => numbers.filter((number) => number % 2 === odd))
-  const answers = { of: name, yes, ...(no.length > 0 && { no }) }
-  return `Then keep what they say: keep_verdict with ${JSON.stringify(answers)}.`
-}
-
-function plainAnswer(
-  reel: KeptWork,
-  document: ReelDocument,
-  { left, ofAll }: Choice,
-  aside: readonly string[],
-): ToolAnswer {
-  const { places } = document
-  const [questions, byNumber] = places.length === 1 ? ['question', ''] : ['questions', ' by number']
-  return {
-    text: [
-      ...madeLines(reel, document, aside),
-      ...places.map(
-        ({ number, question, at, near }) =>
-          `${number}. from ${at ? timeSaid(at) : ''}: ${question}${near ? ' (It came near to that, and is no problem in the report.)' : ''}`,
-      ),
-      `Give the person the file with the ${questions}, and ask for a yes or a no${byNumber}. A yes agrees with the report. ${answersTo(reel, document)}`,
-      ...leftLines(left),
-      ...(ofAll.length > 0
-        ? [`True of all of it, so heard in every place: ${listed(codesOf(ofAll))}.`]
-        : []),
-    ].join('\n'),
-    data: { ...dataOf(reel), ...asDocument(document) },
-  }
-}
-
-const codesOf = (claims: readonly Claim[]): string[] => [...new Set(claims.map(({ code }) => code))]
-
-/** What is heard somewhere and not asked about, and why. */
-function leftLines(left: readonly LeftOut[]): string[] {
-  if (left.length === 0) return []
-  const said = ({ claim, at }: LeftOut): string => `${claim.code} at ${timeSaid(at)}`
-  const beside = left.filter(({ number }) => number !== undefined)
-  const without = left.filter(({ number }) => number === undefined)
-  return [
-    ...(beside.length > 0
-      ? [
-          `Heard in the place of another, and not asked about: ${listedShort(beside.map((each) => `${said(each)}, in number ${each.number}`))}.`,
-        ]
-      : []),
-    ...(without.length > 0 ? [`There was no room for ${listedShort(without.map(said))}.`] : []),
-    `${JSON.stringify({ only: codesOf(left.map(({ claim }) => claim)) })} asks about what was left out.`,
-  ]
-}
-
-function nothingToAsk(id: string, { ofAll }: Choice): string {
-  const codes = codesOf(ofAll)
-  return codes.length === 0
-    ? `The report of ${id} has no problem and no remark, so there is nothing to ask about. ${WHOLE}`
-    : `No place of ${id} is asked about: ${listed(codes)} ${codes.length === 1 ? 'is' : 'are'} true of all of it. ${WHOLE}`
-}
-
-/** Says what a person has to be told of a blind one, and nothing that tells its places apart. */
-function blindAnswer(
-  reel: KeptWork,
-  { document, hidden }: Cut,
-  { blind }: Wish,
-  aside: readonly string[],
-): ToolAnswer {
-  const kinds = hidden?.truth?.map(({ what }) => what) ?? []
-  const hasClean = kinds.includes('clean')
-  const found = kinds.filter((what) => what === 'found').length
-  const has = [
-    'One place of it was spoilt on purpose',
-    ...(hasClean ? ['one is where nothing was found'] : []),
-    ...(found > 0 ? [`the report speaks of the other${found > 1 ? 's' : ''}`] : []),
-  ]
-  const { places } = document
-  return {
-    text: [
-      ...madeLines(reel, document, aside),
-      [
-        `It is a blind one, as ${blind ? 'was asked' : 'every fourth is'}.`,
-        `${has.slice(0, -1).join(', ')}, and ${has.at(-1)}.`,
-        ...(hasClean ? [] : ['There was no room for one where nothing was found.']),
-        'Tell the person that before they listen.',
-      ].join(' '),
-      `Ask them the same of each, 1 to ${places.length}: ${BLIND_QUESTION}`,
-      `${answersTo(reel, document)} It answers which place was which, and when each is in the piece.`,
-    ].join('\n'),
-    data: { ...dataOf(reel), ...asDocument(document) },
-  }
-}
 
 // --- The tool --------------------------------------------------------------------------------------------
 
@@ -435,9 +469,9 @@ export const makeReel: HeadlessTool = {
   name: 'make_reel',
   title: 'Cut out the seconds in doubt',
   description: [
-    'Cuts the seconds of a piece that its report is in doubt about into one short file, for a person to hear. Each place begins with as many ticks as its number, and the answer has a question for each that they can answer with yes or no:',
+    'Cuts the seconds of a piece that its report is in doubt about into one short file, for a person to hear. Each place begins with as many ticks as its number, and the answer has a question for each that they can answer with yes, no or cannot tell:',
     '{"of":"harbour-at-six@2"}',
-    'Give them the file with the questions and ask for the numbers, then send what they say to keep_verdict. {"only":["hidden_part"]} asks about some codes of the report alone. Every fourth file is a blind one: one place in it was spoilt on purpose, and one is where nothing was found. It is said when it is, and has to be told to the person. Which it was is answered by keep_verdict.',
+    'Give them the file with the questions and ask for the numbers, then send what they say to keep_verdict. {"of":"harbour-at-six@2","only":["hidden_part pad"]} asks about some of its report alone. Every fourth file is a blind one: one place in it was spoilt on purpose, and one is where nothing was found. It is said when it is, and has to be told to the person. Which it was is answered by keep_verdict.',
   ].join('\n'),
   input: {
     type: 'object',
@@ -451,7 +485,7 @@ export const makeReel: HeadlessTool = {
         type: 'array',
         items: { type: 'string' },
         description:
-          'Codes of its report to ask about, such as hidden_part. All of them unless given.',
+          'What of its report to ask about: a code, or one with a part or a section after it, such as hidden_part pad. All of it unless given.',
       },
       seconds: {
         type: 'number',

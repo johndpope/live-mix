@@ -2,7 +2,7 @@
 // and whoever reads the answers reads it for what each number was. What a
 // blind reel was made of is no part of its document, because a model that
 // knows it would lead the person who listens. It is kept with the records, and
-// is told once there are answers.
+// is told once each place has an answer.
 
 import { isJsonObject, type JsonObject } from '../../core/json'
 import { type Role } from '../piece'
@@ -18,9 +18,11 @@ export interface ReelPlace {
   readonly number: number
   /** What the person is asked. "Yes" agrees with the report. */
   readonly question: string
-  /** When it is in the piece, and what the report says there. */
+  /** When what is asked about is heard in the piece, and what the report calls it. */
   readonly at?: Moment
   readonly code?: ProblemCode | RemarkCode
+  /** The seconds of the piece that are cut out for it. They begin a little before that. */
+  readonly cut?: Pick<Moment, 'seconds' | 'lasts'>
   /** It only came near to that, and the report does not say it. "Yes" is more than the report heard there. */
   readonly near?: true
 }
@@ -30,7 +32,7 @@ export interface ReelDocument {
   /** What it was cut from: `harbour-at-six@2`. */
   readonly of: string
   readonly blind?: true
-  /** Of the piece and of what was asked for, which tells a blind one from another that has its name. */
+  /** Of the piece, of what was asked for and of what was drawn, which tells a blind one from another that has its name. */
   readonly digest?: string
   readonly places: readonly ReelPlace[]
 }
@@ -38,7 +40,10 @@ export interface ReelDocument {
 /** What a place of a blind reel was. */
 export interface ReelTruth {
   readonly number: number
+  /** When what was found is heard in the piece, and for the others when the place is. */
   readonly at: Moment
+  /** The seconds of the piece that are cut out for what was found. They begin a little before that. */
+  readonly cut?: Pick<Moment, 'seconds' | 'lasts'>
   /** Spoilt on purpose, one in which nothing was found, or one that the report speaks of. */
   readonly what: 'spoilt' | 'clean' | 'found'
   /** What was done to it, or what the report says there. */
@@ -60,7 +65,7 @@ export interface ReelRecord {
   /** When it was made, as an ISO date. */
   readonly when: string
   readonly truth?: readonly ReelTruth[]
-  /** What the report says of all of the piece, which is heard in every place. */
+  /** What the report says of all of the piece, or of all that a part plays, and of no place. */
   readonly everywhere?: readonly string[]
 }
 

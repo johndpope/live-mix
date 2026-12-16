@@ -4,19 +4,20 @@
 
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
-import { isNumber } from '../listening/labels'
 import { lessonCounts, lessonsOf } from '../listening/lessons'
 import { lessonStanding } from '../listening/say-lesson'
-import { tallyOf, verdictsIn, writeVerdict } from '../listening/verdicts'
+import { keptVerdicts, tallyOf, verdictsIn, writeVerdict } from '../listening/verdicts'
 import { listedShort } from '../report/say'
 import { leftLines, saidOf, soFarLines } from './heard'
 import { type ToolHost } from './host'
 import { saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
+import { isNumber } from './named-units'
 import { type Records } from './records'
 import { readRejections, type SaidOfSounds } from './rejections'
+import { rejectedList } from './say-rejected'
 import { scoreText } from './say-score'
-import { type Heard, type Said, takenOf } from './take-verdict'
+import { type Heard, type Said, type Taken, takenOf } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { readWorkName, versionName, type WorkKind, type Works } from './works'
 
@@ -147,8 +148,15 @@ async function keep(
   const [never, again] = [reject, allow].map((names) =>
     typeof found === 'string' ? names.filter((each) => !isNumber(each)) : names,
   )
+  // What else they said can speak against a rejection, and has to be sent again with it.
+  const { liked, wrong: against, fine, yes, no, unsure } = asked
+  const more = Object.entries({ wrong: against, fine, yes, no, unsure }).filter(
+    ([, list]) => list.length > 0,
+  )
   const sounds = await readRejections(
     {
+      ...(liked.length > 0 && { liked }),
+      ...(more.length > 0 && { more: Object.fromEntries(more) as JsonObject }),
       ...(never.length > 0 && { reject: never, ...(whole !== undefined && { whole }) }),
       ...(again.length > 0 && { allow: again }),
       ...(heard && { of: heard.work }),
@@ -168,11 +176,11 @@ async function keep(
   }
 
   // Sent again after an error, a rejection takes the place of the one before. A verdict would be one more.
-  await sounds.keep()
+  const saidOfSounds = [...sounds.said, ...(await sounds.keep())]
   if (!heard || !taken) {
     // What they reject has their words as its reason. What they allow again has none.
     const isLost = said !== undefined && reject.length === 0
-    return { text: [...sounds.said, ...(isLost ? [NOT_KEPT] : [])].join('\n') }
+    return { text: [...saidOfSounds, ...(isLost ? [NOT_KEPT] : [])].join('\n') }
   }
   const { work, name, isOnly } = heard
   const turn = before.reduce((most, each) => Math.max(most, each.turn), 0) + 1
@@ -180,6 +188,7 @@ async function keep(
     ...{ of: name, kind: work.kind, title: work.title, ...taken.its, when, turn },
     ...(said !== undefined && { said }),
   })
+  const lines = await linesOf(taken, records)
   const { cutFrom } = taken
   const what = [
     `Kept for ${name}`,
@@ -188,12 +197,35 @@ async function keep(
   ].join(', ')
   const gone =
     cutFrom && !cutFrom.isHere ? ' No report of that is here, so none is kept beside it.' : ''
-  return { text: [`${what}.${gone}`, ...taken.lines, ...sounds.said].join('\n') }
+  return { text: [`${what}.${gone}`, ...lines, ...saidOfSounds].join('\n') }
 }
 
-async function score(records: Records): Promise<ToolAnswer> {
+/** What there is to say of what was kept. Where that is known only now, what the words come to by it is kept as well. */
+async function linesOf({ lines, whenKept }: Taken, records: Records): Promise<readonly string[]> {
+  if (!whenKept) return lines
+  const all = await keptVerdicts(records)
+  const told = whenKept([...all.values()])
+  for (const [name, verdict] of all) {
+    const labels = told?.held.get(verdict)
+    if (labels) {
+      await records.keep('verdicts', name, { ...verdict, labels } as unknown as JsonObject)
+    }
+  }
+  return told?.lines ?? lines
+}
+
+async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   const all = await verdictsIn(records)
   const tally = tallyOf(all)
+  // A reel that was thrown away cannot be answered any more, and another one can have its name by now.
+  const isThere = await Promise.all(
+    tally.waiting.map(async ({ of, digest }) => {
+      const found = await host.works.open(of).catch(() => undefined)
+      const its = found && 'work' in found ? await saidOf(found.work, all, records) : []
+      return found === undefined || its.some(({ reel }) => reel?.digest === digest)
+    }),
+  )
+  const waiting = tally.waiting.filter((_, n) => isThere[n])
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
@@ -201,7 +233,10 @@ async function score(records: Records): Promise<ToolAnswer> {
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
   const lessons = lessonStanding(lessonsOf(all), lessonCounts(all))
-  return { text: scoreText(tally, [], lessons), data: data as unknown as JsonObject }
+  return {
+    text: scoreText({ ...tally, waiting }, await rejectedList(host), lessons),
+    data: data as unknown as JsonObject,
+  }
 }
 
 // --- The tool --------------------------------------------------------------------------------------
@@ -218,7 +253,7 @@ export const keepVerdict: HeadlessTool = {
   description: [
     'Keeps what a person said of something that was made, beside what the report said of it. Call it whenever they speak of a piece, a reel or a trial:',
     '{"of":"harbour-at-six@2","said":"nice, but the claps come late","liked":["the groove"],"wrong":["timing: late claps"]}',
-    '"reject" names sounds not to be offered again, by number in a trial, id or name, and "allow" takes that back. {} tells what they said and liked so far and how often the report was right, "of" alone what they said of that.',
+    '"reject" names sounds not to be offered again, by number in a trial, id or name, and "allow" takes that back. {} tells what they said, liked and turned down so far and how often the report was right, "of" alone what they said of that.',
   ].join('\n'),
   input: {
     type: 'object',
@@ -248,6 +283,6 @@ export const keepVerdict: HeadlessTool = {
     const asked = askedIn(args)
     const isEmpty =
       asked.of === undefined && asked.whole === undefined && !isOfWork(asked) && !isOfSounds(asked)
-    return isEmpty ? score(records) : keep(asked, host, records, run)
+    return isEmpty ? score(host, records) : keep(asked, host, records, run)
   },
 }

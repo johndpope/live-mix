@@ -9,7 +9,7 @@ import { quoted } from '../say'
 import { madeLine } from './describe-made'
 import { type SoundKind } from './look'
 import { versionsSaid } from './memory-works'
-import { leftOutOf, type Rejected, rejectedBy } from './rejected'
+import { type LeftOut, leftOutOf, type Rejected, rejectedBy } from './rejected'
 import { leftOutSaid } from './say-rejected'
 import { type ToolAnswer } from './tool'
 import { type ListedWork, versionName, type Works } from './works'
@@ -47,6 +47,39 @@ export function listedLine(work: ListedWork): string {
   return versions.length > 1 ? `${line}, the newest of ${versionsSaid(versions)}` : line
 }
 
+/** What was made here, without what was rejected of it and with what that was. */
+interface MadeLeft {
+  readonly left: readonly ListedWork[]
+  /** Those whose newest version was rejected. One before it can be left of each. */
+  readonly out: readonly ListedWork[]
+}
+
+/** All that was made here. A rejection is of one version, and a work goes by the newest of those that are left. */
+export async function leftOfMade(works: Works, rejected: Rejected): Promise<MadeLeft> {
+  const all = await works.all()
+  const isOut = (version: string): boolean => rejected.by({ id: version }) !== undefined
+  const out = all.filter((work) => isOut(newestOf(work)))
+  const left = await Promise.all(
+    all.map(async (work) => {
+      if (!out.includes(work)) return [work]
+      const versions = work.versions.filter((version) => !isOut(versionName(work.name, version)))
+      const newest = newestOf({ ...work, versions })
+      const found = versions.length === 0 ? undefined : await works.open(newest)
+      if (!found || !('work' in found)) return []
+      const { title, document, report } = found.work
+      return [{ ...work, title, versions, document, seconds: report.whole.seconds }]
+    }),
+  )
+  return { left: left.flat(), out }
+}
+
+/** What was left out of a list of what was made, by its newest versions. */
+export const madeLeftOut = (out: readonly ListedWork[], rejected: Rejected): LeftOut =>
+  leftOutOf(
+    out.map((work) => ({ id: newestOf(work) })),
+    rejected,
+  )
+
 /**
  * The sounds that were made here and have all the words, to be told of beside
  * what else there is. A piece is no sound to look for, and a draft has none.
@@ -58,6 +91,7 @@ export async function madeSounds(
     readonly kind?: SoundKind
     readonly seconds?: readonly [least: number, most: number]
   },
+  most = BESIDE,
 ): Promise<ListedWork[]> {
   const { text = '', kind, seconds: lasts } = asked
   const words = saidIn(text)
@@ -70,7 +104,7 @@ export async function madeSounds(
       kind === undefined || kind === 'recipe' || (document.loop === true) === (kind === 'loop')
     return isOfKind && hasAll(work, words)
   }
-  return (await works.all()).filter(isMeant).slice(0, BESIDE)
+  return (await works.all()).filter(isMeant).slice(0, most)
 }
 
 /** All that was made here and was not rejected, or what of it has the words, the last made first. */
@@ -80,17 +114,14 @@ export async function findMade(
   limit = Infinity,
   rejected: Rejected = rejectedBy([]),
 ): Promise<ToolAnswer> {
-  const all = await works.all()
+  const all = await leftOfMade(works, rejected)
   const words = saidIn(text)
-  const having = all.filter((work) => hasAll(work, words))
-  const out = leftOutOf(
-    having.map((work) => ({ id: newestOf(work) })),
-    rejected,
-  )
-  const found = having.filter((work) => !rejected.by({ id: newestOf(work) }))
+  const having = (its: readonly ListedWork[]) => its.filter((work) => hasAll(work, words))
+  const found = having(all.left)
+  const out = madeLeftOut(having(all.out), rejected)
   const told = found.slice(0, limit)
   const data = { made: told.map(dataOfMade) }
-  if (all.length === 0) {
+  if (all.left.length + all.out.length === 0) {
     const said = 'Nothing was made here yet. make_music makes a piece, and make_sound a sound.'
     return { text: said, data }
   }

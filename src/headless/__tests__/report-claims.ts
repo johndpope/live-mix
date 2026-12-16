@@ -219,6 +219,12 @@ const sides = (width: number): JsonObject => ({
   mix: { effects: [{ device: 'utility', params: { width } }] },
 })
 
+/** Half notes or chords that are struck by turns so hard, so many of them. */
+const byTurns = (what: string, count: number, one: number, other: number): string =>
+  Array.from({ length: count }, (_, n) => `${what}:2@${n % 2 === 0 ? one : other}`).join(' ')
+/** Eight chords, each harder or softer than the last. */
+const EIGHT = byTurns('[C4 E4]', 8, 60, 100)
+
 /** Four parts that all play in both of its sections. */
 const FOUR = {
   ...{ ...LEAD, chords: { sound: 'low' } },
@@ -580,6 +586,44 @@ export const CLAIMS = {
       said: /^"lead" plays thirds or less/,
     },
   ],
+  struck_at_once: [
+    {
+      ...piece(
+        tune(EIGHT, {}, { bars: 4 }),
+        plays('A', { lead: `${byTurns('[C4 E4]', 7, 60, 100)} C4:2` }),
+      ),
+      when: 'eight chords, and not seven and a note',
+      said: /^the notes of each chord of "lead" \(8\) begin in one instant/,
+    },
+    {
+      ...piece(tune(EIGHT, { feel: { ...STRICT, roll: 9 } }, { bars: 4 }), { feel: { roll: 11 } }),
+      when: 'chords whose notes begin within 9 milliseconds, and not within 11',
+      said: /^the notes of each chord of "lead" \(8\) begin in one instant/,
+    },
+    {
+      ...piece(tune(EIGHT, {}, { bars: 4 }), { parts: { lead: { role: 'pad' } } }),
+      when: 'the chords of a lead, and not of a pad',
+      said: /^the notes of each chord of "lead" \(8\) begin in one instant/,
+    },
+  ],
+  one_touch: [
+    {
+      ...piece(
+        tune(byTurns('C4', 12, 80, 118), {}, { bars: 6 }),
+        plays('A', { lead: byTurns('C4', 12, 80, 122) }),
+      ),
+      when: 'notes that are struck 80 and 118 hard by turns, and not 80 and 122',
+      said: /^"lead" \(80 to 118 of 127\) strikes all of its notes about as hard/,
+    },
+    {
+      ...piece(
+        tune(byTurns('C4', 12, 80, 118), {}, { bars: 6 }),
+        plays('A', { lead: `${byTurns('C4', 11, 80, 118)} r:2` }),
+      ),
+      when: 'twelve notes, and not eleven',
+      said: /^"lead" \(80 to 118 of 127\) strikes all of its notes about as hard/,
+    },
+  ],
   limited: [
     {
       ...piece(clacks(-10, -17), asked(-18)),
@@ -736,21 +780,26 @@ export const CLAIMS = {
   ],
   sudden_end: [
     {
-      // Half a wave from all of it to nothing passes 20 dB a fifth of its time before its end.
-      ...piece(tones(LEAD, { mix: { fadeOut: 8 } }, { bars: 8, play: { lead: 'C4:32' } }), {
-        mix: { fadeOut: 12 },
+      // Half a wave from all of it to nothing passes 20 dB a fifth of its time before its end, and 40 a fifteenth.
+      ...piece(tones(LEAD, { mix: { fadeOut: 4 } }, { bars: 8, play: { lead: 'C4:32' } }), {
+        mix: { fadeOut: 8 },
       }),
-      when: 'a tone that is faded out in four seconds, and not in six',
-      said: /^it is gone 0\.[789] seconds after it was last within 20 dB of the whole/,
+      when: 'a tone that is faded out in two seconds, and not in four',
+      said: /^it is gone 0\.[23] seconds after it was last within 20 dB of the whole/,
     },
     {
-      ...sound(ringing(12, 0.8, 30), ringing(12, 1.2, 30)),
-      when: 'a sound that rings on for 0.8 seconds, and not for 1.2',
-      said: /^it is gone 0\.[789] seconds after it was last within 20 dB of the whole/,
+      ...sound(ringing(12, 0.4, 30), ringing(12, 0.5, 30)),
+      when: 'a sound that rings on for 0.4 seconds, and not for 0.5',
+      said: /^it is gone 0\.4 seconds after it was last within 20 dB of the whole/,
     },
     {
       ...sound(ringing(12, 2, 19), ringing(12, 2, 21.5)),
       when: 'one that ends 19 dB under the whole, and not one that is 21.5 dB under it for two seconds',
+      said: /^it is gone 0\.1 seconds after it was last within 20 dB of the whole/,
+    },
+    {
+      ...sound(ringing(12, 2, 41.5), ringing(12, 2, 38.5)),
+      when: 'one that goes on for two seconds 41.5 dB under the whole, and not 38.5 dB under it',
       said: /^it is gone 0\.1 seconds after it was last within 20 dB of the whole/,
     },
     {

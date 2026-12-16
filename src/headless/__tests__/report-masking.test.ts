@@ -150,6 +150,37 @@ describe('what is heard of a part', () => {
     const made = at(0.01 * 10 ** 0.6, 0.1 * 10 ** -0.6)
     expect(changed.share).toBeCloseTo(shareOf(made, 0), 4)
   })
+
+  it('is no more than what comes of it where a space still holds what it was sent before', () => {
+    /** A part as strong in the first tenth of a second as in the others, and what a space gives back that keeps so much of it for a tenth. */
+    const inSpace = (powers: readonly number[], keeps: number): Masking => {
+      const a = part('a', {}, { send: 0 })
+      const wet: Record<number, number> = {}
+      let held = 0
+      powers.forEach((power, row) => {
+        a.bands[row * BANDS + 8] = power
+        held = held * keeps + power
+        wet[row * BANDS + 8] = held / 2
+      })
+      return together([a, part('b', { 8: 0.1 })], wet)
+    }
+    const after = [{ from: 1, to: ROWS }]
+    const tenDb = 10 ** (10 / 20)
+    for (const keeps of [0.7, 0.8, 0.9]) {
+      const soft = inSpace([0.01, 0.0001, 0.0001, 0.0001], keeps)
+      const later = new Map([[0, (row: number) => (row === 0 ? 1 : tenDb)]])
+      const [reckoned, made] = [
+        soft.heard([0], after, later).share,
+        inSpace([0.01, 0.001, 0.001, 0.001], keeps).heard([0], after).share,
+      ]
+      expect(reckoned).toBeLessThan(made + 1e-6)
+      expect(reckoned).toBeGreaterThan(made * 0.8)
+      // Where it is louder all the time what it is sent is louder as well.
+      const louder = soft.heard([0], after, new Map([[0, () => tenDb]])).share
+      const all = inSpace([0.1, 0.001, 0.001, 0.001], keeps).heard([0], after).share
+      expect(louder).toBeCloseTo(all, 5)
+    }
+  })
 })
 
 describe('what a part is lost to', () => {

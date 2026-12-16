@@ -29,6 +29,12 @@ export interface CatalogueEntry {
   readonly family: CatalogueFamily
   /** The instrument that plays it, for a preset of the bank or of a pack. */
   readonly instrument?: string
+  /**
+   * The preset of that instrument, where none of its settings are changed: it is
+   * the same sound with effects behind it. With no name it is the instrument as
+   * it comes.
+   */
+  readonly plays?: { readonly preset?: string }
   /** The effects it goes through, for a preset of the bank or of a pack. */
   readonly through?: readonly string[]
   /** Other words it is found by: the tags of a recipe, the drums of a kit, the devices of a chain. */
