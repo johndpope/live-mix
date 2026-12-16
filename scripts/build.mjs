@@ -7,6 +7,7 @@
 import { build as tsupBuild } from 'tsup'
 import { build as esbuild } from 'esbuild'
 import { fork } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, sep } from 'node:path'
@@ -14,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
+const madeOf = join(dist, '.made-of')
 
 // Worklet processors run in AudioWorkletGlobalScope: one file each, no imports,
 // no module syntax, so addModule() can load them from any origin.
@@ -72,11 +74,23 @@ const library = {
 }
 
 async function main() {
+  const from = await sources()
   await rm(dist, { recursive: true, force: true })
-  // The declarations come first and from a process of their own: what they
-  // took of memory is free again before the scripts need theirs, on the
-  // machine of whoever installs from git.
-  await declarations()
+  // One after the other, so that what the declarations took of memory is free
+  // again before the scripts need theirs.
+  await inItsOwnProcess('declarations')
+  await inItsOwnProcess('scripts')
+  await writeFile(madeOf, from)
+  console.log('live-mix: built dist/')
+}
+
+/** Writes the declarations of the entries. */
+async function declarations() {
+  await tsupBuild({ ...library, dts: { only: true }, clean: false })
+}
+
+/** Writes all of `dist/` but the declarations of the entries that share their chunks. */
+async function scripts() {
   await tsupBuild({ ...library, sourcemap: true, splitting: true, clean: false, treeshake: true })
 
   // `./motion` is built apart from the rest, after it: built with the other
@@ -141,14 +155,18 @@ async function main() {
   }
 
   await placeAddresses()
-
-  console.log('live-mix: built dist/')
 }
 
-/** Writes the declarations of the entries: this script again, asked for that alone. */
-async function declarations() {
-  const [code] = await once(fork(fileURLToPath(import.meta.url), ['declarations']), 'exit')
-  if (code !== 0) throw new Error('live-mix: the declarations could not be written')
+/**
+ * This script again, asked for one part of the build. Node gives a process 2 or
+ * 4 GB for what it holds, by the memory of the machine, and the build needs
+ * more: so each part is given its room here, on the machine of whoever installs
+ * from git as well as on ours.
+ */
+async function inItsOwnProcess(part) {
+  const execArgv = ['--max-old-space-size=8192']
+  const [code] = await once(fork(fileURLToPath(import.meta.url), [part], { execArgv }), 'exit')
+  if (code !== 0) throw new Error(`live-mix: the ${part} could not be built`)
 }
 
 /**
@@ -174,12 +192,34 @@ async function placeAddresses() {
   }
 }
 
-const asked =
-  process.argv[2] === 'declarations'
-    ? tsupBuild({ ...library, dts: { only: true }, clean: false })
-    : main()
+/** Every file that `dist/` is made of, by its name and what is in it, as one word. */
+async function sources() {
+  const inside = await readdir(join(root, 'src'), { recursive: true, withFileTypes: true })
+  const files = inside
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(root, join(entry.parentPath, entry.name)))
+  const word = createHash('sha256')
+  for (const file of ['package.json', 'tsconfig.json', 'scripts/build.mjs', ...files.sort()]) {
+    const content = await readFile(join(root, file))
+    word.update(`${file} ${content.length}\n`).update(content)
+  }
+  return word.digest('hex')
+}
 
-asked.catch((error) => {
+/**
+ * What `prepare` asks for. npm runs it twice when it installs from git, once
+ * as it lays the clone's own packages in place and once as it packs the clone,
+ * and `pnpm pack` runs it after a build: the second time there is nothing to do.
+ */
+async function prepare() {
+  const before = await readFile(madeOf, 'utf8').catch(() => '')
+  if (before === (await sources())) console.log('live-mix: dist/ is as its sources are')
+  else await main()
+}
+
+const asked = { declarations, scripts, prepare }[process.argv[2]] ?? main
+
+asked().catch((error) => {
   console.error(error)
   process.exit(1)
 })

@@ -34,6 +34,7 @@
   ],
   "files": [
     "dist",
+    "!dist/.made-of",
     "cpp",
     "native",
     "skills",
@@ -111,7 +112,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs --watch",
-    "prepare": "node scripts/build.mjs",
+    "prepare": "node scripts/build.mjs prepare",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.motion.json --noEmit && tsc -p playground/tsconfig.json --noEmit && tsc -p browser-tests/tsconfig.json --noEmit && tsc -p examples/tsconfig.json --noEmit",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
