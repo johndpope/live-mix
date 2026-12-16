@@ -741,12 +741,14 @@ describe('a sound beside the recordings of a profile', () => {
       '\nbeside "late pianos": it is one of the 3, and is read beside the other 2: outside in loudness -9.0 dB',
     )
     await put(its)
-    const plain = await done({ of: './Hum.wav' })
+    const plain = (await done({ of: './Hum.wav' })).split('\n')
     const only =
       'This is the only recording of "late pianos", so there is no other one to read it beside, and it is read beside an even mix.'
-    expect((await done({ of: './Hum.wav', profile: NAME })).split('\n')).toEqual(
-      plain.split('\n').toSpliced(2, 0, only),
-    )
+    expect((await done({ of: './Hum.wav', profile: NAME })).split('\n')).toEqual([
+      ...plain.slice(0, 2),
+      only,
+      ...plain.slice(2),
+    ])
   })
 
   it('is as different from another sound as it is without them', async () => {
