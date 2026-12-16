@@ -78,14 +78,14 @@ function figuresApart(
 function sidesApart(was: WholeReport, is: WholeReport, times: number): string[] {
   // One that is silent has neither, and that is a problem which is told.
   if ([was, is].some(({ loudest }) => loudest === null)) return []
-  const without = [
-    ['sides', null],
-    ['middle', NO_MIDDLE],
-  ] as const
-  const apart = without.flatMap(([what, none]) => [
-    ...told(was.width === none && is.width !== none, `its ${what} new`),
-    ...told(was.width !== none && is.width === none, `its ${what} gone`),
-  ])
+  const onlyIn = (one: WholeReport, other: WholeReport): string[] => [
+    ...told(one.width !== null && other.width === null, 'sides'),
+    ...told(one.width !== NO_MIDDLE && other.width === NO_MIDDLE, 'middle'),
+  ]
+  const apart = [
+    ...onlyIn(was, is).map((what) => `its ${what} gone`),
+    ...onlyIn(is, was).map((what) => `its ${what} new`),
+  ]
   if (apart.length > 0) return apart
   const width = change(was.width, is.width)
   return told(Math.abs(width) >= OPENED * times, `its sides ${signed(width)} dB`)

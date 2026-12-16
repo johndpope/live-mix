@@ -178,7 +178,7 @@ describe('two files', () => {
     expect(compareReports(apart, alike)).toEqual(['its sides gone'])
     expect(compareReports(against, apart)).toEqual(['its middle new'])
     expect(compareReports(apart, against)).toEqual(['its middle gone'])
-    expect(compareReports(alike, against)).toEqual(['its sides new', 'its middle gone'])
+    expect(compareReports(alike, against)).toEqual(['its middle gone', 'its sides new'])
     // One that is silent has neither, and that is told as what is wrong with it.
     expect(compareReports(apart, await report(0))).toEqual(['new: silent'])
   })
