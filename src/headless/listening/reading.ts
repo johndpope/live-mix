@@ -106,7 +106,7 @@ function splitAt<T>(all: readonly T[], begins: (each: T) => boolean): T[][] {
 const BREAK = /[,;.!?\n]/
 /** What joins two things that are said of one: `dark & dry`, `dark/dry`, `dark - dry`. */
 const JOINS = /[/&+]|\s[-–—]+\s/
-const JOINING = ['and', 'but', 'or', 'also', 'plus']
+const JOINING = ['and', 'but', 'or', 'nor', 'also', 'plus', 'except']
 
 /** Behind a sign that is in a number, which ends nothing and joins nothing: `4.5`, `2,5`, `.5`, `3/4`. */
 const isInNumber = ({ gap, text }: Item): boolean => /[.,/]$/.test(gap) && /^\p{N}/u.test(text)
@@ -123,8 +123,8 @@ const isWord = ({ text, name }: Item, words: readonly string[]): boolean =>
 
 /** Words that say nothing between two names, or in front of one. */
 const SMALL = [
-  ...['a', 'an', 'the', 'my', 'your', 'its', 'and', 'or', 'both', 'also', 'too', 'plus'],
-  ...['in', 'at', 'of', 'on', 'part', 'parts', 'section', 'sections'],
+  ...['a', 'an', 'the', 'my', 'your', 'its', 'and', 'or', 'nor', 'both', 'neither', 'also', 'too'],
+  ...['plus', 'in', 'at', 'of', 'on', 'part', 'parts', 'section', 'sections'],
 ]
 
 /** Whether there is nothing in it but names and what joins them. */
@@ -133,10 +133,12 @@ export const isNames = (items: readonly Item[]): boolean =>
 
 /**
  * The names that stand in a row, with nothing but small words between them, for
- * each row. Behind a "not" are none that anything is said of.
+ * each row. Behind a "not" are none that anything is said of, and nor are there
+ * behind an "except".
  */
 export function rowsIn(items: readonly Item[]): string[][] {
-  const rows = splitAt(items, (item) => item.name === undefined && !isWord(item, SMALL))
+  const [said] = splitAt(items, (item) => isWord(item, ['except']))
+  const rows = splitAt(said, (item) => item.name === undefined && !isWord(item, SMALL))
   return rows
     .filter(([first]) => first === undefined || !isWord(first, ['not']))
     .map((row) => row.flatMap(({ name }) => name ?? []))

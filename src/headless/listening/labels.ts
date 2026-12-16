@@ -231,6 +231,8 @@ const labelOn = (
 interface Behind {
   /** The parts and the sections that it is said of. */
   readonly names: readonly string[]
+  /** Those that are named only in what can be something else. */
+  readonly others: readonly string[]
   /** Whether there is more behind that than names, which can be something else as well. */
   readonly saysMore: boolean
 }
@@ -251,18 +253,23 @@ function namedIn(
   const rows = rowsIn(near)
   const meant = rows.filter((names) => names.some(isMeant))
   const lists = far.filter(isNames)
-  // "hidden_part, the bass is gone" is of the bass where the report says it of that one. Nothing tells
-  // it from "dry, the claps come late", so there it is said as well that not all of it is counted.
-  const [next = []] = near.length === 0 ? far : []
+  // "hidden_part, the bass is gone" is of the bass where the report says it of that one, and so is "in
+  // the verse, the bass is gone", which names no other place. Nothing tells that from "dry, the claps
+  // come late", so there it is said as well that not all of it is counted.
+  const [next = []] = isNames(near) && rows.flat().every(isSection) ? far : []
   const all = rowsIn(next).flat()
-  const known = all.some(isMeant) ? all.filter((name) => isMeant(name) || isSection(name)) : []
+  const isOne = all.some(isMeant) && (rows.length === 0 || !all.some(isSection))
+  const known = isOne ? all.filter((name) => isMeant(name) || isSection(name)) : []
+  const names = [
+    ...(meant.length > 0 ? meant : rows.slice(0, 1)).flat(),
+    ...rows.flat().filter(isSection),
+    ...lists.flatMap((its) => rowsIn(its).flat()),
+    ...known,
+  ]
+  const others = new Set(far.flat().flatMap(({ name }) => name ?? []))
   return {
-    names: [
-      ...(meant.length > 0 ? meant : rows.slice(0, 1)).flat(),
-      ...rows.flat().filter(isSection),
-      ...lists.flatMap((its) => rowsIn(its).flat()),
-      ...known,
-    ],
+    names,
+    others: [...others].filter((name) => !names.includes(name)),
     saysMore: !far.every(isNames),
   }
 }
@@ -281,19 +288,8 @@ function codeLabels(
     said.some(({ of, beside = [], along = [] }) => [...of, ...beside, ...along].includes(name))
   const isSection = (name: string): boolean =>
     subject.sections.includes(name) && !subject.parts.includes(name)
-  const { names, saysMore } = namedIn(items, isMeant, isSection)
+  const { names, others, saysMore } = namedIn(items, isMeant, isSection)
   const [parts, sections] = sorted(names, subject)
-  if (names.length === 0 && of.length > 0 && items.length > 0) {
-    const whom = `Name the one they mean, "${code}: ${of[0]}", or send ${quoted(code)} alone for all that the report says of it.`
-    const isElsewhere = items.some(({ name }) => name !== undefined)
-    return {
-      wrong: [
-        `The report says ${code} of ${listed(of.map(quoted))}, and what stands behind it in ${list} ${
-          isElsewhere ? 'does not say whether that is meant' : 'names no part or section'
-        }. ${whom}${isElsewhere ? ' What else was wrong goes in an entry of its own.' : ''}`,
-      ],
-    }
-  }
   if (parts.length > 1 && sections.length > 1) {
     return {
       wrong: [
@@ -301,19 +297,42 @@ function codeLabels(
       ],
     }
   }
-  const labels = eachOf(parts, sections).flatMap(({ part, section }): Label[] => {
-    const whom = [...new Set(said.flatMap((claim) => meantOf(claim, part, section)))]
-    if (whom.length === 0) return [labelOn(label, part, section)]
-    return whom.map((about) => {
-      // What is said of a section is in it, whether or not they name that.
-      const isWhere = about !== undefined && isSection(about)
-      return labelOn(
-        { ...label, told: true },
-        isWhere ? undefined : about,
-        isWhere ? about : section,
-      )
+  const labelsOn = (parts: readonly string[], sections: readonly string[]): Label[] =>
+    eachOf(parts, sections).flatMap(({ part, section }): Label[] => {
+      const whom = [...new Set(said.flatMap((claim) => meantOf(claim, part, section)))]
+      if (whom.length === 0) return [labelOn(label, part, section)]
+      return whom.map((about) => {
+        // What is said of a section is in it, whether or not they name that.
+        const isWhere = about !== undefined && isSection(about)
+        return labelOn(
+          { ...label, told: true },
+          isWhere ? undefined : about,
+          isWhere ? about : section,
+        )
+      })
     })
-  })
+  const labels = labelsOn(parts, sections)
+  // The claps are not meant in "the claps are fine but the bass is gone", nor is the verse in "fine in
+  // the verse, gone in the chorus". So the report has missed nothing yet where the one that it says it
+  // of, or the place, is named behind that.
+  const [open] = labels.some(({ told }) => told)
+    ? []
+    : others
+        .flatMap((name) => (isSection(name) ? labelsOn(parts, [name]) : labelsOn([name], [])))
+        .filter(({ told }) => told)
+  if (open || (names.length === 0 && of.length > 0 && items.length > 0)) {
+    const isElsewhere = items.some(({ name }) => name !== undefined)
+    const one = [open?.about ?? of[0], open?.section].flatMap((name) => name ?? [])
+    return {
+      wrong: [
+        `The report says ${open ? onWhat(open) : `${code} of ${listed(of.map(quoted))}`}, and what stands behind it in ${list} ${
+          isElsewhere ? 'does not say whether that is meant' : 'names no part or section'
+        }. Name the one they mean, "${code}: ${[...new Set(one)].join(' in ')}", or send ${quoted(code)} alone for all that the report says of it.${
+          isElsewhere ? ' What else was wrong goes in an entry of its own.' : ''
+        }`,
+      ],
+    }
+  }
   // Two that are named can both lead to a third, which the report says it of.
   const each = new Map(labels.map((its) => [JSON.stringify([its.about, its.section]), its]))
   return { labels: [...each.values()], saysMore }
