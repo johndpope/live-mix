@@ -291,6 +291,12 @@ describe('words in "fine" that take something back', () => {
     expect((await told({ of: OF, fine: ['the claps'] })).at(-1)).toBe(
       `What they heard before still stands: hidden_part of "claps", hidden_part of "bass" and dark. ${how}`,
     )
+    // The same goes for a report with no code in it.
+    await made('Quiet', report('Quiet'))
+    await told({ of: 'quiet@1', wrong: ['dark'] })
+    expect((await told({ of: 'quiet@1', fine: ['the end'] })).at(-1)).toBe(
+      `What they heard before still stands: dark. ${how}`,
+    )
   })
 
   it('take back a yes in a reel by what was asked there, which are the words of that one', async () => {

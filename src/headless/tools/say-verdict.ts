@@ -179,7 +179,11 @@ export function takenBackLines(
 }
 
 /** What still stands where some words in "fine" took nothing back: of the same code, or all of it where they have none. */
-export function stillLines(idle: readonly Label[], left: readonly Word[]): string[] {
+export function stillLines(
+  idle: readonly Label[],
+  left: readonly Word[],
+  { codes }: ReportCodes,
+): string[] {
   const all = left.filter(({ label }) =>
     idle.some(({ code }) => code === undefined || code === label.code),
   )
@@ -187,17 +191,17 @@ export function stillLines(idle: readonly Label[], left: readonly Word[]): strin
     const those = once(all.filter(({ label }) => isUnseen(label) === is).map(wordSaid))
     return those.length === 0 ? [] : [said(listedShort(those, MOST_WORDS))]
   }
+  // Once the report is gone this works for no more than what a place of a reel asks about.
+  const how = codes
+    ? ' In "fine" a code takes back what is named behind it, and a code alone all that is under it.'
+    : ''
   return [
     ...line(
       true,
       (what) =>
         `Under what nothing looks for there is still ${what}. The very words of one in "fine" take it off.`,
     ),
-    ...line(
-      false,
-      (what) =>
-        `What they heard before still stands: ${what}. In "fine" a code takes back what is named behind it, and a code alone all that is under it.`,
-    ),
+    ...line(false, (what) => `What they heard before still stands: ${what}.${how}`),
   ]
 }
 

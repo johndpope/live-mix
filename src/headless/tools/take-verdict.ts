@@ -208,8 +208,8 @@ function wordLines(
     ...takenBackLines(takenBy(), labels, left),
     ...stillLines(
       idle.filter((label) => !takes.includes(label)),
-      // Where nobody knows any more what the report said, a code in "fine" takes nothing back.
-      report.codes ? left : left.filter(({ label }) => isUnseen(label)),
+      left,
+      report,
     ),
     ...readLines(read),
   ]
