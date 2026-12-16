@@ -4,6 +4,7 @@
 // since then, which knows more of it than its samples do, so that is told again
 // and not measured.
 
+import { eased } from '../listening/line-up'
 import { scoreIn } from '../listening/verdicts'
 import { compareReports, type Report, reportSound, reportText, withoutItsEnd } from '../report'
 import { amount, quoted } from '../say'
@@ -19,6 +20,14 @@ import { type KeptWork, type WorkFiles } from './works'
 /** How much of the way it is when all is read, and when it is measured. */
 const READ = 0.35
 const MEASURED = 0.9
+
+/**
+ * How long a stretch is let in and out where it is cut, in seconds, and how
+ * much of a short one that may be. A wave that is cut off is a step, which has
+ * highs and air that the sound itself does not have.
+ */
+const EASE_SEC = 0.005
+const MOST_EASED = 0.05
 
 /** A stretch is in seconds. Without an end it goes on to that of the sound. */
 interface Asked extends Stretch {
@@ -188,10 +197,12 @@ async function cutOut(
   const isCut = end - first < length
   const goesRound = round && !isCut
   const heard = channels.slice(0, 2)
-  const audio = {
-    channels: isCut && !isCutOut ? heard.map((channel) => channel.slice(first, end)) : heard,
+  const asRead = {
+    channels: isCutOut ? heard : heard.map((channel) => channel.subarray(first, end)),
     sampleRate,
   }
+  const easeSec = Math.min(EASE_SEC, ((end - first) / sampleRate) * MOST_EASED)
+  const audio = isCut ? eased(asRead, easeSec, { start: first > 0, end: end < length }) : asRead
   return {
     ...{ id, name, found: true },
     about: `${name}, ${what}${isCut ? `, from ${seconds(first)} to ${seconds(end)}` : ''}`,

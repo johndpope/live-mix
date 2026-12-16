@@ -157,16 +157,27 @@ export function excerpt(
   const [{ length }] = channels
   const from = Math.max(0, Math.round(fromSec * sampleRate))
   const to = Math.min(length, Math.round(toSec * sampleRate))
-  const fade = Math.min(Math.round(FADE_SEC * sampleRate), Math.floor((to - from) / 2))
-  const eased = (i: number): number => 0.5 - 0.5 * Math.cos((Math.PI * i) / fade)
+  const parts = channels.map((channel) => channel.subarray(from, to))
+  return eased({ channels: parts, sampleRate }, FADE_SEC, { start: from > 0, end: to < length })
+}
+
+/** The same sound let in and out over so many seconds, at whichever of its ends it was cut. */
+export function eased(
+  { channels, sampleRate }: PlanarAudio,
+  seconds: number,
+  cut: { readonly start: boolean; readonly end: boolean },
+): PlanarAudio {
+  const [{ length }] = channels
+  const fade = Math.min(Math.round(seconds * sampleRate), Math.floor(length / 2))
+  const gain = (i: number): number => 0.5 - 0.5 * Math.cos((Math.PI * i) / fade)
   return {
     channels: channels.map((channel) => {
-      const part = channel.slice(from, to)
+      const its = channel.slice()
       for (let i = 0; i < fade; i += 1) {
-        if (from > 0) part[i] *= eased(i)
-        if (to < length) part[part.length - 1 - i] *= eased(i)
+        if (cut.start) its[i] *= gain(i)
+        if (cut.end) its[length - 1 - i] *= gain(i)
       }
-      return part
+      return its
     }),
     sampleRate,
   }

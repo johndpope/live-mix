@@ -10,6 +10,7 @@ import { setAssetReader } from '../../dsp/assets'
 import { dying, noise, RATE, shaped, tone } from '../../library/__tests__/fixtures/made-audio'
 import { type SearchHit } from '../../library/search'
 import { inline, type Workers } from '../jobs'
+import { eased } from '../listening/line-up'
 import { type PieceReport, type Report, reportSound } from '../report'
 import { trackOf } from '../report/profile'
 import { type FileRun, type ToolHost } from '../tools/host'
@@ -426,23 +427,46 @@ describe('a stretch of a sound', () => {
 
   beforeEach(() => made('Swell', [swell]))
 
-  it('is cut out with nothing faded, and is all that is measured', async () => {
+  /** What is measured of a part of the swell, from one sample to another: it is let in and out in five milliseconds where it is cut. */
+  const partOf = (from: number, to: number, seconds = 0.005): PlanarAudio =>
+    eased(alone(swell.channels[0].slice(from, to)), seconds, { start: true, end: to < 3 * RATE })
+
+  it('is cut out, let in and out in no time, and is all that is measured', async () => {
     const text = await done({ of: 'swell', from: 1, to: 2 })
     expect(text).toContain(
       'This is swell@1 ("Swell"), a sound that was made here, from 1 s to 2 s.\n',
     )
     expect(text).toContain('\nThe times below are counted from 1 s of it.\n')
-    const middle = alone(swell.channels[0].slice(RATE, 2 * RATE))
     expect(await given({ of: 'swell', from: 1, to: 2 })).toEqual({
       name: 'swell@1',
-      report: { ...(await measured('Swell', middle)), problems: [] },
+      report: { ...(await measured('Swell', partOf(RATE, 2 * RATE))), problems: [] },
     })
     // Without an end it goes on to that of the sound, and an end after that one is the same.
-    const rest = alone(swell.channels[0].slice(RATE))
+    const rest = partOf(RATE, 3 * RATE)
     for (const to of [undefined, 60]) {
       const args = { of: 'swell', from: 1, ...(to !== undefined && { to }) }
       expect((await given(args)).report).toEqual(await measured('Swell', rest))
       expect(await done(args)).toContain(', from 1 s to 3 s.\n')
+    }
+  })
+
+  it('has as little over 4 kHz as the sound has there, since a step at either end would count as that', async () => {
+    // A low tone, and very little noise over it.
+    const [low, floor] = [tone(6, 110), noise(6, 0.0003)]
+    const drone = shaped(
+      low.map((x, i) => x + floor[i]),
+      (sec) => Math.min(1, sec, 6 - sec),
+    )
+    await made('Drone', [alone(drone)])
+    const overIt = async (args: JsonObject): Promise<number[]> =>
+      (await given({ of: 'drone', ...args })).report.whole.balance.slice(-2).map(Number)
+    const whole = await overIt({})
+    // Each is cut where the wave is far from nothing.
+    const cuts: JsonObject[] = [{ from: 1.502, to: 4.502 }, { from: 1.502 }, { to: 4.502 }]
+    for (const stretch of cuts) {
+      for (const [index, its] of (await overIt(stretch)).entries()) {
+        expect(Math.abs(its - whole[index]), JSON.stringify(stretch)).toBeLessThan(3)
+      }
     }
   })
 
@@ -474,10 +498,9 @@ describe('a stretch of a sound', () => {
     expect(await remarksIn({ of: 'hum', to: 12 })).toEqual([])
   })
 
-  it('can be ten milliseconds long', async () => {
+  it('can be ten milliseconds long, of which one is let in and out', async () => {
     const { report } = await given({ of: 'swell', from: 1.5, to: 1.51 })
-    const [channel] = swell.channels
-    const heard = alone(channel.slice(1.5 * RATE, 1.5 * RATE + RATE / 100))
+    const heard = partOf(1.5 * RATE, 1.5 * RATE + RATE / 100, 0.0005)
     expect(report).toEqual({ ...(await measured('Swell', heard)), problems: [] })
   })
 
@@ -524,9 +547,11 @@ describe('a stretch of a sound', () => {
     expect(await done(stretch)).toContain(
       `This is ${place} ("Evening"), a file, from 1200 s to 1201 s.\n`,
     )
+    // What was read is all of what was asked for, and it is cut at both ends all the same.
+    const cut = eased(steady(1), 0.005, { start: true, end: true })
     expect(await given(stretch)).toEqual({
       name: place,
-      report: { ...(await measured('Evening', steady(1))), problems: [] },
+      report: { ...(await measured('Evening', cut)), problems: [] },
     })
     expect(asked).toEqual(Array(2).fill({ from: 1200, to: 1201 }))
     // Another that is read whole is cut in the same place.
