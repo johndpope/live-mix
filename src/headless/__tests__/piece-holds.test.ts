@@ -4,9 +4,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { type Lesson, matterOfWords } from '../listening/lessons'
-import { heldBy, holdsBroken } from '../piece/holds'
+import { holdsBroken } from '../piece/holds'
 import { type Piece } from '../piece/format'
-import { memoryRecords } from '../tools/records'
 import { pieceOf, STRICT } from './piece-support'
 
 const SHORT = 'the phrases are cut too short'
@@ -14,7 +13,7 @@ const SHORT = 'the phrases are cut too short'
 const lesson = (its: Partial<Lesson> = {}): Lesson => ({
   ...{ matter: matterOfWords(SHORT), words: SHORT, scope: { of: 'piece' } },
   ...{ standing: 2, works: ['harbour', 'low-tide', 'night-ferry'] },
-  ...{ versions: ['harbour@2', 'low-tide@1', 'night-ferry@1'] },
+  ...{ versions: ['harbour@2', 'low-tide@1', 'night-ferry@1'], parts: ['pad'], turn: 3 },
   ...its,
 })
 
@@ -49,7 +48,6 @@ describe('a piece held to a lesson that can be measured', () => {
     expect(issue.path).toBe('parts.pad')
     expect(issue.message).toContain(`they said "${SHORT}" of pad`)
     expect(issue.message).toContain('the longest pad sounds without a break')
-    expect(issue.message).toContain('keep_verdict')
   })
 
   it('leaves the piece alone where the lesson is of another part', async () => {
@@ -147,11 +145,5 @@ describe('a piece held to a lesson that can be measured', () => {
     const issues = holdsBroken(await cutUp(), many, 2)
     expect(issues).toHaveLength(3)
     expect(issues[2].message).toBe('and 4 more they have said before')
-  })
-})
-
-describe("what a person's standing words make of a piece", () => {
-  it('is nothing at all where they have said nothing', async () => {
-    expect(await heldBy(await cutUp(), { records: memoryRecords() })).toEqual([])
   })
 })

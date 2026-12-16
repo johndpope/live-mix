@@ -13,12 +13,16 @@ A lesson is their own complaint, read again as something a piece can be held to.
 
 ## What you are told, and when
 
-`make_music` tells you both of these while it reads the piece, among what was filled in or mended, whether you sent `"check": true` or made it:
+`make_music` tells you what they said before in a place of its own, ahead of what was filled in or mended, whether you sent `"check": true` or made the piece:
 
-- **A lesson the piece breaks.** What the piece does and what it was held to, with their words beside it. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. Mend it before they hear it.
-- **What they said that nothing here checks against this piece.** Their words, those that stand on most pieces first: a matter no figure can check, such as a sound they called cheap, and one that could be checked but was said of a section or of a finished piece by name, which this piece has not got yet. Both are handed to you to read, and yours to act on.
+- **What this piece does again that they called wrong.** What the piece does and what it was held to, with their words. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. Mend it before they hear it.
+- **What they called wrong in this piece before.** That is every earlier version of its title, the newest word first. Go through all of them before you change anything else. Keep the title for a next version: under another one it is a new piece, and what was said of it is told as said of others.
+- **What they called wrong in others.** First what is of the kinds of parts this piece has, last what is of parts it has none of.
+- **What they liked,** in this piece and in others. A change that mends a complaint and loses what they liked is no better.
 
-Every line about a lesson ends with the call that takes it off. Never send that call. It is theirs to make, and you are not the person who heard the piece.
+A matter marked `not said again of` a later version is one they were silent on when they heard that one. It may be mended and it may have been let go. Keep what you did about it, and ask.
+
+Nothing here measures what has no figure beside it, such as a sound they called cheap. It is theirs to say and yours to act on. Only their own word takes any of it off, in `fine`. Never send that for them: you are not the person who heard the piece.
 
 ## How to see the loop working
 

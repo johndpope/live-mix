@@ -1750,9 +1750,9 @@ describe('the score', () => {
       '5 lessons from what they said and stand by:',
       '"timing: the bass drags" of claps, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"d@1","fine":["timing: the bass drags"]}.',
       '"dark" anywhere in a piece, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"e@1","fine":["dark"]}.',
-      '"narrow" of e@1, said once. If they say it is fine now: keep_verdict {"of":"e@1","fine":["narrow"]}.',
-      '"the end is odd" of e@1, said once. If they say it is fine now: keep_verdict {"of":"e@1","fine":["the end is odd"]}.',
-      '"hit_pitch: the kick is off" of f@1, said once. If they say it is fine now: keep_verdict {"of":"f@1","fine":["hit_pitch: the kick is off"]}.',
+      '"narrow" of e, said once. If they say it is fine now: keep_verdict {"of":"e@1","fine":["narrow"]}.',
+      '"the end is odd" of e, said once. If they say it is fine now: keep_verdict {"of":"e@1","fine":["the end is odd"]}.',
+      '"hit_pitch: the kick is off" of f, said once. If they say it is fine now: keep_verdict {"of":"f@1","fine":["hit_pitch: the kick is off"]}.',
       '1 matter they spoke of again and no longer call wrong.',
       '2 lessons with no later word at all.',
       'What they liked, the newest first:',
@@ -1765,7 +1765,7 @@ describe('the score', () => {
     await harbour()
     const { name } = await made('Low tide')
     await call({ of: 'harbour-at-six@1', wrong: ['the end is odd'] })
-    expect(await told({})).toContain('"the end is odd" of harbour-at-six@1')
+    expect(await told({})).toContain('"the end is odd" of harbour-at-six, said once')
     vi.advanceTimersByTime(1000)
     await call({ of: name, fine: ['the end is odd'] })
     const score = await told({})

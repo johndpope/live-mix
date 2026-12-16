@@ -36,7 +36,9 @@ const said = (work: string, version: number, ...labels: readonly Label[]): Said 
 
 const history = (...all: readonly Said[]): Verdict[] =>
   all.map(({ work, version, labels, kind = 'piece' }, index) => ({
-    ...{ form: 1 as const, of: `${work}@${version}`, kind, title: work, work },
+    ...{ form: 1 as const, of: `${work}@${version}`, kind, title: work },
+    // A verdict names the version it is of, and a work is all of its versions.
+    work: `${work}@${version}`,
     ...{ digest: `digest-${version}`, when: '2026-12-16T10:00:00.000Z', turn: index },
     labels,
   }))
@@ -69,6 +71,18 @@ describe('the lessons a person has left', () => {
     )
     expect(lesson.scope).toEqual({ of: 'part', part: 'pad' })
     expect(lesson.standing).toBe(0)
+  })
+
+  it('says which later version of the same work they were silent on', () => {
+    const odd = said('harbour', 3, wrong(SHORT, 'pad'))
+    const of = (...since: readonly Said[]) => lessonsOf(history(odd, ...since))[0].unsaidOf
+    expect(of()).toBeUndefined()
+    expect(of(said('harbour', 4), said('harbour', 5))).toBe('harbour@5')
+    expect(of(said('harbour', 2))).toBeUndefined()
+    expect(of(said('low tide', 4))).toBeUndefined()
+    // A reel asks about its own places, and nothing of the rest.
+    expect(of({ ...said('harbour', 4), kind: 'reel' })).toBeUndefined()
+    expect(of(said('harbour', 4), said('harbour', 5, wrong(SHORT, 'pad')))).toBeUndefined()
   })
 
   it('widens to the whole piece on a third work', () => {

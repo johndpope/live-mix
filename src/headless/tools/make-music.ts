@@ -5,11 +5,11 @@
 import { idOfText } from '../../library/entry'
 import { listed } from '../names'
 import { changePiece, checkPiece, type Piece, renderPiece } from '../piece'
-import { heldBy } from '../piece/holds'
 import { outlinePiece, outlineText, reportPiece } from '../report'
 import { quoted } from '../say'
 import { soundFinder } from './finder'
 import { type Craft, makeWith } from './make'
+import { saidBefore } from './said-before'
 import { rejectedParts } from './say-rejected'
 import { type HeadlessTool } from './tool'
 
@@ -24,8 +24,8 @@ const PIECES: Craft<Piece> = {
     const { piece, document, issues } = await checkPiece(written, { finder: soundFinder(host) })
     return {
       ...{ thing: piece, document, recordings: piece?.parts.flatMap(knownBy) },
-      // The hold comes last, so that the reader's own lines are the ones kept where the list is cut.
-      issues: [...(await rejectedParts(document, host)), ...issues, ...(await heldBy(piece, host))],
+      issues: [...(await rejectedParts(document, host)), ...issues],
+      before: piece ? await saidBefore(piece, host) : [],
     }
   },
   change: changePiece,

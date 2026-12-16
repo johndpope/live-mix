@@ -48,6 +48,12 @@ export interface Read<T> {
   /** The document to keep. Null when none can be kept. */
   readonly document: JsonObject | null
   readonly issues: readonly Issue[]
+  /**
+   * What a person said before that bears on it, in lines. It has a place of its
+   * own ahead of what was mended, which is a list that is cut. Absent where the
+   * craft knows of nothing.
+   */
+  readonly before?: readonly string[]
   /** What tells the recordings in it from any others. Absent where nothing in it could be one. */
   readonly recordings?: readonly string[]
 }
@@ -108,6 +114,8 @@ interface Base {
 interface Made {
   readonly work: KeptWork
   readonly issues: readonly Issue[]
+  /** What was said before that bears on it. */
+  readonly said?: readonly string[]
   /** What it is set against. */
   readonly before?: KeptWork
   readonly picture?: Uint8Array
@@ -122,6 +130,8 @@ interface Again {
   readonly said?: string
   /** What was mended in what was sent, where that came to it. */
   readonly issues?: readonly Issue[]
+  /** What was said before that bears on what was sent. */
+  readonly earlier?: readonly string[]
   /** What it is to be read beside. What it was last read beside, unless given. */
   readonly profile?: string
 }
@@ -176,7 +186,7 @@ export async function makeWith<T>(
   const start = await startOf(craft, { whole, from, change, picture, profile }, host)
   if ('text' in start) return start
   const read = await craft.read(start.document, host)
-  const { document } = read
+  const { document, before: earlier = [] } = read
   // What a change could not mean stops it as well, though what is left of it can be made.
   const thing = amiss || stops(start.issues) ? null : read.thing
   const issues = onceEach([...(amiss ? [amiss] : []), ...start.issues, ...read.issues])
@@ -192,7 +202,7 @@ export async function makeWith<T>(
       : []
     return thing === null
       ? notMade(craft, issues, draft ?? undefined, unkept, amiss)
-      : checked(craft.outline(thing), issues, draft?.name, unkept)
+      : checked(craft.outline(thing), issues, earlier, draft?.name, unkept)
   }
 
   const newest = await host.works.newest({ kind, title })
@@ -215,13 +225,14 @@ export async function makeWith<T>(
         drawn,
       )
       await keepBeside(work, beside, host)
-      return { work, issues, before: start.before ?? newest, picture: drawn, beside }
+      const its = { work, issues, said: earlier, before: start.before ?? newest }
+      return { ...its, picture: drawn, beside }
     },
   }
   // What was made since the last call waited for it is answered as made, and not as there already.
   if (isThere && !host.making.hasOrder(order)) {
     const said = `It is the same as ${newest.name}, so nothing was made.`
-    return toldAgain(craft, newest, host, { picture, said, issues, profile: beside })
+    return toldAgain(craft, newest, host, { picture, said, issues, earlier, profile: beside })
   }
   return answered(await host.making.order(order, run), nameOfTitle(title, kind))
 }
@@ -415,6 +426,10 @@ function mendedLines(issues: readonly Issue[]): string[] {
   return mended.length === 0 ? [] : ['filled in or mended:', ...listOf(mended, MOST_MENDED), '']
 }
 
+/** What was said before, as a block by itself. */
+const earlierLines = (lines: readonly string[]): string[] =>
+  lines.length === 0 ? [] : [...lines, '']
+
 const asCall = (value: JsonObject): string => JSON.stringify(value)
 
 /** The next call for something, with what is to be sent beside its name. */
@@ -456,12 +471,14 @@ function notMade<T>(
 const checked = (
   outline: string,
   issues: readonly Issue[],
+  earlier: readonly string[],
   draft: string | undefined,
   unkept: readonly string[],
 ): ToolAnswer => ({
   text: [
     'Nothing is wrong with it. It was only checked, and nothing was made.',
     '',
+    ...earlierLines(earlier),
     ...mendedLines(issues),
     outline,
     ...(draft === undefined
@@ -472,7 +489,7 @@ const checked = (
 
 async function madeAnswer<T>(
   craft: Craft<T>,
-  { work, issues, before, picture, beside }: Made,
+  { work, issues, said = [], before, picture, beside }: Made,
   host: ToolHost,
   asked: Pick<Asked, 'picture' | 'profile'>,
 ): Promise<ToolAnswer> {
@@ -491,6 +508,7 @@ async function madeAnswer<T>(
       ...workLines(craft, work),
       ...lines,
       '',
+      ...earlierLines(said),
       ...mendedLines(issues),
       reportText(report, { since, ...(await toldBefore(work.name, host)) }),
       `A change to it is sent as ${changeTo(work.name)}.`,
@@ -504,11 +522,23 @@ async function toldAgain<T>(
   craft: Craft<T>,
   work: KeptWork,
   host: ToolHost,
-  { picture: shown = false, said = `This is ${work.name}.`, issues = [], profile }: Again,
+  {
+    picture: shown = false,
+    said = `This is ${work.name}.`,
+    issues = [],
+    earlier = [],
+    profile,
+  }: Again,
 ): Promise<ToolAnswer> {
   const picture = shown ? await host.works.picture(work.name) : undefined
   const { report, lines: about } = await toldNow(work, host, profile)
-  const lines = [...workLines(craft, work), ...about, '', ...mendedLines(issues)]
+  const lines = [
+    ...workLines(craft, work),
+    ...about,
+    '',
+    ...earlierLines(earlier),
+    ...mendedLines(issues),
+  ]
   return {
     text: [said, ...lines, reportText(report, await toldBefore(work.name, host))].join('\n'),
     data: dataOf({ ...work, report }),

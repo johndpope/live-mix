@@ -9,6 +9,7 @@
 
 import { type Role, roleNamed } from '../piece/roles'
 import { type ToolHost } from '../tools/host'
+import { readWorkName } from '../tools/works'
 import { compared, standingOf, type Word } from './standing'
 import { byWork, type Label, type Verdict, verdictsOrNone, wordsIn } from './verdicts'
 
@@ -32,16 +33,27 @@ export interface Lesson {
   readonly scope: Scope
   /** How many other works have borne it out since: one telling stands on nothing. */
   readonly standing: number
-  /** The works it was said of, oldest first. */
+  /** The works it was said of, oldest first, each by its name with no version. */
   readonly works: readonly string[]
   /** The versions it was said of, oldest first. */
   readonly versions: readonly string[]
+  /** The parts it was said of, by their names there. */
+  readonly parts: readonly string[]
+  /** Which of all verdicts said it last: the later one has the higher number. */
+  readonly turn: number
+  /**
+   * The newest later version of the work it was last said of that they spoke of
+   * without saying it again. It is silence, and no word that the matter is mended.
+   */
+  readonly unsaidOf?: string
 }
 
 /** One telling of one matter. */
 interface Telling extends Word {
   readonly matter: string
+  /** The name of the work, which every version of it has. */
   readonly work: string
+  readonly version?: number | 'draft'
   readonly of: string
 }
 
@@ -67,8 +79,8 @@ function tellings(verdicts: readonly Verdict[]): Telling[] {
     .flatMap((word) => {
       const verdict = verdicts[word.turn]
       if (verdict === undefined) return []
-      const { work, of } = verdict
-      return [{ ...word, matter: matterOf(word.label), work, of }]
+      const { name: work, version } = readWorkName(verdict.work)
+      return [{ ...word, matter: matterOf(word.label), work, version, of: verdict.of }]
     })
     .sort((one, other) => one.turn - other.turn)
 }
@@ -90,8 +102,28 @@ function widened(place: Scope, standing: number): Scope {
   return role === undefined ? place : { of: 'role', role }
 }
 
+/**
+ * The newest version after the one a matter was last said of that they spoke of
+ * since, as a whole. A reel asks about its own places, so an answer to one is no
+ * word on the rest.
+ */
+function unsaidOf({ work, version, turn }: Telling, verdicts: readonly Verdict[]): string[] {
+  if (typeof version !== 'number') return []
+  const since = verdicts.slice(turn + 1).flatMap((verdict) => {
+    const its = readWorkName(verdict.work)
+    const isLater = typeof its.version === 'number' && its.version > version
+    const isOfAll = verdict.kind !== 'reel' && verdict.kind !== 'trial'
+    return isOfAll && its.name === work && isLater ? [verdict.work] : []
+  })
+  return since.slice(-1)
+}
+
 /** What one matter's tellings come to, or nothing where their last word was that it is fine. */
-function lessonOf(matter: string, told: readonly Telling[]): Lesson[] {
+function lessonOf(
+  matter: string,
+  told: readonly Telling[],
+  verdicts: readonly Verdict[],
+): Lesson[] {
   if (told.at(-1)?.label.heard !== true) return []
   // A matter said again after it was called fine starts over: what it stood on
   // then was taken back with it.
@@ -102,6 +134,7 @@ function lessonOf(matter: string, told: readonly Telling[]): Lesson[] {
   if (first === undefined || newest === undefined) return []
   const works = [...new Set(since.map(({ work }) => work))]
   const standing = works.length - 1
+  const [unsaid] = unsaidOf(newest, verdicts)
   return [
     {
       matter,
@@ -111,6 +144,9 @@ function lessonOf(matter: string, told: readonly Telling[]): Lesson[] {
       standing,
       works,
       versions: [...new Set(since.map(({ of }) => of))],
+      parts: [...new Set(since.flatMap(({ label: { about } }) => about ?? []))],
+      turn: newest.turn,
+      ...(unsaid === undefined ? {} : { unsaidOf: unsaid }),
     },
   ]
 }
@@ -129,7 +165,7 @@ function byMatter(verdicts: readonly Verdict[]): Map<string, Telling[]> {
 /** The lessons the verdicts leave, those that stand on most material first. */
 export function lessonsOf(verdicts: readonly Verdict[]): Lesson[] {
   return [...byMatter(verdicts)]
-    .flatMap(([matter, told]) => lessonOf(matter, told))
+    .flatMap(([matter, told]) => lessonOf(matter, told, verdicts))
     .sort((one, other) => other.standing - one.standing)
 }
 
