@@ -264,13 +264,14 @@ until it is 60 dB under, which is the 2.3 s at the top of this page.
 
 A client gets tools and nothing else: no resources and no prompts. With the first
 answer it gets `instructions`, a few sentences on what the tools are for, which a
-client hands to its model. They send it to `music_guide`, a tool that is
-[on its way](./headless.md#tools-that-are-on-their-way): until it is there, a call to it
-is answered with the error -32602.
+client hands to its model. They send it to `music_guide` first, which has the
+pages of [skills/](https://github.com/kieranklaassen/live-mix/tree/main/skills): how a
+piece gets its idea, how it is written, mixed and checked, and what each kind of a sound
+effect takes.
 
 - **A tool** has a `name`, a `title`, a `description` and an `inputSchema`. Its
-  annotations are `readOnlyHint`, true for `find_sounds`, `sound_folders` and
-  `describe_sounds`, `destructiveHint`, true for the one that can delete what was kept,
+  annotations are `readOnlyHint`, true for `music_guide`, `find_sounds`, `sound_folders`
+  and `describe_sounds`, `destructiveHint`, true for the one that can delete what was kept,
   `make_profile`, and `openWorldHint`, true for the one that goes to the network,
   `fetch_sounds`.
 - **An answer** has a text first. With `"picture": true` a PNG picture follows it,

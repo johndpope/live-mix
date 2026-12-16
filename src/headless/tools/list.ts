@@ -1,6 +1,6 @@
-// All the tools, in the order a client lists them: first what there is to make
-// things of, then how more of it gets in and gets its right names, then the
-// making, then the measuring, and last what a person hears and says. And what a
+// All the tools, in the order a client lists them: first how it is done, then what
+// there is to make things of, how more of it gets in and gets its right names, then
+// the making, then the measuring, and last what a person hears and says. And what a
 // client is told once, before it has called any of them.
 
 import { addSounds } from './add-sounds'
@@ -14,11 +14,13 @@ import { makeProfile } from './make-profile'
 import { makeReel } from './make-reel'
 import { makeSound } from './make-sound'
 import { measureAudio } from './measure-audio'
+import { musicGuide } from './music-guide'
 import { soundFoldersTool } from './sound-folders'
 import { type HeadlessTool } from './tool'
 import { trySounds } from './try-sounds'
 
 export const HEADLESS_TOOLS: readonly HeadlessTool[] = [
+  musicGuide,
   findSoundsTool,
   soundFoldersTool,
   describeSoundsTool,

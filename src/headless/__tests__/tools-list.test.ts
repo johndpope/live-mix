@@ -31,8 +31,9 @@ function examplesOf({ name, description }: HeadlessTool): JsonObject[] {
 }
 
 describe('the list of tools', () => {
-  it('begins with what there is to make things of, and ends with what a person says', () => {
+  it('begins with how it is done and what there is to make things of, and ends with what a person says', () => {
     expect(HEADLESS_TOOLS.map(({ name }) => name)).toEqual([
+      'music_guide',
       'find_sounds',
       'sound_folders',
       'describe_sounds',
