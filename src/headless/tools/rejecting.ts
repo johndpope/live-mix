@@ -13,12 +13,13 @@ import {
   isWrong,
   type Known,
   meantBy,
+  seriesCalled,
   type Thing,
   wholeOf,
   type Wrong,
 } from './named-units'
-import { pathOf } from './rejected'
 import { type SaidOfSounds, type WhatIsOut } from './rejections'
+import { handleOf } from './say-rejected'
 import { type Meant } from './sound-names'
 
 /** What a name in `reject` comes to. */
@@ -39,17 +40,42 @@ export async function rejecting(
   known: Known,
 ): Promise<readonly Rejecting[] | Wrong> {
   const things = await meantBy(asked, known)
+  const isSeriesAsked = whole === 'series' || (whole === undefined && isPath(asked))
   const isFolderAsked = whole === 'folder' || (whole === undefined && isPath(asked))
-  const folders =
-    isFolderAsked && (isPath(asked) || !isSound(asked, things)) ? foldersCalled(asked, known) : []
-  if (folders.length === 1) return [{ asked, units: folders }]
-  if (folders.length > 1) {
-    const paths = folders.map(({ within = '', id }) => JSON.stringify(pathOf(within, id)))
-    return {
-      wrong: `${quoted(asked)} is the name of ${folders.length} folders. Send the whole path of the one that is meant: ${listed(paths, 'or')}.`,
-    }
+  const its = isWrong(things) ? things : withAll(asked, things, whole, known)
+  return (
+    (isWrong(things) && isSeriesAsked ? theOne(asked, seriesCalled(asked, known)) : undefined) ??
+    (isFolderAsked && (isPath(asked) || !isSound(asked, things))
+      ? theOne(asked, foldersCalled(asked, known))
+      : undefined) ??
+    // The path of a folder means that, where nothing that is called so has what "whole" says.
+    (isWrong(its) && isPath(asked) ? theOne(asked, foldersCalled(asked, known)) : undefined) ??
+    (isWrong(things) && whole === 'folder' ? noFolder(asked, known) : undefined) ??
+    its
+  )
+}
+
+/** The one folder or series that is called so, or that several are. Undefined where none is. */
+function theOne(
+  asked: string,
+  units: readonly WhatIsOut[],
+): readonly Rejecting[] | Wrong | undefined {
+  if (units.length === 0) return undefined
+  if (units.length === 1) return [{ asked, units }]
+  const kind = units[0].what === 'folder' ? 'folders' : 'series'
+  const paths = units.map((unit) => JSON.stringify(handleOf(unit)))
+  return {
+    wrong: `${quoted(asked)} is the name of ${units.length} ${kind}. Send the whole path of the one that is meant: ${listed(paths, 'or')}.`,
   }
-  if (isWrong(things)) return (whole === 'folder' ? noFolder(asked, known) : undefined) ?? things
+}
+
+/** Each sound that was named with all that "whole" says goes with it, or why nothing does with any. */
+function withAll(
+  asked: string,
+  things: readonly Thing[],
+  whole: SaidOfSounds['whole'],
+  known: Known,
+): readonly Rejecting[] | Wrong {
   const all = things.map((thing) => ({
     thing,
     units: whole === undefined ? [thing.alone] : wholeOf(thing, whole, known),

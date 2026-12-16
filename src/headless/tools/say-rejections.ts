@@ -8,12 +8,12 @@ import { type LibraryEntry } from '../../library/types'
 import { catalogueEntries } from '../catalogue'
 import { packedOf } from '../catalogue/packs'
 import { listed } from '../names'
-import { amount, counted } from '../say'
+import { amount, counted, quoted } from '../say'
 import { readRecipe, RECIPES } from '../sound'
 import { type Allowed } from './allowed'
 import { type ToolLibrary } from './library'
 import { liesIn } from './named'
-import { isHeardAs, numberIn, type Thing } from './named-units'
+import { isHeardAs, numberIn } from './named-units'
 import {
   countOf,
   folderAt,
@@ -203,11 +203,26 @@ export function allowedSaid({ unit, wasOut, over, called = [] }: Again, outcome:
   ].join(' ')
 }
 
-/** That a sound was not rejected, and what of it is, where it is an instrument. */
-export const notRejectedSaid = ({ its, alone }: Thing, outcome: Outcome): string =>
-  [`${calledBy(its)} is not rejected, so nothing was changed.`, ...stillSaid(alone, outcome)].join(
-    ' ',
+/** That what is called so was not rejected, and what of it is, where it is more than one sound. */
+export function notRejectedSaid(
+  asked: string,
+  offered: readonly Allowed[],
+  outcome: Outcome,
+): readonly string[] {
+  const lying = offered.filter(({ its }) => its === undefined)
+  if (lying.length > 1) {
+    const kind = lying[0].unit.what === 'folder' ? 'folders' : 'series'
+    return [
+      `${quoted(asked)} is the name of ${lying.length} ${kind}, and none of them is rejected, so nothing was changed.`,
+    ]
+  }
+  return offered.map(({ unit, its }) =>
+    [
+      `${its ? calledBy(its) : asStart(wholePath(unit))} is not rejected, so nothing was changed.`,
+      ...stillSaid(unit, outcome),
+    ].join(' '),
   )
+}
 
 /** What stays out of something that is offered, for a reason of its own. */
 function stillSaid(unit: WhatIsOut, outcome: Outcome): string[] {

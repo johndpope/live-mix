@@ -58,7 +58,7 @@ export const pathOf = (within: string, way: string): string =>
 export const nameOfFolder = (path: string): string => path.split(/[\\/]/).at(-1) ?? path
 
 /** A name as it is compared. A letter with its accent is one letter, in whichever way a disk writes it. */
-const composed = (name: string): string => name.normalize('NFC')
+export const composed = (name: string): string => name.normalize('NFC')
 
 /**
  * What a rejection is of as one text, which nothing else has. Its record is
@@ -490,8 +490,12 @@ export function leftOutOf(
  */
 export function countOf(things: readonly (Offered | LibraryEntry)[], { id }: Rejection): number {
   const entries = things.filter(isEntry)
-  if (entries.length === 0 || entries.some((entry) => entry.id === id)) return 1
-  const ids = new Set(entries.map((entry) => entry.id))
+  return entries.length === 0 || entries.some((entry) => entry.id === id) ? 1 : soundsAmong(entries)
+}
+
+/** How many sounds these are. An instrument is none beside a recording that it plays. */
+export function soundsAmong(entries: readonly LibraryEntry[]): number {
+  const ids = new Set(entries.map(({ id }) => id))
   return entries.filter(
     (entry) => entry.type === 'sound' || !entry.zones.some(({ sound }) => ids.has(sound)),
   ).length
