@@ -363,12 +363,12 @@ export const CLAIMS = {
       said: /^nothing is heard in it/,
     },
     {
-      // A full tone on one side is -3 LUFS, and these are 63 and 61 dB softer.
+      // A full tone on one side is -3 LUFS, and these are 62.4 and 61.7 dB softer.
       ...sound(
-        () => take(1, tone(1000, 0.0007)),
-        () => take(1, tone(1000, 0.0009)),
+        () => take(1, tone(1000, 0.00076)),
+        () => take(1, tone(1000, 0.00082)),
       ),
-      when: 'a file at -66 LUFS, and not one at -64',
+      when: 'a file at -65.4 LUFS, and not one at -64.7',
       said: /^nothing is heard in it/,
     },
   ],
