@@ -16,13 +16,11 @@ interface Package {
 interface Plugin {
   readonly name: string
   readonly license: string
+  readonly mcpServers: Readonly<Record<string, { command: string; args: readonly string[] }>>
 }
 interface Marketplace {
   readonly name: string
   readonly plugins: readonly { readonly name: string; readonly source: string }[]
-}
-interface Servers {
-  readonly mcpServers: Readonly<Record<string, { command: string; args: readonly string[] }>>
 }
 
 const read = async <T>(path: string): Promise<T> =>
@@ -43,10 +41,14 @@ describe('the repository as a plug-in', () => {
 
   it('starts the server of the package that it is, and nothing else', async () => {
     const [{ name }, plugin] = await Promise.all([ofPackage(), ofPlugin()])
-    const { mcpServers } = await read<Servers>('.mcp.json')
-    expect(mcpServers).toEqual({
+    expect(plugin.mcpServers).toEqual({
       [plugin.name]: { command: 'npx', args: ['-y', name, 'mcp'] },
     })
+  })
+
+  it('offers its server to who installs the plug-in, and not to who works on this repository', async () => {
+    // A program that opens the repository reads this file at its root and starts what it names.
+    await expect(read('.mcp.json')).rejects.toThrow('ENOENT')
   })
 
   it('has skills, which the package brings as well', async () => {
