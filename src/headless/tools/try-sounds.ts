@@ -34,6 +34,7 @@ import { type HowFar, type Order } from './making'
 import { saidWhole } from './memory-works'
 import { isPlace } from './named'
 import { inSentences } from './named-audio'
+import { isRight, isWrong, type Wrong } from './named-units'
 import { bankName, calledBy } from './say-bank'
 import { pieceNamed, secondsSaid } from './say-entry'
 import { playedAnyway, type PlayedAnyway } from './say-rejected'
@@ -56,11 +57,6 @@ interface Named {
   readonly preset?: string
   /** What there is to say of the choice, where the name was only like one. */
   readonly said?: string
-}
-
-/** Why something cannot be tried, in a sentence that says what to send instead. */
-interface Wrong {
-  readonly wrong: string
 }
 
 const MOST = 6
@@ -153,10 +149,16 @@ async function rangeOf(
   return lowest === undefined || highest === undefined ? undefined : [lowest, highest]
 }
 
-/** What was mended in a passage, for whoever knows neither it nor its parts. That is how a loop comes to its tempo. */
+/**
+ * What was mended in a passage, for whoever knows neither it nor its parts.
+ * That is how a loop comes to its tempo. That it goes round is said only of
+ * one that is written as a cut of it, and is so of every loop.
+ */
 const mendedSaid = (name: string, issues: readonly Issue[]): string[] => [
   ...new Set(
-    issues.map(({ message }) => inPlainWords(message.replace(`${quoted(name)} is a loop: `, ''))),
+    issues
+      .filter(({ path }) => !path.endsWith('.cut'))
+      .map(({ message }) => inPlainWords(message.replace(`${quoted(name)} is a loop: `, ''))),
   ),
 ]
 
@@ -179,9 +181,6 @@ async function passageOf(
   }
   return { piece, document, said: [...passage.said, ...mendedSaid(sound.name, issues)] }
 }
-
-const isWrong = (its: object): its is Wrong => 'wrong' in its
-const isFine = <T extends object>(its: T | Wrong): its is T => !isWrong(its)
 
 const notMade = (wrong: readonly string[]): ToolAnswer =>
   refused(
@@ -332,7 +331,7 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
   // Where the library cannot be opened, all else is found without it.
   await library?.refresh().catch(() => undefined)
   const found = await Promise.all(asked.sounds.map((name) => named(name, host)))
-  const once = onceEach(found.filter(isFine))
+  const once = onceEach(found.filter(isRight))
   const { all } = once
   const as = asked.as ?? all.at(0)?.sound.role
   const fit: FitTo = all.some(({ sound }) => isFitted(sound))
@@ -366,7 +365,7 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
     make: async ({ signal, onProgress }) => {
       const kept = await madeOf(trial, works)
       if (kept) return { kept, isNew: false }
-      const { audio, heard, report } = await renderTrial(title, passages.filter(isFine), {
+      const { audio, heard, report } = await renderTrial(title, passages.filter(isRight), {
         ...{ workers, held, signal },
         onProgress: (done, mixed) =>
           onProgress(done, `${mixed} of ${counted(all.length, 'sound')} ready`),

@@ -188,6 +188,9 @@ describe('a name that is rejected', () => {
     ['Piano', { what: 'instrument', name: 'Piano' }],
     ['slow-drip@1', { what: 'sound', id: 'slow-drip@1', name: 'Slow drip' }],
     ['Slow drip', { what: 'sound', id: 'slow-drip@2' }],
+    // The preset of an instrument and what is an instrument itself can be written almost the same.
+    ['aurora: Wide strings', { what: 'preset', id: 'aurora', preset: 'Wide strings' }],
+    ['aurora Wide strings', { what: 'preset', id: 'aurora', preset: 'aurora-wide-strings' }],
   ])('is %s: that is kept, and nothing else', async (asked, kept) => {
     await say(host, { reject: [asked], said: 'too dull' })
     const its = await keptIn(host)
@@ -231,6 +234,23 @@ describe('a name that is rejected', () => {
     await say(host, { of: await trialOfAll(), reject: ['808'] })
     await say(host, { reject: ['808'] })
     expect(await keptIn(host)).toMatchObject([{ id: madeId(6), name: '808' }])
+  })
+
+  it.each<[asked: string, kept: Partial<Rejection>]>([
+    ['felt piano', { what: 'instrument', id: 'felt-piano' }],
+    ['footstep-gravel', { what: 'sound', id: 'footstep-gravel' }],
+    // What a sound effect is called is no name that a part of a piece takes, so there it is the file.
+    ['Step on gravel', { what: 'sound', id: madeId(53) }],
+    // And what stands in quotes at the end of a name is not always what an id is called.
+    ['Snare "tight"', { what: 'sound', id: madeId(55) }],
+  ])('is of the package or of the library as a piece takes it: %s', async (asked, kept) => {
+    const files = ['Felt Piano', 'footstep-gravel', 'Step on gravel', 'Snare', 'Snare "tight"']
+    const library = libraryOf({
+      [PACKS]: files.map((name, index) => listed(`${name}.wav`, { number: 51 + index })),
+    })
+    const its = hostWith({ library })
+    await say(its, { reject: [asked] })
+    expect(await keptIn(its)).toMatchObject([kept])
   })
 
   it('is told with what else has its name', async () => {
@@ -333,6 +353,8 @@ describe('all that goes with a sound', () => {
     expect(said).toContain('Rejected without "whole" it is left out everywhere.')
     await say(its, { reject: ['Kick 1'] })
     expect((await searched(its, { text: 'kick', from: 'library' })).own).toEqual([])
+    // Then it is not offered from there either, and that is not said of the folder any more.
+    expect(await say(its, asked)).not.toContain('still offered')
   })
 
   it('is what "reject" names, and says nothing of what is in "allow"', async () => {
@@ -425,7 +447,9 @@ describe('what cannot be read', () => {
 
   it('is a number without a trial, or one that it has not', async () => {
     const [none] = await wrongIn(host, { reject: ['3'] })
-    expect(none).toMatch(/"3" is a number, .*"of".*trial/)
+    expect(none).toBe(
+      '"3" is a number, and without "of" nobody knows of which trial. Send the name of the trial there, or name the sound by its id or its name.',
+    )
     const piece = await host.works.open('night-walk@1')
     if (!('work' in piece)) throw new Error('there is no piece')
     const [other] = await wrongIn(host, { of: piece.work, reject: ['3'] })
@@ -451,11 +475,19 @@ describe('what cannot be read', () => {
   it('is one thing in both lists', async () => {
     const [wrong] = await wrongIn(host, { reject: ['felt-piano'], allow: ['Felt Piano'] })
     expect(wrong).toMatch(/felt-piano .*"reject".*"allow"/)
+    // Whatever is wrong twice is told once.
+    const twice = {
+      reject: ['felt-piano', 'purple', 'purple'],
+      allow: ['Felt Piano', 'felt-piano'],
+    }
+    expect(await wrongIn(host, twice)).toEqual([expect.stringContaining('"purple"'), wrong])
   })
 
   it('is all that goes with nothing', async () => {
-    const [wrong] = await wrongIn(host, { whole: 'folder' })
-    expect(wrong).toMatch(/"whole".*"reject"/)
+    for (const said of [{}, { allow: ['felt-piano'] }]) {
+      const [wrong] = await wrongIn(host, { ...said, whole: 'folder' })
+      expect(wrong).toMatch(/"whole".*"reject"/)
+    }
   })
 
   it('is nothing where nothing is said of any sound', async () => {
@@ -478,11 +510,12 @@ describe('a rejection', () => {
   it('is one record however often it is said, with what was said last', async () => {
     const of = await trialOfAll()
     await say(host, { of, reject: ['2'], said: 'too dark' })
-    await say(host, {
+    const twice = await say(host, {
       reject: ['felt-piano: Bare', 'Felt Piano: Bare'],
       said: 'and it clacks',
       when: '2031-05-01T00:00:00.000Z',
     })
+    expect(twice.split('\n')).toHaveLength(1)
     expect(await keptIn(host)).toMatchObject([
       { preset: 'Bare', why: 'and it clacks', when: '2031-05-01T00:00:00.000Z' },
     ])
@@ -545,6 +578,22 @@ describe('a rejection', () => {
     )
     expect(await lines({ reject: ['Kick 1'], whole: 'series' })).toContain(
       `Nothing of the series "Kick #" in "${PACKS}/Kicks" is offered again ("no"). That leaves out 3 sounds now, and what comes into it later too.`,
+    )
+  })
+
+  it('counts a recording once that an instrument plays on several of its keys', async () => {
+    const library = libraryOf({
+      '/kits': [
+        ...kicks('Hits', ['1', '2'], 1),
+        kitOf('Kit.sfz', [
+          [36, 1],
+          [37, 1],
+          [38, 2],
+        ]),
+      ],
+    })
+    expect(await say(hostWith({ library }), { reject: ['Kit'] })).toContain(
+      ', nor the 2 recordings it plays',
     )
   })
 
@@ -618,6 +667,27 @@ describe('a rejection', () => {
       refresh: () => Promise.reject(new Error('it is of a later version')),
     }
     await say(hostWith({ library: broken }), { reject: ['felt-piano'] })
+  })
+})
+
+// --- What is in a pack ----------------------------------------------------------------------------------
+
+describe('a search for a word that only the packs have', () => {
+  it('tells another of them in place of one that was rejected', async () => {
+    const asked = { text: 'oboe', from: 'built-in' }
+    const { builtIn: before } = await searched(host, asked)
+    expect(before).toHaveLength(8)
+    await say(host, { reject: [before[0]] })
+    const { builtIn: after } = await searched(host, asked)
+    expect(after).toHaveLength(8)
+    expect(after).not.toContain(before[0])
+  })
+
+  it('does not bring back what was rejected of all the rest', async () => {
+    const asked = { text: 'bassoon', from: 'built-in' }
+    expect((await searched(host, asked)).builtIn).toContain('ridge-lines-low-sun-reed')
+    await say(host, { reject: ['ridge-lines-low-sun-reed'] })
+    expect((await searched(host, asked)).builtIn).not.toContain('ridge-lines-low-sun-reed')
   })
 })
 
@@ -733,6 +803,15 @@ describe('what is offered again', () => {
     )
   })
 
+  it('is not said of what was named where something else still keeps that out', async () => {
+    const piano = await instrumentCalled('Piano')
+    await say(host, { reject: ['Piano C3'], whole: 'series' })
+    await say(host, { reject: ['Piano'] })
+    expect(await say(host, { allow: ['Piano C3'] })).toMatch(
+      new RegExp(`^${piano} "Piano" is offered again\\. 4 of it are still left out, because `),
+    )
+  })
+
   it('is counted against what is rejected in the same call', async () => {
     await say(host, { reject: ['Old Piano'], whole: 'folder' })
     const said = await say(host, { allow: [`${PACKS}/Old Piano`], reject: ['Piano C3'] })
@@ -774,12 +853,46 @@ describe('what is offered again', () => {
     expect(await keptIn(host)).toMatchObject([{ id: madeId(2) }])
   })
 
+  it('is what was heard by a number, also where another that was rejected is called by it', async () => {
+    const its = hostWith({
+      library: libraryOf({ [PACKS]: [listed('Hits/2.wav', { number: 30 })] }),
+    })
+    const of = await trialOfAll()
+    await say(its, { of, reject: ['2', madeId(30)] })
+    await say(its, { of, allow: ['2'] })
+    expect(await keptIn(its)).toMatchObject([{ id: madeId(30), name: '2' }])
+  })
+
+  it('is what is called just so, where names differ only in what is no letter', async () => {
+    const [plain, keys, fire] = ['Kicks/Kick', 'Signs/🎹', 'Signs/🔥'].map((path, index) =>
+      listed(`${path}.wav`, { number: 30 + index }),
+    )
+    const library = libraryOf({ [PACKS]: [...kicks('Kicks', ['1', '2'], 1), plain, keys, fire] })
+    const its = hostWith({ library })
+    // A search by name takes the two signs for one, so they are rejected by their ids.
+    await say(its, { reject: [madeId(31), madeId(32)] })
+    await say(its, { allow: ['🎹'] })
+    expect(await keptIn(its)).toMatchObject([{ what: 'sound', name: '🔥' }])
+    // The series is of those with a number, and one without lies beside them.
+    await say(its, { reject: ['Kick 1'], whole: 'series' })
+    expect(await say(its, { allow: ['Kick'] })).toBe(
+      `${madeId(30)} "Kick" is not rejected, so nothing was changed.`,
+    )
+    expect(await keptIn(its)).toHaveLength(2)
+    await say(its, { allow: ['Kick #', '🔥'] })
+    expect(await keptIn(its)).toEqual([])
+  })
+
   it('can be what is not in the library any more', async () => {
     await say(host, { reject: ['Kick Round'] })
     await say(host, { reject: ['Old Piano'], whole: 'folder' })
     const { records } = host
     const gone = hostOf({ records, library: libraryOf({ [MORE]: DISK[MORE] }) })
-    for (const allow of [madeId(4), `${PACKS}/Old Piano`]) await say(gone, { allow: [allow] })
+    const lifted = new Map([
+      [madeId(4), `${madeId(4)} "Kick Round" is offered again.`],
+      [`${PACKS}/Old Piano`, `The folder "${PACKS}/Old Piano" is offered again.`],
+    ])
+    for (const [allow, line] of lifted) expect(await say(gone, { allow: [allow] })).toBe(line)
     expect(await keptIn(gone)).toEqual([])
     // With no library at all as well.
     await say(host, { reject: ['Kick Round'] })
@@ -892,6 +1005,18 @@ describe('a piece that names a sound that was rejected', () => {
     const again = await told(host, { sound: 'felt-piano' }, { check: false })
     expect(again).toContain('It is the same as one-bar@1')
     expect(again).toContain(line)
+  })
+
+  it('is told nothing of an effect, which no part can play', async () => {
+    await say(host, { reject: ['hall-reverb'] })
+    const piece = {
+      ...{ title: 'One bar', tempo: 240, parts: { keys: { sound: 'hall-reverb' } } },
+      sections: { A: { bars: 1, play: { keys: 'C4:2 E4:2' } } },
+    }
+    const { text, failed } = await callTool(makeMusic, { piece }, host)
+    expect(failed).toBe(true)
+    expect(text).toContain('parts.keys.sound')
+    expect(text).not.toContain('was rejected')
   })
 
   it('is told of it before all else that was mended, and also where something is wrong', async () => {
@@ -1068,5 +1193,26 @@ describe('a record that cannot be read', () => {
     await say(host, { allow: ['felt-piano'] })
     expect((await searched(host, { text: 'felt piano' })).builtIn).toContain('felt-piano')
     expect(await host.records?.all('rejections')).toEqual([])
+  })
+
+  it('gives way to what is said of the same later, which is never gone in between', async () => {
+    const { records } = host
+    if (!records) throw new Error('the host has no records')
+    const dropped: string[] = []
+    const watched = hostWith({
+      records: {
+        ...records,
+        drop: (kind, name) => {
+          dropped.push(name)
+          return records.drop(kind, name)
+        },
+      },
+    })
+    await records.keep('rejections', 'a copy of it', WHOLE)
+    for (const said of ['too dark', 'and it clacks']) {
+      await say(watched, { reject: ['felt-piano'], said })
+      expect(await keptIn(host)).toMatchObject([{ id: 'felt-piano', why: said }])
+    }
+    expect(dropped).toEqual(['a copy of it'])
   })
 })

@@ -155,6 +155,190 @@ of it.
 
 ## Sounds side by side
 
+Several sounds would do for a part, and which one is right is for an ear to say.
+`try_sounds` plays up to six of them through one and the same passage, one after
+another in one file:
+
+```json
+{ "sounds": ["felt-piano", "organ: Harmonium", "lib:abcdefghijkl"], "as": "chords" }
+```
+
+Before each come as many ticks as its number. The answer has a line for each
+number, with what it is and what was measured of it, and it chooses none. What
+the person says of them goes to [`keep_verdict`](#what-a-person-said) with the
+numbers: those they like in `liked`, and in `reject` those they [never want to
+hear again](#left-out-of-every-search).
+
+A sound is named as a part of a piece names it, with its preset after it. What
+`find_sounds` calls a sound by can be sent as it stands. All names are looked up
+before anything is rendered, and one that leads nowhere is answered with what is
+near it. An effect such as a reverb has no sound of its own, and the answer says
+how it is heard on a part.
+
+### One passage for all of them
+
+A passage is a small piece of five bars, nine seconds long, and there is one for
+each role. `as` names the role, and without it the role of the first sound
+counts. The sound is alone for three bars: soft and low, then plain, then quick
+and high. In the last two it has two others under it, whose places in the mix
+lie 6 LU or more under its own. All of it goes into one small room.
+
+| Heard as                              | What it plays                                                                                                                              | What is under it            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| `chords`                              | Chords of three and four notes: held, in a slow rhythm, and struck short                                                                   | `string-bass`, `drum-kit`   |
+| `pad`                                 | Chords that are held for a bar                                                                                                             | `string-bass`, `drum-kit`   |
+| `drone`                               | A low note that lies on, and others that come over it                                                                                      | `string-bass`, `drum-kit`   |
+| `lead`, `voice`                       | A tune                                                                                                                                     | `felt-piano`, `string-bass` |
+| `pluck`, `bell`                       | Broken chords, an octave higher for a bell                                                                                                 | `organ`, `string-bass`      |
+| `bass`                                | A line of a bass                                                                                                                           | `felt-piano`, `drum-kit`    |
+| `drums`                               | A beat of its low drum, its snare and its hats                                                                                             | `felt-piano`, `string-bass` |
+| `kick`, `snare`, `hats`, `percussion` | A figure of that one drum                                                                                                                  | `felt-piano`, `string-bass` |
+| `effect`, `texture`                   | A recording from its start, for as many bars as it takes, and again with the others where it is over by then. An instrument two long notes | `felt-piano`, `string-bass` |
+
+From one sound to the next nothing changes but the part that plays it. The
+others are rendered once, and they are the same to the sample under each sound
+until the whole of its passage is turned up or down.
+
+Not every sound has the notes of its passage. A phrase is moved by whole octaves
+to where the sound has all of it, or else each of its notes by itself, and a
+note that it has in no octave is left out. A recording whose note nobody knows
+is struck alike all the way. A kit that has no snare plays the nearest of its
+drums. The answer says so of each sound for which that was done. A sound that
+has nothing left to play in one of the two halves is refused, with what it can
+be heard as.
+
+A loop with a beat is played as it is: at its own tempo and pitch, with nothing
+under it, for as many bars, of 1, 2, 4 and so on, as come nearest to eight
+seconds. With `tempo`, with `key` or with both it is fitted to them as a piece
+fits it. Then it is alone for the first half and has others under it for the
+second: notes under a beat, and a beat under notes. What rings on in its file
+after its last beat is not heard. A loop without a beat, such as rain, goes on
+through all five bars.
+
+### As loud as each other
+
+A louder sound is taken for a better one, so all of a trial are equally loud.
+None of them is held down by the limiter that a finished piece goes through,
+since a snare whose peaks are held is not that snare any more. So all are as
+loud as the one can be whose peaks stand highest over its loudness, with that
+peak at -1 dB. One trial for each passage came out at:
+
+| Heard as     | The sounds                                                                     | How loud   | How long | Made in |
+| ------------ | ------------------------------------------------------------------------------ | ---------- | -------- | ------- |
+| `chords`     | `felt-piano`, `tine-piano`, `organ`, `choir`, `harp`, `chamber-strings`        | -17.9 LUFS | 63 s     | 10.0 s  |
+| `pad`        | `choir`, `chamber-strings`, `aurora`, `organ`                                  | -17.2 LUFS | 41.3 s   | 7.3 s   |
+| `drone`      | `tanpura`, `organ`, `sub-bass`                                                 | -14.7 LUFS | 30.6 s   | 4.7 s   |
+| `lead`       | `flute`, `string-machine: Muted violins`, an oboe of a pack, `shellac-trumpet` | -16.0 LUFS | 41.3 s   | 10.6 s  |
+| `voice`      | `choir`, `flute`                                                               | -12.6 LUFS | 20.2 s   | 2.9 s   |
+| `pluck`      | `harp`, `acoustic-guitar: Nylon dusk`, `felt-piano`                            | -14.9 LUFS | 30.6 s   | 10.2 s  |
+| `bell`       | `modal-bells`, `mallets: Celesta`, `fm-glass`                                  | -13.1 LUFS | 30.6 s   | 6.1 s   |
+| `bass`       | `string-bass`, `sub-bass`, `acid-bass`                                         | -15.6 LUFS | 30.6 s   | 5.2 s   |
+| `drums`      | `drum-kit`, `club-kit`                                                         | -22.7 LUFS | 20.2 s   | 3.8 s   |
+| `kick`       | `drum-kit`, `club-kit`, a recording of a kick                                  | -19.4 LUFS | 30.6 s   | 5.9 s   |
+| `snare`      | `drum-kit`, `club-kit`, a recording of a snare                                 | -23.2 LUFS | 30.6 s   | 5.4 s   |
+| `hats`       | `drum-kit`, `club-kit`, a recording of a hat                                   | -24.5 LUFS | 30.6 s   | 4.7 s   |
+| `percussion` | `drum-kit`, `yarn-marimba`                                                     | -15.9 LUFS | 20.2 s   | 3.8 s   |
+| `effect`     | `door-close`, `whale-song`, `footstep-gravel`                                  | -22.2 LUFS | 23.3 s   | 12.5 s  |
+| `texture`    | `rain-light`, `radio-static`                                                   | -18.8 LUFS | 20.2 s   | 7.0 s   |
+
+Another program's loudness meter was held to each stretch of these files by
+itself. It was within 0.1 dB of what the answer says for every one of them, and
+the highest true peak it found was -0.9 dB. The times are those of a machine
+with four cores that had other work as well. The six sounds for `chords` took
+8.2 seconds in one run and 10 in another.
+
+Under -26 LUFS, ten less than what a piece is finished at, the answer says that
+it is soft, and which number is the reason, so that the person turns it up. A
+single click beside a choir came out at -31.2 LUFS.
+
+### What is said of each
+
+- What was done so that it could be played: notes that were moved or left out, a
+  loop that was fitted, how much of a long one is heard.
+- What the report on its own passage found of it, such as that it makes no
+  sound, or is hard to hear when the others play.
+- How it is spread from low to high for as long as it is alone: the bands that
+  lie more than 6 dB over an even mix that is as loud, and highs that lie more
+  than 12 dB under one. These are the limits that a report has for a whole
+  piece, and a single sound is past one of them more often than not: 29 of the
+  46 sounds in the table have little over 4 kHz. So that is no fault of a sound,
+  and the figure is for setting one beside another.
+- That it was rejected before, and why. It is played all the same, since it was
+  named.
+
+The file `trial-of-chords@1.json` beside the sound has what was done and found
+of each too, and when each number begins and ends, in seconds, under `heard` in
+its `document`. The same call again is answered from there, and nothing is
+rendered for it.
+
+### Left out of every search
+
+What a person never wants to hear again goes to `keep_verdict` in `reject`: by
+its number in a trial, by its id, or by its whole name. A name that is only like
+one is not taken, and the near ones are told, because what is rejected is not
+seen again.
+
+| What is sent                                                 | What is rejected                                                                                    |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| A recording, a sound effect, or something that was made here | That one                                                                                            |
+| An instrument of a person's own library                      | It, and every recording it plays                                                                    |
+| A preset, or the number of an instrument that has presets    | The preset that was named or heard. The instrument keeps its others                                 |
+| An instrument of the package, by its id or its name          | It, with all of its presets                                                                         |
+| With `"whole": "folder"`                                     | All that lies in the folder of that sound, or in one that is named itself, and in the folders in it |
+| With `"whole": "series"`                                     | All in that folder whose names are the same but for their numbers                                   |
+| With `"whole": "instrument"`                                 | The instrument that the preset or the recording belongs to                                          |
+
+What comes into a rejected folder or series later is rejected too. `allow` takes
+any of it back, by the same names. Where a sound was rejected with its folder,
+naming the sound takes back the folder. The answer says what is offered again,
+and what still keeps some of it out where more than one rejection is of it.
+
+From then on a search leaves it out, and says how many were left out, why in the
+person's own words, and what to send to have them again:
+
+```
+12 were left out, because they were rejected: the folder "Old Piano" ("tinny, like a toy"). keep_verdict {"allow":["/home/me/Pianos/Old Piano"]} offers them again.
+```
+
+What only lies beside something that was rejected, in its folder, in its series
+or among the presets of its instrument, is still offered, after what is as good
+and lies elsewhere. A trial or a piece that names a rejected sound by its id or
+its whole name plays it, and its answer says that it was rejected and why.
+`sound_folders` and `describe_sounds` go on telling all there is, and with
+nothing rejected every search answers as it did before.
+
+### Where a rejection is kept
+
+Each is a file of its own in the folder `rejections` beside the library's index:
+in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME` names. It has what is
+rejected, what the person said, what they heard it in, and when. The same thing
+rejected again is the same file with the later reason. live-mix sends none of it
+anywhere. A host without a disk keeps them in memory, for as long as it runs.
+One that keeps no records leaves nothing out, and says so.
+
+A folder goes by its whole path. So of two packs that each have a folder `Kicks`
+one can be rejected and the other not. A sound that lies in both is still
+offered from the other. A folder that is moved is another folder, and what is in
+it is offered again.
+
+### What it does not know
+
+Nobody has listened to a trial. Whether nine seconds are enough to choose by,
+whether the phrases suit each kind of sound, and whether 6 LU leave it enough
+room is not known. Equally loud is what a meter says over all of a passage. A
+drum that is struck four times and a pad that is held can be as loud as each
+other there and not seem so to an ear.
+
+No tool lists all that was rejected. The files do, and where a name in `allow`
+is that of nothing that was rejected, the answer tells the nearest that are.
+`describe_sounds` does not say that a sound was rejected.
+
+The tests make their recordings themselves, in memory, and use sounds that come
+with the package. The tools were also used through `live-mix mcp`, from an empty
+folder, with a library of 29 recordings that were made for it. A library of
+50,000 made-up entries was searched in 0.2 to 0.6 seconds, with 75 rejections as
+with none.
+
 ## What a person said
 
 What a person says of something that was made is kept beside what the report

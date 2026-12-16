@@ -62,15 +62,15 @@ const RAIN = filed('Field/Rain On A Roof.wav', mono(noise(5, 0.2, 9)))
 /** One sample that stands alone in half a second of silence: nothing has peaks further over its loudness. */
 const CLICK = filed('Kit/Click Dry.wav', mono(laid(0.5, [[0.01, Float32Array.of(0.9)]])))
 const NOTHING = filed('Kit/Snare Muted.wav', mono(new Float32Array(RATE / 4)))
-/** Two bars of a beat with a low drum on one and three and a snare on two and four. */
-const beatAt = (bpm: number) => {
+/** Two bars of a beat with a low drum on one and three and a snare on two and four, which can go on in silence after them. */
+const beatAt = (bpm: number, name = 'Break', restSec = 0) => {
   const beat = 60 / bpm
   const hits = Array.from({ length: 8 }, (_, at) =>
     at % 2 === 0
       ? ([at * beat, thump(150, 50, 0.3)] as const)
       : ([at * beat, tick(0.2, 0.6, 7)] as const),
   )
-  return filed(`Loops/Break ${bpm}bpm loop.wav`, mono(laid(8 * beat, hits)))
+  return filed(`Loops/${name} ${bpm}bpm loop.wav`, mono(laid(8 * beat + restSec, hits)))
 }
 const SLOW = beatAt(90)
 const FAST = beatAt(140)
@@ -393,6 +393,22 @@ describe('loops in one trial', () => {
         return least
       }
       expect(quietest(middle + 0.2, to - 1.5)).toBeGreaterThan(4 * quietest(from, middle - 0.6))
+    }
+  })
+
+  it('are heard up to their last beat where they go on after it, and that is said', async () => {
+    // Its file says how many beats it holds, and is longer by less than one of them.
+    const { found, audio } = beatAt(120, 'Room', 0.3)
+    const facts = { tempo: 120, beats: 8 }
+    const its = { audio, found: { ...found, header: { ...found.header, facts } } }
+    const host = hostWith({ library: libraryOf({ '/loops': [its] }) })
+    const fits: readonly JsonObject[] = [{}, { tempo: 100 }]
+    for (const fit of fits) {
+      const { text, sounds } = await trialOf({ sounds: ['Room 120bpm loop'], ...fit }, host)
+      expect(sounds[0].to - sounds[0].from).toBeGreaterThan(7.5)
+      expect(lineOf(text, 1)).toContain('What rings on after its last beat is left out.')
+      // How that is written in a piece is nothing to tell a person.
+      expect(text).not.toMatch(/goes past|goes round/)
     }
   })
 

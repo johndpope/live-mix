@@ -76,7 +76,7 @@ function numbered(asked: string, number: number, of: KeptWork | undefined): Tria
   const start = `${quoted(asked)} is a number, and`
   if (!of) {
     return {
-      wrong: `${start} without "of" nobody knows of which trial. Send the name of the trial there. ${BY_NAME}`,
+      wrong: `${start} without "of" nobody knows of which trial. Send the name of the trial there, or name the sound by its id or its name.`,
     }
   }
   if (of.kind !== 'trial') {
