@@ -1088,6 +1088,23 @@ well, with the sounds of the package and with sounds that the tests make.
   what the tools answer, and changed them one line at a time to see whether a
   test notices. What follows was found by that and is not mended yet.
 
+What is known to be wrong with a time, and with a reel:
+
+- `cut_ending` is told with the start of the last two seconds, at which the sound
+  still goes on.
+- A peak on the first beat of a piece can be told without its section and bar.
+- A part whose level moves by more than half a decibel in a bar is passed over
+  there, in a slow swell of many bars as well. A blind file can then have those
+  bars as the place in which nothing was found.
+- Where one code is said of two parts in the same bars, the call that is named
+  for what was left out asks about the first of them again.
+- A file can leave something out for want of room though it could be longer, and
+  has it with other `seconds`.
+- A piece that is named by the place of its file is asked about as a sound from
+  elsewhere is, without what its own report says.
+- Two blind files of one piece that are asked for at the same moment are spoilt
+  in the same way.
+
 What is known to be wrong with sounds that were rejected, and with a trial:
 
 - A folder that was renamed or moved inside a library cannot be rejected by the
