@@ -56,11 +56,16 @@ describe('what is sent to a tool', () => {
   })
 
   it('with a name it does not know is told of the one that is most like it, or of all', async () => {
-    const { text } = await call({ from: 'rain', chnage: {}, xylophone: 1, constructor: 1 })
+    const { text } = await call({
+      ...{ from: 'rain', chnage: {}, xylophone: 1, constructor: 1 },
+      // Most of its letters are others than those of "count", and nobody slips like that.
+      color: 1,
+    })
     expect(text).toContain('- "chnage" is not a known property. Was "change" meant?')
     const all = 'is not a known property. It takes piece, change, from, count'
     expect(text).toContain(`- "xylophone" ${all}`)
     expect(text).toContain(`- "constructor" ${all}`)
+    expect(text).toContain(`- "color" ${all}`)
   })
 
   it('is read where a client sent JSON as a text, all of it or one argument', async () => {

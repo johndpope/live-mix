@@ -5,7 +5,7 @@
 
 import { type JsonSchema, type SchemaIssue, validateSchema } from '../../agent/jsonSchema'
 import { type JsonObject } from '../../core/json'
-import { nearestNames } from '../names'
+import { editDistance, nearestNames } from '../names'
 import { quoted, shown } from '../say'
 import { type ToolHost } from './host'
 
@@ -102,12 +102,18 @@ function objectIn(text: string): JsonObject | undefined {
 const isObject = (value: unknown): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** Whether a name is another one with a slip of the hand in it, or with something around it. */
+const isSlip = (sent: string, name: string): boolean =>
+  sent.includes(name) ||
+  name.includes(sent) ||
+  editDistance(sent, name) <= Math.max(sent.length, name.length) / 2
+
 function issueSaid({ path, message }: SchemaIssue, { properties = {} }: JsonSchema): string {
   const what = path === '' ? 'it' : quoted(path)
   const said = `${what}${message.startsWith('is ') ? '' : ':'} ${message}`
   const [name] = path.split(/[.[]/)
   if (path === '' || Object.hasOwn(properties, name)) return said
-  const [near] = nearestNames(path, Object.keys(properties), 1)
+  const near = nearestNames(path, Object.keys(properties), 1).find((each) => isSlip(path, each))
   return near === undefined
     ? `${said}. It takes ${Object.keys(properties).join(', ')}`
     : `${said}. Was ${quoted(near)} meant?`
