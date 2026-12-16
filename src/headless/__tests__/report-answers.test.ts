@@ -274,14 +274,15 @@ describe('a part that steps back too far', () => {
 
 describe('a section that is silent for most of its time', () => {
   it('is told of by the longest of its silences where it is played twice', async () => {
-    // What is played in A is held for two seconds more, into the B that comes after it.
+    // What is played in A is held for two seconds more, into the second B, which is silent for 6 then.
+    // It takes an A at the end as well, since a file ends with its last sound.
     const heldFor = (beats: number): JsonObject => ({
       play: { lead: { notes: [[0, beats, 'C4']] } },
     })
     const { report } = await reporter.of(
       tones(LEAD, {
         sections: { A: { bars: 1, ...heldFor(8) }, B: { bars: 4, ...heldFor(0.5) } },
-        form: 'B A B',
+        form: 'B A B A',
       }),
     )
     expect(problemsIn(report)).toEqual(['empty_section B'])
