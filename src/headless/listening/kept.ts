@@ -30,6 +30,8 @@ export interface ReelDocument {
   /** What it was cut from: `harbour-at-six@2`. */
   readonly of: string
   readonly blind?: true
+  /** Of the piece and of what was asked for, which tells a blind one from another that has its name. */
+  readonly digest?: string
   readonly places: readonly ReelPlace[]
 }
 

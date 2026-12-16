@@ -670,8 +670,11 @@ describe('a blind reel', () => {
       const { report, ...given } = data
       const document = {
         ...{ title: 'Reel of In doubt', of: 'in-doubt@1', blind: true },
+        // It is of the piece and of what was asked for, and so the same for all three.
+        digest: answers[0].data?.digest,
         places: [1, 2, 3, 4, 5].map((number) => ({ number, question: BLIND_QUESTION })),
       }
+      expect(document.digest).toMatch(/^[a-z2-7]{12}$/)
       expect(given).toEqual({ name, ...document })
       const work = await kept(name)
       expect(work.document).toEqual(document)
@@ -701,6 +704,26 @@ describe('a blind reel', () => {
       record?.truth?.map(({ what, said, at }) => `${what} ${said} ${at.seconds}`).join(),
     )
     expect(new Set(all).size).toBe(3)
+  })
+
+  it('is told apart from one of another piece that has its name', async () => {
+    // What is made goes to a folder of its own each time, and what is kept beside it to one place.
+    const name = 'reel-of-in-doubt@1'
+    await inDoubt()
+    const first = host
+    await done(BLIND)
+    const mine = await recordOf(name)
+    expect(mine?.truth).toHaveLength(5)
+
+    host = hostOf({ held, records: first.records })
+    await callTool(makeMusic, { piece: { ...DOUBTED, form: 'B A' } }, host)
+    await done(BLIND)
+    const its = await recordOf(name)
+    expect(its?.truth).toHaveLength(5)
+    expect(its?.truth).not.toEqual(mine?.truth)
+
+    host = first
+    expect(await recordOf(name)).toEqual(mine)
   })
 
   it('has nothing in all that is told of it that points at a place', async () => {
