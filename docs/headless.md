@@ -14,6 +14,7 @@ that what is made is kept in. Beside it stand:
 - [A person's own sounds](./sound-library.md): folders of recordings, and how they are played.
 - [The sound of a game](./game-audio.md): banks, and the engine that plays them.
 - [The command line and the MCP server](./mcp.md): every option, and how a client starts it.
+- [The report, and how far it can be believed](./report.md): what is told of a finished piece, beside what, and what comes of a person's answer to it.
 
 ## What it is, and what it is not
 
@@ -484,35 +485,41 @@ which keeps what is made in memory, and `making: new Making()`.
 All three run the same tools and answer with the same words. The names have
 underscores in code and over the protocol. In a terminal dashes do as well.
 
-| Tool              | What it does                                         | What it touches                                                                                  |
-| ----------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `find_sounds`     | Finds sounds by ordinary words                       | Reads. Changes nothing                                                                           |
-| `sound_folders`   | Tells what is in the person's own folders            | Reads. Changes nothing                                                                           |
-| `describe_sounds` | Tells all that is known of up to six sounds          | Reads. Changes nothing                                                                           |
-| `add_sounds`      | Takes a folder of sounds into the library            | Reads the folder that the call names. Writes the library's own files                             |
-| `fetch_sounds`    | Gets a sound or a library from a link                | Goes to the network. Writes what it fetched under the output folder, and the library's own files |
-| `label_sound`     | Says what a sound is, where the library has it wrong | Writes the library's own files                                                                   |
-| `make_music`      | Makes a piece                                        | Reads files that the piece names. Writes to the output folder                                    |
-| `make_sound`      | Makes a sound effect                                 | Reads files that the recipe names. Writes to the output folder                                   |
-| `measure_audio`   | Measures a sound that is there already               | Reads a file that the call names. Keeps nothing                                                  |
+| Tool              | What it does                                            | What it touches                                                                                          |
+| ----------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `find_sounds`     | Finds sounds by ordinary words                          | Reads. Changes nothing                                                                                   |
+| `sound_folders`   | Tells what is in the person's own folders               | Reads. Changes nothing                                                                                   |
+| `describe_sounds` | Tells all that is known of up to six sounds             | Reads. Changes nothing                                                                                   |
+| `try_sounds`      | Plays up to six sounds through one passage, in one file | Reads files that the call names. Writes to the output folder                                             |
+| `add_sounds`      | Takes a folder of sounds into the library               | Reads the folder that the call names. Writes the library's own files                                     |
+| `fetch_sounds`    | Gets a sound or a library from a link                   | Goes to the network. Writes what it fetched under the output folder, and the library's own files         |
+| `label_sound`     | Says what a sound is, where the library has it wrong    | Writes the library's own files                                                                           |
+| `make_music`      | Makes a piece                                           | Reads files that the piece names. Writes to the output folder                                            |
+| `make_sound`      | Makes a sound effect                                    | Reads files that the recipe names. Writes to the output folder                                           |
+| `measure_audio`   | Measures a sound that is there already                  | Reads a file that the call names. Keeps nothing of it                                                    |
+| `make_profile`    | Measures recordings, for a piece to be read beside      | Reads files that the call names. Writes figures of them to the records                                   |
+| `make_reel`       | Cuts out the seconds that a report is in doubt about    | Reads a file that the call names. Writes to the output folder, and what a blind one hides to the records |
+| `keep_verdict`    | Keeps what a person said of what they heard             | Writes to the records                                                                                    |
 
 A tool says which of these it does in its `reach`: `read`, `write`, `open` (it
 also reads a place on the computer that the call names) or `reach` (it goes to
-the network). No tool changes or deletes a file that it did not make.
+the network). No tool changes or deletes a file that it did not make. The records are
+[kept apart](#what-is-kept-and-where) from the output folder.
 
 Arguments that a tool does not have are refused, with the nearest one it does
 have. `live-mix help make-music` prints what a tool does and takes.
 
 ### `make_music` and `make_sound`
 
-| Input of `make_music` and `make_sound` | What it is                                                                                                                                                                                                         |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `piece`, `sound`                       | A whole new document: `piece` for `make_music`, `sound` for `make_sound`. It is kept under its `title`                                                                                                             |
-| `from`                                 | The name of one that was made. For `make_sound` also the id of a recipe that ships                                                                                                                                 |
-| `change`                               | What is different from the one in `from`. `null` takes a field away. All that is made stays, and the change is the next version                                                                                    |
-| `check`                                | `true` tells what is wrong and what it comes to, and makes nothing. What was checked is kept as a draft. Beside the name of one that is made and no change there is nothing to check, and the answer is its report |
-| `picture`                              | `true` sends the picture with the answer, to a client that shows pictures. A terminal shows none. It is kept beside the sound in any case                                                                          |
-| `stop`                                 | `true` ends the making of the one in `from`                                                                                                                                                                        |
+| Input of `make_music` and `make_sound` | What it is                                                                                                                                                                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `piece`, `sound`                       | A whole new document: `piece` for `make_music`, `sound` for `make_sound`. It is kept under its `title`                                                                                                                                           |
+| `from`                                 | The name of one that was made. For `make_sound` also the id of a recipe that ships                                                                                                                                                               |
+| `change`                               | What is different from the one in `from`. `null` takes a field away. All that is made stays, and the change is the next version                                                                                                                  |
+| `check`                                | `true` tells what is wrong and what it comes to, and makes nothing. What was checked is kept as a draft. Beside the name of one that is made and no change there is nothing to check, and the answer is its report                               |
+| `picture`                              | `true` sends the picture with the answer, to a client that shows pictures. A terminal shows none. It is kept beside the sound in any case                                                                                                        |
+| `stop`                                 | `true` ends the making of the one in `from`                                                                                                                                                                                                      |
+| `profile`                              | For `make_music`. The name of recordings that `make_profile` measured: the report says how the piece lies [beside them](./report.md#beside-recordings) and not beside an even mix, and so does that of each version after it. `"none"` ends that |
 
 Once something that was made is called as a recipe is, `from` means what was made:
 `make-sound from=owl` makes `owl@1` out of the recipe, and a change to `owl` after that
@@ -543,7 +550,7 @@ A command waits for as long as its work takes, and a call to the server 40
 seconds. After that the answer says how far it is, the work goes on, and
 `{"from": "first-light"}` with nothing else waits for the rest
 ([more on that](./mcp.md#calls-that-take-longer-than-a-client-waits)). It is the
-same with `add_sounds` and `fetch_sounds`.
+same with every other tool whose work can take long.
 
 What `sound` in a part names is looked for in this order:
 
@@ -562,12 +569,13 @@ the name was not that of one thing.
 
 ### `measure_audio`
 
-| Input of `measure_audio` | What it is                                                                                                                               |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `of`                     | Needed. Something that was made (`first-light@2`, `deep-snow@1-3` for a third variation), a sound of the library, or a file by its place |
-| `against`                | Another sound, named the same way. The report says what is different                                                                     |
-| `from`, `to`             | A stretch in seconds. With `against`, the same stretch of both. A file of more than ten minutes is measured this way                     |
-| `picture`                | `true` sends the picture with the answer, as above                                                                                       |
+| Input of `measure_audio` | What it is                                                                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `of`                     | Needed. Something that was made (`first-light@2`, `deep-snow@1-3` for a third variation), a sound of the library, or a file by its place                                                    |
+| `against`                | Another sound, named the same way. The report says what is different                                                                                                                        |
+| `from`, `to`             | A stretch in seconds. With `against`, the same stretch of both. A file of more than ten minutes is measured this way                                                                        |
+| `picture`                | `true` sends the picture with the answer, as above                                                                                                                                          |
+| `profile`                | The name of recordings that `make_profile` measured, which it is read beside in place of an even mix. The next version of a piece is then read beside them too, until `"none"` is asked for |
 
 What was made here is answered with the report it was kept with, unless a
 stretch or one variation is asked for. Of a file with more than two channels the
@@ -612,6 +620,32 @@ Of a recipe it tells the whole of it. Of something that was made, its versions a
 its document. Of a sound of the person's own, all that is known of it and who says
 so, but for a word that it is not to be used. `find_sounds` says that one, and so does
 `sound_folders` of a folder with few sounds in it.
+
+### The four for a person's ear
+
+A report is measured, and a person hears. These four go from the one to the other and
+back, and [report.md](./report.md) has them in full.
+
+| Tool           | Its input                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `try_sounds`   | `sounds` (needed): one to six, each named as a part of a piece names its sound. `as`: the role they are heard in, that of the first unless given. `tempo` and `key`: what loops are fitted to. `title`: what it is kept under                                                                                                                                                                                          |
+| `make_profile` | `name`: what the person calls that music. `of`: the recordings, each named as in `measure_audio`. `add: true` adds them to what is kept under that name, and `forget: true` deletes it. With nothing in it a call lists all there are                                                                                                                                                                                  |
+| `make_reel`    | `of` (needed): named as in `measure_audio`. `only`: a list of codes of its report to ask about. `seconds`: how long the file is, about, 25 unless given. `blind`: whether one place in it is spoilt on purpose, which every fourth has unless given                                                                                                                                                                    |
+| `keep_verdict` | `of`: what they heard. `said`: their own words. `liked`, `wrong` and `fine`: what they liked, what was wrong and what was not, each a list. `yes` and `no`: the places of a reel by their numbers. `reject`: sounds that no search is to offer again, with `whole` for all of a `series`, a `folder` or an `instrument`, and `allow` to take that back. With nothing in it a call tells how often the report was right |
+
+Sounds are chosen like this:
+
+```sh
+live-mix try-sounds sounds='["felt-piano","tine-piano: Soft suitcase","organ"]' as=chords
+```
+
+It writes one file, in which each of the three plays the same five bars, equally loud,
+after as many ticks as its number. What the person says of them goes back by those
+numbers, and what was heard third is offered by no search again:
+
+```sh
+live-mix keep-verdict of=trial-of-chords@1 said="the second, and never that organ" liked='["2"]' reject='["3"]'
+```
 
 ### The four for a person's own sounds
 
@@ -669,6 +703,11 @@ live-mix/
     deep-snow@1-3.wav
     deep-snow@1.png       the picture and the report are of the first
     deep-snow@1.json
+  reel-of-first-light/    the seconds in doubt of a piece, from make_reel
+    reel-of-first-light@1.wav
+    …
+  trial-of-chords/        sounds side by side, from try_sounds
+    …
   .drafts/
     first-light@draft.json    the last one that was wrong, or only checked
   Fetched sounds/         what fetch_sounds got
@@ -693,14 +732,32 @@ live-mix/
   version is there, and a change to it makes its sound anew.
 
 The JSON file holds `format` (1), `liveMix` (the version that made it), `kind`
-(`piece`, `sound` or `rehearsal`), `name`, `from` (what it was changed from),
+(`piece`, `sound`, `rehearsal`, `reel` or `trial`), `name`, `from` (what it was changed from),
 `made` (when), `title`, `variations`, `recordings` (what tells each recording in it
 from any other), `document` and `report`. It can be 64 MB at most.
+
+What a person said and what was measured of their recordings are **records**. They are
+kept beside the library in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME` names, and
+not in the output folder, since that can be one that others read:
+
+| Folder       | What it has                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `profiles`   | The figures of the recordings that a piece is read beside ([what of them](./report.md#what-is-kept-of-a-recording)) |
+| `beside`     | Which of them each piece was last read beside                                                                       |
+| `verdicts`   | What was said of what was made, beside what its report said ([more](./report.md#where-it-is-kept))                  |
+| `rejections` | What is not to be offered again, and why ([more](./report.md#where-a-rejection-is-kept))                            |
+| `reels`      | What each place of a blind reel was                                                                                 |
+
+Each record is a JSON file of its own, which can be read, carried to another computer or
+deleted. A folder is there from the first record in it on.
 
 A picture shows, from the top, the sections with their bars, the notes of every
 part (darker is harder), the wave and the spectrum over time.
 
 ## The report
+
+What it rests on, how far it can be believed and how often it misses something is on
+[a page of its own](./report.md). These are its lines:
 
 | Line                              | What it says                                                                                                                                                                                                                                                                            |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -713,15 +770,13 @@ part (darker is harder), the wave and the spectrum over time.
 | `since`                           | What is different from the version it was changed from                                                                                                                                                                                                                                  |
 | `to be said wherever it is heard` | The credits of the recordings in it                                                                                                                                                                                                                                                     |
 
-`since` leaves out what is small, and says of it that it is as it was. It tells a
-change of the whole from 0.2 dB, and of a part or a section against the others from
-0.5 dB. In a piece the sides and the range have to move by 3 dB, a band by 4.5 dB and
-the peaks by 1.5 dB, and in a sound effect by a third of that. So after one part was
-moved a little to the side it can read `nothing that is measured here has moved`,
-while `whole` in the two reports has other figures for the sides.
+`since` tells each figure that moved by more than a little, the parts that have another
+sound or play something else, and the problems and remarks that came or went. It leaves
+out what is small and ends with `no other figure moved by much`
+([from how much on each is told](./report.md#what-is-different-since-the-version-before)).
 
-A problem has a code, what was measured, and where there is one a change that
-answers it:
+A problem has a code, what was measured, [when it is heard](./report.md#when-it-is-heard),
+and where there is one a change that answers it:
 
 | Code              | What is wrong                                                          |
 | ----------------- | ---------------------------------------------------------------------- |
@@ -737,13 +792,18 @@ answers it:
 
 A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and
 the key), `rubbing_notes`, `low_thirds`, `limited` (peaks held down by more than
-6 dB), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
+6 dB), `too_peaky` (only beside recordings: its peaks are too high to be as dense
+as they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
 (nothing roughens it or holds it together), `narrow`, `one_loudness`, `all_play`,
-`same_again`, `one_bar`, `silence_before`, `silence_inside` and
-`over_full_scale`.
+`same_again`, `one_bar`, `silence_before`, `silence_inside`, `sudden_end` (it is
+gone within a second of being nearly as loud as the rest) and `over_full_scale`.
+The codes of those that are told stand in the line over them, so that a person's
+answer can name them.
 
 An empty list of problems means that nothing this looks for was found. It does
-not mean that the piece is good.
+not mean that the piece is good. What nothing looked at is in `unseen` of the
+report ([what that can be](./report.md#what-was-not-looked-at)), and faults that were
+planted on purpose show [how often it stays silent](./report.md#how-often-it-stays-silent).
 
 ## How it renders
 
