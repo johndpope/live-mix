@@ -137,9 +137,14 @@ export const wordOf = (
   ...beside,
 })
 
-/** Whether one of them is the other one with a code in front of it. */
+/**
+ * Whether one of them is the other one with a code in front of it. "dark the end"
+ * begins with one already, and lacks no more than the sign that makes it a code.
+ */
 const hasCodeFor = (one: Word, plain: Word): boolean =>
-  plain.label.code === undefined && one.behind === plain.letters
+  one.label.code !== undefined &&
+  plain.label.code === undefined &&
+  [one.behind, one.letters].includes(plain.letters)
 
 /** Whether two of them are the same words, whether or not each has its code in front. */
 const areAlike = (a: Word, b: Word): boolean =>
