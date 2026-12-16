@@ -24,7 +24,7 @@ live-mix find-sounds text="rain on a roof"
 
 What is too long for a line goes into a file as JSON: `live-mix make-music piece.json`, where the file holds `{"piece": {…}}`.
 
-If neither is there, ask the person whether you may install it, and where. It runs on their computer and needs Node 22. Today it is built from its repository, which takes a few minutes and about 7 GB of memory, in a folder of its own, outside of any project:
+If neither is there, ask the person whether you may install it, and where. It runs on their computer and needs Node 22. Today it is built from its repository, which takes a minute or two and 2 GB of memory, in a folder of its own, outside of any project:
 
 ```sh install
 mkdir live-mix-program && cd live-mix-program && npm init -y

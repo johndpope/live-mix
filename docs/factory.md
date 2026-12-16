@@ -1624,8 +1624,8 @@ id>` narrow it. When the pack is whole, add its id to `WITH_SOUNDS` in
 A device finds its module beside the script it is in:
 `new URL('../wasm/plate-reverb.wasm', import.meta.url)`. The source's path is
 right from `dist/dsp/index.js` and from nowhere else, and the build moves code
-that two entries share into chunks at the top of `dist/`. So the build's last
-step writes each of these paths anew for the script it landed in
+that two entries share into chunks at the top of `dist/`. So the build then
+writes each of these paths anew for the script it landed in
 (`placeAddresses` in `scripts/build.mjs`). It knows a path by its shape: a
 string that begins with `./` or `../` and goes on with `wasm/`, `worklets/` or
 `node/`, with `import.meta.url` behind it. Write a new one that way and not

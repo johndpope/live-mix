@@ -40,11 +40,11 @@ live-mix --version
 ```
 
 The last line prints `0.1.0`. The third one fetches the repository and builds
-the package on the spot, which takes a few minutes and up to 7.3 GB of memory.
-npm 12 takes a package from a repository only when it is told to, as
-`--allow-git=root` does. It may warn at the end that a script of the package was
-blocked: that script has run by then. This is the way that works today: the package is not on the public npm registry,
-and `npx live-mix` would ask there for a name that is not this one.
+the package on the spot, which takes a minute or two and 2 GB of memory. npm 12
+takes a package from a repository only when it is told to, as `--allow-git=root`
+does. It may warn at the end that a script of the package was blocked: that script
+has run by then. This is the way that works today: the package is not on the public
+npm registry, and `npx live-mix` would ask there for a name that is not this one.
 
 `export PATH` holds for the terminal it is typed in. Without it the program is
 `./node_modules/.bin/live-mix`.
@@ -859,7 +859,7 @@ Measured, each on the machine that is named:
 
 | What                                                 | Time                                | Memory at most                     | Where                                                   |
 | ---------------------------------------------------- | ----------------------------------- | ---------------------------------- | ------------------------------------------------------- |
-| The build of an install from git                     | a few minutes                       | 7.3 GB                             | A Linux container, 4 processors, Node 22                |
+| An install from git, with the build in it            | 90 s                                | 1.9 GB, and 1.5 GB for the build   | A Linux container, 4 processors, Node 22, npm 12        |
 | "First light": 30 s, 4 parts                         | 8.3 s, with 4.0 s of processor time | 585 MB, and 351 MB with one thread | The same, while other work kept it busy five times over |
 | A piece of 3 minutes with 8 parts                    | under 30 s                          | not measured                       | The same, with nothing else running                     |
 | A piece of 2:24 with 14 parts out of real recordings | one to three minutes                | not measured                       | The same                                                |
@@ -877,11 +877,13 @@ Measured, each on the machine that is named:
 ## What was checked, and where
 
 Ran while this page was written, on a Linux container with 4 processors and Node
-22.23, with the program bundled from the sources of this commit and not built as
-an install builds it: every command on this page but `npm install`, and every
-example. The WAV files of the command line and of
-`first-piece.ts` are the same to the byte, and so are those of one thread and of
-four.
+22.23: every command on this page and every example. The commands and the examples
+ran on a program bundled from the sources. The install ran apart from them, with
+npm 12 and no more memory than Node takes by itself, and what it had installed
+found sounds, made a piece and made a sound effect over `live-mix mcp`. It ran once
+more where 2 GB of memory were all that it could have. The WAV files of the command
+line and of `first-piece.ts` are the same to the byte, and so are those of one
+thread and of four.
 
 Held by tests: the examples are checked by the compiler, `first-light.json` is
 read with nothing wrong in it, and every tool on this page has the inputs named
