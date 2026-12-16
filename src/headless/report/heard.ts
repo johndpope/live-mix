@@ -58,7 +58,7 @@ export function heardPiece(
 ): HeardPiece {
   const rows = measures.bands.length / BANDS
   const rowAt = (sec: number): number => Math.min(rows, Math.round(sec / HOP_SEC))
-  const masking = new Masking(rowsOf(rendered), measures.bands)
+  const masking = new Masking(rowsOf(rendered), measures.bands, rendered.prepared.piece.spaces)
   const { timeline } = rendered.prepared
   const inRows = <Its extends Stretch>(its: Its): Its & Rows => ({
     ...its,

@@ -3,11 +3,11 @@
 // neither is clear.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
-import { BAND_EDGES, BANDS } from '../piece/bands'
+import { BAND_EDGES, BANDS, bandsOf } from '../piece/bands'
 import { groupOf } from '../piece/roles'
-import { dbOf } from '../piece/series'
+import { dbOf, HOP_SEC, loudnessOf } from '../piece/series'
 import { quoted } from '../say'
-import { BAND_MIDDLES, BAND_WEIGHTS } from './ear'
+import { BAND_WEIGHTS } from './ear'
 import { type HeardPiece, mapIn } from './heard'
 import { type Rows } from './masking'
 import { holding, joined, type Spot, type Wrong } from './moments'
@@ -57,7 +57,7 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
         const said = `${quoted(part.name)} is ${rounded(-over)} dB softer than ${quoted(name)} under ${LOW_END} Hz, and from ${IN_THE_WAY} on it is in its way`
         return [{ its: { code: 'crowded_low_end', said, parts }, where, near: true }]
       }
-      const cut = cutThatDoes(mine, spreadOf(rows.bands, places), over)
+      const cut = cutThatDoes(heard, rows, both, over)
       const higher = 'lay it an octave higher'
       return [
         {
@@ -130,17 +130,48 @@ function spreadOf(bands: Float32Array, places: readonly Rows[]): Spread {
  * it softer, and a part is brought back to its place by its loudness, so what
  * is left of it down there comes up again with all the rest.
  */
-function cutThatDoes(mine: Spread, whole: Spread, over: number): number | undefined {
+function cutThatDoes(
+  heard: HeardPiece,
+  { part, bands }: PartRows,
+  both: HeardPiece['places'],
+  over: number,
+): number | undefined {
+  const made = madeInBands(heard, part)
   return CUTS.find((cut) => {
-    const left = (spread: Spread): Spread =>
-      spread.map((power, band) => power / (1 + (cut / BAND_MIDDLES[band]) ** 4))
-    const heard = (spread: Spread): number =>
-      spread.reduce((sum, power, band) => sum + power * BAND_WEIGHTS[band], 0)
-    const then =
-      over + decibels(low(left(mine)) / low(mine)) + decibels(heard(whole) / heard(left(whole)))
-    return then <= -IN_THE_WAY - SURE
+    // A band is wide beside the slope of a cut, so what is left is measured where the part lies in it.
+    const left = madeInBands(heard, part, (hz) => 1 / (1 + (cut / hz) ** 4))
+    const there = bands.map((power, at) => (made[at] > 0 ? (power * left[at]) / made[at] : 0))
+    const lost = decibels(low(spreadOf(there, both)) / low(spreadOf(bands, both)))
+    return over + lost + loudnessIn(made) - loudnessIn(left) <= -IN_THE_WAY - SURE
   })
 }
+
+/** What was made for a part, in the rows of the piece and before anything set how loud it is, or a share of it. */
+function madeInBands(
+  { rendered: { prepared }, measures }: HeardPiece,
+  { sounds }: PartRows['part'],
+  share?: (hz: number) => number,
+): Float32Array {
+  const rows = new Float32Array(measures.bands.length)
+  const heard = new Map<string, Float32Array>()
+  for (const { at, key, made } of sounds) {
+    // A section that comes again has the sound that it had.
+    const own = heard.get(key) ?? (share ? bandsOf(made.audio, share) : made.bands)
+    heard.set(key, own)
+    const start = Math.round(at / prepared.sampleRate / HOP_SEC) * BANDS
+    // What rings on past the end has no row.
+    own.forEach((power, n) => (rows[start + n] += power))
+  }
+  return rows
+}
+
+/** How loud a part is by what it has in each band, in LUFS. */
+const loudnessIn = (bands: Float32Array): number =>
+  loudnessOf(
+    Array.from({ length: bands.length / BANDS }, (_, row) =>
+      BAND_WEIGHTS.reduce((sum, weight, band) => sum + weight * bands[row * BANDS + band], 0),
+    ),
+  )
 
 /** The effects of a part as its document has them, with the low end cut away after them. */
 function withLowCut(document: JsonObject, part: string, cut: number): JsonValue {
