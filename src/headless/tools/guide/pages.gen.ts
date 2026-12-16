@@ -18,7 +18,7 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 5. **Write** four bars with two or three parts and send them with \`"check": true\`, which only tells what is wrong: topic "document".
 6. **Make it**, and read topic "checking" beside the report. "No problem found" only says that nothing broke.
 7. **Mix** when the notes are right: topic "mixing". Then comes the chain on the whole, topic "mastering", and before the last render the list in topic "checking".
-8. **Let the person listen.** You cannot hear it, and no number says it is good. Send the path of the file and one question about one place. Change what they name and leave the rest.
+8. **Let the person listen.** You cannot hear it, and no number says it is good. Send the path of the file and one question about one place. Change what they name and leave the rest. Music that they like, sounds side by side, and the seconds in doubt: topic "by-ear".
 9. **Pass on word for word** what the report wants "to be said wherever it is heard". Whether music made of bought recordings may be shared, their licence says.
 
 ## A small whole piece
@@ -94,6 +94,7 @@ Each of these is a page, which \`music_guide\` answers with when it is sent, as 
 - checking: What the report says, and the list before the last render.
 - mixing: Who leads, one low end, one room, and how dirty is dirty.
 - mastering: Five chains for the whole mix, and how to set one.
+- by-ear: How the person judges what you cannot hear: music that they like, sounds side by side, and the seconds in doubt.
 - make-instruments-from-samples: How recordings become an instrument that you play by notes.
 - instrument-file: How to write an \`.sfz\`, which says what sounds on which key.
 - record-an-instrument: What to play, how long, and in which order.
@@ -1206,7 +1207,9 @@ After three rounds send the path of the file, one sentence on what it is, what w
 
 > Second bridge, 0:23, is in …/second-bridge@4.wav. Your cello carries it, and the beat comes in at 0:11. It measures -14 LUFS. I cannot hear it. Is the cello still far enough forward when the bass comes in?
 
-Keep what they say in \`taste.md\` beside the music, in their own words, with what changed because of it and what they liked. Read it before the next piece.
+What you doubt can be cut out for them, with a question for each place: topic "by-ear".
+
+Send what they say to \`keep_verdict\`. Keep it in \`taste.md\` beside the music too, in their own words, with what changed because of it and what they liked. Read it before the next piece.
 
 > second-bridge@4: "a bit too much reverb". Decay from 1.6 to 0.8 s. Liked: the empty bars before the beat.
 
@@ -1455,9 +1458,131 @@ One or two bands are often left after that. Stop there.
 
 - **One channel.** A copy with \`{"device": "utility", "preset": "Mono"}\` as the last effect: over 500 Hz no band falls by more than 2 dB. If one does, \`width\` 0.38.
 - **Packed**, a clipped mix rises: asked for -1 it came out at up to +0.1 as an mp3 of 192 kbit. Hand over the WAV, pack at 256 or 320, or ask for a \`peak\` of -2 with 1 dB more \`driveDb\`. Measure the packed file.
-- **Beside a mix that they love**, as a file: \`measure_audio\` with your piece as \`of\` and that file as \`against\` names each band that is off, the width and the range.
+- **Beside a mix that they love**, as a file: \`measure_audio\` with your piece as \`of\` and that file as \`against\` names each band that is off, the width and the range. Beside three or more of them: topic "by-ear".
 - **How loud**: online players bring all of it to about -14. A club wants it louder, a film softer.
 - **The way out** is a move of \`mix.level\` over ten seconds, as in topic "composing", and no \`fadeOut\`.`,
+  },
+  {
+    topic: 'by-ear',
+    text: `# By ear
+
+How the person judges what you cannot hear: music that they like, sounds side by side, and the seconds in doubt.
+
+The report measures, and a person hears. Where the two do not agree, the person is right. So ask for little at a time, and send what they say to \`keep_verdict\` at once, word for word. It is kept beside what the report said of that very version, so that it comes out how often the report was right.
+
+## Music that they like
+
+Ask for three to ten recordings of the kind of music that they want. \`make_profile\` keeps twelve numbers of each, and nothing of its sound:
+
+\`\`\`json make_profile
+{
+  "name": "quiet records",
+  "of": [
+    "~/Sounds/Quiet records/One.wav",
+    "~/Sounds/Quiet records/Two.wav",
+    "~/Sounds/Quiet records/Three.wav"
+  ]
+}
+\`\`\`
+
+- Send \`"profile": "quiet records"\` with a piece once. It and every version of it are then read beside those recordings, and no longer beside an even mix.
+- The line that begins with "beside" tells how far the piece lies from the nearest of them, in what, and what brings it nearer. What it does not name needs nothing.
+- It knows nothing of whether a piece is good. What the person likes stays, also where it lies outside.
+
+## Which sound it is to be
+
+Do not describe sounds to them, let them hear them. Take two to six that would do. All play the same passage, one after another in one file and equally loud, each after as many ticks as its number:
+
+\`\`\`json try_sounds
+{
+  "sounds": ["Felt chords 84bpm Dm", "felt-piano", "tine-piano: Soft suitcase"],
+  "as": "chords",
+  "tempo": 84,
+  "key": "D minor"
+}
+\`\`\`
+
+Give them the file and the names by number. Ask which they like, and which they never want to hear again:
+
+\`\`\`json keep_verdict
+{
+  "of": "trial-of-chords@1",
+  "said": "the first one is alive, the last one is a toy",
+  "liked": ["1"],
+  "reject": ["3"]
+}
+\`\`\`
+
+- \`as\` says what they are heard as. Without it that is what the first one is.
+- What is rejected is offered by no search again. A piece that names it still plays it, and its answer says so.
+- "Not this one" rejects nothing. Only "never again" does, and \`whole\` only where they said it of the whole folder, series or instrument. \`allow\` takes it back.
+
+## The seconds in doubt
+
+This tune has an F# over D minor. No number knows whether that is a mistake or the best note of all:
+
+\`\`\`json make_music
+{
+  "profile": "quiet records",
+  "piece": {
+    "title": "Back porch",
+    "tempo": 84,
+    "key": "D minor",
+    "parts": {
+      "keys": { "sound": "Felt chords 84bpm Dm", "pan": -0.4, "send": "room" },
+      "tune": { "sound": "felt-piano", "role": "lead", "pan": 0.3, "send": "room" },
+      "bow": { "sound": "Porch cello 84bpm Dm", "send": "room" }
+    },
+    "spaces": {
+      "room": { "device": "expanse", "params": { "size": 0.15, "decay": 0.8, "lowCut": 280 } }
+    },
+    "sections": {
+      "A": {
+        "bars": 4,
+        "chords": "Dm7 | Bbmaj7 | F6 | C",
+        "play": {
+          "keys": { "hold": true },
+          "tune": "A4:1 F#4:1 D4:2 | F4:1 E4:1 D4:2 | C5:2 A4:2 | G4:4"
+        }
+      },
+      "B": { "like": "A", "play": { "bow": { "hold": true } } }
+    },
+    "form": "A B",
+    "mix": { "loudness": -14 }
+  }
+}
+\`\`\`
+
+Before you mend what may be meant, have those seconds cut out:
+
+\`\`\`json make_reel
+{ "of": "back-porch@1" }
+\`\`\`
+
+It has a question for each place. Give the person the file with the questions, and ask for a yes or a no by number:
+
+\`\`\`json keep_verdict
+{ "of": "reel-of-back-porch@1", "yes": [2], "no": [1] }
+\`\`\`
+
+- Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it.
+- \`only\` asks about one thing: \`"only": ["hidden_part"]\`.
+- Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. When they have answered, \`keep_verdict\` says which it was.
+
+## What they say of a piece
+
+All that they say of it goes there too. \`wrong\` takes a code of the report or a few words:
+
+\`\`\`json keep_verdict
+{
+  "of": "back-porch@1",
+  "said": "lovely, but the end comes out of nowhere",
+  "liked": ["the cello"],
+  "wrong": ["sudden_end"]
+}
+\`\`\`
+
+Before the next piece, \`keep_verdict\` with \`{}\` tells how often each code was right. One that was wrong more often than right is no reason to change anything.`,
   },
   {
     topic: 'make-instruments-from-samples',
@@ -2279,7 +2404,7 @@ Then look the whole pack through before you choose. What was recorded together g
 
 Files that share a name and a number are often parts of one take. Take the parts of a piece from one pack or two, and not from ten.
 
-You hear none of them. Give the person the paths of three to five, and let them say which one the music is to be about.
+You hear none of them. Let the person hear three to five in one file, with \`try_sounds\`, and say which one the music is to be about.
 
 ## How sure it is
 

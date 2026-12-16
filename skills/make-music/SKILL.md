@@ -45,7 +45,7 @@ From then on type the command with its place, as in the last line. Do not type `
 5. **Write** four bars with two or three parts and send them with `"check": true`, which only tells what is wrong: [document](references/document.md).
 6. **Make it**, and read [checking](references/checking.md) beside the report. "No problem found" only says that nothing broke.
 7. **Mix** when the notes are right: [mixing](references/mixing.md). Then comes the chain on the whole, [mastering](references/mastering.md), and before the last render the list in [checking](references/checking.md).
-8. **Let the person listen.** You cannot hear it, and no number says it is good. Send the path of the file and one question about one place. Change what they name and leave the rest.
+8. **Let the person listen.** You cannot hear it, and no number says it is good. Send the path of the file and one question about one place. Change what they name and leave the rest. Music that they like, sounds side by side, and the seconds in doubt: [by-ear](references/by-ear.md).
 9. **Pass on word for word** what the report wants "to be said wherever it is heard". Whether music made of bought recordings may be shared, their licence says.
 
 ## A small whole piece

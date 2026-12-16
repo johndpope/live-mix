@@ -87,7 +87,7 @@ Then look the whole pack through before you choose. What was recorded together g
 
 Files that share a name and a number are often parts of one take. Take the parts of a piece from one pack or two, and not from ten.
 
-You hear none of them. Give the person the paths of three to five, and let them say which one the music is to be about.
+You hear none of them. Let the person hear three to five in one file, with `try_sounds`, and say which one the music is to be about.
 
 ## How sure it is
 

@@ -96,7 +96,9 @@ After three rounds send the path of the file, one sentence on what it is, what w
 
 > Second bridge, 0:23, is in …/second-bridge@4.wav. Your cello carries it, and the beat comes in at 0:11. It measures -14 LUFS. I cannot hear it. Is the cello still far enough forward when the bass comes in?
 
-Keep what they say in `taste.md` beside the music, in their own words, with what changed because of it and what they liked. Read it before the next piece.
+What you doubt can be cut out for them, with a question for each place: [by-ear](by-ear.md).
+
+Send what they say to `keep_verdict`. Keep it in `taste.md` beside the music too, in their own words, with what changed because of it and what they liked. Read it before the next piece.
 
 > second-bridge@4: "a bit too much reverb". Decay from 1.6 to 0.8 s. Liked: the empty bars before the beat.
 

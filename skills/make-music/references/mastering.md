@@ -101,6 +101,6 @@ One or two bands are often left after that. Stop there.
 
 - **One channel.** A copy with `{"device": "utility", "preset": "Mono"}` as the last effect: over 500 Hz no band falls by more than 2 dB. If one does, `width` 0.38.
 - **Packed**, a clipped mix rises: asked for -1 it came out at up to +0.1 as an mp3 of 192 kbit. Hand over the WAV, pack at 256 or 320, or ask for a `peak` of -2 with 1 dB more `driveDb`. Measure the packed file.
-- **Beside a mix that they love**, as a file: `measure_audio` with your piece as `of` and that file as `against` names each band that is off, the width and the range.
+- **Beside a mix that they love**, as a file: `measure_audio` with your piece as `of` and that file as `against` names each band that is off, the width and the range. Beside three or more of them: [by-ear](by-ear.md).
 - **How loud**: online players bring all of it to about -14. A club wants it louder, a film softer.
 - **The way out** is a move of `mix.level` over ten seconds, as in [composing](composing.md), and no `fadeOut`.

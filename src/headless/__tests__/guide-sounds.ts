@@ -111,6 +111,14 @@ function played(
   )
 }
 
+/** A finished recording: the chords, the cello and the bass from the list below, each of them this loud. */
+const together = (chords: number, cello: number, bass: number): Float32Array =>
+  laid(12, [
+    [0, SOUNDS['Felt piano/Felt chords 84bpm Dm.wav'](), chords],
+    [0, SOUNDS['Porch session/Porch cello 84bpm Dm.wav'](), cello],
+    [0, SOUNDS['Porch session/Porch bass 84bpm Dm.wav'](), bass],
+  ])
+
 /** The notes of the upright piano that were recorded, each of them softly and hard. */
 const UPRIGHT = [
   ['C3', 48],
@@ -183,4 +191,8 @@ export const SOUNDS: Readonly<Record<string, () => Float32Array>> = {
   'Attic drums/Snare 2.wav': () => snareOf(8),
   'Attic drums/Closed Hat.wav': () => tick(0.06, 0.3, 11),
   'Attic drums/Open Hat.wav': () => tick(0.5, 0.3, 12),
+  // Three finished recordings of the kind of music that they like, each of them mixed in its own way.
+  'Quiet records/One.wav': () => together(1, 0.4, 0.5),
+  'Quiet records/Two.wav': () => together(0.7, 0.6, 0.8),
+  'Quiet records/Three.wav': () => together(1.2, 0.3, 0.3),
 }
