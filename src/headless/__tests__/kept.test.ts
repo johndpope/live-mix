@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import {
   asDocument,
+  heardIn,
   keepReel,
   readReel,
   readTrial,
@@ -13,6 +14,7 @@ import {
   reelRecord,
   reelsMade,
   type TrialDocument,
+  type TrialHeard,
 } from '../listening/kept'
 import { memoryRecords, type Records } from '../tools/records'
 
@@ -41,6 +43,8 @@ const TRIAL: TrialDocument = {
 }
 const read = (its: ReelDocument | TrialDocument): JsonObject =>
   JSON.parse(JSON.stringify(asDocument(its))) as JsonObject
+const asList = (its: readonly object[]): JsonObject[] =>
+  JSON.parse(JSON.stringify(its)) as JsonObject[]
 
 describe('the document of a reel', () => {
   it.each([REEL, BLIND])('is read as it was written', (reel) => {
@@ -80,6 +84,49 @@ describe('the document of a trial', () => {
 
   it('is none of a piece', () => {
     expect(readTrial({ kind: 'piece', document: read(TRIAL) })).toBeUndefined()
+  })
+})
+
+describe('what came of a trial', () => {
+  const HEARD: TrialHeard = {
+    loudness: -16.4,
+    sounds: [
+      { number: 1, from: 0.4, to: 9.4, overLoudness: 15.4, said: ['It has little over 4 kHz.'] },
+      { number: 2, from: 11.2, to: 20.2, overLoudness: 9, said: [] },
+      { number: 3, from: 22.3, to: 31.3, overLoudness: null, said: [] },
+    ],
+  }
+  const [first, ...others] = HEARD.sounds
+  const readOf = (heard: JsonObject): TrialHeard | undefined => {
+    const trial = readTrial({ kind: 'trial', document: { ...read(TRIAL), heard } })
+    return trial && heardIn(trial)
+  }
+  const written = JSON.parse(JSON.stringify(HEARD)) as JsonObject
+
+  it('is read as it was written, also where none of them makes a sound', () => {
+    expect(readOf(written)).toEqual(HEARD)
+    expect(readOf({ ...written, loudness: null })).toEqual({ ...HEARD, loudness: null })
+    expect(heardIn(TRIAL)).toBeUndefined()
+  })
+
+  it.each<[string, JsonObject]>([
+    ['is of no sounds', { loudness: -16.4 }],
+    ['is of fewer sounds than were tried', { ...written, sounds: asList(others) }],
+    ['does not say how loud they are', { ...written, loudness: 'soft' }],
+    ...(
+      [
+        ['when one begins', { from: 'soon' }],
+        ['when one ends', { to: null }],
+        ['how high the peaks of one stand', { overLoudness: 'high' }],
+        ['what was found of one in a list', { said: 'dull' }],
+        ['what was found of one in words', { said: [5] }],
+      ] as const
+    ).map(([what, more]): [string, JsonObject] => [
+      `does not say ${what}`,
+      { ...written, sounds: asList([{ ...first, ...more }, ...others]) },
+    ]),
+  ])('is none where it %s: a person can have changed it', (_, heard) => {
+    expect(readOf(heard)).toBeUndefined()
   })
 })
 

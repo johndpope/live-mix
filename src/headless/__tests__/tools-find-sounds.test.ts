@@ -894,6 +894,23 @@ describe('what lies beside something that was rejected', () => {
     expect(await order(files.slice(1), rejected.slice(1))).toEqual(['Kick Dog', 'Kick Easy'])
   })
 
+  it('is set back in each folder that a rejected one lies in, and once where that lies there twice', async () => {
+    const able = (path: string): Filed => listed(`${path}.wav`, { number: 1, seconds: 0.4 })
+    const inBoth = [able('A/Kick Able'), able('B/Kick Able')]
+    const others = [
+      ...kicks('A', ['Dog'], 2),
+      ...kicks('B', ['Baker'], 3),
+      ...kicks('C', ['Easy'], 4),
+    ]
+    expect(await order(others, [])).toEqual(['Kick Baker', 'Kick Dog', 'Kick Easy'])
+    const without = await order([...inBoth, ...others], [madeId(1)])
+    expect(without).toEqual(['Kick Easy', 'Kick Baker', 'Kick Dog'])
+    // One was rejected on either side here, so they come by their names.
+    const twice = [able('A/Kick Able'), able('A/Kick Able again'), ...kicks('A', ['Dog'], 2)]
+    const beside = [...twice, ...kicks('C', ['Charlie', 'Easy'], 3)]
+    expect(await order(beside, [madeId(1), madeId(3)])).toEqual(['Kick Dog', 'Kick Easy'])
+  })
+
   it('is not set back for a series of the same name elsewhere, nor for one that lies elsewhere too', async () => {
     const files = [
       ...kicks('A', ['1', '2'], 1),
