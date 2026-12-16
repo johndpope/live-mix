@@ -20,7 +20,7 @@ beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
 
 /** Tones that lie in one band, each a little beside the others, so that together they are as strong as their powers. */
-const NEAR = [990, 1000, 1010, 1020, 1030]
+const NEAR = [990, 1000, 1010, 1020, 1030, 980, 1040]
 const high = tone(500, 0.2)
 const low = tone(80, 0.2)
 /** Pads of a low tone and a softer one higher up, which is most of what a cut leaves of it. */
@@ -38,6 +38,7 @@ const reporter = new Reporter(
     }),
   ),
   ...[hum('mid', 1000, 'lead'), hum('deep', 60, 'bass'), hum('as deep', 80, 'pad')],
+  hum('high', 6300, 'pad'),
   recording(
     'deep and high',
     { seconds: 4, takes: () => Promise.resolve([take(4, (sec) => low(sec) + high(sec))]) },
@@ -114,6 +115,38 @@ describe('a part that is covered', () => {
     // At 13.5 dB under them it keeps 3.3 in a hundred. In A and C, at 10, it keeps nearly 6.
     expect(problem.measured).toBeCloseTo(0.033, 2)
     expect(problem.try).toEqual(level('pad', 5))
+  })
+
+  it('is measured where it lacks most of what has to be left, which is less of it in a crowd', async () => {
+    // Beside five others it is enough when 5.5 in a hundred are left of a pad, and beside one it
+    // takes 7. So the 4.8 that are left of this one in A are further from that than the 4.3 in B.
+    const others = {
+      voice: ['voice', -8],
+      chords: ['chords', -2],
+      pluck: ['pluck', -2],
+      bell: ['bell', -1],
+      drone: ['drone', 1],
+    } as const
+    const parts = crowd({ lead: ['lead', 0], pad: ['pad', -4], ...others })
+    const problem = await answered(
+      tones(parts, {
+        sections: {
+          A: { bars: 2, play: allPlay('lead', 'pad') },
+          B: { bars: 2, play: allPlay('pad', ...Object.keys(others)) },
+        },
+        form: 'A B',
+      }),
+    )
+    expect(problem).toMatchObject({ code: 'hidden_part', parts: ['pad', 'lead'], wanted: 0.07 })
+    expect(problem.sections).toEqual(['A', 'B'])
+    expect(problem.measured).toBeCloseTo(0.048, 2)
+  })
+
+  it('goes back to its place, and what covers it to its own, where neither is enough by itself', async () => {
+    // Chords lie 4 dB under a lead, which is enough. These were turned down, and the lead was turned up.
+    const parts = crowd({ lead: ['lead', 6], chords: ['chords', -8] })
+    const { try: change } = await answered(tones(parts, {}, { play: allPlay('lead', 'chords') }))
+    expect(change).toEqual({ parts: { chords: { level: 0 }, lead: { level: 0 } } })
   })
 
   it('goes 6 dB over its place at the most, and what covers it most comes down by 6 at the most', async () => {
@@ -219,6 +252,43 @@ describe('a part that is covered', () => {
   })
 })
 
+describe('a part that steps back too far', () => {
+  it.each(['kick', 'snare'])(
+    'goes on stepping back for the %s, and for no other drum',
+    async (voice) => {
+      const parts = {
+        ...{ ...LEAD, drums: { sound: 'drum-kit' } },
+        air: { sound: 'high', duck: { by: 'drums', voice, down: 30, back: 4 } },
+      }
+      const beats = { steps: { kick: 'x.......x.......', snare: 'x...x...x...x...' } }
+      const problem = await answered(
+        tones(parts, {}, { play: { lead: 'C4:8', drums: beats, air: 'C4:8' } }),
+      )
+      expect(problem).toMatchObject({ code: 'far_part', parts: ['air'] })
+      expect(problem.try).toEqual({
+        parts: { air: { duck: { by: 'drums', voice, down: 6, back: 0.5 } } },
+      })
+    },
+  )
+})
+
+describe('a section that is silent for most of its time', () => {
+  it('is told of by the longest of its silences where it is played twice', async () => {
+    // What is played in A is held for two seconds more, into the B that comes after it.
+    const heldFor = (beats: number): JsonObject => ({
+      play: { lead: { notes: [[0, beats, 'C4']] } },
+    })
+    const { report } = await reporter.of(
+      tones(LEAD, {
+        sections: { A: { bars: 1, ...heldFor(8) }, B: { bars: 4, ...heldFor(0.5) } },
+        form: 'B A B',
+      }),
+    )
+    expect(problemsIn(report)).toEqual(['empty_section B'])
+    expect(report.problems[0].measured).toBeCloseTo(7.7, 1)
+  })
+})
+
 describe('a part in the way of a bass', () => {
   // The bass is at 60 Hz. What is cut off at some frequency loses 9.6, 14, 18 or 21 dB of what it has
   // between 71 and 112 when that is 150, 200, 250 or 300. That is a third of its loudness, so 2 dB
@@ -231,6 +301,7 @@ describe('a part in the way of a bass', () => {
   ])('that is %d dB over it is cut off no higher than it has to be', async (over, bass, cut) => {
     const problem = await answered(beside(bass))
     expect(problem).toMatchObject({ code: 'crowded_low_end', parts: ['pad', 'bass'] })
+    expect(problem.said).toMatch(new RegExp(`^"pad" is ${over} dB stronger than "bass" under`))
     expect(Math.round(problem.measured ?? NaN)).toBe(over)
     expect(problem.try).toEqual({
       parts: { pad: { effects: [{ device: 'parametric-eq', params: { lowCut: cut } }] } },

@@ -276,6 +276,12 @@ describe('notes outside the chord and the key', () => {
     expect(rubbing).toEqual([])
   })
 
+  it('are named with the beat they begin on, also between two beats', async () => {
+    const { outside } = await strange(piano('E4:1.5 F#4:0.5 G4:1.75 F#4:0.25 | E4:1/3 F#4:11/3'))
+    const places = outside.map(({ bar, beat }) => `bar ${bar}, beat ${beat}`)
+    expect(places).toEqual(['bar 1, beat 2.5', 'bar 1, beat 4.75', 'bar 2, beat 1.33'])
+  })
+
   it('are none in a chord that brings them, and none of what a minor key borrows', async () => {
     const borrowed = await strange({
       ...piano('F#4:4 | G4:4', { chords: 'D7 | G' }),

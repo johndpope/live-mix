@@ -19,13 +19,25 @@ describe('the table of claims', () => {
   it('has a row for every code and every figure, and is none without one of them', () => {
     const noCode: Omit<typeof CLAIMS, 'hidden_part'> = CLAIMS
     const noFigure: Omit<typeof CLAIMS, 'part.heard'> = CLAIMS
+    const noBeat: Omit<typeof CLAIMS, 'note.beat'> = CLAIMS
+    const noStretch: Omit<typeof CLAIMS, 'stretches.loudness'> = CLAIMS
+    const noProblem: Omit<typeof CLAIMS, 'problem.measured'> = CLAIMS
+    const noReport: Omit<typeof CLAIMS, 'report.credits'> = CLAIMS
     // @ts-expect-error the row of a code is missing
     const tables: Claims[] = [noCode]
-    // @ts-expect-error the row of a figure is missing
+    // @ts-expect-error the row of a figure of a part is missing
     tables.push(noFigure)
+    // @ts-expect-error that of a note
+    tables.push(noBeat)
+    // @ts-expect-error that of a stretch
+    tables.push(noStretch)
+    // @ts-expect-error that of a problem
+    tables.push(noProblem)
+    // @ts-expect-error that of the report itself
+    tables.push(noReport)
     // @ts-expect-error a code that is new has no row yet
     const longer: Readonly<Record<ProblemCode | RemarkCode | 'new_code', unknown>> = CLAIMS
-    expect(tables).toEqual([longer, longer])
+    expect(tables).toEqual(Array.from({ length: 6 }, () => longer))
   })
 })
 

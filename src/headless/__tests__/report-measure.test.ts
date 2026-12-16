@@ -51,6 +51,16 @@ describe('a finished sound', () => {
     expect(measureSound({ audio }).silence[0]).toBeCloseTo(0, 3)
   })
 
+  it('is heard where it is 57 dB under its own peak, and not where it is 63', () => {
+    const begins = (under: number): number => {
+      const [soft, loud] = [tone(440, 0.5 * 10 ** (-under / 20)), tone(440, 0.5)]
+      const audio = take(1, (sec) => (sec < 0.5 ? soft : loud)(sec))
+      return measureSound({ audio }).silence[0]
+    }
+    expect(begins(57)).toBeCloseTo(0, 2)
+    expect(begins(63)).toBeCloseTo(0.5, 3)
+  })
+
   it('has its loudest moment over its join when it goes round', () => {
     const audio = take(1, (sec) => (sec < 0.025 || sec >= 0.975 ? tone(1000, 0.5)(sec) : 0))
     const [once, round] = [false, true].map((round) => measureSound({ audio, round }).loudest ?? 0)

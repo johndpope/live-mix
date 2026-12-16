@@ -2,7 +2,9 @@
 // each figure has a row in `CLAIMS`: something of which it is true, and the
 // same with its cause taken away, of which it is not said any more, or in
 // which its figure has moved. The rows are held by the types of a report, so
-// a new code or a new figure without one does not compile.
+// a new code or a new figure without one does not compile. What a report has
+// beside its figures is listed by its name: a new field is a figure until it
+// is put there.
 //
 // Most of the pieces are made of plain tones, because what comes of those can
 // be reckoned beforehand: how loud each is follows from its role and its level,
@@ -20,6 +22,7 @@ import { type PartSound } from '../piece/format'
 import { type Role } from '../piece/roles'
 import {
   BALANCE_BANDS,
+  type NoteReport,
   type PartReport,
   type PieceReport,
   type Problem,
@@ -37,14 +40,22 @@ import { Reporter } from './report-support'
 // --- What a row is ------------------------------------------------------------------
 
 /**
- * What is told of a piece, of a section and of a part as it was given, and is
- * measured of nothing: names, what was asked, and where a thing stands in the
- * document. The sections and the parts of a piece are lists, and what is in
- * them has rows of its own.
+ * What is told of a thing as it was given, and is measured of nothing: names,
+ * what was asked, and where it stands in the document. The sections and the
+ * parts of a piece are lists, and what is in them has rows of its own. So has
+ * what is in the fields of a report.
  */
+type GivenOfReport = 'format' | 'title'
+type HasRows = 'problems' | 'remarks' | 'whole' | 'piece' | 'stretches'
 type GivenOfPiece = 'bars' | 'tempo' | 'key' | 'loop' | 'asked' | 'sections' | 'parts'
 type GivenOfSection = 'name' | 'bar' | 'bars' | 'startSec' | 'endSec'
 type GivenOfPart = 'name' | 'sound' | 'role' | 'level'
+type GivenOfNote = 'part' | 'section'
+type GivenOfStretch = 'startSec'
+/** What a problem or a remark is of, and what answers it, which `report-answers.test.ts` holds. */
+type GivenOfProblem = 'code' | 'said' | 'parts' | 'sections' | 'wanted' | 'try' | 'how'
+/** What has no row here: when a thing is heard, what came near a problem, and what a report is read beside. */
+type HasNoRow = 'at' | 'close' | 'profile' | 'unseen'
 
 /** The fields of something but for some of them, all of which it has. */
 type FieldsBut<Of, Some extends keyof Of> = Exclude<keyof Of, Some>
@@ -60,7 +71,10 @@ type Figure =
   | `section.${FieldsBut<SectionReport, GivenOfSection>}`
   | `part.${FieldsBut<PartReport, GivenOfPart | 'range'>}`
   | `part.range.${'lowest' | 'highest'}`
-  | 'stretches.loudness'
+  | `note.${FieldsBut<NoteReport, GivenOfNote>}`
+  | `stretches.${FieldsBut<NonNullable<Report['stretches']>[number], GivenOfStretch>}`
+  | `problem.${Exclude<keyof Problem | keyof Remark, GivenOfProblem | HasNoRow>}`
+  | `report.${Exclude<keyof Report, GivenOfReport | HasRows | HasNoRow>}`
 
 /** Something that is reported on twice: as it is, and with the cause of one thing in it taken away. */
 interface Twice {
@@ -113,6 +127,11 @@ export const reporter = new Reporter(
   ...[hum('deep', 60, 'bass'), hum('as deep', 80, 'pad'), hum('higher', 2800, 'pad')],
   hum('hush', 0, 'pad'),
   recording(
+    'credited',
+    { seconds: 16, note: 60, takes: () => Promise.resolve([take(16, tone(6300, 0.2))]) },
+    { role: 'pad', credit: 'Played by somebody' },
+  ),
+  recording(
     'clack',
     { seconds: 0.01, takes: () => Promise.resolve([take(0.01, click(0.5))]) },
     { role: 'percussion' },
@@ -146,6 +165,8 @@ export const tones = (
 /** The same with a tune for its one part. */
 const tune = (play: JsonValue, more: JsonObject = {}, section: JsonObject = {}): JsonObject =>
   tones(LEAD, more, { play: { lead: play }, ...section })
+
+const IN_C = { key: 'C major' }
 
 const ON_EACH_BEAT = { steps: 'x...x...x...x...' }
 
@@ -311,6 +332,8 @@ const sectionOf = ({ piece }: Report, name: string): SectionReport | undefined =
   piece?.sections.find((section) => section.name === name)
 const partOf = ({ piece }: Report, name = 'lead'): PartReport | undefined =>
   piece?.parts.find((part) => part.name === name)
+/** The first note that is outside the chord and the key. */
+const strangeIn = ({ piece }: Report): NoteReport | undefined => piece?.outside[0]
 /** The lowest or the highest note of the lead, in half steps. */
 const noteOf = (report: Report, end: 0 | 1): number | undefined =>
   readPitch(partOf(report)?.range?.[end] ?? '')
@@ -838,6 +861,26 @@ export const CLAIMS = {
     },
   ],
 
+  // What is told beside what was measured.
+  'report.credits': [
+    {
+      ...piece(tones({ ...LEAD, pad: { sound: 'credited' } }), without('pad')),
+      when: 'the one recording whose maker asks to be named is left out',
+      read: ({ credits = [] }) => credits.length,
+      moves: -1,
+    },
+  ],
+
+  // What is told of a problem. Between what each of them has to lie is in its row above.
+  'problem.measured': [
+    {
+      ...piece(tones({ ...LEAD, pad: { sound: 'high', level: -30 } }), level('pad', -34)),
+      when: 'a part that is not heard is turned down 4 dB more',
+      read: ({ problems }) => problems[0].measured,
+      moves: -3.9,
+    },
+  ],
+
   // What is told of a piece.
   'piece.limited': [
     {
@@ -875,6 +918,50 @@ export const CLAIMS = {
       when: 'the chord under a note that rubs is one it belongs to',
       read: ({ piece }) => piece?.rubbing.length,
       moves: -1,
+    },
+  ],
+
+  // What is told of a note that lies outside the chord and the key, or rubs against the chord.
+  'note.bar': [
+    {
+      ...piece(tune('C4:4 | F#4:4', IN_C), plays('A', { lead: 'F#4:4 | C4:4' })),
+      when: 'it is played in the bar before',
+      read: (report) => strangeIn(report)?.bar,
+      moves: -1,
+    },
+  ],
+  'note.beat': [
+    {
+      ...piece(tune('C4:1.25 F#4:6.75', IN_C), plays('A', { lead: 'C4:1 F#4:7' })),
+      when: 'it comes a quarter of a beat earlier',
+      read: (report) => strangeIn(report)?.beat,
+      moves: -0.25,
+    },
+  ],
+  'note.note': [
+    {
+      ...piece(tune('F#4:8', IN_C), plays('A', { lead: 'C#4:8' })),
+      when: 'it is laid five half steps lower',
+      read: (report) => readPitch(strangeIn(report)?.note ?? ''),
+      moves: -5,
+    },
+  ],
+  'note.over': [
+    {
+      ...piece(tune('F#4:8', IN_C, { chords: 'C | C' }), {
+        sections: { A: { chords: 'F | F' } },
+      }),
+      when: 'the chord under it stands five half steps higher',
+      read: (report) => readPitch(`${strangeIn(report)?.over ?? ''}4`),
+      moves: 5,
+    },
+  ],
+  'note.times': [
+    {
+      ...piece(tune('F#4:8', { ...IN_C, form: 'A A A' }), { form: 'A' }),
+      when: 'its section is played once and not three times',
+      read: (report) => strangeIn(report)?.times,
+      moves: -2,
     },
   ],
 

@@ -234,6 +234,11 @@ describe('what a report remarks on', () => {
     const wrong = report.remarks.find(({ code }) => code === 'wrong_notes')
     expect(wrong?.said).toMatch(/^4 notes are outside .*: F#4 .*, G#4 .*, A#4 .*, and 1 more$/)
     expect(wrong?.said).not.toContain('C#4')
+    const three = await reporter.of(piano('F#4:1 G#4:1 A#4:1 C4:1 | E4:4'))
+    const { said = '' } = three.report.remarks.find(({ code }) => code === 'wrong_notes') ?? {}
+    expect(said).toMatch(
+      /^3 notes are outside .*: F#4 .*, G#4 .*, A#4 \("keys" in A, bar 1, beat 3\)$/,
+    )
   })
 
   it('is that its peaks are held down hard, and not that they are touched', async () => {
