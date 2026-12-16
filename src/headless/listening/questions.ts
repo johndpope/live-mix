@@ -66,6 +66,10 @@ const QUESTIONS = {
   rubbing_notes: (claim, at, report) =>
     `Does a note of ${oneOf(playing(claim, 'rubbing', at, report))} clash with the others here?`,
   low_thirds: ({ parts }) => `Do the low notes of ${oneOf(parts)} sound muddy here?`,
+  struck_at_once: ({ parts }, at) =>
+    `Do the chords of ${oneOf(at.parts ?? parts)} sound as if a machine strikes them here?`,
+  one_touch: ({ parts }, at) =>
+    `Do the notes of ${oneOf(at.parts ?? parts)} sound too even here, all about as loud?`,
   limited: pressedFlat,
   // Its peaks stick out where they lie further over the rest than those of the recordings. Else its last limiter keeps them down.
   too_peaky: (claim, at, report) =>

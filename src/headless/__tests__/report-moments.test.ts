@@ -1576,6 +1576,46 @@ describe('what is worth a look in a piece', () => {
     ])
   })
 
+  it('has the bars of the chords that are struck in one instant, those with the most of them first', async () => {
+    const few = '[C4 E4]:2 [D4 F4]:2'
+    const { report } = await reporter.of(
+      piano({
+        A: {
+          bars: 8,
+          play: {
+            keys: line(8, (bar) =>
+              bar < 3 ? few : bar < 7 ? 'C4:2 D4:2' : few.replaceAll(':2', ':1 G4:1'),
+            ),
+          },
+        },
+        B: { bars: 1, play: { keys: '[C4 E4]:1 [D4 F4] [C4 E4] [D4 F4]' } },
+      }),
+    )
+    expect(remarked(report, 'struck_at_once').at).toEqual([
+      { seconds: 16, lasts: 2, section: 'B', bar: 9 },
+      { seconds: 0, lasts: 4, section: 'A', bar: 1 },
+      { seconds: 12, lasts: 4, section: 'A', bar: 7 },
+    ])
+  })
+
+  it('has every bar of a part that strikes all of its notes as hard, and which of them are meant', async () => {
+    const bars = (count: number, note: string): string => line(count, () => `${note}:1 r ${note} r`)
+    const { report } = await reporter.of({
+      ...{ tempo: 120, feel: STRICT, form: 'A B' },
+      parts: { first: { sound: 'high', role: 'lead' }, later: { sound: 'low', role: 'bass' } },
+      sections: {
+        A: { bars: 8, play: { first: bars(8, 'C4@80') } },
+        B: { bars: 8, play: { first: bars(8, 'C4@80'), later: bars(8, 'C4@90') } },
+      },
+    })
+    const { parts, at } = remarked(report, 'one_touch')
+    expect(parts).toEqual(['first', 'later'])
+    expect(at).toEqual([
+      { seconds: 0, lasts: 16, section: 'A', bar: 1, parts: ['first'] },
+      { seconds: 16, lasts: 16, section: 'B', bar: 9 },
+    ])
+  })
+
   it('has the silence it begins with', async () => {
     const { report } = await reporter.of(piano({ A: { bars: 2, play: { keys: 'r:4 | C4:4' } } }))
     expect(remarked(report, 'silence_before').at).toEqual([

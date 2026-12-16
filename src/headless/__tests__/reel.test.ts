@@ -87,6 +87,12 @@ describe('a question', () => {
     ['wrong_notes', ['lead'], 'Does a note of the lead sound wrong here?'],
     ['rubbing_notes', ['lead'], 'Does a note of the lead clash with the others here?'],
     ['low_thirds', ['keys'], 'Do the low notes of the keys sound muddy here?'],
+    [
+      'struck_at_once',
+      ['keys'],
+      'Do the chords of the keys sound as if a machine strikes them here?',
+    ],
+    ['one_touch', ['keys'], 'Do the notes of the keys sound too even here, all about as loud?'],
     ['limited', [], 'Do the hits sound pressed flat here?'],
     ['too_peaky', [], 'Do the hits sound pressed flat here?'],
     ['lopsided', [], 'Is there too much bass here?'],
@@ -135,9 +141,12 @@ describe('a question', () => {
   })
 
   it('names the parts that are meant at that time, where those are not all', () => {
-    const asked = (at: Moment) => questionOf(claim('one_bar', [43.2], 'kick', 'hats'), at, report)
-    expect(asked(AT)).toContain('in the kick or the hats?')
-    expect(asked({ ...AT, parts: ['kick'] })).toContain('in the kick?')
+    const codes = ['one_bar', 'struck_at_once', 'one_touch'] as const
+    for (const code of codes) {
+      const asked = (at: Moment) => questionOf(claim(code, [43.2], 'kick', 'hats'), at, report)
+      expect(asked(AT)).toMatch(/ (in|of) the kick or the hats\b/)
+      expect(asked({ ...AT, parts: ['kick'] })).toMatch(/ (in|of) the kick\b(?! or)/)
+    }
   })
 
   it('is there for every code but those that are true of all of a sound', () => {

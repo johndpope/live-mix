@@ -31,7 +31,7 @@ const BANDS_OF_A_PIECE = 2
 const TOGETHER = 0.25
 
 /** What a report from before `unseen` was kept in one could not say, whatever the piece was like. */
-const SAID_SINCE: readonly RemarkCode[] = ['too_peaky', 'sudden_end']
+const SAID_SINCE: readonly RemarkCode[] = ['too_peaky', 'sudden_end', 'struck_at_once', 'one_touch']
 
 /** Whether one of them was changed into the other, or is another sound that it is set beside. */
 export type Compared = 'since' | 'beside'

@@ -82,6 +82,17 @@ const bars = (middle: string): string =>
 /** A chord in each of eight bars. */
 const CHORDS = Array<string>(8).fill('[C4 E4 G4]:4').join(' | ')
 
+/** Four bars for one part of two lines, the lower of which comes in with the upper or after it. */
+const twoLines = (lower: string): JsonObject => ({
+  ...{
+    bars: 4,
+    play: { keys: ['E4:2 G4:2', lower].map((line) => Array(4).fill(line).join(' | ')) },
+  },
+})
+
+/** Eighths without an end. */
+const EIGHTHS = Array<string>(4).fill('C4:.5 E4 G4 E4 C5 G4 E4 G4').join(' | ')
+
 interface Remarked {
   readonly code: Remark['code']
   readonly when: string
@@ -112,6 +123,31 @@ const REMARKED: readonly Remarked[] = [
     of: piano('[C2 E2]:4 | [C2 G2]:4'),
     said: /^"keys" plays thirds or less under B flat 2 in 1 bar,/,
     not: piano('[C3 E3]:4 | [C2 G2]:4'),
+  },
+  {
+    code: 'struck_at_once',
+    when: 'the notes of its chords begin in one instant, and no hand plays them',
+    of: piano(CHORDS),
+    said: /^the notes of each chord of "keys" \(8\) begin in one instant, as no hand strikes them: "performing": true has a hand play it, and "roll" in the "feel" of a part spreads its chords over so many milliseconds$/,
+    not: piano(CHORDS, { performing: true }),
+  },
+  {
+    code: 'struck_at_once',
+    when: 'two lines of a part make chords, and not where one of them comes in later',
+    of: piano('', { sections: { A: twoLines('C3:2 E3:2') } }),
+    said: /^the notes of each chord of "keys" \(8\) begin in one instant/,
+    not: piano('', { sections: { A: twoLines('r:.5 C3:2 E3:1.5') } }),
+  },
+  {
+    code: 'one_touch',
+    when: 'nobody says how hard a part strikes its notes, and not where a move lets them grow',
+    of: piano(EIGHTHS),
+    said: /^"keys" \(\d\d to 1\d\d of 127\) strikes all of its notes about as hard: "@" behind a note says how hard it is struck, and a move of "keys\.dynamics" lets a stretch grow or fall$/,
+    not: piano('', {
+      sections: {
+        A: { bars: 4, play: { keys: EIGHTHS }, moves: { 'keys.dynamics': ['p', 'ff'] } },
+      },
+    }),
   },
   {
     code: 'silence_before',
@@ -277,7 +313,7 @@ describe('what a report remarks on', () => {
     const at = (loudness: number) => reporter.changed(CLEAN_PIECES.four, { mix: { loudness } })
     const { report } = await at(-13)
     expect(report.problems).toEqual([])
-    expect(report.remarks[0]).toEqual({
+    expect(report.remarks.find(({ code }) => code === 'limited')).toEqual({
       code: 'limited',
       at: expect.any(Array) as unknown,
       said: `its peaks are held down by ${String(report.piece?.limited)} dB to make it this loud, which takes the edge off what strikes: a lower "mix.loudness" gives it back`,
@@ -287,6 +323,102 @@ describe('what a report remarks on', () => {
     // How dense it was before is the same in both.
     expect(report.piece?.overLoudness).toBeGreaterThan(12)
     expect(softer.piece?.overLoudness).toBe(report.piece?.overLoudness)
+  })
+})
+
+describe('what shows that no hand plays it', () => {
+  const HANDS: readonly Remark['code'][] = ['struck_at_once', 'one_touch']
+  /** What is said of that, with the parts it is said of. */
+  const saidOf = async (document: JsonObject): Promise<readonly (readonly string[])[]> =>
+    (await reporter.of(document)).report.remarks.flatMap(({ code, parts = [] }) =>
+      HANDS.includes(code) ? [[code, ...parts]] : [],
+    )
+  /** Eight bars for one part, with two chords in each that are all as hard. */
+  const evenly = (sound: JsonValue): JsonObject => ({
+    ...{ feel: { shape: 0, touch: 0 }, parts: { one: sound } },
+    sections: {
+      A: { bars: 8, play: { one: Array<string>(8).fill('[C4 E4]:2 [D4 F4]:2').join(' | ') } },
+    },
+  })
+  const BOTH = [
+    ['struck_at_once', 'one'],
+    ['one_touch', 'one'],
+  ]
+
+  it.each([
+    ['a piano', 'felt-piano', BOTH],
+    ['an organ that has the tune', { sound: 'organ', role: 'lead' }, BOTH],
+    ['an organ that lies behind the rest', { sound: 'organ', role: 'pad' }, []],
+    ['strings, which grow into their notes', { sound: 'chamber-strings', role: 'lead' }, []],
+  ] as const)('is told of %s', async (_, sound, said) => {
+    expect(await saidOf(evenly(sound))).toEqual(said)
+  })
+
+  it('says of no part that a hand performs that its chords begin in one instant', async () => {
+    const said = async (performing: JsonValue): Promise<readonly string[]> =>
+      (await saidOf({ ...evenly('felt-piano'), performing })).map(([code]) => code)
+    // A quarter of the way it strikes two notes less than 2 ms apart, and with no spread not even that. That was chosen.
+    const byHand: readonly JsonValue[] = [true, { amount: 0.25 }, { lead: 0, spread: 0 }]
+    for (const performing of byHand) {
+      expect(await said(performing), JSON.stringify(performing)).toEqual(['one_touch'])
+    }
+    // None of the way is no hand at all.
+    expect(await said({ amount: 0 })).toEqual(['struck_at_once', 'one_touch'])
+  })
+
+  it('is told of no kit, which strikes two drums at once and all of them as hard', async () => {
+    const steps = { kick: 'x...x...x...x...', 'closed hat': 'x.x.x.x.x.x.x.x.' }
+    const kit = {
+      ...{ feel: { shape: 0, touch: 0 }, parts: { drums: 'drum-kit' } },
+      sections: { A: { bars: 4, play: { drums: { steps } } } },
+    }
+    expect(await saidOf(kit)).toEqual([])
+  })
+
+  it('goes by the hardest note of a chord, and by all but a few that stand out', async () => {
+    const strict = (play: JsonValue): JsonObject => ({
+      ...{ feel: { shape: 0, touch: 0 }, parts: { keys: 'felt-piano' } },
+      sections: { A: { bars: 4, play: { keys: play } } },
+    })
+    const fourBars = (bar: string): string => Array<string>(4).fill(bar).join(' | ')
+    // What lies under the tune is softer by far, and is struck with every second note of it.
+    const tune = fourBars('C5:1@100 D5@96 E5@100 D5@96')
+    const under = fourBars('E4:1@40 r G4@40 r')
+    expect(await saidOf(strict([tune, under]))).toEqual([
+      ['struck_at_once', 'keys'],
+      ['one_touch', 'keys'],
+    ])
+    // Of sixteen notes two are left aside that are harder than the others, and two that are softer.
+    const [plain, accents] = ['C4:1@80 D4@80 E4@80 D4@80', 'C4:1@80 D4@127 E4@80 D4@20']
+    const { report } = await reporter.of(strict([accents, plain, plain, accents].join(' | ')))
+    expect(report.remarks.find(({ code }) => code === 'one_touch')?.said).toMatch(
+      /^"keys" \(80 of 127\) strikes all of its notes about as hard/,
+    )
+    expect(await saidOf(strict([accents, accents, plain, accents].join(' | ')))).toEqual([])
+  })
+
+  it('names each part of which it is so, with a figure of its own', async () => {
+    const { report } = await reporter.of({
+      ...{ feel: { shape: 0, touch: 0 }, parts: { keys: 'felt-piano', tines: 'tine-piano' } },
+      sections: {
+        A: {
+          bars: 8,
+          play: {
+            keys: Array<string>(8).fill('[C4 E4]:2@70 [D4 F4]:2@75').join(' | '),
+            tines: Array<string>(8).fill('[C3 G3]:2@90 [D3 A3]:1@100 r:1').join(' | '),
+          },
+        },
+      },
+    })
+    const saids = HANDS.map((code) => report.remarks.find((each) => each.code === code)?.said)
+    expect(saids).toEqual([
+      expect.stringMatching(
+        /^the notes of each chord of "keys" \(16\) and "tines" \(16\) begin in/,
+      ),
+      expect.stringMatching(
+        /^"keys" \(70 to 75 of 127\) and "tines" \(90 to 100 of 127\) each strike all of their notes about as hard: .* a move of "keys\.dynamics" lets/,
+      ),
+    ])
   })
 })
 

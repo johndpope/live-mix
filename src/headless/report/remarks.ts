@@ -11,9 +11,19 @@ import { STOCK_DEVICES } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { counted, quoted } from '../say'
 import { BAND_MIDDLES } from './ear'
+import { handsIn } from './hands'
 import { HELD_HARD, type HeardPiece, heldDown, meanOf } from './heard'
 import { isSilence, type SoundMeasures } from './measure'
-import { barsOf, endAt, type Found, holding, joined, type Spot, tenthFrom } from './moments'
+import {
+  barsOf,
+  eachWith,
+  endAt,
+  type Found,
+  holding,
+  joined,
+  type Spot,
+  tenthFrom,
+} from './moments'
 import { barsPlayed, playsIn, strangeSpots, thirdsIn } from './notes'
 import { clock, listedShort, rounded } from './say'
 import {
@@ -75,6 +85,7 @@ export function remarksOf(
   const several = new Set(piece.sections.map(({ name }) => name)).size > 1 && loudness.length > 2
   return [
     ...slipsIn(parts, prepared.timeline, piece),
+    ...handsIn(parts, prepared.timeline),
     ...remark(
       heldDb > HELD_HARD,
       'limited',
@@ -180,20 +191,14 @@ export function samenessIn(
 /** When parts that play one bar over and over have done so often enough, the longest stretch of it first. */
 function knownByHeart(parts: readonly PlayedPart[], timeline: Timeline): Spot[] {
   const bars = barsOf(timeline)
-  const known = parts.map((part) => {
-    const played = barsPlayed(part, bars, timeline)
-    const again = bars.filter(({ number }) => played.has(number)).slice(ONE_BAR - 1)
-    return { name: part.part.name, where: joined(again.map((bar) => ({ ...bar, weight: 0 }))) }
-  })
-  return known.flatMap(({ where }) =>
-    where.map(({ startSec, endSec }) => {
-      // One that came in later is not known by then.
-      const meant = known.filter((each) =>
-        each.where.some((its) => its.startSec <= startSec && its.endSec > startSec),
-      )
+  return eachWith(
+    parts.map((part) => {
+      const played = barsPlayed(part, bars, timeline)
+      const again = bars.filter(({ number }) => played.has(number)).slice(ONE_BAR - 1)
+      const where = joined(again.map((bar) => ({ ...bar, weight: 0 })))
       return {
-        ...{ startSec, endSec, weight: endSec - startSec },
-        ...(meant.length < known.length && { parts: meant.map(({ name }) => name) }),
+        name: part.part.name,
+        where: where.map((spot) => ({ ...spot, weight: spot.endSec - spot.startSec })),
       }
     }),
   )
