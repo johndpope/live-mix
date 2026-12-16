@@ -223,10 +223,13 @@ describe('a piece that is read beside recordings', () => {
     const text = await done({ piece: SHORT, profile: PIANOS })
     expect(text).toMatch(/^It is the same as short@1, so nothing was made\.\n/)
     // They are 10 LU louder than it is, and beside two of them there are 2 dB of room.
-    expect(text).toContain('\nbeside "late pianos", 2 recordings: outside in loudness -8.0 dB\n')
+    const louder = '; a higher "mix.loudness" makes it louder\n'
+    expect(text).toContain(
+      `\nbeside "late pianos", 2 recordings: outside in loudness -8.0 dB${louder}`,
+    )
     const one = await done({ from: 'short@1', profile: GUITARS })
     expect(one).toContain(
-      '\nbeside "loud guitars", one recording alone: outside in loudness -2.0 dB\n',
+      `\nbeside "loud guitars", one recording alone: outside in loudness -2.0 dB${louder}`,
     )
     // Asked for once more, it is told beside what it was told beside last.
     expect(besideIn(await done({ from: 'short' }))).toBe(GUITARS)

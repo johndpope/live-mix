@@ -23,20 +23,29 @@ they measure under what the person calls that music:
 ```
 
 `of` takes files, sounds of the library and what was made here. `"add": true`
-adds to a profile, `"forget": true` deletes one, and a call with nothing in it
-lists them all with what they span. `make_music` and `measure_audio` take the
-name as `profile`. The report then says where the piece lies:
+adds to a profile, `"forget": true` deletes one and ends what is still being
+measured for it, and a call with nothing in it lists them all with what they
+span. `make_music` and `measure_audio` take the name as `profile`. The report
+then says where the piece lies:
 
 ```
-beside "quiet piano records", 3 recordings: outside in air +3.9, sub +1.4 and highs +0.6 dB; at -12 LUFS its peaks are 5.9 dB too high to be as dense as the densest: 3.8 for the last limiter, 2.1 for tape or drive on parts, groups or the mix
+beside "quiet piano records", 3 recordings: outside in air +3.9, sub +1.4 and highs +0.6 dB; at -12 LUFS its last limiter holds 12 dB and makes it 5.8 dB denser, as dense as they are: leave 3.8 dB of that to the limiter, and 2 dB to tape or drive on parts, groups or the mix
 balance, in dB beside their middle: sub +5.0, bass -0.2, low mids +0.1, mids -0.3, upper mids +6.4, highs +13.4, air +14.1
 ```
 
-The first line names what lies outside of all that they span, and how far. Where
-the piece cannot be [as loud and as dense](#as-loud-and-as-dense) as it should,
-it ends with what is missing. The second has each of the seven bands beside the
-middle one of the recordings. Nothing is rendered or measured again for this, so
-what was made last week can be read beside recordings that are named today.
+The first line names what lies outside of all that they span, and how far. What
+cannot be compared is named after that: what the piece has and none of the
+recordings has, and what nobody knows of it, as the loudness of a sound of a
+quarter of a second. For a piece the line ends with what brings it among them:
+[how it gets as dense](#as-loud-and-as-dense), and what gives it loudness, sides
+or highs. A file is what it is, and is told nothing of that. Where the report
+would get more than 250 characters longer than it is beside an even mix, the
+line says less: the last of what to do goes first, and then what lies least far
+outside is counted and not named.
+
+The second line has each of the seven bands beside the middle one of the
+recordings. Nothing is rendered or measured again for this, so what was made
+last week can be read beside recordings that are named today.
 
 Three things that are said beside an even mix are then said beside the
 recordings alone: `lopsided` is a band over what they span, `dark` is highs
@@ -107,11 +116,15 @@ too, and nothing is kept of that.
 
 The less the peaks of a sound lie over its loudness, the denser it is. A piece
 that is asked to be loud gets there through a last limiter, which holds its
-peaks down, and more than 6 dB of that is told as `limited`. `too_peaky` says
-that those 6 dB would not make the piece as dense as the densest recording. It
-takes how far the peaks of the piece lie over its loudness before the limiter,
-and the same of that recording. In the lines above there are 5.9 dB between the
-two. The limiter can take 3.8 of them, and 2.1 are left for the piece itself.
+peaks down and makes it denser by that, and more than 6 dB of it is told as
+`limited`. `too_peaky` says that those 6 dB would not make the piece as dense as
+the recordings are. It takes how far the peaks of the piece lie over its
+loudness before the limiter, and how far they may: as far as they do in the
+finished piece where that lies inside of what the recordings span, and else as
+far as the edge of it. In the lines above the piece came out as dense as they
+are, and there are 5.8 dB between the two. The limiter can take 3.8 of them, and
+2 are left for the piece itself. A piece that is denser than each of the
+recordings is told nothing of this.
 
 The limiter takes less than it holds, because loudness goes along with the
 peaks. Held down by 6 dB, eleven pieces came out 2.4 to 5.0 dB denser. How much

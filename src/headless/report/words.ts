@@ -9,7 +9,7 @@ import { counted } from '../say'
 import { problemNamed } from './compare'
 import { whenSaid } from './moments'
 import { type Outline } from './outline'
-import { besideWhat, otherRemarks, profileLines } from './profile'
+import { besideEvenMix, besideWhat, otherRemarks, profileLines } from './profile'
 import { clock, listedShort, signed } from './say'
 import { inTurn, type Score } from './score'
 import {
@@ -27,6 +27,8 @@ import { unseenLines } from './unseen'
 
 /** How many problems and remarks are told in full. */
 const IN_FULL = 3
+/** How much longer a report may be beside recordings than it is beside an even mix, in characters. */
+const LONGER = 250
 /** A change longer than this is told in words alone, in characters. */
 const LONGEST_TRY = 400
 /** A longer name is cut off in a table. */
@@ -54,16 +56,26 @@ export interface WordsOptions {
   readonly score?: Score
 }
 
-/** A report as text. */
-export function reportText(
+/** A report as text. The line about the recordings it is read beside is the fullest that there is room for. */
+export function reportText(report: Report, options: WordsOptions = {}): string {
+  const lines = profileLines(report)
+  if (lines.length === 0) return textOf(report, options)
+  const most = textOf(besideEvenMix(report), options).length + LONGER
+  const room = most - textOf(report, options, '').length
+  const line = lines.find((each) => each.length <= room) ?? lines[lines.length - 1]
+  return textOf(report, options, line)
+}
+
+function textOf(
   report: Report,
-  { since, beside, found: foundHere = false, score }: WordsOptions = {},
+  { since, beside, found: foundHere = false, score }: WordsOptions,
+  besideThem?: string,
 ): string {
   const { title, problems, piece, credits } = report
   const found =
     problems.length === 0 ? 'no problem found' : `${counted(problems.length, 'problem')}`
   const figures = [
-    ...wholeLines(report),
+    ...wholeLines(report, besideThem),
     ...(piece
       ? [
           ...['', ...sectionLines(piece), '', ...partLines(piece, report.whole.loudness)],
@@ -139,7 +151,7 @@ function problemLines(problems: readonly Problem[]): string[] {
   return rest.length > 0 ? [...lines, `and: ${listedShort(rest, 8)}`] : lines
 }
 
-function wholeLines(report: Report): string[] {
+function wholeLines(report: Report, besideThem: string | undefined): string[] {
   const { whole, piece } = report
   const { loudness, loudest, peak, range, width } = whole
   const { balance } = report.profile ?? whole
@@ -160,7 +172,7 @@ function wholeLines(report: Report): string[] {
   ]
   return [
     ...(figures.length > 0 ? [`whole: ${figures.join(', ')}`] : []),
-    ...profileLines(report),
+    ...(besideThem === undefined ? [] : [besideThem]),
     ...(known.length > 1
       ? [`balance, in dB beside ${besideWhat(report)}: ${known.join(', ')}`]
       : []),
