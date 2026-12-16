@@ -80,7 +80,7 @@ function isCalled(rejection: Rejection, asked: string): boolean {
   if (what === 'series') {
     const { path, series } = seriesIn(asked)
     const lies = compared(namesIn(pathOf(within, id)))
-    return composed(name) === series && lies.endsWith(compared(namesIn(path)))
+    return name === series && lies.endsWith(compared(namesIn(path)))
   }
   const plain = plainName(asked)
   return plain === ''
@@ -140,10 +140,11 @@ export async function lifting(
     const also = out.filter(
       ({ its, alone }) => !its.entry && !exact.some((each) => isSame(each, alone)),
     )
-    const its = exact.map((each) => ({
-      unit: unitOf(each),
-      its: named.find(({ alone }) => isSame(each, alone))?.its,
-    }))
+    // An instrument is allowed with what it plays now, as it is by its name.
+    const its = exact.map((each) => {
+      const now = named.find(({ alone }) => isSame(each, alone))
+      return { unit: now?.alone ?? unitOf(each), its: now?.its }
+    })
     return { allowed: [...its, ...also.map((each) => allowedOf(each, rejected))] }
   }
   if (isHeard) {
@@ -164,7 +165,8 @@ export async function lifting(
       its: ownOf(each, library),
     })),
   ]).map((each) => ({ ...each, called: wide }))
-  const series = seriesCalled(name, known)
+  // A sound that is called as the series beside it is comes back alone, as it is rejected alone.
+  const series = isOwn ? [] : seriesCalled(name, known)
   const lying = series.length > 0 ? series : foldersCalled(name, known)
   const inOthers = lying.filter((unit) => rejected.over(unit).length > 0)
   const folders = [wide.map((each) => ({ unit: unitOf(each) })), inOthers.map((unit) => ({ unit }))]
