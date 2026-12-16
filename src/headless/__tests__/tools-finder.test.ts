@@ -15,6 +15,7 @@ import {
   tone,
 } from '../../library/__tests__/fixtures/made-audio'
 import { madeId } from '../../library/__tests__/made-sounds'
+import { catalogueEntries } from '../catalogue'
 import { inline, type Workers } from '../jobs'
 import { type FoundSound, type PartSound } from '../piece'
 import { type RecordedSound } from '../piece/format'
@@ -325,6 +326,44 @@ describe('a sound effect of the bank', () => {
     expect(knock.id).toBe('door-knock')
     // Nothing in this one says how many of it there are.
     expect(await recordingOf(knock).takes()).toHaveLength(4)
+  })
+})
+
+describe('an instrument of the package with one of its presets', () => {
+  it('is found as a person writes the two and as an answer does, and nothing is said of it', async () => {
+    const presets = catalogueEntries().flatMap(({ kind, id, preset }) =>
+      kind === 'sound' && preset !== undefined ? [{ id, preset }] : [],
+    )
+    expect(presets.length).toBeGreaterThan(1000)
+    const finder = soundFinder(hostOf())
+    const others: string[] = []
+    for (const { id, preset } of presets) {
+      for (const asked of [`${id}: ${preset}`, `${id} with the preset "${preset}"`]) {
+        const its = await finder.find(asked)
+        const isIt = 'sound' in its && its.sound.id === id && its.preset === preset
+        if (!isIt || its.said !== undefined) others.push(asked)
+      }
+    }
+    // One of a pack is called so too, and a piece plays that one.
+    expect(others).toEqual(['clarinet: From nothing'])
+  })
+
+  it('is no words, which a sound of the library could meet', async () => {
+    const note = audioOf(shaped(tone(1, 220, harmonics(1, 2)), dying(1)))
+    const library = libraryOf({ '/music': [filed('Keys/Accordion Organ.wav', note)] })
+    expect(await taken({ library }, 'an accordion organ')).toMatchObject({
+      name: 'Accordion Organ',
+    })
+    for (const asked of [
+      'organ: Accordion',
+      'Organ: accordion',
+      'organ with the preset "Accordion"',
+    ]) {
+      expect(await found({ library }, asked)).toMatchObject({
+        sound: { id: 'organ' },
+        preset: 'Accordion',
+      })
+    }
   })
 })
 

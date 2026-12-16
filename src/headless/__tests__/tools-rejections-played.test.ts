@@ -160,6 +160,38 @@ describe('a piece', () => {
   )
 })
 
+describe('a part that names a preset with its instrument', () => {
+  // As words the second is nearer to another preset, and nothing is near to the third.
+  it.each([
+    ['felt-piano', 'Bare'],
+    ['string-bass', 'Let it ring'],
+    ['flute', 'Hollow pipes pad'],
+  ])('plays it as an answer writes it too, and tells of it: %s, %s', async (device, preset) => {
+    const written = `${device}: ${preset}`
+    const called = `${device} with the preset "${preset}"`
+    await say(host, { reject: [written], said: 'no' })
+    for (const sound of [written, called]) {
+      const text = await toldOfPiece(host, pieceOf({ low: 'sub-bass', keys: { sound } }))
+      expect(text).toContain(`\nkeys | ${device} |`)
+      expect(toldIn(text).split('\n')).toEqual([
+        ONE,
+        `- parts.keys.sound: ${called} was rejected ("no")`,
+        insteadOfOne(written),
+      ])
+      expect(text).not.toContain('filled in or mended')
+    }
+  })
+
+  it('tells nothing of a sound of their own that is called so and is played', async () => {
+    const own = filed('Keys/Organ Accordion.wav', beep(60))
+    host = hostOf({ library: libraryOf({ [SAMPLES]: [own] }) })
+    await say(host, { reject: ['organ: Accordion'], said: 'no' })
+    const text = await toldOfPiece(host, pieceOf({ keys: { sound: 'organ: Accordion' } }))
+    expect(text).toContain(`\nkeys | ${own.found.id} |`)
+    expect(toldIn(text)).toBe('nothing')
+  })
+})
+
 describe('a preset whose name is written as the id of a sound of its own as well', () => {
   // The bank has "aurora-wide-strings", which is that preset with effects behind it, and a piece plays that one.
   const WIDE = 'aurora: Wide strings'
@@ -193,6 +225,17 @@ describe('a preset whose name is written as the id of a sound of its own as well
     const change = { parts: { low: { sound: WIDE } } }
     const told = toldIn(await answerOf(makeMusic, { from: 'one-bar@1', change, check: true }, host))
     expect(told.split('\n')).toEqual([ONE, TOLD[1].replace('keys', 'low'), TOLD[2]])
+  })
+
+  it('is told of where that sound is one of a pack', async () => {
+    await say(host, { reject: ['clarinet: From nothing'], said: 'too breathy' })
+    const text = await toldOfPiece(host, playing({ sound: 'clarinet: From nothing' }))
+    expect(text).toContain('\nkeys | six-squared-clarinet-')
+    expect(toldIn(text).split('\n')).toEqual([
+      ONE,
+      '- parts.keys.sound: six-squared-clarinet-from-nothing begins from clarinet with the preset "From nothing", which was rejected ("too breathy")',
+      insteadOfOne('clarinet: From nothing'),
+    ])
   })
 
   it('is not what is meant by the id of that sound', async () => {
