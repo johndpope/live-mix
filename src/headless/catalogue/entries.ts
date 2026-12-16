@@ -3,6 +3,7 @@
 // when it is first asked for, so nothing here has to be kept in step by hand.
 
 import { NODE_DEVICES } from '../../core/devices'
+import { defaultPreset, presetParams, resolvePreset } from '../../core/devices/presets'
 import { type DeviceDescriptor } from '../../core/devices/registry'
 import { FACTORY_CHAINS, FACTORY_PRESETS, type FactoryPreset } from '../../dsp/factory'
 import { STOCK_WASM_DEVICES } from '../../dsp/registry'
@@ -42,12 +43,30 @@ function ofDevice(device: DeviceDescriptor): CatalogueEntry[] {
   ]
 }
 
+const DEVICES = [...STOCK_WASM_DEVICES, ...NODE_DEVICES]
+const DEVICE = new Map(DEVICES.map((device) => [device.id, device]))
+
+/** Which preset of its instrument something plays as it is. Nothing where it changes a setting of that. */
+function playsAsItIs({
+  deviceId,
+  preset,
+  params = {},
+}: FactoryPreset['instrument']): Pick<CatalogueEntry, 'plays'> {
+  const device = DEVICE.get(deviceId)
+  if (!device) return {}
+  const its = preset === undefined ? defaultPreset(device) : resolvePreset(device, preset)
+  const settings: Readonly<Record<string, number>> = presetParams(device, its)
+  const isAsItIs = Object.entries(params).every(([name, value]) => settings[name] === value)
+  return isAsItIs ? { plays: preset === undefined ? {} : { preset: its.name } } : {}
+}
+
 /** A preset of the bank, or of one of its packs. */
 export function entryOfPreset(preset: FactoryPreset): CatalogueEntry {
   const { id, name, description, category, instrument, effects, pack } = preset
   return {
     ...{ kind: 'sound', id, name, about: description },
     ...{ family: PRESET_FAMILIES[category], instrument: instrument.deviceId },
+    ...playsAsItIs(instrument),
     through: effects.map(({ deviceId }) => deviceId),
     ...drumsOf(instrument.deviceId),
     ...(pack !== undefined && { pack }),
@@ -56,7 +75,7 @@ export function entryOfPreset(preset: FactoryPreset): CatalogueEntry {
 
 function everything(): CatalogueEntry[] {
   return [
-    ...[...STOCK_WASM_DEVICES, ...NODE_DEVICES].flatMap(ofDevice),
+    ...DEVICES.flatMap(ofDevice),
     ...FACTORY_PRESETS.map(entryOfPreset),
     ...FACTORY_CHAINS.map(({ id, name, description, category, effects }): CatalogueEntry => ({
       ...{ kind: 'effect', id, name, about: description, family: CHAIN_FAMILIES[category] },
