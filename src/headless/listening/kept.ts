@@ -2,7 +2,7 @@
 // and whoever reads the answers reads it for what each number was. What a
 // blind reel was made of is no part of its document, because a model that
 // knows it would lead the person who listens. It is kept with the records, and
-// is told once there are answers.
+// is told once each place has an answer.
 
 import { isJsonObject, type JsonObject } from '../../core/json'
 import { type Role } from '../piece'
