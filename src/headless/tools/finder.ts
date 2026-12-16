@@ -1,9 +1,10 @@
 // Finds what a part of a piece is to play, wherever it is: a sound of the
 // person's library by its id or its name, a file by its place, something that
-// was made before, a recipe of the bank. What has none of these names is read
-// as a wish in plain words. What a person has comes before what ships with the
-// engine, whose own names the piece knows by itself. What they said no to is
-// played where it is named, and passed over where words would lead to it.
+// was made before, a recipe of the bank, an instrument with one of its presets.
+// What has none of these names is read as a wish in plain words. What a person
+// has comes before what ships with the engine, whose own names the piece knows
+// by itself. What they said no to is played where it is named, and passed over
+// where words would lead to it.
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { isId } from '../../library/entry'
@@ -23,6 +24,7 @@ import {
   shelfSound,
   type SoundFinder,
 } from '../piece'
+import { bankSound } from '../piece/sounds'
 import { quoted } from '../say'
 import { recipeNamed, type StartingRecipe } from '../sound'
 import { writtenOf } from './bank-names'
@@ -35,7 +37,7 @@ import { entryNamed, isFileName, isPlace } from './named'
 import { namesLeft, type Rejected, rejectedIn } from './rejected'
 import { bankName } from './say-bank'
 import { saidOfRejected } from './say-rejected'
-import { isKind, type Played, withoutItsName } from './sound-names'
+import { isKind, type Played, presetNamed, withoutItsName } from './sound-names'
 import { type KeptWork, readWorkName } from './works'
 
 /** What it looks in. */
@@ -84,6 +86,7 @@ export function soundFinder(host: FinderHost): SoundFinder {
         (library ? await byEntry(asked, library, rejected) : idAlone(asked)) ??
         (isFileName(asked) ? await ofFile(asked, host) : undefined) ??
         (await byPack(asked)) ??
+        (await byPreset(asked)) ??
         (await noVersion(asked, host, rejected)) ??
         (await byWords(asked, host, rejected))
       )
@@ -248,6 +251,19 @@ async function byPack(asked: string): Promise<FoundSound | undefined> {
   // The packs take a while to open, and nothing else than an id is written like this.
   const packed = /^\w+(?:-\w+)+$/.test(asked) ? await packedPreset(asked) : undefined
   return packed?.id === asked ? { sound: presetSound(packed) } : undefined
+}
+
+// --- An instrument with its preset ----------------------------------------------------------------
+
+/** An instrument with one of its presets. That is a name, though as words it can be nearer to something else. */
+async function byPreset(asked: string): Promise<FoundSound | undefined> {
+  const named = presetNamed(asked)
+  if (!named) return undefined
+  // A preset of a pack can be called so as well, and that is what is played then.
+  const packed = await packedPreset(asked)
+  if (packed) return { sound: presetSound(packed) }
+  const sound = bankSound(named.id)
+  return sound && { sound, preset: named.preset }
 }
 
 // --- Plain words --------------------------------------------------------------------------------

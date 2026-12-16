@@ -92,9 +92,8 @@ async function asInPiece(name: string, finder: SoundFinder): Promise<FoundSound>
 }
 
 /**
- * Finds a sound as a part of a piece finds it, and by all that a list of sounds
- * calls it beside that: a device with its preset, and a sound effect by its
- * title.
+ * Finds a sound as a part of a piece finds it, and before that by what a list of
+ * sounds calls it: a device with its preset, and a sound effect by its title.
  */
 async function find(asked: string, { host, finder, rejected }: Looking): Promise<FoundSound> {
   const name = await withoutItsName(asked)

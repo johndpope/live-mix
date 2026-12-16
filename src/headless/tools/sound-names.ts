@@ -165,6 +165,10 @@ function withPreset(asked: string): WithPreset | undefined {
   return { device: device.trim(), preset: preset.trim().replace(/^"(.*)"$/, '$1') }
 }
 
+/** An instrument with one of its presets, where a text is the two as an answer or a person writes them. */
+export const presetNamed = (asked: string): CatalogueEntry | undefined =>
+  withPreset(asked) && bankNamed(asked).find(({ kind }) => kind === 'sound')
+
 /** The presets of the bank that are written as one of the instrument that plays them. A piece takes them like that too. */
 function playedBy(asked: string): readonly CatalogueEntry[] {
   const { device, preset } = withPreset(asked) ?? {}

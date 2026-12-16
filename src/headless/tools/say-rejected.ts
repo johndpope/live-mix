@@ -4,8 +4,10 @@
 // before anything else is said.
 
 import { hasPreset } from '../../core/devices/presets'
+import { factoryPreset } from '../../dsp/factory'
 import { type LibraryEntry } from '../../library/types'
 import { catalogueEntries } from '../catalogue'
+import { packedPreset } from '../catalogue/packs'
 import { type Issue } from '../issues'
 import { listed } from '../names'
 import { STOCK_DEVICES } from '../piece/sounds'
@@ -250,13 +252,19 @@ export async function saidOfRejected(
 
 /**
  * What there is to say of a sound that was asked for by the name of a preset
- * that was rejected. The bank has some that begin from a preset and are written
- * as that is, and a piece plays those.
+ * that was rejected. Some of the bank and of its packs begin from a preset and
+ * are written as that is, and a piece plays those.
  */
-function saidOfAsked({ id, asked = id }: PlayedAt, rejected: Rejected): SaidRejected | undefined {
+async function saidOfAsked(
+  { id, asked = id }: PlayedAt,
+  rejected: Rejected,
+): Promise<SaidRejected | undefined> {
   const [meant] = bankNamed(asked)
-  const rejection = meant?.preset === undefined || meant.id === id ? undefined : rejected.by(meant)
+  const rejection = meant?.preset === undefined ? undefined : rejected.by(meant)
   if (!rejection) return undefined
+  // Another sound can be called so too, and has nothing of that preset.
+  const { deviceId, preset } = (factoryPreset(id) ?? (await packedPreset(id)))?.instrument ?? {}
+  if (deviceId !== meant.id || preset !== meant.preset) return undefined
   const handle = writtenOf(meant)
   return {
     called: `${id} begins from ${bankName(meant)}, which`,
@@ -280,7 +288,8 @@ export async function playedAnyway(
   if (!rejected.isAny) return []
   const said = await Promise.all(
     played.map(
-      async (each) => (await saidOfRejected(each, rejected, host)) ?? saidOfAsked(each, rejected),
+      async (each) =>
+        (await saidOfRejected(each, rejected, host)) ?? (await saidOfAsked(each, rejected)),
     ),
   )
   const all = played.flatMap(({ path }, index) => {

@@ -25,7 +25,7 @@ import {
   tried,
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
-import { filed, hostOf, libraryOf } from './tools-support'
+import { filed, hostOf, libraryOf, listed } from './tools-support'
 import { workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -140,6 +140,21 @@ describe('a piece', () => {
     expect(toldIn(text)).toContain('- parts.low.sound: felt-piano was rejected ("no piano")')
   })
 
+  it('is not told that something is played which is not where it was', async () => {
+    const gone = listed('Old/Bell.wav', { number: 1, seconds: 1 })
+    host = hostOf({ library: libraryOf({ [SAMPLES]: [gone] }) })
+    await say(host, { reject: [gone.found.id, 'felt-piano'], said: 'no' })
+    const piece = pieceOf({ high: { sound: gone.found.id }, low: { sound: 'felt-piano' } })
+    const { text, failed } = await callTool(makeMusic, { piece }, host)
+    expect(failed).toBe(true)
+    expect(text).toContain('- parts.high.sound: "Bell" is not where it was')
+    expect(toldIn(text).split('\n')).toEqual([
+      ONE,
+      '- parts.low.sound: felt-piano was rejected ("no")',
+      insteadOfOne('felt-piano'),
+    ])
+  })
+
   it.each(['door-close', 'door close', 'Door-Close', 'Door closes'])(
     'plays a sound effect that is named as %s, and tells of it, as a trial does',
     async (name) => {
@@ -158,6 +173,38 @@ describe('a piece', () => {
       expect(toldIn(trial)).toContain(`- number 1: ${told}`)
     },
   )
+})
+
+describe('a part that names a preset with its instrument', () => {
+  // As words the second is nearer to another preset, and nothing is near to the third.
+  it.each([
+    ['felt-piano', 'Bare'],
+    ['string-bass', 'Let it ring'],
+    ['flute', 'Hollow pipes pad'],
+  ])('plays it as an answer writes it too, and tells of it: %s, %s', async (device, preset) => {
+    const written = `${device}: ${preset}`
+    const called = `${device} with the preset "${preset}"`
+    await say(host, { reject: [written], said: 'no' })
+    for (const sound of [written, called]) {
+      const text = await toldOfPiece(host, pieceOf({ low: 'sub-bass', keys: { sound } }))
+      expect(text).toContain(`\nkeys | ${device} |`)
+      expect(toldIn(text).split('\n')).toEqual([
+        ONE,
+        `- parts.keys.sound: ${called} was rejected ("no")`,
+        insteadOfOne(written),
+      ])
+      expect(text).not.toContain('filled in or mended')
+    }
+  })
+
+  it('tells nothing of a sound of their own that is called so and is played', async () => {
+    const own = filed('Keys/Organ Accordion.wav', beep(60))
+    host = hostOf({ library: libraryOf({ [SAMPLES]: [own] }) })
+    await say(host, { reject: ['organ: Accordion'], said: 'no' })
+    const text = await toldOfPiece(host, pieceOf({ keys: { sound: 'organ: Accordion' } }))
+    expect(text).toContain(`\nkeys | ${own.found.id} |`)
+    expect(toldIn(text)).toBe('nothing')
+  })
 })
 
 describe('a preset whose name is written as the id of a sound of its own as well', () => {
@@ -193,6 +240,17 @@ describe('a preset whose name is written as the id of a sound of its own as well
     const change = { parts: { low: { sound: WIDE } } }
     const told = toldIn(await answerOf(makeMusic, { from: 'one-bar@1', change, check: true }, host))
     expect(told.split('\n')).toEqual([ONE, TOLD[1].replace('keys', 'low'), TOLD[2]])
+  })
+
+  it('is told of where that sound is one of a pack', async () => {
+    await say(host, { reject: ['clarinet: From nothing'], said: 'too breathy' })
+    const text = await toldOfPiece(host, playing({ sound: 'clarinet: From nothing' }))
+    expect(text).toContain('\nkeys | six-squared-clarinet-')
+    expect(toldIn(text).split('\n')).toEqual([
+      ONE,
+      '- parts.keys.sound: six-squared-clarinet-from-nothing begins from clarinet with the preset "From nothing", which was rejected ("too breathy")',
+      insteadOfOne('clarinet: From nothing'),
+    ])
   })
 
   it('is not what is meant by the id of that sound', async () => {
@@ -472,6 +530,14 @@ describe('all that is known of a sound', () => {
     expect(await near()).toContain(`Nearest: ${KICK.found.id} ("Kick One")`)
     await say(host, { reject: [KICK.found.id] })
     expect(await near()).not.toContain(KICK.found.id)
+  })
+
+  it('is near to no words either, where it comes with the package', async () => {
+    const near = async (): Promise<string> =>
+      (await callTool(describeSoundsTool, { sounds: ['a door that closes'] }, host)).text
+    expect(await near()).toContain('Nearest: door-close, door-open')
+    await say(host, { reject: ['door-close'] })
+    expect(await near()).toContain('Nearest: door-open')
   })
 
   it('has of an instrument of the package what of it was rejected', async () => {
