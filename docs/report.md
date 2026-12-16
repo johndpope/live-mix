@@ -134,8 +134,10 @@ Where it held the peaks down by 6 to 12 dB, that was within 1 dB of what was
 measured. Where it held them by less, it was up to 2.4 dB too much, so a little
 that is missing can go unsaid there.
 
-Tape and drive bring the peaks nearer to the loudness, and this compressor does
-not. Here is how far they lie over it in three pieces of the tests, before the
+Tape and drive bring the peaks nearer to the loudness. The compressor does so
+too, and mostly by less: by 3 to 4 dB on the mix, where tape does it by 6 to 8,
+by 1.3 dB at most on what strikes, and hardly at all with its preset "Glue".
+Here is how far they lie over it in three pieces of the tests, before the
 limiter:
 
 | Added to it                                  |  `four` | `harbour` | `bedroom` |
@@ -143,8 +145,12 @@ limiter:
 | Nothing                                      | 19.8 dB |   19.2 dB |   19.7 dB |
 | `tape`, "Hot glue", on what strikes          |    16.3 |      18.2 |      18.4 |
 | `analog-drive`, "Warm glue", on what strikes |    18.0 |      16.7 |      18.3 |
+| `compressor`, on what strikes                |    19.7 |      17.9 |      19.3 |
+| `compressor`, "Limit", on what strikes       |    19.3 |      18.2 |      19.2 |
 | `compressor`, "Glue", on what strikes        |    20.0 |      19.1 |      19.7 |
 | `tape`, "Hot glue", on the mix               |    12.1 |      13.6 |      11.8 |
+| `compressor`, on the mix                     |    16.7 |      16.0 |      16.2 |
+| `compressor`, "Limit", on the mix            |    15.8 |      15.2 |      15.5 |
 | `compressor`, "Glue", on the mix             |    19.6 |      18.9 |      19.4 |
 
 Only a piece that was made here has this figure. A file went through a limiter
