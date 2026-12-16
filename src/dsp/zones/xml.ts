@@ -43,13 +43,16 @@ export function encodeXmlAttribute(text: string): string {
     .replace(/"/g, '&quot;')
 }
 
-const ATTRIBUTE = /([^\s=/<>"']+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
+// A name has an end here, so that a long run of signs that is none is gone over once.
+const ATTRIBUTE = /([^\s=/<>"']{1,100})\s*=\s*(?:"([^"]*)"|'([^']*)')/g
 
 export function parseXml(text: string): XmlDocument {
   const source = (typeof text === 'string' ? text : '').replace(/^\uFEFF/, '')
   const warnings: string[] = []
   const roots: XmlElement[] = []
   const open: XmlElement[] = []
+  /** How many elements of each name are open. */
+  const names = new Map<string, number>()
   let at = 0
   const skipTo = (terminator: string, what: string): boolean => {
     const end = source.indexOf(terminator, at)
@@ -81,13 +84,17 @@ export function parseXml(text: string): XmlDocument {
       }
       const name = source.slice(at + 2, end).trim()
       at = end + 1
-      const depth = open.map((element) => element.name).lastIndexOf(name)
-      if (depth < 0) warnings.push(`</${name}> closes nothing`)
-      else {
-        if (depth < open.length - 1)
-          warnings.push(`<${open[open.length - 1].name}> is never closed`)
-        open.length = depth
+      if (!names.get(name)) {
+        warnings.push(`</${name}> closes nothing`)
+        continue
       }
+      const innermost = open[open.length - 1].name
+      if (innermost !== name) warnings.push(`<${innermost}> is never closed`)
+      let closed: string
+      do {
+        closed = open.pop()?.name ?? name
+        names.set(closed, (names.get(closed) ?? 1) - 1)
+      } while (closed !== name)
     } else {
       // The tag ends at the first `>` outside a quoted value.
       let end = at + 1
@@ -123,7 +130,10 @@ export function parseXml(text: string): XmlDocument {
       const parent = open[open.length - 1]
       if (parent) parent.children.push(element)
       else roots.push(element)
-      if (!selfClosing) open.push(element)
+      if (!selfClosing) {
+        open.push(element)
+        names.set(name, (names.get(name) ?? 0) + 1)
+      }
     }
   }
   if (open.length > 0) warnings.push(`<${open[open.length - 1].name}> is never closed`)

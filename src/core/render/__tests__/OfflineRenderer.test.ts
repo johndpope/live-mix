@@ -28,6 +28,7 @@ import {
   renderStems,
   scheduleAhead,
   type OfflineContextFactory,
+  type RenderOptions,
 } from '../OfflineRenderer'
 import { startingWhereSet } from './starting-where-set'
 
@@ -291,6 +292,44 @@ describe('plugin delay compensation in renders (U34)', () => {
     const voice = result.latency.paths.find((path) => path.key === 'track/voice')
     expect(voice).toMatchObject({ compensationSamples: 0, deficitSamples: 288 })
   })
+
+  it('counts what is sent when asked to with { sends: true }, and not otherwise', async () => {
+    const latencyOf = async (alignLatency: RenderOptions['alignLatency']) => {
+      const { latency } = await renderOffline({
+        durationSec: 4,
+        sampleRate: SAMPLE_RATE,
+        alignLatency,
+        createContext: factory,
+        build: async (engine) => {
+          await arrangement(engine)
+          const late = engine.addReturnTrack('late', { device: latentDevice(engine, 'room', 288) })
+          engine.track('music').strip.sends.add(late)
+          engine.addLiveInputTrack('guest')
+        },
+      })
+      return latency
+    }
+    const counted = await latencyOf({ sends: true })
+    expect(counted.maxArrivalSamples).toBe(288)
+    expect(
+      counted.paths.map(({ key, compensationSamples, deficitSamples }) => [
+        key,
+        compensationSamples,
+        deficitSamples,
+      ]),
+    ).toEqual([
+      ['master', 0, 0],
+      ['track/music', 288, 0],
+      ['track/voice', 288, 0],
+      ['live-input/guest', 288, 0],
+      ['return/late', 0, 0],
+    ])
+
+    // Nothing is late that is counted without the sends, so nothing is held back.
+    const plain = await latencyOf(undefined)
+    expect(plain.paths.map((path) => path.compensationSamples)).toEqual([0, 0, 0, 0, 0])
+    for (const same of [true, {}, { sends: false }]) expect(await latencyOf(same)).toEqual(plain)
+  })
 })
 
 describe('renderStems with a stretch track', () => {
@@ -318,7 +357,7 @@ describe('renderStems with a stretch track', () => {
 
 describe('a render that fails', () => {
   /** Counts the engines a build was handed and those that were disposed. */
-  function watched(build: (engine: Engine) => Promise<void>): {
+  function watched(build: (engine: Engine) => void | Promise<void>): {
     build: (engine: Engine) => Promise<void>
     made: () => number
     disposed: () => number
@@ -374,6 +413,29 @@ describe('a render that fails', () => {
     await expect(
       renderOffline({ durationSec: 1, createContext: failing, build: seen.build }),
     ).rejects.toThrow(/out of memory/)
+    expect(seen.disposed()).toBe(1)
+  })
+
+  it('rejects when a sound a clip plays cannot be loaded, and asks for it once', async () => {
+    let asked = 0
+    const seen = watched((engine) => {
+      const music = engine.addAudioTrack('music', {
+        // Given no address after a few times, a render that kept asking comes to an end here.
+        resolveSource: () => ((asked += 1) > 5 ? undefined : 'https://example.test/gone.wav'),
+      })
+      music.clips.add(clip('a', 0))
+    })
+    await expect(
+      renderOffline({
+        durationSec: 1,
+        createContext: factory,
+        engine: {
+          samples: { fetchImpl: () => Promise.resolve(new Response('', { status: 404 })) },
+        },
+        build: seen.build,
+      }),
+    ).rejects.toThrow('https://example.test/gone.wav: 404')
+    expect(asked).toBe(1)
     expect(seen.disposed()).toBe(1)
   })
 

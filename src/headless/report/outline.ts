@@ -1,0 +1,61 @@
+// What a piece comes to before any of it is made into sound: its sections in
+// time, what each part plays in them, and what its notes show. It takes a
+// moment where a render takes a while, so a piece can be looked at first.
+
+import { keyName } from '../music'
+import { timelineOf } from '../piece/clock'
+import { type Piece } from '../piece/format'
+import { levelInGroup } from '../piece/levels'
+import { perform, type PlayedPart } from '../piece/perform'
+import { type Timeline } from '../piece/timeline'
+import { countNotes, notesPerBar, playsIn, strangeNotes } from './notes'
+import { samenessIn, slipsIn } from './remarks'
+import { rounded } from './say'
+import { type PieceOutline, type Remark } from './types'
+
+/** A piece as it stands on paper. */
+export interface Outline {
+  readonly title: string
+  readonly seconds: number
+  readonly piece: PieceOutline
+  readonly remarks: readonly Remark[]
+}
+
+/** What a piece comes to, with nothing rendered. */
+export function outlinePiece(piece: Piece): Outline {
+  const timeline = timelineOf(piece)
+  const parts = perform(piece, timeline).filter(({ notes, held }) => notes.length + held.length > 0)
+  const outline = outlineOf(piece, timeline, parts)
+  return {
+    ...{ title: piece.title, seconds: rounded(timeline.seconds, 3), piece: outline },
+    remarks: [...slipsIn(parts, timeline, outline), ...samenessIn(parts, timeline, outline)],
+  }
+}
+
+/** The outline of a piece from what each of its parts plays. */
+export function outlineOf(
+  { form, key, loop, groups, mix }: Piece,
+  timeline: Timeline,
+  parts: readonly PlayedPart[],
+): PieceOutline {
+  return {
+    bars: form.reduce((sum, { bars }) => sum + bars, 0),
+    tempo: [rounded(form[0].tempo[0], 2), rounded(form[form.length - 1].tempo[1], 2)],
+    key: key ? keyName(key) : null,
+    loop,
+    asked: { loudness: mix.loudness, peak: mix.peak },
+    sections: timeline.places.map((place) => ({
+      ...{ name: place.section.name, bar: place.bar, bars: place.section.bars },
+      startSec: rounded(place.startSec, 2),
+      endSec: rounded(place.endSec, 2),
+      notesPerBar: rounded(notesPerBar(parts, place)),
+      parts: parts.filter(({ part }) => playsIn(part, place.section)).map(({ part }) => part.name),
+    })),
+    parts: parts.map((played) => ({
+      ...{ name: played.part.name, sound: played.part.sound.id, role: played.part.role },
+      level: levelInGroup(played.part, groups),
+      ...countNotes(played, timeline, key),
+    })),
+    ...strangeNotes(parts, timeline),
+  }
+}

@@ -1,0 +1,285 @@
+// A report as text, for whoever made the sound and cannot hear it. What is
+// wrong comes first and with what answers it, then the figures, then what may
+// be looked at. It has to be read in one go and paid for at every render, so
+// it stays near 2,500 characters for a piece of eight parts: what is left out
+// of it is in the report itself.
+
+import { listed } from '../names'
+import { counted } from '../say'
+import { problemNamed } from './compare'
+import { type Outline } from './outline'
+import { clock, listedShort, signed } from './say'
+import {
+  BALANCE_BANDS,
+  type PartOutline,
+  type PartReport,
+  type PieceOutline,
+  type PieceReport,
+  type Problem,
+  type Remark,
+  type Report,
+  type SectionOutline,
+} from './types'
+
+/** How many problems and remarks are told in full. */
+const IN_FULL = 3
+/** A change longer than this is told in words alone, in characters. */
+const LONGEST_TRY = 400
+/** A longer name is cut off in a table. */
+const LONGEST_NAME = 24
+/** From how often the least that is heard of it on a part is clear, and from where on it stands behind the others. */
+const CLEAR = 3.5
+const BEHIND = 1.4
+/** A part this far under the whole is not heard, in LU. */
+const NOT_HEARD = 35
+
+/** Another sound that this one is set against: its name, and what `compareReports` found. */
+export interface Against {
+  readonly name: string
+  readonly changes: readonly string[]
+}
+
+export interface WordsOptions {
+  /** The one it was changed from. */
+  readonly since?: Against
+  /** Any other one. */
+  readonly beside?: Against
+  /** It was not made here, so nobody is asked to change it. */
+  readonly found?: boolean
+}
+
+/** A report as text. */
+export function reportText(
+  report: Report,
+  { since, beside, found: foundHere = false }: WordsOptions = {},
+): string {
+  const { title, problems, piece, credits } = report
+  const found =
+    problems.length === 0 ? 'no problem found' : `${counted(problems.length, 'problem')}`
+  const figures = [
+    ...wholeLines(report),
+    ...(piece
+      ? [
+          ...['', ...sectionLines(piece), '', ...partLines(piece, report.whole.loudness)],
+          ...levelLines(piece),
+        ]
+      : stretchLine(report)),
+    ...remarkLines(report.remarks, ' in the report'),
+  ]
+  return [
+    `${title}: ${found}. ${aboutIt(report)}`,
+    ...problemLines(problems),
+    // One that is silent has none.
+    ...(figures.length > 0 ? ['', ...figures] : []),
+    ...(since ? ['', againstLine('since', since)] : []),
+    ...(beside ? ['', againstLine('beside', beside)] : []),
+    ...(credits ? ['', `to be said wherever it is heard: ${credits.join('; ')}`] : []),
+    '',
+    foundHere ? 'This was measured, and not heard.' : askedOf(problems),
+  ].join('\n')
+}
+
+/** What a piece comes to, as text, before any of it is made into sound. */
+export function outlineText({ title, seconds, piece, remarks }: Outline): string {
+  return [
+    `${title}: ${lengthOf(seconds)}, ${aboutPiece(piece)}`,
+    '',
+    ...sectionLines(piece),
+    '',
+    ...partLines(piece, null),
+    ...remarkLines(remarks, ''),
+  ].join('\n')
+}
+
+const askedOf = (problems: readonly Problem[]): string =>
+  problems.length === 0
+    ? 'This was measured, and nobody has heard it. Ask the person to listen before you change more.'
+    : 'This was measured, and nobody has heard it. Answer the problems, in three rounds at most, then ask the person to listen.'
+
+function lengthOf(seconds: number): string {
+  if (seconds >= 60) return clock(seconds)
+  return `${seconds < 1 ? Number(seconds.toPrecision(2)) : seconds.toFixed(1)} s`
+}
+
+const aboutIt = ({ whole: { seconds, channels, sampleRate }, piece }: Report): string =>
+  `${lengthOf(seconds)}, ${piece ? aboutPiece(piece) : `${counted(channels, 'channel')}, ${sampleRate / 1000} kHz`}`
+
+function aboutPiece({ bars, tempo: [from, to], key, loop }: PieceOutline): string {
+  return [
+    ...[counted(bars, 'bar'), `${from === to ? from : `${from} to ${to}`} BPM`],
+    ...(key === null ? [] : [key]),
+    ...(loop ? ['goes round'] : []),
+  ].join(', ')
+}
+
+function problemLines(problems: readonly Problem[]): string[] {
+  const lines = problems.slice(0, IN_FULL).flatMap(({ code, said, try: change, how }, index) => {
+    const written = change ? JSON.stringify(change) : ''
+    const short = written !== '' && written.length <= LONGEST_TRY
+    return [
+      `${index + 1}. ${code}: ${said}`,
+      ...(short ? [`   change: ${written}`] : []),
+      ...(how === undefined ? [] : [`   ${how}`]),
+    ]
+  })
+  const rest = problems.slice(IN_FULL).map(problemNamed)
+  return rest.length > 0 ? [...lines, `and: ${listedShort(rest, 8)}`] : lines
+}
+
+function wholeLines({ whole, piece }: Report): string[] {
+  const { loudness, loudest, peak, range, width, balance } = whole
+  const of = (value: number | null, said: (value: string) => string): string[] =>
+    value === null ? [] : [said(value.toFixed(1))]
+  const known = balance.flatMap((each, band) =>
+    each === null ? [] : [`${BALANCE_BANDS[band][0]} ${signed(each)}`],
+  )
+  const figures = [
+    ...of(loudness, (lufs) => `${lufs} LUFS${piece ? ` (asked ${piece.asked.loudness})` : ''}`),
+    ...(piece ? [] : of(loudest, (lufs) => `loudest moment ${lufs} LUFS`)),
+    ...of(peak, (db) => `peak ${db} dBTP`),
+    ...(piece && piece.limited > 0 ? [`peaks held down ${piece.limited.toFixed(1)} dB`] : []),
+    ...of(range, (lu) => `range ${lu} LU`),
+    ...(width === null
+      ? []
+      : [`sides ${Math.abs(width).toFixed(1)} dB ${width > 0 ? 'over' : 'under'} the middle`]),
+  ]
+  return [
+    ...(figures.length > 0 ? [`whole: ${figures.join(', ')}`] : []),
+    ...(known.length > 1
+      ? [`balance, in dB beside an even mix that is as loud: ${known.join(', ')}`]
+      : []),
+  ]
+}
+
+const stretchLine = ({ stretches = [] }: Report): string[] =>
+  stretches.length === 0
+    ? []
+    : [
+        `over time, in LUFS: ${stretches
+          .map(({ startSec, loudness }) => `${clock(startSec)} ${loudness?.toFixed(1) ?? 'silent'}`)
+          .join(', ')}`,
+      ]
+
+/** Whether a piece was made into sound: the tables of one that was not lack what is measured. */
+const isMeasured = (piece: PieceOutline | PieceReport): piece is PieceReport => 'limited' in piece
+
+const row = (...cells: readonly string[]): string => cells.join(' | ')
+
+const lufs = (loudness: number | null): string => loudness?.toFixed(1) ?? 'silent'
+
+const short = (name: string): string =>
+  name.length > LONGEST_NAME ? `${name.slice(0, LONGEST_NAME - 3)}...` : name
+
+/** One line for each section, wherever it is played. */
+function sectionLines(piece: PieceOutline | PieceReport): string[] {
+  const { sections, parts } = piece
+  const names = [...new Set(sections.map(({ name }) => name))]
+  const loudness = (name: string): string[] =>
+    isMeasured(piece)
+      ? [lufs(piece.sections.find((each) => each.name === name)?.loudness ?? null)]
+      : []
+  return [
+    row(
+      ...['section', 'bars', 'starts', ...(isMeasured(piece) ? ['LUFS'] : [])],
+      ...['notes a bar', 'plays'],
+    ),
+    ...names.map((name) => {
+      const places = sections.filter((each) => each.name === name)
+      const [{ bars, notesPerBar, parts: plays }] = places
+      const starts = places.map(({ bar, startSec }) => `bar ${bar} (${clock(startSec)})`)
+      return row(
+        ...[short(name), String(bars), listedShort(starts, 3), ...loudness(name)],
+        ...[notesPerBar.toFixed(notesPerBar < 10 ? 1 : 0), whoPlays(plays, parts)],
+      )
+    }),
+  ]
+}
+
+/** The parts of a section, or the ones that rest in it where those are fewer. */
+function whoPlays(plays: SectionOutline['parts'], parts: readonly PartOutline[]): string {
+  const rest = parts.flatMap(({ name }) => (plays.includes(name) ? [] : [name]))
+  if (plays.length === 0) return 'nobody'
+  if (rest.length === 0) return plays.length > 1 ? 'all' : plays[0]
+  return rest.length < plays.length && plays.length > 2
+    ? `all but ${listedShort(rest, 6)}`
+    : listedShort(plays, 6)
+}
+
+/** One line for each part: how it measures beside the `whole`, or the level it has where nothing is measured. */
+function partLines(piece: PieceOutline | PieceReport, whole: number | null): string[] {
+  const line = (part: PartOutline, ...measured: readonly string[]): string =>
+    row(
+      ...[short(part.name), short(part.sound), part.role, ...measured],
+      ...[strikes(part), playsFrom(part)],
+      barsOf(part.bars, part.different),
+    )
+  const head = (...measured: readonly string[]): string =>
+    row('part', 'sound', 'role', ...measured, 'notes', 'what', 'bars')
+  return isMeasured(piece)
+    ? [
+        head('LUFS', 'heard'),
+        ...piece.parts.map((part) => line(part, lufs(part.loudness), heardAs(part, whole))),
+      ]
+    : [head('level'), ...piece.parts.map((part) => line(part, signed(part.level)))]
+}
+
+/** How clear a part is beside the others. */
+function heardAs({ loudness, heard }: PartReport, whole: number | null): string {
+  if (loudness === null || loudness < (whole ?? 0) - NOT_HEARD) return 'not'
+  return heard >= CLEAR ? 'clear' : heard >= BEHIND ? 'behind' : 'faint'
+}
+
+/**
+ * How loud each part is in each section, which is what a mix is made by. In a
+ * piece of one section the table of the parts has it already.
+ */
+function levelLines({ sections, parts }: PieceReport): string[] {
+  const names = [...new Set(sections.map(({ name }) => name))]
+  if (names.length < 2) return []
+  const levels = names.map((name) => sections.find((each) => each.name === name)?.levels ?? {})
+  const level = (name: string, at: Readonly<Record<string, number | null>>): string => {
+    if (!Object.hasOwn(at, name)) return '.'
+    const db = at[name]
+    return db === null ? 'silent' : String(Math.round(db))
+  }
+  return [
+    '',
+    'each part in each section, in dB beside the whole of it:',
+    row('part', ...names.map(short)),
+    ...parts.map(({ name }) => row(short(name), ...levels.map((at) => level(name, at)))),
+  ]
+}
+
+function strikes({ notes, pieces = 0 }: PartOutline): string {
+  if (pieces === 0) return notes > 0 ? String(notes) : 'held'
+  return listed([...(notes > 0 ? [String(notes)] : []), counted(pieces, 'piece')])
+}
+
+function playsFrom({ range, drums = [] }: PartOutline): string {
+  if (range) return range[0] === range[1] ? range[0] : range.join(' to ')
+  return drums.length === 0 ? '-' : listedShort(drums, 3)
+}
+
+const barsOf = (bars: number, different: number): string =>
+  bars < 2 ? String(bars) : `${bars}, ${different === 1 ? 'all alike' : `${different} different`}`
+
+/** What may be looked at. `where` is where the rest of it is, when that can be read. */
+function remarkLines(remarks: readonly Remark[], where: string): string[] {
+  if (remarks.length === 0) return []
+  const more = remarks.slice(IN_FULL).map(({ code }) => code)
+  return [
+    ...['', 'worth a look, by taste:'],
+    ...remarks.slice(0, IN_FULL).map(({ said }) => `- ${said}`),
+    ...(more.length > 0
+      ? [`- and ${more.length} more${where}: ${listedShort([...new Set(more)], 6)}`]
+      : []),
+  ]
+}
+
+const againstLine = (how: 'since' | 'beside', { name, changes }: Against): string => {
+  const [same, rest] =
+    how === 'since'
+      ? ['nothing that is measured here has moved', 'the rest as it was']
+      : ['nothing that is measured here is different', 'the rest is alike']
+  return `${how} ${name}: ${changes.length === 0 ? same : `${changes.join('; ')}; ${rest}`}`
+}

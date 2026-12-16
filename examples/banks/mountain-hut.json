@@ -1,0 +1,92 @@
+{
+  "format": 1,
+  "title": "Mountain hut",
+  "dials": { "storm": 0.3, "danger": 0 },
+  "sounds": {
+    "step": {
+      "sound": "footstep-snow",
+      "variations": 5,
+      "gap": 0.22,
+      "voices": 3,
+      "priority": 3,
+      "placed": true
+    },
+    "plank": {
+      "sound": "footstep-wood",
+      "variations": 5,
+      "gap": 0.22,
+      "voices": 3,
+      "priority": 3,
+      "placed": true
+    },
+    "door": { "sound": "door-creak", "variations": 2, "level": -6, "placed": true },
+    "bell": { "sound": "bell-small", "level": -8, "priority": 8 },
+    "fire": { "sound": "fire-crackle", "level": -8, "placed": true, "held": true },
+    "owl": { "sound": "owl", "variations": 3, "level": -10, "placed": true }
+  },
+  "music": {
+    "evening": {
+      "piece": {
+        "title": "Evening at the hut",
+        "tempo": 66,
+        "key": "A minor",
+        "loop": true,
+        "parts": {
+          "keys": { "sound": "felt-piano", "role": "lead", "send": { "room": -14 } },
+          "bass": { "sound": "string-bass" },
+          "bells": { "sound": "ember-tine-keys", "role": "bell", "send": { "room": -8 } },
+          "drums": { "sound": "drum-kit", "preset": "Brushed" }
+        },
+        "spaces": { "room": { "device": "hall-reverb" } },
+        "sections": {
+          "A": {
+            "bars": 4,
+            "chords": "Am9 | Fmaj7 | Cadd9 | Em7",
+            "play": {
+              "keys": "r:.5 E4:.5 C5:1 B4:2 | r:.5 C4:.5 A4:1 E4:2 | r:.5 D4:.5 G4:1 E5:2 | B4:1.5 G4:.5 D4:2",
+              "bass": { "follow": "bass" },
+              "bells": "r:4 | r:2 E5:2 | r:4 | r:1 B5:3",
+              "drums": {
+                "step": 0.5,
+                "steps": {
+                  "kick": "x...x... | x...x... | x...x... | x...x.x.",
+                  "brush": "..x...x. | ..x...x. | ..x...x. | ..x...xo",
+                  "hat": ".x.x.x.x | .x.x.x.x | .x.x.x.x | .x.x.x.x"
+                }
+              }
+            }
+          },
+          "B": {
+            "like": "A",
+            "chords": "Dm9 | Am7 | Fmaj7 | E7sus4",
+            "play": {
+              "keys": "r:.5 F4:.5 A4:1 E5:2 | C5:1.5 A4:.5 G4:2 | r:.5 A4:.5 C5:1 E5:2 | D5:1 B4:1 A4:2"
+            }
+          }
+        },
+        "form": "A B"
+      },
+      "layers": {
+        "drums": { "parts": ["drums"], "when": { "danger": 0.5 } },
+        "bells": { "parts": ["bells"], "chance": 0.5 }
+      },
+      "level": -3
+    }
+  },
+  "stings": { "found": { "sound": "level-up", "level": -4, "under": 12 } },
+  "ambience": {
+    "outside": {
+      "beds": {
+        "wind": { "sound": "wind-soft", "level": -9 },
+        "storm": { "sound": "snowstorm", "dial": "storm" }
+      },
+      "now_and_then": { "owl": { "every": [25, 70], "when": { "storm": [0, 0.5] } } }
+    }
+  },
+  "rooms": {
+    "open": { "space": "outdoors", "wet": -6 },
+    "hut": { "space": "small room", "muffle": 0.6 },
+    "cellar": { "space": "stone cellar", "wet": -8, "muffle": 1 }
+  },
+  "mix": { "ambience": -3 }
+}

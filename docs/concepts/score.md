@@ -53,7 +53,7 @@ are observations, not state.
 
 ## Operations, log, history
 
-Sixty operation types with a stable `type` string — `strip.set`,
+More than sixty operation types with a stable `type` string — `strip.set`,
 `clip.replaceFrom`, `device.setParam`, `lane.addBreakpoint`, `scene.add`,
 `slot.update`, `batch`, … —
 each a pure `apply(score, op)` with a computed inverse. `ScoreDocument.apply`

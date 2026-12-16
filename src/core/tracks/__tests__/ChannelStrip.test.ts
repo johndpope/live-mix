@@ -8,12 +8,14 @@ import {
   type MockAudioContext,
   type MockAudioNode,
   type MockAudioParam,
+  type MockDelayNode,
   type MockGainNode,
   type MockStereoPannerNode,
 } from '../../../testing'
 import { Bus, LEVEL_RAMP_SECONDS } from '../../buses/Bus'
 import { type Device } from '../../devices/Device'
 import { ChannelStrip, RIDE_ARRIVAL_TIME_CONSTANT, SoloInPlace } from '../ChannelStrip'
+import { SendList } from '../Send'
 
 /** A device made of one gain node, enough to test insert wiring. */
 function fakeDevice(ctx: MockAudioContext, id: string): Device {
@@ -615,6 +617,192 @@ describe('ChannelStrip.shadow', () => {
     const s = strip(ctx, 'a')
     expect(s.hasSends).toBe(false)
     expect(s.materialized).toBe(false)
+  })
+})
+
+describe('ChannelStrip.holdBack', () => {
+  const RATE = 48000
+
+  function rig() {
+    const ctx = createMockContext({ sampleRate: RATE, currentTime: 1 })
+    const bus = (name: string) =>
+      new Bus(asAudioContext(ctx), { name, destination: asAudioNode(ctx.destination) })
+    return { ctx, s: strip(ctx, 'a'), bus }
+  }
+
+  /** The count of samples a delay was last told. */
+  function samplesOf(stage: MockDelayNode): number {
+    return Math.round((stage.delayTime.lastEvent('setValueAtTime')?.args[0] as number) * RATE)
+  }
+
+  it('waits behind the gate, after the sends are taken off, and makes nothing where nothing waits', () => {
+    const { ctx, s, bus } = rig()
+    s.holdBack(0)
+    expect(s.materialized).toBe(false)
+    expect(ctx.delays).toHaveLength(0)
+
+    const hall = bus('hall')
+    s.sends.add(hall)
+    const heard = ctx.createGain()
+    s.tap(asAudioNode(heard))
+    s.holdBack(39)
+    const [stage] = ctx.delays
+    const gate = asMock(s.gate)
+    expect(stage.delayTime.events).toEqual([{ method: 'setValueAtTime', args: [39 / RATE, 1] }])
+    expect(gate.isConnectedTo(stage)).toBe(true)
+    expect([...stage.outputs]).toEqual([ctx.destination])
+    expect(gate.isConnectedTo(ctx.destination)).toBe(false)
+    // What is sent and what is tapped does not wait with it.
+    expect(gate.isConnectedTo(asMock(hall.input))).toBe(true)
+    expect(gate.isConnectedTo(heard)).toBe(true)
+    expect(s.heldBackSamples).toBe(39)
+
+    s.holdBack(415)
+    s.holdBack(0)
+    expect(ctx.delays).toHaveLength(1)
+    expect(samplesOf(stage)).toBe(0)
+    expect(s.heldBackSamples).toBe(0)
+  })
+
+  it('takes its stage along to another destination, and down with the strip', () => {
+    const { ctx, s, bus } = rig()
+    s.holdBack(39)
+    const [stage] = ctx.delays
+    const group = bus('group')
+    s.connectTo(group)
+    expect([...stage.outputs]).toEqual([asMock(group.input)])
+    expect([...asMock(s.gate).outputs]).toEqual([stage])
+    expect(samplesOf(stage)).toBe(39)
+
+    s.dispose()
+    expect(stage.outputs.size).toBe(0)
+  })
+
+  it('holds what leaves through a shadow as long, and leaves the node its sound comes out of', () => {
+    const { ctx, s } = rig()
+    const heard = ctx.createGain()
+    s.tap(asAudioNode(heard))
+    const before = s.shadow()
+    const room = ctx.createGain()
+    before.output.connect(asAudioNode(room))
+    s.holdBack(39)
+    const after = s.shadow()
+
+    for (const shadow of [before, after]) {
+      const [stage] = [...asMock(shadow.input).outputs] as unknown as MockDelayNode[]
+      expect(stage.kind).toBe('delay')
+      expect(samplesOf(stage)).toBe(39)
+      expect([...stage.outputs]).toEqual([asMock(shadow.output)])
+      expect(asMock(shadow.output).isConnectedTo(heard)).toBe(true)
+    }
+    expect(asMock(before.output).isConnectedTo(room)).toBe(true)
+    // A shadow's gate is behind the delay, so it closes as much later, on the same sound.
+    s.mute = true
+    const closing = (at: number) => [
+      { method: 'setTargetAtTime', args: [0, at, LEVEL_RAMP_SECONDS] },
+    ]
+    expect(gainParam(s.gate).events).toEqual(closing(1))
+    expect(gainParam(before.output).events).toEqual(closing(1 + 39 / RATE))
+    expect(gainParam(after.output).events).toEqual(closing(1 + 39 / RATE))
+    // So does that of one made while the strip's still closes: its first sound is there by then.
+    expect(gainParam(s.shadow().output).events).toEqual(closing(1 + 39 / RATE))
+
+    s.holdBack(415)
+    expect(ctx.delays.map(samplesOf)).toEqual([415, 415, 415, 415])
+
+    before.release()
+    s.dispose()
+    expect(ctx.delays.every((stage) => stage.outputs.size === 0)).toBe(true)
+  })
+
+  it('has a ride ahead of the delay, in the strip and in a shadow, whichever comes first', () => {
+    for (const steps of [
+      [(s: ChannelStrip) => s.holdBack(39), (s: ChannelStrip) => s.setRide(0.5)],
+      [(s: ChannelStrip) => s.setRide(0.5), (s: ChannelStrip) => s.holdBack(39)],
+    ]) {
+      const { ctx, s } = rig()
+      const shadow = s.shadow()
+      for (const step of steps) step(s)
+      /** The kinds of the nodes a sound goes by, with no other way beside them. */
+      const kinds = (from: MockAudioNode): string[] => {
+        const [next, ...others] = [...from.outputs]
+        expect(others).toEqual([])
+        return next && next !== ctx.destination ? [next.kind, ...kinds(next)] : []
+      }
+      expect(kinds(asMock(s.fader))).toEqual(['gain', 'gain', 'delay'])
+      expect(kinds(asMock(shadow.input))).toEqual(['gain', 'delay', 'gain'])
+    }
+  })
+})
+
+describe('SendList.holdBack', () => {
+  it('waits in the send, behind its level, and leaves with it', () => {
+    const ctx = createMockContext({ sampleRate: 48000, currentTime: 1 })
+    const s = strip(ctx, 'a')
+    const [hall, room] = ['hall', 'room'].map(
+      (name) => new Bus(asAudioContext(ctx), { name, destination: asAudioNode(ctx.destination) }),
+    )
+    const { gainNode } = s.sends.add(hall, { level: 0.5 })
+    s.sends.add(room)
+    s.sends.holdBack(hall, 0)
+    expect(ctx.delays).toHaveLength(0)
+
+    s.sends.holdBack(hall, 39)
+    s.sends.holdBack(room, 415)
+    const [toHall, toRoom] = ctx.delays
+    const gate = asMock(s.gate)
+    expect(gainNode && [...asMock(gainNode).outputs]).toEqual([toHall])
+    expect([...toHall.outputs]).toEqual([asMock(hall.input)])
+    expect(toHall.delayTime.lastEvent('setValueAtTime')?.args).toEqual([39 / 48000, 1])
+    expect(gate.isConnectedTo(toRoom)).toBe(true)
+    expect(gate.isConnectedTo(asMock(room.input))).toBe(false)
+    expect([...toRoom.outputs]).toEqual([asMock(room.input)])
+    expect([hall, room].map((to) => s.sends.heldBackSamples(to))).toEqual([39, 415])
+
+    s.sends.holdBack(room, 10)
+    expect(ctx.delays).toHaveLength(2)
+    expect(toRoom.delayTime.lastEvent('setValueAtTime')?.args).toEqual([10 / 48000, 1])
+
+    s.sends.remove(room)
+    expect(gate.isConnectedTo(toRoom)).toBe(false)
+    expect(toRoom.outputs.size).toBe(0)
+    expect(s.sends.heldBackSamples(room)).toBe(0)
+    s.dispose()
+    expect(toHall.outputs.size).toBe(0)
+  })
+
+  it('has a way of its own where the strip plays into the same bus', () => {
+    const ctx = createMockContext({ sampleRate: 48000 })
+    const s = strip(ctx, 'a')
+    const desk = new Bus(asAudioContext(ctx), {
+      name: 'desk',
+      destination: asAudioNode(ctx.destination),
+    })
+    s.connectTo(desk)
+    s.sends.add(desk)
+    // One connection is all a node has to another, and the strip takes it off for its own stage.
+    strict(asMock(s.gate))
+    s.holdBack(39)
+    s.sends.holdBack(desk, 39)
+    expect(ctx.delays).toHaveLength(2)
+    expect([...asMock(s.gate).outputs]).toEqual(ctx.delays)
+    for (const stage of ctx.delays) expect([...stage.outputs]).toEqual([asMock(desk.input)])
+  })
+
+  it('is fed by a source that comes later, as the send is', () => {
+    const ctx = createMockContext({ sampleRate: 48000 })
+    const hall = new Bus(asAudioContext(ctx), {
+      name: 'hall',
+      destination: asAudioNode(ctx.destination),
+    })
+    let source: AudioNode | null = null
+    const sends = new SendList(asAudioContext(ctx), () => source)
+    sends.add(hall)
+    sends.holdBack(hall, 39)
+    const voice = ctx.createGain()
+    source = asAudioNode(voice)
+    sends.connectAll(source)
+    expect([...voice.outputs]).toEqual([ctx.delays[0]])
   })
 })
 

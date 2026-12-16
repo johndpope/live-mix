@@ -1,0 +1,1288 @@
+# The sound of a game
+
+A game says what happens in it, and where. `@kieranklaassen/live-mix/game` decides
+what of that is heard, when and how loud, out of one document: the bank.
+
+So the code of a game holds names and no sound. A foot comes down:
+`audio.play('step')`. The player walks out into a storm:
+`audio.ambience('outside')`. Which of five steps that is, how many may sound at
+once, how far the music steps back for a win and where it may change is in the bank.
+A bank is JSON, and it is changed without touching the game.
+
+The engine runs in a page and plays files that were made ahead. `make_sound` and
+`make_music` make them one by one ([the
+tools](./headless.md#three-ways-in-one-list-of-tools)), and a bake makes all of a
+bank at once ([below](#bake-and-rehearse)). With nothing else of the package it is
+395 KB minified and 128 KB gzipped.
+
+## One sound in a page
+
+Install the package in the folder of your game, beside its `package.json`, since a
+page finds it only from there ([more on installing it](./headless.md#install-it)).
+Then make a door into the folder that your page is served from:
+
+```sh
+npm install --allow-git=root github:kieranklaassen/live-mix
+export PATH="$PWD/node_modules/.bin:$PATH"
+live-mix make-sound from=door-creak --out public
+```
+
+The file is `public/door-creaks/door-creaks@1.wav`. A page with one button plays it:
+
+<!-- example: examples/headless/one-sound.ts -->
+
+```ts
+// The least a page needs to play a sound by its name: a file, a bank that names
+// it, and a press, before which a browser lets nothing sound.
+
+import { createGameAudio } from '@kieranklaassen/live-mix/game'
+
+const door = { url: 'door-creaks/door-creaks@1.wav', start: 0, frames: 480_000, sampleRate: 48_000 }
+const bank = { sounds: { door: { files: [door] } } }
+const audio = createGameAudio({ bank, base: '/' })
+
+addEventListener('pointerdown', () => audio.wake())
+document.querySelector('button')?.addEventListener('click', () => audio.play('door'))
+await audio.prepare()
+```
+
+The first press lets the sound begin. That takes a moment, so its own click may come
+too early and be dropped. From the second press on the door is heard. A browser lets
+no page sound before a press, and what is asked for until then is dropped. `frames`
+says how much of the file is the sound, and a file that is shorter ends where it
+ends.
+
+The mix loads three small files of the package by itself: two worklets and a
+WebAssembly module. A bundler that follows `new URL(…, import.meta.url)` takes them
+along ([how that is set up](./getting-started.md#2-vite)). Where a page cannot have
+them, plainer nodes do their work and `state()` says so ([more on
+that](#a-page-without-worklets)).
+
+When something is not heard, `audio.state()` says why ([what it
+tells](#what-it-tells)).
+
+## A whole game
+
+A game about a hut in the mountains, all of whose sound is called by a name:
+
+<!-- example: examples/headless/in-a-game.ts -->
+
+```ts
+// The sound of a game in its page. The bank is a file the game ships, and the
+// game says what happens in it by the names in there.
+
+import { createGameAudio } from '@kieranklaassen/live-mix/game'
+
+const folder = '/game_audio/mountain-hut/'
+const bank: unknown = await (await fetch(`${folder}bank.json`)).json()
+export const audio = createGameAudio({ bank, base: folder })
+
+// While the game loads: what the first minute needs. It settles within five seconds and never fails.
+await audio.prepare()
+
+// A browser lets sound begin from a click or a key, so each of them says so.
+for (const press of ['pointerdown', 'keydown']) addEventListener(press, () => audio.wake())
+
+/** The player comes out of the hut, into the storm. */
+export function goOutside(): void {
+  audio.room('open')
+  audio.ambience('outside')
+  audio.music('evening')
+}
+
+/** Called with every picture that is drawn. */
+export function everyFrame(storm: number, wolves: number, fire: { x: number; metres: number }) {
+  audio.dial('storm', storm)
+  audio.dial('danger', wolves > 0 ? 1 : 0)
+  audio.hold('fire', 'hut-fire', { x: fire.x, distance: fire.metres })
+}
+
+/** A foot comes down. `x` goes from -1 at the left edge of the picture to 1 at the right. */
+export const step = (who: string, x: number, metres: number, weight: number): void =>
+  audio.play('step', { id: who, x, distance: metres, strength: weight })
+```
+
+This is its bank as a person or a model writes it. Save it as `mountain-hut.json`.
+It says what each thing is to be made from, with sounds and instruments that come
+with the package, so it can be made anywhere.
+
+<!-- example: examples/banks/mountain-hut.json -->
+
+```json
+{
+  "format": 1,
+  "title": "Mountain hut",
+  "dials": { "storm": 0.3, "danger": 0 },
+  "sounds": {
+    "step": {
+      "sound": "footstep-snow",
+      "variations": 5,
+      "gap": 0.22,
+      "voices": 3,
+      "priority": 3,
+      "placed": true
+    },
+    "plank": {
+      "sound": "footstep-wood",
+      "variations": 5,
+      "gap": 0.22,
+      "voices": 3,
+      "priority": 3,
+      "placed": true
+    },
+    "door": { "sound": "door-creak", "variations": 2, "level": -6, "placed": true },
+    "bell": { "sound": "bell-small", "level": -8, "priority": 8 },
+    "fire": { "sound": "fire-crackle", "level": -8, "placed": true, "held": true },
+    "owl": { "sound": "owl", "variations": 3, "level": -10, "placed": true }
+  },
+  "music": {
+    "evening": {
+      "piece": {
+        "title": "Evening at the hut",
+        "tempo": 66,
+        "key": "A minor",
+        "loop": true,
+        "parts": {
+          "keys": { "sound": "felt-piano", "role": "lead", "send": { "room": -14 } },
+          "bass": { "sound": "string-bass" },
+          "bells": { "sound": "ember-tine-keys", "role": "bell", "send": { "room": -8 } },
+          "drums": { "sound": "drum-kit", "preset": "Brushed" }
+        },
+        "spaces": { "room": { "device": "hall-reverb" } },
+        "sections": {
+          "A": {
+            "bars": 4,
+            "chords": "Am9 | Fmaj7 | Cadd9 | Em7",
+            "play": {
+              "keys": "r:.5 E4:.5 C5:1 B4:2 | r:.5 C4:.5 A4:1 E4:2 | r:.5 D4:.5 G4:1 E5:2 | B4:1.5 G4:.5 D4:2",
+              "bass": { "follow": "bass" },
+              "bells": "r:4 | r:2 E5:2 | r:4 | r:1 B5:3",
+              "drums": {
+                "step": 0.5,
+                "steps": {
+                  "kick": "x...x... | x...x... | x...x... | x...x.x.",
+                  "brush": "..x...x. | ..x...x. | ..x...x. | ..x...xo",
+                  "hat": ".x.x.x.x | .x.x.x.x | .x.x.x.x | .x.x.x.x"
+                }
+              }
+            }
+          },
+          "B": {
+            "like": "A",
+            "chords": "Dm9 | Am7 | Fmaj7 | E7sus4",
+            "play": {
+              "keys": "r:.5 F4:.5 A4:1 E5:2 | C5:1.5 A4:.5 G4:2 | r:.5 A4:.5 C5:1 E5:2 | D5:1 B4:1 A4:2"
+            }
+          }
+        },
+        "form": "A B"
+      },
+      "layers": {
+        "drums": { "parts": ["drums"], "when": { "danger": 0.5 } },
+        "bells": { "parts": ["bells"], "chance": 0.5 }
+      },
+      "level": -3
+    }
+  },
+  "stings": { "found": { "sound": "level-up", "level": -4, "under": 12 } },
+  "ambience": {
+    "outside": {
+      "beds": {
+        "wind": { "sound": "wind-soft", "level": -9 },
+        "storm": { "sound": "snowstorm", "dial": "storm" }
+      },
+      "now_and_then": { "owl": { "every": [25, 70], "when": { "storm": [0, 0.5] } } }
+    }
+  },
+  "rooms": {
+    "open": { "space": "outdoors", "wet": -6 },
+    "hut": { "space": "small room", "muffle": 0.6 },
+    "cellar": { "space": "stone cellar", "wet": -8, "muffle": 1 }
+  },
+  "mix": { "ambience": -3 }
+}
+```
+
+The `bank.json` that the page above fetches is what a bake makes of this one. The
+tool that bakes is not in this version yet ([below](#bake-and-rehearse)). Until it
+is, a page makes all but the music of such a bank itself
+([how](#before-there-are-files)), and one file of `make_music` can be the music
+([how](#phrases)).
+
+What comes of the bank:
+
+- A step is one of five, and never one of the last two that were heard. The same
+  walker is heard again after 0.22 s at the earliest, and three steps sound at once
+  at most.
+- The fire goes round for as long as the game says where it is, and moves with it.
+- The drums come in where a phrase of the music begins with `danger` at 0.5 or more.
+  The bells come and go by chance.
+- `storm` turns the snowstorm up, and over 0.5 the owl keeps still.
+- In the hut the ambience is 7.6 dB softer, with a low-pass at 720 Hz, and in the
+  cellar 21 dB softer. A door that creaks down there has a stone cellar around it.
+
+## The bank
+
+One format serves twice. As it is written, a thing says what to make it from:
+`sound`, `piece` or `file`. A bake makes that and writes the same bank with `files`
+in its place, and that is what a game ships. The engine plays what has files, and
+what has none only where the page [makes it itself](#before-there-are-files).
+
+<!-- fields: GameBank -->
+
+| Field      | What it holds                                                                                                    | At most |
+| ---------- | ---------------------------------------------------------------------------------------------------------------- | ------- |
+| `format`   | `1`. It can be left out                                                                                          |         |
+| `title`    | What the game is called. A bake names its folder by it                                                           |         |
+| `sounds`   | What the game asks for when something happens ([sounds](#sounds))                                                | 500     |
+| `music`    | Pieces that play for as long as they are wished for ([music](#music))                                            | 64      |
+| `stings`   | Short pieces laid over the music ([stings](#stings))                                                             | 64      |
+| `ambience` | What a place sounds like when nothing happens in it ([ambience](#ambience))                                      | 64      |
+| `rooms`    | What is heard around what stands in the world ([rooms](#rooms))                                                  | 64      |
+| `lines`    | Recordings of somebody who speaks ([speech](#speech))                                                            | 2,000   |
+| `dials`    | What the game turns while it runs, by name, each with the value from 0 to 1 it begins at ([dials](#dials))       | 64      |
+| `mix`      | dB for each of the four groups: `music`, `ambience`, `effects` and `voice`, 0 unless given ([the mix](#the-mix)) |         |
+
+Everything but `format`, `title` and `mix` is a map from names to things. The names
+are yours, and they are what the game calls. A name starts with a letter or a digit
+and holds letters, digits, spaces and `- _ . ' & +`, 48 characters at most.
+
+A level is in dB, from -60 to 24, and 0 unless given. Only that of a [line](#speech)
+is another: a bake measures it.
+
+### What a thing is made from
+
+Sounds, stings and the beds of an ambience have these three:
+
+<!-- fields: SoundSource -->
+
+| Field        | What it is                                                                                                                                                 | Unless given |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `sound`      | The id of a recipe (`"door-creak"`), the name of something that was made (`"old-door@2"`), a sound of the library, or a whole [recipe](./sound-recipes.md) | -            |
+| `variations` | How many different ones to make of it, 1 to 32                                                                                                             | 1            |
+| `files`      | What a bake made of it: one file for each variation, 32 at most                                                                                            | -            |
+
+One of `sound` and `files` is needed. The engine does not look inside `sound`:
+whoever makes the files does.
+
+### A file
+
+<!-- fields: BankFile -->
+
+| Field        | What it is                                                                           |
+| ------------ | ------------------------------------------------------------------------------------ |
+| `url`        | Needed. Its path from the folder the bank is in, such as `sounds/door.wav`           |
+| `start`      | Needed. The first frame of the sound. An encoder puts silence before it              |
+| `frames`     | Needed. How many frames it has, its tail among them                                  |
+| `sampleRate` | Needed. The rate `start` and `frames` are counted at, 3,000 to 768,000               |
+| `made`       | A hash of what it was made from. A bake leaves the file alone while that is the same |
+
+A path stays inside the folder of the bank. One that begins with a slash, goes up
+with `..`, or holds a backslash, `:`, `?` or `#` is refused, so a bank that came
+from a stranger fetches nothing from elsewhere.
+
+### How a bank is read
+
+`createGameAudio` takes a bank as it came out of JSON and reads it with `readBank`,
+which a program can call by itself:
+
+```ts
+import { readBank } from '@kieranklaassen/live-mix/game'
+import { issueLine } from '@kieranklaassen/live-mix/headless'
+
+const { value, issues } = readBank({
+  sounds: { step: { sond: 'footstep-snow' }, door: { sound: 'door-creak', level: 40 } },
+})
+for (const issue of issues) console.log(issueLine(issue))
+```
+
+Every mistake is told at once. An issue has `path`, which is its place, `message`,
+`kind` and, where a name is close, `near`. `issueLine` makes a sentence of it:
+
+```
+sounds.step.sond: there is no "sond" here. Nearest: sound.
+sounds.step: has nothing to play: it needs a "sound", or "files" once it is baked
+sounds.door.level: a level in dB goes from -60 to 24: 40 was brought to 24
+```
+
+`value` holds what could be read all the same: one mistyped name is no reason for
+silence. A thing that could not be read is left out, and so is one that asks for a
+dial, a layer or a sound that is not there, since without its condition it would be
+heard all the time.
+
+A number out of its range is brought to the nearest end, with the kind `mended`,
+where it says how loud or how many: a level, `wet`, `room`, `under`, `voices`,
+`priority`, `variations`, and also `pan` and the measures of a place. Everywhere
+else it is `wrong` and not taken. A `gap`, a `muffle` or a `chance` is then as if it
+had not been given, and a dial begins at 0. A layer or a moment is left out with its
+mark in `when`, a moment with its `every`, and a phrase, a file, a note or a turn
+with any of its numbers.
+
+`value` is `null` when there is no bank at all, when it has more than 1,000,000
+values, is deeper than 32, or has a key over 100 characters or a text over 50,000,
+and when a key is `__proto__`, `constructor` or `prototype`.
+
+## Sounds
+
+`sounds` are asked for by `play`, once each, or by `hold`, for as long as a thing
+goes on.
+
+<!-- fields: BankSound -->
+
+| Field                          | Range         | Unless given | What it says                                                                                               |
+| ------------------------------ | ------------- | ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `sound`, `variations`, `files` |               |              | [What it is made from](#what-a-thing-is-made-from)                                                         |
+| `level`                        | -60 to 24 dB  | 0            | How much louder it is than it was made                                                                     |
+| `gap`                          | 0 to 3,600 s  | 0.05         | The least time from one to the next. Each `id` that the game names waits by itself                         |
+| `voices`                       | 1 to 32       | 4            | How many of it may sound at once                                                                           |
+| `priority`                     | 0 to 10       | 5            | Who stays when too much sounds at once                                                                     |
+| `placed`                       | true or false | false        | It stands somewhere in the world: it has a side, a distance and a room around it                           |
+| `held`                         | true or false | false        | It is meant for `hold`, so it has to go round. A bake looks at it. The engine plays it the same either way |
+
+### What is played, and what is dropped
+
+A crowd walks, a shelf of glasses falls: ten cues can come in one frame. Each goes
+through three rules, in this order.
+
+1. **The gap.** The same sound of the same `id` came less than `gap` ago: it is
+   dropped.
+2. **Its own voices.** As many of it sound as may: it takes the place of the
+   quietest of them, or is dropped when it would be the quietest itself.
+3. **All voices.** 32 sounds are heard at once at most. One more takes the place of
+   the quietest among those with the lowest `priority`, or is dropped when that is
+   itself.
+
+How loud a sound is counts where it is heard, with its distance and its strength.
+What makes way is gone in 0.05 s. What is dropped is not played later: a door that
+falls shut two seconds late is worse than one that nobody hears.
+
+### Variations
+
+The last two that were heard are left out of each draw. With three variations the
+one that has waited longest comes, with two they take turns. What is often heard,
+such as a step, needs three to five. The draws come from the `seed` of
+`createGameAudio`: the same seed and the same calls play the same.
+
+### Where a sound is
+
+A sound with `"placed": true` is heard from where the game says it is:
+
+| The game says | What it means                                                                             | Unless given                                           |
+| ------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `x`           | From -1 at the left edge of the picture to 1 at the right. Beyond them it is out of sight | A side worked out from `id`, or the middle without one |
+| `distance`    | Metres from whoever listens                                                               | 1                                                      |
+| `behind`      | `true`: there is a wall between                                                           | false                                                  |
+| `strength`    | From 0 to 1, how hard it happens. It counts for sounds that are not placed as well        | 1                                                      |
+
+| Distance        | Level    | Low-pass  | Into the room |
+| --------------- | -------- | --------- | ------------- |
+| 1 m and nearer  | 0 dB     | 16,000 Hz | 1             |
+| 2 m             | -3.5 dB  | 12,700 Hz | 1.7 times     |
+| 4 m             | -7 dB    | 10,000 Hz | 2.2 times     |
+| 8 m             | -10.5 dB | 8,000 Hz  | 2.2 times     |
+| 16 m            | -14 dB   | 6,300 Hz  | 2.2 times     |
+| 32 m and beyond | -17.5 dB | 5,000 Hz  | 2.2 times     |
+
+A wall takes 3 dB more, and the low-pass is at 3,400 Hz then. Distance and wall
+together take 18 dB at most, so nobody misses what happens. The last column is how
+much more of a sound the room gets than its level alone would give: what is far away
+is heard as room.
+
+A sound at the edge of the picture is panned to 0.6 and one that is out of sight to
+0.7. Nothing goes all the way to one side.
+
+A strength of 0.5 takes 3.7 dB and one of 0.1 takes 8.6 dB. Nothing takes more than
+10.5 dB, and at 0 nothing plays.
+
+### Sounds that go on
+
+`hold('fire', 'hut-fire', { distance: 3 })` starts a sound for one thing, which the
+second name calls, or moves it. Say it again at least every second. With every
+picture that is drawn is fine.
+
+- It comes in with a time constant of 0.35 s: two thirds of the way are done by
+  then. It gets louder with the same one, softer with 0.45 s and to another place
+  with 0.4 s.
+- It ends 0.3 s after `letGo('fire', 'hut-fire')`, or when it is said with a
+  `strength` of 0.004 or less, or when nothing was said of it for 1.6 s. So a thing
+  that left the game without a word is not heard for ever.
+- Two things of one sound begin at different places in it, so that they are not in
+  step.
+- To take the place of another sound of its own `priority` it has to be 3 dB louder.
+  One of a lower `priority` makes way for it however loud that is.
+- The file goes round as it is. One that is no loop has a seam: a recipe with
+  `"loop": true` and `seconds` has none.
+
+## Music
+
+A piece plays for as long as it is wished for: `audio.music('evening')`, and
+`audio.music(null)` for silence. A game may say it with every picture.
+
+<!-- fields: BankMusic -->
+
+| Field     | What it is                                                                                                 | At most |
+| --------- | ---------------------------------------------------------------------------------------------------------- | ------- |
+| `piece`   | What to bake: a whole [piece](./pieces.md), or the name of one that was made                               |         |
+| `live`    | `true`: baked to notes, which instruments play while the game runs, and not to files. `false` unless given |         |
+| `layers`  | Parts that come and go, by name                                                                            | 16      |
+| `level`   | -60 to 24 dB, 0 unless given                                                                               |         |
+| `phrases` | What a bake made: the piece in stretches, which are played in this order, round and round                  | 256     |
+| `parts`   | For live music: who plays the notes                                                                        | 32      |
+| `player`  | The name of a player that the game brings                                                                  |         |
+
+One of `piece`, `phrases` and `player` is needed.
+
+### Where music changes
+
+Music that did as it was told would stop and start with every step over a threshold.
+So a wish counts once it has held for 0.8 s. The music that plays then finishes its
+phrase and fades with a time constant of 0.45 s, and 1.2 s after that the next
+begins. In the last 2.5 s of a phrase there is no way back. A phrase that is longer
+than the wish can wait, 22 s, is left in its middle.
+
+The first music, after silence, begins at once. Music that cannot be had is silence,
+and is tried again after 30 s.
+
+So sections of two to eight bars make a piece that follows a game. In one of a
+minute a change comes late, or in the middle.
+
+### Layers
+
+```json
+{
+  "dials": { "danger": 0, "night": 0 },
+  "music": {
+    "town": {
+      "piece": "market-square",
+      "layers": {
+        "drums": { "parts": ["kit", "bass"], "when": { "danger": 0.5 } },
+        "bells": { "parts": ["bells"], "when": { "night": [0.4, 1] }, "chance": 0.3 }
+      }
+    }
+  }
+}
+```
+
+<!-- fields: BankLayer -->
+
+| Field    | What it is                                                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `parts`  | The parts of the piece that are in it, 32 at most. A part that no layer names is always there                                                                |
+| `when`   | A mark for each dial it goes by: the least it has to read, or the least and the most, `[0.2, 0.6]`. All of them have to agree. Left out, it is wanted always |
+| `chance` | From 0 to 1, how likely it is to come in at a phrase that wants it. 1 unless given                                                                           |
+
+Layers are asked for once a phrase, about a second before it begins, and take 1.5 s
+to come or to go. Two come in at one phrase at most: first those with no chance in
+them, then whoever has been away longest.
+
+A layer with a `chance` under 1 is a visitor. It stays for two to four phrases,
+leaves by itself, and is away for two at least.
+
+`main` is what everything outside the layers is called, so no layer has that name.
+
+### Phrases
+
+A phrase is a stretch of music that is played whole. A bake writes them, one for
+each section of the piece, and a person can too. This is one file of `make_music`,
+of the piece above with the title "Evening", as the whole of the music. A piece with
+`"loop": true` is as long as its bars, and what rings on at its end is laid over its
+beginning. So it goes round as one phrase:
+
+```json
+{
+  "music": {
+    "evening": {
+      "phrases": [
+        {
+          "section": "all",
+          "seconds": 29.0909,
+          "files": {
+            "main": {
+              "url": "evening/evening@1.wav",
+              "start": 0,
+              "frames": 1396364,
+              "sampleRate": 48000
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+<!-- fields: BankPhrase -->
+
+| Field     | What it is                                                                                                                   |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `section` | Needed. What the stretch is called. `state()` tells it while it plays                                                        |
+| `seconds` | Needed, 0.1 to 3,600. From its beginning to the next one's. What still sounds then rings on over it, so a file may be longer |
+| `files`   | `main` is always there, and each layer is under its own name. All of them begin together, on one frame                       |
+| `notes`   | For live music, under the name of each part: a list of its [notes](#music-from-notes), 10,000 at most                        |
+
+One of `files` and `notes` is needed. A phrase whose files have not come is left
+out, and the next one plays.
+
+### Music from notes
+
+With `"live": true` nothing is fetched but instruments, and a dial can turn a
+control of one in the middle of a phrase. Each part says what plays it:
+
+<!-- example: examples/headless/live-music.ts -->
+
+```ts
+// Music that a game plays from notes while it runs, and not from files, so that
+// a dial can turn a control of an instrument in the middle of a phrase.
+
+import { NODE_DEVICES } from '@kieranklaassen/live-mix'
+import { describeStockWasmDevice } from '@kieranklaassen/live-mix/dsp'
+import { createGameAudio } from '@kieranklaassen/live-mix/game'
+
+/** The notes of a phrase of four seconds: a low A twice a second, and three keys over it. */
+const notes = {
+  pulse: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((at) => {
+    return { at, seconds: 0.4, note: 33, velocity: at % 1 === 0 ? 0.9 : 0.6 }
+  }),
+  keys: [
+    { at: 0, seconds: 1.8, note: 60, velocity: 0.5 },
+    { at: 1, seconds: 1.8, note: 64, velocity: 0.4 },
+    { at: 2, seconds: 1.9, note: 67, velocity: 0.5 },
+  ],
+}
+
+const bank = {
+  dials: { danger: 0 },
+  rooms: { cave: { space: 'cave' } },
+  music: {
+    watch: {
+      live: true,
+      layers: { calm: { parts: ['keys'], when: { danger: [0, 0.5] } } },
+      parts: {
+        pulse: {
+          patch: { instrument: { deviceId: 'ladder-bass' }, effects: [{ deviceId: 'tape' }] },
+          level: -6,
+          turns: [{ dial: 'danger', param: 'cutoff', from: 200, to: 3000 }],
+        },
+        keys: { patch: { instrument: { deviceId: 'felt-piano' } }, pan: 0.2, room: -6 },
+      },
+      phrases: [{ section: 'A', seconds: 4, notes }],
+    },
+  },
+}
+
+const audio = createGameAudio({
+  bank,
+  device: (id) => describeStockWasmDevice(id) ?? NODE_DEVICES.find((each) => each.id === id),
+})
+audio.room('cave')
+audio.music('watch')
+
+addEventListener('pointerdown', () => audio.wake())
+addEventListener('pointermove', ({ clientX }) => audio.dial('danger', clientX / innerWidth))
+await audio.prepare()
+```
+
+<!-- fields: BankPart -->
+
+| Field of a part | What it is                                                                                                                                               | Unless given          |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `patch`         | Needed. A [patch](./factory.md#a-patch): its `instrument`, and `effects` after it, 32 at most. `id`, `name`, `category` and `description` are for people | -                     |
+| `level`         | -60 to 24 dB                                                                                                                                             | 0                     |
+| `pan`           | -1 to 1                                                                                                                                                  | 0                     |
+| `room`          | How much of it goes into the room, -60 to 24 dB                                                                                                          | None does             |
+| `layer`         | The layer it is in. It counts before the `parts` of a layer                                                                                              | The one that names it |
+| `turns`         | What the dials turn on it, 32 at most                                                                                                                    | None                  |
+
+A device in a patch has `deviceId`, and `preset`, `params` and `bypass` where they
+are wanted. A note maker in the patch, `maker`, is read and not played: the notes go
+straight to the instrument, and nothing says so.
+
+<!-- fields: BankTurn -->
+
+| Field of a turn | What it is                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `dial`          | Needed. The dial that turns it                                                                                           |
+| `param`         | Needed. The control, by its name on the device                                                                           |
+| `device`        | Which of the part's devices: 0 its instrument, 1 its first effect. 0 unless given                                        |
+| `from`, `to`    | Needed. What the control reads with the dial at 0 and at 1. It moves as the control does, so a frequency goes by octaves |
+
+<!-- fields: BankNote -->
+
+| Field of a note | What it is                                                          |
+| --------------- | ------------------------------------------------------------------- |
+| `at`            | Needed. When it begins, in seconds from where the phrase begins     |
+| `seconds`       | Needed. How long it is held                                         |
+| `note`          | Needed. A MIDI note, 0 to 127: 60 is middle C. It need not be whole |
+| `velocity`      | Needed. How hard it is played, 0 to 1                               |
+
+A control moves every 20 ms, and a note is sent within 5 ms of its time. One that is
+more than 0.15 s late, because the page stood still, is not played. A layer that
+leaves is not faded: its notes stop coming, and the last ones ring out.
+
+The game engine has no instruments of its own: they are several times its size. A
+game hands in what finds them, as the example does. That brings a page to 1,390 KB
+minified, 398 KB gzipped, whether it takes one device out of `/dsp` or all of them,
+and each device fetches its WebAssembly when it is first played.
+
+A part whose device cannot be had is left out and said. When none is left, the music
+is silence.
+
+### A player of your own
+
+`"player": "radio"` has the music played by something the game hands in under that
+name: `createGameAudio({ bank, players: { radio } })`. It is a function that is
+given `engine` (`engine.context` is the audio context), `out` (where its sound
+goes), `room` (what goes in there is heard in the room), `name`, `music` and `seed`,
+and answers with a player, or with a promise of one:
+
+<!-- fields: MusicPlayer -->
+
+| Method                               | What it does                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `begin(at)`                          | Begins at `at`, in the time of the context. Called once                                    |
+| `schedule(until, { dials, layers })` | Puts all that sounds before `until` on the timeline. Called often, about a second ahead    |
+| `phraseEnd(time)`                    | Where the phrase that sounds at `time` ends, or `null`. Then it can change after 22 s only |
+| `end(at)`                            | Nothing begins at `at` or later. What sounds then rings out                                |
+| `dispose()`                          | It is over                                                                                 |
+
+A player that throws is taken out, and the rest goes on.
+
+## Stings
+
+A short piece over the music, such as a find or a win: `audio.sting('found')`. The
+music steps back under it and goes on where it would have been.
+
+<!-- fields: BankSting -->
+
+| Field                          | What it is                                               |
+| ------------------------------ | -------------------------------------------------------- |
+| `sound`, `variations`, `files` | As for a sound                                           |
+| `piece`                        | A piece in place of a sound, whole or by its name        |
+| `level`                        | -60 to 24 dB, 0 unless given                             |
+| `under`                        | How far the music steps back, 0 to 60 dB, 9 unless given |
+
+It begins 0.05 s after the next turn of the engine, which comes ten times a second.
+It does not wait for a beat of the music, so a sting that has a pulse of its own
+does not sit on it. A short one with no pulse is safest.
+
+The music comes back with a time constant of 0.6 s. Of two stings at once both are
+heard, and the music stays back for the longer one.
+
+## Ambience
+
+One ambience is on at a time: `audio.ambience('outside')`, or `null` for none. From
+one to the next takes four seconds.
+
+<!-- fields: BankAmbience -->
+
+| Field          | What it is                                                         | At most |
+| -------------- | ------------------------------------------------------------------ | ------- |
+| `beds`         | Sounds that go round under everything, by name                     | 16      |
+| `now_and_then` | Sounds that come by themselves, by the names they have in `sounds` | 64      |
+
+<!-- fields: BankBed -->
+
+| Field of a bed                 | What it is                                                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `sound`, `variations`, `files` | As for a sound. Only the first variation is heard. It goes round, so its recipe has to have `"loop": true`      |
+| `level`                        | -60 to 24 dB, 0 unless given                                                                                    |
+| `dial`                         | The dial that turns it up: nothing at 0, all of it at 1. Its square is what is heard, so half way is 12 dB down |
+
+<!-- fields: BankMoment -->
+
+| Field of a moment | What it is                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `every`           | Needed. The least and the most time from one to the next, 0.1 to 3,600 s: `[25, 70]` |
+| `when`            | When it comes at all, by dials, written as for a layer                               |
+| `level`           | dB on top of what the sound has, 0 unless given                                      |
+
+Each draws its own waits, and its clock runs only while it is wanted: an owl that
+waits for the night has not used up its wait during the day, and one of a place that
+is left goes on with its wait when the place is on again. The first wait is anything
+from nothing to the most, so that a place does not begin with silence. A sound that
+is `placed` comes from another side each time, one metre away, so its distance is up
+to its `level`.
+
+## Rooms
+
+`audio.room('cellar')` puts whoever listens into a room, and `null` into none.
+
+<!-- fields: BankRoom -->
+
+| Field    | What it is                                                               |
+| -------- | ------------------------------------------------------------------------ |
+| `space`  | A place by its name, or its measures. Without it the room is dry         |
+| `wet`    | How much of it is heard, -60 to 24 dB, 0 unless given                    |
+| `muffle` | From 0 to 1, how much its walls keep out of the ambience. 0 unless given |
+
+What is heard in it: sounds that are `placed`, the placed moments of the ambience, a
+line that is said from somewhere, and the parts of live music with a `room`. Music
+from files, stings and beds are not.
+
+From one room to the next takes four seconds, and what the first one was given rings
+out in it. Somebody who turns round in the door is back at once. Where there was no
+room before, the new one rings at once, and its walls close in four seconds. Only a
+room that is named before the first press, or within 0.2 s of it, has its walls from
+the beginning.
+
+A `muffle` of 0.5 takes 6 dB off the ambience and puts a low-pass at 900 Hz on it,
+and 1 takes 21 dB, with the low-pass at 300 Hz.
+
+The places, each with the seconds it takes to fall by 60 dB: `box` 0.12, `car` 0.15,
+`closet` 0.2, `small room` 0.35, `living room` 0.5, `workshop` 0.8, `tiled room`
+1.1, `wooden barn` 1.1, `forest` 1.2, `corridor` 1.3, `outdoors` 1.4, `garage` 1.5,
+`street` 1.6, `stone cellar` 1.8, `hall` 2.2, `sewer` 2.6, `tunnel` 3.2, `canyon` 4,
+`church` 4.5, `cave` 4.5 and `cathedral` 7.5. A sound effect can be made in the same
+ones ([places](./sound-recipes.md#places)), and `SPACES` has all their measures. A
+sound that already has a place in its recipe is heard in both.
+
+A place of your own is written with these:
+
+<!-- fields: SpaceOptions -->
+
+| Measure                 | Range              | Unless given | What it is                                                                                           |
+| ----------------------- | ------------------ | ------------ | ---------------------------------------------------------------------------------------------------- |
+| `decaySec`              | 0.1 to 30          | 5            | How long it takes to fall by 60 dB                                                                   |
+| `predelaySec`           | 0 to 0.5           | 0.02         | The silence before it                                                                                |
+| `attackSec`             | 0 to 0.5           | 0.04         | How long it takes to swell                                                                           |
+| `brightHz`              | 200 to 20,000      | 7,000        | Where its top end starts                                                                             |
+| `darkHz`                | 100 to 20,000      | 900          | Where its top end has fallen to at the end. Over `brightHz` it is taken as that, and nothing says so |
+| `lowCutHz`              | 0 to 1,000         | 160          | Below this it is thinned out                                                                         |
+| `levelDb`               | -24 to 12          | 0            | How loud it comes back                                                                               |
+| `grain`                 | 0 to 1             | 0            | From smooth to separate echoes                                                                       |
+| `driveDb`               | 0 to 36            | 0            | How hard what goes in is pushed into saturation                                                      |
+| `driftCents`, `driftHz` | 0 to 50, 0.05 to 8 | 0, 0.5       | How far its tail wanders in pitch, and how fast                                                      |
+| `seed`                  | 0 to 4294967295    | 24301        | Another seed is another room of the same measures                                                    |
+
+## Dials
+
+A dial is a number from 0 to 1 that stands for something in the game: danger, night,
+how hard it rains. `audio.dial('storm', 0.8)` turns it. Layers, beds, moments and
+the controls of live music go by it.
+
+A game sets it in steps, and it glides there: two thirds of the way in a second.
+What is in already leaves only when its dial has gone 0.05 past the mark, so a dial
+that trembles on a mark changes nothing. Before the first press it jumps, since
+nobody has heard it anywhere else.
+
+A value outside 0 to 1 is brought inside. `state().dials` tells where each of them
+is on its way.
+
+## Speech
+
+`audio.say('welcome')` has a line said, in its turn. Two people who speak at once
+are not understood, so one line is heard at a time.
+
+<!-- fields: BankLine -->
+
+| Field   | What it is                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------------- |
+| `file`  | A recording, by its path from the bank's folder. It needs no `start` and no `frames`                    |
+| `files` | What a bake made of it. With several, one of them is said, as with variations                           |
+| `who`   | Who says it. Two lines of one speaker follow closer on each other                                       |
+| `text`  | What is said, 2,000 characters at most. Only people read it                                             |
+| `level` | -60 to 40 dB. A bake measures it. Left out, the engine measures the recording and brings it to -19 LUFS |
+
+One of `file` and `files` is needed.
+
+- **The queue.** Between two lines there is a breath: 0.35 s for one speaker, 0.6 s
+  between two. Six wait at most. One waits 30 s for its turn and 2.5 s for its file,
+  and is then dropped. A line that is being said or waits already is not asked for
+  twice.
+- **`urgent: true`** goes ahead of all that wait but other urgent ones. It lets a
+  line finish that is over within 2.5 s or is urgent itself, and cuts any other.
+- **Silence** at both ends of a recording is not played: it begins 60 ms before the
+  first word and ends 150 ms after the last.
+- **The rest steps back**: the music by 9 dB and the ambience by 6, through all the
+  pauses of a line. They begin to come back about 0.8 s after it. Effects do not
+  step back.
+- **A place**: with `x`, `distance` or `behind` it is heard from there, and never
+  more than 6 dB softer. Without them it is a narrator's.
+- **`audio.hush()`** ends what is being said in 0.4 s, and forgets what waits.
+
+## The mix
+
+The four groups are `music` (stings among it), `ambience`, `effects` and `voice`.
+
+`mix` in the bank sets their levels for good. `audio.volume('music', 0.5)` is for
+the player's own settings, for a group or for `'all'`, from 0 to 1. It is heard as
+its square: 0.5 is 12 dB down. A volume that is set before the first press holds
+from the beginning.
+
+A limiter keeps the whole under -1 dBTP, and one of its own keeps the voice under
+-4, so that a shout does not turn the music down.
+
+## `createGameAudio`
+
+<!-- fields: GameAudioOptions -->
+
+| Option        | What it is                                                                                                                                                                            | Unless given            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `bank`        | Needed. The bank, as it came out of JSON                                                                                                                                              | -                       |
+| `base`        | The address of the folder its files are in, with a slash at the end                                                                                                                   | The page's own          |
+| `load`        | Fetches a file: gets an address, answers with a promise of an `ArrayBuffer`                                                                                                           | `fetch`                 |
+| `render`      | Makes a sound that has no files: gets the thing out of the bank and the number of the variation, and answers with a promise of `{ channels, sampleRate }`                             | Such a sound is missing |
+| `device`      | Finds an instrument or an effect by its id, for [music from notes](#music-from-notes)                                                                                                 | There are none          |
+| `players`     | Players of the game's own, by name                                                                                                                                                    | None                    |
+| `seed`        | What all chance is drawn from                                                                                                                                                         | 1                       |
+| `budgetBytes` | How much decoded sound is kept. What plays is kept beside it, however much that is ([more](#loading-and-memory))                                                                      | 96 MB                   |
+| `onEvent`     | Is told of each thing as it happens                                                                                                                                                   | -                       |
+| `context`     | Makes the audio context. It is called again when one will not start, and closed at the end                                                                                            | `new AudioContext()`    |
+| `clock`       | `now()` in seconds and `every(seconds, run)`, which answers with what stops it. Where nothing plays aloud a program hands in one that it moves itself ([an example](#without-a-page)) | The context's own time  |
+
+Nothing is loaded or made before `prepare` or `wake`.
+
+### What a game calls
+
+No call throws, whatever goes wrong, and none has to wait for another.
+
+<!-- fields: GameAudio -->
+
+| Call                                                   | What it does                                                                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `prepare(names?)`                                      | Loads what the first minute needs, or what is named. Settles within five seconds ([more](#loading-and-memory))      |
+| `wake()`                                               | Lets the sound run. Call it from every press                                                                        |
+| `play(name, { x, distance, behind, id, strength })`    | Plays a sound once, if it may                                                                                       |
+| `hold(name, id, { x, distance, behind, strength })`    | Keeps a sound going for one thing. Without a place it stays where it was                                            |
+| `letGo(name, id)`                                      | Ends that                                                                                                           |
+| `music(name)`, `ambience(name)`, `room(name)`          | What is wished for from now on, or `null` for none. The same wish again changes nothing                             |
+| `sting(name)`                                          | Lays a short piece over the music                                                                                   |
+| `dial(name, value)`                                    | Turns a dial                                                                                                        |
+| `say(line, { urgent, x, distance, behind })`, `hush()` | Has a line said, and ends all speech                                                                                |
+| `volume(group, value)`                                 | Sets a volume from 0 to 1                                                                                           |
+| `mute(on)`                                             | Shuts the sound, which goes on unheard, or lets it out                                                              |
+| `pause()`, `resume()`                                  | Everything stands still where it is, and goes on from there                                                         |
+| `reset()`                                              | Lets go what is held and forgets gaps, waits and lines: for a game that begins again. Music, ambience and room stay |
+| `state()`                                              | How it all stands                                                                                                   |
+| `dispose()`                                            | Fades what sounds and gives everything back. Every call after it does nothing                                       |
+
+### Before the first press, and out of sight
+
+`wake()` from the first press lets the sound out within 0.35 s. What a game wished
+for before that, its music, its ambience and its room, begins then. A `play`, a
+`sting` or a `say` before that is dropped, and one in the very press that wakes the
+sound mostly comes too early as well.
+
+With `pause()` nothing is heard and no time passes, and what is asked for once is
+dropped. A page that nobody looks at is paused by itself, and goes on when it is
+seen again. With `mute(true)` time goes on, and what is asked for once is dropped as
+well.
+
+A browser can stop the sound of a page and never start it again. A context that does
+not run within 1.5 s of being asked gets the next press as well, and is then made
+anew, with the music, the ambience, the room, the dials and the volumes as they
+were.
+
+### What it tells
+
+`state()` answers with:
+
+<!-- fields: GameAudioState -->
+
+| Field               | What it is                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `running`           | `waiting` (for a press), `running`, `paused`, `unavailable` (there is no audio here) or `over`                                                         |
+| `music`             | `playing`, `wished`, `section`, `layers` and `sting`                                                                                                   |
+| `ambience`, `room`  | What is wished for                                                                                                                                     |
+| `dials`             | Where each of them is on its way                                                                                                                       |
+| `saying`, `waiting` | The line that is heard, and those that wait                                                                                                            |
+| `played`            | How many of each sound, sting and line were heard                                                                                                      |
+| `dropped`           | How many were not, by name and reason: `gap`, `voices`, `priority`, `silent` (nothing is heard just now), `missing` or `late` (a line waited too long) |
+| `missing`           | What could not be had, each as a sentence. What was wrong in the bank comes first                                                                      |
+| `bytes`             | Decoded sound that is held                                                                                                                             |
+
+A name that the bank does not have is silence, and stands in `missing`:
+`The bank has no sound called "stpe".`
+
+`onEvent` is told `{ at, what, name, why }` for each thing: `played`, `dropped`
+(with `why`), `held`, `let go`, `music`, `layer in`, `layer out`, `sting`,
+`ambience`, `room`, `line` and `line over`. `at` is when it is heard, which can be a
+second from now. It may call the next thing at once.
+
+### Loading and memory
+
+A minute of decoded sound in two channels is 23 MB, so a game cannot hold all it
+has. Up to `budgetBytes` are kept, and what was used longest ago goes first. The
+next time that is asked for, it is fetched again.
+
+What sounds, the beds that are on, and the music that plays or is wished for never
+go. With long music that alone can be more than `budgetBytes`, and a quarter of it
+is kept for the rest even then. Lines take a quarter at most, but for those that
+wait or are being said.
+
+A sound that is not there yet when it is asked for is dropped as `missing`, and is
+loaded for the next time. So load ahead:
+
+- `prepare()` loads the music and the ambience that are wished for, or the first of
+  the bank, makes the rooms, and loads sounds and stings in the order of the bank up
+  to a quarter of `budgetBytes`.
+- `prepare({ sounds, stings, music, lines, ambience })` loads what is in these lists
+  of names. Call it again before each level.
+
+A piece begins as soon as its first phrase is there, and the rest comes four files
+at a time. A line that is asked for waits 2.5 s for its file.
+
+A file that could not be had is said once, and asked for again after 30 s at the
+earliest.
+
+### Before there are files
+
+A bank that is still being written can be heard without a bake. `render` makes a
+sound in the page, out of its recipe:
+
+<!-- example: examples/headless/unbaked-bank.ts -->
+
+```ts
+// A bank heard in a page before anything of it was baked: the page makes each
+// sound out of its recipe. This is for whoever is still writing the bank. A game
+// that ships has files, which are there sooner and leave the page alone.
+
+import { createGameAudio, type SoundSource } from '@kieranklaassen/live-mix/game'
+import { issueLine, readRecipe, renderSound } from '@kieranklaassen/live-mix/headless'
+
+const bank = {
+  sounds: {
+    step: { sound: 'footstep-gravel', variations: 4, gap: 0.2 },
+    knock: { sound: { from: 'door-knock', space: 'stone cellar' } },
+  },
+  ambience: { night: { beds: { crickets: { sound: 'crickets', level: -12 } } } },
+}
+
+const audio = createGameAudio({
+  bank,
+  async render({ sound }: SoundSource, variation) {
+    const { value, issues } = readRecipe(typeof sound === 'string' ? { from: sound } : sound)
+    if (!value) throw new Error(issues.map(issueLine).join(', '))
+    return renderSound(value, { variation })
+  },
+})
+
+addEventListener('pointerdown', () => audio.wake())
+addEventListener('keydown', ({ key }) => audio.play(key === 'k' ? 'knock' : 'step'))
+audio.ambience('night')
+await audio.prepare()
+```
+
+It serves sounds, stings with a `sound`, and beds. Music that was not baked is
+silence:
+`The music "evening" cannot be played: it has no phrases to play, so it was not baked yet.`
+
+It brings the recipes and what makes them into the page, which loads 3.2 MB of code
+for it.
+
+### Without a page
+
+A test of a game can ask in Node what is played and what is dropped. What a page has
+by itself is handed in: a context, a clock, and what makes the sounds.
+
+<!-- example: examples/headless/game-in-a-test.ts -->
+
+```ts
+// What a game plays and what it drops, asked with no page, as a test asks it.
+// Nothing sounds: the context is a stand-in, and the time is moved by hand.
+
+import { createGameAudio } from '@kieranklaassen/live-mix/game'
+import { asAudioContext, createMockOfflineContext } from '@kieranklaassen/live-mix/testing'
+
+const bank = { sounds: { step: { sound: 'footstep-snow', gap: 0.2 } } }
+const context = asAudioContext(createMockOfflineContext({ sampleRate: 48_000, length: 480_000 }))
+const second = { channels: [new Float32Array(48_000)], sampleRate: 48_000 }
+
+let now = 0
+const turns = new Set<() => void>()
+
+const audio = createGameAudio({
+  bank,
+  context: () => context,
+  render: () => Promise.resolve(second),
+  clock: {
+    now: () => now,
+    every(_, turn) {
+      turns.add(turn)
+      return () => turns.delete(turn)
+    },
+  },
+})
+await audio.prepare()
+audio.wake()
+
+for (const at of [0, 0.1, 0.2]) {
+  now = at
+  for (const turn of turns) turn()
+  audio.play('step')
+}
+// A name that the bank does not have.
+audio.play('stpe')
+
+const { played, dropped, missing } = audio.state()
+console.log({ played, dropped, missing })
+```
+
+`node game-in-a-test.ts` prints this ([what it runs
+in](./headless.md#the-same-from-code)):
+
+```
+{
+  played: { step: 2 },
+  dropped: { step: { gap: 1 }, stpe: { missing: 1 } },
+  missing: [
+    'The mix does without audio worklets: AudioWorkletNode is not defined. Plainer nodes turn the music down under a voice and hold the loud moments, less exactly.',
+    'The bank has no sound called "stpe".'
+  ]
+}
+```
+
+It has to be the stand-in for an offline context. The one for a live context,
+`createMockContext`, lacks what a game listens for: `prepare` breaks off on it and
+has nothing ready, so a sound is `missing` when it is first asked for, and in the
+loop above all three times.
+
+To have the sound of it as well, import `@kieranklaassen/live-mix/node`, take a
+`HeadlessContext` of `@kieranklaassen/live-mix/headless` for the context, move the
+clock in a `suspend` of it every tenth of a second, and render real sounds. What
+`startRendering` answers with is what the game would play.
+
+### A page without worklets
+
+Browsers have audio worklets only on a page that came over https or from the machine
+itself. On any other, plain nodes turn the music down under a voice and hold the
+loud moments, less exactly, and `missing` says so. Instruments of live music that
+run in a worklet cannot be had there.
+
+## Bake and rehearse
+
+Two more tools make a bank into a game's files, and play it before there is a game.
+They are being joined to this version, and what follows was run with them as they
+stand in their own branch.
+
+`bake_game_audio` makes everything in a bank into one folder, which the game ships:
+
+```sh
+live-mix bake-game-audio bank=mountain-hut.json --out public
+```
+
+```
+mountain-hut is baked: 10 things were made.
+folder: /home/you/my-game/public/game_audio/mountain-hut
+bank: /home/you/my-game/public/game_audio/mountain-hut/bank.json
+made: sounds.step, sounds.plank, sounds.door, sounds.bell, sounds.fire, sounds.owl, music.evening, stings.found, ambience.outside.beds.wind and ambience.outside.beds.storm
+
+A player fetches 6.1 MB in 26 files, which is 55.0 MB once it is decoded. The largest: music.evening (2.0 MB, 34.4 MB decoded), sounds.fire (284 KB, 4.4 MB decoded) and ambience.outside.beds.wind (217 KB, 4.4 MB decoded).
+
+The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, where "bank" is what is in bank.json and "base" the address of its folder, with a slash at the end.
+```
+
+| Input of `bake_game_audio` | What it is                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `bank`                     | A whole bank. Its `title` names the folder                                                                                     |
+| `from`                     | In place of it, the name of a rehearsal (`mountain-hut@2`), or of a bake that goes on                                          |
+| `format`                   | `opus` unless given, `mp3` or `wav`: of music, stings, lines, beds and effects over five seconds. Short effects are always WAV |
+| `folder`                   | The folder that the files of the lines are in                                                                                  |
+| `stop`                     | `true` ends the bake in `from`                                                                                                 |
+
+- **The folder** has `bank.json`, which the game reads, `bake.json`, which the next
+  bake reads, and `sounds`, `ambience`, `stings`, `lines` and `music`. It is the
+  same one at each bake of that title, and a file that is made anew keeps its name.
+  A browser that holds on to the one before plays that with the new bank, so give
+  each version of a game an address of its own, in `base`.
+- **A second bake makes only what changed.** A level, a dial or a room costs
+  nothing. Nothing that a bake did not make is written over, and files that are not
+  used any more stay and are named.
+- **A piece** becomes a phrase for each of its sections and a file for each layer.
+  The layers are added up in the game, so a compressor, a drive, a tape or a limiter
+  that parts of several layers share is left out, and named. A section that comes
+  again unchanged is one file.
+- **ffmpeg** writes Opus in WebM and MP3. Without it all is WAV, which is about nine
+  times as much for what would have been packed.
+- **What is worth a look** is named: a held sound or a bed that does not go round,
+  one that is far louder than the others, a layer that is silent, a line that is not
+  there, and every recording that came from elsewhere with the credit it asks for.
+- **With mistakes** in the bank nothing is written, and all of them are told at
+  once.
+- `variations` that are left out come from the recipe there, and a part of live
+  music beside a `piece` needs no `patch`: the bake takes it from the piece.
+
+`rehearse_game_audio` plays a bank with a script of what happens, and answers with a
+WAV file, a picture and a report: when the music changed and why then, which layers
+came and went, how many of each sound were heard and how many were dropped and why,
+how far the rest was under each line, and what is missing. A line is covered when
+all else together is less than 10 dB under it. That is told as a problem, with the
+change to the mix that mends it.
+
+```json
+{
+  "bank": {
+    "title": "Mountain hut",
+    "sounds": { "step": { "sound": "footstep-snow", "placed": true } }
+  },
+  "script": [{ "at": 0, "play": "step", "every": 0.4, "until": 6, "x": [-1, 1], "distance": 3 }]
+}
+```
+
+With that in `steps.json`:
+
+```sh
+live-mix rehearse-game-audio steps.json
+```
+
+```
+mountain-hut@1 is made.
+file: /home/you/my-game/live-mix/mountain-hut/mountain-hut@1.wav
+picture: /home/you/my-game/live-mix/mountain-hut/mountain-hut@1.png
+script: 1 cue. To change it, send all of it in "script" beside "from".
+
+filled in or mended:
+- seconds: is missing, so it is 11, a little after the last cue
+
+Mountain hut: no problem found. 11.0 s, 2 channels, 48 kHz
+```
+
+The figures of the sound come after that, and then what happened:
+
+```
+sound | played | dropped
+step | 15 | -
+```
+
+This script asks for everything in the bank of the hut: the player comes through the
+snow, goes in to the fire and then down into the cellar. Saved as
+`evening-walk.json`:
+
+<!-- example: examples/scripts/mountain-hut.json -->
+
+```json
+[
+  { "at": 0, "room": "open", "ambience": "outside", "music": "evening" },
+  { "at": 1, "play": "step", "every": 0.5, "until": 14, "x": [-0.8, 0.4], "distance": [6, 1] },
+  { "at": 4, "play": "owl", "x": 0.7, "distance": 20 },
+  { "at": 10, "dial": { "danger": 1, "storm": 0.9 } },
+  { "at": 15, "play": "door", "x": 0.4, "distance": 1 },
+  { "at": 16, "room": "hut", "hold": "fire", "until": 30, "x": -0.4, "distance": 3 },
+  { "at": 17, "play": "plank", "every": 0.5, "until": 20, "x": [0.4, 0], "distance": 1 },
+  { "at": 21, "sting": "found" },
+  { "at": 25, "music": null },
+  { "at": 27, "play": "bell" },
+  { "at": 31, "room": "cellar" },
+  { "at": 32, "play": "plank", "every": 0.6, "until": 35, "distance": 1 },
+  { "at": 36, "ambience": null }
+]
+```
+
+```sh
+live-mix rehearse-game-audio bank=mountain-hut.json script=evening-walk.json
+```
+
+Of the 41 s that come of it the report tells this among other things:
+
+```
+each group while it is heard, in LUFS: music -20.5, ambience -33.0, effects -24.5, voice silent, rooms -35.9
+
+music | asked at | the one before ended | began | why then
+evening | 0 | - | 0.1 | nothing else played
+none | 25 | 29.2 | - | what played went on to the end of its phrase
+layers: drums of evening from 14.7 to 29.2
+never came in: music.evening.layers.bells
+
+sound | played | dropped
+step | 26 | -
+plank | 11 | -
+door | 1 | -
+bell | 1 | -
+fire | 1 | -
+owl | 1 | -
+found (sting) | 1 | -
+```
+
+`danger` was turned to 1 at 10 s, and the drums came in with the next phrase, at
+14.7. The bells have a `chance` of 0.5, and in the two phrases that began they were
+not drawn.
+
+| Input of `rehearse_game_audio` | What it is                                                        |
+| ------------------------------ | ----------------------------------------------------------------- |
+| `bank`                         | A whole bank                                                      |
+| `script`                       | What the game does, as a list of cues                             |
+| `seconds`                      | How long it lasts. A little longer than its last cue unless given |
+| `folder`                       | The folder that the files of the lines are in                     |
+| `from`, `change`               | A rehearsal that was made, and what is different in its bank      |
+| `check`, `picture`, `stop`     | As for [`make_music`](./headless.md#make_music-and-make_sound)    |
+
+A cue says when, in `at`, and one or more things that the game does then:
+
+| Field of a cue                     | What it is                                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `at`                               | Needed. The second at which it comes, 0 to 600                                                                                  |
+| `music`, `ambience`, `room`        | The name of one, or `null` for none                                                                                             |
+| `sting`, `say`                     | The name of a sting, or of a line                                                                                               |
+| `play`                             | The name of a sound that is not `held` in the bank                                                                              |
+| `hold`                             | The name of a sound that is `held` in the bank                                                                                  |
+| `dial`, `volume`                   | Names with values from 0 to 1. The groups are `all`, `music`, `ambience`, `effects` and `voice`                                 |
+| `mute`                             | `true` or `false`                                                                                                               |
+| `hush`, `pause`, `resume`, `reset` | `true`. After a `pause` nothing is heard until `resume`, and the rehearsal goes on meanwhile. In a page everything stands still |
+| `every`                            | With `play`: it comes again after this many seconds, 0.05 to 600                                                                |
+| `until`                            | With `hold`, and with `play` that has `every`: when it ends. The end of the rehearsal unless given                              |
+| `x`, `distance`, `behind`          | With `play`, `hold` and `say`: where it is. -10 to 10, 0 to 1,000 metres, and `true` behind a wall                              |
+| `strength`                         | With `play` and `hold`: how hard, 0 to 1                                                                                        |
+| `id`                               | With `play` and `hold`: which one it is, where there are several                                                                |
+| `urgent`                           | With `say`: `true` has it go first                                                                                              |
+
+A list of two at `x`, `distance` or `strength` is a move from the one to the other,
+on the way from `at` to `until`. It goes with `hold`, and with `play` that has
+`every`. A rehearsal lasts 600 s at most and has at most 1,000 cues, which make at
+most 100,000 calls of the game's sound, and what is held is said again ten times a
+second. Without `seconds` it ends 5 s after the last time that a cue names.
+
+Each rehearsal is kept as a version of the bank's title, and `bake_game_audio` with
+`{"from": "mountain-hut@2"}` bakes what was rehearsed. Both need the same output
+folder for that: a rehearsal in `live-mix` is not found with `--out public`.
+
+## What it cannot do
+
+- It plays in a page. There is no version of it for a native engine.
+- Music changes where a phrase ends, and a sting begins where it is asked for.
+  Neither waits for a beat.
+- Effects do not step back under speech, and music from files is not heard in the
+  room.
+- A sound has one place and no movement of its own, and no change of pitch with
+  speed. What moves is said again and again with `hold`.
+- It is a pan and a low-pass, and not the sound of a head: nothing is heard from
+  above or behind.
+- One line is said at a time, and one ambience and one room are on.
+
+## What was checked, and what was not tried
+
+Ran while this page was written, on a Linux container with 4 processors, with the
+package bundled from the sources of this version and not built as an install builds
+it:
+
+- The four examples in TypeScript were each opened as a page in Chromium 158, with
+  its rule about the first press left on, and pressed, moved and typed at by a
+  program. What came out was measured to be there, and `state()` told what this page
+  says: the door dropped as `silent` with the first press and played with the
+  second, the drums in with the next phrase, the calm layer gone where the phrase
+  ended.
+- `mountain-hut.json` was baked with the tool of the other branch in 17 s of
+  processor time, which took 24 to 39 s while the machine was busy three to five
+  times over, and the example played the folder that came of it. Baked again with
+  two levels changed it took 0.7 s, and the bank alone was written again. The
+  rehearsal of its 41 s took 19 s of processor time, which was 43 to 51 s then.
+- The example for a test ran in Node 22.23, and printed what stands under it.
+- What the tables and the lists of this page say in dB, in Hz and in seconds of a
+  distance, a wall, a strength, a side, a change of music, a sting, a line, a held
+  sound, a dial on a bed, a volume, the walls of a room and the ceiling was measured
+  in what the engine renders in Node, with tones for sounds.
+- The sizes are of the examples as one file each, made with esbuild out of the
+  package, which was laid out as an install lays it out. Made from the sources, the
+  first is 288 KB and 93 KB gzipped.
+
+Held by tests: the examples are checked by the compiler, every bank on this page is
+read with nothing wrong in it, and each table has the fields of its shape in the
+code and no other (`src/__tests__/headless-docs.test.ts`). The behavior is held by
+the tests in `src/game/__tests__`, most of which render in Node.
+
+Measured by whoever built the bake: 30 effects, 3 pieces of two minutes in three
+layers and 2 beds took 184 s and at most 1,855 MB, and made 82 files, 25.5 MB to
+fetch and 310 MB decoded. In Chromium 158 a phrase in Opus begins on the same frame
+as in WAV.
+
+Not tried: Safari and Firefox, a phone, a game with thousands of lines, a page that
+runs for hours. Nobody has listened to the examples.

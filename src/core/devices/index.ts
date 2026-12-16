@@ -39,8 +39,10 @@ export {
   type LatencyPathInput,
   type LatencyPathKind,
   type LatencyReport,
+  type LatencySendInput,
   type LatencySource,
   type PathLatency,
+  type SendLatency,
 } from './pdc'
 export {
   Chain,

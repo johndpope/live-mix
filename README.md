@@ -29,6 +29,81 @@ Ten of the stock effects as the React kit draws them. Each is a real device
 with sound running through it, and its display shows what it is doing to that
 sound.
 
+## If you only want music
+
+You need no browser and no code for that. `live-mix` is a program that makes
+instrumental music, loops and sound effects, out of the instruments that come
+with it and out of your own recordings. What is to be made goes in as a JSON
+document and comes out as a WAV file. With [Node](https://nodejs.org) 22 or
+later, in a folder of its own:
+
+```sh
+mkdir live-mix-program && cd live-mix-program
+npm init -y && npm pkg set type=module
+npm install --allow-git=root github:kieranklaassen/live-mix
+export PATH="$PWD/node_modules/.bin:$PATH"
+```
+
+The third line builds the package on the spot, which takes a few minutes and up
+to 7.3 GB of memory. npm 12 takes a package from a repository only when it is told
+to, as `--allow-git=root` does. It may warn at the end that a script of the package
+was blocked: that script has run by then. Then this makes four bars of piano and bass:
+
+```sh
+live-mix make-music '{"piece": {
+  "title": "Four chords",
+  "tempo": 72,
+  "parts": { "keys": "felt-piano", "bass": "string-bass" },
+  "sections": {
+    "A": { "chords": "Dm9 | G13 | Cmaj9 | A7b9", "play": { "keys": "chords", "bass": "bass" } }
+  }
+}}'
+```
+
+The answer names a WAV file of 14 s and a picture of it, and says what was
+measured. The program does not hear what it makes: listening is up to you.
+
+`live-mix make-sound from=owl` makes a sound effect. With `live-mix mcp` a program
+that has a language model in it gets the same tools, so that you can ask for
+music in your own words.
+
+| For                                                                     | Read                                                            |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------- |
+| The program step by step, the same from code, and every tool            | [Music and sound effects without a browser](./docs/headless.md) |
+| Everything that can be written in a piece of music                      | [Pieces](./docs/pieces.md)                                      |
+| Everything that can be written in a sound effect, and the 227 that ship | [Sound recipes](./docs/sound-recipes.md)                        |
+| Your own loops, samples and folders of single notes                     | [A person's own sounds](./docs/sound-library.md)                |
+| The effects, the music and the rooms of a game                          | [The sound of a game](./docs/game-audio.md)                     |
+| Every option of the program, and how a client starts it as a server     | [The command line and the MCP server](./docs/mcp.md)            |
+
+### Let an agent make it
+
+The pages in [skills/](./skills) tell an agent how music is made with this program: how
+a piece gets its idea, how it is written, mixed and checked. With the program installed
+as above, any client of the Model Context Protocol can start it. For Claude Code, in the
+same folder:
+
+```sh
+claude mcp add --scope user live-mix -- "$PWD/node_modules/.bin/live-mix" mcp
+```
+
+The skills are folders that you copy to where your agent looks for them, or that
+`npx skills add kieranklaassen/live-mix` and `gh skill install kieranklaassen/live-mix`
+put there. An agent that has the tools and no skills reads the same pages with
+`music_guide`.
+
+Once the package is on the public npm registry, Claude Code takes the program and the
+skills together, as a plug-in that starts `npx -y @kieranklaassen/live-mix mcp`:
+
+```sh
+claude plugin marketplace add kieranklaassen/live-mix
+claude plugin install live-mix@live-mix
+```
+
+If you are a member of Splice, your agent can look through it and download from it with
+Splice's own server, signed in as you:
+`claude mcp add --transport http splice https://mcp.splice.com/mcp`.
+
 ## Agents welcome
 
 **Bring your agent. Any agent.** This repo says what it is looking for before you spend a token.
@@ -107,9 +182,9 @@ a few knobs on the face and a display drawn from the settings and the sound.
 - `ScoreDocument`: arrangement, device graphs, strips, sends, lanes,
   modulators, routes, scenes and slots as one versioned JSON document
   (`format: 3`, with migrations).
-- Sixty operation types with computed inverses; an attributed operation log;
-  undo one step per gesture; version history with checkpoints, diffs and
-  storage adapters.
+- More than sixty operation types with computed inverses; an attributed
+  operation log; undo one step per gesture; version history with checkpoints,
+  diffs and storage adapters.
 - `loadScore` makes the live engine follow the document; `renderScore`
   renders the same document offline.
 
@@ -180,12 +255,16 @@ run in Node with no DOM shim.
 ```sh
 # Today: a pinned commit from the public repository. No token; the prepare
 # script builds dist/ with Node alone (the .wasm artefacts are committed).
-npm install github:kieranklaassen/live-mix#<sha>
+npm install --allow-git=root github:kieranklaassen/live-mix#<sha>
 ```
 
 ```json
 "@kieranklaassen/live-mix": "github:kieranklaassen/live-mix#<sha>"
 ```
+
+npm 12 refuses a dependency that comes from a repository until it is told
+otherwise: with `--allow-git=root` on the command, or, for `npm ci` as well, with
+the line `allow-git=root` in the project's `.npmrc`.
 
 Once published, the same package comes from GitHub Packages
 (`@kieranklaassen:registry=https://npm.pkg.github.com` in `.npmrc`, then
@@ -598,7 +677,7 @@ flowchart TB
     AGENT["<b>agent</b><br/>AgentController · tools · intents · rails · snapshot"]
     SCORE["<b>score</b><br/>ScoreDocument · operations · log · undo · versions · Session grid"]
     CORE["<b>core</b> (.)<br/>Engine · Transport · Scheduler · tracks · strips · groups · returns · master (limiter, LUFS) · OutputRouter · SampleStore · automation · ModMatrix · ControlSurface · render · TempoMap · Camelot"]
-    DSP["<b>./dsp</b><br/>WasmDevice host · C ABI · nine C++/Faust devices · worklet ducker"]
+    DSP["<b>./dsp</b><br/>WasmDevice host · C ABI · C++ and Faust devices · worklet ducker"]
     WAM["<b>./wam</b><br/>WebAudioModules 2.0 host"]
     MOTION["<b>./motion</b><br/>presets · keyframes · easing · springs, from time alone"]
     VISUALS["<b>./visuals</b><br/>styles · bends · palettes · the desk · one WebGL 2 context"]
@@ -640,7 +719,7 @@ engine does, but for a strip set before the render, which starts at its value.
 | Import                                      | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@kieranklaassen/live-mix`                  | `createEngine`, tracks and strips, groups, buses, returns, `Transport`, `Scheduler`, `Clip`, `SampleStore`, `ElementTrack`, `OutputRouter`, master limiter and LUFS meters, node devices and the registry, racks and delay compensation, automation and modulators, `ControlSurface` (MIDI/OSC), `TempoMap`, Camelot, `StretchSource`, render/stems/WAV/recorder, the score (`ScoreDocument`, `loadScore`, `renderScore`), `Session` (grid), `AgentController`                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@kieranklaassen/live-mix/dsp`              | `WasmDevice` host, the C ABI typings, asset resolution, factories and param tables for the nine WASM devices (plate reverb, FDN reverb, StereoWidener, hall reverb, FET limiter, true-peak limiter, SpectralDrifter, Ether, Felt), the worklet ducker, `registerStockWasmDevices`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@kieranklaassen/live-mix/dsp`              | `WasmDevice` host, the C ABI typings, asset resolution, factories and param tables for the stock WASM devices (plate reverb, FDN reverb, StereoWidener, hall reverb, FET limiter, true-peak limiter, SpectralDrifter, Ether, Felt and the [generated ones](./docs/devices-generated.md)), the worklet ducker, `registerStockWasmDevices`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `@kieranklaassen/live-mix/react`            | Headless hooks (`LiveMixProvider`, `useTransport`, `useTrack`, `useMeter`, `useDevice`, `useSession`, `useControlSurface`, …) and the styled kit (`Knob`, `Fader`, `Meter`, `TransportBar`, `MixerView`, `DevicePanel`, `DeviceChainView`, `TimelineView`, `GridView`, …); `react` is an optional peer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `@kieranklaassen/live-mix/react/styles.css` | The kit's default theme (JAXA-Zen, `data-lm-theme="dark"`) and component rules; optional — set the `--lm-*` tokens yourself instead                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `@kieranklaassen/live-mix/motion`           | Motion for layers of a picture, from time alone: `resolveLayerMotion` and `motionAt`, the presets (`PRESETS`, `presetPose`), keyframes (`valueAt`, `withKeyframe`), easing (`curveOf`, `bezierOf`), springs (`springValue`, `bounceCurve`), `MotionProfile`, `shutterTimes` for motion blur and `steadyClock`; no dependency and no browser type ([docs/motion.md](./docs/motion.md))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -649,6 +728,10 @@ engine does, but for a strip set before the render, which starts at its value.
 | `@kieranklaassen/live-mix/wam`              | `WamDevice`: WebAudioModules 2.0 plugins as devices (`@webaudiomodules/sdk` + `api` are optional peers)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `@kieranklaassen/live-mix/separation`       | A finished track taken apart: `separateTrack` gives the stems a separator names (four when it names none) and a remainder that add up to the track, `separationTracks` lays the parts on a score as tracks that bounce back to it, `joinSeparators` makes one separator of several, `splitPart` splits a part with a second separator, `createSegmentSeparator` runs a model over a track in one pass or more, and `createHybridModel`, `createWaveformModel` and `createSpectrogramModel` run three kinds of model through the ONNX runtime and session a host hands in; the library imports no runtime and ships no model ([docs/separation.md](./docs/separation.md))                                                                                                                                                                                                |
 | `@kieranklaassen/live-mix/analysis`         | What a stretch of sound measures: `Measurer` takes one or two channels a chunk at a time and `measure` a whole buffer; a `Measurement` holds integrated, momentary and short-term loudness, the loudness range, true and sample peak, crest factor, the level in seven bands for the sound, its mid and its side, width, correlation and DC offset, each a number or null; plain arrays, no Web Audio ([docs/analysis.md](./docs/analysis.md))                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `@kieranklaassen/live-mix/headless`         | The engine with no browser: `checkPiece`, `renderPiece` and `reportPiece` for a piece of music written as one document, `readRecipe` and `renderSound` for a sound effect, with the 227 that ship (`RECIPES`), `bounceScore` for a score, `HEADLESS_TOOLS` and `callTool` with which a language model makes and measures both, and `HeadlessContext`, the offline audio context that all of it renders on ([docs/headless.md](./docs/headless.md), [docs/pieces.md](./docs/pieces.md), [docs/sound-recipes.md](./docs/sound-recipes.md))                                                                                                                                                                                                                                                                                                                                |
+| `@kieranklaassen/live-mix/library`          | A person's own sounds, on the bytes of their files: `decodeSound` and `readSoundHeader` read one, `hearSound` says what it is (its family, loop or not, tempo, key, note), `SoundLibrary` keeps them and finds them by words, `planFit` and `fitLoop` bring a loop to another tempo and key, `readInstrumentFile` reads what a sampler has written ([docs/sound-library.md](./docs/sound-library.md))                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `@kieranklaassen/live-mix/game`             | The sound of a game: `createGameAudio` plays a bank of sounds with variations and limits, music that follows a state, stings, ambience, rooms, dials and speech, `readBank` says what is wrong in one, `SPACES` has the places a room can be ([docs/game-audio.md](./docs/game-audio.md))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `@kieranklaassen/live-mix/node`             | The engine in Node. Importing it is what lets the engine read its own files from disk; `Pool` renders on every core, `nodeHost` is what the tools work with at a computer, `DiskLibrary` keeps the folders of a person's sounds, `serveStdio` serves the tools to a client of the Model Context Protocol. The program `live-mix` is made of these ([docs/mcp.md](./docs/mcp.md))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `@kieranklaassen/live-mix/native`           | `NativeDevice`: VST3 and Audio Unit plug-ins as devices, in a desktop shell that runs the plug-in host (`native/host`, built with JUCE); `NativeHostClient`, registry helpers, stand-ins for plug-ins a machine lacks ([docs/native.md](./docs/native.md)); `NativeLink`, `LinkAudioSender` and `LinkAudioReceiver`: Ableton Link tempo, beat and start/stop sync and Link Audio both ways through the same host ([docs/link.md](./docs/link.md))                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `@kieranklaassen/live-mix/native/shell`     | Node helpers for that shell: build the host, start it, stop it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `@kieranklaassen/live-mix/worklets/*`       | Raw worklet bundles (`wasm-device`, `ducker`, `meter`, `recorder`, `link-tap`, `link-audio`, `link-source`, `link-receive`, …), for consumers that prefer explicit `?url` imports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -657,8 +740,8 @@ engine does, but for a strip set before the render, which starts at its value.
 ## Browser support and iOS
 
 The engine needs `AudioContext`, `AudioWorklet` and WebAssembly — current
-Chrome, Edge, Firefox and Safari, desktop and mobile. Some forty of its devices are
-built with WASM SIMD (Safari 16.4 or later). It never needs
+Chrome, Edge, Firefox and Safari, desktop and mobile. More than sixty of its
+devices are built with WASM SIMD (Safari 16.4 or later). It never needs
 `SharedArrayBuffer`, so no COOP/COEP headers: `spaceKernel` uses one where the
 page is cross-origin isolated and leaves rooms to the browser where it is not.
 Where a browser lacks
@@ -681,20 +764,21 @@ and
 
 ## Performance and bundle size
 
-Measured on `main` at this commit (Node 22,
+The scripts were measured on a build of 15 December 2026 (Node 22,
 `esbuild --bundle --minify --format=esm` over `dist/`, React and the optional
-peers external):
+peers external), and the `.wasm` files counted at this commit:
 
-| What                                                                       | Size                                   |
-| -------------------------------------------------------------------------- | -------------------------------------- |
-| A consumer that imports only `createEngine` (tree-shaken)                  | 149 KB minified / 39.6 KB gzipped      |
-| Engine + `ConvolverReverb` + `ElementSource` (a voice over streamed music) | 150 KB / 39.9 KB                       |
-| Engine + one WASM reverb from `./dsp`                                      | 160 KB / 42.8 KB                       |
-| Engine + score + `AgentController`                                         | 258 KB / 69.1 KB                       |
-| The whole `.` entry, nothing shaken                                        | 389 KB / 111.8 KB                      |
-| `./dsp` entry alone / `./react` entry alone                                | 43 KB / 93 KB                          |
-| Worklets: `wasm-device`, `ducker`, `meter`, `recorder`                     | 4.5 / 10.6 / 12.9 / 3.1 KB             |
-| The nine committed `.wasm` devices together                                | 121 KB (Felt 48 KB; the smallest 3 KB) |
+| What                                                                           | Size                                   |
+| ------------------------------------------------------------------------------ | -------------------------------------- |
+| A consumer that imports only `createEngine` (tree-shaken)                      | 246 KB minified / 72 KB gzipped        |
+| Engine + `ConvolverReverb` + `ElementSource` (a voice over streamed music)     | 248 KB / 72 KB                         |
+| Engine + one WASM reverb from `./dsp`, which brings the code of all the others | 1,201 KB / 329 KB                      |
+| Engine + score + `AgentController`                                             | 378 KB / 108 KB                        |
+| The whole `.` entry, nothing shaken                                            | 710 KB / 217 KB                        |
+| `./dsp` entry alone, without the packs of its bank, which load when asked for  | 2,340 KB / 603 KB                      |
+| `./react` entry alone                                                          | 1,707 KB / 655 KB                      |
+| Worklets: `wasm-device`, `ducker`, `meter`, `recorder`                         | 17.1 / 11.8 / 24.4 / 3.2 KB            |
+| The 191 committed `.wasm` files (a page loads those of its devices)            | 6.5 MB (each of them from 4 to 128 KB) |
 
 The original budget for the `.` entry was under 60 KB minified; the
 `createEngine`-only figure passed it once strips, automation, the control
@@ -702,9 +786,10 @@ surface, render and the score landed, and is recorded here rather than
 hidden. Re-baselining or splitting entries is an open item
 ([status](./docs/status.md#known-gaps)).
 
-Tests: 2,295 Vitest cases in 147 files, nine native C++ harnesses, a
-real-audio render-equals-live golden and the playground smoke under
-Playwright. Per-device CPU at 48 kHz / 128 frames (native and WASM) is in
+Tests: more than 900 files of Vitest cases in Node, a native C++ harness for
+every WASM device, and 20 browser specs under Playwright, among them the
+real-audio render-equals-live golden and the playground smoke. Per-device CPU
+at 48 kHz / 128 frames (native and WASM) is in
 [docs/devices.md](./docs/devices.md); the loudness analyser processes 60 s of
 stereo audio in 0.5 % of real time and the true-peak limiter's `.wasm` in
 0.16 %. iPhone figures (meter + ducker under 5 % with two devices; Felt) are
@@ -718,8 +803,9 @@ recorded by hand when a consumer ships them.
 | [Concepts](./docs/README.md#concepts)                                | Time · the mixer · devices and the registry · automation · the score · agent control and rails · the session grid · control surfaces · live input · memory · rendering · beats and pulses                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | [Recipes](./docs/README.md#recipes)                                  | An adaptive music session, a live instrument with MIDI, an offline bounce, adding a C++/Faust device, adding a WAM                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | [React](./docs/react.md)                                             | Hooks, the kit, the playground                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Music and sound effects without a browser                            | [the program, the code and the tools](./docs/headless.md) · [pieces](./docs/pieces.md) · [sound recipes](./docs/sound-recipes.md) · [a person's own sounds](./docs/sound-library.md) · [the sound of a game](./docs/game-audio.md) · [the command line and the MCP server](./docs/mcp.md)                                                                                                                                                                                                                                                                                                                                                                  |
 | Reference                                                            | [score](./docs/score.md) · [agent API](./docs/agent-api.md) · [arbitration](./docs/arbitration.md) · [versions](./docs/versions.md) · [agent-authored scores](./docs/agent-authored-scores.md) · [session grid](./docs/session.md) · [control surface](./docs/control-surface.md) · [devices](./docs/devices.md) · [Faust](./docs/faust-devices.md) · [WAM](./docs/wam.md) · [hosted plug-ins](./docs/native.md) · [Ableton Link](./docs/link.md) · [motion](./docs/motion.md) · [visuals](./docs/visuals.md) · [stem separation](./docs/separation.md) · [measuring](./docs/analysis.md) · [iPhone checklist](./docs/iphone-memory-and-element-source.md) |
-| API reference                                                        | `pnpm docs:api` → `docs/api/` (TypeDoc over the ten entries; the `api-reference` artefact of every CI run; not committed)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| API reference                                                        | `pnpm docs:api` → `docs/api/` (TypeDoc over the fourteen entries; the `api-reference` artefact of every CI run; not committed)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | [The site](./docs/site.md)                                           | Lessons on the signal processing the engine uses, the docs as pages, a page for every device; how it is built and published                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [Consumers](./docs/README.md#consumers)                              | What the apps that ship on the library use today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | [Status](./docs/status.md) · [Decisions log](./docs/decisions.md)    | What is stable and what is experimental; the product and technical decisions behind the design                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |

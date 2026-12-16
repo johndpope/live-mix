@@ -9,11 +9,11 @@ Maybe-never, and YAGNI applies to carrying cost, not ambition).
 ```sh
 pnpm install          # also builds dist/ (prepare)
 pnpm test             # Vitest, Node environment (jsdom per file for React)
-pnpm typecheck        # library + the motion entry without the DOM + playground + examples
+pnpm typecheck        # library + the motion entry without the DOM + playground + browser tests + examples
 pnpm lint             # eslint + prettier --check (docs/*.md included)
 pnpm dev              # rebuild on change
 pnpm build            # tsup entries + esbuild worklet bundles + wasm copy + styles.css
-pnpm pack:check       # pack a tarball and verify every export resolves; optional peers stay out of `.`/`./dsp`/`./testing` and none is bundled; `./motion` imports nothing
+pnpm pack:check       # pack a tarball and verify every export resolves; optional peers stay out of `.`/`./dsp`/`./testing` and none is bundled; `./motion` imports nothing; Node's own modules stay behind `./node`; installed in an empty folder it renders a patch and a score from a script and a piece with `live-mix`
 pnpm test:native      # C++ device harnesses with the system compiler (CXX=g++ where c++ is a header-less clang)
 pnpm build:wasm       # rebuild src/dsp/wasm/*.wasm (needs Emscripten 4.0.15)
 pnpm build:faust      # regenerate cpp/faust/generated + src/dsp/devices/faust from *.dsp (builds Faust 2.88.0 into tmp/)
@@ -24,19 +24,22 @@ pnpm test:browser     # the whole browser suite: real-audio render-equals-live g
 node scripts/readme/shoot.mjs   # the README's pictures (docs/images/) again, with `pnpm playground` running
 pnpm host:build       # the plug-in host and its two test plug-ins into tmp/plugin-host (CMake, a C++20 compiler; fetches JUCE 9.0.2)
 pnpm test:host        # the host's protocol tests against that build (needs a display: xvfb-run -a on a headless machine)
-bash scripts/ci-local.sh   # the whole CI matrix locally; prints the Markdown summary PR bodies carry
+pnpm check            # typecheck, lint, test, build and pack:check, one after the other: before every merge
+bash scripts/ci-local.sh   # what the CI workflow runs, on your own machine; ends with a table of what passed
+node scripts/measure-bank.mjs      # measures what ships and has no line in facts.gen.ts yet (below, "What ships is measured")
+node scripts/measure-library.mjs   # how often a sound is labelled rightly by its sound alone; about a minute
 ```
 
-`scripts/ci-local.sh` mirrors `.github/workflows/ci.yml` step for step:
-typecheck, lint, tests, build, pack check, the API reference, native C++
-tests, Faust regeneration diffed against the committed sources, the emsdk
-rebuild diffed against the committed `.wasm`, the playground smoke spec when
-Google Chrome is installed (`--skip-playground`; `--browser` runs the whole
-Playwright suite with the real-audio golden instead), and the `github:`
-install path (`GITHUB_TOKEN`, `--skip-git-install`). While GitHub
-Actions is unavailable on this private repository (billing), its output is
-pasted into every PR under "CI blocked (billing); local verification" and PRs
-are squash-merged on that evidence.
+`scripts/ci-local.sh` mirrors `.github/workflows/ci.yml`, but for the plug-in
+host, whose two commands stand above, and for the whole browser suite, which it
+runs only with `--browser`: typecheck, lint, tests, build, pack check, the API
+reference, native C++ tests, Faust regeneration diffed against the committed
+sources, the emsdk rebuild diffed against the committed `.wasm`, the playground
+smoke spec when Google Chrome is installed (`--skip-playground` leaves it out;
+`--browser` runs the whole Playwright suite with the real-audio golden instead),
+and the `github:` install path (`GITHUB_TOKEN`, `--skip-git-install`). The
+workflow runs on every pull request and on every push to `main`. Do not count on
+it to have run: run `pnpm check` yourself.
 
 ## Layout
 
@@ -61,25 +64,43 @@ src/
   score/              Score schema, operations + inverses, OperationLog, History, ScoreDocument, ScoreRenderer, renderScore
   testing/            MockAudioContext + AudioParam recorder
   wam/                WebAudioModules 2.0 host adapter → its own entry
+  agent/              AgentController: tools, intents, rails and snapshot over a score; authoring/ compiles a session script to one
+  native/             NativeDevice, the client of the plug-in host, Ableton Link → its own entry
+  separation/         a finished track taken apart into stems → its own entry
+  analysis/           what a stretch of sound measures → its own entry; arithmetic alone
+  headless/           the engine with no browser → its own entry
+  headless/context/   HeadlessContext: the offline audio context that renders without one of a browser
+  headless/music/     the text of notes, steps and chords, read; ways to follow chords; feel
+  headless/piece/     a piece: read and checked, laid out, levelled, rendered
+  headless/sound/     a sound recipe: read and checked, rendered; kinds/ of layer, the bank/ of recipes that ship
+  headless/catalogue/ what ships, described and found by words; facts.gen.ts is measured (scripts/measure-bank.mjs)
+  headless/report/    what was measured of a render, in words, and its picture
+  headless/tools/     the tools a language model is given, the same from a terminal and from a server
+  library/            a person's own sounds, on the bytes of their files → its own entry: decode/, formats/ (what samplers write), hear/ (what its samples alone tell of a sound), playing/ (which notes it plays); judge.ts weighs what the file, the name and the samples say
+  game/               the sound of a game in a page: a bank, and what plays it → its own entry
+  node/               what needs Node → its own entry: files, threads (pool), library/ on disk, output/ folder, mcp/ server; cli.ts and command/ are the program live-mix
+native/               shell.mjs → ./native/shell; host/ is the plug-in host in C++ (JUCE)
 playground/           Vite demo app (not published): score-driven demo, mixer, devices, agent console, grid, bounce
 examples/readme/      the README's code samples as modules, type-checked against src/ (examples/tsconfig.json) and pinned to README.md by src/__tests__/readme-examples.test.ts
+examples/pieces/, sounds/   the pieces and the sound recipes that their two pages show
+examples/headless/    the code that the other pages on music and sound show; banks/ and scripts/ have the bank of a game and what it is rehearsed with
 browser-tests/        Playwright real-audio golden (harness over /dist, Web Audio call recorder, fingerprints) + the playground smoke spec + every visual style drawn
 cpp/
   common/             device_api.h (the C ABI), dsp_util.h
   devices/*/          one folder per WASM device: DSP sources (origin SHA in device.json) + the ABI shim
   faust/              *.dsp sources, generated/ C++, *.device.cpp shims
   test/               native parity harnesses
-scripts/              build.mjs, build-wasm.sh, build-faust.sh, test-native.sh, check-pack.mjs, ci-local.sh
+scripts/              build.mjs, build-wasm.sh, build-faust.sh, test-native.sh, check-pack.mjs, check-install.mjs (what check-pack.mjs runs where only the tarball is installed), measure-bank.mjs, measure-library.mjs, ci-local.sh
 docs/                 this documentation; docs/api is generated
 site/                 the public site (not published with the package): lessons, docs as pages, device pages; its own package.json and lockfile (docs/site.md)
-.changeset/           one entry per PR
+.changeset/           one entry for each change that a user of the package sees
 ```
 
 ## Conventions
 
 - **Entries are boundaries.** `.` and `./dsp` import nothing optional
   (`react`, `@webaudiomodules/*`, `signalsmith-stretch`); `pnpm pack:check`
-  fails a PR that changes that. New device kinds or hosts with a dependency
+  fails where one does. New device kinds or hosts with a dependency
   get their own entry (`./wam` is the precedent).
 - **`./motion` stands alone.** It imports nothing from outside
   `src/motion/`, names no DOM, Web Audio or WebGL type, reads no clock and
@@ -102,10 +123,16 @@ site/                 the public site (not published with the package): lessons,
   another picture. The shaders are only made in a browser, so
   `pnpm test:browser` (`browser-tests/specs/visuals.spec.ts`) is what tells
   that a changed one still compiles and draws ([visuals.md](./visuals.md)).
+- **Node stays behind `./node`.** Every other entry runs in a page too, so
+  nothing they reach imports a module of Node's own: `pnpm pack:check` follows
+  the imports of each built entry and fails one that does. What the headless
+  half needs of a computer is handed to it, by `nodeHost()` for the tools and
+  as `workers` for a render.
 - **Import-safe under SSR.** No `window`, `document`, `AudioContext` or
   `import.meta.url` at module load; asset URLs resolve inside factories.
-  Tests in `src/__tests__/ssr.test.ts` and `src/react/__tests__/ssr.components.test.tsx`
-  import every entry in Node.
+  `src/__tests__/public-entry.test.ts` imports every entry but `./react` in
+  Node, and `src/react/__tests__/ssr.test.ts` and `ssr.components.test.tsx`
+  import and render that one there.
 - **Ramps, never steps.** Every parameter write in the library is a
   `setTargetAtTime`/ramp or an in-device smoother; the recording mocks make a
   bare `.value =` visible in a diff. The one step is a strip's or a bus's
@@ -125,18 +152,37 @@ site/                 the public site (not published with the package): lessons,
 - **Exports are pinned.** `src/__tests__/public-entry.test.ts` lists every
   public name per entry; adding an export means adding a pin. Descriptor
   tables (`device-contract.test.ts`) enumerate every device kind.
+- **What ships is measured.** Each device, each of its presets, each preset and
+  chain of the factory bank and each sound recipe has a line in
+  `src/headless/catalogue/facts.gen.ts` with how loud, how bright and how long
+  it is. The tools search by these figures and tell them. After adding one, run
+  `node scripts/measure-bank.mjs`, which measures what has no line yet;
+  `pnpm test` fails while a line is missing. After changing how one sounds, name
+  it: `node scripts/measure-bank.mjs felt-piano`.
+- **What is said of a sound is held to what was played.**
+  `node scripts/measure-library.mjs` renders sounds of which it is known what they
+  are, gives their files numbers for names, adds them to a library and compares
+  what that says of each. It ends with 1 where a floor is not held, and with
+  `--misses` it lists what was wrong. Run it after a change to how a sound is
+  heard or judged, and write what it prints on
+  [the page](./sound-library.md#how-often-it-is-right).
 - **Style.** Prettier (`semi: false`, single quotes, width 100) and
   typescript-eslint type-checked rules; `switch` over a union ends in a
   `never` check; imports stay at the top (`import()` is an ESLint error —
   `WamDevice` and the visuals' `shader-sources.ts` carry the justified exceptions).
-- **PR shape.** One unit per PR from `feat/<unit-slug>` into `main`; the body
-  cites the U-ID and R-IDs, lists anything touched outside the unit's files,
-  carries the local CI table, and a changeset when `src/` changed.
+- **How a change gets in.** Work on a branch. Whoever has push access merges it
+  into `main` without a pull request, once `pnpm check` passes, and fetches
+  `main` just before, to bring it into the branch if it moved. Everybody else
+  opens one pull request, for a kind of work that
+  [compound.yaml](../compound.yaml) welcomes. The subject of a commit is a plain
+  sentence about what the engine does now, with no `feat:` or `fix:` in front. A
+  change that a user of the package sees carries a changeset. The rules
+  themselves are in [AGENTS.md](../AGENTS.md).
 
 ## Adding to the docs
 
 `docs/` is prose and Mermaid; `docs/api/` is generated by TypeDoc from the
-nine public entries and never committed — CI uploads it as the
+fourteen public entries and never committed — CI uploads it as the
 `api-reference` artefact per commit, `pnpm docs:api` builds it locally, and
 the module pages come from the `@module` doc comments at the top of each
 entry file. Reference material for a subsystem lives next to it
@@ -147,6 +193,19 @@ files under `examples/readme/`: edit the file, then paste it into the block
 that follows its `<!-- example: … -->` marker — `pnpm typecheck` compiles the
 files against `src/` and `pnpm test` fails when a block and its file differ.
 
+The pages on music and sound are held to the code further than that. A table
+under a mark such as `<!-- fields: part -->`, and an example under
+`<!-- example: … -->`, is read by a test: `pieces.md` and `sound-recipes.md` by
+`src/headless/__tests__/docs-examples.test.ts`, and `headless.md`, `mcp.md`,
+`sound-library.md` and `game-audio.md` by `src/__tests__/headless-docs.test.ts`.
+So a field, a tool or an input of one that is added is written on its page in
+the same change, or `pnpm test` fails and names it. On the first two pages the
+ranges and what a wrong value is told are held as well. The marks are part of
+the tests: leave them where they stand. The first of the two tests also follows
+the links between the files here, in `recipes/`, in the README, in
+`CONCEPTS.md` and in `examples/README.md`, and fails on one that leads to no file
+or to no heading.
+
 Every file here but `docs/plans/` and `docs/solutions/` is also a page of the
 public site, built from the Markdown where it lies; a link between two docs is
 a link between their pages there. [site.md](./site.md) covers the site, and
@@ -154,8 +213,8 @@ a link between their pages there. [site.md](./site.md) covers the site, and
 
 ## Releasing
 
-Versioning uses [changesets](../.changeset/README.md): add one per PR that
-changes the published package (`pnpm changeset`). While the package is `0.x`,
+Versioning uses [changesets](../.changeset/README.md): add one with each change
+that a user of the package sees (`pnpm changeset`). While the package is `0.x`,
 a **minor** bump means breaking and a **patch** bump means everything else;
 both consumer apps pin exact versions and migrate one at a time per breaking
 bump (KTD14). On every push to `main` the release workflow publishes to
@@ -165,19 +224,20 @@ GitHub Packages with the workflow's own `GITHUB_TOKEN`:
   `next`) and the "Version Packages" PR;
 - merging that PR → the versioned release (dist-tag `latest`).
 
-One-time repository settings (Kieran): Settings → Actions → General → **Allow
+One-time repository setting (Kieran): Settings → Actions → General → **Allow
 GitHub Actions to create and approve pull requests** (otherwise the version
 PR cannot be opened; the branch `changeset-release/main` is still pushed and
-can be turned into a PR by hand); and Actions billing on a private repository
-— keep a spending limit or the included minutes available, or CI stops
-running. Until then, version PRs are made by hand (`pnpm changeset version`)
-and consumers pin `github:kieranklaassen/live-mix#<sha>`.
+can be turned into a PR by hand). Until then, version PRs are made by hand
+(`pnpm changeset version`). Nothing is on the registry yet
+([status](./status.md)), so consumers pin a commit of `main`,
+`github:kieranklaassen/live-mix#<sha>`, and a merge reaches one only when its pin
+moves.
 
 ## Never
 
 From the plan's hand-off: no deploys (`bin/kamal` is Kieran's, from the Mac
-mini); no direct pushes to `main` here or to the apps' base branches; no
-edits to `tuin`; no secrets in the repository (no `NPM_TOKEN`, no `.npmrc`
+mini); no commit made on `main` itself, here or in the apps; no edits to
+`tuin`; no secrets in the repository (no `NPM_TOKEN`, no `.npmrc`
 with credentials, no token in workflows beyond the default `GITHUB_TOKEN`);
 no `file:` dependency or `npm link` residue committed; no `.wasm` built
 inside a consumer's install or Docker image; no renumbering of R-, KD-, KTD-

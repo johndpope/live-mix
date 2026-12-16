@@ -1,0 +1,157 @@
+// What is being made while calls come and go. A client gives up on a call
+// after about a minute, and a long piece takes longer. So a call waits for as
+// long as it can and then says how far it is, the work goes on, and the next
+// call for the same thing waits for the same work. Its result is held until
+// somebody has had it.
+
+import { type ToolRun } from './tool'
+
+/** How long a call waits when nothing is said, in milliseconds: well under the minute a client gives it. */
+const USUAL_WAIT_MS = 40_000
+
+/** How far a work is. */
+export interface HowFar {
+  /** 0 to 1. */
+  readonly done: number
+  /** In a few words: `5 of 8 parts`. */
+  readonly said: string
+}
+
+/** What a call for a work is answered with: the work, or how far it is once the wait is over. */
+export type Outcome<T> = { readonly made: T } | { readonly howFar: HowFar }
+
+/** Something to be made. */
+export interface Order<T> {
+  /** The name a later call can ask for it by: `harbour-at-six`. */
+  readonly name: string
+  /** What it is made from, as a text: two orders of one name with the same content are one work. */
+  readonly content: string
+  readonly make: (run: Required<ToolRun>) => Promise<T>
+}
+
+interface Running {
+  readonly name: string
+  readonly content: string
+  readonly result: Promise<unknown>
+  readonly ending: AbortController
+  readonly listeners: Set<(howFar: HowFar) => void>
+  howFar: HowFar
+  /** A call was told that it goes on, so it is not ended when nobody waits for it. */
+  goesOn: boolean
+  waiting: number
+}
+
+export class Making {
+  /** In the order they were begun. */
+  private running: readonly Running[] = []
+  /** Why nothing is made any more. */
+  private closed?: Error
+
+  /** @param waitMs How long a call waits for a work. Infinity for a caller that has all the time there is. */
+  constructor(private readonly waitMs: number = USUAL_WAIT_MS) {}
+
+  /** Whether something is being made under this name, or is made and nobody has had it yet. */
+  has(name: string): boolean {
+    return this.running.some((work) => work.name === name)
+  }
+
+  /** The same of one order. */
+  hasOrder(order: Pick<Order<unknown>, 'name' | 'content'>): boolean {
+    return this.sameAs(order) !== undefined
+  }
+
+  /** Makes something, or waits for it where the same is being made already. */
+  async order<T>(order: Order<T>, run: ToolRun = {}): Promise<Outcome<T>> {
+    run.signal?.throwIfAborted()
+    if (this.closed) throw this.closed
+    return this.wait<T>(this.sameAs(order) ?? this.begin(order), run)
+  }
+
+  /** Waits for what was last begun under a name. Undefined where there is nothing. */
+  async join<T>(name: string, run: ToolRun = {}): Promise<Outcome<T> | undefined> {
+    const last = this.running.filter((work) => work.name === name).pop()
+    return last && this.wait<T>(last, run)
+  }
+
+  /** Ends all that is being made under a name. Answers whether there was something. */
+  stop(name: string): boolean {
+    const ended = this.running.filter((work) => work.name === name)
+    for (const work of ended) this.end(work)
+    return ended.length > 0
+  }
+
+  /** Ends all that is being made, also what goes on though its call was answered. Nothing is made after it. */
+  close(reason: Error): void {
+    this.closed = reason
+    for (const work of this.running) this.end(work, reason)
+  }
+
+  private sameAs({ name, content }: Pick<Order<unknown>, 'name' | 'content'>): Running | undefined {
+    return this.running.find((work) => work.name === name && work.content === content)
+  }
+
+  private begin<T>({ name, content, make }: Order<T>): Running {
+    const ending = new AbortController()
+    const listeners: Running['listeners'] = new Set()
+    const onProgress: ToolRun['onProgress'] = (done, said) => {
+      if (done < work.howFar.done) return
+      work.howFar = { done, said }
+      for (const hear of listeners) hear(work.howFar)
+    }
+    const work: Running = {
+      ...{ name, content, ending, listeners, goesOn: false, waiting: 0 },
+      howFar: { done: 0, said: 'just begun' },
+      // It can tell how far it is at once, and fail at once, so it begins when this is there to hear it.
+      result: Promise.resolve().then(() => make({ signal: ending.signal, onProgress })),
+    }
+    // Whoever waits hears that it failed. Where nobody does, the next one who asks hears it.
+    work.result.catch(() => undefined)
+    this.running = [...this.running, work]
+    return work
+  }
+
+  private async wait<T>(work: Running, { signal, onProgress }: ToolRun): Promise<Outcome<T>> {
+    signal?.throwIfAborted()
+    const hear = ({ done, said }: HowFar): void => onProgress?.(done, said)
+    work.listeners.add(hear)
+    work.waiting += 1
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let leave = (): void => undefined
+    try {
+      const late = new Promise<'late'>((resolve) => {
+        if (this.waitMs < Infinity) timer = setTimeout(resolve, this.waitMs, 'late')
+      })
+      const left = new Promise<never>((_, reject) => {
+        leave = () => reject(signal?.reason as Error)
+        signal?.addEventListener('abort', leave)
+      })
+      const done = work.result.then((made) => ({ made: made as T }))
+      const outcome = await Promise.race([done, late, left])
+      if (outcome === 'late') {
+        work.goesOn = true
+        return { howFar: work.howFar }
+      }
+      this.forget(work)
+      return outcome
+    } catch (error) {
+      // Either it failed, which is heard now, or this call was ended and no other one needs it.
+      if (!signal?.aborted) this.forget(work)
+      else if (work.waiting === 1 && !work.goesOn) this.end(work)
+      throw error
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', leave)
+      work.listeners.delete(hear)
+      work.waiting -= 1
+    }
+  }
+
+  private end(work: Running, reason = new Error(`the making of ${work.name} was stopped`)): void {
+    this.forget(work)
+    work.ending.abort(reason)
+  }
+
+  private forget(work: Running): void {
+    this.running = this.running.filter((each) => each !== work)
+  }
+}

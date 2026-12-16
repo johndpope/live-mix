@@ -1,0 +1,77 @@
+# What a layer takes, from humming to recorded
+
+What a layer takes that hums, walks, speaks, holds a tone or plays a recording.
+
+What every layer takes besides, and how these lines are read, is in [sound-kinds](sound-kinds.md).
+
+<!-- kinds: humming, walking, voiced, tone, played, recorded -->
+
+## humming
+
+What turns or beats without end: an engine, wings, a fan, a current. It goes on for its `seconds`.
+
+- pitch, a note or 4 to 4000 Hz (60), moves: its lowest note, or how often it strokes
+- strokes, 0 to 1 (0.3), moves: from one steady tone to strokes that can be counted
+- roughness, 0 to 1 (0.3), moves: from even to uneven
+- brightness, 0 to 1 (0.4), moves: from dull to bright
+- air, 0 to 1 (0.2), moves: how much of it is air that moves
+- wobble, 0 to 1 (0.1), moves: from steady to wavering
+- body, 0 to 1 (0.4): from bare to in a housing that rings
+
+## walking
+
+Steps on a ground: one, or as many as its seconds hold. It comes once, or again and again for its `seconds`.
+
+- ground, "gravel", "wood", "stone", "grass", "snow", "mud", "water", "metal", "leaves", "sand" or "carpet" (stone): what is walked on
+- weight, 0 to 1 (0.5): from a child on its toes to a giant
+- shoe, "bare", "soft", "hard", "boot" or "heel" (hard): what is on the foot
+- pace, 20 to 300 steps a minute (110): how many steps there are in a minute
+- wet, 0 to 1 (0): from dry to soaked
+- scuff, 0 to 1 (0.2): from a clean step to one that drags
+
+## voiced
+
+A throat: a call, a growl, a roar, a song, a crowd. It goes on for its `seconds`.
+
+- pitch, a note or 10 to 8000 Hz (130), moves: of the voice
+- size, 0 to 1 (0.5): from a mouse to a giant
+- vowel, "a", "e", "i", "o", "u" or "m" (a), moves: how the mouth stands, or what it moves through
+- roughness, 0 to 1 (0.2), moves: from clear to a growl
+- breath, 0 to 1 (0.2), moves: from all voice to all breath
+- wobble, 0 to 1 (0.2), moves: from steady to shaking
+- many, 0 to 1 (0): from one to a crowd
+
+## tone
+
+An electronic tone: for interfaces, alarms, lasers, magic, risers. It goes on for its `seconds`.
+
+- wave, "sine", "triangle", "square", "saw", "pulse" or "noise" (sine): what it is made of
+- pitch, a note or 10 to 16000 Hz (A4), moves: its pitch, or several it glides through
+- steps, true or false (false): several pitches are jumped to one by one, and not glided through
+- brightness, 0 to 1 (0.6), moves: from dull to bright; a sine is plain up to 0.6 and richer above
+- wobble, 0 to 1 (0), moves: how far its pitch sways, from not at all to an octave each way
+- wobbleRate, 0.05 to 200 Hz (6), moves: how fast it sways
+- flutter, 0 to 1 (0), moves: how far its level sways, from not at all to silence
+- flutterRate, 0.05 to 200 Hz (8), moves: how fast its level sways
+- metal, 0 to 1 (0), moves: from a plain tone to a bell-like mixture
+- voices, 0 to 1 (0): from one to many a little out of tune
+- pluck, 0 to 1 (0): from held to dying away at once
+
+## played
+
+Notes on an instrument of the package. It ends by itself.
+
+- sound, the id of an instrument, needed: the id of the instrument
+- preset, the name of a preset: one of its presets
+- params, a map: its controls by name
+- notes, a line of notes, needed: what it plays, where :1 is one second: C5:0.1 E5:0.1 G5:0.4
+
+## recorded
+
+A sound of the person's library, or a file. It goes on for its `seconds`.
+
+- sound, the reference of a sound, needed: its reference
+- pitch, -48 to 48 semitones (0), moves: how far it is moved, its speed with it
+- start, 0 to 3600 seconds (0): where in it to begin
+
+<!-- /kinds -->

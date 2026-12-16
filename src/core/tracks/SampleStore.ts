@@ -217,6 +217,11 @@ export class SampleStore {
     )
   }
 
+  /** As `settled`, but rejects as soon as one of those loads fails, with what it failed with. */
+  async ready(): Promise<void> {
+    await Promise.all(this.pending.values())
+  }
+
   /** Mark `id` as most recently used. */
   touch(id: string): void {
     const sample = this.loaded.get(id)

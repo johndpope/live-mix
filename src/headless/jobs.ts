@@ -1,0 +1,77 @@
+// Work that can be done on a thread of its own: each job has a name, takes
+// plain data and gives plain data back. Here the calling thread does them.
+// `@kieranklaassen/live-mix/node` has threads that do the same jobs.
+
+import { type Patch } from '../core/devices/patch'
+import { type PlanarAudio } from '../core/render/encode'
+import { renderPatch, type RenderPatchOptions } from '../dsp/patch-render'
+import {
+  type HeardFile,
+  hearFile,
+  type OpenedFile,
+  openFile,
+  type SoundFile,
+  type RefusedFile,
+} from '../library/hear-file'
+import { type RenderedStretch, renderStretch, type StretchJob } from './piece/stretch-job'
+import { type MeasureJob, measureSound, type SoundMeasures } from './report/measure'
+import { renderSound, type RenderSoundOptions } from './sound/render'
+import { type SoundRecipe } from './sound/types'
+
+/** How a job is done: when to end it early, and how long it keeps the thread at a time. */
+export type JobRun = Pick<RenderPatchOptions, 'signal' | 'sliceMs'>
+
+/** A patch and how to play it: what `renderPatch` takes, but for what cannot go to another thread. */
+export interface PatchJob extends Omit<RenderPatchOptions, keyof JobRun | 'describe' | 'compile'> {
+  patch: Patch
+}
+
+/** A recipe, and which of its variations is to be made. */
+export interface SoundJob extends Pick<RenderSoundOptions, 'variation' | 'sampleRate'> {
+  recipe: SoundRecipe
+  /** The recordings in it, each by what a layer of it calls it. */
+  recorded?: Readonly<Record<string, PlanarAudio>>
+}
+
+export const JOBS = {
+  /** Renders a patch. */
+  patch: ({ patch, ...options }: PatchJob, run: JobRun): Promise<PlanarAudio> =>
+    renderPatch(patch, { ...options, ...run }),
+  /** Renders a stretch of a part, with all its effects, and hears it. */
+  stretch: (job: StretchJob, run: JobRun): Promise<RenderedStretch> => renderStretch(job, run),
+  /** Renders a sound from its recipe. */
+  sound: ({ recipe, recorded = {}, ...options }: SoundJob, run: JobRun): Promise<PlanarAudio> =>
+    renderSound(recipe, {
+      ...{ ...options, ...run },
+      sounds: (reference) => (Object.hasOwn(recorded, reference) ? recorded[reference] : undefined),
+    }),
+  /** Reads a sound file and hears what is in it. */
+  hear: (job: SoundFile): Promise<HeardFile | RefusedFile> => Promise.resolve(hearFile(job)),
+  /** Reads a sound file for its samples. */
+  open: (job: SoundFile): Promise<OpenedFile | RefusedFile> => Promise.resolve(openFile(job)),
+  /** Measures a finished sound for its report. */
+  measure: (job: MeasureJob): Promise<SoundMeasures> => Promise.resolve(measureSound(job)),
+}
+
+export type Jobs = typeof JOBS
+
+/** Who does the jobs. */
+export interface Workers {
+  /** How many jobs are done at once. */
+  readonly width: number
+  run<Name extends keyof Jobs>(
+    name: Name,
+    input: Parameters<Jobs[Name]>[0],
+    run?: JobRun,
+  ): ReturnType<Jobs[Name]>
+}
+
+/** The calling thread, which is given back every few milliseconds while it works. */
+export const inline: Workers = {
+  width: 1,
+  run: (name, input, run = {}) => {
+    // Each job takes its own input, which the name has settled.
+    const job = JOBS[name] as (input: unknown, run: JobRun) => unknown
+    return job(input, run) as ReturnType<Jobs[typeof name]>
+  },
+}

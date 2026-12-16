@@ -1,12 +1,15 @@
 // Full library build: tsup for the entries, esbuild for the self-contained
-// worklet processors, and a copy of the committed .wasm artefacts into dist/.
+// worklet processors, a copy of the committed .wasm artefacts into dist/, and
+// the address each script looks for those at.
 // Also the `prepare` script, so `github:kieranklaassen/live-mix#<sha>` installs
 // build themselves with nothing but Node (no Emscripten: the .wasm is committed).
 
 import { build as tsupBuild } from 'tsup'
 import { build as esbuild } from 'esbuild'
-import { cp, mkdir, readdir } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { fork } from 'node:child_process'
+import { once } from 'node:events'
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -36,33 +39,45 @@ const worklets = {
   'load-sampler': 'src/core/load-sampler.worker.ts',
 }
 
+// The entries of the package that share their chunks.
+const library = {
+  entry: {
+    index: 'src/index.ts',
+    'dsp/index': 'src/dsp/index.ts',
+    'react/index': 'src/react/index.ts',
+    'testing/index': 'src/testing/index.ts',
+    'wam/index': 'src/wam/index.ts',
+    'native/index': 'src/native/index.ts',
+    'separation/index': 'src/separation/index.ts',
+    'analysis/index': 'src/analysis/index.ts',
+    'headless/index': 'src/headless/index.ts',
+    'library/index': 'src/library/index.ts',
+    'game/index': 'src/game/index.ts',
+    'node/index': 'src/node/index.ts',
+    // What the threads of `./node` run: a script of its own, found by its address.
+    'node/pool-worker': 'src/node/pool-worker.ts',
+    // The program `live-mix`, which the `bin` of package.json names.
+    'node/cli': 'src/node/cli.ts',
+  },
+  format: ['esm'],
+  target: 'es2022',
+  platform: 'browser',
+  // Optional peers: consumers that import `./react` or `./wam` install them.
+  // `react-dom` is named apart from `react`: the kit's picker opens in a
+  // portal, and a peer that is not named here is bundled whole. Node's own
+  // modules are reached by `./node` alone (scripts/check-pack.mjs).
+  external: ['react', 'react-dom', '@webaudiomodules/sdk', '@webaudiomodules/api', /^node:/],
+  outDir: 'dist',
+  silent: true,
+}
+
 async function main() {
-  await tsupBuild({
-    entry: {
-      index: 'src/index.ts',
-      'dsp/index': 'src/dsp/index.ts',
-      'react/index': 'src/react/index.ts',
-      'testing/index': 'src/testing/index.ts',
-      'wam/index': 'src/wam/index.ts',
-      'native/index': 'src/native/index.ts',
-      'separation/index': 'src/separation/index.ts',
-      'analysis/index': 'src/analysis/index.ts',
-    },
-    format: ['esm'],
-    target: 'es2022',
-    platform: 'browser',
-    dts: true,
-    sourcemap: true,
-    splitting: true,
-    clean: true,
-    treeshake: true,
-    // Optional peers: consumers that import `./react` or `./wam` install them.
-    // `react-dom` is named apart from `react`: the kit's picker opens in a
-    // portal, and a peer that is not named here is bundled whole.
-    external: ['react', 'react-dom', '@webaudiomodules/sdk', '@webaudiomodules/api'],
-    outDir: 'dist',
-    silent: true,
-  })
+  await rm(dist, { recursive: true, force: true })
+  // The declarations come first and from a process of their own: what they
+  // took of memory is free again before the scripts need theirs, on the
+  // machine of whoever installs from git.
+  await declarations()
+  await tsupBuild({ ...library, sourcemap: true, splitting: true, clean: false, treeshake: true })
 
   // `./motion` is built apart from the rest, after it: built with the other
   // entries it would import the chunk they share, and it has to stay one file
@@ -125,10 +140,46 @@ async function main() {
     if (file.endsWith('.wasm')) await cp(join(wasmDir, file), join(dist, 'wasm', file))
   }
 
+  await placeAddresses()
+
   console.log('live-mix: built dist/')
 }
 
-main().catch((error) => {
+/** Writes the declarations of the entries: this script again, asked for that alone. */
+async function declarations() {
+  const [code] = await once(fork(fileURLToPath(import.meta.url), ['declarations']), 'exit')
+  if (code !== 0) throw new Error('live-mix: the declarations could not be written')
+}
+
+/**
+ * A script finds a file of the package beside itself, as
+ * `new URL('../wasm/plate-reverb.wasm', import.meta.url)`. Code that two
+ * entries share is moved to a chunk at another depth, where the address its
+ * source gives points at nothing. So each is written anew for where its
+ * script landed.
+ */
+async function placeAddresses() {
+  for (const file of await readdir(dist, { recursive: true })) {
+    if (!file.endsWith('.js')) continue
+    const script = join(dist, file)
+    const source = await readFile(script, 'utf8')
+    const placed = source.replace(
+      /(new URL\(\s*["'])\.{1,2}\/((?:wasm|worklets|node)\/[^"']+["']\s*,\s*import\.meta\.url)/g,
+      (_, before, rest) => {
+        const up = relative(dirname(script), dist).split(sep).join('/')
+        return `${before}${up === '' ? '.' : up}/${rest}`
+      },
+    )
+    if (placed !== source) await writeFile(script, placed)
+  }
+}
+
+const asked =
+  process.argv[2] === 'declarations'
+    ? tsupBuild({ ...library, dts: { only: true }, clean: false })
+    : main()
+
+asked.catch((error) => {
   console.error(error)
   process.exit(1)
 })

@@ -1,0 +1,691 @@
+// The tool that measures what is there already: something that was made, a
+// sound of the library or a file, whole or a stretch of it, alone or beside
+// another.
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+
+import { type JsonObject } from '../../core/json'
+import { type PlanarAudio } from '../../core/render/encode'
+import { setAssetReader } from '../../dsp/assets'
+import { dying, noise, RATE, shaped, tone } from '../../library/__tests__/fixtures/made-audio'
+import { type SearchHit } from '../../library/search'
+import { inline, type Workers } from '../jobs'
+import { type PieceReport, type Report, reportSound } from '../report'
+import { type FileRun, type ToolHost } from '../tools/host'
+import { type ToolLibrary } from '../tools/library'
+import { makeMusic } from '../tools/make-music'
+import { measureAudio } from '../tools/measure-audio'
+import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
+import { type Work, type Works } from '../tools/works'
+import { readAssetsFromSource } from './support'
+import { filed, hostOf, libraryOf, listed } from './tools-support'
+import { workOf } from './works-cases'
+
+// The pieces that it says to make are made.
+beforeAll(readAssetsFromSource)
+afterAll(() => setAssetReader(undefined))
+
+const alone = (...channels: Float32Array[]): PlanarAudio => ({ channels, sampleRate: RATE })
+/** A tone as strong as this at its peaks, which stops while it sounds. */
+const steady = (seconds: number, peak = 0.5, hz = 330): PlanarAudio =>
+  alone(tone(seconds, hz, [[1, peak]]))
+/** A hit that rings out, and another one for each number. */
+const hit = (seconds: number, number = 1): PlanarAudio =>
+  alone(shaped(noise(seconds, 0.5, number), dying(seconds)))
+
+const PNG = [137, 80, 78, 71]
+
+/** The jobs that were done, by name, and the files that were opened, since the test began. */
+let jobs: string[]
+let opened: string[]
+let host: ToolHost
+
+const counting: Workers = {
+  width: 1,
+  run: (name, input, run) => {
+    jobs.push(name)
+    return inline.run(name, input, run)
+  },
+}
+
+beforeEach(() => {
+  jobs = []
+  opened = []
+  host = hostOf({ workers: counting })
+})
+
+/** A host that has these files at these places. */
+function withFiles(files: Readonly<Record<string, PlanarAudio>>): Partial<ToolHost> {
+  const at = (place: string): Promise<PlanarAudio> =>
+    Object.hasOwn(files, place)
+      ? Promise.resolve(files[place])
+      : Promise.reject(new Error(`There is no file at "${place}".`))
+  return {
+    hearFile: async (place) => filed(place, await at(place)).found,
+    openFile: (place) => {
+      opened.push(place)
+      return at(place)
+    },
+  }
+}
+
+const call = (args: JsonObject, run: ToolRun = {}): Promise<ToolAnswer> =>
+  callTool(measureAudio, args, host, run)
+
+/** The answer of a call that did what was asked. */
+async function done(args: JsonObject): Promise<string> {
+  const { text, failed } = await call(args)
+  expect(failed, text).toBeUndefined()
+  return text
+}
+
+/** The answer of a call that did not. */
+async function refusal(args: JsonObject): Promise<string> {
+  const { text, failed } = await call(args)
+  expect(failed, text).toBe(true)
+  return text
+}
+
+/** What a program is given: the report, and what the sound is found again by. */
+async function given(args: JsonObject): Promise<{ name: string; report: Report }> {
+  const { text, data } = await call(args)
+  expect(data, text).toBeDefined()
+  return data as unknown as { name: string; report: Report }
+}
+
+/** What is measured of a sound by itself. */
+const measured = async (title: string, audio: PlanarAudio, round = false): Promise<Report> =>
+  (await reportSound(title, { audio, round })).report
+
+const problemsIn = async (args: JsonObject): Promise<string[]> =>
+  (await given(args)).report.problems.map(({ code }) => code)
+
+/** Keeps sounds as the variations of something that was made, with the report on the first. */
+async function made(title: string, takes: readonly PlanarAudio[], loop = false): Promise<void> {
+  const work = workOf(title, 1, 'sound')
+  const report = await measured(title, takes[0], loop)
+  await host.works.keep({ ...work, document: { ...work.document, loop }, report }, takes)
+}
+
+/** A piece with two parts, the bass this much louder than it is as a rule. */
+function pieceOf(title: string, { louder = 0, loop = false } = {}): Work {
+  const work = workOf(title)
+  const part = {
+    ...{ sound: 'felt-piano', role: 'chords' as const, level: 0 },
+    ...{ notes: 4, bars: 1, different: 1, heard: 5 },
+  }
+  const piece: PieceReport = {
+    ...{ bars: 1, tempo: [90, 90], key: null, loop, limited: 0, sections: [] },
+    ...{ asked: { loudness: -16, peak: -1 }, outside: [], rubbing: [] },
+    parts: [
+      { ...part, name: 'keys', loudness: -20 },
+      { ...part, name: 'bass', loudness: -24 + louder },
+    ],
+  }
+  return { ...work, report: { ...work.report, piece } }
+}
+
+// --- What it is learned from -------------------------------------------------------------------
+
+describe('what a model is told of measure_audio', () => {
+  /** The JSON that stands alone on a line of its description. */
+  const examples = measureAudio.description
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map((line) => JSON.parse(line) as JsonObject)
+
+  it('shows calls that are answered where there is what they name', async () => {
+    await made('Harbour at six', [steady(1)])
+    await made('Harbour at six', [steady(60)])
+    host = { ...host, ...withFiles({ '~/Music/reference.wav': steady(2) }) }
+    expect(examples).toHaveLength(2)
+    for (const args of examples) expect(await done(args)).toMatch(/^This is harbour-at-six@2\b/)
+  })
+})
+
+// --- What can be named --------------------------------------------------------------------------
+
+describe('what is measured', () => {
+  const kick = hit(0.4, 5)
+  const library = libraryOf({
+    '/music': [
+      filed('Drums/Kick 01.wav', kick),
+      filed('Beats/Dry Beat Loop 120 BPM.wav', steady(2)),
+      listed('Gone/Kick 09.wav', { number: 3 }),
+      // Each at the note it is named for, as files have to be that are one instrument together.
+      ...Object.entries({ C3: 48, E3: 52, G3: 55, C4: 60, E4: 64 }).map(([note, key]) =>
+        filed(`Cello/Cello ${note}.wav`, steady(0.5, 0.5, 440 * 2 ** ((key - 69) / 12))),
+      ),
+      ...['C1', 'D1', 'E1', 'F1'].map((key, at) =>
+        filed(`Kit/Snares ${key}.wav`, hit(0.3, 10 + at)),
+      ),
+    ],
+  })
+  const ofKick = filed('', kick).found.id
+
+  it('is a variation of something that was made', async () => {
+    const takes = [hit(0.5, 1), hit(0.6, 2), hit(0.7, 3)]
+    await made('Footstep', [hit(0.3)])
+    await made('Footstep', takes)
+    const text = await done({ of: 'footstep@2-3' })
+    expect(text).toMatch(/^This is footstep@2-3 \("Footstep"\), a sound that was made here\.\n/)
+    expect(text).toContain('\nThis was measured, and not heard.')
+    expect(await given({ of: 'footstep@2-3' })).toEqual({
+      name: 'footstep@2-3',
+      report: await measured('Footstep', takes[2]),
+    })
+    // Where nothing says which, a stretch is one of the first variation of the newest version.
+    const [channel] = takes[0].channels
+    expect(await given({ of: 'footstep', from: 0.1 })).toEqual({
+      name: 'footstep@2-1',
+      report: await measured('Footstep', alone(channel.slice(0.1 * RATE))),
+    })
+  })
+
+  it('is a sound of the library as it is now, by its id or its whole name', async () => {
+    const late = libraryOf({ '/music': [filed('Drums/Kick 01.wav', kick)] }, [])
+    const refresh = async (): Promise<void> => void (await late.add('/music'))
+    host = { ...host, library: { ...late, refresh } }
+    for (const of of [ofKick, 'kick 01', 'Drums/Kick 01.wav']) {
+      expect(await done({ of })).toMatch(
+        new RegExp(`^This is ${ofKick} \\("Kick 01"\\), a sound of the library\\.\n`),
+      )
+      const report = await measured('Kick 01', kick)
+      expect(await given({ of })).toEqual({ name: ofKick, report })
+    }
+  })
+
+  it('is a file, by its place', async () => {
+    const own = hit(0.5, 6)
+    const places = ['~/Takes/Door 2', '/Takes/Door 2', '../Door 2', 'C:\\Takes\\Door 2']
+    const files = Object.fromEntries(places.map((place) => [place, own]))
+    host = { ...host, library, ...withFiles({ ...files, './kick.wav': kick }) }
+    const report = await measured('Door 2', own)
+    for (const place of places) {
+      expect(await done({ of: ` ${place} ` })).toContain(`This is ${place} ("Door 2"), a file.\n`)
+      expect(await given({ of: place })).toEqual({ name: place, report })
+    }
+    // One that the library has as well is told of by its id, which finds it wherever it goes.
+    expect(await done({ of: './kick.wav' })).toContain(
+      `\n"./kick.wav" is in the library, as ${ofKick}.\n`,
+    )
+  })
+
+  it('is a file as it was recorded, where a part would hold its note', async () => {
+    const own = steady(3)
+    // By a place, or by a name alone where the program was started beside it.
+    for (const place of ['~/Takes/Held E', 'Held E.wav']) {
+      const { found } = filed(place, own)
+      const facts = { loop: { startFrame: RATE, endFrame: 2 * RATE } }
+      const hearFile = () => Promise.resolve({ ...found, header: { ...found.header, facts } })
+      const its = { ...host, ...withFiles({ [place]: own }), hearFile }
+      const { data } = await callTool(measureAudio, { of: place }, its)
+      expect(data).toEqual({ name: place, report: await measured('Held E', own) })
+    }
+  })
+
+  it('is what was made, where a sound of the library is called the same', async () => {
+    host = { ...host, library }
+    await made('Kick 01', [hit(0.3)])
+    expect((await given({ of: 'kick 01' })).name).toBe('kick-01@1')
+    // A version there is none of can still be how a sound is called, and so can a draft.
+    host = { ...host, library: libraryOf({ '/music': [filed('Hit@120.wav', kick)] }) }
+    expect((await given({ of: 'hit@120' })).name).toBe(ofKick)
+    await host.works.draft({ kind: 'sound', title: 'Hit 120', document: {} })
+    expect((await given({ of: 'Hit 120' })).name).toBe(ofKick)
+  })
+
+  it('is told of by which one was taken, where several are called so', async () => {
+    const clap = (number: number): PlanarAudio => hit(0.3, number)
+    const disk = { '/music': [filed('One/Clap.wav', clap(2)), filed('Two/Clap.wav', clap(3))] }
+    host = { ...host, library: libraryOf(disk) }
+    expect(await done({ of: 'Clap' })).toContain('\n2 sounds are called "Clap", and the one in ')
+  })
+
+  it('has no end that could be cut, where it goes round', async () => {
+    host = { ...host, library, ...withFiles({ './Dry Beat Loop 90 BPM.wav': steady(8 / 3) }) }
+    for (const [of, id] of [
+      ['dry beat loop 120 bpm', filed('', steady(2)).found.id],
+      ['./Dry Beat Loop 90 BPM.wav', './Dry Beat Loop 90 BPM.wav'],
+    ]) {
+      const text = await done({ of })
+      expect(text).toContain(`\n${id} was measured as one that goes round.\n`)
+      expect(await done({ of, from: 0, to: 60 })).toBe(text)
+      expect(await problemsIn({ of }), of).toEqual([])
+    }
+    await made('Hum', [steady(1), steady(1)], true)
+    expect(await problemsIn({ of: 'hum@1-2' })).toEqual([])
+    await made('Hum', [steady(1), steady(1)])
+    expect(await problemsIn({ of: 'hum@2-2' })).toEqual(['cut_ending'])
+    // A piece lets a recording of rain go on. One that gets heavier was not made to go round.
+    const rain = alone(shaped(noise(6, 1, 4), (sec) => 0.02 + 0.05 * sec))
+    host = { ...host, library: libraryOf({ '/music': [filed('Places/Rain.wav', rain)] }) }
+    expect(await problemsIn({ of: 'Rain' })).toEqual(['cut_ending'])
+  })
+
+  it('is the first two channels of one that has more', async () => {
+    const six = alone(...[1, 2, 3, 4, 5, 6].map((number) => hit(0.5, number).channels[0]))
+    host = { ...host, ...withFiles({ './Street.wav': six }) }
+    expect(await done({ of: './Street.wav' })).toContain(
+      '\n./Street.wav has 6 channels, and the first two were measured.\n',
+    )
+    const [left, right] = six.channels
+    expect((await given({ of: './Street.wav' })).report).toEqual(
+      await measured('Street', alone(left, right)),
+    )
+  })
+
+  it('is no instrument, and is told of a piece that plays it', async () => {
+    host = { ...host, library }
+    // A recording of it can be measured as it is.
+    const [id = ''] = /lib:\w+(?= \("Cello)/.exec(await refusal({ of: 'Cello' })) ?? []
+    expect(await done({ of: id })).toMatch(/^This is lib:\w+ \("Cello [CEG]\d"\)/)
+    for (const of of ['Cello', 'Snares', 'mallets', 'drum-kit']) {
+      const text = await refusal({ of })
+      expect(text).toContain(`"${of}" is an instrument, and has no sound of its own until it is`)
+      const [example = '{}'] = /\{"piece".*\}/.exec(text) ?? []
+      const answer = await callTool(makeMusic, JSON.parse(example) as JsonObject, host)
+      expect(answer.data, answer.text).toBeDefined()
+      // It is heard. A kit has a drum on some of its keys and nothing on the others.
+      const { report } = answer.data as unknown as { report: Report }
+      expect(report.whole.loudness, of).not.toBeNull()
+    }
+  })
+
+  it('is no recipe, and is told what makes one', async () => {
+    const text = await refusal({ of: 'door-close' })
+    expect(text).toContain('"door-close" is a recipe')
+    expect(text).toContain('make_sound makes it with {"from":"door-close"}')
+    expect(await refusal({ of: 'door-close@2' })).toBe(text)
+  })
+
+  it('is no draft, which was not made', async () => {
+    await host.works.draft({ kind: 'sound', title: 'Gate', document: { title: 'Gate' } })
+    for (const of of ['gate', 'gate@draft']) {
+      expect(await refusal({ of })).toContain('of: "gate@draft" has no sound')
+    }
+  })
+
+  it('is told the nearest names of what was made and of the library, where it is neither', async () => {
+    await made('Kick', [hit(0.3)])
+    expect(await refusal({ of: 'kik' })).toBe('of: There is nothing named "kik". Nearest: kick.')
+    // One whose file is not there now could not be measured either.
+    const search: ToolLibrary['search'] = async (query) => {
+      const { hits, ...rest } = await library.search(query)
+      const isAway = ({ entry }: SearchHit): boolean => entry.name === 'Kick 09'
+      return { ...rest, hits: hits.map((each) => ({ ...each, away: isAway(each) })) }
+    }
+    host = { ...host, library: { ...library, search } }
+    const text = await refusal({ of: 'kick 1' })
+    expect(text).toMatch(/^of: There is nothing named "kick 1"\. .*find_sounds/)
+    expect(text.endsWith(` Nearest: kick, ${ofKick} ("Kick 01").`), text).toBe(true)
+    expect(await refusal({ of: 'blorptangle' })).toMatch(/ Nearest: kick\.$/)
+    expect(await refusal({ of: 'kick@7' })).toBe(
+      'of: "kick" has no version 7. It has version 1. Nearest: kick@1.',
+    )
+    // One that nothing was made under can be meant for a sound of the library.
+    expect(await refusal({ of: 'kick 1@2' })).toBe(
+      `of: There is nothing named "kick 1@2". No sound of the library is called so either, and find_sounds finds one by words. Nearest: kick, ${ofKick} ("Kick 01").`,
+    )
+    // An instrument is left out, though "Cello" is as near: it has no sound of its own.
+    expect(await refusal({ of: 'cello c' })).toMatch(
+      / Nearest: (?:lib:\w+ \("Cello C\d"\), ){2}lib:\w+ \("Cello [EG]\d"\)\.$/,
+    )
+    // All of the library is looked through, which is more than a search answers with by itself.
+    const { hits } = await search({ type: 'sound', limit: Infinity })
+    const there = hits.filter(({ away }) => !away).map(({ entry }) => entry)
+    expect(there).toHaveLength(11)
+    for (const { id, name } of there) {
+      expect(await refusal({ of: name.slice(0, -1) }), name).toContain(id)
+    }
+  })
+
+  it('is refused where it is not there', async () => {
+    expect(await refusal({ of: ofKick })).toContain(`${ofKick} is the id of a sound in a library`)
+    expect(await refusal({ of: './a.wav' })).toContain('no files are read here')
+    host = { ...host, library, ...withFiles({}) }
+    for (const [of, said] of [
+      ['Kick 09', 'of: "Kick 09" is not where it was.'],
+      ['./a.wav', 'of: There is no file at "./a.wav".'],
+      ['a.wav', 'of: There is no file at "a.wav".'],
+    ]) {
+      expect(await refusal({ of })).toBe(said)
+    }
+    expect(await refusal({ of: 'lib:aaaaaaaaaaaa' })).toBe(
+      'of: the library has nothing with the id lib:aaaaaaaaaaaa. find_sounds finds one by words.',
+    )
+  })
+
+  it('is found before any of it is read, and of two names both are told that lead nowhere', async () => {
+    host = { ...host, ...withFiles({ './a.wav': hit(0.3) }) }
+    expect(await refusal({ of: './a.wav', against: 'nowhere' })).toMatch(/^against: .*"nowhere"/)
+    expect(await refusal({ of: 'neither', against: './b.wav' })).toMatch(
+      /^of: .*"neither".*\nagainst: .*"\.\/b\.wav"/,
+    )
+    expect(opened).toEqual([])
+    expect(jobs).toEqual([])
+  })
+})
+
+// --- What has its report already ---------------------------------------------------------------
+
+describe('what was made, and is named whole', () => {
+  it('is answered with the report and the picture it has, and nothing is measured', async () => {
+    const png = Uint8Array.of(...PNG)
+    await host.works.keep(workOf('Harbour at six'), [hit(0.4)], png)
+    await host.works.keep(workOf('Footstep', 1, 'sound'), [hit(0.3), hit(0.3, 2)], png)
+    for (const [of, name, what] of [
+      ['harbour-at-six', 'harbour-at-six@1', '("Harbour at six"), a piece'],
+      // One that is the only one is all there is of it.
+      ['harbour-at-six@1-1', 'harbour-at-six@1', '("Harbour at six"), a piece'],
+      ['footstep@1', 'footstep@1', '("Footstep"), a sound'],
+    ]) {
+      const { text, data, pictures, failed } = await call({ of, picture: true })
+      expect(failed).toBeUndefined()
+      expect(text).toContain(`This is ${name} ${what} that was made here.\n`)
+      // It can still be changed, as when it was made.
+      expect(text).toMatch(/\nThis was measured, and nobody has heard it\. .*$/)
+      const found = await host.works.open(name)
+      expect(data).toEqual({ name, report: 'work' in found && found.work.report })
+      expect(pictures?.map((each) => [...each])).toEqual([PNG])
+      expect((await call({ of })).pictures).toBeUndefined()
+      // From its start to its end, or to what would be after it, is all of it.
+      for (const to of [0.01, 60]) expect((await call({ of, from: 0, to })).data).toEqual(data)
+    }
+    expect(await done({ of: 'footstep' })).toContain('2 variations, footstep@1-1 to footstep@1-2')
+    expect(jobs).toEqual([])
+  })
+
+  it('is told of by its files, and a sound that it is set beside is not', async () => {
+    const { works } = host
+    const open: Works['open'] = async (text) => {
+      const found = await works.open(text)
+      if (!('work' in found)) return found
+      const file = `/music/${found.work.name}`
+      const files = { audio: [`${file}.wav`], document: `${file}.json` }
+      return { work: { ...found.work, files } }
+    }
+    await works.keep(workOf('Rain', 1, 'sound'), [hit(0.3), hit(0.3, 2)])
+    await works.keep(workOf('Rain', 2, 'sound'), [hit(0.3), hit(0.3, 2)])
+    host = { ...host, works: { ...works, open } }
+    const { text, data } = await call({ of: 'rain@2', against: 'rain@1' })
+    expect(text.match(/^file: .*$/gm)).toEqual(['file: /music/rain@2.wav'])
+    expect(text).toContain('It has 2 variations, rain@1-1 to rain@1-2.')
+    expect(data).toMatchObject({ files: { audio: ['/music/rain@2.wav'] } })
+  })
+})
+
+// --- A stretch ----------------------------------------------------------------------------------
+
+describe('a stretch of a sound', () => {
+  /** Three seconds, the one in the middle four times as strong as the others. */
+  const swell = alone(shaped(tone(3, 330, [[1, 1]]), (sec) => (sec >= 1 && sec < 2 ? 0.8 : 0.2)))
+
+  beforeEach(() => made('Swell', [swell]))
+
+  it('is cut out with nothing faded, and is all that is measured', async () => {
+    const text = await done({ of: 'swell', from: 1, to: 2 })
+    expect(text).toContain(
+      'This is swell@1 ("Swell"), a sound that was made here, from 1 s to 2 s.\n',
+    )
+    expect(text).toContain('\nThe times below are counted from 1 s of it.\n')
+    const middle = alone(swell.channels[0].slice(RATE, 2 * RATE))
+    expect(await given({ of: 'swell', from: 1, to: 2 })).toEqual({
+      name: 'swell@1',
+      report: { ...(await measured('Swell', middle)), problems: [] },
+    })
+    // Without an end it goes on to that of the sound, and an end after that one is the same.
+    const rest = alone(swell.channels[0].slice(RATE))
+    for (const to of [undefined, 60]) {
+      const args = { of: 'swell', from: 1, ...(to !== undefined && { to }) }
+      expect((await given(args)).report).toEqual(await measured('Swell', rest))
+      expect(await done(args)).toContain(', from 1 s to 3 s.\n')
+    }
+  })
+
+  it('that stops while it sounds is no fault of the sound, and one that stops with it is', async () => {
+    expect(await problemsIn({ of: 'swell', to: 1.5 })).toEqual([])
+    expect(await problemsIn({ of: 'swell', from: 1.5 })).toEqual(['cut_ending'])
+    // What else is wrong with a stretch is told.
+    const gap = shaped(tone(3, 330), (sec) => (sec >= 1 && sec < 2 ? 0 : 0.5))
+    await made('Gap', [alone(gap)])
+    expect(await problemsIn({ of: 'gap', from: 1, to: 2 })).toEqual(['silent'])
+    // What goes round has no end that it could stop with.
+    const library = libraryOf({ '/music': [filed('Beat Loop 120 BPM.wav', steady(2))] })
+    host = { ...host, library }
+    await host.works.keep(pieceOf('Night'), [steady(2)])
+    await host.works.keep(pieceOf('Day', { loop: true }), [steady(2)])
+    expect(await problemsIn({ of: 'beat loop 120 bpm', from: 1 })).toEqual([])
+    expect(await done({ of: 'beat loop 120 bpm', from: 1 })).not.toContain('goes round')
+    expect(await problemsIn({ of: 'day', from: 1 })).toEqual([])
+    expect(await problemsIn({ of: 'night', from: 1 })).toEqual(['cut_ending'])
+  })
+
+  it('can be ten milliseconds long', async () => {
+    const { report } = await given({ of: 'swell', from: 1.5, to: 1.51 })
+    const [channel] = swell.channels
+    const heard = alone(channel.slice(1.5 * RATE, 1.5 * RATE + RATE / 100))
+    expect(report).toEqual({ ...(await measured('Swell', heard)), problems: [] })
+  })
+
+  it('that is no part of it is refused, with how long it is', async () => {
+    for (const [said, from, to] of [
+      ['from 3 s on', 3],
+      ['from 5 s to 6 s', 5, 6],
+      ['from 2 s to 2 s', 2, 2],
+      ['from 2 s to 1 s', 2, 1],
+      ['from 1 s to 1.000001 s', 1, 1.000001],
+    ] as const) {
+      expect(await refusal({ of: 'swell', from, ...(to !== undefined && { to }) })).toContain(
+        `swell@1 ("Swell") is 3 s long. There is nothing of it ${said}: `,
+      )
+    }
+    expect(jobs).toEqual([])
+    expect(await refusal({ of: 'swell', from: -1 })).toContain('"from"')
+  })
+
+  it('is all that is read of a file that is too long to be heard as one sound', async () => {
+    const [place, whole] = ['~/Takes/Evening.wav', 1260]
+    const other = './Morning.wav'
+    const asked: FileRun[] = []
+    host = {
+      ...host,
+      ...withFiles({ [other]: steady(3, 0.1) }),
+      hearFile: (name) =>
+        name === place
+          ? Promise.reject(new Error(`"${name}" is longer than 10 minutes.`))
+          : Promise.resolve(filed(name, steady(3)).found),
+    }
+    const { openFile } = host
+    const openLong: ToolHost['openFile'] = (name, run = {}) => {
+      if (name !== place) return openFile?.(name, run) ?? Promise.reject(new Error(name))
+      const { from = 0, to = whole } = run
+      asked.push({ from, to })
+      const seconds = Math.max(0, Math.min(to, whole) - from)
+      return seconds > 600
+        ? Promise.reject(new Error(`${seconds} s are too much as well.`))
+        : Promise.resolve({ ...steady(seconds), wholeSeconds: whole })
+    }
+    host = { ...host, openFile: openLong }
+    const stretch = { of: place, from: 1200, to: 1201 }
+    expect(await done(stretch)).toContain(
+      `This is ${place} ("Evening"), a file, from 1200 s to 1201 s.\n`,
+    )
+    expect(await given(stretch)).toEqual({
+      name: place,
+      report: { ...(await measured('Evening', steady(1))), problems: [] },
+    })
+    expect(asked).toEqual(Array(2).fill({ from: 1200, to: 1201 }))
+    // Another that is read whole is cut in the same place.
+    const early = { of: place, from: 1, to: 2, against: other }
+    expect(await done(early)).toContain(
+      `\nIt is set beside ${other} ("Morning"), a file, from 1 s to 2 s.\n`,
+    )
+    for (const to of [undefined, 2000]) {
+      const end = { of: place, from: 1259, ...(to !== undefined && { to }) }
+      expect(await done(end)).toContain(', from 1259 s to 1260 s.\n')
+      // It stops with the file.
+      expect(await problemsIn(end)).toEqual(['cut_ending'])
+    }
+    expect(await refusal({ of: place, from: 1260 })).toBe(
+      `${place} ("Evening") is 1260 s long. There is nothing of it from 1260 s on: "from" has to be less than that, and "to" more than "from".`,
+    )
+    expect(await refusal({ of: place, from: 1, to: 702 })).toBe('of: 701 s are too much as well.')
+    // All of it is still more than is heard at once.
+    for (const all of [{}, { from: 0 }] as JsonObject[]) {
+      expect(await refusal({ of: place, ...all })).toBe(`of: "${place}" is longer than 10 minutes.`)
+    }
+  })
+
+  it('of a file that cannot be read is refused in the words of whoever tried', async () => {
+    host = { ...host, ...withFiles({}) }
+    for (const of of ['./a.wav', 'a.wav']) {
+      expect(await refusal({ of, from: 1, to: 2 })).toBe(`of: There is no file at "${of}".`)
+    }
+    // An id is the place of none.
+    expect(await refusal({ of: 'lib:aaaaaaaaaaaa', from: 1 })).toContain('the id of a sound')
+  })
+
+  it('has a picture of its own', async () => {
+    const { pictures = [] } = await call({ of: 'swell', from: 1, to: 2, picture: true })
+    expect(pictures.map((png) => [...png.slice(0, 4)])).toEqual([PNG])
+  })
+})
+
+// --- One beside another --------------------------------------------------------------------------
+
+describe('a sound beside another', () => {
+  it('is told what is different in it', async () => {
+    await made('Loud', [hit(0.3), steady(1, 0.5)])
+    host = { ...host, ...withFiles({ './Soft.wav': steady(1.5, 0.25) }) }
+    // Twice as strong is six decibels more.
+    const its = { of: 'loud@1-2', against: './Soft.wav' }
+    const text = await done(its)
+    expect(text).toContain('\nIt is set beside ./Soft.wav ("Soft"), a file.\n')
+    expect(text).toContain('\nbeside ./Soft.wav ("Soft"): the whole +6.0 dB; 0.5 s shorter')
+    expect(await done({ of: './Soft.wav', against: 'loud@1-2' })).toContain(
+      '\nbeside loud@1-2 ("Loud"): the whole -6.0 dB; 0.5 s longer',
+    )
+    const { data, pictures } = await call({ ...its, picture: true })
+    expect(data).toMatchObject({ name: 'loud@1-2', report: { title: 'Loud' } })
+    expect(pictures).toHaveLength(1)
+  })
+
+  it('is measured over the same stretch', async () => {
+    const rising = shaped(tone(2, 330, [[1, 1]]), (sec) => (sec < 1 ? 0.2 : 0.8))
+    await made('Rising', [alone(rising)])
+    host = { ...host, ...withFiles({ './Steady.wav': steady(2, 0.4) }) }
+    const its = { of: 'rising', against: './Steady.wav' }
+    const text = await done({ ...its, from: 0.2, to: 0.8 })
+    expect(text).toContain(
+      '\nIt is set beside ./Steady.wav ("Steady"), a file, from 0.2 s to 0.8 s.\n',
+    )
+    expect(text).toContain('): the whole -6.0 dB; the rest is alike\n')
+    expect(await done({ ...its, from: 1.2, to: 1.8 })).toContain(
+      '): the whole +6.0 dB; the rest is alike\n',
+    )
+    expect(await refusal({ ...its, from: 2 })).toMatch(
+      /^rising@1 .* is 2 s long\..*\n\.\/Steady\.wav .* is 2 s long\./,
+    )
+  })
+
+  it('that is the same sound is told of as that, since it is no word on either', async () => {
+    await made('Tone', [steady(1), steady(1, 0.2)])
+    const same = '\nBoth are the same, so nothing can be different.'
+    for (const of of ['tone', 'tone@1-2']) {
+      const text = await done({ of, against: of })
+      expect(text).toContain(`${same}\n`)
+      expect(text).toContain('nothing that is measured here is different')
+    }
+    // A stretch that was to be set beside all of it is set beside that stretch.
+    for (const span of [{ from: 0.5 }, { to: 0.5 }] as JsonObject[]) {
+      expect(await done({ of: 'tone', against: 'tone@1', ...span })).toContain(
+        `${same} All of it is measured without "from" and "to".\n`,
+      )
+    }
+    expect(await done({ of: 'tone@1-1', against: 'tone@1-2' })).not.toContain('Both are')
+  })
+
+  it('is compared by the reports there are, which know of the parts of a piece', async () => {
+    await host.works.keep(pieceOf('Night'), [steady(1)])
+    await host.works.keep(pieceOf('Night', { louder: 3 }), [steady(1)])
+    expect(await done({ of: 'night@2', against: 'night@1' })).toContain(
+      '\nbeside night@1 ("Night"): "bass" +3.0 dB against the rest',
+    )
+    expect(jobs).toEqual([])
+    // A piece beside a sound is told as any two sounds are.
+    host = { ...host, ...withFiles({ './Steady.wav': steady(0.4) }) }
+    expect(await done({ of: 'night@2', against: './Steady.wav' })).toContain(
+      '\nbeside ./Steady.wav ("Steady"): ',
+    )
+    expect(jobs).toEqual(['measure'])
+  })
+})
+
+// --- How it goes -----------------------------------------------------------------------------------
+
+describe('a call of measure_audio', () => {
+  beforeEach(() => made('Tap', [hit(0.3), hit(0.3, 2)]))
+
+  it('says how far it is', async () => {
+    const heard: [number, string][] = []
+    const onProgress = (far: number, said: string): void => void heard.push([far, said])
+    await call({ of: 'tap@1-1', against: 'tap@1-2', picture: true }, { onProgress })
+    const far = heard.map(([done]) => done)
+    expect(far[0]).toBe(0)
+    // Each is further than the one before it.
+    expect(far).toEqual([...new Set(far)].sort((a, b) => a - b))
+    expect(heard.map(([, said]) => said)).toEqual(['reading', 'measuring', 'drawing'])
+  })
+
+  it('ends what it has running', async () => {
+    const ended = new Error('the person stopped it')
+    for (const when of ['reading', 'measuring', 'drawing']) {
+      const end = new AbortController()
+      jobs = []
+      const onProgress = (_: number, said: string): void => {
+        if (said === when) end.abort(ended)
+      }
+      const run = { signal: end.signal, onProgress }
+      await expect(call({ of: 'tap@1-1', picture: true }, run), when).rejects.toBe(ended)
+      expect(jobs, when).toEqual(when === 'drawing' ? ['measure'] : [])
+    }
+  })
+
+  it('ends the reading of a file', async () => {
+    const ended = new Error('the person stopped it')
+    const place = './a.wav'
+    for (const slow of ['hearFile', 'openFile'] as const) {
+      const end = new AbortController()
+      let isEnded = false
+      const reading = (_: string, { signal }: FileRun = {}): Promise<never> =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            isEnded = true
+            reject(ended)
+          })
+          end.abort(ended)
+          if (!signal) reject(new Error('nothing would end it'))
+        })
+      host = { ...host, ...withFiles({ [place]: hit(0.3) }), [slow]: reading }
+      await expect(call({ of: place }, { signal: end.signal }), slow).rejects.toBe(ended)
+      expect(isEnded, slow).toBe(true)
+    }
+    expect(jobs).toEqual([])
+  })
+
+  it('hands what ends it to the one that measures', async () => {
+    const end = new AbortController()
+    const signals: unknown[] = []
+    const workers: Workers = {
+      width: 1,
+      run: (name, input, run) => {
+        signals.push(run?.signal)
+        return inline.run(name, input, run)
+      },
+    }
+    host = { ...host, workers }
+    await call({ of: 'tap@1-1', against: 'tap@1-2' }, { signal: end.signal })
+    expect(signals).toEqual([end.signal, end.signal])
+  })
+})

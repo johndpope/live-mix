@@ -1,0 +1,829 @@
+# Music and sound effects without a browser
+
+A piece of music or a sound effect goes in as one JSON document. A finished WAV
+file comes out, with a picture of it and a report of what was measured. No
+browser takes part: the engine that plays in a page runs in Node here, on an
+audio context of its own.
+
+It is asked from a terminal, from code, or by a language model through a server
+of tools. This page has the program, the code, the list of tools and the folder
+that what is made is kept in. Beside it stand:
+
+- [Pieces](./pieces.md): everything that can be written in a piece.
+- [Sound recipes](./sound-recipes.md): everything that can be written in a sound effect.
+- [A person's own sounds](./sound-library.md): folders of recordings, and how they are played.
+- [The sound of a game](./game-audio.md): banks, and the engine that plays them.
+- [The command line and the MCP server](./mcp.md): every option, and how a client starts it.
+
+## What it is, and what it is not
+
+It is an offline renderer. It takes the same devices, the same instruments and
+the same mixer that a page plays through ([Render](./concepts/render.md)), and
+writes files. It needs Node 22 or later and nothing else. One other program
+helps where it is there: ffmpeg unpacks MP3, AAC and OGG files of a person's own.
+On a Mac without it `afconvert`, which every Mac has, unpacks all of these but OGG.
+
+It plays nothing aloud, takes no live input and hosts no plug-ins. It does not
+hear what it makes either: it measures it, and says so under every report.
+
+## Install it
+
+In a folder of its own:
+
+```sh
+mkdir live-mix-program && cd live-mix-program
+npm init -y && npm pkg set type=module
+npm install --allow-git=root github:kieranklaassen/live-mix
+export PATH="$PWD/node_modules/.bin:$PATH"
+live-mix --version
+```
+
+The last line prints `0.1.0`. The third one fetches the repository and builds
+the package on the spot, which takes a few minutes and up to 7.3 GB of memory.
+npm 12 takes a package from a repository only when it is told to, as
+`--allow-git=root` does. It may warn at the end that a script of the package was
+blocked: that script has run by then. This is the way that works today: the package is not on the public npm registry,
+and `npx live-mix` would ask there for a name that is not this one.
+
+`export PATH` holds for the terminal it is typed in. Without it the program is
+`./node_modules/.bin/live-mix`.
+
+The command works in any folder. A program of your own that imports the package
+finds it only from inside this folder, or from another one that it is installed in.
+
+## A first piece, in three commands
+
+Look for a sound, make a piece, change it. The first asks for an electric piano
+in plain words:
+
+```sh
+live-mix find-sounds text="soft electric piano" kind=instrument limit=4
+```
+
+```
+What comes with Live Mix:
+- tine-piano with the preset "Soft suitcase": instrument (keys), C1 to C8
+- ember-tine-keys: instrument (keys), C1 to C8. A sine with a triangle an octave up and a quick filter bark, fading while held, panned gently from side to side.
+- tine-piano with the preset "Dark felt": instrument (keys), C1 to C7
+- panning-tine-keys: instrument (keys), C1 to C8. FM tine keys, a pure tone under a short metallic ting, swaying from side to side in a small room.
+
+None of the person's own sounds are in the library yet. add_sounds takes a folder of them.
+
+A part plays one with {"sound":"tine-piano","preset":"Soft suitcase"}. describe_sounds has all that is known of any.
+```
+
+The second makes a piece out of a file. A file behind the command holds all its
+arguments, so the piece in it stands under `"piece"`. This one has two sections of
+four bars and four parts. Save it as `first-light.json`:
+
+<!-- example: examples/headless/first-light.json -->
+
+```json
+{
+  "piece": {
+    "title": "First light",
+    "tempo": 76,
+    "key": "G major",
+    "parts": {
+      "tune": { "sound": "felt-piano", "role": "lead", "send": { "hall": -12 } },
+      "keys": { "sound": "tine-piano", "preset": "Soft suitcase", "send": { "hall": -16 } },
+      "bass": { "sound": "string-bass" },
+      "drums": { "sound": "drum-kit", "preset": "Brushed", "send": { "hall": -20 } }
+    },
+    "spaces": { "hall": { "device": "hall-reverb" } },
+    "sections": {
+      "A": {
+        "bars": 4,
+        "chords": "Gmaj9 | Em9 | Cmaj7 | D9sus4",
+        "play": {
+          "tune": "r:1 B4:.5 D5:.5 F#5:1.5 E5:.5 | D5:2 r:.5 B4:.5 G4:1 | r:1 E4:.5 G4:.5 B4:1.5 A4:.5 | A4:3 r:1",
+          "bass": { "follow": "bass" }
+        }
+      },
+      "B": {
+        "like": "A",
+        "play": {
+          "keys": { "follow": "chords" },
+          "drums": {
+            "steps": {
+              "kick": "x... .... ..x. ....",
+              "brush": ".... x... .... x...",
+              "hat": "..x. ..x. ..x. ..x."
+            }
+          }
+        }
+      }
+    },
+    "form": "A B",
+    "mix": { "effects": ["tape"] }
+  }
+}
+```
+
+```sh
+live-mix make-music first-light.json
+```
+
+```
+first-light@1 is made.
+file: /home/you/songs/live-mix/first-light/first-light@1.wav
+picture: /home/you/songs/live-mix/first-light/first-light@1.png
+
+filled in or mended:
+- sections.B.play.drums.steps: 1 bar of kick, brush and hat repeats to fill 4
+
+First light: no problem found. 29.9 s, 8 bars, 76 BPM, G major
+
+whole: -16.4 LUFS (asked -16), peak -1.0 dBTP, peaks held down 3.5 dB, range 5.7 LU, sides 16.2 dB under the middle
+balance, in dB beside an even mix that is as loud: sub -6.2, bass +1.6, low mids +4.4, mids -0.3, upper mids -8.3, highs -9.9, air -18.4
+
+section | bars | starts | LUFS | notes a bar | plays
+A | 4 | bar 1 (0:00) | -17.4 | 4.0 | tune and bass
+B | 4 | bar 5 (0:13) | -15.7 | 16 | all
+
+part | sound | role | LUFS | heard | notes | what | bars
+tune | felt-piano | lead | -18.6 | clear | 24 | E4 to F#5 | 8, 4 different
+keys | tine-piano | chords | -22.6 | clear | 16 | F#3 to D5 | 4, 4 different
+bass | string-bass | bass | -20.6 | clear | 8 | E1 to D2 | 8, 4 different
+drums | drum-kit | drums | -18.6 | clear | 32 | kick, brush and closed hat | 4, all alike
+
+each part in each section, in dB beside the whole of it:
+part | A | B
+tune | -1 | -3
+keys | . | -7
+bass | -3 | -5
+drums | . | -3
+
+worth a look, by taste:
+- the sides lie 16.2 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
+
+This was measured, and nobody has heard it. Ask the person to listen before you change more.
+A change to it is sent as {"from": "first-light@1", "change": {…}}.
+```
+
+The places of files are shortened on this page. All else is as it was printed.
+
+The third takes up the one remark, and puts a compressor before the tape. A
+change names only what is different:
+
+```sh
+live-mix make-music from=first-light change='{"parts":{"tune":{"pan":-0.3},"keys":{"pan":0.4}},"mix":{"effects":["compressor","tape"]}}'
+```
+
+It answers with a report of the same kind. Among the lines that differ are these:
+
+```
+first-light@2 is made.
+
+whole: -16.1 LUFS (asked -16), peak -1.0 dBTP, peaks held down 1.6 dB, range 5.4 LU, sides 14.1 dB under the middle
+
+since first-light@1: the whole +0.3 dB; 0.1 s longer; the rest as it was
+```
+
+`first-light@1` is still there. Listen to both: that is the part no report does.
+
+## The same from code
+
+Save this as `first-piece.ts` in the folder the package is installed in, with
+`first-light.json` beside it:
+
+<!-- example: examples/headless/first-piece.ts -->
+
+```ts
+// A written piece made into a WAV file by a program: checked, rendered on every
+// core, measured, and written with its picture beside it.
+//
+//   node first-piece.ts first-light.json
+
+import { readFile, writeFile } from 'node:fs/promises'
+
+import { encodeWav } from '@kieranklaassen/live-mix'
+import {
+  checkPiece,
+  issueLine,
+  renderPiece,
+  reportPiece,
+  reportText,
+} from '@kieranklaassen/live-mix/headless'
+import { Pool } from '@kieranklaassen/live-mix/node'
+
+const [, , file = 'first-light.json'] = process.argv
+const { piece: written } = JSON.parse(await readFile(file, 'utf8'))
+
+// Every mistake at once, each with its place. `document` is the piece as it is to be kept.
+const { piece, document, issues } = await checkPiece(written)
+for (const issue of issues) console.log(`${issue.kind}: ${issueLine(issue)}`)
+if (!piece || !document) throw new Error('Nothing was made. Put right what is wrong first.')
+
+// One thread for each core. Without `workers` everything happens on this one.
+const pool = new Pool()
+try {
+  const rendered = await renderPiece(piece, {
+    workers: pool,
+    onProgress: ({ done }) => console.error(`${Math.round(done * 100)}%`),
+  })
+  const { report, picture } = await reportPiece(rendered, document, { workers: pool })
+
+  // The dither is drawn from a seed, so the same piece gives the same bytes.
+  const wav = encodeWav(rendered.audio, { bitDepth: 24, dither: { seed: 1 } })
+  await writeFile('first-light.wav', new Uint8Array(wav))
+  await writeFile('first-light.png', await picture())
+  console.log(reportText(report))
+} finally {
+  await pool.close()
+}
+```
+
+`node first-piece.ts first-light.json` runs it there, as `node` runs the other
+programs on this page: Node 22 has taken a `.ts` file as it stands since 22.18. The
+WAV file it writes holds the same bytes as the one of the command above.
+
+| Function                                      | What it takes and gives                                                                                                                                                                                                                                                                             |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checkPiece(written, options?)`               | Any JSON value, read as a piece. Gives `{ piece, document, issues }`. An issue is `wrong`, which stops the work and leaves `piece` null, or `mended`, which was taken in the one way it could be meant. `finder` in the options says where a part's `sound` is looked for: what ships, unless given |
+| `issueLine(issue)`                            | One issue as a line, with its place in the document, its bar and the nearest names                                                                                                                                                                                                                  |
+| `changePiece(document, change)`               | `{ document, issues }`: a document with a change merged into it, by names, and what went because of that. `null` takes a field away. The new `document` goes to `checkPiece`                                                                                                                        |
+| `renderPiece(piece, options?)`                | The sound: `audio` (planar samples with their `sampleRate`), `loudness`, `peak`, `gainDb` (what all of it was turned up by), `heldDb` (how far peaks were held down), and what it was made of in `prepared` and `parts`                                                                             |
+| `reportPiece(rendered, document, options?)`   | `{ report, picture }`. The report is JSON, and `picture()` draws a PNG file                                                                                                                                                                                                                         |
+| `reportText(report, options?)`                | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one                                                                                                                                                                               |
+| `compareReports(before, after)`               | Those `changes`, in words                                                                                                                                                                                                                                                                           |
+| `outlinePiece(piece)`, `outlineText(outline)` | What a piece comes to with nothing rendered: its bars, seconds, sections and parts                                                                                                                                                                                                                  |
+| `encodeWav(audio, options)`                   | From the main entry. `bitDepth` 16, 24 or 32 (16 unless given), and `dither: { seed }`, which gives the same bytes every time                                                                                                                                                                       |
+
+The options of `renderPiece`:
+
+| Option       | Default             | What it does                                                                                                                                                                                                                          |
+| ------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workers`    | `inline`            | Who makes the parts. `inline` is the thread that calls. A `Pool` of `./node` has threads                                                                                                                                              |
+| `held`       | a new `HeldRenders` | What was rendered before and is held for the next piece. Hand the same one to every call, and a change renders only what it changed. `new HeldRenders(bytes)` holds 1 GB unless told otherwise, which is about 45 minutes of one part |
+| `sampleRate` | 48,000              | Of the piece, in Hz                                                                                                                                                                                                                   |
+| `onProgress` | none                | Hears `{ done, parts, of }`: 0 to 1, and how many of the parts are made                                                                                                                                                               |
+| `signal`     | none                | An `AbortSignal` that ends it                                                                                                                                                                                                         |
+| `sliceMs`    | 12                  | How often a thread that renders is given back, in ms. 0 renders in one go                                                                                                                                                             |
+
+`new Pool({ threads, idleMs, script })` starts a thread when there is work for
+one, up to one for each core (`threads`), and ends one that had nothing to do for
+30 s (`idleMs`). `script` is what a thread runs, for a bundle that has the file in
+another place. `await pool.close()` ends them all.
+
+Import `@kieranklaassen/live-mix/node` in Node even where nothing of it is
+called. The engine loads its WebAssembly modules with `fetch`, and that import
+has it read them from the disk. Without it a render ends with `fetch failed`.
+
+### A sound effect
+
+<!-- example: examples/headless/sound-effect.ts -->
+
+```ts
+// Sound effects out of recipes: three doors that creak, no two alike, and a
+// heavier one made by changing the recipe they came from.
+
+import { writeFile } from 'node:fs/promises'
+
+import { encodeWav } from '@kieranklaassen/live-mix'
+import {
+  issueLine,
+  readRecipe,
+  recipeNamed,
+  renderSound,
+  reportSound,
+  reportText,
+} from '@kieranklaassen/live-mix/headless'
+import '@kieranklaassen/live-mix/node'
+
+const creak = recipeNamed('door-creak')
+if (!creak) throw new Error('There is no such recipe.')
+
+// 0 is the recipe as it is written, and every number after it is another door.
+for (const variation of [0, 1, 2]) {
+  const audio = await renderSound(creak.recipe, { variation })
+  await writeFile(`door-${variation}.wav`, new Uint8Array(encodeWav(audio, { bitDepth: 24 })))
+}
+
+// A recipe is plain data. This one says only what is different from the one in `from`.
+const { value: heavy, issues } = readRecipe({
+  from: 'door-creak',
+  title: 'Heavy door',
+  seconds: 3,
+  space: 'stone cellar',
+})
+if (!heavy) throw new Error(issues.map(issueLine).join('\n'))
+const audio = await renderSound(heavy)
+await writeFile('heavy-door.wav', new Uint8Array(encodeWav(audio, { bitDepth: 24 })))
+const { report } = await reportSound(heavy.title, { audio })
+console.log(reportText(report))
+```
+
+`RECIPES` holds all that ship, each with its `id`, its `family` and its
+`recipe`. `renderSound(recipe, options?)` takes `variation` (0), `sampleRate`
+(48,000, from 8,000 to 192,000), `signal`, `sliceMs`, and `sounds`, a function
+that gives the samples behind the name in a `recorded` layer.
+
+### A score
+
+A [score](./score.md) is the document an app plays, and it renders with no page
+as well. `bounceScore` makes the mix. The sounds of its clips are handed in through
+`sources`, since the `url` of a source is not loaded here. `decodeWav` of the main
+entry reads one from a WAV file:
+`decodeWav(new Uint8Array(await readFile('low.wav')).buffer)`.
+
+<!-- example: examples/headless/score.ts -->
+
+```ts
+// A score rendered with no page: the document an app would play, with a sound
+// for its clips made on the spot, written as a WAV file.
+
+import { writeFile } from 'node:fs/promises'
+
+import {
+  createScore,
+  defaultStrip,
+  encodeWav,
+  masterDestination,
+  type PlanarAudio,
+} from '@kieranklaassen/live-mix'
+import { bounceScore } from '@kieranklaassen/live-mix/headless'
+import '@kieranklaassen/live-mix/node'
+
+const RATE = 48_000
+
+/** Two seconds of a tone that dies away. */
+function tone(hz: number): PlanarAudio {
+  const wave = Float32Array.from({ length: 2 * RATE }, (_, i) => {
+    return 0.4 * Math.exp(-i / (0.4 * RATE)) * Math.sin((2 * Math.PI * hz * i) / RATE)
+  })
+  return { channels: [wave], sampleRate: RATE }
+}
+const sounds: Record<string, PlanarAudio> = { low: tone(220), high: tone(330) }
+
+const score = createScore({ id: 'two-tones', name: 'Two tones' })
+score.sources = Object.keys(sounds).map((id) => ({ id }))
+score.returns = [
+  {
+    id: 'hall',
+    name: 'Hall',
+    destination: masterDestination(),
+    strip: defaultStrip(),
+    device: { id: 'hall-1', deviceId: 'hall-reverb', params: {}, bypass: false },
+  },
+]
+score.tracks = [
+  {
+    kind: 'audio',
+    id: 'tones',
+    name: 'Tones',
+    destination: masterDestination(),
+    strip: defaultStrip({ sends: [{ target: 'hall', level: 0.4 }] }),
+    clips: ['low', 'high', 'low'].map((sourceId, index) => ({
+      id: `clip-${index}`,
+      sourceId,
+      startSec: index * 1.5,
+      offsetSec: 0,
+      durationSec: 2,
+      fadeInSec: 0,
+      fadeOutSec: 0.1,
+      fadeCurve: 'linear',
+      gainDb: 0,
+    })),
+  },
+]
+
+const audio = await bounceScore(score, { durationSec: 7, sources: ({ id }) => sounds[id] })
+await writeFile('two-tones.wav', new Uint8Array(encodeWav(audio, { bitDepth: 24 })))
+```
+
+| Option                                  | Default               | What it does                                                                                                                                              |
+| --------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `durationSec`                           | needed                | How much of the score is rendered                                                                                                                         |
+| `sampleRate`                            | 48,000                | In Hz                                                                                                                                                     |
+| `sources`                               | none                  | The samples behind a source. A source with neither samples nor a `url` is silent, and one that has a `url` alone ends the bounce with `NotSupportedError` |
+| `seed`                                  | 0                     | What chance is drawn from                                                                                                                                 |
+| `devices`                               | `seededDevices(seed)` | Where devices come from: every one that ships                                                                                                             |
+| `sliceMs`, `signal`, `onProgress(done)` | 12, none, none        | As above. `done` goes from 0 to 1                                                                                                                         |
+
+A bounce brings what comes back from a return in time with the track it was
+sent from. A page gets the same mix from `renderScore` with
+`alignLatency: { sends: true }`, which is off there unless it is asked for.
+
+`renderOffline` renders without a browser itself, given
+`createContext: headlessContext()`. `renderScore` does so too, with
+`renderer: { devices: seededDevices(0), resolveSource }` beside it: the devices that
+ship, and a function that gives an `AudioBuffer` for each source.
+`new HeadlessContext({ numberOfChannels, length, sampleRate })` is the context under
+all of it: an offline context for code of your own, with the nodes that the engine
+makes. [`renderPatch`](./factory.md#rendering-without-an-audio-context) of `./dsp`
+renders one instrument with its effects.
+
+### The tools as functions
+
+<!-- example: examples/headless/tools.ts -->
+
+```ts
+// The tools as functions of a program: the same calls as from a terminal, with
+// the same words in answer.
+
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+import { callTool, HEADLESS_TOOLS } from '@kieranklaassen/live-mix/headless'
+import { nodeHost } from '@kieranklaassen/live-mix/node'
+
+// What is made is kept under `out`. A call waits for as long as its work takes.
+const host = await nodeHost({ out: join(homedir(), 'live-mix'), waitMs: Infinity })
+
+async function call(name: string, sent: Record<string, unknown>) {
+  const tool = HEADLESS_TOOLS.find((each) => each.name === name)
+  if (!tool) throw new Error(`There is no tool called ${name}.`)
+  const answer = await callTool(tool, sent, host, {
+    onProgress: (done, said) => console.error(`${Math.round(done * 100)}%  ${said}`),
+  })
+  // A call that did not do what was asked says why, and what to send instead.
+  if (answer.failed) throw new Error(answer.text)
+  return answer
+}
+
+try {
+  const found = await call('find_sounds', { text: 'frozen lake', kind: 'recipe', limit: 1 })
+  console.log(found.text)
+  const made = await call('make_sound', { from: 'ice-lake', change: { seconds: 6 } })
+  console.log(made.text)
+  // The same for a program: its name, where its files are, and all that was measured.
+  console.log(made.data?.name, made.data?.files)
+} finally {
+  await host.close()
+}
+```
+
+`callTool(tool, sent, host, { signal, onProgress })` rejects only when `signal`
+ended the call. Whatever else goes wrong is an answer with `failed: true` and a
+text that says what to send instead. `data` is the same for a program: the name,
+the files and the whole report of what was made.
+
+`nodeHost(options)` is what the tools stand on at a computer:
+
+| Option   | Default                          | What it does                                                                                |
+| -------- | -------------------------------- | ------------------------------------------------------------------------------------------- |
+| `out`    | needed                           | The folder that what is made is kept in                                                     |
+| `waitMs` | 40,000                           | How long a call waits for its work before it answers how far it is. `Infinity` for no limit |
+| `home`   | `LIVE_MIX_HOME` or `~/.live-mix` | Where the library of a person's own sounds is kept                                          |
+| `ffmpeg` | looked for                       | The whole path of ffmpeg, or `null` to start no other program                               |
+| `pool`   | one thread for each core         | The options of its `Pool`                                                                   |
+| `cwd`    | the folder it was started in     | Where the place of a file starts from that is not written in full                           |
+
+It starts no thread, makes no folder and opens no library before one is needed.
+`await host.close()` ends what goes on. In a page there is no such host. One of
+your own takes `workers: inline`, `held: new HeldRenders()`, `works: memoryWorks()`,
+which keeps what is made in memory, and `making: new Making()`.
+
+## Three ways in, one list of tools
+
+| Way in                   | How a tool is called                                 | Page               |
+| ------------------------ | ---------------------------------------------------- | ------------------ |
+| A terminal               | `live-mix make-music first-light.json`               | [mcp.md](./mcp.md) |
+| Code                     | `callTool(tool, sent, host)` out of `HEADLESS_TOOLS` | above              |
+| A client of the protocol | `tools/call` with the name `make_music`              | [mcp.md](./mcp.md) |
+
+All three run the same tools and answer with the same words. The names have
+underscores in code and over the protocol. In a terminal dashes do as well.
+
+| Tool              | What it does                                              | What it touches                                                                                  |
+| ----------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `music_guide`     | Tells how it is done, page by page. The one to begin with | Reads its own pages. Changes nothing                                                             |
+| `find_sounds`     | Finds sounds by ordinary words                            | Reads. Changes nothing                                                                           |
+| `sound_folders`   | Tells what is in the person's own folders                 | Reads. Changes nothing                                                                           |
+| `describe_sounds` | Tells all that is known of up to six sounds               | Reads. Changes nothing                                                                           |
+| `add_sounds`      | Takes a folder of sounds into the library                 | Reads the folder that the call names. Writes the library's own files                             |
+| `fetch_sounds`    | Gets a sound or a library from a link                     | Goes to the network. Writes what it fetched under the output folder, and the library's own files |
+| `label_sound`     | Says what a sound is, where the library has it wrong      | Writes the library's own files                                                                   |
+| `make_music`      | Makes a piece                                             | Reads files that the piece names. Writes to the output folder                                    |
+| `make_sound`      | Makes a sound effect                                      | Reads files that the recipe names. Writes to the output folder                                   |
+| `measure_audio`   | Measures a sound that is there already                    | Reads a file that the call names. Keeps nothing                                                  |
+
+A tool says which of these it does in its `reach`: `read`, `write`, `open` (it
+also reads a place on the computer that the call names) or `reach` (it goes to
+the network). No tool changes or deletes a file that it did not make.
+
+Arguments that a tool does not have are refused, with the nearest one it does
+have. `live-mix help make-music` prints what a tool does and takes.
+
+### `make_music` and `make_sound`
+
+| Input of `make_music` and `make_sound` | What it is                                                                                                                                                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `piece`, `sound`                       | A whole new document: `piece` for `make_music`, `sound` for `make_sound`. It is kept under its `title`                                                                                                             |
+| `from`                                 | The name of one that was made. For `make_sound` also the id of a recipe that ships                                                                                                                                 |
+| `change`                               | What is different from the one in `from`. `null` takes a field away. All that is made stays, and the change is the next version                                                                                    |
+| `check`                                | `true` tells what is wrong and what it comes to, and makes nothing. What was checked is kept as a draft. Beside the name of one that is made and no change there is nothing to check, and the answer is its report |
+| `picture`                              | `true` sends the picture with the answer, to a client that shows pictures. A terminal shows none. It is kept beside the sound in any case                                                                          |
+| `stop`                                 | `true` ends the making of the one in `from`                                                                                                                                                                        |
+
+Once something that was made is called as a recipe is, `from` means what was made:
+`make-sound from=owl` makes `owl@1` out of the recipe, and a change to `owl` after that
+is one to `owl@1`. A whole new document begins with the recipe all the same:
+`sound='{"from":"owl"}'`.
+
+A document with mistakes is not made. All of them are told at once, and it is
+kept as a draft, so that the next call sends only what puts it right:
+
+```sh
+live-mix make-music from=first-light change='{"tempo":84,"parts":{"bass":{"sond":"string-bass"}}}'
+```
+
+```
+Nothing was made: one thing is wrong.
+- parts.bass.sond: there is no "sond" here. Nearest: sound, send.
+
+filled in or mended:
+- sections.B.play.drums.steps: 1 bar of kick, brush and hat repeats to fill 4
+
+It is kept as first-light@draft. Send only what puts it right, and null for a field that should not be there: {"from": "first-light@draft", "change": {…}}
+```
+
+An answer has room for 24 things that are wrong and 12 that were mended, and says
+how many more there are. `checkPiece` in code gives 60 of each.
+
+A command waits for as long as its work takes, and a call to the server 40
+seconds. After that the answer says how far it is, the work goes on, and
+`{"from": "first-light"}` with nothing else waits for the rest
+([more on that](./mcp.md#calls-that-take-longer-than-a-client-waits)). It is the
+same with `add_sounds` and `fetch_sounds`.
+
+What `sound` in a part names is looked for in this order:
+
+1. An instrument or a preset that ships, by its name: `felt-piano`.
+2. A file by its place: `~/…`, `/…`, `./…` or `C:\…`.
+3. Something that was made here. A piece needs its version, as in
+   `first-light@1`, since a piece is often called after what is in it.
+4. A recipe that ships, by its id: `door-creak`.
+5. A sound of the library, by its id or its name.
+6. A file by its name alone, such as `kick.wav`, where the program was started.
+7. Plain words. The nearest sound of the library is taken where it is near enough,
+   then the nearest recipe, then an instrument.
+
+What was taken is written into the kept document, and the answer says it wherever
+the name was not that of one thing.
+
+### `measure_audio`
+
+| Input of `measure_audio` | What it is                                                                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `of`                     | Needed. Something that was made (`first-light@2`, `deep-snow@1-3` for a third variation), a sound of the library, or a file by its place |
+| `against`                | Another sound, named the same way. The report says what is different                                                                     |
+| `from`, `to`             | A stretch in seconds. With `against`, the same stretch of both. A file of more than ten minutes is measured this way                     |
+| `picture`                | `true` sends the picture with the answer, as above                                                                                       |
+
+What was made here is answered with the report it was kept with, unless a
+stretch or one variation is asked for. Of a file with more than two channels the
+first two are measured.
+
+### `find_sounds`
+
+| Input of `find_sounds` | What it is                                                                                                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`                 | What it is to be, in ordinary words: `dusty break`, `huge dark hall`. A tempo or a key in it counts as that of the piece                                                     |
+| `kind`                 | `instrument` (plays notes or drums), `loop` (goes round or on), `one-shot` (is played once), `effect` (a device a part goes through) or `recipe` (a sound effect that ships) |
+| `from`                 | `library`, `built-in` or `made`: only the person's own, only what ships, or only what was made here, the last first                                                          |
+| `in`                   | A folder of the library, by its path or its name alone                                                                                                                       |
+| `tempo`                | Of the piece it is for, 20 to 300. Each loop is told with what has to be done to it, and what needs the least comes first                                                    |
+| `key`                  | Of the piece it is for: `D minor`, `F# dorian`                                                                                                                               |
+| `seconds`              | A list of two: the least and the most it may last                                                                                                                            |
+| `like`                 | A sound of the library: finds others, and those that sound most like it come first                                                                                           |
+| `limit`                | 1 to 40, 8 unless given                                                                                                                                                      |
+
+At least one of them besides `limit` is needed. `in`, `like` and `from=library` ask
+for the person's own sounds, so they do not go with `effect`, `recipe` or
+`built-in`. With `from=made` only `text` and `limit` go, and anything else beside it
+is refused. How a search reads words is on
+[sound-library.md](./sound-library.md#search-in-plain-words).
+
+### `describe_sounds`
+
+| Input of `describe_sounds` | What it is                                                                                                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sounds`                   | Needed. A list of one to six, each by its id or its name. A preset stands after its device: `tape: Hot glue`. In a terminal one name is a list as well: `sounds='["owl"]'` |
+| `tempo`                    | Of the piece they are for, 20 to 300. It tells how a loop comes to it                                                                                                      |
+| `key`                      | Of the piece they are for                                                                                                                                                  |
+
+Of an instrument or an effect it tells every control with its range, where it stands
+unless it is set and what it does, and every preset:
+
+```sh
+live-mix describe-sounds sounds='["felt-piano","delay"]'
+```
+
+Of a recipe it tells the whole of it. Of something that was made, its versions and
+its document. Of a sound of the person's own, all that is known of it and who says
+so, but for a word that it is not to be used. `find_sounds` says that one, and so does
+`sound_folders` of a folder with few sounds in it.
+
+### The four for a person's own sounds
+
+[sound-library.md](./sound-library.md) has them in full.
+
+| Tool            | Its input                                                                                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `music_guide`   | `topic`: the page to read, and the first one without it. That one ends with a list of the others                                                                                                                   |
+| `sound_folders` | `in`: a folder or a pack, or nothing for all of them                                                                                                                                                               |
+| `add_sounds`    | `folder` (needed), and `forget: true` to take it out of the library again                                                                                                                                          |
+| `fetch_sounds`  | `link` and `name` (both needed), `library: true` for an archive, `page` and `credit` for those whose makers want to be named                                                                                       |
+| `label_sound`   | `sound` (needed), and any of `name`, `family`, `loop`, `tempo`, `beats`, `key`, `note`, `tags`, `untag` and `rejected`, which says why a sound is not to be used again. With `person: true` where a person said it |
+
+### Tools that are on their way
+
+`read_notes` reads what a sound plays, by bars and beats: `of` names a piece, a
+sound or a file, and `part` and `section` one part or one section of a piece. It
+answers with the notes, the chords and the strokes of drums, says how sure it is of
+them, and keeps a MIDI file of them in the output folder. A piece will have such a
+file beside its WAV as well, and its report will name notes of two parts that do not
+go together.
+
+How well a recording is read was measured on recordings that were made for it. Of the
+notes 92 percent were found and right, of the chords 85, of the lowest notes 90, of
+kicks and snares 90 and of hats 80. In real loops it has read a bright break as a
+tune.
+
+`bake_game_audio` and `rehearse_game_audio` make the files of a game and play a
+game's sound before there is a game ([game-audio.md](./game-audio.md#bake-and-rehearse)).
+
+## What is kept, and where
+
+A command keeps what it makes in `live-mix` in the folder it was typed in, and a
+server in `~/live-mix`. `--out` names another folder.
+
+```
+live-mix/
+  first-light/
+    first-light@1.wav     the sound, 24 bit
+    first-light@1.png     its picture
+    first-light@1.json    what it was made from, and what was measured
+    first-light@2.wav
+    …
+  deep-snow/
+    deep-snow@1-1.wav     a sound effect of three variations
+    deep-snow@1-2.wav
+    deep-snow@1-3.wav
+    deep-snow@1.png       the picture and the report are of the first
+    deep-snow@1.json
+  .drafts/
+    first-light@draft.json    the last one that was wrong, or only checked
+  Fetched sounds/         what fetch_sounds got
+  Fetched libraries/
+```
+
+- **A name** is the title in small letters, with dashes: "First light" is
+  `first-light`. It holds 48 letters at most. The title of a piece and of a sound
+  effect can be the same: the later one of them is called `first-light-2`.
+- **A version** is a number after `@`. `first-light@2` is the second,
+  `first-light` alone the newest, `first-light@draft` the draft, and
+  `deep-snow@1-3` one variation. There is one draft to a name.
+- **Nothing is written over.** Each version gets a number that nobody has, also
+  when several programs write into one folder at once. No link is followed, and a
+  folder that came from somewhere else is left alone.
+- **The same is not made twice.** Where a document is that of the newest version,
+  the answer says so and gives its report. It is made again all the same once
+  live-mix is another version, or a recording in it is another.
+- **The same document gives the same file**, to the byte, with one thread or
+  many. All chance is drawn from the `seed` in the document.
+- **To throw something away**, delete its files. While the JSON file is there the
+  version is there, and a change to it makes its sound anew.
+
+The JSON file holds `format` (1), `liveMix` (the version that made it), `kind`
+(`piece`, `sound` or `rehearsal`), `name`, `from` (what it was changed from),
+`made` (when), `title`, `variations`, `recordings` (what tells each recording in it
+from any other), `document` and `report`. It can be 64 MB at most.
+
+A picture shows, from the top, the sections with their bars, the notes of every
+part (darker is harder), the wave and the spectrum over time.
+
+## The report
+
+| Line                              | What it says                                                                                                                                                                                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `whole`                           | Loudness in LUFS, the highest peak between the samples in dBTP, how far peaks were held down to get there, how far the soft stretches lie under the loud ones (range), and how strong the sides are beside the middle                                                                   |
+| `balance`                         | How far each band lies over or under an even mix that is as loud. An even one falls 4.5 dB with each octave. The bands begin at 20, 60, 250, 500, 2,000, 4,000 and 10,000 Hz                                                                                                            |
+| sections                          | How many bars each has, where it begins, how loud it is, how many notes are struck in a bar, and who plays                                                                                                                                                                              |
+| parts                             | What plays each and what it is in the mix, how loud it is there, and whether it is `clear`, `behind`, `faint` or `not` heard beside what plays with it. Then how many notes it plays, from which to which (`what`), and in how many bars, with how many of those are different (`bars`) |
+| parts by section                  | How loud each part is in each section, in dB beside the whole of it                                                                                                                                                                                                                     |
+| `over time`                       | For a sound of 2 s or more that is no piece: how loud it is in each of twelve stretches, or in one for each whole second where it is shorter than 12 s                                                                                                                                  |
+| `since`                           | What is different from the version it was changed from                                                                                                                                                                                                                                  |
+| `to be said wherever it is heard` | The credits of the recordings in it                                                                                                                                                                                                                                                     |
+
+`since` leaves out what is small, and says of it that it is as it was. It tells a
+change of the whole from 0.2 dB, and of a part or a section against the others from
+0.5 dB. In a piece the sides and the range have to move by 3 dB, a band by 4.5 dB and
+the peaks by 1.5 dB, and in a sound effect by a third of that. So after one part was
+moved a little to the side it can read `nothing that is measured here has moved`,
+while `whole` in the two reports has other figures for the sides.
+
+A problem has a code, what was measured, and where there is one a change that
+answers it:
+
+| Code              | What is wrong                                                          |
+| ----------------- | ---------------------------------------------------------------------- |
+| `silent`          | Nothing is heard in it at all                                          |
+| `silent_part`     | A part plays and is not heard: it lies more than 35 dB under the whole |
+| `hidden_part`     | A part is covered by others that play in its place at the same time    |
+| `far_part`        | Moves or stepping back take 15 dB or more from a part most of the time |
+| `crowded_low_end` | A part is as strong as the bass, down where the bass is                |
+| `empty_section`   | One silence of more than 3 s takes up more than half of a section      |
+| `loudness_missed` | It is more than 1 dB from the loudness that was asked for              |
+| `clipped`         | A sound is cut off flat at full scale                                  |
+| `cut_ending`      | A sound stops while it is still loud                                   |
+
+A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and
+the key), `rubbing_notes`, `low_thirds`, `limited` (peaks held down by more than
+6 dB), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
+(nothing roughens it or holds it together), `narrow`, `one_loudness`, `all_play`,
+`same_again`, `one_bar`, `silence_before`, `silence_inside` and
+`over_full_scale`.
+
+An empty list of problems means that nothing this looks for was found. It does
+not mean that the piece is good.
+
+## How it renders
+
+- **An offline context of its own.** The engine makes the nodes it would make in
+  a page. Here they belong to `HeadlessContext`, which is written in TypeScript
+  and works through the graph 128 frames at a time. The devices are the same
+  WebAssembly modules that a page loads.
+- **Threads.** Each part of a piece is rendered by itself, on one worker thread for
+  each core. The mix is made on the thread that called. `--threads 1` or no `Pool`
+  gives the same samples.
+- **Only what changed.** A stretch of a part is held by what its sound depends
+  on. A server, or a program that hands in the same `HeldRenders`, renders the
+  part that was changed and mixes again. A command starts afresh each time.
+- **48,000 Hz and 24 bit**, with dither. From code any rate can be asked for, and
+  16, 24 or 32 bit.
+- **-16 LUFS with peaks under -1 dBTP**, unless `mix.loudness` and `mix.peak` ask
+  for something else. Where the peaks allow it that is one gain over all of it.
+  Where they do not, a limiter holds them down, by 12 dB at most. What comes out is
+  mostly within half a dB of what was asked. When it is more than 1 dB away, the
+  report has `loudness_missed`.
+- **Tails.** What still rings at the end is let ring out, and a piece that goes
+  round has it laid over its start.
+
+## Beside a browser
+
+`browser-tests/specs/headless.spec.ts` renders small graphs and a score in
+Chromium and here, and takes one from the other. These are the limits it holds
+the difference to, and not what was measured: how far it has to lie under the
+sound itself.
+
+| What is rendered                                                                                                                                    | At least |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Gains and pans that move, channels split and joined, delays that stand still, sounds that start between two samples or go round, a curve, a worklet | 100 dB   |
+| The eight kinds of filter, convolved rooms, a delay that moves, a sound played faster or slower                                                     | 80 dB    |
+| A filter at 20 Hz, where Chromium rounds what a filter feeds back                                                                                   | 70 dB    |
+| A curve at two or four times the rate, an oscillator, a compressor                                                                                  | 40 dB    |
+| A score with clips, fades, sends, returns, lanes and every device that is made of a browser's own nodes                                             | 80 dB    |
+
+A page also differs in two ways that no such figure shows:
+
+- A lane on a control of a WebAssembly device moves it all along here. In a
+  browser's offline render the control stays where the last message put it.
+- Chromium drops what a filter of two channels still has to say once its source
+  has ended. Here it rings until nothing is left.
+
+## Speed and memory
+
+Measured, each on the machine that is named:
+
+| What                                                 | Time                                | Memory at most                     | Where                                                   |
+| ---------------------------------------------------- | ----------------------------------- | ---------------------------------- | ------------------------------------------------------- |
+| The build of an install from git                     | a few minutes                       | 7.3 GB                             | A Linux container, 4 processors, Node 22                |
+| "First light": 30 s, 4 parts                         | 8.3 s, with 4.0 s of processor time | 585 MB, and 351 MB with one thread | The same, while other work kept it busy five times over |
+| A piece of 3 minutes with 8 parts                    | under 30 s                          | not measured                       | The same, with nothing else running                     |
+| A piece of 2:24 with 14 parts out of real recordings | one to three minutes                | not measured                       | The same                                                |
+| A sound effect that goes round for 120 s             | not measured                        | 584 MB                             | The same                                                |
+
+## What it cannot do
+
+- A piece lasts ten minutes at most and has 32 parts at most, and its notes have
+  no pedal. The other limits are on the pages of [pieces](./pieces.md#limits) and of
+  [sound recipes](./sound-recipes.md#limits).
+- It measures and does not listen. It cannot tell whether a tune is a good one.
+- It writes WAV files. For anything else another program converts them.
+- It hosts no VST or AU plug-in. That needs the [native host](./native.md).
+
+## What was checked, and where
+
+Ran while this page was written, on a Linux container with 4 processors and Node
+22.23, with the program bundled from the sources of this commit and not built as
+an install builds it: every command on this page but `npm install`, and every
+example. The WAV files of the command line and of
+`first-piece.ts` are the same to the byte, and so are those of one thread and of
+four.
+
+Held by tests: the examples are checked by the compiler, `first-light.json` is
+read with nothing wrong in it, and every tool on this page has the inputs named
+here (`src/__tests__/headless-docs.test.ts`).
+
+The comparison with a browser ran with Chromium 141 and 158, the later one on a
+build of this version, and met every limit [above](#beside-a-browser). What the
+two renders of the score differ by lies 107 dB under it. Both bring in time what is
+sent through a device that is late, as a bounce does. With only one of them doing
+so, it lay 42.6 dB under it.
+
+Also run on an Apple M4 with 32 GB and Node 26. Not tried: Windows, a computer
+with less than 14 GB of memory, the package from a registry. Nobody has listened
+to the pieces on this page.

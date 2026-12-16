@@ -32,6 +32,13 @@ export type OfflineContextFactory = (options: {
   numberOfChannels: number
   length: number
   sampleRate: number
+  /**
+   * The engine's own time while it schedules ahead of the render, in seconds.
+   * A browser's context has no use for it and hands every message the engine
+   * posts to a worklet over at once, before the first block. A context that
+   * reads it can deliver each at the time it was posted for.
+   */
+  now?: () => number
 }) => OfflineContextLike
 
 /** What the host does with the engine before rendering: tracks, clips, devices, samples. */
@@ -58,9 +65,10 @@ export interface RenderOptions {
   /**
    * Run `engine.alignLatency()` after the build so every alignable path carries
    * the same plugin-delay compensation as the master mix and bounced stems line
-   * up sample-exactly. Default true.
+   * up sample-exactly. Default true. `{ sends: true }` counts what is sent as
+   * well, so that it comes back from a return with the track it was sent from.
    */
-  alignLatency?: boolean
+  alignLatency?: boolean | { sends?: boolean }
   /** Engine options other than the context and clock (loop, master, samples…). */
   engine?: Omit<EngineOptions, 'context' | 'now' | 'setIntervalFn' | 'clearIntervalFn'>
   /** `OfflineAudioContext` constructor by default; injectable for tests and non-DOM hosts. */
@@ -106,26 +114,28 @@ export async function renderOffline(options: RenderOptions): Promise<RenderResul
   const tickSec = options.tickSec ?? 0.05
   assertTickSec(tickSec)
   const length = Math.ceil(durationSec * sampleRate)
+  let virtualNow = 0
+  const now = (): number => virtualNow
   const context = (options.createContext ?? defaultCreateContext)({
     numberOfChannels,
     length,
     sampleRate,
+    now,
   })
 
-  let virtualNow = 0
   let engine: Engine | undefined
   try {
     engine = createEngine({
       ...options.engine,
       context,
-      now: () => virtualNow,
+      now,
       ...inertTimers(),
     })
     await options.build(engine, { stem: 'master', sampleRate, durationSec })
-    const latency =
-      (options.alignLatency ?? true)
-        ? engine.alignLatency({ liveInputs: true })
-        : engine.latencyReport()
+    const align = options.alignLatency ?? true
+    const latency = align
+      ? engine.alignLatency({ liveInputs: true, sends: align !== true && align.sends })
+      : engine.latencyReport()
 
     await scheduleAhead(engine, {
       startSec: options.startSec ?? 0,
@@ -186,8 +196,9 @@ export interface ScheduleAheadOptions {
  * every start inside `[startSec, startSec + durationSec]` has been handed to
  * the graph. Samples a tick asks for are awaited before the tick is repeated
  * at the same virtual time, so a start is never lost to a decode in flight
- * (live, the load completes between timer ticks). Exposed for hosts that
- * render on their own context.
+ * (live, the load completes between timer ticks). One that cannot be loaded
+ * ends the render: live its clip is skipped, but a file would lack it without
+ * a word. Exposed for hosts that render on their own context.
  */
 export async function scheduleAhead(engine: Engine, options: ScheduleAheadOptions): Promise<void> {
   const { startSec, durationSec, tickSec, setNow } = options
@@ -207,7 +218,7 @@ export async function scheduleAhead(engine: Engine, options: ScheduleAheadOption
     setNow(t)
     engine.scheduler.tick()
     while (engine.samples.pendingCount > 0 || pendingStretch(engine) > 0) {
-      await Promise.all([engine.samples.settled(), ...engine.stretchTracks.map((t) => t.settled())])
+      await Promise.all([engine.samples.ready(), ...engine.stretchTracks.map((t) => t.settled())])
       engine.scheduler.tick()
     }
     engine.automation.tick()

@@ -366,3 +366,251 @@ describe('Engine.alignLatency', () => {
     expect(mock.delays.length).toBeGreaterThan(0)
   })
 })
+
+describe('Engine.alignLatency with the sends counted', () => {
+  it('holds each way back by itself, behind the gates and in the sends, and puts nothing among the inserts', async () => {
+    const { mock, engine, music, pad, synth, voice, hall, drums, fx } = await session()
+    pad.strip.sends.add(hall, { level: 0.5 })
+    music.strip.sends.add(hall)
+    synth.strip.sends.add(fx)
+    const delaysBefore = mock.delays.length
+    const report = engine.alignLatency({ sends: true })
+
+    // The music's rack takes 365, so that is when the latest comes into the
+    // hall and into the master. The drums take 288 of it, the fx bus 10.
+    expect(drums.strip.heldBackSamples).toBe(77)
+    expect(synth.strip.heldBackSamples).toBe(365)
+    expect(pad.strip.sends.heldBackSamples(hall)).toBe(365)
+    expect(synth.strip.sends.heldBackSamples(fx)).toBe(355)
+    // The rest is the latest already, or is live.
+    for (const track of [music, pad, hall, voice]) expect(track.strip.heldBackSamples).toBe(0)
+    expect(music.strip.sends.heldBackSamples(hall)).toBe(0)
+    expect(mock.delays).toHaveLength(delaysBefore + 4)
+    for (const track of [music, pad, synth, voice, hall, drums]) {
+      expect(stageOf(track.strip)).toBeUndefined()
+    }
+
+    const paths = Object.fromEntries(report.paths.map((path) => [path.key, path]))
+    expect(report.maxLatencySamples).toBe(442)
+    expect(report.maxArrivalSamples).toBe(442)
+    for (const { key, arrivalSamples, deficitSamples, sounds } of report.paths) {
+      const late = key === 'live-input/voice' ? 365 : 0
+      expect({ key, arrivalSamples, deficitSamples, sounds }).toEqual({
+        key,
+        arrivalSamples: 442 - late,
+        deficitSamples: late,
+        sounds: true,
+      })
+    }
+    expect(paths['track/pad'].sends).toEqual([
+      { target: 'return/hall', compensationSamples: 365, arrivalSamples: 442 },
+    ])
+    expect(paths['track/music'].sends).toEqual([
+      { target: 'return/hall', compensationSamples: 0, arrivalSamples: 442 },
+    ])
+    expect(paths['instrument/synth'].sends).toEqual([
+      { target: 'bus/fx', compensationSamples: 355, arrivalSamples: 442 },
+    ])
+    // What comes into the hall is 365 late before its own 0 and the master's 77.
+    expect(paths['return/hall']).toMatchObject({
+      ownSamples: 0,
+      compensationSamples: 0,
+      latencySamples: 442,
+      destination: 'master',
+      alignable: true,
+    })
+    expect(paths['group/drums']).toMatchObject({ compensationSamples: 77, latencySamples: 365 })
+    expect(engine.latencyReport()).toEqual(report)
+  })
+
+  it('counts what a return and an instrument play through, and not a return that nothing reaches', () => {
+    const mock = createMockContext({ sampleRate: SR })
+    const engine = createEngine({ context: asAudioContext(mock) })
+    const drum = engine.addAudioTrack('drum')
+    const keys = engine.addInstrumentTrack('keys', {
+      device: { ...fakeInstrument(mock), latencySamples: 20 },
+    })
+    const room = engine.addReturnTrack('room', { device: fakeDevice(mock, 'drive', 39) })
+    const spare = engine.addReturnTrack('spare', { device: fakeDevice(mock, 'slow', 5000) })
+    drum.strip.sends.add(room)
+    const report = engine.alignLatency({ sends: true })
+
+    expect(drum.strip.heldBackSamples).toBe(39)
+    expect(drum.strip.sends.heldBackSamples(room)).toBe(0)
+    expect(keys.strip.heldBackSamples).toBe(19)
+    expect(room.strip.materialized).toBe(false)
+    expect(spare.strip.materialized).toBe(false)
+    expect(report.maxArrivalSamples).toBe(39)
+    const paths = Object.fromEntries(report.paths.map((path) => [path.key, path]))
+    expect(paths['return/room']).toMatchObject({
+      ownSamples: 39,
+      arrivalSamples: 39,
+      sounds: true,
+      devices: [{ id: 'drive', latencySamples: 39, compensation: false }],
+    })
+    expect(paths['instrument/keys']).toMatchObject({ ownSamples: 20, arrivalSamples: 39 })
+    expect(paths['return/spare']).toMatchObject({ sounds: false, deficitSamples: 0 })
+  })
+
+  it('resizes the stages in place as sends and inserts come and go', async () => {
+    const { mock, engine, music, pad, synth, hall, drums, glue } = await session()
+    pad.strip.sends.add(hall, { level: 0.5 })
+    const before = mock.delays.length
+    const held = () =>
+      mock.delays
+        .slice(before)
+        .map((delay) =>
+          Math.round(Number(delay.delayTime.lastEvent('setValueAtTime')?.args[0]) * SR),
+        )
+    engine.alignLatency({ sends: true })
+    expect([drums, synth, hall].map(({ strip }) => strip.heldBackSamples)).toEqual([77, 365, 365])
+    expect(held().sort()).toEqual([365, 365, 77])
+
+    engine.alignLatency({ sends: true })
+    expect(mock.delays).toHaveLength(before + 3)
+    for (const delay of mock.delays.slice(before)) expect(delay.delayTime.events).toHaveLength(1)
+
+    drums.strip.removeInsert(glue)
+    engine.alignLatency({ sends: true })
+    expect(drums.strip.heldBackSamples).toBe(365)
+    expect(mock.delays).toHaveLength(before + 3)
+
+    // The music now comes into the hall 365 late, so the pad waits for it there.
+    music.strip.sends.add(hall)
+    const report = engine.alignLatency({ sends: true })
+    expect(hall.strip.heldBackSamples).toBe(0)
+    expect(pad.strip.sends.heldBackSamples(hall)).toBe(365)
+    expect(mock.delays).toHaveLength(before + 4)
+    expect(report.maxArrivalSamples).toBe(442)
+  })
+
+  it('brings the stages of the other alignment to 0, both ways', async () => {
+    const changed = async () => {
+      const parts = await session()
+      parts.pad.strip.sends.add(parts.hall, { level: 0.5 })
+      parts.music.strip.sends.add(parts.hall)
+      return parts
+    }
+    const plain = (await changed()).engine.alignLatency()
+    const { mock, engine, pad, synth, hall, drums } = await changed()
+    // What the drums and the synth wait behind their gates, and the pad in what it sends.
+    const ways = () => [
+      ...[drums, synth].map(({ strip }) => strip.heldBackSamples),
+      pad.strip.sends.heldBackSamples(hall),
+    ]
+    const inserts = () => [pad, synth].map(({ strip }) => stageOf(strip)?.delaySamples)
+
+    expect(engine.alignLatency()).toEqual(plain)
+    expect(inserts()).toEqual([77, 365])
+    const counted = engine.alignLatency({ sends: true })
+    expect(inserts()).toEqual([0, 0])
+    expect(ways()).toEqual([77, 365, 365])
+    const delays = mock.delays.length
+
+    const report = engine.alignLatency()
+    expect(report).toEqual(plain)
+    expect(engine.latencyReport()).toEqual(plain)
+    expect(report.paths.some((path) => 'sends' in path || 'sounds' in path)).toBe(false)
+    expect(inserts()).toEqual([77, 365])
+    expect(ways()).toEqual([0, 0, 0])
+    expect(engine.alignLatency({ sends: true })).toEqual(counted)
+    expect(ways()).toEqual([77, 365, 365])
+    expect(mock.delays).toHaveLength(delays)
+  })
+
+  it('says that a strip plays into a return only while the sends are counted', () => {
+    const mock = createMockContext({ sampleRate: SR })
+    const engine = createEngine({ context: asAudioContext(mock) })
+    const room = engine.addReturnTrack('room', { device: fakeDevice(mock, 'drive', 39) })
+    engine.addAudioTrack('keys', { destination: room })
+    const keys = () => engine.latencyReport().paths.find(({ key }) => key === 'track/keys')
+    engine.alignLatency()
+    expect(keys()).toMatchObject({ destination: null, latencySamples: 0 })
+    engine.alignLatency({ sends: true })
+    expect(keys()).toMatchObject({ destination: 'return/room', latencySamples: 39 })
+    engine.alignLatency()
+    expect(keys()).toMatchObject({ destination: null, latencySamples: 0 })
+  })
+
+  it('holds a live input back only when asked, and then what it sends ahead of its strip as well', () => {
+    const mock = createMockContext({ sampleRate: SR })
+    const engine = createEngine({ context: asAudioContext(mock) })
+    const music = engine.addAudioTrack('music')
+    const pad = engine.addAudioTrack('pad')
+    const room = engine.addReturnTrack('room', { device: fakeDevice(mock, 'drive', 39) })
+    const voice = engine.addLiveInputTrack('voice')
+    music.strip.addInsert(fakeDevice(mock, 'slow', 365))
+    voice.strip.addInsert(fakeDevice(mock, 'clean', 100))
+    voice.sends.add(room)
+    pad.strip.sends.add(room)
+
+    // The voice goes through the room undelayed, so the pad waits before it.
+    let report = engine.alignLatency({ sends: true })
+    expect(voice.strip.heldBackSamples).toBe(0)
+    expect(voice.sends.heldBackSamples(room)).toBe(0)
+    expect(room.strip.heldBackSamples).toBe(0)
+    expect(pad.strip.sends.heldBackSamples(room)).toBe(326)
+    expect(report.paths.find((path) => path.key === 'live-input/voice')).toMatchObject({
+      arrivalSamples: 100,
+      deficitSamples: 265,
+      alignable: false,
+      sends: [{ target: 'return/room', compensationSamples: 0, arrivalSamples: 39 }],
+    })
+
+    report = engine.alignLatency({ sends: true, liveInputs: true })
+    expect(voice.strip.heldBackSamples).toBe(265)
+    expect(voice.sends.heldBackSamples(room)).toBe(0)
+    expect(room.strip.heldBackSamples).toBe(326)
+    expect(pad.strip.sends.heldBackSamples(room)).toBe(0)
+    expect(report.paths.every((path) => path.deficitSamples === 0)).toBe(true)
+    expect(report.paths.find((path) => path.key === 'live-input/voice')).toMatchObject({
+      alignable: false,
+      sends: [{ target: 'return/room', compensationSamples: 0, arrivalSamples: 365 }],
+    })
+  })
+
+  it('takes the stage of a removed send, track and return with it, and the rest with the engine', async () => {
+    const { mock, engine, music, pad, hall } = await session()
+    pad.strip.sends.add(hall)
+    music.strip.sends.add(hall)
+    const before = mock.delays.length
+    engine.alignLatency({ sends: true })
+    const wired = () => mock.delays.slice(before).filter((delay) => delay.outputs.size > 0).length
+    // The drums, the synth, and what the pad sends.
+    expect(wired()).toBe(3)
+    pad.strip.sends.remove(hall)
+    expect(wired()).toBe(2)
+    engine.removeInstrumentTrack('synth')
+    expect(wired()).toBe(1)
+
+    // A return with a stage of its own, which a send still names once it is gone.
+    const plate = engine.addReturnTrack('plate', { device: fakeDevice(mock, 'plate', 5) })
+    pad.strip.sends.add(plate)
+    engine.alignLatency({ sends: true })
+    expect(plate.strip.heldBackSamples).toBe(360)
+    expect(wired()).toBe(2)
+    engine.removeReturnTrack('plate')
+    expect(wired()).toBe(1)
+    const report = engine.alignLatency({ sends: true })
+    expect(report.paths.find((path) => path.key === 'track/pad')?.sends).toEqual([
+      { target: null, compensationSamples: 0, arrivalSamples: 0 },
+    ])
+
+    engine.dispose()
+    expect(wired()).toBe(0)
+  })
+
+  it('holds the reference beside the mix back by what a return makes everything late', async () => {
+    const { mock, engine, pad } = await session()
+    engine.setHeard({ source: 'reference' })
+    const delay = mock.delays.find((node) =>
+      [...node.outputs].some((next) => next.isConnectedTo(mock.destination)),
+    )
+    const slow = engine.addReturnTrack('slow', { device: fakeDevice(mock, 'slow', 500) })
+    pad.strip.sends.add(slow)
+    const report = engine.alignLatency({ sends: true })
+    expect(report.maxArrivalSamples).toBe(577)
+    expect(delay?.delayTime.lastEvent('setValueAtTime')?.args).toEqual([577 / SR, 1])
+    engine.dispose()
+  })
+})

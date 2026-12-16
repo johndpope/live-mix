@@ -12,7 +12,7 @@ import {
 } from '../../core/devices/Device'
 import { setWorkletNodeConstructor } from '../../core/worklet-node'
 import { DEVICE_METER_HZ, type WasmDeviceProcessorOptions } from '../abi'
-import { clearWasmModuleCache, compileWasm } from '../assets'
+import { clearWasmModuleCache, compileWasm, setAssetReader } from '../assets'
 import {
   PLATE_REVERB_DEVICE,
   PLATE_REVERB_PARAMS,
@@ -33,6 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  setAssetReader(undefined)
 })
 
 const mockNodeFactory: WorkletNodeFactory = (context, name, options) =>
@@ -404,6 +405,24 @@ describe('WasmDevice', () => {
     } finally {
       globalThis.fetch = originalFetch
     }
+  })
+
+  it('has a module read by the reader that was set, and fetches one the reader leaves', async () => {
+    const bytes = await readFile(wasmPath)
+    const fetched: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      fetched.push(url as string)
+      return Promise.resolve(new Response(bytes))
+    })
+    setAssetReader((href) => (href.startsWith('file:') ? Promise.resolve(bytes) : undefined))
+    expect(await compileWasm('file:///a/plate-reverb.wasm')).toBeInstanceOf(WebAssembly.Module)
+    expect(fetched).toEqual([])
+    expect(await compileWasm('https://example.test/b.wasm')).toBeInstanceOf(WebAssembly.Module)
+    expect(fetched).toEqual(['https://example.test/b.wasm'])
+
+    setAssetReader(undefined)
+    await compileWasm('file:///c/plate-reverb.wasm')
+    expect(fetched).toEqual(['https://example.test/b.wasm', 'file:///c/plate-reverb.wasm'])
   })
 
   it('defineWasmDevice keeps the default wasm URL lazy', () => {

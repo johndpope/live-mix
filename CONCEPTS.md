@@ -101,3 +101,145 @@ A model run a segment at a time in the browser is one, so is a host's call to a 
 One part of a separation taken apart further by a second Separator: the drums into a kick, a snare, toms and cymbals.
 
 The part is replaced, in its place, by the second separator's Stems and by what they leave of the part. Those add up to the part, so the parts still add up to the track, and the Remainder is not touched. What is left keeps the part's own name unless the host gives it another: after a split of the drums, the part named drums is only what the kick, the snare, the toms and the cymbals left of them.
+
+## Music and sound written by a model
+
+### Piece
+
+A document a model or a person writes to say what music to make: its Parts, its Sections with their chords, the order of the sections, and how it is mixed.
+
+A piece is not a score. It has bars, chords and notes, where a score has clips in seconds and no notes. Rendering a piece makes a score of it on the way. Everything in it goes by name, so a change is the same shape as the piece with only what differs in it.
+
+### Section
+
+A stretch of a Piece under a name: how many bars it has, their chords, and what each Part plays in them.
+
+The form of the piece is the order of its sections, in which one may come several times. A section that is `like` another says only what differs in it.
+
+### Part
+
+One voice of a Piece under a name: the sound it plays, where it sits in the mix, and through its Sections what it plays.
+
+A part's level counts in decibels from where its Role puts it in a mix, so 0 is where it belongs and not full scale. Two other things in the engine are called parts: the voices of a note maker, and what a Separator leaves on the desk.
+
+### Play
+
+What one Part does in one Section: notes, rows of steps, the chords followed in some way, a Motif, one sound that is held, or a Cut.
+
+A part that a section says nothing of rests in it. Several plays in a list sound together.
+
+### Motif
+
+A short tune of a Piece under a name, which its Sections play by that name.
+
+A Play can move it up or down, turn it upside down, run it backwards or stretch it. The motif itself stays as it is written.
+
+### Role
+
+What a Part is in the mix, in one word: a lead, a bass, a pad.
+
+It says how far under the whole mix the part lies before its `level` counts. Where it is not written it is read from the name of the part, and else from what plays it. The depths are a choice of this package and no standard.
+
+### Space
+
+A room or an echo that several Parts of a Piece share, each as far as its `send` says.
+
+Only what the space makes comes back from it, since the part itself is heard already. The `space` of a Recipe, and that of a room in a Bank, is something else: it names a Place.
+
+### Place
+
+One of the rooms that ship under a name, from a box to a cathedral, each with its measures.
+
+A Recipe can be made in one and the player of a game can stand in one, and then both ring alike. A Piece has no places: its Spaces are devices.
+
+### Recording
+
+What a Part plays that is no instrument: a file, a sound of the library, a Recipe that ships, or something that was made before.
+
+It is struck, held or cut, and one that has a note of its own is also played up and down by notes. A loop that is held or cut comes to the tempo and the key of the piece.
+
+### Cut
+
+Stretches of one Recording, played in an order of their own.
+
+Each is written from where it begins to where it ends, in beats for a loop and in seconds for any other recording. Such a stretch is called a piece of the recording, and has nothing to do with a Piece.
+
+### Hit
+
+A place in a Recording where something is struck, as the Sound library has heard it.
+
+A loop that is struck is cut at its hits to come to another tempo. One that is bowed, blown, sung or held is stretched whole. A Cut moves to the hit it nearly falls on. What is written to be struck, an `x` in a row of steps, is a stroke.
+
+### Recipe
+
+A document that says how a sound effect is made: Layers of struck, rubbed, poured, blown or scattered sound, each with a time and a level, and the Place they are heard in.
+_Avoid:_ sound patch, effect preset
+
+A recipe counts in seconds, where a Piece counts in beats. Many ship with the package, each under an id such as `door-close`. Another recipe may begin from one of them and say only what differs.
+
+### Variation
+
+One of several sounds made of one Recipe that are alike and not the same, such as the steps of a walk.
+_Avoid:_ take
+
+`deep-snow@1-3` is the third variation of a Version, and `deep-snow@2` is another version. A take is one of several recordings of the same note.
+
+### Layer
+
+One of the sounds that make up a whole. In a Recipe it is one thing that happens, such as the latch of a door. In the music of a game it is one or more Parts of a Piece that come and go together. In an instrument it is the recordings of one strength, from soft to loud.
+
+### Version
+
+One render of a Piece or a Recipe, kept under its name and a number, as in `harbour-at-six@2`, with the document that made it.
+
+A version is never written over. One that was refused has no number and is kept as the draft, which a change can be sent against as if it had sounded.
+
+### Mended
+
+Said of a value that could not stand as it was written and had one sensible reading, which was taken: a level brought into its range, a short bar filled with a rest.
+
+It is told, and what was asked for is made. What is wrong and has no such reading stops it, and all of that is told at once.
+
+### Sound library
+
+A person's own sounds and what is known of each: what it is, its note or key, its tempo, how loud and how bright.
+
+It keeps no copy of them. A sound is known by its samples and not by where it lies, so a moved file is the same sound.
+
+### Label
+
+One thing the Sound library says of a sound, with how sure it is and who says so: its family, loop or one-shot, its tempo, its key, its note.
+
+It comes from the file, from its name and its folders or from what is heard in it, all read together with its length, until a model or a person puts it right. A person's word stands over a model's, and both outlive every later scan. What is said of an Instrument from samples is kept under its id, and is gone when that changes.
+
+### Instrument from samples
+
+An instrument made of a person's own recordings: from files that are named by their notes, or from the file of a sampler.
+
+It has the recordings with their keys, Layers, tuning and envelope, and not the filters and effects that stood beside them.
+
+### Bank
+
+A document that names all the sound of a game: effects, music, ambience, spoken lines and rooms.
+
+A bank as it is written says what each thing is made from, such as a Recipe or a Piece. A bake makes them and writes files in their place, and that one is what a game ships. The presets, chains and sounds that the engine ships with are the factory bank, and are never a game's.
+
+### Cue
+
+A game's word that something happened that has a sound. It may be dropped: one too soon after the last, one too many at once, or one that came while the game could not be heard. A dropped cue is never played later.
+
+### Dial
+
+A number from 0 to 1 that a game turns to say how much there is of something: rain, work, danger. Layers of music and Beds of ambience come in and leave by the dials.
+
+### Phrase
+
+A stretch of a game's music that makes sense to end on, made from one Section of a Piece. Music changes where a phrase ends. In the feel of a Part a phrase is something else: the notes from one rest to the next.
+
+### Sting
+
+A short piece over the music of a game, such as a find or a win. The music steps back under it and goes on where it would have been. A sting does not wait for a beat.
+
+### Bed
+
+A sound that goes round under everything else for as long as it is wanted and has no beat, such as rain or a crowd. In a game's ambience a Dial can turn it up and down.

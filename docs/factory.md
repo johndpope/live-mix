@@ -181,6 +181,9 @@ Only WASM devices render this way (`canRenderPatch`): the node devices
 `convolver-reverb`) and the worklet `ducker` need an audio context. That is
 why the bank uses none of them. A patch of an instrument and two effects
 renders eight seconds in roughly half a second to a second and a half.
+`HeadlessContext` of `./headless` is an audio context for Node: with it a
+score or a piece that has node devices in it renders there as well
+([headless.md](./headless.md)).
 
 `wasmDeviceDescriptor` returns a `WasmDeviceDescriptor`, which keeps its
 `definition` (where its module is); `isWasmDescriptor` tells one from the
@@ -1089,7 +1092,9 @@ and the last column the render cost.
    one side while the preview chord measures centred (see the devices below).
 3. A new sound gets its row in `shipped-sounds.json`:
    `UPDATE_SHIPPED_SOUNDS=1 pnpm vitest run src/dsp/factory/__tests__/shipped-sounds.test.ts`.
-4. `pnpm vitest run src/dsp/factory` must pass.
+4. A new preset or chain is measured for the search of `./headless`:
+   `node scripts/measure-bank.mjs` ([what ships is measured](./contributing.md#conventions)).
+5. `pnpm vitest run src/dsp/factory` must pass.
 
 ### Writing a sound
 
@@ -1617,23 +1622,27 @@ id>` narrow it. When the pack is whole, add its id to `WITH_SOUNDS` in
 ### The layout of the build
 
 A device finds its module beside the script it is in:
-`new URL('../wasm/plate-reverb.wasm', import.meta.url)`, which is right from
-`dist/dsp/index.js` and from nowhere else. The build splits code that two
-scripts share into chunks at the top of `dist/`, and a path that was right
-one level down then points at nothing; a consumer's bundler leaves the file
-out without a word, and the device fails when it is first used.
+`new URL('../wasm/plate-reverb.wasm', import.meta.url)`. The source's path is
+right from `dist/dsp/index.js` and from nowhere else, and the build moves code
+that two entries share into chunks at the top of `dist/`. So the build's last
+step writes each of these paths anew for the script it landed in
+(`placeAddresses` in `scripts/build.mjs`). It knows a path by its shape: a
+string that begins with `./` or `../` and goes on with `wasm/`, `worklets/` or
+`node/`, with `import.meta.url` behind it. Write a new one that way and not
+from a variable, which neither the build nor a consumer's bundler can follow.
 
-A script behind a dynamic `import()` shares whatever it imports with the
-entry, so it must import nothing that reaches a device's descriptor. The
-packs' presets are data alone. The packs' sounds are written with the bank's
-own helpers (`looped`, `hall`, `transposeWords`), and those import only
-leaves: `factory/words.ts` and `note-frequency.ts` import nothing, and
-`factory/parts.ts` and `factory/sounds/recipe.ts` nothing but them and
-types. Keep it so: a helper a pack sound needs goes in one of those, not in a
-module that imports the registry or the renderer.
+The packs' modules still import only leaves. Their presets are data alone, and
+their sounds are written with the bank's own helpers (`looped`, `hall`,
+`transposeWords`), which come from `factory/words.ts`, `note-frequency.ts`,
+`factory/parts.ts` and `factory/sounds/recipe.ts`. A helper a pack sound needs
+goes in one of those, not in a module that imports the registry or the
+renderer, so that what is behind the packs' dynamic `import()` stays apart
+from the code every page loads.
 
 `pnpm pack:check` holds the build to it: every path a built script resolves
-against itself must land on a file of the tarball.
+against itself must land on a file of the tarball, and a device loads its
+module from a copy of the tarball installed in an empty folder. The program
+`live-mix` makes a short piece from the same copy.
 
 ## Pack chains
 

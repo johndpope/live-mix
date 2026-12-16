@@ -1,0 +1,829 @@
+# A person's own sounds
+
+The recordings, loops and instruments that a person owns, read from the folders
+they lie in. Each file is listened to once, so that a piece can ask for a sound in
+plain words and play it in its own tempo and key.
+
+The folders are only read. Nothing in them is moved, renamed or changed, and no sound
+is copied into the library. What is known of them is kept in one folder of the library's
+own, and the program sends none of it anywhere. A client of [the server](./mcp.md) is another matter: it
+gives each answer, with the names of the files in it, to the model it works with.
+
+How `live-mix` is installed is on [headless.md](./headless.md#install-it). Every
+command here is a tool of the server as well, under the same name with
+underscores.
+
+## From a folder to a piece
+
+Name a folder, look for something in it, and play it:
+
+```sh
+live-mix add-sounds folder=~/Music/Samples
+```
+
+```text
+"/home/you/Music/Samples" is in the library, with 1 instrument and 14 sounds, 3 loops among them. The sounds by kind: pluck 6, bass 2, ambience 1, hat 1, snare 1 and 3 more kinds.
+14 files were read now, and none of them was known in this folder before. It took 4 s.
+Passed over, so they are not in the library:
+- 1 file, "Dusty Room/Old strings.nki". These are files of Kontakt, and only Kontakt opens them. Recordings that lie beside them as WAV, AIFF, FLAC or CAF files are read all the same.
+- 1 file, "Dusty Room/Read me.txt". These are neither sounds nor instruments of a kind that is read here.
+The folder was only read. Nothing in it was written, moved or copied.
+sound_folders with {"in":"/home/you/Music/Samples"} tells what it has for a piece, by tempo, key and kind. find_sounds looks for one sound by what it is.
+```
+
+```sh
+live-mix find-sounds text="dusty break" tempo=88 key="A minor"
+```
+
+```text
+In the library:
+- lib:vcd4gxtzuroc "Dusty break 92 bpm": beat, loop of 8 beats at 92 BPM, 5.2 s, fits the piece 4% slower, in "Dusty Room/Loops"
+
+What comes with Live Mix:
+- glitch-kit with the preset "Broken stream": instrument (drums), click, double, pop, crackle, pip, cut and 6 more
+…
+```
+
+A piece names a sound by its id, `lib:` and twelve letters and digits, or by its
+name. This one plays two sounds of the folder above. In the place of `Upright` put an
+instrument of your own, or any sound of yours with a pitch, and in that of `Dusty break 92
+bpm` a loop with a beat. Then save it as `window.json`:
+
+```json
+{
+  "piece": {
+    "title": "By the window",
+    "tempo": 88,
+    "key": "A minor",
+    "parts": {
+      "piano": { "sound": "Upright", "role": "lead" },
+      "break": { "sound": "Dusty break 92 bpm" },
+      "bass": { "sound": "string-bass" }
+    },
+    "sections": {
+      "A": {
+        "bars": 4,
+        "chords": "Am9 | Fmaj7 | Dm9 | E7sus4",
+        "play": {
+          "piano": "r:1 E4:.5 G4:.5 B4:2 | A4:1.5 G4:.5 E4:2 | r:1 F4:.5 A4:.5 E5:2 | D5:3 r:1",
+          "break": { "hold": true },
+          "bass": { "follow": "bass" }
+        }
+      },
+      "B": { "like": "A", "play": { "break": { "cut": "0-4 4-6 0-2" } } }
+    },
+    "form": "A B"
+  }
+}
+```
+
+```sh
+live-mix make-music window.json
+```
+
+```text
+by-the-window@1 is made.
+file: /home/you/songs/live-mix/by-the-window/by-the-window@1.wav
+picture: /home/you/songs/live-mix/by-the-window/by-the-window@1.png
+
+filled in or mended:
+- sections.A.play.break: "Dusty break 92 bpm" is a loop: it holds 8 beats at 92 BPM and is cut at its hits to play at 88
+…
+```
+
+The piano is eight files of single notes that were put together by their names. The
+loop goes round at the tempo of the piece in the first section, and is cut into
+pieces by its beats in the second. [Pieces](./pieces.md#a-cut) has all that can be
+done with either.
+
+The folder in these examples was made for this page, out of sounds that the program
+had rendered, so your answers have other names in them. What is shown was printed by the
+commands beside it. The paths are shortened, and `…` stands for lines that are left out.
+
+## Adding a folder
+
+| Input of `add_sounds` | What it is                                                                                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `folder`              | Needed. The path of a folder, from the top of a disk or from the home folder (`~/Music/Samples`). Any other counts from where the program was started |
+| `forget`              | `true` takes the folder out of the library. Its files stay as they are                                                                                |
+
+- **Name the folder that all the packs lie in.** Each pack in it can still be looked
+  at and searched by its own name.
+- **It takes a while the first time.** 20,863 sounds took about five minutes on an
+  Apple M4. A command waits for all of it. A call to the server answers within 40
+  seconds and the reading goes on: the same call again waits for the rest. What was
+  read by then can be found and played.
+- **It can be broken off.** What was read is kept, and the same command goes on from
+  there.
+- **It is not watched.** Name the folder again when there is something new in it. A
+  file whose size and time are the same is not opened again.
+- **A disk that is not connected takes nothing with it.** Its sounds stay in the
+  library and are played again once it is back.
+- **A folder that was moved** is recognized when it is named at its new place, where 90
+  percent of its files are the same and its old place is gone. A copy is another folder.
+- **`forget` keeps what was said.** Names, corrections and rejections stand again when
+  the folder is added again.
+
+`sound_folders` tells what there is. With `in`, a folder or a pack by its path or its
+name alone, it lists the loops by tempo and key, the single sounds by kind and the
+instruments:
+
+```sh
+live-mix sound-folders in="Dusty Room"
+```
+
+```text
+"/home/you/Music/Samples/Dusty Room" has 14 sounds, 3 loops among them, 1 instrument: pluck 6, bass 2, hat 1, beat 1, ambience 1 and 3 more.
+
+Loops, by their tempo and key:
+- 92 BPM in A minor (1): "Soft keys 92 bpm Am"
+- 92 BPM, drums (1): "Dusty break 92 bpm"
+
+What goes on, with no beat that is known:
+- ambience (1): "Rain on the roof"
+
+Single sounds:
+- bass (2): "Upright C3 f" and "Upright C3 p"
+- hat (1): "Closed hat"
+…
+```
+
+### Folders that are looked for by themselves
+
+`sound_folders` also names those of the folders below that are on the computer and in
+no folder that was added. All that is looked at is whether they are there. Nothing in
+them is read before somebody names one.
+
+| On a Mac                                    | Where                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------ |
+| Splice                                      | `~/Splice`                                                               |
+| The User Library and the packs of Live      | `~/Music/Ableton/User Library`, `~/Music/Ableton/Factory Packs`          |
+| The Core Library of each Live               | `Contents/App-Resources/Core Library` in each Live under `/Applications` |
+| Logic                                       | `~/Music/Logic Pro Library.bundle`, `/Library/Application Support/Logic` |
+| GarageBand                                  | `/Library/Application Support/GarageBand`                                |
+| Apple's loops, and those of your own        | `/Library/Audio/Apple Loops/Apple`, `~/Library/Audio/Apple Loops`        |
+| Instruments of your own for Logic's sampler | `~/Music/Audio Music Apps/Sampler Instruments`                           |
+
+| On Windows                             | Where                                                                            |
+| -------------------------------------- | -------------------------------------------------------------------------------- |
+| Splice                                 | `Documents\Splice` in the home folder                                            |
+| The User Library and the packs of Live | `Documents\Ableton\User Library`, `Documents\Ableton\Factory Packs`              |
+| The Core Library of each Live          | `Resources\Core Library` in each folder of a Live under `C:\ProgramData\Ableton` |
+
+On Linux none are known.
+
+### Folders that are refused
+
+A whole disk, a whole home folder and whatever holds one, the folders of the system, and
+the library's own. Where programs keep their files, such as in `/Library`, `~/Library`,
+`/Applications`, `/opt`, `/tmp`, `C:\Program Files` and `AppData`, all of it is refused and
+a folder in it is taken.
+
+```text
+"/home/you" is a whole home folder. Name the folder your samples are in, such as ~/Music/Samples.
+```
+
+In a folder that is taken, a link is followed only where it stays inside. Nothing that lies
+outside the folders you named is ever opened.
+
+## What is read
+
+| Kind          | Endings                                                                                | What it needs                                                                                            |
+| ------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Sounds        | `.wav`, `.wave`, `.bwf`, `.aif`, `.aiff`, `.aifc`, `.flac`, `.caf`                     | Nothing                                                                                                  |
+| Packed sounds | `.mp3`, `.m4a`, `.aac`, `.ogg`, `.oga`, `.opus`, and a `.caf` whose samples are packed | ffmpeg. On a Mac without it `afconvert`, which every Mac has, unpacks all but `.ogg`, `.oga` and `.opus` |
+| Instruments   | `.sfz`, `.dspreset`, `.exs`, `.adg`, `.adv`                                            | The recordings that they name, [in a folder that was added](#the-file-of-a-sampler)                      |
+
+- In WAV and AIFF files, whole numbers of 8 to 32 bits and floats of 32 or 64 are read.
+  In WAV files A-law and mu-law are too, and RF64 and BW64 count as WAV.
+- A sound has up to 32 channels and a rate from 1,000 to 1,048,575 Hz, and lasts ten
+  minutes at most. A file takes 500 MB at most, and that of an instrument 5 MB.
+- What a file says of itself is read too: root notes, loop points, tempo, beats, key,
+  and the texts beside them. [Instrument file formats](./instrument-formats.md) has the
+  details.
+- ffmpeg is looked for among the programs that a terminal finds, and in
+  `/opt/homebrew/bin`, `/usr/local/bin` and `/opt/local/bin`. It is handed a copy of the
+  file in a temporary folder, which is thrown away, and so is `afconvert` where that takes
+  its place. No other program is started.
+
+### What is passed over
+
+The answer counts the files for each reason, names the first two and says what can be done.
+To hear of others, name the folder that they lie in: it gets an answer of its own.
+
+| What it is                                                                   | What is said                                                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A sample that Live has locked                                                | Only Live opens these samples, since it packed them in a way of its own. Export from Live what you want to use here, as WAV files.                                                                                                      |
+| A pack of Live that is not installed (`.alp`)                                | These are packs of Live that are not installed. Open each of them in Live, which installs it, then look through the folder that it was installed in.                                                                                    |
+| `.nki`, `.nkm`, `.nkb`, `.nkx`, `.ncw` and the like                          | These are files of Kontakt, and only Kontakt opens them. Recordings that lie beside them as WAV, AIFF, FLAC or CAF files are read all the same.                                                                                         |
+| `.rx2`, `.rex`, `.rcy`                                                       | These are REX loops, which are not read here. Export them as WAV files from a program that plays them.                                                                                                                                  |
+| `.sf2`, `.sf3`                                                               | These are SoundFonts, which are not read here yet.                                                                                                                                                                                      |
+| A preset with no recordings in it                                            | These are presets with no recordings in them, such as those of a synthesizer or of plug-ins of other makers. There is nothing in them that can be played here.                                                                          |
+| A packed sound, where nothing unpacks it                                     | Only ffmpeg reads files of this kind, and none was found on this computer. Install it, then look through the folder again.                                                                                                              |
+| A file that lies only in a cloud                                             | These are only in a cloud, and to open them would fetch them. Have them kept on this computer, then look through the folder again.                                                                                                      |
+| A sound of more than ten minutes                                             | These are longer than ten minutes, which is the most for one sound.                                                                                                                                                                     |
+| A file over the size above                                                   | These are too large: the most is 500 MB for a sound and 5 MB for an instrument.                                                                                                                                                         |
+| A link that leads out, or an `.sfz` or `.dspreset` that names a file outside | These lead out of the folder, or are SFZ or DSPRESET files that name a file outside it or by its whole path, and none of that is opened. Name a folder that holds both, and have such a file name its sounds from where it lies itself. |
+| A file that is damaged or cut off, or an instrument with nothing to play     | These could not be read. Each has its own reason beside it.                                                                                                                                                                             |
+| A file that went away meanwhile                                              | These went away or were changed while the folder was looked through. Look through it again.                                                                                                                                             |
+| A name that begins with a dot                                                | These are hidden: their names begin with a dot, or a Mac has packed them beside the others.                                                                                                                                             |
+| Anything else                                                                | These are neither sounds nor instruments of a kind that is read here.                                                                                                                                                                   |
+
+Two files are not spoken of: the one that Live keeps beside each sample (`.asd`), with the
+picture of it, and a [`credit.txt`](#from-a-link).
+
+## What is worked out about a sound
+
+```sh
+live-mix describe-sounds sounds='["Dusty break 92 bpm","Upright"]' tempo=88 key="A minor"
+```
+
+```text
+lib:vcd4gxtzuroc "Dusty break 92 bpm", in the library:
+- kind: beat, by its name
+- plays: as a loop, by its name
+- beats: 8, by its name
+- tempo: 92 BPM, by its name
+- length: 5.2 s (stereo, 48 kHz, 24 bit, wav)
+- level: -16.8 LUFS, -6.3 dB where it is loudest, peaks at -1.0 dB
+- spectrum: centred on 329 Hz, with 87% under 150 Hz, 9.7% up to 2 kHz, 1.7% up to 8 kHz and 1.3% over that
+- hits, on these of its 8 beats: 0 0.5 0.75 1 1.5 1.75 2 2.5 2.75 3 3.5 3.75 4 4.5 4.75 5 5.5 5.75 6 6.25 6.5 6.75 7 7.5 7.75
+- in a piece at 88 BPM in A minor: it holds 8 beats at 92 BPM and is cut at its hits to play at 88
+- to play it: a part with {"sound":"lib:vcd4gxtzuroc"}, and in a section {"hold":true} to let it run, or {"cut":"0-4 0-4 4-8"} for pieces of it by its beats
+- words: dusty, break, room
+- lies in: "/home/you/Music/Samples/Dusty Room/Loops/Dusty break 92 bpm.wav"
+…
+```
+
+One call describes one to six sounds. With the `tempo` and the `key` of a piece it
+tells what has to be done to each.
+
+| Fact         | What it is                                                                                                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| kind         | Its family, one of those below                                                                                                                                                               |
+| plays        | Once, as a loop, or as a note that can be held, where its file has a loop in it. An ambience, a texture or a noise of 4 s or more goes on for as long as it is wanted, with no beat          |
+| beats, tempo | How many beats a loop holds, and how many of them go into a minute. What is played once, such as a line that is sung, has a tempo too where its name or somebody says one, and then no beats |
+| key          | A root, and major or minor: of a sound with several notes, and of a loop that is named for one. Drums have a key only where their file or their name writes it in full                       |
+| note         | Of a sound with one pitch. C4 is the middle C, the MIDI note 60                                                                                                                              |
+| length       | In seconds, with the channels, the rate, the bits and the format. Of a single sound also when it is loudest, and when it is gone (40 dB down)                                                |
+| level        | Loudness in LUFS, the loudest 50 ms and the highest peak                                                                                                                                     |
+| spectrum     | Where the middle of its energy lies, in Hz, which is how bright it is, and how the energy is shared out                                                                                      |
+| hits         | Where something is struck in it, counted in its beats                                                                                                                                        |
+| words        | From its name, its folders and its file, with the tags that somebody put on                                                                                                                  |
+| in doubt     | What can hardly be true of it as it is labelled, such as a kick of nine seconds                                                                                                              |
+| lies in      | Every place that it lies in. A copy under another name is the same sound                                                                                                                     |
+
+The families are:
+
+- **drums**: kick, snare, clap, rim, hat, cymbal, tom, shaker, percussion, beat (several
+  drums together in one recording), kit (an instrument with a drum on each key)
+- **tuned**: bass, piano, keys, organ, guitar, strings, brass, winds, mallet, bell, pad,
+  lead, pluck, stab (a chord hit once), synth
+- **voice**: voice, choir
+- **effects**: riser, fall, whoosh, impact, noise, texture, ambience, foley (things
+  handled: steps, doors, cloth), effect
+- **unknown**
+
+### How sure it is
+
+Behind each fact stands who says so:
+
+| It says          | Where it comes from                                          |
+| ---------------- | ------------------------------------------------------------ |
+| as a person said | [A correction](#putting-it-right). It stands over all others |
+| as a model said  | A correction too. Only a person's word stands over it        |
+| as its file says | What its maker wrote into the file                           |
+| by its name      | Its name and the names of its folders                        |
+| by its sound     | What was heard in it                                         |
+
+`perhaps` stands before what is less than 0.6 sure on a scale to 1. Where two of them do
+not agree, both are told: `keys, by its name (synth by its sound)`.
+
+None of them is read alone. The length of a sound is held against what its name and its file
+say, since a loop is as long as whole bars:
+
+- **A number** in a name is its tempo where `bpm` stands by it. Without that it is one where the
+  sound comes to whole bars at it: `Soft keys 92` of 10.4 s holds 16 beats at 92, and
+  `Soft keys 97` of the same length is told by what is heard in it.
+- **A letter** alone is the key of a loop: `Soft keys 92 bpm A`. It is minor or major by the notes
+  that are heard, and major where that tells nothing. In a name of drums a letter is no key.
+
+### How often it is right
+
+**A blind check** is the fairest measure of it. All 20,852 sounds of one person's library were
+labelled, and 200 of them were drawn at random. A language model that was shown nothing of these
+but their length and their path said what each one is. Nobody listened to them. The label agreed
+with the model for:
+
+| Label               | Agreed        | Of  |
+| ------------------- | ------------- | --- |
+| Family              | 94.5 percent  | 200 |
+| Loop or played once | 95.5 percent  | 200 |
+| Tempo               | 100.0 percent | 177 |
+| Key                 | 89.4 percent  | 170 |
+
+The model gave 177 of them a tempo and 170 a key. Most of the 18 keys that differ are of single
+notes, where the note is told here and no key, and of loops of drums, which have none of their own.
+The rules were made and mended with the names of some 4,300 sounds of the same library, a fifth of
+it, so about 40 of the 200 can be among those.
+
+**Kept aside** while the rules were made were 434 sounds of that library. A language model settled
+what is right of each, from its name, its folders, its length and what its file says, and from what
+the program had heard in it where those left it open. What it could not settle is not counted.
+Nobody listened to them. The first time they were judged 96.7 percent of all these labels were
+right, and most of what was wrong has been mended since, so the figures of now are no longer those
+of sounds that nobody had looked at:
+
+| Label               | Right        | Of  |
+| ------------------- | ------------ | --- |
+| Family              | 98.8 percent | 430 |
+| Loop or played once | 98.8 percent | 403 |
+| Tempo               | 99.3 percent | 431 |
+| Key                 | 98.6 percent | 419 |
+
+**By its name and its folders alone**, among 3,028 of the names that the rules were made with, the
+family was right for 2,851 of the 2,880 that say one. A tempo that was at least 0.8 sure was right
+for all 1,813.
+
+**By its sound alone** a file tells much less. 247 sounds that this package renders were written
+as files with a number for a name, read as any folder is, and held to what had been played:
+
+| Label                                                                    | Right         | Of  |
+| ------------------------------------------------------------------------ | ------------- | --- |
+| Loop or played once                                                      | 100.0 percent | 247 |
+| Note of a pitched sound that is played once, within 50 cents             | 96.6 percent  | 116 |
+| Tempo of a drum loop, within 2 percent, half and double counted as right | 100.0 percent | 53  |
+| Tempo of a loop with notes, the same way                                 | 92.3 percent  | 13  |
+| Key of a loop with several notes                                         | 72.2 percent  | 18  |
+| Family                                                                   | 46.6 percent  | 247 |
+| Family, where it is told without `perhaps`                               | 80.0 percent  | 15  |
+
+In a checkout of the repository `node scripts/measure-library.mjs` prints this table again, in
+about a minute.
+
+**Listen before you rely on** these:
+
+- whatever is told with `perhaps`;
+- whether a key is minor or major where its name has the letter alone;
+- a loop in five or in seven whose name has a number without `bpm`. Meters in names are not read;
+- which of texture, noise, ambience, foley and effect a recorded sound is;
+- whether a sung verse in a folder of loops goes round.
+
+On the disks of old samplers several shortened words often stand in one name without a space.
+Such a name says nothing here, and the sound alone decides.
+
+## Putting it right
+
+```sh
+live-mix label-sound sound=Upright family=piano name="Upright by the window" person=true
+```
+
+```text
+It is kept as the word of the person, and this is different now:
+- family: piano (before: pluck, by its sound)
+- name: "Upright by the window" (before: "Upright"). No file is renamed
+In the library it is now lib:frhzxzkxszvk "Upright by the window": piano, an instrument of 8 recordings, C2 to G5, in "Dusty Room/Upright"
+```
+
+| Input of `label_sound` | What it is                                                                                                                                          |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sound`                | Needed. One sound or instrument of the library, by its id, its name or its path                                                                     |
+| `name`                 | What it is to be called here, 120 letters at most. The file keeps its own name                                                                      |
+| `family`               | One of the families above. One recording is never a `kit`                                                                                           |
+| `loop`                 | `true` where it goes round, `false` where it is played once                                                                                         |
+| `tempo`, `beats`       | 20 to 400 beats a minute, and 1 or more of them. One of the two gives the other out of the length. Where it rings on after its last beat, send both |
+| `key`                  | `G minor`, `Bb`, `F# dorian`. It is kept as the major or minor key with the same notes, and said                                                    |
+| `note`                 | The note it was recorded at: `A2`, `F#3`                                                                                                            |
+| `tags`, `untag`        | Lists of words to find it by, and of words to take off. 40 letters each at most                                                                     |
+| `rejected`             | Why it is not to be used again, 200 letters at most. It is still found                                                                              |
+| `person`               | `true` where a person said it. Without it, it is kept as the word of a model                                                                        |
+
+What is left out stays as it is. `tempo`, `key`, `note` and `rejected` can be `null`,
+which says that there is none, or that the sound can be used again. In a terminal `null`
+has to stand in JSON ([arguments](./mcp.md#arguments)). This is `no-note.json`:
+
+```json
+{ "sound": "Soft kick", "note": null }
+```
+
+```sh
+live-mix label-sound no-note.json
+```
+
+```text
+It is kept as your word, and this is different now:
+- note: none (before: G1, by its sound)
+In the library it is now lib:zhr4xnfhqxxi "Soft kick": kick, one-shot, 0.9 s, in "Dusty Room/Drums"
+```
+
+A sound that somebody turned down is told like this by `find_sounds` from then on:
+
+```text
+- lib:susvjpndrhmw "Closed hat": not to be used, as a person said ("it is cut off too soon"), hat, one-shot, 0.1 s, in "Dusty Room/Drums"
+```
+
+`sound_folders` says it too where it tells of each sound by itself, which it does of
+instruments and in a folder with twelve sounds or fewer. `describe_sounds` and
+`measure_audio` do not say it, and a piece that plays the sound is made without a word.
+
+- **What is said belongs to the sound** and not to its file: it holds after the file was
+  moved or renamed, and in every copy.
+- **Of an instrument** only `name`, `family`, `tags`, `untag` and `rejected` can be said.
+  The rest is said of each recording.
+- **Another `note`** for one recording of an instrument that was put together by names makes
+  another instrument of it, with another id. The answer says so. A piece that names the old
+  id does not find it, and what was said of the old one, its name and its family, has to be
+  said again.
+
+## Search in plain words
+
+`find_sounds` looks through the library first, then through what was made and what ships
+with the package. All that it takes is [in one table](./headless.md#find_sounds): `in`, `like`
+and `from=library` keep it to a person's own sounds, and `tempo` and `key` are those of the
+piece that a sound is for. What it reads in `text`:
+
+- **What it is**: a family or a word for one (kick, choir, rain), and any word of its
+  name, its folders or its tags.
+- **How it sounds**: warm, dark, bright, deep, dusty, punchy, dry, soft and gritty are
+  measured against others of its kind. "Slow" is what takes long to begin.
+- **A mood** is found only where somebody wrote it, or another word for it, into a name or a
+  tag: `sad` brings `Melancholy keys` as well.
+- **One thing at a time**: a drum loop in one call and a bass in the next.
+
+A search says when it has nothing:
+
+```sh
+live-mix find-sounds text="church organ" from=library
+```
+
+```text
+Nothing is really that.
+
+The nearest in the library:
+- lib:frhzxzkxszvk "Upright by the window": piano, an instrument of 8 recordings, C2 to G5, in "Dusty Room/Upright"
+- lib:5zvuemg43n66 "Soft keys 92 bpm Am": keys, loop of 16 beats at 92 BPM in A minor, 10.4 s, in "Dusty Room/Loops"
+- lib:tytojabmjgre "Upright C3 f": bass, one-shot at C3, 3.6 s, a recording of the instrument Upright by the window, in "Dusty Room/Upright"
+
+Nothing has to do with "organ" and "church".
+…
+```
+
+How well words find something was counted over what ships with the package. For 81 requests that
+nobody had tuned it for, something of the kind that was meant came first in 79 percent and stood
+among the first three in 93. How well they find a person's own sounds hangs on how those are
+named, and was not counted in this way.
+
+## Instruments out of recordings
+
+An instrument is played by notes, as those that ship are. Two things make one: names
+with notes in them, and the file of a sampler. Its `params` in a piece are those of
+[`zone-sampler`](./zone-sampler.md#parameters).
+
+### Files that are named by note
+
+Files in one folder whose names are the same but for the note, how loud it is and which
+take it is:
+
+```text
+Upright C3 p.wav   Upright C3 f.wav   Upright G3 p.wav   Upright G3 f.wav   …
+Glass bowl A4 v1 1.wav   Glass bowl A4 v1 2.wav   Glass bowl A4 v2 1.wav   …
+```
+
+- The note is a letter with its octave: `C3`, `F#3`, `Bb3`. The number of a key, such as
+  48, is not read. Three different notes are needed at the least.
+- How loud is `p`, `mf`, `f`, or `v1`, `v2`, `v3`. The layers share the velocities evenly.
+- Takes of one note are played in turn.
+- Each recording plays the keys up to the middle between its note and the next, and an
+  octave past the last one.
+- Programs count octaves in two ways. Which one a set uses is settled by the root notes in
+  its files, or by what is heard in them, and it is said when it was not the usual one.
+- A recording that is heard at another note than its name says is left out, and named.
+
+### The file of a sampler
+
+| File                           | What is taken from it                                                                               | More                                                                                                     |
+| ------------------------------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `.sfz`                         | Regions with their keys, velocities, tuning, level, loops and takes, and the attack and the release | [SFZ](./instrument-formats.md#sfz)                                                                       |
+| `.dspreset`                    | The same                                                                                            | [Decent Sampler](./instrument-formats.md#decent-sampler)                                                 |
+| `.adg`, `.adv` of Live         | The recordings of its samplers and drum pads, their keys, layers, tuning and envelope               | [Racks and presets of Live](./instrument-formats.md#racks-and-presets-of-live)                           |
+| `.exs` of Logic and GarageBand | Zones and groups with their keys, velocities, tuning and level                                      | [Instruments of the sampler](./instrument-formats.md#instruments-of-the-sampler-in-logic-and-garageband) |
+
+What such a file asks for beyond that is left out: filters, effects, what a wheel or a
+pedal moves, and the devices that stand beside a sampler in a rack. `describe_sounds`
+says what was left out.
+
+An `.sfz` is a text file, and the quickest way to an instrument whose files are named in
+any other way. This one, `Upright.sfz`, lies in the folder `Dusty Room`:
+
+```text
+<control> default_path=Upright/
+<global> ampeg_release=0.6
+
+<group> hivel=79
+<region> sample=Upright C3 p.wav pitch_keycenter=c3 lokey=c2 hikey=e3
+<region> sample=Upright G3 p.wav pitch_keycenter=g3 lokey=f3 hikey=a3
+<region> sample=Upright C4 p.wav pitch_keycenter=c4 lokey=a#3 hikey=c5
+
+<group> lovel=80
+<region> sample=Upright C3 f.wav pitch_keycenter=c3 lokey=c2 hikey=e3
+<region> sample=Upright G3 f.wav pitch_keycenter=g3 lokey=f3 hikey=a3
+<region> sample=Upright C4 f.wav pitch_keycenter=c4 lokey=a#3 hikey=c5
+```
+
+```sh
+live-mix add-sounds folder=~/Music/Samples
+live-mix describe-sounds sounds='["Upright"]'
+```
+
+```text
+lib:tugonfso36zd "Upright", in the library:
+- kind: perhaps bass, by its sound
+- made of: 6 recordings, put together by its .sfz file, 2 layers from soft to loud
+- notes: C2 to C5
+- a note lasts no longer than its recording: 3.6 s
+- dies away over 0.6 s once let go
+- to play it: a part with {"sound":"lib:tugonfso36zd"}, and in a section notes: "C4:2". Its "params" are those of zone-sampler
+…
+```
+
+- An `.sfz` and a `.dspreset` name their recordings from where they lie themselves, and
+  only inside the folder that was added. A rack and an `.exs` have whole paths in them,
+  which are followed where they lead into any folder that was added. Where nothing lies
+  there, the recordings are looked for beside the file, in the pack that it names, and by
+  their names ([in this order](./instrument-formats.md#where-its-sounds-are-looked-for)).
+- What is not found is said, and with a rack of Live also which pack to add:
+
+  ```text
+  12 of its 14 sounds were not found. They belong to the pack "Tin Roof", which is in none of the folders you named that are there now.
+  ```
+
+  The instrument has the two that are there. Where nothing is found there is no instrument.
+
+- A file that plays every recording of a set that was put together by names takes the place
+  of that set.
+- When the file is changed so that something else plays, it is another instrument with
+  another id, as after [another `note`](#putting-it-right).
+- An instrument is moved to the notes that are heard where its file has it an octave off
+  ([when, and when not](./instrument-formats.md#the-note-that-is-written-is-the-note-that-is-heard)).
+
+### What is done to the recordings
+
+An instrument is evened out as it is loaded, whatever put it together. The recordings on
+the disk stay as they are:
+
+- The notes are brought to one loudness. None is turned up by more than 24 dB. Where they
+  become louder or softer from low to high they stay so, up to 0.25 dB a semitone. One that
+  is struck twice as hard is 9 dB louder.
+- What is heard 4 to 60 cents off its note is tuned.
+- Silence before a note is cut away. One that takes a while to speak is begun earlier, so
+  that it speaks on its beat.
+- Where notes are short and have fewer than four takes, those of their neighbours within five
+  semitones are played in turn with their own.
+- What is bowed, blown or sung swells as the piece asks it to, and its notes can be slurred.
+- A note dies away over 0.12 s for an organ, 0.35 s for a piano, 0.7 s for strings, 3 s for
+  a mallet and 8 s for a bell, and over half a second where its family was only guessed at.
+  Short notes ring out, for 4 s. What the file of a sampler says of that counts before it, and
+  `"params": {"release": 2}` on the part before both.
+
+Drums, and whatever does not follow the keys, are played as they were recorded. So are the
+levels and the tuning of an instrument that plays several recordings for one note, or whose
+notes are parts of one recording.
+
+### One sound by its notes
+
+Any single sound with a pitch is played by notes too: `"glass": "A4:1 C5:1 E5:2"`. It runs
+faster for a higher note and slower for a lower one, so an octave up it lasts half as long
+([how far it goes, and what steps do](./pieces.md#what-a-part-can-play)).
+
+## A loop in a piece
+
+A loop is held (`{"hold": true}`) or cut up (`{"cut": "0-4 4-6 0-2"}`), and comes to the
+tempo of the piece either way:
+
+- **Its tempo** may come to between 80 and 133 percent of its own, so one of 92 beats a
+  minute goes from 74 to 122. Its length is then 1.25 to 0.75 of what it was. Half and
+  double count as the same tempo where that is nearer. Within half a percent it is played
+  as it is.
+- **How**: what is struck is cut at its hits. They are moved and stay as they are, and only
+  what rings on after each is made longer or shorter. What is bowed, blown, sung or held is
+  stretched whole.
+- **Its key** is brought to that of the piece the shortest way, by six semitones at most.
+  A minor and C major have the same notes and count as one. Drums stay as they are. Where
+  the key of a loop is not known its pitch is left, and that is said.
+- **Without a tempo** it is taken to hold as many beats as fit the piece best, and that is
+  said.
+
+Hits land within 0.02 ms of where they belong between 0.8 and 1.25 of a loop's own tempo,
+measured on made loops. A hit that is not heard as one can be cut in two.
+
+What cannot go round is refused with what would fit, and with a way to play it all the
+same. This is the loop of 92 beats a minute in a piece at 140:
+
+```text
+- sections.A.play.break: "Dusty break 92 bpm" does not fit: read as 8 beats at 92 BPM; even as 16 beats it is at 184 BPM and would have to slow by 24 percent for 140; one from 105 to 175 BPM would fit. {"cut": "0-16", "speed": 0.76} plays it
+```
+
+## From a link
+
+`fetch_sounds` gets one sound, or an archive with a whole library in it, and adds it:
+
+| Input of `fetch_sounds` | What it is                                                                                                 |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `link`                  | Needed. It begins with `https://`. It is kept and told nowhere, since such a link can be a key to the file |
+| `name`                  | Needed. What it is called from then on. A tempo and a key in it are read: `Felt chords 84bpm Dm`           |
+| `library`               | `true` for an archive: `.zip`, `.7z`, `.tar`, `.tar.gz` or `.tar.xz`                                       |
+| `page`                  | The page where its makers publish it                                                                       |
+| `credit`                | What they ask to be said, 500 letters at most. Every report of something that is made with it repeats that |
+
+- **Where it goes**: into `Fetched sounds` or `Fetched libraries/<name>` in the output
+  folder ([what is kept, and where](./headless.md#what-is-kept-and-where)). Those are folders
+  of the library like any other. Nothing there is written over.
+- **How much**: 100 MB and ten minutes for a sound. 4 GB for an archive, with 100,000 files at
+  most. Unpacked it can be ten times as large as it is, and 1 GB in any case.
+- **Only the public internet.** A link that leads to this computer or its network is
+  refused. It may be sent on five times. No proxy is used, so behind one it reaches nothing.
+- **A page that needs a sign-in** is no such link. Save the file with a browser, and add the
+  folder that it is in.
+- **`credit.txt`** beside the files has the page and the words. One that is written by hand
+  counts as well, for all that lies in its folder and under it:
+
+  ```text
+  Kettle Choir is from https://example.org/kettle-choir
+  Wherever it is heard, say: Kettle Choir by its makers, CC BY 4.0
+  ```
+
+  What is to be said stands on one line that begins with `Wherever it is heard, say: `, word
+  for word. A file without such a line asks for nothing, and no answer tells of that.
+
+Through the server it goes on after 40 seconds, as reading a folder does.
+
+## Sounds from Splice
+
+Splice has a server of its own for agents, `https://mcp.splice.com/mcp`. Each person adds
+it to their client and signs in there with their own account. Live Mix has no part in
+that: it never asks for a password and has none of the credits.
+
+1. **What a person has already** lies in `~/Splice` on a Mac and in `Documents\Splice` on
+   Windows, and is paid for. Add that folder first.
+2. **To search costs nothing**: `describe_a_sound` takes plain words, `find_similar_sounds`
+   and `find_compatible_sounds` go on from one that was found.
+3. **To download costs one credit** the first time and nothing after that, and needs a paid
+   membership. `download_asset` gives a link that works for a short time.
+4. **`fetch_sounds`** takes that link at once. Keep the tempo and the key in the `name`.
+
+By its terms, sounds may be used in music, films and games, also after the membership has
+ended. They may not be handed on alone, and no model may be trained on them. The terms are
+Splice's, and can change. So can its server, which is new and which Splice calls a trial.
+
+## Where it is kept, and how to throw it away
+
+In `~/.live-mix/library`, or in `library` under what `LIVE_MIX_HOME` names:
+
+| File               | What is in it                                                                 | Without it                                  |
+| ------------------ | ----------------------------------------------------------------------------- | ------------------------------------------- |
+| `index.json`       | Every sound with its place and what was heard in it. No sound                 | Name the folders again, and it is made anew |
+| `folders.json`     | The folders that were named, with what the `credit.txt` files in them ask for | Name the folders again                      |
+| `corrections.json` | What people and models said                                                   | It is gone. Nothing can make it again       |
+
+To throw it all away, delete the folder `library`. No sound is in it, and none is touched.
+
+What cannot be read of a damaged file in it counts as not there, and no answer says so.
+Before a new file is written in its place the old one is set aside, as
+`index.unread-1.json` for the first. So where corrections seem to be gone, look for
+`corrections.unread-1.json`. A file that a newer version wrote is refused with a sentence,
+and left as it is.
+
+Several programs can have one library open. One of them reads folders at a time, and the
+others are told so.
+
+## From code
+
+Save this as `own-sounds.ts` in the folder [the package is installed in](./headless.md#install-it),
+and run it there with `node own-sounds.ts ~/Music/Samples`, which takes Node 22.18 or later:
+
+<!-- example: examples/headless/own-sounds.ts -->
+
+```ts
+// A person's own sounds from a program: a folder is read, searched for a loop,
+// and the loop opened as samples.
+//
+//   node own-sounds.ts ~/Music/Samples
+
+import { DiskLibrary } from '@kieranklaassen/live-mix/node'
+
+const [, , folder = '~/Music/Samples'] = process.argv
+
+const library = await DiskLibrary.open()
+try {
+  // Files that have not changed since the last time are not opened again.
+  const { sounds, instruments, read, passed } = await library.add(folder)
+  console.log(`${sounds} sounds and ${instruments} instruments, ${read} files read`)
+  for (const { count, said } of passed) console.log(`${count} passed over: ${said}`)
+
+  // The best first. `meets` says how well one is what was asked for: under 0.5 it hardly is.
+  const { hits } = await library.search({ text: 'dusty break', piece: { bpm: 88 }, limit: 5 })
+  const [best] = hits.filter(({ meets }) => meets >= 0.5)
+  if (best?.entry.type === 'sound') {
+    const { id, name, tempo, beats } = best.entry
+    console.log(id, name, best.why.join(', '))
+    // What is known says where it is from, and how sure it is from 0 to 1.
+    if (tempo) console.log(`${tempo.value} BPM, from the ${tempo.from}, sure to ${tempo.sure}`)
+    if (beats) console.log(`${beats.value} beats`)
+    const { channels, sampleRate } = await library.audio(id)
+    console.log(`${channels.length} channels of ${channels[0].length} samples at ${sampleRate} Hz`)
+  }
+} finally {
+  await library.close()
+}
+```
+
+### In Node
+
+`DiskLibrary` of `@kieranklaassen/live-mix/node` is what the tools stand on:
+
+| Method                                 | What it takes and gives                                                                                                                                                                                                                      |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DiskLibrary.open(options?)`           | Opens the library of this computer, or begins it. `home` is where it is kept, `workers` who reads the files, `ffmpeg` its whole path, or `null` to start no other program                                                                    |
+| `add(folder, { onProgress, signal }?)` | Reads a folder. Gives a `ScanReport`: `folder`, `sounds`, `loops`, `families`, `instruments`, `away`, `known`, `read`, `passed`, `seconds`                                                                                                   |
+| `folders()`                            | Each folder with how much is in it, whether it is `there`, and how many files are `waiting` to be read                                                                                                                                       |
+| `forget(folder)`                       | Takes one out                                                                                                                                                                                                                                |
+| `refresh()`                            | Takes in what another program wrote meanwhile                                                                                                                                                                                                |
+| `search(query)`                        | `{ hits, unused, scan }`. `scan` is there while something is still to be read                                                                                                                                                                |
+| `get(id)`                              | A sound or an instrument, or `undefined`                                                                                                                                                                                                     |
+| `missing(id)`                          | Why it cannot be played now, in a sentence, with others like it. `null` when it can                                                                                                                                                          |
+| `audio(id)`                            | The samples of a sound, as they were recorded                                                                                                                                                                                                |
+| `credit(id)`                           | What its makers ask to be said                                                                                                                                                                                                               |
+| `correct(id, correction)`              | Says what it is: `by`, which is `'person'` or `'model'`, and any of `name`, `family`, `loop`, `note` (a MIDI note), `key` (`{ root, mode }`), `tempo`, `beats`, `tag` and `untag` (two lists) and `rejected`. `null` says that there is none |
+| `close()`                              | Ends what goes on and lets go of the files                                                                                                                                                                                                   |
+
+What is known of an entry stands in it with its source, as `{ value, from, sure }`: its
+`family`, `loop`, `note`, `key`, `tempo`, `beats` and, for one that was turned down,
+`rejected`, which has the reason in `value`. `also` beside them is what another source said
+and was not believed. A `tempo` can stand on a sound whose `loop` is `false`, so ask for both
+where you want a loop.
+
+A `query` has any of these. The first two are wished for, and all the others have to hold:
+
+| Field                    | What it is                                                                                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`                   | Plain words                                                                                                                                                    |
+| `piece`                  | `{ bpm, key }` of the piece it is for. A key is `{ root, mode }`: 9 and `'minor'` for A minor                                                                  |
+| `named`                  | What it is called, however that is written: `dusty-kick-01` is "Dusty Kick 01"                                                                                 |
+| `type`, `family`, `loop` | `'sound'` or `'instrument'`, a family, `true` or `false`                                                                                                       |
+| `key`                    | A key. Its relative and the keys next to it come after it                                                                                                      |
+| `tempo`                  | A tempo, also at half or double, or a list of the least and the most, where half and double count for drums alone                                              |
+| `seconds`, `brightness`  | A list of the least and the most, in seconds and in Hz                                                                                                         |
+| `like`                   | The id of an entry                                                                                                                                             |
+| `within`                 | `{ folder, path, whole }`: a folder that was added, by its id, and words in the path. With `whole: true` they are whole names of folders, and not parts of one |
+| `limit`                  | 10 unless given                                                                                                                                                |
+
+Since the words are only wished for, a hit can have little to do with them. Its `meets`
+says how much, from 0 to 1, and from 0.5 on the tools say that it is what was asked for.
+`score` is the share of all that was wished for, `why` says what of it was met, and
+`unused` in the result has the words that nothing meets.
+
+From code a person's sounds reach a piece through the tool `make_music`
+([the tools as functions](./headless.md#the-tools-as-functions)). `checkPiece` alone knows
+only what ships, unless it is handed a `finder`.
+
+### In a page
+
+`@kieranklaassen/live-mix/library` works on bytes, with no disk. A page hands in the files
+that somebody dropped on it:
+
+| Function                                                   | What it does                                                                                                                |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `decodeSound(bytes, { maxSeconds }?)`                      | Reads a WAV, AIFF, FLAC or open CAF file: its samples and what it says of itself. Throws a `SoundFileError` with a sentence |
+| `readSoundHeader(bytes, fileSize?)`                        | The same without the samples, from the start of a file                                                                      |
+| `sniffSound(bytes)`                                        | Which of these formats it is, by its first bytes                                                                            |
+| `hearSound(audio, sampleRate)`                             | What is heard in it: level, spectrum, hits, pitch, key, tempo, loop and family, the last five with how sure                 |
+| `soundId(audio, sampleRate)`                               | Its id                                                                                                                      |
+| `planFit(loop, { bpm, key })`                              | What has to be done to a loop for a piece: `{ beats, ratio, semitones, how, said }`, or `{ refused }` with the reason       |
+| `fitLoop(audio, sampleRate, plan, { seconds }, onsetsSec)` | Does it, for the length that those beats take in the piece                                                                  |
+| `readInstrumentFile(…)`                                    | [An instrument out of a file](./instrument-formats.md#in-the-sound-library)                                                 |
+| `new SoundLibrary()`                                       | The library itself, in memory: `put`, `search`, `correct`, and `index()` and `corrections()` to keep it as JSON             |
+
+## What was checked, and what was not tried
+
+- **This page.** Every command on it ran on Linux with Node 22 in an empty folder, with an
+  empty library, and printed what is shown. The same folder was then taken away, moved,
+  forgotten and added again, and files of the library were damaged, with what is told above.
+  Not run: `fetch_sounds` with a link that works, and anything of Splice.
+- **A real library.** 20,863 sounds were read on an Apple M4 with 32 GB, in about five minutes
+  with three threads at low priority and 2,685 MB of memory at most. 129 instruments were made
+  of them: 63 from `.exs`, 8 from `.adg`, 8 from `.adv` and 50 from names of notes. What was
+  wrong in some was mended since, and
+  [the mended readers have not run over them again](./instrument-formats.md#where-this-was-learned-and-what-has-not-been-tried).
+- **The labels.** All of that library, 20,852 sounds by then, was labelled again as this version
+  does it, in under a second, and so were the 434 sounds above. Both went by what had been kept of
+  each sound: its path, its length, what its file says and what was heard in it. The files have not
+  been read again since. Judging 20,000 sounds took 1.3 s of processor time on a Linux container,
+  once for each time that a folder is read.
+- **Unpacking.** ffmpeg 8.1 and `afconvert` were held to each other on a Mac over ten real
+  files: three `.mp3`, one `.m4a` and six `.caf`. They gave the same number of frames. The `.m4a`
+  was the same in both, eight lay 62 to 137 dB apart, and one `.caf` came out a frame later and
+  34 dB apart. No `.aac` file was tried.
+- **Not tried**: Windows, disks in FAT or exFAT, network drives, a real folder in a cloud, and
+  libraries much larger than that one.
+- **Nobody has listened** to what comes out of an instrument beside the program that made its
+  file.

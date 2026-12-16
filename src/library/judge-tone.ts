@@ -1,0 +1,177 @@
+// The note of a sound that has one, and the key of one that has several. A letter
+// in a name can be either, a label or a word, and what was heard tells which.
+
+import { type Claim, CLEARLY, type Evidence, GUESS, settle, told } from './judge-claims'
+import {
+  type Fact,
+  type FactSource,
+  type Heard,
+  type SoundFamily,
+  type SoundGroup,
+  type SoundKey,
+} from './types'
+
+/** How far a pitch is from the nearest note of a pitch class, in semitones, -6 to 6. */
+export function offClass(pitch: number, pitchClass: number): number {
+  const above = (((pitch - pitchClass) % 12) + 12) % 12
+  return above > 6 ? above - 12 : above
+}
+
+/** A recording is seldom farther than this from the note it is named for. */
+export const SAME_NOTE = 0.6
+
+/** A note that a file or a name gives, as one of twelve or as a key of a keyboard. */
+export interface Root {
+  readonly pitchClass: number
+  readonly midi: number | null
+  readonly from: FactSource
+  readonly sure: number
+}
+
+/** The notes that a file and a name give, but for a 60 that nobody chose. */
+export function rootsOf({ header: { facts }, heard, named }: Evidence): Root[] {
+  const roots: Root[] = []
+  const midi = facts.rootNote
+  const said = named.note?.value
+  // Programs that write this field put 60 in it when there was nothing to write. It stands
+  // when the name says so too, which is C3 to those who count from there, or the sound does.
+  const agrees =
+    (said?.pitchClass === 0 && [null, 48, 60].includes(said.midi)) ||
+    (heard.pitch !== null && Math.abs(heard.pitch.value - 60) <= SAME_NOTE)
+  if (midi !== undefined && (midi !== 60 || agrees)) {
+    roots.push({ pitchClass: midi % 12, midi, from: 'file', sure: 0.9 })
+  }
+  if (named.note) roots.push({ ...named.note.value, from: 'name', sure: named.note.sure })
+  return roots
+}
+
+/** The note that a sound plays at its own speed. */
+export function noteOf(
+  evidence: Evidence,
+  roots: readonly Root[],
+  loop: boolean,
+): Fact<number> | null {
+  const { pitch } = evidence.heard
+  const claims: Claim<number | null>[] = told(evidence.corrections, 'note')
+  // Of a file and a name that say two notes, the one that was clearly heard comes first.
+  const isHeard = ({ pitchClass }: Root): boolean =>
+    pitch !== null &&
+    pitch.sure >= CLEARLY &&
+    Math.abs(offClass(pitch.value, pitchClass)) <= SAME_NOTE
+  const inOrder = [...roots].sort((a, b) => Number(isHeard(b)) - Number(isHeard(a)))
+  for (const { pitchClass, midi, from, sure } of inOrder) {
+    if (pitch && (midi === null || pitch.sure >= GUESS)) {
+      // The letter is theirs and the octave is the one heard: makers count octaves in two ways.
+      const off = offClass(pitch.value, pitchClass)
+      const agrees = Math.abs(off) <= SAME_NOTE
+      const value = agrees || midi === null ? Math.round(pitch.value - off) : midi
+      claims.push({ value, from, sure })
+    } else if (midi !== null && !loop) {
+      // The letter on a loop is its key. What is hit once is played from the note it is named for,
+      // also when it has several, as a bell has and a chord.
+      claims.push({ value: midi, from, sure })
+    }
+  }
+  if (pitch) {
+    const nearest = claims.find(
+      ({ value }) => value !== null && Math.abs(value - pitch.value) <= SAME_NOTE,
+    )
+    claims.push({
+      value: nearest?.value ?? Math.round(pitch.value),
+      from: 'sound',
+      sure: pitch.sure,
+    })
+  }
+  return settle(claims, (a, b) => (a === b ? 1 : (a - b) % 12 === 0 ? 0 : -1))
+}
+
+/** The major key that shares a key's notes, as its root. */
+export const signature = ({ root, mode }: SoundKey): number =>
+  mode === 'major' ? root : (root + 3) % 12
+
+/** How many notes of one key are not in the other, which is how far apart they are on the circle of fifths. */
+function apart(a: SoundKey, b: SoundKey): number {
+  const fifths = ((((signature(a) - signature(b)) * 7) % 12) + 12) % 12
+  return Math.min(fifths, 12 - fifths)
+}
+
+/**
+ * A key out of its letter alone. The letter is the word of whoever made the sound,
+ * and the mode is the one that has the notes that were heard, or more of them.
+ */
+function keyOfLetter(root: number, heard: Heard<SoundKey> | null): Omit<Claim<SoundKey>, 'from'> {
+  const [major, minor] = (['major', 'minor'] as const).map((mode): SoundKey => ({ root, mode }))
+  if (heard) {
+    const [toMajor, toMinor] = [apart(major, heard.value), apart(minor, heard.value)]
+    if (Math.min(toMajor, toMinor) === 0) return { value: toMinor ? major : minor, sure: 0.75 }
+    if (heard.sure >= GUESS) return { value: toMinor < toMajor ? minor : major, sure: 0.6 }
+  }
+  return { value: major, sure: GUESS }
+}
+
+/** What is one chord, or lasts on one: the letter in its name is its key as much as its note. */
+const CHORDAL: ReadonlySet<SoundFamily> = new Set(['pad', 'stab', 'choir', 'texture', 'ambience'])
+
+/** What was found of a sound before its key is looked for. */
+interface Found {
+  readonly family: SoundFamily
+  /** The group of the family, or the one that its name says where nothing says which of it. */
+  readonly group: SoundGroup
+  readonly loop: boolean
+  /** Whether it has a tempo, as a line that is sung once can have. */
+  readonly isInTime: boolean
+}
+
+/**
+ * The letters that are a key, those of the name first. A letter on what goes round
+ * is its key. On what is played once it is the note, unless that is a chord, a pad,
+ * or a line in time with a piece, or another note was heard where somebody sings.
+ * The letter of the kit that it lies in is a key of what is in time with the others.
+ */
+function letters(
+  { header: { facts }, heard, named }: Evidence,
+  roots: readonly Root[],
+  { family, group, loop, isInTime }: Found,
+): Claim<SoundKey>[] {
+  const isKey = ({ pitchClass, midi, from }: Root): boolean => {
+    // A file with no tempo has its root note for whoever makes an instrument of it.
+    if (from === 'file') return loop && (facts.tempo ?? facts.beats) !== undefined
+    if (named.key) return false
+    if (loop) return true
+    if (midi !== null) return false
+    if (CHORDAL.has(family) || named.tags.includes('chord')) return true
+    if (heard.pitch && Math.abs(offClass(heard.pitch.value, pitchClass)) <= SAME_NOTE) return false
+    return isInTime || heard.key !== null || (heard.pitch !== null && group === 'voice')
+  }
+  const own = [...roots].reverse().filter(isKey)
+  const kit =
+    named.kit?.mode === null && !named.key && isInTime
+      ? [{ pitchClass: named.kit.root, from: 'name' as const }]
+      : []
+  return [...own, ...kit].map(({ pitchClass, from }) => ({
+    ...keyOfLetter(pitchClass, heard.key),
+    from,
+  }))
+}
+
+/** The key of a sound of several notes. */
+export function keyOf(
+  evidence: Evidence,
+  roots: readonly Root[],
+  found: Found,
+): Fact<SoundKey> | null {
+  const { header, heard, named, corrections } = evidence
+  const { key } = header.facts
+  const claims: Claim<SoundKey | null>[] = told(corrections, 'key')
+  if (key) claims.push({ value: key, from: 'file', sure: 0.9 })
+  if (named.key) claims.push({ ...named.key, from: 'name' })
+  // A letter by drums tells two of them apart, and what is heard of a key in them is their tuning.
+  if (found.group !== 'drums') {
+    claims.push(...letters(evidence, roots, found))
+    if (heard.key && heard.key.sure >= GUESS) claims.push({ ...heard.key, from: 'sound' })
+  }
+  return settle(claims, (a, b) => {
+    if (a.root === b.root && a.mode === b.mode) return 1
+    return signature(a) === signature(b) ? 0 : -1
+  })
+}

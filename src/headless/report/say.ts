@@ -1,0 +1,37 @@
+// How a report says its numbers, as exact as an ear is and no more, and its
+// lists, as long as a line can be read.
+
+import { listed } from '../names'
+
+/** One decimal, and never a nought with a minus before it. */
+export const rounded = (value: number, decimals = 1): number => Number(value.toFixed(decimals)) + 0
+
+/** The same for a figure that may be missing. */
+export const roundedOr = (value: number | null, decimals = 1): number | null =>
+  value === null || !Number.isFinite(value) ? null : rounded(value, decimals)
+
+/** A level as it is read: `-16.1`, `+2.0`. */
+export const signed = (value: number): string => `${value > 0 ? '+' : ''}${value.toFixed(1)}`
+
+/** A share, as near as it has to be beside another one: `48%`, `6.6%`. */
+export const percent = (share: number): string =>
+  share > 0 && share < 0.01 ? 'under 1%' : `${rounded(share * 100, share < 0.1 ? 1 : 0)}%`
+
+const frequency = (hz: number): string =>
+  hz < 1000 ? String(Number(hz.toPrecision(2))) : `${Number((hz / 1000).toPrecision(2))}k`
+
+/** A range of them: `between 220 and 890 Hz`, `between 560 and 1.4k Hz`. */
+export const hertz = ([low, high]: readonly [number, number]): string =>
+  `between ${frequency(low)} and ${frequency(high)} Hz`
+
+/** A time from the start, to the second: `0:46`, `12:05`. */
+export function clock(seconds: number): string {
+  const whole = Math.round(seconds)
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+}
+
+/** A list that stays short: `A, B, C and 5 more`. */
+export const listedShort = (names: readonly string[], most = 4): string =>
+  names.length <= most + 1
+    ? listed(names)
+    : listed([...names.slice(0, most), `${names.length - most} more`])

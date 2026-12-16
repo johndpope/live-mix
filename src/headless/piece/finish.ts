@@ -1,0 +1,120 @@
+// The last of a piece: it is brought to the loudness that was asked for, with
+// no peak over the one that was. Where its peaks allow it that is one gain.
+// Where they do not, a limiter holds them down.
+
+import { TruePeakDetector } from '../../core/analysis/loudness'
+import { type PlanarAudio } from '../../core/render/encode'
+import { limitRendered } from '../../dsp/limit-rendered'
+import { type JobRun } from '../jobs'
+import { type PieceMix } from './format'
+import { dbOf, gainOf, hear, loudnessOf } from './series'
+
+/** A loudness this near to the one that was asked for is that one, in LU. */
+const NEAR_LU = 0.5
+/** How often the limiter is tried. What it takes from the loudness is only known once it has. */
+const MOST_TRIES = 4
+/** How far into the limiter the peaks are driven at most, in dB. Past it a mix is flattened and not louder. */
+const MOST_DRIVE = 12
+/** What a limiter hears of a piece that loops before its start, and after its end, in seconds. */
+const BEFORE_SEC = 6
+const AFTER_SEC = 0.1
+/** Samples beside a sound that say what is between its first and its last ones. */
+const BESIDE = 16
+
+/** A finished piece, and what was done to it. */
+export interface Finished {
+  readonly audio: PlanarAudio
+  /** What all of it was turned up by, in dB. */
+  readonly gainDb: number
+  /** How far the peaks were over the one that was asked for, in dB, and were held down by. 0 when no limiter was needed. */
+  readonly heldDb: number
+  /** In LUFS. -Infinity when nothing is heard. */
+  readonly loudness: number
+  /** The highest peak between the samples, in dBTP. */
+  readonly peak: number
+}
+
+/** `audio` at the loudness of `mix`, under its peak. One that goes `round` has its end before its start all the while. */
+export async function finish(
+  audio: PlanarAudio,
+  mix: Pick<PieceMix, 'loudness' | 'peak'>,
+  round: boolean,
+  run: JobRun,
+): Promise<Finished> {
+  const before = loudnessOf(hear(audio).power)
+  const peak = dbOf(truePeakOf(audio, round))
+  if (before === -Infinity) return { audio, gainDb: 0, heldDb: 0, loudness: before, peak }
+
+  const wanted = mix.loudness - before
+  if (peak + wanted <= mix.peak) {
+    return {
+      audio: turnedUp(audio, gainOf(wanted)),
+      ...{ gainDb: wanted, heldDb: 0, loudness: mix.loudness, peak: peak + wanted },
+    }
+  }
+  const most = mix.peak + MOST_DRIVE - peak
+  let gainDb = Math.min(wanted, most)
+  for (let tries = 1; ; tries += 1) {
+    const limited = await limit(turnedUp(audio, gainOf(gainDb)), mix.peak, round, run)
+    const loudness = loudnessOf(hear(limited).power)
+    const missing = mix.loudness - loudness
+    if (Math.abs(missing) > NEAR_LU && gainDb < most && tries < MOST_TRIES) {
+      gainDb = Math.min(most, gainDb + missing)
+      continue
+    }
+    // Between the samples a limiter can be a hair over what it was told.
+    const reached = dbOf(truePeakOf(limited, round))
+    const over = Math.max(0, reached - mix.peak)
+    return {
+      audio: over > 0 ? turnedUp(limited, gainOf(-over)) : limited,
+      ...{ gainDb, heldDb: peak + gainDb - mix.peak },
+      ...{ loudness: loudness - over, peak: reached - over },
+    }
+  }
+}
+
+/** A sound once the limiter was over it. It may be changed where it lies. */
+async function limit(
+  audio: PlanarAudio,
+  ceiling: number,
+  round: boolean,
+  run: JobRun,
+): Promise<PlanarAudio> {
+  const { channels, sampleRate } = audio
+  const how = { ceiling, gain: 0, autoGain: 0 }
+  if (!round) {
+    await limitRendered(audio, how, run)
+    return audio
+  }
+  const frames = channels[0].length
+  const before = Math.round(BEFORE_SEC * sampleRate)
+  const around = channels.map((channel) => {
+    const sound = new Float32Array(before + frames + Math.round(AFTER_SEC * sampleRate))
+    for (let i = 0; i < sound.length; i += 1) {
+      sound[i] = channel[(((i - before) % frames) + frames) % frames]
+    }
+    return sound
+  })
+  await limitRendered({ channels: around, sampleRate }, how, run)
+  return { sampleRate, channels: around.map((channel) => channel.slice(before, before + frames)) }
+}
+
+/** The highest peak of a sound between its samples, as a gain. One that goes round has none where it joins that is not one of its own. */
+export function truePeakOf({ channels, sampleRate }: PlanarAudio, round: boolean): number {
+  let peak = 0
+  for (const channel of channels) {
+    const detector = new TruePeakDetector(sampleRate)
+    const ends = round ? channel.slice(-BESIDE) : new Float32Array(BESIDE)
+    const starts = round ? channel.slice(0, BESIDE) : new Float32Array(BESIDE)
+    detector.pushBlock(ends, ends.length, 0)
+    peak = detector.pushBlock(channel, channel.length, peak)
+    // What is between the last samples is only known once others have come after them.
+    peak = detector.pushBlock(starts, starts.length, peak)
+  }
+  return peak
+}
+
+const turnedUp = ({ channels, sampleRate }: PlanarAudio, gain: number): PlanarAudio => ({
+  sampleRate,
+  channels: channels.map((channel) => channel.map((x) => x * gain)),
+})

@@ -1,0 +1,124 @@
+// A piece made into sound. Its parts are rendered side by side, each of their
+// stretches once, and heard as they are made. From that follows how loud each
+// of them is. Then each is tried in the spaces it is sent to, and each group
+// in its effects, they are mixed, and the whole is finished.
+
+import { inline, type JobRun, type Workers } from '../jobs'
+import { finish, type Finished } from './finish'
+import { type Piece } from './format'
+import { GROUP_TRIAL_SEC, waysOf } from './groups'
+import { HeldRenders } from './held'
+import { makeAll, missingOf } from './make'
+import { groupTrials, madeInto, mixOf, setInMix, type SoundingPart } from './mix'
+import { prepare, type PreparedPiece } from './prepare'
+import { TRIAL_SEC } from './spaces'
+import { type RenderedStretch } from './stretch-job'
+import { type Asked } from './work'
+
+const USUAL_RATE = 48_000
+
+export interface PieceProgress {
+  /** From 0 to 1. */
+  readonly done: number
+  /** How many of the parts that play are made into sound, and how many there are. */
+  readonly parts: number
+  readonly of: number
+}
+
+export interface RenderPieceOptions extends JobRun {
+  /** Who makes the parts. Default: the calling thread. */
+  readonly workers?: Workers
+  /** What was made for the pieces before this one, and is held for the next. */
+  readonly held?: HeldRenders
+  readonly sampleRate?: number
+  readonly onProgress?: (progress: PieceProgress) => void
+}
+
+/** A finished piece, and all that it was made of. */
+export interface RenderedPiece extends Finished {
+  readonly prepared: PreparedPiece
+  readonly parts: readonly SoundingPart[]
+}
+
+/** Renders a piece. The same one gives the same samples every time. */
+export async function renderPiece(
+  piece: Piece,
+  {
+    workers = inline,
+    held = new HeldRenders(),
+    sampleRate = USUAL_RATE,
+    onProgress,
+    ...run
+  }: RenderPieceOptions = {},
+): Promise<RenderedPiece> {
+  const prepared = prepare(piece, sampleRate)
+  const open = held.open()
+  const told = progressOf(prepared, workers.width, onProgress)
+  const make = async (asked: readonly Asked[]): Promise<void> => {
+    const missing = missingOf(asked, open)
+    told.missing(missing)
+    await makeAll(missing, open, workers, run, told.made)
+  }
+  const made = ({ key }: Asked): RenderedStretch => {
+    const render = open.take(key)
+    if (!render) throw new Error('live-mix: a sound was lost while its piece was made')
+    return render
+  }
+  try {
+    await make(prepared.parts.flatMap(({ work }) => work))
+    const sounding = madeInto(prepared, made)
+    const groups = await groupTrials(prepared, sounding, run)
+    await make([
+      ...sounding.flatMap(({ trials }) => [...trials.values()]),
+      ...groups.flatMap(({ ways }) => ways),
+    ])
+    const parts = setInMix(prepared, sounding, groups, made)
+    const mix = await mixOf(prepared, parts, { ...run, onProgress: told.mixed })
+    return { ...(await finish(mix, piece.mix, piece.loop, run)), prepared, parts }
+  } finally {
+    open.close()
+  }
+}
+
+/** Tells how far a render is, by the frames that are made of those it needs: the parts, then their trials, then the mix. */
+function progressOf(
+  { parts, groups, courses, timeline, sampleRate }: PreparedPiece,
+  width: number,
+  onProgress: RenderPieceOptions['onProgress'],
+): {
+  missing: (asked: readonly Asked[]) => void
+  made: (one: Asked) => void
+  mixed: (done: number) => void
+} {
+  const left = new Map<string, number>()
+  // The mix takes about as long as a part of its length does.
+  const mixing = timeline.seconds * sampleRate
+  // What is tried is known once the parts are made. Until then it is the most it can be.
+  const sends = parts.reduce((sum, { played }) => sum + played.part.sends.size, 0)
+  const ways = groups
+    .filter(({ effects }) => effects.length > 0)
+    .reduce((sum, group) => sum + waysOf(group, courses).ways.length, 0)
+  let trials = (sends * TRIAL_SEC + ways * GROUP_TRIAL_SEC) * sampleRate
+  let all: number | undefined
+  const toGo = (mixed: number): number =>
+    ([...left.values()].reduce((sum, frames) => sum + frames, 0) + trials) / width +
+    mixing * (1 - mixed)
+  const tell = (mixed: number): void =>
+    onProgress?.({
+      done: 1 - toGo(mixed) / (all ?? toGo(0)),
+      parts: parts.filter(({ work }) => !work.some(({ key }) => left.has(key))).length,
+      of: parts.length,
+    })
+  return {
+    missing: (asked) => {
+      if (all !== undefined) trials = 0
+      for (const { key, frames } of asked) left.set(key, frames)
+      all ??= toGo(0)
+    },
+    made: ({ key }) => {
+      left.delete(key)
+      tell(0)
+    },
+    mixed: tell,
+  }
+}

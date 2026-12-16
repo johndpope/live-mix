@@ -25,8 +25,10 @@ import {
   isAlignmentDelay,
   type LatencyPathInput,
   type LatencyReport,
+  type LatencySendInput,
   type LatencySource,
 } from './devices/pdc'
+import { buildSendsReport, holdsForSends } from './devices/pdc-sends'
 import { Ducker, type DuckerOptions } from './devices/native/Ducker'
 import { type SidechainDucker } from './devices/native/SidechainDucker'
 import { WorkletDucker, type WorkletDuckerOptions } from './devices/native/WorkletDucker'
@@ -45,6 +47,7 @@ import { GroupTrack, type GroupTrackOptions } from './tracks/GroupTrack'
 import { InstrumentTrack, type InstrumentTrackOptions } from './tracks/InstrumentTrack'
 import { LiveInputTrack, type LiveInputTrackOptions } from './tracks/LiveInputTrack'
 import { ReturnTrack, type ReturnTrackOptions } from './tracks/ReturnTrack'
+import { type SendList, type SendTarget } from './tracks/Send'
 import { SampleRetainer } from './tracks/SampleRetainer'
 import { SampleStore, type SampleStoreOptions } from './tracks/SampleStore'
 import {
@@ -256,11 +259,24 @@ export interface AddBusOptions {
 export interface AlignLatencyOptions {
   /** Delay live-input tracks too. Default false: monitoring stays undelayed. */
   liveInputs?: boolean
+  /**
+   * Count what is sent as well, so that what comes back from a return lands
+   * with the track it was sent from. A strip then waits behind its gate, so a
+   * move of its fader or its mute is heard as much later. Default false.
+   */
+  sends?: boolean
 }
 
 /** A path plus the strip an alignment stage would go into. */
 interface LatencyPath extends LatencyPathInput {
   strip?: ChannelStrip
+  sends?: readonly LatencySend[]
+}
+
+/** A send plus the list that holds it back on its way into its return or bus. */
+interface LatencySend extends LatencySendInput {
+  list: SendList
+  into: SendTarget
 }
 
 /**
@@ -312,6 +328,8 @@ export class Engine {
   private readonly groupMap = new Map<string, GroupTrack>()
   private readonly duckers = new Set<SidechainDucker>()
   private readonly alignmentDelays = new Map<ChannelStrip, AlignmentDelay>()
+  // Whether the last `alignLatency` counted the sends, and the report does.
+  private sendsCounted = false
   private reference: Reference | null = null
   private readonly disposeListeners = new Set<() => void>()
   private spaceValue: Required<SpaceOptions>
@@ -930,11 +948,13 @@ export class Engine {
    * Latency of every path to the output (R12): each track, group and bus with
    * its own insert latency (racks report their longest chain, the master its
    * inserts and limiter), the total on the way to the master, and how far
-   * behind the latest arrival it lands. Sends into returns are not followed;
+   * behind the latest arrival it lands. Sends into returns are followed once
+   * `alignLatency({ sends: true })` has lined them up, and not before;
    * element tracks have no inserts and are not listed. Creates no nodes.
    */
   latencyReport(): LatencyReport {
-    return buildLatencyReport(this.latencyPaths(), this.context.sampleRate)
+    const report = this.sendsCounted ? buildSendsReport : buildLatencyReport
+    return report(this.latencyPaths(this.sendsCounted), this.context.sampleRate)
   }
 
   /**
@@ -948,9 +968,21 @@ export class Engine {
    * strip has not materialised yet does so on its first stage. The reference
    * beside the mix (`setHeard`), once made, is held back by the latest arrival
    * of the report. Returns the report afterwards.
+   *
+   * A track held back so sends as late as it is, and what it sends comes back
+   * from a return later still by what the return takes. With `sends` every
+   * way of a sound is held back by itself instead: what a track, a group or a
+   * return plays into its destination behind its gate, and what it sends in
+   * the send. All of them then reach the output on one sample, and no stage
+   * is needed among the inserts. What goes on round a ring (returns that send
+   * to each other) is later by what the ring takes, as it was. Calling the
+   * other way round brings the stages of this one to 0.
    */
   alignLatency(options: AlignLatencyOptions = {}): LatencyReport {
     this.assertLive()
+    const sends = options.sends === true
+    if (sends || this.sendsCounted) this.holdWays(options)
+    this.sendsCounted = sends
     const sampleRate = this.context.sampleRate
     const paths = this.latencyPaths()
     // Plan from raw latencies so a stale stage never inflates the target.
@@ -968,7 +1000,8 @@ export class Engine {
       if (!strip) continue
       seen.add(strip)
       const alignable =
-        path.alignable === true || (options.liveInputs === true && path.kind === 'live-input')
+        !sends &&
+        (path.alignable === true || (options.liveInputs === true && path.kind === 'live-input'))
       const existing = this.alignmentDelays.get(strip)
       if (!alignable) {
         existing?.setDelaySamples(0)
@@ -994,6 +1027,20 @@ export class Engine {
     // The reference goes round every strip and the master, so it is held back by what they take.
     this.reference?.delay.setDelaySamples(report.maxArrivalSamples)
     return report
+  }
+
+  /** Puts in the stages `alignLatency` asks for with `sends`, and without brings them to 0. */
+  private holdWays({ sends, liveInputs = false }: AlignLatencyOptions): void {
+    const paths = this.latencyPaths(true)
+    const waiting = paths.map((path) =>
+      path.kind === 'live-input' ? { ...path, alignable: liveInputs } : path,
+    )
+    const holds = sends ? holdsForSends(waiting, this.context.sampleRate) : null
+    for (const path of paths) {
+      const held = holds?.get(path.key)
+      path.strip?.holdBack(held?.output ?? 0)
+      path.sends?.forEach(({ list, into }, index) => list.holdBack(into, held?.sends[index] ?? 0))
+    }
   }
 
   /**
@@ -1094,12 +1141,21 @@ export class Engine {
     if (failures.length > 0) throw failures[0]
   }
 
-  /** Every path the latency report covers, with its destination resolved by input node. */
-  private latencyPaths(): LatencyPath[] {
+  /**
+   * Every path the latency report covers, with its destination resolved by
+   * input node. Where the sends are counted each path also says where they
+   * go, what its stages hold back, and the device it plays through ahead of
+   * its strip.
+   */
+  private latencyPaths(sends = false): LatencyPath[] {
     const keyOfNode = new Map<AudioNode, string>()
     keyOfNode.set(this.master.input, 'master')
     for (const bus of this.busMap.values()) keyOfNode.set(bus.input, `bus/${bus.name}`)
     for (const group of this.groupMap.values()) keyOfNode.set(group.input, `group/${group.name}`)
+    if (sends) {
+      for (const track of this.returnMap.values())
+        keyOfNode.set(track.input, `return/${track.name}`)
+    }
     const destinationOf = (strip: ChannelStrip): string | null =>
       keyOfNode.get(resolveInput(strip.destinationTarget)) ?? null
 
@@ -1136,7 +1192,7 @@ export class Engine {
       ]
     for (const { hosts, kind, alignable } of strips) {
       for (const host of hosts) {
-        paths.push({
+        const path: LatencyPath = {
           key: `${kind}/${host.name}`,
           name: host.name,
           kind,
@@ -1144,7 +1200,8 @@ export class Engine {
           destination: destinationOf(host.strip),
           alignable,
           strip: host.strip,
-        })
+        }
+        paths.push(sends ? withSends(path, host, keyOfNode) : path)
       }
     }
     return paths
@@ -1157,6 +1214,37 @@ export class Engine {
 
 export function createEngine(options: EngineOptions): Engine {
   return new Engine(options)
+}
+
+/**
+ * The latency path of `host` with its sends counted: where each of them goes,
+ * what its stages hold back, and the device it plays through ahead of its strip.
+ */
+function withSends(
+  path: LatencyPath,
+  host: StripHost,
+  keyOfNode: ReadonlyMap<AudioNode, string>,
+): LatencyPath {
+  const { strip } = host
+  const plays = host instanceof ReturnTrack || host instanceof InstrumentTrack ? [host.device] : []
+  const read = (list: SendList, ahead: boolean): LatencySend[] =>
+    list.all().map(({ target: into }) => ({
+      target: keyOfNode.get(into.input) ?? null,
+      ahead,
+      heldSamples: list.heldBackSamples(into),
+      list,
+      into,
+    }))
+  return {
+    ...path,
+    devices: [...plays, ...strip.inserts],
+    alignable: path.kind !== 'live-input',
+    heldSamples: strip.heldBackSamples,
+    sends: [
+      ...(strip.hasSends ? read(strip.sends, false) : []),
+      ...(host instanceof LiveInputTrack ? read(host.sends, true) : []),
+    ],
+  }
 }
 
 function finiteOrZero(value: number | undefined): number {

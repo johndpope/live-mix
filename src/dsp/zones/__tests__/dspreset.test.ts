@@ -47,6 +47,18 @@ describe('parseXml', () => {
     expect(parseXml(null as unknown as string).roots).toEqual([])
   })
 
+  it('takes no longer for a file that is made to take for ever', () => {
+    const deep = 60_000
+    const nested = parseXml(`${'<a>'.repeat(deep)}${'</a>'.repeat(deep)}`)
+    expect(nested.warnings).toEqual([])
+    expect(nested.roots).toHaveLength(1)
+    const astray = parseXml(`${'<a>'.repeat(deep)}${'</b>'.repeat(deep)}`)
+    expect(astray.warnings.at(-1)).toBe('<a> is never closed')
+    expect(parseXml(`<a ${'x'.repeat(200_000)} one="1"/>`).roots[0].attributes).toEqual({
+      one: '1',
+    })
+  })
+
   it('decodes the five named entities and numeric ones', () => {
     expect(decodeXmlText('&quot;&apos;&amp;&lt;&gt;&#233;&#x1F3B9;&#0;')).toBe('"\'&<>é🎹&#0;')
   })

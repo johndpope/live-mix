@@ -1,9 +1,11 @@
-// Packs the library and verifies that every `exports` entry resolves to a file
-// that is actually inside the tarball. Catches `files`/`exports` mistakes that
-// `npm link` hides.
+// Packs the library and verifies that every `exports` entry, and the program in
+// `bin`, resolves to a file that is actually inside the tarball. Catches
+// `files`/`exports` mistakes that `npm link` hides. Then installs the tarball in
+// an empty folder and makes sound with it there, from a script and with the program.
 
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { isBuiltin } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -30,10 +32,11 @@ try {
     if (subpath.includes('*')) continue
     collect(target)
   }
+  collect(pkg.bin)
 
   const missing = targets.map((t) => t.replace(/^\.\//, '')).filter((t) => !files.has(t))
   if (missing.length > 0) {
-    console.error('check-pack: exports point at files missing from the tarball:')
+    console.error('check-pack: exports or bin point at files missing from the tarball:')
     for (const file of missing) console.error(`  ${file}`)
     process.exit(1)
   }
@@ -54,6 +57,17 @@ try {
     )
     if (leaked.length > 0) {
       throw new Error(`check-pack: ${entry} reaches optional peer(s): ${leaked.join(', ')}`)
+    }
+  }
+
+  // Node's own modules stay behind `./node`. (`./native/shell` is the desktop
+  // shell's, and no script of dist/.) Every other entry runs in a page too.
+  for (const [subpath, target] of Object.entries(pkg.exports)) {
+    const entry = target.default?.replace(/^\.\//, '')
+    if (subpath === './node' || !entry?.startsWith('dist/')) continue
+    const reached = importsOf(entry).filter(isBuiltin)
+    if (reached.length > 0) {
+      throw new Error(`check-pack: ${entry} reaches Node's own module(s): ${reached.join(', ')}`)
     }
   }
 
@@ -138,23 +152,56 @@ try {
     process.exit(1)
   }
 
+  const app = join(dir, 'app')
+  const installed = join(app, 'node_modules', pkg.name)
+  mkdirSync(installed, { recursive: true })
+  execFileSync('tar', ['-xzf', tarball, '-C', installed, '--strip-components=1'])
+  copyFileSync('scripts/check-install.mjs', join(app, 'check-install.mjs'))
+  // One that leaves a thread running would never end by itself.
+  execFileSync(process.execPath, ['check-install.mjs'], {
+    cwd: app,
+    stdio: 'inherit',
+    timeout: 60_000,
+  })
+  // As a shell starts it, so it has to be a script that may be run and says what runs it.
+  const program = (...args) =>
+    execFileSync(join(installed, pkg.bin['live-mix']), args, {
+      ...{ cwd: app, encoding: 'utf8', timeout: 60_000 },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    }).trim()
+  const said = program('--version')
+  if (said !== pkg.version) throw new Error(`check-pack: live-mix --version says ${said}`)
+  const piece = {
+    ...{ title: 'Try', tempo: 120, parts: { keys: { sound: 'felt-piano', effects: ['tape'] } } },
+    sections: { A: { bars: 1, play: { keys: 'C4:4' } } },
+  }
+  const made = program('make-music', JSON.stringify({ piece }))
+  if (!made.startsWith('try@1 is made.')) throw new Error(`check-pack: live-mix says ${made}`)
+
   console.log(
-    `check-pack: ${files.size} files, ${targets.length} export targets resolve, ` +
+    `check-pack: ${files.size} files, ${targets.length} targets of exports and bin resolve, ` +
       `${located} files found from where the scripts look for them, ` +
       `${wasm.length} wasm, ${worklets.length} worklet(s), ` +
       `optional peers (${optionalPeers.join(', ')}) confined to their entries and none bundled, ` +
-      `./motion imports nothing, ./visuals imports only its own ${shaderScripts.length} shader scripts`,
+      `./motion imports nothing, ./visuals imports only its own ${shaderScripts.length} shader scripts, ` +
+      `Node's own modules are reached by ./node alone`,
   )
 } finally {
   rmSync(dir, { recursive: true, force: true })
 }
 
-/** Every bare import specifier reachable from `file` through relative imports in dist/. */
+/** Every bare import specifier reachable from `file` through relative imports in dist/, at once or later. */
 function importsOf(file, seen = new Set()) {
   if (seen.has(file)) return []
   seen.add(file)
   const source = readFileSync(file, 'utf8')
-  const specifiers = [...source.matchAll(/(?:from|import)\s*["']([^"']+)["']/g)].map((m) => m[1])
+  // One quote and the same one at both ends, and no whitespace between them.
+  // Built code holds sentences that name a field called "from" in quotes, and
+  // a sentence is prose and not an import: `the one in "from".'` read as an
+  // import of ".", and `"from". Send one of the two.` as a path of its own.
+  const specifiers = [...source.matchAll(/(?:from|import)\s*\(?\s*(["'])([^"'\s]+)\1/g)].map(
+    (m) => m[2],
+  )
   const bare = specifiers.filter((spec) => !spec.startsWith('.'))
   for (const spec of specifiers.filter((s) => s.startsWith('.'))) {
     bare.push(...importsOf(join(dirname(file), spec), seen))

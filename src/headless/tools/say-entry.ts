@@ -1,0 +1,213 @@
+// What there is to say of a sound of a person's own in one line: what a piece
+// calls it by, what it is, how it goes round, what a piece has to do to it, and
+// where it lies. A search, the list of a folder and a correction say it alike.
+
+import { keyName, noteName } from '../../library/entry'
+import { type FitPlan, type LoopFacts, planFit, semitonesBetween } from '../../library/fit'
+import { isHeld, loopOf } from '../../library/loop'
+import { type SoundQuery } from '../../library/search'
+import {
+  type LibraryEntry,
+  type LibraryInstrument,
+  type LibrarySound,
+  type SoundKey,
+} from '../../library/types'
+import { plainKey, readKey } from '../music'
+import { listed } from '../names'
+import { drumsOf } from '../piece/shelf-kit'
+import { listedShort } from '../report/say'
+import { amount, counted, quoted } from '../say'
+import { type ToolLibrary } from './library'
+import { folderOf } from './named'
+
+/** The piece that a sound is for, as far as it is known. */
+export type ForPiece = NonNullable<SoundQuery['piece']>
+
+/** The piece that a call names, or what is wrong with how it does. */
+export function pieceNamed({
+  tempo,
+  key,
+}: {
+  readonly tempo?: number
+  readonly key?: string
+}): ForPiece | string {
+  if (key === undefined) return { bpm: tempo }
+  const read = readKey(key)
+  return read
+    ? { bpm: tempo, key: plainKey(read) }
+    : `${quoted(key)} is no key. One is written as "D minor", "Bb" or "F# dorian".`
+}
+
+/** Less sure than this, a fact is said with a "perhaps". */
+export const SURE = 0.6
+/** How much of where a sound lies is said: so many folders, and no more letters than this. */
+const FOLDERS = 4
+const PLACE_LETTERS = 80
+/** How many drums of a kit are named. */
+export const DRUMS_NAMED = 6
+/** A change of length that nobody hears, as a part of it. */
+const SAME = 0.005
+
+/** What a search says of a sound that its line does not say already. */
+const WORTH_SAYING = /^tagged |: .* than most of its kind$|^a recording of |^away:/
+
+/** An entry in one line. `why` is what a search found it by. */
+export function entryLine(
+  library: ToolLibrary,
+  entry: LibraryEntry,
+  { piece, why = [] }: { readonly piece?: ForPiece; readonly why?: readonly string[] } = {},
+): string {
+  const what = [
+    ...rejectedSaid(entry),
+    ...(entry.type === 'sound' ? soundSaid(entry) : instrumentSaid(library, entry)),
+  ]
+  const fit = piece && entry.type === 'sound' ? fitSaid(entry, piece) : undefined
+  const place = placeSaid(library, entry)
+  const said = [entry.name, ...what, place].join(' ').toLowerCase()
+  const more = why.filter(
+    (each) => WORTH_SAYING.test(each) && !said.includes(each.replace(/^tagged /, '').toLowerCase()),
+  )
+  const all = [...what, ...(fit === undefined ? [] : [fit]), ...more, `in ${JSON.stringify(place)}`]
+  return `${entry.id} ${quoted(entry.name)}: ${all.join(', ')}`
+}
+
+/** One thing that is said, and how sure it is. Nothing is said where there is nothing to say. */
+type Said = { readonly said: string; readonly sure: number } | null | undefined
+
+/** Facts in a row. A doubt is said once for all that follow one another and were hardly told. */
+function inARow(facts: readonly Said[]): string {
+  let isDoubted = false
+  return facts
+    .flatMap((fact) => {
+      if (!fact) return []
+      const was = isDoubted
+      isDoubted = fact.sure < SURE
+      return [isDoubted && !was ? `perhaps ${fact.said}` : fact.said]
+    })
+    .join(' ')
+}
+
+/** A length of time: to the hundredth where it is short, and to the second where it is long. */
+export const secondsSaid = (seconds: number): string =>
+  `${Number(seconds.toFixed(seconds < 1 ? 2 : seconds < 60 ? 1 : 0))} s`
+
+/** From this length on a recording is played once from its start, and is not struck again and again, in seconds. */
+const LONG_SEC = 4
+/** What a section has to let a recording run, and to strike it. */
+export const RUN = '{"hold":true}'
+export const STRUCK = '"x... x..."'
+
+/** What a section has for a recording of this length that does not go round. */
+export const playedOnce = (seconds: number): string => (seconds < LONG_SEC ? STRUCK : RUN)
+
+/** How a section strikes a kit: its kick with a snare against it, or else the first two drums it has. */
+export function stepsOf(drums: readonly string[]): string {
+  const first = drums.find((drum) => drum.includes('kick')) ?? drums[0]
+  const others = drums.filter((drum) => drum !== first)
+  const second = others.find((drum) => /snare|clap/.test(drum)) ?? others.at(0)
+  const steps = { [first]: 'x... x...', ...(second !== undefined && { [second]: '.... x...' }) }
+  return JSON.stringify({ steps })
+}
+
+// --- What it is -------------------------------------------------------------------------
+
+/** That it was turned down, by whom and why. It comes before all else, since the rest is then of no use. */
+function rejectedSaid({ rejected }: LibraryEntry): string[] {
+  if (!rejected) return []
+  const whose = rejected.from === 'person' ? 'a person' : 'a model'
+  return [`not to be used, as ${whose} said (${JSON.stringify(rejected.value)})`]
+}
+
+const familySaid = ({ family: { value, sure } }: LibraryEntry): string =>
+  value === 'unknown' ? 'of a kind that nobody knows' : inARow([{ said: value, sure }])
+
+function soundSaid(sound: LibrarySound): string[] {
+  return [familySaid(sound), playedSaid(sound), secondsSaid(sound.heard.seconds)]
+}
+
+/** How it is played: once, for as long as it is wanted, or round. */
+function playedSaid(sound: LibrarySound): string {
+  const { note, key } = sound
+  const inKey = key && { said: `in ${keyName(key.value)}`, sure: key.sure }
+  const loop = loopOf(sound)
+  if (loop === 'bed') return 'goes on with no beat'
+  if (loop !== undefined) {
+    return inARow([{ said: 'loop', sure: sound.loop.sure }, beatSaid(sound), inKey])
+  }
+  const what = { said: isHeld(sound) ? 'a note that can be held' : 'one-shot', sure: 1 }
+  return inARow([what, note ? { said: `at ${noteName(note.value)}`, sure: note.sure } : inKey])
+}
+
+/** How many beats a loop has and how fast they go, as far as either is known. */
+function beatSaid({ beats, tempo }: LibrarySound): Said {
+  if (!beats && !tempo) return { said: 'of no tempo that is known', sure: 1 }
+  const count = beats && `of ${counted(beats.value, 'beat')}`
+  const speed = tempo && `at ${amount(Number(tempo.value.toFixed(1)))} BPM`
+  // The one follows from the other, so the surer of them says how sure both are.
+  const sure = Math.max(beats?.sure ?? 0, tempo?.sure ?? 0)
+  return { said: [count, speed].filter(Boolean).join(' '), sure }
+}
+
+function instrumentSaid(library: ToolLibrary, instrument: LibraryInstrument): string[] {
+  const { zones, lowNote, highNote } = instrument
+  const drums = drumsOf(library, instrument)
+  if (drums) {
+    const names = Object.keys(drums)
+    return [`a kit of ${counted(names.length, 'drum')}: ${listedShort(names, DRUMS_NAMED)}`]
+  }
+  const recordings = new Set(zones.map(({ sound }) => sound)).size
+  return [
+    familySaid(instrument),
+    `an instrument of ${counted(recordings, 'recording')}`,
+    `${noteName(lowNote)} to ${noteName(highNote)}`,
+  ]
+}
+
+// --- What a piece has to do to it ---------------------------------------------------------
+
+/** How a loop comes to the tempo and the key of a piece. Undefined for what goes into any. */
+export function fitSaid(sound: LibrarySound, { bpm, key }: ForPiece): string | undefined {
+  const loop = loopOf(sound)
+  if (loop === undefined || loop === 'bed') return undefined
+  if (bpm === undefined) return key && keyFit(loop, key)
+  const plan = planFit(loop, { bpm, key })
+  if ('refused' in plan) return `does not go round at ${amount(bpm)} BPM`
+  return [
+    `fits the piece ${changesSaid(plan)}`,
+    ...(sound.beats?.value === plan.beats ? [] : [`counted as ${counted(plan.beats, 'beat')}`]),
+    ...(key && loop.key === undefined ? ['its key is not known'] : []),
+  ].join(', ')
+}
+
+/** What is changed of a loop: `4% faster and 2 semitones up`. */
+function changesSaid({ ratio, semitones }: FitPlan): string {
+  const faster = 1 / ratio - 1
+  const changes = [
+    ...(Math.abs(faster) > SAME
+      ? [`${Math.round(100 * Math.abs(faster))}% ${faster > 0 ? 'faster' : 'slower'}`]
+      : []),
+    ...(semitones === 0 ? [] : [moveSaid(semitones)]),
+  ]
+  return changes.length === 0 ? 'as it is' : listed(changes)
+}
+
+const moveSaid = (semitones: number): string =>
+  `${counted(Math.abs(semitones), 'semitone')} ${semitones > 0 ? 'up' : 'down'}`
+
+function keyFit({ key }: LoopFacts, wanted: SoundKey): string | undefined {
+  if (key === null) return undefined
+  if (key === undefined) return 'its key is not known'
+  const semitones = semitonesBetween(key, wanted)
+  return semitones === 0
+    ? `has the notes of ${keyName(wanted)}`
+    : `${moveSaid(semitones)} to ${keyName(wanted)}`
+}
+
+// --- Where it lies ---------------------------------------------------------------------------
+
+/** The folders right over it. A search takes them as they are said here, so it is only cut off at an end. */
+function placeSaid(library: ToolLibrary, entry: LibraryEntry): string {
+  const folders = folderOf(library, entry).split('/').slice(-FOLDERS)
+  while (folders.length > 1 && folders.join('/').length > PLACE_LETTERS) folders.shift()
+  return folders.join('/').slice(0, PLACE_LETTERS)
+}

@@ -46,6 +46,8 @@ build so plugin-delay compensation is the same in every render;
 `alignLatency: false` skips it. `createContext` is injectable, which is how
 the render-equals-live golden runs on the recording mocks in Node; the
 real-audio version runs in headless Chrome (`pnpm test:browser`, below).
+`alignLatency: { sends: true }` lines up what is sent as well
+([below](#what-comes-back-from-a-return-in-time)).
 
 ### A bypassed device and an aligned strip
 
@@ -124,6 +126,51 @@ Not tried: any browser but that Chromium. A playing engine on an
 rack's own delay lines (each chain's, and its dry path's), which are as they
 were. A stage that has to hold more than a second, which is still cut at
 `PDC_MAX_DELAY_SECONDS`. Nothing here was listened to.
+
+### What comes back from a return, in time
+
+A render lines up the tracks and not what they send: what comes back from a
+return with a saturator on it is 39 samples behind the track that sent it, at
+48 kHz. With `alignLatency: { sends: true }` the sends are counted
+([devices](./devices.md#what-is-sent)), and a track and all that comes back of
+it are on the same samples. A render that does not ask for it, with nothing
+said or with `true`, is the render it was. `renderScore`, `renderStems` and
+`renderScoreStems` take it as `renderOffline` does. `bounceScore` and
+`renderPiece` of `./headless` always ask for it, and from the start of a piece
+what everything is late by is taken off, so it sounds where it is written.
+
+What ran, and where: `src/headless/__tests__/render-sends.test.ts`, in Node 22
+on Linux, on 2026-12-14. A single click at 48 kHz goes through a score, and the
+render is held against the same click on a track of its own for every way it
+took, moved by hand by what that way has to wait, with no send and nothing
+lined up. The cases:
+
+- A return made of a saturator (39 samples), of a tape (415), and of a limiter
+  (77) with a saturator among its inserts.
+- A track in a group with a tape on it and a return that takes no time.
+- Two tracks in one return with a saturator, one of them through a tape.
+- A group that sends, and a return that sends to another return.
+- A send added and an insert taken out between two calls.
+- A room that two tracks share (`sharedSpace`), and the way a track takes
+  there, through a mute, a ride and a move of its fader.
+- Two returns that send to each other, whichever of them is come to first. They
+  go round as they do in a render that does not count the sends.
+
+In each case no sample is further than 0.000001 from what was made by hand, or
+from that other render of the two returns, and where the sound is a click there
+is one click, but for those that come round again. Before, the first case came
+out as two, on samples 0 and 39, and the track in a group as two that were 416
+samples apart: a tape's sound comes out nearly a sample after the 415 it
+reports, and is as much behind the rest with the sends counted. A score in which
+nothing takes time comes out sample for sample as it did. Measured once by hand:
+so did a score with a limiter on one track of two and no send, held against the
+code before, and stems rendered with the sends counted and a return that is
+solo-safe added up to the mix to within 0.00000005.
+
+Not tried: any browser. The delays are those of the context that renders here
+without one, which holds a whole count of samples exactly, as Chromium was
+measured to [above](#a-bypassed-device-and-an-aligned-strip). Nothing here was
+listened to.
 
 ### A render that gives its memory back
 

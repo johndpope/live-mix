@@ -21,7 +21,9 @@ export {
   compileWasm,
   defaultProcessorUrl,
   resolveProcessorUrl,
+  setAssetReader,
   type AssetOverrides,
+  type AssetReader,
   type WasmSource,
 } from './assets'
 export {
@@ -121,6 +123,7 @@ export {
   playsMaker,
   renderPatch,
   type LoopFold,
+  type PatchMove,
   type Phrase,
   type PhraseNote,
   type RenderPatchOptions,

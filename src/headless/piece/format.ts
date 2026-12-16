@@ -1,0 +1,295 @@
+// A piece once its document has been read: every name stands for a thing,
+// every default is in its place, and time is still counted in beats. How a
+// document is written is in `docs/pieces.md`; `check.ts` reads one into this.
+
+import { type Patch, type PatchDevice } from '../../core/devices/patch'
+import { type PlanarAudio } from '../../core/render/encode'
+import { type PreparedZoneLoad } from '../../dsp/zones/zone-map'
+import { type LoopFacts } from '../../library/fit'
+import { type BeatNote, type FollowOptions, type MusicKey, type TimedChord } from '../music'
+import { type Performing } from '../music/performing'
+import { type Role } from './roles'
+
+/** The version of the format a document is written in. */
+export const PIECE_FORMAT = 1
+
+/** The longest piece there can be, in seconds. */
+export const LONGEST_PIECE = 600
+
+/** What moves and fades call the whole of it, which no part, no space and no group can be called. */
+export const MIX = 'mix'
+
+// --- Sounds -------------------------------------------------------------------------
+
+/** What plays the notes of a part: an instrument, with the effects its sound comes with. */
+export interface InstrumentSound {
+  readonly kind: 'instrument'
+  readonly patch: Patch & { readonly instrument: PatchDevice }
+  /**
+   * The recordings a sampling instrument plays, read when they are needed:
+   * those that these notes ask for, in as many shares as it takes for each to
+   * fit into one.
+   */
+  readonly zones?: (notes: readonly StruckNote[]) => Promise<readonly LoadedNotes[]>
+  /** The same once it knows what it plays, for one whose recordings have to be made ready for it. */
+  readonly ready?: (notes: readonly StruckNote[]) => ReadyInstrument
+  /**
+   * Its notes can grow and fall while they are held, as those of a bow and a
+   * breath do. One that is `struck` as loud as it is played has each note go
+   * on from there. Any other plays them all alike, and is given the `whole`.
+   */
+  readonly swells?: 'struck' | 'whole'
+}
+
+/** Some of the notes that were asked for, by where they stand among them, and the recordings they play. */
+export interface LoadedNotes {
+  readonly notes: readonly number[]
+  readonly zones: PreparedZoneLoad
+}
+
+/** A sampling instrument that is made ready for some notes. */
+export interface ReadyInstrument {
+  /** How it is given each of them, so that they are heard as they are written. */
+  readonly handed: readonly HandedNote[]
+  /** How it is set for them, beside how it is. */
+  readonly settings: Readonly<Record<string, number>>
+  /** Its recordings, for the notes as it is given them. */
+  readonly zones: (notes: readonly StruckNote[]) => Promise<readonly LoadedNotes[]>
+  /** The same for the notes that are slurred, which are played beside the others. Absent where they are played as those are. */
+  readonly slurs?: {
+    readonly settings: Readonly<Record<string, number>>
+    /** Seconds a note takes to die away that another goes on from. */
+    readonly release: number
+    readonly zones: (notes: readonly StruckNote[]) => Promise<readonly LoadedNotes[]>
+  }
+}
+
+/** How an instrument is given a note. */
+export interface HandedNote {
+  /** Seconds it is struck before its time, so that it is heard in time: a bow is heard before its note is. */
+  readonly early: number
+  /** How hard it is struck for it, 0 to 1. */
+  readonly gain: number
+  /** Seconds it is let go before its time. */
+  readonly sooner?: number
+  /** It is played as one that is slurred: of its recording, only what comes once it is under way. */
+  readonly slurred?: boolean
+}
+
+/** A note, how hard it is struck, 0 to 1, and how many seconds it sounds: until it has died away. */
+export interface StruckNote {
+  readonly note: number
+  readonly gain: number
+  readonly seconds: number
+  /** It goes on from the note before it, on the same bow or breath. */
+  readonly slurred?: boolean
+  /** Another goes on from it. */
+  readonly goesOn?: boolean
+}
+
+/** A recording, or several takes of one thing, played as it is. */
+export interface RecordedSound {
+  readonly kind: 'recording'
+  readonly seconds: number
+  /** The note it sounds at, or null for a sound with none. */
+  readonly note: number | null
+  /** How it goes round, when it does: with a beat that can be fitted, or as a bed with none. */
+  readonly loop?: LoopFacts | 'bed'
+  /** Where its hits begin, in seconds, for a loop that is fitted to a tempo. */
+  readonly onsetsSec?: readonly number[]
+  /** Its takes, at any rate, read when they are needed. They are played in turn. */
+  readonly takes: () => Promise<readonly PlanarAudio[]>
+}
+
+/** Something a part can play, as whoever found it hands it over. */
+export interface PartSound {
+  /** What finds it again: this is what the kept document says. */
+  readonly id: string
+  /** What it is, in a few words. */
+  readonly name: string
+  readonly role: Role
+  /** The lowest and the highest note it has. Absent where any can be asked for. */
+  readonly range?: readonly [low: number, high: number]
+  /** The notes of its drums by name, when its keys are drums. */
+  readonly drums?: Readonly<Record<string, number>>
+  /** What its recordings are known by: other recordings have another. Absent when it has none. */
+  readonly content?: string
+  /** What its licence asks to be said where it is used. */
+  readonly credit?: string
+  readonly plays: InstrumentSound | RecordedSound
+}
+
+// --- Parts --------------------------------------------------------------------------
+
+/** How a part plays: what a hand adds to what is written. */
+export interface PartFeel {
+  /** The share of a pair of notes its first half takes: 0.5 is straight. */
+  readonly swing: number
+  /** How long one half of a pair is, in beats. */
+  readonly grid: number
+  /** How far it strays in time, 0 to 1. */
+  readonly loose: number
+  /** How far it strays in loudness, 0 to 1. */
+  readonly touch: number
+  /** How far its phrases rise and fall, 0 to 1. */
+  readonly shape: number
+  /** How many milliseconds it sits behind the beat, under 0 for before it. */
+  readonly late: number
+  /** How many milliseconds a chord takes from its lowest note to its highest. */
+  readonly roll: number
+}
+
+/** A part that steps back each time another one strikes. */
+export interface Duck {
+  readonly by: string
+  /** The note that counts, for one drum of a kit. Absent: every one. */
+  readonly note?: number
+  /** How far, in dB under 0. */
+  readonly down: number
+  /** How long it takes to come back, in beats. */
+  readonly back: number
+}
+
+export interface PiecePart {
+  readonly name: string
+  readonly sound: PartSound
+  readonly role: Role
+  /** In dB from where its role puts it. */
+  readonly level: number
+  readonly pan: number
+  /** Its own effects, after those its sound came with. They hear it at `INTO_EFFECTS`, however loud it is. */
+  readonly effects: readonly PatchDevice[]
+  /** The spaces it is sent to, in dB. */
+  readonly sends: ReadonlyMap<string, number>
+  /** The group it is in. */
+  readonly group?: string
+  readonly duck?: Duck
+  readonly feel: PartFeel
+  /** How it is performed. Absent: as it is written, with its feel. */
+  readonly performing?: Performing
+}
+
+export interface PieceSpace {
+  readonly name: string
+  /** What the sound sent to it goes through: the space itself, and what comes after it. */
+  readonly devices: readonly PatchDevice[]
+  readonly level: number
+}
+
+/** Parts that go through the same effects as one sound, and are turned up and down as one. */
+export interface PieceGroup {
+  readonly name: string
+  /** What they make of how loud it is, is taken back, also where their controls move. */
+  readonly effects: readonly PatchDevice[]
+  /** In dB from where the roles of its parts put them. */
+  readonly level: number
+}
+
+// --- Music --------------------------------------------------------------------------
+
+/** One thing a part does in a section. It may do several at once. */
+export type Line =
+  | {
+      readonly kind: 'notes'
+      readonly notes: readonly BeatNote[]
+      /** Each sounds until the next of its kind strikes or it has rung out, however long it is written. */
+      readonly ring?: boolean
+    }
+  | {
+      readonly kind: 'follow'
+      readonly options: Omit<FollowOptions, 'seed' | 'place' | 'from' | 'shape'>
+    }
+  /** Sounds from the start of the section to its end: these notes, or the recording itself. */
+  | { readonly kind: 'hold'; readonly notes: readonly number[] }
+  /** Pieces of a recording, which runs at `speed` and is moved in pitch by so many semitones beside. */
+  | {
+      readonly kind: 'cut'
+      readonly pieces: readonly CutPiece[]
+      readonly speed: number
+      readonly semitones: number
+    }
+
+/**
+ * A piece of a recording, played from one place in it to another: backwards
+ * where that one comes before. The places of a loop are beats, as it is heard
+ * in the section. Those of a recording with no beat are seconds of its file.
+ */
+export interface CutPiece {
+  readonly beat: number
+  /** The beats until it is let go. Left out where it lasts for as long as it does. */
+  readonly beats?: number
+  readonly velocity: number
+  readonly from: number
+  readonly to: number
+}
+
+/**
+ * What a move changes: how loud a part, a group, a space or the `mix` is,
+ * where a part stands between left and right, how hard it plays, or a control
+ * of one of their devices. A part's first device is what plays it, and its
+ * effects come after, those of its sound before its own.
+ */
+export type MoveTarget =
+  | { readonly kind: 'level' | 'pan' | 'dynamics'; readonly of: string }
+  | {
+      readonly kind: 'control'
+      readonly of: string
+      readonly device: number
+      readonly control: string
+    }
+
+/**
+ * A control that goes somewhere over a section, through its values. Those of
+ * a level are dB from where the level of what it moves puts it: at 0 it is as
+ * loud as it is with no move. Those of a pan are places, and those of a
+ * control are what it is set to.
+ */
+export interface Move {
+  readonly target: MoveTarget
+  readonly values: readonly number[]
+  /** The beat of the section each value stands on. Left out, they are evenly spaced from start to end. */
+  readonly beats?: readonly number[]
+}
+
+export interface Section {
+  readonly name: string
+  readonly bars: number
+  readonly beatsPerBar: number
+  /** Beats of a bar that stands before the first. */
+  readonly pickup: number
+  /** Beats per minute at its start and at its end. */
+  readonly tempo: readonly [from: number, to: number]
+  readonly key?: MusicKey
+  readonly chords: readonly TimedChord[]
+  /** What each part does, for those that do something. */
+  readonly lines: ReadonlyMap<string, readonly Line[]>
+  readonly moves: readonly Move[]
+}
+
+// --- The whole ----------------------------------------------------------------------
+
+export interface PieceMix {
+  /** What the whole is brought to, in LUFS. */
+  readonly loudness: number
+  /** What no peak goes over, in dBTP. */
+  readonly peak: number
+  readonly effects: readonly PatchDevice[]
+  /** Beats it takes to come in, and to go out. */
+  readonly fadeIn: number
+  readonly fadeOut: number
+}
+
+export interface Piece {
+  readonly title: string
+  readonly seed: number
+  /** How it is performed as a whole, its beat with it. Absent: the beat is as it is written. */
+  readonly performing?: Performing
+  readonly key?: MusicKey
+  readonly parts: readonly PiecePart[]
+  readonly groups: readonly PieceGroup[]
+  readonly spaces: readonly PieceSpace[]
+  /** The sections in the order they are played, one as often as it comes. */
+  readonly form: readonly Section[]
+  readonly loop: boolean
+  readonly mix: PieceMix
+}

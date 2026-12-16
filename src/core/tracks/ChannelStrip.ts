@@ -38,9 +38,16 @@
 // keeps saying what the mix is, and the ride what is being done to it tonight.
 // Each named layer is one more gain between the fader and the gate, made when
 // it is first moved, so a strip nobody rides has the four nodes it always had.
+//
+// A strip that would reach the output before the rest can be held back
+// (`holdBack`, which `Engine.alignLatency` uses when it counts the sends): a
+// delay behind the gate, on the way to the destination alone. What is sent,
+// tapped or read from `output` leaves ahead of it, and what leaves through a
+// shadow waits as long.
 
 import { LEVEL_RAMP_SECONDS, renderNotBegun, type Bus } from '../buses/Bus'
 import { type Device } from '../devices/Device'
+import { AlignmentDelay } from '../devices/pdc'
 import { Emitter } from '../events'
 import { createPan } from '../pan'
 import { SendList } from './Send'
@@ -109,10 +116,14 @@ interface RideLayer {
   value: number
 }
 
-/** A shadow's fader and gate, as the strip keeps them. */
+/**
+ * A shadow's fader and gate, as the strip keeps them, and the delay between
+ * the two once the strip is held back.
+ */
 interface ShadowNodes {
   readonly fader: GainNode
   readonly gate: GainNode
+  stage: AlignmentDelay | null
 }
 
 /**
@@ -184,6 +195,8 @@ export class ChannelStrip {
   private readonly taps = new Set<AudioNode>()
   // Nodes that hear what goes into the strip (`tapSources`).
   private readonly sourceTaps = new Set<AudioNode>()
+  // The delay between the gate and the destination, once the strip was held back.
+  private stage: AlignmentDelay | null = null
 
   private inputGainValue = 1
   private levelValue: number
@@ -232,7 +245,10 @@ export class ChannelStrip {
     return this.ensureNodes().inputGain
   }
 
-  /** The gate, i.e. what feeds the destination and the post-fader sends. Creates the nodes. */
+  /**
+   * The gate, i.e. what feeds the post-fader sends and the destination (by
+   * way of a delay once the strip is held back). Creates the nodes.
+   */
   get output(): AudioNode {
     return this.ensureNodes().gate
   }
@@ -370,8 +386,9 @@ export class ChannelStrip {
     }
     const node = resolveInput(destination)
     if (this.nodes) {
-      this.nodes.gate.disconnect(this.destinationNode)
-      this.nodes.gate.connect(node)
+      const last = this.stage?.output ?? this.nodes.gate
+      last.disconnect(this.destinationNode)
+      last.connect(node)
     } else {
       for (const source of this.keeper ? [this.keeper] : this.sources) {
         source.disconnect(this.destinationNode)
@@ -547,8 +564,9 @@ export class ChannelStrip {
    * tracks, `SharedSpace`) and still has to follow the track's level, mute
    * and solo. They start where the strip's stand and take every ramp
    * `setLevel`, `mute` and a solo give them from then on, at the same moment
-   * and the same speed. A ramp written straight onto `fader.gain` (a ducker,
-   * a lane on the strip's level) is not followed. Creates no strip nodes.
+   * and the same speed, the gate as much later as the strip is held back
+   * (`holdBack`). A ramp written straight onto `fader.gain` (a ducker, a lane
+   * on the strip's level) is not followed. Creates no strip nodes.
    */
   shadow(): StripShadow {
     this.assertLive()
@@ -560,8 +578,10 @@ export class ChannelStrip {
     fader.gain.value = this.nodes?.fader.gain.value ?? this.levelValue
     gate.gain.value = this.nodes?.gate.gain.value ?? this.gateCommand
     if (fader.gain.value !== this.levelValue) this.approach(fader.gain, this.levelValue, {})
-    if (gate.gain.value !== this.gateCommand) this.approach(gate.gain, this.gateCommand, {})
-    const pair: ShadowNodes = { fader, gate }
+    if (gate.gain.value !== this.gateCommand) {
+      this.approach(gate.gain, this.gateCommand, {}, this.heldBackSamples)
+    }
+    const pair: ShadowNodes = { fader, gate, stage: null }
     let tail: GainNode = fader
     for (const layer of this.rides.values()) {
       const ride = this.shadowRide(layer)
@@ -572,6 +592,7 @@ export class ChannelStrip {
     tail.connect(gate)
     for (const tap of this.taps) gate.connect(tap)
     this.shadows.add(pair)
+    this.holdShadow(pair)
     return {
       input: fader,
       output: gate,
@@ -583,6 +604,7 @@ export class ChannelStrip {
             layer.shadows.get(pair)?.disconnect()
             layer.shadows.delete(pair)
           }
+          pair.stage?.dispose()
           gate.disconnect()
         } catch {
           // Context may already be closed; ignore.
@@ -612,6 +634,33 @@ export class ChannelStrip {
         // The strip may be disposed already.
       }
     }
+  }
+
+  /**
+   * Holds the strip's sound back by `samples` on its way to the destination,
+   * behind the gate, where its sends and whatever reads `output` have left.
+   * What leaves through a shadow is held back as long. The engine says how
+   * long, so that the strip reaches the output with the rest
+   * (`Engine.alignLatency` with `sends`); not for callers. Makes nothing
+   * until there is something to wait for.
+   */
+  holdBack(samples: number): void {
+    this.assertLive()
+    if (!this.stage && samples === 0) return
+    if (!this.stage) {
+      const { gate } = this.ensureNodes()
+      this.stage = new AlignmentDelay(this.context())
+      gate.disconnect(this.destinationNode)
+      gate.connect(this.stage.input)
+      this.stage.output.connect(this.destinationNode)
+    }
+    this.stage.setDelaySamples(samples)
+    for (const shadow of this.shadows) this.holdShadow(shadow)
+  }
+
+  /** What the strip is held back by on its way to the destination (`holdBack`). */
+  get heldBackSamples(): number {
+    return this.stage?.delaySamples ?? 0
   }
 
   /** True when the strip has a post-fader send. Reading it creates nothing. */
@@ -701,6 +750,7 @@ export class ChannelStrip {
     for (const shadow of this.shadows) {
       try {
         shadow.fader.disconnect()
+        shadow.stage?.dispose()
         shadow.gate.disconnect()
       } catch {
         // Context may already be closed; ignore.
@@ -728,11 +778,13 @@ export class ChannelStrip {
         for (const node of layer.shadows.values()) node.disconnect()
       }
       this.nodes?.gate.disconnect()
+      this.stage?.dispose()
     } catch {
       // Context may already be closed; ignore.
     }
     this.rides.clear()
     this.nodes = null
+    this.stage = null
     this.insertList.length = 0
     this.sources.clear()
     this.changed('dispose')
@@ -765,11 +817,13 @@ export class ChannelStrip {
     const { fader, gate } = this.nodes
     if (param !== fader.gain && param !== gate.gain) return
     for (const shadow of this.shadows) {
-      this.approach(param === fader.gain ? shadow.fader.gain : shadow.gate.gain, value, options)
+      if (param === fader.gain) this.approach(shadow.fader.gain, value, options)
+      else this.approach(shadow.gate.gain, value, options, this.heldBackSamples)
     }
   }
 
-  private approach(param: AudioParam, value: number, options: RampOptions): void {
+  /** The approach to `value`, begun `later` samples after it was asked for. */
+  private approach(param: AudioParam, value: number, options: RampOptions, later = 0): void {
     const ctx = this.context()
     const at = options.at ?? ctx.currentTime
     // Before a render begins the value is where it starts, with nothing to ease from.
@@ -777,7 +831,8 @@ export class ChannelStrip {
       param.setValueAtTime(value, 0)
       return
     }
-    param.setTargetAtTime(value, at, options.timeConstant ?? this.timeConstant)
+    const from = at + later / ctx.sampleRate
+    param.setTargetAtTime(value, from, options.timeConstant ?? this.timeConstant)
   }
 
   /** From `arriveAt` on, the rest of the way at once (see `RideOptions.arriveAt`). */
@@ -809,10 +864,11 @@ export class ChannelStrip {
     const layer: RideLayer = { node, shadows: new Map(), value: 1 }
     for (const pair of this.shadows) {
       const ride = ctx.createGain()
-      const shadowTail = last?.shadows.get(pair) ?? pair.fader
-      shadowTail.disconnect(pair.gate)
+      const shadowTail = this.shadowTail(pair)
+      const next = pair.stage?.input ?? pair.gate
+      shadowTail.disconnect(next)
       shadowTail.connect(ride)
-      ride.connect(pair.gate)
+      ride.connect(next)
       layer.shadows.set(pair, ride)
     }
     this.rides.set(name, layer)
@@ -825,6 +881,28 @@ export class ChannelStrip {
     ride.gain.value = layer.node.gain.value
     if (ride.gain.value !== layer.value) this.approach(ride.gain, layer.value, {})
     return ride
+  }
+
+  /** The last of a shadow's levels ahead of its gate: its copy of the last ride, else its fader. */
+  private shadowTail(shadow: ShadowNodes): GainNode {
+    return [...this.rides.values()].pop()?.shadows.get(shadow) ?? shadow.fader
+  }
+
+  /**
+   * Holds a shadow back as the strip is. The delay goes ahead of the gate,
+   * which whoever was given the shadow has wired on as its output. So the
+   * gate there moves later by what is held (`ramp`), on the same sound.
+   */
+  private holdShadow(shadow: ShadowNodes): void {
+    if (!shadow.stage && this.heldBackSamples === 0) return
+    if (!shadow.stage) {
+      const tail = this.shadowTail(shadow)
+      shadow.stage = new AlignmentDelay(this.context())
+      tail.disconnect(shadow.gate)
+      tail.connect(shadow.stage.input)
+      shadow.stage.output.connect(shadow.gate)
+    }
+    shadow.stage.setDelaySamples(this.heldBackSamples)
   }
 
   private entry(): AudioNode {

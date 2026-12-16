@@ -251,7 +251,13 @@ where a browser exposes it (`supported`), converting each update's
 and each path's arrival; `engine.alignLatency()` inserts alignment delays so
 clip and instrument tracks arrive together with the longest path (live inputs
 excluded unless asked), and holds the reference beside the mix back by the
-same. Details in [devices](./devices.md#latency-and-delay-compensation).
+same. What a track sends is not counted there: it comes back later than the
+track by what the return takes, and earlier by what a group takes that the track
+is in. `engine.alignLatency({ sends: true })` counts it: a strip then waits
+behind its gate, after its sends are taken off, and what it sends waits in the
+send, so a track and all that comes back of it are heard on the same samples. It
+is off unless asked for. Details in
+[devices](./devices.md#latency-and-delay-compensation).
 
 ## Stopping and disposing
 

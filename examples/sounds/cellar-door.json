@@ -1,0 +1,27 @@
+{
+  "from": "door-close",
+  "title": "Cellar door",
+  "about": "A heavier door than the one it begins from, with a bolt where its latch was.",
+  "layers": {
+    "slab": { "size": 0.85, "hollow": 0.3 },
+    "latch": "off",
+    "bolt": {
+      "kind": "rubbed",
+      "material": "metal",
+      "size": 0.3,
+      "seconds": 0.25,
+      "speed": [0.3, 0.8],
+      "at": 0.9,
+      "level": -8
+    },
+    "stop": {
+      "kind": "struck",
+      "material": "metal",
+      "size": 0.35,
+      "ring": 0.2,
+      "at": 1.15,
+      "level": -5
+    }
+  },
+  "space": "stone cellar"
+}

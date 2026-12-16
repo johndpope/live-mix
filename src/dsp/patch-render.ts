@@ -9,6 +9,7 @@
 // through an effect chain. Only WASM devices can be rendered this way; a
 // patch with a Web Audio node device in it has to be heard live.
 
+import { type Breakpoint, ParamLane, segmentValue } from '../core/automation/ParamLane'
 import { type DeviceDescriptor } from '../core/devices'
 import {
   type Patch,
@@ -17,6 +18,7 @@ import {
   patchDevices,
 } from '../core/devices/patch'
 import { makePhrase } from '../core/makers'
+import { type ParamSpec } from '../core/params'
 import { type PlanarAudio } from '../core/render/encode'
 import { type DeviceExports } from './abi'
 import { compileWasm, type WasmSource } from './assets'
@@ -43,6 +45,15 @@ export interface PhraseNote {
 /** What is played on a patch's instrument. */
 export interface Phrase {
   notes: readonly PhraseNote[]
+}
+
+/** A control of a patch that moves while the patch plays. */
+export interface PatchMove {
+  /** Whose control it is: the patch's instrument, or an effect by its place in `effects`. */
+  device: 'instrument' | number
+  param: string
+  /** Where it goes, in seconds from the start of the render, as an automation lane has it. */
+  points: readonly Breakpoint[]
 }
 
 /** How a loop's end is added to its start: at equal power, or at equal amplitude. */
@@ -72,6 +83,13 @@ export interface RenderPatchOptions {
    * are never tuned, since its keys pick drums and not pitches.
    */
   keyTuning?: KeyTuning
+  /**
+   * Controls that move while the patch plays, on the clock of the phrase: each
+   * is set anew every 128 frames at least. One of an effect meets the sound
+   * where the effect gets it, so it waits for what the devices before are late
+   * by. Those of a device that is switched off do nothing.
+   */
+  moves?: readonly PatchMove[]
   /** What an effect chain processes (mono or stereo, at `sampleRate`); silence follows it. */
   input?: PlanarAudio
   /** The sound a sample instrument (granular synth, sampler) plays, at any rate. */
@@ -173,6 +191,7 @@ class Stage {
     readonly id: string,
     /** What the device reports of its own delay, in frames at the render's rate. */
     readonly latency: number,
+    readonly params: Readonly<Record<string, ParamSpec>>,
   ) {
     const memory = device.memory.buffer
     // The module's memory is fixed and its buses are static, so these views
@@ -221,7 +240,60 @@ async function createStage(
   }
   const { latencySamples, latencySec } = descriptor.definition
   const latency = latencySamples ? latencySamples(sampleRate) : (latencySec ?? 0) * sampleRate
-  return new Stage(exports, descriptor.id, Math.max(0, Math.round(latency)))
+  return new Stage(exports, descriptor.id, Math.max(0, Math.round(latency)), descriptor.params)
+}
+
+/** A control on its way through its points. */
+class Moving {
+  private readonly points: readonly Breakpoint[]
+  private next = 0
+  private value: number | undefined
+
+  constructor(
+    private readonly stage: Stage,
+    private readonly spec: ParamSpec,
+    points: readonly Breakpoint[],
+    /** What the devices before its own are late by, in seconds. */
+    private readonly behindSec: number,
+  ) {
+    // In the order of time, and within what the control can be.
+    this.points = new ParamLane({ min: spec.min, max: spec.max, breakpoints: points }).breakpoints
+  }
+
+  /** Sets it to where it is once the render has come to `timeSec`, which never goes back. */
+  follow(timeSec: number): void {
+    const { points } = this
+    const at = timeSec - this.behindSec
+    while (this.next < points.length && points[this.next].timeSec <= at) this.next += 1
+    const from = points.at(Math.max(0, this.next - 1))
+    if (!from) return
+    const to = points.at(Math.min(this.next, points.length - 1)) ?? from
+    const value = segmentValue(from, to, at)
+    if (value !== this.value) this.stage.device.device_set_param(this.spec.id, value)
+    this.value = value
+  }
+}
+
+/** Every move on the control it is of. `stages` are the devices that are switched on, in order. */
+function movingIn(
+  patch: Patch,
+  moves: readonly PatchMove[],
+  stages: ReadonlyMap<PatchMove['device'], Stage>,
+  sampleRate: number,
+): Moving[] {
+  return moves.flatMap(({ device, param, points }) => {
+    const moved = device === 'instrument' ? patch.instrument : patch.effects[device]
+    if (!moved) throw new Error(`live-mix: "${patch.id}" has no device ${device} to move`)
+    const stage = stages.get(device)
+    if (!stage) return []
+    // Its own parameters only: `constructor` is on every object.
+    if (!Object.hasOwn(stage.params, param)) {
+      throw new Error(`live-mix: ${stage.id} has no parameter "${param}" to move`)
+    }
+    const before = [...stages.values()].slice(0, [...stages.keys()].indexOf(device))
+    const late = before.reduce((sum, { latency }) => sum + latency, 0)
+    return [new Moving(stage, stage.params[param], points, late / sampleRate)]
+  })
 }
 
 /** Whether a patch's notes go through a note maker: not those of a kit, whose keys are drums. */
@@ -432,10 +504,15 @@ export async function renderPatch(patch: Patch, options: RenderPatchOptions): Pr
       parts.set(part, stage)
     }
   }
+  const stages = new Map<PatchMove['device'], Stage>(instrument ? [['instrument', instrument]] : [])
   const effects: Stage[] = []
-  for (const device of patch.effects) {
-    if (!device.bypass) effects.push(await createStage(device, sampleRate, options))
+  for (const [index, device] of patch.effects.entries()) {
+    if (device.bypass) continue
+    const stage = await createStage(device, sampleRate, options)
+    effects.push(stage)
+    stages.set(index, stage)
   }
+  const moving = movingIn(patch, options.moves ?? [], stages, sampleRate)
   if (instrument && options.sample) instrument.loadSample(options.sample)
   if (instrument && options.zones) loadDeviceZones(instrument.device, options.zones)
   if (instrument && !instrument.device.device_note_on) {
@@ -480,6 +557,7 @@ export async function renderPatch(patch: Patch, options: RenderPatchOptions): Pr
       else played?.device.device_note_off?.(event.id)
       nextEvent += 1
     }
+    for (const move of moving) move.follow(cursor / sampleRate)
     const untilEvent = nextEvent < events.length ? events[nextEvent].frame - cursor : BLOCK
     const count = Math.min(BLOCK, total - cursor, untilEvent)
 

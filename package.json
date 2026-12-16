@@ -1,7 +1,7 @@
 {
   "name": "@kieranklaassen/live-mix",
   "version": "0.1.0",
-  "description": "Browser mixing engine: tracks, sends, transport, clip scheduling, live input and WASM devices on raw Web Audio + AudioWorklet.",
+  "description": "A mixing engine on raw Web Audio with tracks, sends, a transport, clips, live input and WASM devices, and a program that makes music and sound effects in Node with no browser.",
   "type": "module",
   "license": "MIT",
   "author": "Kieran Klaassen",
@@ -29,14 +29,19 @@
     "webaudiomodules"
   ],
   "sideEffects": [
-    "*.css"
+    "*.css",
+    "./dist/node/*.js"
   ],
   "files": [
     "dist",
     "cpp",
     "native",
+    "skills",
     "README.md"
   ],
+  "bin": {
+    "live-mix": "dist/node/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -78,6 +83,22 @@
     "./analysis": {
       "types": "./dist/analysis/index.d.ts",
       "default": "./dist/analysis/index.js"
+    },
+    "./headless": {
+      "types": "./dist/headless/index.d.ts",
+      "default": "./dist/headless/index.js"
+    },
+    "./library": {
+      "types": "./dist/library/index.d.ts",
+      "default": "./dist/library/index.js"
+    },
+    "./game": {
+      "types": "./dist/game/index.d.ts",
+      "default": "./dist/game/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
     },
     "./native/shell": {
       "types": "./native/shell.d.mts",

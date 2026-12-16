@@ -1,0 +1,80 @@
+// The catalogue: everything that ships with the package as one list, each
+// thing once, with what is written to use it. A list is made of what is there
+// when it is first asked for, so nothing here has to be kept in step by hand.
+
+import { NODE_DEVICES } from '../../core/devices'
+import { type DeviceDescriptor } from '../../core/devices/registry'
+import { FACTORY_CHAINS, FACTORY_PRESETS, type FactoryPreset } from '../../dsp/factory'
+import { STOCK_WASM_DEVICES } from '../../dsp/registry'
+import { kitDrums } from '../piece/drums'
+import { RECIPES } from '../sound'
+import { factsOf } from './facts'
+import { CHAIN_FAMILIES, familyOfEffect, familyOfInstrument, PRESET_FAMILIES } from './families'
+import { type CatalogueEntry } from './types'
+
+/** A description has several sentences where a browser has the room. The first says what the thing is. */
+const firstSentence = (text: string): string => /^.*?[.!?](?=\s|$)/s.exec(text)?.[0] ?? text
+
+const drumsOf = (device: string): Pick<CatalogueEntry, 'words'> => {
+  const drums = kitDrums(device)
+  return drums ? { words: Object.keys(drums) } : {}
+}
+
+/** A device as it comes, and then each of its presets. */
+function ofDevice(device: DeviceDescriptor): CatalogueEntry[] {
+  const { id, name, category, description = name, presets = {} } = device
+  const played = category === 'instrument'
+  const shared = {
+    kind: played ? ('sound' as const) : ('effect' as const),
+    id,
+    family: played ? familyOfInstrument(id) : familyOfEffect(device),
+    ...drumsOf(id),
+  }
+  return [
+    { ...shared, name, about: description },
+    ...Object.keys(presets).map((preset) => ({
+      ...shared,
+      ...(played && { family: familyOfInstrument(id, preset) }),
+      preset,
+      name: `${name}: ${preset}`,
+      about: `A preset of ${name}. ${firstSentence(description)}`,
+    })),
+  ]
+}
+
+/** A preset of the bank, or of one of its packs. */
+export function entryOfPreset(preset: FactoryPreset): CatalogueEntry {
+  const { id, name, description, category, instrument, effects, pack } = preset
+  return {
+    ...{ kind: 'sound', id, name, about: description },
+    ...{ family: PRESET_FAMILIES[category], instrument: instrument.deviceId },
+    through: effects.map(({ deviceId }) => deviceId),
+    ...drumsOf(instrument.deviceId),
+    ...(pack !== undefined && { pack }),
+  }
+}
+
+function everything(): CatalogueEntry[] {
+  return [
+    ...[...STOCK_WASM_DEVICES, ...NODE_DEVICES].flatMap(ofDevice),
+    ...FACTORY_PRESETS.map(entryOfPreset),
+    ...FACTORY_CHAINS.map(({ id, name, description, category, effects }): CatalogueEntry => ({
+      ...{ kind: 'effect', id, name, about: description, family: CHAIN_FAMILIES[category] },
+      words: effects.map(({ deviceId }) => deviceId),
+    })),
+    ...RECIPES.map(({ id, family, recipe: { title, about, tags } }): CatalogueEntry => ({
+      ...{ kind: 'recipe', id, name: title, about, family, words: tags },
+    })),
+  ].map((entry) => {
+    const facts = factsOf(entry)
+    return facts ? { ...entry, facts } : entry
+  })
+}
+
+let all: readonly CatalogueEntry[] | undefined
+
+/** Everything that ships with the package but for the packs, which are opened only when they are needed. */
+export function catalogueEntries(): readonly CatalogueEntry[] {
+  all ??= everything()
+  return all
+}

@@ -1,0 +1,37 @@
+{
+  "title": "Garden gate",
+  "about": "An iron gate swings on a dry hinge and falls into its latch.",
+  "tags": ["gate", "iron", "hinge", "garden"],
+  "layers": {
+    "hinge": {
+      "kind": "rubbed",
+      "material": "metal",
+      "size": 0.35,
+      "seconds": 1.4,
+      "speed": [0.15, 0.4, 0.25],
+      "stick": [0.9, 0.7, 0.85],
+      "fade": [0.2, 0.1],
+      "level": -8
+    },
+    "bars": {
+      "kind": "struck",
+      "material": "metal",
+      "size": 0.6,
+      "ring": 0.45,
+      "rattle": 0.4,
+      "at": 1.42
+    },
+    "latch": {
+      "kind": "struck",
+      "material": "metal",
+      "size": 0.22,
+      "hardness": 0.9,
+      "ring": 0.1,
+      "at": 1.5,
+      "level": -6,
+      "repeat": { "times": 2, "every": 0.09, "fall": 8 }
+    }
+  },
+  "space": "outdoors",
+  "variations": 4
+}

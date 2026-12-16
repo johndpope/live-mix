@@ -1,0 +1,145 @@
+// What a model calls. A tool is a name, what it takes as a JSON schema, what
+// it may touch, and what it does over the host it is handed. One list of them
+// is served over MCP, made into commands and called as functions, so all
+// three answer with the same words.
+
+import {
+  type JsonSchema,
+  type JsonSchemaType,
+  type SchemaIssue,
+  validateSchema,
+} from '../../agent/jsonSchema'
+import { type JsonObject } from '../../core/json'
+import { nearestNames } from '../names'
+import { quoted, shown } from '../say'
+import { type ToolHost } from './host'
+
+/**
+ * What a tool may touch, so that a person can allow one kind and be asked
+ * about another. `read` changes nothing. `write` adds files of its own where
+ * things are made, and never changes one that is there. `open` also reads a
+ * place on the computer that the call names. `reach` goes to the network.
+ */
+export type ToolReach = 'read' | 'write' | 'open' | 'reach'
+
+/** How one call goes. */
+export interface ToolRun {
+  /** Ends the call, and what it has running with it. */
+  readonly signal?: AbortSignal
+  /** Hears how far the call is, 0 to 1 and always rising, and in a few words. */
+  readonly onProgress?: (done: number, said: string) => void
+}
+
+export interface ToolAnswer {
+  /** What the model reads. */
+  readonly text: string
+  /** The same for a program, where there is something to take apart. */
+  readonly data?: JsonObject
+  /** Pictures as PNG files. */
+  readonly pictures?: readonly Uint8Array[]
+  /** What was asked was not done. The text says why, and what to send instead. */
+  readonly failed?: boolean
+}
+
+export interface HeadlessTool {
+  /** Lower case with underscores: `make_music`. */
+  readonly name: string
+  /** For a person, in a list of what a model may do. */
+  readonly title: string
+  readonly description: string
+  /** An object at its top, without `anyOf`: some clients take nothing else there. */
+  readonly input: JsonSchema
+  readonly reach: ToolReach
+  /** `args` has passed `input`. */
+  run(args: JsonObject, host: ToolHost, run: ToolRun): Promise<ToolAnswer>
+}
+
+/** An answer that says what stood in the way. */
+export const refused = (text: string): ToolAnswer => ({ text, failed: true })
+
+/**
+ * Calls a tool with what a client sent. Whatever goes wrong in it is an
+ * answer that a model can act on. It rejects only when the call was ended by
+ * its signal, and for a tool whose own schema leads nowhere.
+ */
+export async function callTool(
+  tool: HeadlessTool,
+  sent: unknown,
+  host: ToolHost,
+  run: ToolRun = {},
+): Promise<ToolAnswer> {
+  const args = argumentsOf(tool, sent)
+  if (typeof args === 'string') return refused(`${tool.name}: ${args}`)
+  const issues = validateSchema(tool.input, args)
+  if (issues.length > 0) {
+    const said = issues.map((issue) => `- ${issueSaid(issue, tool.input)}`)
+    return refused([`${tool.name} was not run:`, ...said].join('\n'))
+  }
+  try {
+    return await tool.run(args, host, run)
+  } catch (error) {
+    if (run.signal?.aborted) throw error
+    return refused(`${tool.name} failed: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+/** What was sent as an object, or what is wrong with it. Some clients send JSON as a text, all of it or one argument. */
+function argumentsOf({ input }: HeadlessTool, sent: unknown): JsonObject | string {
+  const args = typeof sent === 'string' ? (objectIn(sent) ?? sent) : (sent ?? {})
+  if (!isObject(args)) {
+    return `its arguments are one JSON object, such as ${looksLike(input)}, and ${shown(sent)} was sent`
+  }
+  return Object.fromEntries(
+    Object.entries(args).map(([name, value]) => {
+      const wanted = input.properties?.[name]?.type === 'object'
+      return [name, (wanted && typeof value === 'string' ? objectIn(value) : undefined) ?? value]
+    }),
+  )
+}
+
+function objectIn(text: string): JsonObject | undefined {
+  try {
+    const value: unknown = JSON.parse(text)
+    return isObject(value) ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const isObject = (value: unknown): value is JsonObject =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** How many names of an object are shown. More of them say no better what it is. */
+const SHOWN = 3
+const MARKS: Partial<Record<JsonSchemaType, string>> = {
+  ...{ string: '"…"', object: '{…}', array: '[…]' },
+}
+
+/** An object as a schema has it, with a mark in place of each value: `{"of": "…", "from": …}`. */
+function looksLike({ properties = {}, required }: JsonSchema): string {
+  const names = required ?? Object.keys(properties)
+  const told = names.slice(0, SHOWN).map((name) => {
+    // A schema can ask for a name and say nothing else of it.
+    const type = properties[name]?.type
+    const mark = typeof type === 'string' ? MARKS[type] : undefined
+    return `${JSON.stringify(name)}: ${mark ?? '…'}`
+  })
+  const isAll = told.length > 0 && told.length === names.length
+  return `{${[...told, ...(isAll ? [] : ['…'])].join(', ')}}`
+}
+
+function issueSaid({ path, message }: SchemaIssue, { properties = {} }: JsonSchema): string {
+  const what = path === '' ? 'it' : quoted(path)
+  const said = `${what}${message.startsWith('is ') ? '' : ':'} ${message}`
+  const [name] = path.split(/[.[]/)
+  const wanted = Object.hasOwn(properties, path) ? properties[path] : undefined
+  if (wanted?.type === 'object') {
+    const about = wanted.description === undefined ? '' : `: ${wanted.description}`
+    return `${said}. Write it as ${looksLike(wanted)}${about}`
+  }
+  if (path === '' || Object.hasOwn(properties, name)) return said
+  const [near] = nearestNames(path, Object.keys(properties), 1)
+  return near === undefined
+    ? `${said}. It takes ${Object.keys(properties).join(', ')}`
+    : `${said}. Was ${quoted(near)} meant?`
+}

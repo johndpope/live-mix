@@ -1,0 +1,332 @@
+// The tool that tells all that is known of a few things at once, whether they
+// come with the package, lie in the library or were made here. A name can be
+// that of several. One of them is told whole: the one that nothing else leads
+// to, where there is such a one. The others are told in a line each, which
+// begins with what it alone is asked for by.
+
+import { type JsonObject } from '../../core/json'
+import { isId } from '../../library/entry'
+import { type CatalogueEntry, catalogueEntries, describeEntry, searchCatalogue } from '../catalogue'
+import { packedPreset } from '../catalogue/packs'
+import { editDistance, nearestNames, plainName } from '../names'
+import { quoted } from '../say'
+import { bankTold } from './describe-bank'
+import { entryTold } from './describe-entry'
+import { draftTold, madeLine, madeTold } from './describe-made'
+import { type ToolHost } from './host'
+import { saidWhole } from './memory-works'
+import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
+import { placeNamed } from './packs'
+import { bankLine } from './say-bank'
+import { entryLine, type ForPiece, pieceNamed } from './say-entry'
+import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
+import { type FoundWork, type ListedWork, readWorkName } from './works'
+
+/** What a call sends. */
+interface Asked {
+  readonly sounds: readonly string[]
+  readonly tempo?: number
+  readonly key?: string
+}
+
+const MOST = 6
+/** How many letters the settings of all that is asked for may take together. */
+const LETTERS = 6000
+/** How many others of one name are told, and how many of each sort that are like one that nothing has. */
+const OTHERS = 4
+const NEAREST = 3
+/** A name is misspelled with one letter wrong in so many, and is another one with more. */
+const WRONG_IN = 5
+/** From here on a sound is what some words say. */
+const WELL = 0.5
+
+/** Something that a name means. */
+interface Meant {
+  readonly from: 'built-in' | 'made' | 'library'
+  /** What it is asked for by, with `preset` beside it where it is one. */
+  readonly id: string
+  readonly preset?: string
+  readonly kind: string
+  /** It in a line, which begins with what it is asked for by. */
+  readonly line: string
+  /** All that is known of it. */
+  tell(): Promise<string> | string
+}
+
+/** What is the same for every name of a call. */
+interface Call {
+  readonly host: ToolHost
+  readonly run: ToolRun
+  readonly piece: ForPiece
+  readonly bank: BankNames
+  /** How many things are asked for. */
+  readonly count: number
+  /** All that was made. */
+  readonly made: () => Promise<readonly ListedWork[]>
+}
+
+// --- What comes with the package, by name ------------------------------------------------
+
+interface BankNames {
+  /** By what each is written as, and by what an instrument is called, as a piece takes it. */
+  readonly written: ReadonlyMap<string, readonly CatalogueEntry[]>
+  /** By what else each is called: the title of a recipe, and a preset without its device. */
+  readonly called: ReadonlyMap<string, readonly CatalogueEntry[]>
+  /** What each is asked for by, by its names as they are spelled. */
+  readonly spelled: ReadonlyMap<string, string>
+}
+
+/** What stands between a device and its preset where an answer tells of the two. */
+const BETWEEN = /\s(?:with the )?preset\s/i
+
+const askedBy = ({ id, preset }: CatalogueEntry): string =>
+  preset === undefined ? id : `${id}: ${preset}`
+
+function bankNames(): BankNames {
+  const written = new Map<string, CatalogueEntry[]>()
+  const called = new Map<string, CatalogueEntry[]>()
+  const spelled = new Map<string, string>()
+  const add = (names: typeof written, name: string, entry: CatalogueEntry): void => {
+    const before = names.get(plainName(name)) ?? []
+    if (!before.includes(entry)) names.set(plainName(name), [...before, entry])
+    if (!spelled.has(name)) spelled.set(name, askedBy(entry))
+  }
+  // What is written for one thing can be what another is called. Then the first is meant.
+  for (const entry of catalogueEntries()) add(written, askedBy(entry), entry)
+  for (const entry of catalogueEntries()) {
+    const { kind, name, preset } = entry
+    add(kind === 'sound' || preset !== undefined ? written : called, name, entry)
+    if (preset !== undefined) add(called, preset, entry)
+  }
+  return { written, called, spelled }
+}
+
+// --- What a name means -----------------------------------------------------------------------
+
+/** All that has a name, what is told whole first, or why nothing has it. */
+async function meantBy(asked: string, call: Call): Promise<Meant[] | string> {
+  const { host, bank } = call
+  const { library, works } = host
+  // "~/Bell" is a file of that name, and no bell.
+  const name = isPlace(asked) ? '' : plainName(asked.replace(BETWEEN, ' '))
+  const ofBank = (entry: CatalogueEntry): Meant => bankMeant(entry, call)
+  const written = bank.written.get(name) ?? []
+  const called = bank.called.get(name) ?? []
+  const made = await works.open(asked)
+  const own = library && (await entryNamed(library, asked))
+  const found = [
+    ...written.map(ofBank),
+    ...madeMeant(made, call),
+    ...ownMeant(own, call),
+    ...called.filter((entry) => !written.includes(entry)).map(ofBank),
+  ]
+  if (found.length > 0) return found
+  const packed = name === '' ? undefined : await packedMeant(name, call)
+  return packed ? [packed] : whyNothing(asked.trim(), made, call)
+}
+
+const lettersOf = ({ count }: Call): number => LETTERS / count
+
+function bankMeant(entry: CatalogueEntry, call: Call): Meant {
+  const { id, preset, kind } = entry
+  const { workers } = call.host
+  return {
+    ...{ from: 'built-in', id, preset, kind, line: bankLine(entry) },
+    async tell() {
+      const told = await describeEntry(id, preset, { kind, workers, signal: call.run.signal })
+      return told ? bankTold(told, lettersOf(call)) : bankLine(entry)
+    },
+  }
+}
+
+/** A preset of a pack, which is in no list. A piece takes it by its id and by its name. */
+async function packedMeant(asked: string, call: Call): Promise<Meant | undefined> {
+  const { workers } = call.host
+  const { id } = (await packedPreset(asked)) ?? {}
+  const told = id && (await describeEntry(id, undefined, { workers, signal: call.run.signal }))
+  if (!id || !told) return undefined
+  const { kind } = told.entry
+  const line = bankLine(told.entry)
+  return { from: 'built-in', id, kind, line, tell: () => bankTold(told, lettersOf(call)) }
+}
+
+function madeMeant(found: FoundWork, { count, made }: Call): Meant[] {
+  const isAlone = count === 1
+  if ('draft' in found) {
+    const { draft } = found
+    const line = madeLine(draft, undefined)
+    const tell = (): string => draftTold(draft, isAlone)
+    return [{ from: 'made', id: draft.name, kind: 'draft', line, tell }]
+  }
+  if (!('work' in found)) return []
+  const { work } = found
+  return [
+    {
+      ...{ from: 'made', id: work.name, kind: work.kind },
+      line: madeLine(work, work.report.whole.seconds),
+      tell: async () => madeTold(work, { all: await made(), isAlone }),
+    },
+  ]
+}
+
+function ownMeant(own: NamedEntry | undefined, { host: { library }, piece }: Call): Meant[] {
+  if (!library || !own || 'wrong' in own) return []
+  const { entry, said } = own
+  return [
+    {
+      ...{ from: 'library', id: entry.id, kind: entry.type },
+      line: entryLine(library, entry, { piece }),
+      async tell() {
+        const told = await entryTold(library, entry, piece)
+        return said === undefined ? told : `${told}\n- ${said}`
+      },
+    },
+  ]
+}
+
+/** Why a name leads nowhere, and what to do about it. */
+async function whyNothing(
+  asked: string,
+  made: FoundWork,
+  { host: { library, works }, bank }: Call,
+): Promise<string> {
+  const nowhere = 'wrong' in made ? made : { wrong: '', near: [] }
+  if (asked === '') {
+    return 'No name was given. Each is asked for by its id or its name, as find_sounds gives it.'
+  }
+  const { name, version } = readWorkName(asked)
+  // What was made under that name has other versions.
+  if (version !== undefined && !('wrong' in (await works.open(name)))) return saidWhole(nowhere)
+  if (isId(asked)) {
+    return `${asked} is the id of ${library ? 'nothing in the library' : 'a sound in a library, and there is none here'}.`
+  }
+  const place = library && (await placeNamed(library, asked))
+  if (place && 'within' in place && (place.within.whole || place.within.path === '')) {
+    return `${quoted(asked)} is a folder of the library. sound_folders with ${JSON.stringify({ in: asked })} tells what lies in it.`
+  }
+  if (isPlace(asked) || isFileName(asked)) {
+    return `The library has no ${quoted(asked)}. measure_audio hears a file by its place, and add_sounds takes in the folder it lies in.`
+  }
+  // It is a name with a letter wrong, or else words for what a sound is to be.
+  const query = { text: asked, limit: NEAREST }
+  const own = library ? (await library.search(query)).hits : []
+  const near = [
+    ...nearestNames(asked, [...bank.spelled.keys(), ...nowhere.near])
+      .filter((name) => isMisspelled(asked, name))
+      .map((name) => bank.spelled.get(name) ?? name),
+    ...own.flatMap(({ entry: { id, name }, meets }) =>
+      meets < WELL ? [] : [`${id} (${quoted(name)})`],
+    ),
+    ...searchCatalogue(catalogueEntries(), query).hits.flatMap(({ entry, meets }) =>
+      meets < WELL ? [] : [askedBy(entry)],
+    ),
+  ]
+  const wrong = version === undefined ? `There is nothing called ${quoted(asked)}.` : nowhere.wrong
+  const nearest = near.length === 0 ? '' : ` Nearest: ${[...new Set(near)].join(', ')}.`
+  return `${wrong}${nearest} find_sounds looks for something by what it is.`
+}
+
+const isMisspelled = (asked: string, name: string): boolean => {
+  const plain = plainName(asked)
+  return editDistance(plain, plainName(name)) <= Math.floor(plain.length / WRONG_IN)
+}
+
+// --- What is said ---------------------------------------------------------------------------------
+
+/**
+ * What a name led to, as what is told whole and what else has the name. An
+ * effect and a sound effect can have one id, and nothing else tells the two
+ * apart, so both are told.
+ */
+function parted(meant: readonly Meant[]): { whole: Meant[]; others: Meant[] } {
+  const [first] = meant
+  const isFirst = ({ id, preset }: Meant): boolean => id === first.id && preset === first.preset
+  return { whole: meant.filter(isFirst), others: meant.filter((each) => !isFirst(each)) }
+}
+
+/** What else has a name, in a line each. */
+function othersSaid(whole: readonly Meant[], others: readonly Meant[]): string[] {
+  if (others.length === 0) return []
+  // A part takes what was made here before what it would begin from.
+  const isPlayed = ({ from, kind }: Meant): boolean => from === 'made' && kind === 'sound'
+  const played = whole[0].kind === 'recipe' ? others.find(isPlayed) : undefined
+  return [
+    [
+      'Others are called so as well:',
+      ...others.slice(0, OTHERS).map(({ line }) => `- ${line}`),
+      ...(others.length > OTHERS ? [`- and ${others.length - OTHERS} more`] : []),
+      ...(played ? [`A part that has this name for its "sound" plays ${played.id}.`] : []),
+    ].join('\n'),
+  ]
+}
+
+async function describeSounds(
+  { sounds, tempo, key }: Asked,
+  host: ToolHost,
+  run: ToolRun,
+): Promise<ToolAnswer> {
+  const piece = pieceNamed({ tempo, key })
+  if (typeof piece === 'string') return refused(piece)
+  await host.library?.refresh()
+  const names = [...new Set(sounds)]
+  let made: Promise<readonly ListedWork[]> | undefined
+  const call: Call = {
+    ...{ host, run, piece, bank: bankNames(), count: names.length },
+    made: () => (made ??= host.works.all()),
+  }
+  const texts: string[] = []
+  const found: JsonObject[] = []
+  for (const asked of names) {
+    const meant = await meantBy(asked, call)
+    if (typeof meant === 'string') {
+      texts.push(meant)
+      continue
+    }
+    const { whole, others } = parted(meant)
+    for (const each of whole) {
+      texts.push(await each.tell())
+      found.push(dataOf(asked, each))
+    }
+    texts.push(...othersSaid(whole, others))
+  }
+  const text = texts.join('\n\n')
+  return found.length === 0 ? refused(text) : { text, data: { sounds: found } }
+}
+
+const dataOf = (asked: string, { from, id, preset, kind }: Meant): JsonObject => ({
+  ...{ asked, from, id, kind },
+  ...(preset !== undefined && { preset }),
+})
+
+export const describeSoundsTool: HeadlessTool = {
+  name: 'describe_sounds',
+  title: 'Tell all about a sound',
+  description: [
+    "Tells all that is known of up to six things a piece is made with. Of an instrument or an effect: how it is written, its presets, and every setting with its range. Of a sound of the person's own: its tempo, key and note with who says so, on which beats its hits are, what a piece has to do to it, and where it lies. Of a sound effect: its recipe, to change it. Of something that was made here: its versions and its whole document, to go on from it.",
+    '{"sounds":["felt-piano","tape: Hot glue"]}',
+    'With the tempo and the key of the piece it tells how a loop comes to them:',
+    '{"sounds":["lib:cmvz2k5dq7xa"],"tempo":100,"key":"E minor"}',
+  ].join('\n'),
+  input: {
+    type: 'object',
+    properties: {
+      sounds: {
+        type: 'array',
+        items: { type: 'string' },
+        ...{ minItems: 1, maxItems: MOST },
+        description:
+          'Each by its id or its name, as find_sounds and sound_folders give it. A preset stands after its device: "tape: Hot glue". Something that was made is harbour-at-six, which is its newest version, or harbour-at-six@2.',
+      },
+      tempo: {
+        type: 'number',
+        ...{ minimum: 20, maximum: 300 },
+        description: 'Of the piece they are for, in BPM.',
+      },
+      key: { type: 'string', description: 'Of the piece they are for: "D minor", "F# dorian".' },
+    },
+    required: ['sounds'],
+    additionalProperties: false,
+  },
+  reach: 'read',
+  run: (args, host, run) => describeSounds(args as unknown as Asked, host, run),
+}

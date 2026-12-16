@@ -457,6 +457,114 @@ describe('renderPatch', () => {
   })
 })
 
+describe('controls that move', () => {
+  const ORGAN: Patch = { ...BELL, instrument: { deviceId: 'organ' } }
+  const HELD = { notes: [{ atSec: 0, durSec: 4, note: 48 }] }
+  const FILTER: Patch = { ...ECHO, effects: [{ deviceId: 'auto-filter' }] }
+
+  /** The level between two times, in dB. */
+  function levelOf({ channels }: PlanarAudio, fromSec: number, toSec: number): number {
+    const part = channels[0].subarray(fromSec * RATE, toSec * RATE)
+    return toDb(Math.sqrt(part.reduce((sum, x) => sum + x * x, 0) / part.length))
+  }
+  const apart = (a: PlanarAudio, b: PlanarAudio): number =>
+    peakOf(a.channels.map((channel, c) => channel.map((x, i) => x - b.channels[c][i])))
+
+  it('turns a control of the instrument while a note is held', async () => {
+    const still = await render(ORGAN, { durationSec: 4, phrase: HELD })
+    const points = [
+      { timeSec: 1, value: -40 },
+      { timeSec: 3, value: -8 },
+    ]
+    const moved = await render(ORGAN, {
+      ...{ durationSec: 4, phrase: HELD },
+      moves: [{ device: 'instrument', param: 'volume', points }],
+    })
+    // Before the first point it is where that point is, and after the last where that one is.
+    const down = (fromSec: number, toSec: number): number =>
+      levelOf(moved, fromSec, toSec) - levelOf(still, fromSec, toSec)
+    expect(down(3.2, 4) - down(0.2, 1)).toBeCloseTo(32, 0)
+    expect(down(1.95, 2.05) - down(0.2, 1)).toBeCloseTo(16, 0)
+  })
+
+  it('turns a control of an effect, along the curve of its points', async () => {
+    const points = [
+      { timeSec: 0, value: 125, curve: 'exponential' as const },
+      { timeSec: 2, value: 8000 },
+    ]
+    const opened = await render(FILTER, {
+      ...{ durationSec: 2, input: tone(2, 1000) },
+      moves: [{ device: 0, param: 'cutoffHz', points }],
+    })
+    const at = async (cutoffHz: number): Promise<number> => {
+      const patch = { ...FILTER, effects: [{ deviceId: 'auto-filter', params: { cutoffHz } }] }
+      return levelOf(await render(patch, { durationSec: 2, input: tone(2, 1000) }), 0.95, 1.05)
+    }
+    // Six octaves in two seconds: three of them up after one.
+    expect(levelOf(opened, 0.95, 1.05)).toBeCloseTo(await at(1000), 0)
+    expect(levelOf(opened, 0.3, 0.36)).toBeCloseTo(await at(125 * 2), 0)
+  })
+
+  it('with a control that stands still gives what the setting itself gives', async () => {
+    const patch = {
+      ...ORGAN,
+      instrument: { deviceId: 'organ', params: { volume: -20 } },
+      effects: [{ deviceId: 'auto-filter', params: { cutoffHz: 700 } }],
+    }
+    const still = (value: number) => [{ timeSec: 0, value }]
+    const moved = await render(
+      { ...ORGAN, effects: [{ deviceId: 'auto-filter' }] },
+      {
+        ...{ durationSec: 1, phrase: HELD },
+        moves: [
+          { device: 'instrument', param: 'volume', points: still(-20) },
+          { device: 0, param: 'cutoffHz', points: still(700) },
+        ],
+      },
+    )
+    expect(apart(moved, await render(patch, { durationSec: 1, phrase: HELD }))).toBe(0)
+  })
+
+  it('meets the sound where the effect gets it, after devices that are late', async () => {
+    // What comes first is late by eighteen whole blocks, so both ways are cut into the same ones.
+    const late = { deviceId: 'reveal' }
+    const points = [
+      { timeSec: 0, value: 200 },
+      { timeSec: 0.5, value: 200, curve: 'step' as const },
+      { timeSec: 0.5001, value: 8000 },
+    ]
+    const options = { durationSec: 1, alignLatency: true }
+    const input = tone(1.5, 1000)
+    const chain = await render(
+      { ...FILTER, effects: [late, ...FILTER.effects] },
+      { ...options, input, moves: [{ device: 1, param: 'cutoffHz', points }] },
+    )
+    const before = await render(
+      { ...FILTER, effects: [late] },
+      { ...options, input, durationSec: 1.5 },
+    )
+    const apartFrom = await render(FILTER, {
+      ...{ ...options, input: before },
+      moves: [{ device: 0, param: 'cutoffHz', points }],
+    })
+    expect(levelOf(chain, 0.6, 1) - levelOf(chain, 0.2, 0.5)).toBeGreaterThan(20)
+    expect(apart(chain, apartFrom)).toBeLessThan(1e-5)
+  })
+
+  it('leaves a device that is switched off alone, and says what is not there', async () => {
+    const points = [{ timeSec: 0, value: 100 }]
+    const options = { durationSec: 0.5, input: tone(0.5, 1000) }
+    const off = { ...FILTER, effects: [{ deviceId: 'auto-filter', bypass: true }] }
+    const moves = [{ device: 0, param: 'cutoffHz', points }]
+    expect(apart(await render(off, { ...options, moves }), await render(off, options))).toBe(0)
+    const wrong = (device: 'instrument' | number, param: string) =>
+      render(FILTER, { ...options, moves: [{ device, param, points }] })
+    await expect(wrong(1, 'cutoffHz')).rejects.toThrow('"echo" has no device 1 to move')
+    await expect(wrong('instrument', 'volume')).rejects.toThrow('has no device instrument to move')
+    await expect(wrong(0, 'constructor')).rejects.toThrow('has no parameter "constructor" to move')
+  })
+})
+
 describe('foldLoop', () => {
   it('keeps the body, blends the overhang into the start, and returns the loop length', () => {
     const frames = 1000

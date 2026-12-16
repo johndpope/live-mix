@@ -1,0 +1,505 @@
+// What every tool that makes something does alike. It takes a whole document,
+// or a change to one that was made before. It says all that is wrong with it
+// at once, and keeps it, so that the next call sends only what puts it right.
+// It makes it, or waits for it where it is being made already. And it answers
+// with its name, its files and its report.
+
+import { canonicalJson, type JsonObject, sameJson } from '../../core/json'
+import { type PlanarAudio } from '../../core/render/encode'
+import { refusedKeys } from '../change'
+import { issueLine, type Issue, stops } from '../issues'
+import { nearestNames } from '../names'
+import { compareReports, type Report, reportText } from '../report'
+import { counted, quoted } from '../say'
+import { type ToolHost } from './host'
+import { type HowFar, type Order, type Outcome } from './making'
+import { type Nowhere, saidWhole } from './memory-works'
+import { refused, type ToolAnswer, type ToolRun } from './tool'
+import {
+  type Draft,
+  type KeptWork,
+  MAKERS,
+  nameOfTitle,
+  readWorkName,
+  type WorkFiles,
+  type WorkKind,
+} from './works'
+
+/** How much is said of one document. */
+const MOST_WRONG = 24
+const MOST_MENDED = 12
+const MOST_FILES = 6
+
+/** What was made, before it is kept. */
+export interface Product {
+  /** One, or each of its variations. */
+  readonly audio: readonly PlanarAudio[]
+  readonly report: Report
+  readonly picture?: Uint8Array
+}
+
+/** A document that was read. */
+export interface Read<T> {
+  /** What can be made of it. Null when something in it is wrong. */
+  readonly thing: T | null
+  /** The document to keep. Null when none can be kept. */
+  readonly document: JsonObject | null
+  readonly issues: readonly Issue[]
+  /** What tells the recordings in it from any others. Absent where nothing in it could be one. */
+  readonly recordings?: readonly string[]
+}
+
+/** What one kind of thing has of its own: how it is read, changed and made. */
+export interface Craft<T> {
+  readonly kind: WorkKind
+  /** The argument a whole document is sent in. */
+  readonly field: string
+  /**
+   * What comes with the package under a name, to start from where nothing that
+   * was made has it, or why nothing does. Absent where there is no such thing.
+   */
+  base?(name: string): { readonly name: string; readonly document: JsonObject } | Nowhere
+  read(document: JsonObject, host: ToolHost): Promise<Read<T>>
+  change(base: JsonObject, change: JsonObject): { document: JsonObject; issues: readonly Issue[] }
+  /** Whether a document has what a whole one cannot do without, or else what it lacks, in words. */
+  lacks(document: JsonObject): string | undefined
+  /** What a change to a document can name in it, in a line. Absent where the report tells that. */
+  holds?(document: JsonObject): string
+  /** What it comes to, with nothing rendered. */
+  outline(thing: T): string
+  make(thing: T, document: JsonObject, host: ToolHost, run: Required<ToolRun>): Promise<Product>
+}
+
+interface Asked {
+  readonly from?: string
+  readonly change?: JsonObject
+  readonly check?: boolean
+  readonly picture?: boolean
+  readonly stop?: boolean
+}
+
+/** A document to make something of, with what was mended in it on the way. */
+interface Start {
+  readonly document: JsonObject
+  readonly issues: readonly Issue[]
+  /** What it was changed from. */
+  readonly before?: KeptWork
+}
+
+/** What the name in "from" means. */
+interface Base {
+  readonly name: string
+  readonly document: JsonObject
+  readonly issues: readonly Issue[]
+  /** What it is, where it is something that was made. */
+  readonly work?: KeptWork
+  /** What a change to it is set against. */
+  readonly before?: KeptWork
+}
+
+/** A finished work, with what is said of it beside its report. */
+interface Made {
+  readonly work: KeptWork
+  readonly issues: readonly Issue[]
+  /** What it is set against. */
+  readonly before?: KeptWork
+  readonly picture?: Uint8Array
+}
+
+/** How something that is there already is told of. */
+interface Again {
+  /** Whether its picture is shown. */
+  readonly picture?: boolean
+  readonly said?: string
+  /** What was mended in what was sent, where that came to it. */
+  readonly issues?: readonly Issue[]
+}
+
+/** Answers one call of a making tool. */
+export async function makeWith<T>(
+  craft: Craft<T>,
+  args: JsonObject,
+  host: ToolHost,
+  run: ToolRun,
+): Promise<ToolAnswer> {
+  const { from, change, check = false, picture = false, stop = false } = args as Asked
+  const { field, kind } = craft
+  const { liveMix } = host
+  const whole = args[field] as JsonObject | undefined
+  if (whole && change) {
+    return refused(
+      `"${field}" is a whole new one, and "change" is a change to the one in "from". Send one of the two.`,
+    )
+  }
+  if (from === undefined) {
+    if (stop) return refused('"stop" needs "from": the name of what is being made.')
+    if (change) {
+      return refused(
+        '"change" needs "from": the name of what it is a change to, such as "harbour-at-six@2".',
+      )
+    }
+    if (!whole) {
+      return refused(
+        `Send "${field}" for a new one, or "from" and "change" for the next version of one that was made.`,
+      )
+    }
+  }
+  const { name = '', version } = from === undefined ? {} : readWorkName(from, kind)
+  if (stop) return stopped(name, kind, host)
+
+  const answered = (outcome: Outcome<Made>, title: string): ToolAnswer =>
+    'made' in outcome
+      ? madeAnswer(craft, outcome.made, picture)
+      : stillMaking(title, outcome.howFar, kind)
+  // A name with no version is the newest one, and that is the one being made.
+  const inMaking =
+    from !== undefined && version === undefined && host.making.has(whileMade(name, kind))
+  if (inMaking && !whole) {
+    if (change) return refused(waitFirst(name, await host.works.newest({ kind, title: name })))
+    const outcome = await host.making.join<Made>(whileMade(name, kind), run)
+    if (outcome) return answered(outcome, name)
+  }
+
+  const start = await startOf(craft, { whole, from, change, picture }, host)
+  if ('text' in start) return start
+  const read = await craft.read(start.document, host)
+  const { document } = read
+  // What a change could not mean stops it as well, though what is left of it can be made.
+  const thing = stops(start.issues) ? null : read.thing
+  const issues = onceEach([...start.issues, ...read.issues])
+  const title = typeof document?.title === 'string' ? document.title : ''
+  const origin = start.before ? { from: start.before.name } : {}
+  // In whatever order they are met, and each of them once.
+  const recordings = read.recordings && [...new Set(read.recordings)].sort()
+  if (thing === null || document === null || check) {
+    const draft = document && (await host.works.draft({ kind, title, document, ...origin }))
+    return thing === null
+      ? notMade(craft, issues, draft ?? undefined)
+      : checked(craft.outline(thing), issues, draft?.name)
+  }
+
+  const newest = await host.works.newest({ kind, title })
+  const order: Order<Made> = {
+    name: whileMade(nameOfTitle(title, kind), kind),
+    content: JSON.stringify(canonicalJson({ document, recordings: recordings ?? null })),
+    make: async (making) => {
+      const product = await craft.make(thing, document, host, making)
+      making.signal.throwIfAborted()
+      const { audio, report, picture: drawn } = product
+      const work = await host.works.keep(
+        { ...{ kind, title, document, report }, ...origin, liveMix, recordings },
+        audio,
+        drawn,
+      )
+      return { work, issues, before: start.before ?? newest, picture: drawn }
+    },
+  }
+  const isThere = newest && isWhole(newest) && isSameWork(newest, { document, recordings, liveMix })
+  // What was made since the last call waited for it is answered as made, and not as there already.
+  if (isThere && !host.making.hasOrder(order)) {
+    const said = `It is the same as ${newest.name}, so nothing was made.`
+    return toldAgain(craft, newest, host, { picture, said, issues })
+  }
+  return answered(await host.making.order(order, run), nameOfTitle(title, kind))
+}
+
+// --- What is to be made ---------------------------------------------------------------
+
+/** The document a call comes to, or the answer where it comes to none. */
+async function startOf<T>(
+  craft: Craft<T>,
+  {
+    whole,
+    from,
+    change,
+    picture,
+  }: Pick<Asked, 'from' | 'change' | 'picture'> & {
+    readonly whole?: JsonObject
+  },
+  host: ToolHost,
+): Promise<Start | ToolAnswer> {
+  if (from === undefined) return { document: whole ?? {}, issues: [] }
+  const { field } = craft
+  const base = await baseOf(craft, from, host)
+  const lacks = whole && craft.lacks(whole)
+  if (whole && lacks === undefined) {
+    return { document: whole, issues: [], before: 'text' in base ? undefined : base.before }
+  }
+  if ('text' in base) return base
+  const { before, work } = base
+  const changes = whole ?? change
+  if (!changes) {
+    return work && isWhole(work)
+      ? toldAgain(craft, work, host, { picture })
+      : { document: base.document, issues: base.issues, before }
+  }
+  const { variation } = readWorkName(from)
+  if (work && work.variations > 1 && variation !== undefined) {
+    return refused(goesToAll(work, variation))
+  }
+  const [bad] = refusedKeys(changes)
+  if (bad !== undefined) return refused(`change.${bad}: is a key no document can use`)
+  const { document, issues } = craft.change(base.document, changes)
+  const asChange: Issue = {
+    kind: 'mended',
+    path: field,
+    message: `has no ${lacks ?? ''}, so it was read as a change to ${base.name}`,
+  }
+  return { document, issues: [...base.issues, ...(whole ? [asChange] : []), ...issues], before }
+}
+
+/**
+ * What a name in "from" means, or the answer where it means nothing. With a
+ * version it is that one. Without, it is the newest that was made of this
+ * kind, then what comes with the package, then a draft: that was never made,
+ * and it has a name of its own to be asked for by.
+ */
+async function baseOf<T>(
+  craft: Craft<T>,
+  from: string,
+  { works }: ToolHost,
+): Promise<Base | ToolAnswer> {
+  const { kind } = craft
+  const { name, version } = readWorkName(from, kind)
+  const found = await works.open(from)
+  // A title without a letter has its kind for a name, and no name at all would be read as that one.
+  if ('wrong' in found && from.trim() === '') return refused(saidWhole(found))
+  const made =
+    'work' in found && found.work.kind === kind
+      ? found.work
+      : // A piece and a sound can have one title, and each tool means its own by it.
+        version === undefined && (await works.newest({ kind, title: name }))
+  if (made) {
+    return { name: made.name, document: made.document, issues: [], work: made, before: made }
+  }
+
+  const draft = 'draft' in found && found.draft.kind === kind ? found.draft : undefined
+  const starting = craft.base?.(name)
+  if (version === undefined && starting && 'document' in starting) {
+    const message = `is the one that comes with the package, and not the draft ${draft?.name ?? ''}`
+    return { ...starting, issues: draft ? [{ kind: 'mended', path: 'from', message }] : [] }
+  }
+  if (draft) {
+    const changed = draft.from === undefined ? undefined : await works.open(draft.from)
+    // One that does not say what it is a change to is set against the version before it.
+    const before =
+      changed && 'work' in changed ? changed.work : await works.newest({ kind, title: draft.title })
+    return { name: draft.name, document: draft.document, issues: [], before }
+  }
+  if (!('wrong' in found)) {
+    const other = 'work' in found ? found.work : found.draft
+    const [tool, what] = MAKERS[other.kind]
+    return refused(`${other.name} is ${what}. A change to it goes to ${tool}.`)
+  }
+  if (!starting) return refused(saidWhole(found))
+  if ('wrong' in starting) {
+    // A version that is asked for is one of something that was made.
+    if (version !== undefined) return refused(saidWhole(found))
+    // What was made is told of in any case, where nothing is like the name.
+    const near = [...nearestNames(name, found.near), ...starting.near]
+    const wrong = `${found.wrong} ${starting.wrong}`
+    return refused(saidWhole({ wrong, near: near.length > 0 ? near : found.near }))
+  }
+  return refused(
+    `${saidWhole(found)} ${quoted(starting.name)} comes with the package, and has no versions: ${asCall({ from: starting.name })} starts from it.`,
+  )
+}
+
+/**
+ * Whether a work is what would be made now: of the same document, with the
+ * same recordings at the places it names, by the same live-mix. One that was
+ * kept before that was written down is taken to be.
+ */
+const isSameWork = (
+  work: KeptWork,
+  { document, recordings, liveMix }: Pick<KeptWork, 'document' | 'recordings' | 'liveMix'>,
+): boolean =>
+  sameJson(work.document, document) &&
+  isSameIfSaid(work.recordings?.join(' '), recordings?.join(' ')) &&
+  isSameIfSaid(work.liveMix, liveMix)
+
+const isSameIfSaid = (one: string | undefined, other: string | undefined): boolean =>
+  one === undefined || other === undefined || one === other
+
+/** Whether its sound is all there. A person may have deleted a file of it, and then it can be made again. */
+const isWhole = ({ files, variations }: KeptWork): boolean =>
+  files === undefined || files.audio.length === variations
+
+// --- Answers -----------------------------------------------------------------------------
+
+/** Each of them once: what is said of a change is often said of the whole that it comes to as well. */
+const onceEach = (issues: readonly Issue[]): Issue[] => [
+  ...new Map(issues.map((issue) => [`${issue.kind} ${issueLine(issue)}`, issue])).values(),
+]
+
+const listOf = (issues: readonly Issue[], most: number): string[] => [
+  ...issues.slice(0, most).map((issue) => `- ${issueLine(issue)}`),
+  ...(issues.length > most ? [`- and ${issues.length - most} more`] : []),
+]
+
+function mendedLines(issues: readonly Issue[]): string[] {
+  const mended = issues.filter((issue) => issue.kind === 'mended')
+  return mended.length === 0 ? [] : ['filled in or mended:', ...listOf(mended, MOST_MENDED), '']
+}
+
+const asCall = (value: JsonObject): string => JSON.stringify(value)
+
+/** How a change to something is sent. */
+export const changeTo = (name: string): string => `{"from": ${quoted(name)}, "change": {…}}`
+
+function notMade<T>(
+  craft: Craft<T>,
+  issues: readonly Issue[],
+  draft: Draft | undefined,
+): ToolAnswer {
+  const wrong = issues.filter((issue) => issue.kind === 'wrong')
+  return refused(
+    [
+      `Nothing was made: ${wrong.length === 1 ? 'one thing is' : `${wrong.length} things are`} wrong.`,
+      ...listOf(wrong, MOST_WRONG),
+      '',
+      ...mendedLines(issues),
+      ...(draft
+        ? [
+            ...heldLines(craft, draft),
+            `It is kept as ${draft.name}. Send only what puts it right, and null for a field that should not be there: ${changeTo(draft.name)}`,
+          ]
+        : ['It could not be kept, so send it again whole.']),
+    ].join('\n'),
+  )
+}
+
+const checked = (
+  outline: string,
+  issues: readonly Issue[],
+  draft: string | undefined,
+): ToolAnswer => ({
+  text: [
+    'Nothing is wrong with it. It was only checked, and nothing was made.',
+    '',
+    ...mendedLines(issues),
+    outline,
+    ...(draft === undefined
+      ? []
+      : ['', `It is kept as ${draft}, and ${asCall({ from: draft })} makes it.`]),
+  ].join('\n'),
+})
+
+function madeAnswer<T>(
+  craft: Craft<T>,
+  { work, issues, before, picture }: Made,
+  shown: boolean,
+): ToolAnswer {
+  const since = before && {
+    name: before.name,
+    changes: compareReports(before.report, work.report),
+  }
+  return {
+    text: [
+      `${work.name} is made.`,
+      ...workLines(craft, work),
+      '',
+      ...mendedLines(issues),
+      reportText(work.report, { since }),
+      `A change to it is sent as ${changeTo(work.name)}.`,
+    ].join('\n'),
+    data: dataOf(work),
+    ...(shown && picture ? { pictures: [picture] } : {}),
+  }
+}
+
+async function toldAgain<T>(
+  craft: Craft<T>,
+  work: KeptWork,
+  host: ToolHost,
+  { picture: shown = false, said = `This is ${work.name}.`, issues = [] }: Again,
+): Promise<ToolAnswer> {
+  const picture = shown ? await host.works.picture(work.name) : undefined
+  const lines = [...workLines(craft, work), '', ...mendedLines(issues)]
+  return {
+    text: [said, ...lines, reportText(work.report)].join('\n'),
+    data: dataOf(work),
+    ...(picture ? { pictures: [picture] } : {}),
+  }
+}
+
+/** A work for a program: where it is, and all that was measured of it. */
+export const dataOf = ({
+  name,
+  files,
+  report,
+}: Pick<KeptWork, 'name' | 'files' | 'report'>): JsonObject => ({
+  name,
+  ...(files
+    ? {
+        files: {
+          audio: [...files.audio],
+          document: files.document,
+          ...(files.picture === undefined ? {} : { picture: files.picture }),
+        },
+      }
+    : {}),
+  report: report as unknown as JsonObject,
+})
+
+/** Where the sounds of a work are, what each is called where there are several, and what is in it. */
+const workLines = <T>(craft: Craft<T>, work: KeptWork): string[] => [
+  ...fileLines(work.files),
+  ...variationLines(work),
+  ...heldLines(craft, work),
+]
+
+/** What a change to it can name, where its craft says so. */
+const heldLines = <T>(craft: Craft<T>, { document }: Pick<Draft, 'document'>): string[] =>
+  craft.holds ? [craft.holds(document)] : []
+
+/** What each of its sounds is called, where there are several, and which of them its report is on. */
+export const variationLines = ({ name, variations }: KeptWork): string[] =>
+  variations > 1
+    ? [
+        `It has ${variations} variations, ${name}-1 to ${name}-${variations}. The figures here are of the first, and measure_audio measures another by its name.`,
+      ]
+    : []
+
+/** Where a work is, for the person it was made for. */
+export function fileLines(files: WorkFiles | undefined): string[] {
+  if (!files) return []
+  const { audio, picture } = files
+  return [
+    ...audio.slice(0, MOST_FILES).map((path) => `file: ${path}`),
+    ...(audio.length > MOST_FILES
+      ? [`and ${counted(audio.length - MOST_FILES, 'more file')} beside them`]
+      : []),
+    ...(picture === undefined ? [] : [`picture: ${picture}`]),
+  ]
+}
+
+const stillMaking = (name: string, { done, said }: HowFar, kind: WorkKind): ToolAnswer => ({
+  text: [
+    `${name} is being made: ${Math.floor(done * 100)}% is done, ${said}.`,
+    `Call ${MAKERS[kind][0]} again with ${asCall({ from: name })} and nothing else: that waits for it, and answers with its report. ${asCall({ from: name, stop: true })} ends it.`,
+  ].join('\n'),
+  data: { making: name, done },
+})
+
+/** `before` is the newest version that is there, where there is one. */
+const waitFirst = (name: string, before: KeptWork | undefined): string =>
+  [
+    `${name} is being made. Wait for it with ${asCall({ from: name })}, and then send the change.`,
+    ...(before ? [`One to the version before it can be sent now: ${changeTo(before.name)}.`] : []),
+  ].join(' ')
+
+/** What is said of a change to one variation, where there are several: all are made from one document. */
+const goesToAll = ({ name, variations }: KeptWork, variation: number): string => {
+  const one = `${name}-${variation}`
+  return `${one} is one of the ${variations} variations of ${name}, and a change goes to all of them: ${changeTo(name)}. To go on from that one alone, play it as a recording, in a layer such as ${asCall({ kind: 'recorded', sound: one })}.`
+}
+
+/** What a work is called while it is made. A piece and a sound of one title are two. */
+const whileMade = (name: string, kind: WorkKind): string => `${kind} ${name}`
+
+function stopped(name: string, kind: WorkKind, host: ToolHost): ToolAnswer {
+  return host.making.stop(whileMade(name, kind))
+    ? { text: `The making of ${name} was ended. What was made of it before is as it was.` }
+    : refused(`Nothing is being made under the name ${name}.`)
+}

@@ -1,0 +1,122 @@
+// A change put into a piece: what it names takes the place of what was there,
+// and `null` takes it away. Where a thing becomes another thing, what was
+// said of the one before goes with it. A preset of a piano is none of a
+// harp's, and steps beside the chords that were followed would be two things
+// at once, so a plain merge would only ever end in a piece that is refused.
+
+import { type JsonObject, type JsonValue } from '../../core/json'
+import { applyChange } from '../change'
+import { inside } from '../fields'
+import { type Issue } from '../issues'
+import { listed } from '../names'
+import { shown } from '../say'
+import { OFF, waysIn } from './plays'
+
+/** What a piece has several of, each by a name of its own. */
+export const BY_NAME = ['parts', 'groups', 'spaces', 'motifs', 'sections']
+
+const isMap = (value: JsonValue | undefined): value is JsonObject =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The maps that stand under `key` in both, by name: what a change can make into something else. */
+function pairs(
+  base: JsonObject,
+  change: JsonObject,
+  key: string,
+): [name: string, was: JsonObject, becomes: JsonObject][] {
+  const [was, becomes] = [base[key], change[key]]
+  if (!isMap(was) || !isMap(becomes)) return []
+  return Object.entries(becomes).flatMap(([name, value]) => {
+    const before = Object.hasOwn(was, name) ? was[name] : undefined
+    return isMap(before) && isMap(value) ? [[name, before, value] as const] : []
+  })
+}
+
+const ownMap = (map: JsonValue | undefined, key: string): JsonObject => {
+  const value = isMap(map) && Object.hasOwn(map, key) ? map[key] : undefined
+  return isMap(value) ? value : {}
+}
+
+/**
+ * The parts that `change` takes from a section which said nothing of them. A
+ * merge has nothing to take there, and the part would play on as it does in
+ * the section that this one is like, where it was meant to rest.
+ */
+function restsOf(
+  base: JsonObject,
+  change: JsonObject,
+  changed: JsonObject,
+): [section: string, part: string][] {
+  return Object.keys(ownMap(change, 'sections')).flatMap((name) => {
+    const played = ownMap(ownMap(base.sections, name), 'play')
+    return Object.entries(ownMap(ownMap(change.sections, name), 'play')).flatMap(
+      ([part, value]): [string, string][] =>
+        value === null &&
+        !Object.hasOwn(played, part) &&
+        Object.hasOwn(ownMap(changed, 'parts'), part)
+          ? [[name, part]]
+          : [],
+    )
+  })
+}
+
+/** `base` with `change` put into it, and what was left out of it because of that. */
+export function changePiece(
+  base: JsonObject,
+  asked: JsonObject,
+): { document: JsonObject; issues: readonly Issue[] } {
+  // Changed in place from here on, which leaves what was handed in as it was.
+  const document = applyChange({}, base) as JsonObject
+  const change = { ...asked }
+  const issues: Issue[] = []
+  // A list of parts is a slip, and would take the place of all the parts there are.
+  for (const field of BY_NAME) {
+    const value = change[field] ?? null
+    if (value === null || isMap(value) || !isMap(document[field])) continue
+    delete change[field]
+    const message = `is ${shown(value)}, where ${field} by their names are meant, written as an object`
+    issues.push({ kind: 'wrong', path: field, message })
+  }
+  const drop = (from: JsonObject, keys: readonly string[], path: string, why: string): void => {
+    const gone = keys.filter((key) => Object.hasOwn(from, key))
+    for (const key of gone) delete from[key]
+    if (gone.length > 0) {
+      const what = listed(gone.map((key) => JSON.stringify(key)))
+      issues.push({ kind: 'mended', path, message: `${why}, so ${what} of the one before went` })
+    }
+  }
+
+  for (const [field, names] of Object.entries({ parts: 'sound', spaces: 'device' })) {
+    for (const [name, was, becomes] of pairs(document, change, field)) {
+      if (becomes[names] === undefined || becomes[names] === was[names]) continue
+      drop(
+        was,
+        ['preset', 'params'],
+        inside(inside(field, name), names),
+        `has another ${names} now`,
+      )
+    }
+  }
+  for (const [name, section, changes] of pairs(document, change, 'sections')) {
+    for (const [part, was, becomes] of pairs(section, changes, 'play')) {
+      const [way] = waysIn(becomes)
+      if (way === undefined || Object.hasOwn(was, way)) continue
+      const path = inside(inside(inside(inside('sections', name), 'play'), part), way)
+      drop(was, Object.keys(was), path, 'is another way to play')
+    }
+  }
+  const changed = applyChange(document, change) as JsonObject
+  const rests = restsOf(document, change, changed)
+  for (const [name, part] of rests) {
+    const path = inside(inside(inside('sections', name), 'play'), part)
+    issues.push({ kind: 'mended', path, message: `null was read as "${OFF}"` })
+  }
+  return {
+    document: rests.reduce<JsonObject>(
+      (all, [name, part]) =>
+        applyChange(all, { sections: { [name]: { play: { [part]: OFF } } } }) as JsonObject,
+      changed,
+    ),
+    issues,
+  }
+}
