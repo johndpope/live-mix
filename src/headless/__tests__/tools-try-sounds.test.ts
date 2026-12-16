@@ -267,7 +267,7 @@ describe('a trial of a snare, a hat and rain', () => {
     for (const { number, from, to } of sounds) {
       expect(highestOf(between(audio, from - 0.4, from))).toBe(0)
       // A snare is struck on the second beat of a bar, and its passage begins with the first. Rain is there at once.
-      const begins = number === 3 ? from : from + 60 / 132
+      const begins = number === 3 ? from : from + 60 / 88
       expect(highestOf(between(audio, from, begins - 0.01))).toBe(0)
       expect(highestOf(between(audio, begins - 0.01, begins + 0.1))).toBeGreaterThan(0.001)
       expect(to - from).toBeGreaterThan(8)
@@ -286,8 +286,7 @@ describe('a trial of a snare, a hat and rain', () => {
     const { audio, sounds, text } = await made
     const loud = sounds.map(({ from, to }) => metered(between(audio, from, to)).loudness)
     expect(Math.max(...loud) - Math.min(...loud)).toBeLessThan(0.5)
-    // It is as loud as most trials are, so nobody is asked to turn it up.
-    const [, told] = / All are equally loud, at (\S+) LUFS, and none .* down\.$/m.exec(text) ?? []
+    const [, told] = / All are equally loud, at (\S+) LUFS, and none .*? down\./.exec(text) ?? []
     for (const each of loud) expect(each).toBeCloseTo(Number(told), 0)
   })
 
@@ -391,6 +390,11 @@ describe('sounds that are very unlike', () => {
     // It is the one that stands furthest over how loud it is, wherever that comes.
     const other = await trialOf({ sounds: ['aurora', 'Click Dry'], as: 'effect' })
     expect(other.text).toMatch(/That is soft.*: the peaks of number 2 stand/)
+  })
+
+  it('are asked to be turned up only where they are soft, which most trials are not', async () => {
+    const { text } = await trialOf({ sounds: ['aurora'], as: 'pad' })
+    expect(text).toMatch(/ It is at -\d+(\.\d)? LUFS, and has no peak held down\.$/m)
   })
 
   it('are as loud as the others allow where one of them makes no sound', async () => {

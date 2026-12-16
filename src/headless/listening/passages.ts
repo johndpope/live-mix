@@ -2,15 +2,16 @@
 // between them by ear. A passage is a small piece in the format of every piece,
 // one for each way a sound can be heard. One of its parts plays the sound that
 // is tried, and nothing else changes from one sound to the next. That sound is
-// heard alone first, soft and low, then plainly, then quick and high, and after
-// that with a few others under it that leave it room. It has the place in the
-// mix that its role gives it and a little of one small room, so it is heard as
-// it is in real music.
+// heard alone first: it begins softly and goes up to where its phrase is
+// fullest. Then a few others come in under it that leave it room, and it comes
+// home with them. It has the place in the mix that its role gives it and a
+// little of one small room, so it is heard as it is in real music.
 //
-// All of them are the same five bars of one tune, so that what is under a tune
-// is what is under a chord as well. Only an effect that is recorded has no tune:
-// it is alone for as long as it lasts, and is then heard once more with the
-// others.
+// All of them are the same four bars of one tune over the same chords, so that
+// what is under a tune is what is under a chord as well. A hand plays them, the
+// one that each sound is played by in a piece. Only an effect that is recorded
+// has no tune: it is alone for as long as it lasts, and is then heard once more
+// with the others.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { beatsTake, type LoopFacts } from '../../library/fit'
@@ -80,131 +81,134 @@ export function passageFor(
 
 // --- The tune -----------------------------------------------------------------------------------
 
-/** Beats per minute: five bars are nine seconds, and a chord that is held for one of them has time to speak. */
-const TEMPO = 132
+/** Beats per minute: a tune can be sung at this pace, and a chord that is held for a bar has time to speak. */
+const TEMPO = 88
 const KEY = 'F major'
 const BEATS = 4
 const BAR_SEC = (BEATS * 60) / TEMPO
 /** How long a sound is heard alone, and with the others, in bars. */
-const ALONE = 3
+const ALONE = 2
 const TOGETHER = 2
 /** The most bars that a recording is alone for, so that it is over when the others come in. */
-const MOST_ALONE = 5
+const MOST_ALONE = 3
+/**
+ * Each part is played by a hand, as in a piece that asks for one. The pace is
+ * left alone, so that one sound comes in at the same moment as another, and
+ * what is under both is the same.
+ */
+const PERFORMING = { bend: 0, close: 0 }
 
 /**
- * What is played in one go. It is written as a piece writes its notes, and is
- * moved as one where a sound has not its notes. No two notes of it that sound
- * together have the same name, so that they are never moved onto each other.
+ * What is played in one go. It is written as a piece writes its notes, each
+ * with how hard it is struck, and is moved as one where a sound has not its
+ * notes. No two notes of it that sound together have the same name, so that
+ * they are never moved onto each other.
  */
 type Phrase = string
 
 /** Lines that sound together, each of them phrases that follow one another. */
 type Lines = readonly (readonly Phrase[])[]
 
+/**
+ * Two bars alone and two with the others, over one chord to each half of a bar
+ * at most: F and Bb with their sevenths, G minor and C with their ninths, and F
+ * again. It is one line from the first note to the last. It begins softly, goes
+ * up in small steps to the highest note and rests there for a beat, in which
+ * the others come in, and then it goes down to where it comes home.
+ */
 interface Tune {
-  /** Soft and low, then plain, then quick and high for three beats, and a beat of rest. */
   readonly alone: Lines
   readonly together: Lines
 }
 
-/** A phrase that is struck this hard, of 127. A plain one is struck as a piece strikes what says nothing. */
-const struck =
-  (velocity: number) =>
-  (notes: string): Phrase =>
-    notes.replace(/(?<!r):[\d.]+/g, (beats) => `${beats}@${velocity}`)
-const soft = struck(42)
-const hard = struck(104)
-
 const SUNG: Tune = {
   alone: [
-    [
-      soft('D4:1.5 C4:0.5 A3:2'),
-      'Bb3:0.5 D4:0.5 F4:1 A4:2',
-      hard('G4:0.5 C5:0.5 E5:0.5 F5:0.25 E5:0.25 C5:0.5 D5:0.5 r:1'),
-    ],
+    ['E4:1.5@70 D4:0.5@67 C4:1@64 A3:1@60', 'E4:1@68 F4:0.25@77 A4:0.25@85 C5:0.5@93 F5:1@102 r:1'],
   ],
-  together: [['C5:1.5 A4:0.5 D5:1 Bb4:1 | A4:4']],
+  together: [['D5:1.5@96 C5:0.5@91 A4:1.5@86 G4:0.5@81 | A4:4@80']],
 }
 
 /** What each role plays that has notes. The windows they lie in are ones that nearly all instruments of the package have. */
 const TUNES: Readonly<Record<Tuneful, Tune>> = {
   lead: SUNG,
   voice: SUNG,
+  // The tune with what carries it under it, as two hands play it.
+  chords: {
+    alone: [
+      ['E5:1.5@70 D5:0.5@67 C5:2@64', 'E5:1.5@76 D5:0.5@89 F5:1@102 r:1'],
+      ['[A3 C4 F4]:2@53 [A3 F4]:2@48', '[A3 C4 F4]:2@60 [Bb3 D4 A4]:1@84 r:1'],
+    ],
+    together: [
+      ['D5:1.5@96 C5:0.5@91 A4:1.5@86 G4:0.5@81 | A4:4@80'],
+      ['[Bb3 F4]:2@78 [Bb3 D4 E4]:2@68 | [C4 E4 G4]:4@62'],
+    ],
+  },
   pluck: {
     alone: [
       [
-        soft('A3:0.5 D4:0.5 F4:0.5 C4:0.5 D4:0.5 F4:0.5 A4:1'),
-        'Bb3:0.5 D4:0.5 F4:0.5 A4:0.5 F4:0.5 D4:0.5 A4:1',
-        hard('G4:0.25 C5:0.25 E5:0.25 F5:0.25 E5:0.5 C5:0.5 D5:0.5 G4:0.5 r:1'),
+        'A3:0.5@56 F4:0.5@62 C5:0.5@67 E5:1@70 D5:0.5@67 C5:1@64',
+        'A3:0.5@60 F4:0.5@70 C5:0.5@80 E5:0.5@91 F5:1@102 r:1',
       ],
     ],
-    together: [['A4:0.5 C5:0.5 G4:0.5 F4:0.5 D4:0.5 F4:0.5 A4:1 | F4:4']],
+    together: [
+      [
+        'Bb3:0.5@82 F4:0.5@88 D5:0.5@96 C5:0.5@91 Bb3:0.5@80 E4:0.5@80 A4:0.5@86 G4:0.5@81 | C4:0.25@74 G4:0.25@77 A4:3.5@80',
+      ],
+    ],
   },
   // The same an octave higher.
   bell: {
     alone: [
       [
-        soft('A4:0.5 D5:0.5 F5:0.5 C5:0.5 D5:0.5 F5:0.5 A5:1'),
-        'Bb4:0.5 D5:0.5 F5:0.5 A5:0.5 F5:0.5 D5:0.5 A5:1',
-        hard('G5:0.25 C6:0.25 E6:0.25 F6:0.25 E6:0.5 C6:0.5 D6:0.5 G5:0.5 r:1'),
+        'A4:0.5@56 F5:0.5@62 C6:0.5@67 E6:1@70 D6:0.5@67 C6:1@64',
+        'A4:0.5@60 F5:0.5@70 C6:0.5@80 E6:0.5@91 F6:1@102 r:1',
       ],
     ],
-    together: [['A5:0.5 C6:0.5 G5:0.5 F5:0.5 D5:0.5 F5:0.5 A5:1 | F5:4']],
+    together: [
+      [
+        'Bb4:0.5@82 F5:0.5@88 D6:0.5@96 C6:0.5@91 Bb4:0.5@80 E5:0.5@80 A5:0.5@86 G5:0.5@81 | C5:0.25@74 G5:0.25@77 A5:3.5@80',
+      ],
+    ],
   },
   bass: {
     alone: [
       [
-        soft('D2:2.5 A1:1.5'),
-        'Bb1:1.5 Bb1:0.5 D2:1 F2:1',
-        hard('C3:0.5 C3:0.25 C3:0.25 G2:0.5 Bb2:0.5 C3:0.5 D3:0.5 r:1'),
+        'F2:1.5@66 C2:0.5@62 A1:1.5@60 C2:0.5@64',
+        'F2:1@70 F2:0.25@77 A2:0.25@85 C3:0.5@93 D3:1@102 r:1',
       ],
     ],
-    together: [['F2:1.5 F2:0.5 Bb1:1.5 C2:0.5 | F2:4']],
-  },
-  chords: {
-    alone: [
-      [
-        soft('[A3 C4 D4 F4]:4'),
-        '[Bb3 D4 F4 A4]:1.5 [Bb3 D4 F4]:0.5 [Bb3 D4 F4 A4]:2',
-        hard(
-          '[G4 C5 E5]:0.5 [G4 C5 E5]:0.25 [G4 C5 E5]:0.25 r:0.5 [G4 C5 E5]:0.5 [A4 C5 F5]:0.5 [G4 C5 E5]:0.5 r:1',
-        ),
-      ],
-    ],
-    together: [['[A3 C4 E4 G4]:1.5 [A3 C4 E4 G4]:0.5 [Bb3 D4 F4 A4]:2 | [A3 C4 F4 G4]:4']],
+    together: [['G2:1.5@94 D2:0.5@88 C2:1.5@86 E2:0.5@84 | F2:4@84']],
   },
   pad: {
-    alone: [
-      [soft('[D3 A3 C4 F4]:4'), '[F3 Bb3 D4 A4]:4', hard('[E4 G4 C5]:1.5 [D4 F4 Bb4]:1.5 r:1')],
-    ],
-    together: [['[A3 C4 F4 G4]:4 | [A3 C4 F4]:4']],
+    alone: [['[F3 A3 C4 E4]:4@64', '[F3 Bb3 D4 A4]:3@100 r:1']],
+    together: [['[Bb3 D4 F4 A4]:2@92 [Bb3 D4 E4 A4]:2@87 | [A3 C4 E4 G4]:4@82']],
   },
   drone: {
     // One note lies on, and others come over it.
-    alone: [[soft('D3:11 r:1')], ['r:4 A3:7 r:1'], [hard('r:8 [C4 F4]:3 r:1')]],
-    together: [['[F3 C4]:8']],
+    alone: [['F3:7@62 r:1'], ['r:2 A3:5@80 r:1'], ['r:4 [C4 E4]:3@100 r:1']],
+    together: [['[F3 C4]:8@86']],
   },
 }
 
 type Tuneful = 'lead' | 'voice' | 'bass' | 'chords' | 'pluck' | 'bell' | 'pad' | 'drone'
 const isTuneful = (role: Role): role is Tuneful => Object.hasOwn(TUNES, role)
 
-/** Three bars of a drum by itself, and two with the others. A sign is a sixteenth: `o` soft, `x` plain, `X` hard. */
+/** Two bars of a drum by itself, soft and then full, and two with the others. A sign is a sixteenth: `o` soft, `x` plain, `X` hard. */
 const FIGURES = {
   kick: {
-    alone: 'o.......o.......|x.......x.x.....|X..X..X.X.X.....',
-    together: 'x.......x.x.....|x...............',
+    alone: 'o......o..o.....|X......x.xX.....',
+    together: 'x......x..x.....|x...............',
   },
   snare: {
-    alone: '....o.......o...|....x.......x...|....X..o.oX.....',
-    together: '....x.......x..o|....x...........',
+    alone: '....o.......o...|....X..o.oX.....',
+    together: '....x..o.o..x..o|x...............',
   },
   hats: {
-    alone: 'o...o...o...o...|x.x.x.x.x.x.x.x.|XoxoXoxoXoxo....',
-    together: 'x.x.x.x.x.x.x.x.|x...............',
+    alone: 'o.o.o.o.o.o.o.o.|XoxoXoxoXoxo....',
+    together: 'x.o.x.o.x.o.x.o.|x...............',
   },
   percussion: {
-    alone: 'o..o..o.....o...|x..x..x.....x...|X.xX.xX.xX.x....',
+    alone: 'o..o..o...o.o...|X..x..X.xX......',
     together: 'x..x..x...x.x...|x...............',
   },
 } as const
@@ -247,26 +251,26 @@ const UNDER: Readonly<Record<Under, Other>> = {
   bass: {
     sound: { sound: 'string-bass' },
     called: 'the bass',
-    play: 'C3:1 | F2:1.5 F2:0.5 Bb2:1.5 C3:0.5 | F2:4',
+    play: 'Bb2:0.5 A2:0.5 | G2:1.5 D2:0.5 C2:1.5 E2:0.5 | F2:4',
   },
   chords: {
     sound: { sound: 'felt-piano' },
     called: 'the piano',
-    play: '[A3 C4 E4 G4]:2 [Bb3 D4 F4 A4]:2 | [A3 C4 F4 G4]:4',
+    play: '[Bb3 D4 F4]:2 [Bb3 D4 E4]:2 | [A3 C4 E4]:4',
   },
   pad: {
     sound: { sound: 'organ' },
     called: 'the organ',
-    play: '[A3 C4 F4 G4]:4 | [A3 C4 F4]:4',
+    play: '[Bb3 D4 F4]:2 [Bb3 D4 E4]:2 | [A3 C4 E4]:4',
   },
   drums: {
     sound: { sound: 'drum-kit', preset: 'Brushed' },
     called: 'the drums',
     play: {
       steps: {
-        kick: '....|x.......x.x.....|x...............',
-        snare: '..oo|....x.......x...|................',
-        hat: 'o.o.|x.x.x.x.x.x.x.x.|x...............',
+        kick: '....|x......x..x.....|x...............',
+        snare: '..oo|....x..o.o..x..o|................',
+        hat: 'o.o.|x.o.x.o.x.o.x.o.|x...............',
       },
     },
   },
@@ -342,7 +346,7 @@ function songOf(candidate: Candidate, as: Role, { alone, bars, together }: Heard
   const under = UNDER_ROLE[as]
   const others = under.map((name) => [name, UNDER[name].play] as const)
   return {
-    ...{ title: titleOf(as), tempo: TEMPO, key: KEY },
+    ...{ title: titleOf(as), tempo: TEMPO, key: KEY, performing: PERFORMING },
     parts: partsOf(candidate, as, under),
     spaces: SPACES,
     sections: {
@@ -387,7 +391,7 @@ function heardAs({ sound, range: known }: Candidate, as: Role): Heard | Wrong {
   }
   if (recorded) return playedOnce(recorded.seconds)
   const [first, second] = [57, 60].map((note) => pitchName(within(note, range)))
-  return { alone: `${first}:11 r:1`, together: `${second}:8`, bars: ALONE, said: [] }
+  return { alone: `${first}:7 r:1`, together: `${second}:8`, bars: ALONE, said: [] }
 }
 
 /** The note a range has that is nearest to one. */
@@ -408,7 +412,7 @@ function playedOnce(seconds: number): Heard {
 
 /** How much is heard of a recording that is longer than all of its passage. */
 function onlyFirst(seconds: number): string[] {
-  const [heard, all] = [Math.floor((ALONE + TOGETHER) * BAR_SEC), Math.round(seconds)]
+  const [heard, all] = [(ALONE + TOGETHER) * BAR_SEC, seconds].map(Math.round)
   return all > heard ? [`Only the first ${heard} of its ${amount(all)} s are heard.`] : []
 }
 
@@ -422,6 +426,8 @@ const written = (lines: Lines): JsonValue => {
 const NOTE = /[A-G]b?\d/g
 /** A note or a chord, how long it lasts and how hard it is struck. */
 const STROKE = /(\[[^\]]+\]|[A-G]b?\d)(:[\d.]+)(@\d+)?/g
+/** The same, and a rest. */
+const TOKEN = /(\[[^\]]+\]|[A-G]b?\d|r):([\d.]+)(@\d+)?/g
 
 const notesIn = (text: string): number[] =>
   (text.match(NOTE) ?? []).flatMap((name) => readPitch(name) ?? [])
@@ -478,10 +484,25 @@ function inReach({ alone, together }: Tune, name: string, range: Range = [0, 127
   return { alone: written(heard.alone), together: written(heard.together), bars: ALONE, said }
 }
 
-/** A tune for what sounds the same at any note: each chord of it is one stroke. */
+/** A tune for what sounds the same at any note: all of it that is struck at once is one stroke. */
 function ofNoNote({ alone, together }: Tune): Heard {
-  const alike = (lines: Lines): JsonValue =>
-    written(everyPhrase(lines, (phrase) => phrase.replace(/\[(\S+)[^\]]*\]/g, '$1')))
+  const alike = (lines: Lines): JsonValue => {
+    const struck = new Set<number>()
+    const once = lines.map((phrases) => {
+      let next = 0
+      return phrases.map((phrase) =>
+        phrase.replace(TOKEN, (_, what: string, beats: string, velocity = '') => {
+          const beat = next
+          next += Number(beats)
+          const [note] = what.match(NOTE) ?? []
+          if (note === undefined || struck.has(beat)) return `r:${beats}`
+          struck.add(beat)
+          return `${note}:${beats}${velocity}`
+        }),
+      )
+    })
+    return written(once.filter((phrases) => notesIn(phrases.join(' ')).length > 0))
+  }
   return {
     ...{ alone: alike(alone), together: alike(together), bars: ALONE },
     said: ['It has no note that is known, so all of the passage is struck alike.'],

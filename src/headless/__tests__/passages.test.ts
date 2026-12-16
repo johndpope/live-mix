@@ -14,8 +14,8 @@ import { checkPiece } from '../piece/check'
 import { type PartSound, type Piece, type Section } from '../piece/format'
 import { renderPiece } from '../piece/render'
 import { groupOf, placeOf } from '../piece/roles'
+import { timelineOf } from '../piece/clock'
 import { bankSound } from '../piece/sounds'
-import { Timeline } from '../piece/timeline'
 import { click, finderOf, hiss, recording, take, tone } from './piece-support'
 import { readAssetsFromSource } from './support'
 
@@ -97,7 +97,7 @@ async function read(candidate: Candidate, as: Role, fit?: FitTo): Promise<Read> 
   const { document, said } = passage
   const { piece, issues } = await checkPiece(document, { finder: finderOf(candidate.sound) })
   if (!piece) throw new Error(issues.map(issueLine).join('\n'))
-  const { seconds } = new Timeline(piece.form, piece.loop)
+  const { seconds } = timelineOf(piece)
   return { document, said, piece, issues: issues.map(issueLine), seconds }
 }
 
@@ -128,6 +128,18 @@ const inBar = (section: Section, bar: number): Struck[] =>
 
 const mean = (values: readonly number[]): number =>
   values.reduce((sum, value) => sum + value, 0) / values.length
+
+/** The highest of what is struck at once, one stroke after another: the line that is followed. */
+const lineOf = (strikes: readonly Struck[]): Struck[] =>
+  [...new Set(strikes.map(({ beat }) => beat))].map((beat) =>
+    strikes
+      .filter((each) => each.beat === beat)
+      .reduce((top, each) => (each.note > top.note ? each : top)),
+  )
+
+/** What a part plays in a section, whichever it is. */
+const notesOf = ({ lines }: Section, part: string): readonly Struck[] =>
+  (lines.get(part) ?? []).flatMap((line) => (line.kind === 'notes' ? line.notes : []))
 
 /** The parts that play something in a section, beside the sound that is tried. */
 const underIn = ({ lines }: Section): string[] =>
@@ -172,7 +184,7 @@ const loudestOf = ({ channels }: PlanarAudio): number =>
 // --- What holds for every one ------------------------------------------------------------------
 
 describe('the passage of a role', () => {
-  it.each(ROLES)('%s is about eight seconds that a piece takes as they stand', async (role) => {
+  it.each(ROLES)('%s is about eleven seconds that a piece takes as they stand', async (role) => {
     const { seconds, issues } = await read(TYPICAL[role], role)
     expect(issues).toEqual([])
     expect(seconds).toBeGreaterThan(5)
@@ -207,30 +219,67 @@ describe('the passage of a role', () => {
     expect(others).toEqual(others.map(() => first))
   })
 
-  it.each(TUNEFUL)('%s begins soft and low, and ends quick, loud and high', async (role) => {
-    const [alone] = (await read(TYPICAL[role], role)).piece.form
-    const [soft, plain, quick] = [0, 1, 2].map((bar) => inBar(alone, bar))
-    const levels = [soft, plain, quick].map((bar) => mean(bar.map(({ velocity }) => velocity)))
-    expect(levels[0]).toBeLessThan(0.45)
-    expect(levels[1]).toBeGreaterThan(0.6)
-    expect(levels[1]).toBeLessThan(0.75)
-    expect(levels[2]).toBeGreaterThan(0.8)
-    const heights = [soft, quick].map((bar) => mean(bar.map(({ note }) => note)))
-    expect(heights[1] - heights[0]).toBeGreaterThan(3)
-    // How long a note lasts from the first to the last of them.
-    const [slow, fast] = [soft, quick].map((bar) => Math.min(...bar.map(({ beats }) => beats)))
-    expect(fast).toBeLessThan(slow)
+  it.each(ROLES)('%s is played by a hand, at a pace that is the same for all', async (role) => {
+    const { document, piece, seconds } = await read(TYPICAL[role], role)
+    expect(document.performing).toEqual({ bend: 0, close: 0 })
+    const beats = piece.form.reduce((sum, { bars, beatsPerBar }) => sum + bars * beatsPerBar, 0)
+    const timeline = timelineOf(piece)
+    for (const share of [0.25, 0.5, 0.75, 1]) {
+      expect(timeline.beatAt(share * seconds)).toBeCloseTo(share * beats, 6)
+    }
+  })
+
+  it.each(TUNEFUL)(
+    '%s begins soft, and is fullest and highest before the others come',
+    async (role) => {
+      const [alone] = (await read(TYPICAL[role], role)).piece.form
+      const line = lineOf(strikesIn(alone))
+      const [last] = line.slice(-1)
+      expect(mean(inBar(alone, 0).map(({ velocity }) => velocity))).toBeLessThan(0.55)
+      expect(last.velocity).toBeGreaterThan(0.75)
+      for (const each of line.slice(0, -1)) {
+        expect(each.velocity).toBeLessThan(last.velocity)
+        expect(each.note).toBeLessThan(last.note)
+      }
+      // Then it rests for a beat, in which they do.
+      expect(last.beat + last.beats).toBe(alone.bars * alone.beatsPerBar - 1)
+    },
+  )
+
+  it.each(TUNEFUL)('%s is one line, with no note that stands out of it', async (role) => {
+    const { form } = (await read(TYPICAL[role], role)).piece
+    // A chord that is held for a bar comes too seldom to be a step of a line.
+    if (role === 'pad') return
+    for (const section of form) {
+      const line = lineOf(strikesIn(section))
+      const steps = line.slice(1).map(({ velocity }, n) => Math.abs(velocity - line[n].velocity))
+      expect(Math.max(...steps) * 127).toBeLessThanOrEqual(13.001)
+    }
+  })
+
+  it.each([...TUNEFUL, 'drone'] as const)('%s comes home with the others', async (role) => {
+    const { piece } = await read(TYPICAL[role], role)
+    const [, together] = piece.form
+    const last = inBar(together, together.bars - 1)
+    // It ends on what it holds: nothing is struck once the others have come to rest.
+    const [ending] = last.slice(-1)
+    expect(ending ? ending.beat + ending.beats : 8).toBe(8)
+    const home = [...last, ...underIn(together).flatMap((name) => notesOf(together, name))]
+      .filter(({ beat }) => beat >= 4)
+      .filter((each) => !notesOf(together, 'drums').includes(each))
+    // F, and what lies over it in thirds.
+    for (const { note } of home) expect([5, 9, 0, 4, 7]).toContain(note % 12)
   })
 
   it('is given to a drone in notes that go on, each higher than the one before', async () => {
     const [alone] = (await read(TYPICAL.drone, 'drone')).piece.form
     const notes = strikesIn(alone)
     const [first] = notes
-    expect(first.velocity).toBeLessThan(0.45)
-    expect(first.beats).toBeGreaterThan(2 * alone.beatsPerBar)
+    expect(first.velocity).toBeLessThan(0.55)
+    expect(first.beats).toBeGreaterThan(1.5 * alone.beatsPerBar)
     expect(notes.every(({ beats }) => beats >= 3)).toBe(true)
     expect([...notes].sort((a, b) => a.note - b.note)).toEqual(notes)
-    expect(Math.max(...notes.map(({ velocity }) => velocity))).toBeGreaterThan(0.8)
+    expect(Math.max(...notes.map(({ velocity }) => velocity))).toBeGreaterThan(0.75)
   })
 
   it.each([...TUNEFUL, 'drone'] as const)('%s never has one note twice at once', async (role) => {
@@ -362,7 +411,7 @@ describe('a sound that has not every note', () => {
     }
     const [plain] = (await read(sampled(0, 127), 'lead')).piece.form
     const [moved] = (await read(sampled(72, 96), 'lead')).piece.form
-    for (const bar of [0, 1, 2]) expect(steps(moved, bar)).toEqual(steps(plain, bar))
+    for (const bar of [0, 1]) expect(steps(moved, bar)).toEqual(steps(plain, bar))
   })
 
   it('takes what is known of an instrument that does not say it itself', async () => {
@@ -380,8 +429,8 @@ describe('a sound that has not every note', () => {
     const notes = piece.form.flatMap(strikesIn).map(({ note }) => note)
     expect(notes.length).toBeGreaterThan(5)
     expect(notes.every((note) => note >= 60 && note <= 65)).toBe(true)
-    // From C4 to F4 there are no G, no A and no B flat, which the tune has.
-    expect(said.join(' ')).toMatch(/\bG, A and Bb\b/)
+    // From C4 to F4 there are no G and no A, which the tune has.
+    expect(said.join(' ')).toMatch(/\bG and A\b/)
     expect(said.join(' ')).toContain('C4 to F4')
     // Where one is left out it is silent for as long, and all others come when they do in the tune.
     const plain = await read(sampled(0, 127), 'lead')
@@ -397,8 +446,8 @@ describe('a sound that has not every note', () => {
   })
 
   it('says so of one of them alone', async () => {
-    const { said } = await read(sampled(60, 69), 'lead')
-    expect(said).toContain('It has C4 to A4, so Bb is left out.')
+    const { said } = await read(sampled(62, 69), 'lead')
+    expect(said).toContain('It has D4 to A4, so C is left out.')
   })
 
   it.each([
@@ -442,7 +491,7 @@ describe('a sound that has not every note', () => {
 describe('one that is struck once', () => {
   const strikes = async (role: Role, candidate = TYPICAL[role]): Promise<number[]> => {
     const [alone] = (await read(candidate, role)).piece.form
-    return inBar(alone, 1).map(({ beat }) => beat % alone.beatsPerBar)
+    return inBar(alone, 0).map(({ beat }) => beat)
   }
 
   it('is struck where it stands in a beat', async () => {
@@ -453,16 +502,27 @@ describe('one that is struck once', () => {
     expect((await strikes('percussion')).length).toBeGreaterThan(2)
   })
 
-  it('is struck soft, plain and hard, and quicker at the end', async () => {
+  it('is struck soft, then plain and hard and quicker, and rests before the others come', async () => {
     for (const role of ONE_DRUM) {
       const [alone] = (await read(TYPICAL[role], role)).piece.form
-      const bars = [0, 1, 2].map((bar) => inBar(alone, bar))
-      const levels = bars.map((bar) => Math.max(...bar.map(({ velocity }) => velocity)))
-      expect(levels[0], role).toBeLessThan(levels[1])
-      expect(levels[1], role).toBeLessThan(levels[2])
+      const [soft, full] = [0, 1].map((bar) => inBar(alone, bar))
+      const levels = (bar: readonly Struck[]): number[] => bar.map(({ velocity }) => velocity)
+      expect(Math.max(...levels(soft)), role).toBeLessThan(0.45)
+      expect(Math.max(...levels(full)), role).toBeGreaterThan(0.9)
+      expect(new Set(levels(full)).size, role).toBeGreaterThan(1)
       const apartIn = (bar: readonly Struck[]): number =>
         Math.min(...bar.slice(1).map(({ beat }, index) => beat - bar[index].beat))
-      expect(apartIn(bars[2]), role).toBeLessThan(apartIn(bars[0]))
+      expect(apartIn(full), role).toBeLessThan(apartIn(soft))
+      expect(Math.max(...full.map(({ beat }) => beat)), role).toBeLessThan(7)
+    }
+  })
+
+  it('ends with the others, on the first beat of the last bar', async () => {
+    for (const role of [...ONE_DRUM, 'drums'] as const) {
+      const [, together] = (await read(TYPICAL[role], role)).piece.form
+      const last = strikesIn(together).filter(({ beat }) => beat >= 4)
+      expect(last.length, role).toBeGreaterThan(0)
+      expect(new Set(last.map(({ beat }) => beat)), role).toEqual(new Set([4]))
     }
   })
 
@@ -503,7 +563,7 @@ describe('one that is struck once', () => {
     expect(alone.bars * barSec).toBeLessThan(0.8 + barSec)
   })
 
-  it.each([0.3, 1.7, 3.5, 4.9, 5.5, 6.2, 8.6])(
+  it.each([0.3, 1.7, 2.1, 3.5, 4.7, 4.8, 6.2, 7.4])(
     'is over when the others come in, and is struck again with them, at %d s',
     async (seconds) => {
       const { piece, said } = await read({ sound: recording('lib:thud', { seconds }) }, 'effect')
@@ -516,7 +576,7 @@ describe('one that is struck once', () => {
     },
   )
 
-  it.each([8.7, 30])(
+  it.each([7.6, 30])(
     'goes on under the others where it is a long one, and is not begun again: %d s',
     async (seconds) => {
       const { piece } = await read({ sound: recording('lib:long', { seconds }) }, 'texture')
@@ -539,11 +599,13 @@ describe('one that is struck once', () => {
     }
   })
 
-  // Five bars at 132 beats per minute are 9.09 s.
+  // Four bars at 88 beats per minute are 10.91 s.
   it.each<[seconds: number, said: string[]]>([
-    [9.2, []],
-    [9.6, ['Only the first 9 of its 10 s are heard.']],
-    [180, ['Only the first 9 of its 180 s are heard.']],
+    // It is heard to its end, however it is rounded.
+    [10.8, []],
+    [11.3, []],
+    [11.6, ['Only the first 11 of its 12 s are heard.']],
+    [180, ['Only the first 11 of its 180 s are heard.']],
   ])('says how much of a long one is heard, where that is not all: %d s', async (seconds, told) => {
     const once = { sound: recording('lib:long', { seconds }) }
     for (const candidate of [once, bed(seconds)]) {

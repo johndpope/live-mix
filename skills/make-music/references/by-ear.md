@@ -25,7 +25,7 @@ Ask for three to ten recordings of the kind of music that they want. `make_profi
 
 ## Which sound it is to be
 
-Do not describe sounds to them, let them hear them. Take two to six that would do. An instrument and a single sound play one and the same passage, and a loop plays itself, fitted to `tempo` and `key`. They come one after another in one file, all equally loud, each after as many ticks as its number:
+Do not describe sounds to them, let them hear them. Take two to six that would do. An instrument and a single sound play one and the same passage, as a hand plays it and from soft to full. A loop plays itself, fitted to `tempo` and `key`. They come one after another in one file, all equally loud, each after as many ticks as its number:
 
 ```json try_sounds
 {

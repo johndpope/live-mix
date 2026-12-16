@@ -273,7 +273,7 @@ A report can be read beside a profile in place of an even mix. A piece that goes
 
 A few bars written once for a role, through which any sound for that role can be heard. A trial puts up to six sounds through one passage, at one loudness, in one numbered file.
 
-A passage is the same for every sound that plays it, so what differs between two of them is the sound.
+A passage is the same for every sound that plays it, so what differs between two of them is the sound. A hand plays it, from soft to full and home again, since a sound is not known from one strength alone.
 
 ### Rejection
 

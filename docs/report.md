@@ -510,29 +510,36 @@ how it is heard on a part.
 
 ### One passage for all of them
 
-A passage is a small piece of five bars, nine seconds long, and there is one for
-each role. `as` names the role, and without it the role of the first sound
-counts. The sound is alone for three bars: soft and low, then plain, then quick
-and high. In the last two it has two others under it, whose places in the mix
-lie 6 LU or more under its own. All of it goes into one small room.
+A passage is a small piece of four bars at 88 beats a minute, eleven seconds
+long, and there is one for each role. `as` names the role, and without it the
+role of the first sound counts. All of them are one tune over the same chords.
+The sound is alone for two bars: it begins softly and goes up to where its
+phrase is fullest. In the last two it has two others under it, whose places in
+the mix lie 6 LU or more under its own, and it comes home with them. All of it
+goes into one small room.
 
-| Heard as                              | What it plays                                                                                                                                                            | What is under it            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
-| `chords`                              | Chords of three and four notes: held, in a slow rhythm, and struck short                                                                                                 | `string-bass`, `drum-kit`   |
-| `pad`                                 | Chords that are held for a bar                                                                                                                                           | `string-bass`, `drum-kit`   |
-| `drone`                               | A low note that lies on, and others that come over it                                                                                                                    | `string-bass`, `drum-kit`   |
-| `lead`, `voice`                       | A tune                                                                                                                                                                   | `felt-piano`, `string-bass` |
-| `pluck`, `bell`                       | Broken chords, an octave higher for a bell                                                                                                                               | `organ`, `string-bass`      |
-| `bass`                                | A line of a bass                                                                                                                                                         | `felt-piano`, `drum-kit`    |
-| `drums`                               | A beat of its low drum, its snare and its hats                                                                                                                           | `felt-piano`, `string-bass` |
-| `kick`, `snare`, `hats`, `percussion` | A figure of that one drum                                                                                                                                                | `felt-piano`, `string-bass` |
-| `effect`, `texture`                   | A recording from its start, alone for as many bars as it takes, up to five, and once more with the others. A longer one goes on under them. An instrument two long notes | `felt-piano`, `string-bass` |
+A hand plays every part, as in a piece that asks for one with `performing`
+([performing.md](./performing.md)), and each sound has the hand that it is
+played by there. Only the pace is left even, so that one sound comes in at the
+same moment as another.
+
+| Heard as                              | What it plays                                                                                                                                                             | What is under it            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `chords`                              | The tune with its chords under it, as two hands play them                                                                                                                 | `string-bass`, `drum-kit`   |
+| `pad`                                 | The chords, each held for a bar or for half of one                                                                                                                        | `string-bass`, `drum-kit`   |
+| `drone`                               | A low note that lies on, and others that come over it                                                                                                                     | `string-bass`, `drum-kit`   |
+| `lead`, `voice`                       | The tune                                                                                                                                                                  | `felt-piano`, `string-bass` |
+| `pluck`, `bell`                       | The chords broken up, with the tune at their top, and an octave higher for a bell                                                                                         | `organ`, `string-bass`      |
+| `bass`                                | A line of a bass                                                                                                                                                          | `felt-piano`, `drum-kit`    |
+| `drums`                               | A beat of its low drum, its snare and its hats                                                                                                                            | `felt-piano`, `string-bass` |
+| `kick`, `snare`, `hats`, `percussion` | A figure of that one drum                                                                                                                                                 | `felt-piano`, `string-bass` |
+| `effect`, `texture`                   | A recording from its start, alone for as many bars as it takes, up to three, and once more with the others. A longer one goes on under them. An instrument two long notes | `felt-piano`, `string-bass` |
 
 From one sound to the next nothing changes but the part that plays it. Only a
 recording that is heard as an effect or a texture is alone for as long as it
-needs, and not for three bars. The others are rendered once, and they are the
-same to the sample under each sound until the whole of its passage is turned up
-or down.
+needs, and not for two bars. The others are rendered once, and they are the same
+to the sample under each sound until the whole of its passage is turned up or
+down.
 
 Not every sound has the notes of its passage. A phrase is moved by whole octaves
 to where the sound has all of it, or else each of its notes by itself, and a
@@ -551,7 +558,7 @@ of four. With `tempo`, with `key` or with both it is fitted to them as a piece
 fits it. Then it is alone for the first half and has others under it for the
 second: notes under a beat, and a beat under notes. What rings on in its file
 after its last beat is not heard. A loop without a beat, such as rain, goes on
-through all five bars.
+through all four bars.
 
 ### As loud as each other
 
@@ -561,33 +568,34 @@ since a snare whose peaks are held is not that snare any more. So all are as
 loud as the one can be whose peaks stand highest over its loudness, with that
 peak at -1 dB. One trial for each passage came out at:
 
-| Heard as     | The sounds                                                                     | How loud   | How long | Made in |
-| ------------ | ------------------------------------------------------------------------------ | ---------- | -------- | ------- |
-| `chords`     | `felt-piano`, `tine-piano`, `organ`, `choir`, `harp`, `chamber-strings`        | -17.9 LUFS | 63 s     | 10.0 s  |
-| `pad`        | `choir`, `chamber-strings`, `aurora`, `organ`                                  | -17.2 LUFS | 41.3 s   | 7.3 s   |
-| `drone`      | `tanpura`, `organ`, `sub-bass`                                                 | -14.7 LUFS | 30.6 s   | 4.7 s   |
-| `lead`       | `flute`, `string-machine: Muted violins`, an oboe of a pack, `shellac-trumpet` | -16.0 LUFS | 41.3 s   | 10.6 s  |
-| `voice`      | `choir`, `flute`                                                               | -12.6 LUFS | 20.2 s   | 2.9 s   |
-| `pluck`      | `harp`, `acoustic-guitar: Nylon dusk`, `felt-piano`                            | -14.9 LUFS | 30.6 s   | 10.2 s  |
-| `bell`       | `modal-bells`, `mallets: Celesta`, `fm-glass`                                  | -13.1 LUFS | 30.6 s   | 6.1 s   |
-| `bass`       | `string-bass`, `sub-bass`, `acid-bass`                                         | -15.6 LUFS | 30.6 s   | 5.2 s   |
-| `drums`      | `drum-kit`, `club-kit`                                                         | -22.7 LUFS | 20.2 s   | 3.8 s   |
-| `kick`       | `drum-kit`, `club-kit`, a recording of a kick                                  | -19.4 LUFS | 30.6 s   | 5.9 s   |
-| `snare`      | `drum-kit`, `club-kit`, a recording of a snare                                 | -23.2 LUFS | 30.6 s   | 5.4 s   |
-| `hats`       | `drum-kit`, `club-kit`, a recording of a hat                                   | -24.5 LUFS | 30.6 s   | 4.7 s   |
-| `percussion` | `drum-kit`, `yarn-marimba`                                                     | -15.9 LUFS | 20.2 s   | 3.8 s   |
-| `effect`     | `door-close`, `whale-song`, `footstep-gravel`                                  | -22.2 LUFS | 27 s     | 9.1 s   |
-| `texture`    | `rain-light`, `radio-static`                                                   | -18.8 LUFS | 20.2 s   | 7.0 s   |
+| Heard as     | The sounds                                                              | How loud   | How long | Work   |
+| ------------ | ----------------------------------------------------------------------- | ---------- | -------- | ------ |
+| `chords`     | `felt-piano`, `tine-piano`, `organ`, `choir`, `harp`, `chamber-strings` | -17.8 LUFS | 74 s     | 11.4 s |
+| `pad`        | `choir`, `chamber-strings`, `aurora`, `organ`                           | -16.8 LUFS | 48.6 s   | 7.3 s  |
+| `drone`      | `tanpura`, `organ`, `sub-bass`                                          | -16.6 LUFS | 36.1 s   | 5.7 s  |
+| `lead`       | `flute`, `string-machine: Muted violins`, `shellac-trumpet`             | -13.7 LUFS | 36.1 s   | 7.2 s  |
+| `voice`      | `choir`, `flute`                                                        | -13.7 LUFS | 23.9 s   | 5.3 s  |
+| `pluck`      | `harp`, `acoustic-guitar: Nylon dusk`, `felt-piano`                     | -17.5 LUFS | 36.1 s   | 8.0 s  |
+| `bell`       | `modal-bells`, `mallets: Celesta`, `fm-glass`                           | -13.9 LUFS | 36.1 s   | 6.8 s  |
+| `bass`       | `string-bass`, `sub-bass`, `acid-bass`                                  | -16.7 LUFS | 36.1 s   | 6.7 s  |
+| `drums`      | `drum-kit`, `club-kit`                                                  | -23.8 LUFS | 23.9 s   | 4.9 s  |
+| `kick`       | `drum-kit`, `club-kit`                                                  | -21.1 LUFS | 23.9 s   | 4.9 s  |
+| `snare`      | `drum-kit`, `club-kit`                                                  | -23.1 LUFS | 23.9 s   | 5.0 s  |
+| `hats`       | `drum-kit`, `club-kit`                                                  | -27.5 LUFS | 23.9 s   | 5.0 s  |
+| `percussion` | `drum-kit`, `yarn-marimba`                                              | -17.2 LUFS | 23.9 s   | 5.2 s  |
+| `effect`     | `door-close`, `whale-song`, `footstep-gravel`                           | -23.2 LUFS | 30.6 s   | 11.7 s |
+| `texture`    | `rain-light`, `radio-static`                                            | -20.6 LUFS | 23.9 s   | 7.3 s  |
 
 Another program's loudness meter was held to each stretch of these files by
 itself. It was within 0.1 dB of what the answer says for every one of them, and
-the highest true peak it found was -0.9 dB. The times are those of a machine
-with four cores that had other work as well. The six sounds for `chords` took
-8.2 seconds in one run and 10 in another.
+the highest true peak it found was -1.0 dB. The last column is how long the
+processors of a computer worked for it. With much else to do at the same time
+that computer took between 7 and 17 seconds for each.
 
 Under -26 LUFS, ten less than what a piece is finished at, the answer says that
-it is soft, and which number is the reason, so that the person turns it up. A
-single click beside a choir came out at -31.2 LUFS.
+it is soft, and which number is the reason, so that the person turns it up. The
+two hats of the table are: the peaks of the first stand 26.5 dB over its
+loudness.
 
 ### What is said of each
 
@@ -598,8 +606,8 @@ single click beside a choir came out at -31.2 LUFS.
 - How it is spread from low to high for as long as it is alone: the bands that
   lie more than 6 dB over an even mix that is as loud, and highs that lie more
   than 12 dB under one. These are the limits that a report has for a whole
-  piece, and a single sound is past one of them more often than not: 29 of the
-  46 sounds in the table have little over 4 kHz. So that is no fault of a sound,
+  piece, and a single sound is past one of them more often than not: 31 of the
+  42 sounds in the table have little over 4 kHz. So that is no fault of a sound,
   and the figure is for setting one beside another.
 
 One that was [rejected](#left-out-of-every-search) before is played all the
@@ -756,11 +764,12 @@ instrument plays more than half of those it had.
 
 ### What it does not know
 
-One person has listened to one trial, which settles nothing. Whether nine
-seconds are enough to choose by, whether the phrases suit each kind of sound,
-and whether 6 LU leave it enough room is not known. Equally loud is what a meter
-says over all of a passage. A drum that is struck four times and a pad that is
-held can be as loud as each other there and not seem so to an ear.
+One person has listened to one trial, through a passage that this one has taken
+the place of, and nobody to a trial through this one. Whether eleven seconds are
+enough to choose by, whether the tune suits each kind of sound, and whether 6 LU
+leave it enough room is not known. Equally loud is what a meter says over all of
+a passage. A drum that is struck a few times and a pad that is held can be as
+loud as each other there and not seem so to an ear.
 
 Whether two sounds are one to an ear is not known either. 155 of the 1,909
 sounds of the bank that are built on an instrument of the package play one of

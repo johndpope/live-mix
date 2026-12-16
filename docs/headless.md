@@ -651,7 +651,7 @@ Sounds are chosen like this:
 live-mix try-sounds sounds='["felt-piano","tine-piano: Soft suitcase","organ"]' as=chords
 ```
 
-It writes one file, in which each of the three plays the same five bars, equally loud,
+It writes one file, in which each of the three plays the same four bars, equally loud,
 after as many ticks as its number. What the person says of them goes back by those
 numbers, and what was heard third is offered by no search again:
 
