@@ -330,6 +330,20 @@ describe('a blind reel', () => {
     expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
   })
 
+  it('is not waited for any more where it was thrown away itself', async () => {
+    const { made, blindReel, told, host } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    await told({ of: NAME, yes: [2] })
+    const isOpen = `A blind reel counts once each of its places has an answer. Still open: ${NAME} at 1 and 3.`
+    expect(await told({})).toEqual([isOpen])
+    const { works } = host
+    const cannotRead = { ...works, open: () => Promise.reject(new Error('it is no folder')) }
+    expect(await talk({ ...host, works: cannotRead }).told({})).toEqual([isOpen])
+    const later = talk({ ...host, works: memoryWorks() })
+    expect((await later.told({})).join()).not.toContain('Still open')
+  })
+
   it('is told by the last that is kept of two calls that answer all of it at one moment', async () => {
     const { made, blindReel, told, score, kept } = talk()
     await made(HARBOUR.title, HARBOUR)

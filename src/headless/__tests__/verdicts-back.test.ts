@@ -305,10 +305,23 @@ it('the line under what nothing looks for says how one is taken off, and that wa
   await told({ of: OF, wrong: ['the hi-hat is awful', 'a bit boring at first'] })
   const score = await told({})
   expect(score[score.indexOf(`- ${OF}: "a bit boring at first"`) + 1]).toBe(
-    'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole.',
+    'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.',
   )
   await told({ of: OF, fine: ['the hi-hat is awful'] })
   expect(complaintsIn(await told({}))).toEqual([`- ${OF}: "a bit boring at first"`])
+})
+
+it('one on what was thrown away stays, as that line says', async () => {
+  const { made, told, host } = talk()
+  await made(HARBOUR.title, HARBOUR)
+  await told({ of: OF, wrong: ['late claps'] })
+  const later = talk({ ...host, works: memoryWorks() })
+  expect(await later.turnedDown({ of: OF, fine: ['late claps'] })).toEqual([
+    `There is nothing named "${OF}": nothing has been made yet.`,
+  ])
+  const score = await later.told({})
+  expect(complaintsIn(score)).toEqual([`- ${OF}: "late claps"`])
+  expect(score.join()).toContain('One on what was thrown away stays.')
 })
 
 // --- Said again ------------------------------------------------------------------------------------------

@@ -114,10 +114,12 @@ kept.
 
 A report on something that was spoken of ends with that, whichever tool tells it:
 when they heard it, their words, what was wrong, what they liked and what was
-fine. That has 320 characters at most, so what is long is cut there. It does not
-say then that nobody has heard it, and asks nobody to listen. Where they answered
-no more than a reel of it, it says that they heard places of it. A new version is
-heard by nobody yet, whatever was said of the one before.
+fine. That has 320 characters at most, so what is long is cut there. Of a list
+that has no room it names the first few and counts the others, and what was wrong
+goes before the rest. It does not say then that nobody has heard it, and asks
+nobody to listen. Where they answered no more than a reel of it, it says that they
+heard places of it. A new version is heard by nobody yet, whatever was said of the
+one before.
 
 With `of` and nothing else the tool tells everything that was said of that one,
 the newest first: each time by itself, with its date and their words whole, and
@@ -142,7 +144,7 @@ What nothing looks for, in their words, the newest first:
 - waltz@1: "the ending comes from nowhere"
 - station@1: "timing: the clap drags"
 - harbour-at-six@1: "timing: late claps"
-One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole.
+One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.
 Of what a report does not look at they spoke of timing in 2 versions and hit_pitch in 1: a look at timing would have caught most.
 What they liked, the newest first:
 - mill@1: "the wheel"
@@ -233,11 +235,16 @@ there.
 The tests keep made-up words on made-up reports and on small pieces that they
 make themselves, in memory and on a disk. The tool was also used through
 `live-mix mcp`, from an empty folder, on pieces that were made there and on
-reels and a trial that were written by hand. Reading and counting a thousand
-verdicts took 0.1 to 0.2 seconds from a disk and under 0.1 seconds from memory,
-on a computer with four cores that had other work as well, and up to 0.6 seconds
-where all of them were on one version. Every answer that has a report in it does
-that once. No person has answered yet, and nobody has listened to anything.
+reels and a trial that were written by hand. No person has answered yet, and
+nobody has listened to anything.
+
+Reading and counting a thousand verdicts took 0.1 to 0.3 seconds from a disk and
+about 0.1 seconds from memory, on a computer with four cores that had other work
+as well. Where all of them are on one version it depends on what is in them, since
+each thing that was said there is held against all the others. From a disk that
+took up to 0.2 seconds with one or two things in each, 0.4 with three codes in
+each and 1.3 with two complaints beside those. The longest was 3.6 seconds, with
+ten things in each. Every answer that has a report in it does that once.
 
 ## How often it stays silent
 

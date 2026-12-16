@@ -204,15 +204,20 @@ async function linesOf({ lines, whenKept }: Taken, records: Records): Promise<re
   return told?.lines ?? lines
 }
 
-async function score(records: Records): Promise<ToolAnswer> {
+async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   const tally = tallyOf(await verdictsIn(records))
+  // A reel that was thrown away cannot be answered any more.
+  const isGone = await Promise.all(
+    tally.waiting.map(async ({ of }) => 'wrong' in (await host.works.open(of).catch(() => ({})))),
+  )
+  const waiting = tally.waiting.filter((_, n) => !isGone[n])
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
     ...{ versions, works, trials, codes: Object.fromEntries(codes) },
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
-  return { text: scoreText(tally), data: data as unknown as JsonObject }
+  return { text: scoreText({ ...tally, waiting }), data: data as unknown as JsonObject }
 }
 
 // --- The tool --------------------------------------------------------------------------------------
@@ -259,6 +264,6 @@ export const keepVerdict: HeadlessTool = {
     const asked = askedIn(args)
     const isEmpty =
       asked.of === undefined && asked.whole === undefined && !isOfWork(asked) && !isOfSounds(asked)
-    return isEmpty ? score(records) : keep(asked, host, records, run)
+    return isEmpty ? score(host, records) : keep(asked, host, records, run)
   },
 }
