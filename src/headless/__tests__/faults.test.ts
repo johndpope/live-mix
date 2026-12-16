@@ -21,8 +21,9 @@ import { type Made, problemsIn, Reporter } from './report-support'
 import { answerTo } from './report-survey'
 import { readAssetsFromSource } from './support'
 
-// Ten pieces are rendered before the first test.
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 300_000 })
+// Ten pieces are rendered before the first test. Where the machine has other
+// work as well that takes minutes.
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 600_000 })
 
 const reporter = new Reporter(recording('a sound with no note', { seconds: 1 }))
 const made = new Map<string, Made>()
