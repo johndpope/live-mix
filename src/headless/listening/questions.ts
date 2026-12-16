@@ -7,6 +7,7 @@ import {
   BALANCE_BANDS,
   type Close,
   type Moment,
+  OVER_LOUDNESS,
   type Problem,
   type ProblemCode,
   type Remark,
@@ -42,6 +43,7 @@ const TOO_MUCH: Readonly<Record<(typeof BALANCE_BANDS)[number][0], string>> = {
 }
 
 const torn: Asks = () => 'Does it crackle or sound torn here?'
+const pressedFlat: Asks = () => 'Do the hits sound pressed flat here?'
 const stopsHere: Asks = () => 'It ends here. Does it stop too suddenly?'
 const silentFrom: Asks = (_, at) => `From here on it is silent for ${long(at)}. Is that too long?`
 
@@ -62,8 +64,12 @@ const QUESTIONS = {
   rubbing_notes: (claim, at, report) =>
     `Does a note of ${oneOf(playing(claim, 'rubbing', at, report))} clash with the others here?`,
   low_thirds: ({ parts }) => `Do the low notes of ${oneOf(parts)} sound muddy here?`,
-  limited: () => 'Do the hits sound pressed flat here?',
-  too_peaky: () => 'Do the hits stick out from the rest here?',
+  limited: pressedFlat,
+  // Its peaks stick out where they lie further over the rest than those of the recordings. Else its last limiter keeps them down.
+  too_peaky: (claim, at, report) =>
+    report.profile?.outside.some(({ figure, by }) => figure === OVER_LOUDNESS && Number(by) > 0)
+      ? 'Do the hits stick out from the rest here?'
+      : pressedFlat(claim, at, report),
   lopsided: (_, __, { whole: { balance } }) => {
     const over = balance.map((each) => each ?? -Infinity)
     return TOO_MUCH[BALANCE_BANDS[over.indexOf(Math.max(...over))][0]]

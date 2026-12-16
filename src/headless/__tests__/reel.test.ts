@@ -87,7 +87,7 @@ describe('a question', () => {
     ['rubbing_notes', ['lead'], 'Does a note of the lead clash with the others here?'],
     ['low_thirds', ['keys'], 'Do the low notes of the keys sound muddy here?'],
     ['limited', [], 'Do the hits sound pressed flat here?'],
-    ['too_peaky', [], 'Do the hits stick out from the rest here?'],
+    ['too_peaky', [], 'Do the hits sound pressed flat here?'],
     ['lopsided', [], 'Is there too much bass here?'],
     [
       'same_again',
@@ -105,6 +105,21 @@ describe('a question', () => {
   it.each(ASKED)('about %s agrees with the report where it is answered with yes', (...asked) => {
     const [code, parts, question] = asked
     expect(questionOf(claim(code, [43.2], ...parts) as Claim, AT, report)).toBe(question)
+  })
+
+  it('about peaks beside recordings is whether they stick out, where they lie further over the rest than theirs', () => {
+    const askedOf = (...outside: NonNullable<Report['profile']>['outside']) => {
+      const profile = { title: 'some', of: 3, balance: [], outside, near: [] }
+      return questionOf(claim('too_peaky', [43.2]), AT, reportOf({ profile }))
+    }
+    const [flat, stick] = [
+      'Do the hits sound pressed flat here?',
+      'Do the hits stick out from the rest here?',
+    ]
+    expect(askedOf({ figure: 'peaks over loudness', by: 0.4 })).toBe(stick)
+    expect(askedOf({ figure: 'peaks over loudness', by: -0.4 })).toBe(flat)
+    expect(askedOf({ figure: 'loudness', by: 4 })).toBe(flat)
+    expect(askedOf()).toBe(flat)
   })
 
   it('names three parts at the most, any one of which is enough for a yes', () => {

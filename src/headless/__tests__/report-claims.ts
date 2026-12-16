@@ -563,7 +563,7 @@ export const CLAIMS = {
     {
       ...besideDense(16, piece(clacks(-9.5, -17), level('clacks', -11))),
       when: 'peaks that are held down by 6.7 dB to be as dense as a recording, and not by 4.8',
-      said: /^at -17 LUFS its last limiter holds 6\.\d dB and makes it 3\.\d dB denser, as dense as that of "some": leave 3\.\d dB of that to the limiter, and 0\.\d dB to tape /,
+      said: /^at -17 LUFS its last limiter holds 6\.\d dB and makes it 3\.\d dB denser, nearly as dense as that of "some": leave 3\.\d dB of that to the limiter, and 0\.\d dB to drive /,
     },
   ],
   lopsided: [

@@ -94,8 +94,9 @@ const UPPER_MIDS = 'upper mids'
 const HIGHS = 'highs'
 const AIR = 'air'
 /** How dense it is: the less, the denser. */
+export const OVER_LOUDNESS = 'peaks over loudness'
 const PEAKS: Figure = {
-  ...{ name: 'peaks over loudness', room: 3 },
+  ...{ name: OVER_LOUDNESS, room: 3 },
   of: ({ overLoudness }) => overLoudness,
 }
 /**

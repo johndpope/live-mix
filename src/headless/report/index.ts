@@ -27,7 +27,7 @@ export { type Compared, compareReports } from './compare'
 export { type MeasureJob, type SoundMeasures } from './measure'
 export { type Close } from './moments'
 export { type Outline, outlinePiece } from './outline'
-export { type ProfileReport } from './profile'
+export { OVER_LOUDNESS, type ProfileReport } from './profile'
 export { type Answers, type Score } from './score'
 export {
   BALANCE_BANDS,
