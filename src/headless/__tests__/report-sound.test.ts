@@ -84,7 +84,7 @@ describe('the report on a sound', () => {
     expect(await codes(12, heard(0, 12, 0.02), true)).toEqual([])
     expect(await codes(12, tone(330, 0.3))).toEqual(['cut_ending'])
     // What counts is how long it is heard, and not how long the file is.
-    expect(await codes(14, heard(0.9, 9.9, 0.02))).toEqual([])
+    expect(await codes(14, heard(0.9, 10.5, 0.02))).toEqual([])
     expect(await codes(14, heard(0.9, 11.4, 0.02))).toEqual(['sudden_end'])
   })
 

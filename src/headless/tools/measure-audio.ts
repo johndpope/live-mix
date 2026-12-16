@@ -15,7 +15,7 @@ import { type Nowhere, saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio, type Stretch } from './named-audio'
 import { notBeside, profileInstead, toldBeside, toldOnce } from './profiles'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
-import { type KeptWork, type WorkFiles } from './works'
+import { isAnswered, type KeptWork, type WorkFiles } from './works'
 
 /** How much of the way it is when all is read, and when it is measured. */
 const READ = 0.35
@@ -175,7 +175,7 @@ function kept(work: KeptWork, { title, what }: NamedAudio, { works }: ToolHost):
 
 /** Reads a sound, or a stretch of it, or says why nothing of it is there. */
 async function cutOut(
-  { id, title, what, said, round, read }: NamedAudio,
+  { id, title, kind, what, said, round, read }: NamedAudio,
   { from = 0, to }: Stretch,
   { workers }: ToolHost,
   signal: AbortSignal | undefined,
@@ -203,8 +203,10 @@ async function cutOut(
   }
   const easeSec = Math.min(EASE_SEC, ((end - first) / sampleRate) * MOST_EASED)
   const audio = isCut ? eased(asRead, easeSec, { start: first > 0, end: end < length }) : asRead
+  // What goes round has no end, and what a person is to answer ends where its last question does.
+  const hasEnd = end === length && !round && !(kind && isAnswered(kind))
   return {
-    ...{ id, name, found: true },
+    ...{ id, name, found: kind === undefined },
     about: `${name}, ${what}${isCut ? `, from ${seconds(first)} to ${seconds(end)}` : ''}`,
     lines: [
       ...(said === undefined ? [] : [`${said}.`]),
@@ -215,8 +217,9 @@ async function cutOut(
     ],
     async measure() {
       const job = { audio, round: goesRound }
-      const { report, picture } = await reportSound(title, job, { workers, signal })
-      return { report: end === length && !round ? report : withoutItsEnd(report), picture }
+      const run = { workers, signal, from: first / sampleRate }
+      const { report, picture } = await reportSound(title, job, run)
+      return { report: hasEnd ? report : withoutItsEnd(report), picture }
     },
   }
 }

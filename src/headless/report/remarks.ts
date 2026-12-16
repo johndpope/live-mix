@@ -83,7 +83,7 @@ export function remarksOf(
     ...endSaid(
       heard.measures,
       whole,
-      'a last note that is held, a space that rings on or a longer "mix.fadeOut"',
+      'a last note that is held, a space that rings on or a move of "mix.level" down over ten seconds',
     ),
     ...balanceSaid(whole, heard),
     ...treatmentSaid(prepared),
@@ -184,8 +184,12 @@ function knownByHeart(part: PlayedPart, timeline: Timeline): Spot[] {
   }))
 }
 
-/** What to look at in a sound from anywhere. */
-export function soundRemarks(measures: SoundMeasures, whole: WholeReport): Found<Remark>[] {
+/** What to look at in a sound from anywhere, which was cut out of a longer one from this second of it on. */
+export function soundRemarks(
+  measures: SoundMeasures,
+  whole: WholeReport,
+  from: number,
+): Found<Remark>[] {
   const gaps = gapsIn(measures)
   return [
     ...remark(
@@ -205,7 +209,7 @@ export function soundRemarks(measures: SoundMeasures, whole: WholeReport): Found
           gaps,
         ),
       ),
-    ...endSaid(measures, whole, 'a longer fade, or the time to ring out,'),
+    ...endSaid(measures, whole, 'a longer fade, or the time to ring out,', from),
   ]
 }
 
@@ -257,9 +261,12 @@ function endSaid(
   { power, endsUnder, cut }: SoundMeasures,
   { seconds, loudness, silence: [before, after] }: WholeReport,
   how: string,
+  from = 0,
 ): Found<Remark>[] {
   const last = seconds - after
-  if (endsUnder === null || cut || loudness === null || last - before < HAS_AN_END_SEC) return []
+  // What comes before a stretch is heard as well.
+  const heard = from > 0 ? from + last : last - before
+  if (endsUnder === null || cut || loudness === null || heard < HAS_AN_END_SEC) return []
   let row = power.length
   while (row > 0 && loudnessOf(power, row - 1, row) < loudness - STILL_THERE) row -= 1
   // It is measured in tenths, and less than one is as good as at once.

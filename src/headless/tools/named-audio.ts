@@ -15,7 +15,7 @@ import { type FileAudio, type FileRun, type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { noSound, type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
-import { type KeptWork, readWorkName } from './works'
+import { type KeptWork, readWorkName, type WorkKind } from './works'
 
 // --- A recording -----------------------------------------------------------------------------
 
@@ -79,6 +79,8 @@ export interface NamedAudio {
   readonly round: boolean
   /** What there is to say of the choice, where another could have been meant. */
   readonly said?: string
+  /** What it was made as, where it was made here: all of it, or one of its variations. */
+  readonly kind?: WorkKind
   /** The work, where all of it is meant: it has its report already. */
   readonly work?: KeptWork
   readonly read: () => Promise<FileAudio>
@@ -129,7 +131,7 @@ function ofWork(work: KeptWork, variation: number | undefined, { works }: ToolHo
   const isAll = variation === undefined || variations === 1
   const id = variations === 1 ? name : `${name}-${variation ?? 1}`
   return {
-    ...{ id, title, what: `a ${kind} that was made here` },
+    ...{ id, title, kind, what: `a ${kind} that was made here` },
     round: report.piece ? report.piece.loop : document.loop === true,
     ...(isAll && { work }),
     read: async () => (await works.audio(id))[0],

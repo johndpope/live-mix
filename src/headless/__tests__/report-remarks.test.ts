@@ -124,7 +124,7 @@ const REMARKED: readonly Remarked[] = [
     code: 'sudden_end',
     when: 'its last chord is let go, and nothing rings on',
     of: piano(CHORDS),
-    said: /^it is gone 0\.\d seconds after it was last within 20 dB of the whole, .* a longer "mix\.fadeOut" lets it go$/,
+    said: /^it is gone 0\.\d seconds after it was last within 20 dB of the whole, .* a move of "mix\.level" down over ten seconds lets it go$/,
     not: piano(CHORDS, { parts: SENT, spaces: { space: 'hall-reverb' } }),
   },
   {

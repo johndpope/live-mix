@@ -121,18 +121,23 @@ const saidOf = (
   close: close.map((each) => withTimes(each, timeline)),
 })
 
+export interface SoundOptions extends ReportOptions {
+  /** Where it begins in the one it was cut out of, in seconds. Default: 0, for one that is whole. */
+  readonly from?: number
+}
+
 /** The report on any other sound: an effect, a file, a piece that was made elsewhere. */
 export async function reportSound(
   title: string,
   sound: MeasureJob,
-  { workers = inline, ...run }: ReportOptions = {},
+  { workers = inline, from = 0, ...run }: SoundOptions = {},
 ): Promise<Reported> {
   const measures = await workers.run('measure', sound, run)
   const whole = wholeOf(measures)
   const { audio } = sound
   const claims = claimsOf(
     soundProblems(measures),
-    isSilent(measures) ? [] : soundRemarks(measures, whole),
+    isSilent(measures) ? [] : soundRemarks(measures, whole, from),
   )
   return {
     report: {

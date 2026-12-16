@@ -173,16 +173,16 @@ describe('what is measured', () => {
     await made('Footstep', takes)
     const text = await done({ of: 'footstep@2-3' })
     expect(text).toMatch(/^This is footstep@2-3 \("Footstep"\), a sound that was made here\.\n/)
-    expect(text).toContain('\nThis was measured, and not heard. Nobody looked at its notes, ')
+    expect(text).toMatch(/\nThis was measured, and nobody has heard it\. [^\n]*$/)
     expect(await given({ of: 'footstep@2-3' })).toEqual({
       name: 'footstep@2-3',
       report: await measured('Footstep', takes[2]),
     })
     // Where nothing says which, a stretch is one of the first variation of the newest version.
-    const [channel] = takes[0].channels
+    const rest = alone(takes[0].channels[0].slice(0.1 * RATE))
     expect(await given({ of: 'footstep', from: 0.1 })).toEqual({
       name: 'footstep@2-1',
-      report: await measured('Footstep', alone(channel.slice(0.1 * RATE))),
+      report: await measured('Footstep', eased(rest, 0.005, { start: true, end: false })),
     })
   })
 
@@ -496,6 +496,39 @@ describe('a stretch of a sound', () => {
     expect(await remarksIn({ of: 'hum' })).toEqual(['sudden_end'])
     expect(await remarksIn({ of: 'hum', from: 2 })).toEqual(['sudden_end'])
     expect(await remarksIn({ of: 'hum', to: 12 })).toEqual([])
+    // Whoever looks at the end alone is told of it as well. Of one that is short nothing is said, whole or not.
+    expect(await remarksIn({ of: 'hum', from: 9 })).toEqual(['sudden_end'])
+    await made('Buzz', [alone(shaped(tone(8, 330), (sec) => 0.5 * Math.min(1, (8 - sec) / 0.02)))])
+    expect(await remarksIn({ of: 'buzz' })).toEqual([])
+    expect(await remarksIn({ of: 'buzz', from: 1 })).toEqual([])
+  })
+
+  it('of what is cut together for a person says nothing of how it ends, up to its end as well', async () => {
+    const heard = alone(shaped(tone(13, 330), (sec) => 0.5 * Math.min(1, (13 - sec) / 0.02)))
+    for (const kind of ['reel', 'trial'] as const) {
+      const { name } = await host.works.keep(workOf(`Doubts ${kind}`, 1, kind), [heard])
+      const { report } = await given({ of: name, from: 1 })
+      expect({ problems: report.problems, remarks: report.remarks }).toEqual({
+        ...{ problems: [], remarks: [] },
+      })
+    }
+    const { name } = await host.works.keep(workOf('Cut off', 1, 'trial'), [steady(13)])
+    expect(await problemsIn({ of: name, from: 1 })).toEqual([])
+  })
+
+  it('of what was made here is told as something that a person is still to hear', async () => {
+    await host.works.keep(pieceOf('Night'), [steady(3)])
+    const last = async (args: JsonObject): Promise<string> =>
+      (await done(args)).split('\n').slice(-1)[0]
+    const stretches: JsonObject[] = [{ from: 1 }, { to: 2 }, { from: 1, to: 2 }]
+    for (const stretch of stretches) {
+      // The report that the piece was made with looked at its notes.
+      expect(await last({ of: 'night', ...stretch })).toMatch(
+        /^This was measured, and nobody has heard it\. /,
+      )
+    }
+    host = { ...host, ...withFiles({ './door.wav': hit(2) }) }
+    expect(await last({ of: './door.wav', to: 1 })).toMatch(/ Nobody looked at its notes, /)
   })
 
   it('can be ten milliseconds long, of which one is let in and out', async () => {
@@ -618,9 +651,10 @@ describe('a sound beside another', () => {
     expect(text).toContain(
       '\nIt is set beside ./Steady.wav ("Steady"), a file, from 0.2 s to 0.8 s.\n',
     )
-    expect(text).toContain('): the whole -6.0 dB; no other figure is much different\n')
-    expect(await done({ ...its, from: 1.2, to: 1.8 })).toContain(
-      '): the whole +6.0 dB; no other figure is much different\n',
+    // Half as strong and twice as strong, each of two figures to the tenth.
+    expect(text).toMatch(/\): the whole -6\.[01] dB; no other figure is much different\n/)
+    expect(await done({ ...its, from: 1.2, to: 1.8 })).toMatch(
+      /\): the whole \+6\.[01] dB; no other figure is much different\n/,
     )
     expect(await refusal({ ...its, from: 2 })).toMatch(
       /^rising@1 .* is 2 s long\..*\n\.\/Steady\.wav .* is 2 s long\./,
