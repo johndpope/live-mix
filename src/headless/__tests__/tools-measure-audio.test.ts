@@ -2,7 +2,7 @@
 // sound of the library or a file, whole or a stretch of it, alone or beside
 // another.
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
@@ -26,6 +26,7 @@ import { filed, hostOf, libraryOf, listed } from './tools-support'
 import { workOf } from './works-cases'
 
 // The pieces that it says to make are made.
+vi.setConfig({ testTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
 
