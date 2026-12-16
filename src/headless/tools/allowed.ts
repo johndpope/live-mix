@@ -2,12 +2,11 @@
 // and no more: where something wider was rejected, that stays so, and what was
 // allowed is an exception to it until one of the two is rejected again.
 
-import { type LibraryEntry } from '../../library/types'
 import { listed, nearestNames, plainName } from '../names'
 import { quoted } from '../say'
 import { type ToolLibrary } from './library'
 import { saidWhole } from './memory-works'
-import { compared, entriesNamed, namesIn } from './named'
+import { compared, entriesNamed, likeness, namesIn } from './named'
 import {
   foldersCalled,
   isHeardAs,
@@ -23,7 +22,16 @@ import {
   thingOf,
   type Wrong,
 } from './named-units'
-import { composed, isSame, ofWhat, pathOf, type Rejected, rejectedBy, type Unit } from './rejected'
+import {
+  composed,
+  isOfLibrary,
+  isSame,
+  ofWhat,
+  pathOf,
+  type Rejected,
+  rejectedBy,
+  type Unit,
+} from './rejected'
 import { type Rejection, type WhatIsOut } from './rejections'
 import { handleOf } from './say-rejected'
 import { type IsOut, type Meant, withoutItsName } from './sound-names'
@@ -80,12 +88,16 @@ function isCalled(rejection: Rejection, asked: string): boolean {
     : plainName(name) === plain && signsIn(name) === signsIn(asked)
 }
 
-/** What of a library is called this. A search reads no signs, so what has those of the name comes before what has others. */
-async function ownCalled(library: ToolLibrary, name: string): Promise<readonly LibraryEntry[]> {
-  const entries = await entriesNamed(library, name)
-  const signs = signsIn(name.slice(1 + Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'))))
-  const same = entries.filter((entry) => signsIn(entry.name) === signs)
-  return same.length > 0 ? same : entries
+/** The rejections that are called this. Of the sounds in a library one that is written just so is meant, also where that was not rejected. */
+function calledSo(
+  name: string,
+  rejections: readonly Rejection[],
+  named: readonly Thing[],
+): readonly Rejection[] {
+  const all = rejections.filter((each) => isCalled(each, name))
+  const own = [...named.flatMap(({ its }) => its.entry ?? []), ...all.filter(isOfLibrary)]
+  const most = Math.max(...own.map((each) => likeness(each.name, name)))
+  return all.filter((each) => !isOfLibrary(each) || likeness(each.name, name) === most)
 }
 
 /** What of a sound is allowed: itself, or the preset that an instrument is as it comes, where that was rejected and not the instrument. */
@@ -114,7 +126,8 @@ export async function lifting(
   const isOwn = named.some(({ its }) => its.entry)
   const isHeard = isHeardAs(name, known.of)
   // Of two sounds with one name the one that was rejected is meant. A number is of one sound.
-  const alike = library && isOwn && !isHeard ? (await ownCalled(library, name)).filter(isOut) : []
+  const alike =
+    library && isOwn && !isHeard ? (await entriesNamed(library, name)).filter(isOut) : []
   const out = (
     alike.length > 0
       ? alike.map((entry) => thingOf({ id: entry.id, name: entry.name, entry }))
@@ -139,7 +152,7 @@ export async function lifting(
       : { offered: named.map(asOffered) }
   }
 
-  const all = rejections.filter((each) => isCalled(each, name))
+  const all = calledSo(name, rejections, named)
   const wide = all.filter(({ within }) => within !== undefined)
   // Something that was made here and what comes with the package are both meant by a name they share.
   const isShipped = out.length > 0 && !isOwn

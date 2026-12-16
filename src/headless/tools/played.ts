@@ -9,7 +9,12 @@ import { type Played } from './sound-names'
 /** Something that is played, and where that stands: the place in a document, or the number in a trial. */
 export interface PlayedAt extends Played {
   readonly path: string
+  /** What it was asked for by, where that is known. It is kept by what finds it again. */
+  readonly asked?: string
 }
+
+/** Where a sound effect says which recipe it begins from. A document that is kept has all of that in it. */
+const FROM = 'from'
 
 const mapIn = (value: JsonValue | undefined): JsonObject => (isJsonObject(value) ? value : {})
 
@@ -27,9 +32,9 @@ function playedAs(
   return [{ id: name, name, ...(typeof preset === 'string' && { preset }), path }]
 }
 
-/** The sound of a part or of a layer. */
+/** The sound of a part or of a layer. A part can be written as its sound alone. */
 function soundOf([path, value]: readonly [string, JsonValue]): readonly PlayedAt[] {
-  const its = mapIn(value)
+  const its = typeof value === 'string' ? { sound: value } : mapIn(value)
   return playedAs(its.sound, its, inside(path, 'sound'))
 }
 
@@ -62,5 +67,20 @@ export function playedInPiece(document: JsonObject): readonly PlayedAt[] {
 /** All that a sound effect plays of what was there before it, and the effects of its layers and of the whole. */
 export function playedInSound(document: JsonObject): readonly PlayedAt[] {
   const layers = namedIn(document, 'layers')
-  return [...layers.flatMap(soundOf), ...layers.flatMap(effectsOf), ...effectsOf(['', document])]
+  return [
+    ...playedAs(document[FROM], {}, FROM),
+    ...[...layers.flatMap(soundOf), ...layers.flatMap(effectsOf), ...effectsOf(['', document])],
+  ]
+}
+
+/** What a document plays, with what only what was sent for it says: how each was asked for, and what all of it begins from. */
+export function playedAsSent(
+  found: readonly PlayedAt[],
+  sent: readonly PlayedAt[],
+): readonly PlayedAt[] {
+  const names = new Map(sent.map(({ path, name }) => [path, name]))
+  return [
+    ...sent.filter(({ path }) => path === FROM),
+    ...found.map((each) => ({ ...each, asked: names.get(each.path) })),
+  ]
 }

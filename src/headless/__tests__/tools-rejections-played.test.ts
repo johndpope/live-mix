@@ -5,13 +5,14 @@
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
 import { makeMusic } from '../tools/make-music'
 import { makeSound } from '../tools/make-sound'
-import { callTool } from '../tools/tool'
+import { measureAudio } from '../tools/measure-audio'
+import { callTool, type HeadlessTool } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'
 import {
   answerOf,
@@ -159,6 +160,57 @@ describe('a piece', () => {
   )
 })
 
+describe('a preset whose name is written as the id of a sound of its own as well', () => {
+  // The bank has "aurora-wide-strings", which is that preset with effects behind it, and a piece plays that one.
+  const WIDE = 'aurora: Wide strings'
+  const playing = (part: JsonValue): JsonObject => pieceOf({ low: 'sub-bass', keys: part })
+  const TOLD = [
+    ONE,
+    '- parts.keys.sound: aurora-wide-strings begins from aurora with the preset "Wide strings", which was rejected ("it makes me seasick")',
+    insteadOfOne(WIDE),
+  ]
+
+  it.each<JsonValue>([WIDE, 'Aurora: wide strings', { sound: WIDE }])(
+    'is told of in a piece that names it, and plays that sound: %j',
+    async (part) => {
+      const plays = '\nkeys | aurora-wide-strings |'
+      const before = await toldOfPiece(host, playing(part))
+      expect(before).toContain(plays)
+      expect(toldIn(before)).toBe('nothing')
+      await say(host, { reject: [WIDE], said: 'it makes me seasick' })
+      const after = await toldOfPiece(host, playing(part))
+      expect(after).toContain(plays)
+      expect(toldIn(after).split('\n')).toEqual(TOLD)
+    },
+  )
+
+  it('is told of once the piece is made, where that is sent again, and in a change to it', async () => {
+    await say(host, { reject: [WIDE], said: 'it makes me seasick' })
+    const piece = playing({ sound: WIDE })
+    for (const args of [{ piece }, { piece }]) {
+      expect(toldIn(await answerOf(makeMusic, args, host)).split('\n')).toEqual(TOLD)
+    }
+    const change = { parts: { low: { sound: WIDE } } }
+    const told = toldIn(await answerOf(makeMusic, { from: 'one-bar@1', change, check: true }, host))
+    expect(told.split('\n')).toEqual([ONE, TOLD[1].replace('keys', 'low'), TOLD[2]])
+  })
+
+  it('is not what is meant by the id of that sound', async () => {
+    await say(host, { reject: [WIDE] })
+    expect(toldIn(await toldOfPiece(host, playing('aurora-wide-strings')))).toBe('nothing')
+  })
+
+  it('is told of as what plays where it stands in a field of its own', async () => {
+    await say(host, { reject: [WIDE], said: 'it makes me seasick' })
+    const text = await toldOfPiece(host, playing({ sound: 'aurora', preset: 'Wide strings' }))
+    expect(toldIn(text).split('\n')).toEqual([
+      ONE,
+      '- parts.keys.sound: aurora with the preset "Wide strings" was rejected ("it makes me seasick")',
+      insteadOfOne(WIDE),
+    ])
+  })
+})
+
 // --- A trial -------------------------------------------------------------------------------------------------
 
 describe('a trial', () => {
@@ -188,6 +240,84 @@ describe('a preset that an instrument has not', () => {
     await say(host, { reject: ['felt-piano: Intimate'] })
     expect(await near()).toContain('felt-piano has no preset "Intimat".')
     expect(await near()).not.toContain('Intimate')
+  })
+})
+
+describe('a name with a letter wrong', () => {
+  type Call = readonly [HeadlessTool, JsonObject]
+  const playing = (part: JsonObject): Call => [makeMusic, { piece: pieceOf({ keys: part }) }]
+  const through = (effect: JsonValue): Call => playing({ sound: 'organ', effects: [effect] })
+  const INTIMATE = playing({ sound: 'felt-piano', preset: 'Intimat' })
+  const HOT_GLUE = 'tape: Hot glue'
+  const WASHED: Call = [makeSound, { from: 'owl', change: { effects: ['tapee'] } }]
+  const SENT = {
+    'asked about': (name) => [describeSoundsTool, { sounds: [name] }],
+    'made anew': (name) => [makeSound, { from: name }],
+    'begun from': (name) => [makeSound, { sound: { title: 'Night', from: name } }],
+    measured: (name) => [measureAudio, { of: name }],
+    tried: (name) => [trySounds, { sounds: [name] }],
+    'played in a piece': (name) => playing({ sound: name }),
+  } satisfies Record<string, (name: string) => Call>
+
+  /** What an answer tells as near, before something is rejected and after it. */
+  async function nearTo([tool, args]: Call, rejected: string): Promise<readonly string[][]> {
+    const near = async (): Promise<string[]> => {
+      const { text } = await callTool(tool, args, host)
+      return /Nearest: (.*?)\.(?: find_sounds .*)?$/m.exec(text)?.[1].split(', ') ?? []
+    }
+    const before = await near()
+    await say(host, { reject: [rejected] })
+    return [before, await near()]
+  }
+
+  it.each<readonly [asked: string, how: keyof typeof SENT, near: string, rejected: string]>([
+    ['felt-pianoo', 'asked about', 'felt-piano', 'felt-piano'],
+    ['drum-kit: Felt kitt', 'asked about', 'drum-kit: Felt kit', 'drum-kit: Felt kit'],
+    ['owll', 'asked about', 'owl', 'owl'],
+    ['lattch', 'asked about', 'latch', 'latch@1'],
+    ['latch@7', 'asked about', 'latch@1', 'latch@1'],
+    ['owll', 'made anew', 'owl', 'owl'],
+    ['lattch', 'made anew', 'latch', 'latch@1'],
+    ['latch@7', 'made anew', 'latch@1', 'latch@1'],
+    ['owll', 'begun from', 'owl', 'owl'],
+    ['lattch', 'measured', 'latch', 'latch@1'],
+    ['latch@7', 'measured', 'latch@1', 'latch@1'],
+    ['kick onee', 'measured', `${KICK.found.id} ("Kick One")`, KICK.found.id],
+    ['latch@7', 'tried', 'latch@1', 'latch@1'],
+    ['latch@7', 'played in a piece', 'latch@1', 'latch@1'],
+  ])('is near to nothing that was rejected: %s, where it is %s', async (asked, how, near, no) => {
+    await host.works.keep(workOf('Latch', 1, 'sound'), [beep(60)])
+    const [before, after] = await nearTo(SENT[how](asked), no)
+    expect(before).toContain(near)
+    expect(after).not.toContain(near)
+  })
+
+  it.each<readonly [what: string, call: Call, near: string, rejected: string]>([
+    ['the preset of a part', INTIMATE, 'Intimate', 'felt-piano: Intimate'],
+    ['an effect', through('tapee'), 'tape', 'tape'],
+    ['the device of an effect', through({ device: 'tapee' }), 'tape', 'tape'],
+    ['the preset of one', through({ device: 'Tape', preset: 'Hot gluee' }), 'Hot glue', HOT_GLUE],
+    ['an effect of a sound', WASHED, 'tape', 'tape'],
+  ])('is near to nothing that was rejected where it is %s', async (_, call, near, rejected) => {
+    const [before, after] = await nearTo(call, rejected)
+    expect(before).toContain(near)
+    expect(after).not.toContain(near)
+  })
+
+  it('is near to a part that is called like something that was rejected', async () => {
+    const sections = { A: { bars: 1, play: { harpp: 'C4:4' } } }
+    const piece = pieceOf({ harp: { sound: 'organ' } }, { sections })
+    const [before, after] = await nearTo([makeMusic, { piece }], 'harp')
+    expect(before).toEqual(['harp'])
+    expect(after).toEqual(['harp'])
+  })
+
+  it('is near to another that is called so', async () => {
+    const [one, other] = ['acoustic-guitar: Dark wood', 'magnet-piano: Dark wood']
+    const [before, after] = await nearTo(SENT['asked about']('dark woodd'), one)
+    expect(before).toContain(one)
+    expect(before).not.toContain(other)
+    expect(after).toContain(other)
   })
 })
 
@@ -228,6 +358,29 @@ describe('a sound that is made of others', () => {
       `- effects[0]: ${hot}`,
       insteadOfOne('tape: Hot glue'),
     ])
+  })
+
+  it.each<readonly [how: string, args: JsonObject]>([
+    ['by its id', { from: 'door-close' }],
+    ['by its id, with a change', { from: 'door-close', change: { title: 'Heavy door' } }],
+    ['in a whole one', { sound: { title: 'Heavy door', from: 'door-close' } }],
+  ])('is told of the recipe that it begins from: %s', async (_, args) => {
+    expect(toldIn(await made({ ...args, check: true }))).toBe('nothing')
+    await say(host, { reject: ['door-close'], said: 'too woody' })
+    const told = [
+      ONE,
+      '- from: door-close "Door closes" was rejected ("too woody")',
+      insteadOfOne('door-close'),
+    ]
+    expect(toldIn(await made({ ...args, check: true })).split('\n')).toEqual(told)
+    expect(toldIn(await made(args)).split('\n')).toEqual(told)
+  })
+
+  it('is told nothing of what was made here and is changed because it was rejected', async () => {
+    await host.works.keep(workOf('Gate', 1, 'sound'), [beep(60)])
+    await say(host, { reject: ['gate@1'], said: 'too shrill' })
+    const text = await made({ from: 'gate@1', change: { title: 'Low gate' }, check: true })
+    expect(toldIn(text)).toBe('nothing')
   })
 
   it('is offered no recording of an instrument that was rejected', async () => {

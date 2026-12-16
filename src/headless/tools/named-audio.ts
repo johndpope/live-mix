@@ -15,6 +15,7 @@ import { type FileAudio, type FileRun, type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { noSound, type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
+import { openLeft, type Rejected, rejectedIn } from './rejected'
 import { type KeptWork, readWorkName, type WorkKind } from './works'
 
 // --- A recording -----------------------------------------------------------------------------
@@ -103,7 +104,7 @@ export async function audioNamed(
   const name = asked.trim()
   if (isPlace(name)) return ofFile(name, host, stretch)
   const { library, works } = host
-  const found = await works.open(name)
+  const found = await openLeft(name, host)
   const { name: plain, version, variation } = readWorkName(name)
   if ('work' in found) return ofWork(found.work, variation, host)
   const own = library && (await ofLibrary(name, library, host))
@@ -122,7 +123,7 @@ export async function audioNamed(
   }
   const instrument = bankSound(name)
   if (instrument) return unplayed(quoted(name), instrument, library)
-  return library ? nowhere(name, found, library) : found
+  return library ? nowhere(name, found, library, await rejectedIn(host)) : found
 }
 
 /** One that was made. Of several variations it is the first, where nothing says which. */
@@ -243,9 +244,14 @@ function unplayed(
 }
 
 /** What is said of a name that is nobody's, with those of the library that are most like it as well. */
-async function nowhere(asked: string, found: Nowhere, library: ToolLibrary): Promise<Nowhere> {
+async function nowhere(
+  asked: string,
+  found: Nowhere,
+  library: ToolLibrary,
+  rejected: Rejected,
+): Promise<Nowhere> {
   const { hits } = await library.search({ type: 'sound', limit: Infinity })
-  const there = hits.filter(({ away }) => !away)
+  const there = hits.filter(({ entry, away }) => !away && !rejected.by(entry))
   const ids = new Map(there.map(({ entry: { name, id } }) => [name, id]))
   const near = [
     ...nearestNames(asked, found.near),

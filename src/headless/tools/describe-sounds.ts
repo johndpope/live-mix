@@ -21,7 +21,7 @@ import { saidWhole } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
 import { placeNamed } from './packs'
 import { goesBySaid } from './profiles'
-import { type Rejected, rejectedIn } from './rejected'
+import { namesLeft, type Rejected, rejectedIn } from './rejected'
 import { bankLine } from './say-bank'
 import { entryLine, type ForPiece, pieceNamed } from './say-entry'
 import { rejectedMark, toldOfRejected } from './say-rejected'
@@ -174,7 +174,11 @@ async function whyNothing(
   made: FoundWork,
   { host: { library, works }, bank, rejected }: Call,
 ): Promise<string> {
-  const nowhere = 'wrong' in made ? made : { wrong: '', near: [] }
+  // What was rejected is told to whoever names it, and is never near to anything.
+  const nowhere =
+    'wrong' in made
+      ? { wrong: made.wrong, near: await namesLeft(made.near, works, rejected) }
+      : { wrong: '', near: [] }
   if (asked === '') {
     return 'No name was given. Each is asked for by its id or its name, as find_sounds gives it.'
   }
@@ -193,13 +197,18 @@ async function whyNothing(
   }
   // It is a name with a letter wrong, or else words for what a sound is to be.
   const query = { text: asked, limit: NEAREST }
-  // What was rejected is told to whoever names it, and is never near to anything.
   const found = await library?.search({ ...query, limit: Infinity })
   const own = (found?.hits ?? []).filter(({ entry }) => !rejected.by(entry)).slice(0, NEAREST)
+  const spelled = new Map<string, string>(
+    [...bank.spelled].flatMap(([name, entries]) => {
+      const left = entries.find((entry) => !rejected.by(entry))
+      return left ? [[name, writtenOf(left)]] : []
+    }),
+  )
   const near = [
-    ...nearestNames(asked, [...bank.spelled.keys(), ...nowhere.near])
+    ...nearestNames(asked, [...spelled.keys(), ...nowhere.near])
       .filter((name) => isMisspelled(asked, name))
-      .map((name) => bank.spelled.get(name) ?? name),
+      .map((name) => spelled.get(name) ?? name),
     ...own.flatMap(({ entry: { id, name }, meets }) =>
       meets < WELL ? [] : [`${id} (${quoted(name)})`],
     ),
