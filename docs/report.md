@@ -94,7 +94,7 @@ counts again.
 
 What is said in one call is a file of its own, in the folder `verdicts` beside
 the library's index: in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME`
-names. Nothing that comes later changes it. It is not kept beside what was made,
+names. Nothing that is said later changes it. It is not kept beside what was made,
 since that folder can be one that others read, and live-mix sends none of it
 anywhere. What turns a call down leaves out what a person said, and so does an
 error. It tells back only what is to be put right, such as a name that nothing

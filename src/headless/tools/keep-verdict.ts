@@ -5,7 +5,7 @@
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
 import { isNumber } from '../listening/labels'
-import { tallyOf, verdictsIn, writeVerdict } from '../listening/verdicts'
+import { keptVerdicts, tallyOf, verdictsIn, writeVerdict } from '../listening/verdicts'
 import { listedShort } from '../report/say'
 import { leftLines, saidOf, soFarLines } from './heard'
 import { type ToolHost } from './host'
@@ -14,7 +14,7 @@ import { isFileName, isPlace } from './named'
 import { type Records } from './records'
 import { readRejections, type SaidOfSounds } from './rejections'
 import { scoreText } from './say-score'
-import { type Heard, type Said, takenOf } from './take-verdict'
+import { type Heard, type Said, type Taken, takenOf } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { readWorkName, versionName, type WorkKind, type Works } from './works'
 
@@ -178,6 +178,7 @@ async function keep(
     ...{ of: name, kind: work.kind, title: work.title, ...taken.its, when, turn },
     ...(said !== undefined && { said }),
   })
+  const lines = await linesOf(taken, records)
   const { cutFrom } = taken
   const what = [
     `Kept for ${name}`,
@@ -186,7 +187,21 @@ async function keep(
   ].join(', ')
   const gone =
     cutFrom && !cutFrom.isHere ? ' No report of that is here, so none is kept beside it.' : ''
-  return { text: [`${what}.${gone}`, ...taken.lines, ...sounds.said].join('\n') }
+  return { text: [`${what}.${gone}`, ...lines, ...sounds.said].join('\n') }
+}
+
+/** What there is to say of what was kept. Where that is known only now, what the words come to by it is kept as well. */
+async function linesOf({ lines, whenKept }: Taken, records: Records): Promise<readonly string[]> {
+  if (!whenKept) return lines
+  const all = await keptVerdicts(records)
+  const told = whenKept([...all.values()])
+  for (const [name, verdict] of all) {
+    const labels = told?.held.get(verdict)
+    if (labels) {
+      await records.keep('verdicts', name, { ...verdict, labels } as unknown as JsonObject)
+    }
+  }
+  return told?.lines ?? lines
 }
 
 async function score(records: Records): Promise<ToolAnswer> {

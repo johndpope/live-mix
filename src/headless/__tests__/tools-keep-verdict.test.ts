@@ -279,7 +279,7 @@ describe('what a person said of a piece', () => {
     if (host.records) await keepReel(host.records, work, TRUTH)
     const text = await told({ of: work.name, yes: [1, 2, 3], wrong: ['an odd tail'] })
     expect(text).toContain(`ask what they heard there, and send it with "of": "${name}".`)
-    expect(text).toContain(`If they hear it in the piece itself, send it with "of": "${name}".`)
+    expect(text).toContain(`If they say it of the piece itself, send it with "of": "${name}".`)
   })
 
   it('stands under what nothing looks for, where the report has no word for it', async () => {
@@ -1262,7 +1262,7 @@ describe('the answers to a blind reel', () => {
       ...['+hidden_part strings told', '+"an odd tail" aside', '+dark aside'],
     ])
     expect(text).toContain(
-      '\n"an odd tail" and "dark" do not count for harbour-at-six@1, because a place of this reel can be spoilt. If they hear them in the piece itself, send them with "of": "harbour-at-six@1".',
+      '\n"an odd tail" and "dark" do not count for harbour-at-six@1, because a place of this reel can be spoilt. If they say them of the piece itself, send them with "of": "harbour-at-six@1".',
     )
   })
 
@@ -1291,6 +1291,7 @@ describe('the answers to a blind reel', () => {
     ['they said no there', { yes: [2], no: [1, 3], wrong: ['hidden_part'] }],
     ['the report says it elsewhere', { yes: [3], no: [1, 2], wrong: ['narrow'] }],
     ['they said yes there, and call it fine', { yes: [3], no: [1, 2], fine: ['hidden_part'] }],
+    ['the report says elsewhere what they call fine', { yes: [3], no: [1, 2], fine: ['narrow'] }],
     ['it is no code', { yes: [2], no: [1, 3], wrong: ['an odd tail'] }],
   ])('leave words that count for nothing where %s', async (_, said) => {
     await blindReel()
@@ -1298,7 +1299,7 @@ describe('the answers to a blind reel', () => {
     expect((await labels()).length).toBeGreaterThan(0)
     expect((await labels()).every(({ aside }) => aside)).toBe(true)
     expect(text).toContain(
-      'does not count for harbour-at-six@1, because a place of this reel can be spoilt. If they hear it in the piece itself, send it with "of": "harbour-at-six@1".',
+      'does not count for harbour-at-six@1, because a place of this reel can be spoilt. If they say it of the piece itself, send it with "of": "harbour-at-six@1".',
     )
     // What nobody heard in the piece itself is nothing to change there.
     expect(text).not.toContain('make_music')

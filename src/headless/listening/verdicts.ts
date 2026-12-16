@@ -1,7 +1,7 @@
 // What a person said of what they heard, kept beside what the report said of
 // it, and what comes of all of it together: how often the report was right.
 //
-// A verdict is written once and never changed. What somebody says later is
+// What was said in a verdict is never changed. What somebody says later is
 // another one, and the later word counts. Each has its own copy of what the
 // report said, so that it can be counted when the work was thrown away, and
 // held against another limit later on.
@@ -184,17 +184,22 @@ export async function writeVerdict(
 }
 
 /**
- * All verdicts there are, in the order in which they were said. Each has the
- * number after the last one, and a clock can be set back between two of them.
+ * All verdicts there are by the names they are kept under, in the order in which
+ * they were said. Each has the number after the last one, and a clock can be set
+ * back between two of them.
  */
-export async function verdictsIn(records: Records): Promise<Verdict[]> {
-  const kept = (await records.all('verdicts')).flatMap(({ record }) =>
-    isVerdict(record) ? [record as unknown as Verdict] : [],
+export async function keptVerdicts(records: Records): Promise<ReadonlyMap<string, Verdict>> {
+  const kept = (await records.all('verdicts')).flatMap(({ name, record }) =>
+    isVerdict(record) ? [[name, record as unknown as Verdict] as const] : [],
   )
-  const order = (a: Verdict, b: Verdict): number =>
+  const order = ([, a]: (typeof kept)[number], [, b]: (typeof kept)[number]): number =>
     a.turn - b.turn || (a.when < b.when ? -1 : a.when > b.when ? 1 : 0)
-  return kept.sort(order)
+  return new Map(kept.sort(order))
 }
+
+export const verdictsIn = async (records: Records): Promise<Verdict[]> => [
+  ...(await keptVerdicts(records)).values(),
+]
 
 /** Whether each of these is a text, or is not there. */
 const areTexts = (...values: readonly unknown[]): boolean =>

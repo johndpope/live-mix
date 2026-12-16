@@ -383,7 +383,7 @@ export function asideLines(all: readonly Label[], of: string | undefined): strin
       `${listedShort(what, MOST_WORDS)} ${does} not count for ${of ?? 'the piece'}, because a place of this reel can be spoilt.`,
       ...(of === undefined
         ? []
-        : [`If they hear ${it} in the piece itself, send ${it} with "of": "${of}".`]),
+        : [`If they say ${it} of the piece itself, send ${it} with "of": "${of}".`]),
     ].join(' '),
   ]
 }

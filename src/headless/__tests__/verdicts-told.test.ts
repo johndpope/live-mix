@@ -386,6 +386,36 @@ describe('"of" and nothing else', () => {
     ])
   })
 
+  it('tells the words that counted at a place of a blind reel as well', async () => {
+    const { made, blindReel, told, labels } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    const said = 'At three I lose the strings.'
+    await told({ of: NAME, said, yes: [3], no: [1, 2], wrong: ['hidden_part: strings'] })
+    expect(await labels()).toEqual(['+hidden_part strings told'])
+    expect((await told({ of: NAME }))[1]).toBe(
+      `- 2026-12-14: "${said}" Wrong: "hidden_part: strings". Yes at: 3. No at: 1; 2.`,
+    )
+  })
+
+  it('tells the words of each of two calls that opened it at one moment where they were said', async () => {
+    const { made, blindReel, told, score } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    await told({ of: NAME, wrong: ['far_part'] })
+    await Promise.all([
+      told({ of: NAME, said: 'one', yes: [3], wrong: ['too loud', 'hidden_part'] }),
+      told({ of: NAME, said: 'two', no: [1, 2], wrong: ['dark'] }),
+    ])
+    const [, last, first, before] = await told({ of: NAME })
+    expect([last, first].sort()).toEqual([
+      '- 2026-12-14: "one" Wrong: "too loud"; "hidden_part". Yes at: 3.',
+      '- 2026-12-14: "two" Wrong: "dark". No at: 1; 2.',
+    ])
+    expect(before).toBe('- 2026-12-14: Wrong: "far_part".')
+    expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
+  })
+
   it('tells their words on any other reel each time that they said them', async () => {
     const { made, reel, told } = talk()
     await made(HARBOUR.title, HARBOUR)
@@ -511,6 +541,20 @@ describe('what they liked, as {} tells it', () => {
     await told({ of: 'trial-of-chords@2', wrong: ['2'] })
     expect(likedIn(await told({}))).toEqual([
       ...['- "Bells, low", as chords, in trial-of-chords@1', `- ${OF}: "the end"`],
+    ])
+  })
+
+  it('is a sound for what it was heard as, whatever they say of it as something else, or of another one', async () => {
+    const { trial, told } = talk()
+    await trial()
+    await trial({ ...TRIAL, title: 'Trial of a bass', as: 'bass' })
+    await told({ of: 'trial-of-chords@1', liked: ['2', '3', '4'], wrong: ['1'] })
+    await told({ of: 'trial-of-a-bass@1', liked: ['3'], wrong: ['2'] })
+    expect(likedIn(await told({}))).toEqual([
+      '- "Bells, low", as bass, in trial-of-a-bass@1',
+      '- "Upright soft", as chords, in trial-of-chords@1',
+      '- "Bells, low", as chords, in trial-of-chords@1',
+      '- "Slow glass", as chords, in trial-of-chords@1',
     ])
   })
 
