@@ -301,7 +301,8 @@ describe('what a person said of a piece', () => {
     const score = await told({})
     expect(score).toContain('They heard what the report did not say: far_part in 1 version.')
     expect(score).toMatch(/\n- harbour-at-six@1: "the end"\n(?!- harbour)/)
-    expect(score).not.toContain('lead is gone')
+    // It is no complaint of its own here. A lesson of it still quotes their words.
+    expect(score).not.toMatch(/- harbour-at-six@1: "[^"]*lead is gone/)
   })
 
   it('stands where the same was fine before, and no more once it is fine', async () => {
@@ -664,7 +665,14 @@ describe('what a person said of a piece', () => {
     expect(score).toContain(
       `- harbour-at-six@1: "\\"We said: 'no'\\" la la la la la la la la la la..."`,
     )
-    expect(score.length).toBeLessThan(700)
+    // Their words are cut to a line, and the lesson of them writes no call out,
+    // since a call with cut words in it would take nothing off.
+    const [long, ofThem] = score.split('\n').filter((line) => line.includes("We said: 'no'"))
+    expect([long.length, ofThem.length].map((all) => all < 200)).toEqual([true, true])
+    expect(ofThem).toMatch(
+      /la\.\.\." of harbour-at-six@1, said once\. It is taken off by its very words/,
+    )
+    expect(ofThem).not.toContain('keep_verdict {')
   })
 })
 
@@ -1758,10 +1766,30 @@ describe('the score', () => {
       '- b@1: "timing: late claps"',
       'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.',
       'Of what a report does not look at they spoke of timing in 2 versions and hit_pitch in 1: a look at timing would have caught most.',
+      '5 lessons from what they said and stand by:',
+      '"timing: the bass drags" of claps, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"d@1","fine":["timing: the bass drags"]}.',
+      '"dark" anywhere in a piece, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"e@1","fine":["dark"]}.',
+      '"narrow" of e@1, said once. If they say it is fine now: keep_verdict {"of":"e@1","fine":["narrow"]}.',
+      '"the end is odd" of e@1, said once. If they say it is fine now: keep_verdict {"of":"e@1","fine":["the end is odd"]}.',
+      '"hit_pitch: the kick is off" of f@1, said once. If they say it is fine now: keep_verdict {"of":"f@1","fine":["hit_pitch: the kick is off"]}.',
+      '1 matter they spoke of again and no longer call wrong.',
+      '2 lessons with no later word at all.',
       'What they liked, the newest first:',
       '- "Slow glass", as chords, in trial-of-chords@1',
       'No answer yet to one_bar in 3 versions and dry in 3, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".',
     ])
+  })
+
+  it('counts a matter they no longer call wrong, and holds it as a lesson no more', async () => {
+    await harbour()
+    const { name } = await made('Low tide')
+    await call({ of: 'harbour-at-six@1', wrong: ['the end is odd'] })
+    expect(await told({})).toContain('"the end is odd" of harbour-at-six@1')
+    vi.advanceTimersByTime(1000)
+    await call({ of: name, fine: ['the end is odd'] })
+    const score = await told({})
+    expect(score).not.toContain('from what they said and stand by')
+    expect(score).toContain('1 matter they spoke of again and no longer call wrong.')
   })
 
   it('says of a remark that it is told last now, and of no problem', async () => {

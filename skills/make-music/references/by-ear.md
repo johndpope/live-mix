@@ -116,4 +116,4 @@ All that they say of it goes there too. `wrong` takes a code of the report or a 
 }
 ```
 
-Before the next piece, `keep_verdict` with `{}` tells how often each code was right. One that was wrong more often than right is no reason to change anything.
+Before the next piece, `keep_verdict` with `{}` tells how often each code was right. One that was wrong more often than right is no reason to change anything. It also says how what they said stands as lessons, which the next piece is held to: [learned](learned.md).
