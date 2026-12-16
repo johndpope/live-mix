@@ -50,7 +50,8 @@ export const turnedUp: Fault = {
   of: 'place',
   unit: 'dB',
   strengths: [3, 6, 9, 12],
-  raises: ['hidden_part'],
+  // It covers another part, or is as strong as the bass down there.
+  raises: ['hidden_part', 'crowded_low_end'],
   plant: (piece, strength, pick) =>
     firstFrom(heardParts(piece), pick, ({ name }) => {
       const change = turned(piece.document, name, strength)
