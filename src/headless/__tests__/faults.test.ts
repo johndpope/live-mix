@@ -687,9 +687,12 @@ describe('an effect over the whole', () => {
       expect(await meant(mixed([device, 'tape'], { [`mix.${control}`]: ends }))).toEqual([
         { ...target, device: 0 },
       ])
-      expect(await meant(mixed(['tape', device], { [`mix.${device}.${control}`]: ends }))).toEqual([
-        { ...target, device: 1 },
-      ])
+      // A move can also say at which beat each of its values is, up to the end of the section.
+      const onBeats = ends.map((value, n) => [16 * n, value])
+      for (const move of [ends, onBeats]) {
+        const named = mixed(['tape', device], { [`mix.${device}.${control}`]: move })
+        expect(await meant(named)).toEqual([{ ...target, device: 1 }])
+      }
       // It is the only one that has such a control, and with another it would not be.
       expect(plantIn(mixed(['tape', device]))).toBeDefined()
       expect(plantIn(mixed(['tape', device], { [`mix.${control}`]: ends }))).toBeUndefined()
@@ -1418,6 +1421,11 @@ describe('one bar over and over', () => {
     expect(fault.plant(pieceNamed('four'), 4, 0)).toBeUndefined()
     expect(fault.plant(await inBars('C4:4', 4), 4, 0)).toBeUndefined()
     expect(fault.plant(await inBars('C4:4 | C4:4 | C4:4 | D4:4', 4), 4, 0)).toBeDefined()
+    // One that rests after four of them has no other bar to lose either: it would only come in for it.
+    const thenRests = (last: string): Promise<Made> =>
+      inBars(`C4:4 | C4:4 | C4:4 | ${last}:4 | r:4 | r:4 | r:4 | r:4`, 8)
+    expect(fault.plant(await thenRests('C4'), 8, 0)).toBeUndefined()
+    expect(fault.plant(await thenRests('D4'), 8, 0)).toBeDefined()
     // A note a sixth of a beat after the bar line makes another bar than one a quarter after it.
     const late = 'C4:1/4 D4:15/4 | C4:1/6 D4:23/6'
     expect(fault.plant(await inBars(`${late} | ${late}`, 4), 4, 0)).toBeDefined()
