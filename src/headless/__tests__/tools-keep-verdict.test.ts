@@ -1775,7 +1775,7 @@ describe('the score', () => {
     expect((await told({})).split('\n')).toEqual([
       'They spoke of 7 works, and chose in 1 trial.',
       'How often they heard what a report said, once for each work:',
-      '- narrow: heard 1 time, not heard 4 times, no answer 1 time. It is told after the other remarks now',
+      '- narrow: heard 1 time, not heard 4 times, no answer 1 time. It is told after the other remarks now. Beside recordings it stays in the line on them, with this count',
       '- hidden_part: heard 2 times, not heard 1 time',
       'They heard what the report did not say: dark in 2 works.',
       'What nothing looks for, in their words, the newest first:',
@@ -1791,12 +1791,15 @@ describe('the score', () => {
   it('says of a remark that it is told last now, and of no problem', async () => {
     for (const title of ['One', 'Two', 'Three', 'Four']) {
       const { name } = await made(title, HARBOUR)
-      await call({ of: name, fine: ['hidden_part', 'narrow'] })
+      await call({ of: name, fine: ['hidden_part', 'narrow', 'one_bar'] })
     }
     const lines = (await told({})).split('\n')
-    expect(lines).toContain('- hidden_part: heard 0 times, not heard 4 times')
+    const never = 'heard 0 times, not heard 4 times'
+    expect(lines).toContain(`- hidden_part: ${never}`)
+    expect(lines).toContain(`- one_bar: ${never}. It is told after the other remarks now`)
+    // This one is part of the line on recordings, where there are some.
     expect(lines).toContain(
-      '- narrow: heard 0 times, not heard 4 times. It is told after the other remarks now',
+      `- narrow: ${never}. It is told after the other remarks now. Beside recordings it stays in the line on them, with this count`,
     )
   })
 

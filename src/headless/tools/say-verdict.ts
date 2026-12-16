@@ -15,6 +15,7 @@ import {
 import { listed } from '../names'
 import { type Role } from '../piece'
 import { type Answers, PROBLEMS, REMARKS, UNSEEN } from '../report'
+import { BESIDE } from '../report/profile'
 import { clock, listedShort } from '../report/say'
 import { isSeldom } from '../report/score'
 import { counted, quoted } from '../say'
@@ -307,9 +308,15 @@ function codeLine([code, answers]: readonly [string, Answers & { readonly open: 
     ...(not > 0 ? [`not heard ${counted(not, 'time')}`] : []),
     ...(open > 0 ? [`no answer ${counted(open, 'time')}`] : []),
   ]
-  // A problem keeps its place.
+  // A problem keeps its place, and so does what is part of the line on recordings.
   const isLast = Object.hasOwn(REMARKS, code) && isSeldom(answers)
-  return `- ${code}: ${counts.join(', ')}${isLast ? '. It is told after the other remarks now' : ''}`
+  const where = [
+    ...(isLast ? ['It is told after the other remarks now'] : []),
+    ...(isLast && BESIDE.some((each) => each === code)
+      ? ['Beside recordings it stays in the line on them, with this count']
+      : []),
+  ]
+  return [`- ${code}: ${counts.join(', ')}`, ...where].join('. ')
 }
 
 /** What the reports said and they never spoke of, and how it gets an answer. */

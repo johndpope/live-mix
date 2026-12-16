@@ -65,7 +65,7 @@ export interface WordsOptions {
 
 /** A report as text. Of the recordings it is read beside it says as much as there is room for. */
 export function reportText(report: Report, options: WordsOptions = {}): string {
-  const texts = profileTold(report).map((each) => textOf(report, options, each))
+  const texts = profileTold(report, options.score).map((each) => textOf(report, options, each))
   if (texts.length === 0) return textOf(report, options)
   const most = textOf(besideEvenMix(report), options).length + LONGER
   return texts.find((text) => text.length <= most) ?? texts[texts.length - 1]

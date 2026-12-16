@@ -5,8 +5,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
-import { type PieceReport, type Remark, type Report, reportText } from '../report'
+import { type PieceReport, type Remark, type Report, reportText, type Score } from '../report'
 import {
+  BESIDE,
   besideEvenMix,
   besideProfile,
   type Profile,
@@ -576,6 +577,18 @@ describe('the text of a report beside recordings', () => {
     for (const text of texts) expect(text).toContain(' (dark and narrow): outside in ')
   })
 
+  it('has how often one of them was heard that mostly is not, as what is worth a look besides has', () => {
+    const far = report({ ...band('highs', -20), width: null }, { remarks: [DRY, NARROW] })
+    const its = besideProfile(far, profile(track()))
+    const score: Score = {
+      ...{ dry: { heard: 1, not: 4 }, dark: { heard: 2, not: 2 }, narrow: { heard: 0, not: 4 } },
+    }
+    const text = reportText(its, { score })
+    expect(text).toContain(' (dark and narrow (heard 0 times in 4)): outside in ')
+    expect(text).toContain(`\n- ${DRY.said} (heard 1 time in 5)\n`)
+    expect(reportText(its)).toContain(' (dark and narrow): outside in ')
+  })
+
   it('has more to answer in its first line, and in its last, where it lies outside', () => {
     const [first, last] = [0, -1].map((n) => (each: Report) => reportText(each).split('\n').at(n))
     const quiet = piece({}, -24, { peak: -11 })
@@ -1021,8 +1034,16 @@ describe('how much longer a report is beside recordings', () => {
       balance: EVEN.map((_, at) => (at % 2 ? 40 + n : -40 - n)),
     }),
   )
-  const longer = (its: Report, title: string, tracks: readonly ProfileTrack[]): number =>
-    reportText(besideProfile(its, { title, tracks })).length - reportText(its).length
+  const longer = (
+    its: Report,
+    title: string,
+    tracks: readonly ProfileTrack[],
+    score?: Score,
+  ): number =>
+    reportText(besideProfile(its, { title, tracks }), { score }).length -
+    reportText(its, { score }).length
+  /** One who hardly ever heard what the line on recordings names, and hears all that is told besides. */
+  const HARDLY: Score = Object.fromEntries(BESIDE.map((code) => [code, { heard: 10, not: 90 }]))
   /** What takes as long to say as anything that is worth a look, since it names parts. */
   const NAMES: Remark = {
     code: 'one_bar',
@@ -1048,7 +1069,9 @@ describe('how much longer a report is beside recordings', () => {
           report(),
           report({ width: null }),
         ]) {
-          expect(longer({ ...its, remarks }, title, tracks)).toBeLessThanOrEqual(250)
+          for (const score of [undefined, HARDLY]) {
+            expect(longer({ ...its, remarks }, title, tracks, score)).toBeLessThanOrEqual(250)
+          }
         }
       }
     }

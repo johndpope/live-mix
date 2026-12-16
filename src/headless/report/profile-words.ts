@@ -21,6 +21,7 @@ import {
   spansOf,
 } from './profile'
 import { listedShort, signed } from './say'
+import { type Score, seldomSaid } from './score'
 import { type Report } from './types'
 
 /** What the balance of a sound is told beside. */
@@ -69,11 +70,12 @@ interface Extent {
 
 /**
  * What there is to say of the recordings a report is read beside: how many they
- * are, the codes that an answer names this by, what lies outside and how far,
- * and what brings the piece nearer. The first has all of it, and each of the
- * others less than the one before it, for a text that has no room for that.
+ * are, the codes that an answer names this by, with how often one was heard that
+ * mostly is not, what lies outside and how far, and what brings the piece
+ * nearer. The first has all of it, and each of the others less than the one
+ * before it, for a text that has no room for that.
  */
-export function profileTold(report: Report): readonly BesideThem[] {
+export function profileTold(report: Report, score?: Score): readonly BesideThem[] {
   const { profile, whole, remarks } = report
   if (!profile) return []
   const { title, outside } = profile
@@ -83,7 +85,11 @@ export function profileTold(report: Report): readonly BesideThem[] {
   }
   const peaks = peaksOf(report.piece, profile, profile.of === 1 ? 'that one is' : 'they are')
   const remedies = remediesFor(report, profile)
-  const codes = listed(BESIDE.filter((each) => remarks.some(({ code }) => code === each)))
+  const codes = listed(
+    BESIDE.filter((each) => remarks.some(({ code }) => code === each)).map(
+      (code) => `${code}${seldomSaid(code, score)}`,
+    ),
+  )
   const all: Extent = {
     ...{ title, isNamed: true, near: true, figures: Infinity, lacks: true },
     ...{ peaks: true, inFull: true, remedies: remedies.length, others: OTHERS },
