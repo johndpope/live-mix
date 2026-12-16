@@ -793,16 +793,17 @@ and where there is one a change that answers it:
 | `clipped`         | A sound is cut off flat at full scale                                  |
 | `cut_ending`      | A sound stops while it is still loud                                   |
 
-A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and
-the key), `rubbing_notes`, `low_thirds`, `limited` (peaks held down by more than
-6 dB), `too_peaky` (only beside recordings: its peaks are too high to be as dense
-as they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
-(nothing roughens it or holds it together), `narrow`, `one_loudness`, `all_play`,
-`same_again`, `one_bar`, `silence_before`, `silence_inside`, `sudden_end` (from 20 to
-40 dB under the whole takes it less than half a second, as it also does at the end of
-a fade in a straight line that is shorter than five seconds) and `over_full_scale`.
-The codes of those that are told stand in the line over them, so that a person's
-answer can name them.
+A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and the
+key), `rubbing_notes`, `low_thirds`, `struck_at_once` and `one_touch` (what shows
+that [no hand plays it](./report.md#whether-a-hand-plays-it)), `limited` (peaks held
+down by more than 6 dB), `too_peaky` (only beside recordings: its peaks are too high
+to be as dense as they are), `lopsided`, `dark`, `dry` (no room and no delay
+anywhere), `clean` (nothing roughens it or holds it together), `narrow`,
+`one_loudness`, `all_play`, `same_again`, `one_bar`, `silence_before`,
+`silence_inside`, `sudden_end` (from 20 to 40 dB under the whole takes it less than
+half a second, as it also does at the end of a fade in a straight line that is
+shorter than five seconds) and `over_full_scale`. The codes of those that are told
+stand in the line over them, so that a person's answer can name them.
 
 An empty list of problems means that nothing this looks for was found. It does
 not mean that the piece is good. What nothing looked at is in `unseen` of the

@@ -55,7 +55,8 @@ are taken together until they last that long.
 | `silence_before`, `silence_inside`        | That silence                                                                           |
 
 `silent`, `dark`, `dry`, `clean`, `narrow`, `one_loudness` and `all_play` are
-true of all of a piece, so they have no time. Neither has `too_peaky` where no
+true of all of a piece, so they have no time. `struck_at_once` and `one_touch` are
+true of all that a part plays, and have none either. Nor has `too_peaky` where no
 peak is held down so hard that `limited` is said too.
 
 `hidden_part` is said where too little of a part is left over a whole section,
@@ -86,6 +87,37 @@ of `hidden_part`, all of one part, and never two in a row.
 
 A report that was kept before there were times has neither `at` nor `close`, and
 is read as it always was.
+
+## Whether a hand plays it
+
+Two remarks are about how notes are struck. They are known before any of it is heard,
+so `"check": true` tells them as well.
+
+`struck_at_once` says that the notes of each chord of a part begin in one instant. It
+is said of a part with eight chords or more where the middle one of them takes less
+than 10 ms from its first note to its last. In 88 recorded performances by 22 pianists
+(the corpus that [performing](performing.md) names) that is so of 3 in a thousand
+stretches of eight chords, and of no performance as a whole: in the closest of them the
+middle chord takes 17 ms. A part that is told to be played by hand is passed over, since
+its `performing` says how far apart its chords are struck.
+
+`one_touch` says that a part strikes all of its notes about as hard. It is said from
+twelve strikes on, a chord being one of them and counted by its hardest note. A tenth of
+them is left aside at either end, the softest and the hardest. What is left is even
+where the hardest of it is less than one and a half times the softest. None of 44
+recorded performances of two slow pieces was as even as that: the most even of them came
+to 1.6. In two other pieces of that corpus the strengths lie on another scale, so they
+were left out. Of twelve strikes in a row four in ten stretches were as even, so it
+says less of a short phrase than of a whole piece.
+
+In the ten pieces that [faults are planted in](#how-often-it-stays-silent) the hardest
+notes of a part are 1.3 to 1.55 times its softest, counted in this way. That is what the
+`feel` makes of notes for which nothing is written, and it is said of 13 of the 15
+parts that are looked at. So expect it wherever nobody wrote how hard a note is struck.
+
+Both leave out a kit, what lies behind the others by its role, an instrument that grows
+into its notes, and pieces of a recording. Neither is a fault. A stab can be meant to
+be as even as that, and a line for a synthesizer as well.
 
 ## The seconds in doubt
 
@@ -164,22 +196,24 @@ only a report uses. Where something only came near, the answer and the document
 | `one_bar`                                     | By the time the piece gets here, do you miss a change in the hats?                                                                                                                                                                  |
 | `silence_before`                              | It begins with 2 seconds of silence. Is that too long?                                                                                                                                                                              |
 
-What is true of all of a sound is heard as much in one place as in the next. The
-answer names it, and has a question about the whole of the sound. A yes to that goes
-to `wrong` and a no to `fine`, with the name of that sound and not of the file that
-was cut out of it. Where there is nothing else to ask about no file is made, and the
-answer has those questions alone. Of a sound or a file of which no answer is kept it
+What is true of all of a sound, or of all that a part plays, is heard as much in one
+place as in the next. The answer names it, and has a question about the whole. A yes to
+that goes to `wrong` and a no to `fine`, with the name of that sound and not of the file
+that was cut out of it. Where there is nothing else to ask about no file is made, and
+the answer has those questions alone. Of a sound or a file of which no answer is kept it
 has none.
 
-| What is said   | What is asked about the whole                                            |
-| -------------- | ------------------------------------------------------------------------ |
-| `silent`       | Is there nothing to hear in it, from beginning to end?                   |
-| `dark`         | Does all of it sound dark to you, as if from behind a curtain?           |
-| `dry`          | Does all of it sound dry to you, as if there were no room around it?     |
-| `clean`        | Does all of it sound too clean to you, with nothing rough or warm in it? |
-| `narrow`       | Does all of it sound narrow to you, as if it came from one spot?         |
-| `one_loudness` | Does it stay equally loud to you, from beginning to end?                 |
-| `all_play`     | Do you miss a stretch of it in which something stays out for a while?    |
+| What is said     | What is asked about the whole                                            |
+| ---------------- | ------------------------------------------------------------------------ |
+| `silent`         | Is there nothing to hear in it, from beginning to end?                   |
+| `struck_at_once` | Do the chords of the piano sound to you as if a machine strikes them?    |
+| `one_touch`      | Do the notes of the piano sound too even to you, all about as loud?      |
+| `dark`           | Does all of it sound dark to you, as if from behind a curtain?           |
+| `dry`            | Does all of it sound dry to you, as if there were no room around it?     |
+| `clean`          | Does all of it sound too clean to you, with nothing rough or warm in it? |
+| `narrow`         | Does all of it sound narrow to you, as if it came from one spot?         |
+| `one_loudness`   | Does it stay equally loud to you, from beginning to end?                 |
+| `all_play`       | Do you miss a stretch of it in which something stays out for a while?    |
 
 ### One place that was spoilt on purpose
 

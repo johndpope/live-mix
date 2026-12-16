@@ -11,6 +11,7 @@ import { STOCK_DEVICES } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { counted, quoted } from '../say'
 import { BAND_MIDDLES } from './ear'
+import { handsIn } from './hands'
 import { HELD_HARD, type HeardPiece, heldDown, meanOf } from './heard'
 import { isSilence, type SoundMeasures } from './measure'
 import { barsOf, endAt, type Found, holding, joined, type Spot, tenthFrom } from './moments'
@@ -75,6 +76,7 @@ export function remarksOf(
   const several = new Set(piece.sections.map(({ name }) => name)).size > 1 && loudness.length > 2
   return [
     ...slipsIn(parts, prepared.timeline, piece),
+    ...handsIn(parts),
     ...remark(
       heldDb > HELD_HARD,
       'limited',

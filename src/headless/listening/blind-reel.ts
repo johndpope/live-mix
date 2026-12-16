@@ -53,7 +53,7 @@ export interface BlindReel {
   readonly audio: PlanarAudio
   /** What each of its places is, the first for number 1. */
   readonly truth: readonly ReelTruth[]
-  /** What the report says of all of the piece, which is heard in every place. */
+  /** What the report says of all of the piece, or of all that a part plays, and of no place. */
   readonly everywhere: readonly string[]
   /** Why nothing was found in none of its places. Absent where there is such a place. */
   readonly noClean?: string

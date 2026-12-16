@@ -77,6 +77,8 @@ export const REMARKS = {
   wrong_notes: 'Written notes lie outside both the chord and the key.',
   rubbing_notes: 'Long notes lie a half step over a note of the chord.',
   low_thirds: 'A part plays notes a third or less apart far down.',
+  struck_at_once: 'The notes of each chord of a part begin in one instant.',
+  one_touch: 'A part strikes all of its notes about as hard.',
   limited: 'Its peaks are held far down to make it as loud as was asked.',
   too_peaky:
     'Before its last limiter its peaks are too high to make it as loud as was asked and as dense as the recordings it is read beside.',

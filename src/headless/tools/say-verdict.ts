@@ -331,7 +331,7 @@ export function truthLines(
     ...(everywhere.length === 0
       ? []
       : [
-          `The report says this of all of the piece, so it is in every place: ${everywhere.join('; ')}.`,
+          `The report says this of all of the piece, so a yes at any place can be about it: ${everywhere.join('; ')}.`,
         ]),
     ...(truth.some(({ what }) => what === 'spoilt')
       ? ['Tell the person which place was spoilt on purpose.']

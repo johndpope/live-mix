@@ -124,6 +124,22 @@ describe('the outline of a piece', () => {
     expect(await said({ hold: true })).not.toContain('over and over')
   })
 
+  it('says that a machine shows in the notes, before any of them is made into sound', async () => {
+    const said = async (more: JsonObject): Promise<readonly string[]> => {
+      const chords = Array<string>(8).fill('[C4 E4]:2 [D4 F4]:2').join(' | ')
+      const song = {
+        ...{ tempo: 96, feel: { shape: 0 }, parts: { keys: 'felt-piano' }, ...more },
+        sections: { A: { bars: 8, play: { keys: chords } } },
+      }
+      return outlinePiece(await pieceOf(song)).remarks.map(({ code, parts }) =>
+        [code, ...(parts ?? [])].join(' '),
+      )
+    }
+    expect(await said({})).toEqual(['struck_at_once keys', 'one_touch keys'])
+    // A hand rolls the chords. How hard they are struck is for whoever writes it.
+    expect(await said({ performing: true })).toEqual(['one_touch keys'])
+  })
+
   it('is short for every piece', async () => {
     for (const document of Object.values(CLEAN_PIECES)) {
       const text = outlineText(outlinePiece(await pieceOf({ tempo: 90, ...document })))

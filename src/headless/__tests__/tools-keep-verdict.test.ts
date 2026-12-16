@@ -657,7 +657,9 @@ describe('what a person said of a piece', () => {
     expect(words.length).toBeGreaterThan(5000)
     const text = await told({ of: 'harbour-at-six@1', said: words, wrong: [words] })
     expect((await kept())[0]).toMatchObject({ said: words, labels: [{ words }] })
-    expect(text.length).toBeLessThan(800)
+    // No longer than the answer to three letters, but for the start of the words themselves.
+    const short = await told({ of: 'harbour-at-six@1', said: 'odd', wrong: ['odd'] })
+    expect(text.length - short.length).toBeLessThan(60)
     const score = await told({})
     expect(score).toContain(
       `- harbour-at-six@1: "\\"We said: 'no'\\" la la la la la la la la la la..."`,
@@ -1119,7 +1121,7 @@ describe('the answers to a blind reel', () => {
       '- 1, at 0:08 in bridge, bar 3: nothing was found in it. They said no.',
       '- 2, at 1:12 in bridge, bar 13: it was spoilt on purpose, and is not so in the piece: "lead" is turned down 12 dB. They said yes, so they heard it.',
       '- 3, at 0:30: the report says hidden_part there: "strings" is covered in bridge. They said no, so they did not hear it.',
-      'The report says this of all of the piece, so it is in every place: the sides lie 20 dB under the middle.',
+      'The report says this of all of the piece, so a yes at any place can be about it: the sides lie 20 dB under the middle.',
       'Tell the person which place was spoilt on purpose.',
     ])
     expect((await kept())[0].blind).toEqual([

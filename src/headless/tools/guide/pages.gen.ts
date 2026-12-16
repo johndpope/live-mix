@@ -1205,10 +1205,37 @@ are added to what the performing does and come out twice. Keep writing:
 
 - **The rests.** Phrases are found by them, and everything here is built on
   where a phrase begins and ends.
-- **How hard a section is struck**, as a move on \`dynamics\`.
+- **How hard a phrase is struck**, and a section.
 - **The holes.** Eighths that run on evenly are a machine however they are
   performed. Leave two or three of eight out, and not the same ones next bar.
 - **A note held on purpose**, past the next chord. Those are left alone.
+
+## How far it grows is yours
+
+A hand lets a phrase rise and fall a little and makes nothing grow. Where no strength
+is written, the hardest notes of a part come to about one and a half times its softest,
+and the report says \`one_touch\`. Of 44 performances that were measured the most even had
+1.6, the middle one 2 and the widest 2.9. So write one line for each phrase: soft where
+it begins, up to the note it is going to, and home.
+
+\`\`\`json change
+{
+  "sections": {
+    "A": {
+      "play": {
+        "keys": "[C3 G3 E4]:2@48 [C3 G3 G4]:2@58 | [A2 E3 A4]:2@68 [A2 E3 G4]:2@78 | [F2 C3 F4]:2@88 [F2 C3 E4]:2@80 | [G2 D3 D4]:3@66 r:1"
+      }
+    }
+  }
+}
+\`\`\`
+
+Keep its steps small. From one note of a melody to the next those pianists moved by about
+4 of 127, and nine times in ten by no more than 13. A line that jumps by 20 at every note
+is no hand's. Only a pattern may jump: a short note that falls away under the long one
+before it, in the same place of every bar.
+
+A section grows with a move, \`"keys.dynamics": ["p", "ff"]\`, on top of what its notes say.
 
 ## What it will not do
 
@@ -1231,7 +1258,7 @@ What the report says, and the list before the last render.
 2. **The sections, in LUFS.** This is the form as it is heard.
 3. **Each part in each section.** The highest number leads there. If that is not the part you meant, this is the round. Two parts with one tune count together.
 4. **The last column of the parts.** \`8, all alike\` only went round.
-5. **Worth a look** is taste. Answer one line of it, or none.
+5. **Worth a look** is taste. Answer one line of it, or none. Where somebody is meant to play, how notes are struck comes first (topic "performing").
 
 In the picture look for a lane that never rests, for a bar line where every part begins at once, and at its right end for a sound that is cut off.
 
@@ -1325,7 +1352,7 @@ Send what they say to \`keep_verdict\`. Keep it in \`taste.md\` beside the music
 
 ## From their words to the first change
 
-- **Mechanical, stiff**: a recording of somebody playing in the place of written notes, or a hand that plays them (topic "performing").
+- **Mechanical, stiff, no dynamics**: a recording of somebody playing in the place of written notes, or a hand and written strengths (topic "performing").
 - **Boring, says nothing**: the story (topic "composing"), then the last column.
 - **Cheap**: the sound that has the tune. **Too clean**: dirt on the drums (topic "mixing"), and no rain or crackle.
 - **Too much noise**: what lies under everything goes, or sinks 30 dB under it.

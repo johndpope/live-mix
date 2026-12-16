@@ -140,21 +140,23 @@ describe('a question', () => {
     expect(asked({ ...AT, parts: ['kick'] })).toContain('in the kick?')
   })
 
-  it('is there for every code but those that are true of all of a sound', () => {
+  it('is there for every code but those that are true of all of a sound, or of all that a part plays', () => {
     const codes = [...Object.keys(PROBLEMS), ...Object.keys(REMARKS)] as Code[]
-    const without = codes.filter(
-      (code) => questionOf(claim(code, [43.2], 'keys', 'bass') as Claim, AT, report) === undefined,
-    )
-    expect(without).toEqual([
-      ...['silent', 'dark', 'dry', 'clean', 'narrow', 'one_loudness', 'all_play'],
+    const said = codes.map((code) => claim(code, [43.2], 'keys', 'bass') as Claim)
+    const without = said.filter((each) => questionOf(each, AT, report) === undefined)
+    expect(without.map(({ code }) => code)).toEqual([
+      ...['silent', 'struck_at_once', 'one_touch'],
+      ...['dark', 'dry', 'clean', 'narrow', 'one_loudness', 'all_play'],
     ])
     expect(codes).toHaveLength(ASKED.length + without.length)
     // Those have one about all of it.
-    expect(codes.filter((code) => questionOfAll({ code }) !== undefined)).toEqual(without)
+    expect(said.filter((each) => questionOfAll(each) !== undefined)).toEqual(without)
   })
 
   it.each([
     ['silent', 'Is there nothing to hear in it, from beginning to end?'],
+    ['struck_at_once', 'Do the chords of the keys sound to you as if a machine strikes them?'],
+    ['one_touch', 'Do the notes of the keys sound too even to you, all about as loud?'],
     ['dark', 'Does all of it sound dark to you, as if from behind a curtain?'],
     ['dry', 'Does all of it sound dry to you, as if there were no room around it?'],
     ['clean', 'Does all of it sound too clean to you, with nothing rough or warm in it?'],
@@ -162,11 +164,19 @@ describe('a question', () => {
     ['one_loudness', 'Does it stay equally loud to you, from beginning to end?'],
     ['all_play', 'Do you miss a stretch of it in which something stays out for a while?'],
   ] as const)(
-    'about all of a sound that is %s agrees with the report as well',
+    'about all of a sound of which %s is said agrees with the report as well',
     (code, question) => {
-      expect(questionOfAll({ code })).toBe(question)
+      expect(questionOfAll(claim(code, [], 'keys'))).toBe(question)
     },
   )
+
+  it('about all that some parts play names three of them at the most', () => {
+    const asked = (...parts: string[]) => questionOfAll(claim('one_touch', [], ...parts))
+    expect(asked('keys', 'bass')).toContain('the notes of the keys or the bass sound')
+    expect(asked('keys', 'bass', 'pad', 'bell')).toContain(
+      'of the keys, the bass, the pad or another part sound',
+    )
+  })
 
   it('is one that anybody understands: one line, no code and no figure in dB', () => {
     for (const [code, parts] of ASKED) {
@@ -1171,10 +1181,10 @@ describe('a blind reel', () => {
   it('asks about some codes alone where only those are asked for', async () => {
     const some = await blind(piece, 'one', { only: ['hidden_part'] })
     expect(those(some, 'found').map(({ code }) => code)).toEqual(Array(3).fill('hidden_part'))
-    // What is true of all of it is heard in every place, and is asked about in none.
+    // What is true of all of it is asked about at no place.
     const none = await blind(piece, 'one', { only: ['dry'] })
     expect(none.truth.map(({ what }) => what).sort()).toEqual(['clean', 'spoilt'])
-    expect(none.everywhere).toHaveLength(4)
+    expect(none.everywhere).toEqual(piece.report.remarks.map(({ said }) => said))
   })
 
   it('has fewer places that are longer, where less is asked about than is said', async () => {
