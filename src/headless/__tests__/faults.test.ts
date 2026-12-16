@@ -1490,6 +1490,9 @@ describe('one bar over and over', () => {
     expect(fault.plant(pieceNamed('four'), 4, 0)).toBeUndefined()
     expect(fault.plant(await inBars('C4:4', 4), 4, 0)).toBeUndefined()
     expect(fault.plant(await inBars('C4:4 | C4:4 | C4:4 | D4:4', 4), 4, 0)).toBeDefined()
+    // A note a sixth of a beat after the bar line makes another bar than one a quarter after it.
+    const late = 'C4:1/4 D4:15/4 | C4:1/6 D4:23/6'
+    expect(fault.plant(await inBars(`${late} | ${late}`, 4), 4, 0)).toBeDefined()
     // Two hands that change places from bar to bar play the same in each of the first four.
     const hands = [
       'C4:4 | E4:4 | C4:4 | E4:4 | G4:4 | A4:4',

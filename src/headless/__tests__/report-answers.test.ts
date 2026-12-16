@@ -47,7 +47,11 @@ const reporter = new Reporter(
   ...Object.entries(TWO_TONES).map(([name, [hz, above, height]]) => {
     const [lower, higher] = [tone(hz, 0.2), tone(above, height)]
     const both = take(4, (sec) => lower(sec) + higher(sec))
-    return recording(name, { seconds: 4, takes: () => Promise.resolve([both]) }, { role: 'pad' })
+    return recording(
+      name,
+      { ...{ seconds: 4, note: 60 }, takes: () => Promise.resolve([both]) },
+      { role: 'pad' },
+    )
   }),
   recording(
     'deep, and then deeper',
@@ -63,7 +67,7 @@ const reporter = new Reporter(
   recording(
     'deep, and then soft and high',
     {
-      seconds: 16,
+      ...{ seconds: 16, note: 60 },
       takes: () => Promise.resolve([take(16, (sec) => (sec < 4 ? low(sec) : 0) + high(sec) / 10)]),
     },
     { role: 'pad' },
@@ -356,6 +360,45 @@ describe('a part in the way of a bass', () => {
     expect(JSON.stringify(change)).toContain('"lowCut":200')
   })
 
+  it('is cut off where it lies while it is loud, and not where it is turned down', async () => {
+    // It is 30 dB further down where it plays a tone that a cut takes far more of.
+    const parts = {
+      ...{ ...LEAD, bass: { sound: 'deep', level: -4 } },
+      pad: { sound: 'deep, and then deeper', level: 12 },
+    }
+    const play = (cut: string) => ({
+      play: { lead: 'C4:8', bass: 'C4:8', pad: { cut, at: [0] } },
+    })
+    const { try: change } = await answered(
+      tones(parts, {
+        sections: {
+          A: { bars: 2, ...play('0s-4s') },
+          B: { bars: 2, ...play('4s-8s'), moves: { 'pad.level': -30 } },
+        },
+        form: 'A B',
+      }),
+    )
+    expect(JSON.stringify(change)).toContain('"lowCut":250')
+  })
+
+  it.each([
+    // All of it is heard, half of it at the start, so it takes the cut that it took where nothing went round.
+    ['past the end', 'low in its band', [4, 8, 'C4'], 0, 250],
+    // It is heard over itself: once deep and soft, and once only soft.
+    ['on over its start', 'deep, and then soft and high', [0, 16, 'C4'], 3, 300],
+  ])(
+    'that rings %s in a piece that goes round is cut off for all that is heard of it',
+    async (_, pad, note, bass, cut) => {
+      const parts = {
+        ...{ ...LEAD, bass: { sound: 'deep', level: bass } },
+        pad: { sound: pad, level: 12 },
+      }
+      const play = { lead: 'C4:8', bass: 'C4:8', pad: { notes: [note] } }
+      const { try: change } = await answered(tones(parts, { loop: true }, { play }))
+      expect(JSON.stringify(change)).toContain(`"lowCut":${cut}`)
+    },
+  )
+
   it('comes up as far as it is softer without what is cut off, where it was loud', async () => {
     // It is as loud as the two bars in which it is deep: the others are too soft to count. Without
     // the deep tone they all count, and it comes up by 18 dB. Out of all bars alike it would be 11.
@@ -374,6 +417,25 @@ describe('a part in the way of a bass', () => {
       }),
     )
     expect(JSON.stringify(change)).toContain('"lowCut":300')
+  })
+
+  it('comes up by all that was made for it, also after the end of the piece', async () => {
+    // It is alone in the last two bars and turned all the way down, so the piece is over before them.
+    // They are as soft as what is left of the others without the deep tone, and bring it up by 2 dB.
+    const parts = {
+      ...{ ...LEAD, bass: { sound: 'deep', level: 8 } },
+      pad: { sound: 'deep, and then soft and high', level: 12 },
+    }
+    const { try: change } = await answered(
+      tones(parts, {
+        sections: {
+          A: { bars: 2, play: { lead: 'C4:8', bass: 'C4:8', pad: ALL_OF_IT } },
+          B: { bars: 2, play: { pad: { cut: '4s-8s', at: [0] } }, moves: { 'pad.level': -80 } },
+        },
+        form: 'A B',
+      }),
+    )
+    expect(JSON.stringify(change)).toContain('"lowCut":250')
   })
 
   it('has to be laid higher where 300 Hz is not enough', async () => {
