@@ -27,6 +27,7 @@ import { callTool } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'
 import { readAssetsFromSource } from './support'
 import { type Filed, filed, hostOf, libraryOf, listed } from './tools-support'
+import { workOf } from './works-cases'
 
 // The first words that are asked load all that can be found by words, and some open the packs.
 vi.setConfig({ testTimeout: 60_000 })
@@ -234,6 +235,20 @@ describe('words for something a person has', () => {
   })
 })
 
+describe('a name that is much like that of something made here', () => {
+  it('is near to it, and no longer once that was rejected', async () => {
+    const host = hostOf()
+    await host.works.keep(workOf('Zigzag', 1, 'sound'), [struck(60)])
+    const near = async (its: ToolHost): Promise<readonly string[]> => {
+      const none = await found(its, 'zigzaag')
+      return 'near' in none ? (none.near ?? []) : []
+    }
+    expect(await near(host)).toContain('zigzag')
+    const later = await after([reject(['zigzag@1'])], { works: host.works })
+    expect(await near(later)).not.toContain('zigzag')
+  })
+})
+
 describe('a sound that is not where it was', () => {
   it('is told what is near to it without what was rejected, in a piece and where all is told of it', async () => {
     const gone = listed('Dry/Snare Dry 01.wav', { number: 1 })
@@ -252,7 +267,8 @@ describe('a sound that is not where it was', () => {
       const its = await found(host, 'Snare Dry 01')
       const { text } = await callTool(describeSoundsTool, { sounds: ['Snare Dry 01'] }, host)
       const line = text.split('\n').find((each) => each.includes('it cannot be played now'))
-      return ['near' in its ? (its.near ?? []) : [], line?.match(/lib:\w+/g) ?? []]
+      const told = 'near' in its ? (its.near ?? []).join() : ''
+      return [told, line ?? ''].map((each) => each.match(/lib:\w+/g) ?? [])
     }
     expect(await near(hostOf({ library }))).toEqual([ids, ids])
     const [first, ...left] = ids

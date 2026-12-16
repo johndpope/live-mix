@@ -512,6 +512,12 @@ describe('a rejection', () => {
     expect(said.split('\n')).toHaveLength(1)
   })
 
+  it('tells them whole where they have just room', async () => {
+    const words = `${'viel '.repeat(23)}laut.`
+    expect(words).toHaveLength(120)
+    expect(await say(host, { reject: ['felt-piano'], said: words })).toContain(`("${words}")`)
+  })
+
   it('tells them cut short also where there is no space in them', async () => {
     const words = '声'.repeat(130)
     expect(await say(host, { reject: ['felt-piano'], said: words })).toContain(

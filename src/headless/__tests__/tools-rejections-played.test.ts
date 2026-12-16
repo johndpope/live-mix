@@ -12,6 +12,7 @@ import { type ToolLibrary } from '../tools/library'
 import { makeMusic } from '../tools/make-music'
 import { makeSound } from '../tools/make-sound'
 import { callTool } from '../tools/tool'
+import { trySounds } from '../tools/try-sounds'
 import {
   answerOf,
   beep,
@@ -179,6 +180,17 @@ describe('a trial', () => {
   })
 })
 
+describe('a preset that an instrument has not', () => {
+  it('is near to those that were not rejected', async () => {
+    const near = async (): Promise<string> =>
+      (await callTool(trySounds, { sounds: ['felt-piano: Intimat'] }, host)).text
+    expect(await near()).toContain('felt-piano has no preset "Intimat". Nearest: Intimate')
+    await say(host, { reject: ['felt-piano: Intimate'] })
+    expect(await near()).toContain('felt-piano has no preset "Intimat".')
+    expect(await near()).not.toContain('Intimate')
+  })
+})
+
 // --- A sound effect --------------------------------------------------------------------------------------------
 
 describe('a sound that is made of others', () => {
@@ -282,9 +294,31 @@ describe('all that is known of a sound', () => {
       `${NEVER} ("it clicks"), on 2031-04-05, and with the folder "Bright Keys" ("horrible"), on 2031-04-05. ${again(id)}`,
       `${NEVER} with the folder "Bright Keys" ("horrible"), on 2031-04-05. ${again(keys)}`,
     ])
+    // What else of the folder is offered is said of that, and not of each that lies in it.
+    await say(host, { allow: [KEYS[0].found.id] })
+    expect(await known(keys)).toEqual([
+      `${NEVER} with the folder "Bright Keys" ("horrible"), on 2031-04-05. ${again(keys)}`,
+    ])
     // And of none that is offered all the same.
     await say(host, { allow: [keys] })
     expect(await known(keys)).toEqual([undefined])
+  })
+
+  it('is said of what else has its name, at the end of the line of that', async () => {
+    const own = filed('Doors/Door closes.wav', beep(62))
+    host = hostOf({ library: libraryOf({ [SAMPLES]: [own] }) })
+    await say(host, { reject: ['door-close'], said: 'too woody' })
+    const text = await answerOf(describeSoundsTool, { sounds: ['Door closes'] }, host)
+    const line = text.split('\n').find((each) => each.startsWith('- door-close "Door closes"'))
+    expect(line).toMatch(/\w\. It was rejected \("too woody"\)\.$/)
+  })
+
+  it('is near to no name that nothing has, once it was rejected', async () => {
+    const near = async (): Promise<string> =>
+      (await callTool(describeSoundsTool, { sounds: ['dusty kick'] }, host)).text
+    expect(await near()).toContain(`Nearest: ${KICK.found.id} ("Kick One")`)
+    await say(host, { reject: [KICK.found.id] })
+    expect(await near()).not.toContain(KICK.found.id)
   })
 
   it('has of an instrument of the package what of it was rejected', async () => {
@@ -294,10 +328,11 @@ describe('all that is known of a sound', () => {
       '- rejected of it: felt-piano with the preset "Felt" ("too soft") and felt-piano with the preset "Hall" ("too far away")',
     ])
     await say(host, { reject: ['felt-piano'], said: 'no piano', allow: ['felt-piano: Bare'] })
-    const [line] = await known('felt-piano')
-    expect(line).toBe(
+    const text = await answerOf(describeSoundsTool, { sounds: ['felt-piano'] }, host)
+    expect(text.split('\n').slice(1, 3)).toEqual([
       `${NEVER} ("no piano"), on 2031-04-05, but for felt-piano with the preset "Bare". ${again('felt-piano')}`,
-    )
+      '- rejected of it: felt-piano with the preset "Felt" ("too soft") and felt-piano with the preset "Hall" ("too far away")',
+    ])
     expect(await known('felt-piano: Bare')).toEqual([undefined])
   })
 })

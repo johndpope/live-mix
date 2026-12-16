@@ -226,7 +226,7 @@ export async function withoutItsName(asked: string): Promise<string> {
   if (first === undefined) return text
   // Nothing but its name can stand after one of these.
   if (isId(first) || readWorkName(first).version !== undefined) return first
-  const known = bankNamed(first).filter(({ id, preset }) => id === first && preset === undefined)
+  const known = bankNamed(first).filter(({ id }) => id === first)
   const packed = known.length > 0 ? undefined : await packedPreset(first)
   const isItsName = [...known, ...(packed?.id === first ? [packed] : [])].some(
     ({ name }) => plainName(name) === plainName(title),

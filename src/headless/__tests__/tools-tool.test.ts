@@ -60,8 +60,16 @@ describe('what is sent to a tool', () => {
       ...{ from: 'rain', chnage: {}, xylophone: 1, constructor: 1 },
       // Most of its letters are others than those of "count", and nobody slips like that.
       color: 1,
+      // These have more around the name, and less of it, than a slip has letters.
+      ...{ piece_of_music: {}, ch: {} },
     })
-    expect(text).toContain('- "chnage" is not a known property. Was "change" meant?')
+    for (const [sent, meant] of [
+      ['chnage', 'change'],
+      ['piece_of_music', 'piece'],
+      ['ch', 'change'],
+    ]) {
+      expect(text).toContain(`- "${sent}" is not a known property. Was "${meant}" meant?`)
+    }
     const all = 'is not a known property. It takes piece, change, from, count'
     expect(text).toContain(`- "xylophone" ${all}`)
     expect(text).toContain(`- "constructor" ${all}`)

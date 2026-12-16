@@ -117,7 +117,7 @@ describe('the reason that is kept', () => {
   })
 
   it('is made narrower for several numbers in one call, and for several names one by one', async () => {
-    const numbers = await say(host, { of, said: WORDS, reject: ['3', '5'] })
+    const numbers = await say(host, { of, said: WORDS, reject: ['#3', '5.'] })
     expect(numbers.split('\n').at(-1)).toBe(
       'The reason that is kept for each is all of "said". To keep for each what is about it alone, send them again with that: {"of":"trial-of-keys@1","reject":["3: …","5: …"]}.',
     )
@@ -308,8 +308,30 @@ describe('a list of folders', () => {
 
     // Where nothing else is there, there is no example.
     const none = await folders({ in: 'Bright Keys' })
-    expect(none).toContain('1 was left out, because it was rejected')
-    expect(none).not.toContain(example)
+    expect(none.split('\n\n')).toEqual([
+      expect.stringContaining('has 12 sounds, 1 instrument'),
+      expect.stringMatching(/^1 was left out, because it was rejected/),
+    ])
+  })
+
+  it('tells of a sound only from the folders it is still offered from', async () => {
+    const drums = (folder: string, count: number, from: number) =>
+      kicks(
+        `Drums/${folder}`,
+        Array.from({ length: count }, (_, index) => String(from + index)),
+        from,
+      )
+    // The three in the old folder are copies of the first ones in the new one.
+    const all = [...drums('New', 8, 1), ...drums('Newer', 6, 9), ...drums('Old', 3, 1)]
+    host = hostOf({ library: libraryOf({ [SAMPLES]: all }) })
+    expect(await folders({ in: 'Drums' })).toContain('Its folders: New 8, Newer 6, Old 3.')
+    await say(host, { reject: ['Drums/Old'], whole: 'folder', said: 'all of it is old' })
+    const old = await folders({ in: 'Drums/Old' })
+    expect(old).not.toContain('"Kick 1"')
+    expect(old).toContain('3 were left out, because they were rejected')
+    const wider = await folders({ in: 'Drums' })
+    expect(wider).toContain('"Kick 1"')
+    expect(wider).toContain('Its folders: New 8, Newer 6.')
   })
 })
 

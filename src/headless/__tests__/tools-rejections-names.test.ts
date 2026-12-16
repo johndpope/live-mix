@@ -210,6 +210,14 @@ describe('a name without a version that something made here shares with the pack
     },
   )
 
+  it('has no reason in the call for the recipe where none was said', async () => {
+    const host = hostOf()
+    await madeOf(host.works)
+    expect(await say(host, { reject: ['owl@1'] })).toContain(
+      'keep_verdict {"reject":["owl"]} rejects it too.',
+    )
+  })
+
   it('has nothing said of the recipe where that was changed', async () => {
     const host = hostOf()
     await madeOf(host.works, { effects: ['hall-reverb'] })
@@ -230,6 +238,15 @@ describe('a name without a version that something made here shares with the pack
     await host.works.keep(workOf('Felt piano', 1, 'sound'), [beep(60)])
     await say(host, { reject: ['Felt piano'], said: 'never again' })
     expect(await idsIn(host)).toEqual(['felt-piano', 'felt-piano@1'])
+  })
+
+  it('is offered again without what a library that is not here has under it', async () => {
+    const library = libraryOf({ [PACKS]: [listed('Felt Piano.wav', { number: 1 })] })
+    const host = hostOf({ library })
+    await say(host, { reject: [madeId(1), 'felt-piano'] })
+    const without = hostOf({ records: host.records })
+    expect(await say(without, { allow: ['Felt piano'] })).toBe('felt-piano is offered again.')
+    expect(await idsIn(host)).toEqual([madeId(1)])
   })
 
   it('is the sound alone where what was made here is a piece', async () => {
@@ -288,6 +305,15 @@ describe('the path of a folder', () => {
         `"${asked}" is the name of no folder and of no sound. ${near}`,
       ])
     }
+  })
+
+  it('lifts the folder alone where a sound beside it is called the same', async () => {
+    const both = [...kicks('Choir', ['Ah'], 5), listed('Choir.wav', { number: 8 })]
+    const host = hostOf({ library: libraryOf({ [PACKS]: both }) })
+    await say(host, { reject: [madeId(8)] })
+    await say(host, { reject: [madeId(5)], whole: 'folder' })
+    await say(host, { allow: [`${PACKS}/Choir`] })
+    expect(await keptIn(host)).toMatchObject([{ what: 'sound', id: madeId(8) }])
   })
 
   it('is not needed for one that is called as something of the package is', async () => {
@@ -365,6 +391,13 @@ describe('what a list calls a sound', () => {
     const host = hostOf({ library: libraryOf({ [PACKS]: [own] }) })
     const { heard } = await tried(host, ['polar-signal-unlit-chapel "Unlit chapel"'], 'pad')
     expect(heard).toEqual(['polar-signal-unlit-chapel'])
+  })
+
+  it('is words still where it is what such a preset is called, written with a hyphen', async () => {
+    const own = filed('Bells/Tower Bell Close.wav', beep(60))
+    const host = hostOf({ library: libraryOf({ [PACKS]: [own] }) })
+    expect(await playedBy(host, 'static-cathedral-tower-bell')).toBe('static-cathedral-tower-bell')
+    expect(await playedBy(host, 'tower-bell')).toBe(own.found.id)
   })
 
   it.each<readonly [asked: string, id: string, kept: object]>([

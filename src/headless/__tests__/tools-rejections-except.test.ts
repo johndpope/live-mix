@@ -110,6 +110,14 @@ describe('a sound of a folder that was rejected', () => {
     expect(await offered()).toEqual(sorted(keys, ...NOTES))
   })
 
+  it('is named with two others, and the rest that stay in are counted', async () => {
+    const said = await say(host, { ...REJECTED, allow: NOTES.slice(0, 4) })
+    const [first, second, third] = NOTES
+    expect(said).toContain(
+      `, but for ${first} "Bright Keys C2", ${second} "Bright Keys E2", ${third} "Bright Keys G#2" and 1 more. That leaves`,
+    )
+  })
+
   it('can be the one that says which folder is meant', async () => {
     const [low] = KICKS
     const said = await say(host, { ...REJECTED, reject: [low], allow: [low] })
@@ -142,6 +150,17 @@ describe('a sound of a folder that was rejected', () => {
       `${called} is offered again. The rest of the folder "Bright Keys" stays out (2 sounds).`,
     )
     expect(await offered()).toEqual(sorted(keys, ...NOTES))
+  })
+
+  it('has three of the folders over it named beside it, and the others counted', async () => {
+    host = hostOf({ library: libraryOf({ [SAMPLES]: kicks('A/B/C/D', ['Dry'], 1) }) })
+    await say(host, { reject: [madeId(1)] })
+    for (const folder of ['A', 'A/B', 'A/B/C', 'A/B/C/D']) {
+      await say(host, { reject: [`${SAMPLES}/${folder}`], whole: 'folder' })
+    }
+    const { text } = await searched(host, { text: 'kick', in: SAMPLES })
+    expect(text).toContain(`1 was left out, because it was rejected: ${madeId(1)} "Kick Dry" (`)
+    expect(text).toMatch(/ The folder "\w" \(.*?\), .* and 1 more were rejected as well\. /)
   })
 
   it('is meant before the folder that is called the same, and how all of that comes back is told', async () => {
@@ -314,18 +333,21 @@ describe('a preset of an instrument that was rejected', () => {
     expect(await keptIn(host)).toEqual([])
   })
 
-  it('stays out alone where it was rejected itself and the instrument is allowed again', async () => {
-    const before = await pianos()
-    await say(host, { reject: ['felt-piano: Felt'], said: 'too dark' })
-    await say(host, { reject: ['felt-piano'], said: 'too dull' })
-    expect(await say(host, { allow: ['felt-piano'] })).toBe(
-      'felt-piano is offered again. 1 of it is still left out, because it was rejected: felt-piano with the preset "Felt" ("too dark"). keep_verdict {"allow":["felt-piano: Felt"]} offers it again.',
-    )
-    // As it comes it is the same sound.
-    expect(await pianos()).toEqual(
-      before.filter((each) => each !== 'felt-piano' && each !== 'felt-piano: Felt'),
-    )
-  })
+  it.each(['felt-piano', 'Felt piano'])(
+    'stays out alone where it was rejected itself and the instrument is allowed again: %s',
+    async (asked) => {
+      const before = await pianos()
+      await say(host, { reject: ['felt-piano: Felt'], said: 'too dark' })
+      await say(host, { reject: ['felt-piano'], said: 'too dull' })
+      expect(await say(host, { allow: [asked] })).toBe(
+        'felt-piano is offered again. 1 of it is still left out, because it was rejected: felt-piano with the preset "Felt" ("too dark"). keep_verdict {"allow":["felt-piano: Felt"]} offers it again.',
+      )
+      // As it comes it is the same sound.
+      expect(await pianos()).toEqual(
+        before.filter((each) => each !== 'felt-piano' && each !== 'felt-piano: Felt'),
+      )
+    },
+  )
 
   it('can be the one that it comes with, which is the instrument as it comes', async () => {
     await say(host, { reject: ['felt-piano'] })
