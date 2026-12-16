@@ -1762,7 +1762,7 @@
     "Fast shimmer": {"bell":0.9,"bark":0.1,"decay":0.6,"release":0.12,"hardness":0.7,"tremolo":0.9,"tremoloRate":9,"pan":1,"tone":0.9,"drive":0.05,"volume":-7},
     "Reedy flutter": {"bell":0,"bark":1,"decay":4,"release":0.08,"hardness":0,"tremolo":0.5,"tremoloRate":6.5,"pan":0.6,"tone":0.8,"drive":0,"volume":-11},
     "Warm overdrive": {"bell":0.2,"bark":0.7,"decay":1.4,"release":0.25,"hardness":0.9,"tremolo":0.1,"tremoloRate":3.2,"pan":1,"tone":0.4,"drive":0.85,"volume":-2},
-    "Clean and open": {"bell":0.15,"bark":0.6,"decay":1.5,"release":0.7,"hardness":1,"tremolo":0,"tremoloRate":3.2,"pan":1,"tone":0.5,"drive":0,"volume":-9}
+    "Clean and open": {"bell":0.15,"bark":0.6,"decay":1.6,"release":0.7,"hardness":1,"tremolo":0,"tremoloRate":3.2,"pan":1,"tone":0.5,"drive":0,"volume":-9}
   },
   "tremolo": {
     "(default)": {"mode":0,"rate":4.5,"depth":0.55,"shape":0,"phase":0,"crossover":700,"drift":0.15,"smooth":0.2,"mix":1},

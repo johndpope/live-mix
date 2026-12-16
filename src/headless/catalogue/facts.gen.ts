@@ -1369,7 +1369,7 @@ tine-piano|-21 330 0 .045 4 24 108
  Fast shimmer|-21 330 0 0 3.5 24 108
  Reedy flutter|-20 360 0 .04 4 24 108
  Warm overdrive|-19 360 0 .095 4.1 24 102
- Clean and open|-20 340 0 .21 4.2 24 108
+ Clean and open|-20 340 0 .22 4.2 24 108
 turned-time|-34 580 .01 1.6 5.6 36 108
  Turning bells|-34 580 .01 1.6 5.6 36 108
  Hovering glass pad|-27 1800 1.1 2.2 6.2 24 108
@@ -1695,7 +1695,7 @@ tine-cascade|-26 390 0 .015 4 24 108
 tine-fog-drone|-27 94 .035 8 12 24 96
 felted-tine-bass|-26 76 0 .24 4.2 24 96
 barking-tine-bass|-25 96 0 .065 4.1 24 108
-tines-over-felt|-25 340 0 .36 4.4 24 108
+tines-over-felt|-25 340 0 .38 4.4 24 108
 glass-bell-plate|-24 850 0 3.7 7.7 24 108
 ice-chime-crystals|-24 980 0 0 3.3 24 108
 temple-bowl-hall|-25 590 .005 5.1 9.1 24 108
