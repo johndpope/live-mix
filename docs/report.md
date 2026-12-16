@@ -148,7 +148,7 @@ heard it of one, it was right.
 
 What they liked is a sound of a trial with what it was heard as, or anything else
 in their words. There are a dozen of them at most, and fewer where there is much
-else to tell, since all of it is to stay about a page. For the same reason ten
+else to tell, since all of it is to stay about a page. For the same reason eight
 codes at most have a line of their own, those with the most answers, and any other
 line names nine at most and counts the rest.
 
