@@ -52,21 +52,25 @@ said nothing of.
 A code is read as a report writes it, `hidden_part`, or as words, "hidden part".
 As words it has to stand alone or have a sign behind it: "dry" is a code, and
 "dry vocals" is not. An entry has one code. One with several is turned down, and
-of one that goes on with something else, "dry, and the claps come late", the
-code alone is counted and the answer says so. Where a part or a section is
-called like a code, "clean: too loud" is about that part. The codes of the
-remarks stand over them in a report, so that an answer can name them. Words
-without a code are answered with all the codes that a report on such a thing can
-have. Sent again with one of those in front, they stand under that code alone.
+of one that goes on with something else, "dry, and the claps come late" or
+"dry: it hurts and the claps come late", the code alone is counted and the answer
+says so. Where a part or a section is called like a code, "clean: too loud" is
+about that part. The codes of the remarks stand over them in a report, so that an
+answer can name them. Words without a code are answered with all the codes that a
+report on such a thing can have. Sent again with one of those in front, they
+stand under that code alone.
 
 The names behind a code say whom and where it is of. This is an answer for each of
 the two parts, in that section and in no other:
-`hidden_part: bass and claps in the bridge`. A code alone is one for every part
-and every section that the report said it of. Where a report says that a part is
-covered `with "flute" along`, it says it of the flute too. A person can hear
-something in the verse and not in the chorus: both are kept, and the report was
-right, since one place is enough. If it spoke of the chorus alone, it missed the
-verse.
+`hidden_part: bass and claps in the bridge`. Where more is said of the second one,
+"the bass and the claps come late", that can be something else. So the bass alone
+is counted, and the answer says so. "The bass in verse 1 and 2" is one for each of
+those two. A section that is called "A" or "2" is not meant by "A lot of it" or by
+"2 dB". A code alone is one for every part and every section that the report said
+it of. Where a report says that a part is covered `with "flute" along`, it says it
+of the flute too. A person can hear something in the verse and not in the chorus:
+both are kept, and the report was right, since one place is enough. If it spoke of
+the chorus alone, it missed the verse.
 
 A sound can have several variations, and its report is on the first, with what
 is wrong with the others. What is said of `footstep@1-3` is held against a report

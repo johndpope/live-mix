@@ -207,6 +207,118 @@ describe('a section that is named behind a code', () => {
     },
   )
 
+  it.each<[string, readonly string[], string, readonly string[]]>([
+    ['A lot of the bass is gone', ['A', 'B'], 'B', ['bass told']],
+    ['A part of the bass is gone', ['A', 'B'], 'B', ['bass told']],
+    ['A bit more of the claps please', ['A', 'B'], 'B', ['claps']],
+    ['I lose the bass', ['I', 'II', 'III'], 'II', ['bass told']],
+    ['I lose the bass in II', ['I', 'II', 'III'], 'II', ['bass in II told']],
+    ["I'm missing the bass", ['I', 'II', 'III'], 'II', ['bass told']],
+    ['I’m missing the bass', ['I', 'II', 'III'], 'II', ['bass told']],
+    ['i lose the bass', ['i', 'ii', 'iii'], 'ii', ['bass told']],
+    ['when it comes in I lose the bass', ['I', 'II', 'III'], 'II', ['bass told']],
+    ['the bass is 2 dB too low', ['1', '2', '3'], '3', ['bass told']],
+    ['the bass is 2-3 dB too low', ['1', '2', '3'], '3', ['bass told']],
+    ['the bass is 2–3 dB too low', ['1', '2', '3'], '3', ['bass told']],
+    ['the bass is 2 to 3 dB too low', ['1', '2', '3'], '3', ['bass told']],
+    ['the bass is 12 dB too low', ['11', '12', '13'], '13', ['bass told']],
+    ['the bass lies under 2 instruments', ['1', '2', '3'], '3', ['bass told']],
+    ['the bass has 2% of its loudness', ['1', '2', '3'], '3', ['bass told']],
+    ['for 2 seconds the bass is gone', ['1', '2', '3'], '3', ['bass told']],
+    ['a 2-bar gap in the bass', ['1', '2', '3'], '3', ['bass told']],
+    ['the bass is gone in 2 bars', ['1', '2', '3'], '3', ['bass told']],
+    ['the bass is gone at 2:30', ['1', '2', '3'], '3', ['bass told']],
+  ])(
+    'is not meant by a word or a figure that is written as its name: %s',
+    async (words, names, where, whom) => {
+      const { made, told, labels } = talk()
+      const sections = names.map((name) => ({ ...PIECE.sections[0], name }))
+      await made('Song', song({ problems: [covered('bass', [where])] }, { sections }))
+      const text = await told({ of: OF, wrong: [`hidden_part: ${words}`] })
+      expect(await labels()).toEqual(whom.map((each) => `+hidden_part ${each}`))
+      expect(text.join()).not.toContain('only the code')
+      await told({ of: OF, wrong: [`timing: ${words}`] })
+      const [first] = whom.map((each) => each.replace(' told', ''))
+      expect(await labels()).toEqual([`+timing ${first}`])
+    },
+  )
+
+  it.each<[string, readonly string[], readonly string[]]>([
+    ['A', ['A', 'B'], ['bass in A told']],
+    ["A's bass", ['A', 'B'], ['bass in A told']],
+    ['the A part has no bass', ['A', 'B'], ['bass in A told']],
+    ['in A nothing is left of the bass', ['A', 'B'], ['bass in A told']],
+    ['bass in a', ['a', 'b'], ['bass in a told']],
+    ['I and II', ['I', 'II'], ['bass in I told', 'II']],
+    ['in I the bass is gone', ['I', 'II'], ['bass in I told']],
+    ['bass, 1', ['1', '2'], ['bass in 1 told']],
+    ['the bass in 1 is gone', ['1', '2'], ['bass in 1 told']],
+    ['in part 1 nothing is left of the bass', ['1', '2'], ['bass in 1 told']],
+    ['Section 1 leaves nothing of the bass', ['1', '2'], ['bass in 1 told']],
+  ])('is meant where a letter or a figure stands as one: %s', async (words, names, whom) => {
+    const { made, told, labels } = talk()
+    const sections = names.map((name) => ({ ...PIECE.sections[0], name }))
+    await made('Song', song({ problems: [covered('bass', [names[0]])] }, { sections }))
+    await told({ of: OF, wrong: [`hidden_part: ${words}`] })
+    expect(await labels()).toEqual(whom.map((each) => `+hidden_part ${each}`))
+  })
+
+  it.each([
+    ...['and the chorus', 'or the chorus', 'plus the chorus', 'but quiet', 'the whole time'],
+    ...['in the middle', 'at the end', 'on the left', 'is gone', 'has no weight', 'needs more'],
+    ...['it is gone', '- gone', '(quiet)'],
+  ])('is meant by its figure with this behind it: %s', async (behind) => {
+    const { made, told, labels } = talk()
+    const sections = ['2', 'chorus'].map((name) => ({ ...PIECE.sections[0], name }))
+    await made('Song', song({ problems: [covered('bass', ['2'])] }, { sections }))
+    await told({ of: OF, wrong: [`hidden_part: the bass in 2 ${behind}`] })
+    expect((await labels())[0]).toBe('+hidden_part bass in 2 told')
+  })
+
+  it.each<[string, string]>([
+    ['the bass is 2 or 3 dB too low', 'hidden_part bass told'],
+    ['the bass is between 2 and 3 dB too low', 'hidden_part bass told'],
+  ])('is not meant by one figure of two that count together: %s', async (words, label) => {
+    const { made, told, labels } = talk()
+    const sections = ['1', '2', '3'].map((name) => ({ ...PIECE.sections[0], name }))
+    await made('Song', song({ problems: [covered('bass', ['3'])] }, { sections }))
+    await told({ of: OF, wrong: [`hidden_part: ${words}`] })
+    expect(await labels()).toEqual([`+${label}`])
+  })
+
+  it.each<[string, readonly string[]]>([
+    ['the bass in verse 1 and 2', ['bass in verse 1', 'bass in verse 2 told']],
+    ['bass (verse 1+2)', ['bass in verse 1', 'bass in verse 2 told']],
+    ['verse 1 & 2: the bass', ['bass in verse 1', 'bass in verse 2 told']],
+    ['the bass, verse 1, 2 and 3', ['bass in verse 1', 'bass in verse 2 told', 'bass in verse 3']],
+    ['in verse 1 and 2 the bass is gone', ['bass in verse 1', 'bass in verse 2 told']],
+    ['the bass in verse 1 and 2 is gone', ['bass in verse 1', 'bass in verse 2 told']],
+    // This one counts what comes behind it.
+    ['the bass in verse 2 and 3 dB too low', ['bass in verse 2 told']],
+  ])('can be one that is named by its last word behind another one: %s', async (words, whom) => {
+    const { made, told, labels } = talk()
+    const sections = [1, 2, 3].map((n) => ({ ...PIECE.sections[0], name: `verse ${n}` }))
+    await made('Song', song({ problems: [covered('bass', ['verse 2'])] }, { sections }))
+    await told({ of: OF, wrong: [`hidden_part: ${words}`] })
+    expect(await labels()).toEqual(whom.map((each) => `+hidden_part ${each}`))
+  })
+
+  it('is not one more where nothing joins the two', async () => {
+    const { made, told, labels } = talk()
+    const parts = ['lead synth', 'lead bass'].map(part)
+    await made('Song', song({}, { parts }))
+    await told({ of: OF, wrong: ['hidden_part: the lead synth bass line is gone'] })
+    expect(await labels()).toEqual(['+hidden_part lead synth'])
+  })
+
+  it('is the one with that very number', async () => {
+    const { made, told, labels } = talk()
+    const parts = ['pad 1.2', 'pad 12'].map(part)
+    await made('Song', song({}, { parts }))
+    await told({ of: OF, wrong: ['hidden_part: pad 1.2 is gone', 'far_part: pad 1-2'] })
+    expect(await labels()).toEqual(['+hidden_part pad 1.2', '+far_part pad 1.2'])
+  })
+
   it('is the part of that name where there is one', async () => {
     const { made, told, labels } = talk()
     const parts = ['keys', 'bridge'].map(part)
@@ -326,6 +438,36 @@ describe('an entry that names several', () => {
     await made('Song', song({ problems }))
     await told({ of: OF, wrong: [words] })
     expect(await labels()).toEqual(whom.map((each) => `+hidden_part ${each}`))
+  })
+
+  it.each<[string, readonly string[]]>([
+    ['the bass is gone and the claps', ['bass told', 'claps']],
+    ['the bass is gone and also in the chorus', ['bass in chorus told']],
+    ['the bass is lost behind the keys and the claps', ['bass told']],
+    [
+      'the bass is gone in the verse and in the chorus',
+      ['bass in verse told', 'bass in chorus told'],
+    ],
+    ['the bass in the verse and the chorus is gone', ['bass in verse told', 'bass in chorus told']],
+    ['in the verse and the chorus the bass is gone', ['bass in verse told', 'bass in chorus told']],
+  ])('is whole where nothing else is joined to them: %s', async (words, whom) => {
+    const { made, told, labels } = talk()
+    await made('Song', song({ problems: [covered('bass', ['verse', 'chorus'])] }))
+    const text = await told({ of: OF, wrong: [`hidden_part: ${words}`] })
+    expect(await labels()).toEqual(whom.map((each) => `+hidden_part ${each}`))
+    expect(text.join()).not.toContain('only the code')
+  })
+
+  it('is of none that it says it is not', async () => {
+    const { made, told, labels, turnedDown } = talk()
+    await made('Song', song({ problems: [covered('bass', ['verse'])] }))
+    expect(
+      await turnedDown({ of: OF, wrong: ['hidden_part: not the bass but the claps'] }),
+    ).toEqual([
+      expect.stringMatching(/^The report says hidden_part of "bass", and .* that is meant\. /),
+    ])
+    await told({ of: OF, wrong: ['dark: not the bass or the keys, the claps'] })
+    expect(await labels()).toEqual(['+dark claps'])
   })
 
   it('is of those it begins with, where nothing looks for it', async () => {
@@ -568,6 +710,21 @@ describe('a part or a section that is called like a code', () => {
     expect(await labels()).toEqual(['+"far_pad: too soft"'])
   })
 
+  it.each([
+    ['a word that joins two', 'plus', 'the plus is gone'],
+    ['two words of which the first is "a"', 'a cappella', 'a cappella in the verse'],
+    ['a long number', '1234', '1234 too quiet'],
+  ])('is meant too where it is %s', async (_, name, words) => {
+    const { made, told, labels } = talk()
+    const parts = [name, 'bass'].map(part)
+    await made('Song', song({ problems: [covered(name, ['verse'])] }, { parts }))
+    await told({ of: OF, wrong: [`hidden_part: ${words}`] })
+    const where = words.includes('verse') ? ' in verse' : ''
+    expect(await labels()).toEqual([`+hidden_part ${name}${where} told`])
+    await told({ of: OF, wrong: [`timing: ${words}`] })
+    expect(await labels()).toEqual([`+timing ${name}${where}`])
+  })
+
   it('is no second code of an entry', async () => {
     const { made, told, labels } = talk()
     await made('Song', song({ remarks: [remark('dark')] }, NAMED))
@@ -682,6 +839,7 @@ describe('an entry with more in it than a code', () => {
     ['wrong', ['dark: dry'], 'dark and dry'],
     ['fine', ['dark: dry, clean'], 'dark, dry and clean'],
     ['wrong', ['silent part/dry'], 'silent_part and dry'],
+    ['wrong', ['dark: the keys - dry'], 'dark and dry'],
   ])('is turned down where that is another one: %s %j', async (list, words, codes) => {
     const { made, turnedDown } = talk()
     const remarks = [remark('dark'), remark('dry'), remark('clean')]
@@ -723,6 +881,54 @@ describe('an entry with more in it than a code', () => {
       expect((await told({ of: OF, wrong: [words] })).join()).not.toContain('only the code')
     }
   })
+
+  it.each<[string, string]>([
+    ['hidden_part: the bass and the claps come late', 'hidden_part bass'],
+    ["hidden_part: I can't hear the bass and the claps come late", 'hidden_part bass'],
+    ['hidden_part: bass and claps too loud', 'hidden_part bass'],
+    ['hidden_part: bass, claps and flute too loud', 'hidden_part bass'],
+    ['hidden_part: bass - the claps come late', 'hidden_part bass'],
+    ['hidden_part: the bass is gone and the claps come late', 'hidden_part bass'],
+    ['hidden_part: the bass is gone but the claps are far too loud', 'hidden_part bass'],
+    ['hidden_part: the bass is gone and the chorus is too loud', 'hidden_part bass'],
+    ['hidden_part: the bass and the chorus is dull', 'hidden_part bass'],
+    ['hidden_part: the bass and the claps come late and the keys', 'hidden_part bass'],
+    [
+      'hidden_part: the bass is gone in the verse and the chorus is dull',
+      'hidden_part bass in verse',
+    ],
+    ['hidden_part: the bass in the verse and the claps come late', 'hidden_part bass in verse'],
+    ['hidden_part and the bass is gone', 'hidden_part bass'],
+    ['narrow: no width at all and the claps come late', 'narrow'],
+    ['narrow: and the claps come late', 'narrow'],
+    ['narrow: the keys and the claps come late', 'narrow keys'],
+    ['narrow: everything but the keys', 'narrow'],
+  ])('says so as well where a word joins that to it: %s', async (words, label) => {
+    const { made, told, labels } = talk()
+    const its = { problems: [covered('bass', ['verse'])], remarks: [remark('narrow')] }
+    await made('Song', song(its))
+    expect(await told({ of: OF, wrong: [words] })).toContain(onlyCode(words))
+    expect(await labels()).toEqual([`+${label} told`])
+  })
+
+  it.each([
+    ['dry: in the first 4.5 seconds the keys', 'dry keys'],
+    ['hidden_part: by 2.5 dB the bass', 'hidden_part bass'],
+    ['hidden_part: by 2,5 dB the bass', 'hidden_part bass'],
+    ['hidden_part: at 1:30 the bass is gone', 'hidden_part bass'],
+    ['hidden_part: at 1:02.5 the bass is gone', 'hidden_part bass'],
+    ['hidden_part: in 3/4 the bass is gone', 'hidden_part bass'],
+    ['hidden_part - the bass is gone', 'hidden_part bass'],
+  ])(
+    'is all one where the sign is in a number, or right behind the code: %s',
+    async (words, label) => {
+      const { made, told, labels } = talk()
+      const its = { problems: [covered('bass', ['verse'])], remarks: [remark('dry')] }
+      await made('Song', song(its))
+      expect((await told({ of: OF, wrong: [words] })).join()).not.toContain('only the code')
+      expect(await labels()).toEqual([`+${label} told`])
+    },
+  )
 
   it('says so too where the report says it of whoever that is about', async () => {
     const { made, told, labels } = talk()

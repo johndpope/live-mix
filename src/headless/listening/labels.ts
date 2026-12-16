@@ -10,7 +10,7 @@ import { editDistance, listed, plainName } from '../names'
 import { PROBLEMS, REMARKS, UNSEEN } from '../report'
 import { quoted } from '../say'
 import { type Claim, meantOf, type Subject } from './claims'
-import { breaksIn, isNames, type Item, itemsIn, rowsIn, thingsIn } from './reading'
+import { apartIn, isNames, type Item, itemsIn, rowsIn, thingsIn } from './reading'
 import { isTakenBack, isUnseen, type Word, wordOf } from './standing'
 import { type Label } from './verdicts'
 
@@ -231,23 +231,23 @@ const labelOn = (
 interface Behind {
   /** The parts and the sections that it is said of. */
   readonly names: readonly string[]
-  /** Whether there is more than names behind a sign, which can be something else as well. */
+  /** Whether there is more behind that than names, which can be something else as well. */
   readonly saysMore: boolean
 }
 
 /**
- * Whom a code is said of. That is who is named right behind it, up to the first
- * sign: one that the report says it of, which is what `isMeant` tells, wherever
- * that stands there, and else whoever is named first. What comes behind a sign
- * names more of them only where it is names and nothing else: in "dry, and the
- * claps come late" the claps are not dry.
+ * Whom a code is said of. That is who is named right behind it: one that the
+ * report says it of, which is what `isMeant` tells, wherever that stands there,
+ * and else whoever is named first. What can be something else names more of them
+ * only where it is names and nothing else: in "dry, and the claps come late" the
+ * claps are not dry.
  */
 function namedIn(
   items: readonly Item[],
   isMeant: (name: string) => boolean,
   isSection: (name: string) => boolean,
 ): Behind {
-  const [near, ...far] = breaksIn(items)
+  const [near, ...far] = apartIn(items, isSection)
   const rows = rowsIn(near)
   const meant = rows.filter((names) => names.some(isMeant))
   const lists = far.filter(isNames)
