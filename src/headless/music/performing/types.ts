@@ -98,7 +98,7 @@ export interface PlayerAt {
   /** The name of the part. */
   readonly part: string
   readonly role: string
-  /** The id of its sound. */
+  /** What its sound is called. */
   readonly instrument: string
   /** Its keys are drums. */
   readonly drums: boolean

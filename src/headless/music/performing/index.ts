@@ -16,7 +16,7 @@ import { type PieceAt, type PlayerAt, type SectionAt, type StruckAt } from './ty
 import { carrierOf, strokesOf } from './voices'
 
 export { type Bend, bendTempo, factorAt, type Playing } from './bend'
-export { byHand, handed, handFor, handOf } from './hands'
+export { asItRings, byHand, handed, handFor, handNamed, handOf } from './hands'
 export { readPerforming } from './read'
 export {
   HANDS,

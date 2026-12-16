@@ -7,7 +7,7 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { type PreparedZoneLoad } from '../../dsp/zones/zone-map'
 import { type LoopFacts } from '../../library/fit'
 import { type BeatNote, type FollowOptions, type MusicKey, type TimedChord } from '../music'
-import { type Performing } from '../music/performing'
+import { type HandName, type Performing } from '../music/performing'
 import { type Role } from './roles'
 
 /** The version of the format a document is written in. */
@@ -112,6 +112,8 @@ export interface PartSound {
   readonly range?: readonly [low: number, high: number]
   /** The notes of its drums by name, when its keys are drums. */
   readonly drums?: Readonly<Record<string, number>>
+  /** Whose hand plays it, where that is known of more than its name. */
+  readonly hand?: HandName
   /** What its recordings are known by: other recordings have another. Absent when it has none. */
   readonly content?: string
   /** What its licence asks to be said where it is used. */

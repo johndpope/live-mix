@@ -97,7 +97,8 @@ export const asWritten = (all: readonly StruckIn[]): (PlayedNote & StruckAt)[] =
 export const playerOf = ({ name, role, sound, feel, performing }: PiecePart): PlayerAt => {
   const swells = sound.plays.kind === 'instrument' && sound.plays.swells !== undefined
   return {
-    ...{ part: name, role, instrument: sound.id, drums: sound.drums !== undefined, performing },
+    ...{ part: name, role, instrument: sound.name, drums: sound.drums !== undefined, performing },
+    hand: sound.hand,
     // What grows while it is held has its phrases in that, and is not struck harder for them.
     ...(!swells && { shape: feel.shape }),
   }

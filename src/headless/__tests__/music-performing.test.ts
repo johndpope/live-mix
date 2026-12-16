@@ -129,12 +129,49 @@ describe('a part as it is performed', () => {
 })
 
 describe('whose hand a sound is played by', () => {
+  const by = (name: string, role = 'chords') => handFor(name, role, false)
+
   it('is read from what the sound is called', () => {
-    expect(handFor('felt-piano', 'chords', false)).toBe('piano')
-    expect(handFor('violin-section', 'pad', false)).toBe('strings')
-    expect(handFor('nylon-guitar', 'lead', false)).toBe('guitar')
-    expect(handFor('anything-at-all', 'kit', true)).toBe('drums')
-    expect(handFor('a-sound-with-no-word-in-it', 'chords', false)).toBe('keys')
+    expect(by('felt-piano')).toBe('piano')
+    expect(by('violin-section', 'pad')).toBe('strings')
+    expect(by('nylon-guitar', 'lead')).toBe('guitar')
+    expect(by('Low flute', 'lead')).toBe('winds')
+    expect(by('Kalimba')).toBe('plucked')
+    expect(by('a-sound-with-no-word-in-it')).toBe('keys')
+  })
+
+  it('goes by whole words, however they are written', () => {
+    expect(
+      ['FELT_PIANO-2', 'ePiano', 'Night tines', 'Upright, 1910'].map((name) => by(name)),
+    ).toEqual(Array(4).fill('piano'))
+    // A strum, a beat, an organ, a hat and a bow, each inside another word.
+    const inside = ['Instrument 4', 'Heartbeat', 'Organic', 'That one', 'Rainbow', 'Harpoon']
+    expect(inside.map((name) => by(name))).toEqual(Array(6).fill('keys'))
+  })
+
+  it('goes by what is done with a string before what the string is of', () => {
+    expect(by('Violin, pizzicato')).toBe('plucked')
+    expect(by('Upright bass', 'bass')).toBe('plucked')
+    expect(by('Bowed guitar')).toBe('strings')
+    expect(by('Double bass, arco', 'bass')).toBe('strings')
+    expect(by('Organ with flutes')).toBe('keys')
+  })
+
+  it('goes by its part in the mix where the name says nothing, or what cannot be', () => {
+    expect(by('Anything', 'pluck')).toBe('plucked')
+    expect(by('Anything', 'bell')).toBe('plucked')
+    // Nothing is held with a bow or a breath that is let ring as soon as it is struck.
+    expect(by('Two strings', 'pluck')).toBe('plucked')
+    expect(by('Pipes at noon', 'bell')).toBe('plucked')
+    expect(by('Two strings', 'pad')).toBe('strings')
+    expect(by('Thirteen tines', 'pluck')).toBe('piano')
+  })
+
+  it('is that of a kit for a kit and for each of its drums, whatever they are called', () => {
+    expect(handFor('anything-at-all', 'chords', true)).toBe('drums')
+    for (const role of ['drums', 'kick', 'snare', 'hats', 'percussion']) {
+      expect(by('A piano lid', role)).toBe('drums')
+    }
   })
 })
 

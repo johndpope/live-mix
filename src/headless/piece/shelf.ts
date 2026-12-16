@@ -20,6 +20,7 @@ import { drumsOf } from './shelf-kit'
 import { readied } from './shelf-ready'
 import { loadZones } from './shelf-zones'
 import { type FoundSound } from './sounds'
+import { handOfRecording } from './whose-hand'
 
 /** What a piece needs of a library. */
 export interface Shelf {
@@ -49,6 +50,7 @@ export async function shelfSound(shelf: Shelf, id: string): Promise<FoundSound |
     sound: {
       ...{ id, name: entry.name, content: id, credit: shelf.credit(id) },
       role: FAMILY_ROLES[entry.family.value],
+      hand: handOfRecording(entry),
       ...(entry.type === 'sound' ? ofSound(shelf, entry) : ofInstrument(shelf, entry)),
     },
   }

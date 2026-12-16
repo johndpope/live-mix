@@ -68,28 +68,50 @@ export function byHand(performing: Performing, hand: HandName): Performing {
   }
 }
 
-/** Words in the name of a sound that say whose hand plays it. */
-const BY_NAME: readonly (readonly [HandName, readonly string[]])[] = [
-  ['drums', ['kit', 'drum', 'kick', 'snare', 'hat', 'tom', 'clap', 'perc', 'break', 'beat']],
-  ['piano', ['piano', 'grand', 'upright', 'felt', 'rhodes', 'wurli']],
-  ['strings', ['string', 'violin', 'viola', 'cello', 'bass-section', 'arco', 'orchestra', 'bow']],
-  ['winds', ['flute', 'clarinet', 'oboe', 'bassoon', 'horn', 'trumpet', 'sax', 'breath', 'pipe']],
-  ['guitar', ['guitar', 'strum', 'uke', 'banjo', 'sitar', 'tanpura']],
-  ['plucked', ['harp', 'pluck', 'pizz', 'mallet', 'marimba', 'vibes', 'bell', 'glass', 'kalimba']],
-]
+/** What a kit and each of its drums is in the mix. */
+const DRUMS: readonly string[] = ['drums', 'kick', 'snare', 'hats', 'percussion']
+/** What rings by itself once it is struck, by what it is in the mix. */
+const LET_RING: readonly string[] = ['pluck', 'bell']
+/** Hands that hold what they play for as long as it is heard. */
+const HOLDING: readonly HandName[] = ['strings', 'winds']
 
 /**
- * Whose hand plays a sound, read from what the sound is called and what the
- * part is in the mix. A kit is a kit whatever it is called. Everything else
- * that is not named falls to `keys`, which does least.
+ * Words in what a sound is called that say whose hand plays it, the first that
+ * is there. They are whole words, since there is a strum in every instrument.
+ * What is done with a string is said before what the string is of: a guitar can
+ * be bowed, and a violin plucked.
+ */
+const BY_NAME: readonly (readonly [HandName, RegExp])[] = [
+  ['strings', /\b(?:arco|bow(?:s|ed)?)\b/],
+  ['guitar', /guitar|\b(?:strum\w*|uke|ukulele|banjo|sitar|tanpura)\b/],
+  ['plucked', /\b(?:pizz\w*|pluck\w*|thumb\w*|harps?|koto|zither|dulcimer|kalimba)\b/],
+  ['plucked', /\b(?:mallets?|marimba|vibes|vibraphone|(?:string|upright|double) bass)\b/],
+  ['piano', /piano|\b(?:grand|upright|felt|tines?|rhodes|wurli\w*)\b/],
+  ['keys', /\borgans?\b/],
+  ['strings', /\b(?:strings?|violins?|violas?|cell(?:o|os|i)|bass section|orchestra)\b/],
+  ['winds', /\b(?:flutes?|clarinets?|oboes?|bassoons?|sax\w*|pipes?|breath)\b/],
+  ['winds', /\b(?:horns?|trumpets?|trombones?|tuba)\b/],
+]
+
+/** Whose hand plays a sound, where what it is called says so. */
+export function handNamed(name: string): HandName | undefined {
+  const words = name.toLowerCase().replace(/[^a-z]+/g, ' ')
+  return BY_NAME.find(([, said]) => said.test(words))?.[0]
+}
+
+/** A string that is let ring has been plucked, and nothing that rings by itself is blown. */
+export const asItRings = (hand: HandName | undefined, role: string): HandName | undefined =>
+  hand !== undefined && HOLDING.includes(hand) && LET_RING.includes(role) ? 'plucked' : hand
+
+/**
+ * Whose hand plays a sound of which nothing more is known than what it is called
+ * and what its part is in the mix. A kit is a kit whatever it is called.
+ * Everything else that says nothing falls to `keys`, which does least.
  */
 export function handFor(instrument: string, role: string, drums: boolean): HandName {
-  if (drums) return 'drums'
-  const words = `${instrument} ${role}`.toLowerCase()
-  for (const [hand, names] of BY_NAME) {
-    if (names.some((name) => words.includes(name))) return hand
-  }
-  return 'keys'
+  if (drums || DRUMS.includes(role)) return 'drums'
+  const named = asItRings(handNamed(instrument), role)
+  return named ?? (LET_RING.includes(role) ? 'plucked' : 'keys')
 }
 
 /**
