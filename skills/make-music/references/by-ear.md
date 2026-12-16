@@ -25,7 +25,7 @@ Ask for three to ten recordings of the kind of music that they want. `make_profi
 
 ## Which sound it is to be
 
-Do not describe sounds to them, let them hear them. Take two to six that would do. All play the same passage, one after another in one file and equally loud, each after as many ticks as its number:
+Do not describe sounds to them, let them hear them. Take two to six that would do. An instrument and a single sound play one and the same passage, and a loop plays itself, fitted to `tempo` and `key`. They come one after another in one file, all equally loud, each after as many ticks as its number:
 
 ```json try_sounds
 {
@@ -93,15 +93,15 @@ Before you mend what may be meant, have those seconds cut out:
 { "of": "back-porch@1" }
 ```
 
-It has a question for each place. Give the person the file with the questions, and ask for a yes or a no by number:
+It has a question for each place. Give the person the file with the questions, and ask for yes, no or cannot tell by number:
 
 ```json keep_verdict
-{ "of": "reel-of-back-porch@1", "yes": [2], "no": [1] }
+{ "of": "reel-of-back-porch@1", "yes": [2], "no": [1], "unsure": [3] }
 ```
 
 - Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it.
 - `only` asks about one thing: `"only": ["hidden_part"]`.
-- Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. When they have answered, `keep_verdict` says which it was.
+- Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then `keep_verdict` says which it was.
 
 ## What they say of a piece
 
