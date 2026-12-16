@@ -100,6 +100,42 @@ describe('what a player is given', () => {
   })
 })
 
+describe('what a player is told of each note', () => {
+  it('is how hard the document says beside what the feel makes of it, and how many beats it has', async () => {
+    const play = { keys: 'C4:1@64 E4:1 G4:2@110 | [C4 E4]:4@20' }
+    const feel = { ...STRICT, touch: 1 }
+    playedOf(
+      await pieceOf({
+        ...{ ...TWO, feel, performing: {}, form: 'A' },
+        sections: { A: { bars: 2, play } },
+      }),
+    )
+    const [notes = []] = vi.mocked(player.performNotes).mock.lastCall ?? []
+    expect(notes.map(({ said = 0, beats }) => [Math.round(127 * said), beats])).toEqual([
+      [64, 1],
+      [91, 1],
+      [110, 2],
+      [20, 4],
+      [20, 4],
+    ])
+    expect(notes.every(({ said, gain }) => said !== gain)).toBe(true)
+  })
+
+  it('has the phrases of the part in it, but for a sound that grows while it is held', async () => {
+    const feel = { ...STRICT, shape: 0.7 }
+    const document = {
+      ...{ feel, performing: {}, form: 'A' },
+      sections: { A: { bars: 1, play: { a: 'C4:2 E4:2' } } },
+    }
+    const shapeOf = async (sound: string): Promise<number | undefined> => {
+      playedOf(await pieceOf({ ...document, parts: { a: sound } }, bowed('struck')))
+      return vi.mocked(player.performNotes).mock.lastCall?.[1].shape
+    }
+    expect(await shapeOf('felt-piano')).toBe(0.7)
+    expect(await shapeOf('my-bow')).toBeUndefined()
+  })
+})
+
 describe('what a player makes of the notes', () => {
   it('is what is played, each in its place', async () => {
     vi.mocked(player.performNotes).mockImplementation((notes) =>
