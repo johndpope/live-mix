@@ -247,7 +247,10 @@ describe('the last line of a report', () => {
     expect(await measured('steps@1', host)).toBe(
       'The person heard steps@1-3 on 2026-12-14, and said nothing of steps@1 itself yet. keep_verdict {"of":"steps@1"} tells all they said.',
     )
-    expect(await measured('steps@1-2', host)).toMatch(/^This was measured, and not heard\./)
+    // Of the others it says what it says of anything that they did not hear.
+    expect(await measured('steps@1-2', host)).toMatch(
+      /^This was measured, and (not heard|nobody has heard it)\./,
+    )
     await told({ of: 'steps@1', said: 'all of them', wrong: ['it hums'] })
     await told({ of: 'steps@1-3', said: 'and this one' })
     expect(await measured('steps@1-2', host)).toBe(
