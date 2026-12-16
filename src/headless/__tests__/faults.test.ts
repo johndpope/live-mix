@@ -1310,18 +1310,31 @@ describe('one bar over and over', () => {
     expect(notes).toEqual([...Array<number>(4 * 6).fill(60), 67, 69, 71, 72])
   })
 
+  /** A piece for one piano that plays four bars, and then this for so many more. */
+  const fourBarsThen = (play: JsonObject, bars: number): Promise<Made> =>
+    reporter.of({
+      ...{ tempo: 240, parts: { tune: { sound: 'felt-piano' } }, form: 'A B' },
+      sections: {
+        A: { bars: 4, play: { tune: 'C4:4 | D4:4 | E4:4 | F4:4' } },
+        B: { bars, play },
+      },
+    })
+
   it('fills a section to its end whatever was played there, and no further than that is written', async () => {
-    const thenHeld = (bars: number): Promise<Made> =>
-      reporter.of({
-        ...{ tempo: 240, parts: { tune: { sound: 'felt-piano' } }, form: 'A B' },
-        sections: {
-          A: { bars: 4, play: { tune: 'C4:4 | D4:4 | E4:4 | F4:4' } },
-          B: { bars, play: { tune: { hold: 'G3' } } },
-        },
-      })
-    expect(fault.plant(await thenHeld(4), 8, 0)).toBeDefined()
+    const held = { tune: { hold: 'G3' } }
+    expect(fault.plant(await fourBarsThen(held, 4), 8, 0)).toBeDefined()
     // After four bars of eight it would have to go on with what no bar of it says.
-    expect(fault.plant(await thenHeld(8), 8, 0)).toBeUndefined()
+    expect(fault.plant(await fourBarsThen(held, 8), 8, 0)).toBeUndefined()
+  })
+
+  it.each([
+    ['is off', { tune: 'off' }],
+    ['is not named', {}],
+  ])('comes in where the part %s, and lets it rest again after that', async (_, play) => {
+    const { document, report } = await fourBarsThen(play, 8)
+    const { form } = await read(document, plant(fault, { document, report }, 8))
+    const notes = notesIn(form[1].lines.get('tune'))
+    expect(notes.map(({ beat, note }) => [beat, note])).toEqual([0, 4, 8, 12].map((at) => [at, 60]))
   })
 
   it('is where the part plays already, before it comes in anywhere for it', async () => {
