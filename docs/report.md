@@ -33,25 +33,26 @@ piece that is done bar by bar, and bars that follow on each other are told as on
 stretch. For `crowded_low_end` and `lopsided` bars shorter than two seconds are
 taken together until they last that long.
 
-| What is said                       | When that is                                                                           |
-| ---------------------------------- | -------------------------------------------------------------------------------------- |
-| `silent_part`                      | The bars in which the part plays and is not heard. Worst where it is made strongest    |
-| `hidden_part`                      | The bars in which too little of the part is left beside the rest                       |
-| `far_part`                         | The bars in which its moves, or stepping back for another part, take too much of it    |
-| `crowded_low_end`                  | The bars in which both parts are strong down there                                     |
-| `empty_section`                    | The longest silence of the section, each time it is played                             |
-| `loudness_missed`, `limited`       | The peaks that are held down hard, each on its beat                                    |
-| `clipped`, `over_full_scale`       | The tenth of a second in which it is flat, or goes over full scale                     |
-| `cut_ending`                       | The last two seconds                                                                   |
-| `wrong_notes`, `rubbing_notes`     | Each of those notes, wherever it is played. The longest first                          |
-| `low_thirds`                       | The bars that have them                                                                |
-| `lopsided`                         | The bars in which the band that is furthest over an even mix is over it                |
-| `same_again`                       | Each time the section is played from the third on. The last time first                 |
-| `one_bar`                          | From the twelfth bar on in which the part plays its one bar. The longest stretch first |
-| `silence_before`, `silence_inside` | That silence                                                                           |
+| What is said                              | When that is                                                                           |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| `silent_part`                             | The bars in which the part plays and is not heard. Worst where it is made strongest    |
+| `hidden_part`                             | The bars in which too little of the part is left beside the rest                       |
+| `far_part`                                | The bars in which its moves, or stepping back for another part, take too much of it    |
+| `crowded_low_end`                         | The bars in which both parts are strong down there                                     |
+| `empty_section`                           | The longest silence of the section, each time it is played                             |
+| `loudness_missed`, `limited`, `too_peaky` | The peaks that are held down hard, each on its beat                                    |
+| `clipped`, `over_full_scale`              | The tenth of a second in which it is flat, or goes over full scale                     |
+| `cut_ending`, `sudden_end`                | The last two seconds                                                                   |
+| `wrong_notes`, `rubbing_notes`            | Each of those notes, wherever it is played. The longest first                          |
+| `low_thirds`                              | The bars that have them                                                                |
+| `lopsided`                                | The bars in which the band that is furthest over an even mix is over it                |
+| `same_again`                              | Each time the section is played from the third on. The last time first                 |
+| `one_bar`                                 | From the twelfth bar on in which the part plays its one bar. The longest stretch first |
+| `silence_before`, `silence_inside`        | That silence                                                                           |
 
 `silent`, `dark`, `dry`, `clean`, `narrow`, `one_loudness` and `all_play` are
-true of all of a piece, so they have no time.
+true of all of a piece, so they have no time. Neither has `too_peaky` where no
+peak is held down so hard that `limited` is said too.
 
 `hidden_part` is said where too little of a part is left over a whole section,
 and also where that is so for two bars in a row that last two seconds together.
@@ -117,8 +118,9 @@ report said.
 | `empty_section`, `silence_inside`             | From here on it is silent for 6 seconds. Is that too long?                                                                                                                                                                          |
 | `loudness_missed`                             | Do the loudest moments stick out too far here?                                                                                                                                                                                      |
 | `limited`                                     | Do the hits sound pressed flat here?                                                                                                                                                                                                |
+| `too_peaky`                                   | Do the hits stick out here, or sound pressed flat?                                                                                                                                                                                  |
 | `clipped`, `over_full_scale`                  | Does it crackle or sound torn here?                                                                                                                                                                                                 |
-| `cut_ending`                                  | It ends here. Does it stop too suddenly?                                                                                                                                                                                            |
+| `cut_ending`, `sudden_end`                    | It ends here. Does it stop too suddenly?                                                                                                                                                                                            |
 | `wrong_notes`                                 | Does a note of the lead sound wrong here?                                                                                                                                                                                           |
 | `rubbing_notes`                               | Does a note of the lead clash with the others here?                                                                                                                                                                                 |
 | `low_thirds`                                  | Do the low notes of the pad sound muddy here?                                                                                                                                                                                       |
@@ -682,7 +684,7 @@ to anything.
 
 A report that says nothing leaves two things open: that nothing is wrong, or
 that something is and it did not see it. To tell the two apart, faults are
-planted where there are none. There are fifteen of them
+planted where there are none. There are sixteen of them
 (`src/headless/faults/`), each at four strengths from slight to gross, and ten
 pieces in which the report finds no problem
 (`src/headless/__tests__/report-pieces.ts`). One at a time is planted, the
@@ -801,9 +803,9 @@ one of the pieces, and fails where this page says anything else of them.
 - **How much there is of a room.** `dry` and `clean` read what the sounds go
   through, and not how much of it is heard. A room that is turned down 24 dB is
   still a room.
-- **How a piece ends.** Its file ends with its last sound. A last section that
-  falls silent early, or is silent all through, is told of only in a piece that
-  goes round.
+- **A last section that falls silent.** The file of a piece ends with its last
+  sound. So a last section that falls silent early, or is silent all through, is
+  told of only in a piece that goes round.
 - **A loop beside other bars.** `one_bar` is said of a part that plays one bar,
   twelve times at least, and nothing else in all of the piece.
 - **More of what was so before.** Some of the pieces are dark, narrow or dry as
