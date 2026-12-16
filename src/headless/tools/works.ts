@@ -179,5 +179,30 @@ export function readWorkName(text: string, kind: WorkKind = 'piece'): WorkName {
   }
 }
 
+/** Which one of a series a work is, for whoever numbers versions in the titles. */
+export interface InSeries {
+  /** What every one of them is called: `slow-tide` for `slow-tide-3`. */
+  readonly series: string
+  /** The number after that, and 0 where there is none. */
+  readonly number: number
+  readonly version: number
+}
+
+/**
+ * Reads a name as one of a series: `Slow tide 3` is the third `Slow tide`. The
+ * versions a title has here and the numbers people write into titles are both
+ * ways to say that something was made again.
+ */
+export function inSeries(text: string): InSeries {
+  const { name, version } = readWorkName(text)
+  const [, series = name, number = '0'] = /^(.+)-(\d{1,6})$/.exec(name) ?? []
+  return { series, number: Number(number), version: typeof version === 'number' ? version : 0 }
+}
+
+/** Whether one of a series was made after another, or else they have one number in two places. */
+export const isAsLate = (one: InSeries, other: InSeries): boolean =>
+  one.series === other.series &&
+  (one.number > other.number || (one.number === other.number && one.version >= other.version))
+
 /** A name as it is written: `harbour-at-six@2`. */
 export const versionName = (name: string, version: number | 'draft'): string => `${name}@${version}`
