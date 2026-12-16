@@ -9,10 +9,10 @@ Maybe-never, and YAGNI applies to carrying cost, not ambition).
 ```sh
 pnpm install          # also builds dist/ (prepare)
 pnpm test             # Vitest, Node environment (jsdom per file for React)
-pnpm typecheck        # library + the motion entry without the DOM + playground + browser tests + examples
+pnpm typecheck        # library + the motion entry without the DOM + playground + browser tests + examples; the largest of the five takes nearly 4 GB
 pnpm lint             # eslint + prettier --check (docs/*.md included). src/headless is linted by itself: in one go with the rest it needs more memory than Node allows itself
-pnpm dev              # rebuild on change
-pnpm build            # tsup entries + esbuild worklet bundles + wasm copy + styles.css
+pnpm dev              # build, and again after each change in src/: the scripts within seconds, then their types
+pnpm build            # the entries and the worklets with esbuild, their types with TypeScript, a copy of the wasm and of styles.css; checks no type: `pnpm typecheck` does
 pnpm pack:check       # pack a tarball and verify every export resolves; optional peers stay out of `.`/`./dsp`/`./testing` and none is bundled; `./motion` imports nothing; Node's own modules stay behind `./node`; installed in an empty folder it renders a patch and a score from a script and a piece with `live-mix`
 pnpm test:native      # C++ device harnesses with the system compiler (CXX=g++ where c++ is a header-less clang)
 pnpm build:wasm       # rebuild src/dsp/wasm/*.wasm (needs Emscripten 4.0.15)

@@ -97,11 +97,11 @@ git_install() {
   (
     cd "$consumer" &&
       npm init -y >/dev/null &&
-      HOME="$home" npm install "github:kieranklaassen/live-mix#$(git -C "$OLDPWD" rev-parse HEAD)" &&
+      HOME="$home" npm install --allow-git=root "github:kieranklaassen/live-mix#$(git -C "$OLDPWD" rev-parse HEAD)" &&
       test -f node_modules/@kieranklaassen/live-mix/dist/index.js &&
       test -f node_modules/@kieranklaassen/live-mix/dist/wam/index.js &&
       for wasm in "$OLDPWD"/src/dsp/wasm/*.wasm; do test -f "node_modules/@kieranklaassen/live-mix/dist/wasm/$(basename "$wasm")" || exit 1; done &&
-      for worklet in wasm-device ducker meter recorder native-bridge native-pump link-tap link-audio link-source link-receive load-sampler; do test -f "node_modules/@kieranklaassen/live-mix/dist/worklets/$worklet.js" || exit 1; done &&
+      for worklet in wasm-device ducker gate cleanup meter recorder space-room native-bridge native-pump link-tap link-audio link-source link-receive load-sampler; do test -f "node_modules/@kieranklaassen/live-mix/dist/worklets/$worklet.js" || exit 1; done &&
       test -f node_modules/@kieranklaassen/live-mix/dist/native/index.js &&
       test -f node_modules/@kieranklaassen/live-mix/dist/separation/index.js &&
       test -f node_modules/@kieranklaassen/live-mix/dist/analysis/index.js &&

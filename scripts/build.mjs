@@ -1,16 +1,19 @@
-// Full library build: tsup for the entries, esbuild for the self-contained
-// worklet processors, a copy of the committed .wasm artefacts into dist/, and
-// the address each script looks for those at.
+// Full library build: esbuild for the scripts of the entries and for the
+// self-contained worklet processors, TypeScript for the declarations, a copy of
+// the committed .wasm artefacts into dist/, and the address each script looks
+// for those at.
 // Also the `prepare` script, so `github:kieranklaassen/live-mix#<sha>` installs
 // build themselves with nothing but Node (no Emscripten: the .wasm is committed).
 
-import { build as tsupBuild } from 'tsup'
-import { build as esbuild } from 'esbuild'
+import { build, stop, version } from 'esbuild'
+import ts from 'typescript'
 import { fork } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
+import { watch } from 'node:fs'
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, sep } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -41,106 +44,101 @@ const worklets = {
   'load-sampler': 'src/core/load-sampler.worker.ts',
 }
 
-// The entries of the package that share their chunks.
-const library = {
-  entry: {
-    index: 'src/index.ts',
-    'dsp/index': 'src/dsp/index.ts',
-    'react/index': 'src/react/index.ts',
-    'testing/index': 'src/testing/index.ts',
-    'wam/index': 'src/wam/index.ts',
-    'native/index': 'src/native/index.ts',
-    'separation/index': 'src/separation/index.ts',
-    'analysis/index': 'src/analysis/index.ts',
-    'headless/index': 'src/headless/index.ts',
-    'library/index': 'src/library/index.ts',
-    'game/index': 'src/game/index.ts',
-    'node/index': 'src/node/index.ts',
-    // What the threads of `./node` run: a script of its own, found by its address.
-    'node/pool-worker': 'src/node/pool-worker.ts',
-    // The program `live-mix`, which the `bin` of package.json names.
-    'node/cli': 'src/node/cli.ts',
-  },
-  format: ['esm'],
+// The entries of the package that share their chunks. Each is `src/<name>.ts`
+// and lands in `dist/<name>.js`.
+const entries = [
+  'index',
+  'dsp/index',
+  'react/index',
+  'testing/index',
+  'wam/index',
+  'native/index',
+  'separation/index',
+  'analysis/index',
+  'headless/index',
+  'library/index',
+  'game/index',
+  'node/index',
+]
+
+// Scripts that nobody imports by a name of the package: what the threads of
+// `./node` run, found by its address, and the program `live-mix`, which the
+// `bin` of package.json names.
+const programs = ['node/pool-worker', 'node/cli']
+
+// What every script is made with.
+const script = {
+  absWorkingDir: root,
+  bundle: true,
+  format: 'esm',
   target: 'es2022',
   platform: 'browser',
-  // Optional peers: consumers that import `./react` or `./wam` install them.
-  // `react-dom` is named apart from `react`: the kit's picker opens in a
-  // portal, and a peer that is not named here is bundled whole. Node's own
-  // modules are reached by `./node` alone (scripts/check-pack.mjs).
-  external: ['react', 'react-dom', '@webaudiomodules/sdk', '@webaudiomodules/api', /^node:/],
-  outDir: 'dist',
-  silent: true,
+  logLevel: 'error',
+  metafile: true,
 }
 
 async function main() {
   const from = await sources()
-  await rm(dist, { recursive: true, force: true })
-  // One after the other, so that what the declarations took of memory is free
-  // again before the scripts need theirs.
+  await scripts({ anew: true })
   await inItsOwnProcess('declarations')
-  await inItsOwnProcess('scripts')
   await writeFile(madeOf, from)
   console.log('live-mix: built dist/')
 }
 
-/** Writes the declarations of the entries. */
-async function declarations() {
-  await tsupBuild({ ...library, dts: { only: true }, clean: false })
-}
+/** Writes all of `dist/` but the declarations: `anew`, or over what is there. */
+async function scripts({ anew }) {
+  // The word goes before the rest, or a part of `dist/` would be taken for the whole.
+  await rm(madeOf, { force: true })
+  if (anew) await rm(dist, { recursive: true, force: true })
 
-/** Writes all of `dist/` but the declarations of the entries that share their chunks. */
-async function scripts() {
-  await tsupBuild({ ...library, sourcemap: true, splitting: true, clean: false, treeshake: true })
+  const written = new Set()
+  const bundle = async (options) => {
+    const { metafile } = await build({ ...script, ...options })
+    for (const file of Object.keys(metafile.outputs)) written.add(join(root, file))
+  }
 
-  // `./motion` is built apart from the rest, after it: built with the other
-  // entries it would import the chunk they share, and it has to stay one file
-  // that imports nothing (scripts/check-pack.mjs holds it to that).
-  await tsupBuild({
-    entry: { 'motion/index': 'src/motion/index.ts' },
-    format: ['esm'],
-    target: 'es2022',
-    platform: 'neutral',
-    dts: true,
+  await bundle({
+    entryPoints: Object.fromEntries(
+      [...entries, ...programs].map((name) => [name, `src/${name}.ts`]),
+    ),
+    // Optional peers: consumers that import `./react` or `./wam` install them.
+    // `react-dom` is named apart from `react`: the kit's picker opens in a
+    // portal, and a peer that is not named here is bundled whole. Node's own
+    // modules are reached by `./node` alone (scripts/check-pack.mjs).
+    external: ['react', 'react-dom', '@webaudiomodules/sdk', '@webaudiomodules/api', 'node:*'],
+    splitting: true,
     sourcemap: true,
-    splitting: false,
-    clean: false,
-    treeshake: true,
-    outDir: 'dist',
-    silent: true,
+    outdir: 'dist',
+  })
+
+  // `./motion` is built apart from the rest: built with the other entries it
+  // would import the chunk they share, and it has to stay one file that
+  // imports nothing (scripts/check-pack.mjs holds it to that).
+  await bundle({
+    entryPoints: { 'motion/index': 'src/motion/index.ts' },
+    platform: 'neutral',
+    sourcemap: true,
+    outdir: 'dist',
   })
 
   // `./visuals` is built apart too, into a folder of its own: it shares no
   // chunk with the audio engine, and each style's shader is a chunk a page
   // loads when that style is first drawn (scripts/check-pack.mjs holds it to
   // importing nothing but its own chunks).
-  await tsupBuild({
-    entry: { index: 'src/visuals/index.ts' },
-    format: ['esm'],
-    target: 'es2022',
-    platform: 'browser',
-    dts: true,
-    sourcemap: true,
+  await bundle({
+    entryPoints: { index: 'src/visuals/index.ts' },
     splitting: true,
-    clean: false,
-    treeshake: true,
+    sourcemap: true,
     loader: { '.glsl': 'text' },
-    outDir: 'dist/visuals',
-    silent: true,
+    outdir: 'dist/visuals',
   })
 
   await mkdir(join(dist, 'worklets'), { recursive: true })
   for (const [name, entry] of Object.entries(worklets)) {
-    await esbuild({
-      entryPoints: [join(root, entry)],
-      bundle: true,
+    await bundle({
+      entryPoints: [entry],
       format: 'iife',
-      target: 'es2022',
-      platform: 'browser',
-      minify: false,
-      sourcemap: false,
-      outfile: join(dist, 'worklets', `${name}.js`),
-      logLevel: 'error',
+      outfile: `dist/worklets/${name}.js`,
     })
   }
 
@@ -155,18 +153,88 @@ async function scripts() {
   }
 
   await placeAddresses()
+
+  // A chunk is named after what is in it, so while `dev` runs the last ones are still there.
+  for (const file of await readdir(dist, { recursive: true })) {
+    const old = /\.js(\.map)?$/.test(file) && !written.has(join(dist, file))
+    if (old) await rm(join(dist, file))
+  }
+  // esbuild runs as a process of its own and holds 1 GB of what it read until it is ended.
+  await stop()
 }
 
 /**
- * This script again, asked for one part of the build. Node gives a process 2 or
- * 4 GB for what it holds, by the memory of the machine, and the build needs
- * more: so each part is given its room here, on the machine of whoever installs
- * from git as well as on ours.
+ * Writes the declarations: what TypeScript makes of each source, for the files
+ * that an entry's own declarations lead to. Types are written down here and not
+ * checked, which `pnpm typecheck` does: whoever installs from git waits for the
+ * first and not for the second.
  */
-async function inItsOwnProcess(part) {
-  const execArgv = ['--max-old-space-size=8192']
-  const [code] = await once(fork(fileURLToPath(import.meta.url), [part], { execArgv }), 'exit')
-  if (code !== 0) throw new Error(`live-mix: the ${part} could not be built`)
+async function declarations() {
+  const names = [...entries, 'motion/index', 'visuals/index']
+  const { config } = ts.readConfigFile(join(root, 'tsconfig.json'), ts.sys.readFile)
+  const { options } = ts.convertCompilerOptionsFromJson(config.compilerOptions, root)
+  const program = ts.createProgram({
+    // The last one says what a shader is, and no source names it.
+    rootNames: [...names, 'visuals/glsl.d'].map((name) => join(root, `src/${name}.ts`)),
+    options: {
+      ...options,
+      ...{ noEmit: false, emitDeclarationOnly: true, noCheck: true },
+      ...{ rootDir: join(root, 'src'), outDir: dist },
+    },
+  })
+  const made = new Map()
+  const { diagnostics } = program.emit(undefined, (file, text) => made.set(join(file), text))
+  // What is told here is a type that cannot be written down, such as a class without a name.
+  if (diagnostics.length > 0) {
+    throw new Error(ts.formatDiagnostics(diagnostics, ts.createCompilerHost(options)))
+  }
+
+  // The sources leave the ending out of what they import and a declaration
+  // names a script, which is how every way of finding a module reads it.
+  const reached = new Set(names.map((name) => join(dist, `${name}.d.ts`)))
+  for (const file of reached) {
+    let text = made.get(file)
+    for (const [from, to] of importsOf(text).toReversed()) {
+      const path = join(dirname(file), text.slice(from, to))
+      const target = [`${path}.d.ts`, join(path, 'index.d.ts')].find((name) => made.has(name))
+      if (!target) throw new Error(`${relative(root, file)} reaches ${path}, which has no types`)
+      reached.add(target)
+      const way = relative(dirname(file), target)
+        .split(sep)
+        .join('/')
+        .replace(/\.d\.ts$/, '.js')
+      text = text.slice(0, from) + (way.startsWith('.') ? way : `./${way}`) + text.slice(to)
+    }
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(file, text)
+  }
+}
+
+/** Where a declaration names a file beside it, from the first of its import and export lines to the last. */
+function importsOf(text) {
+  const source = ts.createSourceFile('', text, ts.ScriptTarget.ES2022)
+  const places = []
+  const look = (node) => {
+    const name = node.moduleSpecifier ?? node.argument?.literal
+    if (name?.text.startsWith('.')) places.push([name.getStart(source) + 1, name.end - 1])
+    ts.forEachChild(node, look)
+  }
+  look(source)
+  return places
+}
+
+/**
+ * This script again, asked for one part of the build. Node gives a process as
+ * little as a quarter of the machine's memory, and TypeScript holds more than
+ * 1 GB of the sources: so it is given its room here, on the machine of whoever
+ * installs from git as well as on ours.
+ */
+async function inItsOwnProcess(part, signal) {
+  const options = { execArgv: ['--max-old-space-size=4096'], signal }
+  const [code, ending] = await once(fork(fileURLToPath(import.meta.url), [part], options), 'exit')
+  // The system ends a process so when it has no memory left.
+  const why = ending === 'SIGKILL' ? ': they take 1.5 GB of memory, which was not to be had' : ''
+  if (code !== 0) throw new Error(`live-mix: the ${part} could not be built${why}`)
 }
 
 /**
@@ -192,13 +260,13 @@ async function placeAddresses() {
   }
 }
 
-/** Every file that `dist/` is made of, by its name and what is in it, as one word. */
+/** Every file that `dist/` is made of, by its name and what is in it, and what makes it, as one word. */
 async function sources() {
   const inside = await readdir(join(root, 'src'), { recursive: true, withFileTypes: true })
   const files = inside
     .filter((entry) => entry.isFile())
     .map((entry) => relative(root, join(entry.parentPath, entry.name)))
-  const word = createHash('sha256')
+  const word = createHash('sha256').update(`esbuild ${version}, TypeScript ${ts.version}\n`)
   for (const file of ['package.json', 'tsconfig.json', 'scripts/build.mjs', ...files.sort()]) {
     const content = await readFile(join(root, file))
     word.update(`${file} ${content.length}\n`).update(content)
@@ -217,7 +285,49 @@ async function prepare() {
   else await main()
 }
 
-const asked = { declarations, scripts, prepare }[process.argv[2]] ?? main
+/**
+ * What `pnpm dev` asks for: a build, and one more after each change in `src/`,
+ * until it is ended. The scripts are there within seconds and the declarations
+ * after them. A mistake is told, and the next change waited for. `dist/` is not
+ * emptied in between, because an app that is linked to it reads on, and it has no
+ * word of what it was made of: `prepare` makes it anew.
+ */
+async function dev() {
+  for (let anew = true; ; anew = false) {
+    const change = new AbortController()
+    const { signal } = change
+    const changed = once(signal, 'abort')
+    try {
+      await watchFor(change, join(root, 'src'))
+      await scripts({ anew })
+      console.log('live-mix: built the scripts')
+      await inItsOwnProcess('declarations', signal)
+      console.log('live-mix: wrote the declarations')
+    } catch (error) {
+      if (!signal.aborted) console.error(`${error.message}\nlive-mix: waiting for a change`)
+    }
+    await changed
+    // One save may be more than one change.
+    await pause(100)
+  }
+}
+
+/**
+ * Tells of the first change in a folder and in those inside it, but for tests.
+ * Each is watched before it is read, so one that goes meanwhile, as when another
+ * branch is taken, is a change to the one above it.
+ */
+async function watchFor(change, folder) {
+  const tell = () => change.abort()
+  watch(folder, { signal: change.signal }, tell).on('error', tell)
+  for (const entry of await readdir(folder, { withFileTypes: true })) {
+    if (entry.isDirectory() && entry.name !== '__tests__') {
+      await watchFor(change, join(folder, entry.name))
+    }
+  }
+}
+
+const asked = { declarations, prepare, '--watch': dev }[process.argv[2]] ?? main
 
 asked().catch((error) => {
   console.error(error)
