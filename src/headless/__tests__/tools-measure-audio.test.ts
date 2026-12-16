@@ -714,10 +714,11 @@ describe('a sound beside the recordings of a profile', () => {
     const night = heavy('Night', 9)
     await host.works.keep(night, [steady(1)])
     await goBy(night, 'night@1', NAME)
-    const calls = [{}, { profile: NAME }, { profile: 'none' }].map((args) => ({
-      of: 'night',
-      ...args,
-    }))
+    const calls: readonly JsonObject[] = [
+      { of: 'night' },
+      { of: 'night', profile: NAME },
+      { of: 'night', profile: 'none' },
+    ]
     const texts = await Promise.all(calls.map(done))
     const denied = (): Promise<never> => Promise.reject(new Error('The folder is closed.'))
     host = { ...host, records: { ...records, all: denied } }

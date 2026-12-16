@@ -450,7 +450,7 @@ export function peaksOf(
       named: `tape or drive that takes ${rest} off its peaks`,
     }
   }
-  const isNear = near.some((each) => each.figure === PEAKS.name && (each.by ?? 0) > 0)
+  const isNear = near.some(({ figure }) => figure === PEAKS.name)
   const has = `${at} its last limiter holds ${piece.limited} dB and makes it ${by} dB denser`
   return {
     said: `${has}, ${isNear ? 'nearly ' : ''}as dense as ${whom}: ${split} ${where}`,
