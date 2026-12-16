@@ -108,6 +108,37 @@ describe('a part that is covered', () => {
     expect(report.problems[0].how).toMatch(/^No level makes room for it/)
   })
 
+  it('is covered as far as it is soft where it is sent to a room, however much sounds that is of no part', async () => {
+    // Two parts that play the very same tone come to twice as much as the two of them by themselves.
+    const same = { sound: `near ${NEAR[0]}`, level: 0 } as const
+    const parts = {
+      ...{ lead: { ...same, role: 'lead' }, voice: { ...same, role: 'voice' } },
+      pad: { sound: `near ${NEAR[1]}`, role: 'pad', level: -12, send: { hall: -8 } },
+    } as const
+    const problem = await answered(
+      tones(parts, { spaces: { hall: 'hall-reverb' } }, { play: allPlay('lead', 'voice', 'pad') }),
+    )
+    expect(problem).toMatchObject({ code: 'hidden_part', parts: ['pad', expect.any(String)] })
+    expect(problem.measured).toBeLessThan(0.01)
+    expect(problem.try).toEqual(level('pad', 6))
+  })
+
+  it('is heard for all that its room gives back of it, also of one that is turned up', async () => {
+    const parts = {
+      lead: { sound: `near ${NEAR[0]}`, role: 'lead' },
+      pad: { sound: `near ${NEAR[1]}`, role: 'pad', send: { hall: -12 } },
+    } as const
+    const heardAt = async (roomLevel: number): Promise<number> => {
+      const spaces = { hall: { device: 'hall-reverb', level: roomLevel } }
+      const { report } = await reporter.of(
+        tones(parts, { spaces }, { play: allPlay('lead', 'pad') }),
+      )
+      return report.piece?.parts.find(({ name }) => name === 'pad')?.heard ?? NaN
+    }
+    // Turned up by 12 dB it gives back as much of the pad as there is without it: twice as much in all, to the power of 0.7.
+    expect((await heardAt(12)) / (await heardAt(0))).toBeGreaterThan(1.4)
+  })
+
   it('is told of once with what goes along with it, and by itself where that rests', async () => {
     const parts = {
       ...LEAD,
