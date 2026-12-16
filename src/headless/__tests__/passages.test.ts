@@ -396,6 +396,11 @@ describe('a sound that has not every note', () => {
     expect(left).toEqual(left.map(() => true))
   })
 
+  it('says so of one of them alone', async () => {
+    const { said } = await read(sampled(60, 69), 'lead')
+    expect(said).toContain('It has C4 to A4, so Bb is left out.')
+  })
+
   it.each([
     // It has no C sharp at all, and an F only while it is heard alone.
     [61, 'C#4'],
@@ -467,6 +472,15 @@ describe('one that is struck once', () => {
     expect(await strikes('snare', TYPICAL.kick)).toEqual([1, 3])
   })
 
+  it('sounds at the note it was recorded at, whatever drum it is heard as', async () => {
+    const tom = { sound: recording('a-tom', { seconds: 0.5, note: 45 }, { role: 'percussion' }) }
+    for (const role of ONE_DRUM) {
+      const { piece } = await read(tom, role)
+      const notes = piece.form.flatMap(strikesIn).map(({ note }) => note)
+      expect(new Set(notes), role).toEqual(new Set([45]))
+    }
+  })
+
   it('plays the rhythm of a tune where it has no note, and says so', async () => {
     const { piece, said } = await read(TYPICAL.effect, 'chords')
     const [alone] = piece.form
@@ -489,36 +503,52 @@ describe('one that is struck once', () => {
     expect(alone.bars * barSec).toBeLessThan(0.8 + barSec)
   })
 
-  it.each([0.3, 1.7, 3.5, 4.9])('is over when the others come in, at %d s', async (seconds) => {
-    const { piece, said } = await read({ sound: recording('lib:thud', { seconds }) }, 'effect')
-    const [alone, together] = piece.form
-    const beatSec = 60 / alone.tempo[0]
-    // They come in a beat before their bar.
-    expect((alone.bars * alone.beatsPerBar - 1) * beatSec).toBeGreaterThanOrEqual(seconds)
-    expect(strikesIn(together)).toHaveLength(1)
-    expect(said).toEqual([])
-  })
+  it.each([0.3, 1.7, 3.5, 4.9, 5.5, 6.2, 8.6])(
+    'is over when the others come in, and is struck again with them, at %d s',
+    async (seconds) => {
+      const { piece, said } = await read({ sound: recording('lib:thud', { seconds }) }, 'effect')
+      const [alone, together] = piece.form
+      const beatSec = 60 / alone.tempo[0]
+      // They come in a beat before their bar.
+      expect((alone.bars * alone.beatsPerBar - 1) * beatSec).toBeGreaterThanOrEqual(seconds)
+      expect(strikesIn(together).map(({ beat }) => beat)).toEqual([0])
+      expect(said).toEqual([])
+    },
+  )
 
-  it('goes on under the others where it is a long one, and is not begun again', async () => {
-    const long = { sound: recording('lib:long', { seconds: 30 }) }
-    const { piece, said } = await read(long, 'texture')
-    expect(strikesIn(piece.form[0]).map(({ beat }) => beat)).toEqual([0])
-    expect(strikesIn(piece.form[1])).toEqual([])
-    // Five bars at 132 beats per minute are 9.09 s.
-    expect(said).toEqual(['Only the first 9 of its 30 s are heard.'])
-    // One that is over by then is heard whole.
-    const whole = await read({ sound: recording('lib:long', { seconds: 7 }) }, 'texture')
-    expect(strikesIn(whole.piece.form[1])).toEqual([])
-    expect(whole.said).toEqual([])
+  it.each([8.7, 30])(
+    'goes on under the others where it is a long one, and is not begun again: %d s',
+    async (seconds) => {
+      const { piece } = await read({ sound: recording('lib:long', { seconds }) }, 'texture')
+      const [alone, together] = piece.form
+      expect(strikesIn(alone).map(({ beat }) => beat)).toEqual([0])
+      expect(strikesIn(together)).toEqual([])
+      const aloneSec = (alone.bars * alone.beatsPerBar * 60) / alone.tempo[0]
+      expect(aloneSec).toBeLessThan(6)
+    },
+  )
+
+  const bed = (seconds: number): Candidate => ({
+    sound: recording('lib:rain', { seconds, loop: 'bed' }, { role: 'texture' }),
   })
 
   it('goes on from the one into the other where it has no end', async () => {
-    const rain = { sound: recording('lib:rain', { seconds: 12, loop: 'bed' }, { role: 'texture' }) }
-    const { piece, said } = await read(rain, 'texture')
+    const { piece } = await read(bed(12), 'texture')
     for (const { lines } of piece.form) {
       expect(lines.get(IT)).toEqual([expect.objectContaining({ kind: 'hold' })])
     }
-    expect(said).toEqual([])
+  })
+
+  // Five bars at 132 beats per minute are 9.09 s.
+  it.each<[seconds: number, said: string[]]>([
+    [9.2, []],
+    [9.6, ['Only the first 9 of its 10 s are heard.']],
+    [180, ['Only the first 9 of its 180 s are heard.']],
+  ])('says how much of a long one is heard, where that is not all: %d s', async (seconds, told) => {
+    const once = { sound: recording('lib:long', { seconds }) }
+    for (const candidate of [once, bed(seconds)]) {
+      expect((await read(candidate, 'texture')).said).toEqual(told)
+    }
   })
 })
 
@@ -651,6 +681,33 @@ describe('a loop', () => {
     expect(seconds / 1.5).toBeCloseTo(Math.round(seconds / 1.5), 6)
   })
 
+  it.each<[beats: number, perBar: number, inFile?: number]>([
+    // Four bars and eight of three beats, which would be three bars and six of four.
+    [12, 3],
+    [24, 3],
+    // Four of five, and not five of four.
+    [20, 5],
+    // Where its file says how many a bar has, that comes first.
+    [12, 4, 4],
+    // It is wrong of a loop in which that makes no whole bars.
+    [8, 4, 3],
+  ])('of %i beats is over at the end of a bar of %i', async (beats, perBar, inFile) => {
+    const candidate = { ...loopOf(120, beats, { key: null }), beatsPerBar: inFile }
+    const { piece, seconds, said } = await read(candidate, 'drums')
+    expect(piece.form[0].beatsPerBar).toBe(perBar)
+    const [heard, all] = [(seconds * 2) / perBar, beats / perBar]
+    expect(heard).toBeCloseTo(Math.round(heard), 6)
+    expect(said).toEqual(
+      heard < all ? [`Only the first ${Math.round(heard)} of its ${all} bars are heard.`] : [],
+    )
+  })
+
+  it('of which only its beats are known is played at the tempo they give', async () => {
+    const loop = { seconds: 4, beats: 4, hits: true }
+    const { piece } = await read({ sound: recording('lib:four', { seconds: 4, loop }) }, 'drums')
+    expect(piece.form[0].tempo[0]).toBeCloseTo(60, 6)
+  })
+
   it('of which nothing says the tempo is played as it is too', async () => {
     const seconds = 4.1
     const candidate = {
@@ -663,6 +720,13 @@ describe('a loop', () => {
     expect(rounds).toBeCloseTo(Math.round(rounds), 6)
     expect(tempo[0]).toBeGreaterThan(70)
     expect(tempo[0]).toBeLessThan(160)
+    // However long it is, it is counted at a tempo that is one.
+    const long = {
+      sound: recording('lib:long', { seconds: 30, loop: { seconds: 30, hits: true } }),
+    }
+    const [slow] = (await read(long, 'texture')).piece.form
+    expect(slow.tempo[0]).toBeGreaterThan(70)
+    expect(slow.tempo[0]).toBeLessThan(160)
   })
 
   it('whose file is a little longer than its beats is as long as its file', async () => {
@@ -740,6 +804,9 @@ describe('a loop', () => {
     const [, together] = piece.form
     expect(underIn(together).sort()).toEqual(['bass', 'drums'])
     expect(together.chords.map(({ chord }) => chord?.root)).toEqual(together.chords.map(() => 0))
+    // Heard as a bass it has the piano under it, and no other bass.
+    const low = await read({ sound: inA }, 'bass', { tempo: 120 })
+    expect(underIn(low.piece.form[1]).sort()).toEqual(['chords', 'drums'])
 
     // With no key for it nothing is said to be in tune with it.
     const nobodyKnows = recording('lib:any', { seconds, loop }, { role: 'chords' })
@@ -764,6 +831,7 @@ describe('a loop', () => {
   it.each([
     [8, 4, [0, 2]],
     [6, 3, [0]],
+    [12, 3, [0]],
   ])('of notes, %i beats long, has a beat with as many to a bar', async (beats, perBar, kicks) => {
     const loop = { seconds: beats / 2, tempo: 120, beats, hits: false }
     const notes = recording('lib:notes', { seconds: loop.seconds, loop }, { role: 'chords' })
