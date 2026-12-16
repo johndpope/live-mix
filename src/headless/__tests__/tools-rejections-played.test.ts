@@ -160,6 +160,57 @@ describe('a piece', () => {
   )
 })
 
+describe('a preset whose name is written as the id of a sound of its own as well', () => {
+  // The bank has "aurora-wide-strings", which is that preset with effects behind it, and a piece plays that one.
+  const WIDE = 'aurora: Wide strings'
+  const playing = (part: JsonValue): JsonObject => pieceOf({ low: 'sub-bass', keys: part })
+  const TOLD = [
+    ONE,
+    '- parts.keys.sound: aurora-wide-strings begins from aurora with the preset "Wide strings", which was rejected ("it makes me seasick")',
+    insteadOfOne(WIDE),
+  ]
+
+  it.each<JsonValue>([WIDE, 'Aurora: wide strings', { sound: WIDE }])(
+    'is told of in a piece that names it, and plays that sound: %j',
+    async (part) => {
+      const plays = '\nkeys | aurora-wide-strings |'
+      const before = await toldOfPiece(host, playing(part))
+      expect(before).toContain(plays)
+      expect(toldIn(before)).toBe('nothing')
+      await say(host, { reject: [WIDE], said: 'it makes me seasick' })
+      const after = await toldOfPiece(host, playing(part))
+      expect(after).toContain(plays)
+      expect(toldIn(after).split('\n')).toEqual(TOLD)
+    },
+  )
+
+  it('is told of once the piece is made, where that is sent again, and in a change to it', async () => {
+    await say(host, { reject: [WIDE], said: 'it makes me seasick' })
+    const piece = playing({ sound: WIDE })
+    for (const args of [{ piece }, { piece }]) {
+      expect(toldIn(await answerOf(makeMusic, args, host)).split('\n')).toEqual(TOLD)
+    }
+    const change = { parts: { low: { sound: WIDE } } }
+    const told = toldIn(await answerOf(makeMusic, { from: 'one-bar@1', change, check: true }, host))
+    expect(told.split('\n')).toEqual([ONE, TOLD[1].replace('keys', 'low'), TOLD[2]])
+  })
+
+  it('is not what is meant by the id of that sound', async () => {
+    await say(host, { reject: [WIDE] })
+    expect(toldIn(await toldOfPiece(host, playing('aurora-wide-strings')))).toBe('nothing')
+  })
+
+  it('is told of as what plays where it stands in a field of its own', async () => {
+    await say(host, { reject: [WIDE], said: 'it makes me seasick' })
+    const text = await toldOfPiece(host, playing({ sound: 'aurora', preset: 'Wide strings' }))
+    expect(toldIn(text).split('\n')).toEqual([
+      ONE,
+      '- parts.keys.sound: aurora with the preset "Wide strings" was rejected ("it makes me seasick")',
+      insteadOfOne(WIDE),
+    ])
+  })
+})
+
 // --- A trial -------------------------------------------------------------------------------------------------
 
 describe('a trial', () => {
@@ -307,6 +358,29 @@ describe('a sound that is made of others', () => {
       `- effects[0]: ${hot}`,
       insteadOfOne('tape: Hot glue'),
     ])
+  })
+
+  it.each<readonly [how: string, args: JsonObject]>([
+    ['by its id', { from: 'door-close' }],
+    ['by its id, with a change', { from: 'door-close', change: { title: 'Heavy door' } }],
+    ['in a whole one', { sound: { title: 'Heavy door', from: 'door-close' } }],
+  ])('is told of the recipe that it begins from: %s', async (_, args) => {
+    expect(toldIn(await made({ ...args, check: true }))).toBe('nothing')
+    await say(host, { reject: ['door-close'], said: 'too woody' })
+    const told = [
+      ONE,
+      '- from: door-close "Door closes" was rejected ("too woody")',
+      insteadOfOne('door-close'),
+    ]
+    expect(toldIn(await made({ ...args, check: true })).split('\n')).toEqual(told)
+    expect(toldIn(await made(args)).split('\n')).toEqual(told)
+  })
+
+  it('is told nothing of what was made here and is changed because it was rejected', async () => {
+    await host.works.keep(workOf('Gate', 1, 'sound'), [beep(60)])
+    await say(host, { reject: ['gate@1'], said: 'too shrill' })
+    const text = await made({ from: 'gate@1', change: { title: 'Low gate' }, check: true })
+    expect(toldIn(text)).toBe('nothing')
   })
 
   it('is offered no recording of an instrument that was rejected', async () => {

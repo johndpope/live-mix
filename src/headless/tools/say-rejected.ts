@@ -204,6 +204,22 @@ export async function saidOfRejected(
 }
 
 /**
+ * What there is to say of a sound that was asked for by the name of a preset
+ * that was rejected. The bank has some that begin from a preset and are written
+ * as that is, and a piece plays those.
+ */
+function saidOfAsked({ id, asked = id }: PlayedAt, rejected: Rejected): SaidRejected | undefined {
+  const [meant] = bankNamed(asked)
+  const rejection = meant?.preset === undefined || meant.id === id ? undefined : rejected.by(meant)
+  if (!rejection) return undefined
+  return {
+    called: `${id} begins from ${bankName(meant)}, which`,
+    was: `was rejected${withSaid(rejection, meant, meant)} ${whySaid(rejection)}`,
+    handle: writtenOf(meant),
+  }
+}
+
+/**
  * What is told of all that was rejected and is played all the same, before
  * anything else is said. Whoever names a sound gets it, and the next thing to
  * do is to take another one: that they may hear it again is for them to say.
@@ -215,7 +231,11 @@ export async function playedAnyway(
   const rejected = await rejectedIn(host)
   // With nothing rejected no file has to be heard for it.
   if (!rejected.isAny) return []
-  const said = await Promise.all(played.map((each) => saidOfRejected(each, rejected, host)))
+  const said = await Promise.all(
+    played.map(
+      async (each) => (await saidOfRejected(each, rejected, host)) ?? saidOfAsked(each, rejected),
+    ),
+  )
   const lines = played.flatMap(({ path }, index) => {
     const its = said[index]
     return its ? [`- ${path}: ${its.called} ${its.was}`] : []

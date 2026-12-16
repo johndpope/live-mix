@@ -15,7 +15,7 @@ import { counted, quoted } from '../say'
 import { type ToolHost } from './host'
 import { type HowFar, type Order, type Outcome } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
-import { type PlayedAt } from './played'
+import { type PlayedAt, playedAsSent } from './played'
 import { asTold } from './profiles'
 import { namesLeft, openLeft, rejectedIn } from './rejected'
 import { nearLeft, playedAnyway } from './say-rejected'
@@ -90,6 +90,8 @@ interface Start {
   readonly issues: readonly Issue[]
   /** What it was changed from. */
   readonly before?: KeptWork
+  /** What it begins from, where that comes with the package. */
+  readonly begins?: string
 }
 
 /** What the name in "from" means. */
@@ -97,6 +99,8 @@ interface Base {
   readonly name: string
   readonly document: JsonObject
   readonly issues: readonly Issue[]
+  /** The same name, where it is of something that comes with the package. */
+  readonly begins?: string
   /** What it is, where it is something that was made. */
   readonly work?: KeptWork
   /** What a change to it is set against. */
@@ -110,6 +114,8 @@ interface Made {
   /** What it is set against. */
   readonly before?: KeptWork
   readonly picture?: Uint8Array
+  /** What it was made of, with each thing named as whoever sent it did. */
+  readonly sent?: JsonObject
 }
 
 /** How something that is there already is told of. */
@@ -117,7 +123,8 @@ interface Again {
   /** Whether its picture is shown. */
   readonly picture?: boolean
   readonly said?: string
-  /** What was mended in what was sent, where that came to it. */
+  /** What was sent, and what was mended in it, where that came to it. */
+  readonly sent?: JsonObject
   readonly issues?: readonly Issue[]
 }
 
@@ -168,6 +175,8 @@ export async function makeWith<T>(
   const start = await startOf(craft, { whole, from, change, picture }, host)
   if ('text' in start) return start
   const read = await craft.read(start.document, host)
+  const { begins } = start
+  const sent = { ...start.document, ...(begins !== undefined && { from: begins }) }
   const { document } = read
   // What a change could not mean stops it as well, though what is left of it can be made.
   const thing = stops(start.issues) ? null : read.thing
@@ -176,7 +185,7 @@ export async function makeWith<T>(
   const title = typeof document?.title === 'string' ? document.title : ''
   if (thing === null || document === null || check) {
     const draft = document && (await host.works.draft({ kind, title, document }))
-    const anyway = document ? await anywayLines(craft, document, issues, host) : []
+    const anyway = document ? await anywayLines(craft, document, { issues, sent }, host) : []
     return thing === null
       ? notMade(craft, issues, anyway, draft ?? undefined)
       : checked(craft.outline(thing), issues, anyway, draft?.name)
@@ -195,14 +204,14 @@ export async function makeWith<T>(
         audio,
         drawn,
       )
-      return { work, issues, before: start.before ?? newest, picture: drawn }
+      return { work, issues, before: start.before ?? newest, picture: drawn, sent }
     },
   }
   const isThere = newest && isWhole(newest) && sameJson(newest.document, document)
   // What was made since the last call waited for it is answered as made, and not as there already.
   if (isThere && !host.making.hasOrder(order)) {
     const said = `It is the same as ${newest.name}, so nothing was made.`
-    return toldAgain(craft, newest, host, { picture, said, issues })
+    return toldAgain(craft, newest, host, { picture, said, issues, sent })
   }
   return answered(await host.making.order(order, run), nameOfTitle(title, kind))
 }
@@ -230,12 +239,12 @@ async function startOf<T>(
     return { document: whole, issues: [], before: 'text' in base ? undefined : base.work }
   }
   if ('text' in base) return base
-  const { before, work } = base
+  const { before, work, begins } = base
   const changes = whole ?? change
   if (!changes) {
     return work && isWhole(work)
       ? toldAgain(craft, work, host, { picture })
-      : { document: base.document, issues: base.issues, before }
+      : { document: base.document, issues: base.issues, before, begins }
   }
   const { variation } = readWorkName(from)
   if (work && work.variations > 1 && variation !== undefined) {
@@ -249,7 +258,10 @@ async function startOf<T>(
     path: field,
     message: `has no ${lacks ?? ''}, so it was read as a change to ${base.name}`,
   }
-  return { document, issues: [...base.issues, ...(whole ? [asChange] : []), ...issues], before }
+  return {
+    ...{ document, issues: [...base.issues, ...(whole ? [asChange] : []), ...issues] },
+    ...{ before, begins },
+  }
 }
 
 /**
@@ -282,7 +294,8 @@ async function baseOf<T>(
   const starting = craft.base?.(name)
   if (version === undefined && starting && 'document' in starting) {
     const message = `is the one that comes with the package, and not the draft ${draft?.name ?? ''}`
-    return { ...starting, issues: draft ? [{ kind: 'mended', path: 'from', message }] : [] }
+    const issues: Issue[] = draft ? [{ kind: 'mended', path: 'from', message }] : []
+    return { ...starting, issues, begins: name }
   }
   if (draft) {
     // It is most often a change that went wrong, and is set against the version before it.
@@ -338,12 +351,15 @@ function mendedLines(issues: readonly Issue[]): string[] {
 async function anywayLines<T>(
   craft: Craft<T>,
   document: JsonObject,
-  issues: readonly Issue[],
+  { issues, sent = {} }: Pick<Made, 'issues' | 'sent'>,
   host: ToolHost,
 ): Promise<string[]> {
   const wrong = new Set(issues.flatMap(({ kind, path }) => (kind === 'wrong' ? [path] : [])))
-  const played = craft.plays(document).filter(({ path }) => !wrong.has(path))
-  const lines = await playedAnyway(played, host)
+  const played = playedAsSent(craft.plays(document), craft.plays(sent))
+  const lines = await playedAnyway(
+    played.filter(({ path }) => !wrong.has(path)),
+    host,
+  )
   return lines.length === 0 ? [] : [...lines, '']
 }
 
@@ -396,7 +412,7 @@ const checked = (
 
 async function madeAnswer<T>(
   craft: Craft<T>,
-  { work, issues, before, picture }: Made,
+  { work, issues, before, picture, sent }: Made,
   host: ToolHost,
   shown: boolean,
 ): Promise<ToolAnswer> {
@@ -410,7 +426,7 @@ async function madeAnswer<T>(
       `${work.name} is made.`,
       ...workLines(craft, work),
       '',
-      ...(await anywayLines(craft, work.document, issues, host)),
+      ...(await anywayLines(craft, work.document, { issues, sent }, host)),
       ...mendedLines(issues),
       reportText(report, { since, score: await scoreIn(host) }),
       `A change to it is sent as ${changeTo(work.name)}.`,
@@ -424,11 +440,11 @@ async function toldAgain<T>(
   craft: Craft<T>,
   work: KeptWork,
   host: ToolHost,
-  { picture: shown = false, said = `This is ${work.name}.`, issues = [] }: Again,
+  { picture: shown = false, said = `This is ${work.name}.`, issues = [], sent }: Again,
 ): Promise<ToolAnswer> {
   const picture = shown ? await host.works.picture(work.name) : undefined
   const report = await asTold(work, host)
-  const anyway = await anywayLines(craft, work.document, issues, host)
+  const anyway = await anywayLines(craft, work.document, { issues, sent }, host)
   const lines = [...workLines(craft, work), '', ...anyway, ...mendedLines(issues)]
   return {
     text: [said, ...lines, reportText(report, { score: await scoreIn(host) })].join('\n'),
