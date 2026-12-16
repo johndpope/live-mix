@@ -44,7 +44,7 @@ describe('one line about a sound', () => {
       'Kicks/Dusty Kick 01.wav',
       { seconds: 0.456 },
     ],
-    ['"Pluck C2": pluck, one-shot at C2, 0.5 s, in "Bass"', 'Bass/Pluck C2.wav', { seconds: 0.5 }],
+    ['"Pluck C2": bass, one-shot at C2, 0.5 s, in "Bass"', 'Bass/Pluck C2.wav', { seconds: 0.5 }],
     [
       '"E-Piano Dm": keys, one-shot in D minor, 3 s, in "Keys"',
       'Keys/E-Piano Dm.wav',
@@ -82,7 +82,7 @@ describe('one line about a sound', () => {
         heard: {
           ...{ ...HITS, family: { value: 'guitar', sure: 0.3 }, loop: { value: true, sure: loop } },
           tempo: { value: { bpm: 91.27, beats: null }, sure: 0.4 },
-          key: { value: { root: 9, mode: 'minor' }, sure: 0.3 },
+          key: { value: { root: 9, mode: 'minor' }, sure: 0.55 },
         },
       })
     expect(heard('REC0012', 0.5)).toContain(

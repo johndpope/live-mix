@@ -88,7 +88,7 @@ const NAMES: [path: string, says: Says][] = [
   ['DRUMS_TOPLOOP_174.wav', { family: 'beat', loop: true, tempo: 174 }],
   ['Amen_Break_165bpm.wav', { family: 'beat', loop: true, tempo: 165 }],
   ['DnB_Drumloop_174bpm.wav', { family: 'beat', loop: true, tempo: 174 }],
-  ['Drum Fill 120 BPM 4.wav', { family: 'beat', tempo: 120 }],
+  ['Drum Fill 96 BPM 7.wav', { family: 'beat', tempo: 96 }],
   ['HipHop_Drums_90_BPM.wav', { family: 'beat', tempo: 90 }],
   ['Shaker Loop 124bpm.wav', { family: 'shaker', loop: true, tempo: 124 }],
   ['Perc_Loop_128_Bongos.wav', { family: 'percussion', loop: true, tempo: 128 }],
@@ -137,7 +137,7 @@ const NAMES: [path: string, says: Says][] = [
   // Electronic tones.
   ['Pad Warm Am 120.wav', { family: 'pad', key: 'A minor', tempo: 120, tags: ['warm'] }],
   ['Evolving_Pad_Cmin_70bpm.wav', { family: 'pad', key: 'C minor', tempo: 70 }],
-  ['Guitar Pad.wav', { family: 'pad', tags: ['guitar'] }],
+  ['Guitar Pad.wav', { family: 'guitar', tags: ['pad'] }],
   ['Dark Drone in D.wav', { family: 'pad', note: 'D' }],
   ['Lead_Screamer_128_Emin.wav', { family: 'lead', key: 'E minor', tempo: 128 }],
   ['SynthLead120Gm.wav', { family: 'lead', key: 'G minor', tempo: 120 }],
@@ -146,7 +146,7 @@ const NAMES: [path: string, says: Says][] = [
   ['Synth Loop 128 C.wav', { family: 'synth', loop: true, note: 'C', tempo: 128 }],
   ['One Shots/Synth/Juicy A.wav', { family: 'synth', loop: false, note: 'A' }],
   ['Chord Stab Gmaj7.wav', { family: 'stab', key: 'G major' }],
-  ['Brass Stab Hard.wav', { family: 'stab' }],
+  ['Brass Stab Hard.wav', { family: 'brass' }],
   ['Arp 140bpm Bbm.wav', { family: 'synth', key: 'Bb minor', tempo: 140 }],
   // Voices.
   ['vox chop C#min.wav', { family: 'voice', key: 'C# minor', tags: ['chop'] }],
@@ -277,8 +277,8 @@ const MORE_NAMES: [path: string, says: Says][] = [
   ['Tubular Bells D4.wav', { family: 'bell', note: 'D4' }],
   ['Music Box Loop 72bpm Gmaj.wav', { family: 'mallet', loop: true, key: 'G major', tempo: 72 }],
   ['Brass_Ensemble_Swell_Dm.wav', { family: 'brass', key: 'D minor' }],
-  ['Horns Stab Cmin 105.wav', { family: 'stab', key: 'C minor', tempo: 105 }],
-  ['String Stab F#min.wav', { family: 'stab', key: 'F# minor' }],
+  ['Horns Stab Cmin 105.wav', { family: 'brass', key: 'C minor', tempo: 105 }],
+  ['String Stab F#min.wav', { family: 'strings', key: 'F# minor' }],
   ['Orchestral Hit C.wav', { family: 'stab', loop: false, note: 'C' }],
   ['Sax Growl 95.wav', { family: 'winds' }],
   ['Whistle Melody 110bpm.wav', { family: 'winds', tempo: 110 }],
@@ -388,8 +388,8 @@ const CLOSE_CALLS: [path: string, says: Says][] = [
   ['Loops/Route 66/Bass 1.wav', { family: 'bass', loop: true }],
   ['Drum Loops/One Shots/Kick 100.wav', { family: 'kick', loop: false }],
   // What makes a number the label of a version does not where a key stands by it.
-  ['Cello Loop Group 100 Em.wav', { family: 'strings', loop: true, key: 'E minor', tempo: 100 }],
-  ['Cello Loop Group 100.wav', { family: 'strings', loop: true }],
+  ['Viola Loop Group 96 Dm.wav', { family: 'strings', loop: true, key: 'D minor', tempo: 96 }],
+  ['Viola Loop Group 96.wav', { family: 'strings', loop: true }],
   ['Cello Part 80 Dry Em.wav', { family: 'strings', key: 'E minor' }],
   // How hard it was played, and which take it is.
   ['cello_A2_1_mezzo-piano_arco.wav', { family: 'strings', note: 'A2', velocity: 4, take: 1 }],

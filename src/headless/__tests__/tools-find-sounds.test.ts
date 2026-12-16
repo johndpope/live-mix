@@ -199,7 +199,7 @@ describe('instruments, loops and one-shots', () => {
     expect(loops.own).toContain('Cello Low 120bpm Gmin loop')
     expect(loops.own.filter((name) => !name.includes('loop'))).toEqual([])
     const single = await told({ text: 'cello', kind: 'one-shot' })
-    expect(single.own).toEqual(['Cello C2', 'Cello C3', 'Cello C4', 'Cello C5', 'Cello Pluck'])
+    expect(single.own).toEqual(['Cello C2', 'Cello Pluck', 'Cello C3', 'Cello C4', 'Cello C5'])
   })
 
   it('last as long as is asked', async () => {

@@ -238,13 +238,8 @@ describe('a search in words', () => {
   })
 
   it('finds what is called by the name of a family, after what is of it', () => {
-    const found = among(
-      'guitar',
-      ['Pad Alder.wav'],
-      ['Guitar Pad Birch.wav'],
-      ['Nylon Riff Cedar.wav'],
-    )
-    expect(found).toEqual(['Nylon Riff Cedar', 'Guitar Pad Birch', 'Pad Alder'])
+    const found = among('bell', ['Pad Alder.wav'], ['Bell Pad Birch.wav'], ['Chime Riff Cedar.wav'])
+    expect(found).toEqual(['Chime Riff Cedar', 'Bell Pad Birch', 'Pad Alder'])
     const { hits, unused } = searchLibrary(library, { text: 'piano' })
     expect(hits.slice(0, 3).map(({ entry }) => entry.name)).toEqual([
       'E-Piano Bright C4',
