@@ -801,10 +801,14 @@ describe('a blind reel', () => {
     const forbidden = [
       ...[...Object.keys(PROBLEMS), ...Object.keys(REMARKS), ...FAULTS.map((fault) => fault.name)],
       ...['pad', 'cover', 'lead', 'bass'].map((part) => `"${part}"`),
-      ...truth.flatMap(({ said: its = '', at }) => [its, String(at.seconds)]),
+      ...truth.map(({ said: its = '' }) => its),
     ].filter((word) => word.length > 1)
-    expect(forbidden.length).toBeGreaterThan(40)
+    expect(forbidden.length).toBeGreaterThan(35)
     for (const word of forbidden) expect(words).not.toContain(word)
+    const figures = (words.match(/\d+(\.\d+)?/g) ?? []).map(Number)
+    const begins = truth.map(({ at }) => at.seconds).filter((seconds) => seconds > 0)
+    expect(begins.length).toBeGreaterThan(3)
+    for (const seconds of begins) expect(figures).not.toContain(seconds)
     expect(words).not.toMatch(/\d:\d\d|\bbar\b|"at"|"section"|"code"/)
   })
 
