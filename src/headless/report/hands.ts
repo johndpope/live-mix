@@ -4,9 +4,11 @@
 // meant to be as even as that. What grows into its notes is passed over,
 // because nobody hears when one of those begins, and so is what lies behind
 // the rest. A kit is struck one drum at a time, and keeps time for the others.
-// Where a hand performs a part, how far apart it strikes a chord is said there.
+// Where a hand performs a part, how far apart it strikes a chord is said there,
+// and how hard it strikes is heard step by step, whatever its instrument is.
 // Both are habits, and true of all that a part plays, so neither has a time.
 
+import { depthOf } from '../piece/depth'
 import { type PlayedPart } from '../piece/perform'
 import { groupOf, type Role } from '../piece/roles'
 import { quoted } from '../say'
@@ -22,9 +24,21 @@ const AN_INSTANT_SEC = 0.01
 /** So many chords have to be struck like that, and so many times has a part to strike, before a habit can be heard in it. */
 const CHORDS = 8
 const STRIKES = 12
-/** Of what a part strikes, the softest and the hardest tenth are left aside. What is left is even where its hardest is less than so many times its softest. Over a whole excerpt none of those pianists came as near to that as 1.6. */
+/**
+ * Of what a part strikes, the softest and the hardest tenth are left aside. What
+ * is left is even where its hardest is less than so many times its softest. Over
+ * a whole excerpt of two slow pieces none of those pianists came as near to that
+ * as 1.6.
+ */
 const ASIDE = 0.1
 const UNEVEN = 1.5
+/**
+ * What is heard as deep as its player means it is even where in addition fewer
+ * than so many of 127 lie between the two. That is as many decibels as those
+ * times make of a note by the usual law. No performance of those pianists had
+ * fewer than 15.
+ */
+const APART = 13
 /** How hard a note can be struck, as a document counts it. */
 const HARDEST = 127
 
@@ -43,6 +57,8 @@ interface Struck {
   readonly strikes: readonly Strike[]
   /** Whether a hand performs it, a little of the way or all of it. */
   readonly isByHand: boolean
+  /** How far each step of its strikes is heard as its player means it: 1 for a piano, 0 where its instrument answers as it does by itself. */
+  readonly depth: number
 }
 
 /** What shows in the notes of a piece that no hand played them. */
@@ -50,6 +66,7 @@ export function handsIn(parts: readonly PlayedPart[]): Found<Remark>[] {
   const struck = parts.filter(isStruck).map((played): Struck => ({
     ...{ name: played.part.name, strikes: strikesOf(played) },
     isByHand: (played.part.performing?.amount ?? 0) > 0,
+    depth: depthOf(played),
   }))
   const chordsOf = ({ strikes, ...part }: Struck): Struck => ({
     ...{ ...part, strikes: strikes.filter(({ pitches }) => pitches.size > 1) },
@@ -61,7 +78,8 @@ export function handsIn(parts: readonly PlayedPart[]): Found<Remark>[] {
   })
   const even = struck.filter((part) => {
     const [least, most] = strengthsOf(part)
-    return part.strikes.length >= STRIKES && most < least * UNEVEN
+    if (part.strikes.length < STRIKES || most >= least * UNEVEN) return false
+    return (most - least) * part.depth < APART
   })
   const says = (
     code: Remark['code'],
@@ -84,9 +102,13 @@ export function handsIn(parts: readonly PlayedPart[]): Found<Remark>[] {
     ...says('one_touch', even, (named) => {
       const range = (part: Struck): string =>
         [...new Set(strengthsOf(part).map((strength) => rounded(strength, 0)))].join(' to ')
-      const its = even.length === 1 ? 'strikes all of its notes' : 'each strike all of their notes'
+      const isOne = even.length === 1
+      const its = isOne ? 'strikes all of its notes' : 'each strike all of their notes'
+      const byHand = even.every(({ isByHand }) => isByHand)
+        ? ''
+        : `"performing": true has a hand play ${isOne ? 'it' : 'them'}, `
       const move = JSON.stringify(`${even[0].name}.dynamics`)
-      return `${named((part) => `${range(part)} of ${HARDEST}`)} ${its} about as hard: "@" behind a note says how hard it is struck, and a move of ${move} lets a stretch grow or fall`
+      return `${named((part) => `${range(part)} of ${HARDEST}`)} ${its} about as hard: ${byHand}"@" behind a note says how hard it is struck, and a move of ${move} lets a stretch grow or fall`
     }),
   ]
 }

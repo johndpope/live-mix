@@ -76,8 +76,12 @@ export async function inDepth(prepared: PreparedPiece, hears: Hears): Promise<Pr
 
 // --- Who goes how deep ----------------------------------------------------------------
 
-/** How far a part goes of what a piano does, 0 where it is given to its instrument as it is played. */
-function depthOf({ part, notes }: PlayedPart): number {
+/**
+ * How far a part goes of what a piano does, 0 where it is given to its
+ * instrument as it is played. An instrument that hardly answers to how it is
+ * struck goes nowhere all the same, which only shows once it is heard.
+ */
+export function depthOf({ part, notes }: PlayedPart): number {
   const { sound, role } = part
   const performing = handed(playerOf(part))
   if (!performing || sound.drums || sound.plays.kind !== 'instrument') return 0

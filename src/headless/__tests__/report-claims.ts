@@ -623,6 +623,22 @@ export const CLAIMS = {
       when: 'twelve notes, and not eleven',
       said: /^"lead" \(80 to 118 of 127\) strikes all of its notes about as hard/,
     },
+    {
+      ...piece(
+        {
+          ...{ tempo: 120, feel: STRICT, parts: { keys: 'felt-piano' } },
+          sections: {
+            A: {
+              bars: 4,
+              play: { keys: 'C4:1 E4 G4 C5 | A4:2 G4:1 E4 | F4:1 A4 C5 F5 | E5:2 D5:1 C5' },
+            },
+          },
+        },
+        { performing: true },
+      ),
+      when: 'a tune that is played as it is written, and not one that a hand performs',
+      said: /about as hard: "performing": true has a hand play it, "@" behind a note says/,
+    },
   ],
   limited: [
     {

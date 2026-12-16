@@ -142,7 +142,7 @@ const REMARKED: readonly Remarked[] = [
     code: 'one_touch',
     when: 'nobody says how hard a part strikes its notes, and not where a move lets them grow',
     of: piano(EIGHTHS),
-    said: /^"keys" \(\d\d to 1\d\d of 127\) strikes all of its notes about as hard: "@" behind a note says how hard it is struck, and a move of "keys\.dynamics" lets a stretch grow or fall$/,
+    said: /^"keys" \(\d\d to 1\d\d of 127\) strikes all of its notes about as hard: "performing": true has a hand play it, "@" behind a note says how hard it is struck, and a move of "keys\.dynamics" lets a stretch grow or fall$/,
     not: piano('', {
       sections: {
         A: { bars: 4, play: { keys: EIGHTHS }, moves: { 'keys.dynamics': ['p', 'ff'] } },
@@ -365,6 +365,58 @@ describe('what shows that no hand plays it', () => {
     // None of the way is no hand at all.
     expect(await said({ amount: 0 })).toEqual(['struck_at_once', 'one_touch'])
   })
+
+  it('says of a part that a hand performs that it is even only where that is heard', async () => {
+    const LINE = 'C4:1 E4 G4 C5 | A4:2 G4:1 E4 | F4:1 A4 C5 F5 | E5:2 D5:1 C5'
+    const said = async (performing: JsonValue) => {
+      const { report } = await reporter.of({
+        ...{ parts: { keys: 'felt-piano' }, performing },
+        sections: { A: { bars: 4, play: { keys: LINE } } },
+      })
+      return report.remarks.find(({ code }) => code === 'one_touch')?.said
+    }
+    // Nothing is written of how hard a note is struck, so a hand has to be asked for or it is all alike.
+    const alike = await said(false)
+    expect(alike).toMatch(/^"keys" \(\d+ to \d+ of 127\) strikes all of its notes about as hard: /)
+    expect(alike).toContain('"performing": true has a hand play it, "@" behind a note says')
+    // It is no harder at its fullest than half as hard again as at its softest, and each step is heard.
+    expect(await said(true)).toBeUndefined()
+    // Where the instrument answers as it does by itself, the same strikes are heard as nearly level.
+    const level = await said({ depth: 0 })
+    expect(level).toMatch(
+      /^"keys" \(\d+ to \d+ of 127\) strikes all of its notes about as hard: "@"/,
+    )
+  })
+
+  it.each([
+    ['a piano', 'felt-piano', 92, 94],
+    // The hand of a keyboard that is not a piano goes six tenths as deep.
+    ['an organ', 'organ', 101, 102],
+    // What everything stands on goes half as deep as that of a piano.
+    ['a piano that plays the bass', { sound: 'felt-piano', role: 'bass' }, 105, 107],
+  ] as const)(
+    'counts the steps that are heard of %s that a hand performs',
+    async (_, sound, even, uneven) => {
+      const codes = async (hard: number) =>
+        (
+          await saidOf({
+            ...{ feel: { shape: 0, touch: 0 }, parts: { it: sound } },
+            // Nothing but how hard each of them is written to be struck.
+            performing: { contour: 0, voice: 0 },
+            sections: {
+              A: {
+                bars: 4,
+                play: {
+                  it: Array<string>(4).fill(`C4:1@80 C4@${hard} C4@80 C4@${hard}`).join(' | '),
+                },
+              },
+            },
+          })
+        ).map(([code]) => code)
+      expect(await codes(even)).toEqual(['one_touch'])
+      expect(await codes(uneven)).toEqual([])
+    },
+  )
 
   it('is told of no kit, which strikes two drums at once and all of them as hard', async () => {
     const steps = { kick: 'x...x...x...x...', 'closed hat': 'x.x.x.x.x.x.x.x.' }
