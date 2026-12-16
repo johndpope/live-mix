@@ -547,21 +547,51 @@ describe('what they liked, as {} tells it', () => {
       ]
       await told({ of: name, liked, wrong, fine: third(n + 1) })
     }
-    const lines = await told({})
-    expect(lines.join('\n').length).toBeLessThan(4000)
-    const liked = likedIn(lines)
-    expect(liked.length).toBeGreaterThanOrEqual(4)
-    expect(liked.length).toBeLessThan(13)
-    expect(liked.at(-1)).toBe(`- and ${24 - (liked.length - 1)} more`)
-    // Whatever else there is, it is never more than that, with a line on how many more they liked.
-    const tally = { ...tallyOf(await kept()), missed: new Map(), unseen: new Map() }
-    for (let n = 0; n < 200; n += 1) {
-      const { length } = scoreText(tally, ['x'.repeat(n)])
-      expect(length).toBeLessThanOrEqual(4000 + '- and 24 more'.length)
+    const liked = likedIn(await told({}))
+    expect([liked.length, liked.at(-1)]).toEqual([13, '- and 12 more'])
+    // Of their words each has a line's worth, up to the end of a word.
+    expect(liked[0]).toBe(
+      '- a-piece-with-quite-a-long-name-12@1: "32 and then it goes on for a while and then it goes on for a while and..."',
+    )
+    // There are as many of them as a page has room for, and behind that how many more they are.
+    const tally = tallyOf(await kept())
+    const withMore = (n: number): string => scoreText(tally, ['x'.repeat(n)])
+    const page = 4000 + '- and 12 more'.length
+    const left = page - withMore(0).length
+    expect([left, left + 1].map((n) => likedIn(withMore(n).split('\n')).length)).toEqual([13, 12])
+    for (let n = left; n < left + 1000; n += 10) {
+      expect(withMore(n).length).toBeLessThanOrEqual(page)
     }
-    // The newest of it is told all the same where nothing is left of that room.
-    const full = scoreText(tallyOf(await kept()), ['x'.repeat(4000)])
-    expect(likedIn(full.split('\n'))).toEqual([...liked.slice(0, 3), '- and 21 more'])
+    // The newest is told all the same where nothing is left of that room.
+    expect(likedIn(withMore(4000).split('\n'))).toEqual([liked[0], '- and 23 more'])
+  })
+
+  it('leaves all of it about a page, however much was said and with the longest names there are', () => {
+    const codes = [...Object.keys(REMARKS), ...Object.keys(PROBLEMS)]
+    const of = `${'x'.repeat(48)}@13`
+    const words = 'and then it goes on for a while '.repeat(4)
+    const many = <T>(its: T): T[] => Array.from({ length: 30 }, () => its)
+    const inTen = (all: readonly string[]) => new Map(all.map((code) => [code, 10] as const))
+    const half = { heard: 14, not: 14 }
+    for (let answered = 0; answered <= codes.length; answered += 1) {
+      // Those that were seldom heard have the longest lines, and all of them are named again for what is open.
+      const text = scoreText({
+        ...{ versions: 130, works: 110, trials: 110, undecided: 10 },
+        codes: new Map(
+          codes.map((code, n) => {
+            const seldom = n < answered
+            return [code, { heard: seldom ? 10 : 0, not: seldom ? 90 : 0, open: 10 }]
+          }),
+        ),
+        timed: new Set(codes.filter((_, n) => n % 2 === 0)),
+        ...{ missed: inTen(codes), unseen: inTen(Object.keys(UNSEEN)) },
+        complaints: many({ work: of, words }),
+        liked: many({ of, sound: words, as: 'chords', words }),
+        blind: { spoilt: half, clean: half, found: half },
+        waiting: many({ of, answers: new Map(), open: [1, 2, 3, 4, 5, 6] }),
+      })
+      expect(text.length).toBeLessThanOrEqual(4000 + '- and 29 more'.length)
+    }
   })
 })
 
@@ -612,7 +642,7 @@ describe('how much they spoke of, as {} tells it', () => {
   })
 
   it('has a line for each of ten codes, and one for all the others', () => {
-    const codes = Object.keys(REMARKS).slice(0, 12)
+    const codes = [...Object.keys(REMARKS), ...Object.keys(PROBLEMS)]
     const linesOf = (count: number): string[] => {
       const answers = codes
         .slice(0, count)
@@ -627,6 +657,17 @@ describe('how much they spoke of, as {} tells it', () => {
     ])
     expect(linesOf(12)[10]).toBe(
       `- and how often the others were heard: ${codes[10]} 1 of 11 and ${codes[11]} 1 of 10`,
+    )
+    expect(linesOf(20)[10]).toMatch(/: (\w+ 1 of \d+, ){7}\w+ 1 of \d+ and 2 more$/)
+  })
+
+  it('names eight of the codes that a report missed, those in most versions first', () => {
+    const codes = [...Object.keys(REMARKS), ...Object.keys(PROBLEMS)].slice(0, 10)
+    const missed = new Map(codes.map((code, n) => [code, n + 1] as const))
+    const [first, ...others] = [...codes].reverse().slice(0, 8)
+    const named = [`${first} in 10 versions`, ...others.map((code, n) => `${code} in ${9 - n}`)]
+    expect(scoreText({ ...tallyOf([]), missed })).toBe(
+      `They heard what the report did not say: ${named.join(', ')} and 2 more.`,
     )
   })
 
