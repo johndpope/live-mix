@@ -189,7 +189,7 @@ async function outOfFolders(
     }),
   )
   const folders = found.flatMap(({ place, inIt }) =>
-    inIt ? [{ name: quoted(place), ...inIt }] : [],
+    inIt ? [{ name: JSON.stringify(place), ...inIt }] : [],
   )
   if (folders.length === 0) return { of, isInFolder: false }
   const empty = folders.filter(({ sounds }) => sounds.length === 0)
@@ -214,15 +214,16 @@ const noneIn = ({ name, folders }: InFolder & { readonly name: string }): string
     ? `There is no sound file in ${name}, and no folder. Name another one, or the files.`
     : `There is no sound file in ${name} itself. ${folders.length === 1 ? 'The folder' : 'The folders'} in it: ${namesSaid(folders)}. Name one of them by its place, or the files.`
 
-/** As many of some names as there is room for, and how many more there are. */
+/** As many of some names as there is room for, and how many more there are. Each is told whole, since it is sent again. */
 function namesSaid(names: readonly string[], room = NAMES_ROOM): string {
+  const written = names.map((name) => JSON.stringify(name))
   let [left, most] = [room, 0]
-  for (const name of names) {
-    left -= quoted(name).length + 2
+  for (const name of written) {
+    left -= name.length + 2
     if (left < 0) break
     most += 1
   }
-  return listedShort(names.map(quoted), most)
+  return listedShort(written, Math.max(1, most))
 }
 
 // --- Measured and kept -----------------------------------------------------------------------------
