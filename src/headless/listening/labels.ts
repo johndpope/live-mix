@@ -10,7 +10,7 @@ import { editDistance, listed, plainName } from '../names'
 import { PROBLEMS, REMARKS, UNSEEN } from '../report'
 import { quoted } from '../say'
 import { meantOf, type Subject } from './claims'
-import { apartIn, isNames, type Item, itemsIn, rowsIn, thingsIn } from './reading'
+import { apartIn, isNames, type Item, itemsIn, leavesOut, rowsIn, thingsIn } from './reading'
 import { isTakenBack, isUnseen, type Word, wordOf } from './standing'
 import { type Label } from './verdicts'
 
@@ -231,7 +231,7 @@ const labelOn = (
 interface Behind {
   /** The parts and the sections that it is said of. */
   readonly names: readonly string[]
-  /** Those that are named only in what can be something else. */
+  /** Those that are named only in what can be something else, and are not left out by that. */
   readonly others: readonly string[]
   /** Whether there is more behind that than names, which can be something else as well. */
   readonly saysMore: boolean
@@ -252,7 +252,9 @@ function namedIn(
   const [near, ...far] = apartIn(items, isSection)
   const rows = rowsIn(near)
   const meant = rows.filter((names) => names.some(isMeant))
-  const lists = far.filter(isNames)
+  // Behind a "not" a list can go on with who is not meant: "the claps, not the keys, the bass or the pad".
+  const out = far.findIndex(leavesOut)
+  const lists = (out < 0 ? far : far.slice(0, out)).filter(isNames)
   // "hidden_part, the bass is gone" is of the bass where the report says it of that one, and so is "in
   // the verse, the bass is gone", which names no other place. Nothing tells that from "dry, the claps
   // come late", so there it is said as well that not all of it is counted.
@@ -266,7 +268,10 @@ function namedIn(
     ...lists.flatMap((its) => rowsIn(its).flat()),
     ...known,
   ]
-  const others = new Set(far.flat().flatMap(({ name }) => name ?? []))
+  // Whoever is named behind a "not" is left out where there are only names in front of it. Behind more it
+  // can be the other way round: "the claps are there, but not the bass".
+  const more = isNames(near) ? far.findIndex((its) => !isNames(its) && !leavesOut(its)) : 0
+  const others = new Set((more < 0 ? [] : far.slice(more)).flat().flatMap(({ name }) => name ?? []))
   return {
     names,
     others: [...others].filter((name) => !names.includes(name)),

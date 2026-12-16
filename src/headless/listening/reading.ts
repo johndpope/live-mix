@@ -145,6 +145,10 @@ export function rowsIn(items: readonly Item[]): string[][] {
     .filter((names) => names.length > 0)
 }
 
+/** Whether somebody is named in it, and only to say that it is not of them: "but not the bass". */
+export const leavesOut = (items: readonly Item[]): boolean =>
+  items.some(({ name }) => name !== undefined) && rowsIn(items).length === 0
+
 /**
  * What stands behind a code: first what is said of that, and then each thing that
  * can be something else. This is what comes behind a sign, and what a word joins

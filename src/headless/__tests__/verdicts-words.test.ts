@@ -990,6 +990,10 @@ describe('an entry with more in it than a code', () => {
     ['the pad comes in, the bass disappears', '"bass"', 'bass'],
     ['the claps are fine but the bass is gone', '"bass"', 'bass'],
     ['the claps are there, but not the bass', '"bass"', 'bass'],
+    ['the claps, they are there, but not the bass', '"bass"', 'bass'],
+    ['the claps, not the keys, the bass is gone', '"bass"', 'bass'],
+    ['the claps, the pad but not the bass', '"bass"', 'bass'],
+    ['the claps, but the bass', '"bass"', 'bass'],
     ['the pad is loud and covers the bass', '"bass"', 'bass'],
     ['the pad and the keys cover the bass', '"bass"', 'bass'],
     ['claps, keys, and the bass is too loud', '"bass"', 'bass'],
@@ -1040,12 +1044,31 @@ describe('an entry with more in it than a code', () => {
     ['a place stands in front', 'in the verse, the bass is gone', 'bass in verse'],
     ['a place stands in front', 'in the chorus, the bass is gone', 'bass in chorus told'],
     ['a place stands in front', 'the chorus, there I lose the bass', 'bass in chorus told'],
+    ['the other one is left out', 'the claps, not the bass', 'claps'],
+    ['the other one is left out', 'the claps but not the bass', 'claps'],
+    ['the other one is left out', 'the claps, and it is not the bass', 'claps'],
+    ['the other one is left out', 'the claps, not the keys, nor the bass', 'claps'],
+    ['the other one is left out', 'the claps, not the keys, the bass or the pad', 'claps'],
+    ['the other one is left out', 'the claps; not the bass, which is fine', 'claps'],
+    ['the other place is left out', 'the verse, not the chorus', 'verse'],
+    ['the other place is left out', 'the bass in the verse but not in the chorus', 'bass in verse'],
   ])('counts for whom it begins with where %s: %s', async (_, words, label) => {
     const { made, told, labels } = talk()
     await made('Song', song({ problems: [covered('bass', ['chorus'])] }))
     const all = `hidden_part: ${words}`
     expect(await told({ of: OF, wrong: [all] })).toContain(onlyCode(all))
     expect(await labels()).toEqual([`+hidden_part ${label}`])
+  })
+
+  it.each([
+    ['the claps, the pad, not the bass', true],
+    ['the claps, and, the pad', false],
+  ])('is of all that are named before one that is left out: %s', async (words, leaves) => {
+    const { made, told, labels } = talk()
+    await made('Song', song({ problems: [covered('bass', ['chorus'])] }))
+    const all = `hidden_part: ${words}`
+    expect((await told({ of: OF, wrong: [all] })).includes(onlyCode(all))).toBe(leaves)
+    expect(await labels()).toEqual(['+hidden_part claps', '+hidden_part pad'])
   })
 
   it('is not of whoever that is about, where it names the one it is of before that', async () => {
