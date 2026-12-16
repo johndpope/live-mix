@@ -66,36 +66,39 @@ export function hiddenParts(heard: HeardPiece, told: ReadonlySet<string>): Wrong
       ? { hidden: [], single: [], hardly: [] }
       : hiddenWhere(heard, index),
   )
-  /** The voices that are told of, one line for each section: what goes along with one is in it. */
-  const done = new Map(crowds.map(({ section }) => [section.name, new Set<number>()]))
   const tell = <Its>(
     which: keyof HiddenWhere,
     said: (heard: HeardPiece, index: number, hidden: readonly HiddenIn[]) => Its,
+    ...done: readonly ToldIn[]
   ): Found<Its>[] =>
     all.flatMap((each, index) => {
-      const hidden = each[which].filter(({ section }) => !done.get(section.name)?.has(index))
+      const hidden = each[which].filter(({ section }) =>
+        done.every((toldIn) => !toldIn.get(section.name)?.has(index)),
+      )
       for (const { section, voice } of hidden) {
-        for (const one of voice) done.get(section.name)?.add(one)
+        for (const toldIn of done) for (const one of voice) toldIn.get(section.name)?.add(one)
       }
       return hidden.length > 0 ? [{ its: said(heard, index, hidden), where: spotsIn(hidden) }] : []
     })
-  // Every problem before what only came near, or a bar here and there would stand in its way.
-  const problems = tell('hidden', hiddenSaid)
-  const near = [...tell('single', singleSaid), ...tell('hardly', hardlySaid)]
+  const [long, short] = [noneOf(crowds), noneOf(crowds)]
+  const problems = tell('hidden', hiddenSaid, long)
+  // Where some bars in a row were told of, one by itself still is. That hardly enough is left is not.
+  const near = [...tell('single', singleSaid, short), ...tell('hardly', hardlySaid, long, short)]
   return [...problems, ...near.map((each) => ({ ...each, near: true }) as const)]
 }
+
+/** The parts that were told of, by section. What goes along with one of them was told with it. */
+type ToldIn = ReadonlyMap<string, Set<number>>
+
+const noneOf = (crowds: readonly Crowd[]): ToldIn =>
+  new Map(crowds.map(({ section }) => [section.name, new Set<number>()]))
 
 /** The section in which least of a part is left, beside what has to be. */
 const worstIn = (hidden: readonly HiddenIn[]): HiddenIn =>
   hidden.reduce((one, each) => (each.share / each.least < one.share / one.least ? each : one))
 
 const spotsIn = (hidden: readonly HiddenIn[]): Spot[] =>
-  joined(
-    hidden
-      .flatMap(({ bars }) => bars)
-      .sort((a, b) => a.number - b.number)
-      .map((bar) => ({ ...bar, weight: 1 - bar.left })),
-  )
+  joined(hidden.flatMap(({ bars }) => bars).map((bar) => ({ ...bar, weight: 1 - bar.left })))
 
 /** `A`, or `2 bars of A`. */
 const placeSaid = ({ section, some }: HiddenIn): string =>
@@ -161,8 +164,8 @@ function hiddenWhere(heard: HeardPiece, index: number): HiddenWhere {
     const rows = stretches.reduce((sum, { from, to }) => sum + to - from, 0)
     const own = all.filter(({ place }) => place.section.name === section.name)
     const under = own.filter(({ left }) => left < 1)
-    const [worst] = [...own].sort((a, b) => a.left - b.left)
-    const bars = under.length > 0 ? under : own.length > 0 ? [worst] : []
+    // Where it is under in no bar by itself, all of them together are what is meant.
+    const bars = under.length > 0 ? under : own
     const { voice, share, least, alone } = found
     return [{ section, stretches, voice, share, least, bars, loud: alone / Math.max(1, rows) }]
   })
@@ -186,7 +189,7 @@ function hiddenWhere(heard: HeardPiece, index: number): HiddenWhere {
   return {
     hidden: [...whole, ...some(long)],
     single: some(under.filter((bar) => !long.includes(bar))),
-    hardly: comesUp.filter(({ share, least }) => share >= least && share < least * NEAR),
+    hardly: comesUp.filter(({ share, least }) => share < least * NEAR),
   }
 }
 
@@ -233,6 +236,7 @@ function inARow(
       return run.length >= IN_A_ROW && lasts > LOOK_SEC - 1e-3
     })
     .flat()
+    .sort((a, b) => a.number - b.number)
 }
 
 /** The change that uncovers a part, and what does where no level can. */

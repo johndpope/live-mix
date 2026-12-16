@@ -32,6 +32,7 @@ import { type HowFar } from './making'
 import { saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio } from './named-audio'
 import { asTold } from './profiles'
+import { digestOf } from './records'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { isAnswered, type KeptWork, MAKERS, nameOfTitle, readWorkName, versionName } from './works'
 
@@ -258,7 +259,9 @@ async function blindCut(
   if ('wrong' in reel) return reel
   const { audio, truth, everywhere } = reel
   const places = truth.map(({ number }) => ({ number, question: BLIND_QUESTION }))
-  const document: ReelDocument = { ...{ title, of: named.id, blind: true }, places }
+  // Another one can have its name and as many places, and what was spoilt is found by its document.
+  const digest = digestOf(JSON.stringify([piece.document, seconds, only]))
+  const document: ReelDocument = { ...{ title, of: named.id, blind: true, digest }, places }
   return { audio, document, hidden: { truth, everywhere } }
 }
 
@@ -268,7 +271,7 @@ async function madeHere(
   { works }: Pick<ToolHost, 'works'>,
 ): Promise<KeptWork | undefined> {
   const [, file] = /([^/\\]+)\.wav$/i.exec(id) ?? []
-  if (work || file === undefined) return work
+  if (file === undefined) return work
   const found = await works.open(file)
   return 'work' in found ? found.work : undefined
 }

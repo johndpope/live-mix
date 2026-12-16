@@ -142,7 +142,7 @@ const besideOf = (
     ? [channel.slice(-BESIDE), channel.slice(0, BESIDE)]
     : [new Float32Array(BESIDE), new Float32Array(BESIDE)]
 
-/** The peaks of a sound that go over a level, which is given as a gain, one after another. */
+/** The peaks of a sound that go over a level, which is given as a gain: the highest of each tenth of a second. */
 export function peaksOver(
   { channels, sampleRate }: PlanarAudio,
   level: number,
@@ -159,18 +159,20 @@ export function peaksOver(
       const tenth = channel.subarray(from, from + hop)
       let peak = detector.pushBlock(tenth, tenth.length, level)
       if (from + hop >= length) peak = detector.pushBlock(starts, starts.length, peak)
-      if (peak <= Math.max(level, peaks.get(from)?.peak ?? 0)) continue
+      if (peak <= level) continue
       // What is between two samples is only known a few later, so it can be of the tenth before.
       let at = Math.max(0, from - BESIDE)
       for (let i = at; i < from + tenth.length; i += 1) {
         if (Math.abs(channel[i]) > Math.abs(channel[at])) at = i
       }
-      peaks.set(from, { at, peak })
+      const its = Math.floor(at / hop)
+      if (peak > (peaks.get(its)?.peak ?? 0)) peaks.set(its, { at, peak })
     }
   }
-  return [...peaks]
-    .sort(([one], [other]) => one - other)
-    .map(([, { at, peak }]) => ({ atSec: at / sampleRate, over: dbOf(peak / level) }))
+  return [...peaks.values()].map(({ at, peak }) => ({
+    atSec: at / sampleRate,
+    over: dbOf(peak / level),
+  }))
 }
 
 const turnedUp = ({ channels, sampleRate }: PlanarAudio, gain: number): PlanarAudio => ({
