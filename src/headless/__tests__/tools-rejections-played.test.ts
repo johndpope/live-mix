@@ -25,7 +25,7 @@ import {
   tried,
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
-import { filed, hostOf, libraryOf } from './tools-support'
+import { filed, hostOf, libraryOf, listed } from './tools-support'
 import { workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -138,6 +138,21 @@ describe('a piece', () => {
     expect(failed).toBe(true)
     expect(text).toContain('- parts.keys: names no sound')
     expect(toldIn(text)).toContain('- parts.low.sound: felt-piano was rejected ("no piano")')
+  })
+
+  it('is not told that something is played which is not where it was', async () => {
+    const gone = listed('Old/Bell.wav', { number: 1, seconds: 1 })
+    host = hostOf({ library: libraryOf({ [SAMPLES]: [gone] }) })
+    await say(host, { reject: [gone.found.id, 'felt-piano'], said: 'no' })
+    const piece = pieceOf({ high: { sound: gone.found.id }, low: { sound: 'felt-piano' } })
+    const { text, failed } = await callTool(makeMusic, { piece }, host)
+    expect(failed).toBe(true)
+    expect(text).toContain('- parts.high.sound: "Bell" is not where it was')
+    expect(toldIn(text).split('\n')).toEqual([
+      ONE,
+      '- parts.low.sound: felt-piano was rejected ("no")',
+      insteadOfOne('felt-piano'),
+    ])
   })
 
   it.each(['door-close', 'door close', 'Door-Close', 'Door closes'])(
@@ -515,6 +530,14 @@ describe('all that is known of a sound', () => {
     expect(await near()).toContain(`Nearest: ${KICK.found.id} ("Kick One")`)
     await say(host, { reject: [KICK.found.id] })
     expect(await near()).not.toContain(KICK.found.id)
+  })
+
+  it('is near to no words either, where it comes with the package', async () => {
+    const near = async (): Promise<string> =>
+      (await callTool(describeSoundsTool, { sounds: ['a door that closes'] }, host)).text
+    expect(await near()).toContain('Nearest: door-close, door-open')
+    await say(host, { reject: ['door-close'] })
+    expect(await near()).toContain('Nearest: door-open')
   })
 
   it('has of an instrument of the package what of it was rejected', async () => {

@@ -434,23 +434,60 @@ describe('loops in one trial', () => {
     expect(text).not.toContain('BPM is')
   })
 
+  /** So many beats at 120 BPM, whose file says how many of them a bar has. */
+  function counted(beats: number, meter: readonly [number, number]): Filed {
+    const ticks = Array.from({ length: beats }, (_, at) => [at / 2, tick(0.2, 0.6, 7)] as const)
+    const { found, audio } = filed('Loops/Counted 120bpm loop.wav', mono(laid(beats / 2, ticks)))
+    const facts = { tempo: 120, beats, meter }
+    return { audio, found: { ...found, header: { ...found.header, facts } } }
+  }
+  const PLACE = '/home/me/Loops/Counted 120bpm loop.wav'
+  async function lasts(sound: string, over: Partial<ToolHost>): Promise<number> {
+    const [{ from, to }] = (await trialOf({ sounds: [sound] }, hostWith(over))).sounds
+    return to - from
+  }
+  /** Twelve beats of a file that says four to a bar. They are four bars of three where nothing says so. */
+  const TWELVE = counted(12, [4, 4])
+  const [AS_IT_SAYS, AS_IS_LIKELY] = [4 * 2, 4 * 1.5]
+
   it('are over at the end of a bar that is as long as their file says', async () => {
-    // Twelve beats, which are four bars of three where nothing says otherwise.
-    const beats = Array.from({ length: 12 }, (_, at) => [at / 2, tick(0.2, 0.6, 7)] as const)
-    const { found, audio } = filed('Loops/Twelve 120bpm loop.wav', mono(laid(6, beats)))
-    const facts = { tempo: 120, beats: 12, meter: [4, 4] } as const
-    const its = { audio, found: { ...found, header: { ...found.header, facts } } }
-    const library = libraryOf({ '/home/me': [its] })
-    const place = '/home/me/Loops/Twelve 120bpm loop.wav'
-    const files = withFiles(new Map([[place, its]]))
-    const lasts = async (sound: string, over: Partial<ToolHost>): Promise<number> => {
-      const [{ from, to }] = (await trialOf({ sounds: [sound] }, hostWith(over))).sounds
-      return to - from
-    }
-    expect(await lasts(found.id, { library })).toBeCloseTo(4 * 1.5, 0)
+    const library = libraryOf({ '/home/me': [TWELVE] })
+    const files = withFiles(new Map([[PLACE, TWELVE]]))
+    expect(await lasts(idOf(TWELVE), { library })).toBeCloseTo(AS_IS_LIKELY, 0)
     // Its file is asked where it lies in a library, and where it lies in none.
-    expect(await lasts(found.id, { library, ...files })).toBeCloseTo(4 * 2, 0)
-    expect(await lasts(place, { library: undefined, ...files })).toBeCloseTo(4 * 2, 0)
+    expect(await lasts(idOf(TWELVE), { library, ...files })).toBeCloseTo(AS_IT_SAYS, 0)
+    expect(await lasts(PLACE, { library: undefined, ...files })).toBeCloseTo(AS_IT_SAYS, 0)
+  })
+
+  it('are heard where their file cannot be read again, which would say how long a bar is', async () => {
+    const library = libraryOf({ '/home/me': [TWELVE] })
+    const heard = await lasts(idOf(TWELVE), { library, ...withFiles(new Map()) })
+    expect(heard).toBeCloseTo(AS_IS_LIKELY, 0)
+  })
+
+  it('are asked for their bars where they are, and not where they were before', async () => {
+    const place = { ...TWELVE.found.place, path: 'Old/Counted 120bpm loop.wav', away: true }
+    const left = { ...TWELVE, found: { ...TWELVE.found, place } }
+    const shelf = libraryOf({ '/home/me': [TWELVE, left] })
+    // No library has to say first where something is now.
+    const library: ToolLibrary = {
+      ...shelf,
+      get(id) {
+        const entry = shelf.get(id)
+        return entry && { ...entry, places: [...entry.places].reverse() }
+      },
+    }
+    expect(library.get(idOf(TWELVE))?.places.map(({ away = false }) => away)).toEqual([true, false])
+    const files = withFiles(new Map([[PLACE, TWELVE]]))
+    expect(await lasts(idOf(TWELVE), { library, ...files })).toBeCloseTo(AS_IT_SAYS, 0)
+  })
+
+  it('have three beats to a bar where their file counts six eighths', async () => {
+    const its = counted(24, [6, 8])
+    const library = libraryOf({ '/home/me': [its] })
+    const files = withFiles(new Map([[PLACE, its]]))
+    const { text } = await trialOf({ sounds: [idOf(its)] }, hostWith({ library, ...files }))
+    expect(lineOf(text, 1)).toContain('Only the first 4 of its 8 bars are heard.')
   })
 
   it('are fitted to a tempo that is given, and each says what that did to it', async () => {
