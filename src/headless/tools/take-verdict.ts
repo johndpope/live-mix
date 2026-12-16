@@ -186,7 +186,7 @@ function wordLines(
       labels.filter((label) => !takes.includes(label)),
       report,
     ),
-    ...takenBackLines(takenBy()),
+    ...takenBackLines(takenBy(), labels, left),
     ...stillLines(
       idle.filter((label) => !takes.includes(label)),
       left,
@@ -229,7 +229,7 @@ async function ofPiece(heard: Heard, said: Said, around: Around): Promise<Taken>
           ]
         : []),
       ...read.wrong,
-      ...saidBothWays(labels, its.report),
+      ...saidBothWays(labels, its),
     ],
   }
 }
@@ -312,7 +312,7 @@ async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> 
     wrong: [
       ...wrong,
       ...read.wrong,
-      ...saidBothWays(reel.blind ? read.labels : its.labels, its.report),
+      ...saidBothWays(reel.blind ? read.labels : its.labels, its, subject.claims),
     ],
   }
 }

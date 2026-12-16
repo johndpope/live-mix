@@ -293,7 +293,7 @@ describe('what a person said of a piece', () => {
   it.each<[string, readonly (readonly string[])[]]>([
     ['later', [['The lead is gone'], ['far_part: the lead is gone']]],
     ['before', [['far_part: the lead is gone'], ['the lead is gone!']]],
-    ['in one breath', [['the lead is gone', 'far_part, that is: the lead is gone']]],
+    ['in one breath', [['the lead is gone', 'far_part - the lead is gone']]],
   ])('stands under a code alone where one was put in front of it %s', async (_, calls) => {
     await harbour()
     for (const said of calls) await call({ of: 'harbour-at-six@1', wrong: [...said, 'the end'] })

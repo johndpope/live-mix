@@ -9,9 +9,9 @@
 import { editDistance, listed, plainName } from '../names'
 import { PROBLEMS, REMARKS, UNSEEN } from '../report'
 import { quoted } from '../say'
-import { meantOf, type Subject } from './claims'
+import { type Claim, meantOf, type Subject } from './claims'
 import { breaksIn, isNames, type Item, itemsIn, rowsIn, thingsIn } from './reading'
-import { isTakenBack, isUnseen, type Word } from './standing'
+import { isTakenBack, isUnseen, type Word, wordOf } from './standing'
 import { type Label } from './verdicts'
 
 export { type Claim, claimAt, type Subject, subjectOf } from './claims'
@@ -319,16 +319,33 @@ function codeLabels(
   return { labels: [...each.values()], saysMore }
 }
 
-/** What is said to be there and not to be there in one breath, as sentences. */
-export function saidBothWays(labels: readonly Label[], report?: Word['report']): string[] {
-  const words = labels.map((label) => ({ label, turn: 0, report }))
+/**
+ * What is said to be there and not to be there in one breath, as sentences.
+ * `asks` is what the places of a reel ask, each of which is answered by itself.
+ */
+export function saidBothWays(
+  labels: readonly Label[],
+  { report }: Pick<Word, 'report'>,
+  asks: readonly Claim[] = [],
+): string[] {
+  const words = labels.map((label) => wordOf(label, { turn: 0, report }))
   const [heard, not] = [true, false].map((is) => words.filter(({ label }) => label.heard === is))
+  const isPlace = ({ label: { number } }: Word): boolean => number !== undefined
+  // Where the report is gone, nobody knows which place words on somebody are on. While one of those
+  // that ask for the code has not this answer, it can be that one.
+  const canBeOnOther = (text: Word, { label: { code, heard: is } }: Word): boolean =>
+    !report &&
+    text.behind !== '' &&
+    asks.filter((its) => its.code === code).length >
+      words.filter((its) => isPlace(its) && its.label.code === code && its.label.heard === is)
+        .length
+  const areApart = (a: Word, b: Word): boolean =>
+    isPlace(a) ? isPlace(b) || canBeOnOther(b, a) : isPlace(b) && canBeOnOther(a, b)
   return heard
     .filter((word) =>
       isTakenBack(
         word,
-        // Two places of a reel can differ in it, and each has its own answer.
-        not.filter(({ label }) => word.label.number === undefined || label.number === undefined),
+        not.filter((its) => !areApart(word, its)),
       ),
     )
     .map(({ label }) =>

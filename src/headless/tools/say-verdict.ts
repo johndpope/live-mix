@@ -142,25 +142,64 @@ const wordSaid = ({ label }: Word): string =>
   isUnseen(label) ? quoted(label.words) : onWhat(label)
 
 /**
- * What they said before and took back now. Of what the report said it is told
- * already that they did not hear it.
+ * What they said before and took back now, with a call that these labels are of.
+ * `left` is what still stands: an entry on two parts can be fine for one of them.
  */
-export function takenBackLines(words: readonly Word[]): string[] {
-  const all = once(words.filter(({ label }) => !label.told).map(wordSaid))
-  return all.length === 0
-    ? []
-    : [`That takes back what they said before: ${listedShort(all, MOST_WORDS)}.`]
+export function takenBackLines(
+  words: readonly Word[],
+  labels: readonly Label[],
+  left: readonly Word[],
+): string[] {
+  // Of what the report said it can be told already that they did not hear it.
+  const isToldOf = ({ label: { code, about, section, told } }: Word): boolean =>
+    told &&
+    labels.some(
+      (its) =>
+        its.told &&
+        !its.heard &&
+        its.code === code &&
+        [about, undefined].includes(its.about) &&
+        [section, undefined].includes(its.section),
+    )
+  const restOf = ({ label, turn }: Word): Word[] =>
+    isUnseen(label)
+      ? left.filter((its) => its.turn === turn && its.label.words === label.words)
+      : []
+  const all = words.filter((word) => !isToldOf(word))
+  if (all.length === 0) return []
+  // Their words name both parts, so here it is told whom each of the two is of.
+  const taken = all.map((word) => (restOf(word).length > 0 ? onWhat(word.label) : wordSaid(word)))
+  const rest = all.flatMap(restOf).map(({ label }) => onWhat(label))
+  return [
+    [
+      `That takes back what they said before: ${listedShort(once(taken), MOST_WORDS)}.`,
+      ...(rest.length === 0
+        ? []
+        : [`The rest of that still stands: ${listedShort(once(rest), MOST_WORDS)}.`]),
+    ].join(' '),
+  ]
 }
 
 /** What still stands where some words in "fine" took nothing back: of the same code, or all of it where they have none. */
 export function stillLines(idle: readonly Label[], left: readonly Word[]): string[] {
-  const all = left.filter(
-    ({ label }) =>
-      isUnseen(label) && idle.some(({ code }) => code === undefined || code === label.code),
+  const all = left.filter(({ label }) =>
+    idle.some(({ code }) => code === undefined || code === label.code),
   )
-  if (all.length === 0) return []
+  const line = (is: boolean, said: (what: string) => string): string[] => {
+    const those = once(all.filter(({ label }) => isUnseen(label) === is).map(wordSaid))
+    return those.length === 0 ? [] : [said(listedShort(those, MOST_WORDS))]
+  }
   return [
-    `Under what nothing looks for there is still ${listedShort(once(all.map(wordSaid)), MOST_WORDS)}. The very words of one in "fine" take it off.`,
+    ...line(
+      true,
+      (what) =>
+        `Under what nothing looks for there is still ${what}. The very words of one in "fine" take it off.`,
+    ),
+    ...line(
+      false,
+      (what) =>
+        `What they heard before still stands: ${what}. In "fine" a code takes back what is named behind it, and a code alone all that is under it.`,
+    ),
   ]
 }
 

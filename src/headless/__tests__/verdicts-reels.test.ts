@@ -569,6 +569,35 @@ describe('a reel whose piece was thrown away', () => {
     ])
   })
 
+  // Its first and its last place both ask about a hidden part, and of whom is not known any more.
+  it.each<[JsonObject, readonly string[]]>([
+    [{ yes: [1], no: [4], wrong: ['hidden_part: bass'] }, ['+', '+', '-']],
+    [{ yes: [1], no: [4], fine: ['hidden_part: strings'] }, ['-', '+', '-']],
+    [{ no: [4], wrong: ['hidden_part: bass'] }, ['+', '-']],
+  ])('is answered with words that one of its places can be of: %j', async (said, all) => {
+    const { reel, told, labels } = later(talk())
+    await reel()
+    await told({ of: NAME, ...said })
+    expect(await labels()).toEqual(all.map((is) => `${is}hidden_part told`))
+  })
+
+  it.each<[JsonObject, string]>([
+    [{ yes: [1], no: [4], wrong: ['hidden_part'] }, 'hidden_part'],
+    [{ yes: [1], no: [4], fine: ['hidden_part'] }, 'hidden_part (place 1)'],
+    [{ no: [1, 4], wrong: ['hidden_part: bass'] }, 'hidden_part'],
+    [
+      { yes: [1], no: [4], wrong: ['hidden_part: bass'], fine: ['hidden_part: bass'] },
+      'hidden_part',
+    ],
+    [{ no: [2], wrong: ['narrow: flat as a board'] }, 'narrow'],
+  ])('takes no words that are against each place they can be of: %j', async (said, what) => {
+    const { reel, turnedDown } = later(talk())
+    await reel()
+    expect(await turnedDown({ of: NAME, ...said })).toEqual([
+      `${what} is in it as heard and as not heard. Send one of the two.`,
+    ])
+  })
+
   it('counts where the same one was made again under its name', async () => {
     const its = later(talk())
     await its.made(HARBOUR.title, HARBOUR)

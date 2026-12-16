@@ -25,7 +25,7 @@ import { digestOf, recordOf, type Records } from '../tools/records'
 import { type KeptWork, readWorkName, type WorkKind } from '../tools/works'
 import { type ReelTruth } from './kept'
 import { blindAnswersIn, type OnBlindReel, onBlindReels } from './reel-answers'
-import { compared, isUnseen, standingOf, type Word } from './standing'
+import { compared, isUnseen, standingOf, type Word, wordOf } from './standing'
 
 export { isUnseen } from './standing'
 
@@ -356,14 +356,20 @@ export function wordsIn(turns: readonly Turn[]): Word[] {
       ),
     ),
   )
-  return turns.flatMap(({ verdict, turn }) => {
-    const { kind, of, work, labels, report } = verdict
+  return turns.flatMap(({ verdict, turn }): Word[] => {
+    const { kind, of, work, labels, report, blind, liked = [] } = verdict
     const isOfOne = kind !== 'reel' && of !== work
+    const beside = { turn, report, ...(isOfOne && { variation: of }) }
     const counts = ({ aside, number = 0 }: Label): boolean =>
       !aside && (unsure.get(placeIn(verdict, number)) ?? turn) <= turn
-    return labels
-      .filter(counts)
-      .map((label) => ({ label, turn, report, ...(isOfOne && { variation: of }) }))
+    return [
+      ...labels.filter(counts).map((label) => wordOf(label, beside)),
+      // What they liked in a blind reel is no word on the piece.
+      ...(blind ? [] : liked).map((words) => ({
+        ...wordOf({ words, heard: false, told: false }, beside),
+        isLiked: true as const,
+      })),
+    ]
   })
 }
 

@@ -10,7 +10,7 @@ import { type Problem, reportSound } from '../report'
 import { memoryWorks } from '../tools/memory-works'
 import { hiss, take } from './piece-support'
 import { hostOf } from './tools-support'
-import { HARBOUR, PIECE, report, talk } from './verdicts-support'
+import { HARBOUR, NAME, PIECE, report, talk } from './verdicts-support'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -92,6 +92,17 @@ describe('words in "fine" that take something back', () => {
     expect(complaintsIn(await told({}))).toEqual([`- ${OF}: "rooms: too many"`])
   })
 
+  it('take that back too where the code had once been sent with nothing behind it', async () => {
+    const { made, told } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await told({ of: OF, wrong: ['timing'] })
+    await told({ of: OF, wrong: ['timing: late claps'] })
+    expect(await told({ of: OF, fine: ['timing'] })).toEqual([
+      ...[`Kept for ${OF}.`, 'That takes back what they said before: "timing: late claps".'],
+    ])
+    expect(complaintsIn(await told({}))).toEqual([])
+  })
+
   it('are told with what still stands where they take nothing back', async () => {
     const { made, told } = talk()
     await made(HARBOUR.title, HARBOUR)
@@ -134,6 +145,157 @@ describe('words in "fine" that take something back', () => {
     await told({ of: OF, wrong: ['the hats rush'] })
     await told({ of: OF, fine: ['timing'] })
     expect(complaintsIn(await told({}))).toEqual([`- ${OF}: "the hats rush"`])
+  })
+
+  it.each<[string, string, string]>([
+    ['a complaint that says more than they do', 'timing: the claps in the bridge', 'the bridge'],
+    ['one on two parts, where they name the last', 'timing: claps and hats', 'hats'],
+    ['one that ends in the same letter', 'timing: the claps are late', 'e'],
+    ['what the report was right about', 'hidden_part: the bass in the bridge', 'the bridge'],
+    ['what it missed', 'hidden_part: claps and hats', 'hats'],
+  ])('leave what only ends as they do: %s', async (_, wrong, fine) => {
+    const { made, told } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await told({ of: OF, wrong: [wrong] })
+    const before = await told({})
+    expect((await told({ of: OF, fine: [fine] })).join()).not.toContain('That takes back')
+    expect(await told({})).toEqual(before)
+  })
+
+  it('are no other side of an entry that only ends as they do, and stand beside one', async () => {
+    const { made, told } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await told({ of: OF, wrong: ['timing: the claps in the bridge'], fine: ['the bridge'] })
+    await told({ of: OF, wrong: ['too loud', 'material: the rain is too loud'] })
+    expect(complaintsIn(await told({}))).toEqual([
+      ...[`- ${OF}: "too loud"`, `- ${OF}: "material: the rain is too loud"`],
+      `- ${OF}: "timing: the claps in the bridge"`,
+    ])
+  })
+
+  it('take off what the report was right about as well, by what stands behind its code, and say so', async () => {
+    const { made, told, score } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await told({ of: OF, wrong: ['narrow: flat as a board', 'hidden_part: strings'] })
+    expect(await score()).toMatchObject({ narrow: { heard: 1, not: 0 } })
+    // Of the bass it is told by its code that they do not hear it, and of the others by nothing else.
+    expect(
+      await told({ of: OF, fine: ['Flat as a board!', 'hidden_part: bass', 'strings'] }),
+    ).toEqual([
+      ...[`Kept for ${OF}.`, 'They did not hear hidden_part of "bass", which the report said.'],
+      'That takes back what they said before: narrow and hidden_part of "strings".',
+    ])
+    // Nobody says any more whether it was so.
+    expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
+  })
+
+  it.each<[string, string, string]>([
+    ['the same', 'hidden_part: bass in the bridge', 'hidden_part: bass in the bridge'],
+    ['all of it', 'hidden_part: bass in the bridge', 'hidden_part: bass'],
+    ['a place of it that is all there is', 'hidden_part: bass', 'hidden_part: bass in the bridge'],
+  ])(
+    'are told once where the report said it, and with what they take back where that is more: %s',
+    async (_, wrong, fine) => {
+      const { made, told } = talk()
+      await made(HARBOUR.title, HARBOUR)
+      await told({ of: OF, wrong: [wrong] })
+      const where = fine.includes(' in ') ? ' in "bridge"' : ''
+      expect(await told({ of: OF, fine: [fine] })).toEqual([
+        `Kept for ${OF}.`,
+        `They did not hear hidden_part of "bass"${where}, which the report said.`,
+        ...(wrong.length < fine.length
+          ? ['That takes back what they said before: hidden_part of "bass".']
+          : []),
+      ])
+    },
+  )
+
+  it('take off all that was said under a code of a report where they are that alone', async () => {
+    const { made, told, score } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await told({ of: OF, wrong: ['hidden_part: claps', 'hidden_part: bass', 'dark'] })
+    expect(await told({ of: OF, fine: ['hidden_part'] })).toEqual([
+      `Kept for ${OF}.`,
+      'They did not hear hidden_part of "bass" and hidden_part of "strings", which the report said.',
+      'That takes back what they said before: hidden_part of "claps".',
+    ])
+    expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
+    expect(await told({})).toContain('They heard what the report did not say: dark in 1 version.')
+    // In one breath with something else that they hear it is on what the report says of it.
+    await told({ of: OF, wrong: ['hidden_part: claps'], fine: ['hidden_part'] })
+    expect(await told({})).toContain(
+      'They heard what the report did not say: dark in 1 version and hidden_part in 1.',
+    )
+  })
+
+  it('say what still stands under a code of a report too, where they take nothing back', async () => {
+    const { made, told } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    const idle =
+      'The report did not say hidden_part of "lead", so there is nothing to answer in that.'
+    expect(await told({ of: OF, fine: ['hidden_part: lead'] })).toEqual([`Kept for ${OF}.`, idle])
+    await told({ of: OF, wrong: ['hidden_part: claps', 'hidden_part: bass', 'dark'] })
+    const how =
+      'In "fine" a code takes back what is named behind it, and a code alone all that is under it.'
+    expect(await told({ of: OF, fine: ['hidden_part: lead'] })).toEqual([
+      ...[`Kept for ${OF}.`, idle],
+      `What they heard before still stands: hidden_part of "claps" and hidden_part of "bass". ${how}`,
+    ])
+    // Words with no code can be meant for any of them.
+    expect((await told({ of: OF, fine: ['the claps'] })).at(-1)).toBe(
+      `What they heard before still stands: hidden_part of "claps", hidden_part of "bass" and dark. ${how}`,
+    )
+  })
+
+  it('say of whom a complaint on two is taken back, and of whom it still stands', async () => {
+    const { made, told } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await told({ of: OF, wrong: ['timing: bass and claps', 'timing: late hats'] })
+    expect(await told({ of: OF, fine: ['timing: claps', 'timing: late hats'] })).toEqual([
+      `Kept for ${OF}.`,
+      'That takes back what they said before: timing of "claps" and "timing: late hats". The rest of that still stands: timing of "bass".',
+    ])
+    expect(complaintsIn(await told({}))).toEqual([`- ${OF}: "timing: bass and claps"`])
+    expect(await told({ of: OF, fine: ['timing: bass'] })).toEqual([
+      ...[`Kept for ${OF}.`, 'That takes back what they said before: "timing: bass and claps".'],
+    ])
+    expect(complaintsIn(await told({}))).toEqual([])
+  })
+})
+
+describe('what they like after all', () => {
+  it('is no complaint any more in the same words, and the answer says so', async () => {
+    const { made, told } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await told({ of: OF, wrong: ['the bass', 'the bass is loud', 'timing: the hats'] })
+    expect(await told({ of: OF, liked: ['The bass!', 'the hats'] })).toEqual([
+      ...[`Kept for ${OF}.`, 'That takes back what they said before: "the bass".'],
+    ])
+    expect(complaintsIn(await told({}))).toEqual([
+      ...[`- ${OF}: "the bass is loud"`, `- ${OF}: "timing: the hats"`],
+    ])
+    // It is one again once they say so again.
+    await told({ of: OF, wrong: ['the bass'] })
+    const score = await told({})
+    expect(complaintsIn(score)[0]).toBe(`- ${OF}: "the bass"`)
+    expect(score.filter((line) => /the bass!?"$/i.test(line))).toHaveLength(1)
+  })
+
+  it('leaves what they heard of the report, which can be there and be liked', async () => {
+    const { made, told, score } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await told({ of: OF, wrong: ['narrow', 'dark'] })
+    expect(await told({ of: OF, liked: ['narrow', 'dark'] })).toEqual([`Kept for ${OF}.`])
+    expect(await score()).toEqual({ narrow: { heard: 1, not: 0 } })
+    expect(await told({})).toContain('They heard what the report did not say: dark in 1 version.')
+  })
+
+  it('is no word on the piece where they said it of a blind reel', async () => {
+    const { made, blindReel, told } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    await told({ of: NAME, liked: ['the groove'] })
+    expect((await told({})).join()).not.toContain('They spoke of')
   })
 })
 

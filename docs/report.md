@@ -77,10 +77,14 @@ second.
 
 What they say later takes the place of what they said before on the same thing,
 and of no more than that. So a bass that is fine in the chorus is still gone in
-the verse. In `fine`, the very words of a complaint take it off, with its code or
-without. A code alone takes off everything that was said under it. The answer
-says what that took back, and where it was nothing, what still stands. What is
-said again after that counts again.
+the verse. In `fine`, the very words of an entry take it off, with its code or
+without. That is all of its words: "the chorus" is none on
+`hidden_part: the bass in the chorus`. A code alone takes off everything that was
+said under it before, what the report had missed as well. The answer says what
+was taken back. Where an entry in `fine` takes nothing back and is no answer to
+the report either, it says what still stands. A complaint that nothing looks for
+is also taken back by its very words in `liked`. What is said again after that
+counts again.
 
 ### Where it is kept
 

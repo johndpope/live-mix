@@ -451,12 +451,13 @@ describe('a part that goes along with a hidden one', () => {
     const { made, told, score, turnedDown } = talk()
     await made('Song', song({ problems: [covered('bass', ['verse'], ['flute'])] }))
     await told({ of: OF, wrong: ['hidden_part: flute', 'hidden_part: claps'] })
-    await told({ of: OF, fine: ['hidden_part'] })
+    // What the report did not say is taken back with it, and that is told.
+    expect(await told({ of: OF, fine: ['hidden_part'] })).toEqual([
+      ...[`Kept for ${OF}.`, 'They did not hear hidden_part of "bass", which the report said.'],
+      'That takes back what they said before: hidden_part of "flute" and hidden_part of "claps".',
+    ])
     expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
-    // The report said nothing of the claps, so that is no answer to what they said of those.
-    expect(await told({})).toContain(
-      'They heard what the report did not say: hidden_part in 1 version.',
-    )
+    expect((await told({})).join()).not.toContain('They heard what the report did not say')
     const both = { wrong: ['hidden_part: flute'], fine: ['hidden_part'] }
     expect(await turnedDown({ of: OF, ...both })).toEqual([
       'hidden_part of "flute" is in it as heard and as not heard. Send one of the two.',

@@ -67,6 +67,20 @@ export function itemsIn(text: string, ...kinds: readonly (readonly string[])[]):
   return items
 }
 
+/**
+ * The letters of what stands behind a code that a text begins with, "too" in
+ * front of it or not. There are none where it is the code alone. Undefined for a
+ * text that begins with something else.
+ */
+export function behindCode(text: string, code: string): string | undefined {
+  const [all, own] = [text, code].map((each) => (each.match(WORD) ?? []).map(plainName))
+  const [name, written] = [own, all.slice(0, own.length)].map((its) =>
+    its.join('').replace(/s$/, ''),
+  )
+  if (written === name) return all.slice(own.length).join('')
+  return all[0] === 'too' ? behindCode(all.slice(1).join(' '), code) : undefined
+}
+
 /** The names that stand in a text as whole words, in its order. */
 export const namesIn = (text: string, ...kinds: readonly (readonly string[])[]): string[] =>
   itemsIn(text, ...kinds).flatMap(({ name }) => name ?? [])
