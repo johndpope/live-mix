@@ -16,10 +16,11 @@ import { type PartRows } from './rows'
 import { rounded } from './say'
 import { type Problem } from './types'
 
-/** How much more than the least a change is to leave of a part. */
+/** How much more than the least a change is to leave of a part, and over some bars alone where no level leaves that. */
 const ENOUGH = 1.5
-/** How much more it has to leave in each bar, and over some bars alone where no level leaves more: what is reckoned comes out a sixth lower at times. */
-const JUST_ENOUGH = 1.2
+const ENOUGH_FOR_SOME = 1.2
+/** How much more in each bar: what is reckoned comes out a tenth lower at times, and hardly ever in two bars in a row. */
+const ENOUGH_IN_A_BAR = 1.1
 /** How far a part is turned up at most, and what covers it down, in dB from where their roles put them. */
 const MOST_UP = 6
 const MOST_DOWN = -6
@@ -66,7 +67,7 @@ export function uncovering(
       if (hidden.some((each) => leaves(each, each.stretches) < enough)) continue
       // And no bars in a row stay hidden, or it would be told of again.
       const stay = hidden.flatMap((each) =>
-        each.bars.filter((bar) => leaves(each, [bar]) < JUST_ENOUGH),
+        each.bars.filter((bar) => leaves(each, [bar]) < ENOUGH_IN_A_BAR),
       )
       if (isMissedIn(stay, heard)) continue
       const change = changeOf(heard, changed, hidden)
@@ -76,7 +77,7 @@ export function uncovering(
   }
   // Beside bars in which it is heard as it was, a little more than the least does.
   const isSome = hidden.some(({ some }) => some !== undefined)
-  const change = leaving(ENOUGH) ?? (isSome ? leaving(JUST_ENOUGH) : undefined)
+  const change = leaving(ENOUGH) ?? (isSome ? leaving(ENOUGH_FOR_SOME) : undefined)
   if (change) return { try: change }
   const group = own.part.within?.group
   if (group && ofGroup(own) < -MOST_LOUDER) {
