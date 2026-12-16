@@ -94,9 +94,8 @@ const LONGEST = 5
 const LEAD_SEC = 1
 const LEAST_LEAD_SEC = 0.3
 const MOST_LEAD_SEC = 1.6
-/** How much of it is heard: all of it, but no more than this has to be, and no less than this with what comes after it. */
+/** How much of what is asked about has to be heard, in seconds, where it lasts as long as that. */
 const ENOUGH_SEC = 2
-const LEAST_SEC = 1
 /** A place begins this long before a beat at the least, so that it is let in before anything is struck. */
 const LET_IN_SEC = 0.02
 /** Everything is cut on whole tenths of a second, but for the end of a sound: a place that comes this near to it goes on to it. */
@@ -305,8 +304,7 @@ function startsFor(
   if (FROM_THERE.includes(code)) {
     return [beginnings.filter(({ sec }) => sec < seconds).at(-1)?.sec ?? seconds - TENTH]
   }
-  const needed = Math.min(ENOUGH_SEC, Math.max(LEAST_SEC, lasts))
-  const most = Math.min(MOST_LEAD_SEC, length - needed)
+  const most = Math.min(MOST_LEAD_SEC, length - Math.min(ENOUGH_SEC, lasts))
   const near = beginnings
     .filter(({ sec }) => seconds - sec > LEAST_LEAD_SEC - OFF && seconds - sec < most + OFF)
     .sort((a, b) => Math.abs(seconds - a.sec - LEAD_SEC) - Math.abs(seconds - b.sec - LEAD_SEC))

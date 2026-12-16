@@ -126,7 +126,7 @@ function leftLines(of: string, left: readonly LeftOut[]): string[] {
     ),
     ...(only.length > 0
       ? [
-          `make_reel with ${JSON.stringify({ of, only })} asks about ${isAll ? 'what was left out' : 'the others of those'}.`,
+          `make_reel with ${JSON.stringify({ of, only })} asks about ${isAll ? 'what was left out' : 'those that can be asked for alone'}.`,
         ]
       : []),
   ]
@@ -155,13 +155,13 @@ function ofAllLines(of: string, ofAll: readonly Claim[]): string[] {
   ]
 }
 
-/** Why there is no reel where no place is asked about, and what to ask instead. */
-export function nothingToAsk(of: string, { ofAll }: Choice): string {
+/** Why there is no reel where no place is asked about, and what to ask instead where an answer to that is kept. */
+export function nothingToAsk(of: string, { ofAll }: Choice, isKept: boolean): string {
   const codes = codesOf(ofAll)
   if (codes.length === 0) {
     return `The report of ${of} has no problem and no remark, so there is nothing to ask about. ${WHOLE}.`
   }
-  const lines = ofAllLines(of, ofAll)
+  const lines = isKept ? ofAllLines(of, ofAll) : []
   return [
     `No place of ${of} is asked about: ${listed(codes)} ${codes.length === 1 ? 'is' : 'are'} true of all of it. ${WHOLE}${lines.length > 0 ? ', and ask about that:' : '.'}`,
     ...lines,

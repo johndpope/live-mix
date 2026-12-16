@@ -319,6 +319,23 @@ describe('a reel', () => {
     ])
   })
 
+  it('names what was left out by its section, where that and no part is meant', async () => {
+    const again: Remark = { code: 'same_again', said, at: [from(140)] }
+    await harbour({ problems: [HIDDEN], remarks: [again] })
+    const lines = linesOf(await done({ of: 'harbour-at-six', seconds: 8 }))
+    expect(lines).toContain('There was no room for same_again of A at 2:20 (bar 71).')
+  })
+
+  it('offers no call for what has no name of its own, and says that it is not all', async () => {
+    // It is of the same part in the same section as what is asked about.
+    const close = [{ ...HIDDEN, at: [from(40.4, 1)] }]
+    await harbour({ problems: [HIDDEN], remarks: [{ ...LIMITED, at: [from(40.6, 0.1)] }], close })
+    expect(linesOf(await done({ of: 'harbour-at-six' })).slice(-2)).toEqual([
+      'Heard in the place of another, and not asked about: limited at 0:41 (bar 21), in number 1 and hidden_part of "pad" at 0:40 (bar 21), in number 1.',
+      'make_reel with {"of":"harbour-at-six@1","only":["limited"]} asks about those that can be asked for alone.',
+    ])
+  })
+
   it('says which of its places only came near to a problem, for a person and for a program', async () => {
     const close = [{ code: 'silent_part' as const, said, parts: ['bass'], at: [from(20)] }]
     await harbour({ problems: [], remarks: [THIRDS], close })
@@ -514,6 +531,14 @@ describe('a reel of a file', () => {
     oneFile(noiseOf(4))
     expect(await refusal({ of: '~/Takes/Short.wav' })).toBe(
       '~/Takes/Short.wav is over in 4 s. Let the person hear the whole of it.',
+    )
+  })
+
+  it('is none where nothing is heard in that, and what they say of it is sent nowhere either', async () => {
+    const silence = [0, 1].map(() => new Float32Array(14 * RATE))
+    oneFile({ channels: silence, sampleRate: RATE })
+    expect(await refusal({ of: '~/Takes/Nothing.wav' })).toBe(
+      'No place of ~/Takes/Nothing.wav is asked about: silent is true of all of it. Let the person hear the whole of it.',
     )
   })
 })
@@ -907,6 +932,29 @@ describe('a blind reel', () => {
     expect(await reelsMade(records())).toHaveLength(3)
     const spoilt = its.map((record) => record?.truth?.find(({ what }) => what === 'spoilt'))
     expect(new Set(spoilt.map((each) => `${each?.said} at ${each?.at.seconds}`)).size).toBe(3)
+  })
+
+  it('is found by the name it got, where another one took the name it was to have', async () => {
+    await inDoubt()
+    const { keep, ...rest } = records()
+    let written = 0
+    host = {
+      ...host,
+      records: {
+        ...rest,
+        keep: async (...its) => {
+          await keep(...its)
+          written += 1
+          // What was spoilt is written down, and there is no file of it yet.
+          if (written === 1) {
+            await host.works.keep(workOf('Reel of In doubt', 1, 'reel'), [noiseOf(1)])
+          }
+        },
+      },
+    }
+    expect((await done(BLIND)).text).toMatch(/^reel-of-in-doubt@2 is made: /)
+    expect((await recordOf('reel-of-in-doubt@2'))?.truth).toHaveLength(5)
+    expect((await reelsMade(records())).map(({ name }) => name)).toEqual(['reel-of-in-doubt@2'])
   })
 
   it('is another one once the last was thrown away, and is told apart from that', async () => {
