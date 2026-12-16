@@ -1,0 +1,309 @@
+# What a report says of each fault, from its weakest strength to its strongest.
+# Written by SURVEY=write npx vitest run src/headless/__tests__/report-survey.test.ts
+harbour | turned_down | keys | . | . | . | x hidden_part
+harbour | turned_down | bass | . | . | . | x hidden_part
+harbour | turned_down | drums | o one_loudness | o one_loudness | o one_loudness | o one_loudness
+harbour | turned_down | pad | . | . | o sudden_end one_loudness | o sudden_end
+harbour | turned_up | keys | o one_loudness | o one_loudness | o lopsided one_loudness | o lopsided one_loudness
+harbour | turned_up | bass | o one_loudness | o one_loudness | o one_loudness | o one_loudness
+harbour | turned_up | drums | . | . | . | .
+harbour | turned_up | pad | o one_loudness | o one_loudness | o one_loudness | o one_loudness
+harbour | wrong_note |  | x wrong_notes | x wrong_notes | x wrong_notes | x wrong_notes
+harbour | second_bass |  | o one_loudness | x crowded_low_end one_loudness | x crowded_low_end one_loudness | x crowded_low_end one_loudness
+harbour | late |  | . | . | . | .
+harbour | low_thirds |  | x low_thirds | x low_thirds | x low_thirds | x low_thirds
+harbour | rest |  | o one_loudness | o one_loudness | o one_loudness | o one_loudness
+harbour | silenced | keys | x hidden_part | x silent_part | x silent_part | x silent_part
+harbour | silenced | bass | x hidden_part | x hidden_part | x silent_part | -
+harbour | silenced | drums | o one_loudness | o one_loudness | x hidden_part one_loudness | x silent_part one_loudness
+harbour | silenced | pad | x silent_part sudden_end | x silent_part sudden_end | x silent_part sudden_end | x silent_part sudden_end
+harbour | one_bar |  | o rubbing_notes | o one_loudness | - | x rubbing_notes one_loudness one_bar
+harbour | emptied | A | o sudden_end one_loudness | o sudden_end one_loudness | x empty_section sudden_end one_loudness | x empty_section silence_before sudden_end
+harbour | emptied | B | o one_loudness | . | x empty_section | x empty_section
+harbour | too_loud |  | x loudness_missed limited one_loudness | x loudness_missed limited one_loudness | x loudness_missed limited one_loudness | x loudness_missed limited one_loudness
+harbour | filtered |  | = | = | = | =
+harbour | tilt | bass | o one_loudness | o one_loudness | o one_loudness | o one_loudness
+harbour | tilt | low mids | o one_loudness | x lopsided one_loudness | x lopsided one_loudness | x lopsided one_loudness
+harbour | tilt | mids | o one_loudness | o one_loudness | o limited one_loudness | o limited one_loudness
+harbour | tilt | upper mids | o one_loudness | o one_loudness | o one_loudness | o limited one_loudness
+harbour | tilt | highs | o one_loudness | . | . | .
+harbour | tilt | sub | . | . | . | .
+harbour | to_the_middle |  | = | = | = | =
+harbour | no_rooms |  | o one_loudness | o one_loudness | o sudden_end one_loudness | x sudden_end dry one_loudness
+harbour | short_fade |  | o one_loudness | x sudden_end one_loudness | x sudden_end one_loudness | x sudden_end
+glasshouse | turned_down | pad | . | . | . | .
+glasshouse | turned_down | low | . | . | . | .
+glasshouse | turned_down | bells | . | . | x hidden_part | x hidden_part
+glasshouse | turned_down | rain | . | x hidden_part | x hidden_part | x hidden_part
+glasshouse | turned_up | pad | . | . | . | .
+glasshouse | turned_up | low | . | . | . | .
+glasshouse | turned_up | bells | . | . | o lopsided | o lopsided
+glasshouse | turned_up | rain | . | . | . | .
+glasshouse | wrong_note |  | x wrong_notes | x wrong_notes | x wrong_notes | x wrong_notes
+glasshouse | second_bass |  | . | . | x crowded_low_end | x crowded_low_end
+glasshouse | late |  | . | . | . | .
+glasshouse | low_thirds |  | . | . | . | .
+glasshouse | rest |  | . | . | . | .
+glasshouse | silenced | pad | x hidden_part | x hidden_part | x silent_part | x silent_part
+glasshouse | silenced | low | . | x silent_part | x silent_part | -
+glasshouse | silenced | bells | x hidden_part | x hidden_part | x silent_part | x silent_part
+glasshouse | silenced | rain | x silent_part | x silent_part | x silent_part | x silent_part
+glasshouse | one_bar |  | o rubbing_notes | - | x one_bar | -
+glasshouse | emptied | A | o sudden_end | o sudden_end | x empty_section sudden_end | x empty_section silence_before sudden_end
+glasshouse | emptied | B | . | . | x empty_section | x empty_section
+glasshouse | too_loud |  | . | x limited | x loudness_missed limited | x loudness_missed limited
+glasshouse | filtered |  | = | = | = | =
+glasshouse | tilt | bass | . | . | . | o hidden_part
+glasshouse | tilt | low mids | . | . | x lopsided | x lopsided
+glasshouse | tilt | mids | . | . | x lopsided | x lopsided
+glasshouse | tilt | upper mids | . | . | . | x lopsided
+glasshouse | tilt | highs | . | . | . | .
+glasshouse | tilt | sub | . | . | . | .
+glasshouse | to_the_middle |  | . | x narrow | x narrow | x narrow
+glasshouse | no_rooms |  | . | . | . | x dry
+glasshouse | short_fade |  | . | . | x sudden_end | x sudden_end
+station | turned_down | drums | o dark | o dark | o dark | o dark
+station | turned_down | bass | . | . | . | .
+station | turned_down | stabs | . | x hidden_part | x hidden_part | x hidden_part
+station | turned_down | lead | . | . | x hidden_part | x hidden_part
+station | turned_down | air | x hidden_part | x hidden_part | x hidden_part | x silent_part
+station | turned_up | drums | . | o limited | o limited | o loudness_missed limited narrow
+station | turned_up | bass | . | . | x hidden_part dark narrow | x hidden_part dark narrow
+station | turned_up | stabs | . | x hidden_part | x hidden_part | x hidden_part dark
+station | turned_up | lead | . | x hidden_part | x hidden_part dark | x hidden_part lopsided dark
+station | turned_up | air | . | . | . | .
+station | wrong_note |  | x wrong_notes | x wrong_notes | x wrong_notes | x wrong_notes
+station | second_bass |  | o hidden_part | x crowded_low_end | x crowded_low_end | x crowded_low_end
+station | late |  | . | . | . | .
+station | low_thirds |  | x low_thirds | x low_thirds | - | -
+station | rest |  | . | . | . | .
+station | silenced | drums | x hidden_part dark | x hidden_part dark | x silent_part dark | x silent_part dark
+station | silenced | bass | . | x silent_part | x silent_part | x silent_part
+station | silenced | stabs | x hidden_part | x silent_part | x silent_part | x silent_part
+station | silenced | lead | x hidden_part | x hidden_part | x silent_part | x silent_part
+station | silenced | air | x silent_part | x silent_part | x silent_part | x silent_part
+station | one_bar |  | o rubbing_notes | o rubbing_notes | o rubbing_notes | x rubbing_notes one_bar
+station | emptied | A | . | . | x empty_section | x empty_section silence_before
+station | emptied | B | o sudden_end | o sudden_end | o sudden_end | o silent_part hidden_part sudden_end
+station | too_loud |  | x limited | x loudness_missed limited | x loudness_missed limited | x loudness_missed limited
+station | filtered |  | x dark | x dark | x dark | x dark
+station | tilt | bass | . | . | o dark | o dark narrow
+station | tilt | low mids | . | o hidden_part | o hidden_part dark | x hidden_part lopsided dark
+station | tilt | mids | o hidden_part | o hidden_part | o hidden_part dark | x hidden_part lopsided dark
+station | tilt | upper mids | . | . | . | o hidden_part
+station | tilt | highs | . | . | . | .
+station | tilt | sub | . | . | o narrow | o dark narrow
+station | to_the_middle |  | x narrow | x narrow | x narrow | x narrow
+station | no_rooms |  | . | . | . | x dry
+station | short_fade |  | . | x sudden_end | x sudden_end | x sudden_end
+waltz | turned_down | tune | . | . | . | x hidden_part
+waltz | turned_down | harp | . | x hidden_part | x hidden_part | x hidden_part
+waltz | turned_down | strings | . | x hidden_part | x hidden_part | x hidden_part
+waltz | turned_down | bass | . | . | . | .
+waltz | turned_up | tune | . | . | . | o lopsided
+waltz | turned_up | harp | . | . | . | .
+waltz | turned_up | strings | . | . | . | x hidden_part
+waltz | turned_up | bass | . | o narrow | o narrow | o narrow
+waltz | wrong_note |  | x wrong_notes | x wrong_notes | x wrong_notes | x wrong_notes
+waltz | second_bass |  | . | x crowded_low_end | x crowded_low_end | x crowded_low_end
+waltz | late |  | . | . | . | .
+waltz | low_thirds |  | x low_thirds | x low_thirds | x low_thirds | x low_thirds
+waltz | rest |  | . | . | . | .
+waltz | silenced | tune | x hidden_part | x hidden_part | x silent_part | x silent_part
+waltz | silenced | harp | x silent_part | x silent_part | x silent_part | x silent_part
+waltz | silenced | strings | x silent_part | x silent_part | x silent_part | x silent_part
+waltz | silenced | bass | . | x silent_part | x silent_part | x silent_part
+waltz | one_bar |  | . | - | - | x one_bar
+waltz | emptied | A | . | . | x empty_section | -
+waltz | too_loud |  | . | x limited | x loudness_missed limited | x loudness_missed limited
+waltz | filtered |  | = | = | = | o narrow
+waltz | tilt | bass | . | . | o narrow | o narrow
+waltz | tilt | low mids | . | . | x lopsided | x lopsided
+waltz | tilt | mids | . | . | x lopsided | x lopsided
+waltz | tilt | upper mids | . | . | . | .
+waltz | tilt | highs | . | . | . | .
+waltz | tilt | sub | . | . | . | o narrow
+waltz | to_the_middle |  | x narrow | x narrow | x narrow | x narrow
+waltz | no_rooms |  | . | . | . | x dry
+waltz | short_fade |  | = | = | = | =
+bedroom | turned_down | keys | o limited | o limited sudden_end | o limited sudden_end | x hidden_part limited sudden_end
+bedroom | turned_down | bass | o limited | o limited | o limited | o limited
+bedroom | turned_down | drums | o dark | o dark | o dark | o dark
+bedroom | turned_down | guitar | . | . | . | .
+bedroom | turned_down | dust | . | . | . | x silent_part
+bedroom | turned_up | keys | . | . | . | o dark
+bedroom | turned_up | bass | . | . | o dark | o dark
+bedroom | turned_up | drums | . | o limited | o limited | o limited
+bedroom | turned_up | guitar | o limited | o limited | o limited | o limited
+bedroom | turned_up | dust | . | . | . | .
+bedroom | wrong_note |  | x wrong_notes | x wrong_notes | x wrong_notes | x wrong_notes
+bedroom | second_bass |  | . | . | x crowded_low_end | x crowded_low_end
+bedroom | late |  | . | . | . | .
+bedroom | low_thirds |  | x low_thirds | x low_thirds | x low_thirds | x low_thirds
+bedroom | rest |  | . | . | . | .
+bedroom | silenced | keys | x hidden_part limited sudden_end | x silent_part limited sudden_end | x silent_part limited sudden_end | x silent_part limited sudden_end
+bedroom | silenced | bass | o limited | o limited | x silent_part limited | x silent_part limited
+bedroom | silenced | drums | x hidden_part dark | x hidden_part dark | x silent_part dark | x silent_part dark
+bedroom | silenced | guitar | . | . | x silent_part | x silent_part
+bedroom | silenced | dust | x silent_part | x silent_part | x silent_part | x silent_part
+bedroom | one_bar |  | = | - | - | x one_bar all_play
+bedroom | emptied | A | . | . | x empty_section | x empty_section silence_before
+bedroom | emptied | B | o sudden_end | o sudden_end | x empty_section sudden_end | x empty_section sudden_end
+bedroom | too_loud |  | x limited | x loudness_missed limited | x loudness_missed limited | x loudness_missed limited
+bedroom | filtered |  | x dark | x dark | x dark | x dark
+bedroom | tilt | bass | . | . | o dark | o dark
+bedroom | tilt | low mids | . | . | . | o dark
+bedroom | tilt | mids | . | o limited | o limited | o limited
+bedroom | tilt | upper mids | . | o limited | o limited | o limited
+bedroom | tilt | highs | . | . | o limited | o limited
+bedroom | tilt | sub | . | . | . | o hidden_part dark
+bedroom | to_the_middle |  | = | = | = | =
+bedroom | no_rooms |  | . | o sudden_end | o sudden_end | x sudden_end dry
+bedroom | short_fade |  | . | . | x sudden_end | x sudden_end
+arcade | turned_down | lead | . | o narrow | x hidden_part narrow | x hidden_part narrow
+arcade | turned_down | arp | . | x hidden_part | x hidden_part | x hidden_part
+arcade | turned_down | bass | . | . | . | x hidden_part
+arcade | turned_down | drums | x hidden_part | x hidden_part | x hidden_part | x silent_part
+arcade | turned_down | beat | . | . | x hidden_part | x hidden_part
+arcade | turned_up | lead | . | . | . | o lopsided
+arcade | turned_up | arp | o sudden_end | o sudden_end | o sudden_end | o sudden_end
+arcade | turned_up | bass | . | . | . | x hidden_part dark narrow
+arcade | turned_up | drums | . | . | . | .
+arcade | turned_up | beat | . | . | o narrow | o narrow
+arcade | wrong_note |  | x wrong_notes | x wrong_notes | x wrong_notes | x wrong_notes
+arcade | second_bass |  | . | . | x crowded_low_end | x crowded_low_end
+arcade | late |  | . | . | . | .
+arcade | low_thirds |  | - | - | - | -
+arcade | rest |  | . | . | . | .
+arcade | silenced | lead | x hidden_part narrow | x hidden_part narrow | x silent_part narrow | x silent_part narrow
+arcade | silenced | arp | x silent_part | x silent_part | x silent_part | x silent_part
+arcade | silenced | bass | x hidden_part | x silent_part | x silent_part | x silent_part
+arcade | silenced | drums | x silent_part | x silent_part | x silent_part | x silent_part
+arcade | silenced | beat | x hidden_part | x silent_part | x silent_part | x silent_part
+arcade | one_bar |  | o rubbing_notes | - | - | x rubbing_notes one_bar
+arcade | emptied | A | o sudden_end | o sudden_end | x empty_section sudden_end | -
+arcade | too_loud |  | x limited sudden_end | x loudness_missed limited sudden_end | x loudness_missed limited sudden_end | x loudness_missed limited sudden_end
+arcade | filtered |  | x dark | x dark | x dark | x dark narrow
+arcade | tilt | bass | . | . | . | o dark narrow
+arcade | tilt | low mids | . | . | o sudden_end | o sudden_end
+arcade | tilt | mids | . | . | x lopsided | x lopsided dark
+arcade | tilt | upper mids | . | . | o hidden_part | o hidden_part
+arcade | tilt | highs | . | . | . | .
+arcade | tilt | sub | . | . | . | o narrow
+arcade | to_the_middle |  | x narrow | x narrow | x narrow | x narrow
+arcade | no_rooms |  | - | - | - | -
+arcade | short_fade |  | . | x sudden_end | x sudden_end | x sudden_end
+alone | turned_down | piano | - | - | - | -
+alone | turned_up | piano | - | - | - | -
+alone | wrong_note |  | x wrong_notes | x wrong_notes | x wrong_notes | x wrong_notes
+alone | second_bass |  | - | - | - | -
+alone | late |  | - | - | - | -
+alone | low_thirds |  | x low_thirds | x low_thirds | x low_thirds | -
+alone | rest |  | . | . | . | .
+alone | silenced | piano | - | - | - | -
+alone | one_bar |  | - | . | - | -
+alone | emptied | A | o sudden_end | o sudden_end | x empty_section sudden_end | -
+alone | too_loud |  | . | x limited | x loudness_missed limited | x loudness_missed limited
+alone | filtered |  | = | = | = | =
+alone | tilt | bass | . | . | . | .
+alone | tilt | low mids | . | x lopsided | x lopsided | x lopsided
+alone | tilt | mids | . | . | . | o sudden_end
+alone | tilt | upper mids | . | . | . | .
+alone | tilt | highs | . | . | . | .
+alone | tilt | sub | . | . | . | .
+alone | to_the_middle |  | x narrow | x sudden_end narrow | x sudden_end narrow | x sudden_end narrow
+alone | no_rooms |  | o sudden_end | o sudden_end | o sudden_end | x sudden_end dry
+alone | short_fade |  | . | . | x sudden_end | x sudden_end
+chapel | turned_down | choir | . | . | o sudden_end | o sudden_end
+chapel | turned_down | organ | . | x hidden_part | x hidden_part | x hidden_part
+chapel | turned_down | bell | . | . | . | .
+chapel | turned_down | low | . | o lopsided | o lopsided | o lopsided
+chapel | turned_up | choir | . | . | . | x hidden_part
+chapel | turned_up | organ | . | . | . | .
+chapel | turned_up | bell | . | . | . | .
+chapel | turned_up | low | . | . | . | .
+chapel | wrong_note |  | x wrong_notes | x wrong_notes | x wrong_notes | x wrong_notes
+chapel | second_bass |  | . | . | x crowded_low_end | x crowded_low_end
+chapel | late |  | . | . | . | .
+chapel | low_thirds |  | x low_thirds | x low_thirds | x low_thirds | x low_thirds
+chapel | rest |  | . | . | . | .
+chapel | silenced | choir | x silent_part sudden_end | x silent_part sudden_end | x silent_part sudden_end | x silent_part sudden_end
+chapel | silenced | organ | x silent_part | x silent_part | x silent_part | x silent_part
+chapel | silenced | bell | . | x silent_part | x silent_part | -
+chapel | silenced | low | o lopsided | o lopsided | o lopsided | x silent_part lopsided
+chapel | one_bar |  | - | o rubbing_notes | - | -
+chapel | emptied | A | o sudden_end | o sudden_end | x empty_section sudden_end | -
+chapel | too_loud |  | . | x limited | x loudness_missed limited | x loudness_missed limited
+chapel | filtered |  | = | = | = | =
+chapel | tilt | bass | . | . | . | .
+chapel | tilt | low mids | . | . | . | .
+chapel | tilt | mids | . | . | . | x lopsided
+chapel | tilt | upper mids | . | . | . | .
+chapel | tilt | highs | . | . | . | .
+chapel | tilt | sub | . | . | . | .
+chapel | to_the_middle |  | x narrow | x narrow | x narrow | x narrow
+chapel | no_rooms |  | . | . | . | x dry
+chapel | short_fade |  | . | . | x sudden_end | x sudden_end
+four | turned_down | kick | . | . | x hidden_part | x hidden_part
+four | turned_down | snare | . | . | . | .
+four | turned_down | hats | . | . | . | x silent_part
+four | turned_down | bass | o limited | o limited | o limited | o limited
+four | turned_down | chords | o limited | o limited | o limited | o limited
+four | turned_up | kick | . | . | o limited | o limited
+four | turned_up | snare | o limited | o limited | o limited | o loudness_missed limited
+four | turned_up | hats | o limited | o limited | o loudness_missed limited | o loudness_missed limited
+four | turned_up | bass | . | . | . | .
+four | turned_up | chords | . | . | . | .
+four | wrong_note |  | - | - | - | -
+four | second_bass |  | . | . | x crowded_low_end | x crowded_low_end
+four | late |  | . | . | . | .
+four | low_thirds |  | x low_thirds | x low_thirds | x low_thirds | x low_thirds
+four | rest |  | . | . | . | .
+four | silenced | kick | x hidden_part | x hidden_part | x silent_part | x silent_part
+four | silenced | snare | . | x silent_part | x silent_part | x silent_part
+four | silenced | hats | x silent_part | x silent_part | x silent_part | x silent_part
+four | silenced | bass | x hidden_part limited | x hidden_part limited | x silent_part limited | x silent_part limited
+four | silenced | chords | o limited | x silent_part limited | x silent_part limited | x silent_part limited
+four | one_bar |  | - | - | - | -
+four | emptied | A | . | . | x empty_section | -
+four | too_loud |  | x loudness_missed limited | x loudness_missed limited | x loudness_missed limited | x loudness_missed limited
+four | filtered |  | x dark | x dark | x dark | x dark
+four | tilt | bass | . | . | . | .
+four | tilt | low mids | . | . | . | x lopsided
+four | tilt | mids | . | . | . | .
+four | tilt | upper mids | . | . | o limited | o limited
+four | tilt | highs | . | o limited | o limited | o limited
+four | tilt | sub | . | . | . | .
+four | to_the_middle |  | = | = | = | =
+four | no_rooms |  | - | - | - | -
+four | short_fade |  | o limited | = | = | =
+loop | turned_down | ground | . | . | . | .
+loop | turned_down | sand | . | . | . | .
+loop | turned_down | drops | . | . | . | x hidden_part
+loop | turned_down | sea | . | x hidden_part | x hidden_part | x hidden_part
+loop | turned_up | ground | . | . | . | .
+loop | turned_up | sand | . | . | . | .
+loop | turned_up | drops | . | . | . | .
+loop | turned_up | sea | . | . | . | -
+loop | wrong_note |  | x wrong_notes | x wrong_notes | x wrong_notes | x wrong_notes
+loop | second_bass |  | o hidden_part | o hidden_part | x crowded_low_end | x crowded_low_end
+loop | late |  | . | . | . | .
+loop | low_thirds |  | . | . | . | .
+loop | rest |  | . | . | . | .
+loop | silenced | ground | x hidden_part | x silent_part | x silent_part | -
+loop | silenced | sand | . | . | x silent_part | x silent_part
+loop | silenced | drops | x hidden_part | x hidden_part | x silent_part | x silent_part
+loop | silenced | sea | x silent_part | x silent_part | x silent_part | x silent_part
+loop | one_bar |  | . | . | - | -
+loop | emptied | A | . | . | x empty_section | -
+loop | too_loud |  | . | x limited | x loudness_missed limited | x loudness_missed limited
+loop | filtered |  | = | = | = | =
+loop | tilt | bass | . | . | . | .
+loop | tilt | low mids | . | . | . | x lopsided
+loop | tilt | mids | . | . | x lopsided | x lopsided
+loop | tilt | upper mids | . | . | . | .
+loop | tilt | highs | . | . | . | .
+loop | tilt | sub | . | . | . | .
+loop | to_the_middle |  | . | x narrow | x narrow | x narrow
+loop | no_rooms |  | . | . | . | x dry
+loop | short_fade |  | - | - | - | -

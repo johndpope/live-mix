@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { type ToolHost } from '../../headless/tools/host'
+import { HEADLESS_TOOLS } from '../../headless/tools/list'
 import { type HeadlessTool, refused, type ToolAnswer } from '../../headless/tools/tool'
 import { mcpServer } from '../mcp'
 
@@ -275,6 +276,18 @@ describe('the list of tools', () => {
       entry('to_reach', hints(false, true)),
       entry('to_open', hints(false, false)),
     ])
+  })
+
+  it('says of the one that can delete what was kept that it can, and of no other', () => {
+    const { sent, ask } = begun(...HEADLESS_TOOLS)
+    ask(1, 'tools/list')
+    const tools = sent[0].result.tools as {
+      name: string
+      annotations: { destructiveHint: boolean }
+    }[]
+    expect(tools).toHaveLength(HEADLESS_TOOLS.length)
+    const deleting = tools.filter(({ annotations }) => annotations.destructiveHint)
+    expect(deleting.map(({ name }) => name)).toEqual(['make_profile'])
   })
 
   it('is one page, and no other is to be had', () => {

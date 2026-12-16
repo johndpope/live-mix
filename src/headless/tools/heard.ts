@@ -1,0 +1,250 @@
+// What a person said of one thing that was made. A report on it ends with that
+// in a line, so that nobody asks them to listen to what they have heard, and
+// whoever asks for it alone is told all of it.
+
+import { readReel, reelRecord } from '../listening/kept'
+import { onWhat } from '../listening/labels'
+import { blindSoFar, onBlindReels, onReel, openIn, reelOf } from '../listening/reel-answers'
+import { standingOf } from '../listening/standing'
+import {
+  byWork,
+  digestIn,
+  isUnseen,
+  type Label,
+  likedIn,
+  scoreOf,
+  type Verdict,
+  verdictsOrNone,
+  wordsIn,
+} from '../listening/verdicts'
+import { type WordsOptions } from '../report'
+import { listedShort } from '../report/say'
+import { quoted, quotedUpTo } from '../say'
+import { type ToolHost } from './host'
+import { type Records } from './records'
+import { closedLines, leftLine, toldLine, UNKNOWN_PLACES } from './say-verdict'
+import { type Heard } from './take-verdict'
+import { type KeptWork } from './works'
+
+const once = <T>(all: readonly T[]): T[] => [...new Set(all)]
+
+/** The day on which something was said. */
+const dayOf = ({ when }: Verdict): string => when.slice(0, 10)
+
+// --- What is on it --------------------------------------------------------------------------------
+
+/**
+ * Of all verdicts those that are on this very thing, in the order in which they
+ * were said: a name can be that of another one by now. Those on a piece are also
+ * those on a reel that was cut from it, and on one variation of a sound.
+ */
+export async function saidOf(
+  work: KeptWork,
+  verdicts: readonly Verdict[],
+  records: Records,
+): Promise<readonly Verdict[]> {
+  if (work.kind !== 'reel') {
+    const digest = digestIn(work)
+    return verdicts.filter((its) => its.work === work.name && its.digest === digest)
+  }
+  const { blind, places } = readReel(work) ?? {}
+  const truth = blind || !places ? await truthOf(work, records) : places
+  return onReel(work.name, truth && reelOf(truth), verdicts)
+}
+
+/** What the places of a blind reel are. Undefined where nobody knows any more. */
+const truthOf = async (work: KeptWork, records: Records) =>
+  (await reelRecord(records, work).catch(() => undefined))?.truth
+
+// --- In one line -----------------------------------------------------------------------------------
+
+/** How long that line is at most, in characters: as much as the longest report there is has room for. */
+const LONGEST_LINE = 320
+/** How much of their words is in it, in characters: at most, and at least where there is more to tell than there is room for. */
+const LONGEST_SAID = 160
+const LEAST_SAID = 80
+/** How many of the things they named are in it, of each kind. */
+const NAMED = 3
+
+/**
+ * What the report on something is told with: how often the one who listens heard
+ * what reports before it said, and what they said of this very thing.
+ */
+export async function toldBefore(
+  name: string,
+  { works, records }: Pick<ToolHost, 'works' | 'records'>,
+): Promise<Pick<WordsOptions, 'score' | 'heard'>> {
+  const all = await verdictsOrNone({ records })
+  const score = scoreOf(all)
+  const isSpokenOf = all.some(
+    ({ of, work }) => of === name || work === name || name.startsWith(`${of}-`),
+  )
+  if (!records || !isSpokenOf) return { score }
+  const found = await works.open(name).catch(() => undefined)
+  if (!found || !('work' in found)) return { score }
+  return { score, heard: heardLine(name, found.work, await saidOf(found.work, all, records)) }
+}
+
+/** What they said of something by this name, or that they heard it in part. Undefined where they heard nothing of it. */
+function heardLine(name: string, work: KeptWork, all: readonly Verdict[]): string | undefined {
+  const own = all.filter(({ of }) => of === name)
+  if (own.length > 0) return ownLine(name, own, all)
+  const last = all.filter(({ of }) => name === work.name || of === work.name).at(-1)
+  if (!last) return undefined
+  const what = `${last.kind === 'reel' ? 'places of this, last in ' : ''}${last.of}`
+  return `The person heard ${what} on ${dayOf(last)}, and said nothing of ${name} itself yet. ${askFor(work.name)}`
+}
+
+const askFor = (name: string): string =>
+  `keep_verdict ${JSON.stringify({ of: name })} tells all they said.`
+
+function ownLine(name: string, own: readonly Verdict[], all: readonly Verdict[]): string {
+  const last = own.filter(({ said }) => said !== undefined).at(-1) ?? own[own.length - 1]
+  const { said } = last
+  const heard = `The person heard this on ${dayOf(last)}`
+  const rest = askFor(name)
+  const { wrong, fine } = standingIn(own, all)
+  const liked = likedIn(own).flatMap(({ sound, words = sound }) => words ?? [])
+  const clauses = [
+    ...(wrong.length > 0 ? [`Wrong: ${listedShort(wrong, NAMED)}.`] : []),
+    ...(liked.length > 0 ? [`They liked ${listedShort(liked.map(quoted), NAMED)}.`] : []),
+    ...(fine.length > 0 ? [`Fine: ${listedShort(fine, NAMED)}.`] : []),
+  ]
+  const around = said === undefined ? '. ' : ' and said "...". '
+  const least = Math.min(LEAST_SAID, said?.length ?? 0)
+  let room = LONGEST_LINE - heard.length - around.length - rest.length
+  const told: string[] = []
+  for (const clause of clauses) {
+    // What was fine would read by itself as if nothing had been wrong.
+    if (clause.length + 1 > room - least) break
+    told.push(clause)
+    room -= clause.length + 1
+  }
+  const words =
+    said === undefined ? '' : ` and said ${quotedUpTo(said, Math.min(LONGEST_SAID, room))}`
+  return [`${heard}${words}.`, ...told, rest].join(' ')
+}
+
+/** What still stands of what they said of something by its own name: what was wrong, and which codes of a report were not. */
+function standingIn(
+  own: readonly Verdict[],
+  all: readonly Verdict[],
+): { readonly wrong: readonly string[]; readonly fine: readonly string[] } {
+  const words = byWork(all).flatMap((turns) => standingOf(wordsIn(turns)))
+  const labels = words.flatMap(({ label, turn }) => (own.includes(all[turn]) ? [label] : []))
+  const isHeard = ({ code, about }: Label): boolean =>
+    words.some(
+      ({ label: its }) =>
+        its.heard &&
+        its.code === code &&
+        (its.about === undefined || about === undefined || its.about === about),
+    )
+  return {
+    wrong: once(
+      labels
+        .filter(({ heard }) => heard)
+        .map((label) => (isUnseen(label) ? quoted(label.words) : onWhat(label))),
+    ),
+    fine: once(
+      labels.filter((label) => !label.heard && !isUnseen(label) && !isHeard(label)).map(onWhat),
+    ),
+  }
+}
+
+// --- All of it --------------------------------------------------------------------------------------
+
+/**
+ * Everything that was said of something so far, each time by itself and in their
+ * own words. Nothing where nothing was. `all` is what was said of the work, and
+ * of one variation of it that is what has the number of that one.
+ */
+export function soFarLines({ work, name }: Heard, all: readonly Verdict[]): string[] {
+  const its = name === work.name ? all : all.filter(({ of }) => of === name)
+  if (its.length === 0) return []
+  const lines = its.map((each, n) => {
+    const on = each.of === name ? '' : `, of ${each.of}`
+    return `- ${dayOf(each)}${on}: ${wholeOf(asSpoken(each, its.slice(0, n)))}`
+  })
+  return [`What they said of ${name} so far, the newest first:`, ...lines.reverse()]
+}
+
+/**
+ * A verdict with nothing but what was said in that call. The one with the last
+ * answer to a blind reel has the words of the calls before it as well, held
+ * against what each place was.
+ */
+function asSpoken(verdict: Verdict, before: readonly Verdict[]): Verdict {
+  const { of, blind, reel, labels } = verdict
+  if (!blind || !reel || reel.isTold) return verdict
+  const earlier = onReel(of, reel, before).flatMap((its) => its.labels.map(({ words }) => words))
+  return { ...verdict, labels: labels.filter(({ words }) => !earlier.includes(words)) }
+}
+
+/**
+ * What there still is to send for a reel that was spoken of: an answer to each
+ * place that is open, and none to a blind one once it was told what they were.
+ */
+export async function leftLines(
+  work: KeptWork,
+  before: readonly Verdict[],
+  records: Records,
+): Promise<string[]> {
+  const { of, blind, places } = readReel(work) ?? { places: [] }
+  if (of === undefined) return []
+  if (!blind) return [leftLine(openIn(places, before))]
+  const truth = await truthOf(work, records)
+  if (!truth) return [UNKNOWN_PLACES]
+  const { reel, earlier, isTold } = blindSoFar(work.name, truth, before)
+  if (isTold) return [toldLine(of)]
+  const [its] = onBlindReels([...earlier, { of: work.name, reel, blind: [] }])
+  return closedLines(its, false)
+}
+
+const written = (words: string): string => JSON.stringify(words)
+
+/** What they said in one breath, with nothing of it cut short and nothing of what is not told yet. */
+function wholeOf({ said, liked = [], labels, blind, unsure = [], chosen }: Verdict): string {
+  // An answer to a place of a reel has what was asked for its words.
+  const isAnswer = ({ number }: Label): boolean => number !== undefined && !blind
+  const words = (heard: boolean): string[] =>
+    once(
+      labels.flatMap((label) =>
+        label.heard === heard && !isAnswer(label) ? [written(label.words)] : [],
+      ),
+    )
+  const places = (heard: boolean): string[] =>
+    blind
+      ? blind.flatMap((its) => (its.heard === heard ? [String(its.number)] : []))
+      : labels.flatMap((label) =>
+          label.heard === heard && isAnswer(label) ? [placeSaid(label)] : [],
+        )
+  const sounds = (isLiked: boolean): string[] =>
+    (chosen?.sounds ?? []).flatMap((its) =>
+      its.liked === isLiked
+        ? [
+            `${its.number}, ${written(its.name)}${its.words === undefined ? '' : ` (${written(its.words)})`}`,
+          ]
+        : [],
+    )
+  const as = chosen ? ` as ${chosen.as}` : ''
+  const lines: readonly (readonly [what: string, those: readonly string[]])[] = [
+    [`They liked${as}`, sounds(true)],
+    [`They did not like${as}`, sounds(false)],
+    ['They liked', liked.map(written)],
+    ['Wrong', words(true)],
+    ['Fine', words(false)],
+    ['Yes at', places(true)],
+    ['No at', places(false)],
+    ['They could not tell at', unsure.map(String)],
+  ]
+  return [
+    ...(said === undefined ? [] : [written(said)]),
+    ...lines.flatMap(([what, those]) =>
+      those.length > 0 ? [`${what}: ${those.join('; ')}.`] : [],
+    ),
+  ].join(' ')
+}
+
+/** A place of a reel with what it asked about. */
+const placeSaid = ({ number, code, about }: Label): string =>
+  code === undefined ? String(number) : `${number} (${onWhat({ code, about })})`

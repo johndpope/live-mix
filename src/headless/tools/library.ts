@@ -63,14 +63,17 @@ export interface LibraryFound extends LibraryCounts {
 
 export interface ToolLibrary extends Shelf {
   /**
-   * Takes in what other programs have written since. `folders`, `get` and
-   * `credit` answer by what was known the last time, so a call asks this first.
+   * Takes in what other programs have written since. `folders`, `get`,
+   * `rejected` and `credit` answer by what was known the last time, so a call
+   * asks this first.
    */
   refresh(): Promise<void>
   /** The folders that were named, in that order. */
   folders(): readonly LibraryFolder[]
   /** The entries that come nearest to what is asked for, the best first, and how far it is with what was not read yet. */
   search(query: SoundQuery): Promise<SearchResult & { readonly scan?: LibraryScan }>
+  /** The entries that are not to be used again, as somebody said. A search has them too. */
+  rejected(): readonly LibraryEntry[]
   /** Says what an entry is, from then on and wherever its file goes. Answers with it as it is now. */
   correct(id: string, correction: Correction): Promise<LibraryEntry | undefined>
   /** Names a folder and reads what is in it. One that is named already is looked through again. */

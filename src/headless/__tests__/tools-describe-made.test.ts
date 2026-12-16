@@ -132,6 +132,17 @@ describe('in a piece', () => {
       'rehearse_game_audio with {"from":"harbour-at-six@2"}',
     )
   })
+
+  it.each(['reel', 'trial'] as const)(
+    'no part plays a %s, and nothing is changed in one',
+    (kind) => {
+      expect(played({ kind })).toBeUndefined()
+      expect(line('a change to it: ', { kind })).toBeUndefined()
+      expect(line('what was measured of it: ', { kind })).toBe(
+        'measure_audio with {"of":"harbour-at-six@2"}',
+      )
+    },
+  )
 })
 
 describe('its document', () => {

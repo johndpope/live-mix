@@ -1,0 +1,217 @@
+// Which of a person's words still stand. What they say later of one thing takes
+// the place of what they said before, and no more than that: a bass that is fine
+// in the chorus is still lost in the verse. What is given again with a code in
+// front stands under that code alone.
+
+import { plainName } from '../names'
+import { type Moment, type NoteReport, UNSEEN } from '../report'
+import { quoted } from '../say'
+import { type Label, type ReportSaid } from './verdicts'
+
+/** A word, with what it was said beside. */
+export interface Word {
+  readonly label: Label
+  /** Which of all verdicts it is from. The later one has the higher number. */
+  readonly turn: number
+  /** The variation of a sound that they heard, where that is one of several. */
+  readonly variation?: string
+  /** What the report said of what they heard. Absent where nobody knows any more. */
+  readonly report?: Pick<ReportSaid, 'problems' | 'remarks' | 'outside' | 'rubbing'>
+}
+
+/** Whether nothing here looks for what was said: it has no code, or that of something no report looks at. */
+export const isUnseen = ({ code }: Pick<Label, 'code'>): boolean =>
+  code === undefined || Object.hasOwn(UNSEEN, code)
+
+// --- Where a word is ------------------------------------------------------------------------------
+
+/** One place that a word is on, and of whom. What is absent is all there is of it. */
+interface Spot extends Partial<Moment> {
+  readonly about?: string
+}
+
+type Timed = Spot & Pick<Moment, 'seconds'>
+
+const isTimed = (spot: Spot): spot is Timed => spot.seconds !== undefined
+
+/** Whether two places have a moment in common. What two reels ask about is cut out longer by one of them. */
+function areOnePlace(a: Moment, b: Moment): boolean {
+  const [first, next] = a.seconds <= b.seconds ? [a, b] : [b, a]
+  return next.seconds === first.seconds || next.seconds < first.seconds + (first.lasts ?? 0)
+}
+
+const once = <T>(all: Iterable<T>): T[] => [...new Set(all)]
+
+/** The notes that a remark by this code is of, in a report or in a copy of one. */
+export const notesOf = (
+  code: string,
+  {
+    outside,
+    rubbing,
+  }: { readonly outside?: readonly NoteReport[]; readonly rubbing?: readonly NoteReport[] },
+): readonly NoteReport[] | undefined =>
+  code === 'wrong_notes' ? outside : code === 'rubbing_notes' ? rubbing : undefined
+
+/** Everywhere that a report says a thing, of whoever is named or else of each that it says it of. */
+function spotsIn(report: NonNullable<Word['report']>, { code = '', about }: Label): Spot[] {
+  const problems = report.problems.filter((its) => its.code === code)
+  const remarks = report.remarks.filter((its) => its.code === code)
+  const all = [...problems, ...remarks.map((its) => ({ ...its, parts: [], sections: [] }))]
+  const first = all.filter(({ parts = [] }) => about !== undefined && parts.at(0) === about)
+  const named = all.filter(({ said }) => about !== undefined && said.includes(quoted(about)))
+  const its = first.length > 0 ? first : named.length > 0 ? named : all
+  const notes = notesOf(code, report) ?? []
+  return its.flatMap(({ said, at = [], parts = [], sections = [] }) => {
+    const names = [...said.matchAll(/"([^"]+)"/g)].map(([, name]) => name)
+    const of = [parts.slice(0, 1), notes.map(({ part }) => part), sections, names]
+    const whom = about === undefined ? once(of.find((list) => list.length > 0) ?? []) : [about]
+    return (whom.length > 0 ? whom : [undefined]).flatMap((who): Spot[] => {
+      const theirs = notes.filter(({ part }) => part === who).map(({ section }) => section)
+      const there =
+        theirs.length > 0 ? at.filter(({ section = '' }) => theirs.includes(section)) : at
+      // A report has room for a few moments, and names every section.
+      const others = once([...sections, ...theirs]).filter(
+        (name) => !there.some(({ section }) => section === name),
+      )
+      const places = [...there, ...others.map((section) => ({ section }))]
+      return (places.length > 0 ? places : [{}]).map((place) => ({ ...place, about: who }))
+    })
+  })
+}
+
+/**
+ * Every place that a word is on. What a report says of three places is heard
+ * where it is heard in one of them, so each of them is told by itself.
+ */
+function spotsOf({ label, report }: Word): readonly Spot[] {
+  const { about, section, at, told } = label
+  const own: Spot = { about, section, ...at }
+  const all = told && report ? spotsIn(report, label) : []
+  if (at) {
+    // A place of a reel begins a little before what it asks about.
+    const timed = all.filter(isTimed)
+    const there = timed.filter((spot) => areOnePlace(spot, at))
+    const apart = ({ seconds }: Timed): number => Math.abs(seconds - at.seconds)
+    const least = Math.min(...timed.map(apart))
+    const nearest = timed.filter((spot) => apart(spot) === least)
+    return there.length > 0 ? there : nearest.length > 0 ? nearest : [own]
+  }
+  const there = section === undefined ? all : all.filter((spot) => spot.section === section)
+  return there.length > 0 ? there : [own]
+}
+
+/** Whether a word is on all of a place. One that names nobody is on everybody there. */
+function isOn(word: Word, spot: Spot): boolean {
+  const { about, section, at } = word.label
+  if (about !== undefined && about !== section && about !== spot.about) return false
+  if (at) {
+    return isTimed(spot) && spotsOf(word).some((its) => isTimed(its) && areOnePlace(its, spot))
+  }
+  return section === undefined || section === spot.section
+}
+
+// --- Taken back -----------------------------------------------------------------------------------
+
+/** What is compared of words: their letters and digits, or their signs where they are nothing else. */
+export const compared = (words: string): string => plainName(words) || words
+
+/** Whether one of them is the other one with a code in front of it. What a reel asks is no word of theirs. */
+const hasCodeFor = (one: Label, plain: Label): boolean =>
+  one.code !== undefined &&
+  one.number === undefined &&
+  plain.code === undefined &&
+  compared(one.words).endsWith(compared(plain.words))
+
+/** Whether they are the code and nothing else, and on no one place. */
+export const isBare = ({ words, code, at }: Label): boolean => {
+  if (code === undefined || at) return false
+  const [said, name] = [words, code].map((each) => plainName(each).replace(/s$/, ''))
+  return said.replace(/^too/, '') === name
+}
+
+/** Whether two of them are the same words, whether or not each has its code in front. */
+const areAlike = (a: Label, b: Label): boolean =>
+  a.code === b.code
+    ? isUnseen(a) && compared(a.words) === compared(b.words)
+    : hasCodeFor(a, b) || hasCodeFor(b, a)
+
+/** Whether a later word can be on the same: what is said of one variation is on no other. */
+const isOnSame = (later: Word, word: Word): boolean =>
+  later.variation === undefined || later.variation === word.variation
+
+/**
+ * Whether some words take back that something was heard. They do with the very
+ * same words, and with the same code where they are on every place that it is
+ * on. `all` are the words there are: of what nothing looks for, one that has its
+ * own words said again is meant alone.
+ */
+export function isTakenBack(
+  word: Word,
+  later: readonly Word[],
+  all: readonly Word[] = [],
+): boolean {
+  const { label } = word
+  const those = later.filter((its) => isOnSame(its, word))
+  if (those.some((its) => areAlike(its.label, label))) return true
+  if (label.code === undefined) {
+    // What was given a code before that is taken back with it.
+    return all.some(
+      (its) =>
+        its.label.heard &&
+        hasCodeFor(its.label, label) &&
+        isTakenBack(
+          its,
+          those.filter(({ turn }) => turn > its.turn),
+          all,
+        ),
+    )
+  }
+  const same = those.filter((its) => its.label.code === label.code)
+  if (isUnseen(label)) {
+    const { about, section } = label
+    return same.some((its) => {
+      const isOfOthers = all.some((other) => other.label.heard && areAlike(its.label, other.label))
+      if (isOfOthers) return false
+      return its.label.about === undefined ? isBare(its.label) : isOn(its, { about, section })
+    })
+  }
+  if (label.told && !word.report && !label.at && label.section === undefined) {
+    // Nobody knows any more where the report said it, so any place can be all there was.
+    return same.some(
+      ({ label: { about } }) =>
+        about === undefined || label.about === undefined || about === label.about,
+    )
+  }
+  // The code alone is all that the report says of it, of whoever that is.
+  if (label.told && same.some((its) => isBare(its.label))) return true
+  return same.length > 0 && spotsOf(word).every((spot) => same.some((its) => isOn(its, spot)))
+}
+
+const after = (word: Word, words: readonly Word[]): Word[] =>
+  words.filter(({ label, turn }) => !label.heard && turn > word.turn)
+
+/** Whether one says the other better: with a code in front, or with words behind the same one. */
+const isBetter = (one: Word, other: Word): boolean =>
+  one.label.heard === other.label.heard &&
+  one.variation === other.variation &&
+  (hasCodeFor(one.label, other.label) ||
+    (isUnseen(one.label) &&
+      one.label.code === other.label.code &&
+      isBare(other.label) &&
+      !isBare(one.label)))
+
+/** The words that still stand: those that nobody took back later, and that nobody said better. */
+export function standingOf(words: readonly Word[]): Word[] {
+  const left = words.filter(
+    (word) => !word.label.heard || !isTakenBack(word, after(word, words), words),
+  )
+  return left.filter((word) => !left.some((other) => isBetter(other, word)))
+}
+
+/** Of what stood before, all that some words take back. */
+export function takenBackBy(words: readonly Word[], before: readonly Word[]): Word[] {
+  const all = [...before, ...words]
+  return standingOf(before).filter(
+    (word) => word.label.heard && isTakenBack(word, after(word, all), all),
+  )
+}

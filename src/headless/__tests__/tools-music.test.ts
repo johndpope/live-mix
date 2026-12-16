@@ -19,6 +19,11 @@ import { inline, type Workers } from '../jobs'
 import { type Report } from '../report'
 import { type ToolHost } from '../tools/host'
 import { makeMusic } from '../tools/make-music'
+import { makeSound } from '../tools/make-sound'
+import { Making } from '../tools/making'
+import { measureAudio } from '../tools/measure-audio'
+import { asTold } from '../tools/profiles'
+import { memoryRecords, type Records } from '../tools/records'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { readAssetsFromSource } from './support'
 import { filed, hostOf, kitOf, libraryOf } from './tools-support'
@@ -260,5 +265,406 @@ describe('make_music', () => {
     const asked = call({ piece: SHORT }, { signal: end.signal, onProgress: () => end.abort(ended) })
     await expect(asked).rejects.toBe(ended)
     expect((await call({ from: 'short' })).text).toContain('nothing has been made yet')
+  })
+})
+
+// --- Beside recordings ---------------------------------------------------------------------------
+
+describe('a piece that is read beside recordings', () => {
+  const [PIANOS, GUITARS] = ['late pianos', 'loud guitars']
+  const EVEN = 'an even mix'
+
+  /** The report of SHORT by itself. */
+  let plain: Report
+  let records: Records
+
+  beforeAll(async () => {
+    const { data } = await callTool(makeMusic, { piece: SHORT }, hostOf())
+    plain = (data as unknown as { report: Report }).report
+  })
+
+  /** Keeps recordings that measure what SHORT does, each so many LU louder. */
+  function keep(name: string, ...louder: readonly number[]): Promise<void> {
+    const { loudness, peak, range, width, balance, seconds } = plain.whole
+    const tracks = louder.map((more) => ({
+      ...{ loudness: (loudness ?? NaN) + more, range, width, balance: [...balance], seconds },
+      overLoudness: (peak ?? NaN) - (loudness ?? NaN),
+    }))
+    return records.keep('profiles', name, { format: 1, title: name, tracks })
+  }
+
+  beforeEach(async () => {
+    records = memoryRecords()
+    host = { ...host, records }
+    await keep(PIANOS, 10, 10)
+    await keep(GUITARS, 5)
+  })
+
+  /** What the report in a text is read beside: recordings by their name, or an even mix. */
+  const besideIn = (text: string): string | undefined =>
+    (/(?:^beside|, (?:but|and) outside) "([^"]*)"/m.exec(text) ??
+      /^balance, in dB beside (an even mix) /m.exec(text))?.[1]
+
+  /** The answer of a call that did what was asked. */
+  async function done(args: JsonObject): Promise<string> {
+    const { text, failed } = await call(args)
+    expect(failed, text).toBeUndefined()
+    return text
+  }
+  const measured = async (args: JsonObject): Promise<unknown> =>
+    besideIn((await callTool(measureAudio, { of: 'short', ...args }, host)).text)
+  /** The bass this much softer, which is another piece for each number. */
+  const softer = (level: number): JsonObject => ({ change: { parts: { bass: { level: -level } } } })
+  const wrong = { ...SHORT, sections: { A: { bars: 1, chords: 'Dmm', play: { keys: 'D4:4' } } } }
+  const mended: JsonObject = { change: { sections: { A: { chords: 'Dm' } } } }
+
+  it('is told beside them at any time, and is not made again for that', async () => {
+    expect(besideIn(await done({ piece: SHORT }))).toBe(EVEN)
+    jobs = []
+    const text = await done({ piece: SHORT, profile: PIANOS })
+    expect(text).toMatch(/^It is the same as short@1, so nothing was made\.\n/)
+    const louder = '; a higher "mix.loudness" makes it louder\n'
+    expect(text).toContain(
+      `\nbeside "late pianos", 2 recordings: outside in loudness -10.0 dB from the nearest${louder}`,
+    )
+    const one = await done({ from: 'short@1', profile: GUITARS })
+    expect(one).toContain(
+      `\nbeside "loud guitars", one recording alone: outside in loudness -5.0 dB from it${louder}`,
+    )
+    // Asked for once more, it is told beside what it was told beside last.
+    expect(besideIn(await done({ from: 'short' }))).toBe(GUITARS)
+    expect(jobs).toEqual([])
+  })
+
+  it('has what it is read beside in its data as well, whether it is made or is there', async () => {
+    const told = async (args: JsonObject): Promise<unknown> =>
+      ((await call(args)).data as unknown as { report: Report }).report.profile
+    expect(await told({ piece: SHORT, profile: PIANOS })).toMatchObject({ title: PIANOS, of: 2 })
+    expect(await told({ from: 'short' })).toMatchObject({ title: PIANOS, of: 2 })
+    expect(await told({ from: 'short', profile: 'none' })).toBeUndefined()
+  })
+
+  it('is read beside them in each version after it, until another is named', async () => {
+    const beside = async (args: JsonObject): Promise<unknown> => besideIn(await done(args))
+    expect(await beside({ piece: SHORT, profile: PIANOS })).toBe(PIANOS)
+    expect(await beside({ from: 'short', ...softer(1) })).toBe(PIANOS)
+    expect(await beside({ from: 'short', ...softer(2), profile: GUITARS })).toBe(GUITARS)
+    expect(await beside({ from: 'short', ...softer(3) })).toBe(GUITARS)
+    // It is the version that it is changed from that says so, and not the newest.
+    expect(await beside({ from: 'short@2', ...softer(4) })).toBe(PIANOS)
+    // One that is written anew under its title is the next version of it as well.
+    expect(await beside({ piece: { ...SHORT, tempo: 230 } })).toBe(PIANOS)
+    expect(await beside({ from: 'short', ...softer(5), profile: 'none' })).toBe(EVEN)
+    expect(await beside({ from: 'short', ...softer(6) })).toBe(EVEN)
+    expect(await beside({ from: 'short@3', piece: { ...SHORT, tempo: 220 } })).toBe(GUITARS)
+  })
+
+  it('is read beside none where the version that it is changed from was not, though a newer one was', async () => {
+    await done({ piece: SHORT })
+    await done({ from: 'short', ...softer(1), profile: PIANOS })
+    expect(besideIn(await done({ from: 'short@1', ...softer(2) }))).toBe(EVEN)
+  })
+
+  it('is told beside what it was itself read beside, where a change comes to one that is there', async () => {
+    await done({ piece: SHORT, profile: PIANOS })
+    await done({ from: 'short', ...softer(1), profile: GUITARS })
+    const text = await done({ from: 'short@1', ...softer(1) })
+    expect(text).toMatch(/^It is the same as short@2, so nothing was made\./)
+    expect(besideIn(text)).toBe(GUITARS)
+    expect(besideIn(await done({ from: 'short', ...softer(2) }))).toBe(GUITARS)
+  })
+
+  it('is told beside what the change was to, where one that is there was never read beside any', async () => {
+    await done({ piece: SHORT })
+    await done({ from: 'short', ...softer(1) })
+    await done({ from: 'short@1', profile: PIANOS })
+    const text = await done({ from: 'short@1', ...softer(1) })
+    expect(text).toMatch(/^It is the same as short@2, so nothing was made\./)
+    expect(besideIn(text)).toBe(PIANOS)
+    expect(besideIn(await done({ from: 'short', ...softer(2) }))).toBe(PIANOS)
+  })
+
+  it('is measured beside what it goes by, and to measure it beside another changes nothing of that', async () => {
+    await done({ piece: SHORT })
+    expect(await measured({ profile: PIANOS })).toBe(PIANOS)
+    expect(await measured({})).toBe(EVEN)
+    expect(besideIn(await done({ from: 'short', ...softer(1) }))).toBe(EVEN)
+    await done({ from: 'short', profile: PIANOS })
+    expect(await measured({})).toBe(PIANOS)
+    expect(await measured({ profile: 'none' })).toBe(EVEN)
+    expect(await measured({ profile: GUITARS })).toBe(GUITARS)
+    expect(besideIn(await done({ from: 'short', ...softer(2) }))).toBe(PIANOS)
+    expect(await measured({})).toBe(PIANOS)
+  })
+
+  it('is read beside an even mix while they are forgotten, and beside them again once there are any of that name', async () => {
+    await done({ piece: SHORT, profile: PIANOS })
+    await records.drop('profiles', PIANOS)
+    const said =
+      'The profile "late pianos" was forgotten, so this is read beside an even mix until there is one of that name again. "profile" in make_music names another one, or "none".'
+    // It is said of each of them for as long as that is so.
+    for (const args of [{ from: 'short@1', ...softer(1) }, { from: 'short@1' }]) {
+      for (const text of [await done(args), await done({ from: 'short' })]) {
+        expect(text.split('\n')).toContain(said)
+        expect(besideIn(text)).toBe(EVEN)
+      }
+    }
+    await keep('Late Pianos', 10)
+    expect(besideIn(await done({ from: 'short@1' }))).toBe('Late Pianos')
+    const text = await done({ from: 'short@2', ...softer(2) })
+    expect(text).not.toContain('forgotten')
+    expect(besideIn(text)).toBe('Late Pianos')
+    await records.drop('profiles', 'Late Pianos')
+    await done({ from: 'short@3', profile: 'none' })
+    expect(await done({ from: 'short', ...softer(3) })).not.toContain('forgotten')
+  })
+
+  it('goes by them whatever the capitals and signs of the name that asks for them', async () => {
+    expect(besideIn(await done({ piece: SHORT, profile: ' LATE-pianos' }))).toBe(PIANOS)
+    expect((await records.all('beside')).map(({ record }) => record)).toEqual([{ profile: PIANOS }])
+    expect(besideIn(await done({ from: 'short', ...softer(1) }))).toBe(PIANOS)
+  })
+
+  it('is not made where no recordings are called so, and says how those that there are are called', async () => {
+    const { text, failed } = await call({ piece: SHORT, profile: 'loud guitar' })
+    expect(failed).toBe(true)
+    expect(text).toContain('There is no profile "loud guitar".')
+    // The one that was most likely meant comes first.
+    expect(text).toContain('"loud guitars" and "late pianos"')
+    expect(jobs).toEqual([])
+    // It is a draft like any other that has a mistake, and only the name is sent again.
+    expect(text).toMatch(/^Nothing was made: one thing is wrong\.\n- profile: There is no profile /)
+    const again =
+      'It is kept as short@draft. Send only what puts it right: {"from": "short@draft", "profile": "…"}'
+    expect(text.split('\n').at(-1)).toBe(again)
+    expect(besideIn(await done({ from: 'short@draft', profile: GUITARS }))).toBe(GUITARS)
+
+    // A version that was to be read beside others stays with what the one before it goes by.
+    const change = await call({ from: 'short', ...softer(1), profile: 'loud guitar' })
+    expect([change.failed, change.text.split('\n').at(-1)]).toEqual([true, again])
+    expect(besideIn(await done({ from: 'short@draft' }))).toBe(GUITARS)
+    // Where more is wrong all of it is told at once, and where nothing is sent there is nothing to keep.
+    const more = await call({ piece: wrong, profile: 'loud guitar' })
+    expect(more.text).toMatch(
+      /^Nothing was made: 2 things are wrong\.\n- profile: .*\n- sections\.A/,
+    )
+    expect(more.text).toContain(
+      ', and null for a field that should not be there: {"from": "short@draft", "change": {…}, "profile": "…"}',
+    )
+    expect((await call({ from: 'short', profile: 'loud guitar' })).text).toMatch(
+      /^profile: There is no profile "loud guitar"\. .* stands for an even mix\.$/,
+    )
+  })
+
+  it('is told where that is said, where it was written inside of the piece or of a change to it', async () => {
+    const [inPiece, inChange] = [
+      await call({ piece: { ...SHORT, profile: PIANOS } }),
+      await (async () => {
+        await done({ piece: SHORT, profile: GUITARS })
+        return call({
+          from: 'short',
+          change: { ...(softer(1).change as JsonObject), profile: PIANOS },
+        })
+      })(),
+    ]
+    const right = 'Send only what puts it right: {"from": "short@draft", "profile": "…"}'
+    for (const [{ text, failed }, said] of [
+      [inPiece, 'piece.profile: goes beside "piece", and not inside "piece"'],
+      [inChange, 'change.profile: goes beside "from", and not inside "change"'],
+    ] as const) {
+      expect(failed, text).toBe(true)
+      expect(text.split('\n').slice(0, 2)).toEqual([
+        'Nothing was made: one thing is wrong.',
+        `- ${said}`,
+      ])
+      expect(text.split('\n').at(-1)).toBe(`It is kept as short@draft. ${right}`)
+    }
+    const text = await done({ from: 'short@draft', profile: PIANOS })
+    expect(text).toMatch(/^short@2 is made\./)
+    expect(besideIn(text)).toBe(PIANOS)
+    // A change that is nothing else is answered with the call that was meant.
+    const { text: alone } = await call({ from: 'short', change: { profile: GUITARS } })
+    expect(alone).toBe(
+      'change.profile: goes beside "from", and not inside "change": {"from":"short","profile":"loud guitars"}',
+    )
+    // With null it is taken away, as anything else that is not there.
+    expect(await done({ from: 'short', change: { profile: null } })).toMatch(/^It is the same as/)
+    // A sound effect goes by none, and has no such field beside its recipe either.
+    const sound = { title: 'Knock', profile: PIANOS }
+    expect((await callTool(makeSound, { sound }, host)).text).toMatch(/^- profile: .*$/m)
+  })
+
+  it('that has a mistake is read beside them once the mistake is put right', async () => {
+    expect((await call({ piece: wrong, profile: PIANOS })).failed).toBe(true)
+    // It can also be sent whole again, in the place of the one that has the mistake.
+    const whole = { ...SHORT, title: 'Whole' }
+    expect((await call({ piece: { ...wrong, title: 'Whole' }, profile: GUITARS })).failed).toBe(
+      true,
+    )
+    expect(besideIn(await done({ from: 'whole@draft', piece: whole }))).toBe(GUITARS)
+    expect(besideIn(await done({ from: 'short@draft', ...mended }))).toBe(PIANOS)
+    // One that was written anew under its title says nothing of it, and the version before does.
+    expect((await call({ piece: { ...wrong, tempo: 230 } })).failed).toBe(true)
+    expect(besideIn(await done({ from: 'short@draft', ...mended }))).toBe(PIANOS)
+    // A change that goes wrong is to be read beside what the version before it was.
+    const change = { sections: wrong.sections, tempo: 220 }
+    expect((await call({ from: 'short@1', change })).failed).toBe(true)
+    await done({ from: 'short@1', ...softer(1), profile: GUITARS })
+    expect(besideIn(await done({ from: 'short@draft', ...mended }))).toBe(PIANOS)
+    // And so is one that was only looked at, whether it is made as it is or changed first.
+    for (const args of [{}, softer(3)]) {
+      await done({ from: 'short@1', ...softer(2), profile: 'none', check: true })
+      expect(besideIn(await done({ from: 'short@draft', ...args }))).toBe(EVEN)
+    }
+  })
+
+  it('that takes longer than a call waits is told beside what was asked', async () => {
+    let open = (): void => undefined
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    const run = ((...its) => gate.then(() => counting.run(...its) as unknown)) as Workers['run']
+    host = { ...host, making: new Making(5), workers: { width: 1, run } }
+    const [plainly, besides] = [{ from: 'short' }, { from: 'short', profile: GUITARS }]
+    const { text } = await call({ piece: SHORT, profile: PIANOS })
+    expect(text).toContain(`${JSON.stringify({ from: 'short', profile: PIANOS })} and nothing else`)
+    expect((await call(plainly)).text).toContain(`${JSON.stringify(plainly)} and nothing else`)
+    expect((await call(besides)).text).toContain(`${JSON.stringify(besides)} and nothing else`)
+    open()
+    const told = async (args: JsonObject): Promise<string | undefined> => {
+      let said = ''
+      do said = await done(args)
+      while (said.includes('is being made'))
+      return besideIn(said)
+    }
+    expect(await told(plainly)).toBe(PIANOS)
+    expect(await told(besides)).toBe(GUITARS)
+  })
+
+  it('goes by what was asked where nobody comes back for it, and so does what is made from it', async () => {
+    /** Has it made by a call that does not wait for it, and by nobody who asks for it after that. */
+    const left = async (args: JsonObject, name: string): Promise<void> => {
+      let open = (): void => undefined
+      const gate = new Promise<void>((resolve) => (open = resolve))
+      const run = ((...its) => gate.then(() => counting.run(...its) as unknown)) as Workers['run']
+      const busy = { ...host, making: new Making(5), workers: { width: 1, run } }
+      expect((await callTool(makeMusic, args, busy)).text).toContain('is being made')
+      open()
+      const isThere = async () => expect(await host.works.open(name)).toHaveProperty('work')
+      await vi.waitFor(isThere, { timeout: 20_000 })
+    }
+    await left({ piece: SHORT, profile: PIANOS }, 'short@1')
+    expect(await measured({ of: 'short@1' })).toBe(PIANOS)
+    await left({ from: 'short@1', ...softer(1) }, 'short@2')
+    expect(await measured({ of: 'short@2' })).toBe(PIANOS)
+  })
+
+  it('is told beside what each call named, where two want it at once', async () => {
+    const answers = await Promise.all(
+      [PIANOS, GUITARS].map((profile) => call({ piece: SHORT, profile })),
+    )
+    expect(answers.map(({ text }) => besideIn(text))).toEqual([PIANOS, GUITARS])
+    for (const { text } of answers) expect(text).toMatch(/^short@1 is made\./)
+    expect(jobs.filter((job) => job === 'measure')).toHaveLength(1)
+  })
+
+  /** What a text says is different from the first version. */
+  const since = (text: string): string | undefined => /^since short@1: .*$/m.exec(text)?.[0]
+
+  it('is kept with the report it has by itself, and its figures move by as much', async () => {
+    await done({ piece: SHORT, profile: PIANOS })
+    const beside = since(await done({ from: 'short', ...softer(6) }))
+    const found = await host.works.open('short@1')
+    expect('work' in found && found.work.report).toEqual(plain)
+    host = hostOf()
+    await done({ piece: SHORT })
+    const evenly = since(await done({ from: 'short', ...softer(6) }))
+    expect(beside).toContain('"bass" -')
+    // Only what is worth a look is another thing beside each.
+    expect(evenly).toContain('; no longer worth a look: narrow; worth a look now: lopsided; ')
+    expect(evenly?.replace(/ (no longer worth a look|worth a look now): \w+;/g, '')).toBe(beside)
+  })
+
+  it('says what of it came to lie among them since the version before, and what left them', async () => {
+    const at = (loudness: number): JsonObject => ({ change: { mix: { loudness } } })
+    await done({ piece: SHORT })
+    // The one before is read beside what this one is, also where nobody had asked for that then.
+    expect(since(await done({ from: 'short', ...at(-12), profile: GUITARS }))).toContain(
+      '; no longer outside: loudness; ',
+    )
+    expect(await done({ from: 'short', ...at(-15) })).toMatch(
+      /^since short@2: .*; outside now: loudness; /m,
+    )
+    expect(since(await done({ from: 'short@1', ...at(-13), profile: 'none' }))).not.toContain(
+      'outside',
+    )
+  })
+
+  it('has the report that was told of it for whoever asks, and that asking changes nothing', async () => {
+    await done({ piece: SHORT, profile: PIANOS })
+    const found = await host.works.open('short')
+    if (!('work' in found)) throw new Error('The piece is not there.')
+    expect((await asTold(found.work, host)).profile).toMatchObject({ title: PIANOS, of: 2 })
+    expect(await asTold(found.work, {})).toEqual(plain)
+    await records.drop('profiles', PIANOS)
+    expect(await asTold(found.work, host)).toEqual(plain)
+    await keep(PIANOS, 10, 10)
+    expect((await asTold(found.work, host)).profile).toMatchObject({ title: PIANOS, of: 2 })
+  })
+
+  it('is made and told also where nothing can be read or written beside it', async () => {
+    const denied = (): Promise<never> => Promise.reject(new Error('The folder is closed.'))
+    host = { ...host, records: { ...records, get: denied, keep: denied } }
+    const calls: JsonObject[] = [{ piece: SHORT }, { from: 'short' }]
+    for (const args of [...calls, { from: 'short', ...softer(1) }]) {
+      const text = await done(args)
+      expect(besideIn(text)).toBe(EVEN)
+      expect(text).not.toContain('closed')
+    }
+    host = { ...host, records: { ...records, keep: denied } }
+    const text = await done({ from: 'short', ...softer(2), profile: PIANOS })
+    expect(besideIn(text)).toBe(PIANOS)
+    expect(text).toMatch(/\n.*could not be kept, .*next version.* The folder is closed\.\n/)
+  })
+
+  it('that takes them over from the version before it is read beside them where that cannot be kept, and says so', async () => {
+    await done({ piece: SHORT, profile: PIANOS })
+    const isFull = (): Promise<never> => Promise.reject(new Error('The disk is full.'))
+    host = { ...host, records: { ...records, keep: isFull } }
+    const unkept =
+      'What this is read beside could not be kept, so the next version has to name it again. The disk is full.'
+    const text = await done({ from: 'short', ...softer(1) })
+    expect(besideIn(text)).toBe(PIANOS)
+    expect(text.split('\n')).toContain(unkept)
+    // The next one finds nothing kept of it, so it is read beside an even mix, unless they are named.
+    expect(besideIn(await done({ from: 'short', ...softer(2) }))).toBe(EVEN)
+    expect(besideIn(await done({ from: 'short', ...softer(3), profile: PIANOS }))).toBe(PIANOS)
+    // It is said of a draft as well, whether it has a mistake or was only looked at.
+    const draft = await call({ from: 'short@1', change: { sections: wrong.sections } })
+    expect(draft.failed).toBe(true)
+    const looked = await done({ from: 'short@1', ...softer(4), check: true })
+    for (const said of [draft.text, looked]) expect(said.split('\n')).toContain(unkept)
+  })
+
+  it('is read beside an even mix while they cannot be read, and beside them again after that', async () => {
+    await done({ piece: SHORT, profile: PIANOS })
+    const before = (await records.get('profiles', PIANOS)) ?? {}
+    await records.keep('profiles', PIANOS, { ...before, format: 2 })
+    const text = await done({ from: 'short', ...softer(1) })
+    expect(text).toMatch(/\nThe profile "late pianos" cannot be read here: .*even mix\.\n/)
+    expect(besideIn(text)).toBe(EVEN)
+    // A call that names them makes nothing: whoever asks for them can see to it first.
+    expect((await call({ from: 'short', ...softer(2), profile: PIANOS })).failed).toBe(true)
+    await records.keep('profiles', PIANOS, before)
+    expect(besideIn(await done({ from: 'short@2', ...softer(3) }))).toBe(PIANOS)
+  })
+
+  it('is made as ever where nothing is kept, and is refused with a profile', async () => {
+    host = { ...host, records: undefined }
+    // No name puts that right, so there is nothing to be sent again but the piece without one.
+    const { text, failed } = await call({ piece: SHORT, profile: PIANOS })
+    expect(failed, text).toBe(true)
+    expect(text).toBe('profile: nothing is kept here, so there is none. Leave it out.')
+    expect(jobs).toEqual([])
+    expect(besideIn(await done({ piece: SHORT, profile: 'none' }))).toBe(EVEN)
+    expect(besideIn(await done({ from: 'short', ...softer(1) }))).toBe(EVEN)
   })
 })

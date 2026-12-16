@@ -7,9 +7,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { madeId } from '../../library/__tests__/made-sounds'
+import { type ProfileTrack, trackOf } from '../report/profile'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { type ToolHost } from '../tools/host'
 import { memoryWorks } from '../tools/memory-works'
+import { profileRecord } from '../tools/profiles'
+import { memoryRecords, recordOf } from '../tools/records'
 import { callTool, type ToolAnswer } from '../tools/tool'
 import { type WorkKind } from '../tools/works'
 import { readAssetsFromSource } from './support'
@@ -184,6 +187,52 @@ describe('something that was made here', () => {
     const beside = await told(['harbour-at-six', 'tape'], made)
     expect(beside.text).not.toContain(about)
     expect(beside.text).toContain('its document')
+  })
+
+  it('says which recordings a piece is read beside, and each version after it', async () => {
+    const records = memoryRecords()
+    const over = { ...(await withMade(['Short'])), records }
+    const { document } = workOf('Short')
+    const goBy = (profile: string | null): Promise<void> =>
+      records.keep('beside', recordOf({ name: 'short@1', document }), { profile })
+    const tracks = [4, 6].map((bass) => ({
+      ...{ loudness: -16, range: 6, width: -12, overLoudness: 14, seconds: 200 },
+      balance: [0, bass, 0, 0, 0, 0, 0],
+    }))
+    const said = async (): Promise<readonly string[]> =>
+      (await told(['short'], over)).text.split('\n').filter((line) => /profile|beside/.test(line))
+    expect(await said()).toEqual([])
+    await records.keep('profiles', 'late pianos', { format: 1, title: 'late pianos', tracks })
+    await goBy('late pianos')
+    expect(await said()).toEqual([
+      '- it goes by the profile "late pianos": its report is read beside those recordings, and so is that of each version after it',
+    ])
+    await records.drop('profiles', 'late pianos')
+    expect(await said()).toEqual([
+      '- The profile "late pianos" was forgotten, so this is read beside an even mix until there is one of that name again. "profile" in make_music names another one, or "none".',
+    ])
+    await goBy(null)
+    expect(await said()).toEqual([])
+  })
+
+  it('says of a piece that is the only recording of what it goes by, and of no other one, that it is read beside an even mix', async () => {
+    const [works, records] = [memoryWorks(), memoryRecords()]
+    const { report, ...work } = workOf('Short')
+    const whole = { ...report.whole, balance: [0, 2, 0, 0, 0, -3, -6] }
+    const kept = await works.keep({ ...work, report: { ...report, whole } }, [soundOf(1)])
+    const title = 'this one'
+    await records.keep('beside', recordOf(kept), { profile: title })
+    const goBy = async (track: ProfileTrack): Promise<string | undefined> => {
+      await records.keep('profiles', title, profileRecord({ title, tracks: [track] }))
+      return /^- it goes by .*$/m.exec((await told(['short'], { works, records })).text)?.[0]
+    }
+    const its = trackOf(whole)
+    expect(await goBy(its)).toBe(
+      '- it goes by the profile "this one", and is the only recording of it: its report is read beside an even mix, and that of each version after it beside this one',
+    )
+    expect(await goBy({ ...its, seconds: its.seconds + 60 })).toBe(
+      '- it goes by the profile "this one": its report is read beside those recordings, and so is that of each version after it',
+    )
   })
 
   it('is what a part plays where a sound effect that it began from has its name', async () => {

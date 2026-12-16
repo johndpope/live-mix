@@ -8,15 +8,23 @@ import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { type Report } from '../report'
 
-/** What can be made. */
-export type WorkKind = 'piece' | 'sound' | 'rehearsal'
+/**
+ * What can be made. A reel is the seconds of a piece that a person is asked
+ * about, and a trial some sounds in one passage that they choose from.
+ */
+export type WorkKind = 'piece' | 'sound' | 'rehearsal' | 'reel' | 'trial'
 
 /** Who makes each kind of thing, and what it is called. */
 export const MAKERS: Readonly<Record<WorkKind, readonly [tool: string, what: string]>> = {
   piece: ['make_music', 'a piece'],
   sound: ['make_sound', 'a sound'],
   rehearsal: ['rehearse_game_audio', 'a rehearsal'],
+  reel: ['make_reel', 'a reel'],
+  trial: ['try_sounds', 'a trial'],
 }
+
+/** Whether something is made to be answered by a person. Nothing is changed in it: another is made. */
+export const isAnswered = (kind: WorkKind): boolean => kind === 'reel' || kind === 'trial'
 
 /** Something that was made. */
 export interface Work {

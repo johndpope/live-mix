@@ -87,6 +87,8 @@ export const KINDS = Object.keys({
   piece: true,
   sound: true,
   rehearsal: true,
+  reel: true,
+  trial: true,
 } satisfies Record<WorkKind, true>) as readonly WorkKind[]
 
 /** How many names an answer offers. */

@@ -8,7 +8,7 @@ import { bankSound, type FoundSound, presetSound, type SoundFinder } from '../pi
 import { quoted } from '../say'
 import { catalogueEntries, entryOfPreset } from './entries'
 import { packedFor, packedPreset } from './packs'
-import { searchCatalogue } from './search'
+import { searchCatalogue, type Unwanted } from './search'
 import { type CatalogueEntry } from './types'
 
 /**
@@ -24,23 +24,25 @@ const NEAREST = 3
 const written = ({ id, preset }: CatalogueEntry): string =>
   preset === undefined ? id : `${id} with the preset ${quoted(preset)}`
 
-async function byWords(asked: string): Promise<FoundSound> {
+async function byWords(asked: string, unwanted?: Unwanted): Promise<FoundSound> {
   const query = { text: asked, kind: 'sound', limit: NEAREST } as const
   const packed = (await packedFor(query)).map(entryOfPreset)
   const bank = catalogueEntries()
-  const { hits } = searchCatalogue(packed.length === 0 ? bank : [...bank, ...packed], query)
-  const [best] = hits
-  const { id, preset } = best.entry
-  const sound = best.meets < WELL ? undefined : (bankSound(id) ?? (await ofPack(id)))
+  const entries = packed.length === 0 ? bank : [...bank, ...packed]
+  const { hits } = searchCatalogue(entries, query, unwanted)
+  const best = hits.at(0)
+  const its = best && best.meets >= WELL ? best.entry : undefined
+  const sound = its && (bankSound(its.id) ?? (await ofPack(its.id)))
   if (!sound) {
     return {
       wrong: `there is no sound ${quoted(asked)} here`,
       near: hits.filter(({ meets }) => meets > 0).map(({ entry }) => written(entry)),
     }
   }
+  const { preset } = its
   return {
     ...{ sound, ...(preset !== undefined && { preset }) },
-    said: `${quoted(asked)} is the name of no sound, and the nearest to it was taken: ${written(best.entry)}`,
+    said: `${quoted(asked)} is the name of no sound, and the nearest to it was taken: ${written(its)}`,
   }
 }
 
@@ -52,11 +54,12 @@ const ofPack = async (asked: string) => {
 /**
  * A finder for pieces that takes plain words: an id or a name as the bank's
  * own finder does, then a preset of a pack by its id or its name, and then the
- * nearest to what the words say.
+ * nearest to what the words say. What is `unwanted` is passed over by words
+ * alone, since whoever names a sound wants that one.
  */
-export const bankByWords = (): SoundFinder => ({
+export const bankByWords = (unwanted?: Unwanted): SoundFinder => ({
   async find(asked) {
     const sound = bankSound(asked) ?? (await ofPack(asked))
-    return sound ? { sound } : byWords(asked)
+    return sound ? { sound } : byWords(asked, unwanted)
   },
 })

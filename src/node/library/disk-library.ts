@@ -230,6 +230,11 @@ export class DiskLibrary {
     return this.open.library.get(id)
   }
 
+  /** What is not to be used again, as somebody said. */
+  rejected(): readonly LibraryEntry[] {
+    return this.open.library.rejected()
+  }
+
   /** Why an entry cannot be played now, in a sentence, with others like it that can. Null when it can. */
   missing(id: string): Promise<Missing | null> {
     return this.looking((at) => missingOf(at, id))

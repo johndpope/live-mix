@@ -4,12 +4,18 @@ import { describe, expect, it } from 'vitest'
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { inline } from '../jobs'
-import { type Report, reportSound, reportText } from '../report'
+import { OF_A_SOUND, type Report, reportSound, reportText } from '../report'
 import { hiss, take, tone } from './piece-support'
 import { problemsIn } from './report-support'
 
-const reported = async (audio: PlanarAudio, round?: boolean): Promise<Report> =>
-  (await reportSound('a sound', { audio, round })).report
+async function reported(audio: PlanarAudio, round?: boolean): Promise<Report> {
+  const { report } = await reportSound('a sound', { audio, round })
+  // Whoever spoke of a sound is told what a report on one can say, out of this list.
+  for (const { code } of [...report.problems, ...report.remarks]) {
+    expect(OF_A_SOUND).toContain(code)
+  }
+  return report
+}
 const report = (seconds: number, at: (sec: number) => number, round?: boolean) =>
   reported(take(seconds, at), round)
 /** A tone that dies away from where it is struck. */
@@ -54,6 +60,34 @@ describe('the report on a sound', () => {
     expect(problemsIn(await report(1, tone(330, 0.5), true))).toEqual([])
   })
 
+  it('remarks on an end that comes at once in what lasts, and says what would let it go', async () => {
+    /** Heard from one second to another, and let in and out in so many. */
+    const heard =
+      (from: number, to: number, edge: number) =>
+      (sec: number): number =>
+        sec < from || sec >= to
+          ? 0
+          : tone(330, 0.3)(sec) * Math.min(1, (sec - from) / edge, (to - sec) / edge)
+    const codes = async (...asked: Parameters<typeof report>): Promise<unknown[]> => {
+      const { problems, remarks } = await report(...asked)
+      return [...problems, ...remarks].map(({ code }) => code)
+    }
+    const { remarks } = await report(12, heard(0, 12, 0.02))
+    expect(remarks).toEqual([
+      {
+        code: 'sudden_end',
+        said: 'it is gone 0.1 seconds after it was last within 20 dB of the whole, so it stops and does not die away: a longer fade, or the time to ring out, lets it go',
+        at: [{ seconds: 10, lasts: 2 }],
+      },
+    ])
+    // One that goes round has no end, and one that is cut off has a problem with it.
+    expect(await codes(12, heard(0, 12, 0.02), true)).toEqual([])
+    expect(await codes(12, tone(330, 0.3))).toEqual(['cut_ending'])
+    // What counts is how long it is heard, and not how long the file is.
+    expect(await codes(14, heard(0.9, 10.5, 0.02))).toEqual([])
+    expect(await codes(14, heard(0.9, 11.4, 0.02))).toEqual(['sudden_end'])
+  })
+
   it('says that one is silent, and then says nothing more about it', async () => {
     const nothing = await report(3, () => 0)
     expect(problemsIn(nothing)).toEqual(['silent'])
@@ -61,12 +95,49 @@ describe('the report on a sound', () => {
     expect(reportText(nothing)).not.toMatch(/null|NaN|undefined|Infinity|\n\n\n/)
   })
 
+  it('takes a little noise for silence, also where it begins only after a while', async () => {
+    for (const from of [0, 2]) {
+      const noise = hiss(0.0002)
+      const faint = await report(6, (sec) => (sec < from ? 0 : noise()))
+      expect(faint.whole.loudest).toBeGreaterThan(-90)
+      expect({ problems: problemsIn(faint), remarks: faint.remarks }).toEqual({
+        ...{ problems: ['silent'], remarks: [] },
+      })
+    }
+  })
+
+  it('says of no sound that it is silent for a while where all of it is, however soft it is', async () => {
+    const all: string[] = []
+    for (let db = -74; db <= -50; db += 2) {
+      const { problems, remarks } = await report(5, hiss(10 ** (db / 20)))
+      all.push([...problems, ...remarks].map(({ code }) => code).join(' and '))
+    }
+    expect([...new Set(all)]).toEqual(['silent', 'cut_ending'])
+    expect(all).toEqual([...all].sort().reverse())
+    // Nor of one with a tick in it, too short and too soft for an ear to hear it.
+    const [noise, tick] = [hiss(0.00001), tone(1000, 0.0015)]
+    const ticking = await report(5, (sec) => noise() + (sec >= 2 && sec < 2.02 ? tick(sec) : 0))
+    expect({ problems: problemsIn(ticking), remarks: ticking.remarks }).toEqual({
+      ...{ problems: ['silent'], remarks: [] },
+    })
+  }, 30_000)
+
   it('remarks on the silence before it and inside it', async () => {
     const [first, second] = [struck(1.5), struck(7.5)]
     const { remarks } = await report(9, (sec) => first(sec) + second(sec))
     expect(remarks.map(({ code }) => code)).toEqual(['silence_before', 'silence_inside'])
     expect(remarks[0].said).toBe('it begins with 1.5 seconds of silence')
     expect(remarks[1].said).toMatch(/^it is silent for 5\.\d seconds from 0:02$/)
+  })
+
+  it('says to the nearest second where the silence inside it begins', async () => {
+    // Where a tone is cut, the tenth of a second after it is not silent yet.
+    const from = async (until: number): Promise<string | undefined> => {
+      const hum = tone(330, 0.3)
+      const { remarks } = await report(7, (sec) => (sec < until || sec >= 6 ? hum(sec) : 0))
+      return remarks[0].said.split(' from ')[1]
+    }
+    expect([await from(1.3), await from(1.4)]).toEqual(['0:01', '0:02'])
   })
 
   it('does not take the silence around it for silence inside it', async () => {

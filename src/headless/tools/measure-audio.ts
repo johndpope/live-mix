@@ -1,27 +1,40 @@
 // The tool that measures what is there already: something that was made, a
 // sound of the library or a file, whole or a stretch of it, alone or beside
 // another. It makes nothing and keeps nothing. What was made has its report
-// since then, which knows more of it than its samples do, so that is told
-// again and not measured.
+// since then, which knows more of it than its samples do, so that is told again
+// and not measured.
 
-import { compareReports, type Report, reportSound, reportText } from '../report'
+import { eased } from '../listening/line-up'
+import { compareReports, type Report, reportSound, reportText, withoutItsEnd } from '../report'
 import { amount, quoted } from '../say'
+import { toldBefore } from './heard'
 import { type ToolHost } from './host'
 import { dataOf, fileLines, variationLines } from './make'
-import { saidWhole } from './memory-works'
+import { whyUnmeasured } from './make-reel'
+import { type Nowhere, saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio, type Stretch } from './named-audio'
+import { notBeside, profileInstead, toldBeside, toldOnce } from './profiles'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
-import { type KeptWork, type WorkFiles } from './works'
+import { isAnswered, type KeptWork, type WorkFiles } from './works'
 
 /** How much of the way it is when all is read, and when it is measured. */
 const READ = 0.35
 const MEASURED = 0.9
+
+/**
+ * How long a stretch is let in and out where it is cut, in seconds, and how
+ * much of a short one that may be. A wave that is cut off is a step, which has
+ * highs and air that the sound itself does not have.
+ */
+const EASE_SEC = 0.005
+const MOST_EASED = 0.05
 
 /** A stretch is in seconds. Without an end it goes on to that of the sound. */
 interface Asked extends Stretch {
   readonly of: string
   readonly against?: string
   readonly picture?: boolean
+  readonly profile?: string
 }
 
 /** A sound that only has to be measured. */
@@ -43,10 +56,11 @@ interface Side {
 }
 
 async function measureNamed(
-  { of, against, from = 0, to, picture = false }: Asked,
+  asked: Asked,
   whole: ToolHost,
   { signal, onProgress }: ToolRun,
 ): Promise<ToolAnswer> {
+  const { of, against, from = 0, to, picture = false, profile } = asked
   const tell = (done: number, said: string): void => {
     onProgress?.(done, said)
     signal?.throwIfAborted()
@@ -55,35 +69,43 @@ async function measureNamed(
   const host = endedBy(signal, whole)
   const isStretch = from > 0 || to !== undefined
   const named = (name: string) => audioNamed(name, host, isStretch ? { from, to } : undefined)
-  const [its, other] = await Promise.all([
+  const [its, other, unknown] = await Promise.all([
     named(of),
     against === undefined ? undefined : named(against),
+    notBeside(profile, host),
   ])
   signal?.throwIfAborted()
-  if ('wrong' in its || (other && 'wrong' in other)) {
-    const lost = Object.entries({ of: its, against: other }).flatMap(([field, found]) =>
-      found && 'wrong' in found ? [`${field}: ${saidWhole(found)}`] : [],
-    )
-    return refused(lost.join('\n'))
+  if ('wrong' in its || (other && 'wrong' in other) || unknown !== undefined) {
+    const lost = await Promise.all([
+      ...('wrong' in its ? [lostSaid('of', its, asked, host)] : []),
+      ...(other && 'wrong' in other ? [lostSaid('against', other, asked, host)] : []),
+    ])
+    return refused([...lost, ...(unknown === undefined ? [] : [`profile: ${unknown}`])].join('\n'))
   }
 
   const isAll = ({ report: { whole } }: KeptWork): boolean =>
     from === 0 && (to === undefined || to >= whole.seconds)
   const read = await Promise.all(
-    [its, ...(other ? [other] : [])].map(async (named) =>
-      named.work && isAll(named.work)
+    [its, ...(other ? [other] : [])].map(async (named) => {
+      const wrong = await whyUnmeasured(named, host)
+      if (wrong !== undefined) return { wrong }
+      return named.work && isAll(named.work)
         ? kept(named.work, named, host)
-        : cutOut(named, { from, to }, host, signal),
-    ),
+        : cutOut(named, { from, to }, host, signal)
+    }),
   )
   const outside = read.flatMap((side) => ('wrong' in side ? [side.wrong] : []))
   if (outside.length > 0) return refused(outside.join('\n'))
   const [side, beside] = read.flatMap((side) => ('wrong' in side ? [] : [side]))
 
   tell(READ, 'measuring')
-  const [{ report, picture: draw }, set] = await Promise.all(
+  const [{ report: plain, picture: draw }, set] = await Promise.all(
     [side, ...(beside ? [beside] : [])].map(({ measure }) => measure()),
   )
+  const piece = its.work?.kind === 'piece' ? its.work : undefined
+  const { report, lines } = await toldOnce(plain, profile, host, piece)
+  // What is worth a look in both can be compared only where they are read beside the same.
+  const setBeside = set && (await toldBeside(set.report, report.profile?.title, host)).report
   if (picture) tell(MEASURED, 'drawing')
   const drawn = picture ? await draw() : undefined
   return {
@@ -91,6 +113,7 @@ async function measureNamed(
       `This is ${side.about}.`,
       ...fileLines(side.files),
       ...side.lines,
+      ...lines,
       ...(from > 0 ? [`The times below are counted from ${amount(from)} s of it.`] : []),
       ...(beside ? [`It is set beside ${beside.about}.`, ...beside.lines] : []),
       // "Nothing is different" would else be read as a word on a stretch beside all of it.
@@ -102,7 +125,11 @@ async function measureNamed(
       '',
       reportText(report, {
         found: side.found,
-        beside: set && { name: beside.name, changes: compareReports(set.report, report) },
+        beside: setBeside && {
+          name: beside.name,
+          changes: compareReports(setBeside, report, 'beside'),
+        },
+        ...(await toldBefore(side.id, host)),
       }),
     ].join('\n'),
     data: dataOf({ name: side.id, files: side.files, report }),
@@ -120,6 +147,20 @@ function endedBy(signal: AbortSignal | undefined, host: ToolHost): ToolHost {
   }
 }
 
+/** Why a field leads to no sound. With the name of a profile in it, that is said, and the call that reads a sound beside one. */
+async function lostSaid(
+  field: 'of' | 'against',
+  lost: Nowhere,
+  { against, ...asked }: Asked,
+  host: ToolHost,
+): Promise<string> {
+  const instead = await profileInstead((field === 'of' ? asked.of : against) ?? '', host)
+  if (!instead) return `${field}: ${saidWhole(lost)}`
+  const { title, said } = instead
+  const call = JSON.stringify({ ...asked, ...(field === 'of' && { of: '…' }), profile: title })
+  return `${field}: ${said} ${call} reads a sound beside it.`
+}
+
 const called = (id: string, title: string): string => `${id} (${quoted(title)})`
 
 /** Something that was made, with the report and the picture it has since then. */
@@ -134,7 +175,7 @@ function kept(work: KeptWork, { title, what }: NamedAudio, { works }: ToolHost):
 
 /** Reads a sound, or a stretch of it, or says why nothing of it is there. */
 async function cutOut(
-  { id, title, what, said, round, read }: NamedAudio,
+  { id, title, kind, what, said, round, read }: NamedAudio,
   { from = 0, to }: Stretch,
   { workers }: ToolHost,
   signal: AbortSignal | undefined,
@@ -156,12 +197,16 @@ async function cutOut(
   const isCut = end - first < length
   const goesRound = round && !isCut
   const heard = channels.slice(0, 2)
-  const audio = {
-    channels: isCut && !isCutOut ? heard.map((channel) => channel.slice(first, end)) : heard,
+  const asRead = {
+    channels: isCutOut ? heard : heard.map((channel) => channel.subarray(first, end)),
     sampleRate,
   }
+  const easeSec = Math.min(EASE_SEC, ((end - first) / sampleRate) * MOST_EASED)
+  const audio = isCut ? eased(asRead, easeSec, { start: first > 0, end: end < length }) : asRead
+  // What goes round has no end, and what a person is to answer ends where its last question does.
+  const hasEnd = end === length && !round && !(kind && isAnswered(kind))
   return {
-    ...{ id, name, found: true },
+    ...{ id, name, found: kind === undefined },
     about: `${name}, ${what}${isCut ? `, from ${seconds(first)} to ${seconds(end)}` : ''}`,
     lines: [
       ...(said === undefined ? [] : [`${said}.`]),
@@ -172,11 +217,9 @@ async function cutOut(
     ],
     async measure() {
       const job = { audio, round: goesRound }
-      const { report, picture } = await reportSound(title, job, { workers, signal })
-      // A stretch stops where it was asked to, and that is no fault of the sound.
-      const isStopped = end < length || round
-      const problems = report.problems.filter(({ code }) => !isStopped || code !== 'cut_ending')
-      return { report: { ...report, problems }, picture }
+      const run = { workers, signal, from: first / sampleRate }
+      const { report, picture } = await reportSound(title, job, run)
+      return { report: hasEnd ? report : withoutItsEnd(report), picture }
     },
   }
 }
@@ -187,7 +230,7 @@ export const measureAudio: HeadlessTool = {
   name: 'measure_audio',
   title: 'Measure a sound',
   description: [
-    'Measures a sound that is there already, and answers with a report like the one of what is made: its loudness, its peaks, its balance, its width, its silences, and what is wrong with it. It makes nothing and keeps nothing. "of" is something that was made, a sound of the library, or a file:',
+    'Measures a sound that is there already, and answers with a report like the one of what is made: its loudness, its peaks, its balance, its width, its silences, and what is wrong with it. It makes nothing. "of" is something that was made, a sound of the library, or a file:',
     '{"of":"harbour-at-six@2","from":32,"to":48}',
     '{"of":"harbour-at-six@2","against":"~/Music/reference.wav"}',
     'The first measures one stretch of it, which is also how a file of more than ten minutes is measured. The second says what is different in it beside another sound, such as a piece it should come near to, or an earlier version. With "from" and "to" the same stretch of both is measured. What was made is answered with the report it has, unless a stretch or one variation of it is asked for.',
@@ -218,6 +261,11 @@ export const measureAudio: HeadlessTool = {
       picture: {
         type: 'boolean',
         description: 'Shows its picture: the sound over time and its spectrum.',
+      },
+      profile: {
+        type: 'string',
+        description:
+          'What it is read beside, this once: recordings, by their name in make_profile, or "none" for an even mix. Unless given, a piece is read beside what it goes by, which "profile" in make_music changes.',
       },
     },
     required: ['of'],

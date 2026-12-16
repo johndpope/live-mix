@@ -17,6 +17,7 @@ import { type ToolHost } from './host'
 import { saidWhole } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
 import { placeNamed } from './packs'
+import { goesBySaid } from './profiles'
 import { bankLine } from './say-bank'
 import { entryLine, type ForPiece, pieceNamed } from './say-entry'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
@@ -77,12 +78,12 @@ interface BankNames {
 }
 
 /** What stands between a device and its preset where an answer tells of the two. */
-const BETWEEN = /\s(?:with the )?preset\s/i
+export const BETWEEN = /\s(?:with the )?preset\s/i
 
 const askedBy = ({ id, preset }: CatalogueEntry): string =>
   preset === undefined ? id : `${id}: ${preset}`
 
-function bankNames(): BankNames {
+export function bankNames(): BankNames {
   const written = new Map<string, CatalogueEntry[]>()
   const called = new Map<string, CatalogueEntry[]>()
   const spelled = new Map<string, string>()
@@ -150,7 +151,7 @@ async function packedMeant(asked: string, call: Call): Promise<Meant | undefined
   return { from: 'built-in', id, kind, line, tell: () => bankTold(told, lettersOf(call)) }
 }
 
-function madeMeant(found: FoundWork, { count, made }: Call): Meant[] {
+function madeMeant(found: FoundWork, { count, made, host }: Call): Meant[] {
   const isAlone = count === 1
   if ('draft' in found) {
     const { draft } = found
@@ -164,7 +165,8 @@ function madeMeant(found: FoundWork, { count, made }: Call): Meant[] {
     {
       ...{ from: 'made', id: work.name, kind: work.kind },
       line: madeLine(work, work.report.whole.seconds),
-      tell: async () => madeTold(work, { all: await made(), isAlone }),
+      tell: async () =>
+        madeTold(work, { all: await made(), isAlone, goesBy: await goesBySaid(work, host) }),
     },
   ]
 }

@@ -3,11 +3,19 @@
 // it was made from. A draft is told in the same way, as far as it goes.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { readReel } from '../listening/kept'
 import { clock } from '../report/say'
 import { changeTo, fileLines } from './make'
 import { versionsSaid } from './memory-works'
 import { playedOnce, RUN, secondsSaid } from './say-entry'
-import { type Draft, type KeptWork, type ListedWork, MAKERS, readWorkName } from './works'
+import {
+  type Draft,
+  isAnswered,
+  type KeptWork,
+  type ListedWork,
+  MAKERS,
+  readWorkName,
+} from './works'
 
 /** A document longer than this is told when it is asked for alone, and cut off when it is longer than the other. */
 const BESIDE_OTHERS = 8_000
@@ -31,12 +39,16 @@ export interface Telling {
   readonly all: readonly ListedWork[]
   /** Whether nothing else is told beside it, so that there is room for a long document. */
   readonly isAlone: boolean
+  /** Which recordings a piece goes by, where it does. */
+  readonly goesBy?: string
 }
 
 /** Something that was made, with all that is known of it. */
-export function madeTold(work: KeptWork, { all, isAlone }: Telling): string {
+export function madeTold(work: KeptWork, { all, isAlone, goesBy }: Telling): string {
   const { name, kind, from, report, files, variations } = work
-  const [tool] = MAKERS[kind]
+  const measured = isAnswered(kind)
+    ? `measure_audio with ${written({ of: name })}`
+    : `${MAKERS[kind][0]} with ${written({ from: name })}`
   const { versions = [] } = all.find((each) => each.name === readWorkName(name, kind).name) ?? {}
   return [
     `${madeLine(work, report.whole.seconds)}${from === undefined ? '' : `, changed from ${from}`}`,
@@ -47,8 +59,10 @@ export function madeTold(work: KeptWork, { all, isAlone }: Telling): string {
           `it has ${variations} variations, ${name}-1 to ${name}-${variations}, and measure_audio measures one by its name`,
         ]
       : []),
-    `what was measured of it: ${tool} with ${written({ from: name })}`,
-    changeSaid(work),
+    // What is wrong in a blind reel is for a person to find.
+    ...(readReel(work)?.blind ? [] : [`what was measured of it: ${measured}`]),
+    ...(goesBy === undefined ? [] : [goesBy]),
+    ...(isAnswered(kind) ? [] : [changeSaid(work)]),
     ...inPiece(work),
     documentSaid(work.document, isAlone, files?.document),
   ].join('\n- ')
@@ -77,9 +91,9 @@ function changeSaid({ name, kind, document }: Pick<Draft, 'name' | 'kind' | 'doc
   return `a change to it: ${MAKERS[kind][0]} with ${change ? written({ from: name, change }) : changeTo(name)}`
 }
 
-/** How it is played as a recording. A rehearsal is listened to, and nothing is made of it. */
+/** How it is played as a recording. A rehearsal, a reel and a trial are listened to, and nothing is made of them. */
 function inPiece({ name, kind, document, report }: KeptWork): string[] {
-  if (kind === 'rehearsal') return []
+  if (kind === 'rehearsal' || isAnswered(kind)) return []
   const isSound = kind === 'sound'
   const goesRound = isSound ? document.loop === true : report.piece?.loop === true
   const played = isSound && !goesRound ? playedOnce(report.whole.seconds) : RUN

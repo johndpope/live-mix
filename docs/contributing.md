@@ -10,7 +10,7 @@ Maybe-never, and YAGNI applies to carrying cost, not ambition).
 pnpm install          # also builds dist/ (prepare)
 pnpm test             # Vitest, Node environment (jsdom per file for React)
 pnpm typecheck        # library + the motion entry without the DOM + playground + browser tests + examples
-pnpm lint             # eslint + prettier --check (docs/*.md included)
+pnpm lint             # eslint + prettier --check (docs/*.md included). src/headless is linted by itself: in one go with the rest it needs more memory than Node allows itself
 pnpm dev              # rebuild on change
 pnpm build            # tsup entries + esbuild worklet bundles + wasm copy + styles.css
 pnpm pack:check       # pack a tarball and verify every export resolves; optional peers stay out of `.`/`./dsp`/`./testing` and none is bundled; `./motion` imports nothing; Node's own modules stay behind `./node`; installed in an empty folder it renders a patch and a score from a script and a piece with `live-mix`
@@ -75,6 +75,8 @@ src/
   headless/sound/     a sound recipe: read and checked, rendered; kinds/ of layer, the bank/ of recipes that ship
   headless/catalogue/ what ships, described and found by words; facts.gen.ts is measured (scripts/measure-bank.mjs)
   headless/report/    what was measured of a render, in words, and its picture
+  headless/faults/    what is done to a piece to make it worse on purpose, to learn what a report misses and what an ear hears
+  headless/listening/ what a person is asked and what comes of the answers: reels, passages for sounds side by side, verdicts
   headless/tools/     the tools a language model is given, the same from a terminal and from a server
   library/            a person's own sounds, on the bytes of their files → its own entry: decode/, formats/ (what samplers write), hear/ (what its samples alone tell of a sound), playing/ (which notes it plays); judge.ts weighs what the file, the name and the samples say
   game/               the sound of a game in a page: a bank, and what plays it → its own entry

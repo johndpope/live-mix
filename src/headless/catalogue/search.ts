@@ -269,8 +269,18 @@ interface Ranked {
   readonly score: number
 }
 
+/** What a person said no to, for a search that is to go by it. */
+export interface Unwanted {
+  /** Whether it is not to be found. */
+  readonly isOut: (entry: CatalogueEntry) => boolean
+  /** How many of what the same instrument plays are not wanted. The others come later for each. */
+  readonly beside: (entry: CatalogueEntry) => number
+}
+
 /** What a further hit is worth that is played by the same instrument as one before it, or has nearly its name. */
 const ALIKE = 0.85
+/** What it is worth at the least however many of those are not wanted: more than what is only of its family. */
+const LAST = 0.35
 /** How many of the best are chosen from, and what one of them is worth that meets nothing. */
 const CHOSEN_FROM = 400
 const LEAST = 1e-6
@@ -293,12 +303,15 @@ function mixed(
   entries: readonly CatalogueEntry[],
   limit: number,
   isOpen: boolean,
+  { beside }: Pick<Unwanted, 'beside'>,
 ) {
   const from = isOpen ? ranked : ranked.slice(0, Math.max(CHOSEN_FROM, limit))
   const left = from.map((rank) => {
-    const { name, id, preset = name, instrument: device = id, family } = entries[rank.index]
+    const entry = entries[rank.index]
+    const { name, id, preset = name, instrument: device = id, family } = entry
     // Those that meet nothing are mixed as well: the kinds of bells there are say more than eight of one.
-    const worth = rank.score < 0 ? LEAST * LEAST : Math.max(rank.score, LEAST)
+    const its = rank.score < 0 ? LEAST * LEAST : Math.max(rank.score, LEAST)
+    const worth = its * Math.max(LAST, ALIKE ** beside(entry))
     return { rank, device, family, words: new Set(stemsOf(preset)), worth }
   })
   const chosen: Ranked[] = []
@@ -368,14 +381,18 @@ function scoreOf(index: number, entry: CatalogueEntry, request: Request, met: re
   return (all === 0 ? sum : sum / all) * worth
 }
 
+const NOTHING_UNWANTED: Unwanted = { isOut: () => false, beside: () => 0 }
+
 /**
  * Finds in a list of things by ordinary words: the same for the bank, for a
  * pack and for what a host adds. Every hit holds what the query asks beside its
- * words, and there are hits as long as anything holds it.
+ * words, and there are hits as long as anything holds it. What is `unwanted` is
+ * passed over, and what is played by the same instrument comes later.
  */
 export function searchCatalogue(
   entries: readonly CatalogueEntry[],
   query: CatalogueQuery,
+  unwanted: Unwanted = NOTHING_UNWANTED,
 ): CatalogueFound {
   const { text = '', limit = 8, kind } = query
   const listing = listingOf(entries)
@@ -383,7 +400,8 @@ export function searchCatalogue(
   const { wishes, asked } = request
   const met = wishes.map((wish) => meetingOf(wish, request, listing))
   const askedMet = met.filter((_, n) => asked.includes(wishes[n]))
-  const holds = conditionOf(query)
+  const isAsked = conditionOf(query)
+  const holds = (entry: CatalogueEntry): boolean => isAsked(entry) && !unwanted.isOut(entry)
   const ranked = entries
     .flatMap((entry, index) =>
       holds(entry) ? { index, score: scoreOf(index, entry, request, met) } : [],
@@ -394,7 +412,10 @@ export function searchCatalogue(
     against || isMet(met[n]) ? [] : ways.map(({ said }) => said),
   )
   // Whoever says the whole of a name means what is called so, whatever else its words could mean.
-  const named = listing.calledBy(text).filter((index) => holds(entries[index]))
+  const named = listing
+    .calledBy(text)
+    .filter((index) => holds(entries[index]))
+    .sort((a, b) => unwanted.beside(entries[a]) - unwanted.beside(entries[b]))
   // "Could you do that?" asks for nothing, and a sound effect is a kind of thing.
   const unused =
     named.length > 0 ? [] : wishes.length > 0 || request.kind ? unmet : plainWords(text)
@@ -405,7 +426,8 @@ export function searchCatalogue(
     return { entry: entries[index], score: 1, meets: 1, why: [`named ${text}`] }
   })
   const isOpen = wishes.every(({ against }) => against)
-  const further = mixed(others, entries, limit - first.length, isOpen).map(({ index, ...rank }) => {
+  const chosen = mixed(others, entries, limit - first.length, isOpen, unwanted)
+  const further = chosen.map(({ index, ...rank }) => {
     const entry = entries[index]
     const score = Math.max(0, rank.score)
     const why = met

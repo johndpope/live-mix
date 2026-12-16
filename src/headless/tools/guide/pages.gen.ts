@@ -11,14 +11,14 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 
 ## How to work
 
-1. **Ask** what it is for, how long, how it should feel, where their sounds are, and what they said of earlier pieces: a \`taste.md\` may lie beside their music, and no tool finds it. Some music has a page of its own: topic "short-forms" for a commercial or a video, topic "sound-logos", topic "orchestra", topic "styles".
+1. **Ask** what it is for, how long, how it should feel, where their sounds are, and what they said of earlier pieces: a \`taste.md\` may lie beside their music, and no tool finds it. Some music has a page of its own: topic "short-forms" for a commercial or video, topic "sound-logos", topic "orchestra", topic "styles".
 2. **Write what happens**: one sentence, then a short film in words, scene by scene, and a tune that one can hum: topic "composing".
-3. **Find what leads**: a recording in which somebody plays, or one instrument of theirs, whichever is more alive. Then others from beside it: topic "recordings". \`sound_folders\` tells what the library holds. If it is empty, ask for a folder: \`add_sounds\` takes it in and changes nothing there. What comes with Live Mix is computed: good for a deep bass or a pad behind them. With no recordings at all, say so and begin.
-4. **Know what each of them plays** before two sound together. \`read_notes\` says it of a recording, where your version has it: topic "lining-up". Of an instrument you learn it key by key: topic "notation".
-5. **Write** four bars with two or three parts and send them with \`"check": true\`, which only tells what is wrong: topic "document". Then \`"performing": true\`, and a hand plays what you wrote: topic "performing".
+3. **Find what leads**: a recording in which somebody plays, or one instrument of theirs, whichever is more alive. Then others from beside it: topic "recordings". \`sound_folders\` tells what the library holds. If it is empty, ask for a folder: \`add_sounds\` takes it in and changes nothing there. What comes with Live Mix is computed: good for a deep bass or a pad behind them. With no recordings, say so and begin.
+4. **Know what each of them plays** before two sound together. \`read_notes\` says it of a recording, if your version has it: topic "lining-up". Of an instrument you learn it key by key: topic "notation".
+5. **Write** four bars of two or three parts and send them with \`"check": true\`, which only tells what is wrong: topic "document". Then a hand plays them with \`"performing": true\`: topic "performing".
 6. **Make it**, and read topic "checking" beside the report. "No problem found" only says that nothing broke.
-7. **Mix** when the notes are right: topic "mixing". Then comes the chain on the whole, topic "mastering", and before the last render the list in topic "checking".
-8. **Let the person listen.** You cannot hear it, and no number says it is good. Send the path of the file and one question about one place. Change what they name and leave the rest.
+7. **Mix** when the notes are right: topic "mixing". Then the chain on the whole, topic "mastering", and before the last render the list in _checking_.
+8. **Let the person listen.** You cannot hear it, and no number says it is good. Send its path and one question about one place: topic "by-ear". Change what they name and leave the rest.
 9. **Pass on word for word** what the report wants "to be said wherever it is heard". Whether music made of bought recordings may be shared, their licence says.
 
 ## A small whole piece
@@ -95,6 +95,7 @@ Each of these is a page, which \`music_guide\` answers with when it is sent, as 
 - checking: What the report says, and the list before the last render.
 - mixing: Who leads, one low end, one room, and how dirty is dirty.
 - mastering: Five chains for the whole mix, and how to set one.
+- by-ear: How the person judges what you cannot hear: music that they like, sounds side by side, and the seconds in doubt.
 - make-instruments-from-samples: How recordings become an instrument that you play by notes.
 - instrument-file: How to write an \`.sfz\`, which says what sounds on which key.
 - record-an-instrument: What to play, how long, and in which order.
@@ -956,6 +957,8 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 
 ## What a hand does
 
+With \`"performing": true\` the program does most of this by itself, and then you leave out \`late\`, \`roll\` and the strength of each note of a chord: topic "performing". By hand it goes like this:
+
 - **A phrase.** The program finds it by its rests and lets it grow to its highest note and fall: the call came out as 77 91 110 95 102 48. So write rests, after two bars at the latest, and few strengths. Its first note is 5 dB under the top: \`@110\` where a big section begins on it.
 - **Holes.** Eighths that run on are a machine, whatever \`feel\` says. Two or three of eight fall out, others in the next bar.
 - **Time.** In \`B3:.55 B3:.45\` the second comes 40 ms late. The last note before a new chord waits, the chord is on time. Where no loop plays, a section slows: \`"tempo": [76, 60]\`.
@@ -1101,7 +1104,7 @@ The effects of the part, then its level and its pan. There a share leaves for th
 ## What the example leaves out
 
 - \`play\` takes a row of notes or a list of rows, \`steps\` for drums, \`hold\` or \`cut\` for a loop or a long recording, and \`follow\` for chords. A single stroke moves to the note that is written: \`"kick": "(D2:1)*4"\` tunes a kick to D.
-- \`chords\` on a section, and \`feel\` on a part or on the piece, which is the hand that plays: topic "notation".
+- \`chords\` on a section, and \`feel\` on a part or on the piece, which is a hand written by hand: topic "notation". \`performing\` plays as one by itself: topic "performing".
 - \`"duck": "kick"\` on a part that gives way to each written stroke of the kick: 6 dB down, and back in half a beat. \`{ "by": "kick", "down": 3, "back": 1 }\` says it otherwise.
 - \`"loop": true\` in the mix, for music that goes round.
 
@@ -1302,7 +1305,7 @@ Go through all of it at the final loudness. Mend every line that fails in one ne
 3. It is wider. \`measure_audio\` with \`from\` and \`to\` says how far the sides lie under the middle: here 14.6 dB in A and 10.4 in B.
 4. It does not enter small. \`over time\` of it: the first second is no softer than the next one. After a stop the first note needs a strength of its own (topic "notation").
 5. \`over time\` over the longest stretch between two changes: it moves by 3 dB, or nothing happens there. But for dance music, the loudest scene is less than a third of the piece.
-6. "peaks held down" is 1 dB at most, in quiet music 3. Here it is 9, since the chain is missing. With _Breaks with strings_ in two takes it is 0, and the step grows (topic "mastering").
+6. "peaks held down" is 1 dB at most, in quiet music 3, and with a \`profile\` what its line says. Here it is 9, since the chain is missing. With _Breaks with strings_ in two takes it is 0, and the step grows (topic "mastering").
 7. A knock, a click or a switch: one second around it peaks at -12 dB or lower.
 8. A rest: once the room is quiet, one second of it lies 30 dB under the whole. If not, a noise goes on under everything.
 9. The last ten seconds fall evenly, 5 to 6 dB in each, in the copy for a phone too. Where one of them falls by 10, the piece ends for the ear. With only a deep note left the report showed an even end, and the phone fell by 40 dB in a second: somebody has to hold a tone there (topic "composing").
@@ -1314,13 +1317,15 @@ After three rounds send the path of the file, one sentence on what it is, what w
 
 > Second bridge, 0:23, is in …/second-bridge@4.wav. Your cello carries it, and the beat comes in at 0:11. It measures -14 LUFS. I cannot hear it. Is the cello still far enough forward when the bass comes in?
 
-Keep what they say in \`taste.md\` beside the music, in their own words, with what changed because of it and what they liked. Read it before the next piece.
+What you doubt can be cut out for them, with a question for each place: topic "by-ear".
+
+Send what they say to \`keep_verdict\`. Keep it in \`taste.md\` beside the music too, in their own words, with what changed because of it and what they liked. Read it before the next piece.
 
 > second-bridge@4: "a bit too much reverb". Decay from 1.6 to 0.8 s. Liked: the empty bars before the beat.
 
 ## From their words to the first change
 
-- **Mechanical, stiff**: a recording of somebody playing in the place of written notes, or what a hand does (topic "notation").
+- **Mechanical, stiff**: a recording of somebody playing in the place of written notes, or a hand that plays them (topic "performing").
 - **Boring, says nothing**: the story (topic "composing"), then the last column.
 - **Cheap**: the sound that has the tune. **Too clean**: dirt on the drums (topic "mixing"), and no rain or crackle.
 - **Too much noise**: what lies under everything goes, or sinks 30 dB under it.
@@ -1545,7 +1550,7 @@ A move such as \`mix.ambient-eq.air\` wins over the chain, and is refused when i
 
 ## Three takes
 
-1. **Tone.** Bring the balance in the report within 2 dB of where eight finished mixes made here lie: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. Quiet music may be darker, by up to 7 dB in highs and air. First turn what is furthest off: here the upper mids came out at -8.6, and with \`presence\` at 1 they lie at -5.4. \`low\` +2 gives 1.2 of sub and 0.4 of bass. \`body\` -2 takes 1.2 of low mids, \`presence\` -2 takes 1.6 of upper mids and 0.7 of highs. \`air\` +2 gives 1.6 of air, and hiss as much. For the mids \`{"device": "eq3", "params": {"midGain": -2, "midFreq": 1000}}\` stands behind \`ambient-eq\`.
+1. **Tone.** Bring the balance in the report within 2 dB of where eight finished mixes made here lie: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. Quiet music may be up to 7 dB darker in highs and air. With a \`profile\`, go by its line instead. First turn what is furthest off: here the upper mids came out at -8.6, and with \`presence\` at 1 they lie at -5.4. \`low\` +2 gives 1.2 of sub and 0.4 of bass. \`body\` -2 takes 1.2 of low mids, \`presence\` -2 takes 1.6 of upper mids and 0.7 of highs. \`air\` +2 gives 1.6 of air, and hiss as much. For the mids \`{"device": "eq3", "params": {"midGain": -2, "midFreq": 1000}}\` stands behind \`ambient-eq\`.
 2. **Clip.** Right is -14.1 or louder with at most 1 dB held down. If it is more, add what was held down to \`driveDb\`. If the peak lies over 1 dB under \`peak\`, go back by that. In quiet music up to 3 dB held down is right. If it is more, \`mix.level\` goes down by 2 in the phrase that peaks. A version at \`"loudness": -24\` shows which one that is: there the limiter rests, and what peaks over -11 is what it held. \`measure_audio\` with \`from\` and \`to\` finds it.
 3. **Density.** If the loudest section lies more than 4 dB over the whole, turn it down by 1 or 2. More compression would make all of it smaller for the sake of two bars. \`peak\` is at least that difference less 5: where it is 3, -2 or more.
 
@@ -1563,9 +1568,131 @@ One or two bands are often left after that. Stop there.
 
 - **One channel.** A copy with \`{"device": "utility", "preset": "Mono"}\` as the last effect: over 500 Hz no band falls by more than 2 dB. If one does, \`width\` 0.38.
 - **Packed**, a clipped mix rises: asked for -1 it came out at up to +0.1 as an mp3 of 192 kbit. Hand over the WAV, pack at 256 or 320, or ask for a \`peak\` of -2 with 1 dB more \`driveDb\`. Measure the packed file.
-- **Beside a mix that they love**, as a file: \`measure_audio\` with your piece as \`of\` and that file as \`against\` names each band that is off, the width and the range.
+- **Beside a mix that they love**, as a file: \`measure_audio\` with your piece as \`of\` and that file as \`against\` names each band that is off, the width and the range. Beside three or more of them: topic "by-ear".
 - **How loud**: online players bring all of it to about -14. A club wants it louder, a film softer.
 - **The way out** is a move of \`mix.level\` over ten seconds, as in topic "composing", and no \`fadeOut\`.`,
+  },
+  {
+    topic: 'by-ear',
+    text: `# By ear
+
+How the person judges what you cannot hear: music that they like, sounds side by side, and the seconds in doubt.
+
+The report measures, and a person hears. Where the two do not agree, the person is right. So ask for little at a time, and send what they say to \`keep_verdict\` at once, word for word. It is kept beside what the report said of that very version, so that it comes out how often the report was right.
+
+## Music that they like
+
+Ask for three to ten recordings of the kind of music that they want. \`make_profile\` keeps twelve numbers of each, and nothing of its sound:
+
+\`\`\`json make_profile
+{
+  "name": "quiet records",
+  "of": [
+    "~/Sounds/Quiet records/One.wav",
+    "~/Sounds/Quiet records/Two.wav",
+    "~/Sounds/Quiet records/Three.wav"
+  ]
+}
+\`\`\`
+
+- Send \`"profile": "quiet records"\` with a piece once. It and every version of it are then read beside those recordings, and no longer beside an even mix.
+- The line that begins with "beside" tells how far the piece lies from the nearest of them, in what, and what brings it nearer. What it neither names nor counts needs nothing.
+- It knows nothing of whether a piece is good. What the person likes stays, also where it lies outside.
+
+## Which sound it is to be
+
+Do not describe sounds to them, let them hear them. Take two to six that would do. An instrument and a single sound play one and the same passage, and a loop plays itself, fitted to \`tempo\` and \`key\`. They come one after another in one file, all equally loud, each after as many ticks as its number:
+
+\`\`\`json try_sounds
+{
+  "sounds": ["Felt chords 84bpm Dm", "felt-piano", "tine-piano: Soft suitcase"],
+  "as": "chords",
+  "tempo": 84,
+  "key": "D minor"
+}
+\`\`\`
+
+Give them the file and the names by number. Ask which they like, and which they never want to hear again:
+
+\`\`\`json keep_verdict
+{
+  "of": "trial-of-chords@1",
+  "said": "the first one is alive, the last one is a toy",
+  "liked": ["1"],
+  "reject": ["3"]
+}
+\`\`\`
+
+- \`as\` says what they are heard as. Without it that is what the first one is.
+- What is rejected is offered by no search again. A piece that names it still plays it, and its answer says so.
+- "Not this one" rejects nothing. Only "never again" does, and \`whole\` only where they said it of the whole folder, series or instrument. \`allow\` takes it back.
+
+## The seconds in doubt
+
+This tune has an F# over D minor. No number knows whether that is a mistake or the best note of all:
+
+\`\`\`json make_music
+{
+  "profile": "quiet records",
+  "piece": {
+    "title": "Back porch",
+    "tempo": 84,
+    "key": "D minor",
+    "parts": {
+      "keys": { "sound": "Felt chords 84bpm Dm", "pan": -0.4, "send": "room" },
+      "tune": { "sound": "felt-piano", "role": "lead", "pan": 0.3, "send": "room" },
+      "bow": { "sound": "Porch cello 84bpm Dm", "send": "room" }
+    },
+    "spaces": {
+      "room": { "device": "expanse", "params": { "size": 0.15, "decay": 0.8, "lowCut": 280 } }
+    },
+    "sections": {
+      "A": {
+        "bars": 4,
+        "chords": "Dm7 | Bbmaj7 | F6 | C",
+        "play": {
+          "keys": { "hold": true },
+          "tune": "A4:1 F#4:1 D4:2 | F4:1 E4:1 D4:2 | C5:2 A4:2 | G4:4"
+        }
+      },
+      "B": { "like": "A", "play": { "bow": { "hold": true } } }
+    },
+    "form": "A B",
+    "mix": { "loudness": -14 }
+  }
+}
+\`\`\`
+
+Before you mend what may be meant, have those seconds cut out:
+
+\`\`\`json make_reel
+{ "of": "back-porch@1" }
+\`\`\`
+
+It has a question for each place. Give the person the file with the questions, and ask for yes, no or cannot tell by number:
+
+\`\`\`json keep_verdict
+{ "of": "reel-of-back-porch@1", "yes": [2], "no": [1], "unsure": [3] }
+\`\`\`
+
+- Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it.
+- \`only\` asks about one thing: \`"only": ["hidden_part"]\`.
+- Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then \`keep_verdict\` says which it was.
+
+## What they say of a piece
+
+All that they say of it goes there too. \`wrong\` takes a code of the report or a few words:
+
+\`\`\`json keep_verdict
+{
+  "of": "back-porch@1",
+  "said": "lovely, but the end comes out of nowhere",
+  "liked": ["the cello"],
+  "wrong": ["sudden_end"]
+}
+\`\`\`
+
+Before the next piece, \`keep_verdict\` with \`{}\` tells how often each code was right. One that was wrong more often than right is no reason to change anything.`,
   },
   {
     topic: 'make-instruments-from-samples',
@@ -2387,7 +2514,7 @@ Then look the whole pack through before you choose. What was recorded together g
 
 Files that share a name and a number are often parts of one take. Take the parts of a piece from one pack or two, and not from ten.
 
-You hear none of them. Give the person the paths of three to five, and let them say which one the music is to be about.
+You hear none of them. Let the person hear three to five in one file, with \`try_sounds\`, and say which one the music is to be about.
 
 ## How sure it is
 

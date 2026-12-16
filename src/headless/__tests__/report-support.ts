@@ -49,5 +49,5 @@ export class Reporter {
 }
 
 /** The problems of a report in short: each one's code, and the part or the section it is of. */
-export const problemsIn = ({ problems }: Report): string[] =>
+export const problemsIn = ({ problems }: Pick<Report, 'problems'>): string[] =>
   problems.map(({ code, parts, sections }) => [code, parts?.[0] ?? sections?.[0]].join(' ').trim())

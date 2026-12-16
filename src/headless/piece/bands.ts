@@ -25,9 +25,13 @@ const WINDOWS = 3
 
 /**
  * The power of a sound in two channels in each band, in rows of `BANDS`, one
- * for every tenth of a second. What lies in no band is left out.
+ * for every tenth of a second. What lies in no band is left out. With `share`
+ * only so much of it counts at each frequency, in Hz, as is left behind a filter.
  */
-export function bandsOf({ channels, sampleRate }: PlanarAudio): Float32Array {
+export function bandsOf(
+  { channels, sampleRate }: PlanarAudio,
+  share: (hz: number) => number = () => 1,
+): Float32Array {
   const hop = Math.round(HOP_SEC * sampleRate)
   const { length } = channels[0]
   const rows = Math.ceil(length / hop)
@@ -40,6 +44,9 @@ export function bandsOf({ channels, sampleRate }: PlanarAudio): Float32Array {
   )
   const weight = window.reduce((sum, w) => sum + w * w, 0)
   const firstBin = BAND_EDGES.map((hz) => Math.min(size / 2, Math.ceil((hz * size) / sampleRate)))
+  const shares = Float64Array.from({ length: size / 2 }, (_, bin) =>
+    share((bin * sampleRate) / size),
+  )
   const [left, right] = channels
   const re = new Float64Array(size)
   const im = new Float64Array(size)
@@ -62,7 +69,8 @@ export function bandsOf({ channels, sampleRate }: PlanarAudio): Float32Array {
         for (let bin = firstBin[band]; bin < firstBin[band + 1]; bin += 1) {
           const other = size - bin
           sum +=
-            re[bin] * re[bin] + im[bin] * im[bin] + re[other] * re[other] + im[other] * im[other]
+            shares[bin] *
+            (re[bin] * re[bin] + im[bin] * im[bin] + re[other] * re[other] + im[other] * im[other])
         }
         out[row * BANDS + band] += sum / (size * weight * WINDOWS)
       }

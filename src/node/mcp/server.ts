@@ -256,12 +256,19 @@ function saysModern(method: string, { _meta }: Params, begun: boolean): boolean 
 }
 
 /** A tool as a client lists it. */
-const entry = ({ name, title, description, input, reach }: HeadlessTool): object => ({
+const entry = ({
+  name,
+  title,
+  description,
+  input,
+  reach,
+  deletes = false,
+}: HeadlessTool): object => ({
   ...{ name, title, description, inputSchema: input },
   // A client takes a tool that says nothing here for one that destroys.
   annotations: {
     readOnlyHint: reach === 'read',
-    destructiveHint: false,
+    destructiveHint: deletes,
     openWorldHint: reach === 'reach',
   },
 })

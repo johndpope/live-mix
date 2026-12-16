@@ -8,23 +8,31 @@ import { type JsonObject } from '../../core/json'
 import { type JobRun, type Workers, inline } from '../jobs'
 import { type RenderedPiece } from '../piece/render'
 import { loudnessOf } from '../piece/series'
+import { type Timeline } from '../piece/timeline'
 import { clearnessOf } from './crowd'
 import { drawnOf } from './drawn'
 import { heardPiece, type HeardPiece } from './heard'
-import { type MeasureJob } from './measure'
+import { isSilent, type MeasureJob } from './measure'
+import { type Claims, type Found, withTimes, type Wrong } from './moments'
 import { outlineOf } from './outline'
 import { pictureOf } from './picture'
 import { problemsOf, soundProblems } from './problems'
 import { remarksOf, soundRemarks } from './remarks'
 import { rounded, roundedOr } from './say'
-import { type PieceReport, type Report, REPORT_FORMAT } from './types'
+import { type PieceReport, type Remark, type Report, REPORT_FORMAT } from './types'
+import { unseenOf } from './unseen'
 import { stretchesOf, wholeOf } from './whole'
 
-export { compareReports } from './compare'
+export { type Compared, compareReports } from './compare'
 export { type MeasureJob, type SoundMeasures } from './measure'
+export { type Close } from './moments'
+export { OF_A_SOUND } from './of-sound'
 export { type Outline, outlinePiece } from './outline'
+export { OVER_LOUDNESS, type ProfileReport } from './profile'
+export { type Answers, type Score } from './score'
 export {
   BALANCE_BANDS,
+  type Moment,
   type NoteReport,
   type PartOutline,
   type PartReport,
@@ -34,11 +42,14 @@ export {
   type ProblemCode,
   PROBLEMS,
   type Remark,
+  type RemarkCode,
+  REMARKS,
   type Report,
   type SectionOutline,
   type SectionReport,
   type WholeReport,
 } from './types'
+export { type Unseen, UNSEEN, type UnseenCode } from './unseen'
 export { outlineText, reportText, type WordsOptions } from './words'
 
 export interface ReportOptions extends JobRun {
@@ -52,44 +63,97 @@ export interface Reported {
   readonly picture: () => Promise<Uint8Array>
 }
 
+/** A report, and every stretch in which something it says holds, where the report itself keeps the worst three. */
+export interface Everywhere extends Reported {
+  readonly claims: Claims
+}
+
 /** The report on a piece. `document` is what it was made from, as `checkPiece` gave it back to be kept. */
 export async function reportPiece(
   rendered: RenderedPiece,
   document: JsonObject,
-  { workers = inline, ...run }: ReportOptions = {},
+  options: ReportOptions = {},
 ): Promise<Reported> {
-  const { title, loop } = rendered.prepared.piece
+  const { report, picture } = await reportEverywhere(rendered, document, options)
+  return { report, picture }
+}
+
+/** The same with every stretch of what it says: a place that is to be clean has to lie outside all of them. */
+export async function reportEverywhere(
+  rendered: RenderedPiece,
+  document: JsonObject,
+  { workers = inline, ...run }: ReportOptions = {},
+): Promise<Everywhere> {
+  const { timeline, piece: asked } = rendered.prepared
+  const { title, loop } = asked
   const measures = await workers.run('measure', { audio: rendered.audio, round: loop }, run)
   const heard = heardPiece(rendered, document, measures)
   const whole = wholeOf(measures)
   const piece = pieceOf(heard)
+  const claims = claimsOf(
+    problemsOf(heard),
+    whole.loudness === null ? [] : remarksOf(heard, whole, piece),
+  )
   return {
+    claims,
     report: {
-      ...{ format: REPORT_FORMAT, title, problems: problemsOf(heard) },
-      remarks: whole.loudness === null ? [] : remarksOf(heard, whole, piece),
-      ...{ whole, piece },
+      ...{ format: REPORT_FORMAT, title, ...saidOf(claims, timeline) },
+      ...{ whole, piece, unseen: unseenOf(rendered.parts, whole) },
       ...creditsOf(rendered.parts.map(({ part }) => part.sound)),
     },
     picture: () => pictureOf(drawnOf(rendered, measures.bands)),
   }
 }
 
+const claimsOf = (wrong: readonly Wrong[], remarks: readonly Found<Remark>[]): Claims => ({
+  problems: wrong.flatMap((each) => (each.near ? [] : [each])),
+  remarks,
+  close: wrong.flatMap((each) => (each.near ? [each] : [])),
+})
+
+/** What a report says, each with its worst times. */
+const saidOf = (
+  { problems, remarks, close }: Claims,
+  timeline?: Timeline,
+): Pick<Report, 'problems' | 'remarks' | 'close'> => ({
+  problems: problems.map((each) => withTimes(each, timeline)),
+  remarks: remarks.map((each) => withTimes(each, timeline)),
+  close: close.map((each) => withTimes(each, timeline)),
+})
+
+export interface SoundOptions extends ReportOptions {
+  /** Where it begins in the one it was cut out of, in seconds. Default: 0, for one that is whole. */
+  readonly from?: number
+}
+
 /** The report on any other sound: an effect, a file, a piece that was made elsewhere. */
 export async function reportSound(
   title: string,
   sound: MeasureJob,
-  { workers = inline, ...run }: ReportOptions = {},
+  { workers = inline, from = 0, ...run }: SoundOptions = {},
 ): Promise<Reported> {
   const measures = await workers.run('measure', sound, run)
   const whole = wholeOf(measures)
   const { audio } = sound
+  const claims = claimsOf(
+    soundProblems(measures),
+    isSilent(measures) ? [] : soundRemarks(measures, whole, from),
+  )
   return {
     report: {
-      ...{ format: REPORT_FORMAT, title, problems: soundProblems(measures) },
-      remarks: measures.whole.silent ? [] : soundRemarks(measures, whole),
+      ...{ format: REPORT_FORMAT, title, ...saidOf(claims) },
       ...{ whole, stretches: stretchesOf(measures) },
     },
     picture: () => pictureOf({ title, audio, bands: measures.bands, sections: [], lanes: [] }),
+  }
+}
+
+/** A report with nothing in it on how the sound ends: one that was cut stops where it was cut, and that is no fault of it. */
+export function withoutItsEnd({ problems, remarks, close, ...report }: Report): Report {
+  return {
+    ...{ ...report, problems: problems.filter(({ code }) => code !== 'cut_ending') },
+    ...(close && { close: close.filter(({ code }) => code !== 'cut_ending') }),
+    remarks: remarks.filter(({ code }) => code !== 'sudden_end'),
   }
 }
 
@@ -100,11 +164,12 @@ export function creditsOf(sounds: Iterable<{ readonly credit?: string }>): Pick<
 }
 
 function pieceOf({ rendered, measures, masking, places, crowds }: HeardPiece): PieceReport {
-  const { prepared, parts, heldDb } = rendered
+  const { prepared, parts, heldDb, overLoudness } = rendered
   const outline = outlineOf(prepared.piece, prepared.timeline, parts)
   return {
     ...outline,
     limited: rounded(heldDb),
+    overLoudness: overLoudness === null ? null : rounded(overLoudness),
     sections: outline.sections.map((section, index) => {
       const { from, to } = places[index]
       const whole = loudnessOf(measures.power, from, to)

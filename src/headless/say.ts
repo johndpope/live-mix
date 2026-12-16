@@ -1,10 +1,39 @@
 // How a message says what it read: the same words for a piece, a sound
 // recipe, a bank and a text of notes.
 
+/** Where there is nothing but these, each of them is a sign by itself. */
+const PLAIN = /^[ -~]*$/
+let signs: Intl.Segmenter | undefined
+
+/** A text up to this many characters, cut off between two signs: one that is read as one can be several characters. */
+export function cutAt(text: string, most: number): string {
+  if (text.length <= most) return text
+  // Whether a sign ends somewhere is told by what stands right behind that, in two characters at the most.
+  const looked = text.slice(0, most + 2)
+  if (PLAIN.test(looked)) return text.slice(0, most)
+  signs ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  let end = 0
+  for (const { index, segment } of signs.segment(looked)) {
+    if (index + segment.length > most) break
+    end = index + segment.length
+  }
+  return text.slice(0, end)
+}
+
 /** What was read, in quotes and on one line, cut off where it is long. */
 export function quoted(text: string): string {
-  const line = text.slice(0, 200).trim().replace(/\s+/g, ' ')
-  return JSON.stringify(line.length > 48 ? `${line.slice(0, 45)}...` : line)
+  const line = cutAt(text, 200).trim().replace(/\s+/g, ' ')
+  return JSON.stringify(line.length > 48 ? `${cutAt(line, 45)}...` : line)
+}
+
+/** The same with room for this many characters, and cut off behind a whole word. */
+export function quotedUpTo(text: string, most: number): string {
+  const line = text.trim().replace(/\s+/g, ' ')
+  if (line.length <= most) return JSON.stringify(line)
+  const cut = cutAt(line, most)
+  const end = line[cut.length] === ' ' ? cut.length : cut.lastIndexOf(' ')
+  // There are languages that set no space between their words.
+  return JSON.stringify(`${end > 0 ? cut.slice(0, end) : cut}...`)
 }
 
 /** A value that stands where another should, as a message names it. */

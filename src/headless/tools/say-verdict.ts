@@ -1,0 +1,394 @@
+// What `keep_verdict` answers to what a person said: what came of it. Their own
+// words are told back to them alone, and cut short. What turns a call down has
+// none of them.
+
+import { numbersSaid } from '../listening/answers'
+import { type ReelRecord, type ReelTruth } from '../listening/kept'
+import { onWhat, type ReadWords } from '../listening/labels'
+import { type OnBlindReel } from '../listening/reel-answers'
+import { isBare, type Word } from '../listening/standing'
+import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listening/verdicts'
+import { listed } from '../names'
+import { type Role } from '../piece'
+import { OF_A_SOUND, PROBLEMS, REMARKS, UNSEEN } from '../report'
+import { clock, listedShort } from '../report/say'
+import { quoted } from '../say'
+
+/** How many of their words an answer has. */
+const MOST_WORDS = 3
+
+const asSaid = (words: readonly string[]): string => listedShort(words.map(quoted), MOST_WORDS)
+
+/** Each once, in the order in which they come. */
+const once = (all: readonly string[]): string[] => [...new Set(all)]
+
+// --- Words on a piece -----------------------------------------------------------------------------
+
+/** What is known of the report on something. */
+export interface ReportCodes {
+  /** What it said, by its codes. Absent where nobody knows any more. */
+  readonly codes?: readonly string[]
+  /** Whether it is on a piece, and not on any other sound. It is taken for one where that is not known either. */
+  readonly isPiece?: boolean
+}
+
+/** What is said where their words were sent and nothing of them can be counted. `codes` is what the report said. */
+export const unlabelledLine = (codes: readonly string[]): string =>
+  `Their words alone cannot be counted. Where they say what is wrong, send that in "wrong" as well${
+    codes.length === 0
+      ? ''
+      : `, and in "fine" what the report said and they did not hear, of ${listed(codes)}`
+  }.`
+
+/** What came of a person's words, a line for each thing that can come of them. */
+export function labelLines(all: readonly Label[], report: ReportCodes = {}): string[] {
+  const labels = all.filter(({ aside }) => !aside)
+  const those = (heard: boolean, told: boolean, is: (label: Label) => boolean = () => true) =>
+    labels.filter((label) => label.heard === heard && label.told === told && is(label))
+  const line = (its: readonly Label[], said: (what: string, that: string) => string): string[] => {
+    const what = once(its.map(onWhat))
+    return what.length === 0 ? [] : [said(listed(what), what.length === 1 ? 'that' : 'them')]
+  }
+  const unseen = those(true, false, (label) => label.code !== undefined && isUnseen(label))
+  return [
+    ...line(those(true, true), (what) => `The report was right about ${what}.`),
+    ...line(
+      those(true, false, (label) => !isUnseen(label)),
+      (what, that) => `They heard ${what}, which the report did not say: it missed ${that}.`,
+    ),
+    ...line(those(false, true), (what) => `They did not hear ${what}, which the report said.`),
+    // At a place of a reel the report can also have come near to a problem, and said none.
+    ...line(
+      those(false, false, ({ code, number }) => code !== undefined && number !== undefined),
+      (what) => `They did not hear ${what}, and the report did not say it.`,
+    ),
+    ...line(
+      those(false, false, ({ code, number }) => code !== undefined && number === undefined),
+      (what) => `The report did not say ${what}, so there is nothing to answer in that.`,
+    ),
+    ...plainLines(
+      those(true, false, ({ code }) => code === undefined),
+      report,
+    ),
+    ...unseenLines(unseen.filter((label) => !isBare(label))),
+    ...bareLines(unseen.filter(isBare)),
+    ...noCodeLines(
+      those(false, false, ({ code }) => code === undefined),
+      report.codes,
+    ),
+  ]
+}
+
+/** What has no code, and all codes there are: with one of those in front it counts for more. */
+function plainLines(labels: readonly Label[], { codes, isPiece = true }: ReportCodes): string[] {
+  if (labels.length === 0) return []
+  const said = codes ?? []
+  const words = asSaid(labels.map((label) => label.words))
+  const [stands, it] =
+    labels.length === 1
+      ? ['has no code, so it stands', 'it']
+      : ['have no code, so they stand', 'them']
+  // Of a sound that is no piece nothing is known of parts, sections and notes.
+  const can = (all: object): string[] =>
+    Object.keys(all).filter((code) => isPiece || OF_A_SOUND.some((each) => each === code))
+  const others = [...can(PROBLEMS), ...can(REMARKS)].filter((code) => !said.includes(code))
+  return [
+    `${words} ${stands} under what nothing looks for. Where one of these is meant, send ${it} again with that in front, as in "timing: late claps":`,
+    ...(said.length > 0 ? [`- what the report said: ${listed(said)}`] : []),
+    `- what ${codes ? 'it did not say' : 'a report can say'}: ${listed(others)}`,
+    `- what no report looks at: ${listed(can(UNSEEN))}`,
+  ]
+}
+
+/** What a report says that it does not look at. */
+function unseenLines(labels: readonly Label[]): string[] {
+  if (labels.length === 0) return []
+  const codes = once(labels.flatMap(({ code }) => code ?? []))
+  const words = asSaid(once(labels.map((label) => label.words)))
+  return [
+    `Nothing looks for ${listed(codes)} yet. What they said is kept in their words: ${words}.`,
+  ]
+}
+
+/** The same with none of their words, which are all there would be of it. */
+function bareLines(labels: readonly Label[]): string[] {
+  if (labels.length === 0) return []
+  const codes = once(labels.flatMap(({ code }) => code ?? []))
+  return [
+    `Nothing looks for ${listed(codes)} yet, and what they said of it is not in it. Send that again with their words behind it, as in "timing: late claps".`,
+  ]
+}
+
+function noCodeLines(labels: readonly Label[], codes: readonly string[] | undefined): string[] {
+  if (labels.length === 0) return []
+  const words = asSaid(labels.map((label) => label.words))
+  const are =
+    labels.length === 1
+      ? 'is no code of a report, so it answers'
+      : 'are no codes of a report, so they answer'
+  return [
+    [
+      `${words} in "fine" ${are} nothing.`,
+      ...(codes
+        ? [`The report ${codes.length > 0 ? `said ${listed(codes)}` : 'has no code in it'}.`]
+        : []),
+      'What they liked goes into "liked".',
+    ].join(' '),
+  ]
+}
+
+/** A word as it is told: in their own words where those are all there is of it, or by its code. */
+const wordSaid = ({ label }: Word): string =>
+  isUnseen(label) ? quoted(label.words) : onWhat(label)
+
+/**
+ * What they said before and took back now. Of what the report said it is told
+ * already that they did not hear it.
+ */
+export function takenBackLines(words: readonly Word[]): string[] {
+  const all = once(words.filter(({ label }) => !label.told).map(wordSaid))
+  return all.length === 0
+    ? []
+    : [`That takes back what they said before: ${listedShort(all, MOST_WORDS)}.`]
+}
+
+/** What still stands where some words in "fine" took nothing back: of the same code, or all of it where they have none. */
+export function stillLines(idle: readonly Label[], left: readonly Word[]): string[] {
+  const all = left.filter(
+    ({ label }) =>
+      isUnseen(label) && idle.some(({ code }) => code === undefined || code === label.code),
+  )
+  if (all.length === 0) return []
+  return [
+    `Under what nothing looks for there is still ${listedShort(once(all.map(wordSaid)), MOST_WORDS)}. The very words of one in "fine" take it off.`,
+  ]
+}
+
+/** What is said of words of which not all was read as it can have been meant. */
+export function readLines({ more, named }: Pick<ReadWords, 'more' | 'named'>): string[] {
+  const [is, its] = more.length === 1 ? ['is', 'it says'] : ['are', 'they say']
+  return [
+    ...(more.length === 0
+      ? []
+      : [
+          `Of ${asSaid(more)} only the code ${is} counted, with who is named right behind it. What else ${its} goes in an entry of its own.`,
+        ]),
+    ...(named.length === 0
+      ? []
+      : [
+          `${asSaid(named)} ${named.length === 1 ? 'begins' : 'begin'} with a name that is in the piece and is a code as well, and was taken for the name. Where the code is meant, send that alone.`,
+        ]),
+  ]
+}
+
+/** What there is to say of codes where nobody knows any more whether the report said them. */
+export function unknownLines(all: readonly Label[]): string[] {
+  const codes = once(all.flatMap(({ aside, code }) => (aside && code !== undefined ? [code] : [])))
+  if (codes.length === 0) return []
+  const does = codes.length === 1 ? 'that does' : 'they do'
+  return [`Whether the report said ${listed(codes)} is not known any more, so ${does} not count.`]
+}
+
+// --- A reel ------------------------------------------------------------------------------------------
+
+/** Where an answer goes, for each of the three there are. */
+const WHERE = 'a yes goes to "yes", a no to "no", and one they cannot tell to "unsure"'
+
+/** The numbers of some places, as they are told: `2`, `1 and 3`. */
+const placesSaid = (numbers: readonly number[]): string => listed(numbers.map(String))
+
+/** Which places have no answer: `Open is 2`, `Open are 1 and 3`. */
+const openSaid = (open: readonly number[]): string =>
+  `Open ${open.length === 1 ? 'is' : 'are'} ${placesSaid(open)}`
+
+/** What is said where none of the places of a reel was answered in a call. `open` are those that have no answer from before either. */
+export function unansweredLine(
+  open: readonly number[],
+  places: readonly { readonly number: number }[],
+): string {
+  const has =
+    open.length === 0
+      ? 'Each has one from before, and a later one takes its place'
+      : open.length === places.length
+        ? `It has ${numbersSaid(places)}`
+        : openSaid(open)
+  return `None of its places has an answer in that. ${has}: ${WHERE}.`
+}
+
+/** What there still is to send for the places of a plain reel once something was said of it. */
+export const leftLine = (open: readonly number[]): string =>
+  open.length === 0
+    ? 'Each of its places has an answer, and a later one takes its place.'
+    : `${openSaid(open)}: ${WHERE}.`
+
+/** What is said of the places that are left once some have an answer. */
+export const openLines = (open: readonly number[]): string[] =>
+  open.length === 0
+    ? []
+    : [
+        `${placesSaid(open)} ${open.length === 1 ? 'has' : 'have'} no answer yet: one they cannot tell goes to "unsure".`,
+      ]
+
+/** What becomes of an answer that is neither yes nor no. `before` are the places where they had said one of the two. */
+export const unsureLines = (unsure: readonly number[], before: readonly number[]): string[] =>
+  unsure.length === 0
+    ? []
+    : [
+        [
+          `They could not tell at ${placesSaid(unsure)}, which counts for nothing and against nothing.`,
+          ...(before.length === 0
+            ? []
+            : [`What they answered at ${placesSaid(before)} before counts no more.`]),
+        ].join(' '),
+      ]
+
+/** What is said where the name of the piece leads to something else than what the reel was cut from. */
+export const otherLine = (of: string): string =>
+  `What is called ${of} now is another piece: its report says nothing of what this reel asks about. So this is kept, and does not count.`
+
+// --- A blind reel -----------------------------------------------------------------------------------
+
+/** What is said of a blind reel that is still closed: what one place was would tell what another is. */
+export function closedLines(
+  { answers, open }: Pick<OnBlindReel, 'answers' | 'open'>,
+  hasWords: boolean,
+): string[] {
+  const kept = [...answers.keys()].sort((a, b) => a - b)
+  return [
+    [
+      kept.length === 0
+        ? `None of its places has an answer yet: ${placesSaid(open)} are open.`
+        : `Of its places ${placesSaid(kept)} ${kept.length === 1 ? 'has an answer' : 'have answers'}, and ${placesSaid(open)} ${open.length === 1 ? 'is' : 'are'} open.`,
+      `What each of them was is told once they all have one, in as many calls as it takes: ${WHERE}.`,
+    ].join(' '),
+    ...(hasWords ? ['What they say of it in words is held against its places then as well.'] : []),
+  ]
+}
+
+export const UNKNOWN_PLACES =
+  'What each place was is not known here any more, so no answer to it counts.'
+
+/** What there is to send once it was told what the places of a blind reel were. */
+export const toldLine = (of: string): string =>
+  `What each of its places was has been told, so no answer to them counts any more. What they say of the piece itself goes with "of": "${of}".`
+
+/** What each place of a blind reel was, when it is in the piece, and whether they heard it. */
+export function truthLines(
+  { truth = [], everywhere = [] }: Pick<ReelRecord, 'truth' | 'everywhere'>,
+  answers: OnBlindReel['answers'],
+  { of, isLate }: { readonly of?: string; readonly isLate: boolean },
+): string[] {
+  const said = (its: ReelTruth): string[] => {
+    if (!answers.has(its.number)) return []
+    const answer = answers.get(its.number)
+    if (!answer) return ['They could not tell.']
+    return [isLate ? `They said ${answer.heard ? 'yes' : 'no'}.` : answerSaid(its, answer, of)]
+  }
+  return [
+    isLate
+      ? 'It was told before what each place was, so these answers are kept and do not count:'
+      : 'Now it can be told what each place was:',
+    ...truth.map((its) => [`- ${whereSaid(its)}: ${wasSaid(its)}.`, ...said(its)].join(' ')),
+    ...(everywhere.length === 0
+      ? []
+      : [
+          `The report says this of all of the piece, so it is in every place: ${everywhere.join('; ')}.`,
+        ]),
+    ...(truth.some(({ what }) => what === 'spoilt')
+      ? ['Tell the person which place was spoilt on purpose.']
+      : []),
+  ]
+}
+
+const whereSaid = ({ number, at: { seconds, section, bar } }: ReelTruth): string =>
+  [
+    `${number}`,
+    `at ${clock(seconds)}${section === undefined ? '' : ` in ${section}`}`,
+    ...(bar === undefined ? [] : [`bar ${bar}`]),
+  ].join(', ')
+
+function wasSaid({ what, said, code, strength, unit }: ReelTruth): string {
+  if (what === 'clean') return 'nothing was found in it'
+  if (what === 'found') {
+    return `the report says ${code ?? 'something'} there${said === undefined ? '' : `: ${said}`}`
+  }
+  const isIn = strength === undefined || said?.includes(String(strength)) === true
+  const strong = isIn ? '' : ` (${[strength, unit].join(' ').trim()})`
+  return `it was spoilt on purpose, and is not so in the piece${said === undefined ? '' : `: ${said}`}${strong}`
+}
+
+/** What they said of a place, and what that shows. */
+function answerSaid({ what }: ReelTruth, { heard }: BlindAnswer, of?: string): string {
+  if (what !== 'clean') {
+    if (!heard) return 'They said no, so they did not hear it.'
+    // They were not asked what it was. Where nothing was spoilt it can be something else.
+    return `They said yes, so they heard ${what === 'spoilt' ? 'it' : 'something there'}.`
+  }
+  if (!heard) return 'They said no.'
+  return of === undefined
+    ? 'They said yes.'
+    : `They said yes: ask what they heard there, and send it with "of": "${of}".`
+}
+
+/** What there is to say of words on a blind reel that count for nothing. */
+export function asideLines(all: readonly Label[], of: string | undefined): string[] {
+  const labels = all.filter(({ aside }) => aside)
+  // Of one entry one part can be in the reel and another one not.
+  const isOfOther = ({ words }: Label): boolean =>
+    all.some((its) => !its.aside && its.words === words)
+  const what = once(labels.map((its) => (isOfOther(its) ? onWhat(its) : quoted(its.words))))
+  if (what.length === 0) return []
+  const [does, it] = what.length === 1 ? ['does', 'it'] : ['do', 'them']
+  return [
+    [
+      `${listedShort(what, MOST_WORDS)} ${does} not count for ${of ?? 'the piece'}, because a place of this reel can be spoilt.`,
+      ...(of === undefined
+        ? []
+        : [`If they hear ${it} in the piece itself, send ${it} with "of": "${of}".`]),
+    ].join(' '),
+  ]
+}
+
+// --- A trial --------------------------------------------------------------------------------------
+
+/** What they chose in a trial, and how a part plays it. */
+export function choiceLines(
+  as: Role,
+  sounds: readonly Choice[],
+  {
+    liked,
+    wrong,
+    has,
+    isRejected,
+  }: {
+    /** The words that name none of its sounds. */
+    readonly liked: readonly string[]
+    readonly wrong: readonly string[]
+    /** The numbers that it has, as they are told. */
+    readonly has: string
+    /** Whether something is told in the same answer of what they never want again. */
+    readonly isRejected: boolean
+  },
+): string[] {
+  const chosen = sounds.map((its) => {
+    const what = `${its.number}, ${quoted(its.name)}, as ${as}`
+    const { id: sound, preset } = its
+    const plays = JSON.stringify({ sound, ...(preset !== undefined && { preset }) })
+    return its.liked
+      ? `They liked ${what}. A part plays it with ${plays}.`
+      : `They did not like ${what}.`
+  })
+  const other = [...liked, ...wrong]
+  const [name, are] = other.length === 1 ? ['names', 'is'] : ['name', 'are']
+  return [
+    ...chosen,
+    ...(sounds.some((its) => !its.liked) && !isRejected
+      ? ['What they did not like is still offered: "reject" is for what they never want again.']
+      : []),
+    ...(other.length === 0
+      ? []
+      : [
+          `${asSaid(other)} ${name} none of its sounds, and ${are} kept in their words. A sound is named by its number, ${has}: "2", or "2: too bright".`,
+        ]),
+  ]
+}

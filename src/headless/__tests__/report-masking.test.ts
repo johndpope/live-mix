@@ -24,12 +24,16 @@ function part(
   return { part: { part: { name, sends } }, bands } as unknown as PartRows
 }
 
-/** The parts in a file that holds them and nothing else, or what a space gives back besides. */
-function together(parts: readonly PartRows[], wet?: Readonly<Record<number, number>>): Masking {
+/** The parts in a file that holds them and nothing else, or what a space at some level gives back besides. */
+function together(
+  parts: readonly PartRows[],
+  wet: Readonly<Record<number, number>> = {},
+  level = 0,
+): Masking {
   const file = new Float32Array(ROWS * BANDS)
   for (const { bands } of parts) bands.forEach((power, at) => (file[at] += power))
-  for (const [at, power] of Object.entries(wet ?? {})) file[Number(at)] += power
-  return new Masking(parts, file)
+  for (const [at, power] of Object.entries(wet)) file[Number(at)] += power
+  return new Masking(parts, file, [{ name: 'hall', level }])
 }
 
 const shareOf = (masking: Masking, index: number): number => masking.heard([index], WHOLE).share
@@ -63,17 +67,37 @@ describe('what is heard of a part', () => {
 
   it('counts what a space gives back of it, and not what it gives back of another', () => {
     const wet = { [8]: 0.04, [BANDS + 8]: 0.04 }
-    const parts = [part('a', { 8: 0.01 }, { send: -6 }), part('b', { 8: 0.01 })]
+    const parts = [part('a', { 8: 0.01 }, { send: 6 }), part('b', { 8: 0.01 })]
     const masking = together(parts, wet)
     const without = shareOf(together(parts), 0)
     expect(shareOf(masking, 0)).toBeGreaterThan(without * 1.5)
     expect(shareOf(masking, 1)).toBeLessThan(without)
   })
 
+  it('falls as the part does, however much sounds that no part explains', () => {
+    // Beside one that is much stronger what is left grows with the power to 0.7: with 0.3 of
+    // it as it is heard, and with all of it as what is lost.
+    const nobodys = Object.fromEntries(Array.from({ length: ROWS }, (_, n) => [n * BANDS + 8, 0.1]))
+    const down = (db: number): number => {
+      const soft = part('a', { 8: 0.01 * 10 ** (-db / 10) }, { send: -6 })
+      return shareOf(together([soft, part('b', { 8: 1 })], nobodys), 0)
+    }
+    expect(down(12) / down(0)).toBeCloseTo(10 ** (-1.2 * 0.7), 2)
+    expect(down(24) / down(0)).toBeCloseTo(10 ** (-2.4 * 0.7), 2)
+  })
+
+  it('counts as much of it as the space is turned up to', () => {
+    // Sent there 12 dB under itself, and turned up by as much again, a part comes back as strong as it is.
+    const parts = [part('a', { 8: 0.01 }, { rows: [0], send: -12 })]
+    const at = (level: number): number => shareOf(together(parts, { 8: 0.01 }, level), 0)
+    expect(at(12)).toBeCloseTo(1, 2)
+    expect(at(0)).toBeLessThan(0.6)
+  })
+
   it('counts what a space goes on giving back once a part has stopped', () => {
     const sent = { rows: [0], send: -6 }
     const parts = [part('a', { 8: 0.01 }, sent), part('b', { 8: 0.01 }, { rows: [3] })]
-    const masking = together(parts, { [2 * BANDS + 8]: 0.002 })
+    const masking = together(parts, { [2 * BANDS + 8]: 0.001 })
     const after = [{ from: 2, to: 3 }]
     expect(masking.heard([0], after).share).toBeCloseTo(1, 5)
     expect(masking.heard([1], after).alone).toBe(0)
@@ -85,6 +109,14 @@ describe('what is heard of a part', () => {
     const [more, less] = [0, 1].map((index) => masking.heard([index], [{ from: 1, to: 2 }]).alone)
     // Six dB is four times the power, and 0.3 of six dB as it is heard.
     expect(more / less).toBeCloseTo(10 ** (0.6 * 0.3), 4)
+  })
+
+  it('shares it by how long ago each part was sent as well: a space gives back less and less', () => {
+    const parts = [0, 2].map((row) => part('a', { 8: 0.01 }, { rows: [row], send: -6 }))
+    const masking = together(parts, { [3 * BANDS + 8]: 0.005 })
+    const [early, late] = [0, 1].map((index) => masking.heard([index], [{ from: 3, to: 4 }]).alone)
+    // A space that has died away after six seconds, which is 60 dB, falls 2 dB in two tenths of one.
+    expect(early / late).toBeCloseTo(10 ** (-0.2 * 0.3), 1)
   })
 
   it('counts what is lost in the low end for less than what is lost in the middle', () => {

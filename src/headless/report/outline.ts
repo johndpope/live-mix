@@ -4,14 +4,15 @@
 
 import { keyName } from '../music'
 import { timelineOf } from '../piece/clock'
-import { type Piece } from '../piece/format'
+import { type PartSound, type Piece } from '../piece/format'
 import { levelInGroup } from '../piece/levels'
 import { perform, type PlayedPart } from '../piece/perform'
+import { asItComes } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { countNotes, notesPerBar, playsIn, strangeNotes } from './notes'
 import { samenessIn, slipsIn } from './remarks'
 import { rounded } from './say'
-import { type PieceOutline, type Remark } from './types'
+import { type PartOutline, type PieceOutline, type Remark } from './types'
 
 /** A piece as it stands on paper. */
 export interface Outline {
@@ -28,7 +29,9 @@ export function outlinePiece(piece: Piece): Outline {
   const outline = outlineOf(piece, timeline, parts)
   return {
     ...{ title: piece.title, seconds: rounded(timeline.seconds, 3), piece: outline },
-    remarks: [...slipsIn(parts, timeline, outline), ...samenessIn(parts, timeline, outline)],
+    remarks: [...slipsIn(parts, timeline, outline), ...samenessIn(parts, timeline, outline)].map(
+      ({ its }) => its,
+    ),
   }
 }
 
@@ -52,10 +55,17 @@ export function outlineOf(
       parts: parts.filter(({ part }) => playsIn(part, place.section)).map(({ part }) => part.name),
     })),
     parts: parts.map((played) => ({
-      ...{ name: played.part.name, sound: played.part.sound.id, role: played.part.role },
-      level: levelInGroup(played.part, groups),
+      ...{ name: played.part.name, sound: played.part.sound.id },
+      ...presetOf(played.part.sound),
+      ...{ role: played.part.role, level: levelInGroup(played.part, groups) },
       ...countNotes(played, timeline, key),
     })),
     ...strangeNotes(parts, timeline),
   }
+}
+
+function presetOf({ plays }: PartSound): Pick<PartOutline, 'preset'> {
+  if (plays.kind !== 'instrument') return {}
+  const { deviceId, preset } = plays.patch.instrument
+  return { preset: preset ?? asItComes(deviceId) ?? null }
 }

@@ -6,7 +6,8 @@ import { measure, type Measurement } from '../../analysis'
 import { LOUDNESS_OFFSET_LU } from '../../core/analysis/loudness'
 import { type PlanarAudio } from '../../core/render/encode'
 import { bandsOf } from '../piece/bands'
-import { hear } from '../piece/series'
+import { type PeakOver, peaksOver } from '../piece/finish'
+import { hear, HOP_SEC } from '../piece/series'
 import { loudestPower } from '../sound/loudness'
 
 export interface MeasureJob {
@@ -28,11 +29,27 @@ export interface SoundMeasures {
   readonly silence: readonly [before: number, after: number]
   /** How far its last moment lies under its loudest one, in dB. Null for one that goes round, and for silence. */
   readonly endsUnder: number | null
-  /** Whether it stops while it is still loud, with nothing that lets it out. */
+  /** Whether nothing lets it out where it stops, and whether it is still loud there as well. */
+  readonly stops: boolean
   readonly cut: boolean
   /** How often it is flat at its peak, at full scale: what lay over it is lost. */
   readonly flats: number
+  /** When that is: each tenth of a second that has some, and how many. */
+  readonly flatAt: readonly { readonly atSec: number; readonly count: number }[]
+  /** Where it goes over full scale between its samples. */
+  readonly over: readonly PeakOver[]
 }
+
+/** What is softer than this is silence, in LUFS: a recording of silence has a little noise. */
+const SILENCE = -65
+
+/** Whether nothing is heard in a tenth of a second that is so strong, as the ear weighs it. */
+export const isSilence = (power: number): boolean =>
+  LOUDNESS_OFFSET_LU + 10 * Math.log10(power) < SILENCE
+
+/** Whether nothing is heard in a sound from its start to its end. */
+export const isSilent = ({ power }: Pick<SoundMeasures, 'power'>): boolean =>
+  power.every((each) => isSilence(each))
 
 /** What is this far under the peak is silence. */
 const SILENT_UNDER = 0.001
@@ -54,16 +71,20 @@ export function measureSound({ audio, round = false }: MeasureJob): SoundMeasure
   // As `measure` does: what one channel holds is heard once, and in two it adds up.
   const loudest = loudestPower([left, right], sampleRate, round) * 2
   const peak = channels.reduce((most, channel) => Math.max(most, peakIn(channel)), 0)
+  const whole = measure(channels, sampleRate)
+  const flats = peak < FULL ? [] : channels.flatMap((channel) => flatsIn(channel, peak))
   return {
-    whole: measure(channels, sampleRate),
+    whole,
     power: hear(both).power,
     bands: bandsOf(both),
     loudest: loudest > 0 ? LOUDNESS_OFFSET_LU + 10 * Math.log10(loudest) : null,
     silence: silenceAround(channels, sampleRate, peak * SILENT_UNDER),
     ...(round || peak === 0
-      ? { endsUnder: null, cut: false }
+      ? { endsUnder: null, stops: false, cut: false }
       : endOf(channels, Math.round(MOMENT_SEC * sampleRate), Math.round(INSTANT_SEC * sampleRate))),
-    flats: peak < FULL ? 0 : channels.reduce((sum, channel) => sum + flatsIn(channel, peak), 0),
+    flats: flats.length,
+    flatAt: inTenths(flats, sampleRate),
+    over: (whole.truePeakDbtp ?? 0) > 0 ? peaksOver(audio, 1, round) : [],
   }
 }
 
@@ -101,7 +122,7 @@ function endOf(
   channels: readonly Float32Array[],
   moment: number,
   instant: number,
-): { endsUnder: number; cut: boolean } {
+): { endsUnder: number; stops: boolean; cut: boolean } {
   const { length } = channels[0]
   let most = 0
   for (let end = length; end > 0; end -= moment) {
@@ -111,21 +132,32 @@ function endOf(
   const letOut = powerIn(channels, length - instant, length)
   const before = powerIn(channels, length - instant - moment, length - instant)
   const endsUnder = 10 * Math.log10(most / last)
+  const stops = letOut > before * 10 ** (-LET_OUT_DB / 10)
   return {
     endsUnder: Math.min(endsUnder, 200),
-    cut: endsUnder < ENDS_UNDER_DB && letOut > before * 10 ** (-LET_OUT_DB / 10),
+    ...{ stops, cut: endsUnder < ENDS_UNDER_DB && stops },
   }
 }
 
-/** How often a channel stands still at the peak. */
-function flatsIn(channel: Float32Array, peak: number): number {
-  let flats = 0
+/** The frames at which a channel stands still at the peak. */
+function flatsIn(channel: Float32Array, peak: number): number[] {
+  const flats: number[] = []
   let run = 0
   let was = 0
-  for (const x of channel) {
+  channel.forEach((x, frame) => {
     run = Math.abs(x) >= peak * 0.9999 && x === was ? run + 1 : 1
     was = x
-    if (run === FLAT_SAMPLES && Math.abs(x) >= peak * 0.9999) flats += 1
-  }
+    if (run === FLAT_SAMPLES && Math.abs(x) >= peak * 0.9999) flats.push(frame)
+  })
   return flats
+}
+
+/** Some frames by the tenth of a second they are in: a file that was cut off all through has a great many. */
+function inTenths(frames: readonly number[], sampleRate: number): SoundMeasures['flatAt'] {
+  const tenths = new Map<number, number>()
+  for (const frame of frames) {
+    const tenth = Math.floor(frame / (HOP_SEC * sampleRate))
+    tenths.set(tenth, (tenths.get(tenth) ?? 0) + 1)
+  }
+  return [...tenths].map(([tenth, count]) => ({ atSec: tenth * HOP_SEC, count }))
 }
