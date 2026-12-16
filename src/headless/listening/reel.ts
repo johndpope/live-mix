@@ -102,7 +102,7 @@ export function sizeFor(
     const asked = placesFor(asks, source, { count: count - own, length: lengthOf(count, seconds) })
     return asked.length === count - own
   }
-  while (count > Math.max(1, own) && !isFull()) count -= 1
+  while (!isFull()) count -= 1
   return { count, length: lengthOf(count, seconds) }
 }
 
@@ -193,7 +193,7 @@ export function beginningsIn({ timeline }: Source, length: number): number[] {
     const beat = place.beat + (number - place.bar) * beatsPerBar
     return Array.from({ length: Math.ceil(beatsPerBar) }, (_, n) => timeline.secondsAt(beat + n))
   })
-  return lines.map((sec) => Math.max(0, downToATenth(sec - LET_IN_SEC)))
+  return lines.map((sec) => downToATenth(sec - LET_IN_SEC))
 }
 
 /** Where a place of this length can begin that asks about something, the best first. */
@@ -234,11 +234,11 @@ export function cutFrom(start: number, length: number, { seconds, timeline }: So
 }
 
 export const overlaps = (one: Stretch, other: Stretch): boolean =>
-  one.startSec < other.endSec - OFF && other.startSec < one.endSec - OFF
+  one.startSec < other.endSec && other.startSec < one.endSec
 
 /** Whether a second of a moment is heard in a place, or all of it where it is shorter. */
 const isHeardIn = ({ seconds, lasts = 0 }: Moment, { startSec, endSec }: Stretch): boolean =>
-  seconds > startSec - OFF && seconds + Math.min(1, lasts) < endSec + OFF
+  seconds >= startSec && seconds + Math.min(1, lasts) < endSec + OFF
 
 /** Some stretches of a sound as one file, each after as many ticks as its number. Each is heard as it is in the sound. */
 export const cutOut = (audio: PlanarAudio, cuts: readonly Stretch[]): PlanarAudio =>

@@ -898,6 +898,15 @@ describe('the places of a blind reel', () => {
     ])
   })
 
+  it('have one that the report speaks of, where there is room for one', async () => {
+    await inDoubt()
+    const { text } = await done({ ...BLIND, seconds: 16 })
+    expect(text.split('\n').slice(1, 3)).toEqual([
+      'It is a blind one, as was asked. One place of it was spoilt on purpose, one is where nothing was found, and the report speaks of the other. Tell the person that before they listen.',
+      'Ask them the same of each, 1 to 3: Does anything sound wrong to you here?',
+    ])
+  })
+
   it('have no clean one among them where something is said of every bar, and that is said', async () => {
     const over = Array(8).fill('C#4:4').join(' | ')
     const pad = Array(8).fill('C4:4').join(' | ')

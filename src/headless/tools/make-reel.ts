@@ -402,10 +402,11 @@ function blindAnswer(
 ): ToolAnswer {
   const kinds = hidden?.truth?.map(({ what }) => what) ?? []
   const hasClean = kinds.includes('clean')
+  const found = kinds.filter((what) => what === 'found').length
   const has = [
     'One place of it was spoilt on purpose',
     ...(hasClean ? ['one is where nothing was found'] : []),
-    ...(kinds.includes('found') ? ['the report speaks of the others'] : []),
+    ...(found > 0 ? [`the report speaks of the other${found > 1 ? 's' : ''}`] : []),
   ]
   const { places } = document
   return {
