@@ -1,18 +1,24 @@
 // How often a report stays silent. Every fault is planted in every piece with
 // nothing wrong, at every strength, and what is said of the piece then is set
-// beside what was said of it before. `report-survey.test.ts` writes what comes
-// of it into the docs.
+// beside what was said of it before. `report-survey.test.ts` keeps what comes of
+// it in `report-survey.txt`, and writes what follows from that into the docs.
 
 import { fileURLToPath } from 'node:url'
 
 import prettier from 'prettier'
 
+import { type JsonObject } from '../../core/json'
 import { type Fault, FAULTS } from '../faults'
+import { silenced, turnedDown, turnedUp } from '../faults/parts'
+import { emptied } from '../faults/silences'
+import { BANDS, tilt } from '../faults/whole'
 import { type ProblemCode, type RemarkCode, type Report } from '../report'
+import { mapIn } from '../report/heard'
 import { CLEAN_PIECES } from './report-pieces'
 import { problemsIn, type Reporter } from './report-support'
 
 export const PAGE = new URL('../../../docs/report.md', import.meta.url)
+export const KEPT = new URL('report-survey.txt', import.meta.url)
 const [START, END] = ['<!-- survey:start -->', '<!-- survey:end -->']
 
 type Code = ProblemCode | RemarkCode
@@ -35,37 +41,60 @@ export type Answer = keyof typeof SIGNS
 /** What a report says of a piece in words. */
 export type Told = Pick<Report, 'problems' | 'remarks'>
 
-/** A fault in a piece, and what the report makes of it. */
-export interface Answered {
+/** A fault in a piece. */
+export interface Tried {
   readonly piece: string
   readonly fault: Fault
+  /** The part, the section or the band that it is done to. Empty where it is planted once in a piece. */
+  readonly place: string
   readonly strength: number
+}
+
+/** A fault in a piece, and what the report makes of it. */
+export interface Answered extends Tried {
   readonly answer: Answer
   /** Each code that is new in the report, once. */
   readonly news: readonly Code[]
 }
 
+/** The faults that are done to each place of a piece in turn, since one part is heard long before another: where these are. */
+const PLACES = new Map<Fault, (document: JsonObject) => readonly string[]>([
+  ...[turnedDown, turnedUp, silenced].map(
+    (fault) => [fault, (document: JsonObject) => Object.keys(mapIn(document, 'parts'))] as const,
+  ),
+  [emptied, (document) => Object.keys(mapIn(document, 'sections'))],
+  [tilt, () => BANDS.map(([name]) => name)],
+])
+
+/** Where in a piece a fault is planted, and an empty name for one that is planted once. */
+export const placesOf = (fault: Fault, document: JsonObject): readonly string[] =>
+  PLACES.get(fault)?.(document) ?? ['']
+
 /**
  * Plants every fault in every piece at every strength, or those of them that
- * are wanted. The number of a piece is where in it the first place for a fault
- * is looked for, so that each part and each band has its turn.
+ * are wanted. The number of a piece is where in it a place is looked for by one
+ * that is planted once, so that this is not the first of every piece.
  */
 export async function survey(
   reporter: Reporter,
-  isWanted: (piece: string, fault: Fault, strength: number) => boolean = () => true,
+  isWanted: (each: Tried) => boolean = () => true,
 ): Promise<Answered[]> {
   const all: Answered[] = []
-  for (const [pick, [piece, document]] of Object.entries(CLEAN_PIECES).entries()) {
+  for (const [number, [piece, document]] of Object.entries(CLEAN_PIECES).entries()) {
     const wanted = FAULTS.flatMap((fault) =>
-      fault.strengths
-        .filter((strength) => isWanted(piece, fault, strength))
-        .map((strength) => ({ piece, fault, strength })),
+      placesOf(fault, document).flatMap((place, at) =>
+        fault.strengths
+          .map((strength) => ({ piece, fault, place, strength }))
+          .filter(isWanted)
+          .map((each) => ({ each, pick: place === '' ? number : at })),
+      ),
     )
     if (wanted.length === 0) continue
     const clean = await reporter.of(document)
-    for (const each of wanted) {
+    for (const { each, pick } of wanted) {
       const planted = each.fault.plant(clean, each.strength, pick)
-      if (!planted) {
+      // One that does not fit a place goes to the next, which has a turn of its own.
+      if (!planted?.said.includes(each.place)) {
         all.push({ ...each, answer: 'nowhere', news: [] })
         continue
       }
@@ -111,12 +140,58 @@ function claimsOf({ problems, remarks }: Told): { code: Code; claim: string }[] 
   ]
 }
 
+/** What has the same name by `nameOf`, in the order in which each name first comes. */
+function groupsOf(
+  answered: readonly Answered[],
+  nameOf: (each: Answered) => string,
+): [name: string, own: Answered[]][] {
+  const groups = new Map<string, Answered[]>()
+  for (const each of answered) groups.set(nameOf(each), [...(groups.get(nameOf(each)) ?? []), each])
+  return [...groups]
+}
+
+// --- As it is kept -------------------------------------------------------------------
+
+const NOTE = `# What a report says of each fault, from its weakest strength to its strongest.
+# Written by SURVEY=write npx vitest run src/headless/__tests__/report-survey.test.ts
+`
+
+/** A survey with a line for each place: the piece, the fault, the place, and for each strength a sign with the codes that are new. */
+export function keptOf(answered: readonly Answered[]): string {
+  const lines = groupsOf(answered, ({ piece, fault, place }) =>
+    [piece, fault.name, place].join(' | '),
+  )
+  const cell = ({ answer, news }: Answered): string => [SIGNS[answer], ...news].join(' ')
+  return NOTE + lines.map(([name, own]) => `${[name, ...own.map(cell)].join(' | ')}\n`).join('')
+}
+
+/** The survey that was kept so. */
+export function readKept(kept: string, faults = FAULTS): Answered[] {
+  const answers = Object.keys(SIGNS) as Answer[]
+  const lines = kept.split('\n').filter((line) => line !== '' && !line.startsWith('#'))
+  return lines.flatMap((line) => {
+    const [piece, name, place, ...cells] = line.split(' | ')
+    const fault = faults.find((each) => each.name === name)
+    if (cells.length !== fault?.strengths.length) throw new Error(`no fault: ${line}`)
+    return cells.map((cell, at) => {
+      const [sign, ...news] = cell.split(' ')
+      const answer = answers.find((each) => SIGNS[each] === sign)
+      if (!answer) throw new Error(`no sign: ${line}`)
+      return {
+        ...{ piece, fault, place, strength: fault.strengths[at] },
+        answer,
+        news: news as Code[],
+      }
+    })
+  })
+}
+
 // --- In words ------------------------------------------------------------------------
 
-/** What share of the pieces, and what a table calls that. */
+/** What share of the places, and what a table calls that. */
 const SHARES = [
-  ['In half of the pieces from', 0.5],
-  ['In all of them from', 1],
+  ['At half of them from', 0.5],
+  ['At all of them from', 1],
 ] as const
 
 const SIGNS_SAID = [
@@ -132,21 +207,25 @@ export function textOf(answered: readonly Answered[]): string {
   const planted = answered.filter(({ answer }) => answer !== 'nowhere')
   const missed = planted.filter(isMissed).length
   const share = Math.round((100 * missed) / planted.length)
+  const inTurn = groupsOf(
+    answered.filter(({ place }) => place !== ''),
+    ({ fault }) => code(fault.name),
+  )
   const tables: readonly (readonly [said: string, table: Table])[] = [
     [
       `Of ${planted.length} faults that were planted the report missed ${missed}, which is ${share} in 100.`,
       countsOf(planted),
     ],
     [
-      'In how many pieces the report says what the fault is, at each strength. A fault that fits nowhere in a piece was not planted in it.',
+      `At how many of the places where it was planted the report says what the fault is, at each strength. ${inTurn.map(([name]) => name).join(', ')} are planted at each place that they fit: each part, each section or each band. The others are planted once in a piece: at its first place in the first piece, at its second in the second and so on, or at the next one that they fit. Another part, note, chord or moment of a piece may be told of from another strength on.`,
       strengthsOf(planted),
     ],
     [
-      'Where each code begins to speak: the weakest strength at which it is said of any piece, and the one from which on it is said of half of them and of all of them.',
+      'Where each code begins to speak: the weakest strength at which it is said at any of those places, and the one from which on it is said at half of them and at all of them.',
       codesOf(planted),
     ],
     [
-      `Each fault in each piece, from its weakest strength to its strongest. ${SIGNS_SAID}`,
+      `Each fault in each piece, from its weakest strength to its strongest. Where each part or each section has its turn it has four signs of its own, in the order in which the piece names them. ${SIGNS_SAID}`,
       piecesOf(answered),
     ],
     [
@@ -185,12 +264,11 @@ function countsOf(planted: readonly Answered[]): Table {
   ]
 }
 
-/** The faults of a survey, each once. */
-const faultsIn = (answered: readonly Answered[]): Fault[] => [
-  ...new Set(answered.map(({ fault }) => fault)),
-]
-
 const code = (name: string): string => `\`${name}\``
+
+/** The row of a table that a fault is counted in. Every piece has the same bands, so each has a row of its own. */
+const rowOf = ({ fault, place }: Answered): string =>
+  fault === tilt ? `${code(fault.name)}, ${place}` : code(fault.name)
 
 function strengthsOf(planted: readonly Answered[]): Table {
   return [
@@ -199,10 +277,10 @@ function strengthsOf(planted: readonly Answered[]): Table {
       ...['Weakest', 'Second', 'Third', 'Strongest', 'Missed'],
     ],
     [...Array.from({ length: 7 }, () => '---'), '--:'],
-    ...faultsIn(planted).map((fault) => {
-      const own = planted.filter((each) => each.fault === fault)
+    ...groupsOf(planted, rowOf).map(([name, own]) => {
+      const [{ fault }] = own
       return [
-        code(fault.name),
+        name,
         `${fault.said} (${fault.unit})`,
         fault.raises.map(code).join(', ') || 'nothing',
         ...fault.strengths.map((strength) => {
@@ -216,17 +294,18 @@ function strengthsOf(planted: readonly Answered[]): Table {
 }
 
 /**
- * The weakest strength at which a code is said of any piece, and the one from
- * which on it is said of so many of them: at that and at every stronger one.
+ * The weakest strength at which a code is said at any place, and the one from
+ * which on it is said at so many of them: at that and at every stronger one.
  */
 function codesOf(planted: readonly Answered[]): Table {
   return [
     ['Code', 'Fault', 'Counted in', 'Speaks first at', ...SHARES.map(([name]) => name)],
     ['---', '---', '---', '--:', ...SHARES.map(() => '--:')],
-    ...faultsIn(planted).flatMap((fault) =>
-      fault.raises.map((raised) => {
+    ...groupsOf(planted, rowOf).flatMap(([name, own]) => {
+      const [{ fault }] = own
+      return fault.raises.map((raised) => {
         const shares = fault.strengths.map((strength) => {
-          const at = planted.filter((each) => each.fault === fault && each.strength === strength)
+          const at = own.filter((each) => each.strength === strength)
           return at.filter(({ news }) => news.includes(raised)).length / at.length
         })
         const first = shares.findIndex((share) => share > 0)
@@ -234,11 +313,11 @@ function codesOf(planted: readonly Answered[]): Table {
           shares.findIndex((_, at) => shares.slice(at).every((each) => each >= share)),
         )
         return [
-          ...[code(raised), code(fault.name), fault.unit],
+          ...[code(raised), name, fault.unit],
           ...[first, ...from].map((at) => (at < 0 ? 'never' : fault.strengths[at])),
         ]
-      }),
-    ),
+      })
+    }),
   ]
 }
 
@@ -247,12 +326,14 @@ function piecesOf(answered: readonly Answered[]): Table {
   return [
     ['Fault', ...pieces],
     ['---', ...pieces.map(() => '---')],
-    ...faultsIn(answered).map((fault) => [
-      code(fault.name),
+    ...groupsOf(answered, rowOf).map(([name, own]) => [
+      name,
       ...pieces.map((piece) =>
-        answered
-          .filter((each) => each.fault === fault && each.piece === piece)
-          .map(({ answer }) => SIGNS[answer])
+        groupsOf(
+          own.filter((each) => each.piece === piece),
+          ({ place }) => place,
+        )
+          .map(([, there]) => there.map(({ answer }) => SIGNS[answer]).join(''))
           .join(' '),
       ),
     ]),

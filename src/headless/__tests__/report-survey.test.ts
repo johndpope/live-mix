@@ -1,8 +1,9 @@
-// How often a report stays silent of a fault, as docs/report.md has it. The
-// table there is written by planting every fault in every piece with nothing
-// wrong, at every strength:
+// How often a report stays silent of a fault, as docs/report.md has it. What is
+// there between two marks is written by planting every fault in every piece with
+// nothing wrong, at every strength:
 //   SURVEY=write npx vitest run src/headless/__tests__/report-survey.test.ts
-// Without the variable the table is held to the list of faults, and to a small
+// What came of each is kept beside this file. Without the variable every figure
+// of the page is held to that, and that to the list of faults and to a small
 // part of the survey.
 
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -11,17 +12,21 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { setAssetReader } from '../../dsp/assets'
 import { type Fault, FAULTS } from '../faults'
+import { BANDS, tilt } from '../faults/whole'
 import { CLEAN_PIECES } from './report-pieces'
 import {
-  type Answer,
   type Answered,
   answerTo,
+  KEPT,
+  keptOf,
   PAGE,
   pageWith,
-  SIGNS,
+  placesOf,
+  readKept,
   survey,
-  type Told,
   textOf,
+  type Told,
+  type Tried,
 } from './report-survey'
 import { Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
@@ -32,8 +37,9 @@ beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
 
 describe.runIf(process.env.SURVEY === 'write')('the survey', () => {
-  it('is run whole and written into the docs', async () => {
+  it('is run whole, kept, and written into the docs', async () => {
     const answered = await survey(new Reporter())
+    writeFileSync(KEPT, keptOf(answered))
     // The page is read only now, so that what was written in it meanwhile stays.
     writeFileSync(PAGE, await pageWith(page(), textOf(answered)))
   }, 7_200_000)
@@ -108,175 +114,149 @@ describe('what a report makes of a fault', () => {
 })
 
 describe('the survey in words', () => {
-  /** What came of a fault in a piece, from its weakest strength to its strongest. */
+  /** What came of a fault at a place of a piece, from its weakest strength to its strongest. */
   const row = (
     piece: string,
     fault: Fault,
+    place: string,
     ...answers: readonly (readonly [Answered['answer'], ...Answered['news']])[]
   ): Answered[] =>
     answers.map(([answer, ...news], at) => ({
-      ...{ piece, fault, strength: fault.strengths[at], answer, news },
+      ...{ piece, fault, place, strength: fault.strengths[at], answer, news },
     }))
+  const HIDDEN = ['named', 'hidden_part'] as const
+  const DARK = ['named', 'dark'] as const
+  const BOTH = ['named', 'hidden_part', 'dark'] as const
+  const LOPSIDED = ['named', 'lopsided'] as const
+  // Of five places a code is said at one, at two, at three, at four and at all of them.
   const ANSWERED = [
+    ...row('one', covered, 'keys', HIDDEN, HIDDEN, [...BOTH, 'same_again'], BOTH),
+    ...row('one', covered, 'bass', ['before'], DARK, DARK, BOTH),
+    ...row('one', tilt, 'bass', ['nothing'], LOPSIDED, LOPSIDED, LOPSIDED),
+    ...row('one', tilt, 'highs', ['nothing'], ['nothing'], ['nothing'], ['nothing']),
     ...row(
-      ...(['one', covered] as const),
-      ...([['nothing'], ['named', 'hidden_part'], ['named', 'dark'], ['named', 'dark']] as const),
+      'one',
+      odd,
+      '',
+      ['else', 'limited', 'one_loudness'],
+      ['nothing'],
+      ['nothing'],
+      ['nothing'],
     ),
-    ...row(
-      ...(['one', odd] as const),
-      ...([['else', 'limited', 'one_loudness'], ['nothing'], ['nothing'], ['nothing']] as const),
-    ),
-    ...row(
-      ...(['two', covered] as const),
-      ...([['before'], ['before'], ['before'], ['named', 'hidden_part', 'dark']] as const),
-    ),
-    ...row(
-      ...(['two', odd] as const),
-      ...([['nothing'], ['nothing'], ['nothing'], ['nowhere']] as const),
-    ),
-    ...row(
-      ...(['three', covered] as const),
-      ...([
-        ['else', 'one_loudness'],
-        ['named', 'hidden_part'],
-      ] as const),
-      ...([
-        ['named', 'dark'],
-        ['named', 'dark'],
-      ] as const),
-    ),
+    ...row('two', covered, 'keys', ['nothing'], HIDDEN, HIDDEN, BOTH),
+    ...row('two', covered, 'pad', ['else', 'one_loudness'], DARK, HIDDEN, BOTH),
+    ...row('two', covered, 'lead', ['nothing'], DARK, HIDDEN, BOTH),
+    ...row('two', tilt, 'bass', ['nothing'], ['else', 'narrow'], ['nothing'], LOPSIDED),
+    ...row('two', tilt, 'highs', ['nothing'], ['nothing'], ['else', 'one_loudness'], ['before']),
+    ...row('two', odd, '', ['nothing'], ['nothing'], ['nothing'], ['nowhere']),
   ]
 
   it('counts what was said, and shows from where on each code speaks', () => {
     expect(textOf(ANSWERED).trim().split('\n')).toEqual([
-      'Of 19 faults that were planted the report missed 11, which is 58 in 100.',
+      'Of 43 faults that were planted the report missed 20, which is 47 in 100.',
       '',
       '| What the report says of a fault | Faults | Missed |',
       '| --- | --: | --: |',
-      '| What it is | 7 | 0 |',
-      '| Something else that is new | 1 | 0 |',
-      '| Nothing new, and it said the same of the piece without the fault | 3 | 3 |',
-      '| Nothing new | 1 | 1 |',
+      '| What it is | 20 | 0 |',
+      '| Something else that is new | 3 | 0 |',
+      '| Nothing new, and it said the same of the piece without the fault | 2 | 2 |',
+      '| Nothing new | 11 | 11 |',
       '| No code looks for it | 7 | 7 |',
-      '| All | 19 | 11 |',
+      '| All | 43 | 20 |',
       '',
-      'In how many pieces the report says what the fault is, at each strength. A fault that fits nowhere in a piece was not planted in it.',
+      'At how many of the places where it was planted the report says what the fault is, at each strength. `covered`, `tilt` are planted at each place that they fit: each part, each section or each band. The others are planted once in a piece: at its first place in the first piece, at its second in the second and so on, or at the next one that they fit. Another part, note, chord or moment of a piece may be told of from another strength on.',
       '',
       '| Fault | What is done | Looked for by | Weakest | Second | Third | Strongest | Missed |',
       '| --- | --- | --- | --- | --- | --- | --- | --: |',
-      '| `covered` | what covered does (dB) | `hidden_part`, `dark` | 1: 0 of 3 | 2: 2 of 3 | 3: 2 of 3 | 4: 3 of 3 | 4 of 12 |',
+      '| `covered` | what covered does (dB) | `hidden_part`, `dark` | 1: 1 of 5 | 2: 5 of 5 | 3: 5 of 5 | 4: 5 of 5 | 3 of 20 |',
+      '| `tilt`, bass | one band of the whole lifted over the others (dB) | `lopsided` | 3: 0 of 2 | 6: 1 of 2 | 9: 1 of 2 | 12: 2 of 2 | 3 of 8 |',
+      '| `tilt`, highs | one band of the whole lifted over the others (dB) | `lopsided` | 3: 0 of 2 | 6: 0 of 2 | 9: 0 of 2 | 12: 0 of 2 | 7 of 8 |',
       '| `odd` | what odd does (dB) | nothing | 1: 0 of 2 | 2: 0 of 2 | 3: 0 of 2 | 4: 0 of 1 | 7 of 7 |',
       '',
-      'Where each code begins to speak: the weakest strength at which it is said of any piece, and the one from which on it is said of half of them and of all of them.',
+      'Where each code begins to speak: the weakest strength at which it is said at any of those places, and the one from which on it is said at half of them and at all of them.',
       '',
-      '| Code | Fault | Counted in | Speaks first at | In half of the pieces from | In all of them from |',
+      '| Code | Fault | Counted in | Speaks first at | At half of them from | At all of them from |',
       '| --- | --- | --- | --: | --: | --: |',
-      '| `hidden_part` | `covered` | dB | 2 | never | never |',
-      '| `dark` | `covered` | dB | 3 | 3 | 4 |',
+      '| `hidden_part` | `covered` | dB | 1 | 3 | 4 |',
+      '| `dark` | `covered` | dB | 2 | 4 | 4 |',
+      '| `lopsided` | `tilt`, bass | dB | 6 | 6 | 12 |',
+      '| `lopsided` | `tilt`, highs | dB | never | never | never |',
       '',
-      'Each fault in each piece, from its weakest strength to its strongest. `x`: the report says what the fault is. `o`: it says something else that is new. `=`: it says nothing new, and said what the fault is of the piece without it. `.`: it says nothing new. `-`: the fault fits nowhere.',
+      'Each fault in each piece, from its weakest strength to its strongest. Where each part or each section has its turn it has four signs of its own, in the order in which the piece names them. `x`: the report says what the fault is. `o`: it says something else that is new. `=`: it says nothing new, and said what the fault is of the piece without it. `.`: it says nothing new. `-`: the fault fits nowhere.',
       '',
-      '| Fault | one | two | three |',
-      '| --- | --- | --- | --- |',
-      '| `covered` | . x x x | = = = x | o x x x |',
-      '| `odd` | o . . . | . . . - |  |',
+      '| Fault | one | two |',
+      '| --- | --- | --- |',
+      '| `covered` | xxxx =xxx | .xxx oxxx .xxx |',
+      '| `tilt`, bass | .xxx | .o.x |',
+      '| `tilt`, highs | .... | ..o= |',
+      '| `odd` | o... | ...- |',
       '',
       'What is new where the report says something else. One fault can bring more than one of them.',
       '',
       '| What else is new | Faults |',
       '| --- | --: |',
-      '| `one_loudness` | 2 |',
+      '| `one_loudness` | 3 |',
       '| `limited` | 1 |',
+      '| `narrow` | 1 |',
     ])
+  })
+
+  it('is kept with a line for each place, and is the same when it is read again', () => {
+    const faults = [covered, tilt, odd]
+    const kept = keptOf(ANSWERED)
+    expect(kept).toContain('\none | covered | bass | = | x dark | x dark | x hidden_part dark\n')
+    expect(kept).toContain('\ntwo | odd |  | . | . | . | -\n')
+    expect(readKept(kept, faults)).toEqual(ANSWERED)
+    expect(() => readKept('one | nothing like it | bass | . | . | . | .', faults)).toThrow(
+      'no fault',
+    )
+    expect(() => readKept('one | covered | bass | . | . | .', faults)).toThrow('no fault')
+    expect(() => readKept('one | covered | bass | . | . | . | ?', faults)).toThrow('no sign')
   })
 })
 
 describe('the page about the report', () => {
-  /** The tables between its two marks, row by row, each with its head and without the line under that. */
-  const tablesOf = (text: string): string[][][] => {
-    const [, survey = ''] = text.split(/<!-- survey:(?:start|end) -->/)
-    const tables = survey.split(/\n\s*\n/).filter((part) => part.includes('|'))
-    return tables.map((table) => {
-      const rows = table.trim().split('\n')
-      const cells = rows.map((row) => row.split('|').slice(1, -1))
-      return cells.filter((_, at) => at !== 1).map((row) => row.map((cell) => cell.trim()))
-    })
-  }
-  const marked = (text: string): string => `<!-- survey:start -->${text}<!-- survey:end -->`
-  const inTicks = (name: string): string => `\`${name}\``
-  const pieces = Object.keys(CLEAN_PIECES)
-  /** The answers that its signs stand for, fault by fault and piece by piece. */
-  const answersOn = (text: string): Map<string, (Answer | undefined)[]> => {
-    const signs = Object.entries(SIGNS) as [Answer, string][]
-    const [head, ...rows] = tablesOf(text)[3] ?? [[]]
-    return new Map(
-      rows.flatMap(([fault, ...cells]) =>
-        cells.map((cell, at) => [
-          `${fault} in ${head[at + 1]}`,
-          cell.split(' ').map((sign) => signs.find(([, each]) => each === sign)?.[0]),
-        ]),
+  const kept = (): Answered[] => readKept(readFileSync(KEPT, 'utf8'))
+  const AGAIN = 'write the page again with SURVEY=write'
+  const inWords = ({ piece, fault, place, strength }: Tried): string =>
+    [fault.name, strength, 'in', piece, place].join(' ').trim()
+
+  it('rests on every fault at each of its places in every piece, at every strength', () => {
+    const all = Object.entries(CLEAN_PIECES).flatMap(([piece, document]) =>
+      FAULTS.flatMap((fault) =>
+        placesOf(fault, document).flatMap((place) =>
+          fault.strengths.map((strength) => inWords({ piece, fault, place, strength })),
+        ),
       ),
     )
-  }
-
-  it('has a row for every fault with every strength, and for no other', () => {
-    const [, byStrength = [], , byPiece = []] = tablesOf(page())
-    expect(
-      byStrength
-        .slice(1)
-        .map(([name, , , ...cells]) => [
-          name,
-          ...cells.slice(0, 4).map((cell) => cell.split(':')[0]),
-        ]),
-    ).toEqual(FAULTS.map(({ name, strengths }) => [inTicks(name), ...strengths.map(String)]))
-    expect(byPiece.map(([name]) => name)).toEqual([
-      'Fault',
-      ...FAULTS.map(({ name }) => inTicks(name)),
-    ])
-    expect(byPiece[0]).toEqual(['Fault', ...pieces])
-    for (const [, answers] of answersOn(page())) {
-      expect(answers).toHaveLength(4)
-      expect(answers).not.toContain(undefined)
-    }
+    expect(kept().map(inWords), AGAIN).toEqual(all)
   })
 
-  it('says of each fault what looks for it, and counts one that nothing looks for as missed', () => {
-    const [, byStrength = [], byCode = []] = tablesOf(page())
-    expect(byStrength.slice(1).map(([name, , by]) => [name, by])).toEqual(
-      FAULTS.map(({ name, raises }) => [
-        inTicks(name),
-        raises.length > 0 ? raises.map(inTicks).join(', ') : 'nothing',
-      ]),
-    )
-    const unseen = byStrength.filter(([, , by]) => by === 'nothing')
-    expect(unseen.map(([name]) => name)).toEqual(['`late`', '`rest`'])
-    for (const row of unseen) {
-      const [missed, of] = (row.at(-1) ?? '').split(' of ')
-      expect(Number(missed)).toBeGreaterThan(0)
-      expect(missed).toBe(of)
-    }
-    expect(byCode.slice(1).map(([code, fault]) => [code, fault])).toEqual(
-      FAULTS.flatMap(({ name, raises }) => raises.map((code) => [inTicks(code), inTicks(name)])),
-    )
+  it('has no figure but those that follow from what is kept', async () => {
+    expect(await pageWith(page(), textOf(kept())), AGAIN).toBe(page())
   })
 
   it('says of the weakest and the strongest faults in one piece what a report says of them', async () => {
-    const answers = answersOn(page())
-    const some = await survey(
-      new Reporter(),
-      (piece, { strengths }, strength) =>
-        piece === 'waltz' && [strengths[0], strengths[3]].includes(strength),
-    )
+    const isWanted = ({ piece, fault: { strengths }, place, strength }: Tried): boolean =>
+      piece === 'waltz' &&
+      ['', 'harp', 'A', 'low mids'].includes(place) &&
+      [strengths[0], strengths[3]].includes(strength)
+    const some = await survey(new Reporter(), isWanted)
     expect(some).toHaveLength(2 * FAULTS.length)
     expect(some.map(({ answer }) => answer)).toEqual(expect.arrayContaining(['named', 'nothing']))
-    for (const { piece, fault, strength, answer } of some) {
-      const there = answers.get(`${inTicks(fault.name)} in ${piece}`)
-      expect(
-        `${fault.name} ${strength}: ${there?.[fault.strengths.indexOf(strength)]}`,
-        'write the page again with SURVEY=write',
-      ).toBe(`${fault.name} ${strength}: ${answer}`)
-    }
+    const said = (each: Answered): string => `${inWords(each)}: ${each.answer} ${each.news.join()}`
+    expect(kept().filter(isWanted).map(said), AGAIN).toEqual(some.map(said))
   }, 300_000)
+
+  it('names the bands that it says nothing of when they are lifted', () => {
+    const told = kept().filter(({ fault, answer }) => fault === tilt && answer === 'named')
+    const bands = new Set(told.map(({ place }) => place))
+    const unseen = BANDS.map(([name]) => name).filter((name) => !bands.has(name))
+    expect(unseen.length).toBeGreaterThan(0)
+    expect(page().replace(/\s+/g, ' ')).toContain(
+      `Lifted by 12 dB, neither the ${unseen.join(' nor the ')} is told of`,
+    )
+  })
 
   it('has it between its two marks, and stays as it is around them', async () => {
     const [before, , after] = page().split(/(?<=<!-- survey:start -->)|(?=<!-- survey:end -->)/)
@@ -286,24 +266,5 @@ describe('the page about the report', () => {
     for (const without of ['a page\n', page().replace('<!-- survey:end -->', '')]) {
       await expect(pageWith(without, '')).rejects.toThrow('no <!-- survey:start --> with an')
     }
-  })
-
-  it('counts what its signs show', () => {
-    const answers = answersOn(page())
-    const answered = pieces.flatMap((piece) =>
-      FAULTS.flatMap((fault) =>
-        fault.strengths.map((strength, at): Answered => ({
-          ...{ piece, fault, strength, news: [] },
-          answer: answers.get(`${inTicks(fault.name)} in ${piece}`)?.[at] ?? 'nowhere',
-        })),
-      ),
-    )
-    const text = textOf(answered)
-    const [counts, byStrength, , byPiece] = tablesOf(marked(text))
-    expect(page()).toContain(text.slice(0, text.indexOf('\n')))
-    const [countsThere, byStrengthThere, , byPieceThere] = tablesOf(page())
-    expect(countsThere).toEqual(counts)
-    expect(byStrengthThere).toEqual(byStrength)
-    expect(byPieceThere).toEqual(byPiece)
   })
 })
