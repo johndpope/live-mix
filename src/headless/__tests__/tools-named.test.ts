@@ -86,6 +86,40 @@ describe('a sound of the library that a call names', () => {
   })
 })
 
+describe('a name that a search takes for that of several', () => {
+  const names = [
+    ...['Thump 1', 'Thump (1)', 'Thump #1', 'Bass C1', 'Bass C-1'],
+    ...['Stab 5', 'Stab -5', 'Loop 120', 'Loop 120%'],
+  ]
+  const files = names.map((name, index) => listed(`${name}.wav`, { number: 20 + index }))
+  const alike = libraryOf({ '/music/Signs': files })
+
+  it.each(names)('is that of the one which is written just so: %s', async (name) => {
+    const only = { entry: expect.objectContaining({ name }) as unknown }
+    expect(await entryNamed(alike, name)).toEqual(only)
+    // The other is no second one of that name, which could be taken in its place.
+    expect(await entryNamed(alike, name, (entry) => entry.name === name)).toEqual(only)
+  })
+
+  it.each([
+    ['THUMP (1)', 'Thump (1)'],
+    ['thump_#1', 'Thump #1'],
+    ['loop-120%.wav', 'Loop 120%'],
+  ])('is next that of the one which is written so in another case: %s', async (asked, name) => {
+    expect(await entryNamed(alike, asked)).toEqual({
+      entry: expect.objectContaining({ name }) as unknown,
+    })
+  })
+
+  it('is that of all of them where none is written so, and the others are told', async () => {
+    const found = await entryNamed(alike, 'Thump1')
+    if (!found || 'wrong' in found) throw new Error('nothing was found')
+    expect(found.said).toMatch(/^3 sounds are called "Thump1", and the one in "Signs" was taken\./)
+    const others = [20, 21, 22].map(madeId).filter((id) => id !== found.entry.id)
+    for (const id of others) expect(found.said).toContain(id)
+  })
+})
+
 describe('a text', () => {
   it('is the name of a file by how it ends', () => {
     const files = ['a.wav', 'a.WAVE', 'a.aif', 'a.aiff', 'a.aifc', 'a.flac', 'a.caf', 'a.mp3']

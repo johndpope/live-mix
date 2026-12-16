@@ -46,11 +46,17 @@ async function playedBy(host: ToolHost, asked: string): Promise<string> {
 
 // --- Names that are almost the same -----------------------------------------------------------------
 
-describe('two sounds whose names a sign alone tells apart', () => {
-  const [plain, sharp] = [filed('Subs/808 C.wav', beep(48)), filed('Subs/808 C#.wav', beep(49))]
+describe.each([
+  ['808 C', '808 C#'],
+  ['Thump 1', 'Thump (1)'],
+  ['Thump 2', 'Thump #2'],
+  ['Growl X1', 'Growl X-1'],
+  ['Stab 5', 'Stab -5'],
+])('two sounds whose names a sign alone tells apart, %s and %s,', (one, other) => {
+  const [plain, sharp] = [filed(`Subs/${one}.wav`, beep(48)), filed(`Subs/${other}.wav`, beep(49))]
   const both = [
-    { name: '808 C', its: plain.found.id, other: '808 C#' },
-    { name: '808 C#', its: sharp.found.id, other: '808 C' },
+    { name: one, its: plain.found.id, other },
+    { name: other, its: sharp.found.id, other: one },
   ]
   const hostNow = (): ToolHost => hostOf({ library: libraryOf({ [PACKS]: [plain, sharp] }) })
 
@@ -96,6 +102,21 @@ describe('two sounds whose names a sign alone tells apart', () => {
     expect(await idsIn(host)).toEqual([its])
     expect(await say(host, { allow: [name] })).toBe(`${its} "${name}" is offered again.`)
     expect(await idsIn(host)).toEqual([])
+  })
+
+  it.each(both)('are two: $name comes back alone where both were rejected', async (each) => {
+    const { name, its } = each
+    const host = hostNow()
+    await say(host, { reject: [plain.found.id, sharp.found.id] })
+    // Also once neither is in the library any more.
+    const without = { ...host, library: libraryOf({ [PACKS]: [] }) }
+    for (const now of [host, without]) {
+      expect(await say(now, { allow: [name] })).toBe(`${its} "${name}" is offered again.`)
+      expect(await idsIn(now)).toEqual(
+        [plain, sharp].flatMap(({ found: { id } }) => (id === its ? [] : [id])),
+      )
+      await say(host, { reject: [its] })
+    }
   })
 })
 

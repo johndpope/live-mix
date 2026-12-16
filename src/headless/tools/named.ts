@@ -27,7 +27,29 @@ const PLACE = /^(?:~|\.{0,2}[\\/]|[a-z]:[\\/])/i
 /** How many others of one name are told of. */
 const OTHERS = 3
 
-/** What of a library is called this, the nearest first: also with the folders it is in before it. */
+/** A name as it is written, but for its case and what stands between its words. */
+const spelled = (name: string): string =>
+  name
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[\s_-]+/g, ' ')
+    .trim()
+
+/**
+ * How surely a name is the one that was asked for: 2 where it is the same sign
+ * for sign, 1 where only its case and what stands between its words are other.
+ * A search reads no signs, and finds a C#3 for a C3 as well: that is 0.
+ */
+export function likeness(name: string, asked: string): number {
+  if (name.normalize('NFC') === asked.normalize('NFC')) return 2
+  return spelled(name) === spelled(asked) ? 1 : 0
+}
+
+/**
+ * What of a library is called this, the nearest first: also with the folders it
+ * is in before it. Where something is written just as it was asked for, what is
+ * written in another way is not meant.
+ */
 export async function entriesNamed(
   library: ToolLibrary,
   asked: string,
@@ -40,16 +62,9 @@ export async function entriesNamed(
   // Folders are written as they lie in the one that was named, or with the way to that before them.
   const place = path && hits.length === 0 ? inNamed(library, namesIn(path)) : undefined
   if (place) hits = (await called(place)).hits
-  return hits.map(({ entry }) => entry)
+  const most = Math.max(...hits.map(({ entry }) => likeness(entry.name, name)))
+  return hits.flatMap(({ entry }) => (likeness(entry.name, name) === most ? [entry] : []))
 }
-
-/** A name as it is written, but for its case and what stands between its words. */
-const spelled = (name: string): string =>
-  name
-    .normalize('NFC')
-    .toLowerCase()
-    .replace(/[\s_-]+/g, ' ')
-    .trim()
 
 /**
  * The entry with this id or this name. Undefined for a text that is neither. Of
@@ -67,11 +82,8 @@ export async function entryNamed(
   }
   const entries = await entriesNamed(library, text)
   if (entries.length === 0) return undefined
-  const [first] = entries
-  // A search reads no signs, and C#3 is not another C3.
-  const isSame = ({ name }: LibraryEntry): boolean => spelled(name) === spelled(first.name)
-  const entry = entries.find((each) => isSame(each) && !isOut(each)) ?? first
-  const others = entries.filter((each) => each !== entry && isSame(each))
+  const entry = entries.find((each) => !isOut(each)) ?? entries[0]
+  const others = entries.filter((each) => each !== entry)
   if (others.length === 0) return { entry }
   const left = others.filter((each) => !isOut(each))
   const told = left
