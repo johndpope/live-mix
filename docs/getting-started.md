@@ -55,6 +55,10 @@ does re-run the library build on every consumer install. CI proves this path
 on every run (`git-fallback` job, anonymous clone); the registry is the
 destination.
 
+npm 12 refuses a dependency that comes from a repository until it is told
+otherwise: with `--allow-git=root` on the command, or, for `npm ci` as well, with
+the line `allow-git=root` in the app's `.npmrc`.
+
 ### Local iteration against an app
 
 ```sh
