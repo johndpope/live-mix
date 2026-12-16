@@ -17,7 +17,7 @@ const SHORT = 'the phrases are cut too short'
 const lesson = (its: Partial<Lesson> = {}): Lesson => ({
   ...{ matter: `words ${SHORT}`, words: SHORT, scope: { of: 'part', part: 'pad' } },
   ...{ standing: 0, works: ['harbour'], versions: ['harbour@2'] },
-  ...{ parts: ['pad'], turn: 0 },
+  ...{ parts: ['pad'], turn: 0, last: [] },
   ...its,
 })
 
@@ -99,7 +99,7 @@ describe('the line a maker is told', () => {
 
   it('tells a later version from one of the same name', () => {
     expect(makerLine(lesson({ unsaidOf: 'harbour@2' }))).toContain(
-      'last said of harbour@2, not said again of a later harbour@2',
+      'last said of harbour@2, not said again of a later render',
     )
   })
 

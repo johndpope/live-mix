@@ -13,7 +13,7 @@ const SHORT = 'the phrases are cut too short'
 const lesson = (its: Partial<Lesson> = {}): Lesson => ({
   ...{ matter: matterOfWords(SHORT), words: SHORT, scope: { of: 'piece' } },
   ...{ standing: 2, works: ['harbour', 'low-tide', 'night-ferry'] },
-  ...{ versions: ['harbour@2', 'low-tide@1', 'night-ferry@1'], parts: ['pad'], turn: 3 },
+  ...{ versions: ['harbour@2', 'low-tide@1', 'night-ferry@1'], parts: ['pad'], turn: 3, last: [] },
   ...its,
 })
 

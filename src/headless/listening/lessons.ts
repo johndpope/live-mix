@@ -49,6 +49,22 @@ export interface Lesson {
    * was last said of. It is silence, and no word that the matter is mended.
    */
   readonly unsaidOf?: string
+  /** The same for each of the works: the version it was last said of there, and one they were silent on since. */
+  readonly last: readonly LastSaid[]
+}
+
+/** When a matter was last said of one work. */
+export interface LastSaid {
+  readonly work: string
+  readonly version: string
+  readonly unsaidOf?: string
+}
+
+/** A lesson as it was said of one of its works, whatever was said of the others since. */
+export function asSaidOf(lesson: Lesson, work: string): Lesson {
+  const its = lesson.last.find((each) => each.work === work)
+  if (its === undefined) return lesson
+  return { ...lesson, versions: [its.version], unsaidOf: its.unsaidOf }
 }
 
 /** One telling of one matter. */
@@ -163,7 +179,14 @@ function lessonOf(
   if (first === undefined || newest === undefined) return []
   const works = [...new Set(since.map(({ work }) => work))]
   const standing = tellingsApart(since) - 1
-  const [unsaid] = unsaidOf(newest, verdicts)
+  const last = works.flatMap((work): LastSaid[] => {
+    const telling = since.filter((its) => its.work === work).at(-1)
+    if (telling === undefined) return []
+    const [unsaid] = unsaidOf(telling, verdicts)
+    const its = { work, version: telling.verdict.of }
+    return [unsaid === undefined ? its : { ...its, unsaidOf: unsaid }]
+  })
+  const unsaid = last.find(({ work }) => work === newest.work)?.unsaidOf
   return [
     {
       matter,
@@ -176,6 +199,7 @@ function lessonOf(
       parts: [...new Set(since.flatMap(({ label: { about } }) => about ?? []))],
       turn: newest.turn,
       ...(unsaid === undefined ? {} : { unsaidOf: unsaid }),
+      last,
     },
   ]
 }

@@ -238,16 +238,28 @@ describe('a piece read against what a person said before', () => {
     expect(text).toContain('What they liked in this piece, to be kept:\n- one-bar-3@1: "the end"')
   })
 
+  it('names the version of this piece that it was last said of, and not one of another', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    const dull = { wrong: [{ words: 'it is dull' }] }
+    await spoke(records, 'one-bar@7', 1, dull)
+    await spoke(records, 'one-bar@8', 2, {})
+    await spoke(records, 'low-tide@1', 3, dull)
+    const [line] = under(await told(host, WHOLE), OWN)
+    expect(line).toContain('last said of one-bar@7, not said again of one-bar@8')
+    expect(line).not.toContain('low-tide')
+  })
+
   it('says how many versions were made since they said it', async () => {
     const records = memoryRecords()
     const host = hostOf({ records })
     await told(host, WHOLE, { check: false })
     await spoke(records, 'one-bar@1', 1, { wrong: [{ words: 'it is dull' }] })
-    expect(under(await told(host, WHOLE), OWN)[0]).not.toContain('made since')
+    expect(under(await told(host, WHOLE), OWN)[0]).not.toContain(' since')
     await told(host, { ...WHOLE, tempo: 200 }, { check: false })
     await told(host, { ...WHOLE, tempo: 180 }, { check: false })
     expect(under(await told(host, WHOLE), OWN)).toEqual([
-      '- "it is dull" of one-bar, last said of one-bar@1, 2 versions made since',
+      '- "it is dull" of one-bar, last said of one-bar@1, 2 renders since',
     ])
   })
 

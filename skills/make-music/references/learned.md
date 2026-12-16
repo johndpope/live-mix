@@ -22,7 +22,7 @@ A lesson is their own complaint, read again as something a piece can be held to.
 
 A matter marked `not said again of` a later version is one they were silent on when they heard that one. It may be mended and it may have been let go. Ask.
 
-One marked `made since` was said before the newest versions here were made. They may have been made to answer it: read what they changed before you make the same again.
+One with `renders since` was said before the newest versions here were made, which nobody may have heard. They may have been made to answer it: read what they changed before you make the same again.
 
 Nothing here measures what has no figure beside it, such as a sound they called cheap. It is theirs to say and yours to act on. Only their own word takes any of it off, in `fine`. Never send that for them: you are not the person who heard the piece.
 

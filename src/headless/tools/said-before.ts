@@ -57,7 +57,7 @@ export async function saidBefore(
   )
   const ownLine = (lesson: Lesson): string => {
     const since = madeSince(lesson.versions.at(-1) ?? '', inHand)
-    const made = since > 0 ? `, ${counted(since, 'version')} made since` : ''
+    const made = since > 0 ? `, ${counted(since, 'render')} since` : ''
     return `${makerLine(lesson, LETTERS)}${made}`
   }
   const liked = likedFor(verdicts, inHand)
@@ -91,8 +91,8 @@ function howToTake(wrong: readonly string[]): string[] {
     ...(has(', not said again of ')
       ? ['Not said again means they were silent on it, and not that it is mended.']
       : []),
-    ...(has(' made since')
-      ? ['Made since means that it may be answered already: look at what was changed for it first.']
+    ...(wrong.some((line) => /, \d+ renders? since$/.test(line))
+      ? ['A render since may have answered it already: look at what was changed for it first.']
       : []),
     'Only their own word takes one off. keep_verdict with a name in "of" tells all they said of it.',
   ]

@@ -55,7 +55,8 @@ const placed = ({ scope, works }: Lesson): string =>
 /** That a later version was heard and it was not said of that one, which is silence and no more. */
 const unsaid = ({ unsaidOf, versions }: Lesson): string => {
   if (unsaidOf === undefined) return ''
-  return `, not said again of ${unsaidOf === versions.at(-1) ? 'a later ' : ''}${unsaidOf}`
+  // Two that were kept in two places can have one name.
+  return `, not said again of ${unsaidOf === versions.at(-1) ? 'a later render' : unsaidOf}`
 }
 
 /** The call that takes a lesson off, which is theirs to make and nobody else's. */

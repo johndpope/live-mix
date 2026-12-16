@@ -6,7 +6,7 @@
 import { isJsonObject, type JsonObject } from '../../core/json'
 import { groupOf, INSTRUMENT_ROLES, type Role, roleNamed } from '../piece/roles'
 import { inSeries, isAsLate, type ListedWork } from '../tools/works'
-import { type Lesson } from './lessons'
+import { asSaidOf, type Lesson } from './lessons'
 import { compared } from './standing'
 import { type Liked, likedIn, type Verdict } from './verdicts'
 
@@ -85,6 +85,7 @@ export function lessonsFor(lessons: readonly Lesson[], inHand: InHand): Bearing<
   return {
     own: lessons
       .filter(isOwn)
+      .map((lesson) => asSaidOf(lesson, series))
       .sort((one, other) => isUnsaid(one) - isUnsaid(other) || other.turn - one.turn),
     others: lessons
       .filter((lesson) => !isOwn(lesson))
