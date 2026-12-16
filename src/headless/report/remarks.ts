@@ -6,13 +6,14 @@ import { type DeviceCategory } from '../../core/devices/registry'
 import { BANDS } from '../piece/bands'
 import { type PlayedPart } from '../piece/perform'
 import { type PreparedPiece } from '../piece/prepare'
+import { HOP_SEC, loudnessOf } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { counted, quoted } from '../say'
 import { BAND_MIDDLES } from './ear'
 import { HELD_HARD, type HeardPiece, heldDown, meanOf } from './heard'
 import { type SoundMeasures } from './measure'
-import { barsOf, type Found, holding, joined, type Spot, tenthFrom } from './moments'
+import { barsOf, endAt, type Found, holding, joined, type Spot, tenthFrom } from './moments'
 import { barsPlayed, playsIn, strangeSpots, thirdsIn } from './notes'
 import { clock, listedShort, rounded } from './say'
 import {
@@ -48,6 +49,15 @@ const ONE_BAR = 12
 const SILENCE_SEC = 1
 const GAP_SEC = 3
 const SILENCE = -65
+/**
+ * A sound that is gone sooner than this after it was last within so many dB of
+ * the whole stops, and one that takes longer dies away. A big room needs a
+ * second for the thirty dB that are left then.
+ */
+const DIES_SEC = 1
+const STILL_THERE = 20
+/** What is heard for less than this is struck once and is over, and has no end to speak of. */
+const HAS_AN_END_SEC = 10
 /** How many notes are named. */
 const NAMED = 3
 
@@ -69,6 +79,11 @@ export function remarksOf(
       heldDown(heard),
     ),
     ...silenceSaid(whole),
+    ...endSaid(
+      heard.measures,
+      whole,
+      'a last note that is held, a space that rings on or a longer "mix.fadeOut"',
+    ),
     ...balanceSaid(whole, heard),
     ...treatmentSaid(prepared),
     ...remark(
@@ -189,6 +204,7 @@ export function soundRemarks(measures: SoundMeasures, whole: WholeReport): Found
           gaps,
         ),
       ),
+    ...endSaid(measures, whole, 'a longer fade, or the time to ring out,'),
   ]
 }
 
@@ -227,6 +243,29 @@ const silenceSaid = ({ silence: [before] }: WholeReport): Found<Remark>[] =>
     `it begins with ${counted(rounded(before), 'second')} of silence`,
     [{ startSec: 0, endSec: before, weight: before }],
   )
+
+/**
+ * How long a sound takes to die away, where that is hardly any time. One that
+ * goes round has no end, and one that is cut off has a problem with that.
+ */
+function endSaid(
+  { power, endsUnder, cut }: SoundMeasures,
+  { seconds, loudness, silence: [before, after] }: WholeReport,
+  how: string,
+): Found<Remark>[] {
+  const last = seconds - after
+  if (endsUnder === null || cut || loudness === null || last - before < HAS_AN_END_SEC) return []
+  let row = power.length
+  while (row > 0 && loudnessOf(power, row - 1, row) < loudness - STILL_THERE) row -= 1
+  // It is measured in tenths, and less than one is as good as at once.
+  const takes = Math.max(HOP_SEC, last - row * HOP_SEC)
+  return remark(
+    takes < DIES_SEC,
+    'sudden_end',
+    `it is gone ${counted(rounded(takes), 'second')} after it was last within ${STILL_THERE} dB of the whole, so it stops and does not die away: ${how} lets it go`,
+    [endAt(last)],
+  )
+}
 
 function balanceSaid({ balance }: WholeReport, heard: HeardPiece): Found<Remark>[] {
   const over = balance.flatMap((each, band) =>

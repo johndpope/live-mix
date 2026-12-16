@@ -63,6 +63,9 @@ const four = (more: JsonObject = {}): JsonObject => ({
 const bars = (middle: string): string =>
   [...Array<string>(6).fill('[C4 E4]:4'), middle, ...Array<string>(5).fill('[C4 E4]:4')].join(' | ')
 
+/** A chord in each of eight bars. */
+const CHORDS = Array<string>(8).fill('[C4 E4 G4]:4').join(' | ')
+
 interface Remarked {
   readonly code: Remark['code']
   readonly when: string
@@ -100,6 +103,13 @@ const REMARKED: readonly Remarked[] = [
     of: piano('r:4 | C4:4'),
     said: /^it begins with 2\.4 seconds of silence$/,
     not: piano('r:1 C4:3 | C4:4'),
+  },
+  {
+    code: 'sudden_end',
+    when: 'its last chord is let go, and nothing rings on',
+    of: piano(CHORDS),
+    said: /^it is gone 0\.\d seconds after it was last within 20 dB of the whole, .* a longer "mix\.fadeOut" lets it go$/,
+    not: piano(CHORDS, { parts: SENT, spaces: { space: 'hall-reverb' } }),
   },
   {
     code: 'lopsided',

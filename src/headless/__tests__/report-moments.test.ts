@@ -665,6 +665,11 @@ describe('a sound from anywhere', () => {
     expect(only(short, 'cut_ending').at).toEqual([{ seconds: 0, lasts: 1 }])
   })
 
+  it('has the last two seconds of what is heard where it does not die away', async () => {
+    const report = await sound(16, within(0, 12, tone(330, 0.3)))
+    expect(remarked(report, 'sudden_end').at).toEqual([{ seconds: 10, lasts: 2 }])
+  })
+
   it('has the silence before it, and every long one inside it with the longest first', async () => {
     const heard = tone(330, 0.3)
     const report = await sound(

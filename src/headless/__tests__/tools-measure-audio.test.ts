@@ -462,6 +462,16 @@ describe('a stretch of a sound', () => {
     expect(await problemsIn({ of: 'night', from: 1 })).toEqual(['cut_ending'])
   })
 
+  it('that does not die away is no fault of the sound either, and one that ends with it is', async () => {
+    const heard = shaped(tone(13, 330), (sec) => 0.5 * Math.min(1, (13 - sec) / 0.02))
+    await made('Hum', [alone(heard)])
+    const remarksIn = async (args: JsonObject): Promise<string[]> =>
+      (await given(args)).report.remarks.map(({ code }) => code)
+    expect(await remarksIn({ of: 'hum' })).toEqual(['sudden_end'])
+    expect(await remarksIn({ of: 'hum', from: 2 })).toEqual(['sudden_end'])
+    expect(await remarksIn({ of: 'hum', to: 12 })).toEqual([])
+  })
+
   it('can be ten milliseconds long', async () => {
     const { report } = await given({ of: 'swell', from: 1.5, to: 1.51 })
     const [channel] = swell.channels

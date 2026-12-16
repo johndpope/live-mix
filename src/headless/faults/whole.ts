@@ -4,7 +4,7 @@
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { MIX } from '../piece/format'
 import { mapIn } from '../report/heard'
-import { amount, quoted } from '../say'
+import { amount, counted, quoted } from '../say'
 import { numberIn } from './document'
 import { type Fault, type FinishedPiece } from './types'
 
@@ -102,6 +102,30 @@ export const toTheMiddle: Fault = {
               : `everything is moved to the middle, with ${amount(100 - strength)}% of the sides left`,
         }
       : undefined,
+}
+
+/** The halves are taken from here, in beats: a fade that nobody takes for a stop. */
+const FROM_BEATS = 32
+
+export const shortFade: Fault = {
+  name: 'short_fade',
+  said: 'the end faded out, and faster than it died away',
+  of: 'whole',
+  unit: `halvings of ${FROM_BEATS} beats`,
+  strengths: [1, 2, 3, 4],
+  raises: ['sudden_end'],
+  plant: ({ document, report: { piece } }, strength) => {
+    const beats = FROM_BEATS / 2 ** strength
+    // One that goes round has no end, and what is more than half of a piece is no end of it.
+    if (!piece || piece.loop || beats > 2 * piece.bars) return undefined
+    const fades = numberIn(mapIn(document, MIX), 'fadeOut') ?? 0
+    return fades > 0 && fades <= beats
+      ? undefined
+      : {
+          change: { [MIX]: { fadeOut: beats } },
+          said: `the end is faded out in ${counted(beats, 'beat')}`,
+        }
+  },
 }
 
 /** The least a room can be turned down to, in dB. One that is turned down so far is gone, and so it is taken away. */
