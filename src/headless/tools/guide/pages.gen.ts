@@ -1683,18 +1683,24 @@ A lesson is their own complaint, read again as something a piece can be held to.
 ## How a lesson grows and how it goes
 
 - It begins at the one part they said it of. A pad that is cut too short in one piece is no word on the bass.
-- It widens as other material bears it out: said of another piece, it holds of every part of that role; said of a third, it holds anywhere in a piece. Two verdicts of one piece are one telling, not two.
+- It widens as other material bears it out: said of another piece, it holds of every part of that role; said of a third, it holds anywhere in a piece. Two verdicts of one piece are one telling, not two, and so is one message about seven pieces.
 - One later word of theirs takes it off. Say a matter is fine in \`fine\`, in their very words, and the lesson is gone from the next piece on.
 - A matter they call wrong again after that begins at its part once more, and stands on nothing until other pieces bear it out again.
 
 ## What you are told, and when
 
-\`make_music\` tells you both of these while it reads the piece, among what was filled in or mended, whether you sent \`"check": true\` or made it:
+\`make_music\` tells you what they said before in a place of its own, ahead of what was filled in or mended, whether you sent \`"check": true\` or made the piece:
 
-- **A lesson the piece breaks.** What the piece does and what it was held to, with their words beside it. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. Mend it before they hear it.
-- **What they said that nothing here checks against this piece.** Their words, those that stand on most pieces first: a matter no figure can check, such as a sound they called cheap, and one that could be checked but was said of a section or of a finished piece by name, which this piece has not got yet. Both are handed to you to read, and yours to act on.
+- **What this piece does again that they called wrong.** What the piece does and what it was held to, with their words. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. Mend it before they hear it.
+- **What they called wrong in this piece before.** That is every earlier version of its title, also where the title has a number at its end: \`Slow tide 3\` is a later \`Slow tide\`. Go through all of them before you change anything else. Under another title it is a new piece, and what was said of it is told as said of others.
+- **What they called wrong in others.** First what is of the kinds of parts this piece has, last what is of parts it has none of.
+- **What they liked,** in this piece and in others. A change that mends a complaint and loses what they liked is no better.
 
-Every line about a lesson ends with the call that takes it off. Never send that call. It is theirs to make, and you are not the person who heard the piece.
+A matter marked \`not said again of\` a later version is one they were silent on when they heard that one. It may be mended and it may have been let go. Ask.
+
+One with \`renders since\` was said before the newest versions here were made, which nobody may have heard. They may have been made to answer it: read what they changed before you make the same again.
+
+Nothing here measures what has no figure beside it, such as a sound they called cheap. It is theirs to say and yours to act on. Only their own word takes any of it off, in \`fine\`. Never send that for them: you are not the person who heard the piece.
 
 ## How to see the loop working
 

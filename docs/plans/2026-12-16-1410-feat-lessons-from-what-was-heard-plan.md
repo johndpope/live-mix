@@ -56,7 +56,7 @@ One thing a person says already acts: a rejected sound is taken out of what `fin
 
 - R6. A lesson that can be measured from the written piece is checked when the piece is read, before it is rendered, and the maker is told which lessons the piece breaks. What it is measured against is a figure of this package, named with its unit and its musical reason and taken from no person's recordings.
 - R7. A lesson that cannot be measured is told to the maker as the person's own words, ranked by standing and few, on the same answer and before the piece is rendered.
-- R8. No lesson stops a piece from being made. Every lesson is told as `mended`, never as `wrong`, and what a lesson says never crowds out what the reader itself filled in or mended.
+- R8. No lesson stops a piece from being made. Every lesson is told as `mended`, never as `wrong`, and what a lesson says never crowds out what the reader itself filled in or mended. (Changed after the first run on real pieces: a real piece has more mended lines than the answer lists, so lessons that came last in that list were never told. They now have a block of their own ahead of it, each part of it with its own cap, and the call that takes a lesson off stands in `keep_verdict {}` alone. This replaces KTD2's order and the end of R9.)
 - R9. A sentence that tells a broken lesson, and the words handed to the maker, quote the person's words and end with the call that bears against the lesson, which is also the call that takes it off.
 
 **What the person is shown**

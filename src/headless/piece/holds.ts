@@ -2,14 +2,13 @@
 // leave is checked over the written piece, and what breaks one is told the way a
 // mended reading is told: the piece is still made, and whoever made it hears
 // first that it does again what they said was wrong. Only matters this package
-// can measure are held; the rest are handed over as their own words. Every
+// can measure are held; the rest are told as their own words, beside this. Every
 // figure here is this package's own, with its unit and its musical reason, and
 // comes from nobody's recordings.
 
 import { type Issue } from '../issues'
-import { type Lesson, lessonsIn, matterOfWords, type Scope } from '../listening/lessons'
-import { brokenLine, wordsOfLessons } from '../listening/say-lesson'
-import { type ToolHost } from '../tools/host'
+import { type Lesson, matterOfWords, type Scope } from '../listening/lessons'
+import { brokenLine } from '../listening/say-lesson'
 import { roleNamed } from './roles'
 import { timelineOf } from './clock'
 import { type Piece } from './format'
@@ -39,7 +38,7 @@ const SHORT_OF_BAR = 0.9
 /** How many parts a broken lesson names before the rest are counted. */
 const NAMED = 3
 
-/** How many lessons the hold answers for at once, so it cannot fill the list of what was mended. */
+/** How many lessons the hold answers for at once, so that it leaves room for what they said besides. */
 const MOST_HELD = 4
 
 // --- What is measured -----------------------------------------------------------------------------
@@ -138,6 +137,14 @@ const matterOf = ({ matter }: Lesson): Matter | undefined =>
  */
 const reaches = (scope: Scope): boolean => scope.of !== 'section' && scope.of !== 'work'
 
+/**
+ * Whether a piece being written can be measured against a lesson at all. The
+ * others are the matters this package cannot measure, and those it can whose
+ * scope names a section or a finished piece.
+ */
+export const isHeld = (lesson: Lesson): boolean =>
+  matterOf(lesson) !== undefined && reaches(lesson.scope)
+
 /** Whether a lesson of this scope is on a part of the piece being made. */
 function covers(scope: Scope, its: PlayedPart): boolean {
   switch (scope.of) {
@@ -188,7 +195,7 @@ export function holdsBroken(
 ): Issue[] {
   // A document that did not compile has its own issues, and nothing to perform.
   if (piece === null) return []
-  const held = lessons.filter((lesson) => matterOf(lesson) !== undefined && reaches(lesson.scope))
+  const held = lessons.filter(isHeld)
   if (held.length === 0) return []
   const timeline = timelineOf(piece)
   const played = perform(piece, timeline)
@@ -198,29 +205,4 @@ export function holdsBroken(
   return left > 0
     ? [...named, { kind: 'mended', path: '', message: `and ${left} more they have said before` }]
     : named
-}
-
-/**
- * The lessons nothing can be measured against here: the matters this package
- * cannot measure at all, and those it can whose scope names a section or a
- * finished piece. Both are handed over as their own words.
- */
-const asWords = (lessons: readonly Lesson[]): Issue[] => {
-  const message = wordsOfLessons(
-    lessons.filter((lesson) => matterOf(lesson) === undefined || !reaches(lesson.scope)),
-  )
-  return message === undefined ? [] : [{ kind: 'mended', path: '', message }]
-}
-
-/**
- * What a person's standing words make of this piece: what it does that they
- * said was wrong, and what they said that nothing here checks against it. Each is
- * `mended`, so nothing of it stops the piece being made.
- */
-export async function heldBy(
-  piece: Piece | null,
-  host: Pick<ToolHost, 'records'>,
-): Promise<Issue[]> {
-  const lessons = await lessonsIn(host)
-  return [...holdsBroken(piece, lessons), ...asWords(lessons)]
 }
