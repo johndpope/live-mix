@@ -23,6 +23,13 @@ afterAll(() => setAssetReader(undefined))
 const NEAR = [990, 1000, 1010, 1020, 1030]
 const high = tone(500, 0.2)
 const low = tone(80, 0.2)
+/** Pads of a low tone and a softer one higher up, which is most of what a cut leaves of it. */
+const TWO_TONES = {
+  'low in its band': [70, 400, 0.05],
+  'high in its band': [100, 400, 0.05],
+  'at the edge of the low end': [110, 800, 0.1],
+  'at the edge, with its body near it': [110, 250, 0.05],
+} as const
 const reporter = new Reporter(
   ...NEAR.map((hz) =>
     recording(`near ${hz}`, {
@@ -34,6 +41,30 @@ const reporter = new Reporter(
   recording(
     'deep and high',
     { seconds: 4, takes: () => Promise.resolve([take(4, (sec) => low(sec) + high(sec))]) },
+    { role: 'pad' },
+  ),
+  ...Object.entries(TWO_TONES).map(([name, [hz, above, height]]) => {
+    const [lower, higher] = [tone(hz, 0.2), tone(above, height)]
+    const both = take(4, (sec) => lower(sec) + higher(sec))
+    return recording(name, { seconds: 4, takes: () => Promise.resolve([both]) }, { role: 'pad' })
+  }),
+  recording(
+    'deep, and then deeper',
+    {
+      seconds: 8,
+      takes: () =>
+        Promise.resolve([
+          take(8, (sec) => (sec < 4 ? tone(105, 0.2) : tone(76, 0.3))(sec) + high(sec) / 2),
+        ]),
+    },
+    { role: 'pad' },
+  ),
+  recording(
+    'deep, and then soft and high',
+    {
+      seconds: 16,
+      takes: () => Promise.resolve([take(16, (sec) => (sec < 4 ? low(sec) : 0) + high(sec) / 10)]),
+    },
     { role: 'pad' },
   ),
 )
@@ -205,20 +236,80 @@ describe('a part in the way of a bass', () => {
       parts: { pad: { effects: [{ device: 'parametric-eq', params: { lowCut: cut } }] } },
     })
   })
-  const beside = (bass: number): JsonObject =>
+  const beside = (bass: number, pad = 'deep and high'): JsonObject =>
     tones(
-      {
-        ...{ ...LEAD, bass: { sound: 'deep', level: bass } },
-        pad: { sound: 'deep and high', level: 12 },
-      },
+      { ...{ ...LEAD, bass: { sound: 'deep', level: bass } }, pad: { sound: pad, level: 12 } },
       {},
       { play: { lead: 'C4:8', bass: 'C4:8', pad: ALL_OF_IT } },
     )
 
+  // A cut at 200 Hz takes 18 dB of a tone at 70 Hz, 12 of one at 100 and 11 of one at 110. When it
+  // is gone the rest is all there is of the pad, and comes up by 11 dB, or by 6 where it is as loud
+  // again. So these come to 2.5, 0.5 and 5.2 dB under the bass, and with 250 Hz to 5.6, 2.7 and 8.3.
+  it.each([
+    ['low in its band', 6, 0, 250],
+    ['high in its band', 3, 2, 300],
+    ['at the edge of the low end', 1, 1, 200],
+  ])('and lies %s is cut off where it lies', async (pad, over, bass, cut) => {
+    const problem = await answered(beside(bass, pad))
+    expect(problem).toMatchObject({ code: 'crowded_low_end', parts: ['pad', 'bass'] })
+    expect(Math.round(problem.measured ?? NaN)).toBe(over)
+    expect(problem.try).toEqual({
+      parts: { pad: { effects: [{ device: 'parametric-eq', params: { lowCut: cut } }] } },
+    })
+  })
+
+  it('is cut off with a decibel to spare', async () => {
+    // At 200 Hz it would come to 3.5 dB under the bass, where 3 is enough. This is reckoned and not tried.
+    const { try: change } = await answered(beside(1, 'low in its band'))
+    expect(JSON.stringify(change)).toContain('"lowCut":250')
+  })
+
+  it('is cut off where it lies while the bass plays, and not where it lies elsewhere', async () => {
+    // Fourteen seconds later, and without the bass, it plays a tone that a cut takes far more of.
+    const parts = {
+      ...{ ...LEAD, bass: { sound: 'deep' } },
+      pad: { sound: 'deep, and then deeper', level: 9 },
+    }
+    const { try: change } = await answered(
+      tones(parts, {
+        sections: {
+          A: { bars: 2, play: { lead: 'C4:8', bass: 'C4:8', pad: ALL_OF_IT } },
+          B: { bars: 7, play: { lead: 'C4:28' } },
+          C: { bars: 2, play: { lead: 'C4:8', pad: { cut: '4s-8s', at: [0] } } },
+        },
+        form: 'A B C',
+      }),
+    )
+    expect(JSON.stringify(change)).toContain('"lowCut":200')
+  })
+
+  it('comes up as far as it is softer without what is cut off, where it was loud', async () => {
+    // It is as loud as the two bars in which it is deep: the others are too soft to count. Without
+    // the deep tone they all count, and it comes up by 18 dB. Out of all bars alike it would be 11.
+    const parts = {
+      ...{ ...LEAD, bass: { sound: 'deep' } },
+      pad: { sound: 'deep, and then soft and high', level: 6 },
+    }
+    const play = (pad: JsonObject, bass = 'off', lead = 'C4:24') => ({ play: { lead, bass, pad } })
+    const { try: change } = await answered(
+      tones(parts, {
+        sections: {
+          A: { bars: 2, ...play(ALL_OF_IT, 'C4:8', 'C4:8') },
+          B: { bars: 6, ...play({ cut: '4s-16s', at: [0] }) },
+        },
+        form: 'A B',
+      }),
+    )
+    expect(JSON.stringify(change)).toContain('"lowCut":300')
+  })
+
   it('has to be laid higher where 300 Hz is not enough', async () => {
-    const { report } = await reporter.of(beside(-17))
-    expect(problemsIn(report)).toEqual(['crowded_low_end pad'])
-    expect(report.problems[0]).not.toHaveProperty('try')
+    for (const document of [beside(-17), beside(0, 'at the edge, with its body near it')]) {
+      const { report } = await reporter.of(document)
+      expect(problemsIn(report)).toEqual(['crowded_low_end pad'])
+      expect(report.problems[0]).not.toHaveProperty('try')
+    }
   })
 
   it('is one where both play, and not where the bass rests', async () => {
