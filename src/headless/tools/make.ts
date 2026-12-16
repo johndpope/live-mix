@@ -111,6 +111,8 @@ interface Made {
   /** What it is set against. */
   readonly before?: KeptWork
   readonly picture?: Uint8Array
+  /** What it was made to be read beside, for where that could not be kept with it. */
+  readonly beside?: string
 }
 
 /** How something that is there already is told of. */
@@ -185,10 +187,12 @@ export async function makeWith<T>(
   if (thing === null || document === null || check) {
     const draft = document && (await host.works.draft({ kind, title, document, ...origin }))
     // What puts it right is sent as a change to the draft, and does not say again what this did.
-    if (draft) await keepBeside(draft, await besideFor(profile, [start.base], host), host)
+    const unkept = draft
+      ? await keepBeside(draft, await besideFor(profile, [start.base], host), host)
+      : []
     return thing === null
-      ? notMade(craft, issues, draft ?? undefined)
-      : checked(craft.outline(thing), issues, draft?.name)
+      ? notMade(craft, issues, draft ?? undefined, unkept)
+      : checked(craft.outline(thing), issues, draft?.name, unkept)
   }
 
   const newest = await host.works.newest({ kind, title })
@@ -211,7 +215,7 @@ export async function makeWith<T>(
         drawn,
       )
       await keepBeside(work, beside, host)
-      return { work, issues, before: start.before ?? newest, picture: drawn }
+      return { work, issues, before: start.before ?? newest, picture: drawn, beside }
     },
   }
   // What was made since the last call waited for it is answered as made, and not as there already.
@@ -381,6 +385,7 @@ function notMade<T>(
   craft: Craft<T>,
   issues: readonly Issue[],
   draft: Draft | undefined,
+  unkept: readonly string[],
 ): ToolAnswer {
   const wrong = issues.filter((issue) => issue.kind === 'wrong')
   return refused(
@@ -393,6 +398,7 @@ function notMade<T>(
         ? [
             ...heldLines(craft, draft),
             `It is kept as ${draft.name}. Send only what puts it right, and null for a field that should not be there: ${changeTo(draft.name)}`,
+            ...unkept,
           ]
         : ['It could not be kept, so send it again whole.']),
     ].join('\n'),
@@ -403,6 +409,7 @@ const checked = (
   outline: string,
   issues: readonly Issue[],
   draft: string | undefined,
+  unkept: readonly string[],
 ): ToolAnswer => ({
   text: [
     'Nothing is wrong with it. It was only checked, and nothing was made.',
@@ -411,17 +418,17 @@ const checked = (
     outline,
     ...(draft === undefined
       ? []
-      : ['', `It is kept as ${draft}, and ${asCall({ from: draft })} makes it.`]),
+      : ['', `It is kept as ${draft}, and ${asCall({ from: draft })} makes it.`, ...unkept]),
   ].join('\n'),
 })
 
 async function madeAnswer<T>(
   craft: Craft<T>,
-  { work, issues, before, picture }: Made,
+  { work, issues, before, picture, beside }: Made,
   host: ToolHost,
   asked: Pick<Asked, 'picture' | 'profile'>,
 ): Promise<ToolAnswer> {
-  const { report, lines } = await toldNow(work, host, asked.profile)
+  const { report, lines } = await toldNow(work, host, asked.profile, beside)
   // Nothing of what is different rests on what they are read beside.
   const since = before && {
     name: before.name,

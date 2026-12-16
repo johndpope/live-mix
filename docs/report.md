@@ -199,21 +199,30 @@ they measure under what the person calls that music:
 ```
 
 `of` takes files, sounds of the library and what was made here. `"add": true`
-adds to a profile, `"forget": true` deletes one, and a call with nothing in it
-lists them all with what they span. `make_music` and `measure_audio` take the
-name as `profile`. The report then says where the piece lies:
+adds to a profile, `"forget": true` deletes one and ends what is still being
+measured for it, and a call with nothing in it lists them all with what they
+span. `make_music` and `measure_audio` take the name as `profile`. The report
+then says where the piece lies:
 
 ```
-beside "quiet piano records", 3 recordings (too_peaky and lopsided): outside in air +3.9, sub +1.4 and highs +0.6 dB; at -12 LUFS its peaks are 5.9 dB too high to be as dense as the densest: 3.8 for the last limiter, 2.1 for tape or drive on parts, groups or the mix
+beside "quiet piano records", 3 recordings (too_peaky and lopsided): outside in air +3.9, sub +1.4 and highs +0.6 dB; at -12 LUFS its last limiter holds 12 dB and makes it 5.8 dB denser, as dense as they are: leave 3.8 dB of that to the limiter, and 2 dB to tape or drive on parts, groups or the mix
 balance, in dB beside their middle: sub +5.0, bass -0.2, low mids +0.1, mids -0.3, upper mids +6.4, highs +13.4, air +14.1
 ```
 
 The first line names what lies outside of all that they span, and how far, with
-the codes that [an answer](#what-a-person-said) can give for it. Where the piece
-cannot be [as loud and as dense](#as-loud-and-as-dense) as it should, it ends
-with what is missing. The second has each of the seven bands beside the middle
-one of the recordings. Nothing is rendered or measured again for this, so what
-was made last week can be read beside recordings that are named today.
+the codes that [an answer](#what-a-person-said) can give for it. What cannot be
+compared is named after that: what the piece has and none of the recordings has,
+and what nobody knows of it, as the loudness of a sound of a quarter of a
+second. For a piece the line ends with what brings it among them:
+[how it gets as dense](#as-loud-and-as-dense), and what gives it loudness, sides
+or highs. A file is what it is, and is told nothing of that. Where the report
+would get more than 250 characters longer than it is beside an even mix, the
+line says less: the last of what to do goes first, and then what lies least far
+outside is counted and not named.
+
+The second line has each of the seven bands beside the middle one of the
+recordings. Nothing is rendered or measured again for this, so what was made
+last week can be read beside recordings that are named today.
 
 Three things that are said beside an even mix are then said beside the
 recordings alone: `lopsided` is a band over what they span, `dark` is highs
@@ -274,6 +283,7 @@ from that piece, written anew under its title, or put right from a draft.
 `measure_audio` without it tells the report as it is kept, and changes nothing
 of this. With it, it does: a piece that was made beside an even mix can be
 measured beside recordings later, and its next version is read beside them.
+Where this cannot be kept, as on a full disk, the answer says so.
 
 A name that no profile has is refused before anything is made. Where a profile
 was deleted since, the report says so once, and is told beside an even mix. A
@@ -284,11 +294,15 @@ too, and nothing is kept of that.
 
 The less the peaks of a sound lie over its loudness, the denser it is. A piece
 that is asked to be loud gets there through a last limiter, which holds its
-peaks down, and more than 6 dB of that is told as `limited`. `too_peaky` says
-that those 6 dB would not make the piece as dense as the densest recording. It
-takes how far the peaks of the piece lie over its loudness before the limiter,
-and the same of that recording. In the lines above there are 5.9 dB between the
-two. The limiter can take 3.8 of them, and 2.1 are left for the piece itself.
+peaks down and makes it denser by that, and more than 6 dB of it is told as
+`limited`. `too_peaky` says that those 6 dB would not make the piece as dense as
+the recordings are. It takes how far the peaks of the piece lie over its
+loudness before the limiter, and how far they may: as far as they do in the
+finished piece where that lies inside of what the recordings span, and else as
+far as the edge of it. In the lines above the piece came out as dense as they
+are, and there are 5.8 dB between the two. The limiter can take 3.8 of them, and
+2 are left for the piece itself. A piece that is denser than each of the
+recordings is told nothing of this.
 
 The limiter takes less than it holds, because loudness goes along with the
 peaks. Held down by 6 dB, eleven pieces came out 2.4 to 5.0 dB denser. How much
@@ -297,8 +311,10 @@ Where it held the peaks down by 6 to 12 dB, that was within 1 dB of what was
 measured. Where it held them by less, it was up to 2.4 dB too much, so a little
 that is missing can go unsaid there.
 
-Tape and drive bring the peaks nearer to the loudness, and this compressor does
-not. Here is how far they lie over it in three pieces of the tests, before the
+Tape and drive bring the peaks nearer to the loudness. The compressor does so
+too, and mostly by less: by 3 to 4 dB on the mix, where tape does it by 6 to 8,
+by 1.3 dB at most on what strikes, and hardly at all with its preset "Glue".
+Here is how far they lie over it in three pieces of the tests, before the
 limiter:
 
 | Added to it                                  |  `four` | `harbour` | `bedroom` |
@@ -306,8 +322,12 @@ limiter:
 | Nothing                                      | 19.8 dB |   19.2 dB |   19.7 dB |
 | `tape`, "Hot glue", on what strikes          |    16.3 |      18.2 |      18.4 |
 | `analog-drive`, "Warm glue", on what strikes |    18.0 |      16.7 |      18.3 |
+| `compressor`, on what strikes                |    19.7 |      17.9 |      19.3 |
+| `compressor`, "Limit", on what strikes       |    19.3 |      18.2 |      19.2 |
 | `compressor`, "Glue", on what strikes        |    20.0 |      19.1 |      19.7 |
 | `tape`, "Hot glue", on the mix               |    12.1 |      13.6 |      11.8 |
+| `compressor`, on the mix                     |    16.7 |      16.0 |      16.2 |
+| `compressor`, "Limit", on the mix            |    15.8 |      15.2 |      15.5 |
 | `compressor`, "Glue", on the mix             |    19.6 |      18.9 |      19.4 |
 
 Only a piece that was made here has this figure. A file went through a limiter

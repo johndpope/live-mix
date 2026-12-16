@@ -77,7 +77,7 @@ export const REMARKS = {
   low_thirds: 'A part plays notes a third or less apart far down.',
   limited: 'Its peaks are held far down to make it as loud as was asked.',
   too_peaky:
-    'Its peaks are too high to make it as loud as was asked and as dense as the recordings it is read beside.',
+    'Before its last limiter its peaks are too high to make it as loud as was asked and as dense as the recordings it is read beside.',
   lopsided:
     'One of its bands is far over what an even mix has there, or over what the recordings span that it is read beside.',
   dark: 'Its highs are far under what an even mix has there, or under what those recordings span.',

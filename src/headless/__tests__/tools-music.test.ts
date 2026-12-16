@@ -322,10 +322,13 @@ describe('a piece that is read beside recordings', () => {
     const text = await done({ piece: SHORT, profile: PIANOS })
     expect(text).toMatch(/^It is the same as short@1, so nothing was made\.\n/)
     // They are 10 LU louder than it is, and beside two of them there are 2 dB of room.
-    expect(text).toContain('\nbeside "late pianos", 2 recordings: outside in loudness -8.0 dB\n')
+    const louder = '; a higher "mix.loudness" makes it louder\n'
+    expect(text).toContain(
+      `\nbeside "late pianos", 2 recordings: outside in loudness -8.0 dB${louder}`,
+    )
     const one = await done({ from: 'short@1', profile: GUITARS })
     expect(one).toContain(
-      '\nbeside "loud guitars", one recording alone: outside in loudness -2.0 dB\n',
+      `\nbeside "loud guitars", one recording alone: outside in loudness -2.0 dB${louder}`,
     )
     // Asked for once more, it is told beside what it was told beside last.
     expect(besideIn(await done({ from: 'short' }))).toBe(GUITARS)
@@ -508,6 +511,25 @@ describe('a piece that is read beside recordings', () => {
     const text = await done({ from: 'short', ...softer(2), profile: PIANOS })
     expect(besideIn(text)).toBe(PIANOS)
     expect(text).toMatch(/\n.*could not be kept, .*next version.* The folder is closed\.\n/)
+  })
+
+  it('that takes them over from the version before it is read beside them where that cannot be kept, and says so', async () => {
+    await done({ piece: SHORT, profile: PIANOS })
+    const isFull = (): Promise<never> => Promise.reject(new Error('The disk is full.'))
+    host = { ...host, records: { ...records, keep: isFull } }
+    const unkept =
+      'What this is read beside could not be kept, so the next version has to name it again. The disk is full.'
+    const text = await done({ from: 'short', ...softer(1) })
+    expect(besideIn(text)).toBe(PIANOS)
+    expect(text.split('\n')).toContain(unkept)
+    // The next one finds nothing kept of it, so it is read beside an even mix, unless they are named.
+    expect(besideIn(await done({ from: 'short', ...softer(2) }))).toBe(EVEN)
+    expect(besideIn(await done({ from: 'short', ...softer(3), profile: PIANOS }))).toBe(PIANOS)
+    // It is said of a draft as well, whether it has a mistake or was only looked at.
+    const draft = await call({ from: 'short@1', change: { sections: wrong.sections } })
+    expect(draft.failed).toBe(true)
+    const looked = await done({ from: 'short@1', ...softer(4), check: true })
+    for (const said of [draft.text, looked]) expect(said.split('\n')).toContain(unkept)
   })
 
   it('is read beside an even mix while they cannot be read, and beside them again after that', async () => {

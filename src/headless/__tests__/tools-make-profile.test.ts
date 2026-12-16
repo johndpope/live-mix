@@ -10,6 +10,7 @@ import { dying, noise, RATE, shaped, tone } from '../../library/__tests__/fixtur
 import { inline, type Workers } from '../jobs'
 import { type Report, type WholeReport } from '../report'
 import { type ToolHost } from '../tools/host'
+import { makeMusic } from '../tools/make-music'
 import { makeProfile } from '../tools/make-profile'
 import { Making } from '../tools/making'
 import { measureAudio } from '../tools/measure-audio'
@@ -117,6 +118,18 @@ const rowOf = ({ loudness, peak, range, width, balance, seconds }: WholeReport):
 
 // --- What it is learned from -------------------------------------------------------------------
 
+it('names in its description each figure that it keeps of a recording', async () => {
+  const words = {
+    ...{ loudness: 'loudness', range: 'range', width: 'width', overLoudness: 'density' },
+    ...{ balance: 'balance', seconds: 'length' },
+  }
+  await done({ name: NAME, of: [SNOW] })
+  const [row] = await tracksOf(NAME)
+  expect(Object.keys(row).sort()).toEqual(Object.keys(words).sort())
+  const [said] = makeProfile.description.split('. ')
+  for (const word of ['of each', ...Object.values(words)]) expect(said).toContain(word)
+})
+
 it('does what its description shows, one call after another', async () => {
   const [one, two, three] = ['~/Music/one.wav', '~/Music/two.wav', '~/Music/three.wav']
   host = { ...host, ...withFiles({ [one]: FILES[SNOW], [two]: FILES[THAW], [three]: FILES[ICE] }) }
@@ -190,6 +203,56 @@ describe('a profile', () => {
     await done({ name: 'more', of: ['./Room.wav'] })
     await done({ name: 'two', of: ['./Two.wav'] })
     expect(await tracksOf('more')).toEqual(await tracksOf('two'))
+  })
+
+  it('says of a recording which one was taken, and how much of it was measured, where nobody could know', async () => {
+    const [left, right] = played(1).channels
+    const six = [left, right, left, right, left, right]
+    const silent = Array.from({ length: 3 }, () => new Float32Array(RATE))
+    const files = { './Room.wav': six, './Empty.wav': silent }
+    const library = libraryOf({
+      '/music/First': [filed('Evening.wav', played(4)), filed('Rain.wav', played(5))],
+      '/music/Second': [filed('Evening.wav', played(6))],
+    })
+    host = {
+      ...{ ...host, library },
+      ...withFiles(
+        Object.fromEntries(
+          Object.entries(files).map(([place, channels]) => [place, { channels, sampleRate: RATE }]),
+        ),
+      ),
+    }
+    const text = await done({ name: NAME, of: ['evening', 'rain', './Room.wav'] })
+    expect(text).toMatch(
+      /\n- (lib:\w+) \("Evening"\)\. 2 sounds are called "evening", and the one in "(?:First|Second)" was taken\. The others: (?!\1)lib:\w+ in "(?:First|Second)"\.\n/,
+    )
+    expect(text).toMatch(/\n- lib:\w+ \("Rain"\)\n/)
+    expect(text).toContain(
+      '\n- ./Room.wav ("Room"). ./Room.wav has 6 channels, and the first two were measured.\n',
+    )
+    // It is the words that measure_audio has for the same.
+    const told = [
+      ['evening', / sounds are called /],
+      ['./Room.wav', / channels, /],
+    ] as const
+    for (const [of, words] of told) {
+      const { text: measured } = await callTool(measureAudio, { of }, host)
+      const said = measured.split('\n').find((each) => words.test(each))
+      expect(said).toBeDefined()
+      expect(text).toContain(`. ${said}\n`)
+    }
+    // Of one that cannot be measured it is said after what is wrong with it.
+    const broken = (): Promise<never> => Promise.reject(new Error('It could not be read.'))
+    host = { ...host, library: { ...library, audio: broken } }
+    const [, ...wrong] = (await refusal({ name: 'other', of: ['./Empty.wav', 'evening'] })).split(
+      '\n',
+    )
+    expect(wrong[0]).toBe(
+      '- ./Empty.wav ("Empty"): nothing is heard in it. ./Empty.wav has 3 channels, and the first two were measured.',
+    )
+    expect(wrong[1]).toMatch(
+      /^- lib:\w+ \("Evening"\): It could not be read\. 2 sounds are called "evening", and /,
+    )
   })
 
   it('is called what a person calls that music, in any letters', async () => {
@@ -291,6 +354,12 @@ describe('a profile that is there', () => {
     expect(await tracksOf(NAME)).toEqual(rows)
     expect(await done({ name: NAME, add: true, of: [ICE] })).toContain('othing was added')
     expect(await tracksOf(NAME)).toEqual(rows)
+  })
+
+  it('asks for more until there are three of them, however many came last', async () => {
+    await keep(NAME, track())
+    expect(await done({ name: NAME, add: true, of: [SNOW] })).toContain('adds some')
+    expect(await done({ name: NAME, add: true, of: [THAW] })).not.toContain('adds some')
   })
 
   it('is forgotten alone', async () => {
@@ -516,6 +585,105 @@ describe('a call that takes long', () => {
     expect(await done(args)).toContain(`\n- ${SNOW} ("First snow")\n`)
     // That was the answer to it. From now on the name is taken.
     expect(await refusal(args)).toContain('"add": true')
+  })
+
+  /** Sends a call until it is over. */
+  async function whole(args: JsonObject): Promise<ToolAnswer> {
+    let answer = await call(args)
+    while (answer.text.includes('is being measured: ')) answer = await call(args)
+    return answer
+  }
+
+  it('says that what is there already goes with it, where there is a profile already', async () => {
+    held()
+    const forget = `{"name":"${NAME}","forget":true}`
+    const ofNew = await done({ name: NAME, of: [SNOW] })
+    expect(ofNew).toMatch(/ends it\.$/)
+    expect(await done({ name: NAME })).toBe(ofNew)
+    await done({ name: NAME, forget: true })
+    await keep(NAME, track(), track({ loudness: -20 }), track({ loudness: -18 }))
+    const ofMore = await done({ name: NAME, add: true, of: [SNOW] })
+    expect(ofMore).toContain(
+      ` ${forget} ends it, and deletes all of the profile that is there already.`,
+    )
+    expect(await done({ name: NAME })).toBe(ofMore)
+    expect(await tracksOf(NAME)).toHaveLength(3)
+    // It is there, and is told of once.
+    expect((await done({})).match(/^- .*/gm)).toHaveLength(1)
+    expect(await refusal({ name: 'loud guitars' })).toBe(
+      `There is no profile "loud guitars". There is "${NAME}". With "of" one is made.`,
+    )
+  })
+
+  it('is told of as one that is being measured, wherever it is named before it is there', async () => {
+    const open = held()
+    // Something else that is being made is no profile.
+    const make = (): Promise<never> => new Promise(() => undefined)
+    await host.making.order({ name: 'harbour-at-six', content: '{}', make })
+    await call({ name: NAME, of: [SNOW, THAW] })
+    const waits = `"${NAME}" is being measured. make_profile with {"name":"${NAME}"} and nothing else waits for it`
+    const others: readonly JsonObject[] = [{ add: true, of: [ICE] }, { of: [ICE] }]
+    for (const args of others) {
+      expect(await refusal({ name: NAME, ...args })).toBe(
+        `${waits}, and then "add": true adds to it. Another name makes another one.`,
+      )
+    }
+    expect(await done({})).toBe(`No profile is kept yet.\n- ${waits}.`)
+    // Whoever asks for another one hears of it as well.
+    expect(await refusal({ name: 'loud guitars' })).toBe(
+      `There is no profile "loud guitars". None was made yet. ${waits}. With "of" one is made.`,
+    )
+    await keep('loud guitars', track())
+    expect((await done({})).split('\n').slice(1)).toEqual([
+      expect.stringMatching(/^- "loud guitars", one recording: /),
+      `- ${waits}.`,
+    ])
+    const beside: readonly ToolAnswer[] = [
+      await callTool(measureAudio, { of: ICE, profile: NAME }, host),
+      await callTool(makeMusic, { piece: {}, profile: NAME }, host),
+    ]
+    for (const { text, failed } of beside) {
+      expect([text, failed]).toEqual([`profile: ${waits}, and then it can be named here.`, true])
+    }
+    open()
+    expect((await whole({ name: NAME })).text).toContain('is kept: what 2 recordings measure')
+    expect((await whole({ name: NAME, add: true, of: [ICE] })).text).toContain('3 recordings now')
+    expect(await tracksOf(NAME)).toHaveLength(3)
+    expect((await done({})).match(/^- .*/gm)).toHaveLength(2)
+  })
+
+  it('is told as it is now, where more was added before anybody asked what became of it', async () => {
+    const first = { name: NAME, of: [SNOW, THAW] }
+    for (const again of [{ name: NAME }, first]) {
+      const open = held()
+      await call(first)
+      open()
+      await vi.waitFor(async () => expect(await names()).toEqual([NAME]), { timeout: 20_000 })
+      await whole({ name: NAME, add: true, of: [ICE] })
+      const now = await call(again)
+      expect(now.text).toMatch(/^"quiet piano records", 3 recordings: loudness /)
+      expect(now.data).toMatchObject({ name: NAME, recordings: 3 })
+      expect(await call({ name: NAME })).toEqual(now)
+      await done({ name: NAME, forget: true })
+    }
+  })
+
+  it('says by the name alone what went wrong, and then what is right can be sent', async () => {
+    // It does so too where there is a profile already, to which something was to be added.
+    for (const [more, right, said] of [
+      [{}, SNOW, 'is kept'],
+      [{ add: true }, THAW, 'is made of 2 recordings now'],
+    ] as const) {
+      const open = held()
+      await call({ name: NAME, ...more, of: [right, HUSH] })
+      open()
+      const { text, failed } = await whole({ name: NAME })
+      expect([text.split('\n')[0], failed]).toEqual([
+        'Nothing was kept: 1 of the 2 recordings cannot be measured.',
+        true,
+      ])
+      expect((await whole({ name: NAME, ...more, of: [right] })).text).toContain(said)
+    }
   })
 
   it('is ended where the profile is to be forgotten, and keeps nothing', async () => {

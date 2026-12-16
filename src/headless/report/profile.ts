@@ -53,12 +53,19 @@ export interface ProfileReport {
   readonly balance: readonly (number | null)[]
   /** What lies outside of what they span, the furthest first. */
   readonly outside: readonly Outside[]
+  /** The figures that it has and none of them has, which are held against nothing. Absent where there is none. */
+  readonly alone?: readonly string[]
+  /** The figures that they have and nobody knows of it, as the loudness of a sound too short for one. Absent where there is none. */
+  readonly unknown?: readonly string[]
   /**
-   * By how much its peaks are too high to make it as dense as the densest of
-   * them, in dB, and how much of that the last limiter can take. Set only where
-   * it is more than that.
+   * How much less dense it comes to its last limiter than it has to be, in dB,
+   * and how much of that the limiter can take. It has to be as dense as it is
+   * now where that is inside of what they span, and else as dense as the edge
+   * of that. Set only where it is more than the limiter can take.
    */
   readonly tooHigh?: { readonly by: number; readonly limiter: number }
+  /** All that is worth a look in it beside an even mix, where some of that is not so beside these. */
+  readonly besideEvenMix?: readonly Remark[]
 }
 
 /** Something that is held against the recordings. */
@@ -71,10 +78,15 @@ interface Figure {
   readonly canLack?: boolean
 }
 
-const PEAKS = 'peaks over loudness'
+const LOUDNESS = 'loudness'
 const RANGE = 'range'
 const SIDES = 'sides'
 const HIGHS = 'highs'
+/** How dense it is: the less, the denser. */
+const PEAKS: Figure = {
+  ...{ name: 'peaks over loudness', room: 3 },
+  of: ({ overLoudness }) => overLoudness,
+}
 /**
  * What is held against them. A band has as much room beside one recording as
  * beside an even mix, and the others about as much as pieces of one kind
@@ -83,8 +95,8 @@ const HIGHS = 'highs'
  * of another kind it is three figures or more in 472 of 540.
  */
 const FIGURES: readonly Figure[] = [
-  { name: 'loudness', room: 3, of: ({ loudness }) => loudness },
-  { name: PEAKS, room: 3, of: ({ overLoudness }) => overLoudness },
+  { name: LOUDNESS, room: 3, of: ({ loudness }) => loudness },
+  PEAKS,
   { name: RANGE, room: 4, of: ({ range }) => range },
   { name: SIDES, room: 6, of: ({ width }) => width, canLack: true },
   ...BALANCE_BANDS.map(([name], band) => ({
@@ -105,12 +117,11 @@ const LOSS_GROWS = 1.5
 /** What is made beside the recordings where there are any, and not beside an even mix. */
 const BESIDE: readonly RemarkCode[] = ['too_peaky', 'lopsided', 'dark', 'narrow']
 
-/**
- * The longest line about the recordings, in characters, and the codes in it come
- * on top of that. With such a line, and with what the balance is told beside, a
- * report is no more than 250 longer without them.
- */
-const LONGEST_LINE = 248
+/** The lowest that "mix.peak" can be, in dBTP. */
+const LOWEST_PEAK = -12
+/** What opens a piece that is too narrow, and what brightens one that is too dark. */
+const WIDER = '"pan" moves parts aside, and a space opens it'
+const BRIGHTER = 'brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air"'
 /** So much of what the recordings are called is told in any case. */
 const SHORT_NAME = 28
 
@@ -124,6 +135,7 @@ export const trackOf = (whole: WholeReport): ProfileTrack => {
 /** A finished report as it reads beside recordings. */
 export function besideProfile(report: Report, { title, tracks }: Profile): Report {
   const its = trackOf(report.whole)
+  const remarks = others(report.remarks)
   const spans = FIGURES.map((figure) => spanOf(figure, tracks))
   const outside = FIGURES.flatMap(({ name, room, of }, n) => {
     const by = spans[n] && beyond(of(its), spans[n])
@@ -140,14 +152,16 @@ export function besideProfile(report: Report, { title, tracks }: Profile): Repor
       report.whole.loudest === null
         ? []
         : outside.sort((a, b) => b.far - a.far).map(({ name, by }) => ({ figure: name, by })),
+    ...notCompared(its, spans),
     ...tooHighOf(report, tracks),
+    ...(remarks.length < report.remarks.length ? { besideEvenMix: report.remarks } : {}),
   }
-  return {
-    ...report,
-    remarks: [...remarksBeside(report, profile), ...others(report.remarks)],
-    profile,
-  }
+  return { ...report, remarks: [...remarksBeside(report, profile), ...remarks], profile }
 }
+
+/** The same report beside an even mix, as it was before. */
+export const besideEvenMix = ({ profile, ...report }: Report): Report =>
+  profile ? { ...report, remarks: profile.besideEvenMix ?? others(report.remarks) } : report
 
 // --- What the recordings span --------------------------------------------------------
 
@@ -205,11 +219,24 @@ function beyond(value: number | null, { low, high, canLack }: Span): number | nu
   return rounded(value > high ? value - high : Math.min(value - low, 0))
 }
 
+/** What has nothing to be held against, on either side. What a sound has none of, and can have, is known of it. */
+function notCompared(
+  its: ProfileTrack,
+  spans: readonly (Span | undefined)[],
+): Pick<ProfileReport, 'alone' | 'unknown'> {
+  const [alone, unknown] = [
+    FIGURES.filter(({ of }, n) => of(its) !== null && !spans[n]),
+    FIGURES.filter(({ of }, n) => of(its) === null && spans[n]?.canLack === false),
+  ].map((figures) => figures.map(({ name }) => name))
+  return { ...(alone.length > 0 && { alone }), ...(unknown.length > 0 && { unknown }) }
+}
+
 /**
- * By how much the peaks of a piece are too high, where the last limiter cannot
- * take all of it. The recordings went through one as well, so the 6 dB that it
- * can hold without a word are no lack. They are worth less than that, by the
- * loudness that goes along, and the piece itself shows how much goes along.
+ * How much less dense than it has to be a piece comes to its last limiter,
+ * where the limiter cannot take all of that. The recordings went through one
+ * as well, so the 6 dB that it can hold without a word are no lack. They are
+ * worth less than that, by the loudness that goes along, and the piece itself
+ * shows how much goes along. One that is denser than all of them lacks nothing.
  */
 function tooHighOf(
   { whole, piece }: Report,
@@ -218,9 +245,10 @@ function tooHighOf(
   const before = piece?.overLoudness ?? null
   const after = trackOf(whole).overLoudness
   if (!piece || before === null || after === null) return {}
-  // Where nobody knows it of any of them, this is without end, and nothing is said.
-  const densest = Math.min(...tracks.flatMap(({ overLoudness }) => overLoudness ?? []))
-  const by = rounded(before - densest)
+  // Where nobody knows it of any of them, the densest is without end, and nothing is said.
+  const densest = Math.min(...tracks.map(({ overLoudness }) => overLoudness ?? Infinity))
+  if (after < densest) return {}
+  const by = rounded(before - Math.min(after, spanOf(PEAKS, tracks)?.high ?? after))
   const lost = Math.max(piece.limited - (before - after), 0)
   const share = Math.min(HELD_HARD / piece.limited, 1)
   const limiter = rounded(HELD_HARD - lost * share ** LOSS_GROWS)
@@ -240,11 +268,9 @@ function remarksBeside({ remarks, whole, piece }: Report, profile: ProfileReport
   const { title, of, outside } = profile
   const name = quoted(title)
   const over = outside.filter(({ figure, by }) => BANDS.includes(figure) && (by ?? 0) > 0)
-  const under = (figure: string): Outside | undefined =>
-    outside.find((each) => each.figure === figure && (each.by ?? -1) < 0)
-  const [highs, sides] = [under(HIGHS), under(SIDES)]
+  const [highs, sides] = [under(profile, HIGHS), under(profile, SIDES)]
   const words: readonly (readonly [RemarkCode, string | undefined])[] = [
-    ['too_peaky', peaksSaid(piece, profile, `${of === 1 ? 'that of' : 'the densest of'} ${name}`)],
+    ['too_peaky', peaksSaid(piece, profile, `${of === 1 ? 'that' : 'those'} of ${name}`)?.[0]],
     [
       'lopsided',
       over.length > 0
@@ -254,12 +280,12 @@ function remarksBeside({ remarks, whole, piece }: Report, profile: ProfileReport
     [
       'dark',
       highs &&
-        `${highs.by === null ? `it has no highs, and ${name} has some` : `its highs lie ${-highs.by} dB under what ${name} spans`}: brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air" bring them out`,
+        `${highs.by === null ? `it has no highs, and ${name} has some` : `its highs lie ${-highs.by} dB under what ${name} spans`}: ${BRIGHTER} bring them out`,
     ],
     [
       'narrow',
       sides &&
-        `${sides.by === null ? `left and right are the same, and ${name} has sides` : `its sides lie ${-sides.by} dB under what ${name} spans`}: "pan" moves parts aside, and a space opens it`,
+        `${sides.by === null ? `left and right are the same, and ${name} has sides` : `its sides lie ${-sides.by} dB under what ${name} spans`}: ${WIDER}`,
     ],
   ]
   // A time that was found for another band says nothing of the one that is told of here.
@@ -274,15 +300,41 @@ function remarksBeside({ remarks, whole, piece }: Report, profile: ProfileReport
   })
 }
 
-/** That the loudness that was asked cannot be had as dense as the recordings are, and how much is missing. */
-const peaksSaid = (
+/** A figure of which a piece has less than the recordings span, or none. */
+const under = ({ outside }: ProfileReport, figure: string): Outside | undefined =>
+  outside.find((each) => each.figure === figure && (each.by ?? -1) < 0)
+
+/** How far a figure lies over what the recordings span, or under it. 0 inside. */
+const byOf = ({ outside }: ProfileReport, name: string): number =>
+  outside.find(({ figure }) => figure === name)?.by ?? 0
+
+/**
+ * That the loudness that was asked and the density of the recordings, who are
+ * `whom`, are not both to be had by the last limiter alone, and how much is
+ * missing: with all there is to say, and as short as it can be said.
+ */
+function peaksSaid(
   piece: PieceReport | undefined,
-  { tooHigh }: ProfileReport,
-  densest: string,
-): string | undefined =>
-  piece && tooHigh !== undefined
-    ? `at ${rounded(piece.asked.loudness)} LUFS its peaks are ${tooHigh.by} dB too high to be as dense as ${densest}: ${tooHigh.limiter} for the last limiter, ${rounded(tooHigh.by - tooHigh.limiter)} for tape or drive on parts, groups or the mix`
-    : undefined
+  profile: ProfileReport,
+  whom: string,
+): readonly [whole: string, short: string] | undefined {
+  const { tooHigh } = profile
+  if (!piece || !tooHigh) return undefined
+  const { by, limiter } = tooHigh
+  const [what, beside] =
+    byOf(profile, PEAKS.name) > 0
+      ? [`it is ${by} dB less dense before its last limiter`, ` than ${whom}`]
+      : [
+          `its last limiter holds ${piece.limited} dB and makes it ${by} dB denser`,
+          `, as dense as ${whom}`,
+        ]
+  const at = `at ${rounded(piece.asked.loudness)} LUFS ${what}`
+  const rest = `and ${rounded(by - limiter)} dB to tape or drive`
+  return [
+    `${at}${beside}: leave ${limiter} dB of that to the limiter, ${rest} on parts, groups or the mix`,
+    `${at}: leave ${limiter} dB to the limiter, ${rest}`,
+  ]
+}
 
 // --- In words ----------------------------------------------------------------------------
 
@@ -295,33 +347,72 @@ export function besideWhat({ profile }: Report): string {
 /**
  * What there is to say of the recordings a report is read beside, in one line:
  * how many they are, the codes that an answer names this by, what lies outside
- * of what they span and how far, and what makes it as dense as they are. Where
- * not all of it has room, what lies furthest outside is named, and the rest is
- * counted.
+ * of what they span and how far, and what brings the piece among them. The first
+ * has all of it, and each of the others less than the one before it, for a text
+ * that has no room for that.
  */
 export function profileLines(report: Report): readonly string[] {
-  const { profile, piece, remarks } = report
+  const { profile, remarks } = report
   if (!profile) return []
-  const { title, of, outside } = profile
-  const peaks = peaksSaid(piece, profile, of === 1 ? 'that' : 'the densest')
-  const isLoose = outside.some(({ figure, by }) => figure === PEAKS && (by ?? 0) > 0)
-  const denser = peaks ?? (piece && isLoose ? 'a lower "mix.peak" makes it denser' : undefined)
-  // Where its peaks lie is told with how much has to come off them.
-  const figures = outside.filter(({ figure }) => peaks === undefined || figure !== PEAKS)
+  const { title, of } = profile
   const letters = [...title]
   const short =
     letters.length > SHORT_NAME ? `${letters.slice(0, SHORT_NAME - 3).join('')}...` : title
+  const count = of === 1 ? 'one recording alone' : `${of} recordings`
   const its = listed(BESIDE.filter((each) => remarks.some(({ code }) => code === each)))
   const codes = its === '' ? '' : ` (${its})`
-  const lines = wheresSaid(report, figures).flatMap((where) =>
-    [title, short].map((name) => {
-      const count = of === 1 ? 'one recording alone' : `${of} recordings`
-      const said = [where, denser].filter((each) => each !== undefined).join('; ')
-      return `beside ${quoted(name)}, ${count}${codes}: ${said}`
-    }),
+  return saidOf(report, profile).flatMap((said) =>
+    [title, short].map((name) => `beside ${quoted(name)}, ${count}${codes}: ${said}`),
   )
-  const room = LONGEST_LINE + codes.length
-  return [lines.find(({ length }) => length <= room) ?? lines[lines.length - 1]]
+}
+
+/** What the line says, with less each time: first of what to do, and then of where it lies. */
+function saidOf(report: Report, profile: ProfileReport): readonly string[] {
+  const { whole, piece } = report
+  if (whole.loudest === null) return ['nothing is heard in it, so there is nothing to compare']
+  const [peaks, shortPeaks] =
+    peaksSaid(piece, profile, profile.of === 1 ? 'that one is' : 'they are') ?? []
+  const next = piece ? nextSaid(whole, piece, profile) : []
+  const [all, ...fewer] = wheresSaid(profile)
+  const joined = (...each: readonly (string | undefined)[]): string =>
+    each.filter((one) => one !== undefined).join('; ')
+  return [
+    ...next.map((_, less) => joined(all, peaks, ...next.slice(0, next.length - less))),
+    joined(all, peaks),
+    ...[all, ...fewer].map((where) => joined(where, shortPeaks)),
+  ]
+}
+
+/** What brings a piece among the recordings, where there is something that does, the shortest first. */
+const nextSaid = (
+  whole: WholeReport,
+  piece: PieceReport,
+  profile: ProfileReport,
+): readonly string[] => [
+  ...levelSaid(whole, piece, profile),
+  ...(under(profile, SIDES) ? [WIDER] : []),
+  ...(under(profile, HIGHS) ? [`${BRIGHTER} bring out its highs`] : []),
+]
+
+/** What brings it to their loudness and density. By its last limiter it gets no denser where that holds hard already. */
+function levelSaid(
+  { peak }: WholeReport,
+  { limited, asked }: PieceReport,
+  profile: ProfileReport,
+): readonly string[] {
+  const loudness = byOf(profile, LOUDNESS)
+  const isLoose = byOf(profile, PEAKS.name) > 0
+  if (loudness > 0) return ['a lower "mix.loudness" makes it quieter']
+  if (limited > HELD_HARD) return []
+  if (loudness < 0) {
+    const denser = isLoose ? ', and denser once its peaks come to "mix.peak"' : ''
+    return [`a higher "mix.loudness" makes it louder${denser}`]
+  }
+  // Until it is under the peaks that the piece has, nothing changes.
+  const highest = Math.min(peak ?? -Infinity, asked.peak)
+  return isLoose && highest > LOWEST_PEAK
+    ? [`a "mix.peak" under ${highest.toFixed(1)} dBTP makes it denser`]
+    : []
 }
 
 /** What the figures of a list count. The others are in dB. */
@@ -342,25 +433,38 @@ export function spansSaid(tracks: Profile['tracks']): string {
   ].join(', ')
 }
 
-/** Where it lies beside the recordings: all of it, and then with a figure less each time. */
-function wheresSaid(
-  { whole, profile }: Report,
-  figures: readonly Outside[],
-): readonly (string | undefined)[] {
-  if (whole.loudest === null) return ['nothing is heard in it, so there is nothing to compare']
-  if (profile?.outside.length === 0) {
-    return [`inside all that ${profile.of === 1 ? 'it spans' : 'they span'}`]
-  }
-  if (figures.length === 0) return [undefined]
-  const said = figures.map(({ figure, by }) =>
+/** Where it lies beside the recordings: all of it, and then with a figure less each time, down to how many they are. */
+function wheresSaid({
+  of,
+  outside,
+  alone = [],
+  unknown = [],
+}: ProfileReport): readonly [string, ...string[]] {
+  const without = alone.length + unknown.length
+  const inside = `inside all that ${without > 0 ? 'can be compared' : of === 1 ? 'it spans' : 'they span'}`
+  const named = [
+    ...(alone.length > 0 ? [`it alone has ${listed(alone)}`] : []),
+    ...(unknown.length > 0 ? [`it has no ${listed(unknown, 'or')}`] : []),
+  ]
+  const counted = without > 0 ? [`${without} cannot be compared`] : []
+  const said = outside.map(({ figure, by }) =>
     by === null ? `${figure} (none)` : `${figure} ${signed(by)}`,
   )
-  return figures.map((_, less) => {
-    const most = figures.length - less
+  const lies = (less: number): string => {
+    if (outside.length === 0) return inside
+    const most = outside.length - less
+    if (most === 0) return `outside in ${less} figures`
     // What it has none of stands first, so the last that is named has a number if any has.
-    const unit = figures[most - 1].by === null ? '' : ' dB'
+    const unit = outside[most - 1].by === null ? '' : ' dB'
     return less === 0
       ? `outside in ${listed(said)}${unit}`
       : `outside in ${said.slice(0, most).join(', ')}${unit} and ${less} more`
-  })
+  }
+  return [
+    [lies(0), ...named].join('; '),
+    // One alone is named as shortly as it is counted.
+    ...Array.from({ length: outside.length > 1 ? outside.length + 1 : 1 }, (_, less) =>
+      [lies(less), ...counted].join('; '),
+    ),
+  ]
 }
