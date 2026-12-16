@@ -3,7 +3,7 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { inline, type Workers } from '../jobs'
 import { type Remark, reportPiece } from '../report'
@@ -262,6 +262,21 @@ describe('what a report remarks on', () => {
     // How dense it was before is the same in both.
     expect(report.piece?.overLoudness).toBeGreaterThan(12)
     expect(softer.piece?.overLoudness).toBe(report.piece?.overLoudness)
+  })
+})
+
+describe('a piece that is as clean as it was made', () => {
+  it('is told that a tape hisses on after its last note, and what stops that', async () => {
+    const through = (effects: JsonValue): JsonObject => piano('C4:4 | E4:4', { mix: { effects } })
+    const [plain, hissing, quiet] = await Promise.all(
+      [[], ['tape'], [{ device: 'tape', params: { hiss: 0 } }]].map(
+        async (effects) => (await reporter.of(through(effects))).report,
+      ),
+    )
+    const clean = plain.remarks.find(({ code }) => code === 'clean')
+    expect(clean?.said).toMatch(/\. A tape hisses on after the last note unless its "hiss" is 0$/)
+    expect(hissing.whole.seconds).toBeGreaterThan(plain.whole.seconds + 1)
+    expect(quiet.whole.seconds).toBeLessThan(plain.whole.seconds + 0.5)
   })
 })
 

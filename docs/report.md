@@ -214,7 +214,7 @@ piece lies, in its first line and in one of its own:
 ```
 Harbour at six: 1 problem, and outside "quiet piano records" in air, sub and highs. 11.8 s, 4 bars, 84 BPM, D minor
 
-beside those 3 recordings (too_peaky and lopsided): outside in air +6.9, sub +4.4 and highs +3.6 dB from the nearest; at -12 LUFS its last limiter holds 12 dB and makes it 5.8 dB denser: leave 3.8 dB of that to the limiter, and 2 dB to tape or drive; duller sounds, a filter that closes, or an EQ that lowers "presence" and "air" take back its highs
+beside those 3 recordings (too_peaky and lopsided): outside in air +6.9, sub +4.4 and highs +3.6 dB from the nearest; at -12 LUFS its last limiter holds 12 dB and makes it 5.8 dB denser: leave 3.8 dB of that to the limiter, and 2 dB to drive; duller sounds, a filter that closes, or an EQ that lowers "presence" and "air" take back its highs
 balance, in dB beside their middle: sub +5.0, bass -0.2, low mids +0.1, mids -0.3, upper mids +6.4, highs +13.4, air +14.1
 ```
 
@@ -336,11 +336,11 @@ Where it held the peaks down by 6 to 12 dB, that was within 1 dB of what was
 measured. Where it held them by less, it was up to 2.4 dB too much, so a little
 that is missing can go unsaid there.
 
-Tape and drive bring the peaks nearer to the loudness. The compressor does so
-too, and mostly by less: by 3 to 4 dB on the mix, where tape does it by 6 to 8,
-by 1.3 dB at most on what strikes, and hardly at all with its preset "Glue".
-Here is how far they lie over it in three pieces of the tests, before the
-limiter:
+Drive and tape bring the peaks nearer to the loudness: on the mix `analog-drive`
+does it by 9 to 12 dB, `tape` by 6 to 8, and `saturator` by 4. The compressor
+does so too, by 3 to 4 dB on the mix, by 1.3 dB at most on what strikes, and
+hardly at all with its preset "Glue". Here is how far they lie over it in three
+pieces of the tests, before the limiter:
 
 | Added to it                                  |  `four` | `harbour` | `bedroom` |
 | -------------------------------------------- | ------: | --------: | --------: |
@@ -350,10 +350,16 @@ limiter:
 | `compressor`, on what strikes                |    19.7 |      17.9 |      19.3 |
 | `compressor`, "Limit", on what strikes       |    19.3 |      18.2 |      19.2 |
 | `compressor`, "Glue", on what strikes        |    20.0 |      19.1 |      19.7 |
+| `analog-drive`, "Warm glue", on the mix      |     9.3 |       9.9 |       8.2 |
 | `tape`, "Hot glue", on the mix               |    12.1 |      13.6 |      11.8 |
+| `saturator`, "Warm glue", on the mix         |    15.5 |      15.5 |      15.4 |
 | `compressor`, on the mix                     |    16.7 |      16.0 |      16.2 |
 | `compressor`, "Limit", on the mix            |    15.8 |      15.2 |      15.5 |
 | `compressor`, "Glue", on the mix             |    19.6 |      18.9 |      19.4 |
+
+The text names drive alone, since a tape as it comes hisses on after the last
+note: on the mix it made these three 1.5, 4.3 and 5.8 seconds longer. With its
+`hiss` at 0, as it is in "Hot glue", it makes them no longer.
 
 Only a piece that was made here has this figure. A file went through a limiter
 of its own, and nobody knows what was before it. A piece that an earlier version

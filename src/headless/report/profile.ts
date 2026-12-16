@@ -408,7 +408,7 @@ const isLouder = ({ outside, near, alone = [] }: ProfileReport): boolean =>
 const lessToHold = (profile: ProfileReport, several: string, one: string): string =>
   wayOf(profile, PEAKS.name) < 0
     ? `a higher "mix.peak" ${one}`
-    : `tape or drive on what strikes, or softer hits, ${several}`
+    : `drive on what strikes, or softer hits, ${several}`
 
 /** What there is to do about a piece, the shortest first. A file is what it is. */
 export const remediesFor = (report: Report, profile: ProfileReport): readonly Remedy[] =>
@@ -443,14 +443,14 @@ export function peaksOf(
   const { by, limiter } = tooHigh
   const rest = `${rounded(by - limiter)} dB`
   const at = `at ${rounded(piece.asked.loudness)} LUFS`
-  const split = `leave ${limiter} dB of that to the limiter, and ${rest} to tape or drive`
+  const split = `leave ${limiter} dB of that to the limiter, and ${rest} to drive`
   const where = 'on parts, groups or the mix'
   if (wayOf(profile, PEAKS.name) > 0) {
     const lacks = `${at} it is ${by} dB less dense before its last limiter`
     return {
       said: `${lacks} than ${whom}: ${split} ${where}`,
       shorter: `${lacks}: ${split}`,
-      named: `tape or drive that takes ${rest} off its peaks`,
+      named: `drive that takes ${rest} off its peaks`,
     }
   }
   const isNear = near.some(({ figure }) => figure === PEAKS.name)
@@ -458,7 +458,7 @@ export function peaksOf(
   return {
     said: `${has}, ${isNear ? 'nearly ' : ''}as dense as ${whom}: ${split} ${where}`,
     shorter: `${has}: ${split}`,
-    least: `its last limiter makes it ${by} dB denser: leave ${rest} of that to tape or drive`,
+    least: `its last limiter makes it ${by} dB denser: leave ${rest} of that to drive`,
   }
 }
 
@@ -487,7 +487,7 @@ function levelOf(
       const first = profile.tooHigh ? 'that makes' : lessToHold(profile, 'make', 'makes')
       return {
         said: `${first} room for ${louder}`,
-        named: `${louder} after ${profile.tooHigh ? 'that' : peaks < 0 ? 'a higher "mix.peak"' : 'tape or drive on what strikes'}`,
+        named: `${louder} after ${profile.tooHigh ? 'that' : peaks < 0 ? 'a higher "mix.peak"' : 'drive on what strikes'}`,
       }
     }
     const denser = peaks > 0 ? ', and denser once its peaks come to "mix.peak"' : ''

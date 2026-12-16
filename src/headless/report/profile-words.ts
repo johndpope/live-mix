@@ -55,7 +55,7 @@ interface Extent {
   readonly figures: number
   /** Whether what cannot be compared is named, and not only counted. */
   readonly lacks: boolean
-  /** Whether what is said of high peaks names the recordings and the places for tape or drive. */
+  /** Whether what is said of high peaks names the recordings and the places for drive. */
   readonly peaks: boolean
   /** Whether each thing there is to do is a sentence of its own, and how many are told. */
   readonly inFull: boolean

@@ -349,7 +349,7 @@ function treatmentSaid({ piece: { mix }, parts, groups, spaces }: PreparedPiece)
     ...remark(
       lacks(GRIT),
       'clean',
-      'it is as clean as it was made: some drive or tape on a part, and a compressor and tape on the mix, give it character and hold it together',
+      'it is as clean as it was made: some drive or tape on a part, and a compressor and tape on the mix, give it character and hold it together. A tape hisses on after the last note unless its "hiss" is 0',
     ),
   ]
 }
