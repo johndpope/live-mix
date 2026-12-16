@@ -247,6 +247,16 @@ function uncovering(
   hidden: readonly HiddenIn[],
 ): Pick<Problem, 'try' | 'how'> {
   const { masking, crowds } = heard
+  const isSome = hidden.some(({ some }) => some !== undefined)
+  /** Whether a part does something in none but the bars that are meant, so that one level for it moves nothing else. */
+  const isOnlyThere = ({ rows }: { readonly rows: PartRows }): boolean =>
+    barsAtWork(heard, rows).every(({ number, place }) =>
+      hidden.some(
+        ({ section, some, bars }) =>
+          section.name === place.section.name &&
+          (some === undefined || bars.some((bar) => bar.number === number)),
+      ),
+    )
   /** What its group turns a part up by there, in dB. */
   const ofGroup = ({ groupAt }: PartRows): number => middleOf(groupAt, hidden)
   const standsAt = (rows: PartRows): number => middleOf(rows.levelAt, hidden) + ofGroup(rows)
@@ -257,6 +267,7 @@ function uncovering(
       ...(other && toIts !== its ? [{ rows: other, level: rounded(toIts - ofGroup(other)) }] : []),
     ]
     if (changed.some(({ level }) => level > MOST_LOUDER)) continue
+    if (isSome && !changed.every(isOnlyThere)) continue
     const gains = new Map(
       changed.map(({ rows, level }) => [masking.parts.indexOf(rows), gainTo(rows, level)]),
     )
@@ -269,6 +280,12 @@ function uncovering(
     const isHeard = (each: HiddenIn): boolean => leaves(each, each.stretches) >= each.least * ENOUGH
     if (hidden.every(isHeard) && inARow(stays, heard).length === 0) {
       return { try: changeOf(changed, hidden, crowds) }
+    }
+  }
+  if (isSome) {
+    const [up, down] = [own, other].map((rows) => rows && `"${rows.part.part.name}.level"`)
+    return {
+      how: `Make room for it there alone, with a move: ${up} goes up in those bars${down ? `, or ${down} goes down` : ''}`,
     }
   }
   const group = own.part.within?.group

@@ -309,6 +309,21 @@ describe('a part that is covered for a while', () => {
     expect(problemsIn(await reporter.answered(made, problem))).toEqual([])
   })
 
+  it('is answered in words where a level would move the bars in which nothing is wrong', async () => {
+    const { report } = await reporter.changed(
+      covered([1, 2, 3, 4, 5, 6, 7, 8], {
+        parts: { pad: { sound: 'soft', level: 0 }, cover: { sound: 'cover', level: -6 } },
+      }),
+      moves('B', { 'pad.level': steps(0, 0, -24, -24, 0) }),
+    )
+    const problem = only(report, 'hidden_part')
+    expect(problem.said).toContain('is covered in 2 bars of B')
+    expect(problem).not.toHaveProperty('try')
+    expect(problem.how).toBe(
+      'Make room for it there alone, with a move: "pad.level" goes up in those bars, or "cover.level" goes down',
+    )
+  })
+
   it('is no problem for one bar, and has that bar among what came near', async () => {
     const { report } = await reporter.of(covered([3]))
     expect(problemsIn(report)).toEqual([])
@@ -495,7 +510,7 @@ describe('a part that is covered for a while', () => {
     expect(problemsIn(await reporter.answered(all, problem))).toEqual([])
   })
 
-  it('is answered with a change that leaves no two bars in a row covered', async () => {
+  it('is answered in words where it is covered in one section and in some bars of another', async () => {
     // Where A ends and B begins three notes lie over it, and one in the bars beside those.
     const over = (bars: number, at: (bar: number) => string): JsonObject => ({
       ...{ bars, play: { pad: line(bars, () => 'C4:4'), cover: line(bars, at) } },
@@ -511,7 +526,9 @@ describe('a part that is covered for a while', () => {
     )
     const problem = only(made.report, 'hidden_part')
     expect(problem.said).toMatch(/^"pad" is covered in B and 2 bars of A: /)
-    expect(problemsIn(await reporter.answered(made, problem))).toEqual([])
+    // It takes more than a level for what covers it, and the pad plays in all of A.
+    expect(problem).not.toHaveProperty('try')
+    expect(problem.how).toContain('Make room for it there alone')
   })
 
   it('is none while it comes in or goes, and is one where its level was put down', async () => {
