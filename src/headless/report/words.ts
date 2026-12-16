@@ -312,12 +312,11 @@ function remarkLines(
   const told = inTurn(remarks, score)
   const more = told.slice(most).map(({ code }) => `${code}${seldomSaid(code, score)}`)
   const codes = listed([...new Set(told.slice(0, most).map(({ code }) => code))])
+  const rest = most > 0 ? `and ${more.length} more` : String(more.length)
   return [
-    ...['', `worth a look, by taste${where === '' ? '' : ` (${codes})`}:`],
+    ...['', `worth a look, by taste${where === '' || most === 0 ? '' : ` (${codes})`}:`],
     ...told.slice(0, most).map(({ code, said }) => `- ${said}${seldomSaid(code, score)}`),
-    ...(more.length > 0
-      ? [`- and ${more.length} more${where}: ${listedShort([...new Set(more)], 6)}`]
-      : []),
+    ...(more.length > 0 ? [`- ${rest}${where}: ${listedShort([...new Set(more)], 6)}`] : []),
   ]
 }
 

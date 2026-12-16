@@ -84,8 +84,6 @@ export function profileTold(report: Report): readonly BesideThem[] {
   const peaks = peaksOf(report.piece, profile, profile.of === 1 ? 'that one is' : 'they are')
   const remedies = remediesFor(report, profile)
   const codes = listed(BESIDE.filter((each) => remarks.some(({ code }) => code === each)))
-  const letters = [...title]
-  const short = `${letters.slice(0, SHORT_NAME - 3).join('')}...`
   const all: Extent = {
     ...{ title, isNamed: true, near: true, figures: Infinity, lacks: true },
     ...{ peaks: true, inFull: true, remedies: remedies.length, others: OTHERS },
@@ -94,7 +92,7 @@ export function profileTold(report: Report): readonly BesideThem[] {
   const less: readonly Partial<Extent>[] = [
     { near: false },
     { isNamed: false },
-    { title: letters.length > SHORT_NAME ? short : title },
+    { title: shortName(title) },
     { figures: 5 },
     { peaks: false },
     { figures: 3, lacks: false },
@@ -103,6 +101,7 @@ export function profileTold(report: Report): readonly BesideThem[] {
     { figures: 1 },
     { others: 1 },
     { counted: true },
+    { others: 0 },
     ...remedies.map((_, n) => ({ remedies: remedies.length - 1 - n })),
     { coded: false },
   ]
@@ -126,6 +125,15 @@ export function profileTold(report: Report): readonly BesideThem[] {
       others: extent.others,
     }
   })
+}
+
+/** A name, or its beginning where it takes more room than there is once it is written: some signs are written as two. */
+function shortName(title: string): string {
+  const room = (text: string): number => JSON.stringify(text).length - 2
+  if (room(title) <= SHORT_NAME) return title
+  const letters = [...title]
+  while (room(letters.join('')) > SHORT_NAME - 3) letters.pop()
+  return `${letters.join('')}...`
 }
 
 /** What brings it nearer, each in a sentence of its own or all in one. */
