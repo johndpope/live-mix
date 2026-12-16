@@ -17,7 +17,8 @@ import { type HowFar, type Order, type Outcome } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
 import { type PlayedAt } from './played'
 import { asTold } from './profiles'
-import { playedAnyway } from './say-rejected'
+import { namesLeft, openLeft, rejectedIn } from './rejected'
+import { nearLeft, playedAnyway } from './say-rejected'
 import { refused, type ToolAnswer, type ToolRun } from './tool'
 import {
   type Draft,
@@ -170,7 +171,8 @@ export async function makeWith<T>(
   const { document } = read
   // What a change could not mean stops it as well, though what is left of it can be made.
   const thing = stops(start.issues) ? null : read.thing
-  const issues = onceEach([...start.issues, ...read.issues])
+  const told = onceEach([...start.issues, ...read.issues])
+  const issues = await nearLeft(told, document ? craft.plays(document) : [], host)
   const title = typeof document?.title === 'string' ? document.title : ''
   if (thing === null || document === null || check) {
     const draft = document && (await host.works.draft({ kind, title, document }))
@@ -259,11 +261,12 @@ async function startOf<T>(
 async function baseOf<T>(
   craft: Craft<T>,
   from: string,
-  { works }: ToolHost,
+  host: ToolHost,
 ): Promise<Base | ToolAnswer> {
   const { kind } = craft
+  const { works } = host
   const { name, version } = readWorkName(from, kind)
-  const found = await works.open(from)
+  const found = await openLeft(from, host)
   // A title without a letter has its kind for a name, and no name at all would be read as that one.
   if ('wrong' in found && from.trim() === '') return refused(saidWhole(found))
   const made =
@@ -300,7 +303,8 @@ async function baseOf<T>(
     // A version that is asked for is one of something that was made.
     if (version !== undefined) return refused(saidWhole(found))
     // What was made is told of in any case, where nothing is like the name.
-    const near = [...nearestNames(name, found.near), ...starting.near]
+    const recipes = await namesLeft(starting.near, works, await rejectedIn(host))
+    const near = [...nearestNames(name, found.near), ...recipes]
     const wrong = `${found.wrong} ${starting.wrong}`
     return refused(saidWhole({ wrong, near: near.length > 0 ? near : found.near }))
   }

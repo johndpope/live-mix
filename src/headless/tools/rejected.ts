@@ -13,6 +13,7 @@ import { type ToolLibrary } from './library'
 import { liesIn, placesOf, upFrom } from './named'
 import { type RejectedUnit, type Rejection, type WhatIsOut } from './rejections'
 import { asItComes, type Offered } from './sound-names'
+import { type FoundWork, type Works } from './works'
 
 /** How many rejections are of something in the folder of a sound, and how many of those are of its series. */
 export interface Beside {
@@ -353,6 +354,31 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
       },
     }),
   }
+}
+
+/** What was made under a name, with nothing that was rejected among what is near where nothing was. */
+export async function openLeft(
+  name: string,
+  host: Pick<ToolHost, 'works' | 'records' | 'library'>,
+): Promise<FoundWork> {
+  const { works } = host
+  const found = await works.open(name)
+  if (!('wrong' in found)) return found
+  return { ...found, near: await namesLeft(found.near, works, await rejectedIn(host)) }
+}
+
+/** Those of some names that lead to nothing that was rejected: of what was made here, and of recipes. */
+export async function namesLeft(
+  names: readonly string[],
+  works: Works,
+  rejected: Rejected,
+): Promise<readonly string[]> {
+  if (!rejected.isAny) return names
+  const found = await Promise.all(names.map((name) => works.open(name)))
+  return names.filter((name, index) => {
+    const its = found[index]
+    return rejected.by({ id: 'work' in its ? its.work.name : name }) === undefined
+  })
 }
 
 // --- What is kept ----------------------------------------------------------------------------------
