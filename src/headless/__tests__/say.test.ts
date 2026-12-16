@@ -1,7 +1,7 @@
 // How a text that is long is cut: between two signs, whatever those are made
 // of, and behind a whole word where there is one.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { listedShort, short } from '../report/say'
 import { cutAt, quoted, quotedUpTo } from '../say'
@@ -42,6 +42,14 @@ describe('a text that is cut', () => {
   it('has whole signs also where most of it is the space between its words', () => {
     // Its last sign begins at 199 characters, and no more than 200 are read.
     expect(quoted(`a${' '.repeat(198)}👏`)).toBe('"a"')
+  })
+
+  it('is looked at no further than it is told, however long it is', () => {
+    const looked = vi.spyOn(Intl.Segmenter.prototype, 'segment')
+    quoted('👏'.repeat(100_000))
+    expect(looked).toHaveBeenCalled()
+    for (const [text] of looked.mock.calls) expect(text.length).toBeLessThan(210)
+    looked.mockRestore()
   })
 
   it('is as it was where there is room for it', () => {

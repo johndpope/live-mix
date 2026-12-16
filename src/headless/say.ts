@@ -1,12 +1,19 @@
 // How a message says what it read: the same words for a piece, a sound
 // recipe, a bank and a text of notes.
 
+/** Where there is nothing but these, each of them is a sign by itself. */
+const PLAIN = /^[ -~]*$/
+let signs: Intl.Segmenter | undefined
+
 /** A text up to this many characters, cut off between two signs: one that is read as one can be several characters. */
 export function cutAt(text: string, most: number): string {
   if (text.length <= most) return text
-  const signs = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  // Whether a sign ends somewhere is told by what stands right behind that, in two characters at the most.
+  const looked = text.slice(0, most + 2)
+  if (PLAIN.test(looked)) return text.slice(0, most)
+  signs ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' })
   let end = 0
-  for (const { index, segment } of signs.segment(text)) {
+  for (const { index, segment } of signs.segment(looked)) {
     if (index + segment.length > most) break
     end = index + segment.length
   }
