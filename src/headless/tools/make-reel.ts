@@ -270,7 +270,7 @@ async function madeHere(
   { works }: Pick<ToolHost, 'works'>,
 ): Promise<KeptWork | undefined> {
   const [, file] = /([^/\\]+)\.wav$/i.exec(id) ?? []
-  if (work || file === undefined) return work
+  if (file === undefined) return work
   const found = await works.open(file)
   return 'work' in found ? found.work : undefined
 }

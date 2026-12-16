@@ -271,7 +271,8 @@ describe('a reel', () => {
 
   it('names what is heard in the place of another, and what there was no room for', async () => {
     const near = { ...LIMITED, at: [from(40.6, 0.1)] }
-    await harbour({ problems: [HIDDEN], remarks: [near, ONE_BAR, THIRDS] })
+    const others = { ...THIRDS, parts: ['bass'], at: [from(150)] }
+    await harbour({ problems: [HIDDEN], remarks: [near, ONE_BAR, THIRDS, others] })
     const answer = await done({ of: 'harbour-at-six', seconds: 10 })
     expect(asksIn(answer)).toEqual([
       '1. from 0:40 (bar 21): Do you find the pad hard to hear here?',
@@ -279,7 +280,7 @@ describe('a reel', () => {
     ])
     expect(linesOf(answer).slice(-3)).toEqual([
       'Heard in the place of another, and not asked about: limited at 0:41 (bar 21), in number 1.',
-      'There was no room for low_thirds at 2:20 (bar 71).',
+      'There was no room for low_thirds at 2:20 (bar 71) and low_thirds at 2:30 (bar 76).',
       '{"only":["limited","low_thirds"]} asks about what was left out.',
     ])
   })
@@ -391,6 +392,14 @@ describe('a reel of any other sound', () => {
     expect(audio.channels[0][place[1] - 1]).toBe(DOOR[1].channels[0].at(-1))
     // Its first frames are let in from nothing.
     expect(5 * RATE - (place[1] - place[0])).toBeLessThan(8)
+  })
+
+  it('carries on what is to be said wherever that is heard', async () => {
+    await door()
+    const { report, ...work } = await kept('door')
+    await host.works.keep({ ...work, report: { ...report, credits: ['A carpenter'] } }, DOOR)
+    await done({ of: 'door@2' })
+    expect((await kept('reel-of-door')).report.credits).toEqual(['A carpenter'])
   })
 
   it('is one of a sound of the library, and of a file by its place', async () => {
@@ -554,12 +563,19 @@ describe('a reel of a piece that make_music made', () => {
     const now = await done({ of: 'in-doubt' })
     expect(asksIn(now)).toEqual(asksIn(answer))
     expect(now.text).not.toContain('measured again')
-    // Any other sound is measured as it lies there.
+    // Any other sound is measured as it lies there, and so is a piece with a sound that is not there any more.
+    const { document } = doubted.work
+    const parts = { ...(document.parts as JsonObject), pad: { sound: 'lib:abcdefghijkl' } }
     const { kind, document: its, report: before } = workOf('Door', 1, 'sound')
-    await host.works.keep({ kind, title: 'Door', document: its, report: before }, [noiseOf(14)])
-    const door = await done({ of: 'door' })
-    expect(linesOf(door)[1]).toMatch(/^door@1 was measured again for it, /)
-    expect(asksIn(door)).toHaveLength(1)
+    for (const work of [
+      { kind, title: 'Door', document: its, report: before },
+      { kind: 'piece' as const, title: 'Gone', document: { ...document, parts }, report: old },
+    ]) {
+      const { name } = await host.works.keep(work, [noiseOf(14)])
+      const lies = await done({ of: name })
+      expect(linesOf(lies)[1]).toContain(`${name} was measured again for it, `)
+      expect(asksIn(lies)).toHaveLength(1)
+    }
   })
 })
 
@@ -588,14 +604,19 @@ describe('while a reel is made', () => {
 
   it('is another one for a call that asks for something else', async () => {
     await harbour()
-    const both = await Promise.all([
+    await harbour()
+    const answers = await Promise.all([
       done({ of: 'harbour-at-six' }),
-      done({ of: 'harbour-at-six', seconds: 25 }),
-      done({ of: 'harbour-at-six@1', only: ['low_thirds'] }),
+      done({ of: 'harbour-at-six@2', seconds: 25 }),
+      done({ of: 'harbour-at-six@2', only: ['low_thirds'] }),
+      done({ of: 'harbour-at-six@1' }),
     ])
-    const [one, same, other] = both.map(({ text }) => text.split(' ')[0])
+    const [one, same, ...others] = answers.map(({ text }) => text.split(' ')[0])
     expect(same).toBe(one)
-    expect(other).not.toBe(one)
+    expect(new Set([one, ...others]).size).toBe(3)
+    expect(answers.map(({ data }) => data?.of)).toEqual(
+      [2, 2, 2, 1].map((version) => `harbour-at-six@${version}`),
+    )
   })
 
   /** Workers that end a call as soon as so many jobs of a kind were begun. */
@@ -706,6 +727,16 @@ describe('a blind reel', () => {
     expect(new Set(all).size).toBe(3)
   })
 
+  it('is another one for the same piece under another name', async () => {
+    await inDoubt()
+    await host.works.keep({ ...doubted.work, title: 'No doubt' }, [doubted.audio])
+    await done(BLIND)
+    await done({ ...BLIND, of: 'no-doubt' })
+    const [mine, its] = await Promise.all(['reel-of-in-doubt', 'reel-of-no-doubt'].map(recordOf))
+    expect(its?.truth).toHaveLength(5)
+    expect(its?.truth).not.toEqual(mine?.truth)
+  })
+
   it('is told apart from one of another piece that has its name', async () => {
     // What is made goes to a folder of its own each time, and what is kept beside it to one place.
     const name = 'reel-of-in-doubt@1'
@@ -726,12 +757,27 @@ describe('a blind reel', () => {
     expect(await recordOf(name)).toEqual(mine)
   })
 
+  it('is told apart from one that was asked for otherwise', async () => {
+    await inDoubt()
+    const digests = [answers[0].data?.digest]
+    for (const wish of [
+      { ...BLIND, seconds: 16 },
+      { ...BLIND, only: ['dry'] },
+    ]) {
+      digests.push((await done(wish)).data?.digest)
+    }
+    expect(new Set(digests).size).toBe(3)
+  })
+
   it('has nothing in all that is told of it that points at a place', async () => {
     const [name] = names
     // It comes on, and says no more than that it does.
     const parts = told.map(({ part }) => part)
     expect(parts).toEqual([...parts].sort((a, b) => a - b))
     expect(parts.at(-1)).toBeGreaterThan(0.5)
+    expect(told.map((each) => each.words)).toEqual([
+      ...['reading', 'measuring', 'cutting', 'making it', 'measuring'],
+    ])
     const described = await callTool(describeSoundsTool, { sounds: [name] }, host)
     const listed = (await host.works.all()).filter(({ kind }) => kind === 'reel')
     const words = [
@@ -851,6 +897,7 @@ describe('whether a reel is a blind one', () => {
     // By when they were made, and not by their names.
     await made(true, false, false)
     expect(await isBlind(args)).toBe(false)
+    expect(await isBlind(args)).toBe(true)
     await made(false, false, false, false)
     expect(await isBlind({ ...args, blind: false })).toBe(false)
     // In twelve seconds there is no room for something to ask about beside its own two places.
