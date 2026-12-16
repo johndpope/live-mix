@@ -329,19 +329,36 @@ describe('a part in the finished piece', () => {
     expect(Math.max(...inTime(puff.wet).slice(0, 12))).toBe(0)
   })
 
-  it('makes no sound where nothing was made for it', async () => {
+  it('makes no sound where next to nothing was made for it, and one where that is only soft', async () => {
     const silent = recording('none', {
       seconds: 1,
       takes: () => Promise.resolve([take(1, () => 0)]),
     })
+    /** The hiss, turned down by so much, once or more often. */
+    const turnedDown = (...by: readonly number[]): JsonObject => ({
+      sound: 'hiss',
+      effects: by.map((gainDb) => ({ device: 'utility', params: { gainDb } })),
+    })
+    const parts = {
+      ...{ none: 'none', hiss: 'hiss' },
+      ...{ soft: turnedDown(-50), least: turnedDown(-50, -20) },
+    }
+    const playing = { none: { steps: 'x...' }, hiss: { hold: true } }
     const piece = await pieceOf(
       {
-        parts: { a: 'none', b: 'hiss' },
-        sections: { A: { bars: 1, play: { a: { steps: 'x...' }, b: { hold: true } } } },
+        parts,
+        sections: {
+          A: { bars: 1, play: { ...playing, soft: { hold: true }, least: { hold: true } } },
+        },
       },
       ...[silent, HISS],
     )
-    const [a, b] = rowsIn(await renderPiece(piece, { sliceMs: 0 }))
-    expect([a.sounds, b.sounds]).toEqual([false, true])
+    const rows = rowsIn(await renderPiece(piece, { sliceMs: 0 }))
+    expect(rows.map(({ part, sounds }) => [part.part.name, sounds])).toEqual([
+      ['none', false],
+      ['hiss', true],
+      ['soft', true],
+      ['least', false],
+    ])
   })
 })

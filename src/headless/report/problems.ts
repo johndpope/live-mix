@@ -4,7 +4,7 @@
 
 import { type JsonObject } from '../../core/json'
 import { type Duck } from '../piece/format'
-import { HOP_SEC, loudnessOf } from '../piece/series'
+import { dbOf, HOP_SEC, loudnessOf } from '../piece/series'
 import { counted, quoted } from '../say'
 import { type HeardPiece } from './heard'
 import { hiddenParts } from './hidden'
@@ -12,11 +12,10 @@ import { crowdedLowEnd } from './low-end'
 import { isSilence, isSilent, type SoundMeasures } from './measure'
 import { withoutLostMoves, withoutMoves } from './moves'
 import { type PartRows } from './rows'
-import { rounded } from './say'
+import { isHeard, NOT_HEARD, rounded, roundedOr } from './say'
 import { type Problem } from './types'
 
-/** How far under the whole a part is not heard any more, in LU, and from where on it is all the same. */
-const SILENT_UNDER = 35
+/** From how far under the whole on it is all the same how far a part lies there, in LU. */
 const MEASURED_UNDER = 60
 /** What moves and ducking can take from a part before it is far away, in dB. A slow fade from nothing takes 13. */
 const FAR = 15
@@ -75,13 +74,16 @@ const silent: Problem = {
 // --- Parts that are too soft --------------------------------------------------------
 
 function softParts(heard: HeardPiece): Problem[] {
-  const { masking, rendered } = heard
+  const { masking, rendered, measures } = heard
+  const whole = roundedOr(measures.whole.integratedLufs)
   return masking.parts.flatMap((rows): Problem[] => {
     const { part } = rows.part
     const parts = [part.name]
     const named = quoted(part.name)
     if (!rows.sounds) {
-      const said = `${named} plays and makes no sound that can be heard`
+      // Where there is anything at all, it stands at its place in the file all the same.
+      const up = Math.round(dbOf(rows.part.gain))
+      const said = `${named} plays and makes no sound that can be heard${up > 0 ? ` until the mix turns it up by ${up} dB` : ''}`
       const sections = withoutLostMoves(heard, part.name, [])
       const bare: JsonObject = {
         parts: { [part.name]: { effects: null } },
@@ -92,8 +94,9 @@ function softParts(heard: HeardPiece): Problem[] {
         : [{ code: 'silent_part', said, parts, how: 'Give it another sound, or other notes' }]
     }
     const taken = -rows.moved - rows.ducked
-    const under = Math.min(MEASURED_UNDER, rendered.loudness - loudnessOf(rows.power))
-    if (under > SILENT_UNDER) {
+    const loudness = loudnessOf(rows.power)
+    if (!isHeard(roundedOr(loudness), whole)) {
+      const under = Math.min(MEASURED_UNDER, rendered.loudness - loudness)
       const group = rows.part.within?.group
       const byGroup = group !== undefined && group.level < part.level
       const turnedDown = -Math.min(part.level, group?.level ?? 0) > taken
@@ -104,7 +107,7 @@ function softParts(heard: HeardPiece): Problem[] {
         {
           ...{ code: 'silent_part', parts },
           said: `${named} is not heard: it lies ${under < MEASURED_UNDER ? '' : 'more than '}${Math.round(under)} dB under the whole`,
-          ...{ measured: rounded(-under), wanted: -SILENT_UNDER },
+          ...{ measured: rounded(-under), wanted: -NOT_HEARD },
           ...(turnedDown ? { try: back } : nearer(heard, rows)),
         },
       ]

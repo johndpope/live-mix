@@ -12,11 +12,13 @@ import { duckingOf, strokesFor, valueOver } from '../piece/lanes'
 import { levelInGroup } from '../piece/levels'
 import { type SoundingPart } from '../piece/mix'
 import { type RenderedPiece } from '../piece/render'
-import { gainOf, HOP_SEC, loudnessOf, pannedPower } from '../piece/series'
+import { gainOf, HOP_SEC, pannedPower } from '../piece/series'
 import { weighed } from './ear'
 
 /** How often in a tenth of a second the gain of a part is looked at: it can step back and be back in three of them. */
 const LOOKS = 4
+/** What is softer than one step of a file of 16 bits is as good as nothing, as power. */
+const NEXT_TO_NOTHING = 2 ** -30
 
 /** One part in the finished file. */
 export interface PartRows {
@@ -27,7 +29,7 @@ export interface PartRows {
   readonly bands: Float32Array
   /** What its spaces add to that, in the same rows: what they give back of it, and what the two come to where they meet. */
   readonly wet: Float32Array
-  /** Whether what was made for it can be heard at all. If not, the mix could not bring it to its place either. */
+  /** Whether what was made for it is more than next to nothing. However soft it is, the mix brings it to its place. */
   readonly sounds: boolean
   /** What its moves and those of its group make of its loudness over the whole piece, in dB, and what is left when it steps back for another. */
   readonly moved: number
@@ -103,9 +105,8 @@ export function rowsOf(
         }
       }
     }
-    const sounds = Number.isFinite(loudnessOf(power))
     // All it has by itself, and what its moves and its stepping back each leave of that.
-    let [all, afterMoves, afterDucking] = [0, 0, 0]
+    let [all, most, afterMoves, afterDucking] = [0, 0, 0, 0]
     for (let row = 0; row < hops; row += 1) {
       let gain = 0
       for (let look = 0; look < LOOKS; look += 1) {
@@ -118,13 +119,14 @@ export function rowsOf(
         afterDucking += (power[row] * back ** 2) / LOOKS
       }
       all += power[row]
+      most = Math.max(most, power[row])
       power[row] *= gain
       for (let band = 0; band < BANDS; band += 1) bands[row * BANDS + band] *= gain
     }
     const left = (after: number): number => (all > 0 ? 10 * Math.log10(after / all) : 0)
     const still = levelInGroup(part.part, prepared.groups)
     return {
-      ...{ part, power, bands, wet: givenBack(part, bands), sounds },
+      ...{ part, power, bands, wet: givenBack(part, bands), sounds: most > NEXT_TO_NOTHING },
       ...{ moved: all > 0 ? left(afterMoves) - still : 0, ducked: left(afterDucking) },
       levelAt: (row) => own((row + 0.5) * HOP_SEC),
       groupAt: (row) => ofGroup((row + 0.5) * HOP_SEC),

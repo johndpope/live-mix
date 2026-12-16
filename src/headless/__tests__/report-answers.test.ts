@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { type Role } from '../piece/roles'
-import { type Problem } from '../report'
+import { type Problem, reportText } from '../report'
 import { recording, take, tone } from './piece-support'
 import { hum, LEAD, level, plays, tones } from './report-claims'
 import { problemsIn, Reporter } from './report-support'
@@ -300,6 +300,20 @@ describe('a part that is not heard', () => {
     const problem = await answered(tones({ ...LEAD, pad: { sound: 'high' } }, {}, { moves }))
     expect(problem).toMatchObject({ code: 'silent_part', parts: ['pad'] })
     expect(problem.try).toEqual({ sections: { A: { moves: { 'pad.level': null } } } })
+  })
+
+  it('is told of from the level on at which the table of the parts has it so', async () => {
+    // At -28 it lies 35.0 dB under the whole, which is heard. Every figure is told to a tenth.
+    for (const [at, isHeard] of [
+      [-28, true],
+      [-28.03, true],
+      [-28.07, false],
+    ] as const) {
+      const { report } = await reporter.of(tones({ ...LEAD, pad: { sound: 'high', level: at } }))
+      expect(problemsIn(report), `${at}`).toEqual(isHeard ? [] : ['silent_part pad'])
+      const row = /^pad \|.*$/m.exec(reportText(report))?.[0]
+      expect(row?.split(' | ')[4], `${at}`).toBe(isHeard ? 'clear' : 'not')
+    }
   })
 })
 

@@ -10,7 +10,7 @@ import { problemNamed } from './compare'
 import { whenSaid } from './moments'
 import { type Outline } from './outline'
 import { besideWhat, profileLines } from './profile'
-import { clock, listedShort, signed } from './say'
+import { clock, isHeard, listedShort, signed } from './say'
 import { inTurn, type Score } from './score'
 import {
   BALANCE_BANDS,
@@ -34,8 +34,6 @@ const LONGEST_NAME = 24
 /** From how often the least that is heard of it on a part is clear, and from where on it stands behind the others. */
 const CLEAR = 3.5
 const BEHIND = 1.4
-/** A part this far under the whole is not heard, in LU. */
-const NOT_HEARD = 35
 
 /** Another sound that this one is set against: its name, and what `compareReports` found. */
 export interface Against {
@@ -235,7 +233,7 @@ function partLines(piece: PieceOutline | PieceReport, whole: number | null): str
 
 /** How clear a part is beside the others. */
 function heardAs({ loudness, heard }: PartReport, whole: number | null): string {
-  if (loudness === null || loudness < (whole ?? 0) - NOT_HEARD) return 'not'
+  if (!isHeard(loudness, whole)) return 'not'
   return heard >= CLEAR ? 'clear' : heard >= BEHIND ? 'behind' : 'faint'
 }
 
