@@ -71,13 +71,14 @@ be heard as.
 
 A loop with a beat is played as it is: at its own tempo and pitch, with nothing
 under it, for as many bars, of 1, 2, 4 and so on, as come nearest to eight
-seconds. How many beats a bar has is what its file says, where that makes whole
-bars of the loop. Else it is what makes 1, 2, 4 or 8 bars of it: twelve beats
-are four bars of three, and not three of four. With `tempo`, with `key` or with
-both it is fitted to them as a piece fits it. Then it is alone for the first
-half and has others under it for the second: notes under a beat, and a beat under
-notes. What rings on in its file after its last beat is not heard. A loop
-without a beat, such as rain, goes on through all five bars.
+seconds. A bar is as long as its file says, where that makes whole bars of the
+loop: one of 9/8 is four and a half quarter notes. Else it has as many beats as
+make 1, 2, 4 or 8 bars of it: twelve beats are four bars of three, and not three
+of four. With `tempo`, with `key` or with both it is fitted to them as a piece
+fits it. Then it is alone for the first half and has others under it for the
+second: notes under a beat, and a beat under notes. What rings on in its file
+after its last beat is not heard. A loop without a beat, such as rain, goes on
+through all five bars.
 
 ### As loud as each other
 

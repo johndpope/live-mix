@@ -539,7 +539,7 @@ const LIKELY = 110
 const MOST_BEATS = 64
 /** The slowest and the fastest that a piece can be. */
 const [SLOWEST, FASTEST] = [20, 300]
-/** The beats of a bar that a loop can be made of, the likeliest first. */
+/** The beats of a bar that a loop is made of where its file does not say it, the likeliest first. */
 const BARS = [4, 3, 5, 7]
 /** How many bars nearly every loop has. */
 const USUAL = [1, 2, 4, 8]
@@ -580,12 +580,20 @@ const barsIn = (seconds: number, barSec: number): number =>
  * How many beats a bar of a loop has: what its file says, or else what makes it
  * as many bars as loops have. Twelve beats are four bars of three, and not three of four.
  */
-function barOf(beats: number, said: number | undefined): number {
+function barOf(beats: number, said = 0): number {
+  if (isBar(said) && beats % said === 0) return said
   const whole = BARS.filter((bar) => beats % bar === 0)
   const [bar = BARS[0]] = whole
-  return (
-    whole.find((each) => each === said) ?? whole.find((each) => USUAL.includes(beats / each)) ?? bar
-  )
+  return whole.find((each) => USUAL.includes(beats / each)) ?? bar
+}
+
+/** Whether a piece can have bars of so many beats: whole sixteenths, and none that is very short or long. */
+const isBar = (beats: number): boolean => beats >= 0.5 && beats <= 16 && Number.isInteger(4 * beats)
+
+/** A bar of so many quarters as a piece writes it: six of them are 6/4, and four and a half are 9/8. */
+function meterOf(beatsPerBar: number): string {
+  const note = [4, 8].find((each) => Number.isInteger((beatsPerBar * each) / 4)) ?? 16
+  return `${(beatsPerBar * note) / 4}/${note}`
 }
 
 function ofLoop(candidate: Candidate, loop: LoopFacts, as: Role, fit: FitTo): Passage | Wrong {
@@ -612,7 +620,7 @@ function ofLoop(candidate: Candidate, loop: LoopFacts, as: Role, fit: FitTo): Pa
     going.isCut ? { cut: `${from * beatsPerBar}-${(from + bars) * beatsPerBar}` } : { hold: true }
   const top = {
     ...{ title: titleOf(as), tempo },
-    ...(beatsPerBar !== 4 && { meter: `${beatsPerBar}/4` }),
+    ...(beatsPerBar !== 4 && { meter: meterOf(beatsPerBar) }),
   }
   const said = (bars: number): string[] => {
     const all = going.beats / beatsPerBar
@@ -703,7 +711,8 @@ function chordsOf(key: MusicKey, move: boolean, bars: number): string[] {
 /** A plain beat for so many bars, however many beats they have. */
 function beatOf(beatsPerBar: number, bars: number): JsonObject {
   const row = (signs: (beat: number) => string): string => {
-    const bar = Array.from({ length: beatsPerBar }, (_, beat) => signs(beat)).join('')
+    const beats = Array.from({ length: Math.ceil(beatsPerBar) }, (_, beat) => signs(beat))
+    const bar = beats.join('').slice(0, 4 * beatsPerBar)
     return Array.from({ length: bars }, () => bar).join('|')
   }
   return {

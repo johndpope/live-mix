@@ -691,6 +691,10 @@ describe('a loop', () => {
     [12, 4, 4],
     // It is wrong of a loop in which that makes no whole bars.
     [8, 4, 3],
+    // So it is where a piece can have no such bar: 24/4 and 1/16, and 17/32, which is no whole sixteenths.
+    [24, 3, 24],
+    [8, 4, 0.25],
+    [17, 4, 2.125],
   ])('of %i beats is over at the end of a bar of %i', async (beats, perBar, inFile) => {
     const candidate = { ...loopOf(120, beats, { key: null }), beatsPerBar: inFile }
     const { piece, seconds, said } = await read(candidate, 'drums')
@@ -700,6 +704,28 @@ describe('a loop', () => {
     expect(said).toEqual(
       heard < all ? [`Only the first ${Math.round(heard)} of its ${all} bars are heard.`] : [],
     )
+  })
+
+  it.each<[meter: string, perBar: number, bars: number, heard: number]>([
+    ['12/8', 6, 8, 2],
+    ['12/8', 6, 6, 2],
+    ['9/8', 4.5, 4, 4],
+    ['9/8', 4.5, 2, 4],
+    ['7/8', 3.5, 8, 4],
+    ['5/8', 2.5, 8, 8],
+    ['2/4', 2, 16, 8],
+    ['7/16', 1.75, 4, 8],
+  ])('in %s has bars of %d beats: %i bars are heard for %i', async (_, perBar, bars, heard) => {
+    const candidate = { ...loopOf(120, bars * perBar, { key: null }), beatsPerBar: perBar }
+    // As it is, and where others come in at the half of it.
+    for (const fit of [{}, { tempo: 120 }]) {
+      const { piece, said } = await read(candidate, 'drums', fit)
+      expect(piece.form.map(({ beatsPerBar }) => beatsPerBar)).toEqual(piece.form.map(() => perBar))
+      expect(piece.form.reduce((sum, half) => sum + half.bars, 0)).toBe(heard)
+      expect(said).toEqual(
+        heard < bars ? [`Only the first ${heard} of its ${bars} bars are heard.`] : [],
+      )
+    }
   })
 
   it('of which only its beats are known is played at the tempo they give', async () => {
@@ -762,6 +788,17 @@ describe('a loop', () => {
       ),
     )
     expect(places).toEqual([[[0, 8]], [[8, 16]]])
+  })
+
+  it('that rings on is cut at the end of its bars where they are no whole beats too', async () => {
+    const candidate = { ...loopOf(60, 9, { key: null, tail: 0.6 }), beatsPerBar: 4.5 }
+    const { piece } = await read(candidate, 'drums', { tempo: 60 })
+    const places = piece.form.map(({ lines }) =>
+      (lines.get(IT) ?? []).flatMap((line) =>
+        line.kind === 'cut' ? line.pieces.map(({ from, to }) => [from, to]) : [],
+      ),
+    )
+    expect(places).toEqual([[[0, 4.5]], [[4.5, 9]]])
   })
 
   it('says how much of a long one is heard, and nothing of one that is heard whole', async () => {
@@ -843,6 +880,22 @@ describe('a loop', () => {
     )
     const low = struck.filter(({ note, beat }) => note === drums.kick && beat < perBar)
     expect(low.map(({ beat }) => beat)).toEqual(kicks)
+  })
+
+  it('of notes in nine eighths has a beat that begins anew with each of those bars', async () => {
+    const loop = { seconds: 9, tempo: 120, beats: 18, hits: false }
+    const notes = recording('lib:notes', { seconds: loop.seconds, loop }, { role: 'chords' })
+    const { piece, issues } = await read({ sound: notes, beatsPerBar: 4.5 }, 'chords', {
+      tempo: 120,
+    })
+    const { drums = {} } = ofBank('drum-kit').sound
+    const struck = (piece.form[1].lines.get('drums') ?? []).flatMap((line) =>
+      line.kind === 'notes' ? line.notes : [],
+    )
+    const low = struck.filter(({ note }) => note === drums.kick)
+    expect(low.map(({ beat }) => beat)).toEqual([0, 2, 4.5, 6.5])
+    // Nothing is left out of a bar of it, and nothing filled in.
+    expect(issues).toEqual([])
   })
 
   it.each([60, 40])('of %i BPM has both chords in the one bar of each half', async (bpm) => {
