@@ -35,10 +35,14 @@ export interface BesideThem {
   readonly found: string
   /** A line of its own. */
   readonly line: string
+  /** How many other things that are worth a look are told in full. The line counts as one of three. */
+  readonly others: number
 }
 
 /** So much of what the recordings are called is told in any case. */
 const SHORT_NAME = 28
+/** So many other things that are worth a look are told in full where there is room for them. */
+const OTHERS = 2
 
 /** How much of it is said. */
 interface Extent {
@@ -47,7 +51,7 @@ interface Extent {
   readonly isNamed: boolean
   /** Whether what lies near enough is told of one that is outside in something else. */
   readonly near: boolean
-  /** How many figures are named. Without any they are counted. */
+  /** How many figures are named. */
   readonly figures: number
   /** Whether what cannot be compared is named, and not only counted. */
   readonly lacks: boolean
@@ -56,6 +60,11 @@ interface Extent {
   /** Whether each thing there is to do is a sentence of its own, and how many are told. */
   readonly inFull: boolean
   readonly remedies: number
+  readonly others: number
+  /** Whether what lies outside is only counted. */
+  readonly counted: boolean
+  /** Whether it has the codes that an answer names this by. */
+  readonly coded: boolean
 }
 
 /**
@@ -70,17 +79,17 @@ export function profileTold(report: Report): readonly BesideThem[] {
   const { title, outside } = profile
   if (whole.loudest === null) {
     const line = `${besideSaid(profile, title)}: nothing is heard in it, so there is nothing to compare`
-    return [{ found: '', line }]
+    return [{ found: '', line, others: OTHERS }]
   }
   const peaks = peaksOf(report.piece, profile, profile.of === 1 ? 'that one is' : 'they are')
   const remedies = remediesFor(report, profile)
-  const its = listed(BESIDE.filter((each) => remarks.some(({ code }) => code === each)))
-  const codes = its === '' ? '' : ` (${its})`
+  const codes = listed(BESIDE.filter((each) => remarks.some(({ code }) => code === each)))
   const letters = [...title]
   const short = `${letters.slice(0, SHORT_NAME - 3).join('')}...`
   const all: Extent = {
     ...{ title, isNamed: true, near: true, figures: Infinity, lacks: true },
-    ...{ peaks: true, inFull: true, remedies: remedies.length },
+    ...{ peaks: true, inFull: true, remedies: remedies.length, others: OTHERS },
+    ...{ counted: false, coded: true },
   }
   const less: readonly Partial<Extent>[] = [
     { near: false },
@@ -92,8 +101,10 @@ export function profileTold(report: Report): readonly BesideThem[] {
     { inFull: false },
     { figures: 2 },
     { figures: 1 },
+    { others: 1 },
+    { counted: true },
     ...remedies.map((_, n) => ({ remedies: remedies.length - 1 - n })),
-    { figures: 0 },
+    { coded: false },
   ]
   const extents = less.reduce<readonly Extent[]>(
     (before, each) => [...before, { ...before[before.length - 1], ...each }],
@@ -107,11 +118,12 @@ export function profileTold(report: Report): readonly BesideThem[] {
       found:
         names.length === 0
           ? ''
-          : `, ${report.problems.length === 0 ? 'but' : 'and'} outside ${whose} in ${listedShort(names, Math.max(1, Math.min(extent.figures, 3)))}`,
-      line: `${besideSaid(profile, isNamed ? extent.title : undefined)}${codes}: ${[
+          : `, ${report.problems.length === 0 ? 'but' : 'and'} outside ${whose} in ${countOf(profile, extent) ?? listedShort(names, Math.min(extent.figures, 3))}`,
+      line: `${besideSaid(profile, isNamed ? extent.title : undefined)}${extent.coded && codes !== '' ? ` (${codes})` : ''}: ${[
         ...liesSaid(profile, extent),
         ...nearerSaid(peaks, remedies.slice(0, extent.remedies), extent),
       ].join('; ')}`,
+      others: extent.others,
     }
   })
 }
@@ -151,24 +163,24 @@ function besideSaid({ of, oneOf }: ProfileReport, title: string | undefined): st
   return `beside ${name}, ${isOne ? 'one recording alone' : `${of} recordings`}`
 }
 
+/** How many figures lie outside, where that is all there is room for. One is named as shortly as it is counted. */
+const countOf = ({ outside }: ProfileReport, { counted }: Extent): string | undefined =>
+  counted && outside.length > 1 ? `${outside.length} figures` : undefined
+
 /** Where it lies beside the recordings, and what cannot be compared with them. */
-function liesSaid(
-  { of, outside, near, alone = [], unknown = [] }: ProfileReport,
-  extent: Extent,
-): readonly string[] {
+function liesSaid(profile: ProfileReport, extent: Extent): readonly string[] {
+  const { of, outside, near, alone = [], unknown = [] } = profile
   const from = of === 1 ? 'from it' : 'from the nearest'
   const without = alone.length + unknown.length
   const all = without > 0 ? 'all that can be compared' : undefined
   const lies =
     outside.length > 0
       ? [
-          `outside in ${farSaid(outside, extent.figures, from)}`,
+          `outside in ${countOf(profile, extent) ?? farSaid(outside, extent.figures, from)}`,
           ...(extent.near && near.length > 0 ? [`near enough in ${farSaid(near, Infinity)}`] : []),
         ]
       : near.length > 0
-        ? [
-            `near enough in ${all ?? 'all'}, with ${farSaid(near, Math.max(1, extent.figures), from)}`,
-          ]
+        ? [`near enough in ${all ?? 'all'}, with ${farSaid(near, extent.figures, from)}`]
         : [`inside ${all ?? `all that ${of === 1 ? 'it spans' : 'they span'}`}`]
   if (!extent.lacks && without > 0) return [...lies, `${without} cannot be compared`]
   return [
@@ -180,18 +192,15 @@ function liesSaid(
 
 /** Figures with how far each lies past the recordings, and how many there are more than are to be named. */
 function farSaid(figures: readonly Past[], most: number, from = ''): string {
-  // One alone is named as shortly as it is counted.
-  if (most === 0 && figures.length > 1) return `${figures.length} figures`
   const said = figures.map(({ figure, by }) =>
     by === null ? `${figure} (none)` : `${figure} ${signed(by)}`,
   )
-  const named = Math.min(Math.max(most, 1), said.length)
-  const more = said.length - named
+  const more = said.length - most
   // What it has none of stands first, so the last that is named has a number if any has.
-  const { by } = figures[named - 1]
+  const { by } = figures[Math.min(most, said.length) - 1]
   const unit = by === null ? '' : ` dB${from === '' ? '' : ` ${from}`}`
   return more > 0
-    ? `${said.slice(0, named).join(', ')}${unit}, and ${more} more`
+    ? `${said.slice(0, most).join(', ')}${unit}, and ${more} more`
     : `${listed(said)}${unit}`
 }
 

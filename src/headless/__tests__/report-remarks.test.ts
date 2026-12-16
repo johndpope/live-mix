@@ -128,7 +128,7 @@ const REMARKED: readonly Remarked[] = [
     code: 'dark',
     when: 'there is next to nothing up high',
     of: piano('[C3 G3]:4 | [C3 G3]:4'),
-    said: /^there is little over 4 kHz, \d\d(\.\d)? dB less than in an even mix/,
+    said: /^there is little over 4 kHz, \d\d(\.\d)? dB less than in an even mix, .* a curtain: brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air" let it out$/,
     not: {
       parts: { keys: 'felt-piano', rain: { sound: 'rain', level: 6 } },
       sections: { A: { bars: 2, play: { keys: '[C3 G3]:4 | [C3 G3]:4', rain: { hold: true } } } },

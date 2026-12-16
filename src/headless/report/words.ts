@@ -87,13 +87,7 @@ function textOf(
           ...levelLines(piece),
         ]
       : stretchLine(report)),
-    // The line about the recordings it is read beside counts as one of them.
-    ...remarkLines(
-      otherRemarks(report),
-      ' in the report',
-      score,
-      report.profile ? IN_FULL - 1 : IN_FULL,
-    ),
+    ...remarkLines(otherRemarks(report), ' in the report', score, besideThem?.others),
   ]
   return [
     `${title}: ${found}${besideThem?.found ?? ''}. ${aboutIt(report)}`,
