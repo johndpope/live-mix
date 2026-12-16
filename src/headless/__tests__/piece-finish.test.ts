@@ -76,9 +76,29 @@ describe('a mix that is finished', () => {
   it('is as it was when nothing is heard in it', async () => {
     const silence = both(1, () => 0)
     expect(await finished(silence, -16, -1)).toEqual({
-      ...{ audio: silence, gainDb: 0, heldDb: 0 },
+      ...{ audio: silence, gainDb: 0, heldDb: 0, overLoudness: null },
       ...{ loudness: -Infinity, peak: -Infinity },
     })
+  })
+
+  it('is told how far its peaks lay over its loudness before, however loud it is asked to be', async () => {
+    const mix = struck()
+    const over = 20 * Math.log10(truePeakOf(mix, false)) - loudness(mix)
+    expect(over).toBeGreaterThan(12)
+    const all: { readonly held: number; readonly after: number }[] = []
+    for (const asked of [-40, -22, -19, -6]) {
+      const { audio, heldDb, overLoudness } = await finished(mix, asked, -1)
+      expect(overLoudness, `${asked} LUFS`).toBeCloseTo(over, 6)
+      all.push({
+        held: heldDb,
+        after: 20 * Math.log10(truePeakOf(audio, false)) - loudness(audio),
+      })
+    }
+    expect(new Set(all.map(({ held }) => held)).size).toBe(4)
+    expect(all[0]).toEqual({ held: 0, after: expect.closeTo(over, 3) })
+    // What a limiter had hold of is far denser than the mix it was given.
+    expect(all[3].held).toBeCloseTo(12, 6)
+    expect(all[3].after).toBeLessThan(over - 5)
   })
 
   it('comes round to its start as far down as a stroke at its end has brought it', async () => {

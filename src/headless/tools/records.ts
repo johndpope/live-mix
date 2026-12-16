@@ -1,0 +1,85 @@
+// What is kept from one day to the next besides what was made: what a person's
+// recordings measure, what they said of a piece, which sounds they do not want
+// again. It is numbers and words, and never a sound. Where it is kept is the
+// host's: a folder on a disk, or memory. It never goes where what is made goes
+// to, since that can be a folder that others read.
+
+import { canonicalJson, type JsonObject } from '../../core/json'
+import { idOfText } from '../../library/entry'
+import { type Work } from './works'
+
+/**
+ * What is kept. `beside` holds which profile a piece goes by, and each version
+ * after it, and `reels` what a person is only told once they have answered:
+ * which place of a reel was spoilt, and how.
+ */
+export type RecordKind = 'profiles' | 'beside' | 'verdicts' | 'rejections' | 'reels'
+
+/** A record under its name. */
+export interface KeptRecord {
+  readonly name: string
+  readonly record: JsonObject
+}
+
+/**
+ * Where records are kept. One is found by the very name it was kept under,
+ * whatever signs are in it, and one that is kept again takes the place of the
+ * one before.
+ */
+export interface Records {
+  /** All of a kind, in the order of their names. What cannot be read is left out. */
+  all(kind: RecordKind): Promise<readonly KeptRecord[]>
+  /** The one of that name, or undefined where there is none. It rejects for one that is there and cannot be read. */
+  get(kind: RecordKind, name: string): Promise<JsonObject | undefined>
+  keep(kind: RecordKind, name: string, record: JsonObject): Promise<void>
+  /** Takes one away, and answers whether it was there. */
+  drop(kind: RecordKind, name: string): Promise<boolean>
+}
+
+/** A name in the one spelling it is kept in: a letter with its accent can be written in two ways. */
+export const recordName = (name: string): string => name.normalize('NFC')
+
+/** A text as twelve letters and digits, which another text does not have. */
+export const digestOf = (text: string): string => idOfText(text).replace(/^lib:/, '')
+
+/**
+ * What the record beside a work is called. One name can stand for two works:
+ * in two folders, or one after the other where the first was thrown away. So
+ * a digest of what it was made from comes after it.
+ */
+export const recordOf = ({
+  name,
+  document,
+}: Pick<Work, 'document'> & { readonly name: string }): string =>
+  `${name} ${digestOf(JSON.stringify(canonicalJson(document)))}`
+
+/** Records in the order in which they are told. */
+export const inOrder = (records: readonly KeptRecord[]): KeptRecord[] =>
+  [...records].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+
+/** Keeps records in memory, for as long as this is held: for an app without a disk, and for tests. */
+export function memoryRecords(): Records {
+  // As a text, which nobody can change.
+  const kinds = new Map<RecordKind, Map<string, string>>()
+  const its = (kind: RecordKind): Map<string, string> => {
+    const found = kinds.get(kind) ?? new Map<string, string>()
+    kinds.set(kind, found)
+    return found
+  }
+  const read = (text: string): JsonObject => JSON.parse(text) as JsonObject
+  return {
+    all: (kind) =>
+      Promise.resolve(
+        inOrder([...its(kind)].map(([name, text]) => ({ name, record: read(text) }))),
+      ),
+    get: (kind, name) => {
+      const text = its(kind).get(recordName(name))
+      return Promise.resolve(text === undefined ? undefined : read(text))
+    },
+    keep: (kind, name, record) => {
+      its(kind).set(recordName(name), JSON.stringify(record))
+      return Promise.resolve()
+    },
+    drop: (kind, name) => Promise.resolve(its(kind).delete(recordName(name))),
+  }
+}

@@ -41,6 +41,21 @@ describe('the balance of a sound', () => {
   })
 })
 
+describe('the width of a sound', () => {
+  it('is none where its sides are the same, and far over the middle where one is the other upside down', () => {
+    const [left] = take(1, tone(440, 0.5)).channels
+    const beside = (right: Float32Array): number | null =>
+      wholeOf(measureSound({ audio: { sampleRate: 48_000, channels: [left, right] } })).width
+    expect(beside(left)).toBeNull()
+    expect(beside(left.map((x) => -x))).toBeGreaterThan(100)
+    // Upside down and half as high, it leaves a quarter in the middle and three quarters on the sides.
+    expect(beside(left.map((x) => -x / 2))).toBeCloseTo(9.5, 1)
+    // What is on one side alone is as much of the middle as of the sides.
+    expect(beside(new Float32Array(left.length))).toBe(0)
+    expect(wholeOf(measureSound({ audio: take(1, () => 0) })).width).toBeNull()
+  })
+})
+
 describe('how a report says a figure', () => {
   it('gives a share as near as it has to be', () => {
     expect([0, 0.004, 0.066, 0.1, 0.48].map(percent)).toEqual([

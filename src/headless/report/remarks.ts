@@ -3,14 +3,18 @@
 // is what someone would ask about who listens for the first time.
 
 import { type DeviceCategory } from '../../core/devices/registry'
+import { BANDS } from '../piece/bands'
 import { type PlayedPart } from '../piece/perform'
 import { type PreparedPiece } from '../piece/prepare'
+import { HOP_SEC, loudnessOf } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { counted, quoted } from '../say'
-import { type HeardPiece } from './heard'
-import { type SoundMeasures } from './measure'
-import { lowThirds, playsIn } from './notes'
+import { BAND_MIDDLES } from './ear'
+import { HELD_HARD, type HeardPiece, heldDown, meanOf } from './heard'
+import { isSilence, type SoundMeasures } from './measure'
+import { barsOf, endAt, type Found, holding, joined, type Spot, tenthFrom } from './moments'
+import { barsPlayed, playsIn, strangeSpots, thirdsIn } from './notes'
 import { clock, listedShort, rounded } from './say'
 import {
   BALANCE_BANDS,
@@ -21,16 +25,18 @@ import {
   type WholeReport,
 } from './types'
 
-/** Peaks that are held down by more than this lose their edge, in dB. */
-const HELD_HARD = 6
 /**
  * A band this far over where an even mix has it, in dB, colours all of it. One
  * that holds all there is lies about ten over, since that is as loud.
  */
-const LOPSIDED = 6
-/** With so little of this band beside an even mix, in dB, it sounds as if behind a curtain. */
-const CLEAR_BAND = BALANCE_BANDS.findIndex(([name]) => name === 'highs')
-const DARK = -12
+export const LOPSIDED = 6
+/** What is this far under the whole is passed over where that is looked for, in dB: next to nothing can lie anywhere. */
+const FAR_UNDER = 10
+export const [CLEAR_BAND, AIR_BAND] = ['highs', 'air'].map((name) =>
+  BALANCE_BANDS.findIndex(([band]) => band === name),
+)
+/** With so little of its highs beside an even mix, in dB, it sounds as if behind a curtain. */
+export const DARK = -12
 /** Sides this far under the middle are hardly heard as sides, in dB. */
 const NARROW = -16
 /** Sections that lie this near to each other are one loudness to an ear, in LU. */
@@ -44,16 +50,25 @@ const OFTEN = 3
 const ONE_BAR = 12
 const SILENCE_SEC = 1
 const GAP_SEC = 3
-const SILENCE = -65
+/**
+ * A sound that is gone sooner than this after it was last within so many dB of
+ * the whole stops, and one that takes longer dies away. A big room needs a
+ * second for the thirty dB that are left then.
+ */
+const DIES_SEC = 1
+const STILL_THERE = 20
+/** What is heard for less than this is struck once and is over, and has no end to speak of. */
+const HAS_AN_END_SEC = 10
 /** How many notes are named. */
 const NAMED = 3
 
 /** What to look at in a finished piece, what is most likely a slip first. */
 export function remarksOf(
-  { rendered: { prepared, heldDb, parts } }: HeardPiece,
+  heard: HeardPiece,
   whole: WholeReport,
   piece: PieceReport,
-): Remark[] {
+): Found<Remark>[] {
+  const { prepared, heldDb, parts } = heard.rendered
   const loudness = piece.sections.flatMap((each) => each.loudness ?? [])
   const several = new Set(piece.sections.map(({ name }) => name)).size > 1 && loudness.length > 2
   return [
@@ -61,10 +76,16 @@ export function remarksOf(
     ...remark(
       heldDb > HELD_HARD,
       'limited',
-      `its peaks are held down by ${rounded(heldDb)} dB to make it this loud, which takes the edge off what strikes: a lower "mix.loudness" gives it back`,
+      heldSaid(rounded(heldDb), 'a lower "mix.loudness" gives it back'),
+      heldDown(heard),
     ),
     ...silenceSaid(whole),
-    ...balanceSaid(whole),
+    ...endSaid(
+      heard.measures,
+      whole,
+      'a last note that is held, a space that rings on or a move of "mix.level" down over ten seconds',
+    ),
+    ...balanceSaid(whole, heard),
     ...treatmentSaid(prepared),
     ...remark(
       (whole.width ?? -Infinity) < NARROW,
@@ -85,15 +106,27 @@ export const slipsIn = (
   parts: readonly PlayedPart[],
   timeline: Timeline,
   { outside, rubbing }: PieceOutline,
-): Remark[] => [
-  ...notesSaid('wrong_notes', outside, 'outside both the chord and the key'),
-  ...notesSaid('rubbing_notes', rubbing, 'a half step over a note of the chord, and long'),
+): Found<Remark>[] => [
+  ...notesSaid(
+    'wrong_notes',
+    outside,
+    'outside both the chord and the key',
+    strangeSpots(parts, timeline, 'outside'),
+  ),
+  ...notesSaid(
+    'rubbing_notes',
+    rubbing,
+    'a half step over a note of the chord, and long',
+    strangeSpots(parts, timeline, 'rubbing'),
+  ),
   ...parts.flatMap((part) => {
-    const bars = lowThirds(part, timeline)
+    const bars = thirdsIn(part, timeline)
     return remark(
-      bars > 0,
+      bars.size > 0,
       'low_thirds',
-      `${quoted(part.part.name)} plays thirds or less under B flat 2 in ${counted(bars, 'bar')}, where they blur: an octave up they are clear`,
+      `${quoted(part.part.name)} plays thirds or less under B flat 2 in ${counted(bars.size, 'bar')}, where they blur: an octave up they are clear`,
+      [...bars.values()],
+      [part.part.name],
     )
   }),
 ]
@@ -101,13 +134,14 @@ export const slipsIn = (
 /** What stays the same for long, which nothing has to be heard for either. */
 export function samenessIn(
   parts: readonly PlayedPart[],
-  { places }: Timeline,
+  timeline: Timeline,
   piece: PieceOutline,
-): Remark[] {
+): Found<Remark>[] {
+  const { places } = timeline
   const times = new Map<string, number>()
   for (const { section } of places) times.set(section.name, (times.get(section.name) ?? 0) + 1)
   const oneBar = piece.parts.flatMap(({ name, notes, pieces = 0, bars, different }) =>
-    notes + pieces > 0 && different === 1 && bars >= ONE_BAR ? [quoted(name)] : [],
+    notes + pieces > 0 && different === 1 && bars >= ONE_BAR ? [name] : [],
   )
   return [
     ...[...times].flatMap(([name, count]) =>
@@ -115,12 +149,20 @@ export function samenessIn(
         count >= OFTEN,
         'same_again',
         `${quoted(name)} is played ${count} times and is written once: one that is like it with a part less or a new line keeps it alive`,
+        // The later, the more often it was heard before.
+        places.flatMap(({ section, round, startSec, endSec }) =>
+          section.name === name && round >= OFTEN - 1 ? [{ startSec, endSec, weight: round }] : [],
+        ),
       ),
     ),
     ...remark(
       oneBar.length > 0,
       'one_bar',
-      `${listedShort(oneBar)} ${oneBar.length === 1 ? 'plays the same bar' : 'play the same bar each'} over and over: a fill or a rest now and then keeps it alive`,
+      `${listedShort(oneBar.map(quoted))} ${oneBar.length === 1 ? 'plays the same bar' : 'play the same bar each'} over and over: a fill or a rest now and then keeps it alive`,
+      parts
+        .filter(({ part }) => oneBar.includes(part.name))
+        .flatMap((part) => knownByHeart(part, timeline)),
+      oneBar,
     ),
     ...remark(
       places.length > 2 &&
@@ -132,31 +174,65 @@ export function samenessIn(
   ]
 }
 
-/** What to look at in a sound from anywhere. */
-export function soundRemarks(measures: SoundMeasures, whole: WholeReport): Remark[] {
-  const gap = longestGap(measures)
+/** When a part that plays one bar over and over has done so often enough, the longest stretch of it first. */
+function knownByHeart(part: PlayedPart, timeline: Timeline): Spot[] {
+  const bars = barsOf(timeline)
+  const played = barsPlayed(part, bars, timeline)
+  const again = bars.filter(({ number }) => played.has(number)).slice(ONE_BAR - 1)
+  return joined(again.map((bar) => ({ ...bar, weight: 0 }))).map(({ startSec, endSec }) => ({
+    ...{ startSec, endSec, weight: endSec - startSec },
+  }))
+}
+
+/** What to look at in a sound from anywhere, which was cut out of a longer one from this second of it on. */
+export function soundRemarks(
+  measures: SoundMeasures,
+  whole: WholeReport,
+  from: number,
+): Found<Remark>[] {
+  const gaps = gapsIn(measures)
   return [
     ...remark(
       (whole.peak ?? 0) > 0,
       'over_full_scale',
       `between its samples it goes ${rounded(whole.peak ?? 0)} dB over full scale, which some players cut off`,
+      measures.over.map(({ atSec, over }) => tenthFrom(atSec, measures.whole.seconds, over)),
     ),
     ...silenceSaid(whole),
-    ...remark(
-      gap.seconds > GAP_SEC,
-      'silence_inside',
-      `it is silent for ${counted(rounded(gap.seconds), 'second')} from ${clock(gap.atSec)}`,
-    ),
+    ...gaps
+      .slice(0, 1)
+      .flatMap(({ startSec, weight }) =>
+        remark(
+          true,
+          'silence_inside',
+          `it is silent for ${counted(rounded(weight), 'second')} from ${clock(startSec)}`,
+          gaps,
+        ),
+      ),
+    ...endSaid(measures, whole, 'a longer fade, or the time to ring out,', from),
   ]
 }
 
-const remark = (holds: boolean, code: Remark['code'], said: string): Remark[] =>
-  holds ? [{ code, said }] : []
+/** What is said of peaks that are held down by so many dB, with what to do about it. */
+export const heldSaid = (heldDb: number, answer: string): string =>
+  `its peaks are held down by ${heldDb} dB to make it this loud, which takes the edge off what strikes: ${answer}`
+
+const remark = (
+  holds: boolean,
+  code: Remark['code'],
+  said: string,
+  where: readonly Spot[] = [],
+  parts?: readonly string[],
+): Found<Remark>[] => (holds ? [{ its: { code, said, ...(parts && { parts }) }, where }] : [])
 
 const spread = (values: readonly number[]): number => Math.max(...values) - Math.min(...values)
 
-function notesSaid(code: Remark['code'], notes: readonly NoteReport[], what: string): Remark[] {
-  if (notes.length === 0) return []
+function notesSaid(
+  code: Remark['code'],
+  notes: readonly NoteReport[],
+  what: string,
+  where: readonly Spot[],
+): Found<Remark>[] {
   const named = notes.slice(0, NAMED).map(({ part, section, bar, beat, note, over, times }) => {
     const often = times > 1 ? `, ${times} times` : ''
     const chord = over === null ? '' : ` over ${over}`
@@ -164,41 +240,105 @@ function notesSaid(code: Remark['code'], notes: readonly NoteReport[], what: str
   })
   const more = notes.length > NAMED ? `, and ${notes.length - NAMED} more` : ''
   const are = notes.length === 1 ? 'one note is' : `${notes.length} notes are`
-  return [{ code, said: `${are} ${what}: ${named.join(', ')}${more}` }]
+  const parts = [...new Set(notes.map(({ part }) => part))]
+  const said = `${are} ${what}: ${named.join(', ')}${more}`
+  return remark(notes.length > 0, code, said, where, parts)
 }
 
-const silenceSaid = ({ silence: [before] }: WholeReport): Remark[] =>
+const silenceSaid = ({ silence: [before] }: WholeReport): Found<Remark>[] =>
   remark(
     before > SILENCE_SEC,
     'silence_before',
     `it begins with ${counted(rounded(before), 'second')} of silence`,
+    [{ startSec: 0, endSec: before, weight: before }],
   )
 
-function balanceSaid({ balance }: WholeReport): Remark[] {
+/**
+ * How long a sound takes to die away, where that is hardly any time. One that
+ * goes round has no end, and one that is cut off has a problem with that.
+ */
+function endSaid(
+  { power, endsUnder, cut }: SoundMeasures,
+  { seconds, loudness, silence: [before, after] }: WholeReport,
+  how: string,
+  from = 0,
+): Found<Remark>[] {
+  const last = seconds - after
+  // What comes before a stretch is heard as well.
+  const heard = from > 0 ? from + last : last - before
+  if (endsUnder === null || cut || loudness === null || heard < HAS_AN_END_SEC) return []
+  let row = power.length
+  while (row > 0 && loudnessOf(power, row - 1, row) < loudness - STILL_THERE) row -= 1
+  // It is measured in tenths, and less than one is as good as at once.
+  const takes = Math.max(HOP_SEC, last - row * HOP_SEC)
+  return remark(
+    takes < DIES_SEC,
+    'sudden_end',
+    `it is gone ${counted(rounded(takes), 'second')} after it was last within ${STILL_THERE} dB of the whole, so it stops and does not die away: ${how} lets it go`,
+    [endAt(last)],
+  )
+}
+
+function balanceSaid({ balance }: WholeReport, heard: HeardPiece): Found<Remark>[] {
   const over = balance.flatMap((each, band) =>
     each !== null && each > LOPSIDED ? [`${BALANCE_BANDS[band][0]} (${rounded(each)} dB)`] : [],
   )
   const clear = balance[CLEAR_BAND] ?? -Infinity
+  // One that has too much of its air already gets its highs from what lifts nothing else.
+  const lets =
+    (balance[AIR_BAND] ?? 0) > LOPSIDED
+      ? 'an EQ that lifts "presence" lets'
+      : 'brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air" let'
   return [
     ...remark(
       over.length > 0,
       'lopsided',
       `it has far more ${listedShort(over)} than an even mix that is as loud`,
+      over.length > 0 ? lopsidedIn(heard, balance) : [],
     ),
     ...remark(
       clear < DARK,
       'dark',
-      `there is little over 4 kHz${Number.isFinite(clear) ? `, ${rounded(-clear)} dB less than in an even mix` : ''}, so it sounds as if behind a curtain: brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air" let it out`,
+      `there is little over 4 kHz${Number.isFinite(clear) ? `, ${rounded(-clear)} dB less than in an even mix` : ''}, so it sounds as if behind a curtain: ${lets} it out`,
     ),
   ]
 }
 
-/** What nothing in a piece does to its sounds. What came with a sound counts as well. */
-function treatmentSaid({ piece: { parts, spaces, mix }, groups }: PreparedPiece): Remark[] {
+/** Where the band that is furthest over an even mix is over it, of all that is heard about as loud as the whole. */
+function lopsidedIn({ looks, measures }: HeardPiece, balance: WholeReport['balance']): Spot[] {
+  const most = Math.max(...balance.map((each) => each ?? -Infinity))
+  const band = balance.indexOf(most)
+  const [from, to] = [BALANCE_BANDS[band][1], BALANCE_BANDS.at(band + 1)?.[1] ?? Infinity]
+  const inIt = BAND_MIDDLES.flatMap((hz, at) => (hz >= from && hz < to ? [at] : []))
+  const { power, bands } = measures
+  /** How strong the band is beside all that is heard, over some tenths of a second. */
+  const share = (first: number, last: number): number => {
+    let sum = 0
+    for (let row = first; row < last; row += 1) {
+      for (const at of inIt) sum += bands[row * BANDS + at]
+    }
+    return sum / (last - first) / meanOf(power, first, last)
+  }
+  const [heard, all] = [meanOf(power, 0, power.length), share(0, power.length)]
+  const loud = looks
+    .filter((look) => meanOf(power, look.from, look.to) > heard * 10 ** (-FAR_UNDER / 10))
+    .map((look) => ({
+      ...look,
+      weight: most + 10 * Math.log10(share(look.from, look.to) / all),
+    }))
+  return joined(holding(loud, ({ weight }) => weight - LOPSIDED))
+}
+
+/**
+ * What nothing in a piece does to its sounds. What came with a sound counts as
+ * well, and what no sound goes through does not: the effects of a part that
+ * plays nothing, and a space that no part is sent to.
+ */
+function treatmentSaid({ piece: { mix }, parts, groups, spaces }: PreparedPiece): Found<Remark>[] {
   const devices = [
-    ...parts.flatMap(({ sound: { plays }, effects }) => [
-      ...(plays.kind === 'instrument' ? plays.patch.effects : []),
-      ...effects,
+    ...parts.flatMap(({ played: { part } }) => [
+      ...(part.sound.plays.kind === 'instrument' ? part.sound.plays.patch.effects : []),
+      ...part.effects,
     ]),
     ...groups.flatMap(({ effects }) => effects),
     ...spaces.flatMap((space) => space.devices),
@@ -215,25 +355,38 @@ function treatmentSaid({ piece: { parts, spaces, mix }, groups }: PreparedPiece)
     ...remark(
       lacks(GRIT),
       'clean',
-      'it is as clean as it was made: some drive or tape on a part, and a compressor and tape on the mix, give it character and hold it together',
+      'it is as clean as it was made: some drive or tape on a part, and a compressor and tape on the mix, give it character and hold it together. A tape hisses on after the last note unless its "hiss" is 0',
     ),
   ]
 }
 
-/** The longest silence between two things that are heard. In one that goes round, its start comes after its end. */
-function longestGap({ power, silence, whole, endsUnder }: SoundMeasures): {
-  atSec: number
-  seconds: number
-} {
+/**
+ * The long silences between two things that are heard, the longest first,
+ * each as heavy as it is long. In one that goes round, its start comes after
+ * its end, so both are one silence: it is named where it begins.
+ */
+function gapsIn({ power, silence, whole, endsUnder }: SoundMeasures): Spot[] {
   const last = Math.floor((whole.seconds - silence[1]) * 10)
-  let best = { atSec: 0, seconds: 0 }
+  const gaps: Spot[] = []
   let run = 0
-  for (let row = Math.ceil(silence[0] * 10); row < last; row += 1) {
-    run = 10 * Math.log10(power[row]) < SILENCE ? run + 1 : 0
-    if (run / 10 > best.seconds) best = { atSec: (row + 1 - run) / 10, seconds: run / 10 }
+  for (let row = Math.ceil(silence[0] * 10); row <= last; row += 1) {
+    if (row < last && isSilence(power[row])) {
+      run += 1
+      continue
+    }
+    const [startSec, endSec] = [(row - run) / 10, row / 10]
+    if (run / 10 > GAP_SEC) gaps.push({ startSec, endSec, weight: run / 10 })
+    run = 0
   }
   const [before, after] = silence
   const around = endsUnder === null ? before + after : 0
-  if (around <= best.seconds) return best
-  return { atSec: after > 0 ? whole.seconds - after : 0, seconds: around }
+  const ends = [
+    { startSec: whole.seconds - after, endSec: whole.seconds },
+    { startSec: 0, endSec: before },
+  ].filter(({ startSec, endSec }) => endSec > startSec)
+  if (around > GAP_SEC) {
+    // The first of them is as heavy as both, and the other comes after it.
+    gaps.push(...ends.map((end, index) => ({ ...end, weight: around - index * 1e-6 })))
+  }
+  return gaps.sort((a, b) => b.weight - a.weight)
 }

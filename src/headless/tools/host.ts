@@ -8,6 +8,7 @@ import { type Workers } from '../jobs'
 import { type HeldRenders } from '../piece'
 import { type FetchSounds, type KnownSounds, type ToolLibrary } from './library'
 import { type Making } from './making'
+import { type Records } from './records'
 import { type Works } from './works'
 
 /** How a file is read: all of it, unless a stretch is asked for. */
@@ -25,6 +26,13 @@ export interface FileAudio extends PlanarAudio {
   readonly wholeSeconds?: number
 }
 
+/** What lies in a folder, and not in the folders inside it, by name. */
+export interface InFolder {
+  /** The files that have a sound in them, as far as their names tell. */
+  readonly sounds: readonly string[]
+  readonly folders: readonly string[]
+}
+
 export interface ToolHost {
   /** Who renders and measures. */
   readonly workers: Workers
@@ -37,6 +45,11 @@ export interface ToolHost {
   /** The version of live-mix, for works that outlive the program. Absent where none do. */
   readonly liveMix?: string
   /**
+   * What a person said, what they do not want again and what they want a piece
+   * read beside, kept from one day to the next. Absent where none of it is.
+   */
+  readonly records?: Records
+  /**
    * Reads a sound file from where a call says it is, or a stretch of one, which
    * can be longer than a sound can be. It rejects with a sentence that says what
    * is wrong with it. Absent where there are no files.
@@ -44,6 +57,8 @@ export interface ToolHost {
   readonly openFile?: (place: string, run?: FileRun) => Promise<FileAudio>
   /** Hears what is in such a file, as a library does. There wherever `openFile` is. */
   readonly hearFile?: (place: string, run?: Pick<FileRun, 'signal'>) => Promise<HeardFile>
+  /** Tells what lies in a folder that a call names by its place. Undefined where that is no folder. Absent where there are no files. */
+  readonly openFolder?: (place: string) => Promise<InFolder | undefined>
   /** A person's own sounds. Absent where none are kept. */
   readonly library?: ToolLibrary
   /** The folders on this computer that other programs are known to keep sounds in. Only those that are there. */

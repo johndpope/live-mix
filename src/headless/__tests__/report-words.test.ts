@@ -227,9 +227,9 @@ describe('a report as text', () => {
         .split('\n')
         .find((line) => line.startsWith('since'))
     expect(since(['the whole +1.0 dB', '2 s longer'])).toBe(
-      'since @1: the whole +1.0 dB; 2 s longer; the rest as it was',
+      'since @1: the whole +1.0 dB; 2 s longer; no other figure moved by much',
     )
-    expect(since([])).toBe('since @1: nothing that is measured here has moved')
+    expect(since([])).toBe('since @1: no figure moved by much')
   })
 
   it('ends with who has to listen', () => {

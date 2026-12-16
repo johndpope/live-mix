@@ -114,8 +114,9 @@ export function stepsOf(drums: readonly string[]): string {
 /** That it was turned down, by whom and why. It comes before all else, since the rest is then of no use. */
 function rejectedSaid({ rejected }: LibraryEntry): string[] {
   if (!rejected) return []
-  const whose = rejected.from === 'person' ? 'a person' : 'a model'
-  return [`not to be used, as ${whose} said (${JSON.stringify(rejected.value)})`]
+  const { from, value } = rejected
+  const why = value === '' ? '' : ` (${JSON.stringify(value)})`
+  return [`not to be used, as ${from === 'person' ? 'a person' : 'a model'} said${why}`]
 }
 
 const familySaid = ({ family: { value, sure } }: LibraryEntry): string =>

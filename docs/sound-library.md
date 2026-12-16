@@ -395,7 +395,7 @@ In the library it is now lib:frhzxzkxszvk "Upright by the window": piano, an ins
 | `key`                  | `G minor`, `Bb`, `F# dorian`. It is kept as the major or minor key with the same notes, and said                                                    |
 | `note`                 | The note it was recorded at: `A2`, `F#3`                                                                                                            |
 | `tags`, `untag`        | Lists of words to find it by, and of words to take off. 40 letters each at most                                                                     |
-| `rejected`             | Why it is not to be used again, 200 letters at most. It is still found                                                                              |
+| `rejected`             | Why it is not to be used again, 200 letters at most. No search offers it from then on                                                               |
 | `person`               | `true` where a person said it. Without it, it is kept as the word of a model                                                                        |
 
 What is left out stays as it is. `tempo`, `key`, `note` and `rejected` can be `null`,
@@ -416,15 +416,19 @@ It is kept as your word, and this is different now:
 In the library it is now lib:zhr4xnfhqxxi "Soft kick": kick, one-shot, 0.9 s, in "Dusty Room/Drums"
 ```
 
-A sound that somebody turned down is told like this by `find_sounds` from then on:
+A sound that somebody turned down is left out by `find_sounds` from then on, which says so:
 
 ```text
-- lib:susvjpndrhmw "Closed hat": not to be used, as a person said ("it is cut off too soon"), hat, one-shot, 0.1 s, in "Dusty Room/Drums"
+1 was left out, because it was rejected: lib:susvjpndrhmw "Closed hat" ("it is cut off too soon"). keep_verdict {"allow":["lib:susvjpndrhmw"]} offers it again.
 ```
 
-`sound_folders` says it too where it tells of each sound by itself, which it does of
-instruments and in a folder with twelve sounds or fewer. `describe_sounds` and
-`measure_audio` do not say it, and a piece that plays the sound is made without a word.
+`sound_folders` and `describe_sounds` go on telling of it, and of a folder with few sounds
+in it the first of them says that it is not to be used and why. A piece that names it plays
+it, and its answer says the same. `keep_verdict`
+turns down more than one sound at a time, such as a folder with all that is in it, and what
+comes with the package too ([left out of every search](./report.md#left-out-of-every-search)).
+Its `allow` takes back what was said here. What it was told is always the word of a
+person, so here `"rejected": null` takes that back with `"person": true`.
 
 - **What is said belongs to the sound** and not to its file: it holds after the file was
   moved or renamed, and in every copy.

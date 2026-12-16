@@ -889,6 +889,7 @@ const headlessSymbols = [
   'issueLine',
   'LONGEST_PIECE',
   'Making',
+  'memoryRecords',
   'memoryWorks',
   'outlinePiece',
   'outlineText',

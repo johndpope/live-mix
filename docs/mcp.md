@@ -74,9 +74,10 @@ With `name=value` the tool says what a value is read as:
   as well: `sounds='["owl"]'`.
 - A name alone is `true`: `live-mix make-sound from=owl change='{"seconds":3}' check`.
 - `null` can only be sent inside JSON, since by itself it would be a text of four
-  letters. `live-mix label-sound '{"sound":"Closed hat","rejected":null}'` says that a
-  sound called "Closed hat" can be used again after it was turned down. It has to be a
-  sound of [your own library](./sound-library.md), and a new library has none.
+  letters. `live-mix label-sound '{"sound":"Closed hat","rejected":null,"person":true}'`
+  says for you that a sound called "Closed hat" can be used again after it was turned
+  down. It has to be a sound of [your own library](./sound-library.md), and a new library
+  has none.
 
 A path starts from the folder you are in, and `~` is your home folder.
 
@@ -134,12 +135,12 @@ client that started it. It runs for as long as its input is open.
 
 Give the client this:
 
-| What            | Value                                                                                                    |
-| --------------- | -------------------------------------------------------------------------------------------------------- |
-| The transport   | stdio                                                                                                    |
-| The command     | `live-mix`, or its whole path: `/home/you/live-mix-program/node_modules/.bin/live-mix`                   |
-| Its arguments   | `mcp`, and `--out` with a folder where `~/live-mix` is not where you want the files: `mcp --out ~/songs` |
-| Its environment | Nothing. `LIVE_MIX_HOME` moves the library of your own sounds away from `~/.live-mix`                    |
+| What            | Value                                                                                                                 |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| The transport   | stdio                                                                                                                 |
+| The command     | `live-mix`, or its whole path: `/home/you/live-mix-program/node_modules/.bin/live-mix`                                |
+| Its arguments   | `mcp`, and `--out` with a folder where `~/live-mix` is not where you want the files: `mcp --out ~/songs`              |
+| Its environment | Nothing. `LIVE_MIX_HOME` moves the library of your own sounds, and what is kept of your word, away from `~/.live-mix` |
 
 Two things go wrong at this step. A client that was not started from a terminal may
 not find `live-mix`, because the `PATH` of your terminal is not its own: then give
@@ -181,7 +182,7 @@ await client.close()
 It prints this, with the report of the owl in place of the dots:
 
 ```
-find_sounds, sound_folders, describe_sounds, add_sounds, fetch_sounds, label_sound, make_music, make_sound, measure_audio
+music_guide, find_sounds, sound_folders, describe_sounds, try_sounds, add_sounds, fetch_sounds, label_sound, make_music, make_sound, measure_audio, make_profile, make_reel, keep_verdict
 0% 0 of 1 variations are made
 97% drawing
 owl@1 is made.
@@ -271,8 +272,10 @@ effect takes.
 
 - **A tool** has a `name`, a `title`, a `description` and an `inputSchema`. Its
   annotations are `readOnlyHint`, true for `music_guide`, `find_sounds`, `sound_folders`
-  and `describe_sounds`, `destructiveHint`, false for all, and `openWorldHint`, true for the
-  one that goes to the network, `fetch_sounds`.
+  and `describe_sounds`, `destructiveHint`, true for the one that can delete what was
+  measured, `make_profile`, and `openWorldHint`, true for the one that goes to the network,
+  `fetch_sounds`. That a sound is offered again, after a no that was kept, is not counted
+  as deleting.
 - **An answer** has a text first. With `"picture": true` a PNG picture follows it,
   as `image/png` in base64.
 - **`isError`** is true when a tool did not do what was asked. The text says why, and
@@ -280,11 +283,12 @@ effect takes.
 - **What code gets as `data`** is not sent. A client could show its model that alone,
   in place of the words and the picture.
 
-What a person thinks of a sound is kept through a tool as well. `label_sound` with
-`"rejected": "a click in it"` says that a sound is not to be used again, and with
-`"person": true` that a person said so, which no later word of a model changes. From
-then on that comes first where `find_sounds` tells of the sound
-([more on that](./sound-library.md#putting-it-right)).
+What a person thinks is kept through tools as well. `keep_verdict` takes what they said
+of a piece, of a reel or of sounds side by side, and keeps it beside what the report had
+said ([more on that](./report.md#what-a-person-said)). A sound that is named in its
+`reject` is offered by no search from then on. For a sound of the library `label_sound`
+with `"rejected": "a click in it"` is the same no. With `"person": true` it is the
+person's, which no later word of a model changes.
 
 What a tool answers can have the names of your files and folders in it. The server
 sends that to the client and to nobody else. What the client does with it, such as
@@ -314,28 +318,32 @@ has running, and it is not answered. The client libraries send that when a call 
 aborted, and when their own time for it is up.
 
 There is one exception. A call that was already told that its work goes on, as in the
-next section, has been answered. Its work is ended with `"stop": true` and with
-nothing else.
+next section, has been answered, and its work goes on whatever becomes of the call. A
+piece or a sound effect is then ended with `"stop": true`, a folder that is read or a
+profile that is measured with `"forget": true`. A trial, a reel and a download run to
+their end.
 
 ### Calls that take longer than a client waits
 
 A client gives up on a call after a while, both TypeScript libraries after 60
 seconds. A long piece takes longer, and so does a large folder or an archive. So
-`make_music`, `make_sound`, `add_sounds` and `fetch_sounds` wait 40 seconds for
-their work and then answer how far it is, while the work goes on:
+`make_music`, `make_sound`, `try_sounds`, `make_reel`, `make_profile`, `add_sounds` and
+`fetch_sounds` wait 40 seconds for their work and then answer how far it is, while the
+work goes on:
 
 ```
 a-long-evening is being made: 90% is done, measuring.
 Call make_music again with {"from":"a-long-evening"} and nothing else: that waits for it, and answers with its report. {"from":"a-long-evening","stop":true} ends it.
 ```
 
-| The next call                                                    | What it does                                                                                                                              |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `{"from": "a-long-evening"}`                                     | Waits for up to 40 seconds more, and answers with the report or with how far it is                                                        |
-| `{"from": "a-long-evening", "stop": true}`                       | Ends it. What was made before under that name is as it was. A new piece that was ended before it was done is not kept: send it again      |
-| `{"from": "a-long-evening", "change": {…}}`                      | Is refused until the first is done: `a-long-evening is being made. Wait for it with {"from":"a-long-evening"}, and then send the change.` |
-| `add_sounds` or `fetch_sounds` with exactly what was sent before | Waits for the rest and answers with what came of it. Nothing is read or fetched twice, and a link that has run out since does no harm     |
-| `add_sounds` with that folder and `"forget": true`               | Ends the reading and takes the folder out of the library                                                                                  |
+| The next call                                           | What it does                                                                                                                              |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `{"from": "a-long-evening"}`                            | Waits for up to 40 seconds more, and answers with the report or with how far it is                                                        |
+| `{"from": "a-long-evening", "stop": true}`              | Ends it. What was made before under that name is as it was. A new piece that was ended before it was done is not kept: send it again      |
+| `{"from": "a-long-evening", "change": {…}}`             | Is refused until the first is done: `a-long-evening is being made. Wait for it with {"from":"a-long-evening"}, and then send the change.` |
+| Any of the other five with exactly what was sent before | Waits for the rest and answers with what came of it. Nothing is read or fetched twice, and a link that has run out since does no harm     |
+| `add_sounds` with that folder and `"forget": true`      | Ends the reading and takes the folder out of the library                                                                                  |
+| `make_profile` with that name and `"forget": true`      | Ends the measuring and deletes the profile                                                                                                |
 
 Other tools can be called meanwhile, and so can the same tool for something else.
 When the client closes the server, what is being made ends with it.

@@ -5,6 +5,7 @@
 // left of its loudness is counted.
 
 import { BAND_EDGES, BANDS } from '../piece/bands'
+import { type PieceSpace } from '../piece/format'
 import { gainOf } from '../piece/series'
 import { BAND_WEIGHTS } from './ear'
 import { type PartRows } from './rows'
@@ -53,9 +54,15 @@ export class Masking {
   constructor(
     readonly parts: readonly PartRows[],
     file: Float32Array,
+    spaces: readonly Pick<PieceSpace, 'name' | 'level'>[] = [],
   ) {
+    const levels = new Map(spaces.map(({ name, level }) => [name, level]))
+    /** What the spaces are to give back of each part beside it, as a factor of its power. */
     const sent = parts.map(({ part: { part } }) =>
-      [...part.sends.values()].reduce((sum, db) => sum + gainOf(db) ** 2, 0),
+      [...part.sends].reduce(
+        (sum, [space, db]) => sum + gainOf(db + (levels.get(space) ?? 0)) ** 2,
+        0,
+      ),
     )
     this.own = parts.map(({ bands }) => bands.slice())
     this.all = new Float32Array(file.length)
@@ -74,7 +81,9 @@ export class Masking {
       const wet = Math.max(0, file[at] - dry)
       this.all[at] = dry + wet
       if (wet === 0 || holds === 0) continue
-      for (let n = 0; n < parts.length; n += 1) this.own[n][at] += (wet * held[n][band]) / holds
+      // They give back no more than they hold. What is over that is of no part, however little one has there.
+      const back = Math.min(wet, holds)
+      for (let n = 0; n < parts.length; n += 1) this.own[n][at] += (back * held[n][band]) / holds
     }
   }
 

@@ -5,6 +5,10 @@
 
 import { type JsonObject } from '../../core/json'
 import { type Role } from '../piece/roles'
+import { type Close } from './moments'
+// Without a trace in what runs: that module reads the bands below while it is loaded.
+import type { ProfileReport } from './profile'
+import { type Unseen } from './unseen'
 
 export const REPORT_FORMAT = 1
 
@@ -27,11 +31,25 @@ export const PROBLEMS = {
 
 export type ProblemCode = keyof typeof PROBLEMS
 
+/** A place in a finished sound. */
+export interface Moment {
+  /** Seconds into the file, and how long it lasts. */
+  readonly seconds: number
+  readonly lasts?: number
+  /** The section it is in, where the sound has any. */
+  readonly section?: string
+  /** Its bar, counted from 1 over the whole piece as the outline counts them, and the beat of that bar. */
+  readonly bar?: number
+  readonly beat?: number
+}
+
 /** Something that is wrong, and what answers it. */
 export interface Problem {
   readonly code: ProblemCode
   /** What was measured and what was wanted, in words that can be read alone. */
   readonly said: string
+  /** Where it is heard, the worst place first. */
+  readonly at?: readonly Moment[]
   readonly parts?: readonly string[]
   readonly sections?: readonly string[]
   readonly measured?: number
@@ -46,25 +64,38 @@ export interface Problem {
 export interface Remark {
   readonly code: RemarkCode
   readonly said: string
+  /** Where it is heard, the plainest place first. */
+  readonly at?: readonly Moment[]
+  /** The parts it is about, where it is about some of them. */
+  readonly parts?: readonly string[]
 }
 
-export type RemarkCode =
-  | 'wrong_notes'
-  | 'rubbing_notes'
-  | 'low_thirds'
-  | 'limited'
-  | 'lopsided'
-  | 'dark'
-  | 'dry'
-  | 'clean'
-  | 'narrow'
-  | 'one_loudness'
-  | 'all_play'
-  | 'same_again'
-  | 'one_bar'
-  | 'silence_before'
-  | 'silence_inside'
-  | 'over_full_scale'
+/** What can be worth a look, and what each of them means. */
+export const REMARKS = {
+  wrong_notes: 'Written notes lie outside both the chord and the key.',
+  rubbing_notes: 'Long notes lie a half step over a note of the chord.',
+  low_thirds: 'A part plays notes a third or less apart far down.',
+  limited: 'Its peaks are held far down to make it as loud as was asked.',
+  too_peaky:
+    'Before its last limiter its peaks are too high to make it as loud as was asked and as dense as the recordings it is read beside.',
+  lopsided:
+    'One of its bands is far over what an even mix has there, or over what the recordings span that it is read beside.',
+  dark: 'Its highs are far under what an even mix has there, or under what those recordings span.',
+  dry: 'Nothing in it stands in a room or has an echo.',
+  clean: 'Nothing drives, holds together or roughens any of its sounds.',
+  narrow: 'Left and right are nearly the same, or its sides are under what those recordings span.',
+  one_loudness: 'All of its sections are about as loud.',
+  all_play: 'Every part plays in every section.',
+  same_again: 'A section comes back often and is the same each time.',
+  one_bar: 'A part plays one bar over and over.',
+  silence_before: 'It begins with more than a second of silence.',
+  silence_inside: 'It is silent for long between two things that are heard.',
+  sudden_end:
+    'It is gone within a second of being nearly as loud as the rest, so it stops and does not die away.',
+  over_full_scale: 'Its peaks go over full scale between the samples.',
+} as const
+
+export type RemarkCode = keyof typeof REMARKS
 
 /** The whole of a sound. */
 export interface WholeReport {
@@ -79,7 +110,7 @@ export interface WholeReport {
   readonly peak: number | null
   /** How far the soft stretches lie under the loud ones, in LU. */
   readonly range: number | null
-  /** How strong the sides are beside the middle, in dB. Null for one that has no sides. */
+  /** How strong the sides are beside the middle, in dB. Null for one that has no sides, and 200 for one with nothing in its middle. */
   readonly width: number | null
   /**
    * How far each of `BALANCE_BANDS` lies over or under what an even mix has
@@ -122,6 +153,12 @@ export interface PieceOutline {
 export interface PieceReport extends PieceOutline {
   /** How far its peaks were held down. */
   readonly limited: number
+  /**
+   * How far its highest peak lay over its loudness before they were, in dB.
+   * Null when nothing is heard, and absent in a report from before this was
+   * kept: the finished file does not tell it.
+   */
+  readonly overLoudness?: number | null
   readonly sections: readonly SectionReport[]
   readonly parts: readonly PartReport[]
 }
@@ -152,6 +189,12 @@ export interface PartOutline {
   readonly name: string
   /** What finds its sound again. */
   readonly sound: string
+  /**
+   * The preset it plays of an instrument, also where that is the one it comes
+   * with, or null for one that begins from settings no preset has. Absent for a
+   * recording, and in a report from before this was kept.
+   */
+  readonly preset?: string | null
   readonly role: Role
   /** As the document has it, with the level of its group in it. */
   readonly level: number
@@ -205,4 +248,10 @@ export interface Report {
   readonly stretches?: readonly { readonly startSec: number; readonly loudness: number | null }[]
   /** What those who made the recordings in it ask to be said wherever it is heard. Absent where nobody asks. */
   readonly credits?: readonly string[]
+  /** What came near to being a problem and is none. The text has nothing of it. */
+  readonly close?: readonly Close[]
+  /** What it is read beside, in place of an even mix. It is never kept with what was made: it is laid over the report when that is told. */
+  readonly profile?: ProfileReport
+  /** What was not looked at in it. */
+  readonly unseen?: readonly Unseen[]
 }

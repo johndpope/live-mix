@@ -299,6 +299,29 @@ describe('what was said of a sound', () => {
     expect(sound(library, 1)).not.toHaveProperty('rejected')
   })
 
+  it('lists what is not to be used again, wherever it lies and for as long as it is so', () => {
+    const library = libraryOf(
+      'Snare.wav',
+      'Kick.wav',
+      'Cello/C2.wav',
+      'Cello/G2.wav',
+      'Cello/C3.wav',
+    )
+    const ids = (its = library) => its.rejected().map(({ id }) => id)
+    expect(ids()).toEqual([])
+    const [{ id: cello }] = library.instruments()
+    library.correct(cello, { by: 'person', rejected: 'out of tune' })
+    library.correct(madeId(1), { by: 'model', rejected: 'it clicks' })
+    library.correct(madeId(0), { by: 'model', family: 'rim' })
+    // One that the library does not have is in no list, and is once it is there.
+    library.correct(madeId(9), { by: 'person', rejected: 'too long' })
+    expect(ids()).toEqual([cello, madeId(1)])
+    expect(library.rejected()[1]).toBe(library.get(madeId(1)))
+    expect(ids(reopened(library))).toEqual([cello, madeId(1)])
+    library.correct(madeId(1), { by: 'person', rejected: null })
+    expect(ids()).toEqual([cello])
+  })
+
   it.each(['of files that are named by note', 'with a file of its own'])(
     'can be why an instrument %s is not to be used again',
     (made) => {

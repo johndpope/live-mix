@@ -84,7 +84,7 @@ Go through all of it at the final loudness. Mend every line that fails in one ne
 3. It is wider. `measure_audio` with `from` and `to` says how far the sides lie under the middle: here 14.6 dB in A and 10.4 in B.
 4. It does not enter small. `over time` of it: the first second is no softer than the next one. After a stop the first note needs a strength of its own ([notation](notation.md)).
 5. `over time` over the longest stretch between two changes: it moves by 3 dB, or nothing happens there. But for dance music, the loudest scene is less than a third of the piece.
-6. "peaks held down" is 1 dB at most, in quiet music 3. Here it is 9, since the chain is missing. With _Breaks with strings_ in two takes it is 0, and the step grows ([mastering](mastering.md)).
+6. "peaks held down" is 1 dB at most, in quiet music 3, and with a `profile` what its line says. Here it is 9, since the chain is missing. With _Breaks with strings_ in two takes it is 0, and the step grows ([mastering](mastering.md)).
 7. A knock, a click or a switch: one second around it peaks at -12 dB or lower.
 8. A rest: once the room is quiet, one second of it lies 30 dB under the whole. If not, a noise goes on under everything.
 9. The last ten seconds fall evenly, 5 to 6 dB in each, in the copy for a phone too. Where one of them falls by 10, the piece ends for the ear. With only a deep note left the report showed an even end, and the phone fell by 40 dB in a second: somebody has to hold a tone there ([composing](composing.md)).
@@ -96,13 +96,15 @@ After three rounds send the path of the file, one sentence on what it is, what w
 
 > Second bridge, 0:23, is in …/second-bridge@4.wav. Your cello carries it, and the beat comes in at 0:11. It measures -14 LUFS. I cannot hear it. Is the cello still far enough forward when the bass comes in?
 
-Keep what they say in `taste.md` beside the music, in their own words, with what changed because of it and what they liked. Read it before the next piece.
+What you doubt can be cut out for them, with a question for each place: [by-ear](by-ear.md).
+
+Send what they say to `keep_verdict`. Keep it in `taste.md` beside the music too, in their own words, with what changed because of it and what they liked. Read it before the next piece.
 
 > second-bridge@4: "a bit too much reverb". Decay from 1.6 to 0.8 s. Liked: the empty bars before the beat.
 
 ## From their words to the first change
 
-- **Mechanical, stiff**: a recording of somebody playing in the place of written notes, or what a hand does ([notation](notation.md)).
+- **Mechanical, stiff**: a recording of somebody playing in the place of written notes, or a hand that plays them ([performing](performing.md)).
 - **Boring, says nothing**: the story ([composing](composing.md)), then the last column.
 - **Cheap**: the sound that has the tune. **Too clean**: dirt on the drums ([mixing](mixing.md)), and no rain or crackle.
 - **Too much noise**: what lies under everything goes, or sinks 30 dB under it.

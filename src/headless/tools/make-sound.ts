@@ -26,7 +26,7 @@ import {
 import { RENDERED_DEVICES } from '../sound/devices'
 import { soundFinder } from './finder'
 import { type ToolHost } from './host'
-import { type Craft, makeWith, type Product, type Read } from './make'
+import { changeTo, type Craft, makeWith, type Product, type Read } from './make'
 import { type Nowhere } from './memory-works'
 import { inSentences, madeCalled, type Recording, recordingOf } from './named-audio'
 import { type HeadlessTool, type ToolRun } from './tool'
@@ -121,7 +121,7 @@ async function toldOfBeginning(
   const found = typeof from === 'string' && !recipeNamed(from) && (await works.open(from))
   if (!found || !('work' in found) || found.work.kind !== 'sound') return issues
   const { name } = found.work
-  const message = `${name} was made here, and a recipe begins with one that comes with the package. A change to it is sent as {"from": ${quoted(name)}, "change": {…}}`
+  const message = `${name} was made here, and a recipe begins with one that comes with the package. A change to it is sent as ${changeTo(name)}`
   return [{ kind: 'wrong', path: 'from', message }, ...issues.filter(({ path }) => path !== 'from')]
 }
 

@@ -38,14 +38,14 @@ If npm says that a script of it was blocked, leave that so: it has run by then. 
 
 ## How to work
 
-1. **Ask** what it is for, how long, how it should feel, where their sounds are, and what they said of earlier pieces: a `taste.md` may lie beside their music, and no tool finds it. Some music has a page of its own: [short-forms](references/short-forms.md) for a commercial or a video, [sound-logos](references/sound-logos.md), [orchestra](references/orchestra.md), [styles](references/styles.md).
+1. **Ask** what it is for, how long, how it should feel, where their sounds are, and what they said of earlier pieces: a `taste.md` may lie beside their music, and no tool finds it. Some music has a page of its own: [short-forms](references/short-forms.md) for a commercial or video, [sound-logos](references/sound-logos.md), [orchestra](references/orchestra.md), [styles](references/styles.md).
 2. **Write what happens**: one sentence, then a short film in words, scene by scene, and a tune that one can hum: [composing](references/composing.md).
-3. **Find what leads**: a recording in which somebody plays, or one instrument of theirs, whichever is more alive. Then others from beside it: [recordings](references/recordings.md). `sound_folders` tells what the library holds. If it is empty, ask for a folder: `add_sounds` takes it in and changes nothing there. What comes with Live Mix is computed: good for a deep bass or a pad behind them. With no recordings at all, say so and begin.
-4. **Know what each of them plays** before two sound together. `read_notes` says it of a recording, where your version has it: [lining-up](references/lining-up.md). Of an instrument you learn it key by key: [notation](references/notation.md).
-5. **Write** four bars with two or three parts and send them with `"check": true`, which only tells what is wrong: [document](references/document.md). Then `"performing": true`, and a hand plays what you wrote: [performing](references/performing.md).
+3. **Find what leads**: a recording in which somebody plays, or one instrument of theirs, whichever is more alive. Then others from beside it: [recordings](references/recordings.md). `sound_folders` tells what the library holds. If it is empty, ask for a folder: `add_sounds` takes it in and changes nothing there. What comes with Live Mix is computed: good for a deep bass or a pad behind them. With no recordings, say so and begin.
+4. **Know what each of them plays** before two sound together. `read_notes` says it of a recording, if your version has it: [lining-up](references/lining-up.md). Of an instrument you learn it key by key: [notation](references/notation.md).
+5. **Write** four bars of two or three parts and send them with `"check": true`, which only tells what is wrong: [document](references/document.md). Then a hand plays them with `"performing": true`: [performing](references/performing.md).
 6. **Make it**, and read [checking](references/checking.md) beside the report. "No problem found" only says that nothing broke.
-7. **Mix** when the notes are right: [mixing](references/mixing.md). Then comes the chain on the whole, [mastering](references/mastering.md), and before the last render the list in [checking](references/checking.md).
-8. **Let the person listen.** You cannot hear it, and no number says it is good. Send the path of the file and one question about one place. Change what they name and leave the rest.
+7. **Mix** when the notes are right: [mixing](references/mixing.md). Then the chain on the whole, [mastering](references/mastering.md), and before the last render the list in _checking_.
+8. **Let the person listen.** You cannot hear it, and no number says it is good. Send its path and one question about one place: [by-ear](references/by-ear.md). Change what they name and leave the rest.
 9. **Pass on word for word** what the report wants "to be said wherever it is heard". Whether music made of bought recordings may be shared, their licence says.
 
 ## A small whole piece

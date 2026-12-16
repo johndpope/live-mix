@@ -9,6 +9,7 @@ import { type Section } from '../piece/format'
 import { type HeldNote, type PlayedNote, type PlayedPart } from '../piece/perform'
 import { type Cut } from '../piece/play-cut'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
+import { type Bar, barsOf, placeOf, type Spot } from './moments'
 import { type NoteReport, type PartOutline } from './types'
 
 /** Two notes of a bar that lie this near are in one place: a beat has so many. */
@@ -31,13 +32,6 @@ export type PartNotes = Pick<
   PartOutline,
   'range' | 'drums' | 'notes' | 'pieces' | 'bars' | 'different'
 >
-
-/** A bar of the piece: its number, from 0 for a pickup, and when it begins and ends. */
-interface Bar {
-  readonly number: number
-  readonly startSec: number
-  readonly endSec: number
-}
 
 export function countNotes(
   { part: { sound }, notes, held }: PlayedPart,
@@ -126,32 +120,43 @@ function* heardOf(
 const isPitched = ({ drums, plays }: PlayedPart['part']['sound']): boolean =>
   drums === undefined && (plays.kind === 'instrument' || plays.note !== null)
 
-function barsOf(timeline: Timeline): Bar[] {
-  return timeline.places.flatMap(({ section, bar, beat }) =>
-    Array.from({ length: section.bars }, (_, n) => ({
-      number: bar + n,
-      startSec: timeline.secondsAt(beat + n * section.beatsPerBar),
-      endSec: timeline.secondsAt(beat + (n + 1) * section.beatsPerBar - 1e-6),
-    })),
-  )
-}
-
 /** Whether a note is held in a bar. In a piece that loops it can be held on into the next round. */
-function isHeldIn({ atSec, durSec }: HeldNote, { startSec, endSec }: Bar, at: Timeline): boolean {
+function isHeldIn(
+  { atSec, durSec }: Pick<HeldNote, 'atSec' | 'durSec'>,
+  { startSec, endSec }: Bar,
+  at: Timeline,
+): boolean {
   const meets = (from: number): boolean =>
     from < endSec - SLIGHT_SEC && from + durSec > startSec + SLIGHT_SEC
   return meets(atSec) || (at.loop && meets(atSec - at.seconds))
 }
 
+/** The bars, by their numbers, in which a part strikes something, holds something or lets a recording run. */
+export function barsPlayed(
+  { notes, held }: PlayedPart,
+  bars: readonly Bar[],
+  timeline: Timeline,
+): ReadonlySet<number> {
+  const long = [...held, ...notes.filter(isPiece)]
+  return new Set([
+    ...notes.map(({ beat }) => timeline.barAt(beat).bar),
+    ...bars
+      .filter((bar) => long.some((each) => isHeldIn(each, bar, timeline)))
+      .map(({ number }) => number),
+  ])
+}
+
 // --- Outside ----------------------------------------------------------------------
 
-/** The written notes that lie outside both the chord and the key, and those that rub against the chord. */
-export function strangeNotes(
-  parts: readonly PlayedPart[],
-  timeline: Timeline,
-): { outside: NoteReport[]; rubbing: NoteReport[] } {
-  const outside = new Map<string, NoteReport>()
-  const rubbing = new Map<string, NoteReport>()
+/** A written note that does not belong where it is played. */
+interface Strange {
+  readonly how: 'outside' | 'rubbing'
+  readonly found: NoteReport
+  readonly note: PlayedNote
+}
+
+/** Every time a written note lies outside both the chord and the key, or rubs against the chord. */
+function* strangeIn(parts: readonly PlayedPart[], timeline: Timeline): Generator<Strange> {
   for (const { part, notes } of parts) {
     if (!isPitched(part.sound)) continue
     for (const note of notes) {
@@ -175,34 +180,59 @@ export function strangeNotes(
         note: pitchName(pitch, section.key ? usesFlats(section.key) : false),
         ...{ over: chord?.symbol ?? null, times: 1 },
       }
-      const list = strange ? outside : rubbing
-      const name = [found.part, found.section, found.bar, found.beat, found.note].join('\n')
-      list.set(name, { ...found, times: (list.get(name)?.times ?? 0) + 1 })
+      yield { how: strange ? 'outside' : 'rubbing', found, note }
     }
   }
-  return { outside: [...outside.values()], rubbing: [...rubbing.values()] }
 }
+
+/** The written notes that lie outside both the chord and the key, and those that rub against the chord. */
+export function strangeNotes(
+  parts: readonly PlayedPart[],
+  timeline: Timeline,
+): { outside: NoteReport[]; rubbing: NoteReport[] } {
+  const notes = { outside: new Map<string, NoteReport>(), rubbing: new Map<string, NoteReport>() }
+  for (const { how, found } of strangeIn(parts, timeline)) {
+    const name = [found.part, found.section, found.bar, found.beat, found.note].join('\n')
+    notes[how].set(name, { ...found, times: (notes[how].get(name)?.times ?? 0) + 1 })
+  }
+  return { outside: [...notes.outside.values()], rubbing: [...notes.rubbing.values()] }
+}
+
+/** When each of them is heard. The longest is the plainest. */
+export const strangeSpots = (
+  parts: readonly PlayedPart[],
+  timeline: Timeline,
+  how: Strange['how'],
+): Spot[] =>
+  [...strangeIn(parts, timeline)].flatMap(({ note: { atSec, durSec, beat }, ...each }) => {
+    const endSec = endsAt(atSec + durSec, timeline)
+    return each.how === how ? [{ startSec: atSec, endSec, weight: durSec, beat }] : []
+  })
+
+/** When a note is over in the file. What is held over the end of a piece that goes round is heard at its start. */
+const endsAt = (sec: number, { loop, seconds }: Timeline): number =>
+  loop ? Math.min(seconds, sec) : sec
 
 /** A key with what is borrowed into it every day: a minor one has its sixth and seventh raised as well. */
 const belongs = (key: MusicKey, note: number): boolean =>
   inKey(key, note) ||
   (key.scale === 'minor' && [9, 11].includes((((note - key.root) % 12) + 12) % 12))
 
-const placeOf = (beat: number, { places }: Timeline): PlacedSection | undefined =>
-  places.find((place) => beat >= place.beat && beat < place.beat + place.beats)
-
 const chordAt = (chords: readonly TimedChord[], at: number): TimedChord['chord'] | undefined =>
   chords.find(({ beat, beats }) => at >= beat - 1e-6 && at < beat + beats - 1e-6)?.chord
 
 /**
- * How many bars of the piece a part plays a third or less in where only
- * single notes are clear. A note that is still let go while the next one
- * begins is none of it: two notes are a third when they sound together for
- * half of the shorter one.
+ * The bars of the piece in which a part plays a third or less where only
+ * single notes are clear, each with when that is heard. A note that is still
+ * let go while the next one begins is none of it: two notes are a third when
+ * they sound together for half of the shorter one.
  */
-export function lowThirds({ part, notes }: PlayedPart, timeline: Timeline): number {
-  if (!isPitched(part.sound)) return 0
-  const bars = new Set<number>()
+export function thirdsIn(
+  { part, notes }: PlayedPart,
+  timeline: Timeline,
+): ReadonlyMap<number, Spot> {
+  const bars = new Map<number, Spot>()
+  if (!isPitched(part.sound)) return bars
   const low = notes.filter((each) => !isPiece(each) && each.note < LOW + THIRD)
   low.forEach((one, index) => {
     const end = one.atSec + one.durSec
@@ -211,11 +241,23 @@ export function lowThirds({ part, notes }: PlayedPart, timeline: Timeline): numb
       if (together <= 0) break
       const apart = Math.abs(one.note - other.note)
       if (apart === 0 || apart > THIRD || Math.min(one.note, other.note) >= LOW) continue
-      if (together >= Math.min(one.durSec, other.durSec) / 2) bars.add(timeline.barAt(one.beat).bar)
+      if (together < Math.min(one.durSec, other.durSec) / 2) continue
+      const { bar } = timeline.barAt(one.beat)
+      const [startSec, endSec] = [other.atSec, endsAt(other.atSec + together, timeline)]
+      const before = bars.get(bar) ?? { startSec, endSec, weight: 0, beat: one.beat }
+      bars.set(bar, {
+        startSec: Math.min(before.startSec, startSec),
+        endSec: Math.max(before.endSec, endSec),
+        ...{ weight: before.weight + together, beat: before.beat },
+      })
     }
   })
-  return bars.size
+  return bars
 }
+
+/** How many bars of the piece that is. */
+export const lowThirds = (part: PlayedPart, timeline: Timeline): number =>
+  thirdsIn(part, timeline).size
 
 /** How many notes are struck and pieces begun in a bar of a section as it is played, over all parts. */
 export function notesPerBar(parts: readonly PlayedPart[], section: PlacedSection): number {

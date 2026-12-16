@@ -33,6 +33,7 @@ import {
 import { type ToolLibrary } from './library'
 import { entryNamed, isFileName, isPlace } from './named'
 import { placeNamed } from './packs'
+import { ofWhat } from './rejected'
 import { entryLine } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
@@ -345,6 +346,10 @@ async function label(
   const after = isKept
     ? await library.correct(before.id, { by: person ? 'person' : 'model', ...counts })
     : before
+  // What was said of it elsewhere is taken back with it.
+  if (counts.rejected === null) {
+    await host.records?.drop('rejections', ofWhat({ what: before.type, id: before.id }))
+  }
   if (!after) {
     return refused(
       `${before.id} is not in the library any more. What you said of it is kept, for when it is there again.`,
@@ -460,7 +465,7 @@ export const labelSound: HeadlessTool = {
       rejected: {
         type: ['string', 'null'],
         description:
-          'Why it is not to be used again, in a few words, where the person turned it down or it cannot be used. It is told with the sound from then on. null when it can be.',
+          'Why it is not to be used again, in a few words, where the person turned it down or it cannot be used. A search leaves it out from then on. null when it can be.',
       },
       person: {
         type: 'boolean',

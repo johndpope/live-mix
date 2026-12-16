@@ -7,13 +7,13 @@
 // asked of it, and one that cannot be opened stops those alone who ask.
 
 import { randomUUID } from 'node:crypto'
-import { lstat, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, parse, resolve } from 'node:path'
 
 import { version } from '../../package.json'
 import { setAssetReader } from '../dsp/assets'
 import { HeldRenders } from '../headless/piece'
-import { type FileAudio, type FileRun, type ToolHost } from '../headless/tools/host'
+import { type FileAudio, type FileRun, type InFolder, type ToolHost } from '../headless/tools/host'
 import { type FetchOrder, type FetchSounds, type ToolLibrary } from '../headless/tools/library'
 import { Making } from '../headless/tools/making'
 import { SoundLibrary } from '../library/library'
@@ -22,6 +22,7 @@ import { NAME as CREDIT, toBeSaid } from './library/credits'
 import { decoderOf } from './library/decoder'
 import { DiskLibrary, type LibraryOptions } from './library/disk-library'
 import { fetchLibrary, type FetchProgress } from './library/fetch-library'
+import { isHidden } from './library/find-sound'
 import { kindOf } from './library/kinds'
 import { cannotBe, codeOf } from './library/lock'
 import { home as homeOf, knownFolders, wholePath } from './library/places'
@@ -35,6 +36,7 @@ import {
 import { takeIn, type TakeInOptions, type TakenIn } from './library/take-in'
 import { OutputFolder } from './output'
 import { Pool, type PoolOptions } from './pool'
+import { diskRecords } from './records'
 
 // The parts of a piece are rendered on threads, and it is mixed on this one. Who
 // has the files of the package in other places sets another reader after this.
@@ -46,7 +48,7 @@ export interface NodeHostOptions {
   readonly out: string
   /** How long a call waits for what it makes, in milliseconds. Infinity for a caller that has all the time there is. */
   readonly waitMs?: number
-  /** Where the library is kept: `LIVE_MIX_HOME` or `~/.live-mix` unless given. */
+  /** Where the library is kept, and what a person said: `LIVE_MIX_HOME` or `~/.live-mix` unless given. */
   readonly home?: string
   /** The whole path of ffmpeg, or null to start no other program. It is looked for unless given. */
   readonly ffmpeg?: string | null
@@ -76,7 +78,8 @@ export function nodeHost(options: NodeHostOptions): Promise<NodeHost> {
   const { openFile, hearFile } = filesFrom(cwd, reader, signal)
   return Promise.resolve({
     ...{ workers, works, making, library, openFile, hearFile },
-    ...{ held: new HeldRenders(), liveMix: version },
+    ...{ held: new HeldRenders(), liveMix: version, records: diskRecords(home) },
+    openFolder: (place) => insideOf(wholeFrom(cwd, place)),
     knownFolders: () => knownFolders().filter(({ there }) => there),
     fetchSounds: fetchingInto(works.folder, ffmpeg, signal),
     async close() {
@@ -128,6 +131,7 @@ function onDemand(
     refresh: async () => (await begun())?.refresh(),
     folders: () => opened?.folders() ?? [],
     get: (id) => opened?.get(id),
+    rejected: () => opened?.rejected() ?? [],
     credit: (id) => opened?.credit(id),
     search: async (query) => ((await begun()) ?? new SoundLibrary()).search(query),
     missing: async (id) => (await open()).missing(id),
@@ -236,6 +240,20 @@ async function openStretch(
 /** What to do about a file that is too much for one sound, which a stretch of it need not be. */
 const CUT_OUT =
   'Cut out what is needed of it, and name that. measure_audio measures a stretch of it with "from" and "to".'
+
+/** What lies in the folder at a path. Nothing of it is opened. Undefined for anything else, which whoever opens it is told of. */
+async function insideOf(path: string): Promise<InFolder | undefined> {
+  const found = await readdir(path, { withFileTypes: true }).catch((error: unknown) => {
+    if (['EACCES', 'EPERM'].includes(codeOf(error))) throw cannotBe('read', path, error)
+    return undefined
+  })
+  if (!found) return undefined
+  const seen = found.filter(({ name }) => !isHidden(name))
+  const [folders, files] = [true, false].map((isFolder) =>
+    seen.flatMap((each) => (each.isDirectory() === isFolder ? [each.name] : [])).sort(),
+  )
+  return { sounds: files.filter((name) => ['sound', 'packed'].includes(kindOf(name))), folders }
+}
 
 /** Why the file at a path cannot be had, and what to do about it. `place` is how the path was written. */
 function whyNot({ passed, said }: Passed, path: string, place: string): string {

@@ -55,6 +55,11 @@ export class Making {
     return this.running.some((work) => work.name === name)
   }
 
+  /** The names of all that `has` is true of. */
+  names(): readonly string[] {
+    return this.running.map(({ name }) => name)
+  }
+
   /** The same of one order. */
   hasOrder(order: Pick<Order<unknown>, 'name' | 'content'>): boolean {
     return this.sameAs(order) !== undefined

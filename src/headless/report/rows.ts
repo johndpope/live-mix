@@ -20,6 +20,8 @@ export interface PartRows {
   readonly part: SoundingPart
   /** Its power in each tenth of a second, as the ear weighs it. */
   readonly power: Float64Array
+  /** The same as it was made, before anything set how loud it is. */
+  readonly made: Float64Array
   /** The same in each band, not weighed, in rows of `BANDS`. */
   readonly bands: Float32Array
   /** Whether what was made for it can be heard at all. If not, the mix could not bring it to its place either. */
@@ -27,6 +29,8 @@ export interface PartRows {
   /** What its moves and those of its group make of its loudness over the whole piece, in dB, and what is left when it steps back for another. */
   readonly moved: number
   readonly ducked: number
+  /** How much of it both of them take from one tenth of a second to another, in dB. */
+  readonly takenIn: (from: number, to: number) => number
   /** What its own level is in a tenth of a second, as a factor: what the part says, or what a move of its section does. */
   readonly levelAt: (row: number) => number
   /** The same of its group. 1 for a part that is in none. */
@@ -70,8 +74,9 @@ export function rowsOf({ prepared, parts, audio, gainDb }: RenderedPiece): PartR
       }
     }
     const sounds = Number.isFinite(loudnessOf(power))
-    // All it has by itself, and what its moves and its stepping back each leave of that.
-    let [all, afterMoves, afterDucking] = [0, 0, 0]
+    const made = power.slice()
+    // What its moves and its stepping back each leave of what it has by itself.
+    const [afterMoves, afterDucking] = [new Float64Array(hops), new Float64Array(hops)]
     for (let row = 0; row < hops; row += 1) {
       let gain = 0
       for (let look = 0; look < LOOKS; look += 1) {
@@ -80,20 +85,34 @@ export function rowsOf({ prepared, parts, audio, gainDb }: RenderedPiece): PartR
         const back = steps.length > 0 ? ducked.valueAt(sec) : 1
         const set = own(sec) * ofGroup(sec)
         gain += (set * ofMix(sec) * turnedUp * back * part.gain) ** 2 / LOOKS
-        afterMoves += (power[row] * set ** 2) / LOOKS
-        afterDucking += (power[row] * back ** 2) / LOOKS
+        afterMoves[row] += (made[row] * set ** 2) / LOOKS
+        afterDucking[row] += (made[row] * back ** 2) / LOOKS
       }
-      all += power[row]
       power[row] *= gain
       for (let band = 0; band < BANDS; band += 1) bands[row * BANDS + band] *= gain
     }
-    const left = (after: number): number => (all > 0 ? 10 * Math.log10(after / all) : 0)
     const still = levelInGroup(part.part, prepared.groups)
+    const movedIn = (from: number, to: number): number =>
+      leftOf(made, afterMoves, from, to) - (sumOf(made, from, to) > 0 ? still : 0)
+    const duckedIn = (from: number, to: number): number => leftOf(made, afterDucking, from, to)
     return {
-      ...{ part, power, bands, sounds },
-      ...{ moved: all > 0 ? left(afterMoves) - still : 0, ducked: left(afterDucking) },
+      ...{ part, power, made, bands, sounds },
+      ...{ moved: movedIn(0, hops), ducked: duckedIn(0, hops) },
+      takenIn: (from, to) => -movedIn(from, to) - duckedIn(from, to),
       levelAt: (row) => own((row + 0.5) * HOP_SEC),
       groupAt: (row) => ofGroup((row + 0.5) * HOP_SEC),
     }
   })
+}
+
+const sumOf = (row: Float64Array, from: number, to: number): number => {
+  let sum = 0
+  for (let at = from; at < to; at += 1) sum += row[at]
+  return sum
+}
+
+/** What is left of a power over some tenths of a second, in dB. 0 where there was nothing. */
+function leftOf(all: Float64Array, after: Float64Array, from: number, to: number): number {
+  const before = sumOf(all, from, to)
+  return before > 0 ? 10 * Math.log10(sumOf(after, from, to) / before) : 0
 }

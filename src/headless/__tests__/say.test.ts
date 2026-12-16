@@ -1,0 +1,74 @@
+// How a text that is long is cut: between two signs, whatever those are made
+// of, and behind a whole word where there is one.
+
+import { describe, expect, it, vi } from 'vitest'
+
+import { listedShort, short } from '../report/say'
+import { cutAt, quoted, quotedUpTo } from '../say'
+
+/** One sign each, and all of them several characters: two halves, an accent of its own, a flag, and four people joined to one. */
+const SIGNS = ['👏', 'é', '🇳🇱', '👩‍👩‍👧‍👦']
+
+/** Whether there is nothing in it but whole signs of a text, in its order. */
+const isWhole = (cut: string, all: readonly string[]): boolean =>
+  all.some((_, n) => all.slice(0, n).join('') === cut) || cut === all.join('')
+
+describe('a text that is cut', () => {
+  it.each(SIGNS)('has no part of a sign at its end: %s', (sign) => {
+    for (let before = 0; before < 12; before += 1) {
+      const all = [
+        ...Array.from({ length: before }, () => 'x'),
+        ...Array(12).fill(sign),
+      ] as string[]
+      const cut = cutAt(all.join(''), 14)
+      expect(isWhole(cut, all)).toBe(true)
+      expect(cut.length).toBeLessThanOrEqual(14)
+      expect(cut.length + sign.length).toBeGreaterThan(14)
+    }
+  })
+
+  it('is told with whole signs in a message, in a table and in what a person said', () => {
+    for (let before = 0; before < 60; before += 1) {
+      const text = 'x'.repeat(before) + '👏'.repeat(120)
+      const told = [quoted(text), quotedUpTo(text, 60), short(text), listedShort([quoted(text)])]
+      for (const each of told) {
+        // JSON writes half of one as its number.
+        expect(each).not.toMatch(/\\ud[89a-f]|\p{Surrogate}/iu)
+        expect(each).toContain('...')
+      }
+    }
+  })
+
+  it('has whole signs also where most of it is the space between its words', () => {
+    // Its last sign begins at 199 characters, and no more than 200 are read.
+    expect(quoted(`a${' '.repeat(198)}👏`)).toBe('"a"')
+  })
+
+  it('is looked at no further than it is told, however long it is', () => {
+    const looked = vi.spyOn(Intl.Segmenter.prototype, 'segment')
+    quoted('👏'.repeat(100_000))
+    expect(looked).toHaveBeenCalled()
+    for (const [text] of looked.mock.calls) expect(text.length).toBeLessThan(210)
+    looked.mockRestore()
+  })
+
+  it('is as it was where there is room for it', () => {
+    expect(cutAt('👏👏', 4)).toBe('👏👏')
+    expect(quotedUpTo('  as\n said  ', 7)).toBe('"as said"')
+    expect(short('a name of 24 characters.')).toBe('a name of 24 characters.')
+    expect(quoted('x'.repeat(48))).toBe(`"${'x'.repeat(48)}"`)
+    expect(quoted('x'.repeat(49))).toBe(`"${'x'.repeat(45)}..."`)
+  })
+})
+
+describe('what a person said, with so much room', () => {
+  it('ends behind a whole word, also where the room ends right behind one', () => {
+    expect(quotedUpTo('one two three', 9)).toBe('"one two..."')
+    expect(quotedUpTo('one two three', 7)).toBe('"one two..."')
+    expect(quotedUpTo('one two three', 6)).toBe('"one..."')
+  })
+
+  it('is cut between two signs where no space stands between its words', () => {
+    expect(quotedUpTo('とてもきれいな音でした', 5)).toBe('"とてもきれ..."')
+  })
+})

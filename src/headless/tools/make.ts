@@ -11,12 +11,15 @@ import { issueLine, type Issue, stops } from '../issues'
 import { nearestNames } from '../names'
 import { compareReports, type Report, reportText } from '../report'
 import { counted, quoted } from '../say'
+import { toldBefore } from './heard'
 import { type ToolHost } from './host'
 import { type HowFar, type Order, type Outcome } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
+import { besideFor, keepBeside, notBeside, toldBeside, toldNow } from './profiles'
 import { refused, type ToolAnswer, type ToolRun } from './tool'
 import {
   type Draft,
+  isAnswered,
   type KeptWork,
   MAKERS,
   nameOfTitle,
@@ -76,6 +79,8 @@ interface Asked {
   readonly check?: boolean
   readonly picture?: boolean
   readonly stop?: boolean
+  /** What it is read beside: a profile by its name, or `none`. */
+  readonly profile?: string
 }
 
 /** A document to make something of, with what was mended in it on the way. */
@@ -84,6 +89,8 @@ interface Start {
   readonly issues: readonly Issue[]
   /** What it was changed from. */
   readonly before?: KeptWork
+  /** What "from" names, which can be a draft. */
+  readonly base?: Pick<Base, 'name' | 'document'>
 }
 
 /** What the name in "from" means. */
@@ -104,6 +111,8 @@ interface Made {
   /** What it is set against. */
   readonly before?: KeptWork
   readonly picture?: Uint8Array
+  /** What it was made to be read beside, for where that could not be kept with it. */
+  readonly beside?: string
 }
 
 /** How something that is there already is told of. */
@@ -113,6 +122,8 @@ interface Again {
   readonly said?: string
   /** What was mended in what was sent, where that came to it. */
   readonly issues?: readonly Issue[]
+  /** What it is to be read beside. What it was last read beside, unless given. */
+  readonly profile?: string
 }
 
 /** Answers one call of a making tool. */
@@ -122,10 +133,10 @@ export async function makeWith<T>(
   host: ToolHost,
   run: ToolRun,
 ): Promise<ToolAnswer> {
-  const { from, change, check = false, picture = false, stop = false } = args as Asked
+  const { check = false, picture = false, stop = false } = args as Asked
   const { field, kind } = craft
   const { liveMix } = host
-  const whole = args[field] as JsonObject | undefined
+  const { from, whole, change, profile, amiss } = await sentIn(craft, args, host)
   if (whole && change) {
     return refused(
       `"${field}" is a whole new one, and "change" is a change to the one in "from". Send one of the two.`,
@@ -146,11 +157,13 @@ export async function makeWith<T>(
   }
   const { name = '', version } = from === undefined ? {} : readWorkName(from, kind)
   if (stop) return stopped(name, kind, host)
+  // Where something new was sent, it is said with all else that is wrong with that, which is kept.
+  if (amiss && !(host.records && (whole ?? change))) return refused(issueLine(amiss))
 
-  const answered = (outcome: Outcome<Made>, title: string): ToolAnswer =>
+  const answered = async (outcome: Outcome<Made>, title: string): Promise<ToolAnswer> =>
     'made' in outcome
-      ? madeAnswer(craft, outcome.made, picture)
-      : stillMaking(title, outcome.howFar, kind)
+      ? madeAnswer(craft, outcome.made, host, { picture, profile })
+      : stillMaking(title, outcome.howFar, kind, profile)
   // A name with no version is the newest one, and that is the one being made.
   const inMaking =
     from !== undefined && version === undefined && host.making.has(whileMade(name, kind))
@@ -160,25 +173,35 @@ export async function makeWith<T>(
     if (outcome) return answered(outcome, name)
   }
 
-  const start = await startOf(craft, { whole, from, change, picture }, host)
+  const start = await startOf(craft, { whole, from, change, picture, profile }, host)
   if ('text' in start) return start
   const read = await craft.read(start.document, host)
   const { document } = read
   // What a change could not mean stops it as well, though what is left of it can be made.
-  const thing = stops(start.issues) ? null : read.thing
-  const issues = onceEach([...start.issues, ...read.issues])
+  const thing = amiss || stops(start.issues) ? null : read.thing
+  const issues = onceEach([...(amiss ? [amiss] : []), ...start.issues, ...read.issues])
   const title = typeof document?.title === 'string' ? document.title : ''
   const origin = start.before ? { from: start.before.name } : {}
   // In whatever order they are met, and each of them once.
   const recordings = read.recordings && [...new Set(read.recordings)].sort()
   if (thing === null || document === null || check) {
     const draft = document && (await host.works.draft({ kind, title, document, ...origin }))
+    // What puts it right is sent as a change to the draft, and does not say again what this did.
+    const unkept = draft
+      ? await keepBeside(draft, await besideFor(profile, [start.base], host), host)
+      : []
     return thing === null
-      ? notMade(craft, issues, draft ?? undefined)
-      : checked(craft.outline(thing), issues, draft?.name)
+      ? notMade(craft, issues, draft ?? undefined, unkept, amiss)
+      : checked(craft.outline(thing), issues, draft?.name, unkept)
   }
 
   const newest = await host.works.newest({ kind, title })
+  const isThere = newest && isWhole(newest) && isSameWork(newest, { document, recordings, liveMix })
+  const beside = await besideFor(
+    profile,
+    [isThere ? newest : undefined, start.base, start.before ?? newest],
+    host,
+  )
   const order: Order<Made> = {
     name: whileMade(nameOfTitle(title, kind), kind),
     content: JSON.stringify(canonicalJson({ document, recordings: recordings ?? null })),
@@ -191,19 +214,58 @@ export async function makeWith<T>(
         audio,
         drawn,
       )
-      return { work, issues, before: start.before ?? newest, picture: drawn }
+      await keepBeside(work, beside, host)
+      return { work, issues, before: start.before ?? newest, picture: drawn, beside }
     },
   }
-  const isThere = newest && isWhole(newest) && isSameWork(newest, { document, recordings, liveMix })
   // What was made since the last call waited for it is answered as made, and not as there already.
   if (isThere && !host.making.hasOrder(order)) {
     const said = `It is the same as ${newest.name}, so nothing was made.`
-    return toldAgain(craft, newest, host, { picture, said, issues })
+    return toldAgain(craft, newest, host, { picture, said, issues, profile: beside })
   }
   return answered(await host.making.order(order, run), nameOfTitle(title, kind))
 }
 
 // --- What is to be made ---------------------------------------------------------------
+
+/** What a call sends, with what it is to be read beside or what is wrong with that. */
+interface Sent {
+  readonly from?: string
+  readonly whole?: JsonObject
+  readonly change?: JsonObject
+  readonly profile?: string
+  readonly amiss?: Issue
+}
+
+/**
+ * What a call sends. What a piece is read beside is said of it, and not in it.
+ * Written in it, that is told, and all else that was sent is read as it is.
+ */
+async function sentIn<T>(
+  { kind, field }: Craft<T>,
+  args: JsonObject,
+  host: ToolHost,
+): Promise<Sent> {
+  const { from, change, profile } = args as Asked
+  const whole = args[field] as JsonObject | undefined
+  const [inside, written = {}] = whole ? [field, whole] : ['change', change]
+  const { profile: its, ...rest } = written
+  if (kind !== 'piece' || its === undefined || its === null) {
+    const message = await notBeside(profile, host)
+    return message === undefined
+      ? { from, whole, change, profile }
+      : { from, whole, change, amiss: { kind: 'wrong', path: 'profile', message } }
+  }
+  const misplaced = `goes beside "${from === undefined ? field : 'from'}", and not inside "${inside}"`
+  const amiss: Issue = { kind: 'wrong', path: `${inside}.profile`, message: misplaced }
+  if (whole) return { from, whole: rest, change, amiss }
+  // A change that says nothing else is none, and what was meant is sent without one.
+  if (from !== undefined && Object.keys(rest).length === 0) {
+    const message = `${misplaced}: ${asCall({ from, profile: its })}`
+    return { from, amiss: { ...amiss, message } }
+  }
+  return { from, change: rest, amiss }
+}
 
 /** The document a call comes to, or the answer where it comes to none. */
 async function startOf<T>(
@@ -213,7 +275,8 @@ async function startOf<T>(
     from,
     change,
     picture,
-  }: Pick<Asked, 'from' | 'change' | 'picture'> & {
+    profile,
+  }: Pick<Asked, 'from' | 'change' | 'picture' | 'profile'> & {
     readonly whole?: JsonObject
   },
   host: ToolHost,
@@ -223,15 +286,18 @@ async function startOf<T>(
   const base = await baseOf(craft, from, host)
   const lacks = whole && craft.lacks(whole)
   if (whole && lacks === undefined) {
-    return { document: whole, issues: [], before: 'text' in base ? undefined : base.before }
+    return {
+      ...{ document: whole, issues: [] },
+      ...('text' in base ? {} : { before: base.before, base }),
+    }
   }
   if ('text' in base) return base
   const { before, work } = base
   const changes = whole ?? change
   if (!changes) {
     return work && isWhole(work)
-      ? toldAgain(craft, work, host, { picture })
-      : { document: base.document, issues: base.issues, before }
+      ? toldAgain(craft, work, host, { picture, profile })
+      : { document: base.document, issues: base.issues, before, base }
   }
   const { variation } = readWorkName(from)
   if (work && work.variations > 1 && variation !== undefined) {
@@ -245,7 +311,10 @@ async function startOf<T>(
     path: field,
     message: `has no ${lacks ?? ''}, so it was read as a change to ${base.name}`,
   }
-  return { document, issues: [...base.issues, ...(whole ? [asChange] : []), ...issues], before }
+  return {
+    ...{ document, issues: [...base.issues, ...(whole ? [asChange] : []), ...issues] },
+    ...{ before, base },
+  }
 }
 
 /**
@@ -289,7 +358,11 @@ async function baseOf<T>(
   if (!('wrong' in found)) {
     const other = 'work' in found ? found.work : found.draft
     const [tool, what] = MAKERS[other.kind]
-    return refused(`${other.name} is ${what}. A change to it goes to ${tool}.`)
+    return refused(
+      isAnswered(other.kind)
+        ? `${other.name} is ${what}, and nothing is changed in one. ${tool} makes another.`
+        : `${other.name} is ${what}. A change to it goes to ${tool}.`,
+    )
   }
   if (!starting) return refused(saidWhole(found))
   if ('wrong' in starting) {
@@ -322,7 +395,7 @@ const isSameIfSaid = (one: string | undefined, other: string | undefined): boole
   one === undefined || other === undefined || one === other
 
 /** Whether its sound is all there. A person may have deleted a file of it, and then it can be made again. */
-const isWhole = ({ files, variations }: KeptWork): boolean =>
+export const isWhole = ({ files, variations }: KeptWork): boolean =>
   files === undefined || files.audio.length === variations
 
 // --- Answers -----------------------------------------------------------------------------
@@ -344,15 +417,25 @@ function mendedLines(issues: readonly Issue[]): string[] {
 
 const asCall = (value: JsonObject): string => JSON.stringify(value)
 
-/** How a change to something is sent. */
-export const changeTo = (name: string): string => `{"from": ${quoted(name)}, "change": {…}}`
+/** The next call for something, with what is to be sent beside its name. */
+const nextOf = (name: string, ...fields: readonly string[]): string =>
+  `{${[`"from": "${name}"`, ...fields].join(', ')}}`
+const CHANGE = '"change": {…}'
 
+/** How a change to something is sent. */
+export const changeTo = (name: string): string => nextOf(name, CHANGE)
+
+/** `amiss` is what is wrong with what it is to be read beside, which no change to it puts right. */
 function notMade<T>(
   craft: Craft<T>,
   issues: readonly Issue[],
   draft: Draft | undefined,
+  unkept: readonly string[],
+  amiss: Issue | undefined,
 ): ToolAnswer {
   const wrong = issues.filter((issue) => issue.kind === 'wrong')
+  const isWrong = wrong.some((issue) => issue !== amiss)
+  const right = [...(isWrong ? [CHANGE] : []), ...(amiss ? ['"profile": "…"'] : [])]
   return refused(
     [
       `Nothing was made: ${wrong.length === 1 ? 'one thing is' : `${wrong.length} things are`} wrong.`,
@@ -362,7 +445,8 @@ function notMade<T>(
       ...(draft
         ? [
             ...heldLines(craft, draft),
-            `It is kept as ${draft.name}. Send only what puts it right, and null for a field that should not be there: ${changeTo(draft.name)}`,
+            `It is kept as ${draft.name}. Send only what puts it right${isWrong ? ', and null for a field that should not be there' : ''}: ${nextOf(draft.name, ...right)}`,
+            ...unkept,
           ]
         : ['It could not be kept, so send it again whole.']),
     ].join('\n'),
@@ -373,6 +457,7 @@ const checked = (
   outline: string,
   issues: readonly Issue[],
   draft: string | undefined,
+  unkept: readonly string[],
 ): ToolAnswer => ({
   text: [
     'Nothing is wrong with it. It was only checked, and nothing was made.',
@@ -381,30 +466,37 @@ const checked = (
     outline,
     ...(draft === undefined
       ? []
-      : ['', `It is kept as ${draft}, and ${asCall({ from: draft })} makes it.`]),
+      : ['', `It is kept as ${draft}, and ${asCall({ from: draft })} makes it.`, ...unkept]),
   ].join('\n'),
 })
 
-function madeAnswer<T>(
+async function madeAnswer<T>(
   craft: Craft<T>,
-  { work, issues, before, picture }: Made,
-  shown: boolean,
-): ToolAnswer {
+  { work, issues, before, picture, beside }: Made,
+  host: ToolHost,
+  asked: Pick<Asked, 'picture' | 'profile'>,
+): Promise<ToolAnswer> {
+  const { report, lines } = await toldNow(work, host, asked.profile, beside)
   const since = before && {
     name: before.name,
-    changes: compareReports(before.report, work.report),
+    // What is worth a look in both can be compared only where they are read beside the same.
+    changes: compareReports(
+      (await toldBeside(before.report, report.profile?.title, host)).report,
+      report,
+    ),
   }
   return {
     text: [
       `${work.name} is made.`,
       ...workLines(craft, work),
+      ...lines,
       '',
       ...mendedLines(issues),
-      reportText(work.report, { since }),
+      reportText(report, { since, ...(await toldBefore(work.name, host)) }),
       `A change to it is sent as ${changeTo(work.name)}.`,
     ].join('\n'),
-    data: dataOf(work),
-    ...(shown && picture ? { pictures: [picture] } : {}),
+    data: dataOf({ ...work, report }),
+    ...(asked.picture && picture ? { pictures: [picture] } : {}),
   }
 }
 
@@ -412,13 +504,14 @@ async function toldAgain<T>(
   craft: Craft<T>,
   work: KeptWork,
   host: ToolHost,
-  { picture: shown = false, said = `This is ${work.name}.`, issues = [] }: Again,
+  { picture: shown = false, said = `This is ${work.name}.`, issues = [], profile }: Again,
 ): Promise<ToolAnswer> {
   const picture = shown ? await host.works.picture(work.name) : undefined
-  const lines = [...workLines(craft, work), '', ...mendedLines(issues)]
+  const { report, lines: about } = await toldNow(work, host, profile)
+  const lines = [...workLines(craft, work), ...about, '', ...mendedLines(issues)]
   return {
-    text: [said, ...lines, reportText(work.report)].join('\n'),
-    data: dataOf(work),
+    text: [said, ...lines, reportText(report, await toldBefore(work.name, host))].join('\n'),
+    data: dataOf({ ...work, report }),
     ...(picture ? { pictures: [picture] } : {}),
   }
 }
@@ -474,10 +567,15 @@ export function fileLines(files: WorkFiles | undefined): string[] {
   ]
 }
 
-const stillMaking = (name: string, { done, said }: HowFar, kind: WorkKind): ToolAnswer => ({
+const stillMaking = (
+  name: string,
+  { done, said }: HowFar,
+  kind: WorkKind,
+  profile: string | undefined,
+): ToolAnswer => ({
   text: [
     `${name} is being made: ${Math.floor(done * 100)}% is done, ${said}.`,
-    `Call ${MAKERS[kind][0]} again with ${asCall({ from: name })} and nothing else: that waits for it, and answers with its report. ${asCall({ from: name, stop: true })} ends it.`,
+    `Call ${MAKERS[kind][0]} again with ${asCall({ from: name, ...(profile === undefined ? {} : { profile }) })} and nothing else: that waits for it, and answers with its report. ${asCall({ from: name, stop: true })} ends it.`,
   ].join('\n'),
   data: { making: name, done },
 })

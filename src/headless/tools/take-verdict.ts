@@ -1,0 +1,443 @@
+// What a call of `keep_verdict` comes to for one thing that was heard: the
+// labels that its words and numbers are, what is kept beside them, what there
+// is to say of it, and what is wrong. A piece is spoken of by the codes of its
+// report, a reel is answered by the numbers of its places, and a trial by
+// those of its sounds. Nothing is kept here.
+
+import {
+  type Answered,
+  answersIn,
+  blindAnswers,
+  blindLabels,
+  canBeCutFrom,
+  choicesIn,
+  type Numbers,
+  numbersSaid,
+  placeLabels,
+} from '../listening/answers'
+import {
+  type ReelDocument,
+  type ReelPlace,
+  type ReelRecord,
+  readReel,
+  readTrial,
+  reelRecord,
+} from '../listening/kept'
+import {
+  type Claim,
+  labelsOf,
+  type ReadWords,
+  saidBothWays,
+  type Subject,
+  subjectOf,
+} from '../listening/labels'
+import {
+  answeredIn,
+  answersOf,
+  blindSoFar,
+  onBlindReels,
+  onReel,
+  openIn,
+  reelOf,
+} from '../listening/reel-answers'
+import { standingOf, takenBackBy, type Word } from '../listening/standing'
+import {
+  byWork,
+  digestIn,
+  isUnseen,
+  type Label,
+  reportSaid,
+  type Verdict,
+  wordsIn,
+} from '../listening/verdicts'
+import { type Report } from '../report'
+import { type ToolHost } from './host'
+import { changeTo } from './make'
+import { reportOnOne } from './one-variation'
+import { asTold } from './profiles'
+import { type Records } from './records'
+import {
+  asideLines,
+  choiceLines,
+  closedLines,
+  labelLines,
+  openLines,
+  otherLine,
+  readLines,
+  type ReportCodes,
+  stillLines,
+  takenBackLines,
+  truthLines,
+  unansweredLine,
+  UNKNOWN_PLACES,
+  unknownLines,
+  unlabelledLine,
+  unsureLines,
+} from './say-verdict'
+import { type ToolRun } from './tool'
+import { type KeptWork, MAKERS } from './works'
+
+/** What a person said of what they heard, with nothing in it that is empty. */
+export interface Said extends Numbers {
+  /** Their own words, as they were said. */
+  readonly said?: string
+  readonly liked: readonly string[]
+  readonly wrong: readonly string[]
+  readonly fine: readonly string[]
+  /** What they never want again. It is told of elsewhere, and is not to be liked as well. */
+  readonly reject: readonly string[]
+}
+
+/** A version of something that was made here, by the name a person heard it under. */
+export interface Heard {
+  readonly work: KeptWork
+  /** With the number of the variation, where they said which. */
+  readonly name: string
+  /** That number, where it has several. */
+  readonly variation?: number
+}
+
+/** What a verdict is read beside. */
+export interface Around extends Pick<ToolHost, 'works' | 'workers'>, Pick<ToolRun, 'signal'> {
+  readonly records: Records
+  /** All that was said before. */
+  readonly before: readonly Verdict[]
+}
+
+export interface Taken {
+  /** What the verdict has of its own, beside what every one of them has. */
+  readonly its: Omit<Verdict, 'form' | 'of' | 'kind' | 'title' | 'when' | 'turn' | 'said'>
+  /** What it was cut from, where that is something else. */
+  readonly cutFrom?: { readonly name: string; readonly isHere: boolean }
+  readonly lines: readonly string[]
+  readonly wrong: readonly string[]
+}
+
+export function takenOf(heard: Heard, said: Said, around: Around): Promise<Taken> {
+  const { kind } = heard.work
+  if (kind === 'reel') return ofReel(heard, said, around)
+  return kind === 'trial' ? Promise.resolve(ofTrial(heard, said)) : ofPiece(heard, said, around)
+}
+
+/** What it comes to where a person changed a document so that nothing can be answered in it. */
+const unreadable = (work: string, wrong: string): Taken => ({
+  ...{ its: { work, labels: [] }, lines: [], wrong: [wrong] },
+})
+
+const likingIn = (liked: readonly string[]): Pick<Verdict, 'liked'> =>
+  liked.length > 0 ? { liked } : {}
+
+const hasNumbers = ({ yes, no, unsure }: Numbers): boolean =>
+  yes.length + no.length + unsure.length > 0
+
+/** Something with the report that was told of it. The one it is kept with is another where it is read beside recordings. */
+const withTold = async (work: KeptWork, records: Records): Promise<KeptWork> => ({
+  ...work,
+  report: await asTold(work, { records }),
+})
+
+// --- Words ------------------------------------------------------------------------------------------
+
+/** What is said of a report that is not known any more counts for nothing, unless it is known all the same. */
+const asKnown = (labels: readonly Label[]): Label[] =>
+  labels.map((label) =>
+    label.told || isUnseen(label) ? label : { ...label, aside: true as const },
+  )
+
+/** What these words do to what they said before of the same thing. */
+interface Back {
+  /** What they take back of it: all of them, or one of them alone. */
+  readonly takenBy: (label?: Label) => readonly Word[]
+  /** What still stands of it. */
+  readonly left: readonly Word[]
+}
+
+function backOf(
+  { name: of, work: { kind, title } }: Heard,
+  its: Taken['its'],
+  before: readonly Verdict[],
+): Back {
+  const verdict: Verdict = { form: 1, of, kind, title, when: '', turn: 0, ...its }
+  const turns = byWork([...before, verdict]).find((all) => all.at(-1)?.verdict === verdict) ?? []
+  const words = wordsIn(turns)
+  const now = words.filter(({ turn }) => turn === before.length)
+  const earlier = words.filter(({ turn }) => turn < before.length)
+  return {
+    takenBy: (label) =>
+      takenBackBy(label ? now.filter((word) => word.label === label) : now, earlier),
+    left: standingOf(words).filter(({ label, turn }) => label.heard && turn < before.length),
+  }
+}
+
+/** What came of a person's words on something that has a report, or had one. */
+function wordLines(
+  read: ReadWords,
+  labels: readonly Label[],
+  { takenBy, left }: Back,
+  report: ReportCodes,
+): string[] {
+  // What takes back something else is told of with that.
+  const idle = labels.filter(
+    (label) => !label.heard && !label.told && label.number === undefined && !label.aside,
+  )
+  const takes = idle.filter((label) => takenBy(label).length > 0)
+  return [
+    ...labelLines(
+      labels.filter((label) => !takes.includes(label)),
+      report,
+    ),
+    ...takenBackLines(takenBy()),
+    ...stillLines(
+      idle.filter((label) => !takes.includes(label)),
+      left,
+    ),
+    ...readLines(read),
+  ]
+}
+
+// --- A piece ---------------------------------------------------------------------------------------
+
+async function ofPiece(heard: Heard, said: Said, around: Around): Promise<Taken> {
+  const { name, variation } = heard
+  const work = await withTold(heard.work, around.records)
+  const report =
+    variation === undefined ? work.report : await reportOnOne(work, variation, around, around)
+  const read = labelsOf(said, report ? subjectOf(report) : NOTHING_KNOWN)
+  const labels = report ? read.labels : asKnown(read.labels)
+  const its = { ...besideOf(work, report), ...likingIn(said.liked), labels }
+  const [, what] = MAKERS[work.kind]
+  return {
+    its,
+    lines: [
+      ...(report && variation !== undefined && variation > 1
+        ? [`${name} was measured for that: the report of ${work.name} is on the first variation.`]
+        : []),
+      ...(labels.length === 0 && said.said !== undefined
+        ? [unlabelledLine(report ? codesOf(report) : [])]
+        : []),
+      ...wordLines(read, labels, backOf(heard, its, around.before), {
+        ...(report && { codes: codesOf(report) }),
+        isPiece: work.report.piece !== undefined,
+      }),
+      ...unknownLines(labels),
+      ...changeLines(labels, work),
+    ],
+    wrong: [
+      ...(hasNumbers(said)
+        ? [
+            `"yes", "no" and "unsure" answer the places of a reel, and ${name} is ${what}. What was wrong with it goes to "wrong", and a code that was not to "fine".`,
+          ]
+        : []),
+      ...read.wrong,
+      ...saidBothWays(labels, its.report),
+    ],
+  }
+}
+
+const NOTHING_KNOWN: Subject = { claims: [], parts: [], sections: [] }
+
+/** What a report says, by its codes. */
+const codesOf = ({ problems, remarks }: Report): string[] => [
+  ...new Set([...problems, ...remarks].map(({ code }) => code)),
+]
+
+const saidIn = (report: Report): ReportCodes => ({
+  ...{ codes: codesOf(report), isPiece: report.piece !== undefined },
+})
+
+/** What is kept of the work that the labels are of: which one it is, and what its report said, where that is known. */
+const besideOf = (
+  work: KeptWork,
+  report: Report | undefined,
+): Pick<Verdict, 'work' | 'digest' | 'report'> => ({
+  ...{ work: work.name, digest: digestIn(work) },
+  ...(report && { report: reportSaid(report, work.liveMix) }),
+})
+
+/** How a change that answers them is sent, where something was wrong. */
+const changeLines = (labels: readonly Label[], { kind, name }: KeptWork): string[] =>
+  labels.some(({ heard, aside }) => heard && !aside)
+    ? [`A change that answers what is wrong goes to ${MAKERS[kind][0]}: ${changeTo(name)}`]
+    : []
+
+// --- A reel ----------------------------------------------------------------------------------------
+
+/** What was said of a reel, held against what it asks and what the piece's report says. */
+interface OfReel {
+  readonly reel: ReelDocument
+  /** What was kept of it when it was made. Absent for one that is not blind, and where nothing is known of it any more. */
+  readonly record?: ReelRecord
+  /** What it was cut from. Absent where that is not here any more. */
+  readonly piece?: KeptWork
+  /** Whether something else has the name of the piece now. */
+  readonly isOther: boolean
+  readonly claims: readonly Claim[]
+  readonly answered: Answered
+  /** What their words come to, as if they were said of the piece. */
+  readonly read: ReadWords
+  readonly before: readonly Verdict[]
+}
+
+async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> {
+  const { work, name } = heard
+  const reel = readReel(work)
+  if (!reel) {
+    return unreadable(
+      work.name,
+      `What ${name} asks cannot be read any more: its document was changed. make_reel makes another.`,
+    )
+  }
+  const { works, records, before } = around
+  const record = reel.blind ? await reelRecord(records, work).catch(() => undefined) : undefined
+  const asked = reel.blind ? (record?.truth ?? []) : reel.places
+  const found = await works.open(reel.of)
+  const kept = 'work' in found ? found.work : undefined
+  const told = kept && (await withTold(kept, records))
+  // What it asks about was said by a report that can have been read beside other recordings.
+  const isIt = [kept, told].some(
+    (each) => each && canBeCutFrom(subjectOf(each.report).claims, asked),
+  )
+  const piece = isIt ? told : undefined
+  const subject = piece ? subjectOf(piece.report) : askedAbout(kept ? [] : asked)
+  const { answered, wrong } = answersIn(name, reel.places, said)
+  const read = labelsOf(said, subject)
+  const { its, lines } = (reel.blind ? ofBlind : ofPlain)(heard, said, {
+    ...{ reel, record, piece, isOther: kept !== undefined && !isIt },
+    ...{ claims: subject.claims, answered, read, before },
+  })
+  return {
+    its,
+    cutFrom: { name: reel.of, isHere: piece !== undefined },
+    lines: [...lines, ...(piece ? changeLines(its.labels, piece) : [])],
+    wrong: [
+      ...wrong,
+      ...read.wrong,
+      ...saidBothWays(reel.blind ? read.labels : its.labels, its.report),
+    ],
+  }
+}
+
+/** What the places of a reel ask about, which is all that is known of a report that is gone. */
+const askedAbout = (places: readonly Pick<ReelPlace, 'code' | 'at' | 'near'>[]): Subject => ({
+  claims: places.flatMap(({ code, at, near = false }) =>
+    code === undefined ? [] : [{ code, of: [], within: [], at: at ? [at] : [], told: !near }],
+  ),
+  ...{ parts: [], sections: [] },
+})
+
+const isAside = (label: Label): Label => ({ ...label, aside: true })
+
+function ofPlain(
+  heard: Heard,
+  said: Said,
+  { reel: { of, places }, piece, isOther, claims, answered, read, before }: OfReel,
+): Pick<Taken, 'its' | 'lines'> {
+  const { unsure } = said
+  const reel = reelOf(places)
+  // Whether a report that is gone said something no place asks about is not known.
+  const spoken = piece ? read.labels : asKnown(read.labels)
+  const all = [...spoken, ...placeLabels(places, answered, claims)]
+  const labels = isOther ? all.map(isAside) : all
+  const its = {
+    ...(piece ? besideOf(piece, piece.report) : { work: of }),
+    ...{ ...likingIn(said.liked), labels, ...unsureIn(unsure), reel },
+  }
+  const earlier = onReel(heard.name, reel, before)
+  const open = openIn(places, [...earlier, its])
+  return {
+    its,
+    lines: [
+      ...(isOther ? [otherLine(of)] : []),
+      ...(hasNumbers(said) ? [] : [unansweredLine(open, places)]),
+      ...wordLines(read, labels, backOf(heard, its, before), piece ? saidIn(piece.report) : {}),
+      ...unsureLines(unsure, answeredIn(unsure, earlier)),
+      ...(hasNumbers(said) ? openLines(open) : []),
+      ...(isOther ? [] : unknownLines(labels)),
+    ],
+  }
+}
+
+const unsureIn = (unsure: readonly number[]): Pick<Verdict, 'unsure'> =>
+  unsure.length > 0 ? { unsure } : {}
+
+function ofBlind(
+  heard: Heard,
+  said: Said,
+  { reel: { of }, record, piece, claims, answered, read, before }: OfReel,
+): Pick<Taken, 'its' | 'lines'> {
+  const { name } = heard
+  const { unsure } = said
+  const { truth } = record ?? {}
+  const { reel, earlier, isTold: isLate } = blindSoFar(name, truth, before)
+  const blind = blindAnswers(answered, truth ?? [], isLate)
+  const its = {
+    ...(piece ? besideOf(piece, piece.report) : { work: of }),
+    ...{ ...likingIn(said.liked), blind, ...unsureIn(unsure) },
+    ...(reel && { reel: { ...reel, ...(isLate && { isTold: true as const }) } }),
+  }
+  // Once it was told, what they say of its places now changes nothing of what counts.
+  const all = isLate ? [] : onBlindReels([...earlier, { of: name, ...its }])
+  const [{ answers, open } = { answers: answersOf(its), open: [] }] = all
+  if (open.length > 0) {
+    // Whatever was said of their words now would tell what a place was.
+    const labels = read.labels.map(isAside)
+    return { its: { ...its, labels }, lines: closedLines({ answers, open }, labels.length > 0) }
+  }
+  // What they said in words while it was closed is held against the places as well.
+  const words = isLate ? [] : earlier.flatMap((each) => each.labels)
+  const labels = blindLabels(
+    [...words, ...read.labels],
+    [...answers.values()].flatMap((answer) => answer ?? []),
+    claims,
+  )
+  return {
+    its: { ...its, labels },
+    lines: [
+      ...(truth
+        ? isLate && !hasNumbers(said)
+          ? []
+          : truthLines({ ...record, truth }, answers, { isLate, of: piece?.name })
+        : [UNKNOWN_PLACES]),
+      ...labelLines(labels, piece && saidIn(piece.report)),
+      ...asideLines(labels, piece?.name),
+    ],
+  }
+}
+
+// --- A trial ---------------------------------------------------------------------------------------
+
+function ofTrial({ work, name }: Heard, said: Said): Taken {
+  const trial = readTrial(work)
+  if (!trial) {
+    return unreadable(
+      work.name,
+      `What was tried in ${name} cannot be read any more: its document was changed. try_sounds makes another.`,
+    )
+  }
+  const { sounds, other, wrong } = choicesIn(name, trial, said)
+  const has = numbersSaid(trial.sounds)
+  const how = 'What they liked goes to "liked" by its number, and what they did not to "wrong".'
+  const named = [...sounds, ...other.liked, ...other.wrong, ...said.reject]
+  return {
+    its: {
+      ...{ work: work.name, digest: digestIn(work), ...likingIn(other.liked) },
+      labels: other.wrong.map((words) => ({ words, heard: true, told: false })),
+      chosen: { as: trial.as, sounds },
+    },
+    lines:
+      named.length === 0
+        ? [`None of its sounds was chosen in that. It has ${has}. ${how}`]
+        : choiceLines(trial.as, sounds, { ...other, has, isRejected: said.reject.length > 0 }),
+    wrong: [
+      ...(hasNumbers(said)
+        ? [
+            `"yes", "no" and "unsure" answer the places of a reel, and ${name} is a trial. It has ${has}. ${how}`,
+          ]
+        : []),
+      ...(said.fine.length > 0
+        ? [`"fine" takes codes of a report, and in a trial there are none to answer. ${how}`]
+        : []),
+      ...wrong,
+    ],
+  }
+}

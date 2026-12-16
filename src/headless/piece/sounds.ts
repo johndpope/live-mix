@@ -4,6 +4,7 @@
 
 import { NODE_DEVICES } from '../../core/devices'
 import { type Patch, type PatchDevice } from '../../core/devices/patch'
+import { defaultPreset, listPresets, presetParams } from '../../core/devices/presets'
 import { describeStockWasmDevice, STOCK_WASM_DEVICES } from '../../dsp/registry'
 import { FACTORY_PRESETS, factoryPreset } from '../../dsp/factory'
 import { type KnownDevices } from '../devices'
@@ -19,6 +20,8 @@ export type FoundSound =
       readonly sound: PartSound
       /** Which preset of its instrument was found, for one that is an instrument with a preset. */
       readonly preset?: string
+      /** What a file is known by wherever it lies, where it was found by its place. */
+      readonly content?: string
       readonly said?: string
     }
   | { readonly wrong: string; readonly near?: readonly string[] }
@@ -33,6 +36,22 @@ export const STOCK_DEVICES: KnownDevices = {
   describe: (id) =>
     describeStockWasmDevice(id) ?? NODE_DEVICES.find((descriptor) => descriptor.id === id),
   ids: [...STOCK_WASM_DEVICES, ...NODE_DEVICES].map(({ id }) => id),
+}
+
+/**
+ * The preset that an instrument comes with. It plays the same samples with that
+ * as with none, so the two are one sound. Undefined for one that begins from
+ * settings no preset has, and for all that has no presets.
+ */
+export function asItComes(id: string): string | undefined {
+  const device = STOCK_DEVICES.describe(id)
+  if (!device) return undefined
+  const plain = Object.entries(defaultPreset(device).params)
+  const its = listPresets(device).find((preset) => {
+    const params = presetParams(device, preset)
+    return plain.every(([name, value]) => params[name] === value)
+  })
+  return its?.name
 }
 
 /** An instrument as it comes, with nothing after it. */

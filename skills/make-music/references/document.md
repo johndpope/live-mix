@@ -126,7 +126,7 @@ The effects of the part, then its level and its pan. There a share leaves for th
 ## What the example leaves out
 
 - `play` takes a row of notes or a list of rows, `steps` for drums, `hold` or `cut` for a loop or a long recording, and `follow` for chords. A single stroke moves to the note that is written: `"kick": "(D2:1)*4"` tunes a kick to D.
-- `chords` on a section, and `feel` on a part or on the piece, which is the hand that plays: [notation](notation.md).
+- `chords` on a section, and `feel` on a part or on the piece, which is a hand written by hand: [notation](notation.md). `performing` plays as one by itself: [performing](performing.md).
 - `"duck": "kick"` on a part that gives way to each written stroke of the kick: 6 dB down, and back in half a beat. `{ "by": "kick", "down": 3, "back": 1 }` says it otherwise.
 - `"loop": true` in the mix, for music that goes round.
 

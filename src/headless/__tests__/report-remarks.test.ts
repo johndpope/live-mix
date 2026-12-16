@@ -3,7 +3,7 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { inline, type Workers } from '../jobs'
 import { type Remark, reportPiece } from '../report'
@@ -29,7 +29,23 @@ const RAIN = recording(
   { seconds: 8, takes: () => Promise.resolve([take(8, hiss(0.2))]) },
   { role: 'texture' },
 )
-const reporter = new Reporter(WHISTLE, RAIN)
+/** A tone over all that is called highs, on both sides. */
+const WHINE = recording(
+  'whine',
+  { seconds: 8, takes: () => Promise.resolve([take(8, tone(14_000, 0.2))]) },
+  { role: 'texture' },
+)
+/** The same tone with one side upside down: nothing of it is in the middle. */
+const [LEFT] = take(8, tone(3000, 0.2)).channels
+const OPPOSED = recording(
+  'opposed',
+  {
+    seconds: 8,
+    takes: () => Promise.resolve([{ sampleRate: 48_000, channels: [LEFT, LEFT.map((x) => -x)] }]),
+  },
+  { role: 'lead' },
+)
+const reporter = new Reporter(WHISTLE, RAIN, WHINE, OPPOSED)
 
 /** A piece for one piano in C, and what that plays. */
 const piano = (play: string, more: JsonObject = {}): JsonObject => ({
@@ -38,6 +54,9 @@ const piano = (play: string, more: JsonObject = {}): JsonObject => ({
   sections: { A: { bars: play.split('|').length, play: { keys: play } } },
   ...more,
 })
+
+/** The same piano as it is sent to a space. */
+const SENT = { keys: { sound: 'felt-piano', send: { space: -12 } } }
 
 /** The same piano in a group, which goes through some effects. */
 const grouped = (...effects: readonly string[]): JsonObject =>
@@ -59,6 +78,9 @@ const four = (more: JsonObject = {}): JsonObject => ({
 /** A chord in each bar, twelve times over or with another one in the middle. */
 const bars = (middle: string): string =>
   [...Array<string>(6).fill('[C4 E4]:4'), middle, ...Array<string>(5).fill('[C4 E4]:4')].join(' | ')
+
+/** A chord in each of eight bars. */
+const CHORDS = Array<string>(8).fill('[C4 E4 G4]:4').join(' | ')
 
 interface Remarked {
   readonly code: Remark['code']
@@ -99,6 +121,13 @@ const REMARKED: readonly Remarked[] = [
     not: piano('r:1 C4:3 | C4:4'),
   },
   {
+    code: 'sudden_end',
+    when: 'its last chord is let go, and nothing rings on',
+    of: piano(CHORDS),
+    said: /^it is gone 0\.\d seconds after it was last within 20 dB of the whole, .* a move of "mix\.level" down over ten seconds lets it go$/,
+    not: piano(CHORDS, { parts: SENT, spaces: { space: 'hall-reverb' } }),
+  },
+  {
     code: 'lopsided',
     when: 'most of it lies in one place',
     of: { parts: { one: 'whistle' }, sections: { A: { bars: 2, play: { one: 'C4:4 | C4:4' } } } },
@@ -109,7 +138,20 @@ const REMARKED: readonly Remarked[] = [
     code: 'dark',
     when: 'there is next to nothing up high',
     of: piano('[C3 G3]:4 | [C3 G3]:4'),
-    said: /^there is little over 4 kHz, \d\d(\.\d)? dB less than in an even mix/,
+    said: /^there is little over 4 kHz, \d\d(\.\d)? dB less than in an even mix, .* a curtain: brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air" let it out$/,
+    not: {
+      parts: { keys: 'felt-piano', rain: { sound: 'rain', level: 6 } },
+      sections: { A: { bars: 2, play: { keys: '[C3 G3]:4 | [C3 G3]:4', rain: { hold: true } } } },
+    },
+  },
+  {
+    code: 'dark',
+    when: 'all there is up high is air, which there is too much of',
+    of: {
+      parts: { keys: 'felt-piano', whine: { sound: 'whine', level: 6 } },
+      sections: { A: { bars: 2, play: { keys: '[C3 G3]:4 | [C3 G3]:4', whine: { hold: true } } } },
+    },
+    said: /^there is little over 4 kHz, .* a curtain: an EQ that lifts "presence" lets it out$/,
     not: {
       parts: { keys: 'felt-piano', rain: { sound: 'rain', level: 6 } },
       sections: { A: { bars: 2, play: { keys: '[C3 G3]:4 | [C3 G3]:4', rain: { hold: true } } } },
@@ -125,9 +167,9 @@ const REMARKED: readonly Remarked[] = [
   {
     code: 'dry',
     when: 'a space of it is no room',
-    of: piano('C4:4 | E4:4', { spaces: { dirt: 'saturator' } }),
+    of: piano('C4:4 | E4:4', { parts: SENT, spaces: { space: 'saturator' } }),
     said: /^nothing in it stands in a room/,
-    not: piano('C4:4 | E4:4', { spaces: { room: 'plate-reverb' } }),
+    not: piano('C4:4 | E4:4', { parts: SENT, spaces: { space: 'plate-reverb' } }),
   },
   {
     code: 'dry',
@@ -169,6 +211,13 @@ const REMARKED: readonly Remarked[] = [
       parts: { one: { sound: 'whistle', pan: 0.5 }, bass: 'string-bass' },
       sections: { A: { bars: 2, play: { one: 'C4:4 | C4:4', bass: 'C2:4 | C2:4' } } },
     },
+  },
+  {
+    code: 'narrow',
+    when: 'left and right are the same, and not that one is the other upside down',
+    of: { parts: { one: 'whistle' }, sections: { A: { bars: 1, play: { one: 'C4:4' } } } },
+    said: /^left and right are the same: /,
+    not: { parts: { one: 'opposed' }, sections: { A: { bars: 1, play: { one: 'C4:4' } } } },
   },
   {
     code: 'one_loudness',
@@ -214,6 +263,11 @@ describe('what a report remarks on', () => {
     const wrong = report.remarks.find(({ code }) => code === 'wrong_notes')
     expect(wrong?.said).toMatch(/^4 notes are outside .*: F#4 .*, G#4 .*, A#4 .*, and 1 more$/)
     expect(wrong?.said).not.toContain('C#4')
+    const three = await reporter.of(piano('F#4:1 G#4:1 A#4:1 C4:1 | E4:4'))
+    const { said = '' } = three.report.remarks.find(({ code }) => code === 'wrong_notes') ?? {}
+    expect(said).toMatch(
+      /^3 notes are outside .*: F#4 .*, G#4 .*, A#4 \("keys" in A, bar 1, beat 3\)$/,
+    )
   })
 
   it('is that its peaks are held down hard, and not that they are touched', async () => {
@@ -222,10 +276,29 @@ describe('what a report remarks on', () => {
     expect(report.problems).toEqual([])
     expect(report.remarks[0]).toEqual({
       code: 'limited',
+      at: expect.any(Array) as unknown,
       said: `its peaks are held down by ${String(report.piece?.limited)} dB to make it this loud, which takes the edge off what strikes: a lower "mix.loudness" gives it back`,
     })
-    const softer = (await at(-18)).report.remarks
-    expect(softer.map(({ code }) => code)).not.toContain('limited')
+    const softer = (await at(-18)).report
+    expect(softer.remarks.map(({ code }) => code)).not.toContain('limited')
+    // How dense it was before is the same in both.
+    expect(report.piece?.overLoudness).toBeGreaterThan(12)
+    expect(softer.piece?.overLoudness).toBe(report.piece?.overLoudness)
+  })
+})
+
+describe('a piece that is as clean as it was made', () => {
+  it('is told that a tape hisses on after its last note, and what stops that', async () => {
+    const through = (effects: JsonValue): JsonObject => piano('C4:4 | E4:4', { mix: { effects } })
+    const [plain, hissing, quiet] = await Promise.all(
+      [[], ['tape'], [{ device: 'tape', params: { hiss: 0 } }]].map(
+        async (effects) => (await reporter.of(through(effects))).report,
+      ),
+    )
+    const clean = plain.remarks.find(({ code }) => code === 'clean')
+    expect(clean?.said).toMatch(/\. A tape hisses on after the last note unless its "hiss" is 0$/)
+    expect(hissing.whole.seconds).toBeGreaterThan(plain.whole.seconds + 1)
+    expect(quiet.whole.seconds).toBeLessThan(plain.whole.seconds + 0.5)
   })
 })
 

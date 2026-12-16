@@ -244,6 +244,12 @@ describe('a recipe', () => {
     expect(text).toContain('Nothing was made: one thing is wrong.')
     expect(text).toContain('- from: knock@1 was made here')
     expect(text).toContain('{"from": "knock@1", "change": {…}}')
+    // A call has the whole of a name, also of one that is as long as it can be.
+    const long = 'a-slow-knock-on-the-wooden-door-of-a-garden-shed'
+    await host.works.keep(workOf(long, 1, 'sound'), [hit(0.3)])
+    expect(await refusal({ sound: { from: `${long}@1`, title: 'Big knock' } })).toContain(
+      `{"from": "${long}@1", "change": {…}}`,
+    )
     // No change to a piece is sent to this tool.
     await host.works.keep(workOf('Harbour'), [hit(0.3)])
     expect(await refusal({ sound: { from: 'harbour@1', title: 'Big harbour' } })).toContain(

@@ -31,18 +31,22 @@ function examplesOf({ name, description }: HeadlessTool): JsonObject[] {
 }
 
 describe('the list of tools', () => {
-  it('begins with how it is done and what there is to make things of, and ends with the measuring', () => {
+  it('begins with how it is done and what there is to make things of, and ends with what a person says', () => {
     expect(HEADLESS_TOOLS.map(({ name }) => name)).toEqual([
       'music_guide',
       'find_sounds',
       'sound_folders',
       'describe_sounds',
+      'try_sounds',
       'add_sounds',
       'fetch_sounds',
       'label_sound',
       'make_music',
       'make_sound',
       'measure_audio',
+      'make_profile',
+      'make_reel',
+      'keep_verdict',
     ])
   })
 
@@ -56,6 +60,15 @@ describe('the list of tools', () => {
         const takes = new Ajv2020({ strict: true }).compile(schema)
         for (const example of examplesOf(tool)) expect(takes(example)).toBe(true)
         expect(takes({ nonsense: 1 })).toBe(false)
+      }
+    },
+  )
+
+  it.each(['try_sounds', 'make_profile', 'make_reel', 'keep_verdict'])(
+    'has %s in few words: every model is told of it, and few calls are of it',
+    (name) => {
+      for (const { sent } of HEADLESS_TOOLS.filter((tool) => tool.name === name).flatMap(given)) {
+        expect(JSON.stringify(sent).length).toBeLessThan(1500)
       }
     },
   )
