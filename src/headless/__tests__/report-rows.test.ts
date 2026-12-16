@@ -234,22 +234,26 @@ describe('a part in the finished piece', () => {
     expect(apart(next(withWet(rows)), next(bands), 10)).toBeLessThan(1)
   })
 
-  /** One tone that is held in a hall which gives back as much as it is sent, and what is in the file. */
-  const inHall = async (note: string) => {
-    const notes = [0, 1, 2, 3, 4, 5].map((beat) => [beat, 2, note])
+  /** Tones that are each held in a hall which gives back as much as it is sent, and what is in the file. */
+  const inHall = async (...notes: readonly string[]) => {
+    const bells = <T>(of: (note: string) => T): Record<string, T> =>
+      Object.fromEntries(notes.map((note, n) => [`bell ${n + 1}`, of(note)]))
+    const beats = [0, 1, 2, 3, 4, 5]
     const rendered = await made({
-      parts: { bell: { sound: 'ring', role: 'pad', send: { hall: 0 } } },
+      parts: bells(() => ({ sound: 'ring', role: 'pad', send: { hall: 0 } })),
       spaces: { hall: 'hall-reverb' },
-      sections: { A: { bars: 2, play: { bell: { notes } } } },
+      sections: {
+        A: { bars: 2, play: bells((note) => ({ notes: beats.map((beat) => [beat, 2, note]) })) },
+      },
     })
     const file = bandsOf(rendered.audio)
-    /** What is told of it if the file had so many times as much in it. */
+    /** What is told of all of them if the file had so many times as much in it. */
     const told = (times: number): Float32Array => {
-      const [bell] = rowsOf(
+      const rows = rowsOf(
         rendered,
         file.map((power) => power * times),
-      )
-      return withWet(bell)
+      ).map(withWet)
+      return file.map((_, at) => rows.reduce((sum, each) => sum + each[at], 0))
     }
     return { file, told }
   }
@@ -261,6 +265,11 @@ describe('a part in the finished piece', () => {
     const { file, told } = await inHall(note)
     // The two by themselves are up to 1.7 dB off here.
     expect(apart(inTime(told(1)), inTime(file), 10)).toBeLessThan(0.6)
+  })
+
+  it('comes with the other one to what is in the file where two parts in one band do that', async () => {
+    const { file, told } = await inHall('A3', 'G#3')
+    expect(apart(inTime(told(1)), inTime(file), 10)).toBeLessThan(0.2)
   })
 
   it('has no more than half of what the two could make of each other from what no part explains', async () => {
