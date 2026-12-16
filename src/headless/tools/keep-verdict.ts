@@ -4,7 +4,7 @@
 
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
-import { tallyOf, verdictsIn, writeVerdict } from '../listening/verdicts'
+import { keptVerdicts, tallyOf, verdictsIn, writeVerdict } from '../listening/verdicts'
 import { listedShort } from '../report/say'
 import { leftLines, saidOf, soFarLines } from './heard'
 import { type ToolHost } from './host'
@@ -15,7 +15,7 @@ import { type Records } from './records'
 import { readRejections, type SaidOfSounds } from './rejections'
 import { rejectedList } from './say-rejected'
 import { scoreText } from './say-score'
-import { type Heard, type Said, takenOf } from './take-verdict'
+import { type Heard, type Said, type Taken, takenOf } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { readWorkName, versionName, type WorkKind, type Works } from './works'
 
@@ -186,6 +186,7 @@ async function keep(
     ...{ of: name, kind: work.kind, title: work.title, ...taken.its, when, turn },
     ...(said !== undefined && { said }),
   })
+  const lines = await linesOf(taken, records)
   const { cutFrom } = taken
   const what = [
     `Kept for ${name}`,
@@ -194,11 +195,35 @@ async function keep(
   ].join(', ')
   const gone =
     cutFrom && !cutFrom.isHere ? ' No report of that is here, so none is kept beside it.' : ''
-  return { text: [`${what}.${gone}`, ...taken.lines, ...saidOfSounds].join('\n') }
+  return { text: [`${what}.${gone}`, ...lines, ...saidOfSounds].join('\n') }
 }
 
-async function score(records: Records, host: ToolHost): Promise<ToolAnswer> {
-  const tally = tallyOf(await verdictsIn(records))
+/** What there is to say of what was kept. Where that is known only now, what the words come to by it is kept as well. */
+async function linesOf({ lines, whenKept }: Taken, records: Records): Promise<readonly string[]> {
+  if (!whenKept) return lines
+  const all = await keptVerdicts(records)
+  const told = whenKept([...all.values()])
+  for (const [name, verdict] of all) {
+    const labels = told?.held.get(verdict)
+    if (labels) {
+      await records.keep('verdicts', name, { ...verdict, labels } as unknown as JsonObject)
+    }
+  }
+  return told?.lines ?? lines
+}
+
+async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
+  const all = await verdictsIn(records)
+  const tally = tallyOf(all)
+  // A reel that was thrown away cannot be answered any more, and another one can have its name by now.
+  const isThere = await Promise.all(
+    tally.waiting.map(async ({ of, digest }) => {
+      const found = await host.works.open(of).catch(() => undefined)
+      const its = found && 'work' in found ? await saidOf(found.work, all, records) : []
+      return found === undefined || its.some(({ reel }) => reel?.digest === digest)
+    }),
+  )
+  const waiting = tally.waiting.filter((_, n) => isThere[n])
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
@@ -206,7 +231,7 @@ async function score(records: Records, host: ToolHost): Promise<ToolAnswer> {
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
   return {
-    text: scoreText(tally, await rejectedList(host)),
+    text: scoreText({ ...tally, waiting }, await rejectedList(host)),
     data: data as unknown as JsonObject,
   }
 }
@@ -255,6 +280,6 @@ export const keepVerdict: HeadlessTool = {
     const asked = askedIn(args)
     const isEmpty =
       asked.of === undefined && asked.whole === undefined && !isOfWork(asked) && !isOfSounds(asked)
-    return isEmpty ? score(records, host) : keep(asked, host, records, run)
+    return isEmpty ? score(host, records) : keep(asked, host, records, run)
   },
 }

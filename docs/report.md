@@ -696,21 +696,25 @@ said nothing of.
 A code is read as a report writes it, `hidden_part`, or as words, "hidden part".
 As words it has to stand alone or have a sign behind it: "dry" is a code, and
 "dry vocals" is not. An entry has one code. One with several is turned down, and
-of one that goes on with something else, "dry, and the claps come late", the
-code alone is counted and the answer says so. Where a part or a section is
-called like a code, "clean: too loud" is about that part. The codes of the
-remarks stand over them in a report, so that an answer can name them. Words
-without a code are answered with all the codes that a report on such a thing can
-have. Sent again with one of those in front, they stand under that code alone.
+of one that goes on with something else, "dry, and the claps come late" or
+"dry: it hurts and the claps come late", the code alone is counted and the answer
+says so. Where a part or a section is called like a code, "clean: too loud" is
+about that part. The codes of the remarks stand over them in a report, so that an
+answer can name them. Words without a code are answered with all the codes that a
+report on such a thing can have. Sent again with one of those in front, they
+stand under that code alone.
 
 The names behind a code say whom and where it is of. This is an answer for each of
 the two parts, in that section and in no other:
-`hidden_part: bass and claps in the bridge`. A code alone is one for every part
-and every section that the report said it of. Where a report says that a part is
-covered `with "flute" along`, it says it of the flute too. A person can hear
-something in the verse and not in the chorus: both are kept, and the report was
-right, since one place is enough. If it spoke of the chorus alone, it missed the
-verse.
+`hidden_part: bass and claps in the bridge`. Where more is said of the second one,
+"the bass and the claps come late", that can be something else. So the bass alone
+is counted, and the answer says so. "The bass in verse 1 and 2" is one for each of
+those two. A section that is called "A" or "2" is not meant by "A lot of it" or by
+"2 dB". A code alone is one for every part and every section that the report said
+it of. Where a report says that a part is covered `with "flute" along`, it says it
+of the flute too. A person can hear something in the verse and not in the chorus:
+both are kept, and the report was right, since one place is enough. If it spoke of
+the chorus alone, it missed the verse.
 
 A sound can have several variations, and its report is on the first, with what
 is wrong with the others. What is said of `footstep@1-3` is held against a report
@@ -721,16 +725,20 @@ second.
 
 What they say later takes the place of what they said before on the same thing,
 and of no more than that. So a bass that is fine in the chorus is still gone in
-the verse. In `fine`, the very words of a complaint take it off, with its code or
-without. A code alone takes off everything that was said under it. The answer
-says what that took back, and where it was nothing, what still stands. What is
-said again after that counts again.
+the verse. In `fine`, the very words of an entry take it off, with its code or
+without. That is all of its words: "the chorus" is none on
+`hidden_part: the bass in the chorus`. A code alone takes off everything that was
+said under it before, what the report had missed as well. The answer says what
+was taken back. Where an entry in `fine` takes nothing back and is no answer to
+the report either, it says what still stands. A complaint that nothing looks for
+is also taken back by its very words in `liked`. What is said again after that
+counts again.
 
 ### Where it is kept
 
 What is said in one call is a file of its own, in the folder `verdicts` beside
 the library's index: in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME`
-names. Nothing that comes later changes it. It is not kept beside what was made,
+names. Nothing that is said later changes it. It is not kept beside what was made,
 since that folder can be one that others read, and live-mix sends none of it
 anywhere. What turns a call down leaves out what a person said, and so does an
 error. It tells back only what is to be put right, such as a name that nothing
@@ -750,10 +758,12 @@ kept.
 
 A report on something that was spoken of ends with that, whichever tool tells it:
 when they heard it, their words, what was wrong, what they liked and what was
-fine. That has 320 characters at most, so what is long is cut there. It does not
-say then that nobody has heard it, and asks nobody to listen. Where they answered
-no more than a reel of it, it says that they heard places of it. A new version is
-heard by nobody yet, whatever was said of the one before.
+fine. That has 320 characters at most, so what is long is cut there. Of a list
+that has no room it names the first few and counts the others, and what was wrong
+goes before the rest. It does not say then that nobody has heard it, and asks
+nobody to listen. Where they answered no more than a reel of it, it says that they
+heard places of it. A new version is heard by nobody yet, whatever was said of the
+one before.
 
 With `of` and nothing else the tool tells everything that was said of that one,
 the newest first: each time by itself, with its date and their words whole, and
@@ -778,7 +788,7 @@ What nothing looks for, in their words, the newest first:
 - waltz@1: "it goes nowhere for a minute"
 - station@1: "timing: the clap drags"
 - harbour-at-six@1: "timing: late claps"
-One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole.
+One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.
 Of what a report does not look at they spoke of timing in 2 versions and hit_pitch in 1: a look at timing would have caught most.
 What they liked, the newest first:
 - mill@1: "the wheel"
@@ -833,10 +843,13 @@ answers are held against the places at the end as well. They count for the piece
 in one case: where they name a code that the report has at one of the places, and
 that place was answered in the same way.
 
-A reel names the piece that it was cut from. Where that was thrown away, a yes
-and a no count for what the reel asks. Where another piece has its name by now,
-and the report on that one says nothing of what the reel asks about, they are
-kept and do not count.
+A reel names the piece that it was cut from. A yes and a no are on what the
+report said then. So they count also where the piece goes by other recordings by
+now and its report does not say that any more, and where it was thrown away.
+Another piece can have its name by now. Where a reel asks about something that is
+wrong, and the report on that one says nothing of what the reel asks about, they
+are kept and do not count. By a reel that asks about remarks alone the two cannot
+be told apart.
 
 In a trial, `liked` and `wrong` take the numbers of its sounds. What they chose
 is kept by the sound and its preset, with what it was heard as. A sound they did
@@ -878,11 +891,16 @@ there.
 The tests keep made-up words on made-up reports and on small pieces that they
 make themselves, in memory and on a disk. The tool was also used through
 `live-mix mcp`, from an empty folder, on pieces that were made there and on
-reels and a trial that were written by hand. Reading and counting a thousand
-verdicts took 0.1 to 0.2 seconds from a disk and under 0.1 seconds from memory,
-on a computer with four cores that had other work as well, and up to 0.6 seconds
-where all of them were on one version. Every answer that has a report in it does
-that once. No person has answered yet, and nobody has listened to anything.
+reels and a trial that were written by hand. No person has answered yet, and
+nobody has listened to anything.
+
+Reading and counting a thousand verdicts took 0.1 to 0.3 seconds from a disk and
+about 0.1 seconds from memory, on a computer with four cores that had other work
+as well. Where all of them are on one version it depends on what is in them, since
+each thing that was said there is held against all the others. From a disk that
+took up to 0.2 seconds with one or two things in each, 0.4 with three codes in
+each and 1.3 with two complaints beside those. The longest was 3.6 seconds, with
+ten things in each. Every answer that has a report in it does that once.
 
 ## What is different since the version before
 

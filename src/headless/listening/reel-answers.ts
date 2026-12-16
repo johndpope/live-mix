@@ -61,6 +61,8 @@ export function answeredIn(
 /** What was answered of one blind reel. */
 export interface OnBlindReel {
   readonly of: string
+  /** Which reel of that name it is. */
+  readonly digest: string
   /** The answer to each place that has one. Undefined where they cannot tell. */
   readonly answers: ReadonlyMap<number, BlindAnswer | undefined>
   /** The places that have none yet. Once there are none of these it is told what each of them was. */
@@ -90,7 +92,8 @@ export function onBlindReels(verdicts: readonly ToBlindReel[]): OnBlindReel[] {
     if (!reel || reel.isTold || !blind) continue
     const key = JSON.stringify([of, reel.digest])
     const answers = new Map([...(all.get(key)?.answers ?? []), ...answersOf({ blind, unsure })])
-    all.set(key, { of, answers, open: reel.places.filter((number) => !answers.has(number)) })
+    const open = reel.places.filter((number) => !answers.has(number))
+    all.set(key, { of, digest: reel.digest, answers, open })
   }
   return [...all.values()]
 }

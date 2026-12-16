@@ -190,8 +190,9 @@ describe('what a person said of a piece', () => {
     expect(inShort(await labels())).toEqual(['+dark told', '+"late"', '-narrow'])
     expect(text).toContain('\n- what the report said: hidden_part and dark\n')
     expect((await kept())[0].report?.remarks).toEqual(remarks)
+    // The reel was cut from what it was told without them.
     await call({ of: NAME, no: [2], fine: ['dark'] })
-    expect(inShort(await labels())).toEqual(['-dark told', '-narrow'])
+    expect(inShort(await labels())).toEqual(['-dark told', '-narrow told'])
     expect((await kept())[1].report?.remarks).toEqual(remarks)
   })
 
@@ -207,7 +208,7 @@ describe('what a person said of a piece', () => {
       'The report was right about dark (place 1).',
     )
     expect(await told({ of: 'reel-of-harbour-at-six@2', no: [2] })).toContain(
-      'They did not hear narrow (place 2), and the report did not say it.',
+      'They did not hear narrow (place 2), which the report said.',
     )
   })
 
@@ -278,7 +279,7 @@ describe('what a person said of a piece', () => {
     if (host.records) await keepReel(host.records, work, TRUTH)
     const text = await told({ of: work.name, yes: [1, 2, 3], wrong: ['an odd tail'] })
     expect(text).toContain(`ask what they heard there, and send it with "of": "${name}".`)
-    expect(text).toContain(`If they hear it in the piece itself, send it with "of": "${name}".`)
+    expect(text).toContain(`If they say it of the piece itself, send it with "of": "${name}".`)
   })
 
   it('stands under what nothing looks for, where the report has no word for it', async () => {
@@ -293,7 +294,7 @@ describe('what a person said of a piece', () => {
   it.each<[string, readonly (readonly string[])[]]>([
     ['later', [['The lead is gone'], ['far_part: the lead is gone']]],
     ['before', [['far_part: the lead is gone'], ['the lead is gone!']]],
-    ['in one breath', [['the lead is gone', 'far_part, that is: the lead is gone']]],
+    ['in one breath', [['the lead is gone', 'far_part - the lead is gone']]],
   ])('stands under a code alone where one was put in front of it %s', async (_, calls) => {
     await harbour()
     for (const said of calls) await call({ of: 'harbour-at-six@1', wrong: [...said, 'the end'] })
@@ -878,12 +879,16 @@ describe('the answers to a reel', () => {
     })
   })
 
-  it('are to nothing that the report said where it does not have the code that is asked about', async () => {
+  it('are to what the report said that it was cut from, also where it does not have that code any more', async () => {
     await made('Harbour at six', report('Harbour at six', { remarks: [NARROW] }))
     await reel()
     await call({ of: NAME, yes: [1], no: [2, 4] })
-    expect(inShort(await labels())).toEqual(['+hidden_part', '-narrow told', '-hidden_part'])
-    expect(await scoreIn(host)).toEqual({ narrow: { heard: 0, not: 1 } })
+    expect(inShort(await labels())).toEqual([
+      ...['+hidden_part told', '-narrow told', '-hidden_part told'],
+    ])
+    expect(await scoreIn(host)).toEqual({
+      ...{ hidden_part: { heard: 1, not: 0 }, narrow: { heard: 0, not: 1 } },
+    })
   })
 
   it('are against its limits where it only came near to it and they heard it', async () => {
@@ -1257,7 +1262,7 @@ describe('the answers to a blind reel', () => {
       ...['+hidden_part strings told', '+"an odd tail" aside', '+dark aside'],
     ])
     expect(text).toContain(
-      '\n"an odd tail" and "dark" do not count for harbour-at-six@1, because a place of this reel can be spoilt. If they hear them in the piece itself, send them with "of": "harbour-at-six@1".',
+      '\n"an odd tail" and "dark" do not count for harbour-at-six@1, because a place of this reel can be spoilt. If they say them of the piece itself, send them with "of": "harbour-at-six@1".',
     )
   })
 
@@ -1286,6 +1291,7 @@ describe('the answers to a blind reel', () => {
     ['they said no there', { yes: [2], no: [1, 3], wrong: ['hidden_part'] }],
     ['the report says it elsewhere', { yes: [3], no: [1, 2], wrong: ['narrow'] }],
     ['they said yes there, and call it fine', { yes: [3], no: [1, 2], fine: ['hidden_part'] }],
+    ['the report says elsewhere what they call fine', { yes: [3], no: [1, 2], fine: ['narrow'] }],
     ['it is no code', { yes: [2], no: [1, 3], wrong: ['an odd tail'] }],
   ])('leave words that count for nothing where %s', async (_, said) => {
     await blindReel()
@@ -1293,7 +1299,7 @@ describe('the answers to a blind reel', () => {
     expect((await labels()).length).toBeGreaterThan(0)
     expect((await labels()).every(({ aside }) => aside)).toBe(true)
     expect(text).toContain(
-      'does not count for harbour-at-six@1, because a place of this reel can be spoilt. If they hear it in the piece itself, send it with "of": "harbour-at-six@1".',
+      'does not count for harbour-at-six@1, because a place of this reel can be spoilt. If they say it of the piece itself, send it with "of": "harbour-at-six@1".',
     )
     // What nobody heard in the piece itself is nothing to change there.
     expect(text).not.toContain('make_music')
@@ -1748,7 +1754,7 @@ describe('the score', () => {
       '- e@1: "the end is odd"',
       '- d@1: "timing: the bass drags"',
       '- b@1: "timing: late claps"',
-      'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole.',
+      'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.',
       'Of what a report does not look at they spoke of timing in 2 versions and hit_pitch in 1: a look at timing would have caught most.',
       'What they liked, the newest first:',
       '- "Slow glass", as chords, in trial-of-chords@1',
