@@ -170,7 +170,7 @@ describe('what is measured', () => {
     await made('Footstep', takes)
     const text = await done({ of: 'footstep@2-3' })
     expect(text).toMatch(/^This is footstep@2-3 \("Footstep"\), a sound that was made here\.\n/)
-    expect(text).toContain('\nThis was measured, and not heard.')
+    expect(text).toContain('\nThis was measured, and not heard. Nobody looked at its notes, ')
     expect(await given({ of: 'footstep@2-3' })).toEqual({
       name: 'footstep@2-3',
       report: await measured('Footstep', takes[2]),
