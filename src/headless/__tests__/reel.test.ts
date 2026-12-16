@@ -824,6 +824,15 @@ describe('a blind reel', () => {
     }
   })
 
+  it('tells what its own report says of all of the piece, and not one beside something else', async () => {
+    // Beside recordings some of what is said beside an even mix is not said, and some more is.
+    const { report } = piece
+    const remarks = [...report.remarks.slice(1), claim('one_loudness')]
+    const its = { ...piece, report: { ...report, remarks } }
+    plantOnly({ pad: { level: 2 } })
+    expect((await blind(its, 'one')).everywhere).toEqual(remarks.map(({ said }) => said))
+  })
+
   it('is another one by every name, and the same again by the same one', async () => {
     const orders = reels.map(({ truth }) => truth.map(({ what }) => what).join())
     expect(new Set(orders).size).toBeGreaterThan(8)

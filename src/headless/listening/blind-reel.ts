@@ -32,6 +32,7 @@ import {
   cutFrom,
   downToATenth,
   isWanted,
+  ofAllIn,
   overlaps,
   placesFor,
   sizeFor,
@@ -159,9 +160,7 @@ export async function blindReel(
     truth: places.map(({ cut, what, truth }, index) => ({
       ...{ number: index + 1, at: cut.at, what, ...truth },
     })),
-    everywhere: [...claims.problems, ...claims.remarks]
-      .filter(({ where }) => where.length === 0)
-      .map(({ its }) => its.said),
+    everywhere: ofAllIn([...report.problems, ...report.remarks], report).map(({ said }) => said),
   }
 }
 

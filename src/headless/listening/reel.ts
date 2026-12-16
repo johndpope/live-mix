@@ -115,6 +115,10 @@ export const asksOf = (claims: readonly Claim[], report: Report): Ask[] =>
     }),
   )
 
+/** What is true of all of a sound, and is asked about at no time of it. */
+export const ofAllIn = (claims: readonly Claim[], report: Report): Claim[] =>
+  claims.filter((claim) => asksOf([claim], report).length === 0)
+
 /** Whether a claim is among those that are asked for: any is, where no codes are named. */
 export const isWanted =
   (only: readonly string[] | undefined) =>
@@ -147,7 +151,7 @@ export function choose(
         const index = asked.findIndex((place) => isHeardIn(at, place))
         return { claim, at, ...(index >= 0 && { number: index + 1 }) }
       }),
-    ofAll: said.filter((claim) => !asks.some((ask) => ask.claim === claim)),
+    ofAll: ofAllIn(said, report),
   }
 }
 
