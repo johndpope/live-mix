@@ -99,17 +99,25 @@ export async function soundCalled(
 }
 
 /** A sound as a trial keeps it, and a part of a piece: by its id, with the preset that was asked for. */
-export type Played = Pick<TrialSound, 'id' | 'preset' | 'name'>
+export type Played = Pick<TrialSound, 'id' | 'preset' | 'content' | 'name'>
 
-/** What a trial or a piece plays. An instrument as it comes is the same sound as with the preset it comes with. */
+/**
+ * What a trial or a piece plays. An instrument as it comes is the same sound as
+ * with the preset it comes with. A file is the same sound wherever it lies, and
+ * goes by the id that a library gives it.
+ */
 export async function soundOf(
-  { id, preset, name }: Played,
-  { library }: Pick<ToolHost, 'library'>,
+  { id: asked, preset, content, name }: Played,
+  { library, hearFile }: Pick<ToolHost, 'library' | 'hearFile'>,
 ): Promise<Meant> {
+  const isFile = isPlace(asked) || isFileName(asked)
+  // A trial says what was in it when it was heard. Something else can lie in that place by now.
+  const there = isFile && content === undefined ? hearFile?.(asked) : undefined
+  const id = content ?? (await there?.catch(() => undefined))?.id ?? asked
   const entry = isId(id) ? library?.get(id) : undefined
   if (entry) return { id, name: entry.name, entry }
-  // A file, what was made here and what the library has no more are known by their id alone.
-  const isOwn = isId(id) || isPlace(id) || isFileName(id) || readWorkName(id).version !== undefined
+  // What was made here, what the library has not and a file that cannot be read are known by their id alone.
+  const isOwn = isId(id) || isFile || readWorkName(id).version !== undefined
   return (isOwn ? undefined : await ofPackage(id, preset ?? asItComes(id))) ?? { id, name }
 }
 

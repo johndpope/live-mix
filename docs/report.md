@@ -189,6 +189,11 @@ rejected again is the same file with the later reason. live-mix sends none of it
 anywhere. A host without a disk keeps them in memory, for as long as it runs.
 One that keeps no records leaves nothing out, and says so.
 
+A recording goes by what is in it and not by where it lies, whether a library
+has it or not. So a file that was rejected in a trial stays rejected under
+another path, and once its folder is added to the library. Another recording that
+is put in its place was not rejected.
+
 A folder goes by its whole path. So of two packs that each have a folder `Kicks`
 one can be rejected and the other not. A sound that lies in both is still
 offered from the other. A folder that is moved is another folder, and what is in

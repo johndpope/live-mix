@@ -130,7 +130,8 @@ async function ofFile(asked: string, host: FinderHost): Promise<FoundSound> {
   }
   const path = place.split(/[\\/]/).slice(-SAYS).join('/')
   const read = async (): Promise<readonly PlanarAudio[]> => [await openFile(place)]
-  return { sound: await heardSound(heardOnce(file), { id: place, path }, read) }
+  const sound = await heardSound(heardOnce(file), { id: place, path }, read)
+  return { sound, content: file.id }
 }
 
 // --- What was made ------------------------------------------------------------------------

@@ -123,7 +123,7 @@ export interface SaidRejected {
 export async function saidOfRejected(
   sound: Played,
   rejected: Rejected,
-  host: Pick<ToolHost, 'library'>,
+  host: Pick<ToolHost, 'library' | 'hearFile'>,
 ): Promise<SaidRejected | undefined> {
   const its = await soundOf(sound, host)
   const rejection = rejected.by(its.entry ?? its)
@@ -142,9 +142,11 @@ export async function saidOfRejected(
 /** Which of these sounds of a trial or a piece were rejected. Whoever names a sound gets it, and is told. */
 export async function playedAnyway(
   sounds: readonly Played[],
-  host: Pick<ToolHost, 'records' | 'library'>,
+  host: Pick<ToolHost, 'records' | 'library' | 'hearFile'>,
 ): Promise<readonly (SaidRejected | undefined)[]> {
   const rejected = await rejectedIn(host)
+  // With nothing rejected no file has to be heard for it.
+  if (!rejected.isAny) return []
   return Promise.all(sounds.map((sound) => saidOfRejected(sound, rejected, host)))
 }
 

@@ -55,6 +55,8 @@ interface Named {
   readonly sound: PartSound
   /** Which preset it is heard with, for an instrument that has some. */
   readonly preset?: string
+  /** What is in it, for a file that goes by its place. */
+  readonly content?: string
   /** What there is to say of the choice, where the name was only like one. */
   readonly said?: string
 }
@@ -353,9 +355,10 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
   const title = given === '' ? titleOf(as) : given
   const trial: TrialDocument = {
     ...{ title, as, ...fit },
-    sounds: all.map(({ sound: { id, name }, preset }, index) => ({
+    sounds: all.map(({ sound: { id, name }, preset, content }, index) => ({
       ...{ number: index + 1, id },
       ...(preset !== undefined && { preset }),
+      ...(content !== undefined && { content }),
       name: preset === undefined ? name : `${name}: ${preset}`,
     })),
   }
