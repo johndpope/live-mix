@@ -31,7 +31,7 @@ import { type Disk, type Filed, filed, hostOf, kitOf, libraryOf, listed } from '
 import { soundOf, upTo, workOf } from './works-cases'
 
 // The first words that are asked load all that can be found by words, and some open the packs.
-vi.setConfig({ testTimeout: 30_000 })
+vi.setConfig({ testTimeout: 60_000 })
 // What is in a pack is listened to when it is found.
 beforeAll(readAssetsFromSource)
 

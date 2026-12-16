@@ -943,3 +943,40 @@ itself, and three times that among all other tests. What a person hears of these
 faults is another question, and nothing here answers it.
 
 ## What ran, and what nobody has heard
+
+All of this ran on Linux with Node 22, on four cores that had other work as
+well, with the sounds of the package and with sounds that the tests make.
+
+- `pnpm check` passes.
+- Thirty pieces and sounds were rendered without what this page tells of and
+  with it, and are the same to the last sample.
+- `src/node/__tests__/by-ear.test.ts` goes three ways with the tools alone, each
+  from an empty folder: a piece is asked about where it is in doubt, with a blind
+  reel at the end; a sound is chosen among three, and one of them is turned down
+  for good; and a piece is read beside three recordings. A program that sent each
+  call as an answer had given it went the same ways through `live-mix mcp`.
+- `measure_audio` ran on 43 finished pieces of music, of two seconds to three
+  minutes, that were read from MP3 files and are not in this repository, and
+  `make_profile` and `make_reel` on 19 of them.
+- Others than those who wrote them used each of these parts by this page and by
+  what the tools answer, and changed them one line at a time to see whether a
+  test notices. What follows was found by that and is not mended yet.
+
+What is known to be wrong with sounds that were rejected, and with a trial:
+
+- A folder that was renamed or moved inside a library cannot be rejected by the
+  name it has now, and one that was rejected before is offered again.
+- An instrument that a library made of a folder is offered again once a
+  recording comes into that folder. With `"whole": "folder"` it stays out.
+- Once one of two sounds is rejected whose names only a sign tells apart, as `C3`
+  and `C#3`, the other one is taken for it. Their ids are not.
+- What a search calls a preset of a pack by leads to another sound where it is
+  sent with its title. Its id alone does not.
+- A loop in three is played for as many bars as if it were in four.
+- A recording of five to nine seconds that is heard as an effect is over before
+  the others come in, and nothing says so.
+
+Nobody has listened to any of it. The questions of a reel, how long a place of it
+is, how strong a planted fault has to be to be heard, the room there is beside
+recordings and the loudness of a trial were set by measuring and by thought. The
+first answers of a person will say more about them than all of the above.
