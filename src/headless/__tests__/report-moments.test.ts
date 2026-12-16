@@ -860,6 +860,38 @@ describe('a part that is covered for a while', () => {
     }
   })
 
+  it('is answered in words where a space still holds too much of what was played over it before', async () => {
+    const plays = { pad: '[C3 G3]:4', cover: '[E3 A3]:4' }
+    /** Two short bars of both, beside a hall that rings for long, after eight bars of one of them. */
+    const after = (before: 'pad' | 'cover'): Promise<Made> =>
+      reporter.of({
+        ...{ tempo: 200, form: 'A B' },
+        spaces: {
+          hall: { device: 'hall-reverb', level: 12, params: { lowDecay: 8, midDecay: 8 } },
+        },
+        parts: {
+          pad: { sound: 'organ', role: 'pad' },
+          cover: { sound: 'organ', role: 'chords', level: 12, send: { hall: 6 } },
+        },
+        sections: {
+          A: { bars: 8, play: { [before]: line(8, () => plays[before]) } },
+          B: {
+            bars: 2,
+            play: { pad: line(2, () => plays.pad), cover: line(2, () => plays.cover) },
+          },
+        },
+      })
+    const { how, try: change } = only((await after('cover')).report, 'hidden_part')
+    expect([change, how]).toEqual([
+      undefined,
+      'No level makes room for it: move one of them an octave away, or let "pad" rest while "cover" plays',
+    ])
+    // With nothing of it in the hall yet there is a level that does.
+    const made = await after('pad')
+    const report = await reporter.answered(made, only(made.report, 'hidden_part'))
+    expect(problemsIn(report)).toEqual([])
+  })
+
   /** Organs, one of which moves under the chords of another. A few bars of those lie closer to it than the rest. */
   const organs = (
     [pad, cover]: readonly [pad: number, cover: number],
