@@ -166,7 +166,10 @@ export const keepReel = (records: Records, reel: Named, its: ReelRecord): Promis
   records.keep('reels', recordOf(reel), its as unknown as JsonObject)
 
 const asReel = (record: JsonObject | undefined): ReelRecord | undefined =>
-  record && typeof record.name === 'string' && typeof record.blind === 'boolean'
+  record &&
+  typeof record.name === 'string' &&
+  typeof record.blind === 'boolean' &&
+  (record.truth === undefined || areAll(record.truth))
     ? (record as unknown as ReelRecord)
     : undefined
 

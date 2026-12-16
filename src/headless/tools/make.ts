@@ -8,10 +8,10 @@ import { canonicalJson, type JsonObject, sameJson } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { refusedKeys } from '../change'
 import { issueLine, type Issue, stops } from '../issues'
-import { scoreIn } from '../listening/verdicts'
 import { nearestNames } from '../names'
 import { compareReports, type Report, reportText } from '../report'
 import { counted, quoted } from '../say'
+import { toldBefore } from './heard'
 import { type ToolHost } from './host'
 import { type HowFar, type Order, type Outcome } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
@@ -492,7 +492,7 @@ async function madeAnswer<T>(
       ...lines,
       '',
       ...mendedLines(issues),
-      reportText(report, { since, score: await scoreIn(host) }),
+      reportText(report, { since, ...(await toldBefore(work.name, host)) }),
       `A change to it is sent as ${changeTo(work.name)}.`,
     ].join('\n'),
     data: dataOf({ ...work, report }),
@@ -510,7 +510,7 @@ async function toldAgain<T>(
   const { report, lines: about } = await toldNow(work, host, profile)
   const lines = [...workLines(craft, work), ...about, '', ...mendedLines(issues)]
   return {
-    text: [said, ...lines, reportText(report, { score: await scoreIn(host) })].join('\n'),
+    text: [said, ...lines, reportText(report, await toldBefore(work.name, host))].join('\n'),
     data: dataOf({ ...work, report }),
     ...(picture ? { pictures: [picture] } : {}),
   }

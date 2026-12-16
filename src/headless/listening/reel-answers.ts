@@ -1,0 +1,154 @@
+// What was answered of one reel, over all the calls there were: which of its
+// places are open, and of a blind one whether it was told what they were. That
+// is told once every place has an answer, since what one place was tells what
+// another can be.
+
+import { digestOf } from '../tools/records'
+import { type ReelTruth } from './kept'
+import { type BlindAnswer, type Verdict } from './verdicts'
+
+interface Numbered {
+  readonly number: number
+}
+
+/** Which reel of its name it is, by what its places are: one that was thrown away can have had that name before. */
+export const reelOf = (places: readonly Numbered[]): Verdict['reel'] => ({
+  digest: digestOf(JSON.stringify(places)),
+  places: places.map(({ number }) => number),
+})
+
+/**
+ * Of all verdicts those on one reel, and not on another that had its name
+ * before. One that does not say which of them it was on is taken for one of
+ * these, and all are where nobody knows any more which reel this is.
+ */
+export const onReel = (
+  name: string,
+  reel: Verdict['reel'],
+  verdicts: readonly Verdict[],
+): Verdict[] =>
+  verdicts.filter(
+    (its) => its.of === name && (!reel || !its.reel || its.reel.digest === reel.digest),
+  )
+
+/** The places of a plain reel that have no answer yet, and of which nobody said either that they cannot tell. */
+export function openIn(
+  places: readonly Numbered[],
+  verdicts: readonly Pick<Verdict, 'labels' | 'unsure'>[],
+): number[] {
+  const has = verdicts.flatMap(({ labels, unsure = [] }) => [
+    ...labels.flatMap(({ number }) => number ?? []),
+    ...unsure,
+  ])
+  return places.map(({ number }) => number).filter((number) => !has.includes(number))
+}
+
+/** Those of some places of a plain reel that have a yes or a no, and of which nobody said since that they cannot tell. */
+export function answeredIn(
+  numbers: readonly number[],
+  verdicts: readonly Pick<Verdict, 'labels' | 'unsure'>[],
+): number[] {
+  const has = new Map<number | undefined, boolean>()
+  for (const { labels, unsure = [] } of verdicts) {
+    for (const { number, aside } of labels) if (!aside) has.set(number, true)
+    for (const number of unsure) has.set(number, false)
+  }
+  return numbers.filter((number) => has.get(number))
+}
+
+// --- A blind reel ---------------------------------------------------------------------------------
+
+/** What was answered of one blind reel. */
+export interface OnBlindReel {
+  readonly of: string
+  /** The answer to each place that has one. Undefined where they cannot tell. */
+  readonly answers: ReadonlyMap<number, BlindAnswer | undefined>
+  /** The places that have none yet. Once there are none of these it is told what each of them was. */
+  readonly open: readonly number[]
+}
+
+type ToBlindReel = Pick<Verdict, 'of' | 'reel' | 'blind' | 'unsure'>
+
+/** The answers to a blind reel that are in one verdict. */
+export const answersOf = ({
+  blind = [],
+  unsure = [],
+}: Pick<ToBlindReel, 'blind' | 'unsure'>): OnBlindReel['answers'] =>
+  new Map([
+    ...blind.map((answer) => [answer.number, answer] as const),
+    ...unsure.map((number) => [number, undefined] as const),
+  ])
+
+/**
+ * What was answered of each blind reel. A later answer to a place takes the
+ * place of the one before. One that came after it was told what they were is
+ * none: whoever gave it knew that.
+ */
+export function onBlindReels(verdicts: readonly ToBlindReel[]): OnBlindReel[] {
+  const all = new Map<string, OnBlindReel>()
+  for (const { of, reel, blind, unsure } of verdicts) {
+    if (!reel || reel.isTold || !blind) continue
+    const key = JSON.stringify([of, reel.digest])
+    const answers = new Map([...(all.get(key)?.answers ?? []), ...answersOf({ blind, unsure })])
+    all.set(key, { of, answers, open: reel.places.filter((number) => !answers.has(number)) })
+  }
+  return [...all.values()]
+}
+
+/**
+ * The answers to blind reels that count, which are those to a reel of which
+ * every place has one. A verdict that does not say which reel it was is from
+ * when the first call told all of it, so of those it is the first to a place.
+ */
+export function blindAnswersIn(verdicts: readonly Verdict[]): BlindAnswer[] {
+  const first = new Map<string, BlindAnswer>()
+  for (const { of, reel, blind = [] } of verdicts) {
+    for (const answer of reel ? [] : blind) {
+      const place = JSON.stringify([of, answer.truth])
+      if (!answer.aside && !first.has(place)) first.set(place, answer)
+    }
+  }
+  const told = onBlindReels(verdicts).filter(({ open }) => open.length === 0)
+  return [
+    ...first.values(),
+    ...told.flatMap(({ answers }) => [...answers.values()].flatMap((answer) => answer ?? [])),
+  ]
+}
+
+/** Where the answers to a blind reel stand. */
+export interface BlindSoFar {
+  readonly reel: Verdict['reel']
+  /** What was said of this very reel since it is kept which one that is. */
+  readonly earlier: readonly Verdict[]
+  /** Whether it was told what each of its places was. */
+  readonly isTold: boolean
+}
+
+export function blindSoFar(
+  name: string,
+  truth: readonly ReelTruth[] | undefined,
+  before: readonly Verdict[],
+): BlindSoFar {
+  const reel = truth && reelOf(truth)
+  const earlier = reel ? onReel(name, reel, before).filter((each) => each.reel) : []
+  const isTold =
+    wasTold(name, truth ?? [], before) ||
+    onBlindReels(earlier).some(({ open }) => open.length === 0)
+  return { reel, earlier, isTold }
+}
+
+/**
+ * Whether that was told by a call from before it was kept which reel it was: the
+ * first one with an answer in it did. One that was thrown away can have had its
+ * name, and other places.
+ */
+function wasTold(name: string, truth: readonly ReelTruth[], before: readonly Verdict[]): boolean {
+  const places = new Set(truth.map((place) => JSON.stringify(place)))
+  return before.some(
+    ({ of, reel, blind = [] }) =>
+      of === name &&
+      reel === undefined &&
+      blind.length > 0 &&
+      blind.every(({ truth: its }) => places.has(JSON.stringify(its))),
+  )
+}

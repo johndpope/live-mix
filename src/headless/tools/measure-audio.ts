@@ -5,9 +5,9 @@
 // and not measured.
 
 import { eased } from '../listening/line-up'
-import { scoreIn } from '../listening/verdicts'
 import { compareReports, type Report, reportSound, reportText, withoutItsEnd } from '../report'
 import { amount, quoted } from '../say'
+import { toldBefore } from './heard'
 import { type ToolHost } from './host'
 import { dataOf, fileLines, variationLines } from './make'
 import { whyUnmeasured } from './make-reel'
@@ -129,7 +129,7 @@ async function measureNamed(
           name: beside.name,
           changes: compareReports(setBeside, report, 'beside'),
         },
-        score: await scoreIn(host),
+        ...(await toldBefore(side.id, host)),
       }),
     ].join('\n'),
     data: dataOf({ name: side.id, files: side.files, report }),

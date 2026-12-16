@@ -7,14 +7,15 @@ import { isId } from '../../library/entry'
 import { isNumber } from '../listening/labels'
 import { tallyOf, verdictsIn, writeVerdict } from '../listening/verdicts'
 import { listedShort } from '../report/say'
+import { leftLines, saidOf, soFarLines } from './heard'
 import { type ToolHost } from './host'
 import { saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
 import { type Records } from './records'
 import { readRejections, type SaidOfSounds } from './rejections'
-import { scoreText } from './say-verdict'
+import { scoreText } from './say-score'
 import { type Heard, type Said, takenOf } from './take-verdict'
-import { type HeadlessTool, refused, type ToolAnswer } from './tool'
+import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { readWorkName, versionName, type WorkKind, type Works } from './works'
 
 // --- What is sent -------------------------------------------------------------------------------
@@ -27,7 +28,7 @@ interface Asked extends Said {
 }
 
 function askedIn(args: JsonObject): Asked {
-  const { of = '', said = '', whole, yes = [], no = [], ...lists } = args as Partial<Asked>
+  const { of = '', said = '', whole, ...lists } = args as Partial<Asked>
   const texts = (name: 'liked' | 'wrong' | 'fine' | 'reject' | 'allow'): string[] => [
     ...new Set((lists[name] ?? []).map((text) => text.trim()).filter((text) => text !== '')),
   ]
@@ -36,7 +37,8 @@ function askedIn(args: JsonObject): Asked {
     // Their words are kept as they were said, with every space in them.
     ...(said.trim() !== '' && { said }),
     ...(whole !== undefined && { whole }),
-    ...{ liked: texts('liked'), wrong: texts('wrong'), fine: texts('fine'), yes, no },
+    ...{ liked: texts('liked'), wrong: texts('wrong'), fine: texts('fine') },
+    ...{ yes: lists.yes ?? [], no: lists.no ?? [], unsure: [...new Set(lists.unsure)] },
     ...{ reject: texts('reject'), allow: texts('allow') },
   }
 }
@@ -45,8 +47,8 @@ function askedIn(args: JsonObject): Asked {
 const isOfSounds = ({ reject, allow }: Asked): boolean => reject.length + allow.length > 0
 
 /** Whether something is said of what they heard. */
-const isOfWork = ({ said, liked, wrong, fine, yes, no }: Asked): boolean =>
-  said !== undefined || [liked, wrong, fine, yes, no].some((list) => list.length > 0)
+const isOfWork = ({ said, liked, wrong, fine, yes, no, unsure }: Asked): boolean =>
+  said !== undefined || [liked, wrong, fine, yes, no, unsure].some((list) => list.length > 0)
 
 // --- What they heard ------------------------------------------------------------------------------
 
@@ -76,20 +78,23 @@ async function heardAs(
       return `"${name}" has several versions: ${listedShort(names)}. Say which one they heard.`
     }
   }
-  const isOneOfMany = variation !== undefined && work.variations > 1
-  return { work, name: isOneOfMany ? `${work.name}-${variation}` : work.name, isOnly }
+  return variation !== undefined && work.variations > 1
+    ? { work, name: `${work.name}-${variation}`, variation, isOnly }
+    : { work, name: work.name, isOnly }
 }
 
 // --- Kept --------------------------------------------------------------------------------------------
 
-/** What there is to send for each kind of thing that nothing was said of. */
+/** What there is to send for each kind of thing. */
 const TO_SEND: Readonly<Partial<Record<WorkKind, string>>> = {
-  reel: 'Send the numbers they said yes to in "yes", the others in "no", and their words in "said".',
+  reel: 'Send the numbers of its places in "yes" and "no", those they cannot tell in "unsure", and their words in "said".',
   trial:
     'Send what they liked by its number in "liked", what they did not in "wrong", and their words in "said".',
 }
 const TO_SEND_ELSE =
   'Send their words in "said", what was wrong in "wrong" and what they liked in "liked".'
+
+const toSend = ({ work: { kind } }: Heard): string => TO_SEND[kind] ?? TO_SEND_ELSE
 
 /** What is said where their words come with nothing that they can be kept with. */
 const NOT_KEPT =
@@ -105,7 +110,7 @@ function lacksIn(asked: Asked, heard: Heard | undefined): string[] {
       ? ['"of" is missing: say what they heard by its name, such as "harbour-at-six@2".']
       : []),
     ...(heard && !isOfWork(asked) && !isOfSounds(asked)
-      ? [`Nothing was said of ${heard.name}. ${TO_SEND[heard.work.kind] ?? TO_SEND_ELSE}`]
+      ? [`Nothing was said of ${heard.name}. ${toSend(heard)}`]
       : []),
     ...(whole !== undefined && reject.length === 0
       ? ['"whole" says how much goes with what is in "reject", and that is empty.']
@@ -113,15 +118,28 @@ function lacksIn(asked: Asked, heard: Heard | undefined): string[] {
   ]
 }
 
-async function keep(asked: Asked, host: ToolHost, records: Records): Promise<ToolAnswer> {
+async function keep(
+  asked: Asked,
+  host: ToolHost,
+  records: Records,
+  { signal }: ToolRun,
+): Promise<ToolAnswer> {
   const { of, said, reject, whole, allow } = asked
   const when = new Date().toISOString()
   const before = await verdictsIn(records)
   const found = of === undefined ? undefined : await heardAs(of, host.works)
   const heard = typeof found === 'string' ? undefined : found
+  if (heard && !isOfWork(asked) && !isOfSounds(asked) && whole === undefined) {
+    const { work } = heard
+    const own = await saidOf(work, before, records)
+    const soFar = soFarLines(heard, own)
+    const left = work.kind === 'reel' ? await leftLines(work, own, records) : [toSend(heard)]
+    if (soFar.length > 0) return { text: [...soFar, ...left].join('\n') }
+  }
+  const { works, workers } = host
   const taken =
     heard && isOfWork(asked)
-      ? await takenOf(heard, asked, { works: host.works, records, before })
+      ? await takenOf(heard, asked, { works, workers, signal, records, before })
       : undefined
   // A number is that of a sound in a trial, and means nothing where that was not found.
   const [never, again] = [reject, allow].map((names) =>
@@ -173,10 +191,10 @@ async function keep(asked: Asked, host: ToolHost, records: Records): Promise<Too
 
 async function score(records: Records): Promise<ToolAnswer> {
   const tally = tallyOf(await verdictsIn(records))
-  const { works, trials, codes, missed, unseen, blind } = tally
+  const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
-    ...{ works, trials, codes: Object.fromEntries(codes) },
+    ...{ versions, works, trials, codes: Object.fromEntries(codes) },
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
   return { text: scoreText(tally), data: data as unknown as JsonObject }
@@ -194,37 +212,38 @@ export const keepVerdict: HeadlessTool = {
   name: 'keep_verdict',
   title: 'Keep what a person said',
   description: [
-    'Keeps what a person said of something that was made, beside what the report said of it. Call it whenever they say something of a piece, a reel or a trial:',
+    'Keeps what a person said of something that was made, beside what the report said of it. Call it whenever they speak of a piece, a reel or a trial:',
     '{"of":"harbour-at-six@2","said":"nice, but the claps come late","liked":["the groove"],"wrong":["timing: late claps"]}',
-    '"reject" names sounds not to be offered again, by their number in a trial, id or name, and "allow" takes that back. {} tells how often the report was right so far.',
+    '"reject" names sounds not to be offered again, by number in a trial, id or name, and "allow" takes that back. {} tells what they said and liked so far and how often the report was right, "of" alone what they said of that.',
   ].join('\n'),
   input: {
     type: 'object',
     properties: {
-      of: { type: 'string', description: 'What they heard.' },
-      said: { type: 'string', description: 'Their own words, in their language.' },
-      liked: { ...names, description: 'What they liked. In a trial, by number: "2".' },
-      wrong: { ...names, description: 'What was wrong: a code of the report, or a few words.' },
-      fine: { ...names, description: 'Codes of the report with which nothing was wrong.' },
-      yes: { ...numbers, description: 'Places of a reel where they said yes.' },
-      no: { ...numbers, description: 'And where no.' },
+      of: { type: 'string' },
+      said: { type: 'string', description: 'Their own words.' },
+      liked: { ...names, description: 'In a trial, by number.' },
+      wrong: { ...names, description: 'Codes of the report, or a few words.' },
+      fine: { ...names, description: 'Codes they did not hear, or words to take back.' },
+      yes: { ...numbers, description: 'Places of a reel.' },
+      no: numbers,
+      unsure: { ...numbers, description: 'Where they cannot tell.' },
       reject: names,
       whole: {
         type: 'string',
         enum: ['series', 'folder', 'instrument'],
-        description: 'Rejects all that goes with each of them too.',
+        description: 'Rejects all that goes with each too.',
       },
       allow: names,
     },
     additionalProperties: false,
   },
   reach: 'write',
-  run: (args, host) => {
+  run: (args, host, run) => {
     const { records } = host
     if (!records) return Promise.resolve(refused(NOWHERE))
     const asked = askedIn(args)
     const isEmpty =
       asked.of === undefined && asked.whole === undefined && !isOfWork(asked) && !isOfSounds(asked)
-    return isEmpty ? score(records) : keep(asked, host, records)
+    return isEmpty ? score(records) : keep(asked, host, records, run)
   },
 }
