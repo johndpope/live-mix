@@ -137,9 +137,14 @@ export const wordOf = (
   ...beside,
 })
 
-/** Whether one of them is the other one with a code in front of it. */
+/**
+ * Whether one of them is the other one with a code in front of it. "dark the end"
+ * begins with one already, and lacks no more than the sign that makes it a code.
+ */
 const hasCodeFor = (one: Word, plain: Word): boolean =>
-  plain.label.code === undefined && one.behind === plain.letters
+  one.label.code !== undefined &&
+  plain.label.code === undefined &&
+  [one.behind, one.letters].includes(plain.letters)
 
 /** Whether two of them are the same words, whether or not each has its code in front. */
 const areAlike = (a: Word, b: Word): boolean =>
@@ -160,6 +165,16 @@ const areItsWords = (its: Word, word: Word): boolean =>
 /** Whether a later word can be on the same: what is said of one variation is on no other. */
 const isOnSame = (later: Word, word: Word): boolean =>
   later.variation === undefined || later.variation === word.variation
+
+/**
+ * Whether what stands behind the same code in a later word is something else, as
+ * far as the words tell by themselves. Where the report is gone nothing more
+ * does: nobody knows any more whom they name.
+ */
+function isOnOther(later: Word, word: Word): boolean {
+  const [one = '', other = ''] = [later.behind, word.behind]
+  return !later.report && !one.includes(other) && !other.includes(one)
+}
 
 /**
  * Whether some words take back that something was heard. They do with the very
@@ -189,7 +204,7 @@ export function isTakenBack(
         ),
     )
   }
-  const same = those.filter((its) => its.label.code === label.code)
+  const same = those.filter((its) => its.label.code === label.code && !isOnOther(its, word))
   // In one breath with what they do hear, a code alone is on what the report says and on nothing else.
   const isAll = same.some((its) => its.behind === '' && (label.told || its.turn > word.turn))
   if (isUnseen(label)) {

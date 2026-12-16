@@ -10,7 +10,7 @@ import { type Problem, reportSound } from '../report'
 import { memoryWorks } from '../tools/memory-works'
 import { hiss, take } from './piece-support'
 import { hostOf } from './tools-support'
-import { HARBOUR, NAME, PIECE, report, talk } from './verdicts-support'
+import { HARBOUR, NAME, PIECE, REEL, report, talk } from './verdicts-support'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -37,12 +37,25 @@ describe('words in "fine" that take something back', () => {
     ['one under a code, by that', 'timing: late claps', 'timing', '"timing: late claps"'],
     ['the same by its words', 'timing: late claps', 'late claps', '"timing: late claps"'],
     [
+      'by all of them without the sign',
+      'timing: late claps',
+      'timing late claps',
+      '"timing: late claps"',
+    ],
+    [
+      'one without that sign, by the same with it',
+      'dark at the end',
+      'dark: at the end',
+      '"dark at the end"',
+    ],
+    [
       'one of a part in a section, by that section',
       'timing: the claps drag in the bridge',
       'timing: bridge',
       '"timing: the claps drag in the bridge"',
     ],
     ['what the report missed', 'dark', 'dark', 'dark'],
+    ['the same without the sign behind its code', 'dark: at the end', 'dark at the end', 'dark'],
     [
       'the same of one part',
       'hidden_part: claps',
@@ -245,6 +258,19 @@ describe('words in "fine" that take something back', () => {
     expect((await told({ of: OF, fine: ['the claps'] })).at(-1)).toBe(
       `What they heard before still stands: hidden_part of "claps", hidden_part of "bass" and dark. ${how}`,
     )
+  })
+
+  it('take back a yes in a reel by what was asked there, which are the words of that one', async () => {
+    const { made, reel, told } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await reel()
+    await told({ of: NAME, yes: [1, 2], no: [4] })
+    const [question] = REEL.places.map((place) => place.question)
+    expect((await told({ of: NAME, fine: [question] })).slice(-1)).toEqual([
+      'That takes back what they said before: hidden_part of "bass" (place 1).',
+    ])
+    expect(await told({})).toContain('- narrow: heard 1 time')
+    expect(await told({})).toContain('- hidden_part: heard 0 times, not heard 1 time')
   })
 
   it('say of whom a complaint on two is taken back, and of whom it still stands', async () => {

@@ -802,12 +802,13 @@ the two parts, in that section and in no other:
 `hidden_part: bass and claps in the bridge`. Where more is said of the second one,
 "the bass and the claps come late", that can be something else. So the bass alone
 is counted, and the answer says so. "The bass in verse 1 and 2" is one for each of
-those two. A section that is called "A" or "2" is not meant by "A lot of it" or by
-"2 dB". A code alone is one for every part and every section that the report said
-it of. Where a report says that a part is covered `with "flute" along`, it says it
-of the flute too. A person can hear something in the verse and not in the chorus:
-both are kept, and the report was right, since one place is enough. If it spoke of
-the chorus alone, it missed the verse.
+those two. A section that is called "A" or "2" is meant by "A has no bass" and by
+"the bass in 2", and not by "A lot of it" or by "2 dB". A code alone is one for
+every part and every section that the report said it of. Where a report says that a
+part is covered `with "flute" along`, it says it of the flute too. A person can
+hear something in the verse and not in the chorus: both are kept, and the report
+was right, since one place is enough. If it spoke of the chorus alone, it missed
+the verse.
 
 A sound can have several variations, and its report is on the first, with what
 is wrong with the others. What is said of `footstep@1-3` is held against a report
@@ -938,7 +939,9 @@ that place was answered in the same way.
 
 A reel names the piece that it was cut from. A yes and a no are on what the
 report said then. So they count also where the piece goes by other recordings by
-now and its report does not say that any more, and where it was thrown away.
+now and its report does not say that any more, and where it was thrown away. The
+names of its parts went with it then: words on two of them are told apart by the
+words alone, and of a number and words under the same code the later one counts.
 Another piece can have its name by now. Where a reel asks about something that is
 wrong, and the report on that one says nothing of what the reel asks about, they
 are kept and do not count. By a reel that asks about remarks alone the two cannot

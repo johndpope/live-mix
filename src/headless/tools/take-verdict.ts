@@ -322,7 +322,7 @@ async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> 
     wrong: [
       ...wrong,
       ...read.wrong,
-      ...saidBothWays(reel.blind ? read.labels : its.labels, its, subject.claims),
+      ...saidBothWays(reel.blind ? read.labels : its.labels, its, asked),
     ],
   }
 }
