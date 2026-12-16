@@ -9,7 +9,8 @@ import { counted } from '../say'
 import { problemNamed } from './compare'
 import { whenSaid } from './moments'
 import { type Outline } from './outline'
-import { besideEvenMix, besideWhat, otherRemarks, profileLines } from './profile'
+import { besideEvenMix, otherRemarks } from './profile'
+import { type BesideThem, besideWhat, profileTold } from './profile-words'
 import { clock, listedShort, signed } from './say'
 import { inTurn, type Score } from './score'
 import {
@@ -56,26 +57,24 @@ export interface WordsOptions {
   readonly score?: Score
 }
 
-/** A report as text. The line about the recordings it is read beside is the fullest that there is room for. */
+/** A report as text. Of the recordings it is read beside it says as much as there is room for. */
 export function reportText(report: Report, options: WordsOptions = {}): string {
-  const lines = profileLines(report)
-  if (lines.length === 0) return textOf(report, options)
+  const texts = profileTold(report).map((each) => textOf(report, options, each))
+  if (texts.length === 0) return textOf(report, options)
   const most = textOf(besideEvenMix(report), options).length + LONGER
-  const room = most - textOf(report, options, '').length
-  const line = lines.find((each) => each.length <= room) ?? lines[lines.length - 1]
-  return textOf(report, options, line)
+  return texts.find((text) => text.length <= most) ?? texts[texts.length - 1]
 }
 
 function textOf(
   report: Report,
   { since, beside, found: foundHere = false, score }: WordsOptions,
-  besideThem?: string,
+  besideThem?: BesideThem,
 ): string {
   const { title, problems, piece, credits } = report
   const found =
     problems.length === 0 ? 'no problem found' : `${counted(problems.length, 'problem')}`
   const figures = [
-    ...wholeLines(report, besideThem),
+    ...wholeLines(report, besideThem?.line),
     ...(piece
       ? [
           ...['', ...sectionLines(piece), '', ...partLines(piece, report.whole.loudness)],
@@ -90,7 +89,7 @@ function textOf(
     ),
   ]
   return [
-    `${title}: ${found}. ${aboutIt(report)}`,
+    `${title}: ${found}${besideThem?.found ?? ''}. ${aboutIt(report)}`,
     ...problemLines(problems),
     // One that is silent has none.
     ...(figures.length > 0 ? ['', ...figures] : []),
@@ -99,7 +98,7 @@ function textOf(
     ...(credits ? ['', `to be said wherever it is heard: ${credits.join('; ')}`] : []),
     '',
     ...unseenLines(report),
-    foundHere ? 'This was measured, and not heard.' : askedOf(problems),
+    foundHere ? 'This was measured, and not heard.' : askedOf(report),
   ].join('\n')
 }
 
@@ -115,10 +114,19 @@ export function outlineText({ title, seconds, piece, remarks }: Outline): string
   ].join('\n')
 }
 
-const askedOf = (problems: readonly Problem[]): string =>
-  problems.length === 0
-    ? 'This was measured, and nobody has heard it. Ask the person to listen before you change more.'
-    : 'This was measured, and nobody has heard it. Answer the problems, in three rounds at most, then ask the person to listen.'
+/** What is asked last. Nobody listens before what is wrong is put right, and before it is nearer to recordings that it lies outside of. */
+function askedOf({ problems, profile }: Report): string {
+  const isOutside = (profile?.outside.length ?? 0) > 0
+  const measured = 'This was measured, and nobody has heard it.'
+  if (problems.length === 0 && !isOutside) {
+    return `${measured} Ask the person to listen before you change more.`
+  }
+  const first =
+    problems.length === 0
+      ? 'Bring it nearer'
+      : `Answer the problems${isOutside ? ' and bring it nearer' : ''}`
+  return `${measured} ${first}, in three rounds at most, then ask the person to listen.`
+}
 
 function lengthOf(seconds: number): string {
   if (seconds >= 60) return clock(seconds)

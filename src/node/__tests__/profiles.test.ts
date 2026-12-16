@@ -1,6 +1,7 @@
-// Profiles at a computer: files are measured where they lie, the next program
-// finds what was kept of them and which piece was read beside it, and nothing of
-// it comes to the folder that what is made goes to.
+// Profiles at a computer: files are measured where they lie, one by one or as
+// the folder that they lie in, the next program finds what was kept of them and
+// which piece goes by them, and nothing of it comes to the folder that what is
+// made goes to.
 
 import {
   mkdir,
@@ -8,6 +9,7 @@ import {
   readdir,
   readFile,
   realpath,
+  rename,
   rm,
   symlink,
   writeFile,
@@ -22,8 +24,10 @@ import { type JsonObject } from '../../core/json'
 import { encodeWav } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { readAssetsFromSource } from '../../headless/__tests__/support'
+import { describeSoundsTool } from '../../headless/tools/describe-sounds'
 import { makeMusic } from '../../headless/tools/make-music'
 import { makeProfile } from '../../headless/tools/make-profile'
+import { measureAudio } from '../../headless/tools/measure-audio'
 import { callTool, type HeadlessTool } from '../../headless/tools/tool'
 import { noise, RATE, tone } from '../../library/__tests__/fixtures/made-audio'
 import { type NodeHost, nodeHost } from '../host'
@@ -116,7 +120,7 @@ async function textsIn(folder: string): Promise<Record<string, string>> {
   return Object.fromEntries(texts)
 }
 
-it('are found by the next program, with what each piece was last read beside', async () => {
+it('are found by the next program, with what each piece goes by', async () => {
   const kept = await done(makeProfile, { name: NAME, of: [`./${SNOW}`, join(base, THAW)] })
   expect(kept).toContain('("First snow")')
   await done(makeMusic, { piece: SHORT, profile: NAME })
@@ -126,10 +130,34 @@ it('are found by the next program, with what each piece was last read beside', a
 
   await begin('made', 'home')
   expect(await done(makeProfile, {})).toContain('\n- "late pianos", 2 recordings: loudness -')
-  const beside = '\nbeside "late pianos", 2 recordings: '
-  expect(await done(makeMusic, { from: 'short', ...softer(1) })).toContain(beside)
+  const beside = /(?:\nbeside|, (?:but|and) outside) "late pianos"/
+  expect(await done(makeMusic, { from: 'short', ...softer(1) })).toMatch(beside)
   const right = { change: { parts: { keys: { sound: 'felt-piano', level: -2 } } } }
-  expect(await done(makeMusic, { from: 'short@draft', ...right })).toContain(beside)
+  expect(await done(makeMusic, { from: 'short@draft', ...right })).toMatch(beside)
+  expect(await done(measureAudio, { of: 'short@1' })).toMatch(beside)
+  expect(await done(describeSoundsTool, { sounds: ['short@1'] })).toContain(
+    '\n- it goes by the profile "late pianos": ',
+  )
+})
+
+it('are made of what lies in a folder, and one of them is taken out again by its file', async () => {
+  await writeFile(join(base, FOLDER, 'notes.txt'), 'Recorded after six.')
+  const kept = await done(makeProfile, { name: NAME, of: [`./${FOLDER}`] })
+  expect(kept.split('\n').slice(0, 3)).toEqual([
+    '"late pianos" is kept: what 2 recordings measure, and not whose they are.',
+    `- ./${SNOW} ("First snow")`,
+    `- ./${THAW} ("Slow thaw")`,
+  ])
+  const both = await done(makeProfile, {})
+  await host.close()
+
+  await begin('made', 'home')
+  // It is known by what it measures, under whatever name it lies now.
+  await rename(join(base, THAW), join(base, 'Another name.wav'))
+  const left = await done(makeProfile, { name: NAME, forget: true, of: ['./Another name.wav'] })
+  expect(left).toMatch(/^"late pianos" is made of one recording now\.\n- .*, which was taken out\n/)
+  await done(makeProfile, { name: NAME, add: true, of: ['./Another name.wav'] })
+  expect(await done(makeProfile, {})).toBe(both)
 })
 
 it('leave nothing in the folder that what is made goes to', async () => {

@@ -131,9 +131,9 @@ export async function makeWith<T>(
   host: ToolHost,
   run: ToolRun,
 ): Promise<ToolAnswer> {
-  const { from, change, check = false, picture = false, stop = false, profile } = args as Asked
+  const { check = false, picture = false, stop = false } = args as Asked
   const { field, kind } = craft
-  const whole = args[field] as JsonObject | undefined
+  const { from, whole, change, profile, amiss } = await sentIn(craft, args, host)
   if (whole && change) {
     return refused(
       `"${field}" is a whole new one, and "change" is a change to the one in "from". Send one of the two.`,
@@ -154,8 +154,8 @@ export async function makeWith<T>(
   }
   const { name = '', version } = from === undefined ? {} : readWorkName(from, kind)
   if (stop) return stopped(name, kind, host)
-  const lost = await notBeside(profile, host)
-  if (lost !== undefined) return refused(lost)
+  // Where something new was sent, it is said with all else that is wrong with that, which is kept.
+  if (amiss && !(host.records && (whole ?? change))) return refused(issueLine(amiss))
 
   const answered = async (outcome: Outcome<Made>, title: string): Promise<ToolAnswer> =>
     'made' in outcome
@@ -175,8 +175,8 @@ export async function makeWith<T>(
   const read = await craft.read(start.document, host)
   const { document } = read
   // What a change could not mean stops it as well, though what is left of it can be made.
-  const thing = stops(start.issues) ? null : read.thing
-  const issues = onceEach([...start.issues, ...read.issues])
+  const thing = amiss || stops(start.issues) ? null : read.thing
+  const issues = onceEach([...(amiss ? [amiss] : []), ...start.issues, ...read.issues])
   const title = typeof document?.title === 'string' ? document.title : ''
   if (thing === null || document === null || check) {
     const draft = document && (await host.works.draft({ kind, title, document }))
@@ -185,7 +185,7 @@ export async function makeWith<T>(
       ? await keepBeside(draft, await besideFor(profile, [start.base], host), host)
       : []
     return thing === null
-      ? notMade(craft, issues, draft ?? undefined, unkept)
+      ? notMade(craft, issues, draft ?? undefined, unkept, amiss)
       : checked(craft.outline(thing), issues, draft?.name, unkept)
   }
 
@@ -221,6 +221,45 @@ export async function makeWith<T>(
 }
 
 // --- What is to be made ---------------------------------------------------------------
+
+/** What a call sends, with what it is to be read beside or what is wrong with that. */
+interface Sent {
+  readonly from?: string
+  readonly whole?: JsonObject
+  readonly change?: JsonObject
+  readonly profile?: string
+  readonly amiss?: Issue
+}
+
+/**
+ * What a call sends. What a piece is read beside is said of it, and not in it.
+ * Written in it, that is told, and all else that was sent is read as it is.
+ */
+async function sentIn<T>(
+  { kind, field }: Craft<T>,
+  args: JsonObject,
+  host: ToolHost,
+): Promise<Sent> {
+  const { from, change, profile } = args as Asked
+  const whole = args[field] as JsonObject | undefined
+  const [inside, written = {}] = whole ? [field, whole] : ['change', change]
+  const { profile: its, ...rest } = written
+  if (kind !== 'piece' || its === undefined || its === null) {
+    const message = await notBeside(profile, host)
+    return message === undefined
+      ? { from, whole, change, profile }
+      : { from, whole, change, amiss: { kind: 'wrong', path: 'profile', message } }
+  }
+  const misplaced = `goes beside "${from === undefined ? field : 'from'}", and not inside "${inside}"`
+  const amiss: Issue = { kind: 'wrong', path: `${inside}.profile`, message: misplaced }
+  if (whole) return { from, whole: rest, change, amiss }
+  // A change that says nothing else is none, and what was meant is sent without one.
+  if (from !== undefined && Object.keys(rest).length === 0) {
+    const message = `${misplaced}: ${asCall({ from, profile: its })}`
+    return { from, amiss: { ...amiss, message } }
+  }
+  return { from, change: rest, amiss }
+}
 
 /** The document a call comes to, or the answer where it comes to none. */
 async function startOf<T>(
@@ -354,16 +393,25 @@ function mendedLines(issues: readonly Issue[]): string[] {
 
 const asCall = (value: JsonObject): string => JSON.stringify(value)
 
-/** How a change to something is sent. */
-export const changeTo = (name: string): string => `{"from": ${quoted(name)}, "change": {…}}`
+/** The next call for something, with what is to be sent beside its name. */
+const nextOf = (name: string, ...fields: readonly string[]): string =>
+  `{${[`"from": ${quoted(name)}`, ...fields].join(', ')}}`
+const CHANGE = '"change": {…}'
 
+/** How a change to something is sent. */
+export const changeTo = (name: string): string => nextOf(name, CHANGE)
+
+/** `amiss` is what is wrong with what it is to be read beside, which no change to it puts right. */
 function notMade<T>(
   craft: Craft<T>,
   issues: readonly Issue[],
   draft: Draft | undefined,
   unkept: readonly string[],
+  amiss: Issue | undefined,
 ): ToolAnswer {
   const wrong = issues.filter((issue) => issue.kind === 'wrong')
+  const isWrong = wrong.some((issue) => issue !== amiss)
+  const right = [...(isWrong ? [CHANGE] : []), ...(amiss ? ['"profile": "…"'] : [])]
   return refused(
     [
       `Nothing was made: ${wrong.length === 1 ? 'one thing is' : `${wrong.length} things are`} wrong.`,
@@ -373,7 +421,7 @@ function notMade<T>(
       ...(draft
         ? [
             ...heldLines(craft, draft),
-            `It is kept as ${draft.name}. Send only what puts it right, and null for a field that should not be there: ${changeTo(draft.name)}`,
+            `It is kept as ${draft.name}. Send only what puts it right${isWrong ? ', and null for a field that should not be there' : ''}: ${nextOf(draft.name, ...right)}`,
             ...unkept,
           ]
         : ['It could not be kept, so send it again whole.']),

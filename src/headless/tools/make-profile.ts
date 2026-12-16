@@ -1,38 +1,50 @@
 // The tool that measures recordings a person names, and keeps a few figures of
 // each to read a piece beside. What it keeps does not say which recordings they
-// were: what they are called is told in its answer, and nowhere else.
+// were: what they are called is told in its answer, and nowhere else. So one is
+// known again by what it measures alone.
 
 import { type JsonObject, type JsonValue, sameJson } from '../../core/json'
 import { listed, MAX_NAME } from '../names'
 import { reportSound } from '../report'
 import {
+  isSameTrack,
   lackedBy,
   type Profile,
+  type ProfileSpan,
   type ProfileTrack,
   spansOf,
-  spansSaid,
   trackOf,
 } from '../report/profile'
-import { amount, quoted } from '../say'
-import { type ToolHost } from './host'
+import { roomSaid, spansSaid } from '../report/profile-words'
+import { listedShort } from '../report/say'
+import { amount, counted, quoted } from '../say'
+import { type InFolder, type ToolHost } from './host'
 import { type HowFar, type Making, type Order, type Outcome } from './making'
 import { saidWhole } from './memory-works'
+import { isPlace } from './named'
 import { audioNamed, type NamedAudio } from './named-audio'
 import {
   EVEN_MIX,
+  meantIn,
   noneCalled,
   notUnderstood,
   notYet,
   notYetThere,
   profileCalled,
+  profileInstead,
   profileName,
   profileRecord,
   readProfile,
+  recordings,
   whileMeasured,
 } from './profiles'
 import { type Records } from './records'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 
+/** How many recordings one call takes. */
+const MOST = 24
+/** How many letters the names of what lies in a folder may take. */
+const NAMES_ROOM = 3000
 /** What is shorter has no loudness, in seconds: that is taken over stretches this long. */
 const SHORTEST = 0.4
 /** With fewer recordings than this, more of them are asked for. */
@@ -57,9 +69,6 @@ interface Row {
 
 const asCall = (args: JsonObject): string => JSON.stringify(args)
 
-const recordings = (count: number): string =>
-  count === 1 ? 'one recording' : `${count} recordings`
-
 /** What finds a recording again, and what it is called. */
 const called = ({ id, title }: NamedAudio): string => `${id} (${quoted(title)})`
 
@@ -75,49 +84,54 @@ async function profiles(
   const { records, making } = host
   if (!records) return refused('Nothing is kept here, so there are no profiles.')
   if (name === undefined && !of && !add && !forget) return listAll(records, making)
-  const title = profileName(name ?? '')
-  if (title === '') {
+  const its = profileName(name ?? '')
+  if (its === '') {
     return refused(
       '"name" is missing: what the person calls that music. {} lists the profiles that there are.',
     )
   }
-  if (title === EVEN_MIX) {
+  if (its === EVEN_MIX) {
     return refused(`"${EVEN_MIX}" stands for an even mix, so no profile is called so.`)
   }
-  if (title.length > MAX_NAME) {
-    return refused(`A name has ${MAX_NAME} signs at most, and this one has ${title.length}.`)
+  if (its.length > MAX_NAME) {
+    return refused(`A name has ${MAX_NAME} signs at most, and this one has ${its.length}.`)
   }
+  if (add && forget) {
+    return refused('"add" puts recordings in, and "forget" takes them out. Send one of the two.')
+  }
+  const title = await meantIn(its, records, making)
 
-  if (forget) {
-    return of || add
-      ? refused('"forget" deletes all of a profile, and is sent with "name" and nothing else.')
-      : forgotten(title, records, making)
-  }
   if (!of) {
+    if (forget) return forgotten(title, records, making)
     if (add) return refused('"add" needs "of": the recordings to add.')
     const outcome = await making.join<ToolAnswer>(whileMeasured(title), run)
     return outcome ? answered(title, outcome, records, making) : asItIs(title, records, making)
   }
 
+  const named = await outOfFolders(of, host)
+  if ('wrong' in named) return refused(named.wrong)
+  const what: What = { ...named, title, add, forget }
   const order: Order<ToolAnswer> = {
-    ...{ name: whileMeasured(title), content: JSON.stringify(of) },
-    make: (its) => measured({ title, of, add }, host, records, its),
+    name: whileMeasured(title),
+    content: JSON.stringify(forget ? { forget: what.of } : what.of),
+    make: (call) => measured(what, host, records, call),
   }
   const isBegun = making.hasOrder(order)
   if (!isBegun) {
     const before = await profileCalled(title, records)
-    if (before && !add) return refused(isTaken(before))
+    if (before && !add && !forget) return refused(isTaken(before))
     // The same call, sent twice at once, can have begun it while this one looked.
     if (!before && !making.hasOrder(order)) {
       if (making.has(whileMeasured(title))) {
         return refused(
-          `${notYet(title)}, and then "add": true adds to it. Another name makes another one.`,
+          forget
+            ? `${notYet(title)}, and then some can be taken out.`
+            : `${notYet(title)}, and then "add": true adds to it. Another name makes another one.`,
         )
       }
-      if (add) {
-        return refused(
-          `${await noneCalled(title, records, making)} Without "add" a new one is made.`,
-        )
+      if (add || forget) {
+        const none = await noneCalled(title, records, making)
+        return refused(add ? `${none} Without "add" a new one is made.` : none)
       }
     }
   }
@@ -154,22 +168,94 @@ async function answered(
   return sameJson(made.data, now.data) ? made : now
 }
 
+// --- What lies in a folder -------------------------------------------------------------------------
+
+/** The recordings that a call names. */
+interface Recordings {
+  readonly of: readonly string[]
+  /** Whether some of them are there for the folder they lie in, and nobody was told what they are called. */
+  readonly isInFolder: boolean
+}
+
+/** What a call names, each folder as the sound files that lie in it, or why that is not to be had. */
+async function outOfFolders(
+  of: readonly string[],
+  { openFolder }: ToolHost,
+): Promise<Recordings | { readonly wrong: string }> {
+  const found = await Promise.all(
+    of.map(async (each) => {
+      const place = each.trim()
+      return { place, inIt: isPlace(place) ? await openFolder?.(place) : undefined }
+    }),
+  )
+  const folders = found.flatMap(({ place, inIt }) =>
+    inIt ? [{ name: quoted(place), ...inIt }] : [],
+  )
+  if (folders.length === 0) return { of, isInFolder: false }
+  const empty = folders.filter(({ sounds }) => sounds.length === 0)
+  if (empty.length > 0) return { wrong: empty.map(noneIn).join('\n') }
+
+  const all = found.flatMap(({ place, inIt }, n) =>
+    inIt ? inIt.sounds.map((name) => `${place.replace(/[\\/]+$/, '')}/${name}`) : [of[n]],
+  )
+  if (all.length <= MOST) return { of: all, isInFolder: true }
+  const room = NAMES_ROOM / folders.length
+  const lines = folders.map(
+    ({ name, sounds }) =>
+      `- ${name} has ${counted(sounds.length, 'sound file')}: ${namesSaid(sounds, room)}`,
+  )
+  const wrong = `These are ${all.length} recordings, and one call takes ${MOST} at most. Three to ten of one kind are best, so name those by their places.`
+  return { wrong: [wrong, ...lines].join('\n') }
+}
+
+/** What is said of a folder that has no sound file, with the folders in it that may have some. */
+const noneIn = ({ name, folders }: InFolder & { readonly name: string }): string =>
+  folders.length === 0
+    ? `There is no sound file in ${name}, and no folder. Name another one, or the files.`
+    : `There is no sound file in ${name} itself. ${folders.length === 1 ? 'The folder' : 'The folders'} in it: ${namesSaid(folders)}. Name one of them by its place, or the files.`
+
+/** As many of some names as there is room for, and how many more there are. */
+function namesSaid(names: readonly string[], room = NAMES_ROOM): string {
+  let [left, most] = [room, 0]
+  for (const name of names) {
+    left -= quoted(name).length + 2
+    if (left < 0) break
+    most += 1
+  }
+  return listedShort(names.map(quoted), most)
+}
+
 // --- Measured and kept -----------------------------------------------------------------------------
+
+/** What a call has done with some recordings. */
+interface What extends Recordings {
+  readonly title: string
+  readonly add: boolean
+  /** Whether they are taken out of the profile, and not put into it. */
+  readonly forget: boolean
+}
 
 /** Measures all of a call, and keeps it where nothing is wrong with any. */
 async function measured(
-  { title, of, add }: { readonly title: string } & Required<Pick<Asked, 'of' | 'add'>>,
+  what: What,
   host: ToolHost,
   records: Records,
   { signal, onProgress }: Required<ToolRun>,
 ): Promise<ToolAnswer> {
+  const { of, forget } = what
   onProgress(0, 'looking for the recordings')
   const found = await Promise.all(of.map((each) => audioNamed(each, host)))
-  const lost = found.flatMap((each) => ('wrong' in each ? [saidWhole(each)] : []))
-  if (lost.length > 0) return notKept(lost, of.length)
+  const lost = await Promise.all(
+    found.map(async (each, n) => {
+      if (!('wrong' in each)) return undefined
+      const instead = await profileInstead(of[n], host)
+      return instead ? `${instead.said} Name its recordings themselves.` : saidWhole(each)
+    }),
+  )
+  if (lost.some((each) => each !== undefined)) return notKept(lost, what, records)
 
   const rows: Row[] = []
-  const wrong: string[] = []
+  const wrong: (string | undefined)[] = []
   // One after another: a long one takes some hundred megabytes while it is measured.
   for (const [index, named] of found.entries()) {
     signal.throwIfAborted()
@@ -180,12 +266,12 @@ async function measured(
     if ('wrong' in named) continue
     const { about, ...its } = await trackIn(named, host, signal)
     if ('track' in its) rows.push({ named, about, ...its })
-    else wrong.push(withAbout(`${called(named)}: ${its.wrong}`, about))
+    wrong.push('wrong' in its ? withAbout(`${called(named)}: ${its.wrong}`, about) : undefined)
   }
-  if (wrong.length > 0) return notKept(wrong, of.length)
+  if (wrong.some((each) => each !== undefined)) return notKept(wrong, what, records)
   return inTurn(records, () => {
     signal.throwIfAborted()
-    return kept({ title, add, rows }, records)
+    return forget ? takenOut(what, rows, records) : kept(what, rows, records)
   })
 }
 
@@ -227,11 +313,8 @@ async function trackIn(
 
 /** Keeps what was measured with what is there already. A recording that was counted before is not counted again. */
 async function kept(
-  {
-    title,
-    add,
-    rows,
-  }: { readonly title: string; readonly add: boolean; readonly rows: readonly Row[] },
+  { title, add }: What,
+  rows: readonly Row[],
   records: Records,
 ): Promise<ToolAnswer> {
   const before = await profileCalled(title, records)
@@ -239,9 +322,7 @@ async function kept(
   if (before && !add) return refused(isTaken(before))
   const tracks = [...(before?.tracks ?? [])]
   const lines = rows.map(({ named, track, about }) => {
-    const isKnown = tracks.some((each) =>
-      sameJson(each as unknown as JsonValue, track as unknown as JsonValue),
-    )
+    const isKnown = tracks.some((each) => isSameTrack(each, track))
     if (!isKnown) tracks.push(track)
     const lacks = lackedBy(track)
     const said = [
@@ -252,14 +333,52 @@ async function kept(
     return withAbout(line, about)
   })
   const profile = { title, tracks }
-  const isMore = tracks.length > (before?.tracks.length ?? 0)
   await records.keep('profiles', title, profileRecord(profile))
+  return madeOf(profile, headOf(profile, before), lines)
+}
+
+/** Takes recordings out of a profile and leaves the others, or says why nothing was taken out. */
+async function takenOut(
+  { title }: What,
+  rows: readonly Row[],
+  records: Records,
+): Promise<ToolAnswer> {
+  const before = await profileCalled(title, records)
+  // Another call can have deleted it while these were measured.
+  if (!before) return refused(`There is no profile ${quoted(title)} any more.`)
+  const isAmong = (tracks: readonly ProfileTrack[], track: ProfileTrack): boolean =>
+    tracks.some((each) => isSameTrack(each, track))
+  const others = rows.filter(({ track }) => !isAmong(before.tracks, track))
+  if (others.length > 0) {
+    return notTakenOut(
+      others.map(({ named, about }) => withAbout(`${called(named)} is not one of them`, about)),
+      before,
+    )
+  }
+  const taken = rows.map(({ track }) => track)
+  const profile = { title, tracks: before.tracks.filter((track) => !isAmong(taken, track)) }
+  if (profile.tracks.length === 0) {
+    return refused(
+      `Nothing was taken out: that would leave none of ${quoted(title)}. ${asCall({ name: title, forget: true })} deletes it.`,
+    )
+  }
+  await records.keep('profiles', title, profileRecord(profile))
+  return madeOf(
+    profile,
+    headOf(profile, before),
+    rows.map(({ named, about }) => withAbout(`- ${called(named)}, which was taken out`, about)),
+  )
+}
+
+/** What is told of a profile that was made or changed: what became of it, of each recording of the call, and what they measure. */
+const madeOf = (profile: Profile, head: string, lines: readonly string[]): ToolAnswer => {
+  const { title, tracks } = profile
   return {
     text: [
-      headOf(profile, before, isMore),
+      head,
       ...lines,
-      `With some room on both sides the profile spans ${spansSaid(tracks)}.`,
-      `${asCall({ profile: title })} in make_music or measure_audio reads a piece beside it, and each version that comes after that one.`,
+      `What ${tracks.length === 1 ? 'it measures' : 'they measure'}: ${reachedSaid(tracks)}.`,
+      `${asCall({ profile: title })} in make_music reads a piece and each version after it beside that. In measure_audio it does so once.`,
       ...(tracks.length < FEW
         ? [
             `Three to ten of one kind are best, and the room narrows with each more. ${asCall({ name: title, add: true, of: ['…'] })} adds some.`,
@@ -270,12 +389,12 @@ async function kept(
   }
 }
 
-function headOf({ title, tracks }: Profile, before: Profile | undefined, isMore: boolean): string {
+function headOf({ title, tracks }: Profile, before: Profile | undefined): string {
   const count = recordings(tracks.length)
   if (before) {
-    return isMore
-      ? `${quoted(title)} is made of ${count} now.`
-      : `Nothing was added: ${quoted(title)} is made of ${count}, as before.`
+    return tracks.length === before.tracks.length
+      ? `Nothing was added: ${quoted(title)} is made of ${count}, as before.`
+      : `${quoted(title)} is made of ${count} now.`
   }
   const what =
     tracks.length === 1 ? 'measures, and not whose it is' : 'measure, and not whose they are'
@@ -300,7 +419,7 @@ async function forgotten(title: string, records: Records, making: Making): Promi
   const isEnded = making.stop(whileMeasured(title))
   if (await inTurn(records, () => records.drop('profiles', title))) {
     return {
-      text: `${quoted(title)} is forgotten. What was read beside it is read beside an even mix from now on.`,
+      text: `${quoted(title)} is forgotten. A piece that goes by it is read beside an even mix until there is a profile of that name again.`,
     }
   }
   return isEnded
@@ -310,13 +429,23 @@ async function forgotten(title: string, records: Records, making: Making): Promi
 
 // --- In words --------------------------------------------------------------------------------------
 
-const lineOf = ({ title, tracks }: Profile): string =>
-  `${quoted(title)}, ${recordings(tracks.length)}: ${spansSaid(tracks)}`
+/** What recordings reached themselves, and how far past that a piece is near enough to them. */
+const reachedSaid = (tracks: Profile['tracks']): string =>
+  `${spansSaid(tracks)}. What lies past that by up to ${roomSaid(tracks)} is near enough`
 
-const dataOf = ({ title, tracks }: Profile): JsonObject => ({
-  ...{ name: title, recordings: tracks.length },
-  spans: Object.fromEntries(spansOf(tracks).map(({ figure, low, high }) => [figure, [low, high]])),
-})
+const lineOf = ({ title, tracks }: Profile): string =>
+  `${quoted(title)}, ${recordings(tracks.length)}: ${reachedSaid(tracks)}`
+
+function dataOf({ title, tracks }: Profile): JsonObject {
+  const spans = spansOf(tracks)
+  const each = (said: (span: ProfileSpan) => JsonValue): JsonObject =>
+    Object.fromEntries(spans.map((span) => [span.figure, said(span)]))
+  return {
+    ...{ name: title, recordings: tracks.length },
+    spans: each(({ low, high }) => [low, high]),
+    room: each(({ room }) => room),
+  }
+}
 
 async function listAll(records: Records, making: Making): Promise<ToolAnswer> {
   const all = (await records.all('profiles')).map(({ name, record }) => ({
@@ -349,14 +478,35 @@ async function listAll(records: Records, making: Making): Promise<ToolAnswer> {
 }
 
 const isTaken = ({ title, tracks }: Profile): string =>
-  `There is a profile ${quoted(title)} already, of ${recordings(tracks.length)}. "add": true adds to it, ${asCall({ name: title, forget: true })} deletes it, and another name makes another one.`
+  `There is a profile ${quoted(title)} already, of ${recordings(tracks.length)}. "add": true adds to it, "forget": true takes out what is in "of", ${asCall({ name: title, forget: true })} deletes it, and another name makes another one.`
 
-const notKept = (wrong: readonly string[], of: number): ToolAnswer =>
+/** The answer where some of a call cannot be measured. `wrong` says of each what is wrong with it, where something is. */
+async function notKept(
+  wrong: readonly (string | undefined)[],
+  { title, of, isInFolder, forget }: What,
+  records: Records,
+): Promise<ToolAnswer> {
+  const said = wrong.flatMap((each) => each ?? [])
+  const before = forget && (await profileCalled(title, records))
+  if (before) return notTakenOut(said, before)
+  const right = of.filter((_, n) => wrong[n] === undefined)
+  const again = `Send all of it again${of.length === 1 ? '' : ', with what is right in their place or without them'}`
+  return refused(
+    [
+      `Nothing was kept: ${of.length === 1 ? 'the recording' : `${said.length} of the ${of.length} recordings`} cannot be measured.`,
+      ...said.map((each) => `- ${each}`),
+      isInFolder && right.length > 0 ? `${again}: "of": ${JSON.stringify(right)}` : `${again}.`,
+    ].join('\n'),
+  )
+}
+
+/** The answer where something that is to be taken out of a profile is not to be found in it. */
+const notTakenOut = (wrong: readonly string[], { title, tracks }: Profile): ToolAnswer =>
   refused(
     [
-      `Nothing was kept: ${of === 1 ? 'the recording' : `${wrong.length} of the ${of} recordings`} cannot be measured.`,
+      `Nothing was taken out of ${quoted(title)}, which is made of ${recordings(tracks.length)}.`,
       ...wrong.map((each) => `- ${each}`),
-      `Send all of it again${of === 1 ? '' : ', with what is right in their place or without them'}.`,
+      'What they are called is not kept. One is known by its file alone, so name that by its place, or ask the person where it is. A file that was changed since is another one.',
     ].join('\n'),
   )
 
@@ -375,9 +525,9 @@ export const makeProfile: HeadlessTool = {
   name: 'make_profile',
   title: 'Measure recordings to read a piece beside',
   description: [
-    'Measures recordings that a person names and keeps a few figures of each: its loudness, range, width, density, balance and length. A piece can then be read beside them, with "profile" in make_music or measure_audio, in place of an even mix:',
+    'Measures recordings that a person names and keeps a few figures of each: its loudness, range, width, density, balance and length. A piece can then be read beside them, with "profile" in make_music, in place of an even mix:',
     '{"name":"quiet piano records","of":["~/Music/one.wav","~/Music/two.wav"]}',
-    'Three to ten of one kind are best. No sound is kept, and not what the recordings are called. {"name":"quiet piano records","add":true,"of":["~/Music/three.wav"]} adds to one, {"name":"quiet piano records","forget":true} deletes it, and {} lists them.',
+    'Three to ten of one kind are best. No sound is kept, and not what the recordings are called. {"name":"quiet piano records","add":true,"of":["~/Music/three.wav"]} adds to one, {"name":"quiet piano records","forget":true,"of":["~/Music/two.wav"]} takes that out again, {"name":"quiet piano records","forget":true} deletes it, and {} lists them.',
   ].join('\n'),
   input: {
     type: 'object',
@@ -387,12 +537,16 @@ export const makeProfile: HeadlessTool = {
         type: 'array',
         items: { type: 'string' },
         minItems: 1,
-        maxItems: 24,
+        maxItems: MOST,
         description:
-          'The recordings, named as "of" in measure_audio names one: files by their places, sounds of the library, or what was made here.',
+          'The recordings, named as "of" in measure_audio names one: files by their places, sounds of the library, or what was made here. A folder stands for the sound files that lie in it.',
       },
       add: { type: 'boolean', description: 'Adds "of" to the one that has this name.' },
-      forget: { type: 'boolean', description: 'Deletes the one that has this name.' },
+      forget: {
+        type: 'boolean',
+        description:
+          'Takes "of" out of the one that has this name, or without it deletes that one.',
+      },
     },
     additionalProperties: false,
   },

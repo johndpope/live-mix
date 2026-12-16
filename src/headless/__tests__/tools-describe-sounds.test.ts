@@ -10,6 +10,7 @@ import { madeId } from '../../library/__tests__/made-sounds'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { type ToolHost } from '../tools/host'
 import { memoryWorks } from '../tools/memory-works'
+import { memoryRecords, recordOf } from '../tools/records'
 import { callTool, type ToolAnswer } from '../tools/tool'
 import { type WorkKind } from '../tools/works'
 import { readAssetsFromSource } from './support'
@@ -184,6 +185,32 @@ describe('something that was made here', () => {
     const beside = await told(['harbour-at-six', 'tape'], made)
     expect(beside.text).not.toContain(about)
     expect(beside.text).toContain('its document')
+  })
+
+  it('says which recordings a piece is read beside, and each version after it', async () => {
+    const records = memoryRecords()
+    const over = { ...(await withMade(['Short'])), records }
+    const { document } = workOf('Short')
+    const goBy = (profile: string | null): Promise<void> =>
+      records.keep('beside', recordOf({ name: 'short@1', document }), { profile })
+    const tracks = [4, 6].map((bass) => ({
+      ...{ loudness: -16, range: 6, width: -12, overLoudness: 14, seconds: 200 },
+      balance: [0, bass, 0, 0, 0, 0, 0],
+    }))
+    const said = async (): Promise<readonly string[]> =>
+      (await told(['short'], over)).text.split('\n').filter((line) => /profile|beside/.test(line))
+    expect(await said()).toEqual([])
+    await records.keep('profiles', 'late pianos', { format: 1, title: 'late pianos', tracks })
+    await goBy('late pianos')
+    expect(await said()).toEqual([
+      '- it goes by the profile "late pianos": its report is read beside those recordings, and so is that of each version after it',
+    ])
+    await records.drop('profiles', 'late pianos')
+    expect(await said()).toEqual([
+      '- The profile "late pianos" was forgotten, so this is read beside an even mix until there is one of that name again. "profile" in make_music names another one, or "none".',
+    ])
+    await goBy(null)
+    expect(await said()).toEqual([])
   })
 
   it('is what a part plays where a sound effect that it began from has its name', async () => {

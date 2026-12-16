@@ -28,8 +28,10 @@ export const HELD_HARD = 6
  * that holds all there is lies about ten over, since that is as loud.
  */
 const LOPSIDED = 6
-/** With so little of this band beside an even mix, in dB, it sounds as if behind a curtain. */
-const CLEAR_BAND = BALANCE_BANDS.findIndex(([name]) => name === 'highs')
+const [CLEAR_BAND, AIR_BAND] = ['highs', 'air'].map((name) =>
+  BALANCE_BANDS.findIndex(([band]) => band === name),
+)
+/** With so little of its highs beside an even mix, in dB, it sounds as if behind a curtain. */
 const DARK = -12
 /** Sides this far under the middle are hardly heard as sides, in dB. */
 const NARROW = -16
@@ -61,7 +63,7 @@ export function remarksOf(
     ...remark(
       heldDb > HELD_HARD,
       'limited',
-      `its peaks are held down by ${rounded(heldDb)} dB to make it this loud, which takes the edge off what strikes: a lower "mix.loudness" gives it back`,
+      heldSaid(rounded(heldDb), 'a lower "mix.loudness" gives it back'),
     ),
     ...silenceSaid(whole),
     ...balanceSaid(whole),
@@ -150,6 +152,10 @@ export function soundRemarks(measures: SoundMeasures, whole: WholeReport): Remar
   ]
 }
 
+/** What is said of peaks that are held down by so many dB, with what to do about it. */
+export const heldSaid = (heldDb: number, answer: string): string =>
+  `its peaks are held down by ${heldDb} dB to make it this loud, which takes the edge off what strikes: ${answer}`
+
 const remark = (holds: boolean, code: Remark['code'], said: string): Remark[] =>
   holds ? [{ code, said }] : []
 
@@ -179,6 +185,11 @@ function balanceSaid({ balance }: WholeReport): Remark[] {
     each !== null && each > LOPSIDED ? [`${BALANCE_BANDS[band][0]} (${rounded(each)} dB)`] : [],
   )
   const clear = balance[CLEAR_BAND] ?? -Infinity
+  // One that has too much of its air already gets its highs from what lifts nothing else.
+  const lets =
+    (balance[AIR_BAND] ?? 0) > LOPSIDED
+      ? 'an EQ that lifts "presence" lets'
+      : 'brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air" let'
   return [
     ...remark(
       over.length > 0,
@@ -188,7 +199,7 @@ function balanceSaid({ balance }: WholeReport): Remark[] {
     ...remark(
       clear < DARK,
       'dark',
-      `there is little over 4 kHz${Number.isFinite(clear) ? `, ${rounded(-clear)} dB less than in an even mix` : ''}, so it sounds as if behind a curtain: brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air" let it out`,
+      `there is little over 4 kHz${Number.isFinite(clear) ? `, ${rounded(-clear)} dB less than in an even mix` : ''}, so it sounds as if behind a curtain: ${lets} it out`,
     ),
   ]
 }

@@ -38,10 +38,12 @@ export interface Telling {
   readonly all: readonly ListedWork[]
   /** Whether nothing else is told beside it, so that there is room for a long document. */
   readonly isAlone: boolean
+  /** Which recordings a piece goes by, where it does. */
+  readonly goesBy?: string
 }
 
 /** Something that was made, with all that is known of it. */
-export function madeTold(work: KeptWork, { all, isAlone }: Telling): string {
+export function madeTold(work: KeptWork, { all, isAlone, goesBy }: Telling): string {
   const { name, kind, from, report, files, variations } = work
   const measured = isAnswered(kind)
     ? `measure_audio with ${written({ of: name })}`
@@ -57,6 +59,7 @@ export function madeTold(work: KeptWork, { all, isAlone }: Telling): string {
         ]
       : []),
     `what was measured of it: ${measured}`,
+    ...(goesBy === undefined ? [] : [goesBy]),
     ...(isAnswered(kind) ? [] : [changeSaid(work)]),
     ...inPiece(work),
     documentSaid(work.document, isAlone, files?.document),

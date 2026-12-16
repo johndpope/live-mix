@@ -29,7 +29,13 @@ const RAIN = recording(
   { seconds: 8, takes: () => Promise.resolve([take(8, hiss(0.2))]) },
   { role: 'texture' },
 )
-const reporter = new Reporter(WHISTLE, RAIN)
+/** A tone over all that is called highs, on both sides. */
+const WHINE = recording(
+  'whine',
+  { seconds: 8, takes: () => Promise.resolve([take(8, tone(14_000, 0.2))]) },
+  { role: 'texture' },
+)
+const reporter = new Reporter(WHISTLE, RAIN, WHINE)
 
 /** A piece for one piano in C, and what that plays. */
 const piano = (play: string, more: JsonObject = {}): JsonObject => ({
@@ -110,6 +116,19 @@ const REMARKED: readonly Remarked[] = [
     when: 'there is next to nothing up high',
     of: piano('[C3 G3]:4 | [C3 G3]:4'),
     said: /^there is little over 4 kHz, \d\d(\.\d)? dB less than in an even mix/,
+    not: {
+      parts: { keys: 'felt-piano', rain: { sound: 'rain', level: 6 } },
+      sections: { A: { bars: 2, play: { keys: '[C3 G3]:4 | [C3 G3]:4', rain: { hold: true } } } },
+    },
+  },
+  {
+    code: 'dark',
+    when: 'all there is up high is air, which there is too much of',
+    of: {
+      parts: { keys: 'felt-piano', whine: { sound: 'whine', level: 6 } },
+      sections: { A: { bars: 2, play: { keys: '[C3 G3]:4 | [C3 G3]:4', whine: { hold: true } } } },
+    },
+    said: /^there is little over 4 kHz, .* a curtain: an EQ that lifts "presence" lets it out$/,
     not: {
       parts: { keys: 'felt-piano', rain: { sound: 'rain', level: 6 } },
       sections: { A: { bars: 2, play: { keys: '[C3 G3]:4 | [C3 G3]:4', rain: { hold: true } } } },
