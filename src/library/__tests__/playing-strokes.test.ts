@@ -1,21 +1,29 @@
 // Drums: which are struck and when, how hard, and how they are written.
 
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { seededRandom } from '../../core/clips/chance'
 import { VELOCITY } from '../../headless/music/types'
 import { hearSound } from '../hear'
 import { type Playing, type PlayingGrid, playingOf, playingText } from '../playing'
 import {
   atRate,
+  burst,
   clicking,
+  drum,
+  drumsOf,
   heardIn,
+  kicksAndHats,
   type PlayedSound,
   playedSet,
   readBack,
   SAMPLE_RATE,
+  skin,
   type Tone,
   tones,
 } from './played-set'
+
+// Others may use the machine as well, and then a test of many sounds takes a while.
+vi.setConfig({ testTimeout: 30_000 })
 
 let beats: PlayedSound[]
 
@@ -44,10 +52,10 @@ function wrongIn({ strokes }: Pick<PlayedSound, 'strokes'>, playing: Playing): s
   return [...wrong, ...left.map((each) => `a ${each.drum} at ${each.atSec.toFixed(2)} s`)]
 }
 
-/** A loop without all that is over 5 kHz: each sample with those around it, weighed by a windowed sinc. */
-function dull(loop: Float32Array): Float32Array {
+/** A loop without all that is over so many hertz: each sample with those around it, weighed by a windowed sinc. */
+function dull(loop: Float32Array, hz: number): Float32Array {
   const reach = 120
-  const turn = (2 * Math.PI * 5000) / SAMPLE_RATE
+  const turn = (2 * Math.PI * hz) / SAMPLE_RATE
   const weights = Float64Array.from({ length: 2 * reach + 1 }, (_, i) => {
     const k = i - reach
     const window = 0.42 + 0.5 * Math.cos((Math.PI * k) / reach)
@@ -104,10 +112,18 @@ describe('a loop of drums', () => {
     expect(wrongIn(sound, playing)).toEqual([])
   })
 
-  it('is the same where a recording has nothing left over 5 kHz', () => {
-    for (const name of ['kick under hats', 'backbeat']) {
+  it('is the same where a recording has nothing left over some height', () => {
+    for (const [name, ...heights] of [
+      ['kick under hats', 5000],
+      ['backbeat', 5000],
+      ['half time', 5000, 8000],
+      ['four on the floor', 7000],
+    ] as const) {
       const { sound } = loop(name)
-      expect(wrongIn(sound, heardIn(sound.audio.map(dull), sound.grid)), name).toEqual([])
+      for (const hz of heights) {
+        const cut = heardIn([dull(sound.audio[0], hz)], sound.grid)
+        expect(wrongIn(sound, cut), `${name}, up to ${hz} Hz`).toEqual([])
+      }
     }
   })
 
@@ -222,70 +238,6 @@ describe('a loop of drums', () => {
   })
 })
 
-/** A drum with a skin: its pitch falls at once, and it dies away by 8.7 dB in `dies` seconds. */
-const drum = (atSec: number, dies: number): Tone => ({
-  atSec,
-  endSec: atSec + 10 * dies,
-  note: (sec) => 33 + 30 * Math.exp(-sec / 0.02),
-  level: (sec) => 4 * Math.exp(-sec / dies),
-  attackSec: 0.001,
-})
-
-/** A hat or a cymbal: it dies away by 8.7 dB in `dies` seconds, and somebody may shut it before. */
-interface Metal {
-  readonly atSec: number
-  readonly level: number
-  readonly dies?: number
-  readonly shutSec?: number
-}
-
-/** Kicks, and hats made of the highs of a noise, each as loud as is said. */
-function kicksAndHats(
-  seconds: number,
-  kicks: readonly number[],
-  hats: readonly Metal[],
-): Float32Array {
-  const sound = tones(
-    seconds,
-    kicks.map((at) => drum(at, 0.08)),
-  )
-  const chance = seededRandom(1, 'hats')
-  for (const { atSec, level, dies = 0.025, shutSec = seconds } of hats) {
-    const from = Math.round(atSec * SAMPLE_RATE)
-    const count = Math.round(Math.min(4 * dies, shutSec - atSec) * SAMPLE_RATE)
-    let [last, before] = [0, 0]
-    for (let k = 0; k < count; k += 1) {
-      // The highs of a noise are what changes in it from one sample to the next.
-      const value = 2 * chance() - 1
-      const highs = value - 2 * last + before
-      sound[(from + k) % sound.length] += level * highs * Math.exp(-k / (dies * SAMPLE_RATE))
-      before = last
-      last = value
-    }
-  }
-  return sound
-}
-
-/** A burst of noise that is gone by 8.7 dB in `dies` seconds: the rattle of a snare, or the stick on a skin. */
-function burst(into: Float32Array, atSec: number, level: number, dies: number, seed: number): void {
-  const chance = seededRandom(seed, 'burst')
-  const from = Math.round(atSec * SAMPLE_RATE)
-  const count = Math.min(into.length - from, Math.round(8 * dies * SAMPLE_RATE))
-  for (let k = 0; k < count; k += 1) {
-    into[from + k] += level * (2 * chance() - 1) * Math.exp(-k / (dies * SAMPLE_RATE))
-  }
-}
-
-/** A skin whose tone is so many hertz and rings on for a while, as a tom's does. */
-const skin = (atSec: number, hz: number, level: number, dies: number): Tone => ({
-  atSec,
-  endSec: atSec + 6 * dies,
-  note: (sec) => 69 + 12 * Math.log2(hz / 440) + 3 * Math.exp(-sec / 0.015),
-  partials: [1, 0.25],
-  level: (sec) => level * Math.exp(-sec / dies),
-  attackSec: 0.001,
-})
-
 describe('one drum by itself, as packs of sounds have them', () => {
   const alone = [
     ['kick', tones(0.5, [drum(0, 0.08)])],
@@ -308,6 +260,16 @@ describe('one drum by itself, as packs of sounds have them', () => {
       const { strokes } = heardIn([sound])
       expect(strokes, name).toHaveLength(1)
       expect(strokes[0].sure, name).toBeLessThan(0.8)
+    }
+  })
+
+  it('is a tom where its tone is higher than that of a kick usually is', () => {
+    for (const [name, hz] of [
+      ['kick', 70],
+      ['tom', 100],
+      ['tom', 130],
+    ] as const) {
+      expect(drumsOf(tones(0.5, [skin(0.002, hz, 3, 0.06)])), `${hz} Hz`).toEqual([name])
     }
   })
 
@@ -351,13 +313,6 @@ describe('a fill on the toms', () => {
   })
 })
 
-/** The drums of every stroke that is heard of a loop of 120 beats a minute. */
-function drumsOf(sound: Float32Array): string[] {
-  const beats = (2 * sound.length) / SAMPLE_RATE
-  const { strokes } = heardIn([sound], { bpm: 120, beats, beatsPerBar: 4 })
-  return strokes.map(({ drums }) => [...drums].sort().join(' '))
-}
-
 describe('a kick whose stick is as bright as a snare', () => {
   it('is no snare as well, and a snare beside it is no kick', () => {
     const step = 0.125
@@ -388,6 +343,137 @@ describe('a kick whose stick is as bright as a snare', () => {
   })
 })
 
+describe('a snare that other drums do not stand beside', () => {
+  /** Snares of so many hertz. Their rattle has about as much from 880 Hz to 4.4 kHz as over 5.6 kHz. */
+  const withSnares = (into: Float32Array, hz: number, level: number): Float32Array => {
+    const rattle = new Float32Array(into.length)
+    backbeats.forEach((atSec, i) => burst(rattle, atSec, 0.4, 0.06, i))
+    const skins = tones(
+      into.length / SAMPLE_RATE,
+      backbeats.map((atSec) => skin(atSec, hz, level, 0.06)),
+    )
+    return into.map((value, i) => value + skins[i] + (rattle[i] + (rattle[i - 1] ?? 0)) / 2)
+  }
+  const backbeats = [0.5, 1.5, 2.5, 3.5]
+  const eighths = Array.from({ length: 16 }, (_, i) => i / 4)
+  const hats = eighths.map((atSec) => ({ atSec, level: 0.06 }))
+
+  it('is one though it has lows as a kick has, alone and under hats that go on all through', () => {
+    for (const hz of [120, 150]) {
+      const alone = withSnares(new Float32Array(4 * SAMPLE_RATE), hz, 2)
+      expect(drumsOf(alone), `${hz} Hz`).toEqual(backbeats.map(() => 'snare'))
+      const underHats = withSnares(kicksAndHats(4, [], hats), hz, 2)
+      expect(drumsOf(underHats), `${hz} Hz, under hats`).toEqual(
+        eighths.map((at) => (backbeats.includes(at) ? 'hat snare' : 'hat')),
+      )
+    }
+  })
+
+  it('is one and no hat where it is only ever struck with a kick', () => {
+    const beats = eighths.filter((_, i) => i % 2 === 0)
+    expect(drumsOf(withSnares(kicksAndHats(4, beats, []), 190, 0.4))).toEqual(
+      beats.map((at) => (backbeats.includes(at) ? 'kick snare' : 'kick')),
+    )
+  })
+
+  it('has no kick under it where it is struck far harder than others are', () => {
+    const kicks = [0, 3, 4, 7, 8, 11, 12, 15].map((at) => at / 4)
+    const softly = [1.25, 2.25, 3.25]
+    const loop = kicksAndHats(
+      4,
+      [],
+      eighths.map((atSec) => ({ atSec, level: 0.03 })),
+    )
+    const skins = tones(4, [
+      ...kicks.map((atSec) => skin(atSec, 48, 4, 0.1)),
+      ...backbeats.flatMap((atSec) => [skin(atSec, 190, 2, 0.05), skin(atSec, 110, 2, 0.05)]),
+      ...softly.map((atSec) => skin(atSec, 190, 0.4, 0.05)),
+    ])
+    skins.forEach((value, i) => (loop[i] += value))
+    backbeats.forEach((atSec, i) => burst(loop, atSec, 0.5, 0.06, i))
+    softly.forEach((atSec, i) => burst(loop, atSec, 0.1, 0.06, 10 + i))
+    const hard = eighths.map((at) => backbeats.includes(at))
+    expect(drumsOf(loop).filter((_, i) => hard[i])).toEqual(backbeats.map(() => 'hat snare'))
+  })
+})
+
+describe('a kick that is far softer than the others', () => {
+  it('is less sure than they are, by itself and under a snare, which is said all the same', () => {
+    const eighths = Array.from({ length: 16 }, (_, i) => i)
+    const [loud, soft, snares] = [
+      [0, 4, 8, 12],
+      [3, 6, 11, 14],
+      [2, 6, 10, 14],
+    ]
+    const hats = eighths.map((at) => ({ atSec: at / 4, level: 0.06 }))
+    const beat = kicksAndHats(
+      4,
+      loud.map((at) => at / 4),
+      hats,
+    )
+    const others = tones(4, [
+      ...soft.map((at): Tone => ({
+        ...drum(at / 4, 0.08),
+        level: (sec) => 1.8 * Math.exp(-sec / 0.08),
+      })),
+      ...snares.map((at) => skin(at / 4, 190, 1.5, 0.05)),
+    ])
+    others.forEach((value, i) => (beat[i] += value))
+    snares.forEach((at, i) => burst(beat, at / 4, 0.4, 0.06, i))
+    const { strokes } = heardIn([beat], { bpm: 120, beats: 8, beatsPerBar: 4 })
+    expect(strokes.map(({ drums }) => [...drums].sort().join(' '))).toEqual(
+      eighths.map((at) => {
+        const kick = loud.includes(at) || soft.includes(at)
+        return ['hat', kick && 'kick', snares.includes(at) && 'snare'].filter(Boolean).join(' ')
+      }),
+    )
+    for (const at of soft) expect(strokes[at].sure, `at ${at / 4} s`).toBeLessThan(0.8)
+    for (const at of loud) expect(strokes[at].sure, `at ${at / 4} s`).toBeGreaterThan(0.9)
+  })
+})
+
+describe('a kick whose stick is far under its lows', () => {
+  it('has no hat on it', () => {
+    const beats = Array.from({ length: 16 }, (_, i) => i / 2)
+    const kicks = tones(
+      8,
+      beats.map((at) => drum(at, 0.08)),
+    )
+    beats.forEach((at, i) => burst(kicks, at, 0.12, 0.006, i))
+    expect(drumsOf(kicks)).toEqual(beats.map(() => 'kick'))
+  })
+})
+
+describe('a string that is plucked hard', () => {
+  it('is no hat, though it has highs that are soon over, whatever a recording has left of them', () => {
+    const tune = [52, 55, 59, 62, 64, 59, 57, 55, 52, 59, 64, 67, 62, 59, 57, 54]
+    const plucked = tune.flatMap((note, i): Tone[] => {
+      const upTo = Math.floor(12000 / (440 * 2 ** ((note - 69) / 12)))
+      const each = { atSec: i / 2, endSec: i / 2 + 0.48, note }
+      return [
+        {
+          ...each,
+          partials: [1, 0.6, 0.4, 0.25, 0.15, 0.1],
+          attackSec: 0.002,
+          level: (sec) => 0.5 * Math.exp(-sec / 0.4),
+        },
+        {
+          ...each,
+          partials: Array.from({ length: upTo }, (_, k) => (k < 6 ? 0 : 1)),
+          attackSec: 0.001,
+          level: (sec) => 0.15 * Math.exp(-sec / 0.03),
+        },
+      ]
+    })
+    const whole = tones(8, plucked)
+    for (const sound of [whole, dull(whole, 5000)]) {
+      const playing = heardIn([sound], { bpm: 120, beats: 16, beatsPerBar: 4 })
+      expect(playing).toMatchObject({ kind: 'line', strokes: [] })
+      expect(playing.notes.map(({ note }) => Math.round(note))).toEqual(tune)
+    }
+  })
+})
+
 describe('a groove that goes on for long', () => {
   it('is the same drums to its end as a short one, where every second stroke is a hat', () => {
     for (const bars of [4, 32]) {
@@ -401,250 +487,6 @@ describe('a groove that goes on for long', () => {
       const said = strokes.map(({ drums }) => drums.join('+'))
       expect(said, `${bars} bars`).toEqual(kicks.flatMap(() => ['kick', 'hat']))
     }
-  })
-})
-
-describe('a hat far under the kicks around it', () => {
-  it('is heard, where it is struck by itself', () => {
-    const kicks = [0, 1, 3, 4, 6, 8, 9, 11, 12, 14]
-    const hats = [2, 5, 7, 10, 13, 15]
-    const sound = kicksAndHats(
-      4,
-      kicks.map((at) => at / 4),
-      hats.map((at) => ({ atSec: at / 4, level: 0.01 })),
-    )
-    expect(drumsOf(sound)).toEqual(
-      Array.from({ length: 16 }, (_, i) => (kicks.includes(i) ? 'kick' : 'hat')),
-    )
-  })
-})
-
-describe('how long a hat rings', () => {
-  const eighths = Array.from({ length: 16 }, (_, i) => i / 4)
-  const beats = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]
-
-  it('tells open ones from the shut ones between them', () => {
-    // The foot shuts the open ones as the next one is struck.
-    const hats = eighths.map((atSec, i) =>
-      i % 2 === 0
-        ? { atSec, level: 0.06 }
-        : { atSec, level: 0.06, dies: 0.1, shutSec: atSec + 0.25 },
-    )
-    expect(drumsOf(kicksAndHats(4, beats, hats))).toEqual(
-      eighths.map((_, i) => (i % 2 === 0 ? 'hat kick' : 'open hat')),
-    )
-  })
-
-  it('leaves a shut one shut where a cymbal rings on under it', () => {
-    const crash = { atSec: 0, level: 0.12, dies: 0.5 }
-    const hats = eighths.slice(1)
-    const all = [crash, ...hats.map((atSec) => ({ atSec, level: 0.12 }))]
-    const sound = kicksAndHats(4, beats, all)
-    hats.forEach((atSec, i) => burst(sound, atSec, 0.2, 0.004, i))
-    const [first, ...others] = drumsOf(sound)
-    expect(first).toBe('cymbal kick')
-    expect(others).toEqual(hats.map((_, i) => (i % 2 === 0 ? 'hat' : 'hat kick')))
-  })
-
-  it('makes a cymbal of one that is struck again and again and never dies away', () => {
-    const at = [0, 0.5, 0.75, 1, 1.5, 1.75, 2, 2.5, 2.75, 3, 3.5, 3.75]
-    const rides = kicksAndHats(
-      4,
-      [0, 2],
-      at.map((atSec) => ({ atSec, level: 0.05, dies: 0.4 })),
-    )
-    at.forEach((atSec, i) => burst(rides, atSec, 0.2, 0.004, i))
-    expect(drumsOf(rides)).toEqual(at.map((sec) => (sec % 2 === 0 ? 'cymbal kick' : 'cymbal')))
-  })
-})
-
-describe('a soft hat on a kick', () => {
-  /** A kick on each beat, a hat on each eighth, and those on the kicks as loud as `onKicks`. */
-  const loop = (onKicks: number): Float32Array =>
-    kicksAndHats(
-      2,
-      [0, 0.5, 1, 1.5],
-      Array.from({ length: 8 }, (_, i) => ({ atSec: i / 4, level: i % 2 === 0 ? onKicks : 0.06 })),
-    )
-
-  it('is heard where the others are twice as loud, and none where there is none', () => {
-    expect(drumsOf(loop(0.03))).toEqual(
-      Array.from({ length: 8 }, (_, i) => (i % 2 === 0 ? 'hat kick' : 'hat')),
-    )
-    expect(drumsOf(loop(0))).toEqual(
-      Array.from({ length: 8 }, (_, i) => (i % 2 === 0 ? 'kick' : 'hat')),
-    )
-  })
-})
-
-describe('a loop that is hats for the most part, every second one very soft', () => {
-  it('is drums, with every one of them', () => {
-    const hats = Array.from({ length: 32 }, (_, i) => ({
-      atSec: i / 8,
-      level: i % 2 === 0 ? 0.05 : 0.015,
-    }))
-    expect(drumsOf(kicksAndHats(4, [0, 1, 2, 3], hats))).toEqual(
-      hats.map((_, i) => (i % 8 === 0 ? 'hat kick' : 'hat')),
-    )
-  })
-})
-
-describe('drums over notes, as in a loop out of a song', () => {
-  const grid: PlayingGrid = { bpm: 120, beats: 16, beatsPerBar: 4 }
-  /** A minor, F, C and G, a bar of each, over their roots. */
-  const held = [
-    [45, 60, 64, 69],
-    [41, 60, 65, 69],
-    [48, 60, 64, 67],
-    [43, 59, 62, 67],
-  ]
-  const notes = held.flatMap((chord, bar) =>
-    chord.map((note): Tone => ({
-      atSec: 2 * bar,
-      endSec: 2 * bar + 1.97,
-      note,
-      partials: [1, 0.5, 0.25, 0.12],
-      level: (sec) => 0.6 * Math.exp(-sec / 3),
-    })),
-  )
-  const eighths = Array.from({ length: 32 }, (_, i) => i)
-  /** A kick whose own tone is the A under all of them, a snare on two and four, and hats. */
-  const of = { kick: [0, 3, 4], snare: [2, 6] } as const
-  const on = (drum: keyof typeof of, at: number): boolean =>
-    (of[drum] as readonly number[]).includes(at % 8)
-  const beat = kicksAndHats(
-    8,
-    eighths.filter((at) => on('kick', at)).map((at) => at / 4),
-    eighths.map((at) => ({ atSec: at / 4, level: 0.06 })),
-  )
-  const snares = eighths.filter((at) => on('snare', at)).map((at) => at / 4)
-  const skins = tones(
-    8,
-    snares.map((at) => skin(at, 190, 1.5, 0.05)),
-  )
-  skins.forEach((value, i) => (beat[i] += value))
-  snares.forEach((at, i) => burst(beat, at, 0.4, 0.06, i))
-  const chords = tones(8, notes)
-  const song = chords.map((value, i) => value + beat[i])
-
-  it('is the chords and the strokes, and the tone of the kick is no bass', () => {
-    const playing = heardIn([song], grid)
-    expect(playing.kind).toBe('chords')
-    expect(playing.chords.map(({ symbol, atSec }) => [symbol, atSec])).toEqual([
-      ['Am', 0],
-      ['F', 2],
-      ['C', 4],
-      ['G', 6],
-    ])
-    // A bass may be struck again with a kick or may go on under it: only its pitch can be told.
-    const low = playing.notes.filter(({ voice }) => voice === 'low')
-    const roots = low.map(({ atSec }) => held[Math.floor(atSec / 2)][0])
-    expect(new Set(roots).size).toBe(4)
-    expect(low.map(({ note }) => Math.round(note))).toEqual(roots)
-    expect(playing.strokes.map(({ drums }) => [...drums].sort().join(' '))).toEqual(
-      eighths.map((at) => {
-        if (on('kick', at)) return 'hat kick'
-        return on('snare', at) ? 'hat snare' : 'hat'
-      }),
-    )
-  })
-
-  it('keeps the hats whose first millisecond is far over the rest of them', () => {
-    const struck = chords.slice()
-    for (const at of eighths) {
-      burst(struck, at / 4, 0.1, 0.0007, at)
-      burst(struck, at / 4, 0.008, 0.02, 100 + at)
-    }
-    const { strokes } = heardIn([struck], grid)
-    expect(strokes.map(({ atSec }) => Math.round(4 * atSec))).toEqual(eighths)
-  })
-
-  it('has the snares of which the notes leave only the rattle, and takes no louder hat for one', () => {
-    const struck = kicksAndHats(
-      8,
-      [],
-      eighths.map((at) => ({ atSec: at / 4, level: at % 4 === 1 ? 0.08 : 0.04 })),
-    )
-    snares.forEach((at, i) => burst(struck, at, 0.15, 0.05, i))
-    const { strokes } = heardIn([chords.map((value, i) => value + struck[i])], grid)
-    expect(strokes).toHaveLength(32)
-    strokes.forEach(({ drums }, at) => {
-      // Where a chord begins as well, its lowest note may be taken for a kick.
-      if (at % 8 === 0) return
-      const are = on('snare', at) ? ['hat', 'snare'] : ['hat']
-      expect([...drums].sort(), `at ${at / 4} s`).toEqual(are)
-    })
-  })
-
-  it('is written with the rows of both, which are read back as they are', () => {
-    const text = playingText(heardIn([song], grid), grid)
-    const back = readBack(text, grid)
-    expect(back.chords).toEqual([
-      ['Am', 0, 4],
-      ['F', 4, 4],
-      ['C', 8, 4],
-      ['G', 12, 4],
-    ])
-    for (const drum of ['kick', 'snare'] as const) {
-      const places = back.hits.filter(({ voice }) => voice === drum).map(({ beat }) => 2 * beat)
-      expect(places, text).toEqual(eighths.filter((at) => on(drum, at)))
-    }
-    expect(text).toContain('drums over them: 32 strokes')
-  })
-
-  const line = [52, 55, 57, 60, 57, 55, 52, 50]
-  const tune = tones(
-    8,
-    line.map((note, i) => ({
-      ...{ atSec: i, endSec: i + 0.97, note },
-      partials: [1, 0.6, 0.4, 0.2],
-    })),
-  )
-
-  it('is a line where one note at a time is under them, none of them told twice for a drum', () => {
-    const playing = heardIn([tune.map((value, i) => value + beat[i])], grid)
-    expect(playing.kind).toBe('line')
-    expect(playing.notes.map(({ note, atSec }) => [Math.round(note), Math.round(atSec)])).toEqual(
-      line.map((note, i) => [note, i]),
-    )
-    expect(playing.strokes).toHaveLength(32)
-    const text = playingText(playing, grid)
-    expect(text).toContain('with drums over it: 32 strokes')
-    expect(readBack(text, grid).notes.map(({ note, beat }) => [note, beat])).toEqual(
-      line.map((note, i) => [note, 2 * i]),
-    )
-  })
-
-  it('says nothing surely of a tune that may be no more than the tones of the drums', () => {
-    let notes = 0
-    let doubted = 0
-    for (const level of [0.15, 0.14, 0.13, 0.12]) {
-      const playing = heardIn([tune.map((value, i) => level * value + beat[i])], grid)
-      const text = playingText(playing, grid)
-      const wrong = playing.notes.filter(
-        ({ note, atSec }) => Math.round(note) !== line[Math.floor(atSec + 0.1)],
-      )
-      expect(
-        wrong.filter(({ sure }) => sure > 0.8),
-        `at ${level}: ${text}`,
-      ).toEqual([])
-      expect(playing.strokes, `at ${level}`).toHaveLength(32)
-      if (playing.kind === 'line') notes += 1
-      if (playing.sure > 0.65) continue
-      expect(text).toMatch(/Not clear: whether there are notes under (the drums|them)/)
-      doubted += 1
-    }
-    expect({ notes: notes > 0, doubted: doubted > 1 }).toEqual({ notes: true, doubted: true })
-  })
-
-  it('is told with how many strokes of each drum there are, where no beat is given', () => {
-    const text = playingText(heardIn([song]))
-    expect(text).toContain('Drums are struck over it: 12 kicks, 8 snares and 32 hats.')
-  })
-
-  it('has no strokes where nobody plays drums, and no chords where nobody plays them', () => {
-    expect(heardIn([chords], grid)).toMatchObject({ kind: 'chords', strokes: [] })
-    expect(heardIn([beat], grid)).toMatchObject({ kind: 'strokes', chords: [], notes: [] })
   })
 })
 

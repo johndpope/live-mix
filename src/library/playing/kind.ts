@@ -27,14 +27,27 @@ const FOUR = 0.7
  * each does beside the keys next to it: this share of all there is.
  */
 const IN_PEAKS = 0.82
-/** It has no note at all where all notes together account for this little. */
-const LITTLE = 0.4
+/**
+ * Of a low note that is struck short no look is long enough to see it stand out.
+ * But the tone of a drum falls as it dies away, over more of the twelve notes: in
+ * none of 292 loops of drums have the four strongest of them this share of all.
+ */
+const KEEPS = 0.94
+/**
+ * Notes that are cut off and begin again out of silence step up as widely as drums.
+ * But where each stands out and the next is another, the twelve move by more than
+ * that: "beside" less "moves" is under this, and 0.36 or more in those loops of drums
+ * and in noise.
+ */
+const MOVES_ON = 0.2
+/** It takes so many strokes to say that, since the tone of one drum moves as it dies away. */
+const SOME = 3
+/** What these speak for notes, as a log of odds: not for certain. */
+const LOW_NOTES = 1.5
 /** Drums that are tuned keep to a few notes as well, but each of their strokes steps up over this much of the spectrum. */
 const WIDE = 0.5
 /** A stroke steps up over this share of the spectrum, unless it is a soft one. */
 const STRUCK = 0.25
-/** At least this share of the strokes of a recording are not soft. */
-const NOT_SOFT = 0.25
 /** A look with less than this share of the loudest one has nothing of its own to say of what goes together. */
 const HEARD = 0.05
 
@@ -124,13 +137,20 @@ function movesOf(looks: readonly Float64Array[]): number {
   return sum
 }
 
-/** Whether what has no drums over it has notes, or is drums or noise itself. */
+/**
+ * What speaks for notes in what has no drums over it, as a log of odds. Else it is
+ * drums or noise itself. `areNotes` is whether its strokes are, one by one, by their
+ * highs or by their tones.
+ */
 export function pitchedOf(
-  { total, peaks, four, beside }: OfNotes,
+  { peaks, four, beside, moves }: OfNotes,
   strikes: readonly Strike[],
-): boolean {
-  if (total <= LITTLE) return false
-  return peaks > IN_PEAKS || (beside < SPREAD && four > FOUR && !wide(strikes))
+  areNotes: boolean,
+): number {
+  const isNarrow = !wide(strikes)
+  if (peaks > IN_PEAKS || (beside < SPREAD && four > FOUR && isNarrow)) return Infinity
+  const isMoving = strikes.length >= SOME && beside - moves < MOVES_ON
+  return (four > KEEPS && isNarrow) || isMoving || areNotes ? LOW_NOTES : -Infinity
 }
 
 /** Noise changes from one moment to the next. Where this much of a look is in those beside it, it may be notes after all. */
@@ -199,8 +219,7 @@ export function struck(strikes: readonly Strike[], { hops, power, round }: Looks
   const loudest = mean(first.look, Math.min(to, first.look + LOUDEST))
   const last = mean(Math.floor(to - LAST * (to - first.look)), to)
   const own = round || last < loudest * powerOf(-DIES_DB) ? strikes : later
-  const loud = own.filter(isLoud).length
-  return loud > 0 && loud >= NOT_SOFT * own.length
+  return own.some(isLoud)
 }
 
 /** The signs that tell several notes at once from one at a time. */
@@ -258,9 +277,7 @@ function strangeOf({ frames, amount, level }: Several): number {
     let sum = 0
     for (let n = 0; n < NOTES; n += 1) {
       if (Math.abs(n - tops[f]) <= 1) continue
-      // A tone between two keys falls on the one or on the other.
-      const at = n - tops[f] + NOTES - 1
-      const around = Math.max(usual[at - 1] ?? 0, usual[at], usual[at + 1] ?? 0) / weight
+      const around = usual[n - tops[f] + NOTES - 1] / weight
       sum += Math.max(0, amount[f * NOTES + n] / sums[f] - around)
     }
     return sum
@@ -345,11 +362,16 @@ export function signsOf(
     commonest = Math.max(commonest, (distances[i - 1] ?? 0) + its + (distances[i + 1] ?? 0))
   })
   let missed = 0
-  for (const chord of chords) missed += chord.missed * (edges[chord.to] - edges[chord.from])
+  let long = 0
+  for (const chord of chords) {
+    const seconds = edges[chord.to] - edges[chord.from]
+    missed += chord.missed * seconds
+    long += seconds
+  }
   return {
     together: begun > 0 ? third / begun : 0,
     steps: moves > 0 ? steps / moves : 0,
-    missed: missed / Math.max(1e-9, edges[edges.length - 1] - edges[0]),
+    missed: missed / Math.max(1e-9, long),
     apart: weight > 0 ? (apart - commonest) / weight : 0,
     strange: strangeOf(several),
   }
@@ -357,15 +379,18 @@ export function signsOf(
 
 /**
  * What speaks for several notes at once, as a log of odds: over 0 it is chords,
- * under it a line. Found by holding the signs of half of 378 recordings against
- * what they play, and tried on the other half. With them were 320 mixes of two
- * lines, where one rests for a part of the time. Drums add to each of the signs,
- * so what is under `drums` is weighed in its own way, found on 303 mixes.
+ * under it a line. Found by holding the signs of 399 recordings against what they
+ * play: found on one half of them it tells 18 of the other wrongly, most of them
+ * lines that ring on. With them, and counted for less, were 580 mixes made to be
+ * hard to tell: two lines of which one rests for a part of the time, and a bass
+ * with softer chords over it. Of those it tells a third wrongly. Drums add to each
+ * of the signs, so what is under `drums` is weighed in its own way, found on 303
+ * mixes.
  */
 export function severalOdds(
   { together, steps, missed, apart, strange }: Signs,
   drums: boolean,
 ): number {
   if (drums) return 10 * together - 0.53 * missed + 9.6 * apart + 0.1
-  return 7 * together - 2.65 * steps - 0.48 * missed + 21.3 * apart + 9.78 * strange - 0.82
+  return 10.9 * together - 3.23 * steps - 0.42 * missed + 13.92 * apart + 6.3 * strange - 0.59
 }

@@ -491,24 +491,105 @@ export interface Tone {
 /** Tones added up, so many seconds of them. */
 export function tones(seconds: number, all: readonly Tone[]): Float32Array {
   const out = new Float32Array(Math.round(seconds * SAMPLE_RATE))
+  const turnOf = (pitch: number): number =>
+    (2 * Math.PI * 440 * 2 ** ((pitch - 69) / 12)) / SAMPLE_RATE
   for (const { atSec, endSec, note, partials = [1], level, ...edges } of all) {
     const { attackSec = 0.01, fadeSec = 0.03 } = edges
     const from = Math.round(atSec * SAMPLE_RATE)
     const until = Math.min(out.length, Math.round((endSec + fadeSec) * SAMPLE_RATE))
+    const turn = typeof note === 'number' ? turnOf(note) : 0
     let phase = 0
     for (let i = from; i < until; i += 1) {
       const sec = (i - from) / SAMPLE_RATE
-      const pitch = typeof note === 'number' ? note : note(sec)
-      phase += (2 * Math.PI * 440 * 2 ** ((pitch - 69) / 12)) / SAMPLE_RATE
+      phase += typeof note === 'number' ? turn : turnOf(note(sec))
       const left = (endSec - atSec + fadeSec - sec) / fadeSec
       const edge = Math.max(0, Math.min(1, sec / attackSec, left)) * (level?.(sec) ?? 1)
-      for (let k = 0; k < partials.length; k += 1) {
-        if (partials[k] > 0) out[i] += 0.2 * edge * partials[k] * Math.sin((k + 1) * phase)
+      // Every sine out of the two before it, which is quicker than asking for each.
+      const twice = 2 * Math.cos(phase)
+      let sine = Math.sin(phase)
+      let before = 0
+      let sum = 0
+      for (const partial of partials) {
+        sum += partial * sine
+        const next = twice * sine - before
+        before = sine
+        sine = next
       }
+      out[i] += 0.2 * edge * sum
     }
   }
   return out
 }
+
+/** A drum with a skin: its pitch falls at once, and it dies away by 8.7 dB in `dies` seconds. */
+export const drum = (atSec: number, dies: number): Tone => ({
+  atSec,
+  endSec: atSec + 10 * dies,
+  note: (sec) => 33 + 30 * Math.exp(-sec / 0.02),
+  level: (sec) => 4 * Math.exp(-sec / dies),
+  attackSec: 0.001,
+})
+
+/** A hat or a cymbal: it dies away by 8.7 dB in `dies` seconds, and somebody may shut it before. */
+export interface Metal {
+  readonly atSec: number
+  readonly level: number
+  readonly dies?: number
+  readonly shutSec?: number
+}
+
+/** Kicks, and hats made of the highs of a noise, each as loud as is said. */
+export function kicksAndHats(
+  seconds: number,
+  kicks: readonly number[],
+  hats: readonly Metal[],
+): Float32Array {
+  const sound = tones(
+    seconds,
+    kicks.map((at) => drum(at, 0.08)),
+  )
+  const chance = seededRandom(1, 'hats')
+  for (const { atSec, level, dies = 0.025, shutSec = seconds } of hats) {
+    const from = Math.round(atSec * SAMPLE_RATE)
+    const count = Math.round(Math.min(4 * dies, shutSec - atSec) * SAMPLE_RATE)
+    let [last, before] = [0, 0]
+    for (let k = 0; k < count; k += 1) {
+      // The highs of a noise are what changes in it from one sample to the next.
+      const value = 2 * chance() - 1
+      const highs = value - 2 * last + before
+      sound[(from + k) % sound.length] += level * highs * Math.exp(-k / (dies * SAMPLE_RATE))
+      before = last
+      last = value
+    }
+  }
+  return sound
+}
+
+/** A burst of noise that is gone by 8.7 dB in `dies` seconds: the rattle of a snare, or the stick on a skin. */
+export function burst(
+  into: Float32Array,
+  atSec: number,
+  level: number,
+  dies: number,
+  seed: number,
+): void {
+  const chance = seededRandom(seed, 'burst')
+  const from = Math.round(atSec * SAMPLE_RATE)
+  const count = Math.min(into.length - from, Math.round(8 * dies * SAMPLE_RATE))
+  for (let k = 0; k < count; k += 1) {
+    into[from + k] += level * (2 * chance() - 1) * Math.exp(-k / (dies * SAMPLE_RATE))
+  }
+}
+
+/** A skin whose tone is so many hertz and rings on for a while, as a tom's does. */
+export const skin = (atSec: number, hz: number, level: number, dies: number): Tone => ({
+  atSec,
+  endSec: atSec + 6 * dies,
+  note: (sec) => 69 + 12 * Math.log2(hz / 440) + 3 * Math.exp(-sec / 0.015),
+  partials: [1, 0.25],
+  level: (sec) => level * Math.exp(-sec / dies),
+  attackSec: 0.001,
+})
 
 /** A sound at another rate, each sample drawn between the two it lies between. A lower rate has to hold all there is in it. */
 export function atRate(sound: Float32Array, rate: number): Float32Array {
@@ -543,13 +624,54 @@ export function clicking(sound: Float32Array): Float32Array {
   return out
 }
 
+/** What a scan has heard of a sound. Of one that is made here only its silence is asked, so it is one for all. */
+const SCANNED = hearSound([tones(0.5, [{ atSec: 0, endSec: 0.4, note: 60 }])], SAMPLE_RATE)
+
 /** What is heard of samples made here. Whatever it is, its text keeps to its limit and is read back. */
 export function heardIn(audio: readonly Float32Array[], grid?: PlayingGrid): Playing {
-  const playing = playingOf(audio, SAMPLE_RATE, hearSound(audio, SAMPLE_RATE), grid)
+  const silent = audio.every((channel) => channel.every((value) => value === 0))
+  const playing = playingOf(audio, SAMPLE_RATE, { ...SCANNED, key: null, silent }, grid)
   const text = playingText(playing, grid)
   expect(text.length).toBeLessThanOrEqual(1600)
   expect(readBack(text, grid).issues, text).toEqual([])
   return playing
+}
+
+/** The note that a tone begins on. */
+export const written = ({ note }: Tone): number => (typeof note === 'number' ? note : note(0))
+
+/** What is wrong with the notes that were heard of a line, beside the ones that were made. */
+export function wrongIn(
+  { kind, notes }: Playing,
+  made: readonly Tone[],
+  mostLateMs = 30,
+): string[] {
+  const wrong: string[] = []
+  if (kind !== 'line') wrong.push(`it is heard as ${kind}`)
+  if (notes.length !== made.length) {
+    wrong.push(
+      `${notes.length} notes for ${made.length}: ${notes.map((n) => n.note.toFixed(1)).join(' ')}`,
+    )
+  }
+  notes.forEach(({ endSec }, i) => {
+    if (endSec > notes[i + 1]?.atSec) wrong.push(`note ${i + 1} goes on under the next`)
+  })
+  made.forEach((tone, i) => {
+    const heard = notes[i]
+    if (!heard) return
+    const cents = 100 * (heard.note - written(tone))
+    const late = 1000 * (heard.atSec - tone.atSec)
+    if (Math.abs(cents) > 10) wrong.push(`note ${i + 1} is ${cents.toFixed(0)} cents off`)
+    if (Math.abs(late) > mostLateMs) wrong.push(`note ${i + 1} is ${late.toFixed(0)} ms late`)
+  })
+  return wrong
+}
+
+/** The drums of every stroke that is heard of a loop of 120 beats a minute. */
+export function drumsOf(sound: Float32Array): string[] {
+  const beats = (2 * sound.length) / SAMPLE_RATE
+  const { strokes } = heardIn([sound], { bpm: 120, beats, beatsPerBar: 4 })
+  return strokes.map(({ drums }) => [...drums].sort().join(' '))
 }
 
 // --- A text read back ------------------------------------------------------------------

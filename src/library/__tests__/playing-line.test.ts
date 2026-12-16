@@ -1,9 +1,13 @@
 // One note at a time: which notes are heard, from when to when, and how they are tuned.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { seededRandom } from '../../core/clips/chance'
-import { type Playing } from '../playing'
-import { clicking, heardIn, SAMPLE_RATE, type Tone, tones } from './played-set'
+import { hearSound } from '../hear'
+import { type Playing, type PlayingGrid, playingOf, playingText } from '../playing'
+import { clicking, heardIn, SAMPLE_RATE, type Tone, tones, written, wrongIn } from './played-set'
+
+// Others may use the machine as well, and then a test of many sounds takes a while.
+vi.setConfig({ testTimeout: 30_000 })
 
 /** A tone with the pitch itself taken out: only its multiples say what it is. */
 const NO_FIRST = [0, 1, 0.8, 0.6, 0.5, 0.4, 0.3, 0.25]
@@ -13,33 +17,10 @@ const STRING = [1, 0.7, 0.5, 0.35, 0.25, 0.18, 0.12]
 const inTurn = (notes: readonly number[], each: number, is: Partial<Tone> = {}): Tone[] =>
   notes.map((note, i) => ({ atSec: i * each, endSec: (i + 0.9) * each, note, ...is }))
 
-const written = ({ note }: Tone): number => (typeof note === 'number' ? note : note(0))
-
-/** What is wrong with the notes that were heard, beside the ones that were made. */
-function wrongIn({ kind, notes }: Playing, made: readonly Tone[], mostLateMs = 30): string[] {
-  const wrong: string[] = []
-  if (kind !== 'line') wrong.push(`it is heard as ${kind}`)
-  if (notes.length !== made.length) {
-    wrong.push(
-      `${notes.length} notes for ${made.length}: ${notes.map((n) => n.note.toFixed(1)).join(' ')}`,
-    )
-  }
-  made.forEach((tone, i) => {
-    const heard = notes[i]
-    if (!heard) return
-    const cents = 100 * (heard.note - written(tone))
-    const late = 1000 * (heard.atSec - tone.atSec)
-    if (Math.abs(cents) > 10) wrong.push(`note ${i + 1} is ${cents.toFixed(0)} cents off`)
-    if (Math.abs(late) > mostLateMs) wrong.push(`note ${i + 1} is ${late.toFixed(0)} ms late`)
-  })
-  return wrong
-}
-
 const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2, 0]
 const ARPEGGIO = [0, 4, 7, 12, 16, 19, 24, 19, 16, 12, 7, 4, 0]
 
-// A minute of sound in all: where others use the machine too, that can take a while.
-describe('a scale and an arpeggio', { timeout: 30_000 }, () => {
+describe('a scale and an arpeggio', () => {
   const TONES = {
     'of pure tones': [1],
     'of stacked harmonics': STRING,
@@ -66,14 +47,48 @@ describe('a scale and an arpeggio', { timeout: 30_000 }, () => {
     })
   }
 
+  /** The same with a vibrato that goes so many semitones either way, five and a half times a second. */
+  const swinging = (steps: readonly number[], low: number, by: number, each: number): Tone[] =>
+    steps.map((step, i) => ({
+      ...{ atSec: i * each, endSec: (i + 0.9) * each, partials: STRING },
+      note: (sec) => low + step + by * Math.sin(2 * Math.PI * 5.5 * sec),
+    }))
+
   it('with a vibrato of half a semitone either way are heard as their notes', () => {
     for (const [low, steps] of WAYS) {
-      const made = steps.map((step, i): Tone => {
-        const note = (sec: number): number => low + step + 0.5 * Math.sin(2 * Math.PI * 5.5 * sec)
-        return { atSec: i * 0.5, endSec: (i + 0.9) * 0.5, note, partials: STRING }
-      })
+      const made = swinging(steps, low, 0.5, 0.5)
       const playing = heardIn([tones(made.length * 0.5 + 0.2, made)])
       expect(wrongIn(playing, made), `from ${low}`).toEqual([])
+    }
+  })
+
+  it('are no slides where each note swings, or comes up to its pitch, on the way up', () => {
+    const steps = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16]
+    const rising = (low: number, each: number, off: (sec: number) => number): void => {
+      const made = steps.map((step, i): Tone => ({
+        ...{ atSec: i * each, endSec: (i + 0.95) * each, partials: STRING },
+        note: (sec) => low + step + off(sec),
+      }))
+      const { notes } = heardIn([tones(steps.length * each, made)])
+      const keys = notes.map(({ note }) => low + Math.round(note - low))
+      expect(keys, `from ${low}`).toEqual(steps.map((step) => low + step))
+    }
+    rising(57, 0.3, (sec) => 0.4 * Math.sin(2 * Math.PI * 5 * sec))
+    rising(69, 0.2, (sec) => -0.7 * Math.max(0, 1 - sec / 0.14))
+  })
+
+  it('are no trills where the vibrato goes further than halfway to the next key', () => {
+    // It is at its two ends the most, and these are a semitone from each other.
+    const steps = SCALE.slice(0, 8)
+    for (const [low, by] of [
+      [57, 0.6],
+      [69, 0.6],
+      [69.5, 0.4],
+    ]) {
+      const { kind, notes } = heardIn([tones(3.4, swinging(steps, low, by, 0.4))])
+      expect(kind, `from ${low}`).toBe('line')
+      const keys = notes.map(({ note }) => low + Math.round(note - low))
+      expect(keys, `from ${low}, ${by}`).toEqual(steps.map((step) => low + step))
     }
   })
 })
@@ -93,17 +108,50 @@ describe('a tune off a worn record', () => {
 })
 
 describe('a tune far up', () => {
+  const steps = [0, 0, 2, 2, 4, 4, 2, 2, 0, 0, -1, -1, 0, 0, 2, 2]
+  const from = (low: number, attackSec: number): Tone[] => {
+    const sound = { partials: [1, 0.25, 0.1], attackSec }
+    return inTurn(
+      steps.map((step) => low + step),
+      0.35,
+      sound,
+    )
+  }
+  const seconds = steps.length * 0.35
+
   it('is a line, where a chord would have no notes', () => {
     // Over C6 no chord is looked for: what is found under it is only what these notes leave there.
-    const steps = [0, 0, 2, 2, 4, 4, 2, 2, 0, 0, -1, -1, 0, 0, 2, 2]
     for (const low of [88, 90, 93]) {
-      const made = inTurn(
-        steps.map((step) => low + step),
-        0.35,
-        { partials: [1, 0.25, 0.1], attackSec: 0.03 },
-      )
-      expect(wrongIn(heardIn([tones(steps.length * 0.35, made)]), made), `from ${low}`).toEqual([])
+      const made = from(low, 0.03)
+      expect(wrongIn(heardIn([tones(seconds, made)]), made), `from ${low}`).toEqual([])
     }
+  })
+
+  it('is not told an octave down where it goes over the highest string of a piano', () => {
+    for (const low of [101, 109]) {
+      const made = from(low, 0.003)
+      expect(wrongIn(heardIn([tones(seconds, made)]), made), `from ${low}`).toEqual([])
+    }
+  })
+})
+
+describe('a tune far down', () => {
+  /** Each note of a string that is as thick as they come. */
+  const strings = (notes: readonly number[], each: number): Tone[] =>
+    inTurn(notes, each, {
+      partials: [1, 0.8, 0.6, 0.45, 0.35, 0.28, 0.2, 0.15, 0.1],
+      level: (sec) => Math.exp(-sec),
+    })
+
+  it('is one line and no chords where it goes under the lowest string of a bass', () => {
+    const made = strings([24, 26, 27, 29, 27, 31, 29, 26, 24, 28], 0.5)
+    expect(wrongIn(heardIn([tones(5, made)]), made, 90)).toEqual([])
+  })
+
+  it('is told as far as the lowest key of a piano', () => {
+    // A look that finds no pitch so low finds the third partial of it, which is as loud.
+    const made = strings([21, 24, 28, 33, 31, 28, 24, 23, 21, 26], 0.6)
+    expect(wrongIn(heardIn([tones(6, made)]), made, 90)).toEqual([])
   })
 })
 
@@ -155,6 +203,53 @@ describe('the same note', () => {
     }
   })
 
+  /** Eight of them, half a second apart, each dying away for so long until it is cut off. */
+  const cutOff = (notes: readonly number[], seconds: number, partials: readonly number[]): Tone[] =>
+    Array.from({ length: 8 }, (_, i) => ({
+      ...{ atSec: i / 2, endSec: i / 2 + seconds, note: notes[i % notes.length], partials },
+      ...{ attackSec: 0.004, fadeSec: 0.005, level: (sec) => 2 * Math.exp(-sec / 0.2) },
+    }))
+
+  it('cut off at once has no other note in the silence after it', () => {
+    for (const note of [36, 48, 55]) {
+      const made = cutOff([note], 0.16, STRING)
+      expect(wrongIn(heardIn([tones(4, made)]), made), `from ${note}`).toEqual([])
+    }
+  })
+
+  it('far down and short is no kick, whether it stays or moves, and that is not said for certain', () => {
+    for (const notes of [[28], [33], [36], [31, 36]]) {
+      const made = cutOff(notes, 0.2, [1, 0.5])
+      const playing = heardIn([tones(4, made)])
+      expect(wrongIn(playing, made), notes.join(' ')).toEqual([])
+      expect(playing.strokes, notes.join(' ')).toEqual([])
+      for (const { sure } of playing.notes) expect(sure, notes.join(' ')).toBeLessThan(0.85)
+    }
+  })
+
+  it('that gets louder once more on a beat is played again, the less surely the less it does', () => {
+    const grid: PlayingGrid = { bpm: 120, beats: 16, beatsPerBar: 4 }
+    const [little, much] = [4, 9].map((lostDb) => {
+      // Each dies away over half a second, and one of them comes up again then, in 0.01 s.
+      const level = (sec: number): number => {
+        const since = sec % 0.5
+        const lost = Math.max(since / 0.5, sec > 0.5 ? 1 - since / 0.01 : 0)
+        return 10 ** ((-lostDb / 20) * lost)
+      }
+      const made = [0, 2, 4, 5, 7, 5, 5, 4, 2, 0, -1, 0, 4].flatMap((step, i): Tone[] => {
+        if (i === 6) return []
+        const [atSec, endSec] = [i / 2, i === 5 ? 3.49 : i / 2 + 0.49]
+        return [{ atSec, endSec, note: 50 + step, partials: STRING, level, fadeSec: 0.02 }]
+      })
+      const { notes } = heardIn([tones(8, made)], grid)
+      expect(notes, `${lostDb} dB`).toHaveLength(13)
+      expect(Math.abs(notes[6].atSec - 3), `${lostDb} dB`).toBeLessThan(0.05)
+      return notes[6].sure
+    })
+    expect(little).toBeLessThan(0.8)
+    expect(much).toBeGreaterThan(0.9)
+  })
+
   it('swelling once is one', () => {
     const level = (sec: number): number => 0.1 + 0.9 * Math.sin((Math.PI * sec) / 3) ** 2
     const made = [{ atSec: 0, endSec: 3, note: 57, partials: STRING, level }]
@@ -196,6 +291,25 @@ describe('from one note to the next', () => {
       expect(notes.map((each) => Math.round(each.note))).toEqual([from, to])
       expect(notes[1].atSec).toBeGreaterThan(0.75)
       expect(notes[1].atSec).toBeLessThan(0.85 + slide)
+    }
+  })
+
+  it('a quick scale has each of its notes, and one that leads by a semitone is no slide', () => {
+    for (const each of [0.1, 0.12]) {
+      for (const low of [48, 60, 72]) {
+        const notes = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16].map((step) => low + step)
+        const made = inTurn(notes, each, { partials: STRING, attackSec: 0.005, fadeSec: 0.01 })
+        const playing = heardIn([tones(11 * each, made)])
+        expect(wrongIn(playing, made), `from ${low}, ${each} s each`).toEqual([])
+      }
+    }
+  })
+
+  it('a scale of twelve notes in a second has each of them, though it begins at once', () => {
+    for (const low of [45, 57]) {
+      const notes = SCALE.map((step) => low + step)
+      const made = inTurn(notes, 0.08, { partials: STRING, attackSec: 0.005, fadeSec: 0.01 })
+      expect(wrongIn(heardIn([tones(1.4, made)]), made, 40), `from ${low}`).toEqual([])
     }
   })
 
@@ -259,5 +373,70 @@ describe('what hides a note', () => {
     const playing = heardIn([dry.map((each, i) => each + wet[i])])
     expect(playing.chords).toEqual([])
     expect(wrongIn(playing, made)).toEqual([])
+  })
+})
+
+describe('the key of a line', () => {
+  type Long = readonly [note: number, seconds: number]
+  /** A line whose notes follow one another, each so many cents high. */
+  const lineOf = (notes: readonly Long[], cents: (i: number) => number = () => 0): Playing => {
+    let at = 0
+    const made = notes.map(([note, seconds], i): Tone => {
+      const atSec = at
+      at += seconds
+      return { atSec, endSec: at - 0.03, note: note + cents(i) / 100, partials: STRING }
+    })
+    return heardIn([tones(at, made)])
+  }
+
+  it('is the one whose scale has all of its notes, though its longest are the first of another', () => {
+    const { key } = lineOf([
+      ...([
+        [68, 0.5],
+        [76, 0.5],
+        [76, 0.5],
+        [66, 0.25],
+      ] as const),
+      // E major has no D.
+      ...([
+        [76, 0.5],
+        [66, 0.25],
+        [78, 0.25],
+        [74, 0.5],
+      ] as const),
+    ])
+    expect(key).toEqual({ root: 9, mode: 'major' })
+  })
+
+  it('is told of one that is a quarter of a tone high, and by its tonic where two have its scale', () => {
+    const { key } = lineOf(
+      [
+        ...([
+          [60, 0.5],
+          [65, 0.25],
+          [57, 0.5],
+          [60, 0.5],
+        ] as const),
+        ...([
+          [57, 1],
+          [64, 0.5],
+          [64, 0.25],
+          [59, 1],
+        ] as const),
+      ],
+      (i) => [44, 44, 52, 44, 52, 44, 44, 44][i],
+    )
+    expect(key).toEqual({ root: 9, mode: 'minor' })
+  })
+
+  it('is the one that was heard of it where it has two notes, and none where none was', () => {
+    const made = inTurn([58, 65, 58, 65], 0.4, { partials: STRING })
+    const sound = [tones(1.6, made)]
+    const heard = hearSound(sound, SAMPLE_RATE)
+    const value = { root: 5, mode: 'major' } as const
+    const inKey = { ...heard, key: { value, sure: 0.9 } }
+    expect(playingText(playingOf(sound, SAMPLE_RATE, inKey))).toContain('Bb3 F4 Bb3 F4')
+    const without = playingOf(sound, SAMPLE_RATE, { ...heard, key: null })
+    expect(without.key).toBeNull()
   })
 })

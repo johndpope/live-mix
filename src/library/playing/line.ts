@@ -11,13 +11,18 @@
 import { playedAgain } from './again'
 import { beginsOf, startNear } from './begins'
 import { type Ground, HOP_SEC, topBetween } from './ground'
-import { diedAway, FINE, LOWEST, PITCHES, type PitchMap } from './pitches'
+import { diedAway, FINE, LOWEST, PITCHES, type PitchMap, SILENT_DB } from './pitches'
 import { type Found, foundIn, withoutSlides } from './notes'
 import { bandsOf } from './signs'
+import { likely } from './sure'
 import { type NoteHeard, type PlayingGrid } from './types'
 
 /** With the pitches together on a row of semitones no better than this, the row is taken to be a piano's. */
 const ON_A_ROW = 0.4
+/** Over so many moments either way a vibrato goes to and fro, and the mean of it is its note. */
+const SWINGS = 10
+/** What is further off than this, in semitones, is another note. */
+const SWING = 1.5
 
 /**
  * What is paid on the way through the pitches. It is gone twice: roughly at
@@ -30,18 +35,16 @@ interface Prices {
   readonly leap: number
   /** At every moment a pitch that is not the strongest one, for how much weaker it is. */
   readonly pitch: number
-  /** And a rest where something sounds, beside that. */
+  /** And a rest where something sounds, beside that. In silence it costs nothing. */
   readonly rest: number
-  /** A moment this far under the loudest one is quiet, and a rest costs nothing there. */
-  readonly quietDb: number
 }
-const ROUGHLY: Prices = { change: 3, leap: 0.02, pitch: 1, rest: 0.55, quietDb: -42 }
-const WITH_BEGINS: Prices = { change: 1.5, leap: 0.05, pitch: 0.7, rest: 0.45, quietDb: -48 }
+const ROUGHLY: Prices = { change: 3, leap: 0.02, pitch: 1, rest: 0.55 }
+const WITH_BEGINS: Prices = { change: 1.5, leap: 0.05, pitch: 0.7, rest: 0.45 }
 
-/** A note some octaves from the one before it is most of the time that one, taken for another. */
-const OCTAVES = 0.8
 /** What it costs that a note stops. */
 const STOP = 0.5
+/** What every pitch costs at a moment that is silent. */
+const IN_SILENCE = 3
 /** The most that one moment can speak against a pitch. */
 const WORST = 9
 /** A pitch that has just become louder is cheaper to go to: by so much for each dB, up to so many of them. */
@@ -50,9 +53,6 @@ const RISE_MOST_DB = 14
 /** It has become louder from the softest of so many moments before to the loudest of so many after. */
 const RISE_BEFORE = 5
 const RISE_AFTER = 8
-/** On the rough way a note that becomes louder by this much at least may be there once more. */
-const AGAIN = 4.2
-const AGAIN_LEAST_DB = 3
 /** What is seen of a beginning counts for no more than this, and against one for no more than that. */
 const BEGIN_MOST = 5
 const BEGIN_LEAST = -3
@@ -70,21 +70,33 @@ export interface Run {
 /** How far all that sounds lies over the keys of a piano, in semitones, -0.5 to 0.5, and how well it keeps to it. */
 function tuningOf({ hops, strength }: PitchMap): { tuning: number; together: number } {
   const steps = PITCHES * FINE
-  let x = 0
-  let y = 0
-  let all = 0
+  const tops = new Float32Array(hops)
+  const weights = new Float32Array(hops)
   for (let hop = 0; hop < hops; hop += 1) {
     let best = 1
     const at = hop * steps
     for (let s = 1; s < steps - 1; s += 1) if (strength[at + s] > strength[at + best]) best = s
     const b = strength[at + best]
-    if (!(b > 0)) continue
     const top = best + topBetween(strength[at + best - 1], b, strength[at + best + 1])
-    const turn = (2 * Math.PI * (top - (FINE - 1) / 2)) / FINE
-    x += b * Math.cos(turn)
-    y += b * Math.sin(turn)
-    all += b
+    tops[hop] = (top - (FINE - 1) / 2) / FINE
+    weights[hop] = Math.max(0, b)
   }
+  let x = 0
+  let y = 0
+  let all = 0
+  tops.forEach((top, hop) => {
+    let sum = 0
+    let count = 1e-9
+    for (let n = Math.max(0, hop - SWINGS); n <= Math.min(hops - 1, hop + SWINGS); n += 1) {
+      if (Math.abs(tops[n] - top) > SWING) continue
+      sum += weights[n] * tops[n]
+      count += weights[n]
+    }
+    const turn = (2 * Math.PI * sum) / count
+    x += weights[hop] * Math.cos(turn)
+    y += weights[hop] * Math.sin(turn)
+    all += weights[hop]
+  })
   return {
     tuning: Math.atan2(y, x) / (2 * Math.PI),
     together: all > 0 ? Math.hypot(x, y) / all : 0,
@@ -135,20 +147,14 @@ function semitonesOf({ hops, strength }: PitchMap, tuning: number): Float32Array
 const STATES = PITCHES + 1
 const REST = PITCHES
 
-/** How loud each moment is, how strong its strongest pitch, and what is quiet and what is usual beside them. */
+/** How strong the strongest pitch of each moment is, and what is quiet and what is usual beside them. */
 interface Moments {
-  readonly loudness: Float32Array
   readonly strongest: Float32Array
   readonly floor: number
   readonly usual: number
 }
 
-function momentsOf(
-  semitones: Float32Array,
-  level: Float32Array,
-  hops: number,
-  quietDb: number,
-): Moments {
+function momentsOf(semitones: Float32Array, { level, hops }: PitchMap): Moments {
   const loudness = new Float32Array(hops)
   const strongest = new Float32Array(hops)
   let loudest = 0
@@ -163,9 +169,9 @@ function momentsOf(
     strongest[hop] = best
     loudest = Math.max(loudest, most)
   }
-  const floor = loudest * 10 ** (quietDb / 20)
+  const floor = loudest * 10 ** (-SILENT_DB / 20)
   const loud = strongest.filter((_, hop) => loudness[hop] > 10 * floor).sort()
-  return { loudness, strongest, floor, usual: loud.length > 0 ? loud[loud.length >> 1] : 1 }
+  return { strongest, floor, usual: loud.length > 0 ? loud[loud.length >> 1] : 1 }
 }
 
 /** By how many dB a pitch becomes louder around a moment. */
@@ -191,16 +197,18 @@ function risenAt(
 /** The likeliest way through the pitches: runs of one pitch each, with rests between them left out. */
 function runsOf(
   semitones: Float32Array,
-  level: Float32Array,
-  hops: number,
+  map: PitchMap,
   round: boolean,
   begins?: Float32Array,
 ): Run[] {
+  const { level, hops, silent } = map
   const prices = begins ? WITH_BEGINS : ROUGHLY
-  const { loudness, strongest, floor, usual } = momentsOf(semitones, level, hops, prices.quietDb)
+  const { strongest, floor, usual } = momentsOf(semitones, map)
   const risen = risenAt(level, hops, round, floor)
   // The best of the ways that have held a pitch long enough to leave it, and since when they have.
+  // Before its first moment a recording rests.
   const settled = new Float64Array(STATES).fill(-Infinity)
+  settled[REST] = 0
   const since = new Int32Array(STATES)
   const sinceAt = new Int32Array(hops * STATES)
   const cameFrom = new Int16Array(hops * STATES).fill(-1)
@@ -212,12 +220,11 @@ function runsOf(
 
   for (let hop = 0; hop < hops; hop += 1) {
     const row = hop * PITCHES
-    const quiet = loudness[hop] < floor
     for (let p = 0; p < PITCHES; p += 1) {
       const beside = (semitones[row + p] - strongest[hop]) / usual
-      gives[p] = quiet ? -prices.pitch : prices.pitch * Math.max(-WORST, Math.min(0, beside))
+      gives[p] = silent[hop] ? -IN_SILENCE : prices.pitch * Math.max(-WORST, Math.min(0, beside))
     }
-    gives[REST] = quiet ? 0 : -prices.pitch * prices.rest * Math.min(1, strongest[hop] / usual)
+    gives[REST] = -prices.pitch * prices.rest * Math.min(1, strongest[hop] / usual)
 
     const begin = begins ? Math.max(BEGIN_LEAST, Math.min(BEGIN_MOST, begins[hop])) : 0
     // Only those near the best can be where a new note comes from: the leap costs less than that.
@@ -225,34 +232,29 @@ function runsOf(
     for (let p = 0; p < STATES; p += 1) if (settled[p] > first) first = settled[p]
     near.length = 0
     for (let p = 0; p < STATES; p += 1) {
-      if (settled[p] > first - prices.leap * PITCHES - OCTAVES) near.push(p)
+      if (settled[p] > first - prices.leap * PITCHES) near.push(p)
     }
     for (let q = 0; q < STATES; q += 1) {
       const rise = q === REST ? 0 : risen(hop, q)
       const change = prices.change - (RISE * rise + begin)
       let best = -Infinity
       let from = -1
-      if (hop === 0) best = q === REST ? 0 : -change
-      for (const p of hop === 0 ? [] : near) {
+      for (const p of near) {
         if (p === q) continue
-        let cost = q === REST ? STOP : change
-        if (p !== REST && q !== REST) {
-          const apart = Math.abs(p - q)
-          cost += prices.leap * apart
-          if (apart % 12 === 0) cost += OCTAVES
-        }
+        const leap = p === REST || q === REST ? 0 : prices.leap * Math.abs(p - q)
+        const cost = (q === REST ? STOP : change) + leap
         if (settled[p] - cost > best) {
           best = settled[p] - cost
           from = p
         }
       }
-      // With what begins known, a note that is played again is found afterwards (./again.ts).
-      if (!begins && rise >= AGAIN_LEAST_DB && settled[q] - (AGAIN - RISE * rise) > best) {
-        best = settled[q] - (AGAIN - RISE * rise)
-        from = q
-      }
       entering[q] = best
       cameFrom[hop * STATES + q] = from
+    }
+    // A rest is as short as the silence is: it needs no moments to be told for one.
+    if (silent[hop] && entering[REST] > settled[REST]) {
+      settled[REST] = entering[REST]
+      since[REST] = hop
     }
     const slot = (hop + 1) % SHORTEST
     const ripe = young[slot]
@@ -308,18 +310,12 @@ const oddsOf = (
   0.21 * Math.min(12, leap) +
   (joined ? 1 : 0)
 
-const likely = (odds: number): number => 1 / (1 + Math.exp(-odds))
-
 /** A pitch this near the strongest one of its moment is the strongest, as a share of it. */
 const STRONGEST = 0.97
 /** A note less sure than this is not said. */
 const LEAST_SURE = 0.35
-/**
- * The longest look at the pitch is so many moments long. A note no longer than that, with less than
- * this share of the power of the one before it and of the one after, is what those two leave in it.
- */
-const LOOK = 13
-const LEFT = 0.125
+/** Where next to nothing sounds, some pitch is the strongest all the same. Of 14 notes under this none was right. */
+const LEAST_STRENGTH = 0.05
 
 /** A drum hides what is under it for no longer than this: a note that is there before it and after it goes on. */
 const HIDDEN_SEC = 0.1
@@ -337,12 +333,11 @@ export function notesOf(
   const { tuning, together } = tuningOf(map)
   const over = together > ON_A_ROW ? tuning : 0
   const semitones = semitonesOf(map, over)
-  const rough = runsOf(semitones, map.level, hops, ground.round)
+  const rough = runsOf(semitones, map, ground.round)
   const signs = bandsOf(ground)
   const begins = beginsOf(ground, map, signs, rough, over, grid)
-  const way = runsOf(semitones, map.level, hops, ground.round, begins)
-  // A drum that is struck over a note looks like its being played again.
-  const runs = drums ? way : playedAgain(ground, map, way, begins, signs, grid)
+  const way = runsOf(semitones, map, ground.round, begins)
+  const runs = playedAgain(ground, map, way, begins, grid)
   const found = foundIn(ground, map, withoutSlides(map, runs, over), over)
   let loudest = 1e-12
   const read = found.map((note, i) => {
@@ -370,20 +365,17 @@ export function notesOf(
     // A note played again is right when its pitch is, and when it was played again at all.
     const again = note.again === undefined ? 1 : likely(note.again)
     const odds = oddsOf(note, begin, off, on, leap, joined) - (drums ? LESS : 0)
-    const sure = again * likely(odds)
+    const sure = note.strength < LEAST_STRENGTH ? 0 : again * likely(odds)
     return { level, sure, until: diedAway(map, row, from, to) }
   })
   const starts = found.map(({ from, to }) =>
-    startNear(begins, from, (to - from) >> 2, ground.round, grid),
+    startNear(begins, from, (to - from) >> 2, ground.round),
   )
   const said: NoteHeard[] = []
-  found.forEach(({ from, to, note, again }, i) => {
+  found.forEach(({ note, again }, i) => {
     const { level, sure, until } = read[i]
-    const around = Math.min(read[i - 1]?.level ?? 0, read[i + 1]?.level ?? 0)
-    if (to - from <= LOOK && level < LEFT * around) return
     const last = said.at(-1)
-    const joined = until === to && found[i + 1]?.from <= to
-    const endSec = Math.min(ground.seconds, HOP_SEC * (joined ? starts[i + 1] : until))
+    const endSec = Math.min(ground.seconds, HOP_SEC * Math.min(until, starts[i + 1] ?? Infinity))
     const hidden =
       drums &&
       last !== undefined &&

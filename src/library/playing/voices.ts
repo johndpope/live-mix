@@ -15,6 +15,7 @@
 import { type Ground } from './ground'
 import { hzOf } from './pitches'
 import { FRAME_SEC, FROM_NOTE, NOTES, type Several } from './several'
+import { likely } from './sure'
 import { type NoteHeard } from './types'
 
 /** A note is as likely there as not at this share of the strongest one, and how fast it gets likelier. */
@@ -112,8 +113,6 @@ const REACH = 15
 /** A note that gets louder by this much is struck again. Two strokes of it are this far apart at least. */
 const AGAIN_DB = 9
 const APART = 12
-/** A start is where a note gets louder by this much at least. */
-const START_DB = 3
 /** With the grid known, a note this near to a change of chord begins with it. */
 const WITH_CHORD_SEC = 0.2
 
@@ -151,7 +150,7 @@ function loudnessOf(ground: Ground, note: number, fromSec: number, count: number
 }
 
 /** Where a note begins and where it is struck again, as places in its loudness, and by how much it rises there. */
-function strokesOf(loudness: Float32Array, expected: number): { at: number; rise: number }[] {
+function strokesOf(loudness: Float32Array): { at: number; rise: number }[] {
   const count = loudness.length
   let most = 0
   for (const value of loudness) most = Math.max(most, value)
@@ -159,7 +158,6 @@ function strokesOf(loudness: Float32Array, expected: number): { at: number; rise
   const rise = (i: number): number => db[Math.min(count - 1, i + 5)] - db[Math.max(0, i - 5)]
   let first = 0
   for (let i = 0; i < Math.min(count, 2 * REACH); i += 1) if (rise(i) > rise(first)) first = i
-  if (rise(first) <= START_DB) first = Math.min(expected, count - 1)
   const out = [{ at: first, rise: rise(first) }]
   for (let i = first + APART; i < count - 8; i += 1) {
     if (rise(i) < AGAIN_DB || i - out[out.length - 1].at < APART) continue
@@ -226,7 +224,7 @@ function sureOf(
   for (const sign of ['own', 'beyond', 'rise', 'long', 'together', 'twin'] as const) {
     odds += weights[sign] * signs[sign]
   }
-  return 1 / (1 + Math.exp(-odds))
+  return likely(odds)
 }
 
 /** A note as one of the two voices found it. `sure` is for none lying beyond it, and `struck` for its being struck there. */
@@ -255,12 +253,13 @@ function shareOf(track: Int16Array, note: number, fromSec: number, toSec: number
 export function voicesOf(
   ground: Ground,
   several: Several,
-  tracks: Readonly<Record<'low' | 'high', Int16Array>>,
   together: number,
   changes: readonly number[],
   drums: boolean,
 ): VoiceNote[] {
-  const { frames, amount, tuning } = several
+  const { frames, pitched: amount, tuning } = several
+  const there = { ...several, amount }
+  const tracks = { low: voiceOf(there, 'low'), high: voiceOf(there, 'high') }
   const { seconds } = ground
   const own = new Float64Array(NOTES)
   const found: (VoiceNote & { level: number })[] = []
@@ -281,7 +280,7 @@ export function voicesOf(
       const start = Math.max(0, from * FRAME_SEC - REACH * STEP_SEC)
       const count = Math.max(1, Math.round((Math.min(seconds, to * FRAME_SEC) - start) / STEP_SEC))
       const loudness = loudnessOf(ground, note + tuning, start, count)
-      const strokes = strokesOf(loudness, Math.round((from * FRAME_SEC - start) / STEP_SEC))
+      const strokes = strokesOf(loudness)
       strokes.forEach(({ at, rise }, i) => {
         const until = strokes[i + 1]?.at ?? count
         const began = start + at * STEP_SEC

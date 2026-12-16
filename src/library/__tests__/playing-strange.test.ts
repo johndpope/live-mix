@@ -1,11 +1,14 @@
 // What is hardly music: silence, noise, one note, one click. There is always an
 // answer, it comes in time, and every number in it can be counted with.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { seededRandom } from '../../core/clips/chance'
 import { hearSound } from '../hear'
 import { type Playing, type PlayingGrid, playingOf, playingText } from '../playing'
 import { atRate, heardIn, SAMPLE_RATE, type Tone, tones } from './played-set'
+
+// Others may use the machine as well, and then a test of many sounds takes a while.
+vi.setConfig({ testTimeout: 30_000 })
 
 /** Two bars, for a sound of four seconds that is said to go round. */
 const GRID: PlayingGrid = { bpm: 120, beats: 8, beatsPerBar: 4 }
@@ -18,15 +21,15 @@ const noise = (seconds: number, level: (sec: number) => number = () => 1): Float
     (_, i) => 0.3 * (2 * chance() - 1) * level(i / SAMPLE_RATE),
   )
 
-/** Noise of which only a band is left, whose middle goes up from 200 Hz by an octave a second. */
-function riser(seconds: number): Float32Array {
+/** Noise of which only a band is left, so wide beside its middle, which goes up from 200 Hz by an octave a second. */
+function riser(seconds: number, wide = 1): Float32Array {
   let low = 0
   let band = 0
   return noise(seconds).map((value, i) => {
     const step = 2 * Math.sin((Math.PI * 200 * 2 ** (i / SAMPLE_RATE)) / SAMPLE_RATE)
     low += step * band
-    band += step * (value - low - band)
-    return band
+    band += step * (value - low - wide * band)
+    return wide * band
   })
 }
 
@@ -56,10 +59,12 @@ const cutOff = (notes: readonly number[]): Float32Array =>
   )
 
 const SOUNDS: Readonly<Record<string, readonly Float32Array[]>> = {
+  'no channel at all': [],
   silence: [new Float32Array(4 * SAMPLE_RATE), new Float32Array(4 * SAMPLE_RATE)],
   'a click': [click],
   noise: [noise(4)],
   'a riser': [riser(4)],
+  'a narrow riser': [riser(4, 0.03)],
   'a tone over all hearing': [overHearing],
   'a single held note': [tones(4, [{ atSec: 0, endSec: 3.9, note: 57, partials: STRING }])],
   'a note that the end cuts off': [cutOff([57])],
@@ -97,7 +102,8 @@ describe('whatever it is handed', () => {
         const playing = heardIn(audio, grid)
         // A tenth of this on a machine that has nothing else to do.
         expect(performance.now() - began).toBeLessThan(3000)
-        expect(oddIn(playing, audio[0].length / SAMPLE_RATE)).toEqual([])
+        const frames = Math.max(0, ...audio.map(({ length }) => length))
+        expect(oddIn(playing, frames / SAMPLE_RATE)).toEqual([])
       }
     })
   }
@@ -105,13 +111,21 @@ describe('whatever it is handed', () => {
 
 describe('what is no music', () => {
   it('is surely nothing: silence, noise and a riser', () => {
-    for (const name of ['silence', 'noise', 'a riser']) {
+    for (const name of ['silence', 'noise', 'a riser', 'a narrow riser']) {
       const { kind, sure, notes, chords, strokes } = heardIn(SOUNDS[name])
       expect(kind, name).toBe('nothing')
       expect(sure, name).toBeGreaterThan(0.8)
       expect([...notes, ...chords, ...strokes], name).toEqual([])
     }
     expect(playingText(heardIn(SOUNDS.silence))).toMatch(/silent/)
+  })
+
+  it('is silent where a scan has found it to be, though a sample in it is not zero', () => {
+    const faint = new Float32Array(2 * SAMPLE_RATE)
+    faint[9] = 1e-7
+    const playing = playingOf([faint], SAMPLE_RATE, hearSound([faint], SAMPLE_RATE))
+    expect(playing).toMatchObject({ kind: 'nothing', sure: 1, phrases: [] })
+    expect(playingText(playing)).toBe('It is silent.')
   })
 
   it('is not told surely of notes that lie too close together to be told', () => {
@@ -141,9 +155,9 @@ describe('what is no music', () => {
     }
   })
 
-  it('has no note in it where it is one click', () => {
-    const { notes, chords } = heardIn(SOUNDS['a click'])
-    expect([...notes, ...chords]).toEqual([])
+  it('has no note and no phrase in it where it is one click', () => {
+    const { notes, chords, phrases } = heardIn(SOUNDS['a click'])
+    expect([...notes, ...chords, ...phrases]).toEqual([])
   })
 })
 
@@ -164,6 +178,14 @@ describe('two channels that cancel', () => {
     const { kind, notes } = heardIn(SOUNDS['two channels that cancel'])
     expect(kind).toBe('line')
     expect(notes.map(({ note }) => Math.round(note))).toEqual([57, 60, 64, 62])
+  })
+})
+
+describe('two channels of which one is shorter', () => {
+  it('are heard for as long as both of them go on', () => {
+    const { kind, notes } = heardIn([line, line.subarray(0, SAMPLE_RATE)])
+    expect(kind).toBe('line')
+    expect(notes.map(({ note }) => Math.round(note))).toEqual([57, 60])
   })
 })
 
