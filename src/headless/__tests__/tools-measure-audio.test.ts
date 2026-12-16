@@ -11,10 +11,12 @@ import { dying, noise, RATE, shaped, tone } from '../../library/__tests__/fixtur
 import { type SearchHit } from '../../library/search'
 import { inline, type Workers } from '../jobs'
 import { type PieceReport, type Report, reportSound } from '../report'
+import { trackOf } from '../report/profile'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
 import { makeMusic } from '../tools/make-music'
 import { measureAudio } from '../tools/measure-audio'
+import { profileRecord } from '../tools/profiles'
 import { memoryRecords, recordOf, type Records } from '../tools/records'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { type Work, type Works } from '../tools/works'
@@ -685,6 +687,29 @@ describe('a sound beside the recordings of a profile', () => {
     expect(others).toContain('outside "loud guitars" in ')
     expect(await beside()).toEqual([{ profile: NAME }])
     expect(await done({ of: 'night' })).toBe(own)
+  })
+
+  it('of a piece that is the only one of them is read beside an even mix, and says that and no other thing', async () => {
+    await keep(NAME, 3, 6)
+    const night = heavy('Night', 9)
+    const { report } = await host.works.keep(night, [steady(4)])
+    const title = 'tonight'
+    const its = profileRecord({ title, tracks: [trackOf(report.whole)] })
+    await records.keep('profiles', title, its)
+    const [which, ...plain] = (await done({ of: 'night' })).split('\n')
+    const only =
+      'This is the only recording of "tonight", so there is no other one to read it beside, and it is read beside an even mix.'
+    const itself = '{"from":"night@1","profile":"tonight"} in make_music has it go by "tonight"'
+    for (const [profile, more] of [
+      [null, [`${itself}, with each version after it.`]],
+      [NAME, [`It goes by "late pianos". ${itself}, with each version after it.`]],
+      [title, []],
+    ] as const) {
+      await goBy(night, 'night@1', profile)
+      const lines = (await done({ of: 'night', profile: title })).split('\n')
+      expect(lines).toEqual([which, only, ...more, ...plain])
+    }
+    expect((await done({ of: 'night' })).split('\n')).toEqual([which, only, ...plain])
   })
 
   it('keeps nothing of what was read beside them, whatever it is', async () => {
