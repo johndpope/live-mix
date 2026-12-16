@@ -23,7 +23,11 @@ const lesson = (its: Partial<Lesson> = {}): Lesson => ({
 const cutUp = (): Promise<Piece> =>
   pieceOf({
     ...{ feel: STRICT, key: 'A minor', seed: 7 },
-    parts: { pad: 'felt-piano', keys: { sound: 'felt-piano' }, low: { sound: 'organ', role: 'bass' } },
+    parts: {
+      pad: 'felt-piano',
+      keys: { sound: 'felt-piano' },
+      low: { sound: 'organ', role: 'bass' },
+    },
     sections: {
       A: {
         bars: 2,
@@ -82,11 +86,14 @@ describe('a piece held to a lesson that can be measured', () => {
   })
 
   it('answers nothing where there is no piece, which has its own issues', () => {
-    expect(holdsBroken(undefined, [lesson()])).toEqual([])
+    expect(holdsBroken(null, [lesson()])).toEqual([])
   })
 
   it('answers nothing for a matter nothing here measures', async () => {
-    const cheap = lesson({ matter: `words ${compared('it sounds cheap')}`, words: 'it sounds cheap' })
+    const cheap = lesson({
+      matter: `words ${compared('it sounds cheap')}`,
+      words: 'it sounds cheap',
+    })
     expect(holdsBroken(await cutUp(), [cheap])).toEqual([])
   })
 
@@ -100,7 +107,7 @@ describe('a piece held to a lesson that can be measured', () => {
   })
 })
 
-describe('what a person\'s standing words make of a piece', () => {
+describe("what a person's standing words make of a piece", () => {
   it('is nothing at all where they have said nothing', async () => {
     expect(await heldBy(await cutUp(), { records: memoryRecords() })).toEqual([])
   })

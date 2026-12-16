@@ -85,8 +85,7 @@ function widened(place: Scope, standing: number): Scope {
 
 /** What one matter's tellings come to, or nothing where their last word was that it is fine. */
 function lessonOf(matter: string, told: readonly Telling[]): Lesson[] {
-  const last = told.at(-1)
-  if (last === undefined || !last.label.heard) return []
+  if (told.at(-1)?.label.heard !== true) return []
   // A matter said again after it was called fine starts over: what it stood on
   // then was taken back with it.
   const lastFine = told.reduce((at, telling, index) => (telling.label.heard ? at : index), -1)

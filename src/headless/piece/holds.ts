@@ -56,17 +56,17 @@ function longestSec(its: PlayedPart): number {
   const spans = [...its.notes, ...its.held]
     .map(({ atSec, durSec }): readonly [number, number] => [atSec, atSec + durSec])
     .sort(([one], [other]) => one - other)
+  let from = spans[0]?.[0] ?? 0
+  let to = from
   let longest = 0
-  let from: number | undefined
-  let to = 0
   for (const [at, end] of spans) {
-    if (from === undefined || at > to + JOINED_SEC) {
-      longest = Math.max(longest, to - (from ?? to))
+    if (at > to + JOINED_SEC) {
       from = at
       to = end
     } else to = Math.max(to, end)
+    longest = Math.max(longest, to - from)
   }
-  return Math.max(longest, to - (from ?? to))
+  return longest
 }
 
 // --- The matters that can be held -----------------------------------------------------------------
@@ -74,15 +74,15 @@ function longestSec(its: PlayedPart): number {
 /** What is found in one part that bears against a lesson, or nothing where it holds. */
 type Found = (its: PlayedPart, timeline: Timeline) => string | undefined
 
-/** A matter that can be measured over a written piece. */
+/**
+ * A matter that can be measured over a written piece. It answers to the words
+ * it names and to nothing else: two matters nothing looks for are the same
+ * matter only where the words are the same, which is all this package can tell,
+ * since nothing here reads what words mean. Where a report comes to have a code
+ * for one of these, a matter can be found by that code as well.
+ */
 interface Matter {
-  /**
-   * The words it answers to. A matter with no code of the report is the same
-   * matter only where the words are the same, which is all this package can
-   * tell: nothing here reads what words mean.
-   */
   readonly words: readonly string[]
-  readonly code?: string
   readonly found: Found
 }
 
@@ -117,12 +117,8 @@ const MATTERS: readonly Matter[] = [
 ]
 
 /** The matter of the table a lesson is of, where it is in it at all. */
-const matterOf = ({ matter, code }: Lesson): Matter | undefined =>
-  MATTERS.find(
-    (its) =>
-      (code !== undefined && its.code === code) ||
-      its.words.some((words) => matter === `words ${compared(words)}`),
-  )
+const matterOf = ({ matter }: Lesson): Matter | undefined =>
+  MATTERS.find((its) => its.words.some((words) => matter === `words ${compared(words)}`))
 
 // --- Where a lesson reaches ------------------------------------------------------------------------
 
@@ -170,12 +166,12 @@ function brokenIn(lesson: Lesson, played: readonly PlayedPart[], timeline: Timel
 
 /** What the lessons that can be measured find in a piece. */
 export function holdsBroken(
-  piece: Piece | undefined,
+  piece: Piece | null,
   lessons: readonly Lesson[],
   most = MOST_HELD,
 ): Issue[] {
   // A document that did not compile has its own issues, and nothing to perform.
-  if (piece === undefined) return []
+  if (piece === null) return []
   const held = lessons.filter((lesson) => matterOf(lesson) !== undefined)
   if (held.length === 0) return []
   const timeline = timelineOf(piece)
@@ -200,7 +196,7 @@ const asWords = (lessons: readonly Lesson[]): Issue[] => {
  * `mended`, so nothing of it stops the piece being made.
  */
 export async function heldBy(
-  piece: Piece | undefined,
+  piece: Piece | null,
   host: Pick<ToolHost, 'records'>,
 ): Promise<Issue[]> {
   const lessons = await lessonsIn(host)

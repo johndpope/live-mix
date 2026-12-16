@@ -76,10 +76,7 @@ const named = (lessons: readonly Lesson[], most: number): string[] => {
  * What the maker is handed of the lessons no figure here checks: their own
  * words, those that stand on most material first. One message, of no place.
  */
-export function wordsOfLessons(
-  lessons: readonly Lesson[],
-  most = MOST_SAID,
-): string | undefined {
+export function wordsOfLessons(lessons: readonly Lesson[], most = MOST_SAID): string | undefined {
   if (lessons.length === 0) return undefined
   return `What they have said before, which nothing here measures: ${named(lessons, most).join(' ')}`
 }

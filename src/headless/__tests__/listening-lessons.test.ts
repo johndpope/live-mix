@@ -54,7 +54,10 @@ describe('the lessons a person has left', () => {
 
   it('widens to the role of the part when another work says the same', () => {
     const [lesson] = lessonsOf(
-      history(said('harbour', 1, wrong(SHORT, 'pad')), said('low tide', 1, wrong(SHORT, 'strings'))),
+      history(
+        said('harbour', 1, wrong(SHORT, 'pad')),
+        said('low tide', 1, wrong(SHORT, 'strings')),
+      ),
     )
     expect(lesson.scope).toEqual({ of: 'role', role: 'pad' })
     expect(lesson.standing).toBe(1)
