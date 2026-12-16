@@ -1297,6 +1297,29 @@ describe('one bar over and over', () => {
     expect(fault.plant(five, 8, 0)).toBeDefined()
   })
 
+  it('takes a note that begins a hair before a bar line for one of the bar after it', async () => {
+    // Six times two thirds of a beat come to a hair less than four beats.
+    const tune = '(C4:2/3)*6 D4:4 E4:4 (F4:2/3)*6 G4:4 A4:4 B4:4 C5:4'
+    const { document, report } = await inBars(tune, 8)
+    const { form } = await read(document, plant(fault, { document, report }, 4))
+    const notes = notesIn(form[0].lines.get('tune')).map(({ note }) => note)
+    expect(notes).toEqual([...Array<number>(4 * 6).fill(60), 67, 69, 71, 72])
+  })
+
+  it('fills a section to its end whatever was played there, and no further than that is written', async () => {
+    const thenHeld = (bars: number): Promise<Made> =>
+      reporter.of({
+        ...{ tempo: 240, parts: { tune: { sound: 'felt-piano' } }, form: 'A B' },
+        sections: {
+          A: { bars: 4, play: { tune: 'C4:4 | D4:4 | E4:4 | F4:4' } },
+          B: { bars, play: { tune: { hold: 'G3' } } },
+        },
+      })
+    expect(fault.plant(await thenHeld(4), 8, 0)).toBeDefined()
+    // After four bars of eight it would have to go on with what no bar of it says.
+    expect(fault.plant(await thenHeld(8), 8, 0)).toBeUndefined()
+  })
+
   it('is where the part plays already, before it comes in anywhere for it', async () => {
     const parts = { keys: { sound: 'felt-piano' }, tune: { sound: 'felt-piano' } }
     const keys = { hold: 'C3' }

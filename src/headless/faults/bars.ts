@@ -12,7 +12,7 @@ import { exactly, NEAR, togetherIn, writtenIn, type WrittenNotes } from './writt
 interface Row {
   readonly part: string
   readonly sections: readonly WrittenSection[]
-  /** How many bars of each it is to fill, by its name: the first so many, which is all of them but in the last. */
+  /** How many bars of each it is to fill, by its name: the first so many. All of them, but in the last section. */
   readonly filled: ReadonlyMap<string, number>
 }
 
@@ -106,7 +106,7 @@ function firstBars(form: readonly WrittenSection[], bars: number): Omit<Row, 'pa
   let left = bars
   for (const [at, { name, shape }] of form.entries()) {
     if (shape.beatsPerBar !== form[0].shape.beatsPerBar || shape.pickup) return undefined
-    filled.set(name, Math.max(filled.get(name) ?? 0, Math.min(left, shape.bars)))
+    filled.set(name, Math.min(left, shape.bars))
     left -= shape.bars
     if (left <= 0) return { sections: form.slice(0, at + 1), filled }
   }
