@@ -634,6 +634,15 @@ describe('a part that is covered for a while', () => {
         ],
         9,
       ],
+      // Seventeen dB in two bars.
+      [
+        [
+          [0, -28],
+          [8, -11],
+          [32, -11],
+        ],
+        9,
+      ],
     ] as const) {
       const { report } = await moved(fade as unknown as JsonValue)
       expect(problemsIn(report), JSON.stringify(fade)).toEqual([])
@@ -680,10 +689,10 @@ describe('a part that is covered for a while', () => {
   })
 
   it('is answered up to where its level gets by itself, and does not fall back on the way', async () => {
-    /** The level that is named for B, in place of one that is under the other in three bars of it. */
-    const heldAt = async (move: JsonValue): Promise<readonly (readonly number[])[]> => {
+    /** The level that is named for B, in place of one that is under the other in so many bars of it. */
+    const heldAt = async (move: JsonValue, bars = 3): Promise<readonly (readonly number[])[]> => {
       const made = await moved(move)
-      expect(only(made.report, 'hidden_part').said).toContain('is covered in 3 bars of B')
+      expect(only(made.report, 'hidden_part').said).toContain(`is covered in ${bars} bars of B`)
       const { sections } = (await answer(made)) as { sections: { B: { moves: JsonObject } } }
       return sections.B.moves['pad.level'] as number[][]
     }
@@ -732,6 +741,36 @@ describe('a part that is covered for a while', () => {
       [expect.closeTo(8 + (least + 24) / 3.5, 1), least],
       [12, -10],
       [13, 0],
+      [32, 0],
+    ])
+    // It is over that for a moment between the two bars, and stays as it was written there.
+    const over = await heldAt(
+      [
+        [0, 0],
+        [8, 0],
+        [8, -24],
+        [11, -24],
+        [12, -6],
+        [13, -24],
+        [16, -24],
+        [16, 0],
+        [32, 0],
+      ],
+      2,
+    )
+    const [, , [, level]] = over
+    expect(level).toBeGreaterThan(-24)
+    expect(level).toBeLessThan(-6)
+    const after = (level + 24) / 18
+    expect(over).toEqual([
+      [0, 0],
+      [8, 0],
+      [8, level],
+      [expect.closeTo(11 + after, 1), level],
+      [12, -6],
+      [expect.closeTo(13 - after, 1), level],
+      [16, level],
+      [16, 0],
       [32, 0],
     ])
   })
