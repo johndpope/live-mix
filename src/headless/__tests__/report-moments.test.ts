@@ -429,6 +429,19 @@ describe('a part that is covered for a while', () => {
     ).toEqual(['A', 'B'])
   })
 
+  it('is told of once with a part that plays the same beside it', async () => {
+    // Half as loud each, so that both together are as loud as the one was.
+    const along = { play: { other: line(8, () => 'C4:4') } }
+    const { report } = await reporter.changed(covered([3, 4]), {
+      parts: { pad: { level: -10 }, other: { sound: 'soft', level: -10 } },
+      sections: { A: along, B: along },
+    })
+    expect(problemsIn(report)).toEqual(['hidden_part pad'])
+    expect(only(report, 'hidden_part').said).toMatch(
+      /^"pad", with "other" along, is covered in 2 bars of B: /,
+    )
+  })
+
   /** The same with the pad written as notes of so many beats, on some sound. */
   const long = (sound: string, beats = 8, bars: readonly number[] = [3, 4]): JsonObject => {
     const notes = { notes: Array.from({ length: 32 / beats }, (_, n) => [n * beats, beats, 'C4']) }
@@ -515,6 +528,7 @@ describe('a part that is covered for a while', () => {
     expect(await moved(steps(0, 0, -24, -24, 0))).toEqual(['hidden_part pad'])
     // As good as taken out there, which nobody takes for covered.
     expect(await moved(steps(0, 0, -40, -40, 0))).toEqual([])
+    expect(await moved(-40)).toEqual([])
   })
 })
 
@@ -703,6 +717,8 @@ describe('the peaks of a sound over a level', () => {
   it('are heard at the very end, and across it in a sound that goes round', () => {
     const [last, seam] = [{ [3 * HOP - 1]: 1 }, { 0: 0.45, [3 * HOP - 1]: 0.45 }]
     expect(over(false, last)).toEqual([[3 * HOP - 1, 6]])
+    // Between two samples it is higher than either.
+    expect(over(false, { [3 * HOP - 2]: 0.45, [3 * HOP - 1]: 0.45 })).toEqual([[3 * HOP - 2, 1]])
     expect(over(false, seam)).toEqual([])
     expect(over(true, seam).length).toBeGreaterThan(0)
   })
@@ -997,7 +1013,12 @@ describe('what is worth a look in a piece', () => {
   })
 
   it('has all of those bars, for a low place as for a high one, and none that is next to silent', async () => {
-    for (const sound of ['whistle', 'rumble']) {
+    for (const [sound, strong, faint, chord] of [
+      ['whistle', 'C4:4', 'C4:4@ppp', '[C3 E3 G3]:4'],
+      ['rumble', 'C4:4', 'C4:4@ppp', '[C3 E3 G3]:4'],
+      // One at 400 Hz, beside notes that all lie over it.
+      ['soft', 'C5:4', 'r:4', '[C5 E5 G5]:4'],
+    ]) {
       const { where } = await heldIn(
         {
           parts: { keys: { sound: 'felt-piano', level: -6 }, one: { sound, level: 6 } },
@@ -1005,9 +1026,9 @@ describe('what is worth a look in a piece', () => {
             A: {
               bars: 8,
               play: {
-                keys: line(8, (bar) => (bar === 8 ? 'r:4' : '[C3 E3 G3]:4')),
+                keys: line(8, (bar) => (bar === 8 ? 'r:4' : chord)),
                 one: line(8, (bar) =>
-                  bar === 5 || bar === 6 ? 'C4:4' : bar === 8 ? 'C4:4@ppp' : 'r:4',
+                  bar === 5 || bar === 6 ? strong : bar === 8 ? faint : 'r:4',
                 ),
               },
             },
@@ -1185,12 +1206,23 @@ describe('a sound from anywhere', () => {
     // A quarter of the rate, with every sample halfway to the peak of its wave.
     const over = (sec: number): number =>
       1.3 * Math.sin((Math.PI / 2) * Math.round(sec * 48_000) + Math.PI / 4)
-    const report = await sound(8, added(within(0, 8, tone(330, 0.05)), within(3, 3.1, over)))
+    const heard = added(within(0, 8, tone(330, 0.05)), within(3, 3.1, over))
+    const report = await sound(8, heard)
     expect(report.problems).toEqual([])
     const [first, ...others] = remarked(report, 'over_full_scale').at ?? []
     expect(others).toEqual([])
     expect(first.seconds).toBeGreaterThanOrEqual(3)
     expect(first.seconds).toBeLessThan(3.1)
+    // Its first and its last sample are under it, and where it goes round what lies between them is not.
+    const ends = (sec: number): number =>
+      [0, 8 * 48_000 - 1].includes(Math.round(sec * 48_000)) ? 0.9 : 0
+    for (const [round, seconds] of [
+      [false, [3]],
+      [true, [0, 3, 7]],
+    ] as const) {
+      const { at = [] } = remarked(await sound(8, added(heard, ends), round), 'over_full_scale')
+      expect(at.map((each) => Math.floor(each.seconds)).sort()).toEqual(seconds)
+    }
   })
 
   it('has its times in minutes where it lasts for one', async () => {
@@ -1324,6 +1356,10 @@ describe('the worst times', () => {
     // What is over before a whole one has passed is told by the one it begins in.
     expect(worstOf([spot(1.27, 1, { endSec: 1.37 })])).toEqual([{ seconds: 1.2, lasts: 0.1 }])
     expect(worstOf([spot(1.3, 1, { endSec: 1.31 })])).toEqual([{ seconds: 1.3, lasts: 0.1 }])
+    // And the last sample of a sound of eight seconds by its last.
+    expect(worstOf([spot(8 - 1 / 48_000, 1, { endSec: 8 })])).toEqual([
+      { seconds: 7.9, lasts: 0.1 },
+    ])
   })
 
   it('have the bar that is played when they begin, also just after its line', () => {
@@ -1334,6 +1370,11 @@ describe('the worst times', () => {
     // The second bar of four beats at 84 begins at 2.857 seconds.
     expect(worstOf([spot(2.86, 1, { endSec: 2.89 })], slow)).toEqual([
       { seconds: 2.8, lasts: 0.1, section: 'A', bar: 2 },
+    ])
+    // A sum that comes out a hair before a line is of the section that begins there.
+    const two = new Timeline([FOUR, { ...FOUR, name: 'B' }], false)
+    expect(worstOf([spot(16 - 1e-9, 1)], two)).toEqual([
+      { seconds: 16, lasts: 0.5, section: 'B', bar: 9 },
     ])
   })
 

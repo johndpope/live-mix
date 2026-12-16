@@ -148,7 +148,8 @@ const isOnePlace = (one: Moment, other: Moment): boolean =>
 function momentOf({ startSec, endSec, worst, beat }: Spot, timeline: Timeline | undefined): Moment {
   const { startSec: from, endSec: to } = worst ?? { startSec, endSec }
   const inside = [Math.ceil(from * 10 - OFF), Math.floor(to * 10 + OFF)]
-  const begins = Math.floor(from * 10 + OFF)
+  // Nothing begins where it ends: the last samples of a sound are in the last of its tenths.
+  const begins = Math.min(Math.floor(from * 10 + OFF), Math.ceil(to * 10 - OFF) - 1)
   const [first, last] = inside[1] > inside[0] ? inside : [begins, begins + 1]
   return {
     ...{ seconds: rounded(first / 10), lasts: rounded((last - first) / 10) },
