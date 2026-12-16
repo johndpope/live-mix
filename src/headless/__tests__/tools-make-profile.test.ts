@@ -468,6 +468,8 @@ describe('a profile that is there', () => {
       expect(text).toContain('no profile "quiet pianos"')
       // The one that was most likely meant comes first.
       expect(text).toContain('"quiet piano records" and "loud guitars"')
+      // That a new one is made without "add" is said where there is one to be left out.
+      expect(text.includes('Without "add" a new one is made.'), text).toBe(args.add === true)
     }
     expect([opened, await names()]).toEqual([[], ['loud guitars', NAME]])
   })
@@ -1012,5 +1014,36 @@ describe('two calls at once', () => {
     expect(answers.map(({ failed = false }) => failed).sort()).toEqual([false, true])
     expect(answers.find(({ failed }) => failed)?.text).toContain('"add": true')
     expect(await tracksOf(NAME)).toHaveLength(1)
+  })
+})
+
+describe('two programs that keep their profiles in one place', () => {
+  /** Has the other one do what it is asked for while this one opens its first recording. */
+  function meanwhile(args: JsonObject): void {
+    const other = hostOf({ records, ...withFiles(FILES) })
+    let theirs: Promise<ToolAnswer> | undefined
+    const openFile = async (place: string): Promise<PlanarAudio> => {
+      theirs ??= callTool(makeProfile, args, other)
+      const { text, failed } = await theirs
+      expect(failed, text).toBeUndefined()
+      return FILES[place]
+    }
+    host = { ...host, openFile }
+  }
+
+  it('leave the first of two that they make of the same name, and the other is told', async () => {
+    meanwhile({ name: NAME, of: [SNOW, ICE] })
+    const text = await refusal({ name: NAME, of: [THAW] })
+    expect(text).toMatch(/^There is a profile "quiet piano records" already, of 2 recordings\. /)
+    const rows = [rowOf(await wholeOf(SNOW)), rowOf(await wholeOf(ICE))]
+    expect(await tracksOf(NAME)).toEqual(rows)
+  })
+
+  it('take nothing out of one that is gone by then, and say that it is', async () => {
+    await done({ name: NAME, of: [SNOW, THAW] })
+    meanwhile({ name: NAME, forget: true })
+    const text = await refusal({ name: NAME, forget: true, of: [SNOW] })
+    expect(text).toBe('There is no profile "quiet piano records" any more.')
+    expect(await names()).toEqual([])
   })
 })

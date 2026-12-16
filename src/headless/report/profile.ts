@@ -177,7 +177,8 @@ export function besideProfile(report: Report, { title, tracks: all }: Profile): 
     ...notCompared(its, spans),
     ...tooHighOf(report, tracks),
   }
-  const [problems, besides] = [problemsBeside(report, profile), othersBeside(report, profile)]
+  const problems = problemsBeside(report, profile, spans)
+  const besides = othersBeside(report, profile)
   const isAsItWas =
     report.problems.every((each) => problems.includes(each)) &&
     report.remarks.every((each) => besides.includes(each))
@@ -316,15 +317,37 @@ const others = (remarks: readonly Remark[]): readonly Remark[] =>
 export const otherRemarks = ({ profile, remarks }: Report): readonly Remark[] =>
   profile ? others(remarks) : remarks
 
-/** What is wrong with a piece. One that is too quiet beside the recordings is not to ask for less. */
-const problemsBeside = ({ problems }: Report, profile: ProfileReport): readonly Problem[] =>
-  wayOf(profile, LOUDNESS) < 0
-    ? problems.map((problem) => {
-        if (problem.code !== 'loudness_missed') return problem
-        const how = lessToHold(profile, 'bring it there', 'brings it there')
-        return { ...problem, try: undefined, how: `${how[0].toUpperCase()}${how.slice(1)}` }
-      })
-    : problems
+/** What a piece would measure at the loudness it was asked for, with its peaks as high as they may be. */
+const asAsked = ({ whole }: Report, { asked }: PieceReport): ProfileTrack => ({
+  ...trackOf(whole),
+  loudness: asked.loudness,
+  overLoudness: rounded(asked.peak - asked.loudness),
+})
+
+/**
+ * What is wrong with a piece. One that is too quiet beside the recordings is
+ * not to ask for less. One that would be louder than they are at the loudness
+ * it was asked for, or denser, is to ask for what it came to, and not to make
+ * room for more.
+ */
+function problemsBeside(
+  report: Report,
+  profile: ProfileReport,
+  spans: readonly (Span | undefined)[],
+): readonly Problem[] {
+  const { piece, problems } = report
+  if (!piece) return problems
+  const isTooQuiet = wayOf(profile, LOUDNESS) < 0
+  const asked = pastThem(asAsked(report, piece), spans)
+  const isTooMuch = wayOf(asked, LOUDNESS) > 0 || wayOf(asked, PEAKS.name) < 0
+  if (!isTooQuiet && !isTooMuch) return problems
+  return problems.map((problem) => {
+    if (problem.code !== 'loudness_missed') return problem
+    if (!isTooQuiet) return { ...problem, how: 'Ask for what it came to' }
+    const how = lessToHold(profile, 'bring it there', 'brings it there')
+    return { ...problem, try: undefined, how: `${how[0].toUpperCase()}${how.slice(1)}` }
+  })
+}
 
 /** What else is worth a look, with no advice that leads away from the recordings. */
 const othersBeside = ({ piece, remarks }: Report, profile: ProfileReport): readonly Remark[] =>
@@ -391,7 +414,7 @@ export interface Remedy {
 }
 
 /** Which way a figure lies outside: 1 over the recordings, -1 under them, where a piece may have none of it, and 0 where it does not. */
-function wayOf({ outside }: ProfileReport, name: string): number {
+function wayOf({ outside }: Pick<ProfileReport, 'outside'>, name: string): number {
   const past = outside.find(({ figure }) => figure === name)
   return past ? Math.sign(past.by ?? -1) : 0
 }
@@ -501,13 +524,21 @@ function levelOf(
   return { said: `${lower} makes it denser`, named: lower }
 }
 
-/** What gives a piece as much of its sides as the recordings have, or takes as much from them. */
+/**
+ * What gives a piece as much of its sides as the recordings have, or takes as
+ * much from them. A piece is mostly as wide as its sounds and its rooms are.
+ * With each "pan" at 0 ten pieces came out 1.3 dB narrower at most, and one of
+ * them wider. With a "spread" at 0.5 on the mix each came out 6 dB narrower.
+ */
 function sidesOf(profile: ProfileReport): Remedy | undefined {
   const way = wayOf(profile, SIDES)
   if (way === 0) return undefined
   return way < 0
     ? { said: '"pan" moves parts aside, and a space opens it', named: '"pan" or a space' }
-    : { said: 'a "pan" nearer to 0 makes it narrower', named: 'a "pan" nearer to 0' }
+    : {
+        said: 'a "spread" on the mix with "low", "mid" and "high" under 1 makes it narrower',
+        named: 'a "spread" under 1 on the mix',
+      }
 }
 
 /**

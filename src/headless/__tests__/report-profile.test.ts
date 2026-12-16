@@ -390,16 +390,18 @@ describe('advice that would lead a piece away from recordings', () => {
     expect(first.at).toEqual([{ seconds: 3, bar: 2 }])
   })
 
+  const missed: Problem = {
+    ...{ code: 'loudness_missed', said: 'it came to -17.6 LUFS where -14 was asked' },
+    ...{ measured: -17.6, wanted: -14, try: { mix: { loudness: -18 } } },
+    how: 'Ask for what it came to, or soften what strikes hardest',
+  }
+  /** It came to -17.6 LUFS, with its peaks at -1 and held down as far as they can be. */
+  const its = {
+    ...piece({ overLoudness: 26, limited: 12, asked: { loudness: -14, peak: -1 } }, -17.6),
+    problems: [missed, { ...missed, code: 'silent_part' as const }],
+  }
+
   it('is not to ask for less of one that is too quiet and was asked to be louder', () => {
-    const missed: Problem = {
-      ...{ code: 'loudness_missed', said: 'it came to -17.6 LUFS where -14 was asked' },
-      ...{ measured: -17.6, wanted: -14, try: { mix: { loudness: -18 } } },
-      how: 'Ask for what it came to, or soften what strikes hardest',
-    }
-    const its = {
-      ...piece({ overLoudness: 26, limited: 12, asked: { loudness: -14, peak: -1 } }, -17.6),
-      problems: [missed, { ...missed, code: 'silent_part' as const }],
-    }
     const [{ try: change, how, ...rest }, other] = besideProfile(its, profile(at(-13, 17))).problems
     expect(change).toBeUndefined()
     expect(how).toBe('Drive on what strikes, or softer hits, bring it there')
@@ -409,12 +411,22 @@ describe('advice that would lead a piece away from recordings', () => {
     expect(louder).toBe('A higher "mix.peak" brings it there')
     const [{ how: denser }] = besideProfile(its, profile(at(-13, 10))).problems
     expect(denser).toBe(how)
-    // Where it is loud enough beside them, or too loud, there is no need of more.
-    for (const loudness of [-17, -24]) {
-      expect(besideProfile(its, profile(at(loudness, 17))).problems).toBe(its.problems)
-    }
     // As it was beside an even mix is told as before.
     expect(besideEvenMix(besideProfile(its, profile(at(-13, 17))))).toEqual(its)
+  })
+
+  it('is not to make room for a loudness at which one is louder than they are, or denser', () => {
+    const problems = (...tracks: readonly ProfileTrack[]): readonly Problem[] =>
+      besideProfile(its, profile(...tracks)).problems
+    const less = [{ ...missed, how: 'Ask for what it came to' }, its.problems[1]]
+    // It is louder than this one already, and no louder than these two before it comes to -14.
+    expect(problems(at(-24))).toEqual(less)
+    expect(problems(at(-20), at(-17))).toEqual(less)
+    // One of these is as loud as that. Its peaks lie 13 dB over it then, and theirs 17.
+    expect(problems(at(-18, 17), at(-13, 17))).toEqual(less)
+    // What is among them at -14, or near enough, gets there either way.
+    expect(problems(at(-18, 17), at(-13, 12))).toBe(its.problems)
+    expect(problems(at(-15.5))).toBe(its.problems)
   })
 
   it('is left out where a piece has too much of what it brings', () => {
@@ -875,7 +887,9 @@ describe('the text of a report beside recordings', () => {
     const beside = (whole: Partial<WholeReport>, remarks: readonly Remark[]) =>
       next({ ...piece({}, -14, { balance: EVEN, ...whole }), remarks }, dense(13, EVEN))
     expect(beside({ width: -40 }, [NARROW])).toBe(wider)
-    expect(beside({ width: 0 }, [])).toBe('a "pan" nearer to 0 makes it narrower')
+    expect(beside({ width: 0 }, [])).toBe(
+      'a "spread" on the mix with "low", "mid" and "high" under 1 makes it narrower',
+    )
     expect(beside({ width: -40, balance: highs }, [DARK, NARROW])).toBe(`${wider}; ${brighter}`)
     // It is so where there is none of it at all.
     const none = { width: null, balance: [0, 0, 0, 0, 0, null, 0] }
@@ -893,7 +907,7 @@ describe('the text of a report beside recordings', () => {
     }
     const all = piece({}, -24, { peak: -11, width: 0, balance: [0, 0, 0, 0, 0, -20, 0] })
     expect(short(all, 13)).toBe(
-      'beside that recording alone (dark): outside in loudness -10.0, highs -20.0 and sides +14.0 dB from it; a higher "mix.loudness", a "pan" nearer to 0 and an EQ that lifts "presence" and "air" bring it nearer',
+      'beside that recording alone (dark): outside in loudness -10.0, highs -20.0 and sides +14.0 dB from it; a higher "mix.loudness", a "spread" under 1 on the mix and an EQ that lifts "presence" and "air" bring it nearer',
     )
     const one = piece({}, -14, { balance: [20, 20, 20, 20, 0, -20, 0] })
     expect(short(one, 13, 0)).toMatch(/; an EQ that lifts "presence" and "air" brings it nearer$/)
@@ -909,7 +923,7 @@ describe('the text of a report beside recordings', () => {
     const held = (over: number, limited = 6.1): Report =>
       piece({ overLoudness: over, limited }, -24, { width: 9, balance: [20, 0, 0, 0, 0, -20, 0] })
     const after = (what: string): string =>
-      `; a higher "mix.loudness" after ${what}, a "pan" nearer to 0 and an EQ that lifts "presence" and "air" bring it nearer`
+      `; a higher "mix.loudness" after ${what}, a "spread" under 1 on the mix and an EQ that lifts "presence" and "air" bring it nearer`
     expect(short(held(24), 26, 0)).toContain(after('drive on what strikes'))
     expect(short(held(24), 27, 0)).toContain(after('a higher "mix.peak"'))
     expect(short(held(30, 8), 23, 60)).toContain(after('that'))
@@ -1382,5 +1396,22 @@ describe('pieces that were made', () => {
     expect(codes(besideProfile(hard, beside))).toContain('too_peaky')
     expect(codes(besideProfile(driven, beside))).not.toContain('too_peaky')
     expect(driven.piece?.overLoudness).toBeLessThan((hard.piece?.overLoudness ?? NaN) - 4)
+  })
+
+  it('get narrower by what the text names, though no part of them has a "pan"', async () => {
+    const { report: wide } = await reporter.of(CLEAN_PIECES.alone)
+    const width = wide.whole.width ?? NaN
+    const beside = files([{ ...wide, whole: { ...wide.whole, width: width - 11 } }])
+    const [, device = '', controls = ''] =
+      /; a "(.+)" on the mix with (.+) under 1 makes it narrower$/.exec(
+        line(besideProfile(wide, beside), 'beside ') ?? '',
+      ) ?? []
+    const params = Object.fromEntries((controls.match(/\w+(?=")/g) ?? []).map((id) => [id, 0.5]))
+    const { report: less } = await reporter.changed(CLEAN_PIECES.alone, {
+      mix: { effects: [{ device, params }] },
+    })
+    expect(width - (less.whole.width ?? NaN)).toBeCloseTo(6, 0)
+    // It brings nothing else of it past them.
+    expect(besideProfile(less, beside).profile?.outside).toEqual([])
   })
 })

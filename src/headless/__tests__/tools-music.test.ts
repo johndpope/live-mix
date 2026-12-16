@@ -539,6 +539,24 @@ describe('a piece that is read beside recordings', () => {
     expect(await told(besides)).toBe(GUITARS)
   })
 
+  it('goes by what was asked where nobody comes back for it, and so does what is made from it', async () => {
+    /** Has it made by a call that does not wait for it, and by nobody who asks for it after that. */
+    const left = async (args: JsonObject, name: string): Promise<void> => {
+      let open = (): void => undefined
+      const gate = new Promise<void>((resolve) => (open = resolve))
+      const run = ((...its) => gate.then(() => counting.run(...its) as unknown)) as Workers['run']
+      const busy = { ...host, making: new Making(5), workers: { width: 1, run } }
+      expect((await callTool(makeMusic, args, busy)).text).toContain('is being made')
+      open()
+      const isThere = async () => expect(await host.works.open(name)).toHaveProperty('work')
+      await vi.waitFor(isThere, { timeout: 20_000 })
+    }
+    await left({ piece: SHORT, profile: PIANOS }, 'short@1')
+    expect(await measured({ of: 'short@1' })).toBe(PIANOS)
+    await left({ from: 'short@1', ...softer(1) }, 'short@2')
+    expect(await measured({ of: 'short@2' })).toBe(PIANOS)
+  })
+
   it('is told beside what each call named, where two want it at once', async () => {
     const answers = await Promise.all(
       [PIANOS, GUITARS].map((profile) => call({ piece: SHORT, profile })),

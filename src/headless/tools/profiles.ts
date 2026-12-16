@@ -150,6 +150,9 @@ export const notYetThere = (making: Making, there: readonly string[]): readonly 
 /** A piece or the draft of one, as what is kept beside it is found by. */
 type Named = Pick<KeptWork, 'name' | 'document'>
 
+/** Something that was made, with the report that it has by itself. */
+type Reported = Named & Pick<KeptWork, 'report'>
+
 const saidBy = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 /**
@@ -220,13 +223,16 @@ async function meantBy(
 }
 
 /** What is said of a piece that goes by a profile, for whoever asks what the piece is. */
-export async function goesBySaid(piece: Named, host: Host): Promise<string | undefined> {
-  const name = await besideOf(piece, host)
+export async function goesBySaid(work: Reported, host: Host): Promise<string | undefined> {
+  const name = await besideOf(work, host)
   if (name === undefined || !host.records) return undefined
   const { profile, said } = await meantBy(name, host.records)
-  return profile
-    ? `it goes by the profile ${quoted(profile.title)}: its report is read beside those recordings, and so is that of each version after it`
-    : said
+  if (!profile) return said
+  const goesBy = `it goes by the profile ${quoted(profile.title)}`
+  const isAlone = besideProfile(work.report, profile).profile === undefined
+  return isAlone
+    ? `${goesBy}, and is the only recording of it: its report is read beside an even mix, and that of each version after it beside this one`
+    : `${goesBy}: its report is read beside those recordings, and so is that of each version after it`
 }
 
 /** A report as it is told. */
@@ -256,9 +262,6 @@ export async function toldBeside(
       : [],
   }
 }
-
-/** Something that was made, with the report that it has by itself. */
-type Reported = Named & Pick<KeptWork, 'report'>
 
 /**
  * What is told of it now: its report beside what is asked for, which it goes by
@@ -297,14 +300,19 @@ export async function toldOnce(
   const name = await meantIn(profileName(asked), host.records)
   const goesBy = await meantIn(kept ?? EVEN_MIX, host.records)
   if (name === goesBy) return { report: beside, lines }
-  const its = goesBy === EVEN_MIX ? 'is' : `goes by ${quoted(goesBy)}, and is`
   const what = name === EVEN_MIX ? 'an even mix' : quoted(name)
+  // The only recording of a profile is read beside an even mix, and that is said by then.
+  const isBeside = name === EVEN_MIX || beside.profile !== undefined
+  const its = [
+    ...(goesBy === EVEN_MIX ? [] : [`goes by ${quoted(goesBy)}`]),
+    ...(isBeside ? [`is read beside ${what} here, this once`] : []),
+  ]
   const call = JSON.stringify({ from: piece.name, profile: name })
   return {
     report: beside,
     lines: [
       ...lines,
-      `It ${its} read beside ${what} here, this once. ${call} in make_music has it go by that, with each version after it.`,
+      `${its.length === 0 ? '' : `It ${its.join(', and ')}. `}${call} in make_music has it go by ${isBeside ? 'that' : what}, with each version after it.`,
     ],
   }
 }

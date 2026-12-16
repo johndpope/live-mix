@@ -239,10 +239,13 @@ that, and the codes of the line itself at the very end.
 Three things that are said beside an even mix are said beside the recordings
 alone: `lopsided` is a band over what they span, `dark` is highs under it, and
 `narrow` is sides under it. In the text they are part of the line above, and are
-not told again among what is worth a look. No other advice leads away from the
-recordings either. A piece that has to stay as loud is not told to come down
-because its peaks are held hard, but what leaves its last limiter less to do.
-One that is wider than all of them is not told that nothing stands in a room.
+not told again among what is worth a look. Some other advice would lead away from
+the recordings, so it is changed or left out. A piece that has to stay as loud is
+not told to come down because its peaks are held hard, but what leaves its last
+limiter less to do. One that did not come to the loudness it was asked for, and
+would be louder or denser than they are with it, is told to ask for what it came
+to, and not to soften what strikes. One that is wider than all of them is not
+told that nothing stands in a room.
 
 Nothing is rendered or measured again for this, so what was made last week can
 be read beside recordings that are named today. One of the recordings itself is
@@ -336,11 +339,12 @@ Where it held the peaks down by 6 to 12 dB, that was within 1 dB of what was
 measured. Where it held them by less, it was up to 2.4 dB too much, so a little
 that is missing can go unsaid there.
 
-Drive and tape bring the peaks nearer to the loudness: on the mix `analog-drive`
-does it by 9 to 12 dB, `tape` by 6 to 8, and `saturator` by 4. The compressor
-does so too, by 3 to 4 dB on the mix, by 1.3 dB at most on what strikes, and
-hardly at all with its preset "Glue". Here is how far they lie over it in three
-pieces of the tests, before the limiter:
+Drive and tape bring the peaks nearer to the loudness. The compressor does so
+too, and mostly by less. On the mix of ten pieces of the tests it was 1.0 to
+3.5 dB, and 0 to 4.2 dB with its preset "Limit", where tape with "Hot glue" did
+it by 2.8 to 7.9 dB. On what strikes in them it was 1.3 dB at most, and with
+"Glue" no more than 0.4 dB in either place. Here is how far the peaks lie over
+the loudness in three of the ten, before the limiter:
 
 | Added to it                                  |  `four` | `harbour` | `bedroom` |
 | -------------------------------------------- | ------: | --------: | --------: |
