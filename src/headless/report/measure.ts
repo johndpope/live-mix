@@ -34,7 +34,7 @@ export interface SoundMeasures {
   readonly cut: boolean
   /** How often it is flat at its peak, at full scale: what lay over it is lost. */
   readonly flats: number
-  /** When that is: the first in a tenth of a second, and how many there are in it. */
+  /** When that is: each tenth of a second that has some, and how many. */
   readonly flatAt: readonly { readonly atSec: number; readonly count: number }[]
   /** Where it goes over full scale between its samples. */
   readonly over: readonly PeakOver[]
@@ -143,12 +143,10 @@ function flatsIn(channel: Float32Array, peak: number): number[] {
 
 /** Some frames by the tenth of a second they are in: a file that was cut off all through has a great many. */
 function inTenths(frames: readonly number[], sampleRate: number): SoundMeasures['flatAt'] {
-  const tenths = new Map<number, { atSec: number; count: number }>()
+  const tenths = new Map<number, number>()
   for (const frame of frames) {
-    const atSec = frame / sampleRate
-    const tenth = Math.floor(atSec / HOP_SEC)
-    const found = tenths.get(tenth) ?? { atSec, count: 0 }
-    tenths.set(tenth, { atSec: Math.min(atSec, found.atSec), count: found.count + 1 })
+    const tenth = Math.floor(frame / (HOP_SEC * sampleRate))
+    tenths.set(tenth, (tenths.get(tenth) ?? 0) + 1)
   }
-  return [...tenths.values()]
+  return [...tenths].map(([tenth, count]) => ({ atSec: tenth * HOP_SEC, count }))
 }
