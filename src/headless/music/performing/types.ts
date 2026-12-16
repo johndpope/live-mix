@@ -40,7 +40,7 @@ export interface Performing {
   readonly close: number
   /** How far a note is held over the next, or let go before it. */
   readonly length: number
-  /** How far a note high in the keyboard is struck over a low one. */
+  /** How much harder its line is struck as it goes up. */
   readonly contour: number
 }
 
@@ -51,10 +51,14 @@ export interface StruckAt {
   /** How long its key is held down. */
   readonly durSec: number
   readonly note: number
-  /** How hard, 0 to 1, as its notes say it. What its section and its phrase make of that comes after. */
+  /** How hard, 0 to 1, with the feel of its part on it. What its section makes of that comes after. */
   readonly gain: number
+  /** How hard its document says, where that is another: before the feel of the part strays from it. */
+  readonly said?: number
   /** The beat of the piece it is written on. */
   readonly beat: number
+  /** How many beats it was given there. Left out, they are counted from how long it is held. */
+  readonly beats?: number
 }
 
 /** A section at one of the places it has in the form. */
@@ -97,4 +101,10 @@ export interface PlayerAt {
   readonly drums: boolean
   /** Whose hand plays its sound, where the document names none. */
   readonly hand?: HandName
+  /**
+   * How far its phrases grow and fall, 0 to 1, where that is in how hard its
+   * notes are struck. Left out for a sound that grows while a note is held: its
+   * phrases are in that.
+   */
+  readonly shape?: number
 }

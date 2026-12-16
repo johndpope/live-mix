@@ -103,50 +103,6 @@ describe('a part as it is performed', () => {
     expect(msOf(played)[0]).toBe(0)
   })
 
-  it('strikes nothing harder than the document wrote it, and the line no softer', () => {
-    const written = [note(0, 60), note(0, 64), note(0, 67)]
-    const played = performNotes(written, context(piano))
-    for (const [place, { gain }] of played.entries()) {
-      expect(gain).toBeLessThanOrEqual(written[place].gain)
-    }
-    // The highest note carries this part, so it keeps what the document asked for.
-    expect(played[2].gain).toBe(written[2].gain)
-    // And the notes inside the stroke do not all stand alike.
-    expect(new Set(played.map(({ gain }) => gain)).size).toBe(3)
-  })
-
-  it('does not run into the ceiling on a chord that is already struck hard', () => {
-    const leanOf = (gain: number): number => {
-      const chord = [note(0, 60, gain), note(0, 64, gain), note(0, 67, gain)]
-      const played = performNotes(chord, context(piano))
-      expect(played[2].gain).toBe(gain)
-      return (played[2].gain - played[1].gain) * 127
-    }
-    // A chord written at the top leans exactly as far as the same chord written
-    // low, in the velocity units a hand leans in, because every hand of this is a
-    // cut and nothing is ever lifted into the ceiling.
-    expect(leanOf(1)).toBeCloseTo(leanOf(0.5), 6)
-    expect(leanOf(1)).toBeGreaterThan(1)
-  })
-
-  it('leans hardest on the line where the phrase is fullest', () => {
-    // Twelve chords that abut, which is one phrase: it grows to the note it is
-    // going to and falls away after it.
-    const beats = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-    const played = performNotes(
-      beats.flatMap((beat) => [note(beat, 60), note(beat, 67)]),
-      context(piano),
-    )
-    const leans = beats.map((_, i) => (played[2 * i + 1].gain - played[2 * i].gain) * 127)
-    const most = Math.max(...leans)
-    // At its fullest the line stands over the rest by what was measured of a
-    // hand, 16.7 velocity units, and at the phrase's edges it hardly leans.
-    expect(most).toBeCloseTo(16.7, 1)
-    expect(leans[0]).toBeLessThan(3)
-    expect(leans[leans.length - 1]).toBeLessThan(3)
-    expect(leans.indexOf(most)).toBeGreaterThan(2)
-  })
-
   it('strikes the bass of a part that carries from below, not its top', () => {
     const bass = { ...context(piano), role: 'bass' }
     const played = performNotes([note(0, 36), note(0, 48)], bass)

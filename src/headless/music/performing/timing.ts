@@ -29,6 +29,11 @@ import { type Stroke } from './voices'
 const LEAD_MS_PER_UNIT = 1.12
 const LEAD_MS_AT_LEVEL = 1.3
 /**
+ * From so many units on it lies no further ahead. Measured: 34 ms at 25 to 30
+ * units and 39 at 30 to 35, and then 42, 44 and 41 at 35, at 40 and at 50 and more.
+ */
+const LEAD_UNITS_MOST = 36
+/**
  * How far apart the notes of one stroke lie, lowest to highest, in
  * milliseconds, by how many notes it has. Measured medians, strokes of two,
  * three, four, and five or more; written rolls of over 400 ms were left out of
@@ -59,7 +64,7 @@ const SHORTEST_SEC = 0.001
 
 /** How many milliseconds the rest of a stroke lies behind a line that stands this far over it. */
 const leadMsOf = (units: number): number =>
-  units === 0 ? 0 : LEAD_MS_PER_UNIT * units + LEAD_MS_AT_LEVEL
+  units === 0 ? 0 : LEAD_MS_PER_UNIT * Math.min(units, LEAD_UNITS_MOST) + LEAD_MS_AT_LEVEL
 
 /** How many velocity units the carrying note of a stroke stands over the mean of the rest. */
 function overOf<T extends StruckAt>(stroke: Stroke<T>): number {

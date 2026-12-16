@@ -1,0 +1,284 @@
+// How hard a hand strikes each note, in units of which a full strike has 127.
+
+import { describe, expect, it } from 'vitest'
+
+import {
+  type Carrier,
+  carrying,
+  type HandName,
+  handOf,
+  performNotes,
+  type Performing,
+  type PlayerAt,
+  strokesOf,
+  type StruckAt,
+} from '../music/performing'
+
+const FULL = 127
+/** What a note has that nobody wrote a strength for. */
+const PLAIN = 0.72 * FULL
+/** A beat of 120 bpm, in seconds. */
+const BEAT_SEC = 0.5
+const BAR = 4
+
+interface Written {
+  readonly beats?: number
+  /** How hard the document says. */
+  readonly said?: number
+  /** How far its hand has strayed from that. */
+  readonly strays?: number
+}
+
+const note = (
+  beat: number,
+  pitch: number,
+  { beats = 1, said = PLAIN, strays = 0 }: Written = {},
+): StruckAt => ({
+  ...{ atSec: beat * BEAT_SEC, durSec: beats * BEAT_SEC, note: pitch, beat },
+  ...{ gain: (said + strays) / FULL, said: said / FULL },
+})
+
+/** Notes one after another, each as long as the way to the next. */
+const inARow = (pitches: readonly number[], every: number, written: Written = {}): StruckAt[] =>
+  pitches.map((pitch, n) => note(n * every, pitch, { beats: every, ...written }))
+
+const piano = handOf('piano')
+
+/** How hard each of them is struck, in the order that they are given in. */
+function touchOf(
+  notes: readonly StruckAt[],
+  { shape = 0, performing = piano, role = 'lead' }: Touch = {},
+): number[] {
+  const beats = BAR * Math.ceil(Math.max(...notes.map(({ beat }) => beat + 1)) / BAR)
+  const section = { name: 'a', round: 0, beat: 0, beats, beatsPerBar: BAR, steady: false }
+  return performNotes(notes, {
+    ...{ part: 'keys', role, instrument: 'felt-piano', drums: false, shape, performing },
+    ...{ seed: 1, loop: false, sections: [{ ...section, bpm: [120, 120] as const }] },
+    ...{ secondsAt: (beat: number) => beat * BEAT_SEC, beatAt: (sec: number) => sec / BEAT_SEC },
+  }).map(({ gain }) => gain * FULL)
+}
+
+interface Touch {
+  /** How far its phrases go. */
+  readonly shape?: PlayerAt['shape']
+  readonly performing?: Performing
+  readonly role?: string
+}
+
+/** That each of these is what it should be, as near as a hand is told apart. */
+function expectNear(values: readonly number[], wanted: readonly number[], within = 0.3): void {
+  expect(values).toHaveLength(wanted.length)
+  values.forEach((value, n) => {
+    expect(Math.abs(value - wanted[n]), `${value} is not ${wanted[n]}, ${n}`).toBeLessThan(within)
+  })
+}
+
+const spanOf = (values: readonly number[]): number => Math.max(...values) - Math.min(...values)
+
+describe('the note of a stroke that carries the line', () => {
+  const lineOf = (notes: readonly StruckAt[], carrier: Carrier = 'top'): (number | undefined)[] =>
+    strokesOf(notes, carrier).map((stroke) => carrying(stroke)?.note)
+
+  it('is its highest, its lowest in a bass, and none in a kit', () => {
+    const chords = [note(0, 60), note(0, 67), note(1, 57), note(1, 65)]
+    expect(lineOf(chords)).toEqual([67, 65])
+    expect(lineOf(chords, 'bottom')).toEqual([60, 57])
+    expect(lineOf(chords, 'none')).toEqual([undefined, undefined])
+  })
+
+  it('is none of what is struck under a note of the line that is still held', () => {
+    const tune = [note(0, 72, { beats: 2 }), note(2, 71, { beats: 2 })]
+    const chords = [0, 1, 2, 3].flatMap((beat) => [note(beat, 60), note(beat, 64)])
+    expect(lineOf([...tune, ...chords])).toEqual([72, undefined, 71, undefined])
+  })
+
+  it('is none of what is struck over one that a bass still holds', () => {
+    const bass = [note(0, 36, { beats: 3 }), note(1, 48), note(2, 34), note(3, 48)]
+    expect(lineOf(bass, 'bottom')).toEqual([36, undefined, 34, 48])
+  })
+
+  it('is a lower one as soon as the one before it is let go, wherever a hand has strayed', () => {
+    const [first, then] = [note(0, 72), note(1, 67)]
+    const strayed = [
+      { ...first, atSec: first.atSec + 0.03 },
+      { ...then, atSec: then.atSec - 0.03 },
+    ]
+    expect(lineOf(strayed)).toEqual([72, 67])
+  })
+
+  it('is a higher one while the one before it is held, and the same key struck again', () => {
+    const held = { beats: 4 }
+    expect(lineOf([note(0, 72, held), note(1, 72, held), note(2, 74, held)])).toEqual([72, 72, 74])
+  })
+})
+
+describe('how hard a hand strikes what nobody wrote a strength for', () => {
+  it('goes up with the line, by 1.7 for each semitone', () => {
+    // A note to the bar, so that each of them is where the line is.
+    const played = touchOf(inARow([60, 62, 65, 67, 72], BAR))
+    expectNear(
+      played.slice(1).map((units, n) => units - played[n]),
+      [2 * 1.7, 3 * 1.7, 2 * 1.7, 5 * 1.7],
+      0.6,
+    )
+    // What nobody wrote anything for lies around what such a note has.
+    expect(Math.min(...played)).toBeLessThan(PLAIN)
+    expect(Math.max(...played)).toBeGreaterThan(PLAIN)
+  })
+
+  it('goes up by less for a leap that comes back at once', () => {
+    const [before, , , leap] = touchOf(inARow([60, 60, 60, 72, 60, 60, 60, 60], 0.5))
+    expect(leap - before).toBeGreaterThan(4)
+    expect(leap - before).toBeLessThan((12 * 1.7) / 2)
+  })
+
+  it('hardly goes up with a bass, which is no tune', () => {
+    const played = touchOf(inARow([36, 48], BAR), { role: 'bass' })
+    expectNear([played[1] - played[0]], [12 * 0.28])
+  })
+
+  it('grows to where a phrase is fullest and comes home, as far as the shape of the part says', () => {
+    // One key over and over, so that nothing but its phrase says how hard.
+    const line = inARow([64, 64, 64, 64, 64, 64, 64, 64], 1)
+    expectNear(touchOf(line), Array(8).fill(PLAIN), 1e-6)
+    const played = touchOf(line, { shape: 0.5 })
+    expect(played.indexOf(Math.max(...played))).toBe(5)
+    expect(spanOf(played)).toBeGreaterThan(10)
+    expect(spanOf(played)).toBeLessThan(16)
+    expect(played[0]).toBeLessThan(played[2])
+    expect(played[7]).toBeLessThan(played[6])
+    const twice = touchOf(line, { shape: 1 })
+    expect(spanOf(twice) / spanOf(played)).toBeCloseTo(2, 0)
+  })
+
+  it('comes home on a long last note, though that is longer than a phrase goes on', () => {
+    const line = [...inARow(Array<number>(16).fill(64), 1), note(16, 64, { beats: 8 })]
+    const played = touchOf(line, { shape: 0.5 })
+    expect(played[16]).toBe(Math.min(...played))
+    // After a rest it is a note by itself, which leads nowhere and ends nothing.
+    const apart = touchOf([...line.slice(0, 15), line[16]], { shape: 0.5 })
+    expect(apart[15]).toBeGreaterThan(Math.min(...apart) + 4)
+  })
+
+  it('is softer for what lies under the line, struck with it or while it is held', () => {
+    const tune = note(0, 76, { beats: 4 })
+    const chords = [0, 1, 2].flatMap((beat) => [note(beat, 64), note(beat, 60)])
+    const [line, ...under] = touchOf([tune, ...chords])
+    expect(line).toBeCloseTo(PLAIN, 6)
+    const [near, far] = [14 + 12 * 0.28, 14 + 16 * 0.28]
+    expectNear(
+      under.map((units) => line - units),
+      [near, far, near, far, near, far],
+    )
+  })
+
+  it('goes with the line for what lies under it', () => {
+    const tune = inARow([72, 74, 76, 79], BAR)
+    const chords = Array.from({ length: 16 }, (_, beat) => note(beat, 55))
+    const played = touchOf([...tune, ...chords])
+    const [line, under] = [played.slice(0, 4), played.slice(4)]
+    // It lies further under where the line is higher, and is struck harder all the same.
+    expect(line[3] - line[0]).toBeGreaterThan(10)
+    expect(under[14] - under[0]).toBeGreaterThan((line[3] - line[0]) / 2)
+    // And it does so little by little, though the line goes in steps.
+    const steps = under.slice(1).map((units, n) => units - under[n])
+    expect(Math.max(...steps)).toBeLessThan(2)
+  })
+
+  it('is half of all that at half of its amount', () => {
+    const notes = [...inARow([72, 76], BAR), note(0, 60), note(4, 60)]
+    const [whole, half] = [1, 0.5].map((amount) =>
+      touchOf(notes, { performing: { ...piano, amount } }),
+    )
+    expectNear([half[1] - half[0]], [(whole[1] - whole[0]) / 2])
+    expectNear([half[0] - half[2]], [(whole[0] - whole[2]) / 2])
+  })
+
+  it('goes as far as the hand that plays it does', () => {
+    const chord = [note(0, 72), note(0, 62)]
+    const under = (hand: HandName): number => {
+      const [line, below] = touchOf(chord, { performing: { ...piano, hand } })
+      return line - below
+    }
+    expectNear([under('piano'), under('keys'), under('winds')], [16.8, 0.7 * 16.8, 0])
+  })
+
+  it('strays from there as the feel of the part has it, and the line by less', () => {
+    const at = (strays: number): number[] => touchOf([note(0, 72, { strays }), note(0, 60)])
+    const under = (strays: number): number[] => touchOf([note(0, 72), note(0, 60, { strays })])
+    expectNear([at(5)[0] - at(0)[0], under(5)[1] - under(0)[1]], [3, 5])
+  })
+})
+
+describe('how hard a hand strikes what somebody wrote a strength for', () => {
+  it('stays around the strength that all of them have', () => {
+    const pitches = [60, 64, 67, 72, 67, 64, 62, 60]
+    const plain = touchOf(inARow(pitches, 1), { shape: 0.5 })
+    const soft = touchOf(inARow(pitches, 1, { said: 60 }), { shape: 0.5 })
+    expectNear(
+      soft.map((units) => units - 60),
+      plain.map((units) => units - PLAIN),
+      1.5,
+    )
+  })
+
+  it('keeps a pattern that comes back in every bar, and has its phrase go on over it', () => {
+    const pattern = [105, 72, 90, 72]
+    const line = Array.from({ length: 16 }, (_, beat) =>
+      note(beat, 64, { said: pattern[beat % 4] }),
+    )
+    const played = touchOf(line, { shape: 0.5 })
+    const bars = [0, 1, 2, 3].map((bar) => played.slice(4 * bar, 4 * bar + 4))
+    for (const [first, second, third, last] of bars) {
+      expectNear([first - second, third - last], [33, 18], 5)
+    }
+    const means = bars.map((bar) => bar.reduce((sum, units) => sum + units, 0) / 4)
+    expect(means.indexOf(Math.max(...means))).toBe(2)
+    expect(means[2] - means[0]).toBeGreaterThan(4)
+  })
+
+  it('leaves a phrase as it is where somebody wrote out how it grows', () => {
+    const grows = Array.from({ length: 16 }, (_, beat) => 45 + 4 * beat)
+    const line = grows.map((said, beat) => note(beat, 60 + (beat % 5), { said }))
+    expectNear(touchOf(line, { shape: 0.5 }), grows, 0.5)
+  })
+
+  it('takes nothing for a phrase that is written out but for an accent in it', () => {
+    const line = (said: number): StruckAt[] =>
+      Array.from({ length: 16 }, (_, beat) => note(beat, 64, beat === 6 ? { said } : { said: 80 }))
+    const [without, accented] = [80, 90].map((said) => touchOf(line(said), { shape: 0.5 }))
+    expectNear(
+      accented.map((units, beat) => units - without[beat]),
+      without.map((_, beat) => (beat === 6 ? 10 : 0)),
+      1,
+    )
+  })
+
+  it('leaves what is written further under its line than a hand would put it', () => {
+    const played = touchOf([note(0, 76, { said: 100 }), note(0, 64, { said: 50 })])
+    expectNear(played, [100, 50])
+  })
+
+  it('puts what is written a little under its line where a hand would have it', () => {
+    const [line, under] = touchOf([note(0, 76, { said: 100 }), note(0, 64, { said: 90 })])
+    expectNear([line - under], [14 + 12 * 0.28])
+  })
+
+  it('leaves what is written far over its line', () => {
+    const played = touchOf([note(0, 76, { said: 60 }), note(0, 64, { said: 100 })])
+    expectNear(played, [60, 100])
+  })
+
+  it('takes a chord with no strength of its own for as loud as the line over it is written', () => {
+    const [line, under] = touchOf([note(0, 76, { said: 50 }), note(0, 64)])
+    expectNear([line, line - under], [50, 14 + 12 * 0.28], 1.5)
+  })
+
+  it('strikes nothing past full, and what is written louder still louder', () => {
+    const line = [110, 118, 124, 127].map((said, bar) => note(bar * BAR, 60 + 4 * bar, { said }))
+    const played = touchOf([...line, note(12, 48, { said: 127 })], { shape: 1 })
+    expect(Math.max(...played)).toBeLessThanOrEqual(FULL)
+    for (const n of [1, 2, 3]) expect(played[n]).toBeGreaterThan(played[n - 1])
+    expect(played[3] - played[4]).toBeGreaterThan(14)
+  })
+})

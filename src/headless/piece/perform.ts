@@ -151,8 +151,11 @@ function notesOf(
   const ringing: PlayedNote[] = []
   const strokes: Stroke[] = []
   const lane = new ParamLane({ breakpoints: dynamics, defaultValue: 1 })
+  // A player who strikes has the phrases in how hard each note is struck already, and
+  // leans on no first beat: pianists do not.
+  const byHand = swells === undefined ? Math.min(1, part.performing?.amount ?? 0) : 0
   // Drums are struck as they are written. Everything else goes somewhere.
-  const shape = sound.drums ? 0 : feel.shape
+  const shape = sound.drums ? 0 : feel.shape * (1 - byHand)
   for (const { place, lines, strikes: struck } of all) {
     const { section, beat: start, startSec, endSec } = place
     // One player plays all of it, so its phrases are those of everything at once.
@@ -226,7 +229,8 @@ function notesOf(
       })
       const weight = 1 + shape * HEAVIER * weightOf(beat, section.beatsPerBar)
       for (const { note, ring } of its) {
-        const gain = Math.min(1, Math.max(SOFTEST, note.gain * full * weight))
+        const gain =
+          byHand > 0 ? pressed(note.gain, full * weight) : struckAt(note.gain * full * weight)
         ;(ring ? ringing : notes).push({ ...note, gain })
       }
     })
@@ -236,6 +240,20 @@ function notesOf(
     durSec: Math.min(note.durSec, lengthOf(sound, note.note)),
   }))
   return { notes: [...cut, ...rungOut(ringing, sound, timeline)].sort(inOrder), strokes }
+}
+
+/** How hard a note is struck, which is never past full. */
+const struckAt = (gain: number): number => Math.min(1, Math.max(SOFTEST, gain))
+
+/**
+ * The same for a player who is asked for so many times as much: the nearer a
+ * note is to a full strike the less of it it takes. What is played loud has its
+ * line and its chords as far apart as they can be, and is not all struck full.
+ */
+function pressed(gain: number, times: number): number {
+  const room = 1 - gain
+  if (times <= 1 || room <= 0) return struckAt(gain * times)
+  return struckAt(gain + room * Math.tanh((gain * (times - 1)) / room))
 }
 
 /** Notes of a section that are struck for one beat: what one stroke plays, from its first note to the end of its last. */
