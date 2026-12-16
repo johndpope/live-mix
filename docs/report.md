@@ -18,7 +18,7 @@ within two seconds where a sound has no bars.
 {
   "code": "hidden_part",
   "said": "\"pad\" is covered in 2 bars of B: 4% of its loudness is left …",
-  "at": [{ "seconds": 20, "lasts": 2, "section": "B", "bar": 11 }]
+  "at": [{ "seconds": 20, "lasts": 4, "section": "B", "bar": 11 }]
 }
 ```
 
@@ -747,11 +747,11 @@ instrument plays more than half of those it had.
 
 ### What it does not know
 
-Nobody has listened to a trial. Whether nine seconds are enough to choose by,
-whether the phrases suit each kind of sound, and whether 6 LU leave it enough
-room is not known. Equally loud is what a meter says over all of a passage. A
-drum that is struck four times and a pad that is held can be as loud as each
-other there and not seem so to an ear.
+One person has listened to one trial, which settles nothing. Whether nine
+seconds are enough to choose by, whether the phrases suit each kind of sound,
+and whether 6 LU leave it enough room is not known. Equally loud is what a meter
+says over all of a passage. A drum that is struck four times and a pad that is
+held can be as loud as each other there and not seem so to an ear.
 
 Whether two sounds are one to an ear is not known either. 155 of the 1,908
 sounds of the bank that are built on an instrument of the package play one of
@@ -1002,8 +1002,8 @@ there.
 The tests keep made-up words on made-up reports and on small pieces that they
 make themselves, in memory and on a disk. The tool was also used through
 `live-mix mcp`, from an empty folder, on pieces that were made there and on
-reels and a trial that were written by hand. No person has answered yet, and
-nobody has listened to anything.
+reels and a trial that were written by hand. Of what people really said it has
+kept a few words so far, which is too little for any count to mean something.
 
 Reading and counting a thousand verdicts took 0.1 to 0.3 seconds from a disk and
 about 0.1 seconds from memory, on a computer with four cores that had other work
@@ -1284,40 +1284,23 @@ well, with the sounds of the package and with sounds that the tests make.
   as well, that were read from MP3 files and are not in this repository.
 - Others than those who wrote them used each of these parts by this page and by
   what the tools answer, and changed them one line at a time to see whether a
-  test notices. What follows was found by that and is not mended yet.
+  test notices. What they found is mended, but for what stands here.
 
-What is known to be wrong with a time, and with a reel:
+What is known not to be right yet:
 
-- `cut_ending` is told with the start of the last two seconds, at which the sound
-  still goes on.
-- A peak on the first beat of a piece can be told without its section and bar.
-- A part whose level moves by more than half a decibel in a bar is passed over
-  there, in a slow swell of many bars as well. A blind file can then have those
-  bars as the place in which nothing was found.
-- Where one code is said of two parts in the same bars, the call that is named
-  for what was left out asks about the first of them again.
-- A file can leave something out for want of room though it could be longer, and
-  has it with other `seconds`.
-- A piece that is named by the place of its file is asked about as a sound from
-  elsewhere is, without what its own report says.
-- Two blind files of one piece that are asked for at the same moment are spoilt
-  in the same way.
+- **An effect over the whole mix that makes it louder**, such as a gain, or a
+  compressor that makes up for what it takes, is counted as a sound of nobody
+  that lies over every part. Parts that nothing hides can be said to be hidden
+  then, and the changes that are named turn them up against each other.
+- **A slow echo** counts in the same way with what comes back of a part more than
+  about a second later. So the more of a part such an echo gives back, the less
+  of it is said to be left.
+- **A trial calls an instrument by its title** and a rejection by the preset it
+  comes with: `organ "Reed Organ"` and `organ with the preset "Harmonium"` are one
+  sound.
 
-What is known to be wrong with sounds that were rejected, and with a trial:
-
-- A folder that was renamed or moved inside a library cannot be rejected by the
-  name it has now, and one that was rejected before is offered again.
-- An instrument that a library made of a folder is offered again once a
-  recording comes into that folder. With `"whole": "folder"` it stays out.
-- Once one of two sounds is rejected whose names only a sign tells apart, as `C3`
-  and `C#3`, the other one is taken for it. Their ids are not.
-- What a search calls a preset of a pack by leads to another sound where it is
-  sent with its title. Its id alone does not.
-- A loop in three is played for as many bars as if it were in four.
-- A recording of five to nine seconds that is heard as an effect is over before
-  the others come in, and nothing says so.
-
-Nobody has listened to any of it. The questions of a reel, how long a place of it
-is, how strong a planted fault has to be to be heard, the room there is beside
-recordings and the loudness of a trial were set by measuring and by thought. The
-first answers of a person will say more about them than all of the above.
+Nobody has listened to a reel, and one person to one trial. The questions of a
+reel, how long a place of it is, how strong a planted fault has to be to be
+heard, the room there is beside recordings and the loudness of a trial were set
+by measuring and by thought. The first answers of a person will say more about
+them than all of the above.
