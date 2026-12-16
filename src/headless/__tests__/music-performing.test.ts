@@ -5,6 +5,7 @@ import {
   handOf,
   performNotes,
   type Performing,
+  type PieceAt,
   readPerforming,
   type SectionAt,
   type StruckAt,
@@ -113,6 +114,17 @@ describe('a part as it is performed', () => {
     expect(played[0].atSec + played[0].durSec).toBeGreaterThan(played[1].atSec)
     // Nothing follows the second for seven beats, so it is let go early.
     expect(played[1].durSec).toBeLessThan(BEAT)
+  })
+
+  it('holds what comes last in a piece for as long as it is written', () => {
+    const heldFor = (more: Partial<PieceAt> = {}): number | undefined =>
+      performNotes([note(0, 60), note(8, 65)], { ...context(piano), ...more }).at(-1)?.durSec
+    expect(heldFor()).toBe(BEAT)
+    // It is no end where it goes round, or where another section follows.
+    expect(heldFor({ loop: true })).toBeLessThan(0.9 * BEAT)
+    const [section] = context(piano).sections
+    const after = { ...section, name: 'after', beat: section.beats }
+    expect(heldFor({ sections: [section, after] })).toBeLessThan(0.9 * BEAT)
   })
 
   it('leaves a note that is written to ring past the next stroke alone', () => {

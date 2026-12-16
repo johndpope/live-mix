@@ -55,7 +55,8 @@ export function performNotes<N extends StruckAt>(
     const strokes = touched(strokesOf(inside, carrier), performing, {
       ...{ beat, beatsPerBar, beatAt, shape, carrier },
     })
-    const done = lengths(struck(strokes, performing), performing)
+    const ends = !context.loop && section === context.sections.at(-1)
+    const done = lengths(struck(strokes, performing), performing, ends)
     for (const stroke of done) {
       for (const { place, ...note } of stroke.notes) {
         const { atSec, durSec, gain } = note

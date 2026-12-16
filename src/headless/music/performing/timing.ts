@@ -55,6 +55,10 @@ const OVERLAP_MS = 50
  * leaves the key and the string rings on. Shortening a note by that much in an
  * engine with no pedal leaves a hole where the pianist left none, so this
  * stays mild until the pedal is there to hold what the hand lets go.
+ *
+ * What a piece ends on is not let go early. In the middle of 22 performances of
+ * each of the four pieces that sounded, with the pedal, from 0.94 to 3.17 times
+ * as long as it was written at the tempo of its last four beats.
  */
 const LAST_OF = 0.82
 /** No note is moved by more than this share of the way to the next stroke. */
@@ -124,11 +128,12 @@ export function struck<T extends StruckAt>(
  * The strokes with the lengths a hand really gives them: a note held into the
  * one that follows it where the line goes on, and let go early where it ends.
  * A note that is written to ring far past the next stroke is left alone: it is
- * held on purpose.
+ * held on purpose. So is the last one where the piece `ends` with these.
  */
 export function lengths<T extends StruckAt>(
   strokes: readonly Stroke<T>[],
   performing: Performing,
+  ends: boolean,
 ): Stroke<T>[] {
   const length = performing.amount * performing.length
   if (length <= 0) return [...strokes]
@@ -136,12 +141,13 @@ export function lengths<T extends StruckAt>(
   const shorter = 1 - length * (1 - LAST_OF)
   return strokes.map((stroke, index) => {
     const next = strokes[index + 1]
+    if (!next && ends) return stroke
     const notes = stroke.notes.map((note) => {
-      const ends = note.atSec + note.durSec
+      const until = note.atSec + note.durSec
       const begins = next ? Math.min(...next.notes.map(({ atSec }) => atSec)) : Infinity
       // It already rings past the next stroke, so it is held on purpose and nothing is done to it.
-      if (ends > begins + over) return note
-      const goesOn = next !== undefined && begins - ends <= over
+      if (until > begins + over) return note
+      const goesOn = next !== undefined && begins - until <= over
       const durSec = goesOn
         ? Math.max(SHORTEST_SEC, begins + over - note.atSec)
         : Math.max(SHORTEST_SEC, note.durSec * shorter)
