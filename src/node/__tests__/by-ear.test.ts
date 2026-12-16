@@ -225,6 +225,24 @@ it('a sound is chosen among others by ear, and what is turned down is not offere
   )
 })
 
+it('a file that is turned down while it is in no library is not offered once its folder is added', async () => {
+  const note = shaped(tone(1.5, hertz(60), harmonics(1, 6)), (at) => 0.3 * dying(3)(at))
+  const file = await recorded('Packs', 'Attic Piano C4', note)
+  const { of } = given(await call('try_sounds', { sounds: [file, 'felt-piano'] }), 'keep_verdict')
+  await call('keep_verdict', { of, said: 'it hums', reject: ['1'] })
+  // What was said of it is kept, and nobody asked for its folder to be added.
+  const none = "None of the person's own sounds are in the library yet."
+  expect(await call('sound_folders')).toContain(none)
+  expect(await call('find_sounds', { text: 'piano' })).toContain(none)
+
+  await call('add_sounds', { folder: join(base, 'Packs') })
+  const found = await call('find_sounds', { text: 'piano', from: 'library' })
+  expect(found).not.toMatch(/^- \S+ "Attic Piano C4"/m)
+  await call('keep_verdict', given(found, 'keep_verdict'))
+  const again = await call('find_sounds', { text: 'piano', from: 'library' })
+  expect(again).toMatch(/^- \S+ "Attic Piano C4"/m)
+})
+
 it('a piece is read beside recordings that a person names, in what it is asked about too', async () => {
   const takes = await Promise.all(
     [1, 2, 3].map((nth) => {
