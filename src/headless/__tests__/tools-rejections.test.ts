@@ -1159,6 +1159,18 @@ describe('a sound of the library that is turned down', () => {
     expect((await pianos()).filter((id) => [piano, ...recordings].includes(id))).toEqual([])
   })
 
+  it('by a verdict is offered again with all its recordings once its label says so, as an instrument', async () => {
+    const piano = await instrumentCalled('Piano')
+    const pianos = async (): Promise<string[]> =>
+      (await searched(host, { text: 'piano', from: 'library', limit: 40 })).own
+    const before = await pianos()
+    await say(host, { reject: [piano], said: 'honky' })
+    expect(await pianos()).not.toContain(piano)
+    await label({ sound: piano, rejected: null, person: true })
+    expect(await keptIn(host)).toEqual([])
+    expect(await pianos()).toEqual(before)
+  })
+
   it('sets back what lies beside it, as a verdict does', async () => {
     const [here, there] = [madeId(1), madeId(11)]
     const order = async (): Promise<string[]> =>

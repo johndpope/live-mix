@@ -508,6 +508,8 @@ describe('what cannot be true', () => {
     [{ sound: KICK, tags: ['dusty'], untag: ['Dusty'] }, ['"dusty"', '"untag"']],
     [{ sound: KICK, name: ' ' }, ['"name" is empty']],
     [{ sound: KICK, rejected: ' ' }, ['"rejected" is empty', '{"rejected":null}']],
+    // The same word here is no reason, and taken for one it would turn down what it was to bring back.
+    [{ sound: KICK, rejected: 'null' }, ['"rejected" is the text "null"', '{"rejected":null}']],
   ]
 
   it.each(WRONG)('is refused with what would be right: %j', async (args, said) => {

@@ -122,9 +122,10 @@ export function readLabel(asked: SaidOf, entry: LibraryEntry): ReadLabel {
   const name = asked.name === undefined ? undefined : nameIn(asked.name)
   if (name === '') wrong.push('"name" is empty. Without it the sound keeps the one it has.')
   const rejected = readWritten(asked.rejected, (text) => cleaned(text, LONGEST_REASON))
-  if (rejected === '') {
+  // From a command line the word null arrives as a text, and would turn down what it was to bring back.
+  if (rejected === '' || rejected === 'null') {
     wrong.push(
-      '"rejected" is empty. It is the reason in a few words, and {"rejected":null} says that it can be used.',
+      `"rejected" is ${rejected === '' ? 'empty' : 'the text "null"'}. It is the reason in a few words, and {"rejected":null} says that it can be used.`,
     )
   }
 
