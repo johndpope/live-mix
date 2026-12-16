@@ -2,8 +2,8 @@
 
 Render an arrangement to a WAV that is identical to what the live engine
 would have played — F4 in the plan — plus stems, and the same from a score
-document. Everything here runs in a browser (`OfflineAudioContext`) or, on
-the recording mocks, in Node.
+document. Everything here runs in a browser (`OfflineAudioContext`) and in
+Node ([on a context of the package's own](#5-in-node)).
 
 ## 1. From code you already have
 
@@ -111,8 +111,23 @@ live capture matches the offline render within tolerance
 
 ## 5. In Node
 
-Node has no `OfflineAudioContext`; `createContext` is injectable, which is
-how the goldens run:
+Node has no `OfflineAudioContext`. `headlessContext()` of `./headless` makes one
+that renders there, and `createContext` takes it. The import of `./node` has the
+engine read its WebAssembly from the disk:
+
+```ts
+import { headlessContext } from '@kieranklaassen/live-mix/headless'
+import '@kieranklaassen/live-mix/node'
+
+const bounce = await renderOffline({ durationSec: 8, createContext: headlessContext(), build })
+```
+
+It unpacks no files, so a build hands `engine.samples.load(id, buffer)` an
+`AudioBuffer` in place of an address. `bounceScore` does all of it for a score
+([from code](../headless.md#a-score)). `encodeWav` and `decodeWav` run anywhere.
+
+The goldens run on the recording mock instead, where nothing sounds and what the
+graph was told is kept:
 
 ```ts
 import { createMockOfflineContext, scheduleSnapshotOf } from '@kieranklaassen/live-mix/testing'
@@ -132,7 +147,4 @@ live mock, so `scheduleSnapshot()` is the render-equals-live comparison. A
 build that sets a strip or the master before the render begins
 (`strip.setLevel(0.8)`, `strip.mute = true`) differs there and nowhere else:
 the render is told `setValueAtTime(0.8, 0)`, the value from its first sample,
-where the live engine is told to approach it ([render](../concepts/render.md)). For
-real samples in Node, decode into `AudioBuffer`-shaped objects and pass them
-to `engine.samples.load(id, buffer)`; the encoder side (`encodeWav`,
-`decodeWav`) is pure and runs anywhere.
+where the live engine is told to approach it ([render](../concepts/render.md)).

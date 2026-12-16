@@ -567,10 +567,9 @@ Not known:
 - Takes in turn. Nothing in the files that were seen does that.
 - How the sampler chooses a string, or one of the tempos. The numbers fit the names of
   the groups, and what sets them was not found.
-- Where the notes of some pianos end. Their zones have a loop that lies behind their end
-  and is switched on. Played as the file says they last four seconds. Whether the
-  sampler goes on to that loop is open, and most of these loops end in the sound of the
-  next note.
+- Where the sampler itself ends the notes of some pianos. Their zones have a loop that is
+  switched on and lies seconds behind their end. Here they play on to where it ends, where
+  no other zone begins before that, and nobody has held that against the sampler.
 - Whether the fade of a loop is counted in frames. It is read as such.
 
 ## Loops of Apple

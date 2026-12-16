@@ -1,0 +1,34 @@
+{
+  "title": "Dusty bars, cut up",
+  "tempo": 94,
+  "key": "F minor",
+  "parts": {
+    "break": "two-dusty-bars@1",
+    "keys": { "sound": "tine-piano", "preset": "Bell tines", "pan": -0.3, "send": { "room": -12 } },
+    "bass": { "sound": "ladder-bass", "preset": "Felt bass" }
+  },
+  "spaces": { "room": { "device": "hall-reverb", "preset": "Tight chamber" } },
+  "sections": {
+    "runs": {
+      "bars": 4,
+      "chords": "Fm9 | Dbmaj7 | Bbm9 | C7#9",
+      "play": {
+        "break": { "hold": true },
+        "keys": { "follow": "chords", "range": ["C3", "G4"] },
+        "bass": "F1:.75 r:1.25 Ab1:.5 C2 Eb2 F2 | Db2:1.5 r:.5 C2 Ab1:1.5 | Bb1:.75 r:1.25 Db2:.5 F2 Ab2 F2 | C2:1 r Bb1:.5 G1 E1:1"
+      }
+    },
+    "cut": {
+      "like": "runs",
+      "play": {
+        "break": "0-4 | 4-6 2-4 | (0-.5)*2 1-4 | 4-6 4-3 (3-3.25)*4",
+        "keys": {
+          "follow": "chords",
+          "range": ["C3", "G4"],
+          "rhythm": "x..x..x...x..... | x..x..x...x..... | x..x..x...x..... | x..x..x...x.x.x."
+        }
+      }
+    }
+  },
+  "form": "runs cut"
+}

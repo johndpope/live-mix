@@ -1,0 +1,15 @@
+[
+  { "at": 0, "room": "open", "ambience": "outside", "music": "evening" },
+  { "at": 1, "play": "step", "every": 0.5, "until": 14, "x": [-0.8, 0.4], "distance": [6, 1] },
+  { "at": 4, "play": "owl", "x": 0.7, "distance": 20 },
+  { "at": 10, "dial": { "danger": 1, "storm": 0.9 } },
+  { "at": 15, "play": "door", "x": 0.4, "distance": 1 },
+  { "at": 16, "room": "hut", "hold": "fire", "until": 30, "x": -0.4, "distance": 3 },
+  { "at": 17, "play": "plank", "every": 0.5, "until": 20, "x": [0.4, 0], "distance": 1 },
+  { "at": 21, "sting": "found" },
+  { "at": 25, "music": null },
+  { "at": 27, "play": "bell" },
+  { "at": 31, "room": "cellar" },
+  { "at": 32, "play": "plank", "every": 0.6, "until": 35, "distance": 1 },
+  { "at": 36, "ambience": null }
+]

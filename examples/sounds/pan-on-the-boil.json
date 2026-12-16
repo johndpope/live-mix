@@ -1,0 +1,26 @@
+{
+  "title": "Pan on the boil",
+  "about": "Water boils in a pan whose lid is loose. It goes round without a seam.",
+  "seconds": 8,
+  "loop": true,
+  "layers": {
+    "water": {
+      "kind": "poured",
+      "amount": 0.35,
+      "size": [0.5, 0.7, 0.5],
+      "depth": 0.8,
+      "splash": 0.1
+    },
+    "steam": { "kind": "blown", "speed": 0.2, "pitch": 1800, "whistle": 0, "level": -14 },
+    "lid": {
+      "kind": "struck",
+      "material": "metal",
+      "size": 0.3,
+      "hardness": 0.7,
+      "ring": 0.15,
+      "level": -10,
+      "repeat": { "every": [0.25, 0.9], "vary": 0.6 }
+    }
+  },
+  "space": "small room"
+}

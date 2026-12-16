@@ -1,0 +1,17 @@
+{
+  "from": "kettle-on-the-stove@1",
+  "change": {
+    "tempo": 66,
+    "feel": { "loose": 0.5 },
+    "parts": {
+      "tune": { "sound": "tine-piano", "preset": "Bell tines" },
+      "drums": null
+    },
+    "sections": {
+      "A2": { "play": { "drums": null } },
+      "B": { "play": { "bass": { "line": null, "every": 2 } } }
+    },
+    "form": "A B A2",
+    "mix": { "loudness": -20 }
+  }
+}

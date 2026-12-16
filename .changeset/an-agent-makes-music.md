@@ -11,11 +11,21 @@ effect, and 227 of those are in `RECIPES`. `reportPiece` and `reportSound` say w
 loudness, the balance of the parts, what hides what, and the problems worth mending, measured and
 never heard.
 
-`HEADLESS_TOOLS` puts that in a model's hands as six tools, each with its description, the JSON
-schema of what it takes, and the function that does it: `find_sounds`, `sound_folders`,
-`describe_sounds`, `make_music`, `make_sound` and `measure_audio`. There are three ways in. Code
-calls `callTool` over a host, which is `nodeHost({ out })` of `./node` on a person's machine. A
-terminal runs the package's new program, `live-mix <tool> <arguments>`. And a client of the Model
-Context Protocol starts `live-mix mcp`, or is answered by `serveStdio`. What is made lands in one
-folder as numbered versions of a WAV, its document, its report and a picture, and nothing that is
-there already is ever written over.
+All of it renders on `HeadlessContext`, an offline audio context that needs no browser.
+`headlessContext()` hands one to `renderOffline` and `renderScore`, so a graph or a score of your
+own renders in Node as well, and `bounceScore` does that for a score in one call. `Pool`
+(`./node`) spreads the work over a thread for each core.
+
+`HEADLESS_TOOLS` puts that in a model's hands as tools, each with its description, the JSON schema
+of what it takes, and the function that does it. They find a sound in plain words and tell what is
+known of it (`find_sounds`, `describe_sounds`), make music and sound effects and change what was
+made (`make_music`, `make_sound`), and measure any of it (`measure_audio`). For a person's own
+sounds they take in a folder and list what is there (`add_sounds`, `sound_folders`), fetch more
+from a link (`fetch_sounds`), and put right what the library says of a sound or mark it as not to
+be used (`label_sound`). There are three ways in. Code calls `callTool` over a host, which is
+`nodeHost({ out })` of `./node` on a person's machine. A terminal runs the package's new program,
+`live-mix <tool> <arguments>`. And a client of the Model Context Protocol starts `live-mix mcp`, or
+is answered by `serveStdio`. What is made lands in one folder as numbered versions of a WAV, its
+document, its report and a picture, and nothing that is there already is ever written over.
+
+See docs/headless.md, docs/pieces.md, docs/sound-recipes.md and docs/mcp.md.

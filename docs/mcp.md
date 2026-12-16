@@ -1,0 +1,466 @@
+# The command line and the MCP server
+
+The program `live-mix` has two doors. A person or a script types a tool and its
+arguments. A program that has a language model in it starts the same tools as a
+server of the Model Context Protocol (MCP) and lets the model call them. Both get
+the same answer in the same words.
+
+[Music and sound effects without a browser](./headless.md) says how the program is
+installed, what each tool does and what is kept of its work. This page says how it
+is called.
+
+The shortest thing that works, in a terminal:
+
+```sh
+live-mix make-sound from=owl
+```
+
+```
+owl@1 is made.
+file: /home/you/songs/live-mix/owl/owl@1.wav
+picture: /home/you/songs/live-mix/owl/owl@1.png
+layers: call (voiced), answer (voiced), air (blown)
+
+Owl: no problem found. 2.3 s, 2 channels, 48 kHz
+
+whole: -14.5 LUFS, loudest moment -9.6 LUFS, peak -6.0 dBTP, sides 16.7 dB under the middle
+balance, in dB beside an even mix that is as loud: sub -41.1, bass -23.7, low mids +9.2, mids -5.4, upper mids -31.4, highs -41.7, air -58.2
+over time, in LUFS: 0:00 -15.4, 0:01 -16.2
+
+This was measured, and nobody has heard it. Ask the person to listen before you change more.
+A change to it is sent as {"from": "owl@1", "change": {…}}.
+```
+
+And for a client of the protocol, the command it starts:
+
+```sh
+live-mix mcp
+```
+
+The places of files are shortened on this page. All else is as it was printed.
+
+## The command line
+
+| Command                       | What it does                                                         |
+| ----------------------------- | -------------------------------------------------------------------- |
+| `live-mix <tool> <arguments>` | Calls a tool. Its name is written with dashes or with underscores    |
+| `live-mix help`               | Says what the program is, which tools it has and how they are called |
+| `live-mix help <tool>`        | Says what a tool does and what each of its arguments is              |
+| `live-mix mcp`                | Serves the tools to a client over the standard input and output      |
+| `live-mix --version`          | Prints the version                                                   |
+
+`live-mix` alone prints the help as well.
+
+### Arguments
+
+They can be written in four ways, all of which make the same call here:
+
+| How                                       | Example                                                       |
+| ----------------------------------------- | ------------------------------------------------------------- |
+| Each by itself, as `name=value`           | `live-mix make-sound from=owl change='{"seconds":3}'`         |
+| One JSON object                           | `live-mix make-sound '{"from":"owl","change":{"seconds":3}}'` |
+| The path of a file with that object in it | `live-mix make-sound longer.json`                             |
+| The object over the standard input        | `cat longer.json \| live-mix make-sound -`                    |
+
+The four are not mixed. An object, a file or `-` holds all the arguments, and only
+options can stand beside it.
+
+With `name=value` the tool says what a value is read as:
+
+- A text stays as it is. Between quotes it can have spaces: `text="soft kick"`.
+- A number, `true` and `false` are read where the tool takes one.
+- An object or a list is JSON, or the path of a file with nothing but that in it:
+  `change=shorter.json`, where the file has `{"seconds":1.5}`. A list of one is a list
+  as well: `sounds='["owl"]'`.
+- A name alone is `true`: `live-mix make-sound from=owl change='{"seconds":3}' check`.
+- `null` can only be sent inside JSON, since by itself it would be a text of four
+  letters. `live-mix label-sound '{"sound":"Closed hat","rejected":null}'` says that a
+  sound called "Closed hat" can be used again after it was turned down. It has to be a
+  sound of [your own library](./sound-library.md), and a new library has none.
+
+A path starts from the folder you are in, and `~` is your home folder.
+
+### Options
+
+They can stand anywhere in the command.
+
+| Option           | What it does                                                                                                           | When left out                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `--out <folder>` | Says where what is made is kept. `--out=<folder>` is the same                                                          | `./live-mix` for a command, `~/live-mix` for `mcp` |
+| `--threads <n>`  | How many threads work at once at most, 1 to 999. Fewer take less memory. The sound is the same with any number of them | One for each core of the computer                  |
+| `--help`, `-h`   | The help, or that of the tool in the same command                                                                      |                                                    |
+| `--version`      | The version                                                                                                            |                                                    |
+
+### What comes out
+
+The answer goes to the standard output and nothing else does, so it can be handed
+to another program. How far the call is goes to the standard error: one line that
+is written over in a terminal, and one line every five seconds at most in a log.
+
+| It exits with | When                                                                             |
+| ------------- | -------------------------------------------------------------------------------- |
+| 0             | The tool did what was asked                                                      |
+| 1             | It did not. Why, and what to send instead, stands in the answer                  |
+| 2             | The command could not be read. Why is on the standard error, and nothing was run |
+| 130           | Ctrl-C ended it                                                                  |
+
+A command waits for its work for as long as it takes. When the program ends, so
+does all it had running.
+
+### When a command is wrong
+
+```sh
+live-mix make-sound form=owl
+live-mix make-musik
+live-mix make-sound '{"from":"owl"'
+live-mix make-sound from=owl --outt songs
+```
+
+```
+make_sound was not run:
+- "form" is not a known property. Was "from" meant?
+live-mix: There is no tool "make-musik". Was "make-music" meant? "live-mix help" names all there are.
+live-mix: What was given is no JSON: Expected ',' or '}' after property value in JSON at position 13 (line 1 column 14). In a shell JSON stands between single quotes. With an apostrophe in it, it is best put in a file.
+live-mix: There is no option "--outt". The arguments of a tool are written without dashes, as name=value.
+```
+
+The first exits with 1 and the others with 2.
+
+## The server
+
+It is a program that the client starts on the same computer and talks to over its
+standard input and output. It opens no port, needs no account and serves the one
+client that started it. It runs for as long as its input is open.
+
+Give the client this:
+
+| What            | Value                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| The transport   | stdio                                                                                                    |
+| The command     | `live-mix`, or its whole path: `/home/you/live-mix-program/node_modules/.bin/live-mix`                   |
+| Its arguments   | `mcp`, and `--out` with a folder where `~/live-mix` is not where you want the files: `mcp --out ~/songs` |
+| Its environment | Nothing. `LIVE_MIX_HOME` moves the library of your own sounds away from `~/.live-mix`                    |
+
+Two things go wrong at this step. A client that was not started from a terminal may
+not find `live-mix`, because the `PATH` of your terminal is not its own: then give
+the whole path. And the official client libraries hand on `HOME`, `PATH` and a few
+more variables and nothing else, so `LIVE_MIX_HOME` has to stand in the client's own
+settings.
+
+It was tried with the two official client libraries of the protocol, as below. No
+other client was tried: where one asks for a command and its arguments, these are
+they.
+
+### From TypeScript
+
+`npm install @modelcontextprotocol/sdk@1.32.2` in a folder gets the library, and this
+runs there as an `.mjs` file:
+
+```js
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+
+const client = new Client({ name: 'my-program', version: '1.0.0' })
+await client.connect(
+  new StdioClientTransport({ command: 'live-mix', args: ['mcp', '--out', './made'] }),
+)
+const { tools } = await client.listTools()
+console.log(tools.map(({ name }) => name).join(', '))
+
+const answer = await client.callTool(
+  { name: 'make_sound', arguments: { from: 'owl', picture: true } },
+  undefined,
+  { onprogress: ({ progress, message }) => console.log(`${Math.round(progress * 100)}%`, message) },
+)
+for (const part of answer.content) {
+  console.log(part.type === 'text' ? part.text : `a picture, ${part.mimeType}`)
+}
+await client.close()
+```
+
+It prints this, with the report of the owl in place of the dots:
+
+```
+find_sounds, sound_folders, describe_sounds, add_sounds, fetch_sounds, label_sound, make_music, make_sound, measure_audio
+0% 0 of 1 variations are made
+97% drawing
+owl@1 is made.
+…
+a picture, image/png
+```
+
+With the newer library, `@modelcontextprotocol/client` 2.5.0, the same program ran
+with three changes: it imports from `@modelcontextprotocol/client` and
+`@modelcontextprotocol/client/stdio`, and `callTool` has no `undefined` in the
+middle.
+
+### From Python
+
+`pip install mcp==2.3.0` gets the library:
+
+```python
+import anyio
+from mcp import StdioServerParameters
+from mcp.client.client import Client
+from mcp.client.stdio import stdio_client
+
+SERVER = StdioServerParameters(command="live-mix", args=["mcp", "--out", "./made"])
+
+
+async def how_far(done, total, said):
+    print(f"{done:.0%} {said}")
+
+
+async def main():
+    async with Client(stdio_client(SERVER)) as client:
+        tools = (await client.list_tools()).tools
+        print(", ".join(tool.name for tool in tools))
+        asked = {"from": "owl", "picture": True}
+        answer = await client.call_tool("make_sound", asked, progress_callback=how_far)
+        for part in answer.content:
+            print(part.text if part.type == "text" else f"a picture, {part.mime_type}")
+
+
+anyio.run(main)
+```
+
+### By hand
+
+One JSON message stands on each line. This is a whole session:
+
+```sh
+cat > ask.jsonl <<'EOF'
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"by-hand","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"find_sounds","arguments":{"text":"owl","kind":"recipe","limit":1}}}
+EOF
+(cat ask.jsonl; sleep 6) | live-mix mcp
+```
+
+The second line that comes back is:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "What comes with Live Mix:\n- owl: sound effect (creatures), 1.9 s. An owl hoots twice in a forest at night.\n\nA part plays one with {\"sound\":\"owl\"}. make_sound makes another of a sound effect: {\"from\":\"owl\"}. describe_sounds has all that is known of any."
+      }
+    ],
+    "isError": false
+  }
+}
+```
+
+`sleep` holds the input open for as long as the answer takes. Without it the server
+ends with its input, and what was still running is ended with it and not answered. The
+1.9 s are how long the owl is heard, until it is 40 dB under its loudest. Its file runs
+until it is 60 dB under, which is the 2.3 s at the top of this page.
+
+### What it answers
+
+A client gets tools and nothing else: no resources and no prompts. With the first
+answer it gets `instructions`, a few sentences on what the tools are for, which a
+client hands to its model. They send it to `music_guide`, a tool that is
+[on its way](./headless.md#tools-that-are-on-their-way): until it is there, a call to it
+is answered with the error -32602.
+
+- **A tool** has a `name`, a `title`, a `description` and an `inputSchema`. Its
+  annotations are `readOnlyHint`, true for `find_sounds`, `sound_folders` and
+  `describe_sounds`, `destructiveHint`, false for all, and `openWorldHint`, true for the
+  one that goes to the network, `fetch_sounds`.
+- **An answer** has a text first. With `"picture": true` a PNG picture follows it,
+  as `image/png` in base64.
+- **`isError`** is true when a tool did not do what was asked. The text says why, and
+  what to send instead, so that a model puts it right with its next call.
+- **What code gets as `data`** is not sent. A client could show its model that alone,
+  in place of the words and the picture.
+
+What a person thinks of a sound is kept through a tool as well. `label_sound` with
+`"rejected": "a click in it"` says that a sound is not to be used again, and with
+`"person": true` that a person said so, which no later word of a model changes. From
+then on that comes first where `find_sounds` tells of the sound
+([more on that](./sound-library.md#putting-it-right)).
+
+What a tool answers can have the names of your files and folders in it. The server
+sends that to the client and to nobody else. What the client does with it, such as
+handing it to a model that runs somewhere else, is up to the client.
+
+### How far a call is
+
+A call that is sent with a `progressToken` is told of on its way:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "notifications/progress",
+  "params": { "progressToken": "a", "progress": 0.97, "total": 1, "message": "drawing" }
+}
+```
+
+`progress` goes from 0 to 1 and rises each time, and one comes every quarter of a
+second at most. The client libraries send the token when they are given a function to
+hear it with. The last one before an answer often does not reach that function: both
+libraries drop what comes right before the answer.
+
+### Cancelling
+
+`notifications/cancelled` with the `requestId` of a call ends the call and what it
+has running, and it is not answered. The client libraries send that when a call is
+aborted, and when their own time for it is up.
+
+There is one exception. A call that was already told that its work goes on, as in the
+next section, has been answered. Its work is ended with `"stop": true` and with
+nothing else.
+
+### Calls that take longer than a client waits
+
+A client gives up on a call after a while, both TypeScript libraries after 60
+seconds. A long piece takes longer, and so does a large folder or an archive. So
+`make_music`, `make_sound`, `add_sounds` and `fetch_sounds` wait 40 seconds for
+their work and then answer how far it is, while the work goes on:
+
+```
+a-long-evening is being made: 90% is done, measuring.
+Call make_music again with {"from":"a-long-evening"} and nothing else: that waits for it, and answers with its report. {"from":"a-long-evening","stop":true} ends it.
+```
+
+| The next call                                                    | What it does                                                                                                                              |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `{"from": "a-long-evening"}`                                     | Waits for up to 40 seconds more, and answers with the report or with how far it is                                                        |
+| `{"from": "a-long-evening", "stop": true}`                       | Ends it. What was made before under that name is as it was. A new piece that was ended before it was done is not kept: send it again      |
+| `{"from": "a-long-evening", "change": {…}}`                      | Is refused until the first is done: `a-long-evening is being made. Wait for it with {"from":"a-long-evening"}, and then send the change.` |
+| `add_sounds` or `fetch_sounds` with exactly what was sent before | Waits for the rest and answers with what came of it. Nothing is read or fetched twice, and a link that has run out since does no harm     |
+| `add_sounds` with that folder and `"forget": true`               | Ends the reading and takes the folder out of the library                                                                                  |
+
+Other tools can be called meanwhile, and so can the same tool for something else.
+When the client closes the server, what is being made ends with it.
+
+A command in a terminal waits as long as its work takes and never answers this way.
+Code can choose: `waitMs` of [`nodeHost`](./headless.md#the-tools-as-functions).
+
+### Where files go
+
+What is made is kept in `~/live-mix`, or in the folder of `--out`, and every answer
+has the whole path of each file ([what is kept](./headless.md#what-is-kept-and-where)).
+A client starts its servers in a folder of its own choosing, so a path that starts
+from the current folder means little here. Give `--out` a whole path, and name files
+in calls by their whole paths or from `~`.
+
+### Versions of the protocol
+
+| Version                    | How a client begins                                                                                         | What it can ask                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `2025-06-18`, `2025-11-25` | With `initialize`. An older or unknown version is answered with `2025-11-25`                                | `initialize`, `ping`, `tools/list`, `tools/call` |
+| `2026-07-28`               | With nothing. Each request has its version and what the client can do in `_meta`, and is answered by itself | `server/discover`, `tools/list`, `tools/call`    |
+
+Both are served at once. The Python library and the newer TypeScript library can
+speak either. The newer TypeScript library speaks `2025-11-25` unless it is given
+`{ versionNegotiation: { mode: 'auto' } }`.
+
+A request of the third version looks like this:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "server/discover",
+  "params": {
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
+  }
+}
+```
+
+### Errors
+
+What a tool cannot do is an answer with `isError`. What the server cannot read is an
+error of the protocol:
+
+| Code   | When                                                                                                                                                         |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| -32700 | A line was no JSON                                                                                                                                           |
+| -32600 | It was JSON and no message: no `"jsonrpc": "2.0"`, no method, an id that is no text and no whole number, the id of a call that still runs, a line over 32 MB |
+| -32601 | There is no such method                                                                                                                                      |
+| -32602 | There is no such tool, or the request is not put as it should be                                                                                             |
+| -32603 | The server itself failed                                                                                                                                     |
+| -32022 | The version is not spoken here. `data` has the `supported` ones and the one that was `requested`                                                             |
+
+Each has a message in whole sentences. The standard error gets one line for it, with
+nothing in it of what the client sent:
+
+```
+live-mix: a request was not put as it should be (-32602)
+```
+
+### Limits
+
+| What                      | Limit                                                                                                                                                       |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One message to the server | 32 MB                                                                                                                                                       |
+| An answer                 | Kept far under 10,485,760 bytes: over that the clients of both languages close the connection. Sound is never in an answer, only the path of its file       |
+| Tools in the list         | One page. A request with a `cursor` is refused                                                                                                              |
+| How long a call waits     | 40 seconds, then the work goes on                                                                                                                           |
+| Servers at once           | Each client starts its own. They can share an output folder and a library: no name is given twice, and one of them reads folders into the library at a time |
+
+## A server of your own
+
+`serveStdio` serves any choice of the tools, over the standard streams unless it is
+given others. Save this as `server.ts` in the folder the package is installed in. A
+client then starts `node`, 22.18 or later, with the whole path of `server.ts` and that of a
+folder for what is made:
+
+<!-- example: examples/headless/server.ts -->
+
+```ts
+// A server of its own with a choice of the tools: all but those that go to the
+// network, and with everything kept in one folder.
+
+import { HEADLESS_TOOLS, TOOL_INSTRUCTIONS } from '@kieranklaassen/live-mix/headless'
+import { nodeHost, serveStdio } from '@kieranklaassen/live-mix/node'
+
+const [, , out = 'live-mix'] = process.argv
+const host = await nodeHost({ out })
+
+// Nothing else may be written to the standard output: it carries the protocol.
+await serveStdio({
+  tools: HEADLESS_TOOLS.filter(({ reach }) => reach !== 'reach'),
+  host,
+  instructions: TOOL_INSTRUCTIONS,
+  version: '1.0.0',
+})
+await host.close()
+```
+
+| Given to it              | What it is                                                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools`                  | Any of `HEADLESS_TOOLS`, and tools of your own of the type `HeadlessTool`                                                                                  |
+| `host`                   | What they stand on: [`nodeHost`](./headless.md#the-tools-as-functions)                                                                                     |
+| `instructions`           | What a client is told once of all of them                                                                                                                  |
+| `version`                | Told to the client beside the name `live-mix`                                                                                                              |
+| `input`, `output`, `log` | Together, as a second argument: a stream of bytes to read, one for the protocol alone, and one for a line on each error. The standard streams unless given |
+
+The promise it gives settles when the first of the streams ends. It does not close the
+host: that is the last line of the example.
+
+## What was checked, and what was not
+
+Ran while this page was written, on a Linux container with Node 22.23, with the
+program bundled from the sources of this commit: every command, every message by hand,
+the programs in TypeScript with both libraries and in Python, the piece that takes
+longer than 40 seconds, and the example. The two libraries and their versions are the
+ones named above, and the programs are not part of the repository.
+
+Before that, a script outside the repository drove the server through both TypeScript
+libraries, with tools that were made for the trial. Of 300 calls at once each got its
+own answer, and a call that was cancelled, or that the client gave up on, ended what it
+had running. Held by tests: `command.test.ts`, `cli.test.ts`, `mcp.test.ts`,
+`mcp-calls.test.ts` and `mcp-stdio.test.ts` in `src/node/__tests__/`.
+
+Not tried: any other client, Windows, a client on another computer, and a client that
+was started from a desktop and not from a terminal.
