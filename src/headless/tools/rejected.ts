@@ -406,7 +406,10 @@ async function asItIsNow(
         () => [],
       )
     : []
-  const instruments = hits.flatMap(({ entry }) => (entry.type === 'instrument' ? [entry] : []))
+  // One with a file of its own is another instrument, whatever it plays.
+  const instruments = hits.flatMap(({ entry }) =>
+    entry.type === 'instrument' && entry.made === 'names' ? [entry] : [],
+  )
   function renewed<T extends WhatIsOut>(unit: T): T {
     const { what, id, plays = [] } = unit
     const within = movedTo(unit)

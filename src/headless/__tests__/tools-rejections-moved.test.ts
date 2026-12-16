@@ -147,6 +147,13 @@ describe('a folder of the library that lies elsewhere now', () => {
     expect(holds.length).toBeLessThan(NOTES.length)
   })
 
+  it('is known again where the sound that named a folder in it is gone', async () => {
+    const host = hostWith({ [ONE]: files })
+    await say(host, { reject: [madeId(1)], whole: 'folder', said: 'too soft' })
+    const later = hostWith({ [TWO]: files.slice(1) }, host)
+    expect(await offered(later, 'kick')).toEqual([madeId(4)])
+  })
+
   it('is said to be rejected once more, and is so once', async () => {
     const host = hostWith({ [ONE]: files })
     await say(host, { reject: [ONE], whole: 'folder', said: 'too soft' })
@@ -205,19 +212,22 @@ describe('an instrument with a file of its own', () => {
 describe('an instrument that names make', () => {
   const FOLDER = `${SAMPLES}/Old Piano`
 
-  it.each([
-    ['the lowest of its notes', 0],
-    ['another of its notes', 6],
-  ])('goes with the folder of its notes where %s lies elsewhere too', async (_, index) => {
-    const copy = listed(`New/Piano ${NOTES[index]}.wav`, { number: 100 + index, seconds: 3 })
-    const host = hostWith({ [SAMPLES]: [...pianoNotes('Old Piano', 'Piano', 100), copy] })
+  it.each<readonly [which: string, copied: readonly number[]]>([
+    ['the lowest of its notes', [0]],
+    ['another of its notes', [6]],
+    ['more than one of its notes', [0, 6]],
+  ])('goes with the folder of its notes where %s lies elsewhere too', async (_, copied) => {
+    const copies = copied.map((index) =>
+      listed(`New/Piano ${NOTES[index]}.wav`, { number: 100 + index, seconds: 3 }),
+    )
+    const host = hostWith({ [SAMPLES]: [...pianoNotes('Old Piano', 'Piano', 100), ...copies] })
     await say(host, { reject: [FOLDER], whole: 'folder', said: 'like a toy' })
-    // What is left is the one recording, from where it lies too.
+    // What is left is what was copied, from where it lies too.
     const kinds = ['instrument', 'one-shot']
     const own = await Promise.all(
       kinds.map(async (kind) => (await searched(host, { in: SAMPLES, kind, limit: 40 })).own),
     )
-    expect(own).toEqual([[], [madeId(100 + index)]])
+    expect(own).toEqual([[], copied.map((index) => madeId(100 + index))])
   })
 
   it.each<readonly [what: string, before: readonly string[], after: readonly string[]]>([
@@ -244,6 +254,27 @@ describe('an instrument that names make', () => {
     await say(later, liftIn(text))
     expect(await keptIn(later)).toEqual([])
     expect(await offered(later, 'piano')).toContain(is)
+  })
+
+  it('is not taken for one with a file of its own that plays the same recordings', async () => {
+    const keys = NOTES.slice(0, -1).map((_, index) => [36 + 4 * index, 100 + index] as const)
+    const libraryWith = (notes: readonly string[]) =>
+      libraryOf({
+        [SAMPLES]: [
+          ...pianoNotes('Old Piano', 'Piano', 100, notes),
+          kitOf('Old Piano/Grand.sfz', keys),
+        ],
+      })
+    // Once the last recording is gone the file plays all that is left, and names make nothing beside it.
+    const [first, then] = [libraryWith(NOTES), libraryWith(NOTES.slice(0, -1))]
+    const host = hostOf({ library: first })
+    await say(host, { reject: [await instrumentIn(first, 'Piano')], said: 'like a toy' })
+    const search = { in: SAMPLES, kind: 'instrument', from: 'library' }
+    const grand = await instrumentIn(first, 'Grand')
+    expect((await searched(host, search)).own).toEqual([grand])
+
+    const later = hostOf({ library: then, records: host.records })
+    expect((await searched(later, search)).own).toEqual([grand])
   })
 
   it('keeps back what is left of its recordings, where they make none any more', async () => {
