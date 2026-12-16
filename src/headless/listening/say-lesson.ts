@@ -45,7 +45,7 @@ const standingSaid = ({ standing }: Lesson): string =>
   standing < 1 ? ', said once' : `, said of ${counted(standing + 1, 'piece')}`
 
 /** The call that takes a lesson off, which is theirs to make and nobody else's. */
-export const liftCall = ({ words, versions }: Lesson): string =>
+export const liftLesson = ({ words, versions }: Lesson): string =>
   `keep_verdict {"of":${JSON.stringify(versions.at(-1) ?? '')},"fine":[${JSON.stringify(words)}]}`
 
 /** How a lesson goes, said at the end of every sentence about one. */
@@ -54,7 +54,7 @@ const offWith = (lesson: Lesson): string => {
   const of = versions.at(-1) ?? ''
   return words === '' || words.length > MOST_LETTERS
     ? `It is taken off by its very words in "fine", with ${of} in "of".`
-    : `If they say it is fine now: ${liftCall(lesson)}.`
+    : `If they say it is fine now: ${liftLesson(lesson)}.`
 }
 
 /** One lesson, as the maker is told it before a piece is made. */
@@ -73,12 +73,13 @@ const named = (lessons: readonly Lesson[], most: number): string[] => {
 }
 
 /**
- * What the maker is handed of the lessons no figure here checks: their own
- * words, those that stand on most material first. One message, of no place.
+ * What the maker is handed of the lessons nothing here can check against this
+ * piece: their own words, those that stand on most material first. One message,
+ * of no place.
  */
 export function wordsOfLessons(lessons: readonly Lesson[], most = MOST_SAID): string | undefined {
   if (lessons.length === 0) return undefined
-  return `What they have said before, which nothing here measures: ${named(lessons, most).join(' ')}`
+  return `What they have said before, which nothing here checks against this piece: ${named(lessons, most).join(' ')}`
 }
 
 /** The lines on how the lessons stand, for what `keep_verdict` answers to a call of nothing. */

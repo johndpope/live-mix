@@ -1665,7 +1665,7 @@ A lesson is their own complaint, read again as something a piece can be held to.
 \`make_music\` tells you both of these while it reads the piece, among what was filled in or mended, whether you sent \`"check": true\` or made it:
 
 - **A lesson the piece breaks.** What the piece does and what it was held to, with their words beside it. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. Mend it before they hear it.
-- **What they said that nothing here measures.** Their words, those that stand on most pieces first. No figure can check "it sounds cheap", so it is handed to you to read, and it is yours to act on.
+- **What they said that nothing here checks against this piece.** Their words, those that stand on most pieces first: a matter no figure can check, such as a sound they called cheap, and one that could be checked but was said of a section or of a finished piece by name, which this piece has not got yet. Both are handed to you to read, and yours to act on.
 
 Every line about a lesson ends with the call that takes it off. Never send that call. It is theirs to make, and you are not the person who heard the piece.
 

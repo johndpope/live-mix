@@ -45,9 +45,16 @@ interface Telling extends Word {
   readonly of: string
 }
 
+/**
+ * The matter words come to, as the package compares them. Whatever holds a
+ * piece to a lesson reads its matter through this, so that one spelling of the
+ * key is the only one.
+ */
+export const matterOfWords = (words: string): string => `words ${compared(words)}`
+
 /** What a label is about, as one matter. Words count as the package compares them. */
 const matterOf = ({ code, words }: Label): string =>
-  code === undefined ? `words ${compared(words)}` : `code ${code}`
+  code === undefined ? matterOfWords(words) : `code ${code}`
 
 /** Every word that still stands, with the work it was said of. */
 function tellings(verdicts: readonly Verdict[]): Telling[] {

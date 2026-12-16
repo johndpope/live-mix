@@ -34,9 +34,11 @@ const WHOLE: JsonObject = {
 const said = async (
   records: Records,
   work: string,
-  about: string,
+  about: string | undefined,
   turn: number,
   words = SHORT,
+  section?: string,
+  heard = true,
 ): Promise<void> => {
   await writeVerdict(
     records,
@@ -44,7 +46,13 @@ const said = async (
     {
       ...{ of: `${work}@1`, kind: 'piece', title: work, work, digest: `digest-${turn}` },
       ...{ when: `2026-12-16T1${turn}:00:00.000Z`, turn },
-      labels: [{ words, about, heard: true, told: false }],
+      labels: [
+        {
+          ...{ words, heard, told: false },
+          ...(about === undefined ? {} : { about }),
+          ...(section === undefined ? {} : { section }),
+        },
+      ],
     },
   )
 }
@@ -83,8 +91,37 @@ describe('a piece read against what a person said before', () => {
     const host = hostOf({ records })
     await said(records, 'harbour', 'keys', 1, 'it sounds cheap')
     const text = await told(host, WHOLE)
-    expect(text).toContain('What they have said before, which nothing here measures')
+    expect(text).toContain(
+      'What they have said before, which nothing here checks against this piece',
+    )
     expect(text).toContain('"it sounds cheap" of keys')
+  })
+
+  it('hands over the words of a matter it could measure but has nowhere to', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    // Said of a section by name: the piece being read has no section of that
+    // name, so there is nowhere to measure it and it must not be dropped.
+    await said(records, 'harbour', undefined, 1, SHORT, 'chorus')
+    const text = await told(host, CUT)
+    expect(text).toContain(
+      'What they have said before, which nothing here checks against this piece',
+    )
+    expect(text).toContain(`"${SHORT}" in chorus`)
+  })
+
+  it('is told nothing more once they have said the matter is fine', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    await said(records, 'harbour', 'keys', 1)
+    const text = await told(host, CUT)
+    // The line ends with the call that takes it off. What it says to send is
+    // their newest version and their own words, which is what writing that
+    // verdict does.
+    const call = /keep_verdict (\{.*?\})\./.exec(text)?.[1]
+    expect(JSON.parse(call ?? '{}')).toEqual({ of: 'harbour@1', fine: [SHORT] })
+    await said(records, 'harbour', 'keys', 2, SHORT, undefined, false)
+    expect(await told(host, CUT)).not.toContain(`they said "${SHORT}"`)
   })
 
   it('tells it of a piece that is made, as of one that is only read', async () => {

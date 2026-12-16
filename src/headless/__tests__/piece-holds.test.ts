@@ -3,8 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { type Lesson } from '../listening/lessons'
-import { compared } from '../listening/standing'
+import { type Lesson, matterOfWords } from '../listening/lessons'
 import { heldBy, holdsBroken } from '../piece/holds'
 import { type Piece } from '../piece/format'
 import { memoryRecords } from '../tools/records'
@@ -13,7 +12,7 @@ import { pieceOf, STRICT } from './piece-support'
 const SHORT = 'the phrases are cut too short'
 
 const lesson = (its: Partial<Lesson> = {}): Lesson => ({
-  ...{ matter: `words ${compared(SHORT)}`, words: SHORT, scope: { of: 'piece' } },
+  ...{ matter: matterOfWords(SHORT), words: SHORT, scope: { of: 'piece' } },
   ...{ standing: 2, works: ['harbour', 'low-tide', 'night-ferry'] },
   ...{ versions: ['harbour@2', 'low-tide@1', 'night-ferry@1'] },
   ...its,
@@ -90,11 +89,55 @@ describe('a piece held to a lesson that can be measured', () => {
   })
 
   it('answers nothing for a matter nothing here measures', async () => {
-    const cheap = lesson({
-      matter: `words ${compared('it sounds cheap')}`,
-      words: 'it sounds cheap',
-    })
+    const cheap = lesson({ matter: matterOfWords('it sounds cheap'), words: 'it sounds cheap' })
     expect(holdsBroken(await cutUp(), [cheap])).toEqual([])
+  })
+
+  it.each([
+    'the phrases are too short',
+    'phrases cut too short',
+    'cut too short',
+    'too short',
+    'chopped up',
+  ])('answers to the same matter said as "%s"', async (words) => {
+    const issues = holdsBroken(await cutUp(), [
+      lesson({ matter: matterOfWords(words), words, scope: { of: 'part', part: 'pad' } }),
+    ])
+    expect(issues).toHaveLength(1)
+    expect(issues[0].message).toContain('the longest pad sounds without a break')
+  })
+
+  it('holds every part of the role it was widened to', async () => {
+    const strokes = await pieceOf({
+      ...{ feel: STRICT, key: 'A minor', seed: 7 },
+      parts: { low: { sound: 'organ', role: 'bass' }, pad: 'felt-piano' },
+      sections: {
+        A: {
+          bars: 2,
+          play: {
+            low: 'C2:0.25 r:0.75 E2:0.25 r:0.75 | G2:0.25 r:0.75 A2:0.25 r:0.75',
+            pad: 'C4:4 | G4:4',
+          },
+        },
+      },
+      form: 'A',
+    })
+    const [issue, ...rest] = holdsBroken(strokes, [lesson({ scope: { of: 'role', role: 'bass' } })])
+    expect(rest).toEqual([])
+    expect(issue.message).toContain('the longest low sounds without a break')
+    expect(issue.message).not.toContain('the longest pad sounds')
+  })
+
+  it('leaves the parts of other roles alone', async () => {
+    expect(holdsBroken(await cutUp(), [lesson({ scope: { of: 'role', role: 'bass' } })])).toEqual(
+      [],
+    )
+  })
+
+  it('measures nothing for a lesson said of a section or of one finished piece', async () => {
+    const piece = await cutUp()
+    expect(holdsBroken(piece, [lesson({ scope: { of: 'section', section: 'A' } })])).toEqual([])
+    expect(holdsBroken(piece, [lesson({ scope: { of: 'work', work: 'harbour' } })])).toEqual([])
   })
 
   it('answers for no more lessons than it holds, and counts the rest', async () => {

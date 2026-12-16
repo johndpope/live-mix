@@ -8,7 +8,7 @@ import {
   brokenLine,
   lessonLine,
   lessonStanding,
-  liftCall,
+  liftLesson,
   MOST_SAID,
   wordsOfLessons,
 } from '../listening/say-lesson'
@@ -59,7 +59,7 @@ describe('what is said of one lesson', () => {
   })
 
   it('names the version they last said it of in the call that takes it off', () => {
-    expect(liftCall(lesson({ versions: ['harbour@1', 'low-tide@3'] }))).toBe(
+    expect(liftLesson(lesson({ versions: ['harbour@1', 'low-tide@3'] }))).toBe(
       'keep_verdict {"of":"low-tide@3","fine":["the phrases are cut too short"]}',
     )
   })
@@ -72,7 +72,9 @@ describe('the words a maker is handed', () => {
 
   it('are their own words, in the order they are given, and no place of their own', () => {
     const words = wordsOfLessons([lesson(), lesson({ words: 'it sounds cheap' })]) ?? ''
-    expect(words).toContain('What they have said before, which nothing here measures:')
+    expect(words).toContain(
+      'What they have said before, which nothing here checks against this piece:',
+    )
     expect(words.indexOf('cut too short')).toBeLessThan(words.indexOf('sounds cheap'))
     expect(words).not.toContain('parts.')
   })

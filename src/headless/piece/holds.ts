@@ -7,8 +7,7 @@
 // comes from nobody's recordings.
 
 import { type Issue } from '../issues'
-import { type Lesson, lessonsIn, type Scope } from '../listening/lessons'
-import { compared } from '../listening/standing'
+import { type Lesson, lessonsIn, matterOfWords, type Scope } from '../listening/lessons'
 import { brokenLine, wordsOfLessons } from '../listening/say-lesson'
 import { type ToolHost } from '../tools/host'
 import { roleNamed } from './roles'
@@ -45,10 +44,18 @@ const MOST_HELD = 4
 
 // --- What is measured -----------------------------------------------------------------------------
 
-/** How long a bar of the piece lasts, in seconds, over the whole of it. */
+/**
+ * How long one bar of the piece lasts, in seconds: the shortest bar any section
+ * has where it is placed. Read from the places and not from the whole, so that
+ * a pickup played before the start, which lies outside every place, does not
+ * stretch it; and the shortest of them, so that a piece whose tempo changes
+ * holds every part to the bar that asks least of it.
+ */
 function barSec(timeline: Timeline): number {
-  const bars = timeline.places.reduce((sum, { section }) => sum + section.bars, 0)
-  return bars > 0 ? timeline.seconds / bars : 0
+  const bars = timeline.places.flatMap(({ section, startSec, endSec }) =>
+    section.bars > 0 ? [(endSec - startSec) / section.bars] : [],
+  )
+  return bars.length > 0 ? Math.min(...bars) : 0
 }
 
 /** The longest a part sounds without a break, in seconds. Notes that join are one stretch. */
@@ -118,9 +125,18 @@ const MATTERS: readonly Matter[] = [
 
 /** The matter of the table a lesson is of, where it is in it at all. */
 const matterOf = ({ matter }: Lesson): Matter | undefined =>
-  MATTERS.find((its) => its.words.some((words) => matter === `words ${compared(words)}`))
+  MATTERS.find((its) => its.words.some((words) => matter === matterOfWords(words)))
 
 // --- Where a lesson reaches ------------------------------------------------------------------------
+
+/**
+ * Whether a lesson of this scope can be looked for in the piece being written
+ * at all. One said of a section by name, or of one finished piece, cannot:
+ * neither has a name here yet. Such a lesson is handed over as their own words
+ * instead, so that a matter this package can measure is never quietly dropped
+ * for want of somewhere to measure it.
+ */
+const reaches = (scope: Scope): boolean => scope.of !== 'section' && scope.of !== 'work'
 
 /** Whether a lesson of this scope is on a part of the piece being made. */
 function covers(scope: Scope, its: PlayedPart): boolean {
@@ -172,7 +188,7 @@ export function holdsBroken(
 ): Issue[] {
   // A document that did not compile has its own issues, and nothing to perform.
   if (piece === null) return []
-  const held = lessons.filter((lesson) => matterOf(lesson) !== undefined)
+  const held = lessons.filter((lesson) => matterOf(lesson) !== undefined && reaches(lesson.scope))
   if (held.length === 0) return []
   const timeline = timelineOf(piece)
   const played = perform(piece, timeline)
@@ -184,15 +200,21 @@ export function holdsBroken(
     : named
 }
 
-/** The matters this package cannot measure, which are handed over as their own words. */
+/**
+ * The lessons nothing can be measured against here: the matters this package
+ * cannot measure at all, and those it can whose scope names a section or a
+ * finished piece. Both are handed over as their own words.
+ */
 const asWords = (lessons: readonly Lesson[]): Issue[] => {
-  const message = wordsOfLessons(lessons.filter((lesson) => matterOf(lesson) === undefined))
+  const message = wordsOfLessons(
+    lessons.filter((lesson) => matterOf(lesson) === undefined || !reaches(lesson.scope)),
+  )
   return message === undefined ? [] : [{ kind: 'mended', path: '', message }]
 }
 
 /**
  * What a person's standing words make of this piece: what it does that they
- * said was wrong, and what they said that nothing here measures. Each is
+ * said was wrong, and what they said that nothing here checks against it. Each is
  * `mended`, so nothing of it stops the piece being made.
  */
 export async function heldBy(
