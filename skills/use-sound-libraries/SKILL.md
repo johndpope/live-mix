@@ -1,0 +1,134 @@
+---
+name: use-sound-libraries
+description: Reads the folders of samples, loops and instruments that a person owns, finds the right sound in them, puts wrong labels right and gets new sounds from a link or from Splice, within their licence. Use it when someone has sample packs, a sound library, sounds of Ableton Live, Logic or Splice, or recordings of their own, and wants them found, looked through or used in music and sound effects.
+license: MIT
+compatibility: Needs the tools of Live Mix, as an MCP server or as the command live-mix, which runs on Node 22 or newer.
+---
+
+# Use the sounds that a person owns
+
+How to find and use the sounds that a person owns.
+
+<!-- getting the tools -->
+
+## Get the tools
+
+Look for `music_guide` among your tools. Its name can have more in front of it. If it is there, so are all the others, and you go on below.
+
+If it is not, try the command. It has every tool by its name, and prints what the tool answers:
+
+```sh
+live-mix --version
+live-mix find-sounds text="rain on a roof"
+```
+
+What is too long for a line goes into a file as JSON: `live-mix make-music piece.json`, where the file holds `{"piece": {…}}`.
+
+If neither is there, ask the person whether you may install it, and where. It runs on their computer and needs Node 22. Today it is built from its repository, which takes a few minutes and about 7 GB of memory, in a folder of its own, outside of any project:
+
+```sh install
+mkdir live-mix-program && cd live-mix-program && npm init -y
+npm install --allow-git=root github:kieranklaassen/live-mix
+./node_modules/.bin/live-mix --version
+```
+
+If npm says that a script of it was blocked, leave that so: it has run by then. From then on type the command with its place, as in the last line, and not `npx live-mix`, which is another package. If they would rather not, say that you cannot make any sound without it, and stop there.
+
+<!-- /getting the tools -->
+
+Every block of JSON here can be sent as it is, to the tool whose name stands over it.
+
+## Ask where they are
+
+Their own sounds come first in whatever you make. Look at what is known of them:
+
+```json sound_folders
+{}
+```
+
+It tells what the library holds. On a Mac and on Windows it also names the folders of Splice and Ableton Live that nobody added yet, and on a Mac those of Logic and GarageBand. Packs that lie anywhere else are in no such list. So ask the person which of these you may read, and where else they keep sounds: another disk, old projects, recordings of their own.
+
+If they do not know where, ask whether you may look for sound files by their names alone. Count the `.wav` and `.aif` files in Music, Downloads and Documents, on the desktop and on every connected disk, show the person where the most are, and add what they choose.
+
+If they have none, say that most of what comes with Live Mix is computed and not recorded, and offer to use what they record with a phone.
+
+```json add_sounds
+{ "folder": "~/Sounds" }
+```
+
+- The folder is only read, and nothing leaves the computer. Say so when you ask.
+- Name the folder that all the packs lie in. Every pack in it can still be looked at by its name.
+- Every file is listened to once: what it is, whether it goes round, its tempo, its key or its note, how loud and how bright it is. That takes about five minutes for 20,000 sounds. A call answers within a minute, and the reading goes on by itself: the same call again waits for the rest, and you can search in the meantime. The command `live-mix` waits until all is read. Where it is cut off, send it again: what was read is kept.
+- When something new is in the folder, send the same call. Only what is new is read.
+
+## What it cannot open
+
+The answer tells what it passed over, why, and what to do about it. Tell the person, or they will wonder where it is.
+
+- Only Kontakt opens its own instruments (`.nki`, `.nkx`, `.ncw`). REX loops (`.rx2`) and SoundFonts (`.sf2`) are not read here either. Have them exported as WAV files from a program that opens them, into a folder of their own, and add that.
+- A pack that was bought and not installed, and a file that lies only in a cloud, has to be fetched to the disk first.
+- MP3, M4A and OGG are unpacked by `ffmpeg`, which has to be installed. A Mac unpacks MP3 and M4A without it.
+
+## Find the right one
+
+```json find_sounds
+{ "text": "felt chords", "kind": "loop", "tempo": 86, "key": "E minor" }
+```
+
+- Say what it is, and how it sounds. "Warm", "dark", "bright", "deep", "dusty", "punchy", "dry", "soft" and "gritty" are measured against others of its kind. "Slow" is what takes long to begin: the pace is the `tempo`. A mood is only found where somebody wrote it into a name.
+- With the `tempo` and the `key` of your piece, each loop comes with what has to be done to it: "fits the piece 2% faster and 2 semitones up". Take the one that needs the least. Its length is changed by a quarter at most, and a piano or a voice bears less than drums do.
+- `like` finds more of one that you have, `in` stays within one pack, and `"seconds": [0, 1]` leaves out what is longer.
+
+Then look the whole pack through before you choose. What was recorded together goes together, since it has one player, one room and one tuning:
+
+```json sound_folders
+{ "in": "Felt piano" }
+```
+
+Files that share a name and a number are often parts of one take. Take the parts of a piece from one pack or two, and not from ten.
+
+You hear none of them. Give the person the paths of three to five, and let them say which one the music is to be about.
+
+## How sure it is
+
+```json describe_sounds
+{ "sounds": ["Felt chords 84bpm Dm"], "tempo": 86, "key": "E minor" }
+```
+
+Behind every fact stands who says so: by its name, by its sound, as its file says, as a person said. "Perhaps" is a guess. Where the name and the sound do not agree, both are told, and you ask the person if it matters.
+
+Put right what is wrong. This glass is "perhaps pluck, by its sound", so nobody who looks for a bell finds it:
+
+```json label_sound
+{ "sound": "Wine glass", "family": "bell" }
+```
+
+A `note`, a `key`, a `tempo` and whether it is a `loop` are put right in the same way. Say only what you know from the person, from the page of its makers or from a measurement. `"person": true` is for their own words alone, for nothing that you say later changes those. No file is renamed.
+
+Several sounds can have one name, and something that comes with Live Mix can have it too. So write the id into what you make, such as `lib:cmvz2k5dq7xa`.
+
+## What may be done with them
+
+Music made of sounds that they bought may as a rule be published and sold. The recordings may not be handed on: not as files, not alone, and not so that somebody can take them out of a game or an app. Their licence decides. Where it is not clear, ask the person to look it up.
+
+- Never copy a recording into a project, a repository or a page. A piece only names it.
+- A bought recording with a room around it is still that recording, and no sound effect of your own.
+- When a report has something "to be said wherever it is heard", pass that on word for word.
+
+## Get one from a link
+
+Ask first, each time. Tell what it is, how large it is, what it costs and what its licence allows.
+
+```json fetch_sounds
+{
+  "link": "https://example.org/kettle-choir.zip",
+  "name": "Kettle Choir",
+  "library": true,
+  "page": "https://example.org/kettle-choir",
+  "credit": "Kettle Choir by its makers, CC BY 4.0"
+}
+```
+
+`credit` is what its makers ask to be said, and every report repeats it. Without `library` the link leads to one sound. At the command line add `--out ~/live-mix`, or it is kept in the folder you are in, which can be somebody's repository.
+
+A member of Splice finds more there: [sounds-from-splice](references/sounds-from-splice.md). To play recordings by notes, read [make-instruments-from-samples](../make-instruments-from-samples/SKILL.md).

@@ -40,12 +40,14 @@ later, in a folder of its own:
 ```sh
 mkdir live-mix-program && cd live-mix-program
 npm init -y && npm pkg set type=module
-npm install github:kieranklaassen/live-mix
+npm install --allow-git=root github:kieranklaassen/live-mix
 export PATH="$PWD/node_modules/.bin:$PATH"
 ```
 
 The third line builds the package on the spot, which takes a few minutes and up
-to 6.3 GB of memory. Then this makes four bars of piano and bass:
+to 7.3 GB of memory. npm 12 takes a package from a repository only when it is told
+to, as `--allow-git=root` does. It may warn at the end that a script of the package
+was blocked: that script has run by then. Then this makes four bars of piano and bass:
 
 ```sh
 live-mix make-music '{"piece": {
@@ -73,6 +75,34 @@ music in your own words.
 | Your own loops, samples and folders of single notes                     | [A person's own sounds](./docs/sound-library.md)                |
 | The effects, the music and the rooms of a game                          | [The sound of a game](./docs/game-audio.md)                     |
 | Every option of the program, and how a client starts it as a server     | [The command line and the MCP server](./docs/mcp.md)            |
+
+### Let an agent make it
+
+The pages in [skills/](./skills) tell an agent how music is made with this program: how
+a piece gets its idea, how it is written, mixed and checked. With the program installed
+as above, any client of the Model Context Protocol can start it. For Claude Code, in the
+same folder:
+
+```sh
+claude mcp add --scope user live-mix -- "$PWD/node_modules/.bin/live-mix" mcp
+```
+
+The skills are folders that you copy to where your agent looks for them, or that
+`npx skills add kieranklaassen/live-mix` and `gh skill install kieranklaassen/live-mix`
+put there. An agent that has the tools and no skills reads the same pages with
+`music_guide`.
+
+Once the package is on the public npm registry, Claude Code takes the program and the
+skills together, as a plug-in that starts `npx -y @kieranklaassen/live-mix mcp`:
+
+```sh
+claude plugin marketplace add kieranklaassen/live-mix
+claude plugin install live-mix@live-mix
+```
+
+If you are a member of Splice, your agent can look through it and download from it with
+Splice's own server, signed in as you:
+`claude mcp add --transport http splice https://mcp.splice.com/mcp`.
 
 ## Agents welcome
 
@@ -225,12 +255,16 @@ run in Node with no DOM shim.
 ```sh
 # Today: a pinned commit from the public repository. No token; the prepare
 # script builds dist/ with Node alone (the .wasm artefacts are committed).
-npm install github:kieranklaassen/live-mix#<sha>
+npm install --allow-git=root github:kieranklaassen/live-mix#<sha>
 ```
 
 ```json
 "@kieranklaassen/live-mix": "github:kieranklaassen/live-mix#<sha>"
 ```
+
+npm 12 refuses a dependency that comes from a repository until it is told
+otherwise: with `--allow-git=root` on the command, or, for `npm ci` as well, with
+the line `allow-git=root` in the project's `.npmrc`.
 
 Once published, the same package comes from GitHub Packages
 (`@kieranklaassen:registry=https://npm.pkg.github.com` in `.npmrc`, then

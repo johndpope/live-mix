@@ -36,6 +36,7 @@
     "dist",
     "cpp",
     "native",
+    "skills",
     "README.md"
   ],
   "bin": {

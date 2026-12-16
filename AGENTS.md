@@ -2,7 +2,9 @@
 
 The guide for agents and people working in this repository. `CLAUDE.md` is a
 symlink to this file. [README.md](README.md) says what the engine is, and
-[CONCEPTS.md](CONCEPTS.md) its ideas.
+[CONCEPTS.md](CONCEPTS.md) its ideas. What lies in [skills/](skills) is for agents
+that make music with the package, not for work on it: after a change to a page
+there, run `node scripts/gen-guide.mjs`.
 
 ## Checks before a merge
 
