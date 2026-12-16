@@ -103,7 +103,7 @@ peak at -1 dB. One trial for each passage came out at:
 | `snare`      | `drum-kit`, `club-kit`, a recording of a snare                                 | -23.2 LUFS | 30.6 s   | 5.4 s   |
 | `hats`       | `drum-kit`, `club-kit`, a recording of a hat                                   | -24.5 LUFS | 30.6 s   | 4.7 s   |
 | `percussion` | `drum-kit`, `yarn-marimba`                                                     | -15.9 LUFS | 20.2 s   | 3.8 s   |
-| `effect`     | `door-close`, `whale-song`, `footstep-gravel`                                  | -22.2 LUFS | 23.3 s   | 12.5 s  |
+| `effect`     | `door-close`, `whale-song`, `footstep-gravel`                                  | -22.2 LUFS | 27 s     | 9.1 s   |
 | `texture`    | `rain-light`, `radio-static`                                                   | -18.8 LUFS | 20.2 s   | 7.0 s   |
 
 Another program's loudness meter was held to each stretch of these files by
@@ -143,8 +143,11 @@ rendered for it.
 What a person never wants to hear again goes to `keep_verdict` in `reject`: by
 its number in a trial, by its id, or by its whole name. A name that is only like
 one is not taken, and the near ones are told, because what is rejected is not
-seen again. After a number can stand what was said of that one alone:
-`"3: sounds like a toy"`. The reason of all the others is `said`.
+seen again. Where a sign alone tells two names apart, as in `Bass C1` and
+`Bass C-1`, the one that is written as it was sent is meant. After a number can
+stand what was said of that one alone: `"3: sounds like a toy"`. The reason of
+all the others is `said`. A number that is written in another way, such as
+`"3) like a toy"`, is not taken, and the answer shows how it is.
 
 | What is sent                                                 | What is rejected                                                                                                              |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -159,9 +162,12 @@ seen again. After a number can stand what was said of that one alone:
 
 A name that something made here shares with something of the package means both,
 and with a version, as in `owl@1`, only what was made here. One drum of a kit
-cannot be rejected by itself, and the answer says what can. Where `whole` can
-mean nothing of one of the names, nothing is rejected, and the answer has the two
-calls to send in place of the one.
+cannot be rejected by itself, and the answer says what can. An answer writes a
+series with a sign for its number, such as `Kick #`, and it is meant by that too,
+with the path of its folder before it or with `whole`. Where `whole` can mean
+nothing of one of the names, nothing is rejected, and the answer has the two
+calls to send in place of the one. Nor is anything rejected where a sound that is
+in `liked` would go with it. Then `allow` in the same call keeps that sound.
 
 What comes into a rejected folder or series later is rejected too. `allow`
 offers again what it names, and no more. A sound that was rejected with its
@@ -196,22 +202,28 @@ The word for a kind of sound and no more, such as `piano`, is taken for words
 where the sound of the library that is called just that was rejected. Of several
 sounds that have the name that is sent, one that was not rejected is played, and
 that is the one that `reject` means by it. Where nothing else is near, nothing
-is made, and the answer says what was passed over.
+is made, and the answer says what was passed over. Where a name has a letter
+wrong, no sound and no effect that was rejected is told as near to it, but by
+`keep_verdict` itself.
 
 What only lies beside something that was rejected, in its folder, in its series
 or among the presets of its instrument, is still offered, after what is as good
 and lies elsewhere.
 
 What is named by its id or its whole name is played, whatever was said of it: as
-the sound of a part, in a trial, as a layer of a sound effect, and as an effect
-behind any of these. The answer says so before all else, with the place where
-each stands:
+the sound of a part, in a trial, as a layer of a sound effect, as the recipe that
+one begins from, and as an effect behind any of these. The answer says so before
+all else, with the place where each stands:
 
 ```
 They asked never to hear this again, and it is played all the same:
 - parts.keys.sound: felt-piano with the preset "Bare" was rejected ("it clacks")
 Take another in its place. Only if they say that it may come back does keep_verdict {"allow":["felt-piano: Bare"]} offer it again.
 ```
+
+A few presets are written just as the id of a sound that begins from them, and a
+piece that asks for `aurora: Wide strings` plays `aurora-wide-strings`. Where
+that preset was rejected, the answer says that what plays begins from it.
 
 `sound_folders` and `describe_sounds` go on telling all there is. They say of a
 folder and of a sound that it was rejected and why, and of a folder how many of
@@ -225,7 +237,9 @@ rejected, what the person said, what they heard it in, when, and what of it is
 offered all the same. The same thing rejected again is the same file with the
 later reason. live-mix sends none of it anywhere. A host without a disk keeps
 them in memory, for as long as it runs. One that keeps no records leaves nothing
-out, and says so.
+out, and says so. Calls that are sent at once are kept one after another, so none
+of them undoes another. Two programs that keep at the same moment are not held
+apart: of two exceptions to one folder, one can be lost.
 
 A recording goes by what is in it and not by where it lies, whether a library
 has it or not. So a file that was rejected in a trial stays rejected under
@@ -256,7 +270,7 @@ is that of nothing that was rejected, the answer tells the nearest that are.
 
 Whether two sounds are one to an ear is not known either. 155 of the 1,908
 sounds of the bank that are built on an instrument of the package play one of
-its presets with no setting changed, and go with that preset. 452 more change
+its presets with no setting changed, and go with that preset. 462 more change
 nothing but how loud it is. They count as other sounds and are still offered.
 
 The tests make their recordings themselves, in memory, and use sounds that come
