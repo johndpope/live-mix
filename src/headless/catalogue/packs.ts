@@ -67,3 +67,7 @@ export async function packedPreset(asked: string): Promise<FactoryPreset | undef
   )
   return byName.get(plainName(asked))
 }
+
+/** The presets of the packs that an instrument plays. */
+export const packedOf = async (device: string): Promise<readonly FactoryPreset[]> =>
+  (await loadFactoryPacks()).filter(({ instrument }) => instrument.deviceId === device)

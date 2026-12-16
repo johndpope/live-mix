@@ -26,11 +26,14 @@ export interface Stretch {
 export interface Spot extends Stretch {
   /** How plainly it is heard there, beside the other stretches of the same claim. */
   readonly weight: number
-  /** Where in the stretch that is plainest, when it is known. */
-  readonly worst?: Stretch
   /** The beat of the piece, for what is struck on one. */
   readonly beat?: number
+  /** The parts that are meant there, where it is not all of those that are named. */
+  readonly parts?: readonly string[]
 }
+
+/** A stretch with the bar it is in, where that is known. */
+export interface InBar extends Spot, Partial<Pick<Bar, 'number' | 'place'>> {}
 
 /** What is said of a sound, with every stretch in which it holds: none for what is true of all of it. */
 export interface Found<Its> {
@@ -104,30 +107,41 @@ export const endAt = (sec: number): Spot => ({
   ...{ startSec: Math.max(0, sec - END_SEC), endSec: sec, weight: 1 },
 })
 
-/** What touches or runs into the next, in the same section, as one, with where in it the claim holds most. */
-export function joined(
-  units: readonly (Stretch & { readonly place?: PlacedSection; readonly weight: number })[],
-): Spot[] {
-  const runs: (Spot & { readonly place?: PlacedSection })[] = []
-  for (const { startSec, endSec, place, weight } of units) {
+/**
+ * What runs into the next, or is in the bar before it, in the same section, as
+ * one stretch: as heavy as the heaviest of it, since that is where it is worst.
+ */
+export function joined(units: readonly InBar[]): Spot[] {
+  const runs: InBar[] = []
+  for (const unit of units) {
     const last = runs.at(-1)
-    if (!last || last.place !== place || startSec > last.endSec + AFTER_SEC) {
-      runs.push({ startSec, endSec, place, weight, worst: { startSec, endSec } })
+    if (!last || last.place !== unit.place || !goesOnIn(last, unit)) {
+      runs.push(unit)
       continue
     }
-    const more = weight > last.weight ? { weight, worst: { startSec, endSec } } : {}
-    runs[runs.length - 1] = { ...last, endSec: Math.max(last.endSec, endSec), ...more }
+    const endSec = Math.max(last.endSec, unit.endSec)
+    const weight = Math.max(last.weight, unit.weight)
+    runs[runs.length - 1] = { ...last, number: unit.number, endSec, weight }
   }
-  return runs.map(({ startSec, endSec, weight, worst }) => ({ startSec, endSec, weight, worst }))
+  return runs.map(({ startSec, endSec, weight, beat }) => ({
+    ...{ startSec, endSec, weight },
+    ...(beat === undefined ? {} : { beat }),
+  }))
 }
+
+const goesOnIn = ({ endSec, number }: InBar, next: InBar): boolean =>
+  next.startSec <= endSec + AFTER_SEC || (number !== undefined && next.number === number + 1)
 
 /** The beat of a piece on which something is struck at a second: to a quarter of one, and in the bar that is played then. */
 export function strikesOn(sec: number, timeline: Timeline): number {
   const beat = timeline.beatAt(sec)
-  const { beatsPerBar } = placeOf(beat, timeline)?.section ?? {}
-  if (beatsPerBar === undefined) return beat
-  const inBar = timeline.barAt(beat).beat - 1
-  return beat - inBar + Math.min(Math.round(inBar * 4), Math.ceil(beatsPerBar * 4) - 1) / 4
+  const place = placeOf(beat, timeline)
+  if (!place) return beat
+  const { beatsPerBar } = place.section
+  const inBar = timeline.barAt(beat)
+  const quarters = Math.min(Math.round((inBar.beat - 1) * 4), Math.ceil(beatsPerBar * 4) - 1)
+  // From where the bar begins. A sum that starts from the second can come out a hair before the piece does.
+  return place.beat + (inBar.bar - place.bar) * beatsPerBar + quarters / 4
 }
 
 /** The worst times of a claim, the worst first, no two in one bar. Without a timeline the sound has no bars. */
@@ -152,15 +166,15 @@ const isOnePlace = (one: Moment, other: Moment): boolean =>
  * measured, and of those the ones that lie inside it. Where none does it is
  * the one it begins in.
  */
-function momentOf({ startSec, endSec, worst, beat }: Spot, timeline: Timeline | undefined): Moment {
-  const { startSec: from, endSec: to } = worst ?? { startSec, endSec }
-  const inside = [Math.ceil(from * 10 - OFF), Math.floor(to * 10 + OFF)]
+function momentOf({ startSec, endSec, beat, parts }: Spot, timeline: Timeline | undefined): Moment {
+  const inside = [Math.ceil(startSec * 10 - OFF), Math.floor(endSec * 10 + OFF)]
   // Nothing begins where it ends: the last samples of a sound are in the last of its tenths.
-  const begins = Math.min(Math.floor(from * 10 + OFF), Math.ceil(to * 10 - OFF) - 1)
+  const begins = Math.min(Math.floor(startSec * 10 + OFF), Math.ceil(endSec * 10 - OFF) - 1)
   const [first, last] = inside[1] > inside[0] ? inside : [begins, begins + 1]
   return {
     ...{ seconds: rounded(first / 10), lasts: rounded((last - first) / 10) },
-    ...(timeline ? barAt(from + AFTER_SEC, timeline, beat) : {}),
+    ...(timeline ? barAt(startSec + AFTER_SEC, timeline, beat) : {}),
+    ...(parts && { parts }),
   }
 }
 
@@ -195,6 +209,13 @@ export function timeSaid({ seconds, bar }: Moment): string {
   return rounded(seconds) < 60 ? `${seconds.toFixed(1)} s` : clock(seconds)
 }
 
+/** What is said of the end of a sound. */
+const OF_ITS_END: readonly (Problem['code'] | Remark['code'])[] = ['cut_ending', 'sudden_end']
+
+/** When something that is said of a sound is so. What is wrong with its end is so at its end, however long one listens for that. */
+export const timeOf = (code: Problem['code'] | Remark['code'], at: Moment): string =>
+  timeSaid(OF_ITS_END.includes(code) ? { ...at, seconds: at.seconds + (at.lasts ?? 0) } : at)
+
 /** When a problem is heard worst, to be said after it. Nothing where it has no time. */
-export const whenSaid = (at: readonly Moment[] = []): string =>
-  at.length === 0 ? '' : `, ${at.length > 1 ? 'worst ' : ''}at ${timeSaid(at[0])}`
+export const whenSaid = ({ code, at = [] }: Pick<Problem, 'code' | 'at'>): string =>
+  at.length === 0 ? '' : `, ${at.length > 1 ? 'worst ' : ''}at ${timeOf(code, at[0])}`

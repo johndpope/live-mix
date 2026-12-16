@@ -88,6 +88,46 @@ describe('the report on a sound', () => {
     expect(await codes(14, heard(0.9, 11.4, 0.02))).toEqual(['sudden_end'])
   })
 
+  it('tells a stop from a fade, whatever shape that has and whatever hisses on', async () => {
+    /** What is said of the end of a tone of 12 seconds, let out by what is left of so many of them. */
+    const ending = async (
+      seconds: number,
+      shape: (left: number) => number,
+      after: (sec: number) => number = () => 0,
+    ) => {
+      const { problems, remarks } = await report(14, (sec) => {
+        const left = Math.max(0, Math.min(1, (12 - sec) / seconds))
+        return tone(330, 0.3)(sec) * shape(left) + after(sec)
+      })
+      expect(problems).toEqual([])
+      return remarks.map(({ code, said, at }) => [code, said.split(' seconds')[0], at])
+    }
+    const straight = (left: number): number => left
+    const halfWave = (left: number): number => (1 - Math.cos(Math.PI * left)) / 2
+    const ofEqualPower = (left: number): number => Math.sin((Math.PI * left) / 2)
+    const told = (takes: number, seconds = 10): unknown[] => [
+      ['sudden_end', `it is gone ${takes}`, [{ seconds, lasts: 2 }]],
+    ]
+    expect(await ending(4, straight)).toEqual(told(0.4))
+    // Half a wave is under all that is heard for its last tenth of a second.
+    expect(await ending(2, halfWave)).toEqual(told(0.3, 9.9))
+    expect(await ending(5, ofEqualPower)).toEqual(told(0.3))
+    const dyingAway: [seconds: number, shape: (left: number) => number][] = [
+      [5, straight],
+      [8, straight],
+      [4, halfWave],
+      [5, halfWave],
+      [10, ofEqualPower],
+    ]
+    for (const [seconds, shape] of dyingAway) {
+      expect(await ending(seconds, shape)).toEqual([])
+    }
+    // A tape that hisses on for two seconds is no room that it dies away in.
+    const [soft, loud] = [hiss(0.0012), hiss(0.004)]
+    expect(await ending(0.02, straight, soft)).toEqual(told(0.1))
+    expect(await ending(0.02, straight, loud)).toEqual([])
+  })
+
   it('says that one is silent, and then says nothing more about it', async () => {
     const nothing = await report(3, () => 0)
     expect(problemsIn(nothing)).toEqual(['silent'])

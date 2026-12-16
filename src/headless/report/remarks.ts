@@ -11,6 +11,7 @@ import { STOCK_DEVICES } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { counted, quoted } from '../say'
 import { BAND_MIDDLES } from './ear'
+import { handsIn } from './hands'
 import { HELD_HARD, type HeardPiece, heldDown, meanOf } from './heard'
 import { isSilence, type SoundMeasures } from './measure'
 import { barsOf, endAt, type Found, holding, joined, type Spot, tenthFrom } from './moments'
@@ -51,12 +52,14 @@ const ONE_BAR = 12
 const SILENCE_SEC = 1
 const GAP_SEC = 3
 /**
- * A sound that is gone sooner than this after it was last within so many dB of
- * the whole stops, and one that takes longer dies away. A big room needs a
- * second for the thirty dB that are left then.
+ * What lies within so many dB of the whole is still there, and what is so many
+ * under it is gone, whatever hisses on. A sound that takes fewer tenths of a
+ * second than this from the one to the other stops, and one that takes longer
+ * dies away: a fade in a straight line does from five seconds on.
  */
-const DIES_SEC = 1
 const STILL_THERE = 20
+const GONE = 40
+const DIES_ROWS = 5
 /** What is heard for less than this is struck once and is over, and has no end to speak of. */
 const HAS_AN_END_SEC = 10
 /** How many notes are named. */
@@ -73,6 +76,7 @@ export function remarksOf(
   const several = new Set(piece.sections.map(({ name }) => name)).size > 1 && loudness.length > 2
   return [
     ...slipsIn(parts, prepared.timeline, piece),
+    ...handsIn(parts),
     ...remark(
       heldDb > HELD_HARD,
       'limited',
@@ -125,7 +129,7 @@ export const slipsIn = (
       bars.size > 0,
       'low_thirds',
       `${quoted(part.part.name)} plays thirds or less under B flat 2 in ${counted(bars.size, 'bar')}, where they blur: an octave up they are clear`,
-      [...bars.values()],
+      joined([...bars.values()]),
       [part.part.name],
     )
   }),
@@ -159,9 +163,10 @@ export function samenessIn(
       oneBar.length > 0,
       'one_bar',
       `${listedShort(oneBar.map(quoted))} ${oneBar.length === 1 ? 'plays the same bar' : 'play the same bar each'} over and over: a fill or a rest now and then keeps it alive`,
-      parts
-        .filter(({ part }) => oneBar.includes(part.name))
-        .flatMap((part) => knownByHeart(part, timeline)),
+      knownByHeart(
+        parts.filter(({ part }) => oneBar.includes(part.name)),
+        timeline,
+      ),
       oneBar,
     ),
     ...remark(
@@ -174,14 +179,26 @@ export function samenessIn(
   ]
 }
 
-/** When a part that plays one bar over and over has done so often enough, the longest stretch of it first. */
-function knownByHeart(part: PlayedPart, timeline: Timeline): Spot[] {
+/** When parts that play one bar over and over have done so often enough, the longest stretch of it first. */
+function knownByHeart(parts: readonly PlayedPart[], timeline: Timeline): Spot[] {
   const bars = barsOf(timeline)
-  const played = barsPlayed(part, bars, timeline)
-  const again = bars.filter(({ number }) => played.has(number)).slice(ONE_BAR - 1)
-  return joined(again.map((bar) => ({ ...bar, weight: 0 }))).map(({ startSec, endSec }) => ({
-    ...{ startSec, endSec, weight: endSec - startSec },
-  }))
+  const known = parts.map((part) => {
+    const played = barsPlayed(part, bars, timeline)
+    const again = bars.filter(({ number }) => played.has(number)).slice(ONE_BAR - 1)
+    return { name: part.part.name, where: joined(again.map((bar) => ({ ...bar, weight: 0 }))) }
+  })
+  return known.flatMap(({ where }) =>
+    where.map(({ startSec, endSec }) => {
+      // One that came in later is not known by then.
+      const meant = known.filter((each) =>
+        each.where.some((its) => its.startSec <= startSec && its.endSec > startSec),
+      )
+      return {
+        ...{ startSec, endSec, weight: endSec - startSec },
+        ...(meant.length < known.length && { parts: meant.map(({ name }) => name) }),
+      }
+    }),
+  )
 }
 
 /** What to look at in a sound from anywhere, which was cut out of a longer one from this second of it on. */
@@ -259,22 +276,26 @@ const silenceSaid = ({ silence: [before] }: WholeReport): Found<Remark>[] =>
  */
 function endSaid(
   { power, endsUnder, cut }: SoundMeasures,
-  { seconds, loudness, silence: [before, after] }: WholeReport,
+  { seconds, loudness, silence: [before] }: WholeReport,
   how: string,
   from = 0,
 ): Found<Remark>[] {
-  const last = seconds - after
+  if (endsUnder === null || cut || loudness === null) return []
+  const rowsUntil = (under: number): number => {
+    let row = power.length
+    while (row > 0 && loudnessOf(power, row - 1, row) < loudness - under) row -= 1
+    return row
+  }
+  const [there, gone] = [rowsUntil(STILL_THERE), rowsUntil(GONE)]
+  const last = Math.min(seconds, gone * HOP_SEC)
   // What comes before a stretch is heard as well.
   const heard = from > 0 ? from + last : last - before
-  if (endsUnder === null || cut || loudness === null || heard < HAS_AN_END_SEC) return []
-  let row = power.length
-  while (row > 0 && loudnessOf(power, row - 1, row) < loudness - STILL_THERE) row -= 1
   // It is measured in tenths, and less than one is as good as at once.
-  const takes = Math.max(HOP_SEC, last - row * HOP_SEC)
+  const takes = Math.max(1, gone - there)
   return remark(
-    takes < DIES_SEC,
+    takes < DIES_ROWS && heard >= HAS_AN_END_SEC,
     'sudden_end',
-    `it is gone ${counted(rounded(takes), 'second')} after it was last within ${STILL_THERE} dB of the whole, so it stops and does not die away: ${how} lets it go`,
+    `it is gone ${counted(rounded(takes * HOP_SEC), 'second')} after it was last within ${STILL_THERE} dB of the whole, so it stops and does not die away: ${how} lets it go`,
     [endAt(last)],
   )
 }

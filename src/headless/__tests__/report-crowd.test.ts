@@ -280,6 +280,25 @@ describe('how clear a part is over a whole piece', () => {
     expect(clearnessOf([clear, beside], 0)).toBeCloseTo((1 / 0.07 + 3 * 0.5) / 4, 3)
   })
 
+  it('is what it is elsewhere, where nobody strikes anything in a section it plays up to', async () => {
+    const piece = await pieceOf({
+      ...{ feel: STRICT, parts: { pad: 'felt-piano' }, form: 'A B' },
+      sections: {
+        A: { bars: 2, play: { pad: 'C3:4 | C3:3 r:1' } },
+        B: { bars: 2, pickup: 1, play: { pad: { notes: [[-1, 1, 'D3']] } } },
+      },
+    })
+    const timeline = new Timeline(piece.form, piece.loop)
+    // One row for each of them.
+    const bands = new Float32Array(2 * BANDS)
+    bands[8] = 0.01
+    const rows = perform(piece, timeline).map((part) => ({ part, bands }) as unknown as PartRows)
+    const places = timeline.places.map((place, row) => ({ place, from: row, to: row + 1 }))
+    const crowds = crowdsIn(new Masking(rows, bands), places)
+    expect(crowds.map(({ standing }) => standing.get(0)?.least)).toEqual([0.07, 0.07])
+    expect(clearnessOf(crowds, 0)).toBeCloseTo(1 / 0.07, 3)
+  })
+
   it('is nothing for a part that plays in none of its sections, or makes no sound', async () => {
     const crowd = await stand([{ power: 0 }])
     expect(clearnessOf([crowd], 0)).toBe(0)

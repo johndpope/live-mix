@@ -421,11 +421,12 @@ describe('two versions of a piece', () => {
       said: '"keys" plays Gb4 in bar 2.',
       parts: ['keys'],
     } as const
-    const [end, peaks] = (['sudden_end', 'too_peaky'] as const).map((code) => ({
-      ...{ code, said: `It is ${code}.` },
-    }))
+    const since = ['sudden_end', 'too_peaky', 'struck_at_once', 'one_touch'] as const
+    const [end, ...others] = since.map((code) => ({ code, said: `It is ${code}.` }))
     const its = (...remarks: readonly Remark[]): Report => ({ ...report, remarks })
-    expect(compareReports(before, its(slip, end, peaks))).toEqual(['no longer worth a look: dry'])
+    expect(compareReports(before, its(slip, end, ...others))).toEqual([
+      'no longer worth a look: dry',
+    ])
     expect(compareReports(its(slip, end), before, 'beside')).toEqual([
       'worth a look here alone: dry',
     ])

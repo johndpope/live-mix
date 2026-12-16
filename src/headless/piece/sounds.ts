@@ -38,12 +38,20 @@ export const STOCK_DEVICES: KnownDevices = {
   ids: [...STOCK_WASM_DEVICES, ...NODE_DEVICES].map(({ id }) => id),
 }
 
+/** The preset that each instrument comes with, once it was looked for. It is asked of all that a search goes through. */
+const comesWith = new Map<string, string | undefined>()
+
 /**
  * The preset that an instrument comes with. It plays the same samples with that
  * as with none, so the two are one sound. Undefined for one that begins from
  * settings no preset has, and for all that has no presets.
  */
 export function asItComes(id: string): string | undefined {
+  if (!comesWith.has(id)) comesWith.set(id, presetAsItComes(id))
+  return comesWith.get(id)
+}
+
+function presetAsItComes(id: string): string | undefined {
   const device = STOCK_DEVICES.describe(id)
   if (!device) return undefined
   const plain = Object.entries(defaultPreset(device).params)

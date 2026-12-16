@@ -9,6 +9,7 @@ import { levelInGroup } from '../piece/levels'
 import { perform, type PlayedPart } from '../piece/perform'
 import { asItComes } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
+import { handsIn } from './hands'
 import { countNotes, notesPerBar, playsIn, strangeNotes } from './notes'
 import { samenessIn, slipsIn } from './remarks'
 import { rounded } from './say'
@@ -29,9 +30,11 @@ export function outlinePiece(piece: Piece): Outline {
   const outline = outlineOf(piece, timeline, parts)
   return {
     ...{ title: piece.title, seconds: rounded(timeline.seconds, 3), piece: outline },
-    remarks: [...slipsIn(parts, timeline, outline), ...samenessIn(parts, timeline, outline)].map(
-      ({ its }) => its,
-    ),
+    remarks: [
+      ...slipsIn(parts, timeline, outline),
+      ...handsIn(parts),
+      ...samenessIn(parts, timeline, outline),
+    ].map(({ its }) => its),
   }
 }
 

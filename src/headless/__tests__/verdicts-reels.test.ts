@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { type ReelDocument, type ReelRecord } from '../listening/kept'
 import { type Verdict } from '../listening/verdicts'
-import { type Moment, type Problem, type Remark, type Report } from '../report'
+import { type Moment, type Problem, type Remark, type RemarkCode, type Report } from '../report'
 import { type ToolHost } from '../tools/host'
 import { memoryWorks } from '../tools/memory-works'
 import { BLIND, HARBOUR, hidden, NAME, NARROW, REEL, report, talk, TRUTH } from './verdicts-support'
@@ -163,6 +163,16 @@ it.each<[string, readonly Moment[]]>([
     expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
   },
 )
+
+it('a no at a place that has no moment is on what it asks about, and not on all that is under its code', async () => {
+  const { made, reel, told, score } = talk()
+  await made(HARBOUR.title, HARBOUR)
+  await reel({ ...REEL, places: [{ number: 1, question: 'Hidden part?', code: 'hidden_part' }] })
+  await told({ of: OF, wrong: ['hidden_part: the hats'] })
+  await told({ of: NAME, no: [1] })
+  expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
+  expect((await told({})).join()).toContain('did not say: hidden_part in 1 version')
+})
 
 it('a no at a place with two moments in it is on both of them', async () => {
   const { made, reel, told, score } = talk()
@@ -328,6 +338,88 @@ describe('a blind reel', () => {
     // What they are not sure of any more once it was told takes nothing back.
     await told({ of: NAME, unsure: [3] })
     expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
+  })
+
+  it('is not waited for any more where it was thrown away itself', async () => {
+    const { made, blindReel, told, host } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    await told({ of: NAME, yes: [2] })
+    const isOpen = `A blind reel counts once each of its places has an answer. Still open: ${NAME} at 1 and 3.`
+    expect(await told({})).toEqual([isOpen])
+    const { works } = host
+    const cannotRead = { ...works, open: () => Promise.reject(new Error('it is no folder')) }
+    expect(await talk({ ...host, works: cannotRead }).told({})).toEqual([isOpen])
+    const later = talk({ ...host, works: memoryWorks() })
+    expect((await later.told({})).join()).not.toContain('Still open')
+  })
+
+  it('is not waited for any more where another one has its name now', async () => {
+    const { made, blindReel, told, host } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    await told({ of: NAME, yes: [2] })
+    const later = talk({ ...host, works: memoryWorks() })
+    await later.made(HARBOUR.title, HARBOUR)
+    await later.blindReel({ ...TRUTH, truth: TRUTH.truth?.slice(1) })
+    expect((await later.told({})).join()).not.toContain('Still open')
+    await later.told({ of: NAME, no: [2] })
+    expect(await later.told({})).toEqual([
+      `A blind reel counts once each of its places has an answer. Still open: ${NAME} at 3.`,
+    ])
+  })
+
+  it('is told by the last that is kept of two calls that answer all of it at one moment', async () => {
+    const { made, blindReel, told, score, kept } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    const wrong = ['hidden_part: strings', 'far_part: lead']
+    const both = await Promise.all([
+      ...[told({ of: NAME, yes: [3], wrong }), told({ of: NAME, no: [1, 2] })],
+    ])
+    const text = both.find((lines) => lines[1] === 'Now it can be told what each place was:') ?? []
+    expect(text.slice(2, 5).map((line) => line.replace(/: .*\. (?=They)/, ': '))).toEqual([
+      '- 1, at 0:08 in bridge, bar 3: They said no.',
+      '- 2, at 1:12 in bridge, bar 13: They said no, so they did not hear it.',
+      '- 3, at 0:30: They said yes, so they heard something there.',
+    ])
+    // Their words are held against its places as they are where the calls come one after the other.
+    expect(text).toContain('The report was right about hidden_part of "strings" (place 3).')
+    expect(text.join()).toContain('"far_part: lead" does not count for harbour-at-six@1, because ')
+    expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
+    expect((await kept()).map(({ reel }) => reel?.isTold)).toEqual([undefined, undefined])
+    expect(await told({ of: NAME })).toContainEqual(expect.stringMatching(/ has been told, so /))
+  })
+
+  it('leaves all that was said of anything else as it was where two calls at one moment open it', async () => {
+    const its = talk()
+    await its.made(HARBOUR.title, HARBOUR)
+    await its.told({ of: OF, wrong: ['hidden_part: strings', 'late claps'] })
+    // One with other places had its name before.
+    await its.blindReel({ ...TRUTH, truth: TRUTH.truth?.slice(1) })
+    await its.told({ of: NAME, yes: [2, 3], wrong: ['hidden_part'] })
+    const before = await its.kept()
+    const { made, blindReel, told, kept } = talk({ ...its.host, works: memoryWorks() })
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    const both = await Promise.all([
+      ...[told({ of: NAME, yes: [3], wrong: ['narrow'] }), told({ of: NAME, no: [1, 2] })],
+    ])
+    const text = both.find((lines) => lines[1] === 'Now it can be told what each place was:') ?? []
+    expect(text[2]).toMatch(/^- 1, .* They said no\.$/)
+    expect((await kept()).slice(0, before.length)).toEqual(before)
+  })
+
+  it('stays closed for two calls at one moment that leave a place open between them', async () => {
+    const { made, blindReel, told } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    const both = await Promise.all([
+      ...[told({ of: NAME, yes: [3], wrong: ['hidden_part'] }), told({ of: NAME, no: [1] })],
+    ])
+    for (const [, line] of both) expect(line).toMatch(/^Of its places .* What each of them was is /)
+    expect(both.join()).not.toMatch(/spoilt|clean|the report/)
+    expect((await told({ of: NAME, no: [2] }))[1]).toBe('Now it can be told what each place was:')
   })
 
   it('takes the last answer to each place before it is told, and none after that', async () => {
@@ -560,12 +652,111 @@ describe('a reel whose piece was thrown away', () => {
     expect(await its.score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
   })
 
+  it('is told of what they say of a blind one, and nobody is sent to a piece that is not there', async () => {
+    const { blindReel, told } = later(talk())
+    await blindReel()
+    const text = await told({ of: NAME, yes: [1, 3], no: [2], wrong: ['dry', 'it hums'] })
+    expect(text[2]).toMatch(/ They said yes\.$/)
+    expect(text).toContain(
+      '"dry" and "it hums" do not count for the piece, because a place of this reel can be spoilt.',
+    )
+    expect(text.join()).not.toMatch(/send|make_music/)
+  })
+
+  it('has no more to say of words in "fine" where another one has its name now', async () => {
+    const { made, reel, told } = later(talk())
+    await made(HARBOUR.title, report(HARBOUR.title, { remarks: [NARROW] }))
+    await reel({ ...REEL, places: REEL.places.slice(0, 1) })
+    await told({ of: OF, wrong: ['late claps'] })
+    // Of the other one they stand under what nothing looks for, and there they are not taken off by this.
+    const [, isOther, ...more] = await told({ of: NAME, yes: [1], fine: ['late claps', 'timing'] })
+    expect(isOther).toMatch(/^What is called harbour-at-six@1 now is another piece: /)
+    expect(more).toEqual([])
+    expect(await told({})).toContain(`- ${OF}: "late claps"`)
+  })
+
   it('is answered in words as well where one of its places does not say what it asks about', async () => {
     const { reel, told, labels } = later(talk())
     await reel({ ...REEL, places: [REEL.places[0], { number: 2, question: 'Is it good here?' }] })
     await told({ of: NAME, yes: [1], no: [2], wrong: ['it hums', 'hidden_part'] })
     expect(await labels()).toEqual([
       ...['+"it hums"', '+hidden_part told', '+hidden_part told', '-"Is it good here?" aside'],
+    ])
+  })
+
+  // Its first and its last place both ask about a hidden part, and of whom is not known any more.
+  it.each<[JsonObject, readonly string[]]>([
+    [{ yes: [1], no: [4], wrong: ['hidden_part: bass'] }, ['+', '+', '-']],
+    [{ yes: [1], no: [4], fine: ['hidden_part: strings'] }, ['-', '+', '-']],
+    [{ no: [4], wrong: ['hidden_part: bass'] }, ['+', '-']],
+    [
+      { yes: [4], no: [1], wrong: ['hidden_part: strings'], fine: ['hidden_part: bass'] },
+      ['+', '-', '-', '+'],
+    ],
+  ])('is answered with words that one of its places can be of: %j', async (said, all) => {
+    const { reel, told, labels } = later(talk())
+    await reel()
+    await told({ of: NAME, ...said })
+    expect(await labels()).toEqual(all.map((is) => `${is}hidden_part told`))
+  })
+
+  it('is answered with such words also where a place on something else has that answer too', async () => {
+    const { reel, told, labels } = later(talk())
+    await reel()
+    await told({ of: NAME, yes: [1, 2], fine: ['hidden_part: strings'] })
+    expect(await labels()).toEqual(['-hidden_part told', '+hidden_part told', '+narrow told'])
+  })
+
+  it.each([
+    ['both of them', false],
+    ['the later one', true],
+  ])('takes no word on one part for one on another, thrown away before %s', async (_, isHere) => {
+    const first = talk()
+    const next = later(first)
+    if (isHere) await first.made(HARBOUR.title, HARBOUR)
+    for (const { reel } of [first, next]) await reel()
+    await (isHere ? first : next).told({ of: NAME, wrong: ['hidden_part: strings'] })
+    await next.told({ of: NAME, fine: ['hidden_part: bass'] })
+    expect(await next.score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
+    await next.told({ of: NAME, fine: ['hidden_part: the strings'] })
+    expect(await next.score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
+  })
+
+  it.each<[string, boolean, JsonObject, readonly string[]]>([
+    ['a blind one', false, { yes: [1] }, ['+hidden_part told aside', '-hidden_part told aside']],
+    [
+      'where another one has its name now',
+      true,
+      { yes: [4], no: [1] },
+      ['+', '-', '-', '+'].map((is) => `${is}hidden_part aside`),
+    ],
+  ])('is answered with words on two parts that count for nothing: %s', async (...row) => {
+    const [, isOther, numbers, all] = row
+    const { made, reel, blindReel, told, labels } = later(talk())
+    const other = report(HARBOUR.title, { problems: [hidden('hats', 50)] })
+    if (isOther) await made(other.title, other)
+    await (isOther ? reel() : blindReel())
+    const [wrong, fine] = [['hidden_part: strings'], ['hidden_part: bass']]
+    await told({ of: NAME, ...numbers, wrong, fine })
+    expect(await labels()).toEqual(all)
+  })
+
+  it.each<[JsonObject, string]>([
+    [{ yes: [1], no: [4], wrong: ['hidden_part'] }, 'hidden_part'],
+    [{ yes: [1], no: [4], fine: ['hidden_part'] }, 'hidden_part (place 1)'],
+    [{ no: [1, 4], wrong: ['hidden_part: bass'] }, 'hidden_part'],
+    [
+      { yes: [1], no: [4], wrong: ['hidden_part: bass'], fine: ['hidden_part: bass'] },
+      'hidden_part',
+    ],
+    [{ wrong: ['hidden_part: the bass'], fine: ['hidden_part: bass'] }, 'hidden_part'],
+    [{ wrong: ['hidden_part: bass'], fine: ['hidden_part: the bass'] }, 'hidden_part'],
+    [{ no: [2], wrong: ['narrow: flat as a board'] }, 'narrow'],
+  ])('takes no words that are against each place they can be of: %j', async (said, what) => {
+    const { reel, turnedDown } = later(talk())
+    await reel()
+    expect(await turnedDown({ of: NAME, ...said })).toEqual([
+      `${what} is in it as heard and as not heard. Send one of the two.`,
     ])
   })
 
@@ -576,5 +767,72 @@ describe('a reel whose piece was thrown away', () => {
     expect(await its.told({ of: NAME, yes: [1] })).toContain(
       'The report was right about hidden_part of "bass" (place 1).',
     )
+  })
+})
+
+// --- What the report does not say any more ---------------------------------------------------------------
+
+describe('a reel that asks about what the report on its piece does not say any more', () => {
+  /** As the report is told once the piece goes by other recordings than when the reel was cut from it. */
+  const now = report(HARBOUR.title, { problems: HARBOUR.problems, close: HARBOUR.close })
+  const [bass, , lead] = REEL.places
+  const asksFor = (code: RemarkCode, number: number): ReelDocument['places'][number] => ({
+    ...{ number, code, question: `Is it ${code} here?`, at: { seconds: number * 10 } },
+  })
+  const CHANGE = expect.stringMatching(/^A change that answers what is wrong goes to make_music: /)
+
+  it('is answered on what the report said that it was cut from', async () => {
+    const { made, reel, told, kept, score } = talk()
+    await made(HARBOUR.title, now)
+    await reel({ ...REEL, places: [asksFor('dark', 1), asksFor('lopsided', 2)] })
+    expect(await told({ of: NAME, yes: [1], no: [2] })).toEqual([
+      `Kept for ${NAME}, which was cut from ${OF}.`,
+      'The report was right about dark (place 1).',
+      'They did not hear lopsided (place 2), which the report said.',
+      CHANGE,
+    ])
+    const [{ work, digest, report: beside }] = await kept()
+    expect([work, typeof digest, beside?.problems.length]).toEqual([OF, 'string', 2])
+    expect(await score()).toEqual({
+      ...{ dark: { heard: 1, not: 0 }, lopsided: { heard: 0, not: 1 } },
+    })
+  })
+
+  it('is that where it asks about what is still said as well, and where they say it in words', async () => {
+    const { made, reel, told, labels } = talk()
+    await made(HARBOUR.title, now)
+    await reel({ ...REEL, places: [bass, asksFor('dark', 2), asksFor('lopsided', 3)] })
+    const text = await told({
+      of: NAME,
+      yes: [1, 2],
+      wrong: ['dark', 'it hums'],
+      fine: ['lopsided'],
+    })
+    expect(await labels()).toEqual([
+      ...['+dark told', '+"it hums"', '-lopsided told', '+hidden_part bass told', '+dark told'],
+    ])
+    expect(text).toContain('- what the report said: hidden_part, dark and lopsided')
+  })
+
+  it('is on none of what it says at a place that it only came near to', async () => {
+    const { made, reel, told, labels } = talk()
+    await made(HARBOUR.title, { ...now, close: undefined })
+    await reel({ ...REEL, places: [bass, { ...lead, near: true }] })
+    expect(await told({ of: NAME, yes: [3] })).toContain(
+      'They heard far_part (place 3), which the report did not say: it missed that.',
+    )
+    expect(await labels()).toEqual(['+far_part'])
+  })
+
+  it('is that in a blind one too, where their words name it', async () => {
+    const { made, blindReel, told, score } = talk()
+    await made(HARBOUR.title, now)
+    const [clean, spoilt, found] = TRUTH.truth ?? []
+    const dark = { code: 'dark', said: 'its highs lie 4 dB under them' } as const
+    await blindReel({ ...TRUTH, truth: [clean, spoilt, { ...found, ...dark }] })
+    expect(await told({ of: NAME, yes: [2, 3], no: [1], wrong: ['dark'] })).toContain(
+      'The report was right about dark (place 3).',
+    )
+    expect(await score()).toEqual({ dark: { heard: 1, not: 0 } })
   })
 })

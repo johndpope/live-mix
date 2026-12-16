@@ -33,9 +33,10 @@ import {
 import { type ToolLibrary } from './library'
 import { entryNamed, isFileName, isPlace } from './named'
 import { placeNamed } from './packs'
-import { ofWhat } from './rejected'
+import { isSame, keptRejections, ofWhat, rejectedIn } from './rejected'
 import { entryLine } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
+import { stillOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
 import { MAKERS } from './works'
 
@@ -124,6 +125,8 @@ interface Outcome extends Pick<ReadLabel, 'said' | 'notes'> {
   readonly after: LibraryEntry
   /** The instrument that it makes with others, where that is another one now. */
   readonly whole: readonly string[]
+  /** That it is left out all the same, where somebody said that it can be used. */
+  readonly still: readonly string[]
 }
 
 /** What is something else in an entry than was said of it. */
@@ -187,17 +190,19 @@ function changesIn({ said: { tag = [], untag = [] }, before, after, whole }: Out
 }
 
 /** What was said and was so before. */
-function soBefore({ asked, said, before, after }: Outcome): string[] {
+function soBefore({ asked, said, before, after, still }: Outcome): string[] {
   const { tag = [], untag = [] } = said
   const other = [...otherIn(before, said), ...otherIn(after, said)]
   const tags = [
     ...tag.filter((each) => before.tags.includes(each)).map((each) => `${quoted(each)} is there`),
     ...untag.filter((each) => !before.tags.includes(each)).map((each) => `${quoted(each)} is not`),
   ]
+  // It says of itself that it can be used, and is left out with what is wider.
+  const isOut = (field: Field): boolean => field === 'rejected' && still.length > 0
   const same = [
-    ...FIELDS.filter((field) => asked[field] !== undefined && !other.includes(field)).map(
-      (field) => `${field} (${sourced(before, field) ?? 'none'})`,
-    ),
+    ...FIELDS.filter(
+      (field) => asked[field] !== undefined && !other.includes(field) && !isOut(field),
+    ).map((field) => `${field} (${sourced(before, field) ?? 'none'})`),
     ...(tags.length === 0 ? [] : [`tags (${tags.join(', ')})`]),
   ]
   return same.length === 0 ? [] : [`So already: ${listed(same)}.`]
@@ -329,8 +334,9 @@ async function label(
   if (!library) return refused("There is no library of a person's own sounds here.")
   await library.refresh()
   if (library.folders().length === 0) return refused(noFolders(host))
-  const before = await entryMeant(sound.trim(), library, host)
-  if (typeof before === 'string') return refused(before)
+  const meant = await entryMeant(sound.trim(), library, host)
+  if (typeof meant === 'string') return refused(meant)
+  const before = asked.rejected === undefined ? meant : await withTheirNo(meant, library, host)
 
   const { said, notes, wrong } = readLabel(asked, before)
   if (wrong.length > 0) {
@@ -356,10 +362,30 @@ async function label(
     )
   }
   const whole = wholeSaid(was, hasNote ? await wholesOf(after, library) : [], library)
-  return outcomeSaid({ asked, said, notes, before, after, whole }, library, {
+  const still = counts.rejected === null ? stillOutSaid(after, await rejectedIn(host), person) : []
+  return outcomeSaid({ asked, said, notes, before, after, whole, still }, library, {
     isKept,
     whose: person ? 'the word of the person' : 'your word',
   })
+}
+
+/**
+ * The entry as it is once the library has heard what the person said against
+ * it. That can be kept beside a library that could not be told, or that was
+ * made anew since. Whose word stands is read off the entry.
+ */
+async function withTheirNo(
+  entry: LibraryEntry,
+  library: ToolLibrary,
+  host: ToolHost,
+): Promise<LibraryEntry> {
+  if (entry.rejected?.from === 'person') return entry
+  const its = { what: entry.type, id: entry.id }
+  const kept = await keptRejections(host)
+  const no = kept.find(({ rejection }) => rejection.by === undefined && isSame(rejection, its))
+  if (!no) return entry
+  const { why } = no.rejection
+  return (await library.correct(entry.id, { by: 'person', rejected: why })) ?? entry
 }
 
 function outcomeSaid(
@@ -376,7 +402,8 @@ function outcomeSaid(
       : [
           `The person has said that ${listed(told)}, and their word stands over yours. If they say otherwise now, send it again with "person": true.`,
         ]
-  if (changes.told.length + same.length === 0) {
+  const { still } = outcome
+  if (changes.told.length + same.length + still.length === 0) {
     return refused(['Nothing was changed.', ...theirs].join(' '))
   }
   const { id } = outcome.after
@@ -387,6 +414,7 @@ function outcomeSaid(
         : `Nothing is different${isKept ? `, and it is kept as ${whose}` : ''}.`,
       ...changes.told,
       ...same,
+      ...still,
       ...outcome.notes,
       ...theirs,
       `In the library it is${changes.told.length > 0 ? ' now' : ''} ${entryLine(library, outcome.after)}`,

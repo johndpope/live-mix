@@ -1,7 +1,7 @@
 // Answers by number: to the places of a reel, and to the sounds of a trial.
 
 import { listed, plainName } from '../names'
-import { type Moment } from '../report'
+import { type Moment, PROBLEMS } from '../report'
 import { type Claim, claimAt } from './claims'
 import { type ReelPlace, type ReelTruth, type TrialDocument, type TrialSound } from './kept'
 import { namesIn } from './reading'
@@ -103,8 +103,10 @@ const BEHIND_SEC = 4
 /**
  * Whether what is called as the piece of a reel can be the one it was cut from.
  * Another one can have got that name since. Its report then has nothing of what
- * the reel asks about at the times it asks about it. Where it has one of them,
- * or no place tells what it asks, there is nothing to say against it.
+ * the reel asks about at the times it asks about it. What is worth a look can be
+ * gone from the report of the very same piece as well, since it can go by other
+ * recordings by now. What is wrong with a piece stays, so a reel that asks for
+ * none of that has nothing to say against it.
  */
 export function canBeCutFrom(
   claims: readonly Claim[],
@@ -113,10 +115,9 @@ export function canBeCutFrom(
   const isThere = (its: Moment, { seconds, lasts = 0 }: Moment): boolean =>
     its.seconds <= seconds + lasts + BEHIND_SEC &&
     its.seconds + (its.lasts ?? 0) >= seconds - BEHIND_SEC
-  const asked = places.filter(({ code }) => code !== undefined)
   return (
-    asked.length === 0 ||
-    asked.some(({ code, at }) =>
+    !places.some(({ code = '' }) => Object.hasOwn(PROBLEMS, code)) ||
+    places.some(({ code, at }) =>
       claims.some(
         (claim) =>
           claim.code === code &&

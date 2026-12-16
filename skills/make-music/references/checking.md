@@ -10,7 +10,7 @@ What the report says, and the list before the last render.
 2. **The sections, in LUFS.** This is the form as it is heard.
 3. **Each part in each section.** The highest number leads there. If that is not the part you meant, this is the round. Two parts with one tune count together.
 4. **The last column of the parts.** `8, all alike` only went round.
-5. **Worth a look** is taste. Answer one line of it, or none.
+5. **Worth a look** is taste. Answer one line of it, or none. Where somebody is meant to play, how notes are struck comes first ([performing](performing.md)).
 
 In the picture look for a lane that never rests, for a bar line where every part begins at once, and at its right end for a sound that is cut off.
 
@@ -104,7 +104,7 @@ Send what they say to `keep_verdict`. Keep it in `taste.md` beside the music too
 
 ## From their words to the first change
 
-- **Mechanical, stiff**: a recording of somebody playing in the place of written notes, or a hand that plays them ([performing](performing.md)).
+- **Mechanical, stiff, no dynamics**: a recording of somebody playing in the place of written notes, or a hand and written strengths ([performing](performing.md)).
 - **Boring, says nothing**: the story ([composing](composing.md)), then the last column.
 - **Cheap**: the sound that has the tune. **Too clean**: dirt on the drums ([mixing](mixing.md)), and no rain or crackle.
 - **Too much noise**: what lies under everything goes, or sinks 30 dB under it.

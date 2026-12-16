@@ -5,46 +5,59 @@
 // ones are told.
 
 import { isId } from '../../library/entry'
-import { type LibraryEntry } from '../../library/types'
-import { catalogueEntries, searchCatalogue } from '../catalogue'
+import { type LibraryEntry, type SoundPlace } from '../../library/types'
+import { catalogueEntries, type CatalogueEntry, searchCatalogue } from '../catalogue'
 import { entryOfPreset } from '../catalogue/entries'
 import { packedPreset } from '../catalogue/packs'
 import { readTrial, type TrialSound } from '../listening/kept'
 import { listed, nearestNames } from '../names'
+import { drumNamed, kitDrums, kitsWith } from '../piece/drums'
 import { counted, quoted } from '../say'
+import { writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { WELL } from './look'
 import { noSound, type Nowhere, saidWhole } from './memory-works'
-import { compared, entryNamed, isFileName, isPlace, namesIn, placesOf } from './named'
+import {
+  compared,
+  entryNamed,
+  isFileName,
+  isPlace,
+  liesIn,
+  namesIn,
+  placesOf,
+  upFrom,
+} from './named'
 import { inSentences } from './named-audio'
-import { pathOf, rootsOf, seriesOf, type Unit, upFrom } from './rejected'
-import { type Rejection, type SaidOfSounds } from './rejections'
+import { composed, folderAt, nameOfFolder, pathOf, playedBy, rootsOf, seriesOf } from './rejected'
+import { type SaidOfSounds, type WhatIsOut } from './rejections'
 import { calledBy } from './say-bank'
 import {
   bankNamed,
   hasPresets,
+  type IsOut,
   type Meant,
+  ofWork,
   presetsCalled,
   soundCalled,
   soundOf,
   withoutItsName,
-  writtenOf,
 } from './sound-names'
 import { isAnswered, type KeptWork, MAKERS, readWorkName, type Works } from './works'
-
-/** What a rejection is of, and what that is called. */
-export type NamedUnit = Unit & Pick<Rejection, 'name'>
 
 /** A sound that is meant, and what a rejection of it alone is of. */
 export interface Thing {
   readonly its: Meant
-  readonly alone: NamedUnit
+  readonly alone: WhatIsOut
+  /** What was said of it beside its number. */
+  readonly why?: string
 }
 
 /** Why a name leads nowhere, in sentences that say what to send instead. */
 export interface Wrong {
   readonly wrong: string
+  /** What to send for a sound that "whole" can mean nothing of. By itself it can be rejected all the same. */
+  readonly instead?: string
 }
 
 export const isWrong = (its: object): its is Wrong => 'wrong' in its
@@ -57,6 +70,8 @@ export interface Known {
   readonly of?: KeptWork
   /** All that the library has. */
   readonly entries: readonly LibraryEntry[]
+  /** Whether something is rejected already. A name that two of a library have is that of the other then, as it is for a piece. */
+  readonly isOut: IsOut
 }
 
 /** How many near ones are told of. */
@@ -66,14 +81,16 @@ const BY_NAME = 'Name the sound by its id or its name.'
 
 // --- A number --------------------------------------------------------------------------------------
 
-/** A number of a trial, also as a list writes it: "3", "3.", "#3". */
-const NUMBER = /^#?(\d+)\.?$/
+/** A number of a trial, also as a list writes it: "3", "3.", "#3". What is said of that one can stand after it: "3: too bright". */
+const NUMBER = /^#?(\d+)\.?(?:\s*:\s*(.+))?$/s
 
-export const isNumber = (asked: string): boolean => NUMBER.test(asked.trim())
+/** The number that a text is of a trial, with nothing that is said of it. Undefined for a name. */
+export const numberIn = (asked: string): string | undefined => NUMBER.exec(asked.trim())?.[1]
+export const isNumber = (asked: string): boolean => numberIn(asked) !== undefined
 
 /** What stands under a number, or why nothing does. */
-function numbered(asked: string, number: number, of: KeptWork | undefined): TrialSound | Wrong {
-  const start = `${quoted(asked)} is a number, and`
+function numbered(number: number, of: KeptWork | undefined): TrialSound | Wrong {
+  const start = `"${number}" is a number, and`
   if (!of) {
     return {
       wrong: `${start} without "of" nobody knows of which trial. Send the name of the trial there, or name the sound by its id or its name.`,
@@ -93,21 +110,48 @@ function numbered(asked: string, number: number, of: KeptWork | undefined): Tria
   )
 }
 
+/** Whether a text is a number that a trial has. One that it has not can be what a sound is called. */
+export function isHeardAs(asked: string, of: KeptWork | undefined): boolean {
+  const number = numberIn(asked)
+  return number !== undefined && !('wrong' in numbered(Number(number), of))
+}
+
+/** What begins with a number and is written as a list or a person can write it: "3) too bright", "number 3", "3 and 4". */
+const BEGINS = /^(?:(?:number|no|nr|sound)(?!\p{L}))?[^\p{L}\p{N}]*(\d+)(?![\p{L}\p{N}])/iu
+
+/**
+ * How a number of the trial goes, for a text that is nobody's name and begins
+ * with one. Another sound that is told as near would be taken for it. Undefined
+ * for all other texts.
+ */
+export function otherwiseNumbered(asked: string, of: KeptWork | undefined): Wrong | undefined {
+  const number = BEGINS.exec(asked)?.[1] ?? ''
+  if (isPath(asked) || isFileName(asked) || !isHeardAs(number, of)) return undefined
+  return {
+    wrong: `${quoted(asked)} is the name of no sound. Each number of the trial goes by itself, as "${number}", or with what was said of it alone after a colon, as "${number}: …".`,
+  }
+}
+
 /** What was heard under a number. An instrument that was heard as it comes is no more than one of its presets. */
 async function asHeard(sound: TrialSound, host: ToolHost): Promise<Thing> {
-  const thing = thingOf(await soundOf(sound, host))
-  const { its, alone } = thing
-  return !its.entry && alone.what === 'instrument'
-    ? { ...thing, alone: { ...alone, what: 'preset' } }
-    : thing
+  const { its, alone } = thingOf(await soundOf(sound, host))
+  const isAsItComes = !its.entry && alone.what === 'instrument'
+  return { its, alone: isAsItComes ? { ...alone, what: 'preset' } : alone }
 }
 
 // --- A name ----------------------------------------------------------------------------------------
 
-const thingOf = (its: Meant): Thing => ({ its, alone: aloneOf(its) })
+export const thingOf = (its: Meant): Thing => ({ its, alone: aloneOf(its) })
 
-function aloneOf({ id, kind, preset, instrument, name, entry }: Meant): NamedUnit {
-  if (entry) return { what: entry.type, id, name }
+/** An entry of a library, by what it is known again by. */
+const unitOf = (entry: LibraryEntry): WhatIsOut => ({
+  ...{ what: entry.type, id: entry.id },
+  ...(entry.type === 'instrument' && entry.made === 'names' && { plays: playedBy(entry) }),
+  name: entry.name,
+})
+
+function aloneOf({ id, kind, preset, instrument, name, entry }: Meant): WhatIsOut {
+  if (entry) return unitOf(entry)
   if (kind !== 'sound' && kind !== 'effect') return { what: 'sound', id, name }
   if (instrument !== undefined) return { what: 'preset', id: instrument, preset: id, name }
   return {
@@ -117,33 +161,50 @@ function aloneOf({ id, kind, preset, instrument, name, entry }: Meant): NamedUni
   }
 }
 
-/** What a name in a call means: what the trial has under it, where it is a number of that, and else what is called so. */
-export async function meantBy(asked: string, known: Known): Promise<Thing | Wrong> {
-  const { host, of } = known
-  const name = withoutItsName(asked)
+/**
+ * What a name in a call means: what the trial has under it, where it is a
+ * number of that, and else what is called so. That is two things where
+ * something was made here under the name of one that comes with the package.
+ */
+export async function meantBy(asked: string, known: Known): Promise<readonly Thing[] | Wrong> {
+  const { host, of, isOut } = known
+  const name = await withoutItsName(asked)
   if (name === '') {
     return {
       wrong:
         'No name was given. A sound is named by its number in a trial, by its id or by its name.',
     }
   }
-  const number = NUMBER.exec(name)?.[1]
-  const heard = number === undefined ? undefined : numbered(name, Number(number), of)
-  if (heard && isRight(heard)) return asHeard(heard, host)
-  const found = await calledSo(name, host)
-  if (found && !('wrong' in found)) return thingOf(found)
-  return heard ?? { wrong: saidWhole(found ?? (await nowhere(name, known))) }
+  const [, number, why] = NUMBER.exec(name) ?? []
+  const heard = number === undefined ? undefined : numbered(Number(number), of)
+  if (heard && isRight(heard)) return [{ ...(await asHeard(heard, host)), why }]
+  const found = await calledSo(name, host, isOut)
+  const things = found && !('wrong' in found) ? found.map(thingOf) : undefined
+  // Where no trial was named, that was forgotten more often than a sound is called by a number.
+  if (heard && !of && things) {
+    const handles = things.map(({ its }) => calledBy(its))
+    return { wrong: `${heard.wrong} What is called so goes by its id: ${listed(handles)}.` }
+  }
+  if (things) return things
+  if (heard) return heard
+  const none = found && 'wrong' in found ? found : await nowhere(name, known)
+  return drumOf(name, known) ?? { wrong: saidWhole(none) }
 }
 
 /** What is called just this, or what is wrong with the name. Undefined where it is nobody's. */
-async function calledSo(name: string, host: ToolHost): Promise<Meant | Nowhere | undefined> {
-  if (isId(name)) return ownNamed(name, host.library)
-  if (readWorkName(name).version !== undefined) return madeNamed(name, host.works)
-  const meant = await soundCalled(name, host)
-  if (meant) return meant
+async function calledSo(
+  name: string,
+  host: ToolHost,
+  isOut: Known['isOut'],
+): Promise<readonly Meant[] | Nowhere | undefined> {
+  const only = (its: Meant | Nowhere): readonly Meant[] | Nowhere => ('wrong' in its ? its : [its])
+  if (isId(name)) return only(await ownNamed(name, host.library))
+  if (readWorkName(name).version !== undefined) return only(await madeNamed(name, host.works))
+  const meant = await soundCalled(name, host, isOut)
+  if (meant) return 'wrong' in meant ? meant : [meant, ...(await alsoCalled(name, meant, host))]
   // A preset is known without its instrument where no other has one of that name.
   const presets = presetsCalled(name)
-  if (presets.length === 1) return presets[0]
+  if (presets.length === 1) return presets
   if (presets.length > 1) {
     return {
       wrong: `${quoted(name)} is a preset of ${listed(presets.map(({ id }) => id))}. Write the one that is meant with its instrument.`,
@@ -151,7 +212,60 @@ async function calledSo(name: string, host: ToolHost): Promise<Meant | Nowhere |
     }
   }
   const packed = await packedPreset(name)
-  return packed && entryOfPreset(packed)
+  return packed && [entryOfPreset(packed)]
+}
+
+/** What a name is of as well: of something made here where it is that of what comes with the package, and the other way round. */
+async function alsoCalled(
+  name: string,
+  { kind, entry }: Meant,
+  { works }: ToolHost,
+): Promise<readonly Meant[]> {
+  if (entry) return []
+  if (kind === undefined) return bankNamed(name).slice(0, 1)
+  const made = await works.open(name)
+  return 'work' in made && made.work.kind === 'sound' ? [ofWork(made.work, name)] : []
+}
+
+/** The kit that is written before one of its drums: as it comes, with a preset, by that alone, or with effects behind it. */
+function kitNamed(asked: readonly string[]): CatalogueEntry | undefined {
+  const [device = ''] = asked
+  const whole = asked.join(': ')
+  // Of one with a preset that it has not, the kit itself is known.
+  const all = [...bankNamed(whole), ...presetsCalled(whole), ...bankNamed(device)]
+  return all.find(({ id, instrument = id }) => kitDrums(instrument) !== undefined)
+}
+
+/** How a kit is rejected instead of one of its drums. */
+function kitSaid(kit: CatalogueEntry | undefined, device: string): string {
+  if (kit?.instrument !== undefined) return `that kit, ${quoted(kit.id)}`
+  if (kit?.preset !== undefined) return `the kit with its preset, ${quoted(writtenOf(kit))}`
+  const [example] = catalogueEntries().filter((each) => each.id === device && each.preset)
+  return `the kit with the preset that they heard, such as ${quoted(writtenOf(example))}`
+}
+
+/**
+ * Why the drum of a kit cannot be rejected, and what to do instead. It has no
+ * sound of its own to be left out of a search: a kit is one, with its preset.
+ */
+function drumOf(asked: string, known: Known): Wrong | undefined {
+  const names = asked.split(':').map((each) => each.trim())
+  const drum = names.slice(-1)[0].replace(/^the\s+/i, '')
+  const kit = kitNamed(names.slice(0, -1))
+  const kits = names.length === 1 ? kitsWith(drum) : kit ? [kit.instrument ?? kit.id] : []
+  const [device] = kits.filter((each) => drumNamed(drum, kitDrums(each) ?? {}) !== undefined)
+  // "Kick #" is what a series is called.
+  if (device === undefined || seriesCalled(asked, known).length > 0) return undefined
+  return {
+    wrong: [
+      `${quoted(drum)} is one drum of a kit, and a kit is rejected whole.`,
+      `Keep their words with what they heard, in "wrong", and leave ${quoted(drum)} out of "steps".`,
+      `Or reject ${kitSaid(kit, device)}.`,
+      ...(foldersCalled(asked, known).length > 0
+        ? [`There is a folder ${quoted(asked)} too: "whole":"folder" rejects that.`]
+        : []),
+    ].join(' '),
+  }
 }
 
 async function ownNamed(id: string, library: ToolLibrary | undefined): Promise<Meant | Nowhere> {
@@ -169,22 +283,31 @@ async function madeNamed(asked: string, works: Works): Promise<Meant | Nowhere> 
   if ('draft' in found) {
     return { wrong: noSound(readWorkName(found.draft.name, found.draft.kind).name), near: [] }
   }
-  const { name, kind, title, variations } = found.work
+  const { name, kind } = found.work
   if (isAnswered(kind)) {
     const instead =
       kind === 'trial' ? `What was heard in it goes by its number, with "of":"${name}".` : BY_NAME
     return { wrong: `${name} is ${MAKERS[kind][1]} and no sound. ${instead}`, near: [] }
   }
-  const { variation } = readWorkName(asked)
-  const isAll = variation === undefined || variations === 1
-  return { id: isAll ? name : `${name}-${variation}`, name: title }
+  return ofWork(found.work, asked)
 }
 
 /** Why a text is the name of no sound, with what is called much like it. */
 async function nowhere(name: string, known: Known): Promise<Nowhere> {
-  if (isPlace(name) || isFileName(name)) {
+  if (isFileName(name)) {
     return {
       wrong: `The library has no sound ${JSON.stringify(name)}. A file from elsewhere goes by its number in a trial, with the trial in "of".`,
+      near: [],
+    }
+  }
+  if (isPath(name)) {
+    const near = foldersLike(name, known)
+    const wrong = `${JSON.stringify(name)} is no folder of the library, and no sound in one.`
+    return { wrong: near.length > 0 ? wrong : `${wrong} sound_folders lists its folders.`, near }
+  }
+  if (seriesCalled(name, known).length > 0) {
+    return {
+      wrong: `${quoted(name)} is the name of no sound, and that of a series: "whole":"series" rejects all of it.`,
       near: [],
     }
   }
@@ -194,6 +317,8 @@ async function nowhere(name: string, known: Known): Promise<Nowhere> {
       near: [],
     }
   }
+  const number = otherwiseNumbered(name, known.of)
+  if (number) return { ...number, near: [] }
   const near = await nearTo(name, known)
   const wrong = `${quoted(name)} is the name of no sound.`
   return { wrong: near.length > 0 ? wrong : `${wrong} find_sounds finds one by words.`, near }
@@ -220,28 +345,43 @@ async function nearTo(asked: string, { host, entries }: Known): Promise<string[]
 
 type Whole = NonNullable<SaidOfSounds['whole']>
 
-function folderOf(within: string, way: string): NamedUnit {
-  const path = pathOf(within, way)
-  return { what: 'folder', within, id: way, name: path.split(/[\\/]/).at(-1) ?? path }
+/** How many of the sounds in a folder are kept with it. Some of them can be taken out of it later. */
+const HELD = 8
+
+/** A folder of a library: the one that was named to it, by its id and its path, the way from there, and some of what lies in it. */
+const folderUnit = (folder: string, within: string, way: string, holds: string[]) =>
+  ({
+    ...{ what: 'folder', id: way, within, folder, holds },
+    name: nameOfFolder(pathOf(within, way)),
+  }) satisfies WhatIsOut
+
+/** Whether a text is written as a path is. */
+export const isPath = (asked: string): boolean => isPlace(asked) || /[\\/]/.test(asked)
+
+/** All folders of a library by their paths: those that were named, and all that something lies in there. */
+function foldersIn({ host: { library }, entries }: Known): ReadonlyMap<string, WhatIsOut> {
+  const roots = rootsOf(library)
+  const folders = new Map<string, ReturnType<typeof folderUnit>>()
+  /** Takes in a folder by the way from the one that was named, with those over it, and a sound that lies there. */
+  function add(folder: string, way: string, ...sounds: readonly string[]): void {
+    const within = roots.get(folder) ?? folder
+    const path = pathOf(within, way)
+    const known = folders.get(path)
+    if (known && known.holds.length >= HELD) return
+    if (known) known.holds.push(...sounds)
+    else folders.set(path, folderUnit(folder, within, way, [...sounds]))
+    if (way !== '') add(folder, upFrom(way), ...sounds)
+  }
+  for (const folder of roots.keys()) add(folder, '')
+  for (const { id, places } of entries) {
+    for (const { folder, path } of liesIn(places)) add(folder, upFrom(path), id)
+  }
+  return folders
 }
 
-/** The folders of a library that are called this: those that were named, and all that something lies in there. */
-export function foldersCalled(
-  asked: string,
-  { host: { library }, entries }: Known,
-): readonly NamedUnit[] {
-  const roots = rootsOf(library)
-  const folders = new Map<string, NamedUnit>()
-  const add = (within: string, way: string): void => {
-    const path = pathOf(within, way)
-    if (folders.has(path)) return
-    folders.set(path, folderOf(within, way))
-    if (way !== '') add(within, upFrom(way))
-  }
-  for (const path of roots.values()) add(path, '')
-  for (const { folder, path } of entries.flatMap(({ places }) => places)) {
-    add(roots.get(folder) ?? folder, upFrom(path))
-  }
+/** The folders of a library that are called this. One is meant by its whole path, and by the end of that. */
+export function foldersCalled(asked: string, known: Known): readonly WhatIsOut[] {
+  const folders = foldersIn(known)
   const whole = folders.get(asked.trim().replace(/[\\/]+$/, ''))
   if (whole) return [whole]
   const end = compared(namesIn(asked))
@@ -249,55 +389,107 @@ export function foldersCalled(
   return end === '' ? [] : [...folders].flatMap(([path, its]) => (isMeant(path) ? [its] : []))
 }
 
+/** The name of a series, with what stands before it: the path of its folder, or nothing. */
+export function seriesIn(asked: string): { readonly path: string; readonly series: string } {
+  const start = 1 + Math.max(asked.lastIndexOf('/'), asked.lastIndexOf('\\'))
+  return { path: asked.slice(0, start), series: composed(asked.slice(start)) }
+}
+
+/** Where an entry of the library lies. */
+const placesIn = (entry: LibraryEntry, { library }: ToolHost): readonly SoundPlace[] =>
+  liesIn(library ? placesOf(library, entry) : entry.places)
+
+/** The series in this folder. */
+const seriesAt = (lies: WhatIsOut, series: string): WhatIsOut => ({
+  ...lies,
+  ...{ what: 'series', series, name: series },
+})
+
+/** The series of a library that are called this, as every answer calls them: with the path of the folder before the name, or by that alone. */
+export function seriesCalled(asked: string, known: Known): readonly WhatIsOut[] {
+  const { path, series } = seriesIn(asked)
+  if (!series.includes('#')) return []
+  const { host, entries } = known
+  const roots = rootsOf(host.library)
+  // One that has the sign in its name and no number is of no series.
+  const isOne = ({ name }: LibraryEntry): boolean =>
+    composed(name) !== series && composed(seriesOf(name)) === series
+  const lie = new Set(
+    entries
+      .filter(isOne)
+      .flatMap((entry) => placesIn(entry, host).map((place) => folderAt(roots, place))),
+  )
+  const folders = path === '' ? [...foldersIn(known).values()] : foldersCalled(path, known)
+  return folders
+    .filter(({ within = '', id }) => lie.has(pathOf(within, id)))
+    .map((lies) => seriesAt(lies, series))
+}
+
+/** The paths of the folders that are called much like this. */
+export function foldersLike(asked: string, known: Known): readonly string[] {
+  const folders = [...foldersIn(known)]
+  const names = nearestNames(namesIn(asked).at(-1) ?? '', [
+    ...new Set(folders.map(([, { name }]) => name)),
+  ])
+  return folders
+    .filter(([, { name }]) => names.includes(name))
+    .slice(0, NEAREST)
+    .map(([path]) => JSON.stringify(path))
+}
+
 /** All that goes with a sound, or why nothing does. Several instruments can play one recording. */
 export function wholeOf(
   { its, alone }: Thing,
   whole: Whole,
-  { host: { library }, entries }: Known,
-): readonly NamedUnit[] | Wrong {
+  known: Known,
+): readonly WhatIsOut[] | Wrong {
   const { entry } = its
+  const { host, entries } = known
   if (!entry) return wholeOfOther(its, whole)
   const called = calledBy(its)
-  const byFolder = '"whole":"folder" rejects all that lies in its folder.'
+  const instead = '"whole":"folder" rejects all that lies in its folder.'
   if (whole === 'instrument') {
     if (entry.type === 'instrument') return [alone]
     const playing = entries.filter(
-      (each) => each.type === 'instrument' && each.zones.some(({ sound }) => sound === entry.id),
+      (each) => each.type === 'instrument' && playedBy(each).includes(entry.id),
     )
     return playing.length > 0
-      ? playing.map(({ id, name }) => ({ what: 'instrument', id, name }))
-      : { wrong: `${called} is played by no instrument. ${byFolder}` }
+      ? playing.map(unitOf)
+      : { wrong: `${called} is played by no instrument.`, instead }
   }
-  const places = library ? placesOf(library, entry) : entry.places
-  const { folder, path } = places.find(({ away }) => !away) ?? places[0]
-  const lies = folderOf(rootsOf(library).get(folder) ?? folder, upFrom(path))
+  const [{ folder, path }] = placesIn(entry, host)
+  const [within, way] = [rootsOf(host.library).get(folder) ?? folder, upFrom(path)]
+  const lies =
+    foldersIn(known).get(pathOf(within, way)) ?? folderUnit(folder, within, way, [entry.id])
   if (whole === 'folder') return [lies]
   const series = seriesOf(entry.name)
   return series === entry.name
-    ? { wrong: `${called} has no number in its name, so it is of no series. ${byFolder}` }
-    : [{ ...lies, what: 'series', series, name: series }]
+    ? { wrong: `${called} has no number in its name, so it is of no series.`, instead }
+    : [seriesAt(lies, series)]
 }
 
 /** The same for what lies in no folder of the library. */
-function wholeOfOther(its: Meant, whole: Whole): readonly NamedUnit[] | Wrong {
+function wholeOfOther(its: Meant, whole: Whole): readonly WhatIsOut[] | Wrong {
   const { id, kind, instrument = id } = its
   const called = calledBy(its)
-  const leave = 'Leave "whole" out to reject it alone.'
+  const instead = 'Leave "whole" out to reject it alone.'
   if (kind === undefined || kind === 'recipe') {
-    if (whole === 'instrument') return { wrong: `${called} is played by no instrument. ${leave}` }
+    if (whole === 'instrument') return { wrong: `${called} is played by no instrument.`, instead }
     const from = kind
       ? 'comes with Live Mix and'
       : readWorkName(id).version === undefined
         ? 'is not in the library, and'
         : 'was made here and'
-    return { wrong: `${called} ${from} lies in no folder. ${leave}` }
+    return { wrong: `${called} ${from} lies in no folder.`, instead }
   }
   if (whole === 'instrument') {
     const [device] = bankNamed(instrument)
     return [{ what: 'instrument', id: instrument, name: device?.name ?? instrument }]
   }
-  const instead = hasPresets(instrument)
-    ? `"whole":"instrument" rejects ${instrument} with all its presets.`
-    : leave
-  return { wrong: `${called} comes with Live Mix and lies in no folder. ${instead}` }
+  return {
+    wrong: `${called} comes with Live Mix and lies in no folder.`,
+    instead: hasPresets(instrument)
+      ? `${instead} "whole":"instrument" rejects ${instrument} with all its presets.`
+      : instead,
+  }
 }

@@ -15,6 +15,7 @@ import {
   tone,
 } from '../../library/__tests__/fixtures/made-audio'
 import { madeId } from '../../library/__tests__/made-sounds'
+import { catalogueEntries } from '../catalogue'
 import { inline, type Workers } from '../jobs'
 import { type FoundSound, type PartSound } from '../piece'
 import { type RecordedSound } from '../piece/format'
@@ -152,6 +153,15 @@ describe('a sound of the library', () => {
     const asked = await Promise.all(['Tom 4', 'tom 4.wav'].map((each) => finder.find(each)))
     expect(asked).toMatchObject([{ sound: { name: 'Tom 4' } }, { sound: { name: 'Tom 4' } }])
     expect(looked).toBe(1)
+  })
+
+  it("is in nobody's way where the library cannot be opened", async () => {
+    const refresh = () => Promise.reject(new Error('it was written by a later version'))
+    const closed = { library: { ...library, refresh } }
+    expect(await found(closed, 'door-close')).toMatchObject({ sound: { id: 'door-close' } })
+    expect(await found(closed, 'footsteps on gravel')).toMatchObject({
+      sound: { id: 'footstep-gravel' },
+    })
   })
 })
 
@@ -353,6 +363,44 @@ describe('a sound effect of the bank', () => {
   })
 })
 
+describe('an instrument of the package with one of its presets', () => {
+  it('is found as a person writes the two and as an answer does, and nothing is said of it', async () => {
+    const presets = catalogueEntries().flatMap(({ kind, id, preset }) =>
+      kind === 'sound' && preset !== undefined ? [{ id, preset }] : [],
+    )
+    expect(presets.length).toBeGreaterThan(1000)
+    const finder = soundFinder(hostOf())
+    const others: string[] = []
+    for (const { id, preset } of presets) {
+      for (const asked of [`${id}: ${preset}`, `${id} with the preset "${preset}"`]) {
+        const its = await finder.find(asked)
+        const isIt = 'sound' in its && its.sound.id === id && its.preset === preset
+        if (!isIt || its.said !== undefined) others.push(asked)
+      }
+    }
+    // One of a pack is called so too, and a piece plays that one.
+    expect(others).toEqual(['clarinet: From nothing'])
+  })
+
+  it('is no words, which a sound of the library could meet', async () => {
+    const note = audioOf(shaped(tone(1, 220, harmonics(1, 2)), dying(1)))
+    const library = libraryOf({ '/music': [filed('Keys/Accordion Organ.wav', note)] })
+    expect(await taken({ library }, 'an accordion organ')).toMatchObject({
+      name: 'Accordion Organ',
+    })
+    for (const asked of [
+      'organ: Accordion',
+      'Organ: accordion',
+      'organ with the preset "Accordion"',
+    ]) {
+      expect(await found({ library }, asked)).toMatchObject({
+        sound: { id: 'organ' },
+        preset: 'Accordion',
+      })
+    }
+  })
+})
+
 describe('plain words', () => {
   const voice = audioOf(shaped(tone(1, 220, harmonics(1, 2)), dying(1)))
   const library = libraryOf({
@@ -374,6 +422,20 @@ describe('plain words', () => {
       said: `"a dusty snare" is the name of no sound, and the nearest to it in the library was taken: ${id} ("Snare Dusty")`,
     })
     expect(await found({}, 'a dusty snare')).not.toMatchObject({ sound: { id } })
+  })
+
+  it('take the next nearest where the nearest is not where it was', async () => {
+    const knock = filed('Knocks/Snare Knock Two.wav', hit(0.2, 11))
+    const gone = ['One', 'Three'].map((name, index) =>
+      listed(`Knocks/Snare Knock ${name}.wav`, { number: 40 + index }),
+    )
+    const knocks = libraryOf({ '/music': [gone[0], knock, gone[1]] })
+    const asked = 'a snare knock'
+    const [nearest] = (await knocks.search({ text: asked, limit: 1 })).hits
+    expect(gone.map(({ found: { id } }) => id)).toContain(nearest.entry.id)
+    expect(await found({ library: knocks }, asked)).toMatchObject({
+      sound: { id: knock.found.id },
+    })
   })
 
   it('take a loop only where they ask for one', async () => {

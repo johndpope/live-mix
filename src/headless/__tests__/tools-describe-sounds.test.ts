@@ -101,6 +101,18 @@ describe('something that comes with the package', () => {
     }
   })
 
+  it('is asked for as a list gives it, with what it is called after its id', async () => {
+    const pack = 'walking-voices-set-sleigh-on-the-ice-road'
+    for (const [id, name] of [
+      ['door-close', 'Door closes'],
+      [pack, 'Sleigh on the ice road'],
+      [madeId(1), CELLO],
+    ]) {
+      const { found } = await told([`${id} "${name}"`])
+      expect(found).toMatchObject([{ id }])
+    }
+  })
+
   it('is told as both where an effect and a sound effect have one id', async () => {
     const { text, found } = await told(['glitch'])
     expect(found.map(({ id, kind }) => `${id} ${kind}`)).toEqual(['glitch effect', 'glitch recipe'])

@@ -5,6 +5,7 @@
 // back as it stands.
 
 import { isId } from '../../library/entry'
+import { readWords } from '../../library/names'
 import { type LibraryEntry } from '../../library/types'
 import { catalogueEntries, type CatalogueEntry, type CatalogueKind } from '../catalogue'
 import { entryOfPreset } from '../catalogue/entries'
@@ -14,15 +15,11 @@ import { FieldReader } from '../fields'
 import { type TrialSound } from '../listening/kept'
 import { plainName } from '../names'
 import { asItComes, STOCK_DEVICES } from '../piece/sounds'
-import { bankNames, BETWEEN } from './describe-sounds'
+import { type BankNames, bankNames, BETWEEN, writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace } from './named'
-import { readWorkName } from './works'
-
-/** A device with its preset as a person writes it: `felt-piano: Felt`. */
-export const writtenOf = ({ id, preset }: Pick<CatalogueEntry, 'id' | 'preset'>): string =>
-  preset === undefined ? id : `${id}: ${preset}`
+import { type KeptWork, readWorkName } from './works'
 
 /** What tells a sound from all others. An entry of the catalogue has it as it stands. */
 export interface Offered {
@@ -32,6 +29,8 @@ export interface Offered {
   readonly preset?: string
   /** The instrument that plays it, for a preset with an id of its own. */
   readonly instrument?: string
+  /** The preset of that instrument, where it is played with nothing changed. */
+  readonly plays?: CatalogueEntry['plays']
 }
 
 /** What a name means. */
@@ -44,15 +43,15 @@ export interface Meant extends Offered {
 }
 
 /** What a list begins a line with: what something is asked for by, and what it is called in quotes. */
-const LISTED = /^(\S+)\s+"(?:[^"\\]|\\.)*"$/
+const LISTED = /^(\S+)\s+"((?:[^"\\]|\\.)*)"$/
 
 /** What can be heard comes before what others go through, where both have a name. */
 const HEARD_FIRST: Readonly<Record<CatalogueKind, number>> = { sound: 0, recipe: 1, effect: 2 }
 
-let all: ReturnType<typeof bankNames> | undefined
+let all: BankNames | undefined
 
 /** The names of everything that comes with the package, which never change. */
-const names = (): ReturnType<typeof bankNames> => (all ??= bankNames())
+const names = (): BankNames => (all ??= bankNames())
 
 /**
  * All that has a name in what comes with the package but for its packs, what is
@@ -71,34 +70,51 @@ export function bankNamed(asked: string): readonly CatalogueEntry[] {
   return its.length > 0 ? its : playedBy(asked)
 }
 
+/** What was made here, as it was asked for: a version, or one of the sounds that it is. */
+export function ofWork({ name, title, variations }: KeptWork, asked: string): Meant {
+  const { variation } = readWorkName(asked)
+  const isAll = variation === undefined || variations === 1
+  return { id: isAll ? name : `${name}-${variation}`, name: title }
+}
+
+/** Whether a text is the word for a kind of sound and no more, as "piano" is. Whoever writes that means any of them, and no sound that is called so. */
+export const isKind = (asked: string): boolean =>
+  readWords(asked).families.some(({ word }) => plainName(word) === plainName(asked))
+
+/** Whether something is not to be offered. */
+export type IsOut = (its: Offered | LibraryEntry) => boolean
+
 /**
  * What is called just this, in the order in which a part of a piece takes a
  * name: an instrument that comes with the package, what was made here, and what
  * a person has. After those comes what a part does not know by this name: the
  * title of a sound effect, and all that others go through. Undefined for a text
- * that is nobody's name, which a part takes for words.
+ * that is nobody's name, which a part takes for words. Of a person's own sounds
+ * one that is out is taken only where all that are called so are.
  */
 export async function soundCalled(
   name: string,
   { works, library }: Pick<ToolHost, 'works' | 'library'>,
+  isOut: IsOut = () => false,
 ): Promise<Meant | Nowhere | undefined> {
   const [named] = bankNamed(name)
   if (named?.kind === 'sound') return named
   const made = await works.open(name)
-  if ('work' in made && made.work.kind === 'sound') {
-    return { id: made.work.name, name: made.work.title }
-  }
+  if ('work' in made && made.work.kind === 'sound') return ofWork(made.work, name)
   // A sound effect that is asked for by its id comes before what a person has under that name.
   const isEffect = named?.kind === 'recipe' && named.id === name
-  const own = library && !isEffect ? await entryNamed(library, name) : undefined
-  if (!own) return named ?? lacksPreset(name)
+  const own = library && !isEffect ? await entryNamed(library, name, isOut) : undefined
+  if (!own) return named ?? lacksPreset(name, isOut)
   if ('wrong' in own) return own
   const { entry, said } = own
   return { id: entry.id, name: entry.name, entry, said }
 }
 
 /** A sound as a trial keeps it, and a part of a piece: by its id, with the preset that was asked for. */
-export type Played = Pick<TrialSound, 'id' | 'preset' | 'content' | 'name'>
+export interface Played extends Pick<TrialSound, 'id' | 'preset' | 'content' | 'name'> {
+  /** Whether it is an effect, which others go through. A sound can have the same id. */
+  readonly isEffect?: true
+}
 
 /**
  * What a trial or a piece plays. An instrument as it comes is the same sound as
@@ -106,9 +122,13 @@ export type Played = Pick<TrialSound, 'id' | 'preset' | 'content' | 'name'>
  * goes by the id that a library gives it.
  */
 export async function soundOf(
-  { id: asked, preset, content, name }: Played,
+  { id: asked, preset, content, name, isEffect }: Played,
   { library, hearFile }: Pick<ToolHost, 'library' | 'hearFile'>,
 ): Promise<Meant> {
+  if (isEffect) {
+    const its = bankNamed(writtenOf({ id: asked, preset })).find(({ kind }) => kind === 'effect')
+    return its ?? { id: asked, name }
+  }
   const isFile = isPlace(asked) || isFileName(asked)
   // A trial says what was in it when it was heard. Something else can lie in that place by now.
   const there = isFile && content === undefined ? hearFile?.(asked) : undefined
@@ -145,6 +165,10 @@ function withPreset(asked: string): WithPreset | undefined {
   return { device: device.trim(), preset: preset.trim().replace(/^"(.*)"$/, '$1') }
 }
 
+/** An instrument with one of its presets, where a text is the two as an answer or a person writes them. */
+export const presetNamed = (asked: string): CatalogueEntry | undefined =>
+  withPreset(asked) && bankNamed(asked).find(({ kind }) => kind === 'sound')
+
 /** The presets of the bank that are written as one of the instrument that plays them. A piece takes them like that too. */
 function playedBy(asked: string): readonly CatalogueEntry[] {
   const { device, preset } = withPreset(asked) ?? {}
@@ -155,7 +179,7 @@ function playedBy(asked: string): readonly CatalogueEntry[] {
 }
 
 /** Why a text leads nowhere that names a device with a preset it has not. Undefined for any other text. */
-function lacksPreset(asked: string): Nowhere | undefined {
+function lacksPreset(asked: string, isOut: IsOut): Nowhere | undefined {
   const { device, preset } = withPreset(asked) ?? {}
   if (device === undefined || preset === undefined) return undefined
   const [its] = bankNamed(device).filter((each) => (each.preset ?? each.instrument) === undefined)
@@ -164,7 +188,8 @@ function lacksPreset(asked: string): Nowhere | undefined {
   const reader = new FieldReader()
   namedPreset(known, preset, '', reader)
   const [issue] = reader.issues
-  return issue && { wrong: `${issue.message}.`, near: issue.near ?? [] }
+  const near = issue?.near?.filter((each) => !isOut({ id: its.id, kind: its.kind, preset: each }))
+  return issue && { wrong: `${issue.message}.`, near: near ?? [] }
 }
 
 /** Whether a device has presets, by a name or with an id of their own. */
@@ -174,14 +199,22 @@ export const hasPresets = (device: string): boolean =>
       instrument === device || (id === device && preset !== undefined),
   )
 
-/** A sound as it is asked for, where a line of a list was sent with what the sound is called after it. */
-export function withoutItsName(asked: string): string {
+/**
+ * A sound as it is asked for, where a line of a list was sent with what the
+ * sound is called after it. After an instrument the quotes can hold one of its
+ * presets, and that is what was meant then.
+ */
+export async function withoutItsName(asked: string): Promise<string> {
   const text = asked.trim()
-  const first = LISTED.exec(text)?.[1]
+  const [, first, title = ''] = LISTED.exec(text) ?? []
   if (first === undefined) return text
-  const isKnown =
-    isId(first) ||
-    readWorkName(first).version !== undefined ||
-    bankNamed(first).some(({ id, preset }) => id === first && preset === undefined)
-  return isKnown ? first : text
+  // Nothing but its name can stand after one of these.
+  if (isId(first) || readWorkName(first).version !== undefined) return first
+  const known = bankNamed(first).filter(({ id }) => id === first)
+  const packed = known.length > 0 ? undefined : await packedPreset(first)
+  const isItsName = [...known, ...(packed?.id === first ? [packed] : [])].some(
+    ({ name }) => plainName(name) === plainName(title),
+  )
+  if (isItsName) return first
+  return hasPresets(first) ? `${first}: ${title}` : text
 }

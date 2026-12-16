@@ -4,50 +4,70 @@
 
 import { type JsonObject } from '../../core/json'
 import { type LibraryEntry } from '../../library/types'
-import { listed, nearestNames, plainName } from '../names'
 import { quoted } from '../say'
+import { type Allowed, allowing, isLeftOut, type Lifting, lifting } from './allowed'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
-import { saidWhole } from './memory-works'
-import { compared, namesIn } from './named'
+import { isHeardAs, isWrong, type Known, meantBy, numberIn, type Wrong } from './named-units'
+import { type Records } from './records'
 import {
-  foldersCalled,
-  isNumber,
-  isRight,
-  isWrong,
-  type Known,
-  meantBy,
-  type NamedUnit,
-  type Thing,
-  wholeOf,
-  type Wrong,
-} from './named-units'
-import { isOfLibrary, keptRejections, ofWhat, pathOf, rejectedBy } from './rejected'
-import { handleOf, liftedSaid, notRejectedSaid, rejectedSaid, unitSaid } from './say-rejected'
-import { type Meant, withoutItsName } from './sound-names'
+  isOfLibrary,
+  isSame,
+  keptRejections,
+  labelledIn,
+  ofWhat,
+  rejectedBy,
+  type Unit,
+} from './rejected'
+import { type Rejecting, rejecting } from './rejecting'
+import { unitSaid } from './say-rejected'
+import {
+  allowedSaid,
+  inTwoCalls,
+  notRejectedSaid,
+  type Outcome,
+  reasonSaid,
+  rejectedSaid,
+  untoldSaid,
+} from './say-rejections'
+import { isKind } from './sound-names'
 import { type KeptWork } from './works'
 
 /** What a rejection can be of: a sound alone, a preset of an instrument, or all that goes together. */
 export type RejectedUnit = 'sound' | 'preset' | 'instrument' | 'folder' | 'series'
 
-export interface Rejection {
+/** What a rejection is of, and what that is called. */
+export interface WhatIsOut {
   readonly what: RejectedUnit
   /** The id of the sound or the instrument. For a folder and a series it is the path of the folder, from the one in `within` on. */
   readonly id: string
   /** The folder that was named to the library, for a folder and a series: its whole path. */
   readonly within?: string
+  /** The same folder as the library has it, which knows it again where it was moved to. */
+  readonly folder?: string
+  /** Some of what lies there. Once a folder is taken out of the library, the next one can be known by the same `folder`. */
+  readonly holds?: readonly string[]
   /** The preset, for one of an instrument: its name, or its id where it has one. Absent for an instrument as it comes that is none of its presets. */
   readonly preset?: string
   /** The name without its numbers, for a series. */
   readonly series?: string
+  /** The recordings of an instrument that names make. Its id changes with them, and it is known again by these. */
+  readonly plays?: readonly string[]
   /** What it is called, for a person. */
   readonly name: string
+}
+
+export interface Rejection extends WhatIsOut {
   /** What was said against it. */
   readonly why: string
+  /** Who said it, where that was not the person. What a model turned down is never told as their word. */
+  readonly by?: 'model'
   /** What it was heard in: `trial-of-pads@2`. */
   readonly of?: string
   /** When it was said, as an ISO date. Empty where nobody kept that. */
   readonly when: string
+  /** What of it was allowed by itself, and is offered all the same. */
+  readonly except?: readonly WhatIsOut[]
 }
 
 /** What a person said of sounds, as `keep_verdict` is sent it. */
@@ -62,6 +82,10 @@ export interface SaidOfSounds {
   readonly of?: KeptWork
   /** Their words. */
   readonly said?: string
+  /** What they liked of it. A sound that is in here, by its number in a trial or by its name, is not to go with another one. */
+  readonly liked?: readonly string[]
+  /** All else that the call says of it, by its fields. */
+  readonly more?: JsonObject
   /** When, as an ISO date. */
   readonly when: string
 }
@@ -69,105 +93,16 @@ export interface SaidOfSounds {
 /**
  * What that comes to: all that is wrong with it, or what there is to say of it,
  * once `keep` has kept it. Whoever asks can so read everything first, and keep
- * nothing where a part of it is wrong.
+ * nothing where a part of it is wrong. `keep` answers with what there is to say
+ * beside that, where not all could be told of it that should be.
  */
 export type ReadRejections =
   | { readonly wrong: readonly string[] }
-  | { readonly said: readonly string[]; readonly keep: () => Promise<void> }
+  | { readonly said: readonly string[]; readonly keep: () => Promise<readonly string[]> }
 
-// --- What is rejected --------------------------------------------------------------------------------
+const nothingToKeep = (): Promise<readonly string[]> => Promise.resolve([])
 
-/** What a name in `reject` comes to. */
-interface Rejecting {
-  readonly units: readonly NamedUnit[]
-  /** The sound that was named. Absent where that was a folder. */
-  readonly its?: Meant
-}
-
-async function rejecting(
-  asked: string,
-  whole: SaidOfSounds['whole'],
-  known: Known,
-): Promise<Rejecting | Wrong> {
-  const thing = await meantBy(asked, known)
-  // A folder can be named itself, where that is not the name of a sound that lies in one.
-  const isOfFolder = isWrong(thing) || (!thing.its.entry && !isNumber(asked))
-  const folders = whole === 'folder' && isOfFolder ? foldersCalled(asked, known) : []
-  if (folders.length === 1) return { units: folders }
-  if (folders.length > 1) {
-    const paths = folders.map(({ within = '', id }) => JSON.stringify(pathOf(within, id)))
-    return {
-      wrong: `${quoted(asked)} is the name of ${folders.length} folders. Send the whole path of the one that is meant: ${listed(paths, 'or')}.`,
-    }
-  }
-  if (isWrong(thing)) return thing
-  const units = whole === undefined ? [thing.alone] : wholeOf(thing, whole, known)
-  return isWrong(units) ? units : { units, its: thing.its }
-}
-
-// --- What is offered again ------------------------------------------------------------------------------
-
-/** What a name in `allow` comes to. */
-interface Lifting {
-  /** The rejections that go. None where it was not rejected. */
-  readonly lifted: readonly Rejection[]
-  /** The sound that was named. Absent where the name was that of a rejection. */
-  readonly thing?: Thing
-}
-
-/** Whether a rejection is called this. A folder is meant by its whole path, and by the end of that. */
-function isCalled(rejection: Rejection, asked: string): boolean {
-  const { what, name } = rejection
-  if (what === 'folder') {
-    const end = compared(namesIn(asked))
-    return end !== '' && compared(namesIn(handleOf(rejection))).endsWith(end)
-  }
-  const plain = plainName(asked)
-  return what === 'series' || plain === '' ? name === asked : plainName(name) === plain
-}
-
-async function lifting(
-  asked: string,
-  rejections: readonly Rejection[],
-  known: Known,
-): Promise<Lifting | Wrong> {
-  const name = withoutItsName(asked)
-  // Whatever tells of a rejection says how it is lifted, and that is taken as it stands.
-  const exact = rejections.filter((each) => handleOf(each) === name)
-  if (exact.length > 0) return { lifted: exact }
-  const thing = await meantBy(asked, known)
-  const isHeard = isNumber(name) && isRight(thing)
-  const called = isHeard ? [] : rejections.filter((each) => isCalled(each, name))
-  const handles = [...new Set(called.map(handleOf))]
-  if (handles.length > 1) {
-    return {
-      wrong: `${quoted(name)} is the name of ${handles.length} things that were rejected. Send the one that is meant: ${listed(handles, 'or')}.`,
-    }
-  }
-  if (called.length > 0) return { lifted: called }
-  if (isWrong(thing)) {
-    return isNumber(name) || name === '' ? thing : neverRejected(name, rejections)
-  }
-  const { its, alone } = thing
-  const own = rejections.filter((each) => ofWhat(each) === ofWhat(alone))
-  if (own.length > 0) return { lifted: own }
-  // One of the things that something wider keeps out stands for all of that.
-  const wide = rejectedBy(rejections, known.host.library).by(its.entry ?? its)
-  return { lifted: wide ? [wide] : [], thing }
-}
-
-function neverRejected(asked: string, rejections: readonly Rejection[]): Wrong {
-  if (rejections.length === 0) {
-    return { wrong: `Nothing is rejected, and ${quoted(asked)} is the name of no sound.` }
-  }
-  const handles = new Map(rejections.map((each) => [each.name, handleOf(each)]))
-  const near = nearestNames(asked, handles.keys(), 3, true).map((name) => handles.get(name) ?? '')
-  return {
-    wrong: saidWhole({ wrong: `${quoted(asked)} is the name of nothing that was rejected.`, near }),
-  }
-}
-
-// --- The whole of a call -----------------------------------------------------------------------------
+// --- What a call comes to -----------------------------------------------------------------------------
 
 /** All that a library has. One that cannot be opened is in the way of nothing that is not looked for there. */
 async function allOf(library: ToolLibrary | undefined): Promise<readonly LibraryEntry[]> {
@@ -180,19 +115,99 @@ async function allOf(library: ToolLibrary | undefined): Promise<readonly Library
   }
 }
 
-/** What is rejected by a call, with the reason that was given for it now or before. */
+/** What was said of something that was rejected, and nothing of what it is. */
+const wordOf = ({ why, of, when }: Rejection): Pick<Rejection, 'why' | 'of' | 'when'> => ({
+  ...{ why, when },
+  ...(of !== undefined && { of }),
+})
+
+/** What is rejected by a call, each once, with the reason that was given for it now or before. */
 function newly(
-  units: readonly NamedUnit[],
+  things: readonly Rejecting[],
   { said = '', of, when }: SaidOfSounds,
   before: readonly Rejection[],
 ): readonly Rejection[] {
-  const now = said.trim() === '' ? '' : said
-  return units.map((unit) => {
-    const earlier = before.find((each) => ofWhat(each) === ofWhat(unit))
-    // Said again with no word for it, it stays rejected for what was said then.
-    if (earlier && now === '' && earlier.when !== '') return earlier
-    return { ...unit, why: now || (earlier?.why ?? ''), ...(of && { of: of.name }), when }
-  })
+  const fresh = new Map<string, Rejection>()
+  for (const { units, why: its } of things) {
+    const why = its ?? (said.trim() === '' ? '' : said)
+    for (const unit of units) {
+      // What a model said against it is not their reason.
+      const earlier = before.find((each) => each.by === undefined && isSame(each, unit))
+      // Said again with no word for it, it stays rejected for what was said then. But what was
+      // allowed of it has to be allowed again: the later word counts.
+      const isAgain = earlier !== undefined && why === ''
+      // What only the library says of it has the word, and neither when that was said nor of what.
+      const word =
+        isAgain && earlier.when !== ''
+          ? wordOf(earlier)
+          : { why: why || (earlier?.why ?? ''), when, ...(of && { of: of.name }) }
+      fresh.set(ofWhat(unit), { ...unit, ...word })
+    }
+  }
+  return [...fresh.values()]
+}
+
+/** What a call rejects, and all that is rejected with it. */
+function withNew(
+  things: readonly Rejecting[],
+  said: SaidOfSounds,
+  before: readonly Rejection[],
+): { readonly fresh: readonly Rejection[]; readonly both: readonly Rejection[] } {
+  const fresh = newly(things, said, before)
+  const left = before.filter((each) => !fresh.some((other) => isSame(each, other)))
+  return { fresh, both: [...left, ...fresh] }
+}
+
+/** All that is wrong with a call. Where "whole" is in the way of a part of it alone, that is to be sent by itself. */
+function wrongWith(
+  said: SaidOfSounds,
+  named: readonly (readonly Rejecting[] | Wrong)[],
+  lifts: readonly (Lifting | Wrong)[],
+): readonly string[] {
+  const all = [...named, ...lifts].filter(isWrong)
+  if (all.length === 0) return []
+  const alone = (said.reject ?? []).filter((_, index) => isWrong(named[index]))
+  const isInTwo = alone.length < named.length && all.every((each) => each.instead !== undefined)
+  return isInTwo
+    ? [...all.map(({ wrong }) => wrong), inTwoCalls(said, alone)]
+    : all.map(({ wrong, instead }) => (instead === undefined ? wrong : `${wrong} ${instead}`))
+}
+
+/** What is wrong where a sound that they liked would go with what they rejected. */
+async function wrongWithLiked(
+  { liked = [], of }: SaidOfSounds,
+  isFresh: (unit: Unit) => boolean,
+  { rejected }: Outcome,
+  known: Known,
+): Promise<readonly string[]> {
+  // Most of what is liked is no sound, and the word for a kind of them is the name of none.
+  const names = liked.filter((asked) => !isKind(asked))
+  const all = await Promise.all(
+    names.map(async (asked) => {
+      const things = await meantBy(asked, known)
+      if (isWrong(things)) return []
+      const [found] = things.flatMap(({ its, alone }) =>
+        // Whoever likes a sound and rejects it by its number is told so by the call itself.
+        rejected.all(its.entry ?? its).filter((each) => isFresh(each) && !isSame(each, alone)),
+      )
+      if (!found) return []
+      const number = isHeardAs(asked, of) ? numberIn(asked) : undefined
+      return [
+        `${number ?? quoted(asked)} is in "liked", and it goes with ${unitSaid(found)}, which would be rejected. "allow":${JSON.stringify([number ?? asked])} in the same call keeps it.`,
+      ]
+    }),
+  )
+  return all.flat()
+}
+
+/** The last of what is being kept in each place. */
+const keeping = new WeakMap<Records, Promise<unknown>>()
+
+/** Does this once all that was begun there before is kept. Several calls can be sent at once. */
+function inTurn<T>(records: Records, work: () => Promise<T>): Promise<T> {
+  const its = (keeping.get(records) ?? Promise.resolve()).then(work, work)
+  keeping.set(records, its)
+  return its
 }
 
 /** Reads what a person said of sounds against what there is. It keeps nothing by itself. */
@@ -201,68 +216,125 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   if (whole !== undefined && reject.length === 0) {
     return { wrong: ['"whole" says how much goes with what is in "reject", and that is empty.'] }
   }
-  if (reject.length + allow.length === 0) return { said: [], keep: () => Promise.resolve() }
+  if (reject.length + allow.length === 0) return { said: [], keep: nothingToKeep }
 
-  const { records, library } = host
-  const known: Known = { host, of, entries: await allOf(library) }
+  const { records, library, works } = host
+  const entries = await allOf(library)
   const kept = await keptRejections(host)
   const before = kept.map(({ rejection }) => rejection)
-  const named = await Promise.all(reject.map((asked) => rejecting(asked, whole, known)))
-  const lifts = await Promise.all(allow.map((asked) => lifting(asked, before, known)))
+  const was = rejectedBy(before, library)
+  const known: Known = { host, of, entries, isOut: (its) => was.by(its) !== undefined }
 
-  const rejects = named
-    .filter(isRight)
-    .map(({ units, its }) => ({ its, rejections: newly(units, said, before) }))
-  const rejected = new Map(
-    rejects.flatMap(({ rejections }) => rejections).map((each) => [ofWhat(each), each]),
-  )
-  const inBoth = lifts
-    .filter(isRight)
-    .flatMap(({ lifted, thing }) => [...lifted, ...(thing ? [thing.alone] : [])])
-    .filter((each) => rejected.has(ofWhat(each)))
-    .map((each) => `${unitSaid(each)} is in "reject" and in "allow". Leave it out of one.`)
-  const wrong = [...named, ...lifts].filter(isWrong).map((each) => each.wrong)
-  if (wrong.length + inBoth.length > 0) return { wrong: [...new Set([...wrong, ...inBoth])] }
+  const named = await Promise.all(reject.map((asked) => rejecting(asked, whole, known)))
+  const things = named.flatMap((each) => (isWrong(each) ? [] : each))
+  const { fresh, both } = withNew(things, said, before)
+  const isFresh = (unit: Unit): boolean => fresh.some((each) => isSame(each, unit))
+  // What is allowed is read against what the same call rejects: a folder can be out but for one of its sounds.
+  const lifts = await Promise.all(allow.map((asked) => lifting(asked, both, known)))
+  const allowed = lifts.flatMap((each) => ('allowed' in each ? each.allowed : []))
+  const { all, over } = allowing(allowed, both, library)
+  const outcome: Outcome = { all, rejected: rejectedBy(all, library), library, entries, works }
+
+  const inBoth = allowed
+    .filter(({ unit }) => isFresh(unit))
+    .map(({ unit }) => `${unitSaid(unit)} is in "reject" and in "allow". Leave it out of one.`)
+  const read = [...wrongWith(said, named, lifts), ...inBoth]
+  const wrong = read.length > 0 ? read : await wrongWithLiked(said, isFresh, outcome, known)
+  if (wrong.length > 0) return { wrong: [...new Set(wrong)] }
   if (!records) {
     const none = 'Nothing is kept here, so a search goes on offering all there is.'
-    return { said: [none], keep: () => Promise.resolve() }
+    return { said: [none], keep: nothingToKeep }
   }
 
-  const gone = new Set(lifts.filter(isRight).flatMap(({ lifted }) => lifted.map(ofWhat)))
-  const isStill = (each: Rejection): boolean =>
-    !gone.has(ofWhat(each)) && !rejected.has(ofWhat(each))
-  const all = [...before.filter(isStill), ...rejected.values()]
-  const outcome = { all, rejected: rejectedBy(all, library), library, entries: known.entries }
+  /** What was allowed of something until now, and is not any more. */
+  const endedBy = (rejection: Rejection): readonly WhatIsOut[] => {
+    const { except = [] } = before.find((each) => isSame(each, rejection)) ?? {}
+    const left = rejection.except ?? []
+    return except.filter((unit) => !isFresh(unit) && !left.some((each) => isSame(each, unit)))
+  }
+  const rejects = things.flatMap(({ units, its }) =>
+    all
+      .filter((each) => units.some((unit) => isSame(each, unit)))
+      .map((each) => rejectedSaid(each, { its, ended: endedBy(each) }, outcome)),
+  )
   const lines = [
-    ...rejects.flatMap(({ its, rejections }) =>
-      rejections.map((each) => rejectedSaid(each, its, outcome)),
-    ),
-    ...lifts
-      .filter(isRight)
-      .flatMap(({ lifted, thing }) =>
-        lifted.length === 0 && thing
-          ? [notRejectedSaid(thing, outcome)]
-          : lifted.map((each) => liftedSaid(each, thing?.its, outcome)),
-      ),
+    ...(await Promise.all(rejects)),
+    ...reasonSaid(said, things, all),
+    ...lifts.flatMap((each, index) => {
+      if ('offered' in each) return notRejectedSaid(allow[index], each.offered, outcome)
+      if (isWrong(each)) return []
+      return each.allowed.map((its) => {
+        // What is rejected in the same call says itself what it leaves in.
+        const wider = (over.get(its) ?? []).filter((other) => !isFresh(other))
+        return allowedSaid({ ...its, over: wider, wasOut: isLeftOut(its, before, was) }, outcome)
+      })
+    }),
   ]
   return {
     said: [...new Set(lines)],
-    keep: async () => {
-      // The library tells it of its own sounds, wherever one of them is spoken of.
-      const lifted = before.filter((each) => gone.has(ofWhat(each)))
-      for (const { id } of lifted.filter(isOfLibrary)) {
-        await library?.correct(id, { by: 'person', rejected: null })
-      }
-      for (const { id, why } of [...rejected.values()].filter(isOfLibrary)) {
-        await library?.correct(id, { by: 'person', rejected: why })
-      }
-      for (const { name, rejection } of kept) {
-        if (name === undefined || isStill(rejection) || rejected.has(name)) continue
-        await records.drop('rejections', name)
-      }
-      for (const [name, rejection] of rejected) {
-        await records.keep('rejections', name, rejection as unknown as JsonObject)
-      }
-    },
+    keep: () => inTurn(records, () => keepRejections({ said, things, allowed }, records, host)),
+  }
+}
+
+/** What was read of a call, and can be kept. */
+interface Read {
+  readonly said: SaidOfSounds
+  readonly things: readonly Rejecting[]
+  readonly allowed: readonly Allowed[]
+}
+
+/** Keeps it with all that is kept by now: one call can have been kept since another was read. */
+async function keepRejections(
+  { said, things, allowed }: Read,
+  records: Records,
+  host: ToolHost,
+): Promise<readonly string[]> {
+  const { library } = host
+  const kept = await keptRejections(host)
+  const before = kept.map(({ rejection }) => rejection)
+  const { fresh, both } = withNew(things, said, before)
+  const { all } = allowing(allowed, both, library)
+  const names = new Set<string>()
+  for (const each of all.filter((rejection) => !before.includes(rejection))) {
+    names.add(ofWhat(each))
+    await records.keep('rejections', ofWhat(each), each as unknown as JsonObject)
+  }
+  for (const { name, rejection } of kept) {
+    if (name === undefined || all.includes(rejection) || names.has(name)) continue
+    await records.drop('rejections', name)
+  }
+  // The library tells it of its own sounds, wherever one of them is spoken of.
+  const lifted = before.filter((each) => !all.some((other) => isSame(other, each)))
+  return toldTo(library, {
+    lifted: lifted.filter(isOfLibrary),
+    fresh: fresh.filter(isOfLibrary),
+  })
+}
+
+/**
+ * Has the library say of its own sounds what was said of them. It can be one
+ * that this program cannot write to. That is told, and is in the way of nothing
+ * else: what is kept beside the library counts by itself. Only what the library
+ * goes on turning down stays out.
+ */
+async function toldTo(
+  library: ToolLibrary | undefined,
+  {
+    lifted,
+    fresh,
+  }: { readonly lifted: readonly Rejection[]; readonly fresh: readonly Rejection[] },
+): Promise<readonly string[]> {
+  try {
+    for (const { id } of lifted) await library?.correct(id, { by: 'person', rejected: null })
+    for (const { id, why } of fresh) await library?.correct(id, { by: 'person', rejected: why })
+    return []
+  } catch (error) {
+    const out = labelledIn(library)
+    return [
+      untoldSaid(
+        error,
+        lifted.filter((each) => out.some((other) => isSame(other, each))),
+      ),
+    ]
   }
 }

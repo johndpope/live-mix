@@ -143,7 +143,7 @@ it('what is said of a piece is asked about where it is heard, and one place is s
   for (const nth of [1, 2, 3]) {
     const reel = await call('make_reel', { of: 'late-light' })
     expect(reel).toContain(`reel-of-late-light@${nth} is made`)
-    expect(reel).toMatch(/\n1\. from \d:\d\d \(bar \d\): Do(es)? .*\?\n/)
+    expect(reel).toMatch(/\n1\. at \d:\d\d \(bar \d\): Do(es)? .*\?\n/)
     const kept = await call('keep_verdict', given(reel, 'keep_verdict'))
     expect(kept).toContain(`Kept for reel-of-late-light@${nth}, which was cut from late-light@1.`)
     expect(kept).toContain('\nThe report was right about ')
@@ -158,14 +158,16 @@ it('what is said of a piece is asked about where it is heard, and one place is s
   const texts = (await readdir(beside)).filter((name) => name.endsWith('@4.json'))
   expect(texts).toHaveLength(1)
   expect(await readFile(join(beside, texts[0]), 'utf8')).not.toMatch(/spoil|truth|clean|"at"/)
-  const said = given(blind, 'keep_verdict')
+  // Any place can be the one, and what they cannot tell of it is not counted.
+  const { no = [], unsure = [], ...rest } = given(blind, 'keep_verdict')
+  const said = { ...rest, no: [...(no as number[]), ...(unsure as number[])] }
   const told = await call('keep_verdict', said)
   const spoilt = /\n- (\d), at \d:\d\d in [AB], bar \d: it was spoilt on purpose/.exec(told)
   expect(spoilt, told).not.toBeNull()
 
   const score = await call('keep_verdict')
   expect(score).toMatch(/\n- (wrong_notes|low_thirds): heard 1 time\n/)
-  const isHeard = (said.yes as number[]).includes(Number(spoilt?.[1]))
+  const isHeard = !said.no.includes(Number(spoilt?.[1]))
   const times = isHeard ? '1 time' : '0 times'
   expect(score).toContain(`\nIn blind reels they said yes to what was spoilt ${times} in 1`)
 })

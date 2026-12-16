@@ -20,7 +20,8 @@ export interface Movable {
   readonly devices: readonly (PatchDevice | null)[]
 }
 
-const MOST_VALUES = 64
+/** How many values a move has at most. */
+export const MOST_VALUES = 64
 /** How far a move turns a level up at most, in dB. */
 export const MOST_LOUDER = 12
 /** It can go further down than one that stands: to where nothing is heard. */

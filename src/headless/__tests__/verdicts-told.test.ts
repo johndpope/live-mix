@@ -125,21 +125,54 @@ describe('the last line of a report', () => {
     const { made, told, host } = talk()
     await made(HARBOUR.title, HARBOUR)
     const words = Array.from({ length: 90 }, (_, n) => `word${n}`).join(' ')
+    const saidIn = (line: string): string => /said "(.*?)\.\.\."/.exec(line)?.[1] ?? ''
+    await told({ of: OF, said: words })
+    const told160 = saidIn(await measured(OF, host))
+    expect(told160.length).toBeGreaterThan(150)
+    expect(told160.length).toBeLessThanOrEqual(160)
+    expect(words.startsWith(`${told160} `)).toBe(true)
     const many = Array.from(
       { length: 6 },
       (_, n) => `${n} is odd in the bridge, and more so later on`,
     )
     const liked = many.map((each) => `${each}, but good`)
-    await told({ of: OF, said: words, wrong: many, liked, fine: ['narrow'] })
+    await told({ of: OF, wrong: many, liked, fine: ['narrow'] })
     const line = await measured(OF, host)
     expect(line.length).toBeLessThanOrEqual(320)
-    const [, told160 = ''] = /said "(.*?)\.\.\."/.exec(line) ?? []
-    expect(told160.length).toBeGreaterThan(150)
-    expect(told160.length).toBeLessThanOrEqual(160)
-    expect(words.startsWith(`${told160} `)).toBe(true)
+    expect(words.startsWith(`${saidIn(line)} `)).toBe(true)
+    // By itself what was fine would read as if nothing had been wrong.
+    expect(line).toMatch(/ and 4 more\. Fine: narrow\. keep_verdict /)
     expect(line).toMatch(/ keep_verdict \{"of":"harbour-at-six@1"\} tells all they said\.$/)
-    // There was room for that, and by itself it would read as if nothing had been wrong.
-    expect(line).not.toContain('Fine')
+  })
+
+  it('names as many of what was wrong as there is room for, and counts the others', async () => {
+    const { made, told, host } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await told({
+      of: OF,
+      said: 'Nice start. The piano is lovely, but the strings are too loud at the end and the claps come late in the second half',
+      wrong: [
+        'the strings are too loud at the end',
+        'timing: the claps come late in the second half',
+        'the bass disappears when the pad comes in',
+      ],
+      liked: ['the piano'],
+    })
+    expect(await measured(OF, host)).toBe(
+      `The person heard this on 2026-12-14 and said "Nice start. The piano is lovely, but the strings are too loud at the end and the...". Wrong: "the strings are too loud at the end", "timing: the claps come late in the second half" and 1 more. They liked 1 thing. keep_verdict {"of":"${OF}"} tells all they said.`,
+    )
+    await made(HARBOUR.title, HARBOUR)
+    const four = Array.from(
+      { length: 4 },
+      (_, n) => `${n} is odd in the bridge, and more so later on`,
+    )
+    await told({ of: 'harbour-at-six@2', said: 'too thin at the end', wrong: four })
+    expect(await measured('harbour-at-six@2', host)).toContain(`"${four[2]}" and 1 more. keep_`)
+    // A long name leaves less room, and a sign that is written as two takes more.
+    const { name } = await made('A song about the harbour at seven in the morning', HARBOUR)
+    const signs = '"'.repeat(48)
+    await told({ of: name, said: 'a b '.repeat(90), wrong: [`one ${signs}`, `two ${signs}`] })
+    expect(await measured(name, host)).toMatch(/ and said ".*\.\.\."\. Wrong: 2 things\. keep_/)
   })
 
   it('has less of their words where that makes room for what was wrong', async () => {
@@ -184,17 +217,19 @@ describe('the last line of a report', () => {
       const [one, other] = ['z'.repeat(16 + n), 'y'.repeat(20)]
       const whole = await lineOf({ said: short, wrong: many.slice(1), liked: [one] })
       expect(whole).toContain(` said "${short}".`)
-      // Whatever is left out of it is what there is no room for.
+      // Whatever is left out of it is what there is no room for. Three signs of that are for words that are cut.
       const all = [
-        [whole, ` They liked "${one}".`],
+        [whole, ` They liked "${one}".`, 317],
         [
           await lineOf({ wrong: many, liked: [one, other] }),
-          ` They liked "${one}" and "${other}".`,
+          ` They liked "${other}" and "${one}".`,
+          320,
         ],
-      ]
-      for (const [line, liked] of all) {
+      ] as const
+      for (const [line, liked, room] of all) {
         expect(line.length).toBeLessThanOrEqual(320)
-        if (!line.includes(liked)) expect(line.length + liked.length).toBeGreaterThan(317)
+        const others = line.replace(/ They liked .*\.(?= keep_verdict )/, '')
+        if (!line.includes(liked)) expect(others.length + liked.length).toBeGreaterThan(room)
       }
     }
   })
@@ -386,6 +421,36 @@ describe('"of" and nothing else', () => {
     ])
   })
 
+  it('tells the words that counted at a place of a blind reel as well', async () => {
+    const { made, blindReel, told, labels } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    const said = 'At three I lose the strings.'
+    await told({ of: NAME, said, yes: [3], no: [1, 2], wrong: ['hidden_part: strings'] })
+    expect(await labels()).toEqual(['+hidden_part strings told'])
+    expect((await told({ of: NAME }))[1]).toBe(
+      `- 2026-12-14: "${said}" Wrong: "hidden_part: strings". Yes at: 3. No at: 1; 2.`,
+    )
+  })
+
+  it('tells the words of each of two calls that opened it at one moment where they were said', async () => {
+    const { made, blindReel, told, score } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    await told({ of: NAME, wrong: ['far_part'] })
+    await Promise.all([
+      told({ of: NAME, said: 'one', yes: [3], wrong: ['too loud', 'hidden_part'] }),
+      told({ of: NAME, said: 'two', no: [1, 2], wrong: ['dark'] }),
+    ])
+    const [, last, first, before] = await told({ of: NAME })
+    expect([last, first].sort()).toEqual([
+      '- 2026-12-14: "one" Wrong: "too loud"; "hidden_part". Yes at: 3.',
+      '- 2026-12-14: "two" Wrong: "dark". No at: 1; 2.',
+    ])
+    expect(before).toBe('- 2026-12-14: Wrong: "far_part".')
+    expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
+  })
+
   it('tells their words on any other reel each time that they said them', async () => {
     const { made, reel, told } = talk()
     await made(HARBOUR.title, HARBOUR)
@@ -514,6 +579,20 @@ describe('what they liked, as {} tells it', () => {
     ])
   })
 
+  it('is a sound for what it was heard as, whatever they say of it as something else, or of another one', async () => {
+    const { trial, told } = talk()
+    await trial()
+    await trial({ ...TRIAL, title: 'Trial of a bass', as: 'bass' })
+    await told({ of: 'trial-of-chords@1', liked: ['2', '3', '4'], wrong: ['1'] })
+    await told({ of: 'trial-of-a-bass@1', liked: ['3'], wrong: ['2'] })
+    expect(likedIn(await told({}))).toEqual([
+      '- "Bells, low", as bass, in trial-of-a-bass@1',
+      '- "Upright soft", as chords, in trial-of-chords@1',
+      '- "Bells, low", as chords, in trial-of-chords@1',
+      '- "Slow glass", as chords, in trial-of-chords@1',
+    ])
+  })
+
   it('is a dozen at most with the others counted, and has a line before it for what was turned down', async () => {
     const { made, told, kept } = talk()
     await made(HARBOUR.title, HARBOUR)
@@ -593,7 +672,7 @@ describe('what they liked, as {} tells it', () => {
         complaints: many({ work: of, words }),
         liked: many({ of, sound: words, as: 'chords', words }),
         blind: { spoilt: half, clean: half, found: half },
-        waiting: many({ of, answers: new Map(), open: [1, 2, 3, 4, 5, 6] }),
+        waiting: many({ of, digest: '', answers: new Map(), open: [1, 2, 3, 4, 5, 6] }),
       })
       expect(text.length).toBeLessThan(4100)
     }

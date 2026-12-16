@@ -416,11 +416,15 @@ It is kept as your word, and this is different now:
 In the library it is now lib:zhr4xnfhqxxi "Soft kick": kick, one-shot, 0.9 s, in "Dusty Room/Drums"
 ```
 
-A sound that somebody turned down is left out by `find_sounds` from then on, which says so:
+A sound that was turned down is left out by `find_sounds` from then on, which says so, whose
+word that was, and what takes it back:
 
 ```text
-1 was left out, because it was rejected: lib:susvjpndrhmw "Closed hat" ("it is cut off too soon"). keep_verdict {"allow":["lib:susvjpndrhmw"]} offers it again.
+1 was left out, because it was rejected: lib:susvjpndrhmw "Closed hat" (a model said "it is cut off too soon"). label_sound {"sound":"lib:susvjpndrhmw","rejected":null} offers it again.
 ```
+
+With `"person": true` it is the word of the person. Their reason stands there without "a model
+said", and `keep_verdict` with `allow` is the call that takes it back.
 
 `sound_folders` and `describe_sounds` go on telling of it, and of a folder with few sounds
 in it the first of them says that it is not to be used and why. A piece that names it plays
@@ -428,7 +432,9 @@ it, and its answer says the same. `keep_verdict`
 turns down more than one sound at a time, such as a folder with all that is in it, and what
 comes with the package too ([left out of every search](./report.md#left-out-of-every-search)).
 Its `allow` takes back what was said here. What it was told is always the word of a
-person, so here `"rejected": null` takes that back with `"person": true`.
+person, so here `"rejected": null` takes that back with `"person": true`. Where the folder of
+the sound was turned down, or its instrument, `"rejected": null` does not bring the sound
+back. The answer says that it is still left out, with what, and how it is offered again.
 
 - **What is said belongs to the sound** and not to its file: it holds after the file was
   moved or renamed, and in every copy.

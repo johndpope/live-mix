@@ -718,9 +718,12 @@ describe('an effect over the whole', () => {
       expect(await meant(mixed([device, 'tape'], { [`mix.${control}`]: ends }))).toEqual([
         { ...target, device: 0 },
       ])
-      expect(await meant(mixed(['tape', device], { [`mix.${device}.${control}`]: ends }))).toEqual([
-        { ...target, device: 1 },
-      ])
+      // A move can also say at which beat each of its values is, up to the end of the section.
+      const onBeats = ends.map((value, n) => [16 * n, value])
+      for (const move of [ends, onBeats]) {
+        const named = mixed(['tape', device], { [`mix.${device}.${control}`]: move })
+        expect(await meant(named)).toEqual([{ ...target, device: 1 }])
+      }
       // It is the only one that has such a control, and with another it would not be.
       expect(plantIn(mixed(['tape', device]))).toBeDefined()
       expect(plantIn(mixed(['tape', device], { [`mix.${control}`]: ends }))).toBeUndefined()
@@ -1379,18 +1382,31 @@ describe('one bar over and over', () => {
     expect(notes).toEqual([...Array<number>(4 * 6).fill(60), 67, 69, 71, 72])
   })
 
+  /** A piece for one piano that plays four bars, and then this for so many more. */
+  const fourBarsThen = (play: JsonObject, bars: number): Promise<Made> =>
+    reporter.of({
+      ...{ tempo: 240, parts: { tune: { sound: 'felt-piano' } }, form: 'A B' },
+      sections: {
+        A: { bars: 4, play: { tune: 'C4:4 | D4:4 | E4:4 | F4:4' } },
+        B: { bars, play },
+      },
+    })
+
   it('fills a section to its end whatever was played there, and no further than that is written', async () => {
-    const thenHeld = (bars: number): Promise<Made> =>
-      reporter.of({
-        ...{ tempo: 240, parts: { tune: { sound: 'felt-piano' } }, form: 'A B' },
-        sections: {
-          A: { bars: 4, play: { tune: 'C4:4 | D4:4 | E4:4 | F4:4' } },
-          B: { bars, play: { tune: { hold: 'G3' } } },
-        },
-      })
-    expect(fault.plant(await thenHeld(4), 8, 0)).toBeDefined()
+    const held = { tune: { hold: 'G3' } }
+    expect(fault.plant(await fourBarsThen(held, 4), 8, 0)).toBeDefined()
     // After four bars of eight it would have to go on with what no bar of it says.
-    expect(fault.plant(await thenHeld(8), 8, 0)).toBeUndefined()
+    expect(fault.plant(await fourBarsThen(held, 8), 8, 0)).toBeUndefined()
+  })
+
+  it.each([
+    ['is off', { tune: 'off' }],
+    ['is not named', {}],
+  ])('comes in where the part %s, and lets it rest again after that', async (_, play) => {
+    const { document, report } = await fourBarsThen(play, 8)
+    const { form } = await read(document, plant(fault, { document, report }, 8))
+    const notes = notesIn(form[1].lines.get('tune'))
+    expect(notes.map(({ beat, note }) => [beat, note])).toEqual([0, 4, 8, 12].map((at) => [at, 60]))
   })
 
   it('is where the part plays already, before it comes in anywhere for it', async () => {
@@ -1490,6 +1506,11 @@ describe('one bar over and over', () => {
     expect(fault.plant(pieceNamed('four'), 4, 0)).toBeUndefined()
     expect(fault.plant(await inBars('C4:4', 4), 4, 0)).toBeUndefined()
     expect(fault.plant(await inBars('C4:4 | C4:4 | C4:4 | D4:4', 4), 4, 0)).toBeDefined()
+    // One that rests after four of them has no other bar to lose either: it would only come in for it.
+    const thenRests = (last: string): Promise<Made> =>
+      inBars(`C4:4 | C4:4 | C4:4 | ${last}:4 | r:4 | r:4 | r:4 | r:4`, 8)
+    expect(fault.plant(await thenRests('C4'), 8, 0)).toBeUndefined()
+    expect(fault.plant(await thenRests('D4'), 8, 0)).toBeDefined()
     // A note a sixth of a beat after the bar line makes another bar than one a quarter after it.
     const late = 'C4:1/4 D4:15/4 | C4:1/6 D4:23/6'
     expect(fault.plant(await inBars(`${late} | ${late}`, 4), 4, 0)).toBeDefined()

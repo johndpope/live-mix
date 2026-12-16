@@ -229,7 +229,7 @@ describe('a part that is covered', () => {
     expect(report.problems[0].said).toMatch(/^"first", with "second" along, is covered in A:/)
   })
 
-  it('is passed over in a section where it is a tenth as loud as in its loudest, and not before', async () => {
+  it('is told of in a section where it is far down, and passed over where it is as good as taken out', async () => {
     /** A pad beside the lead for two bars, and then so far down for eight. */
     const down = async (by: number): Promise<string[]> => {
       const { report } = await reporter.of(
@@ -250,9 +250,9 @@ describe('a part that is covered', () => {
       )
       return report.problems.map(({ code, sections }) => [code, ...(sections ?? [])].join(' '))
     }
-    // Ten dB is half as loud, so a tenth is 33.
-    expect(await down(-32)).toEqual(['hidden_part B'])
-    expect(await down(-35)).toEqual([])
+    // It is taken out where it lies 60 dB under where it is highest.
+    expect(await down(-59)).toEqual(['hidden_part B'])
+    expect(await down(-61)).toEqual([])
   })
 })
 
@@ -295,9 +295,9 @@ describe('a section that is silent for most of its time', () => {
 })
 
 describe('a part in the way of a bass', () => {
-  // The bass is at 60 Hz. What is cut off at some frequency loses 9.6, 14, 18 or 21 dB of what it has
-  // between 71 and 112 when that is 150, 200, 250 or 300. That is a third of its loudness, so 2 dB
-  // come back with all the rest, and 4 dB under the bass is where it is taken to.
+  // The bass is at 60 Hz, and the deep tone of the pad at 80. A cut at 150, 200, 250 or 300 takes 11,
+  // 16, 20 or 23 dB of that. It is two fifths of the pad's loudness, so 2 to 3 dB come back with all
+  // the rest, and 4 dB under the bass is where it is taken to.
   it.each([
     [2, 0, 150],
     [8, -6, 200],
@@ -421,7 +421,8 @@ describe('a part in the way of a bass', () => {
 
   it('comes up by all that was made for it, also after the end of the piece', async () => {
     // It is alone in the last two bars and turned all the way down, so the piece is over before them.
-    // They are as soft as what is left of the others without the deep tone, and bring it up by 2 dB.
+    // They count for how loud it is all the same: cut off at 200 Hz it comes up by 1.5 dB more than it
+    // would by the bars that are heard, and is still in the way.
     const parts = {
       ...{ ...LEAD, bass: { sound: 'deep', level: 8 } },
       pad: { sound: 'deep, and then soft and high', level: 12 },
