@@ -61,6 +61,8 @@ export interface StruckAt {
   readonly beat: number
   /** How many beats it was given there. Left out, they are counted from how long it is held. */
   readonly beats?: number
+  /** It leads into the section after the one that its beat lies in. */
+  readonly pickup?: boolean
 }
 
 /** A section at one of the places it has in the form. */
@@ -89,7 +91,6 @@ export interface PieceAt {
   /** The second a beat of the piece falls on, and the beat that is played at a second. */
   readonly secondsAt: (beat: number) => number
   readonly beatAt: (sec: number) => number
-  readonly performing: Performing
 }
 
 /** Who plays. */
@@ -101,6 +102,8 @@ export interface PlayerAt {
   readonly instrument: string
   /** Its keys are drums. */
   readonly drums: boolean
+  /** How it is performed. Left out, it is struck to the instant that is written, as a machine does it. */
+  readonly performing?: Performing
   /** Whose hand plays its sound, where the document names none. */
   readonly hand?: HandName
   /**

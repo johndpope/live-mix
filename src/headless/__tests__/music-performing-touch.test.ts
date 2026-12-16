@@ -160,6 +160,16 @@ describe('how hard a hand strikes what nobody wrote a strength for', () => {
     expect(apart[15]).toBeGreaterThan(Math.min(...apart) + 4)
   })
 
+  it('comes home on its last note as far where that rings for long', () => {
+    const played = (beats: number): number[] =>
+      touchOf([...inARow([60, 62, 64, 65, 67, 65, 64, 62], 1), note(8, 62, { beats })], {
+        ...{ shape: 1, performing: { ...piano, contour: 0 } },
+      })
+    const bar = played(4)
+    expect(bar[8]).toBeLessThan(bar[7] - 3)
+    expect(played(24)).toEqual(bar)
+  })
+
   it('is softer for what lies under the line, struck with it or while it is held', () => {
     const tune = note(0, 76, { beats: 4 })
     const chords = [0, 1, 2].flatMap((beat) => [note(beat, 64), note(beat, 60)])

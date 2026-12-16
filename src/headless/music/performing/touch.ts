@@ -194,6 +194,7 @@ function addedTo(line: readonly OfLine[], { climb, fuller }: Goes, beatsPerBar: 
   const arcs = arcsOf(
     line.map(({ beat, beats, note, said }) => ({ beat, beats, note, velocity: said / UNITS })),
     beatsPerBar,
+    beatsPerBar,
   )
   const asked = line.map(
     ({ beat }, n) => fuller * liftIn(arcs, beat) - climb * Math.min(REACHES, top - heights[n]),

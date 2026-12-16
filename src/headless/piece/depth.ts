@@ -78,14 +78,14 @@ export async function inDepth(prepared: PreparedPiece, hears: Hears): Promise<Pr
 
 /** How far a part goes of what a piano does, 0 where it is given to its instrument as it is played. */
 function depthOf({ part, notes }: PlayedPart): number {
-  const { performing, sound, role } = part
+  const { sound, role } = part
+  const performing = handed(playerOf(part))
   if (!performing || sound.drums || sound.plays.kind !== 'instrument') return 0
   // What grows while it is held says by that how loud it is.
   if (sound.plays.swells !== undefined) return 0
   const struck = notes.filter(isStruck)
   if (!struck.some(({ gain }) => gain !== struck[0].gain)) return 0
-  const { amount, depth } = handed({ performing, ...playerOf(part) })
-  return amount * depth * (role === 'bass' ? OF_A_BASS : 1)
+  return performing.amount * performing.depth * (role === 'bass' ? OF_A_BASS : 1)
 }
 
 const isStruck = ({ cut }: PlayedNote): boolean => cut === undefined

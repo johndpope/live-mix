@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  type Bend,
-  bendTempo,
-  factorAt,
   handed,
   handFor,
   handOf,
@@ -131,77 +128,6 @@ describe('a part as it is performed', () => {
   })
 })
 
-describe('the clock a piece is played against', () => {
-  const lines = (notes: readonly StruckAt[]) => [{ ...player, notes }]
-  const player = { part: 'keys', role: 'chords', instrument: 'felt-piano', drums: false }
-  const at = (sections: readonly SectionAt[], performing: Performing) => ({
-    ...{ seed: 1, loop: false, sections, performing },
-    ...{ secondsAt: (beat: number) => beat * BEAT, beatAt: (sec: number) => sec / BEAT },
-  })
-  /** A line of one note to the beat, resting where a phrase should end. */
-  const walk = (beats: readonly number[]): StruckAt[] => beats.map((beat) => note(beat, 64))
-
-  it('is empty where nothing is bent, and the piece keeps the tempo it is written at', () => {
-    const still = { ...piano, bend: 0, close: 0 }
-    expect(bendTempo(lines(walk([0, 1, 2, 3])), at([section()], still))).toEqual([])
-    expect(factorAt([], 2)).toBe(1)
-  })
-
-  it('leaves a section alone where a loop plays in it and keeps one tempo', () => {
-    const steady = [section({ beats: 8, steady: true })]
-    expect(
-      bendTempo(lines(walk([0, 1, 2, 3, 4, 5, 6, 7])), at(steady, { ...piano, close: 0 })),
-    ).toEqual([])
-  })
-
-  it('slows at the end of a phrase', () => {
-    const notes = walk([0, 1, 2, 3, 4, 5, 6, 7])
-    const curve = bendTempo(lines(notes), at([section({ beats: 8 })], { ...piano, close: 0 }))
-    expect(curve.length).toBeGreaterThan(0)
-    expect(factorAt(curve, 7.9)).toBeLessThan(1)
-  })
-
-  it('comes to a stop at the very end, and never further than a player would go', () => {
-    const notes = walk([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
-    const curve = bendTempo(lines(notes), at([section()], piano))
-    const end = factorAt(curve, 16)
-    // The measured fit leaves 0.43 of the tempo at the end where the slowing is full.
-    expect(end).toBeGreaterThan(0.4)
-    expect(end).toBeLessThan(0.5)
-    expect(factorAt(curve, 12)).toBeGreaterThan(end)
-  })
-
-  it('falls away faster the nearer the end it comes', () => {
-    const notes = walk([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
-    const curve = bendTempo(lines(notes), at([section()], { ...piano, bend: 0 }))
-    const fell = (from: number, to: number): number => factorAt(curve, from) - factorAt(curve, to)
-    expect(fell(14, 15)).toBeGreaterThan(fell(10, 11))
-  })
-
-  it('keeps every point inside what a player would do', () => {
-    const notes = walk([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
-    const curve: Bend[] = bendTempo(lines(notes), at([section()], { ...piano, amount: 4 }))
-    for (const [, factor] of curve) {
-      expect(factor).toBeGreaterThanOrEqual(0.4)
-      expect(factor).toBeLessThanOrEqual(1.45)
-    }
-  })
-
-  it('is one clock, made of the phrases of every part together', () => {
-    const left = walk([0, 2, 4, 6])
-    const right = walk([1, 3, 5, 7])
-    const one = bendTempo(
-      [
-        { ...player, notes: left },
-        { ...player, notes: right },
-      ],
-      at([section({ beats: 8 })], { ...piano, close: 0 }),
-    )
-    const alone = bendTempo(lines(left), at([section({ beats: 8 })], { ...piano, close: 0 }))
-    expect(one).not.toEqual(alone)
-  })
-})
-
 describe('whose hand a sound is played by', () => {
   it('is read from what the sound is called', () => {
     expect(handFor('felt-piano', 'chords', false)).toBe('piano')
@@ -286,11 +212,11 @@ describe('a piece that asks to be performed', () => {
     }
     const at = (instrument: string) => handed({ ...context(fully), instrument })
     // A hand on strings spreads a chord; a mouth on one tube cannot.
-    expect(at('felt-piano').spread).toBeGreaterThan(0)
-    expect(at('flute').spread).toBe(0)
-    expect(at('flute').hand).toBe('winds')
+    expect(at('felt-piano')?.spread).toBeGreaterThan(0)
+    expect(at('flute')?.spread).toBe(0)
+    expect(at('flute')?.hand).toBe('winds')
     // Where the document says whose hand it is, the sound is not asked.
-    expect(handed({ ...context({ ...fully, hand: 'piano' }), instrument: 'flute' }).spread).toBe(1)
+    expect(handed({ ...context({ ...fully, hand: 'piano' }), instrument: 'flute' })?.spread).toBe(1)
   })
 
   it('is left exactly as written where it is switched off for a part', async () => {

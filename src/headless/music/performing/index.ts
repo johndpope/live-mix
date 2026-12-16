@@ -9,20 +9,14 @@
 // noise, and noise is heard as sloppy playing. Everything here happens for a
 // reason that can be named, and a reason is heard as playing.
 
-import { byHand, handFor } from './hands'
+import { handed } from './hands'
 import { lengths, struck } from './timing'
 import { touched } from './touch'
-import {
-  type Performing,
-  type PieceAt,
-  type PlayerAt,
-  type SectionAt,
-  type StruckAt,
-} from './types'
+import { type PieceAt, type PlayerAt, type SectionAt, type StruckAt } from './types'
 import { carrierOf, strokesOf } from './voices'
 
-export { type Bend, bendTempo, factorAt } from './bend'
-export { byHand, handFor, handOf } from './hands'
+export { type Bend, bendTempo, factorAt, type Playing } from './bend'
+export { byHand, handed, handFor, handOf } from './hands'
 export { readPerforming } from './read'
 export {
   HANDS,
@@ -48,7 +42,7 @@ export function performNotes<N extends StruckAt>(
   context: PieceAt & PlayerAt,
 ): readonly N[] {
   const performing = handed(context)
-  if (performing.amount <= 0 || notes.length === 0) return notes
+  if (!performing || performing.amount <= 0 || notes.length === 0) return notes
   const [carrier, { beatAt, shape = 0 }] = [carrierOf(context), context]
   // Each note is marked with where it was given, since every step here answers with new notes.
   const marked = notes.map((note, place) => ({ ...note, place }))
@@ -71,19 +65,6 @@ export function performNotes<N extends StruckAt>(
   }
   return played
 }
-
-/**
- * How a part is performed, with the hand it is played by in it: the one the
- * document names, else the one its sound says, else the one its name says.
- */
-export const handed = ({
-  performing,
-  hand,
-  instrument,
-  role,
-  drums,
-}: Pick<PieceAt, 'performing'> & Omit<PlayerAt, 'part' | 'shape'>): Performing =>
-  byHand(performing, performing.hand ?? hand ?? handFor(instrument, role, drums))
 
 /** Whether a note is written inside a section. */
 const inSection = ({ beat }: StruckAt, { beat: from, beats }: SectionAt): boolean =>

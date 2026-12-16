@@ -5,7 +5,7 @@
 // is written, and what is held beside them, is made of them later.
 
 import { applyFeel, type BeatNote, endOf, follow, momentOf, strokeOf } from '../music'
-import { performNotes, type Performing, type PieceAt, type PlayerAt } from '../music/performing'
+import { performNotes, type PieceAt, type PlayerAt, type StruckAt } from '../music/performing'
 import { type Line, type Piece, type PiecePart, type Section } from './format'
 import { type PlayedNote } from './perform'
 import { SHORTEST_SEC } from './slurs'
@@ -50,15 +50,9 @@ interface Said {
 export function strikesOf(piece: Piece, part: PiecePart, timeline: Timeline): StruckIn[] {
   const written = writtenBy(piece, part, timeline)
   if (part.performing === undefined) return written
-  // A player is told what the document says beside what the feel of the part makes of it.
-  const notes = written.flatMap(({ strikes }) =>
-    strikes.map(({ note, of }) => ({ ...note, said: of.velocity, beats: endOf(of) - of.beat })),
-  )
+  const notes = asWritten(written)
   if (notes.length === 0) return written
-  const performed = performNotes(notes, {
-    ...playerOf(part),
-    ...pieceAt(piece, timeline, part.performing),
-  })
+  const performed = performNotes(notes, { ...playerOf(part), ...pieceAt(piece, timeline) })
   if (performed.length !== notes.length) {
     throw new Error(`live-mix: ${notes.length} notes were performed as ${performed.length}`)
   }
@@ -91,20 +85,29 @@ export function writtenBy({ seed }: Piece, part: PiecePart, timeline: Timeline):
 
 // --- Who plays, and what -------------------------------------------------------------
 
-export const playerOf = ({ name, role, sound, feel }: PiecePart): PlayerAt => {
+/** What a part strikes, with what its document says of each note beside what the feel of the part makes of it. */
+export const asWritten = (all: readonly StruckIn[]): (PlayedNote & StruckAt)[] =>
+  all.flatMap(({ strikes }) =>
+    strikes.map(({ note, of }) => ({
+      ...note,
+      ...{ said: of.velocity, beats: endOf(of) - of.beat, pickup: of.beat < 0 },
+    })),
+  )
+
+export const playerOf = ({ name, role, sound, feel, performing }: PiecePart): PlayerAt => {
   const swells = sound.plays.kind === 'instrument' && sound.plays.swells !== undefined
   return {
-    ...{ part: name, role, instrument: sound.id, drums: sound.drums !== undefined },
+    ...{ part: name, role, instrument: sound.id, drums: sound.drums !== undefined, performing },
     // What grows while it is held has its phrases in that, and is not struck harder for them.
     ...(!swells && { shape: feel.shape }),
   }
 }
 
 /** What a player knows of the piece. */
-export function pieceAt(piece: Piece, timeline: Timeline, performing: Performing): PieceAt {
+export function pieceAt(piece: Piece, timeline: Timeline): PieceAt {
   const { seed, key, loop } = piece
   return {
-    ...{ seed, key, loop, performing },
+    ...{ seed, key, loop },
     sections: timeline.places.map(({ section, round, beat, beats }) => ({
       ...{ name: section.name, round, beat, beats, beatsPerBar: section.beatsPerBar },
       ...{ bpm: section.tempo, key: section.key, steady: isSteady(piece, section) },

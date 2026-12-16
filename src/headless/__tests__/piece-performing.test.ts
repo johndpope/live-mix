@@ -227,18 +227,52 @@ describe('the beat that a player gives and takes', () => {
       performing: { free: 1 },
     })
     timelineOf(piece)
-    const [players, { sections, performing }] = vi.mocked(player.bendTempo).mock.calls[0]
-    expect(players.map(({ part, notes }) => [part, notes.map(({ atSec }) => atSec)])).toEqual([
-      ['keys', [0, 1, 2, 4]],
-      ['low', [0, 2]],
+    const [players, { sections, loop, beatAt }] = vi.mocked(player.bendTempo).mock.calls[0]
+    const timesOf = (notes: readonly player.StruckAt[]): (number | undefined)[][] =>
+      notes.map(({ atSec, beat, beats }) => [atSec, beat, beats])
+    expect(
+      players.map(({ part, performing, notes }) => [part, performing, timesOf(notes)]),
+    ).toEqual([
+      [
+        ...['keys', { free: 1 }],
+        [
+          [0, 0, 2],
+          [1, 2, 2],
+          [2, 4, 4],
+          [4, 8, 4],
+        ],
+      ],
+      [
+        ...['low', { free: 1 }],
+        [
+          [0, 0, 4],
+          [2, 4, 4],
+        ],
+      ],
     ])
-    expect([sections.length, performing]).toEqual([2, { free: 1 }])
+    expect([sections.length, loop, beatAt(5)]).toEqual([2, false, 9])
   })
 
-  it('is left alone by one part that is performed in its own way', async () => {
+  it('is asked for where one part alone is performed, with the others as machines beside it', async () => {
     const parts = { ...(TWO.parts as JsonObject), low: { sound: 'organ', performing: { free: 1 } } }
     timelineOf(await pieceOf({ ...TWO, parts }))
-    expect(player.bendTempo).not.toHaveBeenCalled()
+    const [players] = vi.mocked(player.bendTempo).mock.calls[0]
+    expect(players.map(({ part, performing }) => [part, performing])).toEqual([
+      ['keys', undefined],
+      ['low', { free: 1 }],
+    ])
+  })
+
+  it('is told which notes lead into the section after theirs', async () => {
+    const [A] = [(TWO.sections as JsonObject).A as JsonObject]
+    const B = { bars: 1, pickup: 1, play: { keys: 'D4:1/2 E4:1/2 | A4:4' } }
+    timelineOf(await pieceOf({ ...TWO, sections: { A, B }, performing: { free: 1 } }))
+    const [[{ notes }]] = vi.mocked(player.bendTempo).mock.calls[0]
+    const pickups = notes.filter(({ pickup }) => pickup === true)
+    expect(pickups.map(({ beat, note }) => [beat, note])).toEqual([
+      [7, 62],
+      [7.5, 64],
+    ])
   })
 
   it.each<[string, JsonObject]>([

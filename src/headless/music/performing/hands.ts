@@ -8,7 +8,7 @@
 // The numbers here are shares: 1 is as far as the figures in `timing.ts`,
 // `touch.ts` and `bend.ts` go, and those are what was measured of players.
 
-import { type HandName, type Performing } from './types'
+import { type HandName, type Performing, type PlayerAt } from './types'
 
 /** The share of what was measured that each hand takes of each thing. */
 const HANDS: Readonly<Record<HandName, Omit<Performing, 'hand'>>> = {
@@ -90,4 +90,20 @@ export function handFor(instrument: string, role: string, drums: boolean): HandN
     if (names.some((name) => words.includes(name))) return hand
   }
   return 'keys'
+}
+
+/**
+ * How a player performs, with the hand it is played by in it: the one its
+ * document names, else the one its sound says, else the one its name says.
+ * Nothing for whoever performs nothing.
+ */
+export function handed({
+  performing,
+  hand,
+  instrument,
+  role,
+  drums,
+}: Omit<PlayerAt, 'part' | 'shape'>): Performing | undefined {
+  if (performing === undefined) return undefined
+  return byHand(performing, performing.hand ?? hand ?? handFor(instrument, role, drums))
 }

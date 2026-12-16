@@ -282,8 +282,6 @@ export interface PieceMix {
 export interface Piece {
   readonly title: string
   readonly seed: number
-  /** How it is performed as a whole, its beat with it. Absent: the beat is as it is written. */
-  readonly performing?: Performing
   readonly key?: MusicKey
   readonly parts: readonly PiecePart[]
   readonly groups: readonly PieceGroup[]
