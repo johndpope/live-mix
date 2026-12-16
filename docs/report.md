@@ -57,10 +57,13 @@ very end.
 Three things that are said beside an even mix are said beside the recordings
 alone: `lopsided` is a band over what they span, `dark` is highs under it, and
 `narrow` is sides under it. In the text they are part of the line above, and are
-not told again among what is worth a look. No other advice leads away from the
-recordings either. A piece that has to stay as loud is not told to come down
-because its peaks are held hard, but what leaves its last limiter less to do.
-One that is wider than all of them is not told that nothing stands in a room.
+not told again among what is worth a look. Some other advice would lead away from
+the recordings, so it is changed or left out. A piece that has to stay as loud is
+not told to come down because its peaks are held hard, but what leaves its last
+limiter less to do. One that did not come to the loudness it was asked for, and
+would be louder or denser than they are with it, is told to ask for what it came
+to, and not to soften what strikes. One that is wider than all of them is not
+told that nothing stands in a room.
 
 Nothing is rendered or measured again for this, so what was made last week can
 be read beside recordings that are named today. One of the recordings itself is

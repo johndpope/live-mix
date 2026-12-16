@@ -390,16 +390,18 @@ describe('advice that would lead a piece away from recordings', () => {
     expect(first.at).toEqual([{ seconds: 3, bar: 2 }])
   })
 
+  const missed: Problem = {
+    ...{ code: 'loudness_missed', said: 'it came to -17.6 LUFS where -14 was asked' },
+    ...{ measured: -17.6, wanted: -14, try: { mix: { loudness: -18 } } },
+    how: 'Ask for what it came to, or soften what strikes hardest',
+  }
+  /** It came to -17.6 LUFS, with its peaks at -1 and held down as far as they can be. */
+  const its = {
+    ...piece({ overLoudness: 26, limited: 12, asked: { loudness: -14, peak: -1 } }, -17.6),
+    problems: [missed, { ...missed, code: 'silent_part' as const }],
+  }
+
   it('is not to ask for less of one that is too quiet and was asked to be louder', () => {
-    const missed: Problem = {
-      ...{ code: 'loudness_missed', said: 'it came to -17.6 LUFS where -14 was asked' },
-      ...{ measured: -17.6, wanted: -14, try: { mix: { loudness: -18 } } },
-      how: 'Ask for what it came to, or soften what strikes hardest',
-    }
-    const its = {
-      ...piece({ overLoudness: 26, limited: 12, asked: { loudness: -14, peak: -1 } }, -17.6),
-      problems: [missed, { ...missed, code: 'silent_part' as const }],
-    }
     const [{ try: change, how, ...rest }, other] = besideProfile(its, profile(at(-13, 17))).problems
     expect(change).toBeUndefined()
     expect(how).toBe('Tape or drive on what strikes, or softer hits, bring it there')
@@ -409,12 +411,22 @@ describe('advice that would lead a piece away from recordings', () => {
     expect(louder).toBe('A higher "mix.peak" brings it there')
     const [{ how: denser }] = besideProfile(its, profile(at(-13, 10))).problems
     expect(denser).toBe(how)
-    // Where it is loud enough beside them, or too loud, there is no need of more.
-    for (const loudness of [-17, -24]) {
-      expect(besideProfile(its, profile(at(loudness, 17))).problems).toBe(its.problems)
-    }
     // As it was beside an even mix is told as before.
     expect(besideEvenMix(besideProfile(its, profile(at(-13, 17))))).toEqual(its)
+  })
+
+  it('is not to make room for a loudness at which one is louder than they are, or denser', () => {
+    const problems = (...tracks: readonly ProfileTrack[]): readonly Problem[] =>
+      besideProfile(its, profile(...tracks)).problems
+    const less = [{ ...missed, how: 'Ask for what it came to' }, its.problems[1]]
+    // It is louder than this one already, and no louder than these two before it comes to -14.
+    expect(problems(at(-24))).toEqual(less)
+    expect(problems(at(-20), at(-17))).toEqual(less)
+    // One of these is as loud as that. Its peaks lie 13 dB over it then, and theirs 17.
+    expect(problems(at(-18, 17), at(-13, 17))).toEqual(less)
+    // What is among them at -14, or near enough, gets there either way.
+    expect(problems(at(-18, 17), at(-13, 12))).toBe(its.problems)
+    expect(problems(at(-15.5))).toBe(its.problems)
   })
 
   it('is left out where a piece has too much of what it brings', () => {
