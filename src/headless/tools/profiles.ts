@@ -8,6 +8,7 @@ import { besideProfile, type Profile } from '../report/profile'
 import { listedShort } from '../report/say'
 import { quoted } from '../say'
 import { type ToolHost } from './host'
+import { type Making } from './making'
 import { recordName, recordOf, type Records } from './records'
 import { type KeptWork } from './works'
 
@@ -65,25 +66,49 @@ export async function profileCalled(name: string, records: Records): Promise<Pro
 }
 
 /** What is said of a name that no profile has, with those that there are, the likeliest first. */
-export async function noneCalled(name: string, records: Records): Promise<string> {
+export async function noneCalled(name: string, records: Records, making: Making): Promise<string> {
   const names = (await records.all('profiles')).map((each) => each.name)
   const likely = [...new Set([...nearestNames(name, names), ...names])].map(quoted)
   const there =
     likely.length === 0 ? 'None was made yet' : `There is ${listedShort(likely, MOST_NAMES)}`
-  return `There is no profile ${quoted(name)}. ${there}.`
+  return [`There is no profile ${quoted(name)}. ${there}.`, ...notYetThere(making, names)].join(' ')
 }
 
 /** Why nothing can be read beside what a call names. Undefined where it can, and where nothing is named. */
 export async function notBeside(
   asked: string | undefined,
-  { records }: Host,
+  { records, making }: Pick<ToolHost, 'records' | 'making'>,
 ): Promise<string | undefined> {
   const name = profileName(asked ?? EVEN_MIX)
   if (name === EVEN_MIX) return undefined
   if (!records) return 'profile: nothing is kept here, so there is none. Leave it out.'
   if (await profileCalled(name, records)) return undefined
-  return `profile: ${await noneCalled(name, records)} make_profile makes one of recordings that a person names, and "${EVEN_MIX}" stands for an even mix.`
+  if (making.has(whileMeasured(name))) {
+    return `profile: ${notYet(name)}, and then it can be named here.`
+  }
+  return `profile: ${await noneCalled(name, records, making)} make_profile makes one of recordings that a person names, and "${EVEN_MIX}" stands for an even mix.`
 }
+
+// --- One that is being measured ------------------------------------------------------------------
+
+/** What the name of every measuring begins with, among those of all that is being made. */
+const MEASURED = 'profile '
+
+/** What the measuring for a profile is called while it goes on. */
+export const whileMeasured = (title: string): string => `${MEASURED}${title}`
+
+/** What is said of one that is being measured: which call it is there after. */
+export const notYet = (title: string): string =>
+  `${quoted(title)} is being measured. make_profile with ${JSON.stringify({ name: title })} and nothing else waits for it`
+
+/** The same of each that is being measured and is not among those that are there. */
+export const notYetThere = (making: Making, there: readonly string[]): readonly string[] =>
+  making
+    .names()
+    .filter((name) => name.startsWith(MEASURED))
+    .map((name) => name.slice(MEASURED.length))
+    .filter((title) => !there.includes(title))
+    .map((title) => `${notYet(title)}.`)
 
 // --- What a piece is read beside -------------------------------------------------------------------
 

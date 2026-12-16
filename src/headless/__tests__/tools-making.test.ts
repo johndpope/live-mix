@@ -75,6 +75,19 @@ describe('a call for something to be made', () => {
     expect(making.has('rain')).toBe(false)
   })
 
+  it('has its name among those of what is being made, until somebody has had it', async () => {
+    const making = new Making(1000)
+    const [rain, snow] = [new Work('rain'), new Work('snow')]
+    const calls = [making.order(rain), making.order(snow)]
+    await vi.advanceTimersByTimeAsync(1000)
+    await Promise.all(calls)
+    rain.finish('rain')
+    await settled()
+    expect(making.names()).toEqual(['rain', 'snow'])
+    await making.join('rain')
+    expect(making.names()).toEqual(['snow'])
+  })
+
   it('waits for what is already being made of the same, and not of anything else', async () => {
     const making = new Making()
     const [one, two] = [new Work('rain', 'three'), new Work('rain', 'four')]

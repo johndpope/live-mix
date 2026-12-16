@@ -45,6 +45,8 @@ export interface HeadlessTool {
   /** An object at its top, without `anyOf`: some clients take nothing else there. */
   readonly input: JsonSchema
   readonly reach: ToolReach
+  /** Whether a call can delete what was kept before. None does, unless it says so. */
+  readonly deletes?: boolean
   /** `args` has passed `input`. */
   run(args: JsonObject, host: ToolHost, run: ToolRun): Promise<ToolAnswer>
 }

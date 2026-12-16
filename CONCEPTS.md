@@ -174,7 +174,7 @@ A fault knows nothing of what looks for it, and one that nothing looks for is st
 
 ### Profile
 
-What the recordings a person named have in common, as numbers: how loud, how wide and how dense they are, and how their sound is spread from low to high.
+What each of the recordings a person named measures, as a few numbers: how loud, how wide and how dense it is, and how its sound is spread from low to high.
 
 A report can be read beside a profile in place of an even mix. A profile holds no sound and does not say what it was made of.
 
