@@ -867,7 +867,9 @@ describe('the text of a report beside recordings', () => {
     const beside = (whole: Partial<WholeReport>, remarks: readonly Remark[]) =>
       next({ ...piece({}, -14, { balance: EVEN, ...whole }), remarks }, dense(13, EVEN))
     expect(beside({ width: -40 }, [NARROW])).toBe(wider)
-    expect(beside({ width: 0 }, [])).toBe('a "pan" nearer to 0 makes it narrower')
+    expect(beside({ width: 0 }, [])).toBe(
+      'a "spread" on the mix with "low", "mid" and "high" under 1 makes it narrower',
+    )
     expect(beside({ width: -40, balance: highs }, [DARK, NARROW])).toBe(`${wider}; ${brighter}`)
     // It is so where there is none of it at all.
     const none = { width: null, balance: [0, 0, 0, 0, 0, null, 0] }
@@ -885,7 +887,7 @@ describe('the text of a report beside recordings', () => {
     }
     const all = piece({}, -24, { peak: -11, width: 0, balance: [0, 0, 0, 0, 0, -20, 0] })
     expect(short(all, 13)).toBe(
-      'beside that recording alone: outside in loudness -10.0, highs -20.0 and sides +14.0 dB from it; a higher "mix.loudness", a "pan" nearer to 0 and an EQ that lifts "presence" and "air" bring it nearer',
+      'beside that recording alone: outside in loudness -10.0, highs -20.0 and sides +14.0 dB from it; a higher "mix.loudness", a "spread" under 1 on the mix and an EQ that lifts "presence" and "air" bring it nearer',
     )
     const one = piece({}, -14, { balance: [20, 20, 20, 20, 0, -20, 0] })
     expect(short(one, 13, 0)).toMatch(/; an EQ that lifts "presence" and "air" brings it nearer$/)
@@ -901,7 +903,7 @@ describe('the text of a report beside recordings', () => {
     const held = (over: number, limited = 6.1): Report =>
       piece({ overLoudness: over, limited }, -24, { width: 9, balance: [20, 0, 0, 0, 0, -20, 0] })
     const after = (what: string): string =>
-      `; a higher "mix.loudness" after ${what}, a "pan" nearer to 0 and an EQ that lifts "presence" and "air" bring it nearer`
+      `; a higher "mix.loudness" after ${what}, a "spread" under 1 on the mix and an EQ that lifts "presence" and "air" bring it nearer`
     expect(short(held(24), 26, 0)).toContain(after('tape or drive on what strikes'))
     expect(short(held(24), 27, 0)).toContain(after('a higher "mix.peak"'))
     expect(short(held(30, 8), 23, 60)).toContain(after('that'))
@@ -1353,5 +1355,22 @@ describe('pieces that were made', () => {
     expect(codes(besideProfile(hard, beside))).toContain('too_peaky')
     expect(codes(besideProfile(taped, beside))).not.toContain('too_peaky')
     expect(taped.piece?.overLoudness).toBeLessThan((hard.piece?.overLoudness ?? NaN) - 4)
+  })
+
+  it('get narrower by what the text names, though no part of them has a "pan"', async () => {
+    const { report: wide } = await reporter.of(CLEAN_PIECES.alone)
+    const width = wide.whole.width ?? NaN
+    const beside = files([{ ...wide, whole: { ...wide.whole, width: width - 11 } }])
+    const [, device = '', controls = ''] =
+      /; a "(.+)" on the mix with (.+) under 1 makes it narrower$/.exec(
+        line(besideProfile(wide, beside), 'beside ') ?? '',
+      ) ?? []
+    const params = Object.fromEntries((controls.match(/\w+(?=")/g) ?? []).map((id) => [id, 0.5]))
+    const { report: less } = await reporter.changed(CLEAN_PIECES.alone, {
+      mix: { effects: [{ device, params }] },
+    })
+    expect(width - (less.whole.width ?? NaN)).toBeCloseTo(6, 0)
+    // It brings nothing else of it past them.
+    expect(besideProfile(less, beside).profile?.outside).toEqual([])
   })
 })

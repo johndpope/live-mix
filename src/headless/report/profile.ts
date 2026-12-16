@@ -520,13 +520,21 @@ function levelOf(
   return { said: `${lower} makes it denser`, named: lower }
 }
 
-/** What gives a piece as much of its sides as the recordings have, or takes as much from them. */
+/**
+ * What gives a piece as much of its sides as the recordings have, or takes as
+ * much from them. A piece is mostly as wide as its sounds and its rooms are.
+ * With each "pan" at 0 ten pieces came out 1.3 dB narrower at most, and one of
+ * them wider. With a "spread" at 0.5 on the mix each came out 6 dB narrower.
+ */
 function sidesOf(profile: ProfileReport): Remedy | undefined {
   const way = wayOf(profile, SIDES)
   if (way === 0) return undefined
   return way < 0
     ? { said: '"pan" moves parts aside, and a space opens it', named: '"pan" or a space' }
-    : { said: 'a "pan" nearer to 0 makes it narrower', named: 'a "pan" nearer to 0' }
+    : {
+        said: 'a "spread" on the mix with "low", "mid" and "high" under 1 makes it narrower',
+        named: 'a "spread" under 1 on the mix',
+      }
 }
 
 /**
