@@ -205,12 +205,17 @@ async function linesOf({ lines, whenKept }: Taken, records: Records): Promise<re
 }
 
 async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
-  const tally = tallyOf(await verdictsIn(records))
-  // A reel that was thrown away cannot be answered any more.
-  const isGone = await Promise.all(
-    tally.waiting.map(async ({ of }) => 'wrong' in (await host.works.open(of).catch(() => ({})))),
+  const all = await verdictsIn(records)
+  const tally = tallyOf(all)
+  // A reel that was thrown away cannot be answered any more, and another one can have its name by now.
+  const isThere = await Promise.all(
+    tally.waiting.map(async ({ of, digest }) => {
+      const found = await host.works.open(of).catch(() => undefined)
+      const its = found && 'work' in found ? await saidOf(found.work, all, records) : []
+      return found === undefined || its.some(({ reel }) => reel?.digest === digest)
+    }),
   )
-  const waiting = tally.waiting.filter((_, n) => !isGone[n])
+  const waiting = tally.waiting.filter((_, n) => isThere[n])
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {

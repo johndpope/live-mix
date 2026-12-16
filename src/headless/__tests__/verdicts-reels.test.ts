@@ -344,6 +344,21 @@ describe('a blind reel', () => {
     expect((await later.told({})).join()).not.toContain('Still open')
   })
 
+  it('is not waited for any more where another one has its name now', async () => {
+    const { made, blindReel, told, host } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    await told({ of: NAME, yes: [2] })
+    const later = talk({ ...host, works: memoryWorks() })
+    await later.made(HARBOUR.title, HARBOUR)
+    await later.blindReel({ ...TRUTH, truth: TRUTH.truth?.slice(1) })
+    expect((await later.told({})).join()).not.toContain('Still open')
+    await later.told({ of: NAME, no: [2] })
+    expect(await later.told({})).toEqual([
+      `A blind reel counts once each of its places has an answer. Still open: ${NAME} at 3.`,
+    ])
+  })
+
   it('is told by the last that is kept of two calls that answer all of it at one moment', async () => {
     const { made, blindReel, told, score, kept } = talk()
     await made(HARBOUR.title, HARBOUR)

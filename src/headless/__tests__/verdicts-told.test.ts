@@ -670,7 +670,7 @@ describe('what they liked, as {} tells it', () => {
         complaints: many({ work: of, words }),
         liked: many({ of, sound: words, as: 'chords', words }),
         blind: { spoilt: half, clean: half, found: half },
-        waiting: many({ of, answers: new Map(), open: [1, 2, 3, 4, 5, 6] }),
+        waiting: many({ of, digest: '', answers: new Map(), open: [1, 2, 3, 4, 5, 6] }),
       })
       expect(text.length).toBeLessThan(4100)
     }
