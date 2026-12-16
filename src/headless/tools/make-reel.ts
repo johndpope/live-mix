@@ -126,13 +126,11 @@ async function makeOne(
   const { id, work } = named
   const audio = { ...sound, channels: sound.channels.slice(0, 2) }
   const seconds = secondsOf(audio)
+  // What they say is kept of what was made here, and of nothing else.
+  const isMade = 'work' in (await host.works.open(id))
   if (seconds <= SHORT_SEC) {
-    // What they say is kept of what was made here, and of nothing else.
-    const send =
-      'work' in (await host.works.open(id))
-        ? `, and send what they say to keep_verdict with ${JSON.stringify({ of: id, said: '…' })}`
-        : ''
-    return refused(`${id} is over in ${amount(rounded(seconds))} s. ${WHOLE}${send}.`)
+    const send = `, and send what they say to keep_verdict with ${JSON.stringify({ of: id, said: '…' })}`
+    return refused(`${id} is over in ${amount(rounded(seconds))} s. ${WHOLE}${isMade ? send : ''}.`)
   }
   run.onProgress(READ, 'measuring')
   const known = await whatIsKnown(named, audio, host, run)
@@ -159,7 +157,7 @@ async function makeOne(
     }
   }
   const { asked: places } = choice
-  if (places.length === 0) return refused(nothingToAsk(id, choice))
+  if (places.length === 0) return refused(nothingToAsk(id, choice, isMade))
   const document: ReelDocument = {
     ...{ title: titleOf(named), of: id },
     places: places.map((place, index) => ({
