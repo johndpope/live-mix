@@ -52,6 +52,8 @@ export interface HeldNote {
   /** The tempo and the key it is held in: what a loop is fitted to. */
   readonly bpm: number
   readonly key?: MusicKey
+  /** How hard it is struck, 0 to 1. Left out, as hard as a note is that says nothing about it. */
+  readonly gain?: number
 }
 
 /** Everything one part plays. */

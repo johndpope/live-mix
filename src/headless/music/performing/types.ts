@@ -42,6 +42,8 @@ export interface Performing {
   readonly length: number
   /** How much harder its line is struck as it goes up. */
   readonly contour: number
+  /** How much louder a note is for how much harder it is struck, whatever its instrument makes of that by itself. */
+  readonly depth: number
 }
 
 /** A note as it is about to be struck. */

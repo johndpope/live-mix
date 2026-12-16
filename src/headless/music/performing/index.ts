@@ -12,7 +12,13 @@
 import { byHand, handFor } from './hands'
 import { lengths, struck } from './timing'
 import { touched } from './touch'
-import { type PieceAt, type PlayerAt, type SectionAt, type StruckAt } from './types'
+import {
+  type Performing,
+  type PieceAt,
+  type PlayerAt,
+  type SectionAt,
+  type StruckAt,
+} from './types'
 import { carrierOf, strokesOf } from './voices'
 
 export { type Bend, bendTempo, factorAt } from './bend'
@@ -70,7 +76,13 @@ export function performNotes<N extends StruckAt>(
  * How a part is performed, with the hand it is played by in it: the one the
  * document names, else the one its sound says, else the one its name says.
  */
-export const handed = ({ performing, hand, instrument, role, drums }: PieceAt & PlayerAt) =>
+export const handed = ({
+  performing,
+  hand,
+  instrument,
+  role,
+  drums,
+}: Pick<PieceAt, 'performing'> & Omit<PlayerAt, 'part' | 'shape'>): Performing =>
   byHand(performing, performing.hand ?? hand ?? handFor(instrument, role, drums))
 
 /** Whether a note is written inside a section. */

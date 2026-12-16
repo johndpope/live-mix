@@ -8,8 +8,8 @@
 import { type PlanarAudio } from '../../core/render/encode'
 import { inline, type JobRun, type Workers } from '../jobs'
 import { HeldRenders, type Piece, type RenderedPiece, renderPiece } from '../piece'
-import { makeAll, missingOf } from '../piece/make'
-import { prepare } from '../piece/prepare'
+import { makeAll, missingOf, prepareToPlay } from '../piece/make'
+import { type Work } from '../piece/work'
 import { gainOf } from '../piece/series'
 import {
   BALANCE_BANDS,
@@ -72,7 +72,11 @@ export async function renderTrial(
   const open = held.open()
   try {
     // What plays under them is the same for all of them, and is made once.
-    const asked = pieces.flatMap((piece) => prepare(piece, RATE).parts.flatMap(({ work }) => work))
+    const asked: Work[] = []
+    for (const piece of pieces) {
+      const { parts } = await prepareToPlay(piece, RATE, { open, workers, run })
+      asked.push(...parts.flatMap(({ work }) => work))
+    }
     const missing = missingOf(asked, open)
     const all = missing.reduce((sum, { frames }) => sum + frames, 0)
     let made = 0

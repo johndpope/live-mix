@@ -282,6 +282,7 @@ describe('a piece that asks to be performed', () => {
   it('takes a hand from the sound a part plays, and from the document before that', () => {
     const fully: Performing = {
       ...{ amount: 1, lead: 1, spread: 1, voice: 1, bend: 1, close: 1, length: 1, contour: 1 },
+      depth: 1,
     }
     const at = (instrument: string) => handed({ ...context(fully), instrument })
     // A hand on strings spreads a chord; a mouth on one tube cannot.

@@ -88,9 +88,9 @@ export function stretchesOf(
       const at = frames(atSec)
       return cut ? [{ at, frames: Math.max(1, frames(atSec + durSec) - at), note, gain, cut }] : []
     }),
-    ...held.map(({ note, round, bpm, key, ...each }) => ({
+    ...held.map(({ note, round, bpm, key, gain = HELD_GAIN, ...each }) => ({
       ...placed(each),
-      ...{ note, gain: HELD_GAIN, hold: { round, bpm, key } },
+      ...{ note, gain, hold: { round, bpm, key } },
     })),
   ].sort((a, b) => a.at - b.at)
   if (sounds.length === 0) return []
