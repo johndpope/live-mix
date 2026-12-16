@@ -158,10 +158,11 @@ measured. Where it held them by less, it was up to 2.4 dB too much, so a little
 that is missing can go unsaid there.
 
 Tape and drive bring the peaks nearer to the loudness. The compressor does so
-too, and mostly by less: by 3 to 4 dB on the mix, where tape does it by 6 to 8,
-by 1.3 dB at most on what strikes, and hardly at all with its preset "Glue".
-Here is how far they lie over it in three pieces of the tests, before the
-limiter:
+too, and mostly by less. On the mix of ten pieces of the tests it was 1.0 to
+3.5 dB, and 0 to 4.2 dB with its preset "Limit", where tape with "Hot glue" did
+it by 2.8 to 7.9 dB. On what strikes in them it was 1.3 dB at most, and with
+"Glue" no more than 0.4 dB in either place. Here is how far the peaks lie over
+the loudness in three of the ten, before the limiter:
 
 | Added to it                                  |  `four` | `harbour` | `bedroom` |
 | -------------------------------------------- | ------: | --------: | --------: |
