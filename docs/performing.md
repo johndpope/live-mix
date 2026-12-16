@@ -3,27 +3,30 @@
 A document says what notes a part plays. A player decides when each of them
 lands and how hard. `src/headless/music/performing/` is that decision, as a
 pure step between the notes a document wrote and the notes the engine strikes.
-It is what `performing` in a piece asks for.
+After it `src/headless/piece/depth.ts` hears how the instrument of each part
+answers to a harder strike, and sees to it that what the player does is heard.
+Together they are what `performing` in a piece asks for.
 
 Nothing here is random. Every figure in it was measured from recorded
-performances or taken from a published model of one, and each is named below
-with where it comes from. A number nobody has measured is marked as such.
+performances, taken from a published model of one, or chosen, and the tables
+below say which.
 
 ## What a machine gives away
 
-Four things, in the order they are audible:
-
 1. **Every note of a chord begins at the same instant.** No hand does that.
-2. **Every note of a chord is as loud as every other.** A player leans on the
-   note that carries the line and holds the rest under it.
-3. **The tempo never moves.** A player leans into a phrase, slows at its end
-   and slows a great deal at the end of a piece.
+2. **Every note is as loud as every other.** A player leans on the note that
+   carries the line, strikes it harder as the line climbs and softer as it
+   comes home, and keeps what lies under it down.
+3. **The tempo never moves.** A player leans into a phrase, holds its last
+   beat, and slows a great deal at the end of a piece.
 4. **Every note is held exactly as written.** A player holds some into the
    next note and lets most of them go early.
+5. **A harder strike is hardly louder.** That one is the instrument's, and it
+   hides the second: what a player means has to be heard.
 
-The step below does those four, and nothing else. It never writes a note that
-was not written, never drops one, never changes a pitch, and gives the notes
-back in the order it was handed them.
+The step does something about those five and nothing else. It never writes a
+note that was not written, never drops one, never changes a pitch, and gives
+the notes back in the order it was handed them.
 
 ## How a document asks
 
@@ -31,98 +34,239 @@ back in the order it was handed them.
 { "performing": true }
 ```
 
-That is every part played by the hand its own sound says it is: a piano sound
-by a piano's two hands, a flute by one breath, a kit by nobody. A part can ask
-for its own, and a name or a share can be set:
+That is every part played by the hand its own sound says it is: a piano by a
+pianist's two, a flute by one breath, a kit by nobody. A part can ask for its
+own, and a name or a share can be set:
 
 ```json
-{ "parts": { "keys": { "sound": "felt-piano", "performing": { "bend": 0.5 } } } }
+{ "parts": { "keys": { "sound": "tines-over-felt", "performing": { "bend": 0.5 } } } }
 ```
 
-The eight shares are `amount` (all of it), `lead`, `spread`, `voice`, `bend`,
-`close`, `length` and `contour`. Each is a share of what was measured: 1 is
-the measured figure, 0 is off, 2 is twice as far as any player went. `hand`
-names the hand (`piano`, `keys`, `strings`, `winds`, `guitar`, `plucked`,
-`drums`); where none is named, the part's sound says which. A share is
-multiplied by what that hand does, so `{"bend": 0.5}` is half of what that
-hand bends, and a wind spreads no chord however much is asked for
-(`hands.ts`).
+`hand` names the hand: `piano`, `keys`, `strings`, `winds`, `guitar`, `plucked`
+or `drums`. Everything else is a share from 0 to 2, where 1 is the figure on
+this page, 0 is off and 2 is twice as far:
+
+| Share     | Of what                                                                      |
+| --------- | ---------------------------------------------------------------------------- |
+| `amount`  | all the others at once                                                       |
+| `contour` | how much harder the line is struck as it goes up, and softer as it goes down |
+| `voice`   | how far it stands over what lies under it                                    |
+| `depth`   | how much louder a harder strike is. 0 leaves that to the instrument          |
+| `lead`    | how far ahead of its chord the line is struck                                |
+| `spread`  | how far apart the notes of one chord lie                                     |
+| `length`  | how far a note is held over the next, or let go early                        |
+| `bend`    | how far a phrase bends in time                                               |
+| `close`   | how far the piece slows at its end                                           |
+
+How far a phrase grows by itself is `shape` in the [feel](./pieces.md#feel) of
+the part, as it is for a part that nobody performs.
 
 `"performing": false`, or nothing at all, leaves a part exactly as written.
+Where such a part plays, the beat is even for everybody.
+
+Both hands of one player are one part, as two texts of its list. Only then is
+it known which note is the tune while the other hand moves under it. A left
+hand in a part of its own is another player with a line of its own.
+
+## Whose hand plays
+
+The `hand` of the document comes first. Where it names none, the sound says it:
+
+1. **An instrument of the package**, by what it is, whatever its preset calls
+   itself. The flutes of an organ are played from its keys. The list is
+   `PLAYED_BY` in `src/headless/piece/whose-hand.ts`.
+2. **A sound of a person's own**, by the family it was heard to be or was
+   corrected to: a piano, an organ, strings, winds, brass, a voice, a guitar,
+   what is plucked, a mallet, a bell. Strings whose name or tags say `pizzicato`
+   or `harp` are plucked.
+3. **By whole words in its name and its tags**, where that leaves it open:
+   `grand`, `bowed`, `cello`, `ukulele`, `vibraphone`.
+4. What rings by itself once it is struck, by its role, is plucked. Everything
+   else falls to `keys`, which does least.
+
+A part whose role is a drum is a kit whatever it is called.
+
+What is asked for is multiplied by what that hand does, so `{"bend": 0.5}` is
+half of what it bends, and a wind spreads no chord however much is asked for:
+
+| Hand      | `contour` | `voice` | `depth` | `lead` | `spread` | `length` | `bend` | `close` |
+| --------- | --------- | ------- | ------- | ------ | -------- | -------- | ------ | ------- |
+| `piano`   | 1         | 1       | 1       | 1      | 1        | 1        | 1      | 1       |
+| `keys`    | 0.6       | 0.7     | 0.6     | 0.6    | 0.5      | 0.5      | 0.5    | 0.7     |
+| `strings` | 0.5       | 1       | 0.6     | 1.2    | 1.6      | 1.4      | 1.2    | 1.2     |
+| `winds`   | 0.8       | 0       | 0.6     | 0      | 0        | 1.2      | 1.3    | 1.2     |
+| `guitar`  | 0.6       | 0.8     | 0.8     | 0.5    | 2        | 0.8      | 0.6    | 0.8     |
+| `plucked` | 0.7       | 0.9     | 0.8     | 0.8    | 1.2      | 0.3      | 0.5    | 0.8     |
+| `drums`   | 0         | 0       | 0       | 0      | 0        | 0        | 0      | 0       |
+
+Only pianists were measured. **What every other hand takes of each is chosen**,
+from how its instrument is played.
 
 ## What each number is, and where it comes from
 
 The two sources of the figures are the Vienna 4x22 Piano Corpus (22 pianists,
 four pieces, 88 performances, CC BY 4.0), which was measured here over 12,301
-strokes, and published models. Nothing was heard: every figure below was read
-off the data or off the paper.
+strokes, and published models.
+
+### Which note carries
+
+The highest note of a stroke carries the part, and in a bass the lowest, for as
+long as it is held. What is struck under it while it sounds is no line of its
+own. The corpus marks which notes of its four pieces are the melody, 515 of
+them. This rule finds 507 and takes four notes of the accompaniment for the
+tune. The highest note of every stroke, whether another is held over it or not,
+takes 139.
 
 ### Touch (`touch.ts`)
 
-Everything here is counted in velocity units, 127 of them to a full strike,
-because that is what a document writes a note's `gain` in and what the corpus
-was measured in. How many decibels a unit is worth is the instrument's
-business: one made from recordings of a real piano is struck with
-`(velocity / 127)` to the power 1.5, so 16.7 units over the middle of its
-range is about 3 dB of it, and on a real grand the same difference was 5.8 dB.
+Everything here is counted in units, 127 of them to a full strike, because that
+is what a document writes a note's strength in and what the corpus was measured
+in. 25 of them are a doubling of the speed of a piano's hammer
+([Goebl and Bresin, 2003](https://iwk.mdw.ac.at/goebl/papers/Goebl-Bresin_JASA2003_reproAccuracy.pdf)).
 
-| What                    | Figure                                                    | Where from                                                                                          |
-| ----------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| The line over the rest  | up to 16.7 units, by how full the phrase                  | Vienna: the melody stood +16.7 velocity units over the rest on average; middle half 10.5–22.5       |
-| The line under the rest | −2 units at its quietest                                  | Vienna: 2–16% of chords have the melody _quieter_ than the rest                                     |
-| The note next to it     | −4 units                                                  | **Not measured.** Chosen so the voice under the line is not the loudest of what is left             |
-| A line carried low      | ×0.794 of the velocity to the octave, two octaves at most | The KTH rule "High Loud", 3 dB to the octave, over the line across strokes and not within one chord |
+| What                                       | Figure                                                                         | Where from                                                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| The line is struck harder as it climbs     | 1.7 units a semitone, over two octaves at most                                 | Vienna, fitted to the melodies, each time without one of the four. The one left out was followed at a correlation of 0.79, 0.77, 0.48 and 0.42 |
+| The same for a bass                        | 0.28 units a semitone                                                          | Vienna: the notes under a melody are struck nearly as hard high up as low down                                                                 |
+| A quick leap                               | counts for 0.6 of itself, and for four semitones at most                       | Vienna: the nearest of those tried. What counts whole is where the line is over a quarter of a bar to each side                                |
+| What lies under the line                   | 14 units softer, and 0.28 more for each semitone further down                  | Vienna                                                                                                                                         |
+| A phrase grows to its fullest and falls    | 8 units each way at a `shape` of 0.5, which a part has by itself, and 16 at 1  | **Chosen.** Beside the climb the corpus asks for 3 to 5. It is more here, since a line that stays where it is has only this                    |
+| The first beat of a bar                    | nothing                                                                        | Vienna: in the melodies it was half a unit softer than the other notes                                                                         |
+| The line strays less than the rest         | 0.6 of what `touch` in the `feel` asks for                                     | Vienna: a pianist who plays a piece again differs by 3 units in the melody, and by 4.5 over all notes                                          |
+| A phrase that is written from soft to loud | has less of all this the further it goes, from 3 units on, and at last nothing | **Chosen**                                                                                                                                     |
 
-Every term is a cut. Nothing is ever struck harder than the document wrote it,
-so a chord already written at the top of the range leans exactly as far as the
-same chord written low, and nothing is pushed into the ceiling.
+What a document writes for a note is what the hand sets out from. What is added
+comes to nothing over the whole of a section, so a section is as loud as it is
+written. An accent that comes back in every bar stays as it is, since it leads
+nowhere. Near a full strike and near none less and less is added, so nothing
+runs into either, and what is written louder stays the louder.
+
+Struck by these rules from their notes alone, the four pieces lie this far from
+a pianist, in units, each performance taken from its own middle and all four
+pieces in the mean:
+
+|                                             | All notes | The melody | What lies under it |
+| ------------------------------------------- | --------- | ---------- | ------------------ |
+| Every note alike                            | 14.1      | 9.8        | 12.1               |
+| The hand, with a `shape` of 0.5 as it comes | 10.5      | 8.8        | 10.9               |
+| The hand, with a `shape` of 1               | 11.8      | 11.2       | 11.9               |
+| Another pianist                             | 10.1      | 7.4        | 10.7               |
+
+The figures were fitted to these same four pieces, all of them for one piano.
+How near the hand comes in a fifth was not measured.
+
+### Depth (`piece/depth.ts`)
+
+How much louder a harder strike is, is the instrument's business, and most of
+those made here answer with little. Struck 54 units harder, 38 instruments and
+presets of the package got between 1.5 and 13.4 dB louder, 6.6 in the middle.
+The hammer of a piano gives 13 dB for that by its speed alone, and its felt gets
+harder with it. So a phrase that a hand strikes from soft to full came out
+nearly level.
+
+A part that is performed is therefore heard first: the note in the middle of all
+that it plays, struck eight times from soft to full, without the effects of the
+part. From that follows how hard each of its notes has to be struck to be as
+much louder than another as its player means it.
+
+| What                                                | Figure                              | Where from                                                               |
+| --------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------ |
+| A unit                                              | 0.4 dB, by the `depth` of the hand  | **Chosen**, by ear on one phrase. The speed of a hammer alone gives 0.24 |
+| A bass                                              | half of that                        | **Chosen**: everything else stands on it                                 |
+| An instrument with little between soft and full     | goes through all it has in 36 units | **Chosen**                                                               |
+| An instrument with less than 6 dB, such as an organ | is left as it answers               | **Chosen**: it does not answer to how it is struck                       |
+
+In each section the hardest note is struck as it is, and the others are as much
+softer than that one as they are meant to be. An instrument that answers with
+more than that by itself is left to. A phrase of six bars with no strength
+written goes 9.6 dB from its softest note to its fullest on an electric piano,
+and 2.6 with a `depth` of 0.
+
+It does nothing for a kit, for a recording that is played as it is, for what
+grows while it is held (a pad, a bow), and for a part that nobody performs. What
+a report and a picture tell is how hard the player strikes, and not what the
+instrument is given for it.
 
 ### Timing (`timing.ts`)
 
-| What                    | Figure                                            | Where from                                                                                                                 |
-| ----------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| The line comes first    | 1.12 ms per unit it stands over the rest, +1.3 ms | Vienna, fitted over the 12,301 strokes: `lead_ms = 1.12 × velocity advantage + 1.3` (r² 0.23); median lead 20.8 ms         |
-| A chord is spread       | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes           | Vienna, by the count of notes in the stroke                                                                                |
-| Held into the next note | 50 ms                                             | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                |
-| Let go early            | to 0.82 of what was written                       | Vienna measured 0.5–0.6, which is the pedal doing it. Shortening that far with no pedal leaves holes, so this is kept mild |
+| What                       | Figure                                                            | Where from                                                                                                                            |
+| -------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| The line comes first       | 1.12 ms per unit it stands over the rest, +1.3 ms, up to 36 units | Vienna, fitted over the 12,301 strokes: `lead_ms = 1.12 × units + 1.3` (r² 0.23); median lead 20.8 ms. Past 35 units it grows no more |
+| A chord is spread          | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes                           | Vienna, by the count of notes in the stroke                                                                                           |
+| Held into the next note    | 50 ms                                                             | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                           |
+| Let go early               | to 0.82 of what was written                                       | Vienna measured 0.5–0.6, which is the pedal doing it. Shortening that far with no pedal leaves holes, so this is kept mild            |
+| The last stroke of a piece | as long as it is written                                          | Vienna: with the pedal it sounded for 0.94 to 3.17 times what is written, in the middle of the 22 performances of each piece          |
 
 ### The clock (`bend.ts`)
 
 The tempo is bent by points the piece's timeline draws straight lines between,
 so the notes, the moves, the recordings and the picture's bars all follow one
-clock.
+clock. There is one for the whole piece, since parts that each bend time by
+themselves drift apart.
 
-| What                      | Figure                                                | Where from                                                                                                  |
-| ------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| The arch of a phrase      | ±6%                                                   | Vienna: ±12% over a fixed four-bar window, halved because listeners prefer about 40% of the measured amount |
-| The beat a phrase ends on | +32.6%                                                | Vienna, at rests (n=68)                                                                                     |
-| The end of a piece        | to 0.43 of tempo over about six beats                 | Friberg & Sundberg's final ritardando, `v(x) = [1 + (vEnd^q − 1)x]^(1/q)`, q = 2.8–3 (r² 0.98)              |
-| The rails                 | never under 0.4, never over 1.45 of the written tempo | So a bend cannot make a piece unplayable                                                                    |
+**Who leads.** The voice or the lead. Where it rests for more than a bar, those
+who go with it, then a pad, and a bass at last. A drone, an effect and a texture
+never lead. A part whose `bend` is 0 leads nobody and goes with the others.
 
-A section marked `steady`, where a loop keeps time, is not bent at all: its
-factor is held at 1.
+**Who keeps time.** A kit, and a part that nobody performs, from one of its
+strokes to the next wherever these lie no more than a bar apart. A loop does in
+the whole of its section. Nothing is bent there for anybody, because a band does
+not slow down over its drummer.
+
+| What                                  | Figure                                                                              | Where from                                                                                                      |
+| ------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| A phrase pulls forward to its fullest | ±6%, from nothing in a phrase of one bar to all of it in one of four                | Vienna: ±12% over a fixed four-bar window, halved because listeners prefer about 40% of the measured amount     |
+| The beat a phrase ends on             | +32.6%, from nothing in a phrase of one bar to all of it in one of two and a half   | Vienna, at rests (n=68). At the end of two bars it was held two thirds as long as at the end of four            |
+| The next phrase                       | in tempo at once                                                                    | Vienna: in two of the four pieces its first half beat was already 7% quicker than usual. The other two say less |
+| The end of a piece                    | to 0.43 of the tempo over six beats, and three eighths of the piece at most         | Friberg & Sundberg's final ritardando, `v(x) = [1 + (vEnd^q − 1)x]^(1/q)`, q = 2.8–3 (r² 0.98)                  |
+| Where it stops                        | half a beat after the last note is struck. What is held after that is held in tempo | **Chosen**                                                                                                      |
+| The rails                             | never under 0.4, never over 1.45 of the written tempo                               | **Chosen**, so that a bend cannot make a piece unplayable                                                       |
+
+A piece does not slow at its end where somebody keeps time there, where it goes
+round, or where its own `tempo` falls there. In that case nothing is taken off
+what is written.
+
+Set beside the same 88 performances, each half beat is this far from as long as
+a pianist makes it, in percent, in the mean of the four pieces. In the quickest
+of them it is each beat:
+
+|                 | The whole piece | Without its last two bars |
+| --------------- | --------------- | ------------------------- |
+| An even beat    | 19.9            | 17.3                      |
+| This clock      | 17.7            | 16.2                      |
+| Another pianist | 13.1            | 12.7                      |
+
+So it goes a third of the way from an even beat to a pianist, and a quarter of
+it where the end of the piece is left out. Pianists agree with each other on
+much that no rule here knows.
 
 ## What it does not do
 
 - It does not touch a kit. A kit keeps time for everything else, and what a
   drummer's hands do is already in `feel`.
 - It writes no pedal, no filter and no automation. Those are the piece's.
-- It does not know how anything sounds. It reads notes and answers notes.
+- It plays the same notes in the same way each time they come, but for what the
+  `feel` lets them stray. What is different when a tune returns is for whoever
+  writes it.
+- It knows nothing of harmony. A note that rubs is struck like one that does
+  not.
+- In 6/8, which is counted as three beats, pianists make every third eighth 15
+  to 25% longer. It does not.
+- A chord that the left hand strikes while the tune of the same part rests
+  counts as the tune, and each string of a strum that is written out is a stroke
+  of its own.
 
 ## What has been checked, and where
 
-- `src/headless/__tests__/music-performing.test.ts`: 29 tests, in Node under
-  Vitest. They hold each figure above, that no note is struck harder than it
-  was written, that a steady section is left alone, that the clock stays
-  inside its rails, and four pieces end to end through `checkPiece`,
-  `perform` and the timeline. `piece-performing.test.ts` holds the seam
-  between a piece and this step: 15 tests more.
-- The figures were measured with scripts over the Vienna corpus on this
-  machine. The corpus is not in this repository and neither are the scripts:
-  a performance recording does not belong in a package.
-- **Nobody has listened to any of it.** A before and after of the same written
-  notes was rendered and measured; it has not been heard. The sampler the
-  engine ships with spans about 8 dB from the softest written note to the
-  loudest at its default setting, against 30–40 dB on a real grand, so most of
-  what the touch above does is below what that sampler can show. That is the
-  sampler's law, not this step's, and it is being widened separately.
+- In Node under Vitest: `music-performing.test.ts` holds the timing, the hands
+  and what is read of a document, `music-performing-touch.test.ts` the touch,
+  `music-performing-bend.test.ts` the clock, `piece-depth.test.ts` the depth and
+  `piece-whose-hand.test.ts` whose hand plays. `piece-performing.test.ts` and
+  the two beside it, `-touch` and `-clock`, hold them in whole pieces.
+- The figures were measured with scripts over the Vienna corpus on one machine,
+  and so were both tables of how near it comes. The corpus is not in this
+  repository and neither are the scripts: a performance recording does not
+  belong in a package.
+- How deep a part goes was set by ear, on one phrase of six bars for an electric
+  piano. **Nobody has listened to the clock on this page, to the hand of any
+  instrument without keys, or to a whole piece.**

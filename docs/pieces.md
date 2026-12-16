@@ -354,15 +354,15 @@ from the `feel` of the piece.
 
 <!-- fields: feel -->
 
-| Field   | Takes       | Left out | Out of range | What it is                                                                                                                                                                                                                      |
-| ------- | ----------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `swing` | 0.5 to 0.75 | `0.5`    | refused      | The share of a pair of notes that the first of them takes. 0.5 is straight, 0.56 a light swing, and triplets are 0.67. 50 to 75 is read as percent                                                                              |
-| `grid`  | 1/16 to 2   | `0.5`    | refused      | The beats of one half of a pair: 0.5 swings eighths, 0.25 sixteenths                                                                                                                                                            |
-| `loose` | 0 to 1      | `0.2`    | brought in   | How far notes stray in time: at 1 by up to 30 ms, and never by more than a quarter of the way to the next                                                                                                                       |
-| `touch` | 0 to 1      | `0.2`    | brought in   | How far they stray in how hard they are played: at 1 by up to 0.4 of full                                                                                                                                                       |
-| `shape` | 0 to 1      | `0.5`    | brought in   | How far phrases grow and fall. They end at rests, or after four bars. At 1 one is up to 42 percent harder at its highest note and as much softer at its end, and the first beat of a bar up to 16 percent harder. Not for a kit |
-| `late`  | -60 to 60   | `0`      | brought in   | Milliseconds behind the beat, and before it under 0. What is held does not move                                                                                                                                                 |
-| `roll`  | 0 to 400    | `0`      | brought in   | Milliseconds from the lowest note of a chord to its highest, and half of its time at most                                                                                                                                       |
+| Field   | Takes       | Left out | Out of range | What it is                                                                                                                                                                                                                                                                                                                |
+| ------- | ----------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `swing` | 0.5 to 0.75 | `0.5`    | refused      | The share of a pair of notes that the first of them takes. 0.5 is straight, 0.56 a light swing, and triplets are 0.67. 50 to 75 is read as percent                                                                                                                                                                        |
+| `grid`  | 1/16 to 2   | `0.5`    | refused      | The beats of one half of a pair: 0.5 swings eighths, 0.25 sixteenths                                                                                                                                                                                                                                                      |
+| `loose` | 0 to 1      | `0.2`    | brought in   | How far notes stray in time: at 1 by up to 30 ms, and never by more than a quarter of the way to the next                                                                                                                                                                                                                 |
+| `touch` | 0 to 1      | `0.2`    | brought in   | How far they stray in how hard they are played: at 1 by up to 0.4 of full                                                                                                                                                                                                                                                 |
+| `shape` | 0 to 1      | `0.5`    | brought in   | How far phrases grow and fall. They end at rests, or after four bars. At 1 one is up to 42 percent harder at its highest note and as much softer at its end, and the first beat of a bar up to 16 percent harder. Not for a kit. Where a hand [performs](#performing) the part, it is how far the hand lets a phrase grow |
+| `late`  | -60 to 60   | `0`      | brought in   | Milliseconds behind the beat, and before it under 0. What is held does not move                                                                                                                                                                                                                                           |
+| `roll`  | 0 to 400    | `0`      | brought in   | Milliseconds from the lowest note of a chord to its highest, and half of its time at most                                                                                                                                                                                                                                 |
 
 The pairs of a swing are counted from the start of the section and not of each bar. In a
 bar of 7/8 with a `grid` of 0.5 every second bar then begins inside a pair, and its first
@@ -374,19 +374,33 @@ A cut follows `swing`, `grid` and `late`, and none of the others.
 
 `feel` is what a hand adds to what is written; `performing` is the hand itself.
 With `"performing": true` on the piece, each part is played by the hand its own
-sound says it is: the note that carries a line is struck first and stands over
-the rest, a chord is spread under the hand, notes are held into the next one or
-let go early, and the tempo leans into a phrase, slows at its end and slows a
-long way at the end of the piece. A part can name another hand (`"strings"`,
-`"winds"`, `"guitar"`, `"plucked"`, `"keys"`, `"piano"`, `"drums"`), ask for a
-share of each thing, or say `false` and be played exactly as it is written.
-Every figure in it was measured of recorded performances. What each share is,
-and where each figure comes from, is on the page of
+sound says it is:
+
+- **How hard.** The note that carries the line is struck harder as it climbs and
+  softer as it comes home, and what lies under it is struck softer.
+- **How loud that is.** An instrument is heard before it plays, so a phrase
+  struck from soft to full is heard to go that way on nearly every one of them.
+- **When.** The line comes first, a chord is spread under the hand, and notes are
+  held into the next one or let go early.
+- **The beat.** One clock is bent for all parts. The tempo leans into a phrase of
+  whoever leads, is held on its last beat and slows a long way at the end of the
+  piece. Where a kit, a loop or a part that nobody performs keeps time, it is
+  even for everybody.
+
+A part can name another hand (`"strings"`, `"winds"`, `"guitar"`, `"plucked"`,
+`"keys"`, `"piano"`, `"drums"`), ask for a share of each thing, or say `false`
+and be played exactly as it is written. What each share is, whose hand plays
+which sound, and where each figure comes from, is on the page of
 [performing](./performing.md).
 
 With `performing` on, leave the hand out of the notes themselves: a left hand's
 `late`, its `roll` and a loudness written on each note of a chord are added to
-what the performing does and come out twice.
+what the performing does and come out twice. Both hands of one player are one
+part, as two texts of its list.
+
+A piece whose beat gives and takes comes out longer than it is written, by
+seconds where it is slow. For an exact length, or beside a recorded take that
+nothing stretches, write `"bend": 0` and `"close": 0`.
 
 ### Duck
 

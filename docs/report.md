@@ -110,10 +110,18 @@ to 1.6. In two other pieces of that corpus the strengths lie on another scale, s
 were left out. Of twelve strikes in a row four in ten stretches were as even, so it
 says less of a short phrase than of a whole piece.
 
+A part that a hand performs is counted by what is heard of it. Each step of its strikes
+is heard as deep as the hand means it, whatever the instrument makes of a strike by
+itself ([performing](performing.md)). So it is even only where fewer than 13 of 127 lie
+between the two as well, taken by the `depth` of its hand. The least that any of the 88
+performances had was 15. With a hand on it `one_touch` means a tune that goes nowhere,
+and it is said of an organ, which does not answer to how it is struck.
+
 In the ten pieces that [faults are planted in](#how-often-it-stays-silent) the hardest
 notes of a part are 1.3 to 1.55 times its softest, counted in this way. That is what the
 `feel` makes of notes for which nothing is written, and it is said of 13 of the 15
-parts that are looked at. So expect it wherever nobody wrote how hard a note is struck.
+parts that are looked at. So expect it wherever nobody wrote how hard a note is struck
+and no hand performs it.
 
 Both leave out a kit, what lies behind the others by its role, an instrument that grows
 into its notes, and pieces of a recording. Neither is a fault. A stab can be meant to
@@ -753,9 +761,9 @@ and whether 6 LU leave it enough room is not known. Equally loud is what a meter
 says over all of a passage. A drum that is struck four times and a pad that is
 held can be as loud as each other there and not seem so to an ear.
 
-Whether two sounds are one to an ear is not known either. 155 of the 1,908
+Whether two sounds are one to an ear is not known either. 155 of the 1,909
 sounds of the bank that are built on an instrument of the package play one of
-its presets with no setting changed, and go with that preset. 462 more change
+its presets with no setting changed, and go with that preset. 463 more change
 nothing but how loud it is. They count as other sounds and are still offered.
 
 The tests make their recordings themselves, in memory, and use sounds that come
