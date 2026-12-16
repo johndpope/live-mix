@@ -176,7 +176,7 @@ A fault knows nothing of what looks for it, and one that nothing looks for is st
 
 What each of the recordings a person named measures, as a few numbers: how loud, how wide and how dense it is, and how its sound is spread from low to high.
 
-A report can be read beside a profile in place of an even mix. A profile holds no sound and does not say what it was made of.
+A report can be read beside a profile in place of an even mix. A piece that goes by a profile is read beside it, and so is each version after it. A profile holds no sound and does not say what it was made of.
 
 ### Passage
 
