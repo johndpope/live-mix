@@ -12,11 +12,13 @@ import { counted, quoted, quotedUpTo } from '../say'
 /** How long all of it can be, in characters: about a page. What they liked has the room that the rest leaves of it. */
 const LONGEST = 4000
 
-/** How many codes have a line each, and how many are told of what nothing looks for, of what they liked where there is room and where there is none, and of the reels that wait. */
+/** How many codes have a line each, and how many are named one after the other. */
 const MOST_CODES = 10
+const MOST_NAMED = 8
+/** How many are told of what nothing looks for, of what they liked where there is room and where there is none, and of the reels that wait. */
 const MOST_COMPLAINTS = 6
 const MOST_LIKED = 12
-const LEAST_LIKED = 3
+const LEAST_LIKED = 1
 const MOST_WAITING = 3
 /** How long what they liked can be there, in characters. */
 const LONGEST_LIKED = 72
@@ -30,10 +32,11 @@ const most = <Its>(all: Iterable<Its>, count: (its: Its) => number): Its[] =>
 
 /** `timing in 2 versions, rooms in 1 and material in 1`, the most first. */
 const inVersions = (counts: ReadonlyMap<string, number>): string =>
-  listed(
+  listedShort(
     most(counts, ([, count]) => count).map(
       ([code, count], n) => `${code} in ${n === 0 ? counted(count, 'version') : count}`,
     ),
+    MOST_NAMED,
   )
 
 /** All a person said so far: in counts, and in their words what has no code. `turnedDown` are lines on what they never want again. */
@@ -91,7 +94,9 @@ function codeLines(codes: Tally['codes']): string[] {
   return [
     `What the reports said was right ${heard} of ${counted(said, 'time')}. Each code counts once for each version:`,
     ...answered.slice(0, MOST_CODES).map(codeLine),
-    ...(rest.length > 0 ? [`- and how often the others were heard: ${listed(rest)}`] : []),
+    ...(rest.length > 0
+      ? [`- and how often the others were heard: ${listedShort(rest, MOST_NAMED)}`]
+      : []),
   ]
 }
 
