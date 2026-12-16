@@ -706,6 +706,47 @@ describe('no rooms', () => {
   })
 })
 
+describe('an end that is faded out', () => {
+  const fault = faultNamed('short_fade')
+
+  it('goes out in the beats that are said, and nothing else of the mix changes', async () => {
+    const { document } = pieceNamed('harbour')
+    const before = (await checkPiece(document)).piece?.mix
+    const faded = [16, 8, 4, 2]
+    for (const [at, strength] of fault.strengths.entries()) {
+      const planted = plant(fault, pieceNamed('harbour'), strength)
+      expect(planted.said).toBe(`the end is faded out in ${faded[at]} beats`)
+      expect((await read(document, planted)).mix).toEqual({ ...before, fadeOut: faded[at] })
+    }
+  })
+
+  it('is faster than what is there', async () => {
+    const { report } = pieceNamed('harbour')
+    const fits = (fadeOut: number | string): boolean[] =>
+      fault.strengths.map((strength) => {
+        const { document } = changePiece(pieceNamed('harbour').document, { mix: { fadeOut } })
+        return fault.plant({ document, report }, strength, 0) !== undefined
+      })
+    expect(fits(0)).toEqual([true, true, true, true])
+    expect(fits(9)).toEqual([false, true, true, true])
+    expect(fits('8')).toEqual([false, false, true, true])
+    expect(fits(2)).toEqual([false, false, false, false])
+  })
+
+  it('takes no more than half of a piece, and fits none that goes round', () => {
+    const { document, report } = pieceNamed('harbour')
+    const fits = (more: Partial<NonNullable<typeof report.piece>>): boolean[] =>
+      fault.strengths.map((strength) => {
+        const piece = report.piece && { ...report.piece, ...more }
+        return fault.plant({ document, report: { ...report, piece } }, strength, 0) !== undefined
+      })
+    expect(fits({ bars: 8 })).toEqual([true, true, true, true])
+    expect(fits({ bars: 7 })).toEqual([false, true, true, true])
+    expect(fits({ bars: 1 })).toEqual([false, false, false, true])
+    expect(fits({ loop: true })).toEqual([false, false, false, false])
+  })
+})
+
 // --- Silence -----------------------------------------------------------------------------
 
 /** The seconds in which nothing is heard at each place of the form, with the name of its section. */

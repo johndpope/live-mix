@@ -90,6 +90,8 @@ export const REMARKS = {
   one_bar: 'A part plays one bar over and over.',
   silence_before: 'It begins with more than a second of silence.',
   silence_inside: 'It is silent for long between two things that are heard.',
+  sudden_end:
+    'It is gone within a second of being nearly as loud as the rest, so it stops and does not die away.',
   over_full_scale: 'Its peaks go over full scale between the samples.',
 } as const
 

@@ -9,12 +9,12 @@ import { lowThirds, wrongNote } from './notes'
 import { late, secondBass, silenced, turnedDown, turnedUp } from './parts'
 import { emptied, rest } from './silences'
 import { type Fault } from './types'
-import { filtered, noRooms, tilt, tooLoud, toTheMiddle } from './whole'
+import { filtered, noRooms, shortFade, tilt, tooLoud, toTheMiddle } from './whole'
 
 export { type Fault, type FinishedPiece, type Planted } from './types'
 
 /** All of them: those done to a part or a place in it, and then those done to the whole. */
 export const FAULTS: readonly Fault[] = [
   ...[turnedDown, turnedUp, wrongNote, secondBass, late, lowThirds, rest],
-  ...[silenced, oneBar, emptied, tooLoud, filtered, tilt, toTheMiddle, noRooms],
+  ...[silenced, oneBar, emptied, tooLoud, filtered, tilt, toTheMiddle, noRooms, shortFade],
 ]

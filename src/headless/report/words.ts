@@ -35,6 +35,14 @@ const BEHIND = 1.4
 /** A part this far under the whole is not heard, in LU. */
 const NOT_HEARD = 35
 
+/**
+ * What is said last of a sound that was not made here. A finished mix in which
+ * no problem is found is easily taken for a good one, and most of what a person
+ * complains of is in nothing that is measured.
+ */
+const NOT_HEARD_HERE =
+  'This was measured, and not heard. Nobody looked at its notes, at its timing, or for noise and clicks in it.'
+
 /** Another sound that this one is set against: its name, and what `compareReports` found. */
 export interface Against {
   readonly name: string
@@ -86,7 +94,7 @@ export function reportText(
     ...(credits ? ['', `to be said wherever it is heard: ${credits.join('; ')}`] : []),
     '',
     ...unseenLines(report),
-    foundHere ? 'This was measured, and not heard.' : askedOf(problems),
+    foundHere ? NOT_HEARD_HERE : askedOf(problems),
   ].join('\n')
 }
 

@@ -265,6 +265,13 @@ const together =
   (sec) =>
     waves.reduce((sum, wave) => sum + wave(sec), 0)
 
+/** A tone for some seconds that then rings on for some more, so many dB softer, and is let out at its end. */
+const ringing = (seconds: number, on: number, under: number) => (): PlanarAudio =>
+  take(seconds + on, (sec) => {
+    const level = sec < seconds ? 1 : 10 ** (-under / 20)
+    return HUM(sec) * level * Math.min(1, (seconds + on - sec) / 0.02)
+  })
+
 /** Two seconds with a wave for each side. */
 const onEachSide = (left: Wave, right: Wave): PlanarAudio => {
   const [one, other] = [take(2, left), take(2, right)]
@@ -697,6 +704,31 @@ export const CLAIMS = {
       ),
       when: 'four seconds at -70 LUFS between two tones, and not at -60',
       said: /^it is silent for (3\.9|4) seconds from 0:01/,
+    },
+  ],
+  sudden_end: [
+    {
+      // Half a wave from all of it to nothing passes 20 dB a fifth of its time before its end.
+      ...piece(tones(LEAD, { mix: { fadeOut: 8 } }, { bars: 8, play: { lead: 'C4:32' } }), {
+        mix: { fadeOut: 12 },
+      }),
+      when: 'a tone that is faded out in four seconds, and not in six',
+      said: /^it is gone 0\.[789] seconds after it was last within 20 dB of the whole/,
+    },
+    {
+      ...sound(ringing(12, 0.8, 30), ringing(12, 1.2, 30)),
+      when: 'a sound that rings on for 0.8 seconds, and not for 1.2',
+      said: /^it is gone 0\.[789] seconds after it was last within 20 dB of the whole/,
+    },
+    {
+      ...sound(ringing(12, 2, 19), ringing(12, 2, 21.5)),
+      when: 'one that ends 19 dB under the whole, and not one that is 21.5 dB under it for two seconds',
+      said: /^it is gone 0\.1 seconds after it was last within 20 dB of the whole/,
+    },
+    {
+      ...sound(ringing(10.3, 0, 0), ringing(9.7, 0, 0)),
+      when: 'a sound of 10.3 seconds, and not of 9.7',
+      said: /^it is gone 0\.1 seconds after it was last within 20 dB of the whole/,
     },
   ],
   over_full_scale: [

@@ -54,6 +54,34 @@ describe('the report on a sound', () => {
     expect(problemsIn(await report(1, tone(330, 0.5), true))).toEqual([])
   })
 
+  it('remarks on an end that comes at once in what lasts, and says what would let it go', async () => {
+    /** Heard from one second to another, and let in and out in so many. */
+    const heard =
+      (from: number, to: number, edge: number) =>
+      (sec: number): number =>
+        sec < from || sec >= to
+          ? 0
+          : tone(330, 0.3)(sec) * Math.min(1, (sec - from) / edge, (to - sec) / edge)
+    const codes = async (...asked: Parameters<typeof report>): Promise<unknown[]> => {
+      const { problems, remarks } = await report(...asked)
+      return [...problems, ...remarks].map(({ code }) => code)
+    }
+    const { remarks } = await report(12, heard(0, 12, 0.02))
+    expect(remarks).toEqual([
+      {
+        code: 'sudden_end',
+        said: 'it is gone 0.1 seconds after it was last within 20 dB of the whole, so it stops and does not die away: a longer fade, or the time to ring out, lets it go',
+        at: [{ seconds: 10, lasts: 2 }],
+      },
+    ])
+    // One that goes round has no end, and one that is cut off has a problem with it.
+    expect(await codes(12, heard(0, 12, 0.02), true)).toEqual([])
+    expect(await codes(12, tone(330, 0.3))).toEqual(['cut_ending'])
+    // What counts is how long it is heard, and not how long the file is.
+    expect(await codes(14, heard(0.9, 9.9, 0.02))).toEqual([])
+    expect(await codes(14, heard(0.9, 11.4, 0.02))).toEqual(['sudden_end'])
+  })
+
   it('says that one is silent, and then says nothing more about it', async () => {
     const nothing = await report(3, () => 0)
     expect(problemsIn(nothing)).toEqual(['silent'])

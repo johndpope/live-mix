@@ -9,7 +9,8 @@ answered with yes or no. Every fourth such file is a blind one, in which one pla
 purpose. `keep_verdict` keeps what a person said, in their words and by the codes of the report,
 beside what the report said of that very version. It then tells how often they heard what a report
 says, what they heard that it did not say, and, once the answers are in, which place was spoilt.
-`unseen` in a report names what nothing looked at.
+`unseen` in a report names what nothing looked at. A new remark, `sudden_end`, is made of a piece or
+a recording that is gone within a second of being nearly as loud as the rest.
 
 Sounds are chosen by ear. `try_sounds` plays up to six of them through one and the same passage,
 all equally loud. What a person turns down stays out of every search, and out of what a piece asks

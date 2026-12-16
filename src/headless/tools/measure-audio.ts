@@ -187,9 +187,10 @@ async function cutOut(
       const job = { audio, round: goesRound }
       const { report, picture } = await reportSound(title, job, { workers, signal })
       // A stretch stops where it was asked to, and that is no fault of the sound.
-      const isStopped = end < length || round
-      const problems = report.problems.filter(({ code }) => !isStopped || code !== 'cut_ending')
-      return { report: { ...report, problems }, picture }
+      if (end === length && !round) return { report, picture }
+      const problems = report.problems.filter(({ code }) => code !== 'cut_ending')
+      const remarks = report.remarks.filter(({ code }) => code !== 'sudden_end')
+      return { report: { ...report, problems, remarks }, picture }
     },
   }
 }

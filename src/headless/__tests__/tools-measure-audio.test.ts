@@ -170,7 +170,7 @@ describe('what is measured', () => {
     await made('Footstep', takes)
     const text = await done({ of: 'footstep@2-3' })
     expect(text).toMatch(/^This is footstep@2-3 \("Footstep"\), a sound that was made here\.\n/)
-    expect(text).toContain('\nThis was measured, and not heard.')
+    expect(text).toContain('\nThis was measured, and not heard. Nobody looked at its notes, ')
     expect(await given({ of: 'footstep@2-3' })).toEqual({
       name: 'footstep@2-3',
       report: await measured('Footstep', takes[2]),
@@ -460,6 +460,16 @@ describe('a stretch of a sound', () => {
     expect(await done({ of: 'beat loop 120 bpm', from: 1 })).not.toContain('goes round')
     expect(await problemsIn({ of: 'day', from: 1 })).toEqual([])
     expect(await problemsIn({ of: 'night', from: 1 })).toEqual(['cut_ending'])
+  })
+
+  it('that does not die away is no fault of the sound either, and one that ends with it is', async () => {
+    const heard = shaped(tone(13, 330), (sec) => 0.5 * Math.min(1, (13 - sec) / 0.02))
+    await made('Hum', [alone(heard)])
+    const remarksIn = async (args: JsonObject): Promise<string[]> =>
+      (await given(args)).report.remarks.map(({ code }) => code)
+    expect(await remarksIn({ of: 'hum' })).toEqual(['sudden_end'])
+    expect(await remarksIn({ of: 'hum', from: 2 })).toEqual(['sudden_end'])
+    expect(await remarksIn({ of: 'hum', to: 12 })).toEqual([])
   })
 
   it('can be ten milliseconds long', async () => {

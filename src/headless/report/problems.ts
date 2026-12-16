@@ -10,7 +10,7 @@ import { barsAtWork, type HeardPiece, heldDown, mapIn, meanOf } from './heard'
 import { hiddenParts } from './hidden'
 import { crowdedLowEnd } from './low-end'
 import { isSilent, type SoundMeasures } from './measure'
-import { holding, joined, type Spot, tenthFrom, type Wrong } from './moments'
+import { endAt, holding, joined, type Spot, tenthFrom, type Wrong } from './moments'
 import { type PartRows } from './rows'
 import { rounded } from './say'
 import { type Problem } from './types'
@@ -35,8 +35,6 @@ const NEARLY = 0.9
 /** From this far under its loudest on a sound that stops has died away, and nearly from here, in dB. */
 const DIED_AWAY = 30
 const HARDLY_DIED_AWAY = 33
-/** How much of its end is listened to, in seconds. */
-const END_SEC = 2
 
 /** What is wrong with a piece, the worst first, and what came near to it. */
 export function problemsOf(heard: HeardPiece): Wrong[] {
@@ -78,7 +76,7 @@ export function soundProblems({
     })
   }
   const under = rounded(endsUnder ?? 0)
-  const where = [{ startSec: Math.max(0, seconds - END_SEC), endSec: seconds, weight: 1 }]
+  const where = [endAt(seconds)]
   if (cut) {
     problems.push({
       its: {

@@ -97,6 +97,7 @@ describe('a question', () => {
     ['one_bar', ['hats'], 'By the time the piece gets here, do you miss a change in the hats?'],
     ['silence_before', [], 'It begins with 4 seconds of silence. Is that too long?'],
     ['silence_inside', [], 'From here on it is silent for 4 seconds. Is that too long?'],
+    ['sudden_end', [], 'It ends here. Does it stop too suddenly?'],
     ['over_full_scale', [], 'Does it crackle or sound torn here?'],
   ]
   const report = reportOf({ whole: { ...reportOf().whole, balance: [2, 7.5, 1, 0, -3, -9, null] } })
@@ -801,14 +802,15 @@ describe('a blind reel', () => {
   })
 
   it('leaves room for its clean place wherever there is some', async () => {
-    // Seven bars of which nothing is said. A place in the middle of them leaves too little on both sides.
+    // Seven bars of which nothing is said, and one more in which it stops. A place in the middle of
+    // the seven leaves too little on both sides.
     const lead = 'C4 D4 E4 F4 | G4 A4 B4 C5 | D5 E5 F5 G5 | A5 B5 C6 D6 | C5 G4 E4 C4 | F4 A4 C5 F5'
-    const pad = 'E4:4 | G4:4 | E4:4 | G4:4 | E4:4 | G4:4 | E4:4'
+    const pad = 'E4:4 | G4:4 | E4:4 | G4:4 | E4:4 | G4:4 | E4:4 | G4:4'
     const narrow = await unspoilt({
       ...DOUBTFUL,
       sections: {
         ...{ A: covered(1, {}, 8) },
-        B: { bars: 7, play: { pad, lead: `${lead} | G4 D4 B3 G3` } },
+        B: { bars: 8, play: { pad, lead: `${lead} | G4 D4 B3 G3 | C4 E4 G4 C5` } },
       },
       form: 'A B',
     })

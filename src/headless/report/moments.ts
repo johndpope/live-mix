@@ -60,6 +60,8 @@ export interface Bar extends Stretch {
 const KEPT = 3
 /** Where a sound has no bars, two times of one claim lie this far apart, in seconds: nearer an ear takes them for one. */
 const APART_SEC = 2
+/** How much of an end is listened to, in seconds. */
+const END_SEC = 2
 /** Just after a bar begins, in seconds: a bar line belongs to the bar after it, whatever sum it came from. */
 const AFTER_SEC = 1e-3
 /** What such a sum can be off by, in the tenths of a second that times are told in. */
@@ -95,6 +97,11 @@ export function holding<Unit>(units: readonly Unit[], over: (unit: Unit) => numb
 /** A tenth of a second from a peak on, in a sound of so many seconds. */
 export const tenthFrom = (atSec: number, seconds: number, weight: number): Spot => ({
   ...{ startSec: atSec, endSec: Math.min(seconds, atSec + HOP_SEC), weight },
+})
+
+/** The end of what is heard until this second. */
+export const endAt = (sec: number): Spot => ({
+  ...{ startSec: Math.max(0, sec - END_SEC), endSec: sec, weight: 1 },
 })
 
 /** What touches or runs into the next, in the same section, as one, with where in it the claim holds most. */

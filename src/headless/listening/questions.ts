@@ -42,6 +42,7 @@ const TOO_MUCH: Readonly<Record<(typeof BALANCE_BANDS)[number][0], string>> = {
 }
 
 const torn: Asks = () => 'Does it crackle or sound torn here?'
+const stopsHere: Asks = () => 'It ends here. Does it stop too suddenly?'
 const silentFrom: Asks = (_, at) => `From here on it is silent for ${long(at)}. Is that too long?`
 
 const QUESTIONS = {
@@ -55,7 +56,7 @@ const QUESTIONS = {
   empty_section: silentFrom,
   loudness_missed: () => 'Do the loudest moments stick out too far here?',
   clipped: torn,
-  cut_ending: () => 'It ends here. Does it stop too suddenly?',
+  cut_ending: stopsHere,
   wrong_notes: (claim, at, report) =>
     `Does a note of ${oneOf(playing(claim, 'outside', at, report))} sound wrong here?`,
   rubbing_notes: (claim, at, report) =>
@@ -78,6 +79,7 @@ const QUESTIONS = {
     `By the time the piece gets here, do you miss a change in ${oneOf(parts)}?`,
   silence_before: (_, at) => `It begins with ${long(at)} of silence. Is that too long?`,
   silence_inside: silentFrom,
+  sudden_end: stopsHere,
   over_full_scale: torn,
 } satisfies Record<ProblemCode | RemarkCode, Asks | typeof TRUE_OF_ALL>
 

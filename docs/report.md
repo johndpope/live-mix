@@ -293,6 +293,10 @@ rest is true of nearly every piece, and a line that is always there is not read
 any more. A complaint can be given under each of the six, as `timing` is above,
 and the score tells which of them would have caught most.
 
+A sound that is no piece has no `unseen`, since nothing is known of what plays in
+it. `measure_audio` ends with a sentence instead: that nobody looked at its notes,
+at its timing, or for noise and clicks in it.
+
 ### What it does not know
 
 One person listens, and nobody is asked who spoke. Nobody is asked what they
