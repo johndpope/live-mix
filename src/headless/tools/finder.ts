@@ -12,12 +12,20 @@ import { readWords } from '../../library/names'
 import { type SearchHit } from '../../library/search'
 import { type LibraryEntry } from '../../library/types'
 import { bankByWords, type CatalogueEntry, catalogueEntries, searchCatalogue } from '../catalogue'
+import { packedPreset } from '../catalogue/packs'
 import { type Unwanted } from '../catalogue/search'
 import { plainKey, readKey } from '../music'
 import { nearestNames, plainName } from '../names'
-import { type FoundSound, type PartSound, shelfSound, type SoundFinder } from '../piece'
+import {
+  type FoundSound,
+  type PartSound,
+  presetSound,
+  shelfSound,
+  type SoundFinder,
+} from '../piece'
 import { quoted } from '../say'
 import { recipeNamed, type StartingRecipe } from '../sound'
+import { writtenOf } from './bank-names'
 import { heardOnce, heardSound, type HeardTakes, heardTakes, type KnownFacts } from './heard-sound'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
@@ -26,9 +34,9 @@ import { noSound } from './memory-works'
 import { entryNamed, isFileName, isPlace } from './named'
 import { type Rejected, rejectedIn } from './rejected'
 import { bankName } from './say-bank'
-import { saidOfRejected } from './say-rejected'
-import { type Played } from './sound-names'
-import { type KeptWork, readWorkName } from './works'
+import { allowCall, saidOfRejected } from './say-rejected'
+import { type Played, withoutItsName } from './sound-names'
+import { type FoundWork, type KeptWork, readWorkName, type Works } from './works'
 
 /** What it looks in. */
 export type FinderHost = Pick<
@@ -61,19 +69,21 @@ export function soundFinder(host: FinderHost): SoundFinder {
   const { library } = host
   let known: Promise<Rejected> | undefined
   return {
-    async find(asked) {
+    async find(text) {
       // The sounds of a piece are asked for side by side, and looked up in one state of the library.
       // Where that cannot be opened, all else is found without it, and a search of it says why.
       known ??= (library?.refresh().catch(() => undefined) ?? Promise.resolve()).then(() =>
         rejectedIn(host),
       )
       const rejected = await known
+      const asked = await withoutItsName(text)
       return (
         (await byPlace(asked, host)) ??
         (await byWork(asked, host)) ??
         (await byRecipe(asked, host)) ??
         (library ? await byEntry(asked, library, rejected) : idAlone(asked)) ??
         (isFileName(asked) ? await ofFile(asked, host) : undefined) ??
+        (await byPack(asked)) ??
         (await byWords(asked, host, rejected))
       )
     },
@@ -88,13 +98,13 @@ async function byEntry(
   rejected: Rejected,
 ): Promise<FoundSound | undefined> {
   const isOut = (entry: LibraryEntry): boolean => rejected.by(entry) !== undefined
+  const isLeft = (id: string): boolean => rejected.by({ id }) === undefined
   const named = await entryNamed(library, asked, isOut)
   if (!named || 'wrong' in named) return named
   if (isOut(named.entry) && isKind(asked)) return undefined
   const found = await shelfSound(library, named.entry.id)
-  return found && 'sound' in found && named.said !== undefined
-    ? { ...found, said: named.said }
-    : found
+  if (found && 'wrong' in found) return { ...found, near: found.near?.filter(isLeft) }
+  return found && named.said !== undefined ? { ...found, said: named.said } : found
 }
 
 /** Whether a text is the word for a kind of sound and no more, as "piano" is. Whoever writes that wants any of them. */
@@ -214,6 +224,15 @@ async function ofRecipe(
   }
 }
 
+// --- A pack --------------------------------------------------------------------------------------
+
+/** A preset of a pack by its id, which as words can be nearer to something else. */
+async function byPack(asked: string): Promise<FoundSound | undefined> {
+  // The packs take a while to open, and nothing else than an id is written like this.
+  const packed = /^\w+(?:-\w+)+$/.test(asked) ? await packedPreset(asked) : undefined
+  return packed?.id === asked ? { sound: presetSound(packed) } : undefined
+}
+
 // --- Plain words --------------------------------------------------------------------------------
 
 /** What some words lead to, by what it is asked for. */
@@ -244,7 +263,8 @@ async function byWords(asked: string, host: FinderHost, rejected: Rejected): Pro
   if ('wrong' in led) {
     const made = await works.open(asked)
     // Where nothing is like the name, it is told of all that was made.
-    const own = 'wrong' in made ? nearestNames(asked, made.near) : []
+    const own =
+      'wrong' in made ? await madeLeft(nearestNames(asked, made.near), works, rejected) : []
     const kept = near.map(({ entry }) => written(entry))
     return {
       wrong: passed === undefined ? led.wrong : `${passed}. Beside it, ${led.wrong}`,
@@ -259,6 +279,18 @@ async function byWords(asked: string, host: FinderHost, rejected: Rejected): Pro
     ...(preset !== undefined && { preset }),
     ...(said !== undefined && { said }),
   }
+}
+
+/** Those names of what was made here that lead to nothing that was rejected. */
+async function madeLeft(
+  names: readonly string[],
+  works: Works,
+  rejected: Rejected,
+): Promise<readonly string[]> {
+  const found = await Promise.all(names.map((name) => works.open(name)))
+  const isOut = (its: FoundWork): boolean =>
+    'work' in its && rejected.by({ id: its.work.name }) !== undefined
+  return names.filter((_, index) => !isOut(found[index]))
 }
 
 /** The sounds of a library that are nearest to some words, where they say what kind of sound it is. */
@@ -332,12 +364,12 @@ async function inBank(
   return { ...{ id: sound.id, name: sound.name, preset, said }, sound: () => sound }
 }
 
-/** What is called just this was named, so it is found although it was rejected. */
+/** What is called or written just so was named, so it is found although it was rejected. */
 function butNamed(asked: string, unwanted: Unwanted | undefined): Unwanted | undefined {
   const name = plainName(asked)
-  const isOut = (entry: CatalogueEntry): boolean =>
-    unwanted?.isOut(entry) === true && plainName(entry.name) !== name
-  return unwanted && { ...unwanted, isOut }
+  const isNamed = (entry: CatalogueEntry): boolean =>
+    [entry.name, writtenOf(entry)].some((each) => plainName(each) === name)
+  return unwanted && { ...unwanted, isOut: (entry) => unwanted.isOut(entry) && !isNamed(entry) }
 }
 
 /** What the words would lead to if it was not rejected, and how that is lifted. Undefined where they lead to what is taken. */
@@ -360,6 +392,7 @@ async function passedOver(
   if (isTaken) return undefined
   const its = await saidOfRejected(first, rejected, host)
   return (
-    its && `${quoted(asked)} would be ${its.called}, which ${its.was}: ${its.lift} offers it again`
+    its &&
+    `${quoted(asked)} would be ${its.called}, which ${its.was}: ${allowCall([its.handle])} offers it again`
   )
 }
