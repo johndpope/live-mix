@@ -15,6 +15,7 @@ import {
   tone,
 } from '../../library/__tests__/fixtures/made-audio'
 import { madeId } from '../../library/__tests__/made-sounds'
+import { catalogueEntries, searchCatalogue } from '../catalogue'
 import { asDocument, type TrialDocument } from '../listening/kept'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
@@ -288,6 +289,28 @@ describe('all that goes with a sound', () => {
     },
   )
 
+  const EMPTY = '/home/me/New Packs'
+  it.each<[which: string, asked: string, kept: Partial<Rejection>]>([
+    ['has only folders in it', 'Drums', { within: PACKS, id: 'Drums' }],
+    ['has nothing in it yet', EMPTY, { within: EMPTY, id: '' }],
+  ])('is a folder that %s', async (_, asked, kept) => {
+    const library = libraryOf({ [PACKS]: kicks('Drums/Old/Kicks', ['1'], 1), [EMPTY]: [] })
+    const its = hostWith({ library })
+    await say(its, { reject: [asked], whole: 'folder' })
+    expect(await keptIn(its)).toMatchObject([{ what: 'folder', ...kept }])
+  })
+
+  it('is a folder that is named by its whole path, where another differs from it in a sign alone', async () => {
+    const library = libraryOf({
+      [PACKS]: [...kicks('Kicks', ['1'], 1), ...kicks('Kicks!', ['2'], 2)],
+    })
+    const its = hostWith({ library })
+    const [wrong] = await wrongIn(its, { reject: ['Kicks'], whole: 'folder' })
+    expect(wrong).toContain('"Kicks" is the name of 2 folders')
+    await say(its, { reject: [`${PACKS}/Kicks`], whole: 'folder' })
+    expect(await keptIn(its)).toMatchObject([{ what: 'folder', within: PACKS, id: 'Kicks' }])
+  })
+
   it('is one of two folders of a name only where it is said which', async () => {
     const [wrong] = await wrongIn(host, { reject: ['Kicks'], whole: 'folder' })
     expect(wrong).toContain('"Kicks" is the name of 2 folders')
@@ -441,8 +464,28 @@ describe('what cannot be read', () => {
 
   it('is the name of a preset that several devices have, and each of them is told', async () => {
     const [wrong] = await wrongIn(host, { reject: ['Glass morning'] })
+    expect(wrong).toMatch(
+      /^"Glass morning" is a preset of (clock-room and wavetable|wavetable and clock-room)\. Write the one that is meant with its instrument\. Nearest: /,
+    )
     expect(wrong).toContain('clock-room: Glass morning')
     expect(wrong).toContain('wavetable: Glass morning')
+  })
+
+  it.each([DOOR, 'door.wav'])('is a file that the library has not: %s', async (asked) => {
+    expect(await wrongIn(host, { reject: [asked] })).toEqual([
+      `The library has no sound "${asked}". A file from elsewhere goes by its number in a trial, with the trial in "of".`,
+    ])
+  })
+
+  it('is told with none near it where nothing has a word of it', async () => {
+    const text = 'zzqx vrumpf'
+    const own = await LIBRARY.search({ text, limit: 1 })
+    const shipped = searchCatalogue(catalogueEntries(), { text, limit: 1 })
+    // Whoever asks for the best of all there is gets some, however little it meets.
+    expect([own, shipped].flatMap(({ hits }) => hits.map(({ meets }) => meets))).toEqual([0, 0])
+    expect(await wrongIn(host, { reject: [text] })).toEqual([
+      `"${text}" is the name of no sound. find_sounds finds one by words.`,
+    ])
   })
 
   it('is a number without a trial, or one that it has not', async () => {
@@ -639,6 +682,10 @@ describe('a rejection', () => {
       true,
       false,
     ])
+    // The only sound that a version has is that version, also where it is asked for by its number.
+    await host.works.keep(workOf('Tap', 1, 'sound'), [soundOf(5)])
+    await say(host, { reject: ['tap@1-1'] })
+    expect(await isOut('tap@1')).toBe(true)
   })
 
   it('is kept nowhere where a host keeps nothing, and that is said', async () => {
@@ -673,14 +720,12 @@ describe('a rejection', () => {
 // --- What is in a pack ----------------------------------------------------------------------------------
 
 describe('a search for a word that only the packs have', () => {
-  it('tells another of them in place of one that was rejected', async () => {
+  it('tells the next best of them in place of one that was rejected', async () => {
     const asked = { text: 'oboe', from: 'built-in' }
-    const { builtIn: before } = await searched(host, asked)
-    expect(before).toHaveLength(8)
+    const { builtIn: before } = await searched(host, { ...asked, limit: 9 })
+    expect(before).toHaveLength(9)
     await say(host, { reject: [before[0]] })
-    const { builtIn: after } = await searched(host, asked)
-    expect(after).toHaveLength(8)
-    expect(after).not.toContain(before[0])
+    expect((await searched(host, asked)).builtIn).toEqual(before.slice(1))
   })
 
   it('does not bring back what was rejected of all the rest', async () => {
@@ -1182,6 +1227,9 @@ describe('a record that cannot be read', () => {
     const before = await searched(host, { text: 'felt piano' })
     await host.records?.keep('rejections', 'by hand', record)
     expect(await searched(host, { text: 'felt piano' })).toEqual(before)
+    expect(await wrongIn(host, { allow: ['purple'] })).toEqual([
+      'Nothing is rejected, and "purple" is the name of no sound.',
+    ])
     await say(host, { reject: ['felt-piano'] })
     expect((await searched(host, { text: 'felt piano' })).builtIn).not.toContain('felt-piano')
   })

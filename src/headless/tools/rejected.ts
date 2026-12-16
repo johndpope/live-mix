@@ -23,6 +23,8 @@ export interface Beside {
 const NOTHING_BESIDE: Beside = { folder: 0, series: 0 }
 
 export interface Rejected {
+  /** Whether anything is. */
+  readonly isAny: boolean
   /** What rejected it, by the narrowest where several did. Undefined for what may be offered. */
   by(its: Offered | LibraryEntry): Rejection | undefined
   /** An entry that may be offered, with only those of its places that were not rejected. */
@@ -221,6 +223,7 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
   }
 
   return {
+    isAny: rejections.length > 0,
     by,
     left(entry) {
       if (!isAnyWide) return entry

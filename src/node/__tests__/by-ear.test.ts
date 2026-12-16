@@ -215,6 +215,14 @@ it('a sound is chosen among others by ear, and what is turned down is not offere
   await host.close()
   host = await started()
   expect(await pianos()).toEqual(['Piano'])
+  // Nor does a part get it that asks for one in words.
+  const piece: JsonObject = {
+    ...{ title: 'One bar', tempo: 120, parts: { keys: { sound: 'upright piano' } } },
+    sections: { A: { bars: 1, play: { keys: 'D4:2 A4:2' } } },
+  }
+  expect(await call('make_music', { piece, check: true })).toMatch(
+    /\n- parts\.keys\.sound: "upright piano" would be \S+ "Soft Upright Piano C4", which was rejected \("too soft"\): .* The next nearest was taken: /,
+  )
 })
 
 it('a piece is read beside recordings that a person names, in what it is asked about too', async () => {

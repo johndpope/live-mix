@@ -19,6 +19,8 @@ export type FoundSound =
       readonly sound: PartSound
       /** Which preset of its instrument was found, for one that is an instrument with a preset. */
       readonly preset?: string
+      /** What a file is known by wherever it lies, where it was found by its place. */
+      readonly content?: string
       readonly said?: string
     }
   | { readonly wrong: string; readonly near?: readonly string[] }

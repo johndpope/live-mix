@@ -163,8 +163,9 @@ async function inTheWay(
 const bankOf = ({ kind, seconds }: Asked): readonly CatalogueEntry[] =>
   catalogueEntries().filter((entry) => {
     const { preset, instrument, words, facts } = entry
-    if (kind !== undefined && (entry.kind !== bankKind(kind) || !isOfKind(entry, kind)))
+    if (kind !== undefined && (entry.kind !== bankKind(kind) || !isOfKind(entry, kind))) {
       return false
+    }
     // Presets, and chains of effects, are made of what is listed.
     if ((preset ?? instrument) !== undefined || (entry.kind === 'effect' && words)) return false
     return !(seconds && facts && (facts.seconds < seconds[0] || facts.seconds > seconds[1]))

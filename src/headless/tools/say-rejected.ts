@@ -108,10 +108,10 @@ export function leftOutSaid(out: LeftOut): string[] {
   return [`${amount(count)} ${count === 1 ? 'was' : 'were'} left out, ${becauseRejected(out)}`]
 }
 
-// --- What is played all the same -----------------------------------------------------------------
+// --- What is played all the same, or passed over ---------------------------------------------------
 
-/** What there is to say of a sound that is played although it was rejected. */
-export interface PlayedAnyway {
+/** What there is to say of a sound that was rejected. */
+export interface SaidRejected {
   readonly called: string
   /** `was rejected with the folder "Old Piano" ("tinny")` */
   readonly was: string
@@ -119,28 +119,35 @@ export interface PlayedAnyway {
   readonly lift: string
 }
 
+/** What there is to say of a sound where it was rejected. Nothing of any other. */
+export async function saidOfRejected(
+  sound: Played,
+  rejected: Rejected,
+  host: Pick<ToolHost, 'library' | 'hearFile'>,
+): Promise<SaidRejected | undefined> {
+  const its = await soundOf(sound, host)
+  const rejection = rejected.by(its.entry ?? its)
+  if (!rejection) return undefined
+  const { what, id } = rejection
+  const isAlone =
+    what === 'instrument' ? id === sound.id && sound.preset === undefined : !isWide(what)
+  return {
+    // An instrument as it comes is called by its id alone, though it is one of its presets.
+    called: its.preset === undefined ? calledBy(its) : bankName(sound),
+    was: `was rejected${isAlone ? '' : ` with ${unitSaid(rejection)}`} ${whySaid(rejection)}`,
+    lift: liftCall([rejection]),
+  }
+}
+
 /** Which of these sounds of a trial or a piece were rejected. Whoever names a sound gets it, and is told. */
 export async function playedAnyway(
   sounds: readonly Played[],
-  host: Pick<ToolHost, 'records' | 'library'>,
-): Promise<readonly (PlayedAnyway | undefined)[]> {
+  host: Pick<ToolHost, 'records' | 'library' | 'hearFile'>,
+): Promise<readonly (SaidRejected | undefined)[]> {
   const rejected = await rejectedIn(host)
-  return Promise.all(
-    sounds.map(async (sound) => {
-      const its = await soundOf(sound, host)
-      const rejection = rejected.by(its.entry ?? its)
-      if (!rejection) return undefined
-      const { what, id } = rejection
-      const isAlone =
-        what === 'instrument' ? id === sound.id && sound.preset === undefined : !isWide(what)
-      return {
-        // An instrument as it comes is called by its id alone, though it is one of its presets.
-        called: its.preset === undefined ? calledBy(its) : bankName(sound),
-        was: `was rejected${isAlone ? '' : ` with ${unitSaid(rejection)}`} ${whySaid(rejection)}`,
-        lift: liftCall([rejection]),
-      }
-    }),
-  )
+  // With nothing rejected no file has to be heard for it.
+  if (!rejected.isAny) return []
+  return Promise.all(sounds.map((sound) => saidOfRejected(sound, rejected, host)))
 }
 
 /** What the parts of a piece play although it was rejected, as its answer has what was mended in it. */

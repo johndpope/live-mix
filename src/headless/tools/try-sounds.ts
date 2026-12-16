@@ -37,7 +37,7 @@ import { inSentences } from './named-audio'
 import { isRight, isWrong, type Wrong } from './named-units'
 import { bankName, calledBy } from './say-bank'
 import { pieceNamed, secondsSaid } from './say-entry'
-import { playedAnyway, type PlayedAnyway } from './say-rejected'
+import { playedAnyway, type SaidRejected } from './say-rejected'
 import { asItComes, soundCalled, withoutItsName } from './sound-names'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type KeptWork, nameOfTitle, readWorkName, versionName, type Works } from './works'
@@ -55,6 +55,8 @@ interface Named {
   readonly sound: PartSound
   /** Which preset it is heard with, for an instrument that has some. */
   readonly preset?: string
+  /** What is in it, for a file that goes by its place. */
+  readonly content?: string
   /** What there is to say of the choice, where the name was only like one. */
   readonly said?: string
 }
@@ -268,7 +270,7 @@ function answered(
   { kept, isNew }: Made,
   asked: Asked,
   { all, left }: Once,
-  anyway: readonly (PlayedAnyway | undefined)[],
+  anyway: readonly (SaidRejected | undefined)[],
 ): ToolAnswer {
   const { work, trial, heard } = kept
   const { report, name, files } = work
@@ -353,9 +355,10 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
   const title = given === '' ? titleOf(as) : given
   const trial: TrialDocument = {
     ...{ title, as, ...fit },
-    sounds: all.map(({ sound: { id, name }, preset }, index) => ({
+    sounds: all.map(({ sound: { id, name }, preset, content }, index) => ({
       ...{ number: index + 1, id },
       ...(preset !== undefined && { preset }),
+      ...(content !== undefined && { content }),
       name: preset === undefined ? name : `${name}: ${preset}`,
     })),
   }

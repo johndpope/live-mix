@@ -31,6 +31,7 @@ import { shelfSound } from '../piece/shelf'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
+import { makeMusic } from '../tools/make-music'
 import { Making } from '../tools/making'
 import { measureAudio } from '../tools/measure-audio'
 import { readRejections, type SaidOfSounds } from '../tools/rejections'
@@ -38,7 +39,7 @@ import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'
 import { finderOf } from './piece-support'
 import { readAssetsFromSource } from './support'
-import { filed, hostOf, libraryOf, listed } from './tools-support'
+import { type Filed, filed, hostOf, libraryOf, listed } from './tools-support'
 import { workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -114,6 +115,36 @@ const call = (args: JsonObject, host: ToolHost, run?: ToolRun): Promise<ToolAnsw
   callTool(trySounds, args, host, run)
 
 const hostWith = (over: Partial<ToolHost> = {}): ToolHost => hostOf({ library: LIBRARY, ...over })
+
+/** What a host opens that lies in no library, by its place. */
+function withFiles(files: ReadonlyMap<string, Filed>) {
+  const at = (place: string): Promise<Filed> => {
+    const file = files.get(place)
+    return file ? Promise.resolve(file) : Promise.reject(new Error(`There is no "${place}".`))
+  }
+  return {
+    hearFile: async (place: string) => (await at(place)).found,
+    openFile: async (place: string) => {
+      const { audio } = await at(place)
+      if (!audio) throw new Error(`"${place}" has no samples.`)
+      return audio
+    },
+  } satisfies Partial<ToolHost>
+}
+
+/** Says no to sounds, or takes that back, as it is passed on in a person's words. */
+async function say(host: ToolHost, said: Partial<SaidOfSounds>): Promise<void> {
+  const read = await readRejections({ when: '2031-04-05T06:07:08Z', ...said }, host)
+  if ('wrong' in read) throw new Error(read.wrong.join('\n'))
+  await read.keep()
+}
+
+/** A trial as whoever speaks of it finds it. */
+async function workNamed(name: string, { works }: ToolHost) {
+  const found = await works.open(name)
+  if (!('work' in found)) throw new Error(`there is no ${name}`)
+  return found.work
+}
 
 /** What came of a trial: its text, the sounds in it and its samples. */
 async function trialOf(args: JsonObject, host: ToolHost = hostWith()) {
@@ -246,8 +277,9 @@ describe('a trial of a snare, a hat and rain', () => {
     const { audio, sounds, text } = await made
     const loud = sounds.map(({ from, to }) => metered(between(audio, from, to)).loudness)
     expect(Math.max(...loud) - Math.min(...loud)).toBeLessThan(0.5)
-    const told = Number(/equally loud, at (-[\d.]+) LUFS/.exec(text)?.[1])
-    for (const each of loud) expect(each).toBeCloseTo(told, 0)
+    // It is as loud as most trials are, so nobody is asked to turn it up.
+    const [, told] = / All are equally loud, at (\S+) LUFS, and none .* down\.$/m.exec(text) ?? []
+    for (const each of loud) expect(each).toBeCloseTo(Number(told), 0)
   })
 
   it('is as loud as it can be with no peak held down', async () => {
@@ -309,10 +341,29 @@ describe('what is said of each', () => {
   )
 
   it('tells how far its balance is from an even one, where that is far', async () => {
-    const { text } = await trialOf({ sounds: ['Organ Dull C3', 'Hat Thin'], as: 'effect' })
-    expect(lineOf(text, 1)).toMatch(
-      /far more (sub|bass|low mids|mids) \([\d.]+ dB\)|little over 4 kHz/,
+    const organ = shaped(tone(2, hertz(64), [[1, 0.5]]), dying(6))
+    const hissing = laid(2, [
+      [0, organ],
+      [0, noise(2, 0.05, 4)],
+    ])
+    const own = [
+      DULL,
+      HAT,
+      filed('Low/Organ Dull E4.wav', mono(organ)),
+      filed('Low/Organ Hissing E4.wav', mono(hissing)),
+    ]
+    const host = hostWith({ library: libraryOf({ '/home/me/Sounds': own }) })
+    const { text } = await trialOf({ sounds: own.map(idOf), as: 'effect' }, host)
+    const said = [1, 2, 3, 4].map((number) =>
+      / By itself (.*)$/.exec(lineOf(text, number))?.[1].replace(/[\d.]+ dB/g, '? dB'),
     )
+    const even = 'an even mix that is as loud'
+    expect(said).toEqual([
+      `it has little over 4 kHz beside ${even} (? dB less).`,
+      `it has far more air (? dB) than ${even}.`,
+      `it has far more low mids (? dB) than ${even}, and little over 4 kHz (? dB less).`,
+      `it has far more low mids (? dB) than ${even}.`,
+    ])
   })
 })
 
@@ -382,6 +433,8 @@ describe('loops in one trial', () => {
     expect(lineOf(text, 1)).toContain('at 90 BPM')
     expect(lineOf(text, 1)).toContain('120')
     expect(lineOf(text, 2)).toContain('at 140 BPM')
+    // Its name is said once, and what was given is of use.
+    expect(text).not.toMatch(/is a loop|changed nothing/)
     // In the second half others play under it, so it is never as silent between the hits as it is alone.
     for (const { from, to } of sounds) {
       const middle = (from + to) / 2
@@ -394,6 +447,15 @@ describe('loops in one trial', () => {
       }
       expect(quietest(middle + 0.2, to - 1.5)).toBeGreaterThan(4 * quietest(from, middle - 0.6))
     }
+  })
+
+  it('are fitted to one key, however that is written', async () => {
+    const host = hostWith()
+    const args = { sounds: [idOf(SLOW)], tempo: 120 }
+    const { name } = await trialOf({ ...args, key: 'a minor' }, host)
+    expect(readTrial(await workNamed(name, host))).toMatchObject({ tempo: 120, key: 'A minor' })
+    const { text } = await call({ ...args, key: 'A minor' }, host)
+    expect(text).toContain(`the same as ${name}`)
   })
 
   it('are heard up to their last beat where they go on after it, and that is said', async () => {
@@ -410,6 +472,22 @@ describe('loops in one trial', () => {
       // How that is written in a piece is nothing to tell a person.
       expect(text).not.toMatch(/goes past|goes round/)
     }
+  })
+
+  it('are as loud as they can be where nothing is heard in one of them, which is said of that', async () => {
+    const empty = filed('Loops/Empty 120bpm loop.wav', mono(new Float32Array(4 * RATE)))
+    const host = hostWith({ library: libraryOf({ '/loops': [SLOW, FAST, empty] }) })
+    const said = `${idOf(empty)} "Empty 120bpm loop", from 0:01. It plays and makes no sound that can be heard.`
+    const { audio, sounds, text } = await trialOf(
+      { sounds: [empty, SLOW, FAST].map(idOf), as: 'drums' },
+      host,
+    )
+    expect(text).toMatch(/All that can be heard are equally loud, at -[\d.]+ LUFS/)
+    expect(lineOf(text, 1)).toBe(`1. ${said}`)
+    expect(highestOf(between(audio, sounds[0].from, sounds[0].to))).toBe(0)
+    expect(metered(audio).peak).toBeGreaterThan(-1.2)
+    const alone = await trialOf({ sounds: [idOf(empty)], as: 'drums' }, host)
+    expect(alone.text).toContain(`\n\nOne tick comes before it.\n1. ${said}\n`)
   })
 
   it('are the only ones that a tempo and a key say anything of', async () => {
@@ -540,16 +618,44 @@ describe('a sound of the package', () => {
     expect(sounds[0].preset).toBeUndefined()
   })
 
+  it('is a sound effect by its title, until a person has one that is called so', async () => {
+    const own = filed('Field/Owl.wav', mono(noise(1, 0.2, 9)))
+    const library = libraryOf({ '/field': [own] }, [])
+    const args = { sounds: ['Owl'], as: 'effect' }
+    const { sounds, text } = await trialOf(args, hostWith({ library }))
+    expect(sounds).toMatchObject([{ id: 'owl', name: 'Owl' }])
+    expect(text).not.toContain('is the name of no sound')
+    // What lies in a library is looked at anew for each call.
+    const refresh = async (): Promise<void> => void (await library.add('/field'))
+    const its = await trialOf(args, hostWith({ library: { ...library, refresh } }))
+    expect(its.sounds).toMatchObject([{ id: idOf(own), name: 'Owl' }])
+  })
+
   it('is one of a pack by its id, where the library has something that its words are near to', async () => {
     const packed = (await loadFactoryPacks()).find(
       ({ category, name }) => category === 'pad' && /\bpad\b/i.test(name),
     )
     if (!packed) throw new Error('no pack has a pad')
-    const own = filed(`Pads/${packed.name} Warm Pad.wav`, mono(noise(3, 0.2, 9)))
+    // It dies away. What goes on evenly is taken for a loop, and is not what words alone lead to.
+    const note = mono(shaped(tone(3, hertz(48), harmonics(1, 5)), dying(2)))
+    const own = filed(`Pads/${packed.id.replaceAll('-', ' ')} two.wav`, note)
     const host = hostWith({ library: libraryOf({ '/home/me/Sounds': [own] }) })
     const { sounds, text } = await trialOf({ sounds: [packed.id], as: 'effect' }, host)
     expect(sounds).toMatchObject([{ id: packed.id, name: packed.name }])
     expect(text).not.toContain('is the name of no sound')
+  })
+})
+
+describe('an instrument of the package that has few notes', () => {
+  it.each([
+    ['acid-bass: Held sub tone', 'chords', 'C1 to F#3'],
+    // This one is in a pack, and is measured for it.
+    ['walk-up-amens-elder-walks-from-below', 'bell', 'C1 to F#5'],
+  ])('plays those that were measured of it: %s', async (sound, as, has) => {
+    const { text } = await trialOf({ sounds: [sound], as })
+    expect(lineOf(text, 1)).toContain(
+      `It has ${has}, so notes of the passage are moved by whole octaves.`,
+    )
   })
 })
 
@@ -615,6 +721,13 @@ describe('what cannot be tried', () => {
     expect(text).toContain('"Kick 09" is not where it was')
   })
 
+  it('is a place where no file is, though an instrument is called so', async () => {
+    const nothing = hostWith(withFiles(new Map()))
+    const { text, failed } = await call({ sounds: ['./tine-piano'] }, nothing)
+    expect(failed).toBe(true)
+    expect(text).toContain('There is no "./tine-piano".')
+  })
+
   it('is a kit that is asked for a tune, and a key that is none', async () => {
     expect(await refusedWith({ sounds: ['drum-kit', 'harp'], as: 'lead' })).toContain(
       'which has drums and no notes. Hear it as "drums".',
@@ -653,6 +766,16 @@ describe('a trial that is asked for again', () => {
     expect(await keptIn(host)).toEqual(['trial-of-snares@1'])
   })
 
+  it('is not one of other sounds that is made under its title at the same moment', async () => {
+    const host = hostWith()
+    const both = ['Snare Crisp', 'Hat Thin']
+    const made = await Promise.all(
+      both.map((each) => trialOf({ sounds: [each], as: 'snare' }, host)),
+    )
+    expect(made.map(({ sounds }) => sounds.map(({ name }) => name))).toEqual([[both[0]], [both[1]]])
+    expect(await keptIn(host)).toEqual(['trial-of-snares@1,2'])
+  })
+
   it('is waited for by the same call, where it takes longer than a call waits', async () => {
     const host = hostWith({ making: new Making(1) })
     const args = { sounds: ['Snare Crisp', 'Hat Thin'], title: 'Two of them' }
@@ -685,6 +808,29 @@ describe('a trial that is asked for again', () => {
     await expect(ended).rejects.toThrow('the person has gone')
     expect(await keptIn(host)).toEqual([])
     expect((await trialOf(args, host)).name).toBe('trial-of-snares@1')
+  })
+
+  it('leaves nothing where the call was ended as the last of it was measured', async () => {
+    const args = { sounds: ['Hat Thin'], as: 'hats' }
+    const { workers: counted, jobs } = counting()
+    await trialOf(args, hostWith({ workers: counted }))
+    const ending = new AbortController()
+    let left = jobs.length
+    const workers: Workers = {
+      width: 1,
+      run: (name, input, run) => {
+        const making = inline.run(name, input, run)
+        void Promise.resolve(making).then(() => {
+          left -= 1
+          if (left === 0) ending.abort(new Error('the person has gone'))
+        })
+        return making
+      },
+    }
+    const host = hostWith({ workers })
+    await expect(call(args, host, { signal: ending.signal })).rejects.toThrow('the person has gone')
+    expect(left).toBe(0)
+    expect((await trialOf(args, host)).text).toContain('trial-of-hats@1 is made')
   })
 
   it('says how far it is, always rising', async () => {
@@ -782,24 +928,116 @@ describe('a trial that is asked for again', () => {
   })
 })
 
-describe('a sound that was rejected', () => {
-  /** Says no to sounds, as it is passed on in a person's words. */
-  async function reject(host: ToolHost, said: Partial<SaidOfSounds>): Promise<void> {
-    const read = await readRejections({ when: '2031-04-05T06:07:08Z', ...said }, host)
-    if ('wrong' in read) throw new Error(read.wrong.join('\n'))
-    await read.keep()
+describe('a file that lies in no library', () => {
+  const PLACE = '/home/me/Desktop/Hat Loose.wav'
+  /** Other ways to the same sound: from where the program was begun, and by its name alone. */
+  const [HERE, NAME] = ['./Hat Loose', 'Hat Loose.wav']
+  const hiss = mono(tick(0.1, 0.5, 11))
+  const LOOSE = filed('Desktop/Hat Loose.wav', hiss)
+  const as = 'hats'
+
+  /** A host on which it was heard, and rejected as number 1. Something else lies in its place since. */
+  async function without() {
+    const files = new Map([PLACE, HERE, NAME].map((each) => [each, LOOSE] as const))
+    const host = hostWith({ library: undefined, ...withFiles(files) })
+    const { name } = await trialOf({ sounds: [PLACE, 'drum-kit'], as }, host)
+    files.set(PLACE, SNARE)
+    const of = await workNamed(name, host)
+    await say(host, { of, reject: ['1'], said: 'it hisses' })
+    return { files, host, of }
   }
 
+  /** What is told of a piece that has a part for each of these. */
+  async function told(host: ToolHost, sounds: Readonly<Record<string, string>>): Promise<string> {
+    const names = Object.keys(sounds)
+    const parts = Object.fromEntries(names.map((name) => [name, { sound: sounds[name] }]))
+    const play = Object.fromEntries(names.map((name) => [name, { steps: 'x.x.' }]))
+    const piece = { title: 'One bar', tempo: 240, parts, sections: { A: { bars: 1, play } } }
+    return (await callTool(makeMusic, { piece, check: true }, host)).text
+  }
+
+  it('is tried by its place, and anew where there is another sound in it since', async () => {
+    const files = new Map([[PLACE, LOOSE]])
+    const host = hostWith({ library: undefined, ...withFiles(files) })
+    const args = { sounds: [PLACE], as }
+    const first = await trialOf(args, host)
+    expect(first.sounds).toEqual([expect.objectContaining({ id: PLACE, name: 'Hat Loose' })])
+    expect((await trialOf(args, host)).text).toContain(`the same as ${first.name}, so nothing`)
+    files.set(PLACE, SNARE)
+    const { name, audio } = await trialOf(args, host)
+    expect(name).toBe('trial-of-hats@2')
+    expect(apartFrom(audio, first.audio)).toBeGreaterThan(-20)
+  })
+
+  it('is rejected as the sound that was heard, by whatever way it is named', async () => {
+    const { host, of } = await without()
+    const { text } = await trialOf({ sounds: [HERE, PLACE], as }, host)
+    expect(lineOf(text, 1)).toContain('It was rejected ("it hisses").')
+    expect(lineOf(text, 2)).not.toContain('was rejected')
+    await say(host, { of, allow: ['1'] })
+    expect((await trialOf({ sounds: [HERE], as }, host)).text).not.toContain('was rejected')
+  })
+
+  it('is left out of a search once its folder is in the library', async () => {
+    const { host } = await without()
+    const library = libraryOf({
+      '/home/me/Desktop': [
+        filed('Hat Loose.wav', hiss),
+        filed('Hat Tight.wav', mono(tick(0.05, 0.4, 3))),
+      ],
+    })
+    const args = { text: 'hat', from: 'library' }
+    const { text } = await callTool(findSoundsTool, args, { ...host, library })
+    expect(text).toContain('"Hat Tight"')
+    expect(text).not.toContain(`- ${idOf(LOOSE)}`)
+    expect(text).toContain(
+      `1 was left out, because it was rejected: ${idOf(LOOSE)} "Hat Loose" ("it hisses"). keep_verdict {"allow":["${idOf(LOOSE)}"]} offers it again.`,
+    )
+  })
+
+  it('is played by a piece that names it, which is told of it', async () => {
+    const { host } = await without()
+    const text = await told(host, { hats: HERE, shaker: NAME, snare: PLACE })
+    const its = (asked: string): string =>
+      `${idOf(LOOSE)} "${asked}" was rejected ("it hisses") and is played all the same.`
+    expect(text).toContain(`- parts.hats.sound: ${its(HERE)}`)
+    expect(text).toContain(`- parts.shaker.sound: ${its(NAME)}`)
+    expect(text).not.toContain('parts.snare.sound')
+    // The call that lifts it is good as it stands, though no library has that sound.
+    expect(text).toContain(`keep_verdict {"allow":["${idOf(LOOSE)}"]} lifts that`)
+    await say(host, { allow: [idOf(LOOSE)] })
+    expect(await told(host, { hats: HERE })).not.toContain('was rejected')
+  })
+
+  it('is no sound of the package where it is not there, whatever it is called', async () => {
+    const { host } = await without()
+    await say(host, { reject: ['footstep-gravel'] })
+    const text = await told(host, { steps: './footstep-gravel' })
+    expect(text).toContain('- parts.steps.sound: There is no "./footstep-gravel".')
+    expect(text).not.toContain('was rejected')
+  })
+
+  it('is heard once for a piece, where nothing was rejected', async () => {
+    const files = withFiles(new Map([[PLACE, LOOSE]]))
+    let heard = 0
+    const hearFile = (place: string) => {
+      heard += 1
+      return files.hearFile(place)
+    }
+    const host = hostWith({ library: undefined, ...files, hearFile })
+    expect(await told(host, { hats: PLACE })).toContain('Nothing is wrong with it.')
+    expect(heard).toBe(1)
+  })
+})
+
+describe('a sound that was rejected', () => {
   it('is of two presets of one instrument the one that was no good, and the other is still found', async () => {
     const host = hostWith({ library: undefined })
     const args = { sounds: ['felt-piano: Felt', 'felt-piano: Bare'], as: 'chords' }
     const first = await trialOf(args, host)
     expect(first.text).not.toContain('was rejected')
-    const found = await host.works.open(first.name)
-    await reject(host, {
-      of: 'work' in found ? found.work : undefined,
-      ...{ reject: ['2'], said: 'it clacks' },
-    })
+    const of = await workNamed(first.name, host)
+    await say(host, { of, reject: ['2'], said: 'it clacks' })
     const { text } = await callTool(findSoundsTool, { text: 'felt piano', limit: 20 }, host)
     expect(text).toContain('- felt-piano with the preset "Felt": ')
     expect(text).not.toContain('- felt-piano with the preset "Bare"')
@@ -826,14 +1064,16 @@ describe('a sound that was rejected', () => {
       ],
       as: 'percussion',
     }
-    expect((await trialOf(args, host)).text).not.toContain('was rejected')
-    await reject(host, { reject: [idOf(SNARE)], whole: 'folder', said: 'thin' })
-    await reject(host, { reject: ['acid-bass'], said: 'harsh' })
-    await reject(host, { reject: ['felt-piano: Felt'], said: 'dull' })
-    await reject(host, { reject: ['footstep-gravel'], said: 'wet' })
-    await reject(host, { reject: ['tap@1'], said: 'short' })
+    const first = await trialOf(args, host)
+    expect(first.name).toBe('trial-of-percussion@1')
+    expect(first.text).not.toContain('was rejected')
+    await say(host, { reject: [idOf(SNARE)], whole: 'folder', said: 'thin' })
+    await say(host, { reject: ['acid-bass'], said: 'harsh' })
+    await say(host, { reject: ['felt-piano: Felt'], said: 'dull' })
+    await say(host, { reject: ['footstep-gravel'], said: 'wet' })
+    await say(host, { reject: ['tap@1'], said: 'short' })
     const cello = await celloIn(LIBRARY)
-    await reject(host, { reject: [cello], said: 'sour' })
+    await say(host, { reject: [cello], said: 'sour' })
     const { text } = await trialOf(args, host)
     const said = [1, 2, 3, 4, 5, 6].map(
       (number) => / It was rejected.*?\)\./.exec(lineOf(text, number))?.[0],

@@ -496,6 +496,19 @@ person's own words, and what to send to have them again:
 12 were left out, because they were rejected: the folder "Old Piano" ("tinny, like a toy"). keep_verdict {"allow":["/home/me/Pianos/Old Piano"]} offers them again.
 ```
 
+The same holds wherever a sound is asked for in words: in a part of a piece, in
+a layer of a sound effect and in a trial. What was rejected is passed over, the
+next nearest is played, and the answer says what it would have been:
+
+```
+"piano" would be lib:abcdefghijkl "Piano", which was rejected with the folder "Old Piano" ("tinny, like a toy"): keep_verdict {"allow":["/home/me/Pianos/Old Piano"]} offers it again. The next nearest was taken: lib:mnopqrstuvwx ("Upright Piano")
+```
+
+The word for a kind of sound and no more, such as `piano`, is taken for words
+even where a sound of the library is called just that. Of several sounds that
+have the name that is sent, one that was not rejected is played. Where nothing
+else is near, nothing is made, and the answer says what was passed over.
+
 What only lies beside something that was rejected, in its folder, in its series
 or among the presets of its instrument, is still offered, after what is as good
 and lies elsewhere. A trial or a piece that names a rejected sound by its id or
@@ -516,6 +529,11 @@ That of a sound or an instrument of a library stands beside it in the library as
 well, where every tool that tells of it says that it is not to be used, and why.
 So `label_sound` with `rejected` is the same no. What one of the two tools was
 told is left out by every search, and the other one takes it back.
+
+A recording goes by what is in it and not by where it lies, whether a library
+has it or not. So a file that was rejected in a trial stays rejected under
+another path, and once its folder is added to the library. Another recording that
+is put in its place was not rejected.
 
 A folder goes by its whole path. So of two packs that each have a folder `Kicks`
 one can be rejected and the other not. A sound that lies in both is still
