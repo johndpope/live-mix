@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { type ReelDocument, type ReelRecord } from '../listening/kept'
 import { type Verdict } from '../listening/verdicts'
-import { type Moment, type Problem, type Remark, type Report } from '../report'
+import { type Moment, type Problem, type Remark, type RemarkCode, type Report } from '../report'
 import { type ToolHost } from '../tools/host'
 import { memoryWorks } from '../tools/memory-works'
 import { BLIND, HARBOUR, hidden, NAME, NARROW, REEL, report, talk, TRUTH } from './verdicts-support'
@@ -605,5 +605,72 @@ describe('a reel whose piece was thrown away', () => {
     expect(await its.told({ of: NAME, yes: [1] })).toContain(
       'The report was right about hidden_part of "bass" (place 1).',
     )
+  })
+})
+
+// --- What the report does not say any more ---------------------------------------------------------------
+
+describe('a reel that asks about what the report on its piece does not say any more', () => {
+  /** As the report is told once the piece goes by other recordings than when the reel was cut from it. */
+  const now = report(HARBOUR.title, { problems: HARBOUR.problems, close: HARBOUR.close })
+  const [bass, , lead] = REEL.places
+  const asksFor = (code: RemarkCode, number: number): ReelDocument['places'][number] => ({
+    ...{ number, code, question: `Is it ${code} here?`, at: { seconds: number * 10 } },
+  })
+  const CHANGE = expect.stringMatching(/^A change that answers what is wrong goes to make_music: /)
+
+  it('is answered on what the report said that it was cut from', async () => {
+    const { made, reel, told, kept, score } = talk()
+    await made(HARBOUR.title, now)
+    await reel({ ...REEL, places: [asksFor('dark', 1), asksFor('lopsided', 2)] })
+    expect(await told({ of: NAME, yes: [1], no: [2] })).toEqual([
+      `Kept for ${NAME}, which was cut from ${OF}.`,
+      'The report was right about dark (place 1).',
+      'They did not hear lopsided (place 2), which the report said.',
+      CHANGE,
+    ])
+    const [{ work, digest, report: beside }] = await kept()
+    expect([work, typeof digest, beside?.problems.length]).toEqual([OF, 'string', 2])
+    expect(await score()).toEqual({
+      ...{ dark: { heard: 1, not: 0 }, lopsided: { heard: 0, not: 1 } },
+    })
+  })
+
+  it('is that where it asks about what is still said as well, and where they say it in words', async () => {
+    const { made, reel, told, labels } = talk()
+    await made(HARBOUR.title, now)
+    await reel({ ...REEL, places: [bass, asksFor('dark', 2), asksFor('lopsided', 3)] })
+    const text = await told({
+      of: NAME,
+      yes: [1, 2],
+      wrong: ['dark', 'it hums'],
+      fine: ['lopsided'],
+    })
+    expect(await labels()).toEqual([
+      ...['+dark told', '+"it hums"', '-lopsided told', '+hidden_part bass told', '+dark told'],
+    ])
+    expect(text).toContain('- what the report said: hidden_part, dark and lopsided')
+  })
+
+  it('is on none of what it says at a place that it only came near to', async () => {
+    const { made, reel, told, labels } = talk()
+    await made(HARBOUR.title, { ...now, close: undefined })
+    await reel({ ...REEL, places: [bass, { ...lead, near: true }] })
+    expect(await told({ of: NAME, yes: [3] })).toContain(
+      'They heard far_part (place 3), which the report did not say: it missed that.',
+    )
+    expect(await labels()).toEqual(['+far_part'])
+  })
+
+  it('is that in a blind one too, where their words name it', async () => {
+    const { made, blindReel, told, score } = talk()
+    await made(HARBOUR.title, now)
+    const [clean, spoilt, found] = TRUTH.truth ?? []
+    const dark = { code: 'dark', said: 'its highs lie 4 dB under them' } as const
+    await blindReel({ ...TRUTH, truth: [clean, spoilt, { ...found, ...dark }] })
+    expect(await told({ of: NAME, yes: [2, 3], no: [1], wrong: ['dark'] })).toContain(
+      'The report was right about dark (place 3).',
+    )
+    expect(await score()).toEqual({ dark: { heard: 1, not: 0 } })
   })
 })

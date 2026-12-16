@@ -190,8 +190,9 @@ describe('what a person said of a piece', () => {
     expect(inShort(await labels())).toEqual(['+dark told', '+"late"', '-narrow'])
     expect(text).toContain('\n- what the report said: hidden_part and dark\n')
     expect((await kept())[0].report?.remarks).toEqual(remarks)
+    // The reel was cut from what it was told without them.
     await call({ of: NAME, no: [2], fine: ['dark'] })
-    expect(inShort(await labels())).toEqual(['-dark told', '-narrow'])
+    expect(inShort(await labels())).toEqual(['-dark told', '-narrow told'])
     expect((await kept())[1].report?.remarks).toEqual(remarks)
   })
 
@@ -207,7 +208,7 @@ describe('what a person said of a piece', () => {
       'The report was right about dark (place 1).',
     )
     expect(await told({ of: 'reel-of-harbour-at-six@2', no: [2] })).toContain(
-      'They did not hear narrow (place 2), and the report did not say it.',
+      'They did not hear narrow (place 2), which the report said.',
     )
   })
 
@@ -878,12 +879,16 @@ describe('the answers to a reel', () => {
     })
   })
 
-  it('are to nothing that the report said where it does not have the code that is asked about', async () => {
+  it('are to what the report said that it was cut from, also where it does not have that code any more', async () => {
     await made('Harbour at six', report('Harbour at six', { remarks: [NARROW] }))
     await reel()
     await call({ of: NAME, yes: [1], no: [2, 4] })
-    expect(inShort(await labels())).toEqual(['+hidden_part', '-narrow told', '-hidden_part'])
-    expect(await scoreIn(host)).toEqual({ narrow: { heard: 0, not: 1 } })
+    expect(inShort(await labels())).toEqual([
+      ...['+hidden_part told', '-narrow told', '-hidden_part told'],
+    ])
+    expect(await scoreIn(host)).toEqual({
+      ...{ hidden_part: { heard: 1, not: 0 }, narrow: { heard: 0, not: 1 } },
+    })
   })
 
   it('are against its limits where it only came near to it and they heard it', async () => {

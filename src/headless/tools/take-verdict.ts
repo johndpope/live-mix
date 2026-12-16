@@ -241,8 +241,10 @@ const codesOf = ({ problems, remarks }: Report): string[] => [
   ...new Set([...problems, ...remarks].map(({ code }) => code)),
 ]
 
-const saidIn = (report: Report): ReportCodes => ({
-  ...{ codes: codesOf(report), isPiece: report.piece !== undefined },
+/** What the report said that a reel was cut from. */
+const saidIn = ({ piece }: Report, claims: readonly Claim[]): ReportCodes => ({
+  codes: [...new Set(claims.flatMap(({ code, told }) => (told ? [code] : [])))],
+  isPiece: piece !== undefined,
 })
 
 /** What is kept of the work that the labels are of: which one it is, and what its report said, where that is known. */
@@ -291,18 +293,14 @@ async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> 
   const record = reel.blind ? await reelRecord(records, work).catch(() => undefined) : undefined
   const asked = reel.blind ? (record?.truth ?? []) : reel.places
   const found = await works.open(reel.of)
-  const kept = 'work' in found ? found.work : undefined
-  const told = kept && (await withTold(kept, records))
-  // What it asks about was said by a report that can have been read beside other recordings.
-  const isIt = [kept, told].some(
-    (each) => each && canBeCutFrom(subjectOf(each.report).claims, asked),
-  )
-  const piece = isIt ? told : undefined
-  const subject = piece ? subjectOf(piece.report) : askedAbout(kept ? [] : asked)
+  const kept = 'work' in found ? await withTold(found.work, records) : undefined
+  const isOther = kept !== undefined && !canBeCutFrom(subjectOf(kept.report).claims, asked)
+  const piece = isOther ? undefined : kept
+  const subject = cutSubject(piece?.report, isOther ? [] : asked)
   const { answered, wrong } = answersIn(name, reel.places, said)
   const read = labelsOf(said, subject)
   const { its, lines } = (reel.blind ? ofBlind : ofPlain)(heard, said, {
-    ...{ reel, record, piece, isOther: kept !== undefined && !isIt },
+    ...{ reel, record, piece, isOther },
     ...{ claims: subject.claims, answered, read, before },
   })
   return {
@@ -317,13 +315,23 @@ async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> 
   }
 }
 
-/** What the places of a reel ask about, which is all that is known of a report that is gone. */
-const askedAbout = (places: readonly Pick<ReelPlace, 'code' | 'at' | 'near'>[]): Subject => ({
-  claims: places.flatMap(({ code, at, near = false }) =>
-    code === undefined ? [] : [{ code, of: [], within: [], at: at ? [at] : [], told: !near }],
-  ),
-  ...{ parts: [], sections: [] },
-})
+/**
+ * What the report said that a reel was cut from: what it says now, and what the
+ * places ask about of which it has nothing any more. It can have been read beside
+ * other recordings by then. Where it is gone, what they ask is all that is known.
+ */
+function cutSubject(
+  report: Report | undefined,
+  places: readonly Pick<ReelPlace, 'code' | 'at' | 'near'>[],
+): Subject {
+  const now = report ? subjectOf(report) : NOTHING_KNOWN
+  const asked = places.flatMap(({ code, at, near = false }) =>
+    code === undefined || now.claims.some((its) => its.code === code)
+      ? []
+      : [{ code, of: [], within: [], at: at ? [at] : [], told: !near }],
+  )
+  return { ...now, claims: [...now.claims, ...asked] }
+}
 
 const isAside = (label: Label): Label => ({ ...label, aside: true })
 
@@ -349,7 +357,12 @@ function ofPlain(
     lines: [
       ...(isOther ? [otherLine(of)] : []),
       ...(hasNumbers(said) ? [] : [unansweredLine(open, places)]),
-      ...wordLines(read, labels, backOf(heard, its, before), piece ? saidIn(piece.report) : {}),
+      ...wordLines(
+        read,
+        labels,
+        backOf(heard, its, before),
+        piece ? saidIn(piece.report, claims) : {},
+      ),
       ...unsureLines(unsure, answeredIn(unsure, earlier)),
       ...(hasNumbers(said) ? openLines(open) : []),
       ...(isOther ? [] : unknownLines(labels)),
@@ -398,7 +411,7 @@ function ofBlind(
           ? []
           : truthLines({ ...record, truth }, answers, { isLate, of: piece?.name })
         : [UNKNOWN_PLACES]),
-      ...labelLines(labels, piece && saidIn(piece.report)),
+      ...labelLines(labels, piece && saidIn(piece.report, claims)),
       ...asideLines(labels, piece?.name),
     ],
   }

@@ -185,10 +185,13 @@ answers are held against the places at the end as well. They count for the piece
 in one case: where they name a code that the report has at one of the places, and
 that place was answered in the same way.
 
-A reel names the piece that it was cut from. Where that was thrown away, a yes
-and a no count for what the reel asks. Where another piece has its name by now,
-and the report on that one says nothing of what the reel asks about, they are
-kept and do not count.
+A reel names the piece that it was cut from. A yes and a no are on what the
+report said then. So they count also where the piece goes by other recordings by
+now and its report does not say that any more, and where it was thrown away.
+Another piece can have its name by now. Where a reel asks about something that is
+wrong, and the report on that one says nothing of what the reel asks about, they
+are kept and do not count. By a reel that asks about remarks alone the two cannot
+be told apart.
 
 In a trial, `liked` and `wrong` take the numbers of its sounds. What they chose
 is kept by the sound and its preset, with what it was heard as. A sound they did
