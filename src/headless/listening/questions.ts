@@ -73,8 +73,8 @@ const QUESTIONS = {
   one_loudness: TRUE_OF_ALL,
   all_play: TRUE_OF_ALL,
   same_again: () => 'By the time the piece gets here, have you heard what plays here too often?',
-  one_bar: ({ parts }) =>
-    `By the time the piece gets here, do you miss a change in ${oneOf(parts)}?`,
+  one_bar: ({ parts }, at) =>
+    `By the time the piece gets here, do you miss a change in ${oneOf(at.parts ?? parts)}?`,
   silence_before: (_, at) => `It begins with ${long(at)} of silence. Is that too long?`,
   silence_inside: silentFrom,
   over_full_scale: torn,

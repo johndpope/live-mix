@@ -116,6 +116,12 @@ describe('a question', () => {
     expect(asked()).toBe('a part?')
   })
 
+  it('names the parts that are meant at that time, where those are not all', () => {
+    const asked = (at: Moment) => questionOf(claim('one_bar', [43.2], 'kick', 'hats'), at, report)
+    expect(asked(AT)).toContain('in the kick or the hats?')
+    expect(asked({ ...AT, parts: ['kick'] })).toContain('in the kick?')
+  })
+
   it('is there for every code but those that are true of all of a sound', () => {
     const codes = [...Object.keys(PROBLEMS), ...Object.keys(REMARKS)] as Code[]
     const without = codes.filter(

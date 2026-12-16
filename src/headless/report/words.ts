@@ -121,11 +121,11 @@ function aboutPiece({ bars, tempo: [from, to], key, loop }: PieceOutline): strin
 
 function problemLines(problems: readonly Problem[]): string[] {
   const lines = problems.slice(0, IN_FULL).flatMap((problem, index) => {
-    const { code, said, at, try: change, how } = problem
+    const { code, said, try: change, how } = problem
     const written = change ? JSON.stringify(change) : ''
     const short = written !== '' && written.length <= LONGEST_TRY
     return [
-      `${index + 1}. ${code}: ${said}${whenSaid(at)}`,
+      `${index + 1}. ${code}: ${said}${whenSaid(problem)}`,
       ...(short ? [`   change: ${written}`] : []),
       ...(how === undefined ? [] : [`   ${how}`]),
     ]

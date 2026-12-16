@@ -40,6 +40,8 @@ export interface Moment {
   /** Its bar, counted from 1 over the whole piece as the outline counts them, and the beat of that bar. */
   readonly bar?: number
   readonly beat?: number
+  /** The parts that are meant there, where it is not all of those that are named. */
+  readonly parts?: readonly string[]
 }
 
 /** Something that is wrong, and what answers it. */

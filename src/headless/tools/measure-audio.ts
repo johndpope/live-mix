@@ -5,7 +5,7 @@
 // again and not measured.
 
 import { scoreIn } from '../listening/verdicts'
-import { compareReports, type Report, reportSound, reportText } from '../report'
+import { compareReports, type Problem, type Report, reportSound, reportText } from '../report'
 import { amount, quoted } from '../say'
 import { type ToolHost } from './host'
 import { dataOf, fileLines, variationLines } from './make'
@@ -170,8 +170,10 @@ async function cutOut(
       const { report, picture } = await reportSound(title, job, { workers, signal })
       // A stretch stops where it was asked to, and that is no fault of the sound.
       const isStopped = end < length || round
-      const problems = report.problems.filter(({ code }) => !isStopped || code !== 'cut_ending')
-      return { report: { ...report, problems }, picture }
+      const isOfIt = ({ code }: Pick<Problem, 'code'>): boolean =>
+        !isStopped || code !== 'cut_ending'
+      const problems = report.problems.filter(isOfIt)
+      return { report: { ...report, problems, close: report.close?.filter(isOfIt) }, picture }
     },
   }
 }

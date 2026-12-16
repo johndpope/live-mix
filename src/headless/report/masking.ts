@@ -13,6 +13,8 @@ import { type PartRows } from './rows'
 export const GROWS = 0.3
 /** What a space still holds of what it was sent a tenth of a second ago, as power: it is gone in about six seconds. */
 const LINGERS = 0.8
+/** The same of one that holds it long. A change is worked out with this, so that it is not taken for more than comes of it. */
+const LINGERS_LONG = 0.9
 
 /** A stretch of a piece, in tenths of a second. */
 export interface Rows {
@@ -88,25 +90,47 @@ export class Masking {
     stretches: readonly Rows[],
     gains: ReadonlyMap<number, GainAt> = new Map(),
   ): HeardShare {
-    const others = [...gains].filter(([other]) => !voice.includes(other))
+    const turned = new Map([...gains].map(([part, gain]) => [part, this.turned(part, gain)]))
+    const others = [...turned].filter(([other]) => !voice.includes(other))
     let heard = 0
     let alone = 0
     this.over(stretches, (at, weight) => {
-      const row = Math.floor(at / BANDS)
       let was = 0
       let mine = 0
       for (const part of voice) {
         was += this.own[part][at]
-        mine += this.own[part][at] * (gains.get(part)?.(row) ?? 1) ** 2 * weight
+        mine += (turned.get(part) ?? this.own[part])[at] * weight
       }
       if (mine <= 0) return
       let rest = this.all[at] - was
-      for (const [other, gain] of others) rest -= this.own[other][at] * (1 - gain(row) ** 2)
+      for (const [other, its] of others) rest += its[at] - this.own[other][at]
       const beside = Math.max(0, rest) * weight
       alone += mine ** GROWS
       heard += (mine + beside) ** GROWS - beside ** GROWS
     })
     return { share: alone > 0 ? heard / alone : 0, alone }
+  }
+
+  /**
+   * A part with what its spaces give back of it, louder or softer than it is.
+   * What they still hold from before that is as it was sent.
+   */
+  private turned(part: number, gain: GainAt): Float32Array {
+    const { bands } = this.parts[part]
+    const own = new Float32Array(bands.length)
+    /** What the spaces were sent of it, and what they would be. */
+    const [held, holds] = [new Float64Array(BANDS), new Float64Array(BANDS)]
+    for (let row = 0; row * BANDS < bands.length; row += 1) {
+      const louder = gain(row) ** 2
+      for (let band = 0; band < BANDS; band += 1) {
+        const at = row * BANDS + band
+        held[band] = held[band] * LINGERS_LONG + bands[at]
+        holds[band] = holds[band] * LINGERS_LONG + bands[at] * louder
+        const share = held[band] > 0 ? holds[band] / held[band] : 1
+        own[at] = bands[at] * louder + (this.own[part][at] - bands[at]) * share
+      }
+    }
+    return own
   }
 
   /** What a voice loses most of its loudness to over some stretches. Nothing for one that has no other beside it. */

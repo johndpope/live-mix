@@ -54,7 +54,7 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
       const parts = [part.name, name]
       const where = spotsIn(looks.filter(playBoth), rows, bass, trace)
       if (over <= -IN_THE_WAY) {
-        const said = `${quoted(part.name)} is ${rounded(-over)} dB softer than ${quoted(name)} under ${LOW_END} Hz, and from ${IN_THE_WAY} on it is in its way`
+        const said = `${quoted(part.name)} is ${rounded(-over)} dB softer than ${quoted(name)} under ${LOW_END} Hz, and with less than ${IN_THE_WAY} between them it is in its way`
         return [{ its: { code: 'crowded_low_end', said, parts }, where, near: true }]
       }
       const cut = cutThatDoes(mine, spreadOf(rows.bands, places), over)
