@@ -2,10 +2,14 @@
 // high and from left to right, and whether it stands in a room.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { FieldReader } from '../fields'
+import { readEffects } from '../piece/effects'
 import { MIX } from '../piece/format'
+import { readMove } from '../piece/moves'
+import { STOCK_DEVICES } from '../piece/sounds'
 import { mapIn } from '../report/heard'
 import { amount, counted, quoted } from '../say'
-import { numberIn } from './document'
+import { movedBy, numberIn } from './document'
 import { type Fault, type FinishedPiece } from './types'
 
 export const tooLoud: Fault = {
@@ -24,10 +28,32 @@ export const tooLoud: Fault = {
       : undefined,
 }
 
-/** The whole through more effects, after those that it has. */
-function through(document: JsonObject, ...effects: readonly JsonObject[]): JsonObject {
+/**
+ * The whole through more effects, after those that it has. Nothing where it
+ * can have no more of them, and where a section moves an effect of it by a
+ * control alone that one of these has too: nobody could tell which was meant.
+ */
+function through(document: JsonObject, ...effects: readonly JsonObject[]): JsonObject | undefined {
   const written = mapIn(document, MIX).effects ?? []
-  return { [MIX]: { effects: [...(Array.isArray(written) ? written : [written]), ...effects] } }
+  const all = [...(Array.isArray(written) ? written : [written]), ...effects]
+  const reader = new FieldReader()
+  const devices = readEffects(all, '', STOCK_DEVICES, reader)
+  const sections = mapIn(document, 'sections')
+  for (const name of Object.keys(sections)) {
+    for (const [move, value] of Object.entries(mapIn(mapIn(sections, name), 'moves'))) {
+      if (movedBy(document, move) !== MIX) continue
+      readMove(
+        move,
+        value,
+        '',
+        [{ name: MIX, pans: false, devices }],
+        STOCK_DEVICES,
+        Infinity,
+        reader,
+      )
+    }
+  }
+  return reader.stopped ? undefined : { [MIX]: { effects: all } }
 }
 
 /** The octaves are counted down from here, in Hz: about where the highest notes there are have their first tone. */
@@ -45,10 +71,13 @@ export const filtered: Fault = {
     const frequency = FROM_HZ / 2 ** strength
     // One takes 12 dB of the octave over it, and two of them 24.
     const cut: JsonObject = { device: 'filter', params: { type: 'Low pass', frequency } }
-    return {
-      change: through(document, cut, cut),
-      said: `what is over ${amount(frequency)} Hz is taken away from the whole`,
-    }
+    const change = through(document, cut, cut)
+    return (
+      change && {
+        change,
+        said: `what is over ${amount(frequency)} Hz is taken away from the whole`,
+      }
+    )
   },
 }
 
@@ -72,13 +101,16 @@ export const tilt: Fault = {
   plant: ({ document, report }, strength, pick) => {
     if (!report.piece) return undefined
     const [name, frequency] = BANDS[pick % BANDS.length]
-    return {
-      change: through(document, {
-        device: 'filter',
-        params: { type: 'Peak', frequency, q: 1, gain: strength },
-      }),
-      said: `the whole is lifted ${amount(strength)} dB around ${amount(frequency)} Hz, in the ${name}`,
-    }
+    const change = through(document, {
+      device: 'filter',
+      params: { type: 'Peak', frequency, q: 1, gain: strength },
+    })
+    return (
+      change && {
+        change,
+        said: `the whole is lifted ${amount(strength)} dB around ${amount(frequency)} Hz, in the ${name}`,
+      }
+    )
   },
 }
 
@@ -89,19 +121,22 @@ export const toTheMiddle: Fault = {
   unit: '% of the sides taken away',
   strengths: [50, 75, 90, 100],
   raises: ['narrow'],
-  plant: ({ document, report: { piece, whole } }, strength) =>
-    piece && whole.width !== null
-      ? {
-          change: through(document, {
-            device: 'utility',
-            params: { width: 1 - strength / 100 },
-          }),
-          said:
-            strength >= 100
-              ? 'left and right are made the same'
-              : `everything is moved to the middle, with ${amount(100 - strength)}% of the sides left`,
-        }
-      : undefined,
+  plant: ({ document, report: { piece, whole } }, strength) => {
+    if (!piece || whole.width === null) return undefined
+    const change = through(document, {
+      device: 'utility',
+      params: { width: 1 - strength / 100 },
+    })
+    return (
+      change && {
+        change,
+        said:
+          strength >= 100
+            ? 'left and right are made the same'
+            : `everything is moved to the middle, with ${amount(100 - strength)}% of the sides left`,
+      }
+    )
+  },
 }
 
 /** The halves are taken from here, in beats: a fade that nobody takes for a stop. */
@@ -176,8 +211,8 @@ function without({ document }: FinishedPiece, rooms: readonly string[]): JsonObj
     spaces: null,
     ...taken('parts', (part) => (part.send === undefined ? undefined : { send: null })),
     ...taken('sections', (section) => {
-      const moves = Object.keys(mapIn(section, 'moves')).filter((moved) =>
-        rooms.some((room) => moved.startsWith(`${room}.`)),
+      const moves = Object.keys(mapIn(section, 'moves')).filter((move) =>
+        rooms.includes(movedBy(document, move) ?? ''),
       )
       return moves.length > 0
         ? { moves: Object.fromEntries(moves.map((moved) => [moved, null])) }

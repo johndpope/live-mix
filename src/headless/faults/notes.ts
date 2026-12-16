@@ -13,7 +13,7 @@ import {
   usesFlats,
   VELOCITY,
 } from '../music'
-import { OFF } from '../piece/plays'
+import { MOST_TOGETHER, OFF } from '../piece/plays'
 import { amount, counted, quoted } from '../say'
 import { changeIn, numberIn, sectionsOf, type WrittenSection } from './document'
 import { type Fault, type FinishedPiece, firstFrom } from './types'
@@ -106,7 +106,9 @@ function bent(
   const flats = section.key ? usesFlats(section.key) : false
   for (const to of [from + 1, from - 1]) {
     if (to < range[0] || to > range[1]) continue
-    const right = lasts - beats > NEAR ? ` ${name}:${amount(lasts - beats)}${hard}` : ''
+    // Written so closely that a bar of such notes comes to its beats: a third of one is no decimal.
+    const left = Number((lasts - beats).toFixed(12))
+    const right = left > NEAR ? ` ${name}:${left}${hard}` : ''
     const wrong = `${pitchName(to, flats)}:${amount(beats)}${hard}${right}`
     const then = text.slice(0, index) + wrong + text.slice(index + written.length)
     const after = readNotes(then, section.shape).value
@@ -269,7 +271,7 @@ export const lowThirds: Fault = {
     )
     return firstFrom(lows, pick, ({ section, part, plays, notes, beat }) => {
       const thirds = thirdsOver(section, notes, beat, strength)
-      if (!thirds) return undefined
+      if (!thirds || plays.length >= MOST_TOGETHER) return undefined
       const now = [...plays, { notes: thirds.map(exactly) }]
       return {
         change: changeIn(sections, 'play', part, new Map([[section.name, now]]), OFF),
