@@ -5,6 +5,8 @@
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
 import { isNumber } from '../listening/labels'
+import { lessonCounts, lessonsOf } from '../listening/lessons'
+import { lessonStanding } from '../listening/say-lesson'
 import { tallyOf, verdictsIn, writeVerdict } from '../listening/verdicts'
 import { listedShort } from '../report/say'
 import { leftLines, saidOf, soFarLines } from './heard'
@@ -190,14 +192,16 @@ async function keep(
 }
 
 async function score(records: Records): Promise<ToolAnswer> {
-  const tally = tallyOf(await verdictsIn(records))
+  const all = await verdictsIn(records)
+  const tally = tallyOf(all)
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
     ...{ versions, works, trials, codes: Object.fromEntries(codes) },
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
-  return { text: scoreText(tally), data: data as unknown as JsonObject }
+  const lessons = lessonStanding(lessonsOf(all), lessonCounts(all))
+  return { text: scoreText(tally, [], lessons), data: data as unknown as JsonObject }
 }
 
 // --- The tool --------------------------------------------------------------------------------------

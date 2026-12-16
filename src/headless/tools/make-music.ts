@@ -5,6 +5,7 @@
 import { idOfText } from '../../library/entry'
 import { listed } from '../names'
 import { changePiece, checkPiece, type Piece, renderPiece } from '../piece'
+import { heldBy } from '../piece/holds'
 import { outlinePiece, outlineText, reportPiece } from '../report'
 import { quoted } from '../say'
 import { soundFinder } from './finder'
@@ -23,7 +24,8 @@ const PIECES: Craft<Piece> = {
     const { piece, document, issues } = await checkPiece(written, { finder: soundFinder(host) })
     return {
       ...{ thing: piece, document, recordings: piece?.parts.flatMap(knownBy) },
-      issues: [...(await rejectedParts(document, host)), ...issues],
+      // The hold comes last, so that the reader's own lines are the ones kept where the list is cut.
+      issues: [...(await rejectedParts(document, host)), ...issues, ...(await heldBy(piece, host))],
     }
   },
   change: changePiece,

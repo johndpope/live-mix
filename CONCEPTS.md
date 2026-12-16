@@ -287,3 +287,10 @@ A rejection keeps its reason and what the sound was heard in, and holds until it
 What a person said of one Version, in their own words, kept beside what the report said of that very render.
 
 Each thing they spoke of is a code of the report that they heard or did not hear, or a complaint that no code looks for. How often the report was right is counted from them. That moves the order in which remarks are told and never a threshold.
+
+### Lesson
+
+A matter a person called wrong and has not since called fine, read off their Verdicts and held against the next piece.
+_Avoid:_ rule, which would hold of all music rather than of what they said it of
+
+A lesson is worked out afresh from the verdicts and is kept nowhere. It begins at the one part it was said of, widens to that part's role and then to the whole piece as other pieces bear it out, and goes on one later word of theirs. Nothing a model says raises, widens or lifts one. A piece that breaks a lesson is told so while it is read, and the figure it was held to is this package's own: a lesson moves no threshold of a report, as a verdict moves none.
