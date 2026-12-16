@@ -308,6 +308,9 @@ describe('a name with a letter wrong', () => {
   const INTIMATE = playing({ sound: 'felt-piano', preset: 'Intimat' })
   const HOT_GLUE = 'tape: Hot glue'
   const WASHED: Call = [makeSound, { from: 'owl', change: { effects: ['tapee'] } }]
+  // Each of these is what something else is called too: a sound of the bank, and a recipe.
+  const WIDE = playing({ sound: 'aurora', preset: 'Wide stringz' })
+  const STUMBLE = 'glitch: Gentle stumble'
   const SENT = {
     'asked about': (name) => [describeSoundsTool, { sounds: [name] }],
     'made anew': (name) => [makeSound, { from: name }],
@@ -338,6 +341,8 @@ describe('a name with a letter wrong', () => {
     ['lattch', 'made anew', 'latch', 'latch@1'],
     ['latch@7', 'made anew', 'latch@1', 'latch@1'],
     ['owll', 'begun from', 'owl', 'owl'],
+    // An effect is called so too.
+    ['swel', 'begun from', 'swell', 'swell'],
     ['lattch', 'measured', 'latch', 'latch@1'],
     ['latch@7', 'measured', 'latch@1', 'latch@1'],
     ['kick onee', 'measured', `${KICK.found.id} ("Kick One")`, KICK.found.id],
@@ -356,6 +361,8 @@ describe('a name with a letter wrong', () => {
     ['the device of an effect', through({ device: 'tapee' }), 'tape', 'tape'],
     ['the preset of one', through({ device: 'Tape', preset: 'Hot gluee' }), 'Hot glue', HOT_GLUE],
     ['an effect of a sound', WASHED, 'tape', 'tape'],
+    ['a preset like the name of a sound', WIDE, 'Wide strings', 'aurora: Wide strings'],
+    ['an effect like a recipe', through('glitc'), 'glitch', STUMBLE],
   ])('is near to nothing that was rejected where it is %s', async (_, call, near, rejected) => {
     const [before, after] = await nearTo(call, rejected)
     expect(before).toContain(near)
