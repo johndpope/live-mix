@@ -15,7 +15,7 @@ import { perform } from '../piece/perform'
 import { hear, HOP_SEC, loudnessOf } from '../piece/series'
 import { Timeline } from '../piece/timeline'
 import { outlinePiece } from '../report'
-import { recording, take, tone } from './piece-support'
+import { recording, STRICT, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { type Made, problemsIn, Reporter } from './report-support'
 import { answerTo } from './report-survey'
@@ -221,6 +221,28 @@ describe('a part turned down or up', () => {
     expect(plant(silenced, pieceNamed('harbour'), 28).said).toBe(
       '"keys" is turned far down, by 28 dB',
     )
+  })
+
+  it('is found where it covers nothing and comes to be as strong as the bass', async () => {
+    const hum = (id: string, hz: number, role: 'bass' | 'lead' | 'pad') =>
+      recording(
+        id,
+        { seconds: 16, note: 60, takes: () => Promise.resolve([take(16, tone(hz, 0.2))]) },
+        { role },
+      )
+    const own = new Reporter(
+      ...[hum('high', 1000, 'lead'), hum('deep', 60, 'bass'), hum('as deep', 80, 'pad')],
+    )
+    const before = await own.of({
+      ...{ tempo: 120, feel: STRICT },
+      parts: { lead: { sound: 'high' }, bass: { sound: 'deep' }, pad: { sound: 'as deep' } },
+      sections: { A: { bars: 4, play: { lead: 'C4:16', bass: 'C4:16', pad: 'C4:16' } } },
+    })
+    expect(problemsIn(before.report)).toEqual([])
+    const up = faultNamed('turned_up')
+    const { report } = await own.changed(before.document, plant(up, before, 6, 2).change)
+    expect(problemsIn(report)).toEqual(['crowded_low_end pad'])
+    expect(answerTo(up, before.report, report).answer).toBe('named')
   })
 
   it.each(['turned_down', 'turned_up', 'silenced', 'late'])(
@@ -1186,12 +1208,14 @@ describe('low thirds', () => {
     // From B flat 2 on a third is no more too low.
     expect(plays('A2:4', 1)).toBeDefined()
     expect(plays('Bb2:4', 1)).toBeUndefined()
+    expect(plays('A2:1 Bb2:3', 2)).toBeUndefined()
     // Of several that are held the low one gets a third, and a note that is struck softly a soft one.
     const added = (piano: JsonObject['x']): unknown => {
       const { sections } = plays(piano, 1) ?? {}
       return (sections as { A: { play: { piano: unknown[] } } } | undefined)?.A.play.piano.at(-1)
     }
     expect(added({ hold: ['F#2', 'F#3'] })).toEqual({ notes: [[0, 1, 45]] })
+    expect(added({ hold: 42 })).toEqual({ notes: [[0, 1, 45]] })
     expect(added('F#2:4@40')).toEqual({ notes: [[0, 1, 45, 40]] })
     // A note is over where the next one begins, also where the sum of its beats is a hair more than that.
     const close = [
@@ -1206,6 +1230,8 @@ describe('low thirds', () => {
     expect(plays(['F#2:4', 'A2:4'], 1)).toBeUndefined()
     expect(plays(['F#2:4', 'C#3:4'], 1)).toBeUndefined()
     expect(plays(['F#2:4', 'F#3:4'], 1)).toBeDefined()
+    expect(plays(['F#2:4', 'r:2 A2:2'], 2)).toBeDefined()
+    expect(plays(['F#2:4', 'r:2 A2:2'], 4)).toBeUndefined()
     expect(plays(['F#4:4', { notes: [[2, 1, 42]] }], 1)).toEqual({
       sections: {
         A: { play: { piano: ['F#4:4', { notes: [[2, 1, 42]] }, { notes: [[2, 1, 45]] }] } },
@@ -1407,13 +1433,14 @@ describe('one bar over and over', () => {
 
   it('fits no part that plays one bar already', async () => {
     expect(fault.plant(pieceNamed('four'), 4, 0)).toBeUndefined()
-    const playing = (tune: string): Promise<Made> =>
-      reporter.of({
-        ...{ tempo: 240, parts: { tune: { sound: 'felt-piano' } } },
-        sections: { A: { bars: 4, play: { tune } } },
-      })
-    expect(fault.plant(await playing('C4:4'), 4, 0)).toBeUndefined()
-    expect(fault.plant(await playing('C4:4 | C4:4 | C4:4 | D4:4'), 4, 0)).toBeDefined()
+    expect(fault.plant(await inBars('C4:4', 4), 4, 0)).toBeUndefined()
+    expect(fault.plant(await inBars('C4:4 | C4:4 | C4:4 | D4:4', 4), 4, 0)).toBeDefined()
+    // Two hands that change places from bar to bar play the same in each of the first four.
+    const hands = [
+      'C4:4 | E4:4 | C4:4 | E4:4 | G4:4 | A4:4',
+      'E4:4 | C4:4 | E4:4 | C4:4 | G3:4 | A3:4',
+    ]
+    expect(fault.plant(await inBars(hands, 6), 4, 0)).toBeUndefined()
   })
 })
 

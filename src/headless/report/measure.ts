@@ -3,7 +3,7 @@
 // of its own can do it while another one answers.
 
 import { measure, type Measurement } from '../../analysis'
-import { ABSOLUTE_GATE_LUFS, LOUDNESS_OFFSET_LU } from '../../core/analysis/loudness'
+import { LOUDNESS_OFFSET_LU } from '../../core/analysis/loudness'
 import { type PlanarAudio } from '../../core/render/encode'
 import { bandsOf } from '../piece/bands'
 import { type PeakOver, peaksOver } from '../piece/finish'
@@ -40,12 +40,16 @@ export interface SoundMeasures {
   readonly over: readonly PeakOver[]
 }
 
-/**
- * Whether nothing is heard in a sound. What lies under where loudness is
- * measured at all counts as nothing: a recording of silence has a little noise.
- */
-export const isSilent = ({ loudest }: Pick<SoundMeasures, 'loudest'>): boolean =>
-  loudest === null || loudest < ABSOLUTE_GATE_LUFS
+/** What is softer than this is silence, in LUFS: a recording of silence has a little noise. */
+const SILENCE = -65
+
+/** Whether nothing is heard in a tenth of a second that is so strong, as the ear weighs it. */
+export const isSilence = (power: number): boolean =>
+  LOUDNESS_OFFSET_LU + 10 * Math.log10(power) < SILENCE
+
+/** Whether nothing is heard in a sound from its start to its end. */
+export const isSilent = ({ power }: Pick<SoundMeasures, 'power'>): boolean =>
+  power.every((each) => isSilence(each))
 
 /** What is this far under the peak is silence. */
 const SILENT_UNDER = 0.001

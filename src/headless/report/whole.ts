@@ -12,6 +12,8 @@ const STRETCHES = 12
 const SHORTEST_STRETCH = 1
 /** The decibels an even mix falls with each octave, up from its low end. */
 const FALLS = 4.5
+/** How far the sides are said to lie over a middle with nothing in it, in dB: no number is far enough. */
+const NO_MIDDLE = 200
 
 export function wholeOf(measures: SoundMeasures): WholeReport {
   const { whole, loudest, silence } = measures
@@ -23,11 +25,15 @@ export function wholeOf(measures: SoundMeasures): WholeReport {
     loudest: roundedOr(loudest),
     peak: roundedOr(whole.truePeakDbtp),
     range: roundedOr(whole.loudnessRangeLu),
-    width: roundedOr(whole.widthDb),
+    width: widthOf(whole),
     balance: balanceOf(measures),
     silence: [rounded(silence[0], 2), rounded(silence[1], 2)],
   }
 }
+
+/** How strong the sides are beside the middle. Where one side is the other upside down there is no middle. */
+const widthOf = ({ widthDb, correlation }: Measurement): number | null =>
+  widthDb === null && (correlation ?? 0) < 0 ? NO_MIDDLE : roundedOr(widthDb)
 
 /** What an even mix is at a frequency, and so many steps of one octave through all that is heard. */
 const SLOPE = FALLS / (10 * Math.log10(2))

@@ -82,7 +82,7 @@ export const filtered: Fault = {
 }
 
 /** What can be lifted: a name for it, and the middle of it in Hz. */
-const BANDS: readonly (readonly [string, number])[] = [
+export const BANDS: readonly (readonly [string, number])[] = [
   ['bass', 110],
   ['low mids', 350],
   ['mids', 1000],

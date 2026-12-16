@@ -35,7 +35,17 @@ const WHINE = recording(
   { seconds: 8, takes: () => Promise.resolve([take(8, tone(14_000, 0.2))]) },
   { role: 'texture' },
 )
-const reporter = new Reporter(WHISTLE, RAIN, WHINE)
+/** The same tone with one side upside down: nothing of it is in the middle. */
+const [LEFT] = take(8, tone(3000, 0.2)).channels
+const OPPOSED = recording(
+  'opposed',
+  {
+    seconds: 8,
+    takes: () => Promise.resolve([{ sampleRate: 48_000, channels: [LEFT, LEFT.map((x) => -x)] }]),
+  },
+  { role: 'lead' },
+)
+const reporter = new Reporter(WHISTLE, RAIN, WHINE, OPPOSED)
 
 /** A piece for one piano in C, and what that plays. */
 const piano = (play: string, more: JsonObject = {}): JsonObject => ({
@@ -203,6 +213,13 @@ const REMARKED: readonly Remarked[] = [
     },
   },
   {
+    code: 'narrow',
+    when: 'left and right are the same, and not that one is the other upside down',
+    of: { parts: { one: 'whistle' }, sections: { A: { bars: 1, play: { one: 'C4:4' } } } },
+    said: /^left and right are the same: /,
+    not: { parts: { one: 'opposed' }, sections: { A: { bars: 1, play: { one: 'C4:4' } } } },
+  },
+  {
     code: 'one_loudness',
     when: 'no section is louder than another',
     of: four(),
@@ -246,6 +263,11 @@ describe('what a report remarks on', () => {
     const wrong = report.remarks.find(({ code }) => code === 'wrong_notes')
     expect(wrong?.said).toMatch(/^4 notes are outside .*: F#4 .*, G#4 .*, A#4 .*, and 1 more$/)
     expect(wrong?.said).not.toContain('C#4')
+    const three = await reporter.of(piano('F#4:1 G#4:1 A#4:1 C4:1 | E4:4'))
+    const { said = '' } = three.report.remarks.find(({ code }) => code === 'wrong_notes') ?? {}
+    expect(said).toMatch(
+      /^3 notes are outside .*: F#4 .*, G#4 .*, A#4 \("keys" in A, bar 1, beat 3\)$/,
+    )
   })
 
   it('is that its peaks are held down hard, and not that they are touched', async () => {

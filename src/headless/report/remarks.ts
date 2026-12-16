@@ -12,7 +12,7 @@ import { type Timeline } from '../piece/timeline'
 import { counted, quoted } from '../say'
 import { BAND_MIDDLES } from './ear'
 import { HELD_HARD, type HeardPiece, heldDown, meanOf } from './heard'
-import { type SoundMeasures } from './measure'
+import { isSilence, type SoundMeasures } from './measure'
 import { barsOf, endAt, type Found, holding, joined, type Spot, tenthFrom } from './moments'
 import { barsPlayed, playsIn, strangeSpots, thirdsIn } from './notes'
 import { clock, listedShort, rounded } from './say'
@@ -50,7 +50,6 @@ const OFTEN = 3
 const ONE_BAR = 12
 const SILENCE_SEC = 1
 const GAP_SEC = 3
-const SILENCE = -65
 /**
  * A sound that is gone sooner than this after it was last within so many dB of
  * the whole stops, and one that takes longer dies away. A big room needs a
@@ -364,7 +363,7 @@ function gapsIn({ power, silence, whole, endsUnder }: SoundMeasures): Spot[] {
   const gaps: Spot[] = []
   let run = 0
   for (let row = Math.ceil(silence[0] * 10); row <= last; row += 1) {
-    if (row < last && 10 * Math.log10(power[row]) < SILENCE) {
+    if (row < last && isSilence(power[row])) {
       run += 1
       continue
     }

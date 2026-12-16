@@ -9,7 +9,7 @@ import { counted, quoted } from '../say'
 import { barsAtWork, type HeardPiece, heldDown, mapIn, meanOf } from './heard'
 import { hiddenParts } from './hidden'
 import { crowdedLowEnd } from './low-end'
-import { isSilent, type SoundMeasures } from './measure'
+import { isSilence, isSilent, type SoundMeasures } from './measure'
 import { endAt, holding, joined, type Spot, tenthFrom, type Wrong } from './moments'
 import { type PartRows } from './rows'
 import { rounded } from './say'
@@ -24,10 +24,9 @@ const FAR = 15
 const GENTLE: Pick<Duck, 'down' | 'back'> = { down: 6, back: 0.5 }
 /** How far from the loudness that was asked for a piece can be, in LU. */
 const NEAR = 1
-/** Silence of so many seconds is a hole, where it is more than half of a section. Silence is this loud. */
+/** Silence of so many seconds is a hole, where it is more than half of a section. */
 const HOLE_SEC = 3
 const HALF = 0.5
-const SILENCE = -65
 /** How often a sound can stand flat at full scale: one or two are a wave that just reached it. */
 const FLAT_ENOUGH = 3
 /** A figure that comes this near to one of these limits came near to being a problem: within a tenth of it. */
@@ -38,7 +37,7 @@ const HARDLY_DIED_AWAY = 33
 
 /** What is wrong with a piece, the worst first, and what came near to it. */
 export function problemsOf(heard: HeardPiece): Wrong[] {
-  if (heard.measures.whole.silent) return [silent]
+  if (isSilent(heard.measures)) return [silent]
   const soft = softParts(heard)
   const wrong = soft.filter(({ near }) => !near)
   const told = new Set(wrong.flatMap(({ its: { parts } }) => parts ?? []))
@@ -55,14 +54,14 @@ export function problemsOf(heard: HeardPiece): Wrong[] {
 /** What is wrong with a sound that came from anywhere, and what came near to it. */
 export function soundProblems({
   whole: { seconds },
-  loudest,
+  power,
   flats,
   flatAt,
   cut,
   stops,
   endsUnder,
 }: SoundMeasures): Wrong[] {
-  if (isSilent({ loudest })) return [silent]
+  if (isSilent({ power })) return [silent]
   const problems: Wrong[] = []
   if (flats >= FLAT_ENOUGH) {
     problems.push({
@@ -249,7 +248,7 @@ function holesIn({ places, measures }: HeardPiece, name: string, much: number): 
     let run = 0
     let [longest, end] = [0, 0]
     for (let row = from; row < to; row += 1) {
-      run = loudnessOf(measures.power, row, row + 1) < SILENCE ? run + 1 : 0
+      run = isSilence(measures.power[row]) ? run + 1 : 0
       if (run > longest) [longest, end] = [run, row + 1]
     }
     const seconds = longest * HOP_SEC

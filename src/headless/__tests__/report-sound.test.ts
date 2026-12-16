@@ -89,12 +89,49 @@ describe('the report on a sound', () => {
     expect(reportText(nothing)).not.toMatch(/null|NaN|undefined|Infinity|\n\n\n/)
   })
 
+  it('takes a little noise for silence, also where it begins only after a while', async () => {
+    for (const from of [0, 2]) {
+      const noise = hiss(0.0002)
+      const faint = await report(6, (sec) => (sec < from ? 0 : noise()))
+      expect(faint.whole.loudest).toBeGreaterThan(-90)
+      expect({ problems: problemsIn(faint), remarks: faint.remarks }).toEqual({
+        ...{ problems: ['silent'], remarks: [] },
+      })
+    }
+  })
+
+  it('says of no sound that it is silent for a while where all of it is, however soft it is', async () => {
+    const all: string[] = []
+    for (let db = -74; db <= -50; db += 2) {
+      const { problems, remarks } = await report(5, hiss(10 ** (db / 20)))
+      all.push([...problems, ...remarks].map(({ code }) => code).join(' and '))
+    }
+    expect([...new Set(all)]).toEqual(['silent', 'cut_ending'])
+    expect(all).toEqual([...all].sort().reverse())
+    // Nor of one with a tick in it, too short and too soft for an ear to hear it.
+    const [noise, tick] = [hiss(0.00001), tone(1000, 0.0015)]
+    const ticking = await report(5, (sec) => noise() + (sec >= 2 && sec < 2.02 ? tick(sec) : 0))
+    expect({ problems: problemsIn(ticking), remarks: ticking.remarks }).toEqual({
+      ...{ problems: ['silent'], remarks: [] },
+    })
+  }, 30_000)
+
   it('remarks on the silence before it and inside it', async () => {
     const [first, second] = [struck(1.5), struck(7.5)]
     const { remarks } = await report(9, (sec) => first(sec) + second(sec))
     expect(remarks.map(({ code }) => code)).toEqual(['silence_before', 'silence_inside'])
     expect(remarks[0].said).toBe('it begins with 1.5 seconds of silence')
     expect(remarks[1].said).toMatch(/^it is silent for 5\.\d seconds from 0:02$/)
+  })
+
+  it('says to the nearest second where the silence inside it begins', async () => {
+    // Where a tone is cut, the tenth of a second after it is not silent yet.
+    const from = async (until: number): Promise<string | undefined> => {
+      const hum = tone(330, 0.3)
+      const { remarks } = await report(7, (sec) => (sec < until || sec >= 6 ? hum(sec) : 0))
+      return remarks[0].said.split(' from ')[1]
+    }
+    expect([await from(1.3), await from(1.4)]).toEqual(['0:01', '0:02'])
   })
 
   it('does not take the silence around it for silence inside it', async () => {
