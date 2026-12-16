@@ -47,11 +47,11 @@ describe('a piece that asks for no player', () => {
     expect(player.bendTempo).not.toHaveBeenCalled()
   })
 
-  it('says so where it asks and there is none', async () => {
+  it('says so where it asks for something no player knows', async () => {
     vi.mocked(player.readPerforming).mockRestore()
-    const piece = await pieceOf({ ...TWO, performing: { freely: 1 } })
-    expect(piece.performing).toBeUndefined()
-    expect(piece.parts.map(({ performing }) => performing)).toEqual([undefined, undefined])
+    await expect(pieceOf({ ...TWO, performing: { freely: 1 } })).rejects.toThrow(
+      'performing.freely',
+    )
   })
 })
 
@@ -152,7 +152,10 @@ describe('what a player makes of the notes', () => {
     vi.mocked(player.performNotes).mockImplementation((notes) => notes.slice(1))
     const piece = await pieceOf(TWO)
     expect(() =>
-      playedOf({ ...piece, parts: piece.parts.map((part) => ({ ...part, performing: {} })) }),
+      playedOf({
+        ...piece,
+        parts: piece.parts.map((part) => ({ ...part, performing: player.handOf('piano') })),
+      }),
     ).toThrow('4 notes were performed as 3')
   })
 })

@@ -210,25 +210,25 @@ brought in stays there as you wrote it, so each later version tells it again.
 
 <!-- fields: piece -->
 
-| Field        | Takes                                     | Left out                                         | Out of range | What it is                                                                                                                                            |
-| ------------ | ----------------------------------------- | ------------------------------------------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`      | text, up to 120 characters                | `"Untitled"`                                     | refused      | What it is called. Its files are named after it                                                                                                       |
-| `about`      | text, up to 4,000 characters              | nothing                                          | refused      | A note for whoever reads the document. The engine does nothing with it                                                                                |
-| `tempo`      | 20 to 300                                 | `100`                                            | refused      | Quarter notes a minute. A section can have its own                                                                                                    |
-| `meter`      | text: `"4/4"`, `"3/4"`, `"7/8"`           | `"4/4"`                                          | refused      | The second number is 1, 2, 4, 8 or 16, and a bar lasts 0.5 to 16 beats                                                                                |
-| `key`        | text: `"D minor"`, `"Bb"` ([keys](#keys)) | none                                             | refused      | What `up` and `flip` of a motif move in, which note `"hold": true` holds, and what a loop is brought to. No written note or chord is changed by it    |
-| `feel`       | fields of its own ([feel](#feel))         | the values there                                 |              | How every part is played that does not say otherwise                                                                                                  |
-| `performing` | anything                                  | nothing                                          | passed over  | How the piece is performed, for a later version: this one plays everything as it is written, with its `feel`, and tells you so                        |
-| `parts`      | names, up to 32                           | needed                                           | refused      | What plays ([parts](#parts))                                                                                                                          |
-| `groups`     | names, up to 16                           | none                                             | refused      | What several parts go through together ([groups](#groups))                                                                                            |
-| `spaces`     | names, up to 8                            | none                                             | refused      | Rooms and echoes that parts are sent to ([spaces](#spaces))                                                                                           |
-| `motifs`     | names, up to 64                           | none                                             | refused      | Short tunes that sections play by name ([motifs](#motifs))                                                                                            |
-| `sections`   | names, up to 64                           | needed                                           | refused      | What is played ([sections](#sections))                                                                                                                |
-| `form`       | text, or a list, up to 400                | each section once, in the order they are written | refused      | The order of the sections ([form](#form))                                                                                                             |
-| `loop`       | `true` or `false`                         | `false`                                          | refused      | Whether it goes round. What still rings at its end is then heard over its start, a pickup before its start over its end, and fades are left out       |
-| `mix`        | fields of its own ([the mix](#the-mix))   | the values there                                 |              | How loud the whole is, what it goes through and how it fades                                                                                          |
-| `seed`       | a whole number, 0 to 4,294,967,295        | `1`                                              | refused      | Where chance is drawn from: the small shifts of `feel`, an arpeggio in random order, the walk of a bass. The same document sounds the same every time |
-| `format`     | `1`                                       | `1`                                              | refused      | The version of the format                                                                                                                             |
+| Field        | Takes                                                            | Left out                                         | Out of range | What it is                                                                                                                                            |
+| ------------ | ---------------------------------------------------------------- | ------------------------------------------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`      | text, up to 120 characters                                       | `"Untitled"`                                     | refused      | What it is called. Its files are named after it                                                                                                       |
+| `about`      | text, up to 4,000 characters                                     | nothing                                          | refused      | A note for whoever reads the document. The engine does nothing with it                                                                                |
+| `tempo`      | 20 to 300                                                        | `100`                                            | refused      | Quarter notes a minute. A section can have its own                                                                                                    |
+| `meter`      | text: `"4/4"`, `"3/4"`, `"7/8"`                                  | `"4/4"`                                          | refused      | The second number is 1, 2, 4, 8 or 16, and a bar lasts 0.5 to 16 beats                                                                                |
+| `key`        | text: `"D minor"`, `"Bb"` ([keys](#keys))                        | none                                             | refused      | What `up` and `flip` of a motif move in, which note `"hold": true` holds, and what a loop is brought to. No written note or chord is changed by it    |
+| `feel`       | fields of its own ([feel](#feel))                                | the values there                                 |              | How every part is played that does not say otherwise                                                                                                  |
+| `performing` | `true`, a hand, or fields of its own ([performing](#performing)) | nothing: every note as it is written             |              | Who plays it, and how far ([performing](./performing.md))                                                                                             |
+| `parts`      | names, up to 32                                                  | needed                                           | refused      | What plays ([parts](#parts))                                                                                                                          |
+| `groups`     | names, up to 16                                                  | none                                             | refused      | What several parts go through together ([groups](#groups))                                                                                            |
+| `spaces`     | names, up to 8                                                   | none                                             | refused      | Rooms and echoes that parts are sent to ([spaces](#spaces))                                                                                           |
+| `motifs`     | names, up to 64                                                  | none                                             | refused      | Short tunes that sections play by name ([motifs](#motifs))                                                                                            |
+| `sections`   | names, up to 64                                                  | needed                                           | refused      | What is played ([sections](#sections))                                                                                                                |
+| `form`       | text, or a list, up to 400                                       | each section once, in the order they are written | refused      | The order of the sections ([form](#form))                                                                                                             |
+| `loop`       | `true` or `false`                                                | `false`                                          | refused      | Whether it goes round. What still rings at its end is then heard over its start, a pickup before its start over its end, and fades are left out       |
+| `mix`        | fields of its own ([the mix](#the-mix))                          | the values there                                 |              | How loud the whole is, what it goes through and how it fades                                                                                          |
+| `seed`       | a whole number, 0 to 4,294,967,295                               | `1`                                              | refused      | Where chance is drawn from: the small shifts of `feel`, an arpeggio in random order, the walk of a bass. The same document sounds the same every time |
+| `format`     | `1`                                                              | `1`                                              | refused      | The version of the format                                                                                                                             |
 
 ## Parts
 
@@ -249,7 +249,7 @@ A part that is a text is its sound and nothing else: `"bass": "string-bass"` is
 | `send`       | -80 to 12 for each space, as in `{"room": -14}`          | none                                | brought in   | How much of it goes to a space, in dB ([spaces](#spaces)). A name alone or a list of names is sent at -12                       |
 | `duck`       | the name of a part, or fields of its own ([duck](#duck)) | none                                | refused      | What it steps back for                                                                                                          |
 | `feel`       | fields of its own ([feel](#feel))                        | as the piece has it, field by field |              | How it is played                                                                                                                |
-| `performing` | anything                                                 | nothing                             | passed over  | How the part is performed, for a later version: this one plays it as it is written, with its `feel`, and tells you so           |
+| `performing` | the same as the piece's ([performing](#performing))      | as the piece has it                 |              | Who plays this part, where another hand plays it than its sound says, or nobody (`false`)                                       |
 | `group`      | the name of a group ([groups](#groups))                  | none                                | refused      | What it goes through together with others                                                                                       |
 
 ### What a part can play
@@ -369,6 +369,24 @@ bar of 7/8 with a `grid` of 0.5 every second bar then begins inside a pair, and 
 beat comes late. Whatever lies inside a pair moves with it, triplets as well.
 
 A cut follows `swing`, `grid` and `late`, and none of the others.
+
+### Performing
+
+`feel` is what a hand adds to what is written; `performing` is the hand itself.
+With `"performing": true` on the piece, each part is played by the hand its own
+sound says it is: the note that carries a line is struck first and stands over
+the rest, a chord is spread under the hand, notes are held into the next one or
+let go early, and the tempo leans into a phrase, slows at its end and slows a
+long way at the end of the piece. A part can name another hand (`"strings"`,
+`"winds"`, `"guitar"`, `"plucked"`, `"keys"`, `"piano"`, `"drums"`), ask for a
+share of each thing, or say `false` and be played exactly as it is written.
+Every figure in it was measured of recorded performances. What each share is,
+and where each figure comes from, is on the page of
+[performing](./performing.md).
+
+With `performing` on, leave the hand out of the notes themselves: a left hand's
+`late`, its `roll` and a loudness written on each note of a chord are added to
+what the performing does and come out twice.
 
 ### Duck
 

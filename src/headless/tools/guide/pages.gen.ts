@@ -15,7 +15,7 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 2. **Write what happens**: one sentence, then a short film in words, scene by scene, and a tune that one can hum: topic "composing".
 3. **Find what leads**: a recording in which somebody plays, or one instrument of theirs, whichever is more alive. Then others from beside it: topic "recordings". \`sound_folders\` tells what the library holds. If it is empty, ask for a folder: \`add_sounds\` takes it in and changes nothing there. What comes with Live Mix is computed: good for a deep bass or a pad behind them. With no recordings at all, say so and begin.
 4. **Know what each of them plays** before two sound together. \`read_notes\` says it of a recording, where your version has it: topic "lining-up". Of an instrument you learn it key by key: topic "notation".
-5. **Write** four bars with two or three parts and send them with \`"check": true\`, which only tells what is wrong: topic "document".
+5. **Write** four bars with two or three parts and send them with \`"check": true\`, which only tells what is wrong: topic "document". Then \`"performing": true\`, and a hand plays what you wrote: topic "performing".
 6. **Make it**, and read topic "checking" beside the report. "No problem found" only says that nothing broke.
 7. **Mix** when the notes are right: topic "mixing". Then comes the chain on the whole, topic "mastering", and before the last render the list in topic "checking".
 8. **Let the person listen.** You cannot hear it, and no number says it is good. Send the path of the file and one question about one place. Change what they name and leave the rest.
@@ -91,6 +91,7 @@ Each of these is a page, which \`music_guide\` answers with when it is sent, as 
 - lining-up: Which notes go together, and what to do where they rub.
 - notation: Notes, chords and drums as text, and how a hand plays them.
 - document: What a piece is written in, by one example.
+- performing: Written notes are exact and no player is: \`performing\` puts back what a hand does, from figures measured of real players.
 - checking: What the report says, and the list before the last render.
 - mixing: Who leads, one low end, one room, and how dirty is dirty.
 - mastering: Five chains for the whole mix, and how to set one.
@@ -1105,6 +1106,113 @@ The effects of the part, then its level and its pan. There a share leaves for th
 - \`"loop": true\` in the mix, for music that goes round.
 
 Where nothing is said it is 100 BPM, 4/4, -16 LUFS with peaks at -1 dB, a send of -12 dB, and no fade. Without a \`key\` no loop is moved to another. The most are 32 parts, 8 things at once in one of them, 16 groups, 8 rooms, 64 sections and ten minutes, 7 \`semitones\` up or down, and 60 ms of \`late\`.`,
+  },
+  {
+    topic: 'performing',
+    text: `# Performing
+
+Written notes are exact and no player is: \`performing\` puts back what a hand does, from figures measured of real players.
+
+Set it on the piece and every part gets it:
+
+\`\`\`json piece
+{
+  "title": "Two hands",
+  "tempo": 60,
+  "performing": true,
+  "parts": { "keys": { "sound": "felt-piano" } },
+  "sections": {
+    "A": {
+      "bars": 4,
+      "play": {
+        "keys": "[C3 G3 E4]:2 [C3 G3 G4]:2 | [A2 E3 A4]:2 [A2 E3 G4]:2 | [F2 C3 F4]:2 [F2 C3 E4]:2 | [G2 D3 D4]:3 r:1"
+      }
+    }
+  },
+  "form": "A"
+}
+\`\`\`
+
+Whose hand it is comes from the sound: a piano is played with two hands and a
+pedal, a section of strings with many bows, a wind with one breath, a kit by
+somebody keeping time for everyone else. Each does a different amount.
+
+## What it does to a chord
+
+It reads which note of a part carries the line, the top note in a right hand
+and the bottom one in a bass, and then:
+
+- **The line goes down first** and the rest follow it. How far behind depends
+  on how much harder the line is struck: a melody struck no harder than its
+  chord does not lead it at all. Measured over 12,301 chords of 88 recorded
+  performances, 1.12 ms for each velocity unit it stands over the rest, which
+  comes to about 20 ms where a hand leans fully.
+- **The chord is rolled**, wider the more notes it has: 16 ms for two notes,
+  29 for three, 35 for four, 39 for five.
+- **The hand leans on the line**, by up to 16.7 velocity units of 127, and
+  hardest where the phrase is full. At the
+  quiet edges of a phrase it hardly leans, and on a few chords the line comes
+  out under what is beneath it. That is measured too. A line raised by the same
+  amount on every chord is one of the things that gives a machine away.
+- **A note is held into the next** inside a phrase, and let go early at the end
+  of one.
+
+Nothing is ever struck harder than you wrote it. The line keeps the loudness
+the document asked for and the rest stand under it.
+
+## What it does to time
+
+One clock for the whole piece, made of the phrases of every part together, so
+the parts stay with each other. Inside a phrase the tempo pulls forward towards
+the note the phrase is going to and gives it back at the end; the last beat of
+a phrase takes a third longer; and at the very end the piece comes to a stop
+over its last six beats, down to 0.43 of its tempo, on the curve that was
+fitted to measured ritardandi.
+
+## Asking for less, or for more
+
+Each thing is a share, where 1 is as far as a player goes. Write only what you
+want to move:
+
+\`\`\`json change
+{ "parts": { "keys": { "performing": { "bend": 0.4, "length": 0 } } } }
+\`\`\`
+
+|           |                                                            |
+| --------- | ---------------------------------------------------------- |
+| \`amount\`  | all of it at once; every share below is multiplied by this |
+| \`lead\`    | how far ahead of its chord the line is struck              |
+| \`spread\`  | how far apart the notes of one chord lie                   |
+| \`voice\`   | how far the line stands over what is under it              |
+| \`bend\`    | how far a phrase bends in time                             |
+| \`close\`   | how far the piece slows at its end                         |
+| \`length\`  | how far a note is held over the next, or let go early      |
+| \`contour\` | how far a line struck low sounds under one struck high     |
+
+\`"performing": "piano"\` plays a part by hand whatever its sound is, and
+\`false\` leaves it exactly as written. A hand's own shares are the starting
+point: \`strings\` spreads widest and bends most, \`winds\` has no chord to spread
+at all, \`drums\` is left alone so it can keep time.
+
+## What you no longer write by hand
+
+With \`performing\` on, do not also write the hand into the notes. Leave out the
+left hand's \`late\`, its \`roll\`, and the loudness on each note of a chord: they
+are added to what the performing does and come out twice. Keep writing:
+
+- **The rests.** Phrases are found by them, and everything here is built on
+  where a phrase begins and ends.
+- **How hard a section is struck**, as a move on \`dynamics\`.
+- **The holes.** Eighths that run on evenly are a machine however they are
+  performed. Leave two or three of eight out, and not the same ones next bar.
+- **A note held on purpose**, past the next chord. Those are left alone.
+
+## What it will not do
+
+It does not write the music. A piece with nothing happening in it is a piece
+with nothing happening in it, played by a hand. It does not touch the pedal.
+And it is not chance: everything it does happens for a reason that can be named,
+because a stray in time is heard as sloppy playing and never as a performance.`,
   },
   {
     topic: 'checking',

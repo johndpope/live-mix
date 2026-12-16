@@ -1,0 +1,100 @@
+// How a part is performed, beside what its notes say. Written notes are exact:
+// every note on its beat, every chord struck at one instant, every note as long
+// as it is written. No player does any of that, and a listener hears the
+// difference at once. What is here is what was measured of players, so each
+// number means something that was counted and not a taste.
+
+import { type MusicKey } from '../types'
+
+/** The hands these notes are played by: each moves time and touch its own way. */
+export type HandName = 'piano' | 'keys' | 'strings' | 'winds' | 'guitar' | 'plucked' | 'drums'
+
+/** The hands, in the order a model is offered them. */
+export const HANDS: readonly HandName[] = [
+  ...(['piano', 'keys', 'strings', 'winds', 'guitar', 'plucked', 'drums'] as const),
+]
+
+/**
+ * How a part is performed. Every number is a share of what was measured of a
+ * player: 1 is as far as a player goes, 0 leaves that one thing exact. A hand
+ * says what each is where the document leaves it out.
+ */
+export interface Performing {
+  /**
+   * Whose hand it is, where a document says so. Left out, it is the hand the
+   * part's own sound is played by, and the shares below are multiplied by what
+   * that hand does.
+   */
+  readonly hand?: HandName
+  /** How much of all of it at once: each share below is multiplied by this. */
+  readonly amount: number
+  /** How far the note that carries the line lies ahead of what is struck with it. */
+  readonly lead: number
+  /** How far the notes of one chord lie apart. */
+  readonly spread: number
+  /** How far the line that carries it stands over what is under it, in loudness. */
+  readonly voice: number
+  /** How far a phrase bends in time: forward into its fullest note, back at its end. */
+  readonly bend: number
+  /** How far the piece slows at its very end. */
+  readonly close: number
+  /** How far a note is held over the next, or let go before it. */
+  readonly length: number
+  /** How far a note high in the keyboard is struck over a low one. */
+  readonly contour: number
+}
+
+/** A note as it is about to be struck. */
+export interface StruckAt {
+  /** When it is struck, in seconds from the start of the piece, with the feel of its part on it. */
+  readonly atSec: number
+  /** How long its key is held down. */
+  readonly durSec: number
+  readonly note: number
+  /** How hard, 0 to 1, as its notes say it. What its section and its phrase make of that comes after. */
+  readonly gain: number
+  /** The beat of the piece it is written on. */
+  readonly beat: number
+}
+
+/** A section at one of the places it has in the form. */
+export interface SectionAt {
+  readonly name: string
+  /** How often it was played before this: 0 the first time. */
+  readonly round: number
+  /** The beat of the piece it begins on, and how many it has. */
+  readonly beat: number
+  readonly beats: number
+  readonly beatsPerBar: number
+  /** Beats per minute at its start and at its end, as they are written. */
+  readonly bpm: readonly [from: number, to: number]
+  readonly key?: MusicKey
+  /** A loop plays in it, which keeps one tempo, so the beat is not bent here whatever is asked. */
+  readonly steady: boolean
+}
+
+/** What is known of the piece while it is performed. */
+export interface PieceAt {
+  readonly seed: number
+  readonly key?: MusicKey
+  readonly loop: boolean
+  /** In the order they are played. */
+  readonly sections: readonly SectionAt[]
+  /** The second a beat of the piece falls on, and the beat that is played at a second. */
+  readonly secondsAt: (beat: number) => number
+  readonly beatAt: (sec: number) => number
+  readonly performing: Performing
+}
+
+/** Who plays. */
+export interface PlayerAt {
+  /** The name of the part. */
+  readonly part: string
+  readonly role: string
+  /** The id of its sound. */
+  readonly instrument: string
+  /** Its keys are drums. */
+  readonly drums: boolean
+  /** Whose hand plays its sound, where the document names none. */
+  readonly hand?: HandName
+}
