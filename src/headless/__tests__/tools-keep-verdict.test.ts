@@ -683,7 +683,7 @@ describe('what a person said of a piece', () => {
     const [long, ofThem] = score.split('\n').filter((line) => line.includes("We said: 'no'"))
     expect([long.length, ofThem.length].map((all) => all < 200)).toEqual([true, true])
     expect(ofThem).toMatch(
-      /la\.\.\." of harbour-at-six@1, said once\. It is taken off by its very words/,
+      /la\.\.\." of harbour-at-six, said once\. It is taken off by its very words in "fine", with harbour-at-six@1 in "of"\.$/,
     )
     expect(ofThem).not.toContain('keep_verdict {')
   })

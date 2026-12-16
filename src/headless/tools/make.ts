@@ -17,7 +17,7 @@ import { type HowFar, type Order, type Outcome } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
 import { type PlayedAt, playedAsSent } from './played'
 import { besideFor, keepBeside, notBeside, toldBeside, toldNow } from './profiles'
-import { namesLeft, openLeft, rejectedIn } from './rejected'
+import { namesLeft, openLeft, rejectedOrNone } from './rejected'
 import { nearLeft, playedAnyway } from './say-rejected'
 import { refused, type ToolAnswer, type ToolRun } from './tool'
 import {
@@ -399,7 +399,7 @@ async function baseOf<T>(
     // A version that is asked for is one of something that was made.
     if (version !== undefined) return refused(saidWhole(found))
     // What was made is told of in any case, where nothing is like the name.
-    const recipes = await namesLeft(starting.near, works, await rejectedIn(host))
+    const recipes = await namesLeft(starting.near, works, await rejectedOrNone(host))
     const near = [...nearestNames(name, found.near), ...recipes]
     const wrong = `${found.wrong} ${starting.wrong}`
     return refused(saidWhole({ wrong, near: near.length > 0 ? near : found.near }))
