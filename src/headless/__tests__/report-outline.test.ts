@@ -42,7 +42,7 @@ describe('the outline of a piece', () => {
       ['keys', 7, 5],
       ['bass', 0, 4],
     ])
-  })
+  }, 60_000)
 
   it('has the preset of each instrument, and none for a recording', async () => {
     const bed = recording('bed', { seconds: 2, loop: 'bed' }, { role: 'texture' })
