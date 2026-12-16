@@ -28,4 +28,5 @@ reads any sound beside them once.
 `HEADLESS_TOOLS` has these four tools too, and any of its hosts can run them. What they keep lies
 beside the library's index, in `~/.live-mix` or in the folder that `LIVE_MIX_HOME` names, and
 nothing of it goes into the folder of what is made. `docs/report.md` says how a report is to be
-read and how often it stays silent. A piece that was made before comes out with the same samples.
+read and how often it stays silent, and the page `by-ear` of the skill `make-music` tells an agent
+how to ask. A piece that was made before comes out with the same samples.
