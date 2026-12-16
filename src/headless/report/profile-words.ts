@@ -99,6 +99,7 @@ export function profileTold(report: Report): readonly BesideThem[] {
     { figures: 1 },
     { others: 1 },
     { counted: true },
+    { others: 0 },
     ...remedies.map((_, n) => ({ remedies: remedies.length - 1 - n })),
   ]
   const extents = less.reduce<readonly Extent[]>(

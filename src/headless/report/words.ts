@@ -298,12 +298,11 @@ const barsOf = (bars: number, different: number): string =>
 function remarkLines(remarks: readonly Remark[], where: string, most = IN_FULL): string[] {
   if (remarks.length === 0) return []
   const more = remarks.slice(most).map(({ code }) => code)
+  const rest = most > 0 ? `and ${more.length} more` : String(more.length)
   return [
     ...['', 'worth a look, by taste:'],
     ...remarks.slice(0, most).map(({ said }) => `- ${said}`),
-    ...(more.length > 0
-      ? [`- and ${more.length} more${where}: ${listedShort([...new Set(more)], 6)}`]
-      : []),
+    ...(more.length > 0 ? [`- ${rest}${where}: ${listedShort([...new Set(more)], 6)}`] : []),
   ]
 }
 

@@ -51,7 +51,8 @@ A report is to get no more than 250 characters longer than it is beside an even
 mix. Where there is no room for all of it, what is near enough goes first where
 something else lies outside, and then the words get fewer. What lies least far
 outside is counted then and not named. Of what else is worth a look one thing is
-told in full, and not two. The last of what to do goes at the very end.
+told in full, and then no more than the codes. The last of what to do goes at the
+very end.
 
 Three things that are said beside an even mix are said beside the recordings
 alone: `lopsided` is a band over what they span, `dark` is highs under it, and

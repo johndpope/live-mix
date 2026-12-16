@@ -1003,9 +1003,17 @@ describe('how much longer a report is beside recordings', () => {
     ['many things', [LOPSIDED, DARK, DRY, NARROW, SAME, SAME]],
     ['many parts', [LIMITED, LOPSIDED, NARROW, NAMES]],
   ])('is 250 characters at most, with %s worth a look besides', (_, remarks) => {
-    for (const title of [LONG, 'ours']) {
+    const balance = [0, 8, 0, -20, 0, 0, 0]
+    const uneven = piece({ overLoudness: 41.5 }, -14, { range: 20, balance })
+    // A quotation mark is written as two signs.
+    for (const title of [LONG, 'ours', '"'.repeat(48)]) {
       for (const tracks of [far, [track({ balance: EVEN })], [track({ width: null })]]) {
-        for (const its of [piece({ overLoudness: 41.5 }), report(), report({ width: null })]) {
+        for (const its of [
+          uneven,
+          piece({ overLoudness: 41.5 }),
+          report(),
+          report({ width: null }),
+        ]) {
           expect(longer({ ...its, remarks }, title, tracks)).toBeLessThanOrEqual(250)
         }
       }
@@ -1057,14 +1065,23 @@ describe('how much longer a report is beside recordings', () => {
   })
 
   it('says more with more room, and what to do before how far everything lies', () => {
-    const more = [{ ...LIMITED, said: '' }, SAME]
+    // There is the least room for one of them, and for a name of signs that are written as two each.
+    const title = '"'.repeat(48)
+    const name = JSON.stringify(title)
+    const four = [trackOf(crowded(title).whole), ...far]
+    const same = 'it is played four times over and is written once'
+    const more = [
+      { ...LIMITED, said: '' },
+      { ...SAME, said: same },
+    ]
     const texts = Array.from({ length: 800 }, (_, room) =>
-      reportText(crowded(LONG, far, room, more)),
+      reportText(crowded(title, four, room, more)),
     )
     const all = texts[texts.length - 1]
-    expect(all).toContain(`but outside "${LONG}" in range, sides, air and 8 more. `)
-    expect(all).toContain(`\nbeside "${LONG}", 3 recordings: outside in range -36.0, sides `)
-    expect(beside(LONG, far, 800).match(/ [+-]\d+\.\d/g)).toHaveLength(11)
+    expect(all).toContain(`but outside the others of ${name} in range, sides, air and 8 more. `)
+    expect(all).toContain(
+      `\nbeside ${name}: it is one of the 4, and is read beside the other 3: outside in range -36.0, sides `,
+    )
     expect(all).toMatch(
       / less dense before its last limiter than they are: leave .* on parts, groups or the mix; a lower "mix\.loudness" and "mix\.peak" make it quieter; "pan" .* opens it; an EQ .* brings it nearer\n/,
     )
@@ -1077,16 +1094,17 @@ describe('how much longer a report is beside recordings', () => {
       (text) => text.includes('a lower "mix.loudness" and "mix.peak"'),
       (text) => text.includes('"pan"'),
       (text) => text.includes('an EQ that lifts "presence" and lowers "air"'),
+      (text) => !text.includes('- 2 in the report: limited and same_again'),
       (text) => named(text) >= 1 && !text.includes(' in 11 figures'),
-      (text) => text.includes(`- ${SAME.said}`),
+      (text) => text.includes(`- ${same}`),
       (text) => named(text) >= 2,
       (text) => named(text) >= 3,
       (text) => text.includes('"mix.peak" make it quieter'),
       (text) => named(text) >= 5,
       (text) => text.includes('than they are: leave'),
       (text) => named(text) === 11,
-      (text) => text.includes(LONG),
-      (text) => text.includes(`beside "${LONG}"`),
+      (text) => text.includes(name),
+      (text) => text.includes(`beside ${name}`),
     ]
     const told = [...new Set(texts.map((text) => says.map((is) => is(text)).join(' ')))]
     expect(told).toEqual(
@@ -1136,6 +1154,12 @@ describe('how much longer a report is beside recordings', () => {
     expect(inFull.indexOf(true)).toBeGreaterThan(named.indexOf(true))
   })
 
+  /** Three things that are so beside an even mix alone, which leave their places to one that takes longer than all of them. */
+  const LONGEST: readonly Remark[] = [
+    ...[LOPSIDED, DARK, NARROW].map((each) => ({ ...each, said: '' })),
+    { ...DRY, said: 'x'.repeat(400) },
+  ]
+
   it('leaves something else to the report where that takes the room of what to do', () => {
     // Two things that are so beside an even mix alone leave their places to others.
     const told = (each: Remark, tracks: readonly ProfileTrack[]): string => {
@@ -1149,6 +1173,11 @@ describe('how much longer a report is beside recordings', () => {
       /; tape or drive .*, a lower .*, "pan" or a space and an EQ .* bring it nearer$/,
     )
     expect(told(SAME, [dense(14)])).toContain(`\n- ${SAME.said}\n\n`)
+    // It takes the only one as well before anything that brings the piece nearer.
+    const its = { ...piece({ overLoudness: 41.5 }), remarks: LONGEST }
+    const alone = reportText(besideProfile(its, { title: 'ours', tracks: far }))
+    expect(alone).toContain('\nworth a look, by taste:\n- 1 in the report: dry\n\n')
+    expect(line(alone, 'beside ')).toMatch(/; tape or drive .*, a lower .* bring it nearer$/)
   })
 
   it('has the name in the line where nothing lies outside, since the first line has none', () => {
@@ -1165,22 +1194,19 @@ describe('how much longer a report is beside recordings', () => {
   })
 
   it('is as short as it can be where there is no room for it at all', () => {
-    // Three things that are so beside an even mix alone leave their places to one that takes longer than all of them.
-    const its = (whole: Partial<WholeReport> = {}, tracks = far): string[] => {
-      const remarks: readonly Remark[] = [
-        ...[LOPSIDED, DARK, NARROW].map((each) => ({ ...each, said: '' })),
-        { ...DRY, said: 'x'.repeat(400) },
-      ]
-      const report = { ...piece({ overLoudness: 41.5 }, -14, whole), remarks }
-      return reportText(besideProfile(report, { title: LONG, tracks })).split('\n')
-    }
-    const [first, , , line] = its()
-    expect(first).toMatch(/, but outside "slow and quiet piano reco\.\.\." in 11 figures\. /)
+    const lines = (its: Report, tracks: readonly ProfileTrack[]): string[] =>
+      reportText(besideProfile(its, { title: LONG, tracks })).split('\n')
+    const its = piece({ overLoudness: 41.5 })
+    const [first, , , line] = lines(its, [trackOf(its.whole), ...far])
+    expect(first).toMatch(
+      /, but outside the others of "slow and quiet piano reco\.\.\." in 11 figures\. /,
+    )
     expect(line).toBe(
-      'beside those 3 recordings: outside in 11 figures; tape or drive that takes 42.5 dB off its peaks brings it nearer',
+      'beside the other 3 of the 4 recordings: outside in 11 figures; tape or drive that takes 42.5 dB off its peaks brings it nearer',
     )
     // One figure is named as shortly as it is counted.
-    const [firstOfOne, , , lineOfOne] = its({ range: 20 }, [dense(14)])
+    const one = { ...piece({ overLoudness: 41.5 }, -14, { range: 20 }), remarks: LONGEST }
+    const [firstOfOne, , , lineOfOne] = lines(one, [dense(14)])
     expect(firstOfOne).toMatch(/, but outside "slow and quiet piano reco\.\.\." in range\. /)
     expect(lineOfOne).toBe('beside that recording alone: outside in range +15.0 dB from it')
   })
