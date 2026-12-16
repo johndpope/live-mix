@@ -13,9 +13,9 @@ harbour | second_bass |  | o one_loudness | x crowded_low_end one_loudness | x c
 harbour | late |  | . | . | . | .
 harbour | low_thirds |  | x low_thirds | x low_thirds | x low_thirds | x low_thirds
 harbour | rest |  | o one_loudness | o one_loudness | o one_loudness | o one_loudness
-harbour | silenced | keys | x hidden_part | x silent_part | x silent_part | x silent_part
+harbour | silenced | keys | . | x silent_part | x silent_part | x silent_part
 harbour | silenced | bass | x hidden_part | x hidden_part | x silent_part | -
-harbour | silenced | drums | o one_loudness | o one_loudness | o one_loudness | x silent_part one_loudness
+harbour | silenced | drums | o one_loudness | x hidden_part one_loudness | x hidden_part one_loudness | x silent_part one_loudness
 harbour | silenced | pad | x silent_part | x silent_part | x silent_part | x silent_part
 harbour | one_bar |  | o rubbing_notes | o one_loudness | - | x rubbing_notes one_loudness one_bar
 harbour | emptied | A | o one_loudness | o one_loudness | x empty_section one_loudness | x empty_section silence_before
@@ -43,7 +43,7 @@ glasshouse | second_bass |  | . | . | x crowded_low_end | x crowded_low_end
 glasshouse | late |  | . | . | . | .
 glasshouse | low_thirds |  | . | . | . | .
 glasshouse | rest |  | . | . | . | .
-glasshouse | silenced | pad | . | . | x silent_part | x silent_part
+glasshouse | silenced | pad | . | x hidden_part | x silent_part | x silent_part
 glasshouse | silenced | low | . | x silent_part | x silent_part | -
 glasshouse | silenced | bells | x hidden_part | x hidden_part | x silent_part | x silent_part
 glasshouse | silenced | rain | x silent_part | x silent_part | x silent_part | x silent_part
@@ -52,7 +52,7 @@ glasshouse | emptied | A | . | . | x empty_section | x empty_section silence_bef
 glasshouse | emptied | B | . | . | x empty_section | x empty_section
 glasshouse | too_loud |  | . | x limited | x loudness_missed limited | x loudness_missed limited
 glasshouse | filtered |  | = | = | = | =
-glasshouse | tilt | bass | . | . | . | o hidden_part
+glasshouse | tilt | bass | . | . | . | .
 glasshouse | tilt | low mids | . | . | x lopsided | x lopsided
 glasshouse | tilt | mids | . | . | x lopsided | x lopsided
 glasshouse | tilt | upper mids | . | . | . | x lopsided
@@ -86,8 +86,8 @@ station | emptied | B | . | . | . | o silent_part hidden_part
 station | too_loud |  | x limited | x loudness_missed limited | x loudness_missed limited | x loudness_missed limited
 station | filtered |  | x dark | x dark | x dark | x dark
 station | tilt | bass | . | . | o dark | o dark narrow
-station | tilt | low mids | . | . | o dark | x hidden_part lopsided dark
-station | tilt | mids | . | o hidden_part | o hidden_part dark | x hidden_part lopsided dark
+station | tilt | low mids | . | . | o dark | x lopsided dark
+station | tilt | mids | . | . | o dark | x lopsided dark
 station | tilt | upper mids | . | . | . | .
 station | tilt | highs | . | . | . | .
 station | tilt | sub | . | . | o narrow | o dark narrow
@@ -182,7 +182,7 @@ arcade | filtered |  | x dark | x dark | x dark | x dark narrow
 arcade | tilt | bass | . | . | . | o dark narrow
 arcade | tilt | low mids | . | . | . | .
 arcade | tilt | mids | . | . | x lopsided | x lopsided dark
-arcade | tilt | upper mids | . | . | o hidden_part | o hidden_part
+arcade | tilt | upper mids | . | . | . | .
 arcade | tilt | highs | . | . | . | .
 arcade | tilt | sub | . | . | . | o narrow
 arcade | to_the_middle |  | x narrow | x narrow | x narrow | x narrow
@@ -259,7 +259,7 @@ four | silenced | chords | o limited | x silent_part limited | x silent_part lim
 four | one_bar |  | - | - | - | -
 four | emptied | A | . | . | x empty_section | -
 four | too_loud |  | x loudness_missed limited | x loudness_missed limited | x loudness_missed limited | x loudness_missed limited
-four | filtered |  | x dark | x dark | x dark | x dark
+four | filtered |  | x dark | x silent_part dark | x silent_part dark | x silent_part dark
 four | tilt | bass | . | . | . | .
 four | tilt | low mids | . | . | . | x lopsided
 four | tilt | mids | . | . | . | .
