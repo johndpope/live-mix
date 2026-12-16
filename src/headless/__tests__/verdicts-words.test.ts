@@ -927,6 +927,9 @@ describe('a code that stands alone', () => {
     const score = await told({})
     expect(score).toContain('- song@1: "timing: late claps"')
     expect(score).not.toContain('- song@1: "timing"')
+    // Once there are some, nobody is asked for them again.
+    expect((await told({ of: OF, wrong: ['timing'] })).join()).not.toContain('is not in it')
+    expect(await told({})).toEqual(score)
   })
 })
 

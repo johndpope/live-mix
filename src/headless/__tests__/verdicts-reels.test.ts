@@ -675,6 +675,28 @@ describe('a reel whose piece was thrown away', () => {
     expect(await told({})).toContain(`- ${OF}: "late claps"`)
   })
 
+  it('says of what they heard before only what words in "fine" can still take back', async () => {
+    const first = talk()
+    await first.made(HARBOUR.title, HARBOUR)
+    await first.told({ of: OF, wrong: ['dark', 'late claps'] })
+    const { reel, told } = later(first)
+    await reel()
+    const still =
+      'Under what nothing looks for there is still "late claps". The very words of one in "fine" take it off.'
+    const text = await told({ of: NAME, fine: ['the end'] })
+    expect(text.slice(2)).toEqual([
+      expect.stringMatching(/^"the end" in "fine" is no code of a report, so it answers nothing\./),
+      still,
+    ])
+    // Of a code nobody knows whether the report said it.
+    expect((await told({ of: NAME, fine: ['dark'] })).slice(2)).toEqual([
+      'Whether the report said dark is not known any more, so that does not count.',
+    ])
+    expect(await told({ of: NAME, fine: ['late claps'] })).toContain(
+      'That takes back what they said before: "late claps".',
+    )
+  })
+
   it('is answered in words as well where one of its places does not say what it asks about', async () => {
     const { reel, told, labels } = later(talk())
     await reel({ ...REEL, places: [REEL.places[0], { number: 2, question: 'Is it good here?' }] })

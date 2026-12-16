@@ -310,7 +310,11 @@ describe('what a person said of a piece', () => {
     ],
   ])('stands under a code alone where one was put in front of it %s', async (_, calls) => {
     await harbour()
-    for (const said of calls) await call({ of: 'harbour-at-six@1', wrong: [...said, 'the end'] })
+    let last = ''
+    for (const said of calls) {
+      last = await told({ of: 'harbour-at-six@1', wrong: [...said, 'the end'] })
+    }
+    expect(last).toContain('\n"the end" has no code, so it stands under what nothing looks for.')
     const score = await told({})
     expect(score).toContain('They heard what the report did not say: far_part in 1 version.')
     expect(score).toMatch(/\n- harbour-at-six@1: "the end"\n(?!- harbour)/)
