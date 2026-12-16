@@ -104,7 +104,7 @@ Send what they say to `keep_verdict`. Keep it in `taste.md` beside the music too
 
 ## From their words to the first change
 
-- **Mechanical, stiff**: a recording of somebody playing in the place of written notes, or what a hand does ([notation](notation.md)).
+- **Mechanical, stiff**: a recording of somebody playing in the place of written notes, or a hand that plays them ([performing](performing.md)).
 - **Boring, says nothing**: the story ([composing](composing.md)), then the last column.
 - **Cheap**: the sound that has the tune. **Too clean**: dirt on the drums ([mixing](mixing.md)), and no rain or crackle.
 - **Too much noise**: what lies under everything goes, or sinks 30 dB under it.
