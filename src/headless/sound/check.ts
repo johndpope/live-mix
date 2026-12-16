@@ -99,13 +99,13 @@ function layersOf(change: JsonObject, base: JsonObject, reader: FieldReader): Js
     const path = inside('layers', name)
     if (layer === OFF || layer === null) {
       if (was === undefined && layer === OFF) {
-        reader.wrong(path, 'is "off", and there is no such layer to leave out', () => {
-          const names = [...Object.keys(base), ...Object.keys(change)]
-          return nearestNames(
-            name,
-            names.filter((one) => one !== name),
-          )
-        })
+        // Meant was one that is there, in the recipe or in the change itself.
+        reader.wrong(path, 'is "off", and there is no such layer to leave out', () =>
+          nearestNames(name, [
+            ...Object.keys(base),
+            ...Object.keys(change).filter((one) => isMap(change[one])),
+          ]),
+        )
       } else if (was === undefined) {
         reader.mended(path, 'is null, and there is no such layer to take out')
       }
