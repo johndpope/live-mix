@@ -107,12 +107,13 @@ function saysWhat(record: JsonValue): boolean {
 
 /** A record as a rejection. Undefined for one that says none any more. */
 function asRejection(record: JsonObject): Rejection | undefined {
-  const { except, of, when, ...its } = record
+  const { except, of, when, by, ...its } = record
   if (!saysWhat(its) || typeof its.why !== 'string') return undefined
   const left = Array.isArray(except) ? except.filter(saysWhat) : []
   return {
     ...its,
     ...(typeof of === 'string' && { of }),
+    ...(by === 'model' && { by }),
     when: typeof when === 'string' ? when : '',
     ...(left.length > 0 && { except: left }),
   } as unknown as Rejection
@@ -430,10 +431,18 @@ async function asItIsNow(
 }
 
 /** What the library itself says is not to be used again. It knows neither when that was said nor what it was heard in. */
-const labelledIn = (library: ToolLibrary | undefined): readonly Rejection[] =>
+export const labelledIn = (library: ToolLibrary | undefined): readonly Rejection[] =>
   (library?.rejected() ?? []).map(({ type: what, id, name, rejected }) => ({
     ...{ what, id, name, why: rejected?.value ?? '', when: '' },
+    ...(rejected?.from === 'model' && { by: 'model' }),
   }))
+
+/** A rejection with what the library says of the same thing now. The word of a model takes the place of no word of the person. */
+function withLabel(kept: Rejection, label: Rejection | undefined): Rejection {
+  if (!label || (label.by === 'model' && kept.by === undefined)) return kept
+  const { why, by } = label
+  return { ...kept, why, by }
+}
 
 /**
  * All rejections there are. One of a sound in the library stands beside that
@@ -452,10 +461,10 @@ export async function keptRejections({
     kept.map(({ rejection }) => rejection),
     library,
   )
-  const known = kept.map(({ name }, index) => {
-    const label = labelled.get(ofWhat(now[index]))
-    return { name, rejection: label ? { ...now[index], why: label.why } : now[index] }
-  })
+  const known = kept.map(({ name }, index) => ({
+    name,
+    rejection: withLabel(now[index], labelled.get(ofWhat(now[index]))),
+  }))
   for (const { rejection } of known) labelled.delete(ofWhat(rejection))
   return [...known, ...[...labelled.values()].map((rejection) => ({ rejection }))]
 }

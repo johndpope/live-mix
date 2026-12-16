@@ -229,6 +229,18 @@ function stillOut(unit: WhatIsOut, { all, rejected, library, entries }: Outcome)
   return leftOutOf(its, rejected)
 }
 
+// --- What could not be told ------------------------------------------------------------------------------
+
+/** That the library could not note what was said of its own sounds, and which of them it goes on turning down. */
+export function untoldSaid(error: unknown, out: readonly WhatIsOut[]): string {
+  const why = error instanceof Error ? error.message : String(error)
+  const until =
+    out.length === 0
+      ? ''
+      : ` Until then ${inARow(out)} ${out.length === 1 ? 'stays' : 'stay'} left out.`
+  return `The library itself could not be told: ${why.replace(/\.?$/, '.')} What is kept here counts all the same. Send this again once that is mended, and the library knows it too.${until}`
+}
+
 // --- What to send ----------------------------------------------------------------------------------------
 
 /** A list of a call, where there is something in it. */

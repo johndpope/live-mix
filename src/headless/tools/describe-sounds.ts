@@ -251,7 +251,8 @@ function othersSaid(
     [
       'Others are called so as well:',
       ...others.slice(0, OTHERS).map(({ line, its }) => {
-        const mark = its ? rejectedMark(its, rejected) : ''
+        // The line of a sound in the library has what its own label says already.
+        const mark = its && !its.entry?.rejected ? rejectedMark(its, rejected) : ''
         return `- ${mark === '' ? line : `${line.replace(/\.$/, '')}.${mark}`}`
       }),
       ...(others.length > OTHERS ? [`- and ${others.length - OTHERS} more`] : []),

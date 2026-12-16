@@ -58,7 +58,7 @@ export function entryLine(
   { piece, why = [] }: { readonly piece?: ForPiece; readonly why?: readonly string[] } = {},
 ): string {
   const what = [
-    ...rejectedSaid(entry),
+    ...turnedDownSaid(entry),
     ...(entry.type === 'sound' ? soundSaid(entry) : instrumentSaid(library, entry)),
   ]
   const fit = piece && entry.type === 'sound' ? fitSaid(entry, piece) : undefined
@@ -112,7 +112,7 @@ export function stepsOf(drums: readonly string[]): string {
 // --- What it is -------------------------------------------------------------------------
 
 /** That it was turned down, by whom and why. It comes before all else, since the rest is then of no use. */
-function rejectedSaid({ rejected }: LibraryEntry): string[] {
+function turnedDownSaid({ rejected }: LibraryEntry): string[] {
   if (!rejected) return []
   const { from, value } = rejected
   const why = value === '' ? '' : ` (${JSON.stringify(value)})`

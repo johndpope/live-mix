@@ -174,11 +174,11 @@ async function keep(
   }
 
   // Sent again after an error, a rejection takes the place of the one before. A verdict would be one more.
-  await sounds.keep()
+  const saidOfSounds = [...sounds.said, ...(await sounds.keep())]
   if (!heard || !taken) {
     // What they reject has their words as its reason. What they allow again has none.
     const isLost = said !== undefined && reject.length === 0
-    return { text: [...sounds.said, ...(isLost ? [NOT_KEPT] : [])].join('\n') }
+    return { text: [...saidOfSounds, ...(isLost ? [NOT_KEPT] : [])].join('\n') }
   }
   const { work, name, isOnly } = heard
   const turn = before.reduce((most, each) => Math.max(most, each.turn), 0) + 1
@@ -194,7 +194,7 @@ async function keep(
   ].join(', ')
   const gone =
     cutFrom && !cutFrom.isHere ? ' No report of that is here, so none is kept beside it.' : ''
-  return { text: [`${what}.${gone}`, ...taken.lines, ...sounds.said].join('\n') }
+  return { text: [`${what}.${gone}`, ...taken.lines, ...saidOfSounds].join('\n') }
 }
 
 async function score(records: Records, host: ToolHost): Promise<ToolAnswer> {
@@ -205,10 +205,10 @@ async function score(records: Records, host: ToolHost): Promise<ToolAnswer> {
     ...{ versions, works, trials, codes: Object.fromEntries(codes) },
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
-  const out = await rejectedList(host)
-  const turnedDown =
-    out.length === 0 ? [] : ['What they never want to hear again, the newest first:', ...out]
-  return { text: scoreText(tally, turnedDown), data: data as unknown as JsonObject }
+  return {
+    text: scoreText(tally, await rejectedList(host)),
+    data: data as unknown as JsonObject,
+  }
 }
 
 // --- The tool --------------------------------------------------------------------------------------

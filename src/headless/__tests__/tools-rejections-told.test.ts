@@ -352,7 +352,8 @@ describe('the list of all that is rejected', () => {
       ...{ reject: ['Bright Keys'], whole: 'folder', said: 'the whole pack', when: on(5) },
       allow: [madeId(203), madeId(205)],
     })
-    const lines = await rejectedList(host)
+    const [heading, ...lines] = await rejectedList(host)
+    expect(heading).toBe('What they never want to hear again, the newest first:')
     const but = `, but for "${madeId(203)}" ("Bright Keys C3") and "${madeId(205)}" ("Bright Keys G#3")`
     expect(lines).toEqual([
       `- "${SAMPLES}/Bright Keys" with all that lies in it: "the whole pack", on 2031-04-05${but}`,
@@ -375,7 +376,7 @@ describe('the list of all that is rejected', () => {
     for (const day of [14, 1, 13, 2, 12, 3, 11, 4, 10, 5, 9, 6, 8, 7]) {
       await say(host, { reject: [day > 12 ? madeId(day - 12) : madeId(199 + day)], when: on(day) })
     }
-    const lines = await rejectedList(host)
+    const [, ...lines] = await rejectedList(host)
     expect(lines).toHaveLength(13)
     expect(lines[0]).toContain('on 2031-04-14')
     expect(lines[11]).toContain('on 2031-04-03')

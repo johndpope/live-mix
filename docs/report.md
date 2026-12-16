@@ -557,6 +557,12 @@ person's own words, and what to send to have them again:
 12 were left out, because they were rejected: the folder "Old Piano" ("tinny, like a toy"). keep_verdict {"allow":["/home/me/Pianos/Old Piano"]} offers them again.
 ```
 
+A model can turn a sound of a library down too, with
+[`label_sound`](./sound-library.md#putting-it-right). That is left out as
+well, but it is not the word of the person, and nothing here tells it as theirs.
+Wherever it is told it says `(a model said "it hums")`, and the call beside it is
+the one that takes a label back.
+
 The same holds wherever a sound is asked for in words: in a part of a piece, in
 a layer of a sound effect and in a trial. What was rejected is passed over, the
 next nearest is played, and the answer says what it would have been:
@@ -586,6 +592,8 @@ They asked never to hear this again, and it is played all the same:
 Take another in its place. Only if they say that it may come back does keep_verdict {"allow":["felt-piano: Bare"]} offer it again.
 ```
 
+Of what a model turned down it says that the person did not.
+
 `sound_folders` and `describe_sounds` go on telling all there is. They say of a
 folder and of a sound that it was rejected and why, and of a folder how many of
 its sounds were. With nothing rejected every search answers as it did before.
@@ -606,7 +614,12 @@ well, where `find_sounds` tells of it, and `sound_folders` in a folder with few
 sounds. So `label_sound` with `rejected` is the same no, and is left out by every search
 too. `allow` takes either back. So does `label_sound` with `"rejected": null`, and with
 `"person": true` where a person had said it, as they have in all that `keep_verdict`
-was told: no word of a model stands over theirs.
+was told: no word of a model stands over theirs. Where they turn down without a
+word what a model had labelled, the reason of the model does not become theirs.
+
+Where the library cannot be written to, since a newer live-mix wrote it, what
+the person said is kept all the same and counts. The answer says then that the
+library was not told, and that the call is to be sent again once it can be.
 
 A recording goes by what is in it and not by where it lies, whether a library
 has it or not. So a file that was rejected in a trial stays rejected under
@@ -787,6 +800,7 @@ Before that come the sounds they [never want to hear
 again](#left-out-of-every-search), the newest first: each as `allow` takes it,
 with all they said against it, what they heard it in and when, and what of it is
 offered all the same. A dozen are told like that, and the others are counted.
+What a model turned down comes after them, under a heading of its own.
 
 The score moves one thing in a report. A remark that has an answer in four
 versions or more, and was heard in a quarter of them at most, is told after the

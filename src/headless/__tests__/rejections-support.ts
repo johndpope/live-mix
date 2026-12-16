@@ -98,8 +98,7 @@ export type Said = Partial<SaidOfSounds>
 export async function say(host: ToolHost, said: Said): Promise<string> {
   const read = await readRejections({ when: WHEN, ...said }, host)
   if ('wrong' in read) throw new Error(read.wrong.join('\n'))
-  await read.keep()
-  return read.said.join('\n')
+  return [...read.said, ...(await read.keep())].join('\n')
 }
 
 /** All that is wrong with it. */

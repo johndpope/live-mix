@@ -1468,7 +1468,10 @@ describe('a choice in a trial', () => {
     expect(await told({ of: 'trial-of-chords@1', said: 'the second one' })).toBe(
       `Kept for trial-of-chords@1.\n${asks}`,
     )
-    vi.mocked(readRejections).mockResolvedValue({ said: ['Gone.'], keep: () => Promise.resolve() })
+    vi.mocked(readRejections).mockResolvedValue({
+      said: ['Gone.'],
+      keep: () => Promise.resolve([]),
+    })
     expect(await told({ of: 'trial-of-chords@1', said: 'not the first', reject: ['1'] })).toBe(
       'Kept for trial-of-chords@1.\nGone.',
     )
@@ -1502,7 +1505,7 @@ describe('a choice in a trial', () => {
 
   it('is not liked and never wanted again at once', async () => {
     await trial()
-    vi.mocked(readRejections).mockResolvedValue({ said: [], keep: () => Promise.resolve() })
+    vi.mocked(readRejections).mockResolvedValue({ said: [], keep: () => Promise.resolve([]) })
     const both = { liked: ['Slow glass'], reject: ['2'] }
     expect(await wrong({ of: 'trial-of-chords@1', ...both })).toEqual([
       '2 is in "liked" and in "reject". Send it in one of the two.',
@@ -1530,6 +1533,7 @@ describe('what is not to be offered again', () => {
     const keep = vi.fn(async () => {
       // It is kept before the verdict: one that is sent again after an error leaves nothing twice.
       expect(await kept()).toEqual([])
+      return ['The library was not told.']
     })
     answerWith({ said: ['"Felt Piano" is not offered any more.'], keep })
     const text = await told({
@@ -1548,12 +1552,13 @@ describe('what is not to be offered again', () => {
       expect.stringMatching(/^They liked 2, "Slow glass"/),
       'They did not like 4, "Upright soft", as chords.',
       '"Felt Piano" is not offered any more.',
+      'The library was not told.',
     ])
     expect(await kept()).toHaveLength(1)
   })
 
   it('needs no work, and has their words as its reason', async () => {
-    const keep = vi.fn(() => Promise.resolve())
+    const keep = vi.fn(() => Promise.resolve([]))
     answerWith({ said: ['"Click 3" is not offered any more.'], keep })
     expect(await told({ reject: ['Click 3'], said: 'it hurts' })).toBe(
       '"Click 3" is not offered any more.',
@@ -1566,7 +1571,7 @@ describe('what is not to be offered again', () => {
   })
 
   it('has no place for their words where it takes something back, and says so', async () => {
-    answerWith({ said: ['"Click 3" is offered again.'], keep: () => Promise.resolve() })
+    answerWith({ said: ['"Click 3" is offered again.'], keep: () => Promise.resolve([]) })
     expect(await told({ allow: ['Click 3'], said: 'it was my speaker' })).toBe(
       '"Click 3" is offered again.\n"said" was not kept: it is kept with what they heard, by its name in "of", or as the reason of a "reject".',
     )
@@ -1579,7 +1584,7 @@ describe('what is not to be offered again', () => {
   it.each<JsonObject>([{ reject: ['Click 3'] }, { allow: ['Click 3'] }])(
     'is all that a call needs to have in it: %j',
     async (said) => {
-      answerWith({ said: ['It is as they want it.'], keep: () => Promise.resolve() })
+      answerWith({ said: ['It is as they want it.'], keep: () => Promise.resolve([]) })
       expect(await told(said)).toBe('It is as they want it.')
       await trial()
       expect(await told({ of: 'trial-of-chords@1', ...said })).toBe('It is as they want it.')
@@ -1588,7 +1593,7 @@ describe('what is not to be offered again', () => {
 
   it('is no verdict where nothing else is said of the work', async () => {
     await trial()
-    answerWith({ said: ['It is not offered any more.'], keep: () => Promise.resolve() })
+    answerWith({ said: ['It is not offered any more.'], keep: () => Promise.resolve([]) })
     expect(await told({ of: 'trial-of-chords@1', reject: ['1'] })).toBe(
       'It is not offered any more.',
     )
@@ -1597,7 +1602,7 @@ describe('what is not to be offered again', () => {
 
   it('is kept with all the rest or not at all', async () => {
     await trial()
-    const keep = vi.fn(() => Promise.resolve())
+    const keep = vi.fn(() => Promise.resolve([]))
     answerWith({ wrong: ['there is no sound called "Klick"'] })
     expect(
       await wrong({ of: 'trial-of-chords@1', said: 'never', liked: ['9'], reject: ['Klick'] }),
@@ -1633,7 +1638,7 @@ describe('what is not to be offered again', () => {
   })
 
   it('goes with all of a kind only where something is named', async () => {
-    answerWith({ said: [], keep: () => Promise.resolve() })
+    answerWith({ said: [], keep: () => Promise.resolve([]) })
     const all: JsonObject[] = [{ whole: 'folder' }, { whole: 'folder', allow: ['Kicks'] }]
     for (const said of all) {
       expect(await wrong(said)).toEqual([

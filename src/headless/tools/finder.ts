@@ -34,7 +34,7 @@ import { noSound } from './memory-works'
 import { entryNamed, isFileName, isPlace } from './named'
 import { type Rejected, rejectedIn } from './rejected'
 import { bankName } from './say-bank'
-import { allowCall, saidOfRejected } from './say-rejected'
+import { saidOfRejected } from './say-rejected'
 import { type Played, withoutItsName } from './sound-names'
 import { type FoundWork, type KeptWork, readWorkName, type Works } from './works'
 
@@ -414,7 +414,6 @@ async function passedOver(
   if (isTaken) return undefined
   const its = await saidOfRejected(first, rejected, host)
   return (
-    its &&
-    `${quoted(asked)} would be ${its.called}, which ${its.was}: ${allowCall([its.handle])} offers it again`
+    its && `${quoted(asked)} would be ${its.called}, which ${its.was}: ${its.back} offers it again`
   )
 }

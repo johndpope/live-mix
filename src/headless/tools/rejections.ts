@@ -8,7 +8,15 @@ import { allowing, isLeftOut, type Lifting, lifting } from './allowed'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { isWrong, type Known, meantBy, numberIn, type Wrong } from './named-units'
-import { isOfLibrary, isSame, keptRejections, ofWhat, rejectedBy, type Unit } from './rejected'
+import {
+  isOfLibrary,
+  isSame,
+  keptRejections,
+  labelledIn,
+  ofWhat,
+  rejectedBy,
+  type Unit,
+} from './rejected'
 import { type Rejecting, rejecting } from './rejecting'
 import { unitSaid } from './say-rejected'
 import {
@@ -18,6 +26,7 @@ import {
   type Outcome,
   reasonSaid,
   rejectedSaid,
+  untoldSaid,
 } from './say-rejections'
 import { type KeptWork } from './works'
 
@@ -48,6 +57,8 @@ export interface WhatIsOut {
 export interface Rejection extends WhatIsOut {
   /** What was said against it. */
   readonly why: string
+  /** Who said it, where that was not the person. What a model turned down is never told as their word. */
+  readonly by?: 'model'
   /** What it was heard in: `trial-of-pads@2`. */
   readonly of?: string
   /** When it was said, as an ISO date. Empty where nobody kept that. */
@@ -79,11 +90,14 @@ export interface SaidOfSounds {
 /**
  * What that comes to: all that is wrong with it, or what there is to say of it,
  * once `keep` has kept it. Whoever asks can so read everything first, and keep
- * nothing where a part of it is wrong.
+ * nothing where a part of it is wrong. `keep` answers with what there is to say
+ * beside that, where not all could be told of it that should be.
  */
 export type ReadRejections =
   | { readonly wrong: readonly string[] }
-  | { readonly said: readonly string[]; readonly keep: () => Promise<void> }
+  | { readonly said: readonly string[]; readonly keep: () => Promise<readonly string[]> }
+
+const nothingToKeep = (): Promise<readonly string[]> => Promise.resolve([])
 
 // --- What a call comes to -----------------------------------------------------------------------------
 
@@ -114,7 +128,8 @@ function newly(
   for (const { units, why: its } of things) {
     const why = its ?? (said.trim() === '' ? '' : said)
     for (const unit of units) {
-      const earlier = before.find((each) => isSame(each, unit))
+      // What a model said against it is not their reason.
+      const earlier = before.find((each) => each.by === undefined && isSame(each, unit))
       // Said again with no word for it, it stays rejected for what was said then. But what was
       // allowed of it has to be allowed again: the later word counts.
       const isAgain = earlier !== undefined && why === ''
@@ -175,7 +190,7 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   if (whole !== undefined && reject.length === 0) {
     return { wrong: ['"whole" says how much goes with what is in "reject", and that is empty.'] }
   }
-  if (reject.length + allow.length === 0) return { said: [], keep: () => Promise.resolve() }
+  if (reject.length + allow.length === 0) return { said: [], keep: nothingToKeep }
 
   const { records, library, works } = host
   const entries = await allOf(library)
@@ -203,7 +218,7 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   if (wrong.length > 0) return { wrong: [...new Set(wrong)] }
   if (!records) {
     const none = 'Nothing is kept here, so a search goes on offering all there is.'
-    return { said: [none], keep: () => Promise.resolve() }
+    return { said: [none], keep: nothingToKeep }
   }
 
   /** What was allowed of something until now, and is not any more. */
@@ -233,14 +248,6 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   return {
     said: [...new Set(lines)],
     async keep() {
-      // The library tells it of its own sounds, wherever one of them is spoken of.
-      const isLifted = (each: Rejection): boolean => !all.some((other) => isSame(other, each))
-      for (const { id } of before.filter((each) => isOfLibrary(each) && isLifted(each))) {
-        await library?.correct(id, { by: 'person', rejected: null })
-      }
-      for (const { id, why } of fresh.filter(isOfLibrary)) {
-        await library?.correct(id, { by: 'person', rejected: why })
-      }
       const names = new Set<string>()
       for (const each of all.filter((rejection) => !before.includes(rejection))) {
         names.add(ofWhat(each))
@@ -250,6 +257,40 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
         if (name === undefined || all.includes(rejection) || names.has(name)) continue
         await records.drop('rejections', name)
       }
+      // The library tells it of its own sounds, wherever one of them is spoken of.
+      const lifted = before.filter((each) => !all.some((other) => isSame(other, each)))
+      return toldTo(library, {
+        lifted: lifted.filter(isOfLibrary),
+        fresh: fresh.filter(isOfLibrary),
+      })
     },
+  }
+}
+
+/**
+ * Has the library say of its own sounds what was said of them. It can be one
+ * that this program cannot write to. That is told, and is in the way of nothing
+ * else: what is kept beside the library counts by itself. Only what the library
+ * goes on turning down stays out.
+ */
+async function toldTo(
+  library: ToolLibrary | undefined,
+  {
+    lifted,
+    fresh,
+  }: { readonly lifted: readonly Rejection[]; readonly fresh: readonly Rejection[] },
+): Promise<readonly string[]> {
+  try {
+    for (const { id } of lifted) await library?.correct(id, { by: 'person', rejected: null })
+    for (const { id, why } of fresh) await library?.correct(id, { by: 'person', rejected: why })
+    return []
+  } catch (error) {
+    const out = labelledIn(library)
+    return [
+      untoldSaid(
+        error,
+        lifted.filter((each) => out.some((other) => isSame(other, each))),
+      ),
+    ]
   }
 }
