@@ -302,6 +302,35 @@ describe('a part that is not heard', () => {
     expect(problem.try).toEqual({ sections: { A: { moves: { 'pad.level': null } } } })
   })
 
+  it('is told of with nothing to change in the part where that would not bring it back', async () => {
+    // The pad lies two octaves over a filter that all of it goes through, or is left alone with the whole turned down.
+    const through = (frequency: number): JsonObject => {
+      const filter = { device: 'filter', params: { type: 'Low pass', frequency } }
+      return { mix: { effects: [filter, filter] } }
+    }
+    const pad = (at: number): JsonObject => ({ ...LEAD, pad: { sound: 'high', level: at } })
+    const alone = { bars: 2, play: { pad: 'C4:8' }, moves: { 'mix.level': -40 } }
+    const sections = { A: { bars: 2, play: { lead: 'C4:8' } }, B: alone }
+    const unfiltered = { mix: { effects: null } }
+    const asLoud = { sections: { B: { moves: { 'mix.level': null } } } }
+    for (const [asked, change] of [
+      [tones(pad(0), through(1500)), unfiltered],
+      [tones(pad(-6), through(1500)), unfiltered],
+      [tones(pad(0), { sections, form: 'A B' }), asLoud],
+    ] as const) {
+      const { document, report } = await reporter.of(asked)
+      expect(problemsIn(report)).toEqual(['silent_part pad'])
+      expect(report.problems[0]).not.toHaveProperty('try')
+      expect(report.problems[0].how).toMatch(/^What is done to the whole takes it away/)
+      expect(problemsIn((await reporter.changed(document, change)).report)).toEqual([])
+    }
+    // Where the filter takes less of it than its own level does, or than its moves do, that is what brings it back.
+    expect((await answered(tones(pad(-30), through(5000)))).try).toEqual(level('pad', 0))
+    const moved = tones(pad(12), through(2400), { moves: { 'pad.level': -60 } })
+    const still = { sections: { A: { moves: { 'pad.level': null } } } }
+    expect((await answered(moved)).try).toEqual(still)
+  })
+
   it('is told of from the level on at which the table of the parts has it so', async () => {
     // At -28 it lies 35.0 dB under the whole, which is heard. Every figure is told to a tenth.
     for (const [at, isHeard] of [

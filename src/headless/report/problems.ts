@@ -4,7 +4,7 @@
 
 import { type JsonObject } from '../../core/json'
 import { type Duck } from '../piece/format'
-import { dbOf, HOP_SEC, loudnessOf } from '../piece/series'
+import { dbOf, gainOf, HOP_SEC, loudnessOf } from '../piece/series'
 import { counted, quoted } from '../say'
 import { type HeardPiece } from './heard'
 import { hiddenParts } from './hidden'
@@ -21,6 +21,9 @@ const MEASURED_UNDER = 60
 const FAR = 15
 /** The gentlest ducking that is heard as one. */
 const GENTLE: Pick<Duck, 'down' | 'back'> = { down: 6, back: 0.5 }
+/** What answers a part that no change of its own brings back. */
+const LOST_IN_THE_WHOLE =
+  'What is done to the whole takes it away: change the effects of the mix or the moves of its level, and not the part'
 /** How far from the loudness that was asked for a piece can be, in LU. */
 const NEAR = 1
 /** Silence of so many seconds is a hole, where it is more than half of a section. */
@@ -98,8 +101,11 @@ function softParts(heard: HeardPiece): Problem[] {
     if (!isHeard(roundedOr(loudness), whole)) {
       const under = Math.min(MEASURED_UNDER, rendered.loudness - loudness)
       const group = rows.part.within?.group
+      const levels = [part.level, group?.level ?? 0].map((level) => Math.min(0, level))
+      // How loud it would be with all that its own level, its group, its moves and its stepping back take from it.
+      const lacks = gainOf(taken - levels[0] - levels[1]) ** 2
+      const inFull = roundedOr(loudnessOf(rows.power.map((power) => power * lacks)))
       const byGroup = group !== undefined && group.level < part.level
-      const turnedDown = -Math.min(part.level, group?.level ?? 0) > taken
       const back: JsonObject = byGroup
         ? { groups: { [group.name]: { level: 0 } } }
         : { parts: { [part.name]: { level: 0 } } }
@@ -108,7 +114,11 @@ function softParts(heard: HeardPiece): Problem[] {
           ...{ code: 'silent_part', parts },
           said: `${named} is not heard: it lies ${under < MEASURED_UNDER ? '' : 'more than '}${Math.round(under)} dB under the whole`,
           ...{ measured: rounded(-under), wanted: -NOT_HEARD },
-          ...(turnedDown ? { try: back } : nearer(heard, rows)),
+          ...(!isHeard(inFull, whole)
+            ? { how: LOST_IN_THE_WHOLE }
+            : -Math.min(...levels) > taken
+              ? { try: back }
+              : nearer(heard, rows)),
         },
       ]
     }
