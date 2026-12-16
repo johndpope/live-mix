@@ -229,6 +229,20 @@ describe('a part that is covered', () => {
     expect(report.problems[0].said).toMatch(/^"first", with "second" along, is covered in A:/)
   })
 
+  it('is lost to what takes most of all that goes along with it, and where that lies', async () => {
+    // One tune in two places, each under a pad of its own. Most of it is in the higher one.
+    const parts = {
+      tune: { sound: 'mid', role: 'lead', level: -18 },
+      double: { sound: 'high', role: 'lead', level: -10 },
+      over: { sound: 'mid', role: 'pad', level: 7 },
+      above: { sound: 'high', role: 'pad', level: 7 },
+    } as const
+    const play = { tune: 'C4:8', double: 'C4:8', over: 'C#4:8', above: 'C#4:8' }
+    const problem = await answered(tones(parts, {}, { play }))
+    expect(problem).toMatchObject({ code: 'hidden_part', parts: ['tune', 'above'] })
+    expect(problem.said).toMatch(/^"tune", with "double" along, .* lost to "above" between 5\.6k/)
+  })
+
   it('is passed over in a section where it is a tenth as loud as in its loudest, and not before', async () => {
     /** A pad beside the lead for two bars, and then so far down for eight. */
     const down = async (by: number): Promise<string[]> => {
@@ -375,6 +389,19 @@ describe('a section that is silent for most of its time', () => {
     )
     expect(problemsIn(report)).toEqual(['empty_section B'])
     expect(report.problems[0].measured).toBeCloseTo(7.7, 1)
+  })
+
+  it('is told of at the end of a piece that fades out, and not where the file ends with the last sound', async () => {
+    const endsIn = async (mix: JsonObject): Promise<string[]> => {
+      const sections = {
+        A: { bars: 1, play: { lead: 'C4:4' } },
+        B: { bars: 4, play: { lead: { notes: [[0, 1, 'C4']] } } },
+      }
+      const { report } = await reporter.of(tones(LEAD, { sections, form: 'A B', mix }))
+      return problemsIn(report)
+    }
+    expect(await endsIn({})).toEqual([])
+    expect(await endsIn({ fadeOut: 2 })).toEqual(['empty_section B'])
   })
 })
 
