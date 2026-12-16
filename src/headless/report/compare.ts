@@ -5,7 +5,14 @@
 
 import { quoted } from '../say'
 import { listedShort, rounded, signed } from './say'
-import { BALANCE_BANDS, type PieceReport, type Problem, type Report } from './types'
+import {
+  BALANCE_BANDS,
+  type PieceReport,
+  type Problem,
+  type Report,
+  type WholeReport,
+} from './types'
+import { NO_MIDDLE } from './whole'
 
 /** Two loudnesses an ear can tell apart, and two levels of a part or a section beside the others, in dB. */
 const LOUDER = 0.2
@@ -51,7 +58,6 @@ function figuresApart(
   const seconds = is.seconds - was.seconds
   const peak = change(was.peak, is.peak) - louder
   const range = change(was.range, is.range)
-  const width = change(was.width, is.width)
   const bands = is.balance.flatMap((each, band) => {
     const by = change(was.balance[band], each)
     return told(Math.abs(by) >= COLOURED * times, `${BALANCE_BANDS[band][0]} ${signed(by)}`)
@@ -64,8 +70,25 @@ function figuresApart(
     ...told(bands.length > 0, `in its balance ${listedShort(bands, 7)} dB`),
     ...told(Math.abs(peak) >= PEAKS * times, `its peaks ${signed(peak)} dB over its loudness`),
     ...told(Math.abs(range) >= OPENED * times, `its range ${signed(range)} LU`),
-    ...told(Math.abs(width) >= OPENED * times, `its sides ${signed(width)} dB`),
+    ...sidesApart(was, is, times),
   ]
+}
+
+/** How strong the sides are beside the middle, or that one of the two came or went. */
+function sidesApart(was: WholeReport, is: WholeReport, times: number): string[] {
+  // One that is silent has neither, and that is a problem which is told.
+  if ([was, is].some(({ loudest }) => loudest === null)) return []
+  const without = [
+    ['sides', null],
+    ['middle', NO_MIDDLE],
+  ] as const
+  const apart = without.flatMap(([what, none]) => [
+    ...told(was.width === none && is.width !== none, `its ${what} new`),
+    ...told(was.width !== none && is.width === none, `its ${what} gone`),
+  ])
+  if (apart.length > 0) return apart
+  const width = change(was.width, is.width)
+  return told(Math.abs(width) >= OPENED * times, `its sides ${signed(width)} dB`)
 }
 
 // --- The parts ----------------------------------------------------------------------
