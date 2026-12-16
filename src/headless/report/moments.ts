@@ -129,28 +129,6 @@ export function joined(units: readonly InBar[]): Spot[] {
   }))
 }
 
-/**
- * The stretches of several parts that one thing is said of, each with those of
- * them that are meant there, where that is not all of them.
- */
-export const eachWith = (
-  parts: readonly { readonly name: string; readonly where: readonly Spot[] }[],
-): Spot[] =>
-  parts.flatMap(({ where }) =>
-    where.map((spot) => {
-      // One of which it is true later is not meant by then.
-      const meant = parts.filter((each) =>
-        each.where.some(
-          ({ startSec, endSec }) => startSec <= spot.startSec && endSec > spot.startSec,
-        ),
-      )
-      return {
-        ...spot,
-        ...(meant.length < parts.length && { parts: meant.map(({ name }) => name) }),
-      }
-    }),
-  )
-
 const goesOnIn = ({ endSec, number }: InBar, next: InBar): boolean =>
   next.startSec <= endSec + AFTER_SEC || (number !== undefined && next.number === number + 1)
 

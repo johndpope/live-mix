@@ -32,7 +32,7 @@ export function outlinePiece(piece: Piece): Outline {
     ...{ title: piece.title, seconds: rounded(timeline.seconds, 3), piece: outline },
     remarks: [
       ...slipsIn(parts, timeline, outline),
-      ...handsIn(parts, timeline),
+      ...handsIn(parts),
       ...samenessIn(parts, timeline, outline),
     ].map(({ its }) => its),
   }

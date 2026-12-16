@@ -65,7 +65,7 @@ export interface ReelRecord {
   /** When it was made, as an ISO date. */
   readonly when: string
   readonly truth?: readonly ReelTruth[]
-  /** What the report says of all of the piece, which is heard in every place. */
+  /** What the report says of all of the piece, or of all that a part plays, and of no place. */
   readonly everywhere?: readonly string[]
 }
 

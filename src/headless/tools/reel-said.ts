@@ -37,7 +37,7 @@ export function plainAnswer(
       ...leftLines(of, left),
       ...(ofAll.length > 0
         ? [
-            `True of all of it, so heard in every place: ${listed(codesOf(ofAll))}.${asksOfAll(ofAll).length > 0 ? ` Ask about the whole of ${of} as well:` : ''}`,
+            `True of all of it, so asked about at no place: ${listed(codesOf(ofAll))}.${asksOfAll(ofAll).length > 0 ? ` Ask about the whole of ${of} as well:` : ''}`,
             ...ofAllLines(of, ofAll),
           ]
         : []),
@@ -136,9 +136,9 @@ function leftLines(of: string, left: readonly LeftOut[]): string[] {
 
 /** What to ask about all of a sound, each beside its code. */
 const asksOfAll = (ofAll: readonly Claim[]): (readonly [code: string, question: string])[] =>
-  codesOf(ofAll).flatMap((code) => {
-    const question = questionOfAll({ code: code as Claim['code'] })
-    return question === undefined ? [] : [[code, question] as const]
+  ofAll.flatMap((claim) => {
+    const question = questionOfAll(claim)
+    return question === undefined ? [] : [[claim.code, question] as const]
   })
 
 /** What to ask about all of a sound, a line for each, and where the answers go. */

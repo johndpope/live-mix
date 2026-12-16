@@ -101,20 +101,25 @@ are added to what the performing does and come out twice. Keep writing:
 A hand lets a phrase rise and fall a little and makes nothing grow. Where no strength
 is written, the hardest notes of a part come to about one and a half times its softest,
 and the report says `one_touch`. Of 44 performances that were measured the most even had
-1.6, the middle one 2 and the widest 2.9. So write where a phrase begins, where it goes
-and how it ends:
+1.6, the middle one 2 and the widest 2.9. So write one line for each phrase: soft where
+it begins, up to the note it is going to, and home.
 
 ```json change
 {
   "sections": {
     "A": {
       "play": {
-        "keys": "[C3 G3 E4]:2@45 [C3 G3 G4]:2@60 | [A2 E3 A4]:2@90 [A2 E3 G4]:2@75 | [F2 C3 F4]:2@85 [F2 C3 E4]:2@110 | [G2 D3 D4]:3@50 r:1"
+        "keys": "[C3 G3 E4]:2@48 [C3 G3 G4]:2@58 | [A2 E3 A4]:2@68 [A2 E3 G4]:2@78 | [F2 C3 F4]:2@88 [F2 C3 E4]:2@80 | [G2 D3 D4]:3@66 r:1"
       }
     }
   }
 }
 ```
+
+Keep its steps small. From one note of a melody to the next those pianists moved by about
+4 of 127, and nine times in ten by no more than 13. A line that jumps by 20 at every note
+is no hand's. Only a pattern may jump: a short note that falls away under the long one
+before it, in the same place of every bar.
 
 A section grows with a move, `"keys.dynamics": ["p", "ff"]`, on top of what its notes say.
 

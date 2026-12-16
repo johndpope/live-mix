@@ -227,7 +227,7 @@ describe('a reel', () => {
       '4. at 2:00 (bar 61): By the time the piece gets here, do you miss a change in the bass?',
       '5. at 2:20 (bar 71): Do the low notes of the pad sound muddy here?',
       'Give the person the file with the questions, and ask for yes, no or cannot tell, by number. A yes agrees with the report. Then keep what they say: keep_verdict with {"of":"reel-of-harbour-at-six@1","yes":[1,4],"no":[2,5],"unsure":[3]}.',
-      'True of all of it, so heard in every place: dry. Ask about the whole of harbour-at-six@1 as well:',
+      'True of all of it, so asked about at no place: dry. Ask about the whole of harbour-at-six@1 as well:',
       ...dryAsked(),
     ])
     const { places, ...its } = await documentOf('reel-of-harbour-at-six@1')
@@ -387,7 +387,7 @@ describe('a reel', () => {
     expect(rest).toEqual([
       '1. at 2:20 (bar 71): Do the low notes of the pad sound muddy here?',
       'Give the person the file with the question, and ask for yes, no or cannot tell. A yes agrees with the report. Then keep what they say: keep_verdict with {"of":"reel-of-harbour-at-six@1","yes":[1]}, or with "no" or "unsure" in place of "yes".',
-      'True of all of it, so heard in every place: dry. Ask about the whole of harbour-at-six@1 as well:',
+      'True of all of it, so asked about at no place: dry. Ask about the whole of harbour-at-six@1 as well:',
       ...dryAsked(),
     ])
     // A list of none is no wish for none.

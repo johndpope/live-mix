@@ -47,15 +47,14 @@ together until they last that long.
 | `cut_ending`, `sudden_end`                | The last two seconds                                                                   |
 | `wrong_notes`, `rubbing_notes`            | Each of those notes, wherever it is played. The longest first                          |
 | `low_thirds`                              | The bars that have them                                                                |
-| `struck_at_once`                          | The bars that have such chords, those with the most of them first                      |
-| `one_touch`                               | The bars in which the part strikes, those in which it does so most often first         |
 | `lopsided`                                | The bars in which the band that is furthest over an even mix is over it                |
 | `same_again`                              | Each time the section is played from the third on. The last time first                 |
 | `one_bar`                                 | From the twelfth bar on in which the part plays its one bar. The longest stretch first |
 | `silence_before`, `silence_inside`        | That silence                                                                           |
 
 `silent`, `dark`, `dry`, `clean`, `narrow`, `one_loudness` and `all_play` are
-true of all of a piece, so they have no time. Neither has `too_peaky` where no
+true of all of a piece, so they have no time. `struck_at_once` and `one_touch` are
+true of all that a part plays, and have none either. Nor has `too_peaky` where no
 peak is held down so hard that `limited` is said too.
 
 `hidden_part` is said where too little of a part is left over a whole section,
@@ -159,15 +158,26 @@ report said.
 | `wrong_notes`                                 | Does a note of the lead sound wrong here?                                                                                                                                                                                           |
 | `rubbing_notes`                               | Does a note of the lead clash with the others here?                                                                                                                                                                                 |
 | `low_thirds`                                  | Do the low notes of the pad sound muddy here?                                                                                                                                                                                       |
-| `struck_at_once`                              | Do the chords of the piano sound as if a machine strikes them here?                                                                                                                                                                 |
-| `one_touch`                                   | Do the notes of the piano sound too even here, all about as loud?                                                                                                                                                                   |
 | `lopsided`, by the band that is furthest over | Does it rumble too much here? Is there too much bass here? Does it sound boomy here? Does it sound boxed in here, as if through a telephone? Is it hard on the ear here? Does it sound too sharp here? Is there too much hiss here? |
 | `same_again`                                  | By the time the piece gets here, have you heard what plays here too often?                                                                                                                                                          |
 | `one_bar`                                     | By the time the piece gets here, do you miss a change in the hats?                                                                                                                                                                  |
 | `silence_before`                              | It begins with 2 seconds of silence. Is that too long?                                                                                                                                                                              |
 
-What is true of all of a piece is heard as much in one place as in the next, so
-nothing is asked about it and the answer names it.
+What is true of all of a piece, or of all that a part plays, is heard as much in one
+place as in the next. So no place is cut out for it: the answer names it, with what to
+ask about the whole.
+
+| What is said     | What is asked about the whole                                            |
+| ---------------- | ------------------------------------------------------------------------ |
+| `silent`         | Is there nothing to hear in it, from beginning to end?                   |
+| `struck_at_once` | Do the chords of the piano sound to you as if a machine strikes them?    |
+| `one_touch`      | Do the notes of the piano sound too even to you, all about as loud?      |
+| `dark`           | Does all of it sound dark to you, as if from behind a curtain?           |
+| `dry`            | Does all of it sound dry to you, as if there were no room around it?     |
+| `clean`          | Does all of it sound too clean to you, with nothing rough or warm in it? |
+| `narrow`         | Does all of it sound narrow to you, as if it came from one spot?         |
+| `one_loudness`   | Does it stay equally loud to you, from beginning to end?                 |
+| `all_play`       | Do you miss a stretch of it in which something stays out for a while?    |
 
 ### One place that was spoilt on purpose
 

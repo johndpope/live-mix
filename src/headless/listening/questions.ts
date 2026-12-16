@@ -22,9 +22,9 @@ export type Claim = Problem | Remark | Close
 /** What is asked about a claim at one of its times. */
 type Asks = (claim: Claim, at: Moment, report: Report) => string
 
-/** What is asked about all of a sound: what is true of all of it is heard as much in one place as in the next. */
+/** What is asked about all of a sound, or about all that some of its parts play: what is true of all of it is heard as much in one place as in the next. */
 interface AsksOfAll {
-  readonly ofAll: string
+  readonly ofAll: (claim: Claim) => string
 }
 
 /** How many parts a question names. */
@@ -50,7 +50,7 @@ const stopsHere: Asks = () => 'It ends here. Does it stop too suddenly?'
 const silentFrom: Asks = (_, at) => `From here on it is silent for ${long(at)}. Is that too long?`
 
 const QUESTIONS = {
-  silent: { ofAll: 'Is there nothing to hear in it, from beginning to end?' },
+  silent: { ofAll: () => 'Is there nothing to hear in it, from beginning to end?' },
   silent_part: ({ parts }) => `Do you find ${oneOf(parts)} too soft to hear here?`,
   // The part that is covered comes first, and after it what covers it.
   hidden_part: ({ parts }) => `Do you find ${oneOf(parts?.slice(0, 1))} hard to hear here?`,
@@ -66,10 +66,14 @@ const QUESTIONS = {
   rubbing_notes: (claim, at, report) =>
     `Does a note of ${oneOf(playing(claim, 'rubbing', at, report))} clash with the others here?`,
   low_thirds: ({ parts }) => `Do the low notes of ${oneOf(parts)} sound muddy here?`,
-  struck_at_once: ({ parts }, at) =>
-    `Do the chords of ${oneOf(at.parts ?? parts)} sound as if a machine strikes them here?`,
-  one_touch: ({ parts }, at) =>
-    `Do the notes of ${oneOf(at.parts ?? parts)} sound too even here, all about as loud?`,
+  struck_at_once: {
+    ofAll: ({ parts }) =>
+      `Do the chords of ${oneOf(parts)} sound to you as if a machine strikes them?`,
+  },
+  one_touch: {
+    ofAll: ({ parts }) =>
+      `Do the notes of ${oneOf(parts)} sound too even to you, all about as loud?`,
+  },
   limited: pressedFlat,
   // Its peaks stick out where they lie further over the rest than those of the recordings. Else its last limiter keeps them down.
   too_peaky: (claim, at, report) =>
@@ -80,12 +84,16 @@ const QUESTIONS = {
     const over = balance.map((each) => each ?? -Infinity)
     return TOO_MUCH[BALANCE_BANDS[over.indexOf(Math.max(...over))][0]]
   },
-  dark: { ofAll: 'Does all of it sound dark to you, as if from behind a curtain?' },
-  dry: { ofAll: 'Does all of it sound dry to you, as if there were no room around it?' },
-  clean: { ofAll: 'Does all of it sound too clean to you, with nothing rough or warm in it?' },
-  narrow: { ofAll: 'Does all of it sound narrow to you, as if it came from one spot?' },
-  one_loudness: { ofAll: 'Does it stay equally loud to you, from beginning to end?' },
-  all_play: { ofAll: 'Do you miss a stretch of it in which something stays out for a while?' },
+  dark: { ofAll: () => 'Does all of it sound dark to you, as if from behind a curtain?' },
+  dry: { ofAll: () => 'Does all of it sound dry to you, as if there were no room around it?' },
+  clean: {
+    ofAll: () => 'Does all of it sound too clean to you, with nothing rough or warm in it?',
+  },
+  narrow: { ofAll: () => 'Does all of it sound narrow to you, as if it came from one spot?' },
+  one_loudness: { ofAll: () => 'Does it stay equally loud to you, from beginning to end?' },
+  all_play: {
+    ofAll: () => 'Do you miss a stretch of it in which something stays out for a while?',
+  },
   same_again: () => 'By the time the piece gets here, have you heard what plays here too often?',
   one_bar: ({ parts }, at) =>
     `By the time the piece gets here, do you miss a change in ${oneOf(at.parts ?? parts)}?`,
@@ -105,9 +113,9 @@ export function questionOf(claim: Claim, at: Moment, report: Report): string | u
 }
 
 /** What to ask about all of a sound, for what is true of all of it. Undefined for what is heard somewhere. */
-export function questionOfAll({ code }: Pick<Claim, 'code'>): string | undefined {
-  const asks: Asks | AsksOfAll = QUESTIONS[code]
-  return typeof asks === 'function' ? undefined : asks.ofAll
+export function questionOfAll(claim: Claim): string | undefined {
+  const asks: Asks | AsksOfAll = QUESTIONS[claim.code]
+  return typeof asks === 'function' ? undefined : asks.ofAll(claim)
 }
 
 const the = (part: string): string => `the ${part}`

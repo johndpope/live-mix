@@ -46,7 +46,7 @@ export interface LeftOut {
 export interface Choice {
   readonly asked: readonly AskedPlace[]
   readonly left: readonly LeftOut[]
-  /** What is true of all of the sound, and is heard in every place. */
+  /** What is true of all of the sound, or of all that a part of it plays. */
   readonly ofAll: readonly Claim[]
 }
 

@@ -5,12 +5,12 @@
 // because nobody hears when one of those begins, and so is what lies behind
 // the rest. A kit is struck one drum at a time, and keeps time for the others.
 // Where a hand performs a part, how far apart it strikes a chord is said there.
+// Both are habits, and true of all that a part plays, so neither has a time.
 
 import { type PlayedPart } from '../piece/perform'
 import { groupOf, type Role } from '../piece/roles'
-import { type Timeline } from '../piece/timeline'
 import { quoted } from '../say'
-import { barsOf, eachWith, type Found, joined, type Spot } from './moments'
+import { type Found } from './moments'
 import { isPiece } from './notes'
 import { listedShort, rounded } from './say'
 import { type Remark } from './types'
@@ -30,7 +30,6 @@ const HARDEST = 127
 
 /** What a part strikes on one beat of the piece: one note, or the several of a chord. */
 interface Strike {
-  readonly beat: number
   readonly pitches: ReadonlySet<number>
   /** From when the first of them begins to when the last does, in seconds. */
   readonly spreadSec: number
@@ -47,7 +46,7 @@ interface Struck {
 }
 
 /** What shows in the notes of a piece that no hand played them. */
-export function handsIn(parts: readonly PlayedPart[], timeline: Timeline): Found<Remark>[] {
+export function handsIn(parts: readonly PlayedPart[]): Found<Remark>[] {
   const struck = parts.filter(isStruck).map((played): Struck => ({
     ...{ name: played.part.name, strikes: strikesOf(played) },
     isByHand: (played.part.performing?.amount ?? 0) > 0,
@@ -73,7 +72,7 @@ export function handsIn(parts: readonly PlayedPart[], timeline: Timeline): Found
     const named = (figureOf: (part: Struck) => string): string =>
       listedShort(those.map((part) => `${quoted(part.name)} (${figureOf(part)})`))
     const parts = those.map(({ name }) => name)
-    return [{ its: { code, said: said(named), parts }, where: playedIn(those, timeline) }]
+    return [{ its: { code, said: said(named), parts }, where: [] }]
   }
   return [
     ...says(
@@ -109,8 +108,8 @@ function strikesOf({ notes }: PlayedPart): Strike[] {
     its.strengths.push(note.gain * HARDEST)
     beats.set(note.beat, its)
   }
-  return [...beats].map(([beat, { pitches, at, strengths }]) => ({
-    ...{ beat, pitches, spreadSec: Math.max(...at) - Math.min(...at) },
+  return [...beats.values()].map(({ pitches, at, strengths }) => ({
+    ...{ pitches, spreadSec: Math.max(...at) - Math.min(...at) },
     strength: Math.max(...strengths),
   }))
 }
@@ -123,22 +122,3 @@ function strengthsOf({ strikes }: Struck): readonly [least: number, most: number
 }
 
 const inTurn = (values: readonly number[]): number[] => [...values].sort((a, b) => a - b)
-
-/** The bars in which some parts strike that, those with the most of it first. */
-function playedIn(parts: readonly Struck[], timeline: Timeline): Spot[] {
-  const bars = barsOf(timeline)
-  return eachWith(
-    parts.map(({ name, strikes }) => {
-      const times = new Map<number, number>()
-      for (const { beat } of strikes) {
-        const { bar } = timeline.barAt(beat)
-        times.set(bar, (times.get(bar) ?? 0) + 1)
-      }
-      const those = bars.flatMap((bar) => {
-        const weight = times.get(bar.number)
-        return weight === undefined ? [] : [{ ...bar, weight }]
-      })
-      return { name, where: joined(those) }
-    }),
-  )
-}
