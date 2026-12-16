@@ -347,6 +347,17 @@ describe('a reel', () => {
     await done({ of: 'harbour-at-six' })
   })
 
+  it('has nothing said of how it ends, which is where it was cut', async () => {
+    await harbour()
+    await done({ of: 'harbour-at-six' })
+    const { problems, remarks, close = [], whole } = (await kept('reel-of-harbour-at-six')).report
+    // Any other sound of that length has an end that is looked at.
+    expect(whole.seconds).toBeGreaterThan(12)
+    const said = [...problems, ...remarks, ...close].map(({ code }) => code)
+    expect(said).not.toContain('sudden_end')
+    expect(said).not.toContain('cut_ending')
+  })
+
   it('carries on what is to be said wherever its sound is heard', async () => {
     await harbour()
     const { report, ...work } = await kept('harbour-at-six')

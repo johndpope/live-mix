@@ -21,7 +21,7 @@ import { listed } from '../names'
 import { checkPiece, type Piece, renderPiece } from '../piece'
 import { timelineOf } from '../piece/clock'
 import { type Timeline } from '../piece/timeline'
-import { type Report, reportEverywhere, reportSound } from '../report'
+import { type Report, reportEverywhere, reportSound, withoutItsEnd } from '../report'
 import { timeSaid } from '../report/moments'
 import { listedShort, rounded } from '../report/say'
 import { amount, counted } from '../say'
@@ -298,7 +298,8 @@ async function keptReel(
 ): Promise<KeptWork> {
   onProgress(CUT, 'measuring')
   const { title } = document
-  const { report } = await reportSound(title, { audio, round: false }, { workers, signal })
+  const measured = await reportSound(title, { audio, round: false }, { workers, signal })
+  const report = withoutItsEnd(measured.report)
   const { format, whole } = report
   signal.throwIfAborted()
   const reel = await works.keep(

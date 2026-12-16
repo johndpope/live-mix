@@ -142,6 +142,15 @@ export async function reportSound(
   }
 }
 
+/** A report with nothing in it on how the sound ends: one that was cut stops where it was cut, and that is no fault of it. */
+export function withoutItsEnd({ problems, remarks, close, ...report }: Report): Report {
+  return {
+    ...{ ...report, problems: problems.filter(({ code }) => code !== 'cut_ending') },
+    ...(close && { close: close.filter(({ code }) => code !== 'cut_ending') }),
+    remarks: remarks.filter(({ code }) => code !== 'sudden_end'),
+  }
+}
+
 /** What is to be said wherever some sounds are heard, as the report on what plays them has it. */
 export function creditsOf(sounds: Iterable<{ readonly credit?: string }>): Pick<Report, 'credits'> {
   const credits = [...new Set([...sounds].flatMap(({ credit }) => credit ?? []))]

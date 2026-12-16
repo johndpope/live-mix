@@ -11,7 +11,14 @@ import { HeldRenders, type Piece, type RenderedPiece, renderPiece } from '../pie
 import { makeAll, missingOf } from '../piece/make'
 import { prepare } from '../piece/prepare'
 import { gainOf } from '../piece/series'
-import { BALANCE_BANDS, creditsOf, type Report, reportPiece, reportSound } from '../report'
+import {
+  BALANCE_BANDS,
+  creditsOf,
+  type Report,
+  reportPiece,
+  reportSound,
+  withoutItsEnd,
+} from '../report'
 import { CLEAR_BAND, DARK, LOPSIDED } from '../report/remarks'
 import { listedShort, roundedOr } from '../report/say'
 import { type TrialHeard } from './kept'
@@ -101,7 +108,7 @@ export async function renderTrial(
     return {
       audio,
       heard: { loudness: Number.isFinite(loudness) ? loudness : null, sounds },
-      report: { ...report, ...credits },
+      report: { ...withoutItsEnd(report), ...credits },
     }
   } finally {
     open.close()

@@ -5,7 +5,7 @@
 // of it than its samples do, so that is told again and not measured.
 
 import { scoreIn } from '../listening/verdicts'
-import { compareReports, type Report, reportSound, reportText } from '../report'
+import { compareReports, type Report, reportSound, reportText, withoutItsEnd } from '../report'
 import { amount, quoted } from '../say'
 import { type ToolHost } from './host'
 import { dataOf, fileLines, variationLines } from './make'
@@ -191,11 +191,7 @@ async function cutOut(
     async measure() {
       const job = { audio, round: goesRound }
       const { report, picture } = await reportSound(title, job, { workers, signal })
-      // A stretch stops where it was asked to, and that is no fault of the sound.
-      if (end === length && !round) return { report, picture }
-      const problems = report.problems.filter(({ code }) => code !== 'cut_ending')
-      const remarks = report.remarks.filter(({ code }) => code !== 'sudden_end')
-      return { report: { ...report, problems, remarks }, picture }
+      return { report: end === length && !round ? report : withoutItsEnd(report), picture }
     },
   }
 }

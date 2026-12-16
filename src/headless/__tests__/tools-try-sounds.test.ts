@@ -1123,6 +1123,19 @@ describe('the making of a trial', () => {
     expect(text).toContain('no problem found')
   })
 
+  it('keeps nothing on how the file ends, which is where its last passage was cut', async () => {
+    const host = hostWith()
+    const { name } = await trialOf({ sounds: ['felt-piano', 'organ'], as: 'chords' }, host)
+    const found = await host.works.open(name)
+    if (!('work' in found)) throw new Error(`there is no ${name}`)
+    const { problems, remarks, close = [], whole } = found.work.report
+    // Any other sound of that length has an end that is looked at.
+    expect(whole.seconds).toBeGreaterThan(12)
+    const said = [...problems, ...remarks, ...close].map(({ code }) => code)
+    expect(said).not.toContain('sudden_end')
+    expect(said).not.toContain('cut_ending')
+  })
+
   it('tells where the file is, where files are written', async () => {
     const host = hostWith()
     const { works } = host
