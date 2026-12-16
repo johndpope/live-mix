@@ -203,8 +203,6 @@ with the package, so it can be made anywhere.
 }
 ```
 
-<!-- to be checked when the two tools are in -->
-
 The `bank.json` that the page above fetches is what a bake makes of this one. The
 tool that bakes is not in this version yet ([below](#bake-and-rehearse)). Until it
 is, a page makes all but the music of such a bank itself
@@ -1052,8 +1050,6 @@ loud moments, less exactly, and `missing` says so. Instruments of live music tha
 run in a worklet cannot be had there.
 
 ## Bake and rehearse
-
-<!-- to be checked when the two tools are in -->
 
 Two more tools make a bank into a game's files, and play it before there is a game.
 They are being joined to this version, and what follows was run with them as they

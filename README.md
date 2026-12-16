@@ -74,6 +74,34 @@ music in your own words.
 | The effects, the music and the rooms of a game                          | [The sound of a game](./docs/game-audio.md)                     |
 | Every option of the program, and how a client starts it as a server     | [The command line and the MCP server](./docs/mcp.md)            |
 
+### Let an agent make it
+
+The pages in [skills/](./skills) tell an agent how music is made with this program: how
+a piece gets its idea, how it is written, mixed and checked. With the program installed
+as above, any client of the Model Context Protocol can start it. For Claude Code, in the
+same folder:
+
+```sh
+claude mcp add --scope user live-mix -- "$PWD/node_modules/.bin/live-mix" mcp
+```
+
+The skills are folders that you copy to where your agent looks for them, or that
+`npx skills add kieranklaassen/live-mix` and `gh skill install kieranklaassen/live-mix`
+put there. An agent that has the tools and no skills reads the same pages with
+`music_guide`.
+
+Once the package is on npm, Claude Code takes the program and the skills together, as a
+plug-in that starts `npx -y @kieranklaassen/live-mix mcp`:
+
+```sh
+claude plugin marketplace add kieranklaassen/live-mix
+claude plugin install live-mix@live-mix
+```
+
+If you are a member of Splice, your agent can look through it and download from it with
+Splice's own server, signed in as you:
+`claude mcp add --transport http splice https://mcp.splice.com/mcp`.
+
 ## Agents welcome
 
 **Bring your agent. Any agent.** This repo says what it is looking for before you spend a token.

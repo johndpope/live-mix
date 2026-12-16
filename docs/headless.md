@@ -484,17 +484,18 @@ which keeps what is made in memory, and `making: new Making()`.
 All three run the same tools and answer with the same words. The names have
 underscores in code and over the protocol. In a terminal dashes do as well.
 
-| Tool              | What it does                                         | What it touches                                                                                  |
-| ----------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `find_sounds`     | Finds sounds by ordinary words                       | Reads. Changes nothing                                                                           |
-| `sound_folders`   | Tells what is in the person's own folders            | Reads. Changes nothing                                                                           |
-| `describe_sounds` | Tells all that is known of up to six sounds          | Reads. Changes nothing                                                                           |
-| `add_sounds`      | Takes a folder of sounds into the library            | Reads the folder that the call names. Writes the library's own files                             |
-| `fetch_sounds`    | Gets a sound or a library from a link                | Goes to the network. Writes what it fetched under the output folder, and the library's own files |
-| `label_sound`     | Says what a sound is, where the library has it wrong | Writes the library's own files                                                                   |
-| `make_music`      | Makes a piece                                        | Reads files that the piece names. Writes to the output folder                                    |
-| `make_sound`      | Makes a sound effect                                 | Reads files that the recipe names. Writes to the output folder                                   |
-| `measure_audio`   | Measures a sound that is there already               | Reads a file that the call names. Keeps nothing                                                  |
+| Tool              | What it does                                              | What it touches                                                                                  |
+| ----------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `music_guide`     | Tells how it is done, page by page. The one to begin with | Reads its own pages. Changes nothing                                                             |
+| `find_sounds`     | Finds sounds by ordinary words                            | Reads. Changes nothing                                                                           |
+| `sound_folders`   | Tells what is in the person's own folders                 | Reads. Changes nothing                                                                           |
+| `describe_sounds` | Tells all that is known of up to six sounds               | Reads. Changes nothing                                                                           |
+| `add_sounds`      | Takes a folder of sounds into the library                 | Reads the folder that the call names. Writes the library's own files                             |
+| `fetch_sounds`    | Gets a sound or a library from a link                     | Goes to the network. Writes what it fetched under the output folder, and the library's own files |
+| `label_sound`     | Says what a sound is, where the library has it wrong      | Writes the library's own files                                                                   |
+| `make_music`      | Makes a piece                                             | Reads files that the piece names. Writes to the output folder                                    |
+| `make_sound`      | Makes a sound effect                                      | Reads files that the recipe names. Writes to the output folder                                   |
+| `measure_audio`   | Measures a sound that is there already                    | Reads a file that the call names. Keeps nothing                                                  |
 
 A tool says which of these it does in its `reach`: `read`, `write`, `open` (it
 also reads a place on the computer that the call names) or `reach` (it goes to
@@ -619,14 +620,13 @@ so, but for a word that it is not to be used. `find_sounds` says that one, and s
 
 | Tool            | Its input                                                                                                                                                                                                          |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `music_guide`   | `topic`: the page to read, and the first one without it. That one ends with a list of the others                                                                                                                   |
 | `sound_folders` | `in`: a folder or a pack, or nothing for all of them                                                                                                                                                               |
 | `add_sounds`    | `folder` (needed), and `forget: true` to take it out of the library again                                                                                                                                          |
 | `fetch_sounds`  | `link` and `name` (both needed), `library: true` for an archive, `page` and `credit` for those whose makers want to be named                                                                                       |
 | `label_sound`   | `sound` (needed), and any of `name`, `family`, `loop`, `tempo`, `beats`, `key`, `note`, `tags`, `untag` and `rejected`, which says why a sound is not to be used again. With `person: true` where a person said it |
 
 ### Tools that are on their way
-
-<!-- to be checked when the note check is in -->
 
 `read_notes` reads what a sound plays, by bars and beats: `of` names a piece, a
 sound or a file, and `part` and `section` one part or one section of a piece. It
@@ -640,15 +640,8 @@ notes 92 percent were found and right, of the chords 85, of the lowest notes 90,
 kicks and snares 90 and of hats 80. In real loops it has read a bright break as a
 tune.
 
-<!-- to be checked when the two tools are in -->
-
 `bake_game_audio` and `rehearse_game_audio` make the files of a game and play a
 game's sound before there is a game ([game-audio.md](./game-audio.md#bake-and-rehearse)).
-
-`music_guide` answers with the format of a piece and a recipe, topic by topic. The
-descriptions of the other tools and `live-mix help` name it already. Until it is
-there, what it will tell is on the pages of [pieces](./pieces.md) and of
-[sound recipes](./sound-recipes.md).
 
 ## What is kept, and where
 
@@ -774,13 +767,13 @@ Chromium and here, and takes one from the other. These are the limits it holds
 the difference to, and not what was measured: how far it has to lie under the
 sound itself.
 
-| What is rendered                                                                                                                                    | At least                                                                                          |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Gains and pans that move, channels split and joined, delays that stand still, sounds that start between two samples or go round, a curve, a worklet | 100 dB                                                                                            |
-| The eight kinds of filter, convolved rooms, a delay that moves, a sound played faster or slower                                                     | 80 dB                                                                                             |
-| A filter at 20 Hz, where Chromium rounds what a filter feeds back                                                                                   | 70 dB                                                                                             |
-| A curve at two or four times the rate, an oscillator, a compressor                                                                                  | 40 dB                                                                                             |
-| A score with clips, fades, sends, returns, lanes and every device that is made of a browser's own nodes                                             | 80 dB, which it [does not meet today](#what-was-checked-and-where)<!-- after the browser spec --> |
+| What is rendered                                                                                                                                    | At least |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Gains and pans that move, channels split and joined, delays that stand still, sounds that start between two samples or go round, a curve, a worklet | 100 dB   |
+| The eight kinds of filter, convolved rooms, a delay that moves, a sound played faster or slower                                                     | 80 dB    |
+| A filter at 20 Hz, where Chromium rounds what a filter feeds back                                                                                   | 70 dB    |
+| A curve at two or four times the rate, an oscillator, a compressor                                                                                  | 40 dB    |
+| A score with clips, fades, sends, returns, lanes and every device that is made of a browser's own nodes                                             | 80 dB    |
 
 A page also differs in two ways that no such figure shows:
 
@@ -823,13 +816,11 @@ Held by tests: the examples are checked by the compiler, `first-light.json` is
 read with nothing wrong in it, and every tool on this page has the inputs named
 here (`src/__tests__/headless-docs.test.ts`).
 
-<!-- after the browser spec -->
-
-The comparison with a browser ran with Chromium 141 and 158. The limit for the
-score was met before a bounce brought what is sent in time. Since then the page's
-side of that test leaves the alignment out, and the test fails with 42.6 dB.
-Rendered here with and without the alignment, the same score differs by the same
-42.6 dB.
+The comparison with a browser ran with Chromium 141 and 158, the later one on a
+build of this version, and met every limit [above](#beside-a-browser). What the
+two renders of the score differ by lies 107 dB under it. Both bring in time what is
+sent through a device that is late, as a bounce does. With only one of them doing
+so, it lay 42.6 dB under it.
 
 Also run on an Apple M4 with 32 GB and Node 26. Not tried: Windows, a computer
 with less than 6 GB of memory, the package from a registry. Nobody has listened

@@ -1173,8 +1173,6 @@ answer has room for fewer of them ([how many](./headless.md#make_music-and-make_
 
 ## The notes of a finished piece
 
-<!-- to be checked when the note check is in -->
-
 A tool that reads what a piece plays, by bars and beats, and a MIDI file beside each WAV
 are on their way ([tools that are on their way](./headless.md#tools-that-are-on-their-way)).
 So is a check of a finished mix for notes of two parts that do not go together. Until then a

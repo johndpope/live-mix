@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "live-mix",
+  "description": "Live Mix, for agents that make music and sound effects.",
+  "owner": { "name": "Kieran Klaassen" },
+  "plugins": [
+    {
+      "name": "live-mix",
+      "source": "./",
+      "description": "Makes music and sound effects on your computer, out of your own recordings and the sounds it brings."
+    }
+  ]
+}

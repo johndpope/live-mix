@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "live-mix": {
+      "command": "npx",
+      "args": ["-y", "@kieranklaassen/live-mix", "mcp"]
+    }
+  }
+}
