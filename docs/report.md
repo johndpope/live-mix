@@ -179,11 +179,11 @@ against intent, because the record lies on the disk for whoever goes looking.
 
 Everything on this page above was measured and tried in tests and with the
 program as a client starts it (`live-mix mcp`), on a machine with four cores.
-Nobody listened. A piece of three minutes with four parts was made in 15 seconds
-there. A file of its seconds in doubt took a second or less, and a blind one 14
-to 17, because the piece is rendered twice for it. Of each of the ten pieces with
-nothing wrong three blind files were made, and each had its spoilt place and its
-clean one.
+Nobody listened. A piece of three minutes with four parts was made in 15 to 22
+seconds there. A file of its seconds in doubt took half a second to a second and
+a half, and a blind one 14 to 22 seconds, because the piece is rendered twice for
+it. Of each of the ten pieces with nothing wrong three blind files were made, and
+each had its spoilt place and its clean one.
 
 Not known is whether three to five seconds are enough to judge a place by, whether
 the ticks are counted without trouble, whether a question means to a person what
