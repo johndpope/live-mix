@@ -9,7 +9,7 @@ import { counted, quoted } from '../say'
 import { type HeardPiece, mapIn } from './heard'
 import { hiddenParts } from './hidden'
 import { crowdedLowEnd } from './low-end'
-import { isSilent, type SoundMeasures } from './measure'
+import { isSilence, isSilent, type SoundMeasures } from './measure'
 import { type PartRows } from './rows'
 import { rounded } from './say'
 import { type Problem } from './types'
@@ -23,15 +23,14 @@ const FAR = 15
 const GENTLE: Pick<Duck, 'down' | 'back'> = { down: 6, back: 0.5 }
 /** How far from the loudness that was asked for a piece can be, in LU. */
 const NEAR = 1
-/** Silence of so many seconds is a hole, where it is more than half of a section. Silence is this loud. */
+/** Silence of so many seconds is a hole, where it is more than half of a section. */
 const HOLE_SEC = 3
-const SILENCE = -65
 /** How often a sound can stand flat at full scale: one or two are a wave that just reached it. */
 const FLAT_ENOUGH = 3
 
 /** What is wrong with a piece, the worst first. */
 export function problemsOf(heard: HeardPiece): Problem[] {
-  if (heard.measures.whole.silent) return [silent]
+  if (isSilent(heard.measures)) return [silent]
   const soft = softParts(heard)
   const told = new Set(soft.flatMap(({ parts }) => parts ?? []))
   return [
@@ -45,8 +44,8 @@ export function problemsOf(heard: HeardPiece): Problem[] {
 }
 
 /** What is wrong with a sound that came from anywhere. */
-export function soundProblems({ loudest, flats, cut, endsUnder }: SoundMeasures): Problem[] {
-  if (isSilent({ loudest })) return [silent]
+export function soundProblems({ power, flats, cut, endsUnder }: SoundMeasures): Problem[] {
+  if (isSilent({ power })) return [silent]
   const problems: Problem[] = []
   if (flats >= FLAT_ENOUGH) {
     problems.push({
@@ -154,7 +153,7 @@ function emptySections({ places, measures, rendered }: HeardPiece): Problem[] {
     let run = 0
     let longest = 0
     for (let row = from; row < to; row += 1) {
-      run = loudnessOf(measures.power, row, row + 1) < SILENCE ? run + 1 : 0
+      run = isSilence(measures.power[row]) ? run + 1 : 0
       longest = Math.max(longest, run)
     }
     const seconds = longest * HOP_SEC

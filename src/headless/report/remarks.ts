@@ -9,7 +9,7 @@ import { STOCK_DEVICES } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { counted, quoted } from '../say'
 import { type HeardPiece } from './heard'
-import { type SoundMeasures } from './measure'
+import { isSilence, type SoundMeasures } from './measure'
 import { lowThirds, playsIn } from './notes'
 import { clock, listedShort, rounded } from './say'
 import {
@@ -44,7 +44,6 @@ const OFTEN = 3
 const ONE_BAR = 12
 const SILENCE_SEC = 1
 const GAP_SEC = 3
-const SILENCE = -65
 /** How many notes are named. */
 const NAMED = 3
 
@@ -233,7 +232,7 @@ function longestGap({ power, silence, whole, endsUnder }: SoundMeasures): {
   let best = { atSec: 0, seconds: 0 }
   let run = 0
   for (let row = Math.ceil(silence[0] * 10); row < last; row += 1) {
-    run = 10 * Math.log10(power[row]) < SILENCE ? run + 1 : 0
+    run = isSilence(power[row]) ? run + 1 : 0
     if (run / 10 > best.seconds) best = { atSec: (row + 1 - run) / 10, seconds: run / 10 }
   }
   const [before, after] = silence

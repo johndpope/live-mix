@@ -334,13 +334,18 @@ export const CLAIMS = {
       said: /^nothing is heard in it/,
     },
     {
-      // A full tone on one side is -3 LUFS, and these are 68 and 66 dB softer. Loudness is
-      // measured of nothing that lies under -70.
+      // A tone is brought to the loudness that was asked, unless there is too little of it to have one.
+      ...piece(tones(LEAD, {}, { moves: { 'mix.level': -60 } }), moves('A', { 'mix.level': -40 })),
+      when: 'a piece that is moved 60 dB down all through, and not one that is moved 40',
+      said: /^nothing is heard in it/,
+    },
+    {
+      // A full tone on one side is -3 LUFS, and these are 63 and 61 dB softer.
       ...sound(
-        () => take(1, tone(1000, 0.0004)),
-        () => take(1, tone(1000, 0.0005)),
+        () => take(1, tone(1000, 0.0007)),
+        () => take(1, tone(1000, 0.0009)),
       ),
-      when: 'a file at -71 LUFS, and not one at -69',
+      when: 'a file at -66 LUFS, and not one at -64',
       said: /^nothing is heard in it/,
     },
   ],
