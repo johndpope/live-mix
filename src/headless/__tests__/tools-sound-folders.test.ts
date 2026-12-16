@@ -62,10 +62,10 @@ describe('every folder that was named', () => {
     const text = await textOf()
     expect(text).toContain(
       [
-        `"${PACKS}" has 22 sounds, 14 loops among them (13 at 100 BPM in E minor), 1 instrument: strings 14, kick 4, pluck 3 and ambience 1. The folders in it with the most:`,
+        `"${PACKS}" has 22 sounds, 14 loops among them (13 at 100 BPM in E minor), 1 instrument: strings 17, kick 4 and ambience 1. The folders in it with the most:`,
         '- packs/Night Strings/loops: 14 loops (13 at 100 BPM in E minor): strings 14',
         '- packs/Old Wood: 5 sounds, 1 instrument: kick 4 and ambience 1',
-        '- packs/Night Strings/hits: 3 sounds: pluck 3',
+        '- packs/Night Strings/hits: 3 sounds: strings 3',
       ].join('\n'),
     )
     expect(text).toContain(
@@ -185,7 +185,7 @@ describe('one folder', () => {
   it('is told by what it has for a piece', async () => {
     expect(await textOf({ in: PACKS })).toBe(
       [
-        `"${PACKS}" has 22 sounds, 14 loops among them (13 at 100 BPM in E minor), 1 instrument: strings 14, kick 4, pluck 3 and ambience 1.`,
+        `"${PACKS}" has 22 sounds, 14 loops among them (13 at 100 BPM in E minor), 1 instrument: strings 17, kick 4 and ambience 1.`,
         '',
         'Loops, by their tempo and key:',
         `- 100 BPM in E minor (13): ${many(12, 1, hit.bind(null, ''))
@@ -198,7 +198,7 @@ describe('one folder', () => {
         '',
         'Single sounds:',
         '- kick (4): "Kick 30", "Kick 31", "Kick 32" and "Kick 33"',
-        '- pluck (3): "Cello Pluck 20", "Cello Pluck 21" and "Cello Pluck 22"',
+        '- strings (3): "Cello Pluck 20", "Cello Pluck 21" and "Cello Pluck 22"',
         '',
         'Instruments:',
         `- ${kitOf('packs/Old Wood/Wooden Kit.sfz', [[36, 30]]).instrument.id} "Wooden Kit": a kit of 2 drums: kick and kick 2, in "packs/Old Wood"`,

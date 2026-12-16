@@ -273,10 +273,11 @@ describe('the key of a sound', () => {
     expect(key(7, 'major')?.value).toEqual({ root: 9, mode: 'major' })
   })
 
-  it('is not made of the letter of a drum, or of a sound with one note', () => {
+  it('is not made of the letter of a drum', () => {
     expect(madeSound('Drum Loop B.wav', { seconds: 8 }).key).toBeNull()
     const heard = { pitch: { value: 38, sure: 0.9 }, loop: { value: true, sure: 0.9 } }
-    expect(madeSound('Bass Loop D.wav', { seconds: 8, heard }).key).toBeNull()
+    expect(madeSound('Kick Loop D.wav', { seconds: 8, heard }).key).toBeNull()
+    expect(madeSound('Bass Loop D.wav', { seconds: 8, heard }).key?.value.root).toBe(2)
     // Something hit once with no pitch and no key that could be heard has neither.
     expect(madeSound('Impact D.wav')).toMatchObject({ note: null, key: null })
   })
@@ -567,10 +568,11 @@ describe('the tempo of a sound', () => {
     if (seconds < 0.1) expect(madeSound('Saw Loop 120bpm.wav', { seconds }).beats).toBeNull()
   })
 
-  it('is not given to a one-shot, unless a person says so', () => {
+  it('is given to a one-shot only in words, and no count of beats with it', () => {
     const path = 'Vox One Shot 100bpm.wav'
-    expect(madeSound(path, { seconds: 1.3 }).tempo).toBeNull()
+    expect(madeSound(path, { seconds: 1.3 }).tempo).toMatchObject({ value: 100, from: 'name' })
     expect(madeSound(path, { seconds: 1.3 }).beats).toBeNull()
+    expect(madeSound('Vox One Shot.wav', { seconds: 1.3, facts: { tempo: 100 } }).tempo).toBeNull()
     const corrections: Correction[] = [{ by: 'person', tempo: 100 }]
     expect(madeSound(path, { seconds: 1.3, corrections }).tempo).toMatchObject({
       value: 100,

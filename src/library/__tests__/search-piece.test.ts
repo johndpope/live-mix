@@ -117,7 +117,8 @@ describe('a loop for a piece in a key', () => {
     ]
     const [once, round] = found(made, { piece: { key: E_MINOR } })
     expect(once).toEqual({ name: 'Sub F1', score: 1, why: [] })
-    expect(round.score).toBeLessThan(0.5)
+    expect(round.score).toBeLessThan(0.7)
+    expect(round.why).toEqual(['can be in E minor'])
   })
 
   it('counts for something where nobody knows the key, when its tempo is right', () => {

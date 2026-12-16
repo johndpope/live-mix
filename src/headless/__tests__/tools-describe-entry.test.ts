@@ -77,7 +77,7 @@ describe('a recording', () => {
       heard: {
         ...{ ...HITS, loop: { value: true, sure: 0.9 }, family: { value: 'guitar', sure: 0.3 } },
         tempo: { value: { bpm: 91.27, beats: 8 }, sure: 0.4 },
-        key: { value: { root: 9, mode: 'minor' }, sure: 0.3 },
+        key: { value: { root: 9, mode: 'minor' }, sure: 0.55 },
       },
     }
     expect((await told([listed('REC0012.wav', { number: 1, ...guessed })])).slice(1, 6)).toEqual([

@@ -290,6 +290,7 @@ describe('a kit of numbered recordings', () => {
     expect(await called(['Perc 1.wav', 'Perc 2.wav', 'Perc 3.wav'], {})).toEqual(three)
     // A folder of beats is one where they go round.
     const loops = await called(['Beats/1.wav', 'Beats/2.wav', 'Beats/3.wav'], {
+      seconds: 2,
       heard: { loop: { value: true, sure: 0.8 } },
     })
     expect(loops).toEqual({ beat: 36, 'beat 2': 37, 'beat 3': 38 })

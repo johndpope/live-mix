@@ -4,10 +4,12 @@
 // from a snare as surely as the word does. A person's search is read with the
 // same table, which is why both ends of it meet.
 //
-// Three entries are neither a plain word nor an instrument. `808` and `909` are
-// numbers people write for a long sub bass and for a kind of drum, and `amen`
-// is what a certain drum break is called wherever breaks are kept. They are
-// read here as the words they have become.
+// A few entries are neither a plain word nor an instrument. `808`, `909` and
+// `303`, or `tb`, are what people write for a long sub bass, for a kind of drum
+// and for a bass that squelches, and `amen` is what a certain drum break is
+// called wherever breaks are kept. `rhodes`, `wurli` and `hammond` stand in names
+// for an electric piano and an organ, as if they were the words for them. All are
+// read here as what they have become, and each is kept as a plain word if at all.
 
 import { type SoundFamily, type SoundGroup } from './types'
 
@@ -19,7 +21,7 @@ export interface WordMeaning {
    * most particular wins: "synth" beside "bass" says how the bass is made.
    */
   readonly weight?: number
-  /** Only the group, for a word such as "drums" that does not say which. */
+  /** Only the group, for a word such as "drums" that does not say which. Of two, the one with more weight is meant. */
   readonly group?: SoundGroup
   /** The word as a tag, when it says more than the family does: "conga", "sub". */
   readonly tag?: string
@@ -42,7 +44,10 @@ interface FamilyWords {
 // as well ("hi hat", "hihat"), and a plural is found by its singular.
 const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> = {
   kick: { names: 'kick, kik, kck, kic, kick drum, bass drum, bd, kd, bdrum' },
-  snare: { names: 'snare, snr, snre, sn, sd, snare drum' },
+  snare: {
+    names: 'snare, snr, snre, sn, sd, snare drum',
+    kinds: [[1, 'snare roll>roll, drum roll>roll']],
+  },
   clap: { names: 'clap, clp, hand clap', kinds: [[0.9, 'snap, finger snap>snap, snp>snap']] },
   rim: { names: 'rim, rim shot, rim click', kinds: [[1, 'side stick, cross stick']] },
   hat: {
@@ -61,11 +66,17 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [0.5, 'sizzle'],
     ],
   },
-  tom: { names: 'tom, tom tom', kinds: [[1, 'floor tom>floor, rack tom>rack']] },
-  shaker: {
-    names: 'shaker, shkr, shk',
+  tom: {
+    names: 'tom, tom tom, tom drum',
     kinds: [
-      [1, 'maraca, cabasa, caxixi, ganza, sleigh bell'],
+      [1, 'floor tom>floor, ftom>floor, f tom>floor, rack tom>rack, ltom>low, l tom>low'],
+      [1, 'mtom>mid, m tom>mid, htom>high, h tom>high, rototom, roto tom>rototom'],
+    ],
+  },
+  shaker: {
+    names: 'shaker, shkr, shk, hand shaker',
+    kinds: [
+      [1, 'maraca, cabasa, caxixi, ganza, shekere, sleigh bell'],
       [0.7, 'rattle'],
     ],
   },
@@ -73,17 +84,22 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     names: 'percussion, perc, prc',
     weight: 0.8,
     kinds: [
-      [1, 'conga, bongo, tambourine, tamb>tambourine, tamborine>tambourine, tabla, djembe'],
+      [1, 'conga, bongo, tambourine, tamb>tambourine, tambo>tambourine, tamborine>tambourine'],
+      [1, 'tabla, djembe, talking drum, anvil, brake drum'],
       [1, 'cowbell, cow bell>cowbell, wood block>woodblock, clave, guiro, timbale, cajon'],
-      [1, 'timpani, timp>timpani, darbuka, doumbek, udu, agogo, cuica, castanet, taiko, surdo'],
+      [1, 'timpani, timp>timpani, kettledrum>timpani, kettle drum>timpani, taiko, surdo'],
+      [1, 'darbuka, doumbek, udu, agogo, cuica, castanet'],
       [1, 'pandeiro, bodhran, dhol, gong, vibraslap, frame drum, hand drum, log drum, bell tree'],
       [0.8, 'triangle, stick click>stick, drum stick>stick, stomp'],
+      [0.7, 'stick'],
     ],
   },
   beat: {
-    names: 'beat, drum beat, drum loop, drum groove, drum pattern',
+    names: 'beat',
     weight: 0.9,
     kinds: [
+      [0.95, 'drum beat>beat, drum loop>beat, drlp>beat, dr loop>beat, drum groove>beat'],
+      [0.95, 'drum pattern>beat'],
       [
         1,
         'break, brk>break, drum break>break, break beat>break, amen, top loop>top, drum fill>fill',
@@ -97,31 +113,36 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
   bass: {
     names: 'bass, bss',
     kinds: [
+      [1, 'acid 303>acid, 303 acid>acid, acid tb>acid, tb acid>acid, tb 303>acid'],
+      [1, 'tb saw>saw, tb square>square'],
       [1, 'sub bass>sub, reese, bass guitar, upright bass>upright, double bass>upright'],
+      [1, 'bass gtr>bass guitar, bs gtr>bass guitar, bgtr>bass guitar'],
       [1, 'synth bass>synth, pluck bass>pluck, bass line>bassline, 808 bass>808'],
       [0.8, 'wobble, wub'],
-      [0.6, 'sub, growl'],
+      [0.6, 'sub, growl, bs>bass'],
       // A style of drum as often as a bass, so any other family in the name wins.
       [0.5, '808'],
     ],
   },
-  piano: { names: 'piano, pno, pianoforte', kinds: [[0.5, 'grand']] },
+  piano: { names: 'piano, pno, pia, pianoforte', kinds: [[0.5, 'grand']] },
   keys: {
     names: 'keys, keyz, keyboard, kbd',
     weight: 0.8,
     kinds: [
       [1, 'electric piano, e piano>electric piano, elec piano>electric piano, harpsichord'],
       [1, 'el piano>electric piano, tine piano>electric piano, reed piano>electric piano'],
+      [1, 'rhodes>electric piano, wurli>electric piano, wurlitzer>electric piano'],
       [1, 'clavinet, clav>clavinet, accordion, accordian>accordion, melodica, toy piano'],
-      [1, 'celesta, celeste>celesta'],
+      [1, 'celesta, celeste>celesta, concertina, bandoneon'],
     ],
   },
-  organ: { names: 'organ', kinds: [[1, 'harmonium, drawbar']] },
+  organ: { names: 'organ, hammond', kinds: [[1, 'harmonium, drawbar']] },
   guitar: {
     names: 'guitar, gtr, guit, gtar',
     kinds: [
       [1, 'banjo, ukulele, uke>ukulele, mandolin, sitar, oud, lute, bouzouki, charango'],
-      [1, 'lap steel, pedal steel, twelve string, 12 string>twelve string'],
+      [1, 'balalaika, lap steel, pedal steel, steel string, nylon string>nylon'],
+      [1, 'twelve string, 12 string>twelve string'],
       [0.6, 'strum, nylon'],
     ],
   },
@@ -129,9 +150,10 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     names: 'strings, strgs, string section, string ensemble',
     kinds: [
       [1, 'violin, vln>violin, viola, vla>viola, cello, violoncello>cello, contrabass, fiddle'],
-      [1, 'harp, erhu, string quartet>quartet'],
-      [0.8, 'string, pizzicato, pizz>pizzicato'],
-      [0.5, 'orchestra, orchestral>orchestra, ensemble'],
+      [1, 'harp, erhu, hurdy gurdy, string quartet>quartet'],
+      [0.85, 'string, pizzicato, pizz>pizzicato'],
+      // Not "ensemble", which is as often of drums, or of anything.
+      [0.5, 'orchestra, orchestral>orchestra'],
     ],
   },
   brass: {
@@ -139,14 +161,18 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     kinds: [
       [1, 'trumpet, tpt>trumpet, trombone, tbn>trombone, tuba, french horn, flugelhorn, cornet'],
       [1, 'euphonium, bugle'],
-      [0.8, 'horn'],
+      [0.9, 'horn'],
+      [0.6, 'brs>brass'],
     ],
   },
   winds: {
-    names: 'winds, woodwind, wood wind',
+    names: 'woodwind, wood wind',
     kinds: [
+      // What plays in an orchestra, and what blows through a title.
+      [0.5, 'winds'],
       [1, 'flute, clarinet, oboe, bassoon, saxophone, sax>saxophone, piccolo, pan flute, pan pipe'],
       [1, 'ocarina, shakuhachi, duduk, bagpipe, harmonica, didgeridoo, english horn, tin whistle'],
+      [1, 'mouth organ>harmonica, blues harp>harmonica, bansuri'],
       [0.8, 'recorder'],
       [0.6, 'whistle'],
     ],
@@ -193,8 +219,10 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     names: 'synth, syn, synthesizer, synthesiser',
     weight: 0.6,
     kinds: [
+      [1, 'theremin'],
       [0.6, 'arp, arpeggio>arp, arpeggiated>arp, supersaw'],
       [0.5, 'sequence, seq>sequence, saw wave>saw, square wave>square, sine wave>sine, sine'],
+      [0.5, 'triangle wave>triangle'],
       [0.5, 'chiptune, 8 bit>chiptune, wavetable, modular'],
     ],
   },
@@ -203,10 +231,14 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     kinds: [
       [1, 'acapella, acappella>acapella, a capella>acapella, a cappella>acapella'],
       [1, 'vocal chop>chop, vox chop>chop, vocal lead>lead, vox lead>lead, spoken word>spoken'],
-      [1, 'spoken, speech, chant, shout, whisper, singer>singing, singing, vocoder'],
-      [1, 'ad lib, beat box>beatbox, laugh, voice over, bgv>backing'],
-      [0.9, 'dialogue, dialog>dialogue, narration, narrator>narration'],
-      [0.7, 'female, male, ahh, aah, ooh, hey, yell, scream, breath, gasp, vo>voice over'],
+      [1, 'spoken, singer>singing, singing, vocoder'],
+      [1, 'ad lib, beat box>beatbox, voice over, bgv>backing'],
+      [0.8, 'speech, chant, shout, laugh'],
+      [0.9, 'dialogue, dialog>dialogue, narration, narrator>narration, vo>voice over'],
+      [0.7, 'female, male, ahh, aah, ooh, hey, yell, scream, breath, gasp'],
+      [0.7, 'sing>singing, sung>singing'],
+      // A flute can do both.
+      [0.7, 'whisper, grunt'],
       // A style of beat as often as a voice.
       [0.4, 'rap, chop'],
     ],
@@ -217,7 +249,8 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     kinds: [
       [1, 'sweep up>sweep, up sweep>sweep, build up>build'],
       [0.8, 'rise'],
-      [0.5, 'build, lift, uplift'],
+      [0.5, 'build, lift'],
+      [0.3, 'uplift'],
     ],
   },
   fall: {
@@ -232,14 +265,14 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     names: 'whoosh, woosh, swoosh',
     kinds: [
       [1, 'swish, pass by, fly by'],
-      [0.8, 'sweep'],
+      [0.8, 'sweep, sweeper>sweep'],
       [0.5, 'transition, swipe'],
     ],
   },
   impact: {
     names: 'impact',
     kinds: [
-      [0.9, 'boom, explosion, braam, stinger, cinematic hit, trailer hit, big hit'],
+      [0.8, 'boom, explosion, braam, stinger, cinematic hit, trailer hit, big hit'],
       [0.6, 'slam, thud, smash, blast, thump, bang'],
       [0.3, 'hit'],
     ],
@@ -264,8 +297,8 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [1, 'thunder clap>thunder, thunder storm>thunder'],
       [0.85, 'crowd, traffic, applause'],
       [0.7, 'rain, thunder, forest, bird, birdsong, cricket, insect, cafe'],
-      [0.7, 'restaurant, market, airport, station, playground, waterfall, stream, creek, beach'],
-      [0.7, 'campfire, underwater, subway, nature, harbour, harbor>harbour'],
+      [0.7, 'restaurant, market, airport, station, playground, water fall>waterfall, stream'],
+      [0.7, 'creek, beach, campfire, underwater, subway, nature, harbour, harbor>harbour'],
       // Words that name a place in a recording, and a mood or a style in music.
       [0.5, 'wind, storm, ocean, sea, river, city, street, night, fire, water, park, office'],
       [0.5, 'jungle'],
@@ -278,7 +311,8 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [1, 'footstep, foot step>footstep, door, door slam, creak, squeak, coin, paper, cloth'],
       [1, 'fabric, zipper, typing, keyboard typing>typing, typewriter, glass break, glass smash'],
       [1, 'rustle, cutlery, drawer, latch, key jingle, keys jingle>key jingle, water drop'],
-      [1, 'water splash, scrape'],
+      [1, 'water splash'],
+      [0.55, 'scrape'],
       [0.5, 'step, switch, lock, handling'],
     ],
   },
@@ -287,10 +321,11 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     weight: 0.5,
     // Beside an instrument they say what it is like: "glitch perc", "laser lead".
     kinds: [
-      [0.75, 'laser, zap, glitch, siren, alarm, beep, bleep, blip, air horn, fog horn, gun shot'],
+      [0.75, 'laser, lazer>laser, zap, glitch, siren, alarm, beep, bleep, blip, air horn'],
+      [0.75, 'fog horn, gun shot'],
       [0.75, 'robot, alien, tape stop, scratch, record scratch>scratch, vinyl scratch>scratch'],
-      [0.75, 'stutter, rewind, engine, car crash, car horn, dog, cat, bark, door bell'],
-      [0.75, 'phone, telephone>phone, gun, firework, heartbeat, monster, creature, zombie'],
+      [0.75, 'stutter, rewind, engine, car crash, car horn, dog, cat, bark, door bell, zombie'],
+      [0.75, 'phone, telephone>phone, gun, firework, heart beat>heartbeat, monster, creature'],
       [0.6, 'ui, button, menu, notification, car'],
       [0.4, 'click, pop, game, radio'],
     ],
@@ -298,7 +333,8 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
 }
 
 // Two capitals, as drum machines label their drums. Read only when written in
-// capitals and alone: in small letters they are parts of other words.
+// capitals and alone: in small letters they are parts of other words. Those that
+// stand for no drum are the codes of packs as often.
 const CODES: Readonly<Record<string, WordMeaning>> = {
   CH: { family: 'hat', weight: 0.8, tag: 'closed' },
   OH: { family: 'hat', weight: 0.8, tag: 'open' },
@@ -309,35 +345,54 @@ const CODES: Readonly<Record<string, WordMeaning>> = {
   LT: { family: 'tom', weight: 0.8, tag: 'low' },
   MT: { family: 'tom', weight: 0.8, tag: 'mid' },
   HT: { family: 'tom', weight: 0.8, tag: 'high' },
+  BS: { family: 'bass', weight: 0.6 },
   EP: { family: 'keys', weight: 0.7, tag: 'electric piano' },
   FM: { family: 'synth', weight: 0.5, tag: 'fm' },
 }
 
-const GROUPS: Readonly<Partial<Record<SoundGroup, string>>> = {
-  drums: 'drum>, drums>, drum kit>, 909, drum machine',
-  tuned: 'melody, melodic>melody, riff, lick, motif, tonal, instrument>, instrumental>',
-}
+const GROUPS: readonly (readonly [group: SoundGroup, weight: number, words: string])[] = [
+  ['drums', 1, 'drum>, drums>, drm>, drum kit>, 909, drum machine, drum hit>, drum shot>'],
+  ['drums', 1, 'drum one shot>'],
+  ['tuned', 1, 'melody, melo>melody, riff, motif, instrument>'],
+  // Congas play licks as well.
+  ['tuned', 0.8, 'lick'],
+  ['tuned', 1, 'instrumental>, music loop>music, mus>music'],
+  // A folder can be of textures that are, or of kicks.
+  ['tuned', 0.9, 'melodic>melody'],
+  // What everything plays in together, and drums alone where they are named beside it.
+  ['tuned', 0.5, 'full loop>full, song starter, arrangement'],
+  // Says what something is like, as a texture or a drum.
+  ['tuned', 0.4, 'tonal'],
+]
 
-// Kinds of music whose names hold the name of a sound. Read whole, so that a
-// folder of drum and bass is not taken for a folder of basses.
+// Kinds of music whose names hold the name of a sound, or a letter that could be a
+// note. Read whole, so that a folder of drum and bass is not taken for a folder of
+// basses, nor the R&B after a tempo for its key.
 const MUSIC = [
   'drum and bass, drum n bass>drum and bass, drum bass>drum and bass, dnb>drum and bass',
   'dn b>drum and bass, d n b>drum and bass, future bass, bass house, bass music, deep bass house',
+  'd b>drum and bass, r b>rnb, r n b>rnb, rn b>rnb, g funk, g house',
   'piano house, boom bap, big beat, big room, break core, afro beat, break dance, synth wave',
-  'synth pop, hip hop, trip hop, 2 step, two step, chill beat, street soul',
+  'vocal house, vocal trance',
+  'synth pop, hip hop, trip hop, 2 step, two step, chill beat, street soul, insp>inspiration',
   // And a section of a piece, whose name begins as that of a drum break does.
   'break down>breakdown',
+  // And what a phone recorded, whoever or whatever that was.
+  'voice memo, voice note>voice memo, voice recorder>voice memo',
 ]
 
 // Beats that are counted, which say how long a sound is and not that it is drums.
 // "8 beat", without the s, is a way of drumming.
-const COUNTS = '4 beats, 8 beats, 16 beats, 32 beats'
+const COUNTS = '4 beats, 8 beats, 16 beats, 32 beats, 64 beats'
 
 const LOOPS: readonly (readonly [value: boolean, sure: number, words: string])[] = [
-  [true, 0.95, 'loop, lp, looped, looping, loopable, drum loop, top loop'],
+  [true, 0.95, 'loop, lp, looped, looping, loopable, drum loop, drlp, dr loop, top loop'],
+  [true, 0.95, 'music loop, full loop'],
   [true, 0.8, 'break, brk, drum break, break beat, amen'],
-  [false, 0.95, 'one shot, 1 shot, shot, one hit'],
-  [false, 0.7, 'hit, chord hit, chord shot, orchestra hit, orchestral hit, orch hit'],
+  [false, 0.95, 'one shot, 1 shot, shots, one hit, drum shot, drum one shot'],
+  // Titles have these words as well: a long shot, a big hit.
+  [false, 0.7, 'shot, hit, drum hit, chord hit, chord shot'],
+  [false, 0.7, 'orchestra hit, orchestral hit, orch hit'],
 ]
 
 const NOTHING = [
@@ -385,6 +440,16 @@ const CHARACTER_WORDS: readonly (readonly [figure: Figure, way: 1 | -1, words: s
   ['loudness', -1, 'quiet'],
 ]
 
+// Words that say the same of how something sounds or feels. Whoever looks for
+// one of them is glad of what somebody else called by another.
+const ALIKE = [
+  'ambient, atmospheric, atmosphere, ethereal, dreamy, floating',
+  'sad, melancholy, melancholic, somber, sombre, lonely',
+  'calm, gentle, peaceful, soothing',
+  'eerie, haunting, haunted, creepy, spooky, scary',
+  'breathy, airy',
+]
+
 // --- Building the table -----------------------------------------------------------------
 
 /** The items of a list written as text: `word` or `word>tag`. */
@@ -424,10 +489,9 @@ function build(): Table {
       }
     }
   }
-  for (const [group, words] of Object.entries(GROUPS)) {
+  for (const [group, weight, words] of GROUPS) {
     for (const { phrase, tag } of items(words)) {
-      const kept = tag === '' ? {} : { tag: tag ?? phrase }
-      add(phrase, { group: group as SoundGroup, ...kept })
+      add(phrase, { weight, group, ...(tag !== '' && { tag: tag ?? phrase }) })
     }
   }
   for (const words of [...MUSIC, COUNTS]) {
@@ -456,6 +520,21 @@ export function meaningOf(phrase: string): WordMeaning | undefined {
   if (exact) return exact
   const single = singular(phrase)
   return single === phrase ? undefined : TABLE.meanings.get(single)
+}
+
+/**
+ * Words that are joined to the end of others, and end no common word: a bluebell
+ * is no bell. A drone and a vox begin some as well, and so does a snare.
+ */
+const ENDS = /^snare|drone|vox|(?:cymbal|conga|bongo|bass|piano|guitar|synth|choir|vocal|texture)$/
+/** How much such a word counts for, beside one that stands alone. */
+const JOINED = 0.9
+
+/** What a word that is not in the table says by the one that is joined to it: "moondrone", "tallchoirs", "voxline". */
+export function meaningOfEnd(word: string): WordMeaning | undefined {
+  const [end = ''] = ENDS.exec(singular(word)) ?? []
+  const meaning = TABLE.meanings.get(end)
+  return meaning && { ...meaning, weight: (meaning.weight ?? 1) * JOINED }
 }
 
 /** What a code of two capitals says, where drum machines have one. */
@@ -542,6 +621,18 @@ const CHARACTERS: ReadonlyMap<string, readonly (readonly [Figure, 1 | -1])[]> = 
   }
   return all
 })()
+
+const SAME: ReadonlyMap<string, readonly string[]> = new Map(
+  ALIKE.flatMap((group) => {
+    const words = [...items(group)].map(({ phrase }) => phrase)
+    return words.map((word): [string, string[]] => [stem(word), words])
+  }),
+)
+
+/** The words that say the same of how something sounds, itself among them: "atmospheric" for "ambient". */
+export function alikeTo(word: string): readonly string[] {
+  return SAME.get(stem(word)) ?? []
+}
 
 /** What a word for a character means in figures: "warm" is less bright. Empty when it means nothing that is measured. */
 export function characterOf(word: string): readonly (readonly [figure: Figure, way: 1 | -1])[] {
