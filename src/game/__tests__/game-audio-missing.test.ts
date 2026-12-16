@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { setAssetReader } from '../../dsp/assets'
 import { readAssetsFromSource } from '../../headless/__tests__/support'
+import { asAudioContext, createMockContext } from '../../testing'
 import { createGameAudio } from '../game-audio'
 import { type GameBank } from '../types'
 import { everyCall, live } from './page-support'
@@ -219,6 +220,30 @@ describe('where something is missing', () => {
     audio.wake()
     expect(audio.state().running).toBe('running')
     expect(audio.state().missing.join()).not.toMatch(/There is no sound/)
+  })
+
+  it('a context that tells nobody how it stands is closed at the end like any other', async () => {
+    const context = createMockContext()
+    const runs = new Set<() => void>()
+    const audio = createGameAudio({
+      bank: BANK,
+      context: () => asAudioContext(context),
+      clock: {
+        now: () => context.currentTime,
+        every(_, run) {
+          runs.add(run)
+          return () => runs.delete(run)
+        },
+      },
+      load: shelf({ 'click.wav': [CLICK] }).load,
+    })
+    await audio.prepare()
+    audio.wake()
+    everyCall(audio)
+    expect(runs.size).toBeGreaterThan(0)
+    await audio.dispose()
+    expect([context.state, runs.size]).toEqual(['closed', 0])
+    expect(audio.state()).toMatchObject({ running: 'over', bytes: 0 })
   })
 
   it('what the game hands in and what fails there never reaches the game', async () => {

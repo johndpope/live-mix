@@ -1,0 +1,239 @@
+import { describe, expect, it } from 'vitest'
+import { keyName } from '../entry'
+import { type FileFacts, type Heard, type HeardSound, type SoundKey } from '../types'
+import { madeSound } from './made-sounds'
+
+type Mode = SoundKey['mode']
+const inKey = (root: number, mode: Mode, sure = 0.55): Heard<SoundKey> => ({
+  value: { root, mode },
+  sure,
+})
+const round = { loop: { value: true, sure: 0.8 } }
+const once = { loop: { value: false, sure: 0.8 } }
+
+/** The key of a loop of eight seconds, in words, or null. */
+function keyOfLoop(
+  path: string,
+  key: Heard<SoundKey> | null = null,
+  more: Partial<HeardSound> = {},
+) {
+  const sound = madeSound(path, { seconds: 8, heard: { ...round, ...more, key } })
+  return sound.key && keyName(sound.key.value)
+}
+
+describe('the letter in the name of a loop', () => {
+  it('is its key, in the mode whose notes were heard', () => {
+    expect(keyOfLoop('Tine Riff C.wav', inKey(3, 'major'))).toBe('C minor')
+    expect(keyOfLoop('Tine Riff F#.wav', inKey(9, 'major'))).toBe('F# minor')
+    expect(keyOfLoop('Tine Riff C.wav', inKey(9, 'minor'))).toBe('C major')
+    expect(keyOfLoop('Tine Riff C.wav', inKey(0, 'minor'))).toBe('C minor')
+  })
+
+  it('is its key in the nearer mode where neither was heard', () => {
+    // C sharp major has one sharp more than F sharp major, and A flat major one flat more than C minor.
+    expect(keyOfLoop('Tine Riff F#.wav', inKey(1, 'major'))).toBe('F# major')
+    expect(keyOfLoop('Tine Riff Ab.wav', inKey(0, 'minor'))).toBe('Ab major')
+    expect(keyOfLoop('Tine Riff C.wav', inKey(2, 'minor', 0.81))).toBe('C major')
+    // D minor has one flat, A minor none and A major three sharps.
+    expect(keyOfLoop('Tine Riff A.wav', inKey(2, 'minor'))).toBe('A minor')
+  })
+
+  it('is as sure as what was heard makes it', () => {
+    const sure = (key: Heard<SoundKey> | null) =>
+      madeSound('Tine Riff C.wav', { seconds: 8, heard: { ...round, key } }).key?.sure ?? 0
+    expect(sure(inKey(0, 'major'))).toBeGreaterThanOrEqual(0.8)
+    expect(sure(inKey(3, 'major'))).toBeGreaterThan(sure(inKey(2, 'minor')))
+    expect(sure(null)).toBe(0.5)
+  })
+
+  it('is its key though one note was heard, as of a bass, a lead or an arpeggio', () => {
+    const pitch = { value: 74, sure: 0.7 }
+    expect(keyOfLoop('Lead Riff G.wav', null, { pitch })).toBe('G major')
+    expect(keyOfLoop('Bass 75bpm F.wav', null, { pitch: { value: 29, sure: 0.9 } })).toBe('F major')
+  })
+
+  it('is its key before the root that its file gives', () => {
+    const facts: FileFacts = { tempo: 120, beats: 16, rootNote: 58 }
+    const key = (path: string) => madeSound(path, { seconds: 8, facts, heard: round }).key
+    expect(key('Tine Riff C.wav')).toMatchObject({ value: { root: 0 }, from: 'name' })
+    expect(key('Tine Riff.wav')).toMatchObject({ value: { root: 10 }, from: 'file' })
+  })
+
+  it('is a variant of a drum loop, whose key is told only when it is written in full', () => {
+    expect(keyOfLoop('Drum Loop Dusty A.wav')).toBeNull()
+    expect(keyOfLoop('Drum Loop Dusty F# 92bpm.wav', inKey(6, 'minor'))).toBeNull()
+    expect(keyOfLoop('Drum Loop Dusty Gm.wav')).toBe('G minor')
+    expect(keyOfLoop('Kick Loop Dusty Abm.wav')).toBe('Ab minor')
+  })
+})
+
+describe('the letter in the name of what is played once', () => {
+  const key = (path: string, heard: Partial<HeardSound> = {}, seconds = 3) =>
+    madeSound(path, { seconds, heard: { ...once, ...heard } })
+  const on = (value: number) => ({ pitch: { value, sure: 0.85 } })
+
+  it('is its note, and no key, when that is the note that was heard', () => {
+    expect(key('Cello E.wav', on(76))).toMatchObject({ note: { value: 76 }, key: null })
+    expect(key('Moon Vocal D.wav', on(61.8))).toMatchObject({ note: { value: 62 }, key: null })
+  })
+
+  it('is its note in the octave that was heard, however unsure that is', () => {
+    expect(key('Cello E.wav', { pitch: { value: 64.2, sure: 0.4 } }).note).toMatchObject({
+      ...{ value: 64, from: 'name' },
+    })
+    // A note with its octave stands where another was heard.
+    expect(key('Cello E4.wav', on(71)).note?.value).toBe(64)
+  })
+
+  it('is another note than the one that was heard from a little over half a semitone', () => {
+    expect(key('Cello E.wav', on(76.5)).doubts).toEqual([])
+    expect(key('Cello E.wav', on(76.8)).doubts).toHaveLength(1)
+  })
+
+  it.each(['Choir', 'Ambience', 'Texture', 'Pad', 'Stab'])('is the key of a %s', (word) => {
+    expect(key(`Slow ${word} C.wav`).key?.value.root).toBe(0)
+  })
+
+  it('is its key as well when it is a chord or lasts, as a pad does', () => {
+    expect(key('Cedar Drone F.wav', on(53), 60)).toMatchObject({
+      note: { value: 53 },
+      key: { value: { root: 5, mode: 'major' }, from: 'name' },
+    })
+    expect(key('Brick Stab D.wav').key?.value.root).toBe(2)
+    expect(key('Cedar Pad E.wav', {}, 12).key?.value.root).toBe(4)
+    expect(
+      key('Tin Roof C#.wav', { ...on(61), family: { value: 'texture', sure: 0.7 } }, 30),
+    ).toMatchObject({ key: { value: { root: 1 } } })
+  })
+
+  it('is the key of what is called a chord, whatever plays it', () => {
+    for (const path of ['Slow Viola Chord F.wav', 'One Shots/xy_chord_viola_F_7.wav']) {
+      expect(key(path, on(53))).toMatchObject({
+        family: { value: 'strings' },
+        ...{ note: { value: 53 }, key: { value: { root: 5 }, from: 'name' } },
+      })
+    }
+    expect(key('Slow Viola F.wav', on(53)).key).toBeNull()
+  })
+
+  it('is the key of a line that is sung, unless the one note of it is that', () => {
+    // A chant in D, of which the A was heard.
+    expect(key('Moon Vocal D.wav', on(69)).key?.value.root).toBe(2)
+    expect(key('Moon Vocal D.wav').key).toBeNull()
+    expect(key('Cello D.wav', on(69)).key).toBeNull()
+  })
+
+  it('is its key beside a tempo', () => {
+    expect(key('xy_Vox_75_E_Moonlight.wav', on(66.8), 8).key?.value.root).toBe(4)
+    expect(key('Male Vocals/xy_96_E_Paper_Lantern.wav', {}, 10)).toMatchObject({
+      key: { value: { root: 4 } },
+      tempo: { value: 96 },
+    })
+  })
+
+  it('goes before a key that was heard, and says nothing where nothing else does', () => {
+    const sound = key('Synth Flicker G.wav', { key: inKey(11, 'major', 0.55) }, 0.6)
+    expect(sound.key).toMatchObject({ value: { root: 7, mode: 'major' }, from: 'name' })
+    expect(key('Cello Slide A.wav').key).toBeNull()
+  })
+})
+
+describe('a key that was only heard', () => {
+  const keyOf = (path: string, sure: number) =>
+    madeSound(path, { seconds: 4, heard: { ...round, key: inKey(8, 'minor', sure) } }).key
+
+  it('does not stand for drums, however clear it was', () => {
+    for (const path of ['Kick.wav', 'Cowbell Loop.wav', 'Drum Loop 120bpm.wav', 'Drums/07.wav']) {
+      expect(keyOf(path, 0.9)).toBeNull()
+    }
+  })
+
+  it('is told of anything else when it is more than a guess', () => {
+    expect(keyOf('Tine Riff.wav', 0.5)).toMatchObject({ value: { root: 8 }, from: 'sound' })
+    expect(keyOf('Tine Riff.wav', 0.45)).toBeNull()
+    expect(keyOf('Rainy Roof.wav', 0.9)?.value.root).toBe(8)
+  })
+
+  it('does not stand for a hit that is of drums by its folder alone', () => {
+    const heard = { ...once, key: inKey(8, 'minor', 0.9) }
+    const hit = madeSound('Drum Shots/07.wav', { heard })
+    expect(hit).toMatchObject({ family: { value: 'unknown' }, key: null })
+  })
+})
+
+describe('a key that was heard where a person says what the sound is', () => {
+  it('stands for what that is, whatever its folder is of', () => {
+    const heard = { ...once, key: inKey(8, 'minor', 0.9) }
+    const { key } = madeSound('Drum Shots/07.wav', {
+      ...{ heard, corrections: [{ by: 'person', family: 'bass' }] },
+    })
+    expect(key?.value.root).toBe(8)
+  })
+})
+
+describe('what was heard of a key or a note that is named', () => {
+  it('makes it less sure where it is another, and bears it out where it is the same', () => {
+    const sure = (key: Heard<SoundKey> | null) =>
+      madeSound('Tine Riff Am.wav', { seconds: 8, heard: { ...round, key } }).key?.sure ?? 0
+    expect(sure(inKey(9, 'minor', 0.8))).toBeGreaterThan(sure(null))
+    expect(sure(inKey(9, 'major', 0.8))).toBeLessThan(sure(null))
+    // The major key with the same notes says no more and no less.
+    expect(sure(inKey(0, 'major', 0.8))).toBe(sure(null))
+    const note = (pitch: number) =>
+      madeSound('Cello C3.wav', { heard: { ...once, pitch: { value: pitch, sure: 0.9 } } }).note
+    expect(note(48)?.sure).toBeGreaterThan(0.9)
+    expect(note(52)).toMatchObject({ value: 48, also: { value: 52 } })
+    expect(note(52)?.sure).toBeLessThan(0.9)
+  })
+})
+
+describe('a key in full', () => {
+  it('is the key, whatever note is named beside it', () => {
+    const { key } = madeSound('Tine Loop Gm C2.wav', { seconds: 8, heard: round })
+    expect(key?.value).toEqual({ root: 7, mode: 'minor' })
+    expect(key).not.toHaveProperty('also')
+  })
+})
+
+describe('the root note of a file', () => {
+  const key = (facts: FileFacts) =>
+    madeSound('Crackle Long 4.wav', { seconds: 20, facts, heard: round }).key
+
+  it('is the key of a loop only where the file has its tempo or its beats', () => {
+    const held = { loop: { startFrame: 1000, endFrame: 700_000 } }
+    expect(key({ rootNote: 34, ...held })).toBeNull()
+    expect(key({ rootNote: 34, tempo: 84, beats: 28 })?.value.root).toBe(10)
+    expect(key({ rootNote: 34, beats: 28 })?.value.root).toBe(10)
+    const hit = { seconds: 3, facts: { rootNote: 34, tempo: 84 }, heard: once }
+    expect(madeSound('Crackle 4.wav', hit)).toMatchObject({ note: { value: 34 }, key: null })
+  })
+})
+
+describe('a note that a file and a name say two of', () => {
+  const E_FLAT_3 = 51
+  const told = (path: string, pitch: Heard<number> | null) =>
+    madeSound(path, { facts: { rootNote: E_FLAT_3 }, heard: { ...once, pitch } })
+
+  it('is the one of the two that was heard', () => {
+    const sound = told('Cedar Tone C3.wav', { value: 60.2, sure: 0.9 })
+    expect(sound.note).toMatchObject({ value: 60, from: 'name' })
+    expect(sound.note?.also).toMatchObject({ value: E_FLAT_3, from: 'file' })
+    expect(sound.doubts).toEqual(['The file says Eb, and the note heard is C4.'])
+    expect(told('Cedar Tone C3.wav', { value: 47.8, sure: 0.6 }).note?.value).toBe(48)
+  })
+
+  it('is that of the file when that was heard, or neither was, or nothing for sure', () => {
+    for (const pitch of [
+      ...[{ value: 51.2, sure: 0.9 }, { value: 55, sure: 0.9 }, null],
+      { value: 60.2, sure: 0.55 },
+    ]) {
+      expect(told('Cedar Tone C3.wav', pitch).note).toMatchObject({
+        value: E_FLAT_3,
+        from: 'file',
+      })
+    }
+    // A letter alone can be a label, and is no word against a file.
+    const label = told('Cedar Tone C.wav', { value: 60.2, sure: 0.9 }).note
+    expect(label).toMatchObject({ value: E_FLAT_3, from: 'file' })
+  })
+})

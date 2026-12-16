@@ -170,7 +170,7 @@ function factsOf({ document, report: { piece } }: KeptWork, seconds: number): Kn
 /** A sound effect that loops goes on as rain does. It has no beat. */
 const GOES_ON: KnownFacts = { loop: true, family: 'ambience' }
 
-// --- A starting recipe -----------------------------------------------------------------------
+// --- A recipe that ships ---------------------------------------------------------------------
 
 /** What was heard in the recipes that were asked for. They never change, and take a while to make. */
 const heardRecipes = new Map<string, Promise<HeardTakes>>()

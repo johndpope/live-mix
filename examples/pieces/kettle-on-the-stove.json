@@ -1,0 +1,77 @@
+{
+  "title": "Kettle on the stove",
+  "about": "A slow tune for a clarinet in the kitchen: a call, an answer that stays open, and one that closes.",
+  "tempo": 88,
+  "key": "Bb major",
+  "feel": { "swing": 0.62, "loose": 0.3 },
+  "parts": {
+    "tune": { "sound": "clarinet", "preset": "Warm clarinet", "send": { "room": -14 } },
+    "keys": { "sound": "felt-piano", "pan": -0.25, "send": { "room": -18 } },
+    "bass": { "sound": "string-bass", "preset": "Round upright" },
+    "drums": { "sound": "drum-kit", "preset": "Brushed", "pan": 0.15 }
+  },
+  "spaces": {
+    "room": { "device": "hall-reverb", "preset": "Room" }
+  },
+  "motifs": {
+    "call": "F4:.5 G4 D5:1.5 C5:.5 A4:1 F4 Ab4:1.5 G4:.5 F4:2",
+    "open": "Eb4:.5 G4 Bb4 D5:1.5 C5:1 | A4:2 r",
+    "closed": "Eb5:1 D5:.5 C5 A4:1 G4 | Bb4:3 r:1"
+  },
+  "sections": {
+    "A": {
+      "bars": 4,
+      "pickup": 1,
+      "chords": "Bbmaj9 | G7b9 | Cm9 | F13",
+      "play": {
+        "tune": [
+          { "motif": "call", "at": -1 },
+          { "motif": "open", "at": 8 }
+        ],
+        "keys": {
+          "follow": "chords",
+          "range": ["C3", "A4"],
+          "rhythm": "x..x.... | x..x.... | x..x.... | x..x..x.",
+          "step": 0.5
+        },
+        "bass": { "follow": "bass", "line": "fifths", "every": 2 }
+      }
+    },
+    "A2": {
+      "like": "A",
+      "chords": "Bbmaj9 | G7b9 | Cm9 F13 | Bb6/9",
+      "play": {
+        "tune": [
+          { "motif": "call", "at": -1 },
+          { "motif": "closed", "at": 8 }
+        ],
+        "keys": {
+          "follow": "chords",
+          "range": ["C3", "A4"],
+          "rhythm": "x..x.... | x..x..x. | x...x... | x..x....",
+          "step": 0.5
+        },
+        "drums": {
+          "step": 0.5,
+          "steps": {
+            "brush": "x.xxx.xx | x.xxx.xx | x.xxx.xx | x.xxxxxo",
+            "closed hat": "..o...o. | ..o...o. | ..o...o. | ..o...o.",
+            "kick": "o...o... | o...o... | o...o... | o..o...."
+          }
+        }
+      }
+    },
+    "B": {
+      "like": "A2",
+      "pickup": 0,
+      "chords": "Ebmaj9 | Edim7 | Bb/F | F13b9",
+      "play": {
+        "tune": "r:.5 G4 Bb4 D5 F5:2 | E5:1.5 Db5:.5 Bb4:1 G4 | F4:1 Bb4:.5 D5:1.5 C5:.5 Bb4 | A4:1 Gb4 F4 r",
+        "bass": { "follow": "bass", "line": "walk" }
+      },
+      "moves": { "tune.dynamics": ["mf", "f", "mp"] }
+    }
+  },
+  "form": "A A2 B A2",
+  "mix": { "effects": [{ "device": "tape", "preset": "Quarter inch" }], "loudness": -18 }
+}

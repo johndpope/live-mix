@@ -633,6 +633,8 @@ async function measureScore(): Promise<HeadlessMeasure> {
   const render = { durationSec: 2.5, sampleRate: RATE }
   const { audio, engine } = await renderScore(everything(), {
     ...render,
+    // As `bounceScore` has it: what comes back from a return is in time with the rest.
+    alignLatency: { sends: true },
     renderer: {
       devices: seededDevices(1),
       resolveSource: ({ id }) => {

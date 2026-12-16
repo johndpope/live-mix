@@ -18,7 +18,7 @@ const REASONS = {
     'These are only in a cloud, and to open them would fetch them. Have them kept on this computer, then look through the folder again.',
   pack: 'These are packs of Live that are not installed. Open each of them in Live, which installs it, then look through the folder that it was installed in.',
   outside:
-    'These lead out of the folder, or are instruments that name a file outside it or by its whole path, and none of that is opened. Name a folder that holds both, and have an instrument name its files from where it lies itself.',
+    'These lead out of the folder, or are SFZ or DSPRESET files that name a file outside it or by its whole path, and none of that is opened. Name a folder that holds both, and have such a file name its sounds from where it lies itself.',
   gone: 'These went away or were changed while the folder was looked through. Look through it again.',
   live: 'Only Live opens these samples, since it packed them in a way of its own. Export from Live what you want to use here, as WAV files.',
   kontakt:

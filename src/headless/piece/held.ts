@@ -5,7 +5,7 @@
 
 import { type RenderedStretch } from './stretch-job'
 
-/** How much is held when nothing is said: about twenty minutes of one part. */
+/** How much is held when nothing is said: about 45 minutes of one part. */
 const USUAL_BYTES = 1e9
 
 interface HeldRender {

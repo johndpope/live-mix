@@ -688,8 +688,10 @@ describe('an instrument that names what is outside', () => {
       { path: 'b.dspreset', said, names: '//server/share/secret.wav' },
       { path: 'c.sfz', said, names: expect.stringMatching(/Samples\/C4\.wav$/) },
     ])
-    // What is said of all of them is true of each.
-    expect(passedFor(passed, 'outside')?.said).toContain('by its whole path')
+    // What is said of all of them is true of each, and of no rack: a whole path in one is followed.
+    expect(passedFor(passed, 'outside')?.said).toContain(
+      'SFZ or DSPRESET files that name a file outside it or by its whole path',
+    )
   })
 })
 

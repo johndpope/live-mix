@@ -1,7 +1,7 @@
 # live-mix documentation
 
 Everything here is prose you can read on GitHub; the API reference is
-generated from the nine public entries and lives in CI, not in git.
+generated from the fourteen public entries and lives in CI, not in git.
 
 ## Start
 
@@ -15,6 +15,24 @@ generated from the nine public entries and lives in CI, not in git.
 - [The site](./site.md) — the lessons on the signal processing the engine
   uses, these docs as pages and a page for every device: how it is built,
   checked and published.
+
+### Music, sound effects and the sound of a game
+
+Written as documents and rendered to files with no browser: from a terminal,
+from code, or by a language model that is given the same tools.
+
+- [Music and sound effects without a browser](./headless.md): installing the
+  program, a first piece in three commands, the same from code, every tool, and
+  where what is made is kept.
+- [Pieces](./pieces.md): everything that can be written in a piece of music.
+- [Sound recipes](./sound-recipes.md): everything that can be written in a sound
+  effect, and the 227 that ship.
+- [A person's own sounds](./sound-library.md): folders of recordings, what is
+  worked out about each sound, and the instruments and loops made of them.
+- [The sound of a game](./game-audio.md): effects, music that follows what
+  happens, ambience and rooms in one document, and the engine that plays it.
+- [The command line and the MCP server](./mcp.md): how the program is called,
+  and how a client starts it.
 
 ## Concepts
 
@@ -82,7 +100,7 @@ Written next to the subsystem they document, by the unit that built it.
 | [visuals.md](./visuals.md)                                                   | The visuals entry: what a host hands the desk, a piece's visuals and their saved shape, the two hundred and forty-one styles, bends, palettes and grain, knobs and what they follow, painting, pedals on the picture, a second screen, what a shader is handed, what is checked |
 | [separation.md](./separation.md)                                             | The separation entry: a track as stems and a remainder, naming stems, the parts on a score, a separator of one's own, three kinds of model, joining, splitting, more passes, progress, what a host serves, costs, licenses, what was measured and what was not                  |
 | [analysis.md](./analysis.md)                                                 | The measuring entry: a stretch of sound fed in chunks, what a measurement holds and in which units, how each figure is taken, which figures are null and when, how long it takes, what was checked and what was not                                                             |
-| **API reference**                                                            | `pnpm docs:api` → `docs/api/` (TypeDoc over `.`, `./dsp`, `./react`, `./motion`, `./visuals`, `./testing`, `./wam`, `./native`, `./separation`, `./analysis`); the `api-reference` artefact of every CI run; not committed                                                      |
+| **API reference**                                                            | `pnpm docs:api` → `docs/api/` (TypeDoc over `.`, `./dsp`, `./react`, `./motion`, `./visuals`, `./testing`, `./wam`, `./native`, `./separation`, `./analysis`, `./headless`, `./library`, `./game`, `./node`); the `api-reference` artefact of every CI run; not committed       |
 
 ## Project
 
@@ -92,7 +110,8 @@ Written next to the subsystem they document, by the unit that built it.
   decided on the way.
 - [Contributing](./contributing.md) — commands, layout, conventions, CI,
   releasing, the never-list.
-- [CHANGELOG](../CHANGELOG.md) — produced by changesets; one entry per PR.
+- [CHANGELOG](../CHANGELOG.md) — produced by changesets; one entry for each
+  change that a user of the package sees.
 - [Plans](./plans/) — the plan of record (U1–U40), the library assessment and
   the earlier plan it superseded.
 

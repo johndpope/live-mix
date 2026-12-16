@@ -1,0 +1,22 @@
+{
+  "title": "Two dusty bars",
+  "tempo": 94,
+  "loop": true,
+  "feel": { "swing": 0.56, "grid": 0.25 },
+  "parts": { "drums": { "sound": "club-kit", "preset": "Worn tape" } },
+  "sections": {
+    "A": {
+      "bars": 2,
+      "play": {
+        "drums": {
+          "steps": {
+            "kick": "x.....x...x..... | x..x......x..x..",
+            "snare": "....X..o....X... | ....X....o..X.o.",
+            "closed hat": "x.x.x.x.x.x.x.xo | x.x.x.x.x.x.x...",
+            "open hat": "................ | ..............x."
+          }
+        }
+      }
+    }
+  }
+}
