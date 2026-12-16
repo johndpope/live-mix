@@ -357,8 +357,8 @@ const dense = (db: number, balance = WHOLE.balance): ProfileTrack =>
   track({ loudness: -14, peak: -14 + db, balance })
 
 describe('advice that would lead a piece away from recordings', () => {
-  const held = (answer: string): string =>
-    `its peaks are held down by 8 dB to make it this loud, which takes the edge off what strikes: ${answer}`
+  const held = (answer: string, db = 8): string =>
+    `its peaks are held down by ${db} dB to make it this loud, which takes the edge off what strikes: ${answer}`
   const [quieter, softer, higher] = [
     'a lower "mix.loudness" gives it back',
     'drive on what strikes, or softer hits, leave less to hold down',
@@ -428,6 +428,40 @@ describe('advice that would lead a piece away from recordings', () => {
     // What is among them at -14, or near enough, gets there either way.
     expect(problems(at(-18, 17), at(-13, 12))).toBe(its.problems)
     expect(problems(at(-15.5))).toBe(its.problems)
+  })
+
+  it('counts how high its peaks may be in how dense one would be', () => {
+    const problems = (peak: number, ...tracks: readonly ProfileTrack[]): readonly Problem[] => {
+      const { piece: made } = its
+      const asked = made && { ...made, asked: { loudness: -12, peak } }
+      return besideProfile({ ...its, piece: asked }, profile(...tracks)).problems
+    }
+    // It is near enough in its loudness, now and at -12. Its peaks would lie 9 dB over that, where
+    // theirs lie 12 and 14, or 11 where they may be as high as -1.
+    const [less] = problems(-3, at(-16, 12), at(-13.5, 14))
+    expect(less.how).toBe('Ask for what it came to')
+    expect(problems(-1, at(-16, 12), at(-13.5, 14))).toBe(its.problems)
+    // One that would be less dense than they are is brought nearer by either.
+    expect(problems(-1, at(-14.8, 7))).toBe(its.problems)
+  })
+
+  it('says the same of what is held down as of the loudness that was missed', () => {
+    const both = { ...its, remarks: [{ ...LIMITED, said: held(quieter, 12) }] }
+    const told = (...tracks: readonly ProfileTrack[]): readonly (string | undefined)[] => {
+      const beside = besideProfile(both, profile(...tracks))
+      return [beside.problems[0].how, said(beside, 'limited')]
+    }
+    const less = ['Ask for what it came to', held(quieter, 12)]
+    // It is louder than this one already, and as dense by its last limiter alone.
+    expect(besideProfile(both, profile(at(-24))).profile?.tooHigh).toBeDefined()
+    expect(told(at(-24))).toEqual(less)
+    // It would be louder than these two, or denser, and is not yet.
+    expect(told(at(-20), at(-17))).toEqual(less)
+    expect(told(at(-18, 17), at(-13, 17))).toEqual(less)
+    const [strikes, room] = ['Drive on what strikes, or softer hits,', 'A higher "mix.peak"']
+    expect(told(at(-13, 17))).toEqual([`${strikes} bring it there`, held(softer, 12)])
+    expect(told(at(-13, 20))).toEqual([`${room} brings it there`, held(higher, 12)])
+    expect(told(at(-18, 17), at(-13, 12))).toEqual([missed.how, held(softer, 12)])
   })
 
   it('is left out where a piece has too much of what it brings', () => {

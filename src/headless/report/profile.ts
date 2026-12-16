@@ -178,7 +178,7 @@ export function besideProfile(report: Report, { title, tracks: all }: Profile): 
     ...tooHighOf(report, tracks),
   }
   const problems = problemsBeside(report, profile, spans)
-  const besides = othersBeside(report, profile)
+  const besides = othersBeside({ ...report, problems }, profile)
   const isAsItWas =
     report.problems.every((each) => problems.includes(each)) &&
     report.remarks.every((each) => besides.includes(each))
@@ -324,6 +324,9 @@ const asAsked = ({ whole }: Report, { asked }: PieceReport): ProfileTrack => ({
   overLoudness: rounded(asked.peak - asked.loudness),
 })
 
+/** What there is to do about a loudness that was missed, where one is to come no nearer to it. */
+const ASK_FOR_LESS = 'Ask for what it came to'
+
 /**
  * What is wrong with a piece. One that is too quiet beside the recordings is
  * not to ask for less. One that would be louder than they are at the loudness
@@ -343,19 +346,27 @@ function problemsBeside(
   if (!isTooQuiet && !isTooMuch) return problems
   return problems.map((problem) => {
     if (problem.code !== 'loudness_missed') return problem
-    if (!isTooQuiet) return { ...problem, how: 'Ask for what it came to' }
+    if (!isTooQuiet) return { ...problem, how: ASK_FOR_LESS }
     const how = lessToHold(profile, 'bring it there', 'brings it there')
     return { ...problem, try: undefined, how: `${how[0].toUpperCase()}${how.slice(1)}` }
   })
 }
 
-/** What else is worth a look, with no advice that leads away from the recordings. */
-const othersBeside = ({ piece, remarks }: Report, profile: ProfileReport): readonly Remark[] =>
+/**
+ * What else is worth a look in a report whose problems are told beside the
+ * recordings already, with no advice that leads away from these.
+ */
+const othersBeside = (
+  { piece, problems, remarks }: Report,
+  profile: ProfileReport,
+): readonly Remark[] =>
   others(remarks).flatMap((remark) => {
     const [figure = '', way] = LEADS[remark.code] ?? []
     if (wayOf(profile, figure) === way) return []
-    // Less loudness gives back what strikes, which is no way for one that has to stay as loud or as dense.
-    const isToComeDown = isLouder(profile) && !profile.tooHigh
+    // Less loudness gives back what strikes, which is no way for one that has to stay as loud or as
+    // dense. With room for more, one that is to ask for less would come nearer to what it asked.
+    const isToAskForLess = problems.some(({ how }) => how === ASK_FOR_LESS)
+    const isToComeDown = isToAskForLess || (isLouder(profile) && !profile.tooHigh)
     if (remark.code !== 'limited' || !piece || isToComeDown) return [remark]
     const how = lessToHold(profile, 'leave less to hold down', 'leaves less to hold down')
     return [{ ...remark, said: heldSaid(piece.limited, how) }]
