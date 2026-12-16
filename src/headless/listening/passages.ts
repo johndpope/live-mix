@@ -453,9 +453,10 @@ function inReach({ alone, together }: Tune, name: string, range: Range = [0, 127
   const heard = { alone: everyPhrase(alone, reach), together: everyPhrase(together, reach) }
   const ends =
     range[0] === range[1] ? pitchName(range[0]) : range.map((n) => pitchName(n)).join(' to ')
+  // In neither half of it may there be nothing to hear.
   if ([heard.alone, heard.together].some((lines) => notesIn(lines.flat().join(' ')).length === 0)) {
     return {
-      wrong: `${quoted(name)} has ${ends} and no note of this passage in any octave. Hear it as "effect", which asks for one note that it has.`,
+      wrong: `${quoted(name)} has ${ends}, which is too little for this passage. Hear it as "effect", which asks for one note that it has.`,
     }
   }
   const names = [...without].sort((a, b) => a - b).map((note) => pitchName(note, true).slice(0, -2))
@@ -543,8 +544,9 @@ function goingAt(
 ): Going | { readonly refused: string } {
   const plan = planLoop(loop, bpm, key)
   if (!('refused' in plan)) return { beats: plan.beats, isCut: false }
+  // Without what rings on after its last beat it can go round, so a tail is never the reason that is given.
   const cut = planCut(loop, { bpm, key }, { speed: 1, semitones: 0 })
-  return 'refused' in cut ? plan : { beats: cut.plan.beats, isCut: true }
+  return 'refused' in cut ? cut : { beats: cut.plan.beats, isCut: true }
 }
 
 /** The tempo at which a loop is played as it is, or nothing where it holds no whole number of beats. */
@@ -589,7 +591,8 @@ function ofLoop(candidate: Candidate, loop: LoopFacts, as: Role, fit: FitTo): Pa
   }
   const said = (bars: number): string[] => {
     const all = going.beats / beatsPerBar
-    return all > bars ? [`Only the first ${bars} of its ${counted(all, 'bar')} are heard.`] : []
+    if (all > bars) return [`Only the first ${bars} of its ${counted(all, 'bar')} are heard.`]
+    return going.isCut ? ['What rings on after its last beat is left out.'] : []
   }
   if (!isAsked) {
     const bars = barsIn(LOOP_SEC, barSec)
@@ -635,7 +638,7 @@ function underLoop(
   { bars, beatsPerBar }: { readonly bars: number; readonly beatsPerBar: number },
 ): {
   readonly key?: string
-  readonly chords?: string
+  readonly chords?: string[]
   readonly names: readonly UnderLoop[]
   readonly play: JsonObject
 } {
@@ -651,7 +654,7 @@ function underLoop(
   const plays: Readonly<Record<UnderLoop, JsonValue>> = {
     bass: { follow: 'bass' },
     chords: { follow: 'chords' },
-    drums: beatOf(beatsPerBar),
+    drums: beatOf(beatsPerBar, bars),
   }
   return {
     ...(key && { key: keyName(key), chords: chordsOf(key, isBeat, bars) }),
@@ -660,22 +663,24 @@ function underLoop(
   }
 }
 
-/** The first chord of a key for each bar, and the fourth in turn with it where they `move`. */
-function chordsOf(key: MusicKey, move: boolean, bars: number): string {
+/** The chords of each bar: the first of a key, and the fourth in turn with it where they `move`. */
+function chordsOf(key: MusicKey, move: boolean, bars: number): string[] {
   const [first, fourth] = [0, 5].map((above) => {
     const isMajor = key.steps.includes((above + 4) % 12)
     const root = pitchName(60 + ((key.root + above) % 12), usesFlats(key)).slice(0, -1)
     return `${root}${isMajor ? '' : 'm'}`
   })
-  if (!move) return Array.from({ length: bars }, () => first).join(' | ')
-  if (bars === 1) return `${first} ${fourth}`
-  return Array.from({ length: bars }, (_, bar) => (bar % 2 === 0 ? first : fourth)).join(' | ')
+  // Where there is but one bar, both of them are in it.
+  if (move && bars === 1) return [`${first} ${fourth}`]
+  return Array.from({ length: bars }, (_, bar) => (move && bar % 2 === 1 ? fourth : first))
 }
 
-/** A bar of a plain beat, however many beats it has. */
-function beatOf(beatsPerBar: number): JsonObject {
-  const row = (signs: (beat: number) => string): string =>
-    Array.from({ length: beatsPerBar }, (_, beat) => signs(beat)).join('')
+/** A plain beat for so many bars, however many beats they have. */
+function beatOf(beatsPerBar: number, bars: number): JsonObject {
+  const row = (signs: (beat: number) => string): string => {
+    const bar = Array.from({ length: beatsPerBar }, (_, beat) => signs(beat)).join('')
+    return Array.from({ length: bars }, () => bar).join('|')
+  }
   return {
     steps: {
       kick: row((beat) => (beat === 0 || (beat === 2 && beatsPerBar > 3) ? 'x...' : '....')),
