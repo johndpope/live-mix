@@ -302,6 +302,20 @@ describe('a part that is not heard', () => {
     expect(problem.try).toEqual({ sections: { A: { moves: { 'pad.level': null } } } })
   })
 
+  it('comes back from what takes most of it: its own level, that of its group, or its moves', async () => {
+    const pad = { sound: 'high', group: 'air' }
+    const down = (own: number, group: number, move: number): JsonObject =>
+      tones(
+        { ...LEAD, pad: { ...pad, level: own } },
+        { groups: { air: { level: group } } },
+        { moves: { 'pad.level': move } },
+      )
+    expect((await answered(down(-40, -5, -8))).try).toEqual(level('pad', 0))
+    expect((await answered(down(-5, -40, -8))).try).toEqual({ groups: { air: { level: 0 } } })
+    const still = { sections: { A: { moves: { 'pad.level': null } } } }
+    expect((await answered(down(-5, -8, -40))).try).toEqual(still)
+  })
+
   it('is told of with nothing to change in the part where that would not bring it back', async () => {
     // The pad lies two octaves over a filter that all of it goes through, or is left alone with the whole turned down.
     const through = (frequency: number): JsonObject => {
