@@ -496,6 +496,47 @@ describe('a sound file', () => {
   })
 })
 
+describe('a folder', () => {
+  it('is told with the sound files and the folders in it by name, and nothing of it is opened', async () => {
+    const files = ['two.wav', 'One.FLAC', 'packed.mp3', 'notes.txt', 'Harp.sfz', '.hidden.wav']
+    for (const name of [...files, 'deep/three.wav', '.git/four.wav']) {
+      await put(`Evening takes/${name}`, 'Not a sound, whatever its name says.')
+    }
+    const { openFolder } = await hostIn()
+    const places = [
+      'Evening takes',
+      './Evening takes/',
+      '~/Evening takes',
+      join(base, 'Evening takes'),
+    ]
+    for (const place of places) {
+      expect(await openFolder(place), place).toEqual({
+        sounds: ['One.FLAC', 'packed.mp3', 'two.wav'],
+        folders: ['deep'],
+      })
+    }
+    expect(await openFolder('Evening takes/deep')).toEqual({ sounds: ['three.wav'], folders: [] })
+  })
+
+  it('is none where a file is, or nothing', async () => {
+    await put('one.wav')
+    const { openFolder } = await hostIn()
+    for (const place of ['one.wav', 'one.wav/', 'nothing', '/nowhere/nothing']) {
+      expect(await openFolder(place), place).toBeUndefined()
+    }
+  })
+
+  it('is not said to be none where the program is not let in', async () => {
+    const file = await put('closed/one.wav')
+    const { openFolder } = await hostIn()
+    const no = Object.assign(new Error('EACCES: not permitted'), { code: 'EACCES' })
+    vi.mocked(readdir).mockRejectedValueOnce(no)
+    expect(await saidBy(openFolder('closed'))).toMatch(
+      new RegExp(`^"${join(file, '..')}" cannot be .*the system says EACCES\\. See that`),
+    )
+  })
+})
+
 // --- What is fetched ------------------------------------------------------------------------------
 
 describe('a sound from a link', () => {

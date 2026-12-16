@@ -7,13 +7,13 @@
 // asked of it, and one that cannot be opened stops those alone who ask.
 
 import { randomUUID } from 'node:crypto'
-import { lstat, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, parse, resolve } from 'node:path'
 
 import { version } from '../../package.json'
 import { setAssetReader } from '../dsp/assets'
 import { HeldRenders } from '../headless/piece'
-import { type ToolHost } from '../headless/tools/host'
+import { type InFolder, type ToolHost } from '../headless/tools/host'
 import { type FetchOrder, type FetchSounds, type ToolLibrary } from '../headless/tools/library'
 import { Making } from '../headless/tools/making'
 import { SoundLibrary } from '../library/library'
@@ -22,6 +22,7 @@ import { NAME as CREDIT, toBeSaid } from './library/credits'
 import { decoderOf } from './library/decoder'
 import { DiskLibrary, type LibraryOptions } from './library/disk-library'
 import { fetchLibrary, type FetchProgress } from './library/fetch-library'
+import { isHidden } from './library/find-sound'
 import { kindOf } from './library/kinds'
 import { cannotBe, codeOf } from './library/lock'
 import { home as homeOf, knownFolders, wholePath } from './library/places'
@@ -78,6 +79,7 @@ export function nodeHost(options: NodeHostOptions): Promise<NodeHost> {
   return Promise.resolve({
     ...{ workers, works, making, library, openFile, hearFile },
     ...{ held: new HeldRenders(), records: diskRecords(home) },
+    openFolder: (place) => insideOf(wholeFrom(cwd, place)),
     knownFolders: () => knownFolders().filter(({ there }) => there),
     fetchSounds: fetchingInto(works.folder, ffmpeg, signal),
     async close() {
@@ -184,6 +186,20 @@ function filesFrom(
       (await read(place, (folder, name) => reader.open(folder, name, { signal }))).audio,
     hearFile: (place) => read(place, (folder, name) => reader.hear(folder, name, { signal })),
   }
+}
+
+/** What lies in the folder at a path. Nothing of it is opened. Undefined for anything else, which whoever opens it is told of. */
+async function insideOf(path: string): Promise<InFolder | undefined> {
+  const found = await readdir(path, { withFileTypes: true }).catch((error: unknown) => {
+    if (['EACCES', 'EPERM'].includes(codeOf(error))) throw cannotBe('read', path, error)
+    return undefined
+  })
+  if (!found) return undefined
+  const seen = found.filter(({ name }) => !isHidden(name))
+  const [folders, files] = [true, false].map((isFolder) =>
+    seen.flatMap((each) => (each.isDirectory() === isFolder ? [each.name] : [])).sort(),
+  )
+  return { sounds: files.filter((name) => ['sound', 'packed'].includes(kindOf(name))), folders }
 }
 
 /** Why the file at a path cannot be had, and what to do about it. `place` is how the path was written. */
