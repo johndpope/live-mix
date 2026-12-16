@@ -220,9 +220,18 @@ export async function toldBeside(
 /** Something that was made, with the report that it has by itself. */
 type Reported = Named & Pick<KeptWork, 'report'>
 
-/** What is told of it now: its report beside what is asked for, or else beside what it was last read beside. */
-export const toldNow = async (work: Reported, host: Host, asked?: string): Promise<Told> =>
-  toldBeside(work.report, await besideFor(asked, [work], host), host, work)
+/**
+ * What is told of it now: its report beside what is asked for, or else beside
+ * what it was last read beside. `meant` is what it was made to be read beside,
+ * and stands where nothing is kept of that.
+ */
+export const toldNow = async (
+  work: Reported,
+  host: Host,
+  asked?: string,
+  meant?: string,
+): Promise<Told> =>
+  toldBeside(work.report, (await besideFor(asked, [work], host)) ?? meant, host, work)
 
 /** Its report as it was told last. To ask for that changes nothing of what is kept. */
 export const asTold = async (work: Reported, host: Host): Promise<Report> =>

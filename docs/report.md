@@ -106,6 +106,7 @@ from that piece, written anew under its title, or put right from a draft.
 `measure_audio` without it tells the report as it is kept, and changes nothing
 of this. With it, it does: a piece that was made beside an even mix can be
 measured beside recordings later, and its next version is read beside them.
+Where this cannot be kept, as on a full disk, the answer says so.
 
 A name that no profile has is refused before anything is made. Where a profile
 was deleted since, the report says so once, and is told beside an even mix. A
