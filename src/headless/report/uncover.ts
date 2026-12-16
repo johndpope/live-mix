@@ -16,11 +16,10 @@ import { type PartRows } from './rows'
 import { rounded } from './say'
 import { type Problem } from './types'
 
-/** How much more than the least a change is to leave of a part. */
+/** How much more than the least a change is to leave of a part, and over some bars alone where no level leaves that. */
 const ENOUGH = 1.5
-/** What does over some bars alone, where no level leaves that much: a tenth more than the least is still told as close, and what is reckoned comes out a twentieth lower at times. */
-const JUST_ENOUGH = 1.2
-/** How much more than the least it has to leave in each bar. */
+const ENOUGH_FOR_SOME = 1.2
+/** How much more in each bar: what is reckoned comes out a tenth lower at times, and hardly ever in two bars in a row. */
 const ENOUGH_IN_A_BAR = 1.1
 /** How far a part is turned up at most, and what covers it down, in dB from where their roles put them. */
 const MOST_UP = 6
@@ -78,7 +77,7 @@ export function uncovering(
   }
   // Beside bars in which it is heard as it was, a little more than the least does.
   const isSome = hidden.some(({ some }) => some !== undefined)
-  const change = leaving(ENOUGH) ?? (isSome ? leaving(JUST_ENOUGH) : undefined)
+  const change = leaving(ENOUGH) ?? (isSome ? leaving(ENOUGH_FOR_SOME) : undefined)
   if (change) return { try: change }
   const group = own.part.within?.group
   if (group && ofGroup(own) < -MOST_LOUDER) {
