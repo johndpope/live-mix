@@ -15,7 +15,9 @@ import { toldBefore } from './heard'
 import { type ToolHost } from './host'
 import { type HowFar, type Order, type Outcome } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
+import { type PlayedAt } from './played'
 import { besideFor, keepBeside, notBeside, toldBeside, toldNow } from './profiles'
+import { playedAnyway } from './say-rejected'
 import { refused, type ToolAnswer, type ToolRun } from './tool'
 import {
   type Draft,
@@ -70,6 +72,8 @@ export interface Craft<T> {
   holds?(document: JsonObject): string
   /** What it comes to, with nothing rendered. */
   outline(thing: T): string
+  /** All that a document plays, and all that this goes through. */
+  plays(document: JsonObject): readonly PlayedAt[]
   make(thing: T, document: JsonObject, host: ToolHost, run: Required<ToolRun>): Promise<Product>
 }
 
@@ -190,9 +194,10 @@ export async function makeWith<T>(
     const unkept = draft
       ? await keepBeside(draft, await besideFor(profile, [start.base], host), host)
       : []
+    const anyway = document ? await anywayLines(craft, document, issues, host) : []
     return thing === null
-      ? notMade(craft, issues, draft ?? undefined, unkept, amiss)
-      : checked(craft.outline(thing), issues, draft?.name, unkept)
+      ? notMade(craft, issues, anyway, draft ?? undefined, unkept, amiss)
+      : checked(craft.outline(thing), issues, anyway, draft?.name, unkept)
   }
 
   const newest = await host.works.newest({ kind, title })
@@ -415,6 +420,19 @@ function mendedLines(issues: readonly Issue[]): string[] {
   return mended.length === 0 ? [] : ['filled in or mended:', ...listOf(mended, MOST_MENDED), '']
 }
 
+/** What is said of all that was rejected and is played all the same. A name with a mistake in it plays nothing. */
+async function anywayLines<T>(
+  craft: Craft<T>,
+  document: JsonObject,
+  issues: readonly Issue[],
+  host: ToolHost,
+): Promise<string[]> {
+  const wrong = new Set(issues.flatMap(({ kind, path }) => (kind === 'wrong' ? [path] : [])))
+  const played = craft.plays(document).filter(({ path }) => !wrong.has(path))
+  const lines = await playedAnyway(played, host)
+  return lines.length === 0 ? [] : [...lines, '']
+}
+
 const asCall = (value: JsonObject): string => JSON.stringify(value)
 
 /** The next call for something, with what is to be sent beside its name. */
@@ -429,6 +447,7 @@ export const changeTo = (name: string): string => nextOf(name, CHANGE)
 function notMade<T>(
   craft: Craft<T>,
   issues: readonly Issue[],
+  anyway: readonly string[],
   draft: Draft | undefined,
   unkept: readonly string[],
   amiss: Issue | undefined,
@@ -441,6 +460,7 @@ function notMade<T>(
       `Nothing was made: ${wrong.length === 1 ? 'one thing is' : `${wrong.length} things are`} wrong.`,
       ...listOf(wrong, MOST_WRONG),
       '',
+      ...anyway,
       ...mendedLines(issues),
       ...(draft
         ? [
@@ -456,12 +476,14 @@ function notMade<T>(
 const checked = (
   outline: string,
   issues: readonly Issue[],
+  anyway: readonly string[],
   draft: string | undefined,
   unkept: readonly string[],
 ): ToolAnswer => ({
   text: [
     'Nothing is wrong with it. It was only checked, and nothing was made.',
     '',
+    ...anyway,
     ...mendedLines(issues),
     outline,
     ...(draft === undefined
@@ -491,6 +513,7 @@ async function madeAnswer<T>(
       ...workLines(craft, work),
       ...lines,
       '',
+      ...(await anywayLines(craft, work.document, issues, host)),
       ...mendedLines(issues),
       reportText(report, { since, ...(await toldBefore(work.name, host)) }),
       `A change to it is sent as ${changeTo(work.name)}.`,
@@ -508,7 +531,8 @@ async function toldAgain<T>(
 ): Promise<ToolAnswer> {
   const picture = shown ? await host.works.picture(work.name) : undefined
   const { report, lines: about } = await toldNow(work, host, profile)
-  const lines = [...workLines(craft, work), ...about, '', ...mendedLines(issues)]
+  const anyway = await anywayLines(craft, work.document, issues, host)
+  const lines = [...workLines(craft, work), ...about, '', ...anyway, ...mendedLines(issues)]
   return {
     text: [said, ...lines, reportText(report, await toldBefore(work.name, host))].join('\n'),
     data: dataOf({ ...work, report }),

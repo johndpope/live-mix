@@ -22,7 +22,7 @@ import { type FitTo, inPlainWords, isFitted, passageFor, type Range } from '../l
 import { type ReadPassage, renderTrial } from '../listening/trial'
 import { keyName, readKey } from '../music'
 import { listed } from '../names'
-import { type FoundSound, type PartSound, presetSound, type Role, ROLES } from '../piece'
+import { type FoundSound, type PartSound, type Role, ROLES, type SoundFinder } from '../piece'
 import { checkPiece } from '../piece/check'
 import { asItComes, bankSound } from '../piece/sounds'
 import { clock } from '../report/say'
@@ -32,12 +32,13 @@ import { type ToolHost } from './host'
 import { dataOf, fileLines, isWhole } from './make'
 import { type HowFar, type Order } from './making'
 import { saidWhole } from './memory-works'
-import { isPlace } from './named'
+import { isPlace, liesIn } from './named'
 import { inSentences } from './named-audio'
 import { isRight, isWrong, type Wrong } from './named-units'
+import { pathOf, type Rejected, rejectedIn, rootsOf } from './rejected'
 import { bankName, calledBy } from './say-bank'
 import { pieceNamed, secondsSaid } from './say-entry'
-import { playedAnyway, type SaidRejected } from './say-rejected'
+import { playedAnyway } from './say-rejected'
 import { soundCalled, withoutItsName } from './sound-names'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type KeptWork, nameOfTitle, readWorkName, versionName, type Works } from './works'
@@ -52,6 +53,8 @@ interface Asked extends FitTo {
 /** A sound that a call names. */
 interface Named {
   readonly asked: string
+  /** Where it stands in the list that was sent, from 1. */
+  readonly number: number
   readonly sound: PartSound
   /** Which preset it is heard with, for an instrument that has some. */
   readonly preset?: string
@@ -73,9 +76,17 @@ function noSoundOfItsOwn(id: string, preset: string | undefined): string {
   return `${bankName({ id, preset })} is an effect, and has no sound of its own. It is heard on a part of a piece: make_music plays one that has "effects":[${effect}].`
 }
 
+/** What all the names in a call are looked up in. */
+interface Looking {
+  readonly host: ToolHost
+  /** Finds what a part of a piece plays. */
+  readonly finder: SoundFinder
+  readonly rejected: Rejected
+}
+
 /** What a part of a piece plays that names this. */
-async function asInPiece(name: string, host: ToolHost): Promise<FoundSound> {
-  const found = await soundFinder(host).find(name)
+async function asInPiece(name: string, finder: SoundFinder): Promise<FoundSound> {
+  const found = await finder.find(name)
   if (!('wrong' in found) || (found.near ?? []).length > 0) return found
   return { wrong: `${inSentences(found).wrong} find_sounds finds one by words.` }
 }
@@ -85,25 +96,22 @@ async function asInPiece(name: string, host: ToolHost): Promise<FoundSound> {
  * calls it beside that: a device with its preset, and a sound effect by its
  * title.
  */
-async function find(asked: string, host: ToolHost): Promise<FoundSound> {
-  const name = withoutItsName(asked)
+async function find(asked: string, { host, finder, rejected }: Looking): Promise<FoundSound> {
+  const name = await withoutItsName(asked)
   if (name === '') return { wrong: 'No name was given. Each has an id or a name in find_sounds.' }
-  const inPiece = (its: string): Promise<FoundSound> => asInPiece(its, host)
+  const inPiece = (its: string): Promise<FoundSound> => asInPiece(its, finder)
   if (isPlace(name) || isId(name) || readWorkName(name).version !== undefined) return inPiece(name)
-  const meant = await soundCalled(name, host)
+  const meant = await soundCalled(name, host, (its) => rejected.by(its) !== undefined)
   if (meant && 'wrong' in meant) return meant
   if (meant?.kind === 'effect') return { wrong: noSoundOfItsOwn(meant.id, meant.preset) }
   const sound = meant?.kind === 'sound' ? bankSound(meant.id) : undefined
   if (sound) return { sound, preset: meant?.preset }
-  if (meant) return inPiece(meant.kind === 'recipe' ? meant.id : name)
-  // A list has the id of one that is in a pack, and in words that can be nearer to something else.
-  const packed = await packedPreset(name)
-  return packed?.id === name ? { sound: presetSound(packed) } : inPiece(name)
+  return inPiece(meant?.kind === 'recipe' ? meant.id : name)
 }
 
-async function named(asked: string, host: ToolHost): Promise<Named | Wrong> {
-  const found = await find(asked, host)
-  return 'wrong' in found ? { wrong: saidWhole(inSentences(found)) } : { asked, ...found }
+async function named(asked: string, number: number, looking: Looking): Promise<Named | Wrong> {
+  const found = await find(asked, looking)
+  return 'wrong' in found ? { wrong: saidWhole(inSentences(found)) } : { asked, number, ...found }
 }
 
 /** What a call names, each sound of it once. */
@@ -115,18 +123,26 @@ interface Once {
   readonly left: readonly string[]
 }
 
+/** What tells a sound from any other: what is in it, for a recording, and else its name. One recording can lie in two places. */
+const keyOf = ({ sound, preset, content = sound.content }: Named): string =>
+  content ?? bankName({ id: sound.id, preset: preset ?? asItComes(sound.id) })
+
 function onceEach(named: readonly Named[]): Once {
   const seen = new Map<string, Named>()
   const wrong: string[] = []
   const left: string[] = []
   for (const its of named) {
     const { sound, preset } = its
-    const key = bankName({ id: sound.id, preset: preset ?? asItComes(sound.id) })
+    const key = keyOf(its)
     const before = seen.get(key)
     if (!before) seen.set(key, its)
     else if (before.preset === preset) {
-      const both = `${quoted(before.asked)} and ${quoted(its.asked)}`
-      wrong.push(`${both} are the same sound, ${bankName({ id: sound.id, preset })}. Name it once.`)
+      const [one, other] = [before, its].map(({ asked }) => quoted(asked))
+      // Two long paths can be cut to the same text.
+      const isCut = one === other && before.asked !== its.asked
+      const both = isCut ? `${before.number} and ${its.number} in "sounds"` : `${one} and ${other}`
+      const same = bankName({ id: before.sound.id, preset })
+      wrong.push(`${both} are the same sound, ${same}. Name it once.`)
     } else {
       const number = [...seen.keys()].indexOf(key) + 1
       left.push(
@@ -151,6 +167,19 @@ async function rangeOf(
   return lowest === undefined || highest === undefined ? undefined : [lowest, highest]
 }
 
+/** How many beats a bar of a loop has, where its file says so. A library keeps no word of that, so the file is read again. */
+async function barOf(
+  { sound }: Named,
+  { library, hearFile }: ToolHost,
+): Promise<number | undefined> {
+  const [place] = liesIn(library?.get(sound.id)?.places ?? [])
+  const path = place ? pathOf(rootsOf(library).get(place.folder) ?? '', place.path) : sound.id
+  if (!hearFile || !isFitted(sound) || !isPlace(path)) return undefined
+  const file = await hearFile(path).catch(() => undefined)
+  const [beats, note] = file?.header.facts.meter ?? []
+  return beats === undefined || note === undefined ? undefined : (4 * beats) / note
+}
+
 /**
  * What was mended in a passage, for whoever knows neither it nor its parts.
  * That is how a loop comes to its tempo. That it goes round is said only of
@@ -173,7 +202,8 @@ async function passageOf(
   run: ToolRun,
 ): Promise<ReadPassage | Wrong> {
   const { sound, preset } = its
-  const passage = passageFor({ sound, preset, range: await rangeOf(its, host, run) }, as, fit)
+  const [range, beatsPerBar] = await Promise.all([rangeOf(its, host, run), barOf(its, host)])
+  const passage = passageFor({ sound, preset, range, beatsPerBar }, as, fit)
   if ('wrong' in passage) return passage
   const finder = { find: () => Promise.resolve({ sound }) }
   const { piece, document, issues } = await checkPiece(passage.document, { finder })
@@ -265,12 +295,12 @@ function nextSaid({ work: { name }, trial: { sounds } }: Kept): string {
     : `${nobody} Give the person the file with the names by their numbers, and ask which they like and which they never want to hear again. Their words go to keep_verdict, with the numbers: ${call({ liked: ['…'], reject: ['…'] })}.`
 }
 
-/** A trial for the call that asked for it. What was rejected is heard all the same where it is named. */
+/** A trial for the call that asked for it. `anyway` says what was rejected and is heard all the same. */
 function answered(
   { kept, isNew }: Made,
   asked: Asked,
   { all, left }: Once,
-  anyway: readonly (SaidRejected | undefined)[],
+  anyway: readonly string[],
 ): ToolAnswer {
   const { work, trial, heard } = kept
   const { report, name, files } = work
@@ -278,13 +308,10 @@ function answered(
   const lines = trial.sounds.map((sound, index) => {
     const { from, said } = heard.sounds[index]
     const { said: taken } = all[index]
-    const { was } = anyway[index] ?? {}
-    const more = [
-      ...(was === undefined ? [] : [`It ${was}.`]),
-      ...(taken === undefined ? [] : [`${taken}.`]),
-      ...said,
-    ]
-    return [`${sound.number}. ${calledBy(sound)}, from ${clock(from)}.`, ...more].join(' ')
+    const more = [...(taken === undefined ? [] : [`${taken}.`]), ...said]
+    // Whoever begins there hears all of it.
+    const begins = clock(Math.floor(from))
+    return [`${sound.number}. ${calledBy(sound)}, from ${begins}.`, ...more].join(' ')
   })
   const unused = (['tempo', 'key'] as const)
     .filter((field) => asked[field] !== undefined && trial[field] === undefined)
@@ -296,6 +323,7 @@ function answered(
         : `It is the same as ${name}, so nothing was made: ${what}.`,
       ...fileLines(files),
       '',
+      ...(anyway.length === 0 ? [] : [...anyway, '']),
       loudSaid(heard),
       ...(unused.length === 0
         ? []
@@ -332,7 +360,10 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
   const key = asked.key === undefined ? undefined : readKey(asked.key)
   // Where the library cannot be opened, all else is found without it.
   await library?.refresh().catch(() => undefined)
-  const found = await Promise.all(asked.sounds.map((name) => named(name, host)))
+  const looking = { host, finder: soundFinder(host), rejected: await rejectedIn(host) }
+  const found = await Promise.all(
+    asked.sounds.map((name, index) => named(name, index + 1, looking)),
+  )
   const once = onceEach(found.filter(isRight))
   const { all } = once
   const as = asked.as ?? all.at(0)?.sound.role
@@ -380,9 +411,9 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
     },
   }
   const outcome = await making.order(order, run)
-  return 'made' in outcome
-    ? answered(outcome.made, asked, once, await playedAnyway(trial.sounds, host))
-    : stillMaking(nameOfTitle(title, 'trial'), outcome.howFar)
+  if ('howFar' in outcome) return stillMaking(nameOfTitle(title, 'trial'), outcome.howFar)
+  const played = trial.sounds.map((sound) => ({ ...sound, path: `number ${sound.number}` }))
+  return answered(outcome.made, asked, once, await playedAnyway(played, host))
 }
 
 export const trySounds: HeadlessTool = {

@@ -51,11 +51,12 @@ const PLACES = 3
 /** A hit this near to a sixteenth is on it, in beats. */
 const ON_IT = 0.04
 
-/** An entry with all that is known of it. `piece` is the one it is for. */
+/** An entry with all that is known of it. `piece` is the one it is for, and `isLeft` says what may be told of in its place. */
 export async function entryTold(
   library: ToolLibrary,
   entry: LibraryEntry,
   piece: ForPiece = {},
+  isLeft: (id: string) => boolean = () => true,
 ): Promise<string> {
   const { id, name, tags } = entry
   const missing = await library.missing(id)
@@ -66,7 +67,9 @@ export async function entryTold(
     ...(tags.length === 0 ? [] : [`words: ${tags.join(', ')}`]),
     ...(credit === undefined ? [] : [`to be said wherever it is heard: ${credit}`]),
     ...liesIn(library, entry),
-    ...(missing ? [`it cannot be played now: ${missing.said}${near(library, missing.near)}`] : []),
+    ...(missing
+      ? [`it cannot be played now: ${missing.said}${near(library, missing.near.filter(isLeft))}`]
+      : []),
   ].join('\n- ')
 }
 

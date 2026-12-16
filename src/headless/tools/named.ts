@@ -30,10 +30,36 @@ const PLACE = /^(?:~|\.{0,2}[\\/]|[a-z]:[\\/])/i
 /** How many others of one name are told of. */
 const OTHERS = 3
 
+const withNoEnding = (text: string): string =>
+  LEFT_IN.test(text) ? text : text.replace(ENDING, '')
+
+/** What of a library is called this, the nearest first: also with the folders it is in before it. */
+export async function entriesNamed(
+  library: ToolLibrary,
+  asked: string,
+): Promise<readonly LibraryEntry[]> {
+  const [, path, name] = WRITTEN.exec(withNoEnding(asked.trim())) ?? []
+  if (name === undefined) return []
+  const called = (within?: Within) =>
+    library.search({ text: name, named: name, limit: Infinity, within })
+  let { hits } = await called(path ? { path } : undefined)
+  // Folders are written as they lie in the one that was named, or with the way to that before them.
+  const place = path && hits.length === 0 ? inNamed(library, namesIn(path)) : undefined
+  if (place) hits = (await called(place)).hits
+  return hits.map(({ entry }) => entry)
+}
+
+/** A name as it is written, but for its case and what stands between its words. */
+const spelled = (name: string): string =>
+  name
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[\s_-]+/g, ' ')
+    .trim()
+
 /**
- * The entry with this id or this name, also with the folders it is in before it.
- * Undefined for a text that is neither. Of several with one name, one that is
- * `out` is taken only where all of them are.
+ * The entry with this id or this name. Undefined for a text that is neither. Of
+ * several with one name, one that was rejected is taken only where all of them were.
  */
 export async function entryNamed(
   library: ToolLibrary,
@@ -45,26 +71,28 @@ export async function entryNamed(
     const entry = library.get(text)
     return entry ? { entry } : { wrong: `the library has nothing with the id ${text}`, near: [] }
   }
-  const [, path, name] = WRITTEN.exec(LEFT_IN.test(text) ? text : text.replace(ENDING, '')) ?? []
-  if (name === undefined) return undefined
-  const called = (within?: Within) =>
-    library.search({ text: name, named: name, limit: Infinity, within })
-  let { hits } = await called(path ? { path } : undefined)
-  // Folders are written as they lie in the one that was named, or with the way to that before them.
-  const place = path && hits.length === 0 ? inNamed(library, namesIn(path)) : undefined
-  if (place) hits = (await called(place)).hits
-  if (hits.length === 0) return undefined
-  const [{ entry }, ...others] = [...hits].sort(
-    (a, b) => Number(isOut(a.entry)) - Number(isOut(b.entry)),
-  )
+  const entries = await entriesNamed(library, text)
+  if (entries.length === 0) return undefined
+  const [first] = entries
+  // A search reads no signs, and C#3 is not another C3.
+  const isSame = ({ name }: LibraryEntry): boolean => spelled(name) === spelled(first.name)
+  const entry = entries.find((each) => isSame(each) && !isOut(each)) ?? first
+  const others = entries.filter((each) => each !== entry && isSame(each))
   if (others.length === 0) return { entry }
-  const told = others
+  const left = others.filter((each) => !isOut(each))
+  const told = left
     .slice(0, OTHERS)
-    .map((other) => `${other.entry.id} in ${quoted(folderOf(library, other.entry))}`)
-  const more = others.length > OTHERS ? [`${others.length - OTHERS} more`] : []
+    .map((other) => `${other.id} in ${quoted(folderOf(library, other))}`)
+  const more = left.length > OTHERS ? [`${left.length - OTHERS} more`] : []
+  const out = others.length - left.length
+  const [name] = withNoEnding(text).split(/[\\/]/).slice(-1)
   return {
     entry,
-    said: `${counted(hits.length, 'sound')} are called ${quoted(name)}, and the one in ${quoted(folderOf(library, entry))} was taken. The others: ${[...told, ...more].join(', ')}`,
+    said: [
+      `${counted(others.length + 1, 'sound')} are called ${quoted(name)}, and the one in ${quoted(folderOf(library, entry))} was taken`,
+      ...(told.length > 0 ? [`The others: ${[...told, ...more].join(', ')}`] : []),
+      ...(out > 0 ? [`${out} more ${out === 1 ? 'was' : 'were'} rejected`] : []),
+    ].join('. '),
   }
 }
 
@@ -93,18 +121,36 @@ export function inNamed(library: ToolLibrary, names: readonly string[]): Within 
   return undefined
 }
 
-/** Where an entry lies. An instrument that names make has no file, and lies where its recordings do. */
+/** The path of the folder over something, or nothing where that is the top. */
+export const upFrom = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
+
+/** Where something is. A library keeps the places that a file has left, and those count where it is in no other. */
+export function liesIn(places: readonly SoundPlace[]): readonly SoundPlace[] {
+  const there = places.filter(({ away }) => !away)
+  return there.length > 0 ? there : places
+}
+
+const isBeside = (a: SoundPlace, b: SoundPlace): boolean =>
+  a.folder === b.folder && upFrom(a.path) === upFrom(b.path)
+
+/**
+ * Where an entry lies. An instrument that names make has no file, and lies in
+ * the folder that all of its recordings are in: one of them can be elsewhere too.
+ */
 export function placesOf(library: ToolLibrary, entry: LibraryEntry): readonly SoundPlace[] {
-  const isMade = entry.type === 'instrument' && entry.places.length === 0
-  return (isMade ? library.get(entry.zones[0].sound) : undefined)?.places ?? entry.places
+  if (entry.type !== 'instrument' || entry.places.length > 0) return entry.places
+  const [first, ...others] = entry.zones.map(({ sound }) => library.get(sound)?.places ?? [])
+  if (first.length < 2) return first
+  return first.filter((place) =>
+    others.every((places) => places.some((each) => isBeside(each, place))),
+  )
 }
 
 /** The folder an entry lies in, as its place says it: the folders over it, or the named one where there are none. */
 export function folderOf(library: ToolLibrary, entry: LibraryEntry): string {
-  const places = placesOf(library, entry)
-  const place = places.find(({ away }) => !away) ?? places.at(0)
+  const [place] = liesIn(placesOf(library, entry))
   if (!place) return ''
-  const over = place.path.slice(0, Math.max(0, place.path.lastIndexOf('/')))
+  const over = upFrom(place.path)
   if (over !== '') return over
   return library.folders().find(({ id }) => id === place.folder)?.name ?? ''
 }

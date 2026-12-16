@@ -1539,6 +1539,7 @@ describe('what is not to be offered again', () => {
     expect(vi.mocked(readRejections).mock.lastCall?.[0]).toEqual({
       ...{ reject: ['1'], whole: 'instrument', allow: ['Low bells'] },
       ...{ of: work, said: 'never again', when: NOW },
+      ...{ liked: ['2'], more: { wrong: ['4'] } },
     })
     expect(keep).toHaveBeenCalledOnce()
     // Whoever sends "reject" knows of it, and is not told how to use it.

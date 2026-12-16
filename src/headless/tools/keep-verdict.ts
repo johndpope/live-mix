@@ -4,15 +4,16 @@
 
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
-import { isNumber } from '../listening/labels'
 import { tallyOf, verdictsIn, writeVerdict } from '../listening/verdicts'
 import { listedShort } from '../report/say'
 import { leftLines, saidOf, soFarLines } from './heard'
 import { type ToolHost } from './host'
 import { saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
+import { isNumber } from './named-units'
 import { type Records } from './records'
 import { readRejections, type SaidOfSounds } from './rejections'
+import { rejectedList } from './say-rejected'
 import { scoreText } from './say-score'
 import { type Heard, type Said, takenOf } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
@@ -145,8 +146,15 @@ async function keep(
   const [never, again] = [reject, allow].map((names) =>
     typeof found === 'string' ? names.filter((each) => !isNumber(each)) : names,
   )
+  // What else they said can speak against a rejection, and has to be sent again with it.
+  const { liked, wrong: against, fine, yes, no, unsure } = asked
+  const more = Object.entries({ wrong: against, fine, yes, no, unsure }).filter(
+    ([, list]) => list.length > 0,
+  )
   const sounds = await readRejections(
     {
+      ...(liked.length > 0 && { liked }),
+      ...(more.length > 0 && { more: Object.fromEntries(more) as JsonObject }),
       ...(never.length > 0 && { reject: never, ...(whole !== undefined && { whole }) }),
       ...(again.length > 0 && { allow: again }),
       ...(heard && { of: heard.work }),
@@ -189,7 +197,7 @@ async function keep(
   return { text: [`${what}.${gone}`, ...taken.lines, ...sounds.said].join('\n') }
 }
 
-async function score(records: Records): Promise<ToolAnswer> {
+async function score(records: Records, host: ToolHost): Promise<ToolAnswer> {
   const tally = tallyOf(await verdictsIn(records))
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
@@ -197,7 +205,10 @@ async function score(records: Records): Promise<ToolAnswer> {
     ...{ versions, works, trials, codes: Object.fromEntries(codes) },
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
-  return { text: scoreText(tally), data: data as unknown as JsonObject }
+  const out = await rejectedList(host)
+  const turnedDown =
+    out.length === 0 ? [] : ['What they never want to hear again, the newest first:', ...out]
+  return { text: scoreText(tally, turnedDown), data: data as unknown as JsonObject }
 }
 
 // --- The tool --------------------------------------------------------------------------------------
@@ -214,7 +225,7 @@ export const keepVerdict: HeadlessTool = {
   description: [
     'Keeps what a person said of something that was made, beside what the report said of it. Call it whenever they speak of a piece, a reel or a trial:',
     '{"of":"harbour-at-six@2","said":"nice, but the claps come late","liked":["the groove"],"wrong":["timing: late claps"]}',
-    '"reject" names sounds not to be offered again, by number in a trial, id or name, and "allow" takes that back. {} tells what they said and liked so far and how often the report was right, "of" alone what they said of that.',
+    '"reject" names sounds not to be offered again, by number in a trial, id or name, and "allow" takes that back. {} tells what they said, liked and turned down so far and how often the report was right, "of" alone what they said of that.',
   ].join('\n'),
   input: {
     type: 'object',
@@ -244,6 +255,6 @@ export const keepVerdict: HeadlessTool = {
     const asked = askedIn(args)
     const isEmpty =
       asked.of === undefined && asked.whole === undefined && !isOfWork(asked) && !isOfSounds(asked)
-    return isEmpty ? score(records) : keep(asked, host, records, run)
+    return isEmpty ? score(records, host) : keep(asked, host, records, run)
   },
 }

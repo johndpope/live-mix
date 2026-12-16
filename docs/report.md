@@ -415,21 +415,23 @@ counts. The sound is alone for three bars: soft and low, then plain, then quick
 and high. In the last two it has two others under it, whose places in the mix
 lie 6 LU or more under its own. All of it goes into one small room.
 
-| Heard as                              | What it plays                                                                                                                              | What is under it            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
-| `chords`                              | Chords of three and four notes: held, in a slow rhythm, and struck short                                                                   | `string-bass`, `drum-kit`   |
-| `pad`                                 | Chords that are held for a bar                                                                                                             | `string-bass`, `drum-kit`   |
-| `drone`                               | A low note that lies on, and others that come over it                                                                                      | `string-bass`, `drum-kit`   |
-| `lead`, `voice`                       | A tune                                                                                                                                     | `felt-piano`, `string-bass` |
-| `pluck`, `bell`                       | Broken chords, an octave higher for a bell                                                                                                 | `organ`, `string-bass`      |
-| `bass`                                | A line of a bass                                                                                                                           | `felt-piano`, `drum-kit`    |
-| `drums`                               | A beat of its low drum, its snare and its hats                                                                                             | `felt-piano`, `string-bass` |
-| `kick`, `snare`, `hats`, `percussion` | A figure of that one drum                                                                                                                  | `felt-piano`, `string-bass` |
-| `effect`, `texture`                   | A recording from its start, for as many bars as it takes, and again with the others where it is over by then. An instrument two long notes | `felt-piano`, `string-bass` |
+| Heard as                              | What it plays                                                                                                                                                            | What is under it            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| `chords`                              | Chords of three and four notes: held, in a slow rhythm, and struck short                                                                                                 | `string-bass`, `drum-kit`   |
+| `pad`                                 | Chords that are held for a bar                                                                                                                                           | `string-bass`, `drum-kit`   |
+| `drone`                               | A low note that lies on, and others that come over it                                                                                                                    | `string-bass`, `drum-kit`   |
+| `lead`, `voice`                       | A tune                                                                                                                                                                   | `felt-piano`, `string-bass` |
+| `pluck`, `bell`                       | Broken chords, an octave higher for a bell                                                                                                                               | `organ`, `string-bass`      |
+| `bass`                                | A line of a bass                                                                                                                                                         | `felt-piano`, `drum-kit`    |
+| `drums`                               | A beat of its low drum, its snare and its hats                                                                                                                           | `felt-piano`, `string-bass` |
+| `kick`, `snare`, `hats`, `percussion` | A figure of that one drum                                                                                                                                                | `felt-piano`, `string-bass` |
+| `effect`, `texture`                   | A recording from its start, alone for as many bars as it takes, up to five, and once more with the others. A longer one goes on under them. An instrument two long notes | `felt-piano`, `string-bass` |
 
-From one sound to the next nothing changes but the part that plays it. The
-others are rendered once, and they are the same to the sample under each sound
-until the whole of its passage is turned up or down.
+From one sound to the next nothing changes but the part that plays it. Only a
+recording that is heard as an effect or a texture is alone for as long as it
+needs, and not for three bars. The others are rendered once, and they are the
+same to the sample under each sound until the whole of its passage is turned up
+or down.
 
 Not every sound has the notes of its passage. A phrase is moved by whole octaves
 to where the sound has all of it, or else each of its notes by itself, and a
@@ -441,11 +443,13 @@ be heard as.
 
 A loop with a beat is played as it is: at its own tempo and pitch, with nothing
 under it, for as many bars, of 1, 2, 4 and so on, as come nearest to eight
-seconds. With `tempo`, with `key` or with both it is fitted to them as a piece
-fits it. Then it is alone for the first half and has others under it for the
-second: notes under a beat, and a beat under notes. What rings on in its file
-after its last beat is not heard. A loop without a beat, such as rain, goes on
-through all five bars.
+seconds. How many beats a bar has is what its file says, where that makes whole
+bars of the loop. Else it is what makes 1, 2, 4 or 8 bars of it: twelve beats
+are four bars of three, and not three of four. With `tempo`, with `key` or with
+both it is fitted to them as a piece fits it. Then it is alone for the first
+half and has others under it for the second: notes under a beat, and a beat under
+notes. What rings on in its file after its last beat is not heard. A loop
+without a beat, such as rain, goes on through all five bars.
 
 ### As loud as each other
 
@@ -495,8 +499,10 @@ single click beside a choir came out at -31.2 LUFS.
   piece, and a single sound is past one of them more often than not: 29 of the
   46 sounds in the table have little over 4 kHz. So that is no fault of a sound,
   and the figure is for setting one beside another.
-- That it was rejected before, and why. It is played all the same, since it was
-  named.
+
+One that was [rejected](#left-out-of-every-search) before is played all the
+same, since it was named. The answer says so before all else, with its number
+and what was said against it.
 
 The file `trial-of-chords@1.json` beside the sound has what was done and found
 of each too, and when each number begins and ends, in seconds, under `heard` in
@@ -508,22 +514,41 @@ rendered for it.
 What a person never wants to hear again goes to `keep_verdict` in `reject`: by
 its number in a trial, by its id, or by its whole name. A name that is only like
 one is not taken, and the near ones are told, because what is rejected is not
-seen again.
+seen again. After a number can stand what was said of that one alone:
+`"3: sounds like a toy"`. The reason of all the others is `said`.
 
-| What is sent                                                 | What is rejected                                                                                    |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| A recording, a sound effect, or something that was made here | That one                                                                                            |
-| An instrument of a person's own library                      | It, and every recording it plays                                                                    |
-| A preset, or the number of an instrument that has presets    | The preset that was named or heard. The instrument keeps its others                                 |
-| An instrument of the package, by its id or its name          | It, with all of its presets                                                                         |
-| With `"whole": "folder"`                                     | All that lies in the folder of that sound, or in one that is named itself, and in the folders in it |
-| With `"whole": "series"`                                     | All in that folder whose names are the same but for their numbers                                   |
-| With `"whole": "instrument"`                                 | The instrument that the preset or the recording belongs to                                          |
+| What is sent                                                 | What is rejected                                                                                                              |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| A recording, a sound effect, or something that was made here | That one                                                                                                                      |
+| An instrument of a person's own library                      | It, and every recording it plays                                                                                              |
+| A preset, or the number of an instrument that has presets    | The preset that was named or heard, and what plays it as it is with effects behind it. The instrument keeps its other presets |
+| An instrument of the package, by its id or its name          | It, with all of its presets                                                                                                   |
+| The path of a folder                                         | All that lies in it and in the folders in it                                                                                  |
+| With `"whole": "folder"`                                     | The same of the folder that a sound lies in, or of one that is named without its path                                         |
+| With `"whole": "series"`                                     | All in that folder whose names are the same but for their numbers                                                             |
+| With `"whole": "instrument"`                                 | The instrument that the preset or the recording belongs to                                                                    |
 
-What comes into a rejected folder or series later is rejected too. `allow` takes
-any of it back, by the same names. Where a sound was rejected with its folder,
-naming the sound takes back the folder. The answer says what is offered again,
-and what still keeps some of it out where more than one rejection is of it.
+A name that something made here shares with something of the package means both,
+and with a version, as in `owl@1`, only what was made here. One drum of a kit
+cannot be rejected by itself, and the answer says what can. Where `whole` can
+mean nothing of one of the names, nothing is rejected, and the answer has the two
+calls to send in place of the one.
+
+What comes into a rejected folder or series later is rejected too. `allow`
+offers again what it names, and no more. A sound that was rejected with its
+folder comes back alone, and the rest of the folder stays out until the folder
+is named itself. So one call can reject a folder but for one sound in it:
+
+```json
+{ "of": "trial-of-keys@1", "reject": ["1"], "whole": "folder", "allow": ["3"] }
+```
+
+That sound is an exception until the folder itself is offered again, until the
+sound is rejected by itself, or until the folder is rejected once more by a call
+that does not allow it. The answer says what is offered again, and what still
+keeps some of it out where more than one rejection is of it. Where a name in
+`allow` is that of nothing that was rejected, it tells the nearest that are, and
+`keep_verdict` with nothing in it [lists them all](#what-comes-of-it).
 
 From then on a search leaves it out, and says how many were left out, why in the
 person's own words, and what to send to have them again:
@@ -537,30 +562,44 @@ a layer of a sound effect and in a trial. What was rejected is passed over, the
 next nearest is played, and the answer says what it would have been:
 
 ```
-"piano" would be lib:abcdefghijkl "Piano", which was rejected with the folder "Old Piano" ("tinny, like a toy"): keep_verdict {"allow":["/home/me/Pianos/Old Piano"]} offers it again. The next nearest was taken: lib:mnopqrstuvwx ("Upright Piano")
+"piano" would be lib:abcdefghijkl "Piano", which was rejected with the folder "Old Piano" ("tinny, like a toy"): keep_verdict {"allow":["lib:abcdefghijkl"]} offers it again. The next nearest was taken: lib:mnopqrstuvwx ("Upright Piano")
 ```
 
 The word for a kind of sound and no more, such as `piano`, is taken for words
-even where a sound of the library is called just that. Of several sounds that
-have the name that is sent, one that was not rejected is played. Where nothing
-else is near, nothing is made, and the answer says what was passed over.
+where the sound of the library that is called just that was rejected. Of several
+sounds that have the name that is sent, one that was not rejected is played, and
+that is the one that `reject` means by it. Where nothing else is near, nothing
+is made, and the answer says what was passed over.
 
 What only lies beside something that was rejected, in its folder, in its series
 or among the presets of its instrument, is still offered, after what is as good
-and lies elsewhere. A trial or a piece that names a rejected sound by its id or
-its whole name plays it, and its answer says that it was rejected and why.
-`sound_folders` and `describe_sounds` go on telling all there is, and with
-nothing rejected every search answers as it did before.
+and lies elsewhere.
+
+What is named by its id or its whole name is played, whatever was said of it: as
+the sound of a part, in a trial, as a layer of a sound effect, and as an effect
+behind any of these. The answer says so before all else, with the place where
+each stands:
+
+```
+They asked never to hear this again, and it is played all the same:
+- parts.keys.sound: felt-piano with the preset "Bare" was rejected ("it clacks")
+Take another in its place. Only if they say that it may come back does keep_verdict {"allow":["felt-piano: Bare"]} offer it again.
+```
+
+`sound_folders` and `describe_sounds` go on telling all there is. They say of a
+folder and of a sound that it was rejected and why, and of a folder how many of
+its sounds were. With nothing rejected every search answers as it did before.
 
 ### Where a rejection is kept
 
 Each is a file of its own in the folder `rejections` beside the library's index:
 in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME` names. It has what is
-rejected, what the person said, what they heard it in, and when. The same thing
-rejected again is the same file with the later reason. live-mix sends none of it
-anywhere. A host of your own keeps them in memory for as long as it runs, once it
-is given [`records`](./headless.md#the-tools-as-functions). Without that it keeps no rejection,
-and says so.
+rejected, what the person said, what they heard it in, when, and what of it is
+offered all the same. The same thing rejected again is the same file with the
+later reason. live-mix sends none of it anywhere. A host of your own keeps them in
+memory for as long as it runs, once it is given
+[`records`](./headless.md#the-tools-as-functions). Without that it keeps no
+rejection, and says so.
 
 That of a sound or an instrument of a library stands beside it in the library as
 well, where `find_sounds` tells of it, and `sound_folders` in a folder with few
@@ -574,10 +613,16 @@ has it or not. So a file that was rejected in a trial stays rejected under
 another path, and once its folder is added to the library. Another recording that
 is put in its place was not rejected.
 
-A folder goes by its whole path. So of two packs that each have a folder `Kicks`
-one can be rejected and the other not. A sound that lies in both is still
-offered from the other. A folder that is moved is another folder, and what is in
-it is offered again.
+A folder goes by the one that was named to the library and the way from there. So
+of two packs that each have a folder `Kicks` one can be rejected and the other
+not. A sound that lies in both is still offered from the other. Where the folder
+that was named is moved on the disk and named to the library again, what was
+rejected in it stays so. A folder in it that gets another name or another place
+is another folder, and what is in it is offered again.
+
+An instrument that the names of recordings make goes by those recordings. It
+stays rejected when one more comes into its folder, for as long as one
+instrument plays more than half of those it had.
 
 ### What it does not know
 
@@ -587,15 +632,19 @@ room is not known. Equally loud is what a meter says over all of a passage. A
 drum that is struck four times and a pad that is held can be as loud as each
 other there and not seem so to an ear.
 
-No tool lists all that was rejected. The files do, and where a name in `allow`
-is that of nothing that was rejected, the answer tells the nearest that are.
-`describe_sounds` does not say that a sound was rejected.
+Whether two sounds are one to an ear is not known either. 155 of the 1,908
+sounds of the bank that are built on an instrument of the package play one of
+its presets with no setting changed, and go with that preset. 452 more change
+nothing but how loud it is. They count as other sounds and are still offered.
 
 The tests make their recordings themselves, in memory, and use sounds that come
 with the package. The tools were also used through `live-mix mcp`, from an empty
-folder, with a library of 29 recordings that were made for it. A library of
-50,000 made-up entries was searched in 0.2 to 0.6 seconds, with 75 rejections as
-with none.
+folder, with a library of 29 recordings that were made for it.
+
+A search of a library of 50,000 made-up entries took 0.12 to 0.50 seconds of a
+processor's time with nothing rejected, and 0.19 to 0.66 with 75 rejections. A
+piece with one part that asks for its sound in words took 0.4 to 0.6, and 0.9 to
+1.2 with them.
 
 ## What a person said
 
@@ -733,6 +782,11 @@ in their words. There are a dozen of them at most, and fewer where there is much
 else to tell, since all of it is to stay about a page. For the same reason eight
 codes at most have a line of their own, those with the most answers, and any other
 line names nine at most and counts the rest.
+
+Before that come the sounds they [never want to hear
+again](#left-out-of-every-search), the newest first: each as `allow` takes it,
+with all they said against it, what they heard it in and when, and what of it is
+offered all the same. A dozen are told like that, and the others are counted.
 
 The score moves one thing in a report. A remark that has an answer in four
 versions or more, and was heard in a quarter of them at most, is told after the

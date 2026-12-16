@@ -9,7 +9,15 @@ import { type SearchHit } from '../../library/search'
 import { type CatalogueEntry, catalogueEntries } from '../catalogue'
 import { listed } from '../names'
 import { quoted } from '../say'
-import { dataOfMade, findMade, listedLine, madeSounds, newestOf } from './find-made'
+import {
+  dataOfMade,
+  findMade,
+  leftOfMade,
+  listedLine,
+  madeLeftOut,
+  madeSounds,
+  newestOf,
+} from './find-made'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import {
@@ -221,20 +229,12 @@ const askNext = ({ own, bank }: Found): string =>
     ...(bank ? ['A "kind" alone lists what comes with Live Mix.'] : []),
   ].join(' ')
 
-/** The sounds that were made here before, and what was rejected of them. A work goes by its newest version, which is all that is told of it. */
+/** The sounds that were made here before, and what was rejected of them. */
 async function madeHere(asked: Asked, { works }: ToolHost, rejected: Rejected) {
-  const all = await works.all()
-  const isOut = (work: ListedWork): boolean => rejected.by({ id: newestOf(work) }) !== undefined
-  const among = (its: readonly ListedWork[]): Promise<ListedWork[]> =>
-    madeSounds({ all: () => Promise.resolve(its) }, asked)
-  const out = await among(all.filter(isOut))
-  return {
-    made: await among(all.filter((work) => !isOut(work))),
-    out: leftOutOf(
-      out.map((work) => ({ id: newestOf(work) })),
-      rejected,
-    ),
-  }
+  const { left, out } = await leftOfMade(works, rejected)
+  const among = (its: readonly ListedWork[], most?: number): Promise<ListedWork[]> =>
+    madeSounds({ all: () => Promise.resolve(its) }, asked, most)
+  return { made: await among(left), out: madeLeftOut(await among(out, Infinity), rejected) }
 }
 
 /** What is told of: no more of any than was asked for. */
@@ -281,7 +281,7 @@ async function findSounds(asked: Asked, host: ToolHost, run: ToolRun): Promise<T
   const isAnywhere = asked.from === undefined && ofLibrary(asked).length === 0
   const ofMade = isAnywhere ? await madeHere(asked, host, rejected) : undefined
   const made = ofMade?.made ?? []
-  const outs: (LeftOut | undefined)[] = [own?.out, ofMade?.out, bank?.out]
+  const outs: LeftOut[] = [own, ofMade, bank].flatMap((its) => its?.out ?? [])
   const told = toldOf(found, made, look.limit)
   const ownLine = ({ entry, why }: SearchHit): string =>
     library ? entryLine(library, entry, { piece: named.piece, why }) : ''
@@ -308,14 +308,14 @@ async function findSounds(asked: Asked, host: ToolHost, run: ToolRun): Promise<T
     ]
     without = await inTheWay(asked, named, host, run, rejected)
     const next = without.length + nearest.length === 0 ? [askNext(found)] : []
-    const isElse = outs.some((out) => out && out.size > 0)
+    const isElse = outs.some((out) => out.size > 0)
     const none = `Nothing${isElse ? ' else' : ''} is really that.`
     said.push([none, ...without, ...next].join(' '), ...nearest)
-    outs.push(own?.nearestOut, bank?.nearestOut)
+    outs.push(...[own, bank].flatMap((its) => its?.nearestOut ?? []))
   }
   const isAnyNamed = said.some((part) => part.includes('\n- '))
   said.push(
-    ...leftOutSaid(new Map(outs.flatMap((out) => [...(out ?? [])]))),
+    ...leftOutSaid(new Map(outs.flatMap((out) => [...out]))),
     ...(without.length + made.length === 0 ? unmet(found) : []),
     ...(own?.scan ? [scanSaid(own.scan)] : []),
     ...(library && !own && look.where !== 'built-in' ? [noFolders(host)] : []),

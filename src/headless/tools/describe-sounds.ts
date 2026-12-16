@@ -6,10 +6,13 @@
 
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
+import { type LibraryEntry } from '../../library/types'
 import { type CatalogueEntry, catalogueEntries, describeEntry, searchCatalogue } from '../catalogue'
+import { entryOfPreset } from '../catalogue/entries'
 import { packedPreset } from '../catalogue/packs'
 import { editDistance, nearestNames, plainName } from '../names'
 import { quoted } from '../say'
+import { type BankNames, bankNames, BETWEEN, writtenOf } from './bank-names'
 import { bankTold } from './describe-bank'
 import { entryTold } from './describe-entry'
 import { draftTold, madeLine, madeTold } from './describe-made'
@@ -18,8 +21,11 @@ import { saidWhole } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
 import { placeNamed } from './packs'
 import { goesBySaid } from './profiles'
+import { type Rejected, rejectedIn } from './rejected'
 import { bankLine } from './say-bank'
 import { entryLine, type ForPiece, pieceNamed } from './say-entry'
+import { rejectedMark, toldOfRejected } from './say-rejected'
+import { type Meant as Sound, ofWork, withoutItsName } from './sound-names'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type FoundWork, type ListedWork, readWorkName } from './works'
 
@@ -48,6 +54,8 @@ interface Meant {
   readonly id: string
   readonly preset?: string
   readonly kind: string
+  /** What tells whether it was rejected. Absent for a draft, which nobody has heard. */
+  readonly its?: Sound
   /** It in a line, which begins with what it is asked for by. */
   readonly line: string
   /** All that is known of it. */
@@ -60,53 +68,18 @@ interface Call {
   readonly run: ToolRun
   readonly piece: ForPiece
   readonly bank: BankNames
+  readonly rejected: Rejected
   /** How many things are asked for. */
   readonly count: number
   /** All that was made. */
   readonly made: () => Promise<readonly ListedWork[]>
 }
 
-// --- What comes with the package, by name ------------------------------------------------
-
-interface BankNames {
-  /** By what each is written as, and by what an instrument is called, as a piece takes it. */
-  readonly written: ReadonlyMap<string, readonly CatalogueEntry[]>
-  /** By what else each is called: the title of a recipe, and a preset without its device. */
-  readonly called: ReadonlyMap<string, readonly CatalogueEntry[]>
-  /** What each is asked for by, by its names as they are spelled. */
-  readonly spelled: ReadonlyMap<string, string>
-}
-
-/** What stands between a device and its preset where an answer tells of the two. */
-export const BETWEEN = /\s(?:with the )?preset\s/i
-
-const askedBy = ({ id, preset }: CatalogueEntry): string =>
-  preset === undefined ? id : `${id}: ${preset}`
-
-export function bankNames(): BankNames {
-  const written = new Map<string, CatalogueEntry[]>()
-  const called = new Map<string, CatalogueEntry[]>()
-  const spelled = new Map<string, string>()
-  const add = (names: typeof written, name: string, entry: CatalogueEntry): void => {
-    const before = names.get(plainName(name)) ?? []
-    if (!before.includes(entry)) names.set(plainName(name), [...before, entry])
-    if (!spelled.has(name)) spelled.set(name, askedBy(entry))
-  }
-  // What is written for one thing can be what another is called. Then the first is meant.
-  for (const entry of catalogueEntries()) add(written, askedBy(entry), entry)
-  for (const entry of catalogueEntries()) {
-    const { kind, name, preset } = entry
-    add(kind === 'sound' || preset !== undefined ? written : called, name, entry)
-    if (preset !== undefined) add(called, preset, entry)
-  }
-  return { written, called, spelled }
-}
-
 // --- What a name means -----------------------------------------------------------------------
 
 /** All that has a name, what is told whole first, or why nothing has it. */
 async function meantBy(asked: string, call: Call): Promise<Meant[] | string> {
-  const { host, bank } = call
+  const { host, bank, rejected } = call
   const { library, works } = host
   // "~/Bell" is a file of that name, and no bell.
   const name = isPlace(asked) ? '' : plainName(asked.replace(BETWEEN, ' '))
@@ -114,10 +87,11 @@ async function meantBy(asked: string, call: Call): Promise<Meant[] | string> {
   const written = bank.written.get(name) ?? []
   const called = bank.called.get(name) ?? []
   const made = await works.open(asked)
-  const own = library && (await entryNamed(library, asked))
+  const isOut = (entry: LibraryEntry): boolean => rejected.by(entry) !== undefined
+  const own = library && (await entryNamed(library, asked, isOut))
   const found = [
     ...written.map(ofBank),
-    ...madeMeant(made, call),
+    ...madeMeant(asked, made, call),
     ...ownMeant(own, call),
     ...called.filter((entry) => !written.includes(entry)).map(ofBank),
   ]
@@ -132,7 +106,7 @@ function bankMeant(entry: CatalogueEntry, call: Call): Meant {
   const { id, preset, kind } = entry
   const { workers } = call.host
   return {
-    ...{ from: 'built-in', id, preset, kind, line: bankLine(entry) },
+    ...{ from: 'built-in', id, preset, kind, its: entry, line: bankLine(entry) },
     async tell() {
       const told = await describeEntry(id, preset, { kind, workers, signal: call.run.signal })
       return told ? bankTold(told, lettersOf(call)) : bankLine(entry)
@@ -143,15 +117,17 @@ function bankMeant(entry: CatalogueEntry, call: Call): Meant {
 /** A preset of a pack, which is in no list. A piece takes it by its id and by its name. */
 async function packedMeant(asked: string, call: Call): Promise<Meant | undefined> {
   const { workers } = call.host
-  const { id } = (await packedPreset(asked)) ?? {}
+  const packed = await packedPreset(asked)
+  const { id } = packed ?? {}
   const told = id && (await describeEntry(id, undefined, { workers, signal: call.run.signal }))
-  if (!id || !told) return undefined
+  if (!packed || !id || !told) return undefined
   const { kind } = told.entry
+  const its = entryOfPreset(packed)
   const line = bankLine(told.entry)
-  return { from: 'built-in', id, kind, line, tell: () => bankTold(told, lettersOf(call)) }
+  return { from: 'built-in', id, kind, its, line, tell: () => bankTold(told, lettersOf(call)) }
 }
 
-function madeMeant(found: FoundWork, { count, made, host }: Call): Meant[] {
+function madeMeant(asked: string, found: FoundWork, { count, made, host }: Call): Meant[] {
   const isAlone = count === 1
   if ('draft' in found) {
     const { draft } = found
@@ -164,6 +140,7 @@ function madeMeant(found: FoundWork, { count, made, host }: Call): Meant[] {
   return [
     {
       ...{ from: 'made', id: work.name, kind: work.kind },
+      its: ofWork(work, asked),
       line: madeLine(work, work.report.whole.seconds),
       tell: async () =>
         madeTold(work, { all: await made(), isAlone, goesBy: await goesBySaid(work, host) }),
@@ -171,15 +148,20 @@ function madeMeant(found: FoundWork, { count, made, host }: Call): Meant[] {
   ]
 }
 
-function ownMeant(own: NamedEntry | undefined, { host: { library }, piece }: Call): Meant[] {
+function ownMeant(
+  own: NamedEntry | undefined,
+  { host: { library }, piece, rejected }: Call,
+): Meant[] {
   if (!library || !own || 'wrong' in own) return []
   const { entry, said } = own
   return [
     {
       ...{ from: 'library', id: entry.id, kind: entry.type },
+      its: { id: entry.id, name: entry.name, entry },
       line: entryLine(library, entry, { piece }),
       async tell() {
-        const told = await entryTold(library, entry, piece)
+        const isLeft = (id: string): boolean => rejected.by({ id }) === undefined
+        const told = await entryTold(library, entry, piece, isLeft)
         return said === undefined ? told : `${told}\n- ${said}`
       },
     },
@@ -190,7 +172,7 @@ function ownMeant(own: NamedEntry | undefined, { host: { library }, piece }: Cal
 async function whyNothing(
   asked: string,
   made: FoundWork,
-  { host: { library, works }, bank }: Call,
+  { host: { library, works }, bank, rejected }: Call,
 ): Promise<string> {
   const nowhere = 'wrong' in made ? made : { wrong: '', near: [] }
   if (asked === '') {
@@ -211,7 +193,9 @@ async function whyNothing(
   }
   // It is a name with a letter wrong, or else words for what a sound is to be.
   const query = { text: asked, limit: NEAREST }
-  const own = library ? (await library.search(query)).hits : []
+  // What was rejected is told to whoever names it, and is never near to anything.
+  const found = await library?.search({ ...query, limit: Infinity })
+  const own = (found?.hits ?? []).filter(({ entry }) => !rejected.by(entry)).slice(0, NEAREST)
   const near = [
     ...nearestNames(asked, [...bank.spelled.keys(), ...nowhere.near])
       .filter((name) => isMisspelled(asked, name))
@@ -219,8 +203,8 @@ async function whyNothing(
     ...own.flatMap(({ entry: { id, name }, meets }) =>
       meets < WELL ? [] : [`${id} (${quoted(name)})`],
     ),
-    ...searchCatalogue(catalogueEntries(), query).hits.flatMap(({ entry, meets }) =>
-      meets < WELL ? [] : [askedBy(entry)],
+    ...searchCatalogue(catalogueEntries(), query, rejected.ofBank).hits.flatMap(
+      ({ entry, meets }) => (meets < WELL ? [] : [writtenOf(entry)]),
     ),
   ]
   const wrong = version === undefined ? `There is nothing called ${quoted(asked)}.` : nowhere.wrong
@@ -246,8 +230,19 @@ function parted(meant: readonly Meant[]): { whole: Meant[]; others: Meant[] } {
   return { whole: meant.filter(isFirst), others: meant.filter((each) => !isFirst(each)) }
 }
 
+/** All that is known of something. That it was rejected comes right after what it is. */
+async function wholeSaid(meant: Meant, rejected: Rejected): Promise<string> {
+  const [head, ...lines] = (await meant.tell()).split('\n')
+  const out = meant.its ? toldOfRejected(meant.its, rejected) : []
+  return [head, ...out.map((each) => `- ${each}`), ...lines].join('\n')
+}
+
 /** What else has a name, in a line each. */
-function othersSaid(whole: readonly Meant[], others: readonly Meant[]): string[] {
+function othersSaid(
+  whole: readonly Meant[],
+  others: readonly Meant[],
+  rejected: Rejected,
+): string[] {
   if (others.length === 0) return []
   // A part takes what was made here before what it would begin from.
   const isPlayed = ({ from, kind }: Meant): boolean => from === 'made' && kind === 'sound'
@@ -255,7 +250,10 @@ function othersSaid(whole: readonly Meant[], others: readonly Meant[]): string[]
   return [
     [
       'Others are called so as well:',
-      ...others.slice(0, OTHERS).map(({ line }) => `- ${line}`),
+      ...others.slice(0, OTHERS).map(({ line, its }) => {
+        const mark = its ? rejectedMark(its, rejected) : ''
+        return `- ${mark === '' ? line : `${line.replace(/\.$/, '')}.${mark}`}`
+      }),
       ...(others.length > OTHERS ? [`- and ${others.length - OTHERS} more`] : []),
       ...(played ? [`A part that has this name for its "sound" plays ${played.id}.`] : []),
     ].join('\n'),
@@ -274,22 +272,23 @@ async function describeSounds(
   let made: Promise<readonly ListedWork[]> | undefined
   const call: Call = {
     ...{ host, run, piece, bank: bankNames(), count: names.length },
+    rejected: await rejectedIn(host),
     made: () => (made ??= host.works.all()),
   }
   const texts: string[] = []
   const found: JsonObject[] = []
   for (const asked of names) {
-    const meant = await meantBy(asked, call)
+    const meant = await meantBy(await withoutItsName(asked), call)
     if (typeof meant === 'string') {
       texts.push(meant)
       continue
     }
     const { whole, others } = parted(meant)
     for (const each of whole) {
-      texts.push(await each.tell())
+      texts.push(await wholeSaid(each, call.rejected))
       found.push(dataOf(asked, each))
     }
-    texts.push(...othersSaid(whole, others))
+    texts.push(...othersSaid(whole, others, call.rejected))
   }
   const text = texts.join('\n\n')
   return found.length === 0 ? refused(text) : { text, data: { sounds: found } }

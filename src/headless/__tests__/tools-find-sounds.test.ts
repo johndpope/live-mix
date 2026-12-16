@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { madeId } from '../../library/__tests__/made-sounds'
 import { type HeardSound } from '../../library/types'
-import { catalogueEntries } from '../catalogue'
+import { type CatalogueEntry, catalogueEntries } from '../catalogue'
+import { recipeNamed } from '../sound'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
 import { type LibraryScan } from '../tools/library'
@@ -731,6 +732,20 @@ describe('what was rejected', () => {
     expect((await told(asked, none)).own).toEqual([])
   })
 
+  it('is an instrument, and one of its recordings that lies elsewhere too is told by that place', async () => {
+    const notes = NOTES.map((note, index) =>
+      listed(`Old/Piano ${note}.wav`, { number: index + 1, seconds: 3 }),
+    )
+    const both = libraryOf({
+      '/a': notes,
+      '/b': [listed('New/Piano C4.wav', { number: 7, seconds: 3 })],
+    })
+    const over = await after([{ reject: ['/a/Old'], whole: 'folder' }], { library: both })
+    const { text, own } = await told({ text: 'piano', from: 'library' }, over)
+    expect(own).toEqual(['Piano C4'])
+    expect(text).toContain(`In the library:\n- ${madeId(7)} "Piano C4"`)
+  })
+
   it('is no longer the nearest, where nothing is what was asked for', async () => {
     const asked = { text: 'trumpet', from: 'library' }
     const nearest = (text: string): string[] => text.match(/lib:\w+(?= ")/g) ?? []
@@ -775,6 +790,14 @@ describe('what was rejected', () => {
     const none = await find(wrong, await after([{ reject: ['Upright Piano'] }]))
     expect(none.text).toContain('The library has no sound "Upright Pianoo".')
     expect(none.text).not.toContain(madeId(120))
+    // However many of the nearest are out, the next ones are told.
+    const near = async (host: Partial<ToolHost>): Promise<readonly string[]> =>
+      (await find({ like: 'some kick' }, host)).text.match(/lib:\w+/g) ?? []
+    const three = await near({ library })
+    expect(three).toHaveLength(3)
+    const next = await near(await after([{ reject: three }]))
+    expect(next).not.toEqual([])
+    expect(next.filter((each) => three.includes(each))).toEqual([])
   })
 
   it('is not said to be there without a condition', async () => {
@@ -800,6 +823,44 @@ describe('what was rejected', () => {
     const both = await told({ text: 'piano' }, over)
     expect(both.text).toMatch(/^Nothing else in the library is that\./)
     expect(both.builtIn.length).toBeGreaterThan(0)
+  })
+
+  describe('where it was all there is of its kind and its length', () => {
+    const loops = catalogueEntries().filter(({ kind, id, facts }) => {
+      const goesRound = recipeNamed(id)?.recipe.loop === true
+      return kind === 'recipe' && goesRound && facts !== undefined
+    })
+    const lasts = ({ facts }: CatalogueEntry): number => facts?.seconds ?? 0
+    /** A sound effect that goes round, as long as no other one that does. */
+    const alone = loops.find((one) =>
+      loops.every((each) => each === one || Math.abs(lasts(each) - lasts(one)) > 0.02),
+    )
+    if (!alone) throw new Error('each of them is as long as another')
+    const seconds = [lasts(alone) - 0.01, lasts(alone) + 0.01]
+
+    it('is said not to be all of it', async () => {
+      const asked = { kind: 'loop', seconds, from: 'built-in' }
+      expect((await told(asked)).text).toContain(alone.id)
+      const { text } = await told(asked, await after([{ reject: [alone.id] }]))
+      expect(text).toContain(
+        'Nothing else that comes with Live Mix is of that kind and lasts that long.',
+      )
+    })
+
+    it('still has to do with the words that only it is found by', async () => {
+      const word = alone.name.toLowerCase().split(' ').at(-1) ?? ''
+      const own = libraryOf({
+        '/a': [listed('Loops/Kick loop 120bpm.wav', { number: 1, seconds: lasts(alone) })],
+      })
+      const asked = { text: `kick ${word}`, kind: 'loop', seconds }
+      const unmet = (text: string): boolean => text.includes('Nothing has to do with')
+      expect(unmet((await told(asked, { library: own })).text)).toBe(false)
+      const over = await after([{ reject: [alone.id] }], { library: own })
+      expect(unmet((await told(asked, over)).text)).toBe(false)
+      // A word that nothing has is still named.
+      const wrong = { ...asked, text: `kick ${word} qwertzuiop` }
+      expect((await told(wrong, over)).text).toContain('Nothing has to do with "qwertzuiop".')
+    })
   })
 
   it('is told of by three rejections at most, those that left out the most first', async () => {
@@ -843,6 +904,67 @@ describe('what was rejected', () => {
     // A later version is another sound.
     await works.keep(workOf('Slow drip', 2, 'sound'), [])
     expect((await find({ from: 'made' }, over)).text).toContain('- slow-drip@2')
+  })
+
+  it('is one version of what was made here, and the one before it is offered again', async () => {
+    const works = memoryWorks()
+    for (const version of [1, 2]) await works.keep(workOf('Garden gate', version, 'sound'), [])
+    const over = await after([{ reject: ['garden-gate@2'], said: 'too creaky' }], { works })
+    const asked: readonly JsonObject[] = [
+      { text: 'garden gate' },
+      { from: 'made' },
+      { from: 'made', text: 'gate' },
+    ]
+    for (const args of asked) {
+      const { text } = await find(args, over)
+      expect(text).toContain('- garden-gate@1 "Garden gate": a sound that was made here')
+      expect(text).not.toContain('- garden-gate@2')
+      expect(leftOut(text)).toContain(
+        '1 was left out, because it was rejected: garden-gate@2 "Garden gate" ("too creaky").',
+      )
+    }
+    // It is one thing that was made, however many of its versions are out.
+    const none = await after([{ reject: ['garden-gate@1'] }], over)
+    const { text } = await find({ from: 'made' }, none)
+    expect(text).toMatch(/^Nothing else was made here\.\n/)
+    expect(leftOut(text)).toContain('1 was left out')
+  })
+
+  it('goes by what that version says of itself, and by how long that is', async () => {
+    const works = memoryWorks()
+    for (const [seconds, tag] of [
+      [3, 'wood'],
+      [7, 'haunted'],
+    ] as const) {
+      const { document, report, ...its } = workOf('Garden gate', seconds, 'sound')
+      const whole = { ...report.whole, seconds }
+      const tagged = { ...document, tags: [tag] }
+      await works.keep({ ...its, document: tagged, report: { ...report, whole } }, [])
+    }
+    const over = await after([{ reject: ['garden-gate@2'] }], { works })
+    const { text, data } = await find({ from: 'made', text: 'wood' }, over)
+    expect(data).toEqual({ made: [{ id: 'garden-gate@1', kind: 'sound', title: 'Garden gate' }] })
+    expect(text).toContain('- garden-gate@1 "Garden gate": a sound that was made here, 3 s')
+    // What only the other one says of itself leads to none.
+    const none = await find({ from: 'made', text: 'haunted' }, over)
+    expect(none.data).toEqual({ made: [] })
+    expect(leftOut(none.text)).toContain('1 was left out')
+  })
+
+  it('is counted whole, also where no more than three would be told of', async () => {
+    const works = memoryWorks()
+    const names = [1, 2, 3, 4, 5].map((number) => `Quorble ${number}`)
+    for (const title of names) await works.keep(workOf(title, 1, 'sound'), [])
+    const over = await after([{ reject: names }], { works })
+    const asked: readonly JsonObject[] = [{ text: 'quorble' }, { text: 'quorble', from: 'made' }]
+    for (const args of asked) {
+      expect(leftOut((await find(args, over)).text)).toContain('5 were left out')
+    }
+    // Two of five that are left are told, and the three are counted.
+    const some = await after([{ reject: names.slice(0, 3) }], { works })
+    const { text, data } = await find({ text: 'quorble' }, some)
+    expect((data as { made: unknown[] }).made).toHaveLength(2)
+    expect(leftOut(text)).toContain('3 were left out')
   })
 
   it('is an effect as well', async () => {
@@ -926,6 +1048,26 @@ describe('what lies beside something that was rejected', () => {
     const twice = [able('A/Kick Able'), able('A/Kick Able again'), ...kicks('A', ['Dog'], 2)]
     const beside = [...twice, ...kicks('C', ['Charlie', 'Easy'], 3)]
     expect(await order(beside, [madeId(1), madeId(3)])).toEqual(['Kick Dog', 'Kick Easy'])
+  })
+
+  it('is set back for what was rejected in the folder that it is still offered from', async () => {
+    const twice = (path: string): Filed => listed(`${path}.wav`, { number: 1, seconds: 0.4 })
+    const files = [
+      ...[twice('A/Kick Able'), twice('B/Kick Able')],
+      ...kicks('B', ['Baker'], 2),
+      ...kicks('C', ['Charlie'], 3),
+    ]
+    const host = { library: libraryOf({ '/sounds': files }), records: memoryRecords() }
+    const asked = { text: 'kick', from: 'library' }
+    expect((await told(asked, host)).own).toEqual(['Kick Able', 'Kick Baker', 'Kick Charlie'])
+    for (const said of [
+      { reject: ['/sounds/A'], whole: 'folder' as const },
+      { reject: [madeId(2)] },
+    ]) {
+      const read = await readRejections({ ...said, when: 'now' }, hostOf(host))
+      if ('keep' in read) await read.keep()
+    }
+    expect((await told(asked, host)).own).toEqual(['Kick Charlie', 'Kick Able'])
   })
 
   it('is not set back for a series of the same name elsewhere, nor for one that lies elsewhere too', async () => {

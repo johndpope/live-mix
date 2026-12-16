@@ -13,7 +13,8 @@ import { type Lying, packsIn } from './folder-tree'
 import { type ToolHost } from './host'
 import { type LibraryFolder, type ToolLibrary } from './library'
 import { type Within } from './named'
-import { lyingIn, noPlace, placeNamed } from './packs'
+import { lyingIn, type LyingIn, noPlace, placeNamed } from './packs'
+import { leftOutOf, pathOf, type Rejected, rejectedIn } from './rejected'
 import { entryLine } from './say-entry'
 import {
   beatAndKey,
@@ -26,6 +27,7 @@ import {
   stateSaid,
   tallied,
 } from './say-folders'
+import { folderMark, leftOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
 
 interface Asked {
@@ -54,12 +56,27 @@ const entriesOf = (lying: readonly Lying[]): LibraryEntry[] => [
 
 // --- All that was named -----------------------------------------------------------------------
 
+/** That a folder was rejected, or how much of what is in it. Nothing where all of it may be offered. */
+function outSaid(path: string, entries: readonly LibraryEntry[], rejected: Rejected): string {
+  const mark = folderMark(path, rejected)
+  const count = mark === '' ? entries.filter((entry) => rejected.by(entry)).length : 0
+  return count === 0 ? mark : ` ${count} of these ${count === 1 ? 'was' : 'were'} rejected.`
+}
+
 /** The folders that have the most of it, a line for each, and how many more there are. */
-function packLines(lying: readonly Lying[], most: number): string[] {
+function packLines(
+  { path: root }: LibraryFolder,
+  lying: readonly Lying[],
+  most: number,
+  rejected: Rejected,
+): string[] {
   const { packs, left } = packsIn(lying, most)
   const others = new Set(left.flatMap(({ entries }) => entries)).size
   return [
-    ...packs.map(({ path, entries }) => `${path || 'in none of them'}: ${contentsSaid(entries)}`),
+    ...packs.map(({ path, entries }) => {
+      const out = outSaid(pathOf(root, path), entries, rejected)
+      return `${path || 'in none of them'}: ${contentsSaid(entries)}${out === '' ? '' : `.${out}`}`
+    }),
     ...(left.length === 0
       ? []
       : [`${counted(left.length, 'smaller folder')} with ${counted(others, 'sound')} in all`]),
@@ -70,13 +87,17 @@ async function folderSaid(
   library: ToolLibrary,
   folder: LibraryFolder,
   most: number,
+  rejected: Rejected,
 ): Promise<string> {
   const lying = await lyingIn(library, { folder: folder.id })
+  const entries = entriesOf(lying)
   const said = [
-    `${pathSaid(folder.path)} has ${contentsSaid(entriesOf(lying))}.`,
+    `${pathSaid(folder.path)} has ${contentsSaid(entries)}.${outSaid(folder.path, entries, rejected)}`,
     ...stateSaid(folder),
   ]
-  const lines = packLines(lying, most)
+  // Of one that was rejected nobody has to know what else is in it.
+  const isOut = rejected.inFolder(folder.path).length > 0
+  const lines = isOut ? [] : packLines(folder, lying, most, rejected)
   if (lines.length === 0) return said.join(' ')
   return headed([...said, 'The folders in it with the most:'].join(' '), lines)[0]
 }
@@ -91,7 +112,8 @@ async function overview(library: ToolLibrary, host: ToolHost): Promise<ToolAnswe
   const told = folders.filter((folder) => !empty.includes(folder))
   const share = Math.floor(PACKS.all / told.length)
   const most = Math.min(PACKS.most, Math.max(PACKS.least, share))
-  const said = await Promise.all(told.map((folder) => folderSaid(library, folder, most)))
+  const rejected = await rejectedIn(host)
+  const said = await Promise.all(told.map((folder) => folderSaid(library, folder, most, rejected)))
   return {
     text: [
       ...said,
@@ -197,7 +219,16 @@ function hasSaid(
   return said
 }
 
-async function onePlace(library: ToolLibrary, within: Within, asked: string): Promise<ToolAnswer> {
+/** Whether something may be offered from where it lies. A sound that is in two folders can be rejected in one of them. */
+const isLeft = ({ entry, place }: LyingIn, rejected: Rejected): boolean =>
+  !rejected.by(entry) && rejected.left({ ...entry, places: [place] }).places.length > 0
+
+async function onePlace(
+  library: ToolLibrary,
+  within: Within,
+  asked: string,
+  rejected: Rejected,
+): Promise<ToolAnswer> {
   const lying = await lyingIn(library, within)
   const entries = entriesOf(lying)
   const folder = library.folders().find(({ id }) => id === within.folder)
@@ -215,18 +246,26 @@ async function onePlace(library: ToolLibrary, within: Within, asked: string): Pr
       ? `${pathSaid(places[0])} has ${has}.`
       : `${places.length} folders ${called} ${quoted(asked)}: ${listedShort(places.map(pathSaid))}. Together they have ${has}.`
 
-  const isFew = entries.length <= FEW
-  const groups = groupsOf(soundsOf(entries))
+  const leftLying = lying.filter((each) => isLeft(each, rejected))
+  const left = entriesOf(leftLying)
+  const out = leftOutOf(
+    entries.filter((entry) => !left.includes(entry)),
+    { all: (its) => rejected.anywhere(its) },
+  )
+  const isFew = left.length <= FEW
+  const groups = groupsOf(soundsOf(left))
   const told = isFew
-    ? entries.map((entry) => `- ${entryLine(library, entry)}`).join('\n')
-    : hasSaid(library, groups, entries.filter(isInstrument), lying)
+    ? left.map((entry) => `- ${entryLine(library, entry)}`).join('\n')
+    : hasSaid(library, groups, left.filter(isInstrument), leftLying)
   const [first] = isFew ? [] : [...groups.loops, ...groups.beds, ...groups.hits]
-  const one = JSON.stringify({ sound: first ? first[1][0] : entries[0].id })
+  const usage = (one: LibraryEntry): string =>
+    `A part plays one with ${JSON.stringify({ sound: first ? first[1][0] : one.id })}. find_sounds with ${JSON.stringify({ in: asked })} looks for a sound among these, and says what has to be changed of a loop for a piece. describe_sounds has all that is known of any.`
   return {
     text: [
       [heading, ...state].join(' '),
-      told,
-      `A part plays one with ${one}. find_sounds with ${JSON.stringify({ in: asked })} looks for a sound among these, and says what has to be changed of a loop for a piece. describe_sounds has all that is known of any.`,
+      ...(left.length === 0 ? [] : [told]),
+      ...leftOutSaid(out),
+      ...left.slice(0, 1).map(usage),
     ].join('\n\n'),
     data: dataOf(entries, places),
   }
@@ -250,7 +289,7 @@ async function soundFolders({ in: asked }: Asked, host: ToolHost): Promise<ToolA
   if (library.folders().length === 0) return { text: noFolders(host), data: { folders: [] } }
   if (asked === undefined) return overview(library, host)
   const place = await placeNamed(library, asked)
-  if ('within' in place) return onePlace(library, place.within, asked)
+  if ('within' in place) return onePlace(library, place.within, asked, await rejectedIn(host))
   return refused(noPlace(asked, place.near))
 }
 
