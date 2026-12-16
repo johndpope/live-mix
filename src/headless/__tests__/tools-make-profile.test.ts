@@ -624,6 +624,29 @@ describe('a folder', () => {
     expect([opened, await names()]).toEqual([[], []])
   })
 
+  it('is told whole with what lies in it, however long the names are, since they are sent again', async () => {
+    const [deep, inner] = [
+      '~/Music/Records from the last years/Slow and quiet piano, close to the strings',
+      'The second evening, played on the old upright piano in the hall',
+    ]
+    withFolders({ [deep]: [[], [inner]] })
+    expect(await refusal({ name: NAME, of: [deep] })).toBe(
+      `There is no sound file in "${deep}" itself. The folder in it: "${inner}". Name one of them by its place, or the files.`,
+    )
+    const takes = Array.from({ length: 25 }, (_, n) => `${inner}, "take" ${n + 1}.wav`)
+    withFolders({ [deep]: [takes, []] })
+    const text = await refusal({ name: NAME, of: [deep] })
+    expect(text).toContain(`\n- "${deep}" has 25 sound files: ${JSON.stringify(takes[0])}, `)
+    // One is named even where that takes more than its share of the room.
+    const places = Array.from({ length: 24 }, (_, n) => `${EVENING}/${n}`)
+    withFolders(
+      Object.fromEntries(places.map((place) => [place, [[`${'x'.repeat(150)}.wav`, 'b.wav'], []]])),
+    )
+    expect(
+      (await refusal({ name: NAME, of: places })).match(/: "x+\.wav" and "b\.wav"$/gm),
+    ).toHaveLength(24)
+  })
+
   it('in which something cannot be measured is told with the names of all else in it', async () => {
     host = {
       ...host,
