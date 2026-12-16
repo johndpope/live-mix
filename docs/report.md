@@ -190,7 +190,8 @@ Until then an answer says which places are open and nothing else, no count has
 any of it, and a place can be answered anew. Then it is told when each place is
 in the piece, what was done to it and how strong, and whether they heard it. What
 is said after that is kept and not counted. Other words that come with the
-answers are held against the places at the end as well. They count for the piece
+answers are held against the places at the end as well. Nothing is asked about
+them, since a question would tell what the report says. They count for the piece
 in one case: where they name a code that the report has at one of the places, and
 that place was answered in the same way.
 
