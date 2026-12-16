@@ -93,8 +93,8 @@ One thing a person says already acts: a rejected sound is taken out of what `fin
 **Deferred to Follow-Up Work**
 
 - More measurable matters. This plan builds the hold with one matter; another is a row in that table and its check. How many of a part's bars are unlike each other is the next candidate, once a verdict gives a counted reason for its figure.
-- Writing a praised style into the skill pages. The thread at `cmsg_01WdU5jFkJtP8jQUy8ueyuoJH6bUpB7mDiXnxUxEWEj4cg` owns that.
-- Why two synths sound cheap. The thread at `cmsg_01WdU5jFkJtP8jQUy8ueyuoJRZdAaEP1nXkmmovoUBqUCX` owns the detectors.
+- Writing a praised style into the skill pages, which is another piece of work.
+- Detectors for the sound a listener calls cheap, which are another piece of work.
 
 ### Outstanding Questions
 
@@ -117,7 +117,7 @@ One thing a person says already acts: a rejected sound is taken out of what `fin
 
 - The person's feedback is meant to steer what is made rather than to screen what reaches them. Their decision card on this is unanswered; two of its three options begin with steering.
 - A matter said of two different works is better evidence than the same matter said twice of one work. The second is one listening, not two.
-- "Phrases cut too short" is the first matter worth holding, because it is the one with counted evidence that it is worth holding at all: in the verdicts already kept, a praised part runs up to 15 s at a stretch while disliked pieces are cut bar by bar or into 0.3 s strokes. Those two figures are the evidence that the matter matters. The limit the table holds is the package's own, not either of them.
+- "Phrases cut too short" is the first matter worth holding, because it is the one with counted evidence that it is worth holding at all: across the renders a verdict has already been written about, the longest stretch one part sounds for runs from about 15 s down to strokes of a third of a second, and the verdicts fall on opposite sides of that spread. The spread is the evidence that the matter matters; which listener said what, and of which piece, stays in their own records. The limit the table holds is the package's own, not either of them.
 
 ### High-Level Technical Design
 
