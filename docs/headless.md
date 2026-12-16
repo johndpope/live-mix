@@ -153,7 +153,7 @@ keys | . | -7
 bass | -3 | -5
 drums | . | -3
 
-worth a look, by taste:
+worth a look, by taste (narrow):
 - the sides lie 16.2 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
 
 This was measured, and nobody has heard it. Ask the person to listen before you change more.
@@ -176,7 +176,7 @@ first-light@2 is made.
 
 whole: -16.1 LUFS (asked -16), peak -1.0 dBTP, peaks held down 1.6 dB, range 5.4 LU, sides 14.1 dB under the middle
 
-since first-light@1: the whole +0.3 dB; 0.1 s longer; the rest as it was
+since first-light@1: the whole +0.3 dB; 0.1 s longer; its peaks held down 1.6 dB, before 3.5; its sides +2.1 dB; no longer worth a look: narrow; no other figure moved by much
 ```
 
 `first-light@1` is still there. Listen to both: that is the part no report does.
