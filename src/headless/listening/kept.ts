@@ -21,6 +21,8 @@ export interface ReelPlace {
   /** When it is in the piece, and what the report says there. */
   readonly at?: Moment
   readonly code?: ProblemCode | RemarkCode
+  /** It only came near to that, and the report does not say it. "Yes" is more than the report heard there. */
+  readonly near?: true
 }
 
 export interface ReelDocument {
@@ -117,7 +119,10 @@ export const keepReel = (records: Records, reel: Named, its: ReelRecord): Promis
   records.keep('reels', recordOf(reel), its as unknown as JsonObject)
 
 const asReel = (record: JsonObject | undefined): ReelRecord | undefined =>
-  record && typeof record.name === 'string' && typeof record.blind === 'boolean'
+  record &&
+  typeof record.name === 'string' &&
+  typeof record.blind === 'boolean' &&
+  (record.truth === undefined || areAll(record.truth))
     ? (record as unknown as ReelRecord)
     : undefined
 

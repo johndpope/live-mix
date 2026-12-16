@@ -4,12 +4,18 @@ import { describe, expect, it } from 'vitest'
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { inline } from '../jobs'
-import { type Report, reportSound, reportText } from '../report'
+import { OF_A_SOUND, type Report, reportSound, reportText } from '../report'
 import { hiss, take, tone } from './piece-support'
 import { problemsIn } from './report-support'
 
-const reported = async (audio: PlanarAudio, round?: boolean): Promise<Report> =>
-  (await reportSound('a sound', { audio, round })).report
+async function reported(audio: PlanarAudio, round?: boolean): Promise<Report> {
+  const { report } = await reportSound('a sound', { audio, round })
+  // Whoever spoke of a sound is told what a report on one can say, out of this list.
+  for (const { code } of [...report.problems, ...report.remarks]) {
+    expect(OF_A_SOUND).toContain(code)
+  }
+  return report
+}
 const report = (seconds: number, at: (sec: number) => number, round?: boolean) =>
   reported(take(seconds, at), round)
 /** A tone that dies away from where it is struck. */

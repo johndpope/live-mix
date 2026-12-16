@@ -1,8 +1,10 @@
 // Answers by number: to the places of a reel, and to the sounds of a trial.
 
 import { listed, plainName } from '../names'
+import { type Moment } from '../report'
+import { type Claim, claimAt } from './claims'
 import { type ReelPlace, type ReelTruth, type TrialDocument, type TrialSound } from './kept'
-import { type Claim, claimAt } from './labels'
+import { namesIn } from './reading'
 import { type BlindAnswer, type Choice, type Label } from './verdicts'
 
 interface Numbered {
@@ -38,21 +40,31 @@ const inBoth = (
 
 // --- A reel --------------------------------------------------------------------------------------
 
-/** For each place that was answered, whether they said yes. */
+/** What a person said to the places of a reel, by their numbers. */
+export interface Numbers {
+  readonly yes: readonly number[]
+  readonly no: readonly number[]
+  /** Where they cannot tell. */
+  readonly unsure: readonly number[]
+}
+
+/** For each place that has a yes or a no, whether it is a yes. */
 export type Answered = ReadonlyMap<number, boolean>
 
 /** Reads the answers to a reel against the places that it has, or says what is wrong with them. */
 export function answersIn(
   name: string,
   places: readonly ReelPlace[],
-  { yes, no }: { readonly yes: readonly number[]; readonly no: readonly number[] },
+  { yes, no, unsure }: Numbers,
 ): { readonly answered: Answered; readonly wrong: readonly string[] } {
   const all = [...yes, ...no].sort((a, b) => a - b)
   return {
     answered: new Map(all.map((number) => [number, yes.includes(number)])),
     wrong: [
-      ...missingIn(name, 'place', places, [...yes, ...no]),
+      ...missingIn(name, 'place', places, [...yes, ...no, ...unsure]),
       ...inBoth(['yes', yes], ['no', no]),
+      ...inBoth(['yes', yes], ['unsure', unsure]),
+      ...inBoth(['no', no], ['unsure', unsure]),
     ],
   }
 }
@@ -63,17 +75,19 @@ export const placeLabels = (
   answered: Answered,
   claims: readonly Claim[],
 ): Label[] =>
-  places.flatMap(({ number, question, at, code }) => {
+  places.flatMap(({ number, question, at, code, near = false }) => {
     const heard = answered.get(number)
     if (heard === undefined) return []
-    const claim = claimAt(claims, code, at, question)
+    // What the report only came near to is none of what it says, also where it says the same of another part.
+    const asked = near ? claims.filter(({ told }) => !told) : claims
+    const claim = claimAt(asked, code, at, question)
     return {
       words: question,
       ...(code !== undefined && { code }),
       ...aboutOf(claim),
       number,
       ...(at && { at }),
-      ...{ heard, told: claim?.told ?? false },
+      ...{ heard, told: claim?.told === true },
       // Without a code nobody can say what it is an answer to.
       ...(code === undefined && { aside: true as const }),
     }
@@ -82,6 +96,35 @@ export const placeLabels = (
 /** Who a claim is of, where that is one. */
 const aboutOf = (claim: Claim | undefined): Pick<Label, 'about'> =>
   claim?.of.length === 1 ? { about: claim.of[0] } : {}
+
+/** How far what a reel asks about can lie behind where its place ends, in seconds. A choice: a place is cut to go on until it is heard. */
+const BEHIND_SEC = 4
+
+/**
+ * Whether what is called as the piece of a reel can be the one it was cut from.
+ * Another one can have got that name since. Its report then has nothing of what
+ * the reel asks about at the times it asks about it. Where it has one of them,
+ * or no place tells what it asks, there is nothing to say against it.
+ */
+export function canBeCutFrom(
+  claims: readonly Claim[],
+  places: readonly Pick<ReelPlace, 'code' | 'at'>[],
+): boolean {
+  const isThere = (its: Moment, { seconds, lasts = 0 }: Moment): boolean =>
+    its.seconds <= seconds + lasts + BEHIND_SEC &&
+    its.seconds + (its.lasts ?? 0) >= seconds - BEHIND_SEC
+  const asked = places.filter(({ code }) => code !== undefined)
+  return (
+    asked.length === 0 ||
+    asked.some(({ code, at }) =>
+      claims.some(
+        (claim) =>
+          claim.code === code &&
+          (!at || claim.at.length === 0 || claim.at.some((its) => isThere(its, at))),
+      ),
+    )
+  )
+}
 
 // --- A blind reel ---------------------------------------------------------------------------------
 
@@ -99,34 +142,43 @@ export const blindAnswers = (
 /**
  * Words that were said of a blind reel. A place of it can be spoilt, so they
  * count for nothing. One kind does: a code that the report says at one of its
- * places, where they answered that place as they speak of the code.
+ * places, or came near to there, where they answered that place as they speak of
+ * the code.
  */
 export function blindLabels(
   labels: readonly Label[],
   answers: readonly BlindAnswer[],
   claims: readonly Claim[],
 ): Label[] {
-  const found = answers.flatMap(({ number, heard, truth, aside }) =>
-    truth?.what === 'found' && !aside
-      ? [{ number, heard, truth, ...aboutOf(claimAt(claims, truth.code, truth.at, truth.said)) }]
-      : [],
-  )
-  return [...new Set(labels.map(({ words }) => words))].flatMap((words): Label[] => {
-    const its = labels.filter((label) => label.words === words)
-    const there = found.filter(({ heard, about, truth }) =>
-      its.some(
-        (label) =>
-          label.code === truth.code &&
-          label.heard === heard &&
-          (about === undefined || label.about === about),
-      ),
-    )
-    return there.length > 0
-      ? there.map(({ number, heard, about, truth: { code, at } }) => ({
-          ...{ words, code, ...(about !== undefined && { about }), number, at },
-          ...{ heard, told: true },
-        }))
-      : its.map((label) => ({ ...label, aside: true as const }))
+  const found = answers.flatMap(({ number, heard, truth, aside }) => {
+    const claim = truth && claimAt(claims, truth.code, truth.at, truth.said)
+    return truth?.what === 'found' && claim && !aside
+      ? [{ number, heard, truth, ...aboutOf(claim), along: claim.along ?? [], told: claim.told }]
+      : []
+  })
+  const read = labels.map((label) => ({
+    label,
+    there: found.filter(
+      ({ heard, about, along, truth: { code, at } }) =>
+        label.code === code &&
+        label.heard === heard &&
+        [undefined, at.section ?? label.section].includes(label.section) &&
+        // Where the report says it of nobody, or of several, it is in the place whoever they name.
+        (about === undefined || [about, ...along].some((name) => name === label.about)),
+    ),
+  }))
+  return read.flatMap(({ label, there }): Label[] => {
+    const { words, about: whom } = label
+    if (there.length > 0) {
+      return there.map(({ number, heard, told, about, truth: { code, at } }) => ({
+        ...{ words, code, ...(about !== undefined && { about: whom }), number, at },
+        ...{ heard, told },
+      }))
+    }
+    // Words that name nobody are of each that the report says it of, and one of those can be in the reel and the others not.
+    const isNamed = whom !== undefined && namesIn(words, [whom]).length > 0
+    const isOfOther = read.some((its) => its.label.words === words && its.there.length > 0)
+    return isOfOther && !isNamed ? [] : [{ ...label, aside: true }]
   })
 }
 

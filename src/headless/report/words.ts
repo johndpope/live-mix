@@ -50,12 +50,14 @@ export interface WordsOptions {
   readonly found?: boolean
   /** How often the one who listens heard what reports before it said. */
   readonly score?: Score
+  /** What they said of this very sound, where they heard it. It is told last, and nobody is asked to listen then. */
+  readonly heard?: string
 }
 
 /** A report as text. */
 export function reportText(
   report: Report,
-  { since, beside, found: foundHere = false, score }: WordsOptions = {},
+  { since, beside, found: foundHere = false, score, heard }: WordsOptions = {},
 ): string {
   const { title, problems, piece, credits } = report
   const found =
@@ -80,7 +82,7 @@ export function reportText(
     ...(credits ? ['', `to be said wherever it is heard: ${credits.join('; ')}`] : []),
     '',
     ...unseenLines(report),
-    foundHere ? 'This was measured, and not heard.' : askedOf(problems),
+    heard ?? (foundHere ? 'This was measured, and not heard.' : askedOf(problems)),
   ].join('\n')
 }
 

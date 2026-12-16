@@ -40,23 +40,47 @@ of it is wrong nothing of it is kept and all that is wrong is told at once.
 
 What each thing in the lists comes to depends on what the report said:
 
-| What is sent                                     | Where the report said it | Where it did not |
-| ------------------------------------------------ | ------------------------ | ---------------- |
-| A code in `wrong`, or a place of a reel in `yes` | heard: it was right      | it missed that   |
-| A code in `fine`, or a place of a reel in `no`   | not heard                | no answer        |
-| Other words in `wrong`                           | nobody can tell          | a complaint      |
+| What is sent                                     | Where the report said it | Where it did not                       |
+| ------------------------------------------------ | ------------------------ | -------------------------------------- |
+| A code in `wrong`, or a place of a reel in `yes` | heard: it was right      | it missed that                         |
+| A code in `fine`, or a place of a reel in `no`   | not heard                | no answer, though it takes back a miss |
+| Other words in `wrong`                           | nobody can tell          | a complaint                            |
 
 What they liked is kept and is no answer to the report, and neither is what they
 said nothing of.
 
 A code is read as a report writes it, `hidden_part`, or as words, "hidden part".
 As words it has to stand alone or have a sign behind it: "dry" is a code, and
-"dry vocals" is not. With the name of a part behind it, it is an answer for that
-part, and with that of a section for what the report says there. Alone it is one
-for every part that the report said it of. The codes of the remarks stand over
-them in a report, so that an answer can name them. Words without a code are
-answered with all the codes there are. Sent again with one of those in front,
-they stand under that code alone.
+"dry vocals" is not. An entry has one code. One with several is turned down, and
+of one that goes on with something else, "dry, and the claps come late", the
+code alone is counted and the answer says so. Where a part or a section is
+called like a code, "clean: too loud" is about that part. The codes of the
+remarks stand over them in a report, so that an answer can name them. Words
+without a code are answered with all the codes that a report on such a thing can
+have. Sent again with one of those in front, they stand under that code alone.
+
+The names behind a code say whom and where it is of. This is an answer for each of
+the two parts, in that section and in no other:
+`hidden_part: bass and claps in the bridge`. A code alone is one for every part
+and every section that the report said it of. Where a report says that a part is
+covered `with "flute" along`, it says it of the flute too. A person can hear
+something in the verse and not in the chorus: both are kept, and the report was
+right, since one place is enough. If it spoke of the chorus alone, it missed the
+verse.
+
+A sound can have several variations, and its report is on the first, with what
+is wrong with the others. What is said of `footstep@1-3` is held against a report
+on the third, which is measured for that, and leaves what was said of the
+second.
+
+### What takes a word back
+
+What they say later takes the place of what they said before on the same thing,
+and of no more than that. So a bass that is fine in the chorus is still gone in
+the verse. In `fine`, the very words of a complaint take it off, with its code or
+without. A code alone takes off everything that was said under it. The answer
+says what that took back, and where it was nothing, what still stands. What is
+said again after that counts again.
 
 ### Where it is kept
 
@@ -78,6 +102,19 @@ beside recordings than beside an even mix. A host without a disk keeps them in
 memory, for as long as it runs. One that keeps no records says that nothing was
 kept.
 
+### What is told of it afterwards
+
+A report on something that was spoken of ends with that, whichever tool tells it:
+when they heard it, their words, what was wrong, what they liked and what was
+fine. That has 320 characters at most, so what is long is cut there. It does not
+say then that nobody has heard it, and asks nobody to listen. Where they answered
+no more than a reel of it, it says that they heard places of it. A new version is
+heard by nobody yet, whatever was said of the one before.
+
+With `of` and nothing else the tool tells everything that was said of that one,
+the newest first: each time by itself, with its date and their words whole, and
+then what there still is to send.
+
 ### What comes of it
 
 Called with nothing in it, the tool tells what has come of all that was said so
@@ -85,48 +122,67 @@ far. Here it is after twelve verdicts, which are made up:
 
 ```
 They spoke of 6 works.
-How often they heard what a report said, once for each work:
+What the reports said was right 4 of 10 times. Each code counts once for each version:
 - narrow: heard 1 time, not heard 4 times, no answer 1 time. It is told after the other remarks now
 - hidden_part: heard 1 time, not heard 1 time
 - dark: heard 1 time, not heard 1 time
 - dry: heard 1 time, no answer 2 times
-They heard what the report did not say: crowded_low_end in 1 work.
+They heard what the report did not say: crowded_low_end in 1 version.
 What nothing looks for, in their words, the newest first:
 - arcade@1: "sharp at the top"
 - bedroom@1: "hit_pitch: the kick"
 - waltz@1: "the ending comes from nowhere"
 - station@1: "timing: the clap drags"
 - harbour-at-six@1: "timing: late claps"
-Of what a report does not look at they spoke of timing in 2 works and hit_pitch in 1 work: a look at timing would have caught most.
-No answer yet to one_bar in 1 work and all_play in 1 work. Ask about that when they listen next: make_reel cuts out the seconds of what is heard in one place.
+One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole.
+Of what a report does not look at they spoke of timing in 2 versions and hit_pitch in 1: a look at timing would have caught most.
+What they liked, the newest first:
+- mill@1: "the wheel"
+No answer yet to one_bar in 1 version and all_play in 1, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".
 ```
 
-One work counts once for each code, however often they speak of it, and the
-later word counts. Where a report said something of two parts and they heard it
-of one, it was right.
+One version counts once for each code, however often they speak of it. Four
+versions of one piece count four times, and the first line says then that they
+are versions of one work. Where a report said something of two parts and they
+heard it of one, it was right.
 
-The score moves one thing in a report. A remark that has an answer in four works
-or more, and was heard in a quarter of them at most, is told after the other
-remarks and with its count: `(heard 1 time in 5)`. Both figures are choices that
-nothing was measured for. A problem keeps its place whatever they hear, and no
-limit of a report moves: the answers of one person are too few for that.
+What they liked is a sound of a trial with what it was heard as, or anything else
+in their words. There are a dozen of them at most, and fewer where there is much
+else to tell, since all of it is to stay about a page.
+
+The score moves one thing in a report. A remark that has an answer in four
+versions or more, and was heard in a quarter of them at most, is told after the
+other remarks and with its count: `(heard 1 time in 5)`. Both figures are choices
+that nothing was measured for. A problem keeps its place whatever they hear, and
+no limit of a report moves: the answers of one person are too few for that.
 
 ### Answers by number
 
-The places of a reel are answered in `yes` and `no`. Each answer is on what the
-report says there, of the part that the question names. Where two reels ask
-about the same moment, the later answer counts.
+The places of a reel are answered in `yes` and `no`, and in `unsure` where they
+cannot tell. Each answer is on what the report says there, of the part that the
+question names. At a place that the report only came near to, a yes says that it
+missed something. Where two reels ask about the same moment, the later answer
+counts. `unsure` counts for nothing and against nothing, and takes back what was
+answered to that place before. A place without an answer is named, so that nobody
+takes it for a no.
 
 A place of a blind reel can be spoilt, so an answer to it is no word on the
 piece. These are counted by themselves: how often they said yes to what was
-spoilt, to what the report speaks of, and to what was clean. The first call with
-numbers in it is answered with what each place was, when that is in the piece,
-what was done to it and how strong, and whether they heard it. All places are
-told at once, because each one that is known gives the others away. So a place
-that was left out cannot count any more, and what is said later is kept and not
-counted. Other words that come with the answers count for the piece in one case:
-where they name a code that the report says at one of the places, and that place
-was answered in the same way.
+spoilt, to what the report speaks of, and to what was clean. What each place was
+is told once every one of them has an answer in one of the three lists, in as
+many calls as that takes, because each one that is known gives the others away.
+Until then an answer says which places are open and nothing else, no count has
+any of it, and a place can be answered anew. Then it is told when each place is
+in the piece, what was done to it and how strong, and whether they heard it. What
+is said after that is kept and not counted. Other words that come with the
+answers are held against the places at the end as well. They count for the piece
+in one case: where they name a code that the report has at one of the places, and
+that place was answered in the same way.
+
+A reel names the piece that it was cut from. Where that was thrown away, a yes
+and a no count for what the reel asks. Where another piece has its name by now,
+and the report on that one says nothing of what the reel asks about, they are
+kept and do not count.
 
 In a trial, `liked` and `wrong` take the numbers of its sounds. What they chose
 is kept by the sound and its preset, with what it was heard as. A sound they did
@@ -140,7 +196,7 @@ in the report names what nothing looked at, as far as this piece has it:
 | Code             | What was not looked at                                                             |
 | ---------------- | ---------------------------------------------------------------------------------- |
 | `recorded_notes` | The notes in a loop, in a slice of a recording, or in one whose note nobody knows  |
-| `timing`         | Whether what is struck comes in time                                               |
+| `timing`         | Whether what is struck comes in time, and the hits of a loop                       |
 | `one_speaker`    | What is left of it where both sides come out of one speaker                        |
 | `rooms`          | Whether the rooms its recordings were made in go with each other and with the rest |
 | `hit_pitch`      | Whether its drums and its hits are in tune with the rest                           |
@@ -165,10 +221,10 @@ The tests keep made-up words on made-up reports and on small pieces that they
 make themselves, in memory and on a disk. The tool was also used through
 `live-mix mcp`, from an empty folder, on pieces that were made there and on
 reels and a trial that were written by hand. Reading and counting a thousand
-verdicts took 0.1 to 0.2 seconds from a disk and 0.03 seconds from memory, on a
-computer with four cores that had other work as well. Every answer that has a
-report in it does that once. No person has answered yet, and nobody has listened
-to anything.
+verdicts took 0.1 to 0.2 seconds from a disk and under 0.1 seconds from memory,
+on a computer with four cores that had other work as well, and up to 0.6 seconds
+where all of them were on one version. Every answer that has a report in it does
+that once. No person has answered yet, and nobody has listened to anything.
 
 ## How often it stays silent
 

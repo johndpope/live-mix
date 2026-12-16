@@ -44,6 +44,13 @@ const isRecorded = ({ part: { sound } }: PlayedPart): boolean =>
 
 const isDrum = ({ part: { role } }: PlayedPart): boolean => groupOf(role) === 'drums'
 
+/** Whether something is struck in a part: a note that is written, or what a loop has hits of. */
+const isStruck = ({ notes, part: { sound } }: PlayedPart): boolean =>
+  notes.length > 0 ||
+  (sound.plays.kind === 'recording' &&
+    typeof sound.plays.loop === 'object' &&
+    sound.plays.loop.hits)
+
 /**
  * Whether notes can sound in a part that the document does not have. They do in
  * a loop, in a piece that is cut out of a recording, and in a recording whose
@@ -71,10 +78,7 @@ export function unseenOf(
   const hits = parts.filter((its) => isDrum(its) || its.part.role === 'effect')
   return [
     ...where('recorded_notes', unread.length > 0, unread),
-    ...where(
-      'timing',
-      parts.some(({ notes }) => notes.length > 0),
-    ),
+    ...where('timing', parts.some(isStruck)),
     ...where('one_speaker', width !== null),
     ...where('rooms', recorded.length > 0 && parts.length > 1, recorded),
     ...where('hit_pitch', hits.length > 0 && hits.length < parts.length, hits),

@@ -1,125 +1,22 @@
 // How what a person said of a piece becomes labels: which of their words are
-// the code of something a report says, which part they are on, and whether the
-// report said the same.
+// the code of something a report says, which part and which section they are on,
+// and whether the report said the same.
 //
 // A code is read only where it stands alone. "dry" is one, and so is
 // "dry: the vocals", while "dry vocals" and "one bar too long" only begin with
 // the same words. Those are complaints, and are kept as they were said.
 
 import { editDistance, listed, plainName } from '../names'
-import {
-  type Moment,
-  type PieceReport,
-  type Problem,
-  PROBLEMS,
-  type Remark,
-  REMARKS,
-  type Report,
-  UNSEEN,
-} from '../report'
+import { PROBLEMS, REMARKS, UNSEEN } from '../report'
 import { quoted } from '../say'
-import { areOnOne, type Label } from './verdicts'
+import { meantOf, type Subject } from './claims'
+import { breaksIn, isNames, type Item, itemsIn, rowsIn, thingsIn } from './reading'
+import { isTakenBack, isUnseen, type Word } from './standing'
+import { type Label } from './verdicts'
 
-// --- What a report says ------------------------------------------------------------------------
+export { type Claim, claimAt, type Subject, subjectOf } from './claims'
 
-/** Something that a report says, or came near to saying. */
-export interface Claim {
-  readonly code: string
-  /** The parts it is of, or the sections where it is of those. None where it is of all of the piece. */
-  readonly of: readonly string[]
-  /** Whether it is of others as well, which the report has no room to name. */
-  readonly more?: true
-  /** Parts that are as much in it, and name it as well: of two in each other's way it is of one. */
-  readonly beside?: readonly string[]
-  /** The sections it is heard in, where the report has them. */
-  readonly within: readonly string[]
-  readonly at: readonly Moment[]
-  /** Whether the report says it. It does not where it only came near to it. */
-  readonly told: boolean
-}
-
-/** What words are held against: what a report says of a piece, and the names that are in the piece. */
-export interface Subject {
-  readonly claims: readonly Claim[]
-  readonly parts: readonly string[]
-  readonly sections: readonly string[]
-}
-
-export function subjectOf({ problems, remarks, close = [], piece }: Report): Subject {
-  return {
-    claims: [
-      ...problems.map((its) => problemClaim(its, true)),
-      ...close.map((its) => problemClaim(its, false)),
-      ...remarks.map((its) => remarkClaim(its, piece)),
-    ],
-    parts: (piece?.parts ?? []).map(({ name }) => name),
-    sections: [...new Set((piece?.sections ?? []).map(({ name }) => name))],
-  }
-}
-
-const sectionsAt = (at: readonly Moment[]): string[] => at.flatMap(({ section }) => section ?? [])
-
-/**
- * Its first part is the one it is of. Another one is in the way of that, and
- * names it as well. One that covers a hidden part does not: it is heard.
- */
-const problemClaim = (
-  { code, at = [], parts = [], sections = [] }: Omit<Problem, 'said'>,
-  told: boolean,
-): Claim => ({
-  ...{ code, at, told },
-  of: parts.length > 0 ? parts.slice(0, 1) : sections,
-  beside: code === 'hidden_part' ? [] : parts.slice(1),
-  within: [...sections, ...sectionsAt(at)],
-})
-
-/** The names that a remark begins with: `"hats", "claps" and 2 more play`. */
-const NAMES_FIRST = /^((?:"[^"]+"(?:, | and )?)+)(\d+ more)?/
-
-/** A remark has nobody in a field of its own. Its words begin with their names, or it is of notes that the report lists. */
-function remarkClaim({ code, said, at = [] }: Remark, piece?: PieceReport): Claim {
-  const lists = { wrong_notes: piece?.outside, rubbing_notes: piece?.rubbing }
-  const notes = Object.hasOwn(lists, code) ? lists[code as keyof typeof lists] : undefined
-  if (notes) {
-    const of = [...new Set(notes.map(({ part }) => part))]
-    return { code, of, within: notes.map(({ section }) => section), at, told: true }
-  }
-  const [, first = '', more] = NAMES_FIRST.exec(said) ?? []
-  const { parts = [], sections = [] } = piece ?? {}
-  // The words have one space in a name where it has more of them.
-  const named = (told: string): string =>
-    [...parts, ...sections].find(({ name }) => quoted(name) === quoted(told))?.name ?? told
-  const of = [...first.matchAll(/"([^"]+)"/g)].map(([, told]) => named(told))
-  const isPart = (name: string): boolean => parts.some((each) => each.name === name)
-  return {
-    ...{ code, of, at, told: true },
-    ...(more !== undefined && { more: true }),
-    within: [...of.filter((name) => !isPart(name)), ...sectionsAt(at)],
-  }
-}
-
-/**
- * What a report says by this code in a place that is told of in some words: of
- * the first that they name, and else nearest to its time, since a place begins
- * before what it is about. Of two that are as near it is the first, and what a
- * report says is before what it came near to.
- */
-export function claimAt(
-  claims: readonly Claim[],
-  code: string | undefined,
-  moment: Moment | undefined,
-  words = '',
-): Claim | undefined {
-  const apart = ({ at }: Claim): number =>
-    Math.min(Infinity, ...at.map(({ seconds }) => Math.abs(seconds - (moment?.seconds ?? 0))))
-  const its = claims.filter((claim) => claim.code === code)
-  const all = its.flatMap(({ of }) => of)
-  const [who] = namesIn(words, all)
-  const named = its.filter(({ of }) => of.includes(who))
-  return (named.length > 0 ? named : its).sort((a, b) => apart(a) - apart(b)).at(0)
-}
-
-// --- What words name ------------------------------------------------------------------------------
+// --- Codes in words -------------------------------------------------------------------------------
 
 /** Every code that a report has, and what it does not look at. */
 const CODES = [...Object.keys(PROBLEMS), ...Object.keys(REMARKS), ...Object.keys(UNSEEN)]
@@ -127,20 +24,46 @@ const CODES = [...Object.keys(PROBLEMS), ...Object.keys(REMARKS), ...Object.keys
 /** What comes behind a code that stands alone: nothing, a sign, or a dash with spaces around it. */
 const ALONE = /^(?:\s*(?:$|[:;,.!?("“«–—])|\s+-+\s)/
 
-/** The code that a text begins with, and what stands behind it. */
-function codeIn(
-  text: string,
-  codes: readonly string[],
-): { readonly code: string; readonly behind: string } | undefined {
-  for (const code of codes) {
+/** The code that a text begins with, as it is written there, and what stands behind it. */
+interface Begun {
+  readonly code: string
+  readonly written: string
+  readonly behind: string
+  /** Whether it is meant as a code. With its underscore it can be nothing else, whatever comes behind it. */
+  readonly isAlone: boolean
+}
+
+function codeIn(text: string, codes: readonly string[]): Begun | undefined {
+  const all = codes.flatMap((code): Begun[] => {
     const words = code.replace(/s$/, '').split('_').join('[\\s_-]+')
     const found = new RegExp(`^(?:too\\s+)?(${words}s?)(?![\\p{L}\\p{N}_])(.*)$`, 'isu').exec(text)
-    const [, written = '', behind = ''] = found ?? []
-    // With its underscore it can be nothing else, whatever comes behind it.
-    if (found && (written.includes('_') || ALONE.test(behind))) return { code, behind }
-  }
-  return undefined
+    if (!found) return []
+    const [, written, behind] = found
+    return [{ code, written, behind, isAlone: written.includes('_') || ALONE.test(behind) }]
+  })
+  // "silent part" begins with "silent" as well.
+  const [longest] = all.sort((a, b) => b.written.length - a.written.length)
+  return all.find(({ isAlone }) => isAlone) ?? longest
 }
+
+/** What stands behind a second code: "dark, and dry too". */
+const AS_WELL = /\s+(?:too|also|as\s+well)$/i
+/** What stands in front of one. */
+const AND = /^(?:(?:and|but|or|also|plus)\s+)+/i
+
+/**
+ * The codes among the things that stand behind a first one in the same text,
+ * each of which is all there is of its thing. A name of the piece is none,
+ * though it can be called like one.
+ */
+const codesAmong = (things: readonly (readonly Item[])[], codes: readonly string[]): string[] =>
+  things
+    .filter((its) => !isNames(its))
+    .flatMap((its) => {
+      const text = its.map(({ gap, text }, n) => (n === 0 ? '' : gap) + text).join('')
+      const found = codeIn(text.replace(AND, '').replace(AS_WELL, ''), codes)
+      return found?.isAlone ? [found.code] : []
+    })
 
 /** How many letters a code can be written wrong by and still be known. */
 const SLIP = 2
@@ -159,35 +82,11 @@ function mistyped(
   return code === undefined ? undefined : { written, code }
 }
 
-/**
- * A text as its words are compared, with one space around each. A letter that
- * stands alone keeps its case: a section can be called "A".
- */
-const spaced = (text: string): string =>
-  ` ${text
-    .split(/[^\p{L}\p{N}\p{M}]+/u)
-    .map((word) => (word.length === 1 ? word : plainName(word)))
-    .filter((word) => word !== '')
-    .join(' ')} `
-
-/**
- * Which of some names stand in a text as whole words, in its order. Of two that
- * begin with one word it is the longer. Of two that have the same letters it is
- * one of the later kind, and in one kind the one that is written there as it is.
- */
-function namesIn(text: string, ...kinds: readonly (readonly string[])[]): string[] {
-  const asWritten = (name: string): number => (text.includes(name) ? name.length : 0)
-  const names = kinds.flatMap((kind) => [...kind].sort((a, b) => asWritten(a) - asWritten(b)))
-  const byWords = new Map(names.map((name) => [spaced(name).trim(), name]))
-  const any = [...byWords.keys()].sort((a, b) => b.length - a.length).join('|')
-  const found = spaced(text).matchAll(new RegExp(`(?<= )(?:${any})(?= )`, 'gu'))
-  return [...found].flatMap(([words]) => byWords.get(words) ?? [])
-}
-
 // --- Words as labels --------------------------------------------------------------------------------
 
-/** What a person said was wrong, and what was fine. */
+/** What a person said was wrong, what was fine, and all of it in their words. */
 export interface Words {
+  readonly said?: string
   readonly wrong: readonly string[]
   readonly fine: readonly string[]
 }
@@ -196,106 +95,254 @@ export interface Words {
 export interface ReadWords {
   readonly labels: readonly Label[]
   readonly wrong: readonly string[]
+  /** The texts that say more behind their code, which is not counted. */
+  readonly more: readonly string[]
+  /** The texts that begin with the name of a part or a section that is also a code. */
+  readonly named: readonly string[]
+}
+
+/** What one text comes to. */
+interface ReadText extends Partial<Pick<ReadWords, 'wrong'>> {
+  readonly labels?: readonly Label[]
+  readonly saysMore?: boolean
+  readonly isNamed?: boolean
 }
 
 /** Whether a text is a number and nothing else: `2`, `#2`, `2.`. */
 export const isNumber = (text: string): boolean => /^#?\d+\.?$/.test(text)
 
 /** Reads a person's words against what a report says. */
-export function labelsOf({ wrong, fine }: Words, subject: Subject): ReadWords {
+export function labelsOf({ said, wrong, fine }: Words, subject: Subject): ReadWords {
   const read = [
-    ...wrong.map((text) => readOne(text, true, subject)),
-    ...fine.map((text) => readOne(text, false, subject)),
-  ].flat()
+    ...wrong.map((text) => ({ text, ...readOne(text, { heard: true, said }, subject) })),
+    ...fine.map((text) => ({ text, ...readOne(text, { heard: false }, subject) })),
+  ]
   const numbers = [...wrong, ...fine].some(isNumber)
     ? [
         '"wrong" and "fine" take codes of the report and words, and no numbers. The places of a reel go to "yes" and "no".',
       ]
     : []
+  const those = (is: (its: ReadText) => boolean | undefined): string[] =>
+    read.flatMap((its) => (is(its) ? [its.text] : []))
   return {
-    labels: read.filter((each) => typeof each !== 'string'),
-    wrong: [...numbers, ...read.filter((each) => typeof each === 'string')],
+    labels: read.flatMap(({ labels = [] }) => labels),
+    wrong: [...numbers, ...read.flatMap(({ wrong: its = [] }) => its)],
+    more: those(({ saysMore }) => saysMore),
+    named: those(({ isNamed }) => isNamed),
   }
 }
 
-/** The labels of one text, or a sentence on what is wrong with it, without the words of whoever said it. */
-function readOne(text: string, heard: boolean, subject: Subject): Label[] | [string] {
+/**
+ * The labels of one text, or a sentence on what is wrong with it, without the
+ * words of whoever said it. `said` is all they said in that call, and is there
+ * for what was wrong alone.
+ */
+function readOne(
+  text: string,
+  { heard, said }: { readonly heard: boolean; readonly said?: string },
+  subject: Subject,
+): ReadText {
   const { claims, parts, sections } = subject
   const codes = [...new Set([...CODES, ...claims.map(({ code }) => code)])]
   const list = heard ? '"wrong"' : '"fine"'
+  const plain: Label = { words: text, heard, told: false }
   const found = codeIn(text, codes)
   if (!found) {
     const slip = mistyped(text, codes, [...parts, ...sections])
     return slip
-      ? [
-          `${quoted(slip.written)} in ${list} is no code of a report. Was ${quoted(slip.code)} meant? If not, say it in other words.`,
-        ]
-      : [{ words: text, heard, told: false }]
+      ? {
+          wrong: [
+            `${quoted(slip.written)} in ${list} is no code of a report. Was ${quoted(slip.code)} meant? If not, say it in other words.`,
+          ],
+        }
+      : { labels: [plain] }
   }
-  const { code, behind } = found
-  const names = namesIn(behind, sections, parts)
-  const named = {
-    parts: names.filter((name) => parts.includes(name)),
-    sections: names.filter((name) => !parts.includes(name)),
+  const { code, written, behind, isAlone } = found
+  const items = itemsIn(behind, sections, parts)
+  // With an underscore in it, it can be nothing but the code, whatever is called so.
+  const canBeName = isAlone && items.length > 0 && !written.includes('_')
+  if (canBeName && isNamed(text, written, subject)) return { labels: [plain], isNamed: true }
+  const things = thingsIn(items)
+  // What stands right behind a code that nothing looks for is what they say of it: "rooms: too dry".
+  const besides = things.slice(isUnseen({ code }) ? 1 : 0)
+  const others = isAlone || things[0].length === 0 ? codesAmong(besides, codes) : []
+  const all = [...new Set([code, ...others])]
+  if (all.length > 1) {
+    return {
+      wrong: [
+        `An entry of ${list} has several codes in it: ${listed(all)}. Send each of them as an entry of its own.`,
+      ],
+    }
   }
-  const said = claims.filter((claim) => claim.told && claim.code === code)
-  const of = [...new Set(said.flatMap((claim) => claim.of))]
-  if (names.length === 0 && of.length > 0 && /[\p{L}\p{N}]/u.test(behind)) {
-    return [
-      `The report says ${code} of ${listed(of.map(quoted))}, and what stands behind it in ${list} names no part or section. Name the one they mean, "${code}: ${of[0]}", or send ${quoted(code)} alone for all that the report says of it.`,
-    ]
+  if (!isAlone) return { labels: [plain] }
+  // Nothing looks for what these are, so their own words are all there is of it.
+  if (isUnseen({ code })) {
+    const words = items.length === 0 && said !== undefined ? `${code}: ${said}` : text
+    return { labels: unseenLabels({ words, code, heard, told: false }, items, subject) }
   }
-  const label = (told: boolean, about: string | undefined): Label => ({
-    ...{ words: text, code },
-    ...(about !== undefined && { about }),
-    ...{ heard, told },
-  })
-  const right = new Set(said.flatMap((claim) => meantOf(claim, named)))
-  return right.size > 0
-    ? [...right].map((about) => label(true, about))
-    : [label(false, [...named.parts, ...named.sections].at(0))]
+  return codeLabels({ words: text, code, heard, told: false }, items, subject, list)
+}
+
+/** Whether a text begins with a name of the piece, and not only with a code that has the same letters. */
+function isNamed(text: string, written: string, { parts, sections }: Subject): boolean {
+  const [{ text: first, name }] = itemsIn(text, sections, parts)
+  return name !== undefined && plainName(first).length >= plainName(written).length
+}
+
+/** The names in a list, each once, as parts and as sections. */
+function sorted(names: readonly string[], { parts }: Subject): readonly [string[], string[]] {
+  const each = [...new Set(names)]
+  return [each.filter((name) => parts.includes(name)), each.filter((name) => !parts.includes(name))]
+}
+
+/** Pairs of a part and a section that words are on, where neither, one or both of them are named. */
+const eachOf = (
+  parts: readonly string[],
+  sections: readonly string[],
+): readonly { readonly part?: string; readonly section?: string }[] => {
+  const [whom, where] = [parts, sections].map((all) => (all.length > 0 ? all : [undefined]))
+  return whom.flatMap((part) => where.map((section) => ({ part, section })))
 }
 
 /**
- * Who of those a report says something of is meant by words that name some
- * parts and some sections. Nobody where they are on something else.
+ * The labels of words on what nothing looks for: one for each part that is
+ * named first, or for each section where they name no part.
  */
-function meantOf(
-  { of, more, beside = [], within }: Claim,
-  { parts, sections }: Pick<Subject, 'parts' | 'sections'>,
-): readonly (string | undefined)[] {
-  const named = [...parts, ...sections]
-  // What is said of all of a piece is said of whatever they name in it.
-  if (of.length === 0) return [named.at(0)]
-  if (named.length === 0) return of
-  const both = of.filter((name) => named.includes(name))
-  if (both.length > 0) return both
-  if (beside.some((name) => parts.includes(name))) return of
-  if (more) return [named[0]]
-  // Where they name a section alone, it is whoever the report says it of there.
-  const isThere = within.length === 0 || within.some((name) => sections.includes(name))
-  return parts.length === 0 && isThere ? of : []
+function unseenLabels(label: Label, items: readonly Item[], subject: Subject): Label[] {
+  const rows = rowsIn(items).map((row) => sorted(row, subject))
+  const [parts = []] = rows.map(([its]) => its).filter((its) => its.length > 0)
+  const sections = [...new Set(rows.flatMap(([, its]) => its))]
+  return eachOf(parts, sections).map(({ part, section }) => labelOn(label, part, section))
+}
+
+/** A label with the part that it is of, or the section where it is of that alone. */
+const labelOn = (
+  { words, code, heard, told }: Label,
+  part: string | undefined,
+  section: string | undefined,
+): Label => ({
+  ...{ words, code },
+  ...(part !== undefined || section !== undefined ? { about: part ?? section } : {}),
+  ...(section !== undefined && { section }),
+  ...{ heard, told },
+})
+
+/** What the words behind a code of a report say of it. */
+interface Behind {
+  /** The parts and the sections that it is said of. */
+  readonly names: readonly string[]
+  /** Whether there is more than names behind a sign, which can be something else as well. */
+  readonly saysMore: boolean
+}
+
+/**
+ * Whom a code is said of. That is who is named right behind it, up to the first
+ * sign: one that the report says it of, which is what `isMeant` tells, wherever
+ * that stands there, and else whoever is named first. What comes behind a sign
+ * names more of them only where it is names and nothing else: in "dry, and the
+ * claps come late" the claps are not dry.
+ */
+function namedIn(
+  items: readonly Item[],
+  isMeant: (name: string) => boolean,
+  isSection: (name: string) => boolean,
+): Behind {
+  const [near, ...far] = breaksIn(items)
+  const rows = rowsIn(near)
+  const meant = rows.filter((names) => names.some(isMeant))
+  const lists = far.filter(isNames)
+  // "hidden_part, the bass is gone" is of the bass where the report says it of that one. Nothing tells
+  // it from "dry, the claps come late", so there it is said as well that not all of it is counted.
+  const [next = []] = near.length === 0 ? far : []
+  const all = rowsIn(next).flat()
+  const known = all.some(isMeant) ? all.filter((name) => isMeant(name) || isSection(name)) : []
+  return {
+    names: [
+      ...(meant.length > 0 ? meant : rows.slice(0, 1)).flat(),
+      ...rows.flat().filter(isSection),
+      ...lists.flatMap((its) => rowsIn(its).flat()),
+      ...known,
+    ],
+    saysMore: !far.every(isNames),
+  }
+}
+
+/** The labels of a code of a report with what stands behind it. */
+function codeLabels(
+  label: Label & { readonly code: string },
+  items: readonly Item[],
+  subject: Subject,
+  list: string,
+): ReadText {
+  const { code } = label
+  const said = subject.claims.filter((claim) => claim.told && claim.code === code)
+  const of = [...new Set(said.flatMap((claim) => claim.of))]
+  const isMeant = (name: string): boolean =>
+    said.some(({ of, beside = [], along = [] }) => [...of, ...beside, ...along].includes(name))
+  const isSection = (name: string): boolean =>
+    subject.sections.includes(name) && !subject.parts.includes(name)
+  const { names, saysMore } = namedIn(items, isMeant, isSection)
+  const [parts, sections] = sorted(names, subject)
+  if (names.length === 0 && of.length > 0 && items.length > 0) {
+    const whom = `Name the one they mean, "${code}: ${of[0]}", or send ${quoted(code)} alone for all that the report says of it.`
+    const isElsewhere = items.some(({ name }) => name !== undefined)
+    return {
+      wrong: [
+        `The report says ${code} of ${listed(of.map(quoted))}, and what stands behind it in ${list} ${
+          isElsewhere ? 'does not say whether that is meant' : 'names no part or section'
+        }. ${whom}${isElsewhere ? ' What else was wrong goes in an entry of its own.' : ''}`,
+      ],
+    }
+  }
+  if (parts.length > 1 && sections.length > 1) {
+    return {
+      wrong: [
+        `${code} in ${list} names several parts and several sections, and which part goes with which is not said. Send an entry for each, as in "${code}: ${parts[0]} in ${sections[0]}".`,
+      ],
+    }
+  }
+  const labels = eachOf(parts, sections).flatMap(({ part, section }): Label[] => {
+    const whom = [...new Set(said.flatMap((claim) => meantOf(claim, part, section)))]
+    if (whom.length === 0) return [labelOn(label, part, section)]
+    return whom.map((about) => {
+      // What is said of a section is in it, whether or not they name that.
+      const isWhere = about !== undefined && isSection(about)
+      return labelOn(
+        { ...label, told: true },
+        isWhere ? undefined : about,
+        isWhere ? about : section,
+      )
+    })
+  })
+  // Two that are named can both lead to a third, which the report says it of.
+  const each = new Map(labels.map((its) => [JSON.stringify([its.about, its.section]), its]))
+  return { labels: [...each.values()], saysMore }
 }
 
 /** What is said to be there and not to be there in one breath, as sentences. */
-export function saidBothWays(labels: readonly Label[]): string[] {
-  const isTakenBack = (one: Label): boolean =>
-    labels.some(
-      (other) =>
-        !other.heard &&
-        areOnOne(one, other) &&
+export function saidBothWays(labels: readonly Label[], report?: Word['report']): string[] {
+  const words = labels.map((label) => ({ label, turn: 0, report }))
+  const [heard, not] = [true, false].map((is) => words.filter(({ label }) => label.heard === is))
+  return heard
+    .filter((word) =>
+      isTakenBack(
+        word,
         // Two places of a reel can differ in it, and each has its own answer.
-        (one.number === undefined || other.number === undefined),
+        not.filter(({ label }) => word.label.number === undefined || label.number === undefined),
+      ),
     )
-  return labels
-    .filter((label) => label.heard && isTakenBack(label))
-    .map((label) =>
+    .map(({ label }) =>
       label.code === undefined
         ? 'The same words are in "wrong" and in "fine". Send them in one of the two.'
         : `${onWhat(label)} is in it as heard and as not heard. Send one of the two.`,
     )
 }
 
-/** What a label with a code is on, in short: `hidden_part of "bass" (place 1)`. */
-export const onWhat = ({ code = '', about, number }: Partial<Label>): string =>
-  `${code}${about === undefined ? '' : ` of ${quoted(about)}`}${number === undefined ? '' : ` (place ${number})`}`
+/** What a label with a code is on, in short: `hidden_part of "bass" in "verse" (place 1)`. */
+export const onWhat = ({ code = '', about, section, number }: Partial<Label>): string =>
+  [
+    code,
+    ...(about === undefined ? [] : [`of ${quoted(about)}`]),
+    ...(section === undefined || section === about ? [] : [`in ${quoted(section)}`]),
+    ...(number === undefined ? [] : [`(place ${number})`]),
+  ].join(' ')

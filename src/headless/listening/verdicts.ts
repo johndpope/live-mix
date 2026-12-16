@@ -7,24 +7,27 @@
 // held against another limit later on.
 
 import { isJsonObject, type JsonObject } from '../../core/json'
-import { plainName } from '../names'
 import { type Role } from '../piece'
 import {
   type Answers,
   type Close,
   type Moment,
+  type NoteReport,
   type Problem,
   type Remark,
   type Report,
   type Score,
-  UNSEEN,
   type Unseen,
   type WholeReport,
 } from '../report'
 import { type ToolHost } from '../tools/host'
 import { digestOf, recordOf, type Records } from '../tools/records'
-import { type KeptWork, type WorkKind } from '../tools/works'
+import { type KeptWork, readWorkName, type WorkKind } from '../tools/works'
 import { type ReelTruth } from './kept'
+import { blindAnswersIn, type OnBlindReel, onBlindReels } from './reel-answers'
+import { compared, isUnseen, standingOf, type Word } from './standing'
+
+export { isUnseen } from './standing'
 
 // --- A verdict -------------------------------------------------------------------------------
 
@@ -44,6 +47,8 @@ export interface Label {
   readonly code?: string
   /** The part or the section it is of, where it is of one. */
   readonly about?: string
+  /** The section it is heard in, where they named one. Without it, it is on every one of them. */
+  readonly section?: string
   /** For a place of a reel: its number, and when it is in the piece. */
   readonly number?: number
   readonly at?: Moment
@@ -90,6 +95,9 @@ export interface ReportSaid {
   readonly remarks: readonly Remark[]
   readonly close?: readonly Close[]
   readonly unseen?: readonly Unseen[]
+  /** The notes that its remarks are of, where there are any: of which part, and in which section. */
+  readonly outside?: readonly NoteReport[]
+  readonly rubbing?: readonly NoteReport[]
   /** How far the peaks were held down, and how far the highest lay over the loudness before that. */
   readonly limited?: number
   readonly overLoudness?: number | null
@@ -119,6 +127,18 @@ export interface Verdict {
   readonly labels: readonly Label[]
   /** Their answers to a blind reel. There for each verdict on one, also where they gave none. */
   readonly blind?: readonly BlindAnswer[]
+  /** The places of a reel where they could not tell. */
+  readonly unsure?: readonly number[]
+  /**
+   * Which reel of that name it was, by what its places are, the numbers they
+   * have, and for a blind one whether it had been told by then what they were.
+   * Absent where nobody knows that any more.
+   */
+  readonly reel?: {
+    readonly digest: string
+    readonly places: readonly number[]
+    readonly isTold?: true
+  }
   /** What they chose in a trial, and what the sounds were heard as. */
   readonly chosen?: { readonly as: Role; readonly sounds: readonly Choice[] }
   /** Absent for a trial, and where the piece is not here any more. */
@@ -137,6 +157,8 @@ export function reportSaid(
     remarks,
     ...(close && { close }),
     ...(unseen && { unseen }),
+    ...(piece && piece.outside.length > 0 && { outside: piece.outside }),
+    ...(piece && piece.rubbing.length > 0 && { rubbing: piece.rubbing }),
     ...(piece && { limited: piece.limited }),
     ...(piece?.overLoudness !== undefined && { overLoudness: piece.overLoudness }),
     whole,
@@ -144,6 +166,10 @@ export function reportSaid(
 }
 
 // --- Written and read ---------------------------------------------------------------------------
+
+/** What tells the document of a work from that of another one that has its name. */
+export const digestIn = (work: Pick<KeptWork, 'name' | 'document'>): string =>
+  recordOf(work).slice(work.name.length + 1)
 
 /** Keeps a verdict under a name that begins with that of the record beside the work, and that no other one has. */
 export async function writeVerdict(
@@ -157,13 +183,16 @@ export async function writeVerdict(
   await records.keep('verdicts', `${recordOf(heard)} ${its.when} ${digest}`, record)
 }
 
-/** All verdicts there are, in the order in which they were said. */
+/**
+ * All verdicts there are, in the order in which they were said. Each has the
+ * number after the last one, and a clock can be set back between two of them.
+ */
 export async function verdictsIn(records: Records): Promise<Verdict[]> {
   const kept = (await records.all('verdicts')).flatMap(({ record }) =>
     isVerdict(record) ? [record as unknown as Verdict] : [],
   )
   const order = (a: Verdict, b: Verdict): number =>
-    a.when < b.when ? -1 : a.when > b.when ? 1 : a.turn - b.turn
+    a.turn - b.turn || (a.when < b.when ? -1 : a.when > b.when ? 1 : 0)
   return kept.sort(order)
 }
 
@@ -171,33 +200,76 @@ export async function verdictsIn(records: Records): Promise<Verdict[]> {
 const areTexts = (...values: readonly unknown[]): boolean =>
   values.every((value) => value === undefined || typeof value === 'string')
 
-/** Whether something is a list, or is not there, in which each has what this asks for. */
+/** Whether something is a list in which each has what this asks for. */
 const isListOf = (list: unknown, has: (each: JsonObject) => boolean): boolean =>
-  list === undefined ||
-  (Array.isArray(list) && list.every((each) => isJsonObject(each) && has(each)))
+  Array.isArray(list) && list.every((each) => isJsonObject(each) && has(each))
 
-const isLabel = ({ words, heard, told, code, about, at }: JsonObject): boolean =>
+/** The same of a list that does not have to be there. */
+const canBeListOf = (list: unknown, has: (each: JsonObject) => boolean): boolean =>
+  list === undefined || isListOf(list, has)
+
+/** Whether something is a list of texts, or is not there. */
+const isListOfTexts = (list: unknown): boolean =>
+  list === undefined || (Array.isArray(list) && list.every((each) => typeof each === 'string'))
+
+/** Whether something is a list of numbers. */
+const areNumbers = (list: unknown): boolean =>
+  Array.isArray(list) && list.every((each) => typeof each === 'number')
+
+const isTimed = ({ seconds }: JsonObject): boolean => typeof seconds === 'number'
+
+const isLabel = ({ words, heard, told, code, about, section, number, at }: JsonObject): boolean =>
   typeof words === 'string' &&
   typeof heard === 'boolean' &&
   typeof told === 'boolean' &&
-  areTexts(code, about) &&
-  (at === undefined || (isJsonObject(at) && typeof at.seconds === 'number'))
+  areTexts(code, about, section) &&
+  (number === undefined || typeof number === 'number') &&
+  (at === undefined || (isJsonObject(at) && isTimed(at)))
 
-/** Whether a record can be counted. A person can have changed it, and a later version can have written it. */
+const isAnswer = ({ number, heard }: JsonObject): boolean =>
+  typeof number === 'number' && typeof heard === 'boolean'
+
+/** Whether something is what a report says, with whom it is of and when that is. */
+const isSaid = ({ code, said, parts, sections, at }: JsonObject): boolean =>
+  typeof code === 'string' &&
+  typeof said === 'string' &&
+  [parts, sections].every(isListOfTexts) &&
+  canBeListOf(at, isTimed)
+
+const isNote = ({ part, section }: JsonObject): boolean =>
+  typeof part === 'string' && typeof section === 'string'
+
+const isReport = (its: unknown): boolean =>
+  isJsonObject(its) &&
+  [its.problems, its.remarks].every((list) => isListOf(list, isSaid)) &&
+  [its.outside, its.rubbing].every((list) => canBeListOf(list, isNote))
+
+const isChoice = ({ number, id, name, preset, words, liked }: JsonObject): boolean =>
+  typeof number === 'number' &&
+  typeof id === 'string' &&
+  typeof name === 'string' &&
+  typeof liked === 'boolean' &&
+  areTexts(preset, words)
+
+/** Whether a record can be counted, and told of. A person can have changed it, and a later version can have written it. */
 function isVerdict(record: JsonObject): boolean {
-  const { form, of, work, when, turn, labels, blind, report } = record
-  const said = report === undefined ? {} : report
+  const { form, of, work, when, turn, said, labels, liked, blind, unsure } = record
+  const { report, reel, chosen } = record
   return (
     form === FORM &&
     [of, work, when].every((each) => typeof each === 'string') &&
     typeof turn === 'number' &&
-    Array.isArray(labels) &&
+    areTexts(said) &&
     isListOf(labels, isLabel) &&
-    isListOf(blind, ({ heard }) => typeof heard === 'boolean') &&
-    isJsonObject(said) &&
-    [said.problems, said.remarks].every((list) =>
-      isListOf(list, ({ code }) => typeof code === 'string'),
-    )
+    isListOfTexts(liked) &&
+    canBeListOf(blind, isAnswer) &&
+    (unsure === undefined || areNumbers(unsure)) &&
+    (reel === undefined || (isJsonObject(reel) && areNumbers(reel.places))) &&
+    (chosen === undefined ||
+      (isJsonObject(chosen) &&
+        typeof chosen.as === 'string' &&
+        isListOf(chosen.sounds, isChoice))) &&
+    (report === undefined || isReport(report))
   )
 }
 
@@ -205,185 +277,241 @@ function isVerdict(record: JsonObject): boolean {
 
 /** What nothing looks for, in the words of whoever heard it. */
 export interface Complaint {
-  /** The work it was said of: `harbour-at-six@2`. */
+  /** What it was said of: `harbour-at-six@2`, or one variation of a sound. */
   readonly work: string
   readonly words: string
 }
 
-/** All that was said so far, counted. One work counts once for each code. */
+/** Something they liked: a sound of a trial for what it was heard as, or anything in their words. */
+export interface Liked {
+  /** What they heard it in. */
+  readonly of: string
+  readonly sound?: string
+  readonly as?: Role
+  readonly words?: string
+}
+
+/** All that was said so far, counted. One version of a work counts once for each code. */
 export interface Tally {
+  /** How many versions they spoke of, and how many works those are versions of. */
+  readonly versions: number
   readonly works: number
+  /** In how many trials they chose something, and in how many nothing yet. */
   readonly trials: number
+  readonly undecided: number
   /** For each code that a report said of them: how often they heard it, did not, and said nothing of it. */
   readonly codes: ReadonlyMap<string, Answers & { readonly open: number }>
-  /** In how many works they heard something that a report has a code for and did not say. */
+  /** The codes that a report had a time for, which is what a reel can ask about. */
+  readonly timed: ReadonlySet<string>
+  /** In how many versions they heard something that a report has a code for and did not say. */
   readonly missed: ReadonlyMap<string, number>
   /** In how many they heard something that a report says it does not look at. */
   readonly unseen: ReadonlyMap<string, number>
   /** What nothing looks for, the newest first. */
   readonly complaints: readonly Complaint[]
+  /** What they liked, the newest first. */
+  readonly liked: readonly Liked[]
   /** Their answers to blind reels: to what was spoilt, to what was clean, and to what the report speaks of. */
   readonly blind: Readonly<Record<ReelTruth['what'], Answers>>
+  /** The blind reels that wait for more answers, and are not counted yet. */
+  readonly waiting: readonly OnBlindReel[]
 }
 
-/** A label, and which of all verdicts it is from. */
-interface Word {
-  readonly label: Label
+/** A verdict, and which one of all it is: the later word has the higher number. */
+export interface Turn {
+  readonly verdict: Verdict
   readonly turn: number
 }
 
-/** Whether nothing here looks for what was said: it has no code, or that of something no report looks at. */
-export const isUnseen = ({ code }: Pick<Label, 'code'>): boolean =>
-  code === undefined || Object.hasOwn(UNSEEN, code)
-
-/** What is compared of words: their letters and digits, or their signs where they are nothing else. */
-const compared = (words: string): string => plainName(words) || words
-
-/** Whether two places have a moment in common. What two reels ask about is cut out longer by one of them. */
-function areOnePlace(a: Moment, b: Moment): boolean {
-  const [first, next] = a.seconds <= b.seconds ? [a, b] : [b, a]
-  return next.seconds === first.seconds || next.seconds < first.seconds + (first.lasts ?? 0)
+/**
+ * Verdicts by the work that they are on, those of each in the order in which
+ * they were said. What is said once a piece is gone has no digest, and is on
+ * the last one that had its name.
+ */
+export function byWork(verdicts: readonly Verdict[]): Turn[][] {
+  const all = new Map<string, Turn[]>()
+  const last = new Map<string, string>()
+  for (const [turn, verdict] of verdicts.entries()) {
+    const { work, digest } = verdict
+    const key = digest === undefined ? (last.get(work) ?? work) : `${work} ${digest}`
+    last.set(work, key)
+    const its = all.get(key) ?? []
+    its.push({ verdict, turn })
+    all.set(key, its)
+  }
+  return [...all.values()]
 }
 
-/** Whether two words are on one thing. A word that names no part and no place is on all of them. */
-export function areOnOne(a: Label, b: Label): boolean {
-  if (a.code !== b.code) return false
-  if (a.code === undefined) return compared(a.words) === compared(b.words)
-  const isOnePart = a.about === undefined || b.about === undefined || a.about === b.about
-  return isOnePart && (a.at === undefined || b.at === undefined || areOnePlace(a.at, b.at))
-}
+/** What stands for one place of a reel, and not for one of another that had its name. */
+const placeIn = ({ of, reel }: Pick<Verdict, 'of' | 'reel'>, number: number): string =>
+  JSON.stringify([of, reel?.digest, number])
 
-/** Whether one of them is the other one with a code in front of it. */
-const hasCodeFor = (one: Label, plain: Label): boolean =>
-  one.code !== undefined &&
-  plain.code === undefined &&
-  compared(one.words).endsWith(compared(plain.words))
-
-/** The words that still stand: those that nobody took back later, and that nobody said better. */
-const standing = (words: readonly Word[]): Word[] =>
-  words.filter(
-    ({ label, turn }) =>
-      !words.some((other) => {
-        const isBetter = hasCodeFor(other.label, label)
-        if (other.label.heard === label.heard) return isBetter
-        return other.turn > turn && (isBetter || areOnOne(other.label, label))
-      }),
+/** The words on one work that count, each with what it was said beside. */
+export function wordsIn(turns: readonly Turn[]): Word[] {
+  // Of a place of a reel they can say later on that they cannot tell.
+  const unsure = new Map(
+    turns.flatMap(({ verdict, turn }) =>
+      (verdict.blind ? [] : (verdict.unsure ?? [])).map(
+        (number) => [placeIn(verdict, number), turn] as const,
+      ),
+    ),
   )
+  return turns.flatMap(({ verdict, turn }) => {
+    const { kind, of, work, labels, report } = verdict
+    const isOfOne = kind !== 'reel' && of !== work
+    const counts = ({ aside, number = 0 }: Label): boolean =>
+      !aside && (unsure.get(placeIn(verdict, number)) ?? turn) <= turn
+    return labels
+      .filter(counts)
+      .map((label) => ({ label, turn, report, ...(isOfOne && { variation: of }) }))
+  })
+}
 
 /** What one work comes to. */
 interface Counted {
+  readonly work: string
   /** Whether they heard each code that the report said. Undefined where they said nothing of it. */
   readonly told: ReadonlyMap<string, boolean | undefined>
-  readonly heardBesides: readonly Word[]
+  /** What they heard and the report did not say, though it has a code for it. */
+  readonly missed: readonly Word[]
+  /** What nothing here looks for. */
+  readonly unseen: readonly Word[]
 }
 
-function countedIn(words: readonly Word[], verdicts: readonly Verdict[]): Counted {
+/** Undefined for one that was heard in a blind reel alone: an answer there is a word on an ear. */
+function countedIn(all: readonly Turn[]): Counted | undefined {
+  const words = wordsIn(all)
+  const turns = all.filter(
+    ({ verdict, turn }) => !verdict.blind || words.some((word) => word.turn === turn),
+  )
+  if (turns.length === 0) return undefined
   const told = new Map<string, boolean | undefined>(
-    verdicts.flatMap(({ report }) =>
+    turns.flatMap(({ verdict: { report } }) =>
       [...(report?.problems ?? []), ...(report?.remarks ?? [])].map(({ code }) => [
         code,
         undefined,
       ]),
     ),
   )
-  const left = standing(words)
+  const left = standingOf(words)
   for (const { label } of left) {
     const { code, heard } = label
     // One part that is hidden is enough for the report to have been right.
     if (label.told && code !== undefined) told.set(code, (told.get(code) ?? false) || heard)
   }
-  return { told, heardBesides: left.filter(({ label }) => label.heard && !label.told) }
+  const besides = left.filter(({ label }) => label.heard && !label.told)
+  return {
+    ...{ work: turns[0].verdict.work, told },
+    missed: besides.filter(({ label }) => !isUnseen(label)),
+    unseen: besides.filter(({ label }) => isUnseen(label)),
+  }
 }
 
-const added = <Key>(counts: Map<Key, number>, keys: Iterable<Key>): void => {
-  for (const key of new Set(keys)) counts.set(key, (counts.get(key) ?? 0) + 1)
-}
-
-/** The first answer to each place of each blind reel. Two calls that come at one moment can both have one. */
-function firstAnswers(verdicts: readonly Verdict[]): BlindAnswer[] {
-  const first = new Map<string, BlindAnswer>()
-  for (const { of, blind = [] } of verdicts) {
-    for (const answer of blind) {
-      const place = JSON.stringify([of, answer.truth])
-      if (!answer.aside && !first.has(place)) first.set(place, answer)
+/** In how many versions each code is among some words, which are those on one version each. */
+function versionsByCode(versions: readonly (readonly Word[])[]): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>()
+  for (const words of versions) {
+    for (const code of new Set(words.flatMap(({ label }) => label.code ?? []))) {
+      counts.set(code, (counts.get(code) ?? 0) + 1)
     }
   }
-  return [...first.values()]
+  return counts
+}
+
+/** What nothing looks for, once for each thing it was said of, and the newest first. */
+function complaintsIn(versions: readonly Counted[]): Complaint[] {
+  const all = versions.flatMap(({ work: whole, unseen }) => [
+    ...new Map(
+      unseen.map(({ label: { words }, variation: work = whole, turn }) => [
+        JSON.stringify([work, compared(words)]),
+        { work, words, turn },
+      ]),
+    ).values(),
+  ])
+  return all.sort((a, b) => b.turn - a.turn).map(({ work, words }) => ({ work, words }))
+}
+
+/** What they liked, the last word on each, and the newest first. */
+export function likedIn(verdicts: readonly Verdict[]): Liked[] {
+  const all = new Map<string, Liked>()
+  const say = (key: readonly unknown[], its: Liked | undefined): void => {
+    const name = JSON.stringify(key)
+    all.delete(name)
+    if (its) all.set(name, its)
+  }
+  for (const { of, labels, liked = [], chosen } of verdicts) {
+    for (const { heard, words } of labels) if (heard) say([of, compared(words)], undefined)
+    for (const words of liked) say([of, compared(words)], { of, words })
+    for (const { id, preset, name: sound, words, liked: isLiked } of chosen?.sounds ?? []) {
+      const { as } = chosen ?? {}
+      say(
+        [as, id, preset],
+        isLiked ? { of, sound, as, ...(words !== undefined && { words }) } : undefined,
+      )
+    }
+  }
+  return [...all.values()].reverse()
 }
 
 /** Counts verdicts, which are in the order in which they were said. */
 export function tallyOf(verdicts: readonly Verdict[]): Tally {
-  const ofTrials = new Set<string>()
-  const ofWorks = new Map<string, { words: Word[]; verdicts: Verdict[] }>()
-  const last = new Map<string, string>()
-  for (const [turn, verdict] of verdicts.entries()) {
-    const { kind, work, digest, labels, blind } = verdict
-    // What is said once a piece is gone has no digest, and is on the last one that had its name.
-    const key = digest === undefined ? (last.get(work) ?? work) : `${work} ${digest}`
-    last.set(work, key)
-    const words = labels.flatMap((label) => (label.aside ? [] : [{ label, turn }]))
-    if (kind === 'trial') ofTrials.add(key)
-    // An answer to a blind reel is a word on an ear, and on the piece only where their own words are.
-    else if (!blind || words.length > 0) {
-      const its = ofWorks.get(key) ?? { words: [], verdicts: [] }
-      its.words.push(...words)
-      its.verdicts.push(verdict)
-      ofWorks.set(key, its)
-    }
-  }
+  const all = byWork(verdicts)
+  const isTrial = ([{ verdict }]: readonly Turn[]): boolean => verdict.kind === 'trial'
+  const trials = all.filter(isTrial)
+  const chosen = trials.filter(
+    (turns) => turns.flatMap(({ verdict }) => verdict.chosen?.sounds ?? []).length > 0,
+  )
+  const versions = all.flatMap((turns) => (isTrial(turns) ? [] : (countedIn(turns) ?? [])))
 
   const codes = new Map<string, { heard: number; not: number; open: number }>()
-  const [missed, unseen] = [new Map<string, number>(), new Map<string, number>()]
-  const complaints: (Complaint & { readonly turn: number })[] = []
-  for (const its of ofWorks.values()) {
-    const { told, heardBesides } = countedIn(its.words, its.verdicts)
-    for (const [code, heard] of told) {
-      const count = codes.get(code) ?? { heard: 0, not: 0, open: 0 }
-      count[heard === undefined ? 'open' : heard ? 'heard' : 'not'] += 1
-      codes.set(code, count)
-    }
-    const [besides, missing] = [true, false].map((is) =>
-      heardBesides.filter(({ label }) => isUnseen(label) === is),
-    )
-    added(
-      missed,
-      missing.flatMap(({ label }) => label.code ?? []),
-    )
-    added(
-      unseen,
-      besides.flatMap(({ label }) => label.code ?? []),
-    )
-    // Said twice of one work it is one complaint.
-    const once = new Map(besides.map((each) => [compared(each.label.words), each]))
-    const [{ work }] = its.verdicts
-    complaints.push(
-      ...[...once.values()].map(({ label: { words }, turn }) => ({ work, words, turn })),
-    )
+  for (const [code, heard] of versions.flatMap(({ told }) => [...told])) {
+    const count = codes.get(code) ?? { heard: 0, not: 0, open: 0 }
+    count[heard === undefined ? 'open' : heard ? 'heard' : 'not'] += 1
+    codes.set(code, count)
   }
-
-  const answers = firstAnswers(verdicts)
+  const answers = blindAnswersIn(verdicts)
   const answersTo = (what: ReelTruth['what']): Answers => {
-    const all = answers.filter(({ truth }) => truth?.what === what)
-    const heard = all.filter((answer) => answer.heard).length
-    return { heard, not: all.length - heard }
+    const its = answers.filter(({ truth }) => truth?.what === what)
+    const heard = its.filter((answer) => answer.heard).length
+    return { heard, not: its.length - heard }
   }
   return {
-    ...{ works: ofWorks.size, trials: ofTrials.size, codes, missed, unseen },
-    complaints: complaints
-      .sort((a, b) => b.turn - a.turn)
-      .map(({ turn: _turn, ...complaint }) => complaint),
+    ...{
+      versions: versions.length,
+      works: new Set(versions.map(({ work }) => readWorkName(work).name)).size,
+    },
+    ...{ trials: chosen.length, undecided: trials.length - chosen.length },
+    ...{ codes, timed: timedIn(verdicts) },
+    missed: versionsByCode(versions.map(({ missed }) => missed)),
+    unseen: versionsByCode(versions.map(({ unseen }) => unseen)),
+    ...{ complaints: complaintsIn(versions), liked: likedIn(verdicts) },
     blind: {
       ...{ spoilt: answersTo('spoilt'), clean: answersTo('clean'), found: answersTo('found') },
     },
+    waiting: onBlindReels(verdicts).filter(({ open }) => open.length > 0),
   }
 }
 
+/** The codes that a report had a time for. */
+const timedIn = (verdicts: readonly Verdict[]): ReadonlySet<string> =>
+  new Set(
+    verdicts
+      .flatMap(({ report }) => [...(report?.problems ?? []), ...(report?.remarks ?? [])])
+      .flatMap(({ code, at = [] }) => (at.length > 0 ? [code] : [])),
+  )
+
+/** All verdicts there are, and none where they cannot be read: a report is worth telling without them. */
+export const verdictsOrNone = async ({ records }: Pick<ToolHost, 'records'>): Promise<Verdict[]> =>
+  records ? verdictsIn(records).catch(() => []) : []
+
 /** How often the one who listens heard what the reports here said. Undefined where nobody answered yet. */
-export async function scoreIn({ records }: Pick<ToolHost, 'records'>): Promise<Score | undefined> {
-  // A report is worth telling without it, whatever is wrong with the records.
-  const kept = records ? await verdictsIn(records).catch(() => []) : []
-  if (kept.length === 0) return undefined
-  const { codes } = tallyOf(kept)
+export const scoreIn = async (host: Pick<ToolHost, 'records'>): Promise<Score | undefined> =>
+  scoreOf(await verdictsOrNone(host))
+
+/** The same of verdicts that were read. */
+export function scoreOf(verdicts: readonly Verdict[]): Score | undefined {
+  if (verdicts.length === 0) return undefined
+  const { codes } = tallyOf(verdicts)
   return Object.fromEntries(
     [...codes].flatMap(([code, { heard, not }]) =>
       heard + not > 0 ? [[code, { heard, not }]] : [],

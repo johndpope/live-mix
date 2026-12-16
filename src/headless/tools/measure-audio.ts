@@ -4,9 +4,9 @@
 // since then, which knows more of it than its samples do, so that is told
 // again and not measured.
 
-import { scoreIn } from '../listening/verdicts'
 import { compareReports, type Report, reportSound, reportText } from '../report'
 import { amount, quoted } from '../say'
+import { toldBefore } from './heard'
 import { type ToolHost } from './host'
 import { dataOf, fileLines, variationLines } from './make'
 import { saidWhole } from './memory-works'
@@ -106,7 +106,7 @@ async function measureNamed(
       reportText(report, {
         found: side.found,
         beside: set && { name: beside.name, changes: compareReports(set.report, report) },
-        score: await scoreIn(host),
+        ...(await toldBefore(side.id, host)),
       }),
     ].join('\n'),
     data: dataOf({ name: side.id, files: side.files, report }),

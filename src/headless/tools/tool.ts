@@ -4,7 +4,7 @@
 // three answer with the same words.
 
 import { type JsonSchema, type SchemaIssue, validateSchema } from '../../agent/jsonSchema'
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { nearestNames } from '../names'
 import { quoted, shown } from '../say'
 import { type ToolHost } from './host'
@@ -84,11 +84,18 @@ function argumentsOf({ input }: HeadlessTool, sent: unknown): JsonObject | strin
   if (!isObject(args)) return `its arguments are one JSON object, and ${shown(sent)} was sent`
   return Object.fromEntries(
     Object.entries(args).map(([name, value]) => {
-      const wanted = input.properties?.[name]?.type === 'object'
-      return [name, (wanted && typeof value === 'string' ? objectIn(value) : undefined) ?? value]
+      const wanted = input.properties?.[name]
+      const isText = wanted?.type === 'object' && typeof value === 'string'
+      return [name, (isText ? objectIn(value) : undefined) ?? asTexts(value, wanted)]
     }),
   )
 }
+
+/** A list with its numbers as the texts they stand for, where it is one of texts: a sound can be named by its number. */
+const asTexts = (value: JsonValue, wanted: JsonSchema | undefined): JsonValue =>
+  Array.isArray(value) && wanted?.items?.type === 'string'
+    ? value.map((each) => (typeof each === 'number' ? String(each) : each))
+    : value
 
 function objectIn(text: string): JsonObject | undefined {
   try {

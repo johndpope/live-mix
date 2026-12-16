@@ -71,6 +71,29 @@ describe('what is sent to a tool', () => {
     expect(await call({ from: '{"tempo": 84}' })).toEqual(ran({ from: '{"tempo": 84}' }))
   })
 
+  it('has the numbers in a list of texts read as the texts they stand for, and no others', async () => {
+    const lists: HeadlessTool = {
+      ...echo(),
+      input: {
+        type: 'object',
+        properties: {
+          names: { type: 'array', items: { type: 'string' } },
+          places: { type: 'array', items: { type: 'integer' } },
+          from: { type: 'string' },
+        },
+      },
+    }
+    expect(await callTool(lists, { names: [2, 'soft', 1.5], places: [2] }, HOST)).toEqual(
+      ran({ names: ['2', 'soft', '1.5'], places: [2] }),
+    )
+    const { text } = await callTool(lists, { names: [2, true], from: 2, places: ['2'] }, HOST)
+    expect(text.split('\n').slice(1)).toEqual([
+      '- "names[1]": expected string, got boolean',
+      '- "from": expected string, got integer',
+      '- "places[0]": expected integer, got string',
+    ])
+  })
+
   it('that is no object is told so', async () => {
     const said = async (sent: unknown) => (await call(sent)).text
     expect(await said([1, 2])).toBe(

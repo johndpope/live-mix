@@ -107,6 +107,20 @@ describe('what was not looked at in a piece', () => {
     expect(await codesIn(piece({ organ: ['organ', { hold: 'C3' }] }))).not.toContain('timing')
   })
 
+  it('is the time of a loop that has hits, though nobody wrote them, and of no other loop', async () => {
+    const wash = recorded('wash', 'pad', 4, tone(262, 0.2), {
+      loop: { ...LOOP, hits: false, key: null },
+    })
+    const its = new Reporter(BREAK, RAIN, wash)
+    const codesOf = async (loop: string): Promise<UnseenCode[]> => {
+      const { report } = await its.of(piece({ it: [loop, HELD] }))
+      return (report.unseen ?? []).map(({ code }) => code)
+    }
+    expect(await codesOf('break')).toEqual(['recorded_notes', 'timing', 'material'])
+    expect(await codesOf('rain')).toEqual(['recorded_notes', 'material'])
+    expect(await codesOf('wash')).toEqual(['recorded_notes', 'material'])
+  })
+
   it('is what one speaker leaves of it, where its sides are not the same', async () => {
     const alike = await reporter.of(piece({ singer: ['phrase', 'C4:4 | C4:4'] }))
     expect(alike.report.whole.width).toBeNull()
@@ -119,7 +133,10 @@ describe('what was not looked at in a piece', () => {
     const alone = piece({ singer: ['phrase', 'C4:4 | C4:4'] })
     expect(await codesIn(alone)).not.toContain('rooms')
     const over = piece({ singer: ['phrase', 'C4:4 | C4:4'], keys: ['felt-piano', 'C4:4 | C4:4'] })
-    expect(await codesIn(over)).toContain('rooms')
+    // It says which of its parts those are.
+    expect((await unseenIn(over)).find(({ code }) => code === 'rooms')).toEqual({
+      ...{ code: 'rooms', parts: ['singer'] },
+    })
     const written = piece({ tines: ['tine-piano', 'C4:4 | C4:4'], keys: ['felt-piano', 'C4:8'] })
     expect(await codesIn(written)).not.toContain('rooms')
   })

@@ -28,9 +28,24 @@ const verdict = (of: string, labels: readonly Label[], more: Partial<Verdict> = 
   ...more,
 })
 
+const LABEL = said('dry', true, { about: 'bass', section: 'A', number: 1, at: { seconds: 4 } })
+const ANSWER = { number: 1, heard: true }
+const CHOICE = { number: 1, id: 'organ', preset: 'Soft', name: 'Soft organ', liked: true }
+const SAID = { code: 'dry', said: 'it is dry', parts: ['bass'], sections: ['A'] }
+const NOTE = { part: 'bass', section: 'A' }
+const REPORT = { problems: [], remarks: [SAID], outside: [NOTE], rubbing: [] }
+/** A record with all there can be in one, though none has all of it: a trial has no report, and a piece no places. */
+const WHOLE = {
+  ...{ ...verdict('rain@1', [LABEL]), said: 'so dry', liked: ['the end'] },
+  ...{ blind: [ANSWER], unsure: [2], reel: { digest: 'aaaabbbbcccc', places: [1, 2] } },
+  ...{ chosen: { as: 'pad', sounds: [CHOICE] }, report: REPORT },
+}
+
 let count = 0
 /** Keeps verdicts in this order, each under a name of its own. */
-async function keep(...verdicts: readonly (Verdict | JsonObject)[]): Promise<void> {
+async function keep(
+  ...verdicts: readonly (Verdict | Readonly<Record<string, unknown>>)[]
+): Promise<void> {
   for (const each of verdicts) {
     count += 1
     await records.keep('verdicts', `record ${count}`, each as unknown as JsonObject)
@@ -160,28 +175,61 @@ describe('how often a report was right', () => {
     expect(await score()).toEqual({})
   })
 
+  it('counts a record that has all there can be in one', async () => {
+    await keep(WHOLE)
+    expect(await score()).toEqual({ dry: { heard: 1, not: 0 } })
+  })
+
   it.each<[string, Readonly<Record<string, unknown>>]>([
     ['of a later form', { form: 2 }],
     ['of nothing', { of: null }],
     ['of no work', { work: 5 }],
     ['with no date', { when: 5 }],
     ['with no turn', { turn: null }],
+    ['with words of theirs that are no text', { said: 5 }],
+    ['with something they liked that is no text', { liked: ['the end', 5] }],
     ['with labels that are none', { labels: 'none' }],
     ['with no labels', { labels: undefined }],
     ['with a label that is none', { labels: [5] }],
-    ['with a label of no words', { labels: [{ heard: true, told: true, code: 'dry' }] }],
-    ['with a label that they did not say', { labels: [{ words: 'dry', told: true, code: 'dry' }] }],
-    ['with a label of no report', { labels: [{ words: 'dry', heard: true, code: 'dry' }] }],
-    ['with a code that is none', { labels: [{ ...said('dry', true), code: ['dry'] }] }],
-    ['with a part that is none', { labels: [{ ...said('dry', true), about: 5 }] }],
-    ['with a place that is none', { labels: [{ ...said('dry', true), at: null }] }],
-    ['with a place at no time', { labels: [{ ...said('dry', true), at: { bar: 5 } }] }],
+    ['with a label of no words', { labels: [{ ...LABEL, words: undefined }] }],
+    ['with a label that they did not say', { labels: [{ ...LABEL, heard: undefined }] }],
+    ['with a label of no report', { labels: [{ ...LABEL, told: undefined }] }],
+    ['with a code that is none', { labels: [{ ...LABEL, code: ['dry'] }] }],
+    ['with a part that is none', { labels: [{ ...LABEL, about: 5 }] }],
+    ['with a section that is none', { labels: [{ ...LABEL, section: 5 }] }],
+    ['with a place of no number', { labels: [{ ...LABEL, number: '2' }] }],
+    ['with a place that is none', { labels: [{ ...LABEL, at: null }] }],
+    ['with a place at no time', { labels: [{ ...LABEL, at: { bar: 5 } }] }],
     ['with answers that are none', { blind: 5 }],
+    ['with an answer to no place', { blind: [{ ...ANSWER, number: undefined }] }],
+    ['with an answer that is neither yes nor no', { blind: [{ ...ANSWER, heard: 'maybe' }] }],
+    ['with places they cannot tell that are none', { unsure: 2 }],
+    ['with one of those that is none', { unsure: [2, null] }],
+    ['with a reel that is none', { reel: 5 }],
+    ['with a reel of no places', { reel: { digest: 'aaaabbbbcccc' } }],
+    ['with choices that are none', { chosen: { as: 'pad', sounds: 5 } }],
+    ['with choices for nothing', { chosen: { sounds: [CHOICE] } }],
+    ...(['number', 'id', 'name', 'liked'] as const).map((has): [string, JsonObject] => [
+      `with a choice that has no ${has}`,
+      { chosen: { as: 'pad', sounds: [{ ...CHOICE, [has]: null }] } },
+    ]),
+    ['with a preset that is none', { chosen: { as: 'pad', sounds: [{ ...CHOICE, preset: 5 }] } }],
     ['with a report that is none', { report: null }],
-    ['with problems that are none', { report: { problems: 5 } }],
-    ['with a remark that is none', { report: { remarks: [null] } }],
+    ['with a report of no problems', { report: { ...REPORT, problems: undefined } }],
+    ['with a report of no remarks', { report: { ...REPORT, remarks: undefined } }],
+    ['with problems that are none', { report: { ...REPORT, problems: 5 } }],
+    ['with a remark that is none', { report: { ...REPORT, remarks: [null] } }],
+    ['with a remark of no code', { report: { ...REPORT, remarks: [{ ...SAID, code: null }] } }],
+    ['with a problem of no words', { report: { ...REPORT, problems: [{ ...SAID, said: null }] } }],
+    ['with a problem of no parts', { report: { ...REPORT, problems: [{ ...SAID, parts: 5 }] } }],
+    [
+      'with a remark at no time',
+      { report: { ...REPORT, remarks: [{ ...SAID, at: [{ bar: 5 }] }] } },
+    ],
+    ['with a note of no part', { report: { ...REPORT, outside: [{ ...NOTE, part: null }] } }],
+    ['with a note in no section', { report: { ...REPORT, rubbing: [{ ...NOTE, section: null }] } }],
   ])('passes over a record %s', async (_, wrong) => {
-    await keep({ ...verdict('rain@1', [said('dry', true)]), ...wrong })
+    await keep({ ...WHOLE, ...wrong })
     expect(await score()).toBeUndefined()
     await keep(verdict('rain@1', [said('narrow', true)]))
     expect(await score()).toEqual({ narrow: { heard: 1, not: 0 } })
