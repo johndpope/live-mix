@@ -161,8 +161,8 @@ describe('a fault in what is written', () => {
       const parts = piece.parts.map((part) => ({ ...part, loudness: null }))
       const silent = { document, report: { ...rest, piece: { ...piece, parts } } }
       const fault = faultNamed(name)
-      expect(fault.plant({ document, report }, fault.strengths[0], 0)).toBeDefined()
-      expect(fault.plant(silent, fault.strengths[0], 0)).toBeUndefined()
+      expect(fault.plant({ document, report }, fault.strengths[1], 0)).toBeDefined()
+      expect(fault.plant(silent, fault.strengths[1], 0)).toBeUndefined()
     },
   )
 })
@@ -1187,46 +1187,88 @@ describe('one bar over and over', () => {
         return JSON.stringify(there.map((note) => ({ ...note, beat: note.beat - from })))
       }),
     )
-  /** How often in a row the same bar comes at most, of those in which something is written. */
-  const inARow = (bars: readonly string[]): number => {
-    let most = 0
+  /** The bar that comes most often in a row, of those in which something is written, and how often it does. */
+  const inARow = (bars: readonly string[]): { bar: string; times: number } => {
+    let most = { bar: '', times: 0 }
     let run = 0
     bars.forEach((bar, n) => {
       run = bar === '[]' ? 0 : bar === bars[n - 1] ? run + 1 : 1
-      most = Math.max(most, run)
+      if (run > most.times) most = { bar, times: run }
     })
     return most
   }
 
   it.each([
-    ['harbour', 'keys', 16],
-    ['glasshouse', 'bells', 12],
-    ['waltz', 'tune', 16],
-    ['alone', 'piano', 8],
-    ['station', 'lead', 16],
-  ])('in %s: "%s" has one of its bars at least so often in a row', async (name, part, most) => {
-    const { document } = pieceNamed(name)
-    const before = (await checkPiece(document)).piece
-    if (!before) throw new Error('no piece')
-    const were = barsIn(before, part)
-    for (const strength of fault.strengths) {
-      const planted = fault.plant(pieceNamed(name), strength, 0)
-      if (strength > most) {
-        expect(planted).toBeUndefined()
-        continue
+    ['harbour', 'keys', [4, 8, 16]],
+    ['glasshouse', 'bells', [4, 12]],
+    ['station', 'lead', [4, 8, 12, 16]],
+    ['waltz', 'tune', [4, 16]],
+    ['alone', 'piano', [8]],
+    ['loop', 'drops', [4, 8]],
+  ] as const)(
+    'in %s: "%s" has one of its bars so often in a row as it is said to, and no more often',
+    async (name, part, fits) => {
+      const { document } = pieceNamed(name)
+      const before = (await checkPiece(document)).piece
+      if (!before) throw new Error('no piece')
+      const were = barsIn(before, part)
+      expect(fault.strengths.filter((times) => fault.plant(pieceNamed(name), times, 0))).toEqual(
+        fits,
+      )
+      for (const strength of fits) {
+        const planted = plant(fault, pieceNamed(name), strength)
+        const piece = await read(document, planted)
+        const bars = barsIn(piece, part)
+        const { bar, times } = inARow(bars)
+        expect(inARow(were).times).toBeLessThan(strength)
+        expect(times).toBe(strength)
+        const [, said, inBar, section, often] =
+          /^"(.+)" plays bar (\d+) of (\S+) over and over, (\d+) times in a row$/.exec(
+            planted.said,
+          ) ?? []
+        expect([said, Number(often)]).toEqual([part, strength])
+        // It is the bar that it is said to be, and in all others the part goes on with what it played there.
+        const place = before.form.findIndex((each) => each.name === section)
+        const first = before.form.slice(0, place).reduce((sum, each) => sum + each.bars, 0)
+        expect(bar).toBe(were[first + Number(inBar) - 1])
+        expect(bars.filter((each, n) => each !== bar && each !== were[n])).toEqual([])
+        const others = (of: Piece) =>
+          of.form.map(({ lines }) => [...lines].filter(([p]) => p !== part))
+        expect(others(piece)).toEqual(others(before))
       }
-      if (!planted) throw new Error('fits nowhere')
-      const piece = await read(document, planted)
-      const bars = barsIn(piece, part)
-      expect(inARow(were)).toBeLessThan(strength)
-      expect(inARow(bars)).toBeGreaterThanOrEqual(strength)
-      expect(planted.said).toContain(`"${part}"`)
-      // It is a bar that it had, and all others play what they did.
-      for (const bar of new Set(bars)) expect(were).toContain(bar)
-      const others = (of: Piece) =>
-        of.form.map(({ lines }) => [...lines].filter(([p]) => p !== part))
-      expect(others(piece)).toEqual(others(before))
-    }
+    },
+  )
+
+  /** A piece for one piano, in bars of four beats. */
+  const inBars = (tune: JsonObject['x'], bars: number, more: JsonObject = {}): Promise<Made> =>
+    reporter.of({
+      ...{ tempo: 240, parts: { tune: { sound: 'felt-piano' } }, ...more },
+      sections: { A: { bars, play: { tune } } },
+    })
+
+  it('counts on from the last bar of a piece that goes round, and not from that of another', async () => {
+    const tune = 'C4:4 | D4:4 | E4:4 | F4:4 | G4:4 | A4:4 | B4:4 | C4:4'
+    // With the C it would be five in a row where the last bar goes on into the first.
+    const [round, ends] = [await inBars(tune, 8, { loop: true }), await inBars(tune, 8)]
+    expect(plant(fault, round, 4).said).toContain('plays bar 2 of A')
+    expect(plant(fault, ends, 4).said).toContain('plays bar 1 of A')
+  })
+
+  it('goes on with what else it plays there, each as long as it is held, where there is room', async () => {
+    const hands = (count: number): JsonObject[] =>
+      Array.from({ length: count }, (_, n) => ({
+        notes: Array.from({ length: 8 }, (_, bar) => `${'CDEFGAB'[(bar + n) % 7]}4:4`).join(' | '),
+        hold: 0.5,
+      }))
+    const { document, report } = await inBars(hands(4), 8)
+    const { form } = await read(document, plant(fault, { document, report }, 4))
+    const notes = notesIn(form[0].lines.get('tune'))
+    expect(notes).toHaveLength(4 * 8)
+    expect(new Set(notes.map(({ beats }) => beats))).toEqual(new Set([2]))
+    // Eight things sound together at the most, and these would be five in the bar and five after it.
+    const five = await inBars(hands(5), 8)
+    expect(fault.plant(five, 4, 0)).toBeUndefined()
+    expect(fault.plant(five, 8, 0)).toBeDefined()
   })
 
   it('is where the part plays already, before it comes in anywhere for it', async () => {
@@ -1247,7 +1289,7 @@ describe('one bar over and over', () => {
   it('leaves a section alone that is not in the row, also one that is like it', async () => {
     const { document } = pieceNamed('harbour')
     const before = (await checkPiece(document)).piece?.form[2]
-    const { form } = await read(document, plant(fault, pieceNamed('harbour'), 4))
+    const { form } = await read(document, plant(fault, pieceNamed('harbour'), 8))
     expect(form.map(({ name }) => name)).toEqual(['A', 'A', 'B', 'A'])
     expect(form[2].lines.get('keys')).toEqual(before?.lines.get('keys'))
     expect(form[1].lines.get('keys')).not.toEqual(before?.lines.get('keys'))
@@ -1262,13 +1304,13 @@ describe('one bar over and over', () => {
       },
     }
     // What is held cannot be written in a bar.
-    expect(fault.plant({ document, report }, 4, 0)).toBeUndefined()
+    expect(fault.plant({ document, report }, 8, 0)).toBeUndefined()
     const written = changePiece(document, {
       sections: {
         A: { play: { piano: { notes: 'r:4 | F#4:1@100 A4:3@40~ | A4:2 r:2', hold: 0.5 } } },
       },
     }).document
-    const { form } = await read(written, plant(fault, { document: written, report }, 4))
+    const { form } = await read(written, plant(fault, { document: written, report }, 8))
     const [first, second, ...rest] = notesIn(form[0].lines.get('piano'))
     expect(first).toMatchObject({ beat: 0, beats: 0.5, note: 66, velocity: 100 / 127 })
     expect(second).toMatchObject({ beat: 1, beats: 1.5, note: 69, velocity: 40 / 127 })
@@ -1281,7 +1323,7 @@ describe('one bar over and over', () => {
         },
       },
     }).document
-    expect(plant(fault, { document: soft, report }, 4).change).toEqual({
+    expect(plant(fault, { document: soft, report }, 8).change).toEqual({
       sections: {
         A: { play: { piano: [{ notes: [0, 4, 8, 12].map((beat) => [beat, 4, 66, 64]) }] } },
       },
