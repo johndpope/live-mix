@@ -273,8 +273,9 @@ describe('a trial of a snare, a hat and rain', () => {
     const { audio, sounds, text } = await made
     const loud = sounds.map(({ from, to }) => metered(between(audio, from, to)).loudness)
     expect(Math.max(...loud) - Math.min(...loud)).toBeLessThan(0.5)
-    const told = Number(/equally loud, at (-[\d.]+) LUFS/.exec(text)?.[1])
-    for (const each of loud) expect(each).toBeCloseTo(told, 0)
+    // It is as loud as most trials are, so nobody is asked to turn it up.
+    const [, told] = / All are equally loud, at (\S+) LUFS, and none .* down\.$/m.exec(text) ?? []
+    for (const each of loud) expect(each).toBeCloseTo(Number(told), 0)
   })
 
   it('is as loud as it can be with no peak held down', async () => {
@@ -428,6 +429,8 @@ describe('loops in one trial', () => {
     expect(lineOf(text, 1)).toContain('at 90 BPM')
     expect(lineOf(text, 1)).toContain('120')
     expect(lineOf(text, 2)).toContain('at 140 BPM')
+    // Its name is said once, and what was given is of use.
+    expect(text).not.toMatch(/is a loop|changed nothing/)
     // In the second half others play under it, so it is never as silent between the hits as it is alone.
     for (const { from, to } of sounds) {
       const middle = (from + to) / 2
@@ -440,6 +443,15 @@ describe('loops in one trial', () => {
       }
       expect(quietest(middle + 0.2, to - 1.5)).toBeGreaterThan(4 * quietest(from, middle - 0.6))
     }
+  })
+
+  it('are fitted to one key, however that is written', async () => {
+    const host = hostWith()
+    const args = { sounds: [idOf(SLOW)], tempo: 120 }
+    const { name } = await trialOf({ ...args, key: 'a minor' }, host)
+    expect(readTrial(await workNamed(name, host))).toMatchObject({ tempo: 120, key: 'A minor' })
+    const { text } = await call({ ...args, key: 'A minor' }, host)
+    expect(text).toContain(`the same as ${name}`)
   })
 
   it('are heard up to their last beat where they go on after it, and that is said', async () => {
@@ -602,16 +614,44 @@ describe('a sound of the package', () => {
     expect(sounds[0].preset).toBeUndefined()
   })
 
+  it('is a sound effect by its title, until a person has one that is called so', async () => {
+    const own = filed('Field/Owl.wav', mono(noise(1, 0.2, 9)))
+    const library = libraryOf({ '/field': [own] }, [])
+    const args = { sounds: ['Owl'], as: 'effect' }
+    const { sounds, text } = await trialOf(args, hostWith({ library }))
+    expect(sounds).toMatchObject([{ id: 'owl', name: 'Owl' }])
+    expect(text).not.toContain('is the name of no sound')
+    // What lies in a library is looked at anew for each call.
+    const refresh = async (): Promise<void> => void (await library.add('/field'))
+    const its = await trialOf(args, hostWith({ library: { ...library, refresh } }))
+    expect(its.sounds).toMatchObject([{ id: idOf(own), name: 'Owl' }])
+  })
+
   it('is one of a pack by its id, where the library has something that its words are near to', async () => {
     const packed = (await loadFactoryPacks()).find(
       ({ category, name }) => category === 'pad' && /\bpad\b/i.test(name),
     )
     if (!packed) throw new Error('no pack has a pad')
-    const own = filed(`Pads/${packed.name} Warm Pad.wav`, mono(noise(3, 0.2, 9)))
+    // It dies away. What goes on evenly is taken for a loop, and is not what words alone lead to.
+    const note = mono(shaped(tone(3, hertz(48), harmonics(1, 5)), dying(2)))
+    const own = filed(`Pads/${packed.id.replaceAll('-', ' ')} two.wav`, note)
     const host = hostWith({ library: libraryOf({ '/home/me/Sounds': [own] }) })
     const { sounds, text } = await trialOf({ sounds: [packed.id], as: 'effect' }, host)
     expect(sounds).toMatchObject([{ id: packed.id, name: packed.name }])
     expect(text).not.toContain('is the name of no sound')
+  })
+})
+
+describe('an instrument of the package that has few notes', () => {
+  it.each([
+    ['acid-bass: Held sub tone', 'chords', 'C1 to F#3'],
+    // This one is in a pack, and is measured for it.
+    ['walk-up-amens-elder-walks-from-below', 'bell', 'C1 to F#5'],
+  ])('plays those that were measured of it: %s', async (sound, as, has) => {
+    const { text } = await trialOf({ sounds: [sound], as })
+    expect(lineOf(text, 1)).toContain(
+      `It has ${has}, so notes of the passage are moved by whole octaves.`,
+    )
   })
 })
 
@@ -677,6 +717,13 @@ describe('what cannot be tried', () => {
     expect(text).toContain('"Kick 09" is not where it was')
   })
 
+  it('is a place where no file is, though an instrument is called so', async () => {
+    const nothing = hostWith(withFiles(new Map()))
+    const { text, failed } = await call({ sounds: ['./tine-piano'] }, nothing)
+    expect(failed).toBe(true)
+    expect(text).toContain('There is no "./tine-piano".')
+  })
+
   it('is a kit that is asked for a tune, and a key that is none', async () => {
     expect(await refusedWith({ sounds: ['drum-kit', 'harp'], as: 'lead' })).toContain(
       'which has drums and no notes. Hear it as "drums".',
@@ -713,6 +760,16 @@ describe('a trial that is asked for again', () => {
     const [one, two] = await Promise.all([trialOf(args, host), trialOf(args, host)])
     expect(one.text).toBe(two.text)
     expect(await keptIn(host)).toEqual(['trial-of-snares@1'])
+  })
+
+  it('is not one of other sounds that is made under its title at the same moment', async () => {
+    const host = hostWith()
+    const both = ['Snare Crisp', 'Hat Thin']
+    const made = await Promise.all(
+      both.map((each) => trialOf({ sounds: [each], as: 'snare' }, host)),
+    )
+    expect(made.map(({ sounds }) => sounds.map(({ name }) => name))).toEqual([[both[0]], [both[1]]])
+    expect(await keptIn(host)).toEqual(['trial-of-snares@1,2'])
   })
 
   it('is waited for by the same call, where it takes longer than a call waits', async () => {
@@ -1003,7 +1060,9 @@ describe('a sound that was rejected', () => {
       ],
       as: 'percussion',
     }
-    expect((await trialOf(args, host)).text).not.toContain('was rejected')
+    const first = await trialOf(args, host)
+    expect(first.name).toBe('trial-of-percussion@1')
+    expect(first.text).not.toContain('was rejected')
     await say(host, { reject: [idOf(SNARE)], whole: 'folder', said: 'thin' })
     await say(host, { reject: ['acid-bass'], said: 'harsh' })
     await say(host, { reject: ['felt-piano: Felt'], said: 'dull' })
