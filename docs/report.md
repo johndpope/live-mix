@@ -18,7 +18,7 @@ within two seconds where a sound has no bars.
 {
   "code": "hidden_part",
   "said": "\"pad\" is covered in 2 bars of B: 4% of its loudness is left …",
-  "at": [{ "seconds": 20, "lasts": 4, "section": "B", "bar": 11 }]
+  "at": [{ "seconds": 20, "lasts": 2, "section": "B", "bar": 11 }]
 }
 ```
 
@@ -30,9 +30,10 @@ time of each problem that they tell in full, `at 0:20 (bar 11)`, or `worst at`
 where there are more, and no time of a remark.
 
 A time is found by what found the problem, from the figures it had already. In a
-piece that is done bar by bar, and bars that follow on each other are told as one
-stretch. For `crowded_low_end` and `lopsided` bars shorter than two seconds are
-taken together until they last that long.
+piece that is done bar by bar. Bars that follow on each other are one place, and
+the worst of them is told: `lasts` is how long that bar goes on, and not all of
+them. For `crowded_low_end` and `lopsided` bars shorter than two seconds are taken
+together until they last that long.
 
 | What is said                              | When that is                                                                           |
 | ----------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -557,13 +558,16 @@ Each is a file of its own in the folder `rejections` beside the library's index:
 in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME` names. It has what is
 rejected, what the person said, what they heard it in, and when. The same thing
 rejected again is the same file with the later reason. live-mix sends none of it
-anywhere. A host without a disk keeps them in memory, for as long as it runs.
-One that keeps no records keeps no rejection, and says so.
+anywhere. A host of your own keeps them in memory for as long as it runs, once it
+is given [`records`](./headless.md#the-tools-as-functions). Without that it keeps no rejection,
+and says so.
 
 That of a sound or an instrument of a library stands beside it in the library as
 well, where `find_sounds` tells of it, and `sound_folders` in a folder with few
-sounds. So `label_sound` with `rejected` is the same no. What one of the two tools was
-told is left out by every search, and the other one takes it back.
+sounds. So `label_sound` with `rejected` is the same no, and is left out by every search
+too. `allow` takes either back. So does `label_sound` with `"rejected": null`, and with
+`"person": true` where a person had said it, as they have in all that `keep_verdict`
+was told: no word of a model stands over theirs.
 
 A recording goes by what is in it and not by where it lies, whether a library
 has it or not. So a file that was rejected in a trial stays rejected under
@@ -792,8 +796,8 @@ any more. A complaint can be given under each of the six, as `timing` is above,
 and the score tells which of them would have caught most.
 
 A sound that is no piece has no `unseen`, since nothing is known of what plays in
-it. `measure_audio` ends with a sentence instead: that nobody looked at its notes,
-at its timing, or for noise and clicks in it.
+it. Of one that was not made here `measure_audio` ends with a sentence instead: that
+nobody looked at its notes, at its timing, or for noise and clicks in it.
 
 ### What it does not know
 
@@ -831,20 +835,41 @@ different from the version it was changed from. With `"against"`,
 | The length                                               | 0.05 s           |
 
 Of a piece only the two bands that moved most are named, and the others are
-counted, since each part that moves colours the whole. A part that came or went
-is named, and so is one that has another sound or another preset, or that plays
-something else: more or fewer notes, in more or fewer bars, in another range or
-on other drums. Each problem and each remark that came or went is named by its
-code. [Beside recordings](#beside-recordings) both are read beside the same ones,
-and the line names each figure that lies outside of those in one of the two alone,
-as in `no longer outside: loudness; outside now: bass`. Of two sounds that were
-not made one from the other nothing came or went, so with `"against"` the same is
-told as `outside there alone: loudness; outside here alone: bass`, where `there`
-is the sound that the other is set against.
+counted, since each part that moves colours the whole. The sides, the middle or a
+band that only one of the two has are `new` or `gone`, and have no figure.
 
-The line ends with `no other figure moved by much`, and that is all it can say.
-Other notes that are as many and in the same range, and a control of an
-instrument that was turned a little, are not seen in a report.
+Of a piece these are named as well:
+
+- another tempo, another key and another form,
+- a part that came or went,
+- one that has another sound or another preset,
+- one that plays something else: more or fewer notes, in more or fewer bars, in
+  another range or on other drums. In another form of the same sections a part
+  plays more or less of the same, so there its number of notes says nothing and
+  only the rest counts. Where a section came in or went, nothing is said of what
+  the parts play,
+- a section that is silent now, or no longer is.
+
+Each problem and each remark that came or went is named by its code and the part
+it is of, so of two parts with wrong notes the one that was mended is told. Where
+one of the two versions was made before a report could say a thing, the line does
+not say that it came or went.
+
+[Beside recordings](#beside-recordings) both are read beside the same ones, and
+the line names each figure that lies outside of those in one of the two alone, as
+in `no longer outside: loudness; outside now: bass`. One that is itself among the
+recordings is read beside the others, and so not beside the same as the other
+sound. The line then says nothing of what lies outside, nor of `too_peaky`,
+`lopsided`, `dark` and `narrow`, which hang on it.
+
+Of two sounds that were not made one from the other nothing came or went, so with
+`"against"` the same is told as `outside there alone: loudness; outside here
+alone: bass`, where `there` is the sound that the other is set against.
+
+The line ends with `no other figure moved by much`, or with `no other figure is
+much different` where it began with `beside`, and that is all it can say. Other
+notes that are as many and in the same range, and a control of an instrument that
+was turned a little, are not seen in a report.
 
 ## How often it stays silent
 
@@ -1045,7 +1070,7 @@ person hears of these faults is another question, and nothing here answers it.
 All of this ran on Linux with Node 22, on four cores that had other work as
 well, with the sounds of the package and with sounds that the tests make.
 
-- `pnpm check` passes.
+- Every part of `pnpm check` passes.
 - Thirty pieces and sounds were rendered without what this page tells of and
   with it, and are the same to the last sample.
 - `src/node/__tests__/by-ear.test.ts` goes three ways with the tools alone, each
@@ -1053,9 +1078,8 @@ well, with the sounds of the package and with sounds that the tests make.
   reel at the end; a sound is chosen among three, and one of them is turned down
   for good; and a piece is read beside three recordings. A program that sent each
   call as an answer had given it went the same ways through `live-mix mcp`.
-- `measure_audio` ran on 43 finished pieces of music, of two seconds to three
-  minutes, that were read from MP3 files and are not in this repository, and
-  `make_profile` and `make_reel` on 19 of them.
+- `measure_audio`, `make_profile` and `make_reel` ran on finished pieces of music
+  as well, that were read from MP3 files and are not in this repository.
 - Others than those who wrote them used each of these parts by this page and by
   what the tools answer, and changed them one line at a time to see whether a
   test notices. What follows was found by that and is not mended yet.

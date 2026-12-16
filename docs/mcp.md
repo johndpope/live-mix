@@ -74,9 +74,10 @@ With `name=value` the tool says what a value is read as:
   as well: `sounds='["owl"]'`.
 - A name alone is `true`: `live-mix make-sound from=owl change='{"seconds":3}' check`.
 - `null` can only be sent inside JSON, since by itself it would be a text of four
-  letters. `live-mix label-sound '{"sound":"Closed hat","rejected":null}'` says that a
-  sound called "Closed hat" can be used again after it was turned down. It has to be a
-  sound of [your own library](./sound-library.md), and a new library has none.
+  letters. `live-mix label-sound '{"sound":"Closed hat","rejected":null,"person":true}'`
+  says for you that a sound called "Closed hat" can be used again after it was turned
+  down. It has to be a sound of [your own library](./sound-library.md), and a new library
+  has none.
 
 A path starts from the folder you are in, and `~` is your home folder.
 
@@ -317,8 +318,10 @@ has running, and it is not answered. The client libraries send that when a call 
 aborted, and when their own time for it is up.
 
 There is one exception. A call that was already told that its work goes on, as in the
-next section, has been answered. Its work is ended with `"stop": true` and with
-nothing else.
+next section, has been answered, and its work goes on whatever becomes of the call. A
+piece or a sound effect is then ended with `"stop": true`, a folder that is read or a
+profile that is measured with `"forget": true`. A trial, a reel and a download run to
+their end.
 
 ### Calls that take longer than a client waits
 
@@ -340,6 +343,7 @@ Call make_music again with {"from":"a-long-evening"} and nothing else: that wait
 | `{"from": "a-long-evening", "change": {…}}`             | Is refused until the first is done: `a-long-evening is being made. Wait for it with {"from":"a-long-evening"}, and then send the change.` |
 | Any of the other five with exactly what was sent before | Waits for the rest and answers with what came of it. Nothing is read or fetched twice, and a link that has run out since does no harm     |
 | `add_sounds` with that folder and `"forget": true`      | Ends the reading and takes the folder out of the library                                                                                  |
+| `make_profile` with that name and `"forget": true`      | Ends the measuring and deletes the profile                                                                                                |
 
 Other tools can be called meanwhile, and so can the same tool for something else.
 When the client closes the server, what is being made ends with it.

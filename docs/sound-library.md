@@ -427,7 +427,8 @@ in it the first of them says that it is not to be used and why. A piece that nam
 it, and its answer says the same. `keep_verdict`
 turns down more than one sound at a time, such as a folder with all that is in it, and what
 comes with the package too ([left out of every search](./report.md#left-out-of-every-search)).
-Its `allow` and `"rejected": null` here each take back what the other one was told.
+Its `allow` takes back what was said here. What it was told is always the word of a
+person, so here `"rejected": null` takes that back with `"person": true`.
 
 - **What is said belongs to the sound** and not to its file: it holds after the file was
   moved or renamed, and in every copy.

@@ -462,19 +462,22 @@ the files and the whole report of what was made.
 
 `nodeHost(options)` is what the tools stand on at a computer:
 
-| Option   | Default                          | What it does                                                                                |
-| -------- | -------------------------------- | ------------------------------------------------------------------------------------------- |
-| `out`    | needed                           | The folder that what is made is kept in                                                     |
-| `waitMs` | 40,000                           | How long a call waits for its work before it answers how far it is. `Infinity` for no limit |
-| `home`   | `LIVE_MIX_HOME` or `~/.live-mix` | Where the library of a person's own sounds is kept                                          |
-| `ffmpeg` | looked for                       | The whole path of ffmpeg, or `null` to start no other program                               |
-| `pool`   | one thread for each core         | The options of its `Pool`                                                                   |
-| `cwd`    | the folder it was started in     | Where the place of a file starts from that is not written in full                           |
+| Option   | Default                          | What it does                                                                                   |
+| -------- | -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `out`    | needed                           | The folder that what is made is kept in                                                        |
+| `waitMs` | 40,000                           | How long a call waits for its work before it answers how far it is. `Infinity` for no limit    |
+| `home`   | `LIVE_MIX_HOME` or `~/.live-mix` | Where the library of a person's own sounds is kept, and the [records](#what-is-kept-and-where) |
+| `ffmpeg` | looked for                       | The whole path of ffmpeg, or `null` to start no other program                                  |
+| `pool`   | one thread for each core         | The options of its `Pool`                                                                      |
+| `cwd`    | the folder it was started in     | Where the place of a file starts from that is not written in full                              |
 
 It starts no thread, makes no folder and opens no library before one is needed.
 `await host.close()` ends what goes on. In a page there is no such host. One of
 your own takes `workers: inline`, `held: new HeldRenders()`, `works: memoryWorks()`,
-which keeps what is made in memory, and `making: new Making()`.
+which keeps what is made in memory, and `making: new Making()`. With
+`records: memoryRecords()` it also keeps profiles, what a person said and what they
+turned down, for as long as it runs. Without it `make_profile` and `keep_verdict`
+answer that nothing can be kept there.
 
 ## Three ways in, one list of tools
 
@@ -501,7 +504,7 @@ underscores in code and over the protocol. In a terminal dashes do as well.
 | `make_sound`      | Makes a sound effect                                      | Reads files that the recipe names. Writes to the output folder                                                                   |
 | `measure_audio`   | Measures a sound that is there already                    | Reads a file that the call names. Keeps nothing of it                                                                            |
 | `make_profile`    | Measures recordings, for a piece to be read beside        | Reads files that the call names, or that lie in a folder it names. Writes figures of them to the records, and deletes them there |
-| `make_reel`       | Cuts out the seconds that a report is in doubt about      | Reads a file that the call names. Writes to the output folder, and what a blind one hides to the records                         |
+| `make_reel`       | Cuts out the seconds that a report is in doubt about      | Reads a file that the call names. Writes to the output folder, and what each place of it is to the records                       |
 | `keep_verdict`    | Keeps what a person said of what they heard               | Writes to the records, and to the library's own files where a sound of it is rejected or offered again                           |
 
 A tool says which of these it does in its `reach`: `read`, `write`, `open` (it
@@ -743,10 +746,10 @@ not in the output folder, since that can be one that others read:
 | Folder       | What it has                                                                                                         |
 | ------------ | ------------------------------------------------------------------------------------------------------------------- |
 | `profiles`   | The figures of the recordings that a piece is read beside ([what of them](./report.md#what-is-kept-of-a-recording)) |
-| `beside`     | Which of them each piece was last read beside                                                                       |
+| `beside`     | Which of them each piece goes by                                                                                    |
 | `verdicts`   | What was said of what was made, beside what its report said ([more](./report.md#where-it-is-kept))                  |
 | `rejections` | What is not to be offered again, and why ([more](./report.md#where-a-rejection-is-kept))                            |
-| `reels`      | What each place of a blind reel was                                                                                 |
+| `reels`      | What each place of a reel is, which a blind one does not tell                                                       |
 
 Each record is a JSON file of its own, which can be read, carried to another computer or
 deleted. A folder is there from the first record in it on.
@@ -796,7 +799,8 @@ the key), `rubbing_notes`, `low_thirds`, `limited` (peaks held down by more than
 as they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
 (nothing roughens it or holds it together), `narrow`, `one_loudness`, `all_play`,
 `same_again`, `one_bar`, `silence_before`, `silence_inside`, `sudden_end` (it is
-gone within a second of being nearly as loud as the rest) and `over_full_scale`.
+gone within a second of being 20 dB under the whole, as it also is after a fade in a
+straight line that is shorter than some ten seconds) and `over_full_scale`.
 The codes of those that are told stand in the line over them, so that a person's
 answer can name them.
 

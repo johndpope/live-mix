@@ -286,4 +286,4 @@ A rejection keeps its reason and what the sound was heard in, and holds until it
 
 What a person said of one Version, in their own words, kept beside what the report said of that very render.
 
-Each thing they spoke of is a code of the report that they heard or did not hear, or a complaint that no code looks for. A score counts verdicts. It moves the order in which remarks are told and never a threshold.
+Each thing they spoke of is a code of the report that they heard or did not hear, or a complaint that no code looks for. How often the report was right is counted from them. That moves the order in which remarks are told and never a threshold.
