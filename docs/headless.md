@@ -798,9 +798,9 @@ the key), `rubbing_notes`, `low_thirds`, `limited` (peaks held down by more than
 6 dB), `too_peaky` (only beside recordings: its peaks are too high to be as dense
 as they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
 (nothing roughens it or holds it together), `narrow`, `one_loudness`, `all_play`,
-`same_again`, `one_bar`, `silence_before`, `silence_inside`, `sudden_end` (it is
-gone within a second of being 20 dB under the whole, as it also is after a fade in a
-straight line that is shorter than some ten seconds) and `over_full_scale`.
+`same_again`, `one_bar`, `silence_before`, `silence_inside`, `sudden_end` (from 20 to
+40 dB under the whole takes it less than half a second, as it also does at the end of
+a fade in a straight line that is shorter than five seconds) and `over_full_scale`.
 The codes of those that are told stand in the line over them, so that a person's
 answer can name them.
 

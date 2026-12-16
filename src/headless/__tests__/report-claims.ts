@@ -736,21 +736,26 @@ export const CLAIMS = {
   ],
   sudden_end: [
     {
-      // Half a wave from all of it to nothing passes 20 dB a fifth of its time before its end.
-      ...piece(tones(LEAD, { mix: { fadeOut: 8 } }, { bars: 8, play: { lead: 'C4:32' } }), {
-        mix: { fadeOut: 12 },
+      // Half a wave from all of it to nothing passes 20 dB a fifth of its time before its end, and 40 a fifteenth.
+      ...piece(tones(LEAD, { mix: { fadeOut: 4 } }, { bars: 8, play: { lead: 'C4:32' } }), {
+        mix: { fadeOut: 8 },
       }),
-      when: 'a tone that is faded out in four seconds, and not in six',
-      said: /^it is gone 0\.[789] seconds after it was last within 20 dB of the whole/,
+      when: 'a tone that is faded out in two seconds, and not in four',
+      said: /^it is gone 0\.[23] seconds after it was last within 20 dB of the whole/,
     },
     {
-      ...sound(ringing(12, 0.8, 30), ringing(12, 1.2, 30)),
-      when: 'a sound that rings on for 0.8 seconds, and not for 1.2',
-      said: /^it is gone 0\.[789] seconds after it was last within 20 dB of the whole/,
+      ...sound(ringing(12, 0.4, 30), ringing(12, 0.5, 30)),
+      when: 'a sound that rings on for 0.4 seconds, and not for 0.5',
+      said: /^it is gone 0\.4 seconds after it was last within 20 dB of the whole/,
     },
     {
       ...sound(ringing(12, 2, 19), ringing(12, 2, 21.5)),
       when: 'one that ends 19 dB under the whole, and not one that is 21.5 dB under it for two seconds',
+      said: /^it is gone 0\.1 seconds after it was last within 20 dB of the whole/,
+    },
+    {
+      ...sound(ringing(12, 2, 41.5), ringing(12, 2, 38.5)),
+      when: 'one that goes on for two seconds 41.5 dB under the whole, and not 38.5 dB under it',
       said: /^it is gone 0\.1 seconds after it was last within 20 dB of the whole/,
     },
     {

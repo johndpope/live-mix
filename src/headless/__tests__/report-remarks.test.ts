@@ -123,9 +123,12 @@ const REMARKED: readonly Remarked[] = [
   {
     code: 'sudden_end',
     when: 'its last chord is let go, and nothing rings on',
-    of: piano(CHORDS),
+    of: piano(CHORDS, { parts: { keys: 'organ' } }),
     said: /^it is gone 0\.\d seconds after it was last within 20 dB of the whole, .* a move of "mix\.level" down over ten seconds lets it go$/,
-    not: piano(CHORDS, { parts: SENT, spaces: { space: 'hall-reverb' } }),
+    not: piano(CHORDS, {
+      parts: { keys: { sound: 'organ', send: { space: -12 } } },
+      spaces: { space: 'hall-reverb' },
+    }),
   },
   {
     code: 'lopsided',

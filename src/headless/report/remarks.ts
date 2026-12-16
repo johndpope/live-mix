@@ -51,12 +51,14 @@ const ONE_BAR = 12
 const SILENCE_SEC = 1
 const GAP_SEC = 3
 /**
- * A sound that is gone sooner than this after it was last within so many dB of
- * the whole stops, and one that takes longer dies away. A big room needs a
- * second for the thirty dB that are left then.
+ * What lies within so many dB of the whole is still there, and what is so many
+ * under it is gone, whatever hisses on. A sound that takes fewer tenths of a
+ * second than this from the one to the other stops, and one that takes longer
+ * dies away: a fade in a straight line does from five seconds on.
  */
-const DIES_SEC = 1
 const STILL_THERE = 20
+const GONE = 40
+const DIES_ROWS = 5
 /** What is heard for less than this is struck once and is over, and has no end to speak of. */
 const HAS_AN_END_SEC = 10
 /** How many notes are named. */
@@ -259,22 +261,26 @@ const silenceSaid = ({ silence: [before] }: WholeReport): Found<Remark>[] =>
  */
 function endSaid(
   { power, endsUnder, cut }: SoundMeasures,
-  { seconds, loudness, silence: [before, after] }: WholeReport,
+  { seconds, loudness, silence: [before] }: WholeReport,
   how: string,
   from = 0,
 ): Found<Remark>[] {
-  const last = seconds - after
+  if (endsUnder === null || cut || loudness === null) return []
+  const rowsUntil = (under: number): number => {
+    let row = power.length
+    while (row > 0 && loudnessOf(power, row - 1, row) < loudness - under) row -= 1
+    return row
+  }
+  const [there, gone] = [rowsUntil(STILL_THERE), rowsUntil(GONE)]
+  const last = Math.min(seconds, gone * HOP_SEC)
   // What comes before a stretch is heard as well.
   const heard = from > 0 ? from + last : last - before
-  if (endsUnder === null || cut || loudness === null || heard < HAS_AN_END_SEC) return []
-  let row = power.length
-  while (row > 0 && loudnessOf(power, row - 1, row) < loudness - STILL_THERE) row -= 1
   // It is measured in tenths, and less than one is as good as at once.
-  const takes = Math.max(HOP_SEC, last - row * HOP_SEC)
+  const takes = Math.max(1, gone - there)
   return remark(
-    takes < DIES_SEC,
+    takes < DIES_ROWS && heard >= HAS_AN_END_SEC,
     'sudden_end',
-    `it is gone ${counted(rounded(takes), 'second')} after it was last within ${STILL_THERE} dB of the whole, so it stops and does not die away: ${how} lets it go`,
+    `it is gone ${counted(rounded(takes * HOP_SEC), 'second')} after it was last within ${STILL_THERE} dB of the whole, so it stops and does not die away: ${how} lets it go`,
     [endAt(last)],
   )
 }
