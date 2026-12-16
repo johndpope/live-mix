@@ -4,10 +4,12 @@
 
 import { type JsonObject } from '../../core/json'
 import { type LibraryEntry } from '../../library/types'
-import { allowing, isLeftOut, type Lifting, lifting } from './allowed'
+import { quoted } from '../say'
+import { type Allowed, allowing, isLeftOut, type Lifting, lifting } from './allowed'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
-import { isWrong, type Known, meantBy, numberIn, type Wrong } from './named-units'
+import { isHeardAs, isWrong, type Known, meantBy, numberIn, type Wrong } from './named-units'
+import { type Records } from './records'
 import {
   isOfLibrary,
   isSame,
@@ -28,6 +30,7 @@ import {
   rejectedSaid,
   untoldSaid,
 } from './say-rejections'
+import { isKind } from './sound-names'
 import { type KeptWork } from './works'
 
 /** What a rejection can be of: a sound alone, a preset of an instrument, or all that goes together. */
@@ -79,7 +82,7 @@ export interface SaidOfSounds {
   readonly of?: KeptWork
   /** Their words. */
   readonly said?: string
-  /** What they liked of it. A sound of a trial that is in here is not to go with another one. */
+  /** What they liked of it. A sound that is in here, by its number in a trial or by its name, is not to go with another one. */
   readonly liked?: readonly string[]
   /** All else that the call says of it, by its fields. */
   readonly more?: JsonObject
@@ -144,6 +147,17 @@ function newly(
   return [...fresh.values()]
 }
 
+/** What a call rejects, and all that is rejected with it. */
+function withNew(
+  things: readonly Rejecting[],
+  said: SaidOfSounds,
+  before: readonly Rejection[],
+): { readonly fresh: readonly Rejection[]; readonly both: readonly Rejection[] } {
+  const fresh = newly(things, said, before)
+  const left = before.filter((each) => !fresh.some((other) => isSame(each, other)))
+  return { fresh, both: [...left, ...fresh] }
+}
+
 /** All that is wrong with a call. Where "whole" is in the way of a part of it alone, that is to be sent by itself. */
 function wrongWith(
   said: SaidOfSounds,
@@ -159,29 +173,41 @@ function wrongWith(
     : all.map(({ wrong, instead }) => (instead === undefined ? wrong : `${wrong} ${instead}`))
 }
 
-/** What is wrong where something of a trial that they liked would go with what they rejected. */
+/** What is wrong where a sound that they liked would go with what they rejected. */
 async function wrongWithLiked(
-  { liked = [] }: SaidOfSounds,
+  { liked = [], of }: SaidOfSounds,
   isFresh: (unit: Unit) => boolean,
   { rejected }: Outcome,
   known: Known,
 ): Promise<readonly string[]> {
-  const numbers = liked.flatMap((asked) => numberIn(asked) ?? [])
+  // Most of what is liked is no sound, and the word for a kind of them is the name of none.
+  const names = liked.filter((asked) => !isKind(asked))
   const all = await Promise.all(
-    numbers.map(async (number) => {
-      const things = await meantBy(number, known)
+    names.map(async (asked) => {
+      const things = await meantBy(asked, known)
       if (isWrong(things)) return []
-      const [{ its, alone }] = things
-      const [found] = rejected.all(its.entry ?? its).filter(isFresh)
-      // Whoever likes a sound and rejects it by its number is told so by the call itself.
-      return found === undefined || isSame(found, alone)
-        ? []
-        : [
-            `${number} is in "liked", and it goes with ${unitSaid(found)}, which would be rejected. "allow":["${number}"] in the same call keeps it.`,
-          ]
+      const [found] = things.flatMap(({ its, alone }) =>
+        // Whoever likes a sound and rejects it by its number is told so by the call itself.
+        rejected.all(its.entry ?? its).filter((each) => isFresh(each) && !isSame(each, alone)),
+      )
+      if (!found) return []
+      const number = isHeardAs(asked, of) ? numberIn(asked) : undefined
+      return [
+        `${number ?? quoted(asked)} is in "liked", and it goes with ${unitSaid(found)}, which would be rejected. "allow":${JSON.stringify([number ?? asked])} in the same call keeps it.`,
+      ]
     }),
   )
   return all.flat()
+}
+
+/** The last of what is being kept in each place. */
+const keeping = new WeakMap<Records, Promise<unknown>>()
+
+/** Does this once all that was begun there before is kept. Several calls can be sent at once. */
+function inTurn<T>(records: Records, work: () => Promise<T>): Promise<T> {
+  const its = (keeping.get(records) ?? Promise.resolve()).then(work, work)
+  keeping.set(records, its)
+  return its
 }
 
 /** Reads what a person said of sounds against what there is. It keeps nothing by itself. */
@@ -201,9 +227,8 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
 
   const named = await Promise.all(reject.map((asked) => rejecting(asked, whole, known)))
   const things = named.flatMap((each) => (isWrong(each) ? [] : each))
-  const fresh = newly(things, said, before)
+  const { fresh, both } = withNew(things, said, before)
   const isFresh = (unit: Unit): boolean => fresh.some((each) => isSame(each, unit))
-  const both = [...before.filter((each) => !isFresh(each)), ...fresh]
   // What is allowed is read against what the same call rejects: a folder can be out but for one of its sounds.
   const lifts = await Promise.all(allow.map((asked) => lifting(asked, both, known)))
   const allowed = lifts.flatMap((each) => ('allowed' in each ? each.allowed : []))
@@ -235,8 +260,8 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   const lines = [
     ...(await Promise.all(rejects)),
     ...reasonSaid(said, things, all),
-    ...lifts.flatMap((each) => {
-      if ('offered' in each) return each.offered.map((thing) => notRejectedSaid(thing, outcome))
+    ...lifts.flatMap((each, index) => {
+      if ('offered' in each) return notRejectedSaid(allow[index], each.offered, outcome)
       if (isWrong(each)) return []
       return each.allowed.map((its) => {
         // What is rejected in the same call says itself what it leaves in.
@@ -247,24 +272,43 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   ]
   return {
     said: [...new Set(lines)],
-    async keep() {
-      const names = new Set<string>()
-      for (const each of all.filter((rejection) => !before.includes(rejection))) {
-        names.add(ofWhat(each))
-        await records.keep('rejections', ofWhat(each), each as unknown as JsonObject)
-      }
-      for (const { name, rejection } of kept) {
-        if (name === undefined || all.includes(rejection) || names.has(name)) continue
-        await records.drop('rejections', name)
-      }
-      // The library tells it of its own sounds, wherever one of them is spoken of.
-      const lifted = before.filter((each) => !all.some((other) => isSame(other, each)))
-      return toldTo(library, {
-        lifted: lifted.filter(isOfLibrary),
-        fresh: fresh.filter(isOfLibrary),
-      })
-    },
+    keep: () => inTurn(records, () => keepRejections({ said, things, allowed }, records, host)),
   }
+}
+
+/** What was read of a call, and can be kept. */
+interface Read {
+  readonly said: SaidOfSounds
+  readonly things: readonly Rejecting[]
+  readonly allowed: readonly Allowed[]
+}
+
+/** Keeps it with all that is kept by now: one call can have been kept since another was read. */
+async function keepRejections(
+  { said, things, allowed }: Read,
+  records: Records,
+  host: ToolHost,
+): Promise<readonly string[]> {
+  const { library } = host
+  const kept = await keptRejections(host)
+  const before = kept.map(({ rejection }) => rejection)
+  const { fresh, both } = withNew(things, said, before)
+  const { all } = allowing(allowed, both, library)
+  const names = new Set<string>()
+  for (const each of all.filter((rejection) => !before.includes(rejection))) {
+    names.add(ofWhat(each))
+    await records.keep('rejections', ofWhat(each), each as unknown as JsonObject)
+  }
+  for (const { name, rejection } of kept) {
+    if (name === undefined || all.includes(rejection) || names.has(name)) continue
+    await records.drop('rejections', name)
+  }
+  // The library tells it of its own sounds, wherever one of them is spoken of.
+  const lifted = before.filter((each) => !all.some((other) => isSame(other, each)))
+  return toldTo(library, {
+    lifted: lifted.filter(isOfLibrary),
+    fresh: fresh.filter(isOfLibrary),
+  })
 }
 
 /**

@@ -8,6 +8,7 @@ import { madeId } from '../../library/__tests__/made-sounds'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
 import { rejectedIn } from '../tools/rejected'
+import { readRejections } from '../tools/rejections'
 import { type KeptWork } from '../tools/works'
 import {
   DISK,
@@ -22,10 +23,10 @@ import {
   say,
   searched,
   trialOf,
-  wrongIn,
+  WHEN,
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
-import { hostOf, libraryOf } from './tools-support'
+import { hostOf, libraryOf, listed } from './tools-support'
 import { soundOf, upTo, workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -180,6 +181,68 @@ describe('a sound of a folder that was rejected', () => {
   })
 })
 
+describe('what was rejected by itself and with something wider', () => {
+  const [lowest] = NOTES
+  const ALONE: Said = { reject: [lowest], said: 'too low' }
+
+  it.each<readonly [wider: string, said: Said, rest: string]>([
+    ['its folder', { reject: [FOLDER] }, 'the folder "Bright Keys" stays out (13 sounds)'],
+    ['all of the library', { reject: [SAMPLES] }, 'the folder "Samples" stays out (14 sounds)'],
+    [
+      'its series',
+      { reject: [lowest], whole: 'series' },
+      'the series "Bright Keys C#" stays out (3 sounds)',
+    ],
+  ])('comes back by its plain name where %s is out as well', async (_, wider, rest) => {
+    for (const both of [
+      [ALONE, wider],
+      [wider, ALONE],
+    ]) {
+      const its = hostOf({ library })
+      for (const each of both) await say(its, each)
+      expect(await say(its, { allow: ['Bright Keys C2'] })).toBe(
+        `${lowest} "Bright Keys C2" is offered again. The rest of ${rest}.`,
+      )
+      expect(await offered(its)).toContain(lowest)
+    }
+  })
+
+  it('comes back in the call that rejects what is wider', async () => {
+    const [low] = KICKS
+    await say(host, { reject: ['Kick Low'], said: 'boomy' })
+    const said = await say(host, { ...REJECTED, allow: ['Kick Low'] })
+    expect(said.split('\n')).toEqual([
+      `Nothing in the folder "${FOLDER}" is offered again ("horrible"), but for ${low} "Kick Low". That leaves out 13 sounds now, and what comes into it later too.`,
+      `${low} "Kick Low" is offered again.`,
+    ])
+    expect(await offered()).toEqual([low])
+  })
+
+  // The one is a number as well, and the other an instrument of the package.
+  it.each(['808', 'Felt Piano'])(
+    'comes back by a name that leads elsewhere too: %s',
+    async (name) => {
+      const own = [listed(`Odd/${name}.wav`, { number: 1 }), listed('Odd/Other.wav', { number: 2 })]
+      const its = hostOf({ library: libraryOf({ [SAMPLES]: own }) })
+      await say(its, { reject: [madeId(1)] })
+      await say(its, { reject: [`${SAMPLES}/Odd`] })
+      expect(await say(its, { allow: [name] })).toBe(
+        `${madeId(1)} "${name}" is offered again. The rest of the folder "Odd" stays out (1 sound).`,
+      )
+      expect(await offered(its)).toEqual([madeId(1)])
+    },
+  )
+
+  it('comes back by a name that its folder has too, and how all of that does is told', async () => {
+    await say(host, { of, reject: ['3'], said: 'sounds like a toy' })
+    await say(host, REJECTED)
+    expect(await say(host, { allow: ['Bright Keys'] })).toBe(
+      `${called} is offered again. The rest of the folder "Bright Keys" stays out (2 sounds). keep_verdict {"allow":["${FOLDER}"]} offers all of it again.`,
+    )
+    expect(await offered()).toEqual(sorted(keys, ...NOTES))
+  })
+})
+
 describe('what was allowed of something wider', () => {
   /** The folder is out, but for the instrument in it. */
   beforeEach(() => say(host, { of, ...REJECTED, allow: ['3'] }))
@@ -220,10 +283,52 @@ describe('what was allowed of something wider', () => {
     expect(await keptIn(host)).toMatchObject([{ why: 'all the others' }])
   })
 
+  it('is none any more where it is rejected again but for something in it', async () => {
+    const [lowest] = NOTES
+    const said = await say(host, {
+      ...{ of, reject: ['3'], said: 'the lowest note and no more', allow: [lowest] },
+    })
+    expect(said.split('\n')).toEqual([
+      `${called} is not offered again, nor the 12 recordings it plays ("the lowest note and no more"), but for ${lowest} "Bright Keys C2".`,
+      `${lowest} "Bright Keys C2" is still offered. The rest of the folder "Bright Keys" stays out (13 sounds).`,
+    ])
+    expect(await offered()).toEqual([lowest])
+  })
+
   it('stays as something else is rejected, or allowed beside it', async () => {
     await say(host, { reject: ['Kick Dry'] })
     await say(host, { allow: [KICKS[0]] })
     expect(await offered()).toEqual(sorted(keys, ...NOTES, KICKS[0]))
+  })
+})
+
+describe('several calls that are read before any of them is kept', () => {
+  /** What each of them comes to, kept in this order. */
+  async function atOnce(...all: readonly Said[]): Promise<void> {
+    const read = await Promise.all(all.map((said) => readRejections({ when: WHEN, ...said }, host)))
+    for (const each of read) {
+      if ('wrong' in each) throw new Error(each.wrong.join('\n'))
+      await each.keep()
+    }
+  }
+  beforeEach(() => say(host, REJECTED))
+
+  it('each allow what they name of one folder', async () => {
+    const some = [...NOTES.slice(0, 2), ...KICKS]
+    await Promise.all(some.map((id) => say(host, { allow: [id] })))
+    expect(await offered()).toEqual(sorted(...some))
+  })
+
+  it('bring back no folder that one of them has allowed again', async () => {
+    await atOnce({ allow: [FOLDER] }, { allow: [KICKS[0]] })
+    expect(await keptIn(host)).toEqual([])
+  })
+
+  it('leave out what one of them rejects by itself, whatever another allows', async () => {
+    const [low, high] = KICKS
+    await atOnce({ allow: [high] }, { reject: [low], said: 'boomy' }, { allow: [NOTES[0]] })
+    expect(await offered()).toEqual(sorted(high, NOTES[0]))
+    expect((await keptIn(host)).map(({ why }) => why).sort()).toEqual(['boomy', 'horrible'])
   })
 })
 
@@ -258,9 +363,9 @@ describe('what several wider ones keep out', () => {
     )
     expect(await kicksIn(its)).toEqual(sorted(...MORE_KICKS, ...[1, 2, 3, 4].map(madeId)))
     // There is nothing more to allow of it.
-    expect(await wrongIn(its, { allow })).toEqual([
-      `"${PACKS}/Kicks" is the name of nothing that was rejected. Nearest: ${PACKS}.`,
-    ])
+    expect(await say(its, { allow })).toBe(
+      `The folder "${PACKS}/Kicks" is not rejected, so nothing was changed.`,
+    )
     await say(its, WHOLE_SERIES)
     expect(await kicksIn(its)).toEqual(sorted(...MORE_KICKS, madeId(4)))
   })
@@ -279,6 +384,30 @@ describe('what several wider ones keep out', () => {
     // One of it is rejected as any other sound is.
     await say(its, { reject: [madeId(2)] })
     expect(await kicksIn(its)).toEqual(sorted(...MORE_KICKS, ...[1, 3].map(madeId)))
+  })
+
+  it.each([`${PACKS}/Kicks/Kick #`, 'Packs/Kicks/Kick #'])(
+    'is a series that was not rejected itself, by what it would be called then: %s',
+    async (asked) => {
+      const its = hostOf({ library: libraryOf(DISK) })
+      await say(its, WHOLE_FOLDER)
+      expect(await say(its, { allow: [asked] })).toBe(
+        `The series "Kick #" in "${PACKS}/Kicks" is offered again. The rest of the folder "Packs" stays out (15 sounds).`,
+      )
+      expect(await kicksIn(its)).toEqual(sorted(...MORE_KICKS, ...[1, 2, 3].map(madeId)))
+      expect(await say(its, { allow: [asked] })).toBe(
+        `The series "Kick #" in "${PACKS}/Kicks" is not rejected, so nothing was changed.`,
+      )
+    },
+  )
+
+  it('is a folder that is rejected again but for one sound in it', async () => {
+    const its = hostOf({ library: libraryOf(DISK) })
+    const folder = `${PACKS}/Kicks`
+    await say(its, WHOLE_FOLDER)
+    await say(its, { allow: [folder] })
+    await say(its, { reject: [folder], said: 'but the third can stay', allow: [madeId(3)] })
+    expect(await kicksIn(its)).toEqual(sorted(...MORE_KICKS, madeId(3)))
   })
 })
 

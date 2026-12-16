@@ -235,6 +235,17 @@ describe('all that goes with several sounds', () => {
       '1 is in "liked", and it goes with the folder "Dusty Drums", which would be rejected. "allow":["1"] in the same call keeps it.',
       { what: 'folder', id: 'Dusty Drums', except: [{ what: 'sound', id: madeId(1) }] },
     ],
+    // By what it is called, and by its id.
+    [
+      { liked: ['Dusty Drums/Kick 1'], reject: ['Kick 2'], whole: 'series' },
+      '"Dusty Drums/Kick 1" is in "liked", and it goes with the series "Kick #", which would be rejected. "allow":["Dusty Drums/Kick 1"] in the same call keeps it.',
+      { what: 'series', series: 'Kick #', except: [{ what: 'sound', id: madeId(1) }] },
+    ],
+    [
+      { liked: [madeId(3)], reject: [`${SAMPLES}/Dusty Drums`] },
+      `"${madeId(3)}" is in "liked", and it goes with the folder "Dusty Drums", which would be rejected. "allow":["${madeId(3)}"] in the same call keeps it.`,
+      { what: 'folder', id: 'Dusty Drums', except: [{ what: 'sound', id: madeId(3) }] },
+    ],
   ])('is refused where that takes in what they liked: %j', async (asked, wrong, kept) => {
     expect(await wrongIn(host, { of, ...asked })).toEqual([wrong])
     expect(await keptIn(host)).toEqual([])
@@ -252,6 +263,14 @@ describe('all that goes with several sounds', () => {
     // What was left out before does not go with it either.
     await say(host, { of, liked: ['3'], reject: ['1'] })
     expect(await keptIn(host)).toHaveLength(3)
+  })
+
+  it('takes a word for a kind of sound for no name of one', async () => {
+    const own = [...kicks('Loud', ['1'], 1), listed('Loud/Kick.wav', { number: 9 })]
+    host = hostOf({ library: libraryOf({ [SAMPLES]: own }) })
+    await say(host, { liked: ['kick'], reject: [`${SAMPLES}/Loud`], said: 'the kick was fine' })
+    expect(await keptIn(host)).toMatchObject([{ what: 'folder', id: 'Loud' }])
+    expect(await keptIn(host)).not.toMatchObject([{ except: expect.anything() as unknown }])
   })
 })
 
@@ -273,9 +292,27 @@ describe('a list of folders', () => {
     expect(lineOf(text, '- Dusty Drums: ')).toMatch(
       /4 sounds: kick 4\. 2 of these were rejected\.$/,
     )
-    // Each of the sounds and the instrument that is counted before it.
+    // The instrument is made of the twelve, and is no sound more.
     expect(lineOf(text, `"${SAMPLES}" has`)).toMatch(
-      /16 sounds, 1 instrument: .* 15 of these were rejected\./,
+      /16 sounds, 1 instrument: .* 14 of these were rejected\./,
+    )
+  })
+
+  it('counts as many of a folder as an instrument in it takes along', async () => {
+    const all = [
+      ...pianoNotes('Old Piano', 'Piano', 100),
+      listed('Old Piano/Parlour.wav', { number: 9 }),
+      listed('Hits/Boom.wav', { number: 10 }),
+    ]
+    library = libraryOf({ [SAMPLES]: all })
+    host = hostOf({ library })
+    await say(host, { reject: [await instrumentIn(library, 'Piano')], said: 'tinny' })
+    const text = await folders()
+    expect(lineOf(text, `"${SAMPLES}" has`)).toMatch(
+      /14 sounds, 1 instrument: .* 12 of these were rejected\./,
+    )
+    expect(lineOf(text, '- Old Piano: ')).toMatch(
+      /13 sounds, 1 instrument: .* 12 of these were rejected\.$/,
     )
   })
 

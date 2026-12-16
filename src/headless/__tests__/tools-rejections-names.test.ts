@@ -159,6 +159,43 @@ describe('a number that something in the library is called by as well', () => {
   })
 })
 
+describe('a number of a trial that is written in another way', () => {
+  const of = trialOf([
+    ['felt-piano', 'Felt Piano'],
+    [madeId(1), 'Kick 1'],
+  ])
+  const numbered = [...kicks('Kicks', ['1'], 1), listed('Loops/2 - Intro.wav', { number: 7 })]
+  const library = libraryOf({ [PACKS]: [...numbered, listed('Pads/Soft.wav', { number: 8 })] })
+
+  it.each([
+    ['2) too soft', '2'],
+    ['2. too soft', '2'],
+    ['2 - too soft', '2'],
+    ['2 too soft', '2'],
+    ['(2)', '2'],
+    ['number 2', '2'],
+    ['No. 2', '2'],
+    ['1, 2', '1'],
+    ['1 and 2', '1'],
+  ])('is told how it goes, and no other sound is named: %s', async (asked, number) => {
+    const host = hostOf({ library })
+    await say(host, { reject: [madeId(8)] })
+    const wrong = `"${asked}" is the name of no sound. Each number of the trial goes by itself, as "${number}", or with what was said of it alone after a colon, as "${number}: …".`
+    expect(await wrongIn(host, { of, reject: [asked], said: 'no' })).toEqual([wrong])
+    expect(await wrongIn(host, { of, allow: [asked] })).toEqual([wrong])
+  })
+
+  it('is a name where something is called so, or where the trial has no such number', async () => {
+    const host = hostOf({ library })
+    await say(host, { of, reject: ['2 - Intro'] })
+    expect(await idsIn(host)).toEqual([madeId(7)])
+    for (const said of [{ reject: ['2) soft'] }, { of, reject: ['3) soft'] }]) {
+      const [wrong] = await wrongIn(host, said)
+      expect(wrong).toContain('is the name of no sound. Nearest: ')
+    }
+  })
+})
+
 // --- A name of two kinds of things ----------------------------------------------------------------------
 
 describe('a name without a version that something made here shares with the package', () => {
@@ -260,15 +297,14 @@ describe('a name without a version that something made here shares with the pack
 // --- A folder ----------------------------------------------------------------------------------------------
 
 describe('the path of a folder', () => {
-  const library = libraryOf({
-    [PACKS]: [
-      ...pianoNotes('Bright Keys', 'Bright Keys', 200),
-      ...kicks('Dusty Drums', ['1', '2'], 1),
-      ...kicks('Choir', ['Ah'], 5),
-      listed('Loose.wav', { number: 9 }),
-    ],
-  })
-  const hostNow = (): ToolHost => hostOf({ library })
+  const files = [
+    ...pianoNotes('Bright Keys', 'Bright Keys', 200),
+    ...kicks('Dusty Drums', ['1', '2'], 1),
+    ...kicks('Choir', ['Ah'], 5),
+    listed('Loose.wav', { number: 9 }),
+  ]
+  // A library of its own for each: it is told what was said of its sounds.
+  const hostNow = (): ToolHost => hostOf({ library: libraryOf({ [PACKS]: files }) })
 
   it.each([
     // An instrument in it is called the same.
@@ -290,6 +326,23 @@ describe('the path of a folder', () => {
     await say(host, { reject: [`${PACKS}/Dusty Drums/Kick 2`] })
     expect(await keptIn(host)).toMatchObject([{ what: 'sound', id: madeId(2) }])
   })
+
+  it.each<readonly [asked: string, whole: Said['whole'], kept: object]>([
+    ['Dusty Drums', 'series', { what: 'folder', id: 'Dusty Drums' }],
+    ['Dusty Drums', 'instrument', { what: 'folder', id: 'Dusty Drums' }],
+    // What is called so there has none of what is asked for.
+    ['Bright Keys', 'series', { what: 'folder', id: 'Bright Keys' }],
+    // And where it is just that, it is meant before the folder.
+    ['Bright Keys', 'instrument', { what: 'instrument', name: 'Bright Keys' }],
+    ['Dusty Drums/Kick 2', 'series', { what: 'series', id: 'Dusty Drums', series: 'Kick #' }],
+  ])(
+    'means the folder where nothing else there fits: %s, with its %s',
+    async (asked, whole, kept) => {
+      const host = hostNow()
+      await say(host, { reject: [`${PACKS}/${asked}`], whole, said: 'no' })
+      expect(await keptIn(host)).toMatchObject([kept])
+    },
+  )
 
   it('is said to be none where it is neither, with the folders that are called much like it', async () => {
     const host = hostNow()
@@ -325,13 +378,93 @@ describe('the path of a folder', () => {
   it.each([
     ['', 'No name was given.'],
     ['/', '"/" is the name of nothing that was rejected.'],
-    [`${PACKS}/Choir`, `"${PACKS}/Choir" is the name of nothing that was rejected.`],
+    [`${PACKS}/Choirs`, `"${PACKS}/Choirs" is the name of nothing that was rejected.`],
   ])('lifts nothing where it is that of nothing that is out: %j', async (asked, wrong) => {
     const host = hostNow()
     await say(host, { reject: ['Dusty Drums'], whole: 'folder' })
     const [said] = await wrongIn(host, { allow: [asked] })
     expect(said).toContain(wrong)
     expect(await keptIn(host)).toHaveLength(1)
+  })
+
+  it('changes nothing where the folder is not rejected, and the rest of the call counts', async () => {
+    const host = hostNow()
+    const none = `The folder "${PACKS}/Choir" is not rejected, so nothing was changed.`
+    expect(await say(host, { allow: [`${PACKS}/Choir`] })).toBe(none)
+    await say(host, { reject: ['Dusty Drums'], whole: 'folder' })
+    const both = await say(host, { allow: [`${PACKS}/Choir`, `${PACKS}/Dusty Drums`] })
+    expect(both.split('\n')).toEqual([none, `The folder "${PACKS}/Dusty Drums" is offered again.`])
+    expect(await keptIn(host)).toEqual([])
+  })
+
+  it('has it told what of a folder is out that is not rejected itself', async () => {
+    const host = hostNow()
+    await say(host, { reject: ['Kick 1'], said: 'boomy' })
+    expect(await say(host, { allow: ['Dusty Drums'] })).toBe(
+      `The folder "${PACKS}/Dusty Drums" is not rejected, so nothing was changed. 1 of it is still left out, because it was rejected: ${madeId(1)} "Kick 1" ("boomy"). keep_verdict {"allow":["${madeId(1)}"]} offers it again.`,
+    )
+    expect(await keptIn(host)).toHaveLength(1)
+  })
+})
+
+// --- A series ------------------------------------------------------------------------------------------------
+
+describe('what every answer calls a series', () => {
+  const DRUMS = `${PACKS}/Drums`
+  const files = [
+    ...kicks('Drums', ['1', '2', 'Round'], 1),
+    ...kicks('Old Drums', ['7'], 7),
+    ...kicks('Old Drums/Deep', ['8', '9'], 8),
+    listed('Tuned/Tom G#2.wav', { number: 20 }),
+    listed('Tuned/Tom A3.wav', { number: 21 }),
+  ]
+  const hostNow = (): ToolHost => hostOf({ library: libraryOf({ [PACKS]: files }) })
+  const KICK = { what: 'series', within: PACKS, id: 'Drums', series: 'Kick #' }
+
+  it.each<readonly [said: Said, kept: object]>([
+    [{ reject: [`${DRUMS}/Kick #`] }, KICK],
+    [{ reject: [`${DRUMS}/Kick #`], whole: 'series' }, KICK],
+    [{ reject: ['Packs/Drums/Kick #'] }, KICK],
+    [
+      { reject: ['Tom G##'], whole: 'series' },
+      { what: 'series', id: 'Tuned', series: 'Tom G##' },
+    ],
+  ])('rejects it and brings it back: %j', async (said, kept) => {
+    const host = hostNow()
+    await say(host, { ...said, said: 'all alike' })
+    expect(await keptIn(host)).toMatchObject([kept])
+    await say(host, { allow: said.reject })
+    expect(await keptIn(host)).toEqual([])
+  })
+
+  it('is that of an instrument too, which lies where its recordings do', async () => {
+    const host = hostOf({
+      library: libraryOf({ [PACKS]: pianoNotes('Keys', 'Soft Piano 1', 60) }),
+    })
+    const SOFT = { what: 'series', within: PACKS, id: 'Keys', series: 'Soft Piano #' }
+    await say(host, { reject: ['Soft Piano 1'], whole: 'series', said: 'soft' })
+    await say(host, { reject: [`${PACKS}/Keys/Soft Piano #`], said: 'too soft' })
+    expect(await keptIn(host)).toMatchObject([{ ...SOFT, why: 'too soft' }])
+  })
+
+  it('is that of several where it stands without a folder, and each is told by its path', async () => {
+    const paths = ['Drums', 'Old Drums', 'Old Drums/Deep'].map((way) => `"${PACKS}/${way}/Kick #"`)
+    expect(await wrongIn(hostNow(), { reject: ['Kick #'], whole: 'series' })).toEqual([
+      `"Kick #" is the name of 3 series. Send the whole path of the one that is meant: ${paths[0]}, ${paths[1]} or ${paths[2]}.`,
+    ])
+  })
+
+  it('is no drum of a kit, and says how the series is meant', async () => {
+    expect(await wrongIn(hostNow(), { reject: ['Kick #'] })).toEqual([
+      '"Kick #" is the name of no sound, and that of a series: "whole":"series" rejects all of it.',
+    ])
+  })
+
+  it('is a sound first where one is called so', async () => {
+    const own = listed('Drums/Kick #.wav', { number: 30 })
+    const host = hostOf({ library: libraryOf({ [PACKS]: [...files, own] }) })
+    await say(host, { reject: [`${DRUMS}/Kick #`] })
+    expect(await keptIn(host)).toMatchObject([{ what: 'sound', id: madeId(30) }])
   })
 })
 
@@ -345,6 +478,15 @@ describe('one drum of a kit', () => {
     ['closed hat', OUT('the preset that they heard, such as "drum-kit: Felt kit"')],
     ['drum-kit: closed hat', OUT('the preset that they heard, such as "drum-kit: Felt kit"')],
     ['drum-kit: Felt kit: closed hat', OUT('its preset, "drum-kit: Felt kit"')],
+    ['drum-kit: felt kit: closed hat', OUT('its preset, "drum-kit: Felt kit"')],
+    // By the preset alone, and as a person says it.
+    ['Felt kit: closed hat', OUT('its preset, "drum-kit: Felt kit"')],
+    ['the closed hat', OUT('the preset that they heard, such as "drum-kit: Felt kit"')],
+    // One that the kit has not is none to be rejected.
+    [
+      'drum-kit: Nonsense: closed hat',
+      OUT('the preset that they heard, such as "drum-kit: Felt kit"'),
+    ],
   ])('is refused, with what to do instead: %s', async (asked, wrong) => {
     const host = hostOf()
     const said = 'that hi-hat is awful, never again'
@@ -354,6 +496,17 @@ describe('one drum of a kit', () => {
     const kit = /"(drum-kit: [^"]+)"\.$/.exec(wrong)?.[1] ?? ''
     await say(host, { reject: [kit], said })
     expect(await keptIn(host)).toMatchObject([{ what: 'preset', preset: 'Felt kit' }])
+  })
+
+  it('is one of a kit with effects behind it as well, which is rejected by its own id', async () => {
+    const host = hostOf()
+    const asked = 'drum-felt-small-room: closed hat'
+    const [wrong] = await wrongIn(host, { reject: [asked], said: 'awful' })
+    expect(wrong).toBe(
+      '"closed hat" is one drum of a kit, and a kit is rejected whole. Keep their words with what they heard, in "wrong", and leave "closed hat" out of "steps". Or reject that kit, "drum-felt-small-room".',
+    )
+    await say(host, { reject: ['drum-felt-small-room'], said: 'awful' })
+    expect(await keptIn(host)).toMatchObject([{ what: 'preset', preset: 'drum-felt-small-room' }])
   })
 
   it('is a folder too where one is called so', async () => {

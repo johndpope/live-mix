@@ -35,7 +35,7 @@ import { entryNamed, isFileName, isPlace } from './named'
 import { type Rejected, rejectedIn } from './rejected'
 import { bankName } from './say-bank'
 import { saidOfRejected } from './say-rejected'
-import { type Played, withoutItsName } from './sound-names'
+import { isKind, type Played, withoutItsName } from './sound-names'
 import { type FoundWork, type KeptWork, readWorkName, type Works } from './works'
 
 /** What it looks in. */
@@ -111,10 +111,6 @@ async function byEntry(
   if (found && 'wrong' in found) return { ...found, near: found.near?.filter(isLeft) }
   return found && named.said !== undefined ? { ...found, said: named.said } : found
 }
-
-/** Whether a text is the word for a kind of sound and no more, as "piano" is. Whoever writes that wants any of them. */
-const isKind = (asked: string): boolean =>
-  readWords(asked).families.some(({ word }) => plainName(word) === plainName(asked))
 
 const idAlone = (asked: string): FoundSound | undefined =>
   isId(asked.trim())

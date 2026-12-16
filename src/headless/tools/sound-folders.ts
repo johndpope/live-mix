@@ -14,7 +14,7 @@ import { type ToolHost } from './host'
 import { type LibraryFolder, type ToolLibrary } from './library'
 import { type Within } from './named'
 import { lyingIn, type LyingIn, noPlace, placeNamed } from './packs'
-import { leftOutOf, pathOf, type Rejected, rejectedIn } from './rejected'
+import { leftOutOf, pathOf, type Rejected, rejectedIn, soundsAmong } from './rejected'
 import { entryLine } from './say-entry'
 import {
   beatAndKey,
@@ -59,7 +59,7 @@ const entriesOf = (lying: readonly Lying[]): LibraryEntry[] => [
 /** That a folder was rejected, or how much of what is in it. Nothing where all of it may be offered. */
 function outSaid(path: string, entries: readonly LibraryEntry[], rejected: Rejected): string {
   const mark = folderMark(path, rejected)
-  const count = mark === '' ? entries.filter((entry) => rejected.by(entry)).length : 0
+  const count = mark === '' ? soundsAmong(entries.filter((entry) => rejected.by(entry))) : 0
   return count === 0 ? mark : ` ${count} of these ${count === 1 ? 'was' : 'were'} rejected.`
 }
 

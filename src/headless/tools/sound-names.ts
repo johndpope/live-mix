@@ -5,6 +5,7 @@
 // back as it stands.
 
 import { isId } from '../../library/entry'
+import { readWords } from '../../library/names'
 import { type LibraryEntry } from '../../library/types'
 import { catalogueEntries, type CatalogueEntry, type CatalogueKind } from '../catalogue'
 import { entryOfPreset } from '../catalogue/entries'
@@ -75,6 +76,10 @@ export function ofWork({ name, title, variations }: KeptWork, asked: string): Me
   const isAll = variation === undefined || variations === 1
   return { id: isAll ? name : `${name}-${variation}`, name: title }
 }
+
+/** Whether a text is the word for a kind of sound and no more, as "piano" is. Whoever writes that means any of them, and no sound that is called so. */
+export const isKind = (asked: string): boolean =>
+  readWords(asked).families.some(({ word }) => plainName(word) === plainName(asked))
 
 /** Whether something is not to be offered. */
 export type IsOut = (its: Offered | LibraryEntry) => boolean

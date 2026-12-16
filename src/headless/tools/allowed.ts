@@ -16,11 +16,14 @@ import {
   isWrong,
   type Known,
   meantBy,
+  otherwiseNumbered,
+  seriesCalled,
+  seriesIn,
   type Thing,
   thingOf,
   type Wrong,
 } from './named-units'
-import { isSame, ofWhat, type Rejected, rejectedBy, type Unit } from './rejected'
+import { composed, isSame, ofWhat, pathOf, type Rejected, rejectedBy, type Unit } from './rejected'
 import { type Rejection, type WhatIsOut } from './rejections'
 import { handleOf } from './say-rejected'
 import { type IsOut, type Meant, withoutItsName } from './sound-names'
@@ -34,13 +37,13 @@ export interface Allowed {
   readonly called?: readonly Rejection[]
 }
 
-/** What a name in `allow` comes to: what is offered again, or sounds that nothing keeps out. */
+/** What a name in `allow` comes to: what is offered again, or what is called so and nothing keeps out. */
 export type Lifting =
-  { readonly allowed: readonly Allowed[] } | { readonly offered: readonly Thing[] }
+  { readonly allowed: readonly Allowed[] } | { readonly offered: readonly Allowed[] }
 
-const onceEach = (all: readonly Allowed[]): readonly Allowed[] => [
-  ...new Map(all.map((each) => [ofWhat(each.unit), each])).values(),
-]
+/** Each thing once: the first of those that are the same. */
+const onceEach = (all: readonly Allowed[]): readonly Allowed[] =>
+  all.filter(({ unit }, index) => index === all.findIndex((each) => isSame(each.unit, unit)))
 
 /** What a rejection is of, without what was said of it. */
 function unitOf(rejection: WhatIsOut): WhatIsOut {
@@ -59,15 +62,20 @@ function unitOf(rejection: WhatIsOut): WhatIsOut {
 /** The signs of a name. The sharp of a note is one, and what only divides its words is none. */
 const signsIn = (name: string): string => name.replace(/[\p{L}\p{N}\s_.,'"()[\]\\/-]+/gu, '')
 
-/** Whether a rejection is called this. A folder is meant by its whole path, and by the end of that. */
+/** Whether a rejection is called this. A folder is meant by its whole path, and by the end of that. A series can stand by itself or after its folder. */
 function isCalled(rejection: Rejection, asked: string): boolean {
-  const { what, name } = rejection
+  const { what, name, within = '', id } = rejection
   if (what === 'folder') {
     const end = compared(namesIn(asked))
     return end !== '' && compared(namesIn(handleOf(rejection))).endsWith(end)
   }
+  if (what === 'series') {
+    const { path, series } = seriesIn(asked)
+    const lies = compared(namesIn(pathOf(within, id)))
+    return composed(name) === series && lies.endsWith(compared(namesIn(path)))
+  }
   const plain = plainName(asked)
-  return what === 'series' || plain === ''
+  return plain === ''
     ? name === asked
     : plainName(name) === plain && signsIn(name) === signsIn(asked)
 }
@@ -114,7 +122,7 @@ export async function lifting(
   ).filter(({ its }) => rejected.by(its.entry ?? its))
 
   // Whatever tells of a rejection says how it is lifted, and that is taken as it stands.
-  const exact = rejections.filter((each) => handleOf(each) === name)
+  const exact = rejections.filter((each) => composed(handleOf(each)) === composed(name))
   if (exact.length > 0) {
     const also = out.filter(
       ({ its, alone }) => !its.entry && !exact.some((each) => isSame(each, alone)),
@@ -128,7 +136,7 @@ export async function lifting(
   if (isHeard) {
     return out.length > 0
       ? { allowed: out.map((each) => allowedOf(each, rejected)) }
-      : { offered: named }
+      : { offered: named.map(asOffered) }
   }
 
   const all = rejections.filter((each) => isCalled(each, name))
@@ -136,13 +144,16 @@ export async function lifting(
   // Something that was made here and what comes with the package are both meant by a name they share.
   const isShipped = out.length > 0 && !isOwn
   const narrow = onceEach([
-    ...out.map((each) => ({ ...allowedOf(each, rejected), called: wide })),
+    ...out.map((each) => allowedOf(each, rejected)),
+    // The name can be that of something else as well, or a number.
     ...(isShipped ? [] : all.filter((each) => !wide.includes(each))).map((each) => ({
       unit: unitOf(each),
-      its: undefined,
+      its: ownOf(each, library),
     })),
-  ])
-  const inOthers = foldersCalled(name, known).filter((unit) => rejected.over(unit).length > 0)
+  ]).map((each) => ({ ...each, called: wide }))
+  const series = seriesCalled(name, known)
+  const lying = series.length > 0 ? series : foldersCalled(name, known)
+  const inOthers = lying.filter((unit) => rejected.over(unit).length > 0)
   const folders = [wide.map((each) => ({ unit: unitOf(each) })), inOthers.map((unit) => ({ unit }))]
   // The path of a folder means the folder, whatever in it is called the same.
   const inOrder = isPath(name) ? [...folders, narrow] : [narrow, ...folders]
@@ -154,8 +165,19 @@ export async function lifting(
     }
   }
   if (found) return { allowed: found }
-  if (!isWrong(things)) return { offered: things }
-  return isNumber(name) || name === '' ? things : neverRejected(name, rejections)
+  if (!isWrong(things)) return { offered: things.map(asOffered) }
+  if (lying.length > 0) return { offered: lying.map((unit) => ({ unit })) }
+  return isNumber(name) || name === ''
+    ? things
+    : (otherwiseNumbered(name, known.of) ?? neverRejected(name, rejections))
+}
+
+const asOffered = ({ its, alone }: Thing): Allowed => ({ unit: alone, its })
+
+/** What a library has now of something that was rejected. */
+function ownOf({ id }: Rejection, library: ToolLibrary | undefined): Meant | undefined {
+  const entry = library?.get(id)
+  return entry && { id, name: entry.name, entry }
 }
 
 function neverRejected(asked: string, rejections: readonly Rejection[]): Wrong {
@@ -187,18 +209,20 @@ function widerThan({ unit, its }: Allowed, rejected: Rejected): readonly Rejecti
   return all.filter((each) => !(unit.what === 'instrument' && each.what === 'preset'))
 }
 
-/** A rejection that leaves some more in, and no more what is rejected by itself now. */
-function leaving(
-  rejection: Rejection,
-  units: readonly WhatIsOut[],
-  isRejected: (unit: Unit) => boolean,
-): Rejection {
+/** A rejection that no more leaves in what is rejected by itself now. */
+function closed(rejection: Rejection, isRejected: (unit: Unit) => boolean): Rejection {
   const { except = [], ...its } = rejection
-  const before = except.filter((unit) => !isRejected(unit))
-  if (units.length === 0 && before.length === except.length) return rejection
+  const left = except.filter((unit) => !isRejected(unit))
+  if (left.length === except.length) return rejection
+  return { ...its, ...(left.length > 0 && { except: left }) }
+}
+
+/** A rejection that leaves some more in. */
+function leaving(rejection: Rejection, units: readonly WhatIsOut[]): Rejection {
+  if (units.length === 0) return rejection
   // One thing can be allowed by two of its names.
-  const left = new Map([...before, ...units].map((unit) => [ofWhat(unit), unit]))
-  return { ...its, ...(left.size > 0 && { except: [...left.values()] }) }
+  const all = [...(rejection.except ?? []), ...units]
+  return { ...rejection, except: [...new Map(all.map((unit) => [ofWhat(unit), unit])).values()] }
 }
 
 /** What is so once some things are allowed. */
@@ -215,14 +239,18 @@ export function allowing(
   rejections: readonly Rejection[],
   library: ToolLibrary | undefined,
 ): Allowing {
-  const still = rejections.filter((each) => !allowed.some(({ unit }) => isSame(each, unit)))
+  const left = rejections.filter((each) => !allowed.some(({ unit }) => isSame(each, unit)))
+  const isRejected = (unit: Unit): boolean => left.some((each) => isSame(each, unit))
+  // A folder that is rejected again is no exception, and what is wider keeps out all in it once more.
+  const still = left.map((each) => closed(each, isRejected))
   const rejected = rejectedBy(still, library)
   const wider = new Map(allowed.map((each) => [each, widerThan(each, rejected)]))
-  const isRejected = (unit: Unit): boolean => still.some((each) => isSame(each, unit))
-  const all = still.map((each) => {
-    const units = [...wider].flatMap(([{ unit }, its]) => (its.includes(each) ? [unit] : []))
-    return leaving(each, units, isRejected)
-  })
+  const all = still.map((each) =>
+    leaving(
+      each,
+      [...wider].flatMap(([{ unit }, its]) => (its.includes(each) ? [unit] : [])),
+    ),
+  )
   const over = [...wider].map(
     ([its, before]) => [its, before.map((each) => all[still.indexOf(each)])] as const,
   )
