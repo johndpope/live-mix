@@ -262,12 +262,14 @@ async function findSounds(asked: Asked, host: ToolHost, run: ToolRun): Promise<T
   const { library } = host
   const wrong = wrongWith(asked, library)
   if (wrong !== undefined) return refused(wrong)
+  const isElsewhere = asked.from === 'made' || asked.from === 'built-in'
+  // A library that cannot be opened stops nobody who looks elsewhere. It is asked
+  // before what was rejected is, since it knows some of that.
+  if (!isElsewhere) await library?.refresh()
   const rejected = await rejectedIn(host)
   if (asked.from === 'made') {
     return findMade(host.works, asked.text, asked.limit ?? LIMIT, rejected)
   }
-  // A library that cannot be opened stops nobody who looks elsewhere.
-  if (asked.from !== 'built-in') await library?.refresh()
   const named = await namedIn(asked, library, rejected)
   if (typeof named === 'string') return refused(named)
   const look = lookOf(asked, named)

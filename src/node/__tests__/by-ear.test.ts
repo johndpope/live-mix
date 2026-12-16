@@ -78,15 +78,19 @@ beforeAll(async () => {
   })
 })
 
-beforeEach(async () => {
-  base = await realpath(await mkdtemp(join(tmpdir(), 'live-mix-by-ear-')))
-  vi.stubEnv('HOME', base)
-  vi.stubEnv('LIVE_MIX_HOME', join(base, 'the usual home'))
-  host = await nodeHost({
+/** The program as it is when it was just started: it has read nothing yet of what is on the disk. */
+const started = (): Promise<NodeHost> =>
+  nodeHost({
     ...{ out: join(base, 'made'), home: join(base, 'home'), cwd: base },
     ...{ ffmpeg: null, waitMs: Infinity },
     pool: { threads: 2, script: pathToFileURL(join(dist, 'node/pool-worker.mjs')) },
   })
+
+beforeEach(async () => {
+  base = await realpath(await mkdtemp(join(tmpdir(), 'live-mix-by-ear-')))
+  vi.stubEnv('HOME', base)
+  vi.stubEnv('LIVE_MIX_HOME', join(base, 'the usual home'))
+  host = await started()
 })
 
 afterEach(async () => {
@@ -202,6 +206,15 @@ it('a sound is chosen among others by ear, and what is turned down is not offere
   expect(text).toContain('12 were left out')
   await call('keep_verdict', given(text, 'keep_verdict'))
   expect(await pianos()).toEqual(['Piano', 'Soft Upright Piano C4'])
+
+  // Said of the sound in the library it is the same no, also to a program that begins with a search.
+  const id = /lib:\w+(?= "Soft Upright Piano C4")/.exec(
+    await call('find_sounds', { text: 'piano' }),
+  )
+  await call('label_sound', { sound: id?.[0] ?? '', rejected: 'too soft', person: true })
+  await host.close()
+  host = await started()
+  expect(await pianos()).toEqual(['Piano'])
 })
 
 it('a piece is read beside recordings that a person names, in what it is asked about too', async () => {
