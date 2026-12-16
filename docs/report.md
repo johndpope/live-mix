@@ -314,7 +314,12 @@ in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME` names. It has what is
 rejected, what the person said, what they heard it in, and when. The same thing
 rejected again is the same file with the later reason. live-mix sends none of it
 anywhere. A host without a disk keeps them in memory, for as long as it runs.
-One that keeps no records leaves nothing out, and says so.
+One that keeps no records keeps no rejection, and says so.
+
+That of a sound or an instrument of a library stands beside it in the library as
+well, where every tool that tells of it says that it is not to be used, and why.
+So `label_sound` with `rejected` is the same no. What one of the two tools was
+told is left out by every search, and the other one takes it back.
 
 A folder goes by its whole path. So of two packs that each have a folder `Kicks`
 one can be rejected and the other not. A sound that lies in both is still
@@ -331,7 +336,9 @@ other there and not seem so to an ear.
 
 No tool lists all that was rejected. The files do, and where a name in `allow`
 is that of nothing that was rejected, the answer tells the nearest that are.
-`describe_sounds` does not say that a sound was rejected.
+`describe_sounds` says of a sound of a library that it was rejected itself. It
+does not say so of one that was rejected with its folder or its series, nor of
+what comes with the package.
 
 The tests make their recordings themselves, in memory, and use sounds that come
 with the package. The tools were also used through `live-mix mcp`, from an empty
