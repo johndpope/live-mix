@@ -71,6 +71,20 @@ try {
     }
   }
 
+  // A declaration names the ones beside it by their scripts. Each of those names
+  // has to lead to a declaration of the tarball, or what it brings has no type.
+  const typesLost = [...files]
+    .filter((file) => file.startsWith('dist/') && file.endsWith('.d.ts'))
+    .flatMap((file) =>
+      specifiersOf(readFileSync(file, 'utf8'))
+        .filter((spec) => spec.startsWith('.'))
+        .filter((spec) => !files.has(join(dirname(file), spec).replace(/\.js$/, '.d.ts')))
+        .map((spec) => `${file} names ${spec}`),
+    )
+  if (typesLost.length > 0) {
+    throw new Error(`check-pack: types that are not in the tarball: ${typesLost.join(', ')}`)
+  }
+
   // A peer is imported, never carried: no built script holds a CommonJS
   // module, which is how a peer left out of the build's externals arrives
   // (React's DOM once did, and could not find `react` from inside the bundle).
@@ -194,17 +208,21 @@ try {
 function importsOf(file, seen = new Set()) {
   if (seen.has(file)) return []
   seen.add(file)
-  const source = readFileSync(file, 'utf8')
-  // One quote and the same one at both ends, and no whitespace between them.
-  // Built code holds sentences that name a field called "from" in quotes, and
-  // a sentence is prose and not an import: `the one in "from".'` read as an
-  // import of ".", and `"from". Send one of the two.` as a path of its own.
-  const specifiers = [...source.matchAll(/(?:from|import)\s*\(?\s*(["'])([^"'\s]+)\1/g)].map(
-    (m) => m[2],
-  )
+  const specifiers = specifiersOf(readFileSync(file, 'utf8'))
   const bare = specifiers.filter((spec) => !spec.startsWith('.'))
   for (const spec of specifiers.filter((s) => s.startsWith('.'))) {
     bare.push(...importsOf(join(dirname(file), spec), seen))
   }
   return bare
+}
+
+/**
+ * What a source imports. One quote and the same one at both ends, and no
+ * whitespace between them: built code holds sentences that name a field called
+ * "from" in quotes, and a sentence is prose and not an import. `the one in
+ * "from".'` was read as an import of ".", and `"from". Send one of the two.` as
+ * a path of its own.
+ */
+function specifiersOf(source) {
+  return [...source.matchAll(/(?:from|import)\s*\(?\s*(["'])([^"'\s]+)\1/g)].map((m) => m[2])
 }

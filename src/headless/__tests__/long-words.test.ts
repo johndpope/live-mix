@@ -71,7 +71,8 @@ describe('a long document', () => {
       const began = process.cpuUsage()
       const { issues } = readRecipe({ from: 'footstep-gravel', layers: keys(190, off, '', 100) })
       expect(issues).toHaveLength(61)
-      expect(worked(began)).toBeLessThan(MOST)
+      // Each of them is looked for among the layers there are, and not among the others that are wrong.
+      expect(worked(began)).toBeLessThan(MOST / 5)
     }
   })
 })

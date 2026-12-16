@@ -68,6 +68,9 @@ pnpm build --watch
 npm link ../live-mix
 ```
 
+The first command goes on until it is ended. After each change in `src/` it has
+the scripts within seconds and their types after them.
+
 `file:` dependencies never land in a committed `package.json` (KTD13). With
 `npm link` the package sits outside the Vite root, hence `server.fs.allow`
 below; `resolve.dedupe: ['react']` keeps one React when the `./react` entry is
