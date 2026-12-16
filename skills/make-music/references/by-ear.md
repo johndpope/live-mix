@@ -20,7 +20,7 @@ Ask for three to ten recordings of the kind of music that they want. `make_profi
 ```
 
 - Send `"profile": "quiet records"` with a piece once. It and every version of it are then read beside those recordings, and no longer beside an even mix.
-- The line that begins with "beside" tells how far the piece lies from the nearest of them, in what, and what brings it nearer. What it does not name needs nothing.
+- The line that begins with "beside" tells how far the piece lies from the nearest of them, in what, and what brings it nearer. What it neither names nor counts needs nothing.
 - It knows nothing of whether a piece is good. What the person likes stays, also where it lies outside.
 
 ## Which sound it is to be

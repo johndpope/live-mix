@@ -181,7 +181,7 @@ await client.close()
 It prints this, with the report of the owl in place of the dots:
 
 ```
-find_sounds, sound_folders, describe_sounds, try_sounds, add_sounds, fetch_sounds, label_sound, make_music, make_sound, measure_audio, make_profile, make_reel, keep_verdict
+music_guide, find_sounds, sound_folders, describe_sounds, try_sounds, add_sounds, fetch_sounds, label_sound, make_music, make_sound, measure_audio, make_profile, make_reel, keep_verdict
 0% 0 of 1 variations are made
 97% drawing
 owl@1 is made.
@@ -271,9 +271,10 @@ effect takes.
 
 - **A tool** has a `name`, a `title`, a `description` and an `inputSchema`. Its
   annotations are `readOnlyHint`, true for `music_guide`, `find_sounds`, `sound_folders`
-  and `describe_sounds`, `destructiveHint`, true for the one that can delete what was kept,
-  `make_profile`, and `openWorldHint`, true for the one that goes to the network,
-  `fetch_sounds`.
+  and `describe_sounds`, `destructiveHint`, true for the one that can delete what was
+  measured, `make_profile`, and `openWorldHint`, true for the one that goes to the network,
+  `fetch_sounds`. That a sound is offered again, after a no that was kept, is not counted
+  as deleting.
 - **An answer** has a text first. With `"picture": true` a PNG picture follows it,
   as `image/png` in base64.
 - **`isError`** is true when a tool did not do what was asked. The text says why, and

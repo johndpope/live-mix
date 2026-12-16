@@ -62,9 +62,9 @@ the filter is closed.
 
 What came near to being a problem is in `close`, with its times: a part that is
 covered for one bar alone, and a figure within a tenth of its limit. The words of
-a report have nothing of it. Of the 493 bars that parts play in the ten pieces
-with nothing wrong, three lie under the limit of `hidden_part`, and never two in
-a row.
+a report have nothing of it. Of the nearly 500 bars that parts play in the ten
+pieces with nothing wrong, three lie under the limit of `hidden_part`, and never
+two in a row.
 
 A report that was kept before there were times has neither `at` nor `close`, and
 is read as it always was.
@@ -561,8 +561,8 @@ anywhere. A host without a disk keeps them in memory, for as long as it runs.
 One that keeps no records keeps no rejection, and says so.
 
 That of a sound or an instrument of a library stands beside it in the library as
-well, where every tool that tells of it says that it is not to be used, and why.
-So `label_sound` with `rejected` is the same no. What one of the two tools was
+well, where `find_sounds` tells of it, and `sound_folders` in a folder with few
+sounds. So `label_sound` with `rejected` is the same no. What one of the two tools was
 told is left out by every search, and the other one takes it back.
 
 A recording goes by what is in it and not by where it lies, whether a library
@@ -585,9 +585,7 @@ other there and not seem so to an ear.
 
 No tool lists all that was rejected. The files do, and where a name in `allow`
 is that of nothing that was rejected, the answer tells the nearest that are.
-`describe_sounds` says of a sound of a library that it was rejected itself. It
-does not say so of one that was rejected with its folder or its series, nor of
-what comes with the package.
+`describe_sounds` does not say that a sound was rejected.
 
 The tests make their recordings themselves, in memory, and use sounds that come
 with the package. The tools were also used through `live-mix mcp`, from an empty
@@ -666,7 +664,7 @@ far. Here it is after twelve verdicts, which are made up:
 ```
 They spoke of 6 works.
 How often they heard what a report said, once for each work:
-- narrow: heard 1 time, not heard 4 times, no answer 1 time. It is told after the other remarks now
+- narrow: heard 1 time, not heard 4 times, no answer 1 time. It is told after the other remarks now. Beside recordings it stays in the line on them, with this count
 - hidden_part: heard 1 time, not heard 1 time
 - dark: heard 1 time, not heard 1 time
 - dry: heard 1 time, no answer 2 times
@@ -674,7 +672,7 @@ They heard what the report did not say: crowded_low_end in 1 work.
 What nothing looks for, in their words, the newest first:
 - arcade@1: "sharp at the top"
 - bedroom@1: "hit_pitch: the kick"
-- waltz@1: "the ending comes from nowhere"
+- waltz@1: "it goes nowhere for a minute"
 - station@1: "timing: the clap drags"
 - harbour-at-six@1: "timing: late claps"
 Of what a report does not look at they spoke of timing in 2 works and hit_pitch in 1 work: a look at timing would have caught most.
@@ -688,8 +686,10 @@ of one, it was right.
 The score moves one thing in a report. A remark that has an answer in four works
 or more, and was heard in a quarter of them at most, is told after the other
 remarks and with its count: `(heard 1 time in 5)`. Both figures are choices that
-nothing was measured for. A problem keeps its place whatever they hear, and no
-limit of a report moves: the answers of one person are too few for that.
+nothing was measured for. What is part of [the line on
+recordings](#beside-recordings) stays in it, and has its count there. A problem
+keeps its place whatever they hear, and no limit of a report moves: the answers
+of one person are too few for that.
 
 ### Answers by number
 

@@ -422,8 +422,9 @@ A sound that somebody turned down is left out by `find_sounds` from then on, whi
 1 was left out, because it was rejected: lib:susvjpndrhmw "Closed hat" ("it is cut off too soon"). keep_verdict {"allow":["lib:susvjpndrhmw"]} offers it again.
 ```
 
-`sound_folders` and `describe_sounds` go on telling of it, and say that it is not to be
-used and why. A piece that names it plays it, and its answer says the same. `keep_verdict`
+`sound_folders` and `describe_sounds` go on telling of it, and of a folder with few sounds
+in it the first of them says that it is not to be used and why. A piece that names it plays
+it, and its answer says the same. `keep_verdict`
 turns down more than one sound at a time, such as a folder with all that is in it, and what
 comes with the package too ([left out of every search](./report.md#left-out-of-every-search)).
 Its `allow` and `"rejected": null` here each take back what the other one was told.

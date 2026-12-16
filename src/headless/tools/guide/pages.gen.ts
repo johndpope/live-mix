@@ -1195,7 +1195,7 @@ Go through all of it at the final loudness. Mend every line that fails in one ne
 3. It is wider. \`measure_audio\` with \`from\` and \`to\` says how far the sides lie under the middle: here 14.6 dB in A and 10.4 in B.
 4. It does not enter small. \`over time\` of it: the first second is no softer than the next one. After a stop the first note needs a strength of its own (topic "notation").
 5. \`over time\` over the longest stretch between two changes: it moves by 3 dB, or nothing happens there. But for dance music, the loudest scene is less than a third of the piece.
-6. "peaks held down" is 1 dB at most, in quiet music 3. Here it is 9, since the chain is missing. With _Breaks with strings_ in two takes it is 0, and the step grows (topic "mastering").
+6. "peaks held down" is 1 dB at most, in quiet music 3, and with a \`profile\` what its line says. Here it is 9, since the chain is missing. With _Breaks with strings_ in two takes it is 0, and the step grows (topic "mastering").
 7. A knock, a click or a switch: one second around it peaks at -12 dB or lower.
 8. A rest: once the room is quiet, one second of it lies 30 dB under the whole. If not, a noise goes on under everything.
 9. The last ten seconds fall evenly, 5 to 6 dB in each, in the copy for a phone too. Where one of them falls by 10, the piece ends for the ear. With only a deep note left the report showed an even end, and the phone fell by 40 dB in a second: somebody has to hold a tone there (topic "composing").
@@ -1440,7 +1440,7 @@ A move such as \`mix.ambient-eq.air\` wins over the chain, and is refused when i
 
 ## Three takes
 
-1. **Tone.** Bring the balance in the report within 2 dB of where eight finished mixes made here lie: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. Quiet music may be darker, by up to 7 dB in highs and air. First turn what is furthest off: here the upper mids came out at -8.6, and with \`presence\` at 1 they lie at -5.4. \`low\` +2 gives 1.2 of sub and 0.4 of bass. \`body\` -2 takes 1.2 of low mids, \`presence\` -2 takes 1.6 of upper mids and 0.7 of highs. \`air\` +2 gives 1.6 of air, and hiss as much. For the mids \`{"device": "eq3", "params": {"midGain": -2, "midFreq": 1000}}\` stands behind \`ambient-eq\`.
+1. **Tone.** Bring the balance in the report within 2 dB of where eight finished mixes made here lie: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. Quiet music may be up to 7 dB darker in highs and air. With a \`profile\`, go by its line instead. First turn what is furthest off: here the upper mids came out at -8.6, and with \`presence\` at 1 they lie at -5.4. \`low\` +2 gives 1.2 of sub and 0.4 of bass. \`body\` -2 takes 1.2 of low mids, \`presence\` -2 takes 1.6 of upper mids and 0.7 of highs. \`air\` +2 gives 1.6 of air, and hiss as much. For the mids \`{"device": "eq3", "params": {"midGain": -2, "midFreq": 1000}}\` stands behind \`ambient-eq\`.
 2. **Clip.** Right is -14.1 or louder with at most 1 dB held down. If it is more, add what was held down to \`driveDb\`. If the peak lies over 1 dB under \`peak\`, go back by that. In quiet music up to 3 dB held down is right. If it is more, \`mix.level\` goes down by 2 in the phrase that peaks. A version at \`"loudness": -24\` shows which one that is: there the limiter rests, and what peaks over -11 is what it held. \`measure_audio\` with \`from\` and \`to\` finds it.
 3. **Density.** If the loudest section lies more than 4 dB over the whole, turn it down by 1 or 2. More compression would make all of it smaller for the sake of two bars. \`peak\` is at least that difference less 5: where it is 3, -2 or more.
 
@@ -1486,7 +1486,7 @@ Ask for three to ten recordings of the kind of music that they want. \`make_prof
 \`\`\`
 
 - Send \`"profile": "quiet records"\` with a piece once. It and every version of it are then read beside those recordings, and no longer beside an even mix.
-- The line that begins with "beside" tells how far the piece lies from the nearest of them, in what, and what brings it nearer. What it does not name needs nothing.
+- The line that begins with "beside" tells how far the piece lies from the nearest of them, in what, and what brings it nearer. What it neither names nor counts needs nothing.
 - It knows nothing of whether a piece is good. What the person likes stays, also where it lies outside.
 
 ## Which sound it is to be

@@ -84,7 +84,7 @@ Go through all of it at the final loudness. Mend every line that fails in one ne
 3. It is wider. `measure_audio` with `from` and `to` says how far the sides lie under the middle: here 14.6 dB in A and 10.4 in B.
 4. It does not enter small. `over time` of it: the first second is no softer than the next one. After a stop the first note needs a strength of its own ([notation](notation.md)).
 5. `over time` over the longest stretch between two changes: it moves by 3 dB, or nothing happens there. But for dance music, the loudest scene is less than a third of the piece.
-6. "peaks held down" is 1 dB at most, in quiet music 3. Here it is 9, since the chain is missing. With _Breaks with strings_ in two takes it is 0, and the step grows ([mastering](mastering.md)).
+6. "peaks held down" is 1 dB at most, in quiet music 3, and with a `profile` what its line says. Here it is 9, since the chain is missing. With _Breaks with strings_ in two takes it is 0, and the step grows ([mastering](mastering.md)).
 7. A knock, a click or a switch: one second around it peaks at -12 dB or lower.
 8. A rest: once the room is quiet, one second of it lies 30 dB under the whole. If not, a noise goes on under everything.
 9. The last ten seconds fall evenly, 5 to 6 dB in each, in the copy for a phone too. Where one of them falls by 10, the piece ends for the ear. With only a deep note left the report showed an even end, and the phone fell by 40 dB in a second: somebody has to hold a tone there ([composing](composing.md)).

@@ -496,13 +496,13 @@ underscores in code and over the protocol. In a terminal dashes do as well.
 | `try_sounds`      | Plays up to six sounds through one passage, in one file   | Reads files that the call names. Writes to the output folder                                                                     |
 | `add_sounds`      | Takes a folder of sounds into the library                 | Reads the folder that the call names. Writes the library's own files                                                             |
 | `fetch_sounds`    | Gets a sound or a library from a link                     | Goes to the network. Writes what it fetched under the output folder, and the library's own files                                 |
-| `label_sound`     | Says what a sound is, where the library has it wrong      | Writes the library's own files                                                                                                   |
-| `make_music`      | Makes a piece                                             | Reads files that the piece names. Writes to the output folder                                                                    |
+| `label_sound`     | Says what a sound is, where the library has it wrong      | Writes the library's own files. Where a sound is offered again, takes its rejection out of the records                           |
+| `make_music`      | Makes a piece                                             | Reads files that the piece names. Writes to the output folder, and to the records which recordings it goes by                    |
 | `make_sound`      | Makes a sound effect                                      | Reads files that the recipe names. Writes to the output folder                                                                   |
 | `measure_audio`   | Measures a sound that is there already                    | Reads a file that the call names. Keeps nothing of it                                                                            |
 | `make_profile`    | Measures recordings, for a piece to be read beside        | Reads files that the call names, or that lie in a folder it names. Writes figures of them to the records, and deletes them there |
 | `make_reel`       | Cuts out the seconds that a report is in doubt about      | Reads a file that the call names. Writes to the output folder, and what a blind one hides to the records                         |
-| `keep_verdict`    | Keeps what a person said of what they heard               | Writes to the records                                                                                                            |
+| `keep_verdict`    | Keeps what a person said of what they heard               | Writes to the records, and to the library's own files where a sound of it is rejected or offered again                           |
 
 A tool says which of these it does in its `reach`: `read`, `write`, `open` (it
 also reads a place on the computer that the call names) or `reach` (it goes to
@@ -511,6 +511,12 @@ the network). No tool changes or deletes a file that it did not make. The record
 
 Arguments that a tool does not have are refused, with the nearest one it does
 have. `live-mix help make-music` prints what a tool does and takes.
+
+### `music_guide`
+
+| Input of `music_guide` | What it is                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| `topic`                | The page to read. The first page is answered without it, and ends with a list of the others |
 
 ### `make_music` and `make_sound`
 
@@ -656,7 +662,6 @@ live-mix keep-verdict of=trial-of-chords@1 said="the second, and never that orga
 
 | Tool            | Its input                                                                                                                                                                                                          |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `music_guide`   | `topic`: the page to read, and the first one without it. That one ends with a list of the others                                                                                                                   |
 | `sound_folders` | `in`: a folder or a pack, or nothing for all of them                                                                                                                                                               |
 | `add_sounds`    | `folder` (needed), and `forget: true` to take it out of the library again                                                                                                                                          |
 | `fetch_sounds`  | `link` and `name` (both needed), `library: true` for an archive, `page` and `credit` for those whose makers want to be named                                                                                       |
