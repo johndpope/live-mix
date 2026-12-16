@@ -41,7 +41,7 @@ import {
   openIn,
   reelOf,
 } from '../listening/reel-answers'
-import { standingOf, takenBackBy, type Word } from '../listening/standing'
+import { isOnSame, standingOf, takenBackBy, type Word } from '../listening/standing'
 import {
   byWork,
   digestIn,
@@ -160,7 +160,7 @@ const asKnown = (labels: readonly Label[]): Label[] =>
 interface Back {
   /** What they take back of it: all of them, or one of them alone. */
   readonly takenBy: (label?: Label) => readonly Word[]
-  /** What still stands of it. */
+  /** What still stands of it. What was said of another variation of a sound is none of that. */
   readonly left: readonly Word[]
 }
 
@@ -177,7 +177,10 @@ function backOf(
   return {
     takenBy: (label) =>
       takenBackBy(label ? now.filter((word) => word.label === label) : now, earlier),
-    left: standingOf(words).filter(({ label, turn }) => label.heard && turn < before.length),
+    left: standingOf(words).filter(
+      (word) =>
+        word.label.heard && word.turn < before.length && now.some((its) => isOnSame(its, word)),
+    ),
   }
 }
 

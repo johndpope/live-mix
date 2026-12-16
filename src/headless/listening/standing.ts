@@ -163,7 +163,7 @@ const areItsWords = (its: Word, word: Word): boolean =>
   its.isLiked ? isUnseen(word.label) && its.letters === word.letters : areAlike(its, word)
 
 /** Whether a later word can be on the same: what is said of one variation is on no other. */
-const isOnSame = (later: Word, word: Word): boolean =>
+export const isOnSame = (later: Word, word: Word): boolean =>
   later.variation === undefined || later.variation === word.variation
 
 /**

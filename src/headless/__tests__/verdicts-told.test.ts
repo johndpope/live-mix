@@ -295,6 +295,21 @@ describe('the last line of a report', () => {
     expect(await measured('steps@1', host)).toMatch(/"all of them"\. Wrong: "it hums"\. keep_/)
   })
 
+  it('says what was fine of one variation, also where they heard that on another one', async () => {
+    const { made, told, host } = talk()
+    const said = 'in variation 2: it is cut off while it sounds'
+    const its = report('Steps', { piece: undefined, problems: [{ code: 'cut_ending', said }] })
+    const audio = [1, 2, 3].map((number) => soundOf(number))
+    const document: JsonObject = { title: 'Steps', variations: 3 }
+    await made('Steps', its, { kind: 'sound', document, audio })
+    await told({ of: 'steps@1', fine: ['cut_ending'] })
+    await told({ of: 'steps@1-2', fine: ['cut_ending'] })
+    await told({ of: 'steps@1-3', wrong: ['cut_ending'] })
+    expect(await measured('steps@1-2', host)).toContain('. Fine: cut_ending. keep_')
+    // Of all of them it was not fine, since one of them has it.
+    expect(await measured('steps@1', host)).not.toContain('Fine')
+  })
+
   it('is as it was where what they said cannot be read', async () => {
     const { made, told, host } = talk()
     await made(HARBOUR.title, HARBOUR)

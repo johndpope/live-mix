@@ -527,6 +527,36 @@ describe('a word on one variation of a sound', () => {
     ])
   })
 
+  it.each<[string, 'fine' | 'liked', string]>([
+    ['steps@1-1', 'fine', 'it clicks'],
+    ['steps@1-1', 'fine', 'material: it clicks'],
+    ['steps@1', 'liked', 'it clicks'],
+  ])('is told as taken back in their words where %s has the same: %s', async (of, list, words) => {
+    const its = talk()
+    await steps(its)
+    await its.told({ of, wrong: [words] })
+    await its.told({ of: 'steps@1-3', wrong: [words] })
+    expect(await its.told({ of: 'steps@1-3', [list]: [words] })).toContain(
+      `That takes back what they said before: "${words}".`,
+    )
+    expect(complaintsIn(await its.told({}))).toEqual([`- ${of}: "${words}"`])
+  })
+
+  it.each([
+    ['it clicks', 'Under what nothing looks for there is still "it clicks".'],
+    ['cut_ending', 'What they heard before still stands: cut_ending.'],
+  ])('is not told as still there for words on another one: %s', async (words, stands) => {
+    const its = talk()
+    await steps(its)
+    await its.told({ of: 'steps@1-3', wrong: [words] })
+    const isTold = async (of: string, fine: string): Promise<boolean> =>
+      (await its.told({ of, fine: [fine] })).join('\n').includes(stands)
+    // The same words do not take it off there, whoever sends them again.
+    expect(await isTold('steps@1-1', words)).toBe(false)
+    expect(await isTold('steps@1-3', 'quiet')).toBe(true)
+    expect(await isTold('steps@1', 'quiet')).toBe(true)
+  })
+
   it.each([
     [false, 'The report was right about cut_ending.'],
     [true, 'They heard cut_ending, which the report did not say: it missed that.'],
