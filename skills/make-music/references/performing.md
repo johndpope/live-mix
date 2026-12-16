@@ -91,10 +91,32 @@ are added to what the performing does and come out twice. Keep writing:
 
 - **The rests.** Phrases are found by them, and everything here is built on
   where a phrase begins and ends.
-- **How hard a section is struck**, as a move on `dynamics`.
+- **How hard a phrase is struck**, and a section.
 - **The holes.** Eighths that run on evenly are a machine however they are
   performed. Leave two or three of eight out, and not the same ones next bar.
 - **A note held on purpose**, past the next chord. Those are left alone.
+
+## How far it grows is yours
+
+A hand lets a phrase rise and fall a little and makes nothing grow. Where no strength
+is written, the hardest notes of a part come to about one and a half times its softest,
+and the report says `one_touch`. Of 44 performances that were measured the most even had
+1.6, the middle one 2 and the widest 2.9. So write where a phrase begins, where it goes
+and how it ends:
+
+```json change
+{
+  "sections": {
+    "A": {
+      "play": {
+        "keys": "[C3 G3 E4]:2@45 [C3 G3 G4]:2@60 | [A2 E3 A4]:2@90 [A2 E3 G4]:2@75 | [F2 C3 F4]:2@85 [F2 C3 E4]:2@110 | [G2 D3 D4]:3@50 r:1"
+      }
+    }
+  }
+}
+```
+
+A section grows with a move, `"keys.dynamics": ["p", "ff"]`, on top of what its notes say.
 
 ## What it will not do
 

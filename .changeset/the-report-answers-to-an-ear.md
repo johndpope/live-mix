@@ -10,7 +10,9 @@ one, in which one place was spoilt on purpose. `keep_verdict` keeps what a perso
 beside what the report said of that very version. It then tells how often they heard what a report
 says, what they heard that it did not say, and, once the answers are in, which place was spoilt.
 `unseen` in a report names what nothing looked at. A new remark, `sudden_end`, is made of a piece or
-a recording that stops and does not die away. What is said of a version beside the one before it
+a recording that stops and does not die away. Two more tell of notes that no hand plays:
+`struck_at_once` of chords whose notes all begin in one instant, and `one_touch` of a part that
+strikes all of its notes about as hard. What is said of a version beside the one before it
 names each figure that moved by more than a little, another tempo and another key, the parts that
 play something else or another preset, and the problems and remarks that came or went, each with the
 part it is of.
