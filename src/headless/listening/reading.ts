@@ -5,6 +5,7 @@
 // something else.
 
 import { plainName } from '../names'
+import { isOwnWord } from './own-words'
 
 /** A word of a text, or several that are a name together. */
 export interface Item {
@@ -15,34 +16,10 @@ export interface Item {
   readonly name?: string
 }
 
-/** A number is one word with the signs in it: `4.5`, `1:30`, `3/4`. */
-const WORD = /\p{N}+(?:[.,:/]\p{N}+)+|[\p{L}\p{N}\p{M}]+/gu
+/** A letter that stands alone keeps its case: a section can be called "A". */
+const asCompared = (word: string): string => (word.length === 1 ? word : plainName(word))
 
-/** A letter that stands alone keeps its case: a section can be called "A". A sign in a number is as good as a space. */
-const asCompared = (word: string): string =>
-  word
-    .split(/[.,:/]/)
-    .map((its) => (its.length === 1 ? its : plainName(its)))
-    .join(' ')
-
-// A section can be called "A", "I" or "2". Each of these is a word of its own as well, and then it goes
-// with the one behind it, which is none of those that can come behind a name: "A and B", "in 2 the bass is gone".
-const BUT_FOR = '(?!(?:and|but|or|plus|the|in|at|on|is|has|needs|it)\\b)'
-/** "A lot of it", "I lose it", "I'm". */
-const AS_WORD = new RegExp(`^[ai](?:['’](?!s\\b)|\\s+${BUT_FOR})[\\p{L}\\p{N}]`, 'iu')
-/** "2 dB", "2 or 3 dB", "2-bar", "2%". */
-const AS_COUNT = new RegExp(
-  `^\\p{N}{1,2}(?:\\s*(?:[-–]|or|and)\\s*\\p{N}+)*(?:\\s*%|(?:-|\\s+${BUT_FOR})\\p{L})`,
-  'iu',
-)
-/** A capital "A" inside a sentence is the name all the same, and so is the figure of "part 2". */
-const AS_NAME = /[\p{L}\p{N}]\s+A$|(?:[Pp]art|[Ss]ection)\s+\p{N}+$/u
-
-/** Whether a word that stands in a text from one place to another is no name there, whatever is called so. */
-function isOwnWord(text: string, from: number, to: number): boolean {
-  const rest = text.slice(from)
-  return (AS_WORD.test(rest) || AS_COUNT.test(rest)) && !AS_NAME.test(text.slice(0, to))
-}
+const WORD = /[\p{L}\p{N}\p{M}]+/gu
 
 /** The words of a name, as they are compared. */
 const wordsOf = (name: string): string =>
@@ -125,17 +102,21 @@ function splitAt<T>(all: readonly T[], begins: (each: T) => boolean): T[][] {
   return lists
 }
 
-/** A sign that ends a thought, or begins another one. One in a number is none of these. */
+/** A sign that ends a thought, or begins another one. */
 const BREAK = /[,;.!?\n]/
 /** What joins two things that are said of one: `dark & dry`, `dark/dry`, `dark - dry`. */
 const JOINS = /[/&+]|\s[-–—]+\s/
 const JOINING = ['and', 'but', 'or', 'also', 'plus']
 
-const isAfterBreak = ({ gap }: Item): boolean => BREAK.test(gap)
+/** Behind a sign that is in a number, which ends nothing and joins nothing: `4.5`, `2,5`, `.5`, `3/4`. */
+const isInNumber = ({ gap, text }: Item): boolean => /[.,/]$/.test(gap) && /^\p{N}/u.test(text)
+
+const isAfterBreak = (item: Item): boolean => BREAK.test(item.gap) && !isInNumber(item)
+const isJoined = (item: Item): boolean => JOINS.test(item.gap) && !isInNumber(item)
 
 /** The things that are said in a text one after the other, whatever joins them. */
 export const thingsIn = (items: readonly Item[]): Item[][] =>
-  splitAt(items, (item) => isAfterBreak(item) || JOINS.test(item.gap) || isWord(item, JOINING))
+  splitAt(items, (item) => isAfterBreak(item) || isJoined(item) || isWord(item, JOINING))
 
 const isWord = ({ text, name }: Item, words: readonly string[]): boolean =>
   name === undefined && words.includes(text.toLowerCase())

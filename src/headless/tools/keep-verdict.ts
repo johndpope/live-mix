@@ -4,6 +4,8 @@
 
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
+import { lessonCounts, lessonsOf } from '../listening/lessons'
+import { lessonStanding } from '../listening/say-lesson'
 import { keptVerdicts, tallyOf, verdictsIn, writeVerdict } from '../listening/verdicts'
 import { listedShort } from '../report/say'
 import { leftLines, saidOf, soFarLines } from './heard'
@@ -230,8 +232,9 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
     ...{ versions, works, trials, codes: Object.fromEntries(codes) },
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
+  const lessons = lessonStanding(lessonsOf(all), lessonCounts(all))
   return {
-    text: scoreText({ ...tally, waiting }, await rejectedList(host)),
+    text: scoreText({ ...tally, waiting }, await rejectedList(host), lessons),
     data: data as unknown as JsonObject,
   }
 }

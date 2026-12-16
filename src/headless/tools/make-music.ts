@@ -10,6 +10,7 @@ import { quoted } from '../say'
 import { soundFinder } from './finder'
 import { type Craft, makeWith } from './make'
 import { playedInPiece } from './played'
+import { saidBefore } from './said-before'
 import { type HeadlessTool } from './tool'
 
 /** How much of the way the render is. The rest of it goes by while the piece is measured and drawn. */
@@ -24,6 +25,7 @@ const PIECES: Craft<Piece> = {
     return {
       ...{ thing: piece, document, recordings: piece?.parts.flatMap(knownBy) },
       issues,
+      before: piece ? await saidBefore(piece, host) : [],
     }
   },
   change: changePiece,

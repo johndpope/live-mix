@@ -13,68 +13,17 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 
 1. **Ask** what it is for, how long, how it should feel, where their sounds are, and what they said of earlier pieces: a \`taste.md\` may lie beside their music, and no tool finds it. Some music has a page of its own: topic "short-forms" for a commercial or video, topic "sound-logos", topic "orchestra", topic "styles".
 2. **Write what happens**: one sentence, then a short film in words, scene by scene, and a tune that one can hum: topic "composing".
-3. **Find what leads**: a recording in which somebody plays, or one instrument of theirs, whichever is more alive. Then others from beside it: topic "recordings". \`sound_folders\` tells what the library holds. If it is empty, ask for a folder: \`add_sounds\` takes it in and changes nothing there. What comes with Live Mix is computed: good for a deep bass or a pad behind them. With no recordings, say so and begin.
-4. **Know what each of them plays** before two sound together. \`read_notes\` says it of a recording, if your version has it: topic "lining-up". Of an instrument you learn it key by key: topic "notation".
+3. **Find what leads**: a recording in which somebody plays, or one instrument of theirs, whichever is more alive. Then others from beside it: topic "recordings". \`sound_folders\` tells what the library holds; if it is empty, ask for a folder, which \`add_sounds\` takes in and changes nothing of. What comes with Live Mix is computed: good for a deep bass or a pad behind. With no recordings, say so and begin.
+4. **Know what each of them plays** before two sound together. \`read_notes\` says it of a recording, where your version has it: topic "lining-up". Of an instrument you learn it key by key: topic "notation".
 5. **Write** four bars of two or three parts and send them with \`"check": true\`, which only tells what is wrong: topic "document". Then a hand plays them with \`"performing": true\`: topic "performing".
 6. **Make it**, and read topic "checking" beside the report. "No problem found" only says that nothing broke.
 7. **Mix** when the notes are right: topic "mixing". Then the chain on the whole, topic "mastering", and before the last render the list in _checking_.
-8. **Let the person listen.** You cannot hear it, and no number says it is good. Send its path and one question about one place: topic "by-ear". Change what they name and leave the rest.
+8. **Let the person listen.** You cannot hear it, and no number says it is good. Send its path and one question about one place: topic "by-ear", and hold it to what they said before: topic "learned". Change what they name and leave the rest.
 9. **Pass on word for word** what the report wants "to be said wherever it is heard". Whether music made of bought recordings may be shared, their licence says.
 
 ## A small whole piece
 
-\`\`\`json piece
-{
-  "title": "Low tide",
-  "tempo": 84,
-  "key": "D minor",
-  "parts": {
-    "keys": { "sound": "Felt chords 84bpm Dm", "pan": -0.6, "send": "room" },
-    "bow": { "sound": "Porch cello 84bpm Dm", "role": "lead", "pan": 0.25, "send": "room" },
-    "drums": {
-      "sound": "Dusty break 84bpm",
-      "effects": [{ "device": "analog-drive", "params": { "mix": 0.5 } }],
-      "send": { "room": -16 }
-    },
-    "bass": { "sound": "sub-bass" }
-  },
-  "spaces": {
-    "room": { "device": "expanse", "params": { "size": 0.15, "decay": 0.8, "lowCut": 280 } }
-  },
-  "sections": {
-    "A": {
-      "bars": 4,
-      "chords": "Dm7 | Bbmaj7 | F6 | C",
-      "play": { "keys": { "hold": true }, "bow": { "cut": "r:12 12-16" } }
-    },
-    "B": {
-      "like": "A",
-      "play": {
-        "bow": { "hold": true },
-        "drums": { "cut": "0-4 | 4-6 0-2 | 8-12 | 4-6 14-16" },
-        "bass": "D2:3 r:1 | Bb1:3 r:1 | F1:3 r:1 | C2:3 r:1"
-      }
-    },
-    "End": {
-      "bars": 2,
-      "play": {
-        "keys": { "cut": "0-8", "speed": 0.5 },
-        "bow": { "cut": "8-16", "speed": 0.5 },
-        "bass": "D2:8"
-      },
-      "moves": { "mix.level": [0, -36] }
-    }
-  },
-  "form": "A B End",
-  "mix": { "loudness": -14 }
-}
-\`\`\`
-
-- \`"hold": true\` lets a loop run, fitted to tempo and key. \`"cut"\` plays pieces of it by their beats, in any order: \`0-4\` is its first bar.
-- \`D2:3\` is a note of three beats, \`r:1\` a rest. The bass has the root of each chord that \`read_notes\` found in the keys.
-- B is A and what it adds. Beat and bass wait for it, so it arrives: 4 dB louder, on a phone too.
-- The end is the first bar at half speed, and all of it falls in one line.
-- The \`mix\` is bare. Its chain comes last: _Breaks with strings_ in topic "mastering".
+One of four parts is written out in topic "a-piece": a loop held and cut, chords, a bass on their roots, and an end at half speed.
 
 In these pages a block \`piece\` or \`change\` goes to \`make_music\`, any other to the tool it names. Their recordings stand for those you find. A door, rain or a click has a guide of its own (topic "make-sound-effects").
 
@@ -96,6 +45,8 @@ Each of these is a page, which \`music_guide\` answers with when it is sent, as 
 - mixing: Who leads, one low end, one room, and how dirty is dirty.
 - mastering: Five chains for the whole mix, and how to set one.
 - by-ear: How the person judges what you cannot hear: music that they like, sounds side by side, and the seconds in doubt.
+- learned: What the person said of the pieces before reaches the next one by itself, as lessons the piece is held to before they hear it.
+- a-piece: A whole piece of four parts, written out: a loop held and cut, chords, a bass on their roots, and an end at half speed.
 - make-instruments-from-samples: How recordings become an instrument that you play by notes.
 - instrument-file: How to write an \`.sfz\`, which says what sounds on which key.
 - record-an-instrument: What to play, how long, and in which order.
@@ -1719,7 +1670,106 @@ All that they say of it goes there too. \`wrong\` takes a code of the report or 
 }
 \`\`\`
 
-Before the next piece, \`keep_verdict\` with \`{}\` tells how often each code was right. One that was wrong more often than right is no reason to change anything.`,
+Before the next piece, \`keep_verdict\` with \`{}\` tells how often each code was right. One that was wrong more often than right is no reason to change anything. It also says how what they said stands as lessons, which the next piece is held to: topic "learned".`,
+  },
+  {
+    topic: 'learned',
+    text: `# What was learned
+
+What the person said of the pieces before reaches the next one by itself, as lessons the piece is held to before they hear it.
+
+A lesson is their own complaint, read again as something a piece can be held to. Nothing keeps one: every lesson is worked out afresh from the verdicts you sent to \`keep_verdict\`, so what they said is the only thing a lesson rests on. No word of yours makes one, widens one or takes one away.
+
+## How a lesson grows and how it goes
+
+- It begins at the one part they said it of. A pad that is cut too short in one piece is no word on the bass.
+- It widens as other material bears it out: said of another piece, it holds of every part of that role; said of a third, it holds anywhere in a piece. Two verdicts of one piece are one telling, not two, and so is one message about seven pieces.
+- One later word of theirs takes it off. Say a matter is fine in \`fine\`, in their very words, and the lesson is gone from the next piece on.
+- A matter they call wrong again after that begins at its part once more, and stands on nothing until other pieces bear it out again.
+
+## What you are told, and when
+
+\`make_music\` tells you what they said before in a place of its own, ahead of what was filled in or mended, whether you sent \`"check": true\` or made the piece:
+
+- **What this piece does again that they called wrong.** What the piece does and what it was held to, with their words. The figures are this package's own: a phrase, for one, must sound through nine tenths of a bar of the piece itself. Mend it before they hear it.
+- **What they called wrong in this piece before.** That is every earlier version of its title, also where the title has a number at its end: \`Slow tide 3\` is a later \`Slow tide\`. Go through all of them before you change anything else. Under another title it is a new piece, and what was said of it is told as said of others.
+- **What they called wrong in others.** First what is of the kinds of parts this piece has, last what is of parts it has none of.
+- **What they liked,** in this piece and in others. A change that mends a complaint and loses what they liked is no better.
+
+A matter marked \`not said again of\` a later version is one they were silent on when they heard that one. It may be mended and it may have been let go. Ask.
+
+One with \`renders since\` was said before the newest versions here were made, which nobody may have heard. They may have been made to answer it: read what they changed before you make the same again.
+
+Nothing here measures what has no figure beside it, such as a sound they called cheap. It is theirs to say and yours to act on. Only their own word takes any of it off, in \`fine\`. Never send that for them: you are not the person who heard the piece.
+
+## How to see the loop working
+
+\`keep_verdict\` with \`{}\` says which lessons hold and where each holds, and counts two things apart:
+
+- **Matters they spoke of again and no longer call wrong**, which is what has stopped coming back.
+- **Lessons nobody has spoken of since**, which is silence and is no repair. Ask about one of those before you count it mended.
+
+## A lesson and a \`taste.md\`
+
+Where a lesson and a \`taste.md\` beside their music say different things, follow the lesson: it is what they said of pieces you made, and the file may be older than any of them. Say which one you followed and why, and ask. Their answer, in \`keep_verdict\`, settles it for the next piece.`,
+  },
+  {
+    topic: 'a-piece',
+    text: `# A small whole piece
+
+A whole piece of four parts, written out: a loop held and cut, chords, a bass on their roots, and an end at half speed.
+
+\`\`\`json piece
+{
+  "title": "Low tide",
+  "tempo": 84,
+  "key": "D minor",
+  "parts": {
+    "keys": { "sound": "Felt chords 84bpm Dm", "pan": -0.6, "send": "room" },
+    "bow": { "sound": "Porch cello 84bpm Dm", "role": "lead", "pan": 0.25, "send": "room" },
+    "drums": {
+      "sound": "Dusty break 84bpm",
+      "effects": [{ "device": "analog-drive", "params": { "mix": 0.5 } }],
+      "send": { "room": -16 }
+    },
+    "bass": { "sound": "sub-bass" }
+  },
+  "spaces": {
+    "room": { "device": "expanse", "params": { "size": 0.15, "decay": 0.8, "lowCut": 280 } }
+  },
+  "sections": {
+    "A": {
+      "bars": 4,
+      "chords": "Dm7 | Bbmaj7 | F6 | C",
+      "play": { "keys": { "hold": true }, "bow": { "cut": "r:12 12-16" } }
+    },
+    "B": {
+      "like": "A",
+      "play": {
+        "bow": { "hold": true },
+        "drums": { "cut": "0-4 | 4-6 0-2 | 8-12 | 4-6 14-16" },
+        "bass": "D2:3 r:1 | Bb1:3 r:1 | F1:3 r:1 | C2:3 r:1"
+      }
+    },
+    "End": {
+      "bars": 2,
+      "play": {
+        "keys": { "cut": "0-8", "speed": 0.5 },
+        "bow": { "cut": "8-16", "speed": 0.5 },
+        "bass": "D2:8"
+      },
+      "moves": { "mix.level": [0, -36] }
+    }
+  },
+  "form": "A B End",
+  "mix": { "loudness": -14 }
+}
+\`\`\`
+
+- \`"hold": true\` lets a loop run, fitted to tempo and key. \`"cut"\` plays pieces of it by their beats, in any order: \`0-4\` is its first bar.
+- \`D2:3\` is a note of three beats, \`r:1\` a rest. The bass has the root of each chord that \`read_notes\` found in the keys.
+- B is A and what it adds. Beat and bass wait for it, so it arrives: 4 dB louder, on a phone too.
+- The end is the first bar at half speed, falling in one line. The \`mix\` is bare: its chain comes last, _Breaks with strings_ in topic "mastering".`,
   },
   {
     topic: 'make-instruments-from-samples',

@@ -301,6 +301,19 @@ describe('a name that several sounds have', () => {
     const none = await after([reject([first.id, its.id])], { library })
     expect(await taken(none, 'Kick 1')).toMatchObject({ id: first.id })
   })
+
+  it('has all told of the one that was not rejected', async () => {
+    const both = [filed('One/Kick 1.wav', hit(1)), filed('Two/Kick 1.wav', hit(2))]
+    const library = libraryOf({ '/home/me/Kicks': both })
+    const told = async (host: ToolHost): Promise<string> =>
+      (await callTool(describeSoundsTool, { sounds: ['Kick 1'] }, host)).text
+    for (const { found: no } of both) {
+      const [left] = both.filter(({ found: its }) => its.id !== no.id)
+      const text = await told(await after([reject([no.id])], { library }))
+      expect(text.startsWith(`${left.found.id} "Kick 1", in the library:\n`)).toBe(true)
+      expect(text).toMatch(/2 sounds are called "Kick 1", .* was taken\. 1 more was rejected$/m)
+    }
+  })
 })
 
 describe('words for something that comes with the package', () => {

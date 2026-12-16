@@ -4,8 +4,11 @@
 // before anything else is said.
 
 import { hasPreset } from '../../core/devices/presets'
+import { factoryPreset } from '../../dsp/factory'
 import { type LibraryEntry } from '../../library/types'
 import { catalogueEntries } from '../catalogue'
+import { packedPreset } from '../catalogue/packs'
+import { type Issue } from '../issues'
 import { listed } from '../names'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { listedShort } from '../report/say'
@@ -24,7 +27,7 @@ import {
 } from './rejected'
 import { type Rejection, type WhatIsOut } from './rejections'
 import { bankName, calledBy } from './say-bank'
-import { type Meant, type Played, soundOf } from './sound-names'
+import { bankNamed, type Meant, type Played, soundOf } from './sound-names'
 
 /** How many rejections an answer names. The others are counted. */
 const NAMED = 3
@@ -248,6 +251,30 @@ export async function saidOfRejected(
 }
 
 /**
+ * What there is to say of a sound that was asked for by the name of a preset
+ * that was rejected. Some of the bank and of its packs begin from a preset and
+ * are written as that is, and a piece plays those.
+ */
+async function saidOfAsked(
+  { id, asked = id }: PlayedAt,
+  rejected: Rejected,
+): Promise<SaidRejected | undefined> {
+  const [meant] = bankNamed(asked)
+  const rejection = meant?.preset === undefined ? undefined : rejected.by(meant)
+  if (!rejection) return undefined
+  // Another sound can be called so too, and has nothing of that preset.
+  const { deviceId, preset } = (factoryPreset(id) ?? (await packedPreset(id)))?.instrument ?? {}
+  if (deviceId !== meant.id || preset !== meant.preset) return undefined
+  const handle = writtenOf(meant)
+  return {
+    called: `${id} begins from ${bankName(meant)}, which`,
+    was: `was rejected${withSaid(rejection, meant, meant)} ${whySaid(rejection)}`,
+    ...{ by: rejection, handle },
+    back: isTheirs(rejection) ? allowCall([handle]) : labelCall([rejection]),
+  }
+}
+
+/**
  * What is told of all that was rejected and is played all the same, before
  * anything else is said. Whoever names a sound gets it, and the next thing to
  * do is to take another one: that they may hear it again is for them to say.
@@ -259,7 +286,12 @@ export async function playedAnyway(
   const rejected = await rejectedIn(host)
   // With nothing rejected no file has to be heard for it.
   if (!rejected.isAny) return []
-  const said = await Promise.all(played.map((each) => saidOfRejected(each, rejected, host)))
+  const said = await Promise.all(
+    played.map(
+      async (each) =>
+        (await saidOfRejected(each, rejected, host)) ?? (await saidOfAsked(each, rejected)),
+    ),
+  )
   const all = played.flatMap(({ path }, index) => {
     const its = said[index]
     return its ? [{ ...its, path }] : []
@@ -295,6 +327,37 @@ function anywaySaid(
     ...(all.length > PLACES ? [`- and ${all.length - PLACES} more`] : []),
     `Take ${others}. ${back}`,
   ]
+}
+
+/** The place of something in a document, and the field of it that a name stands in. */
+const NAMED_AT = /^(.*)\.(preset|device)$/
+
+/**
+ * What is wrong with a document, with nothing that was rejected among what is
+ * told as near: no preset of what plays there, no effect and no recipe.
+ */
+export async function nearLeft(
+  issues: readonly Issue[],
+  played: readonly PlayedAt[],
+  host: Pick<ToolHost, 'records' | 'library'>,
+): Promise<readonly Issue[]> {
+  const rejected = await rejectedIn(host)
+  if (!rejected.isAny) return issues
+  const at = new Map(played.map((each) => [each.path.replace(/\.sound$/, ''), each]))
+  /** What a name that is near means. Nothing where it is that of a section, a setting or the like. */
+  function meantAt(path: string, name: string): readonly Meant[] {
+    const [, over = path, field] = NAMED_AT.exec(path) ?? []
+    const its = at.get(over)
+    if (its && field === 'preset') return bankNamed(writtenOf({ id: its.id, preset: name }))
+    return its?.isEffect || path === 'from' ? bankNamed(name) : []
+  }
+  return issues.map((issue) => ({
+    ...issue,
+    near: issue.near?.filter((name) => {
+      const meant = meantAt(issue.path, name)
+      return meant.length === 0 || meant.some((each) => !rejected.by(each))
+    }),
+  }))
 }
 
 /** How something is offered again, for whoever would do that to be rid of what is said of it. */

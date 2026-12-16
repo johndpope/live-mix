@@ -256,6 +256,20 @@ describe('an instrument that names make', () => {
     expect(await offered(later, 'piano')).toContain(is)
   })
 
+  it('keeps back a recording that it played then and that lies in another folder since', async () => {
+    const all = pianoNotes('Old Piano', 'Piano', 100)
+    const [moved] = pianoNotes('Loose', 'Piano', 106, [NOTES[6]])
+    const first = libraryOf({ [SAMPLES]: all })
+    const then = libraryOf({ [SAMPLES]: [...all.filter((_, index) => index !== 6), moved] })
+    expect(await offered(hostOf({ library: then }), 'piano')).toContain(madeId(106))
+
+    const host = hostOf({ library: first })
+    await say(host, { reject: [await instrumentIn(first, 'Piano')], said: 'like a toy' })
+    const later = hostOf({ library: then, records: host.records })
+    expect(await offered(later, 'piano')).toEqual([])
+    expect((await searched(later, { in: `${SAMPLES}/Loose` })).own).toEqual([])
+  })
+
   it('is not taken for one with a file of its own that plays the same recordings', async () => {
     const keys = NOTES.slice(0, -1).map((_, index) => [36 + 4 * index, 100 + index] as const)
     const libraryWith = (notes: readonly string[]) =>

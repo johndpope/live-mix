@@ -9,7 +9,7 @@
 import { editDistance, listed, plainName } from '../names'
 import { PROBLEMS, REMARKS, UNSEEN } from '../report'
 import { quoted } from '../say'
-import { type Claim, meantOf, type Subject } from './claims'
+import { meantOf, type Subject } from './claims'
 import { apartIn, isNames, type Item, itemsIn, rowsIn, thingsIn } from './reading'
 import { isTakenBack, isUnseen, type Word, wordOf } from './standing'
 import { type Label } from './verdicts'
@@ -326,7 +326,7 @@ function codeLabels(
 export function saidBothWays(
   labels: readonly Label[],
   { report }: Pick<Word, 'report'>,
-  asks: readonly Claim[] = [],
+  asks: readonly { readonly code?: string }[] = [],
 ): string[] {
   const words = labels.map((label) => wordOf(label, { turn: 0, report }))
   const [heard, not] = [true, false].map((is) => words.filter(({ label }) => label.heard === is))
