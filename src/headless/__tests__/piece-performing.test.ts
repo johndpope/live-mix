@@ -66,10 +66,10 @@ describe('what a player is given', () => {
     playedOf(piece)
     const asked = vi.mocked(player.performNotes).mock.calls.map(([, context]) => context)
     expect(
-      asked.map(({ part, role, instrument, drums }) => [part, role, instrument, drums]),
+      asked.map(({ part, role, instrument, hand, drums }) => [part, role, instrument, hand, drums]),
     ).toEqual([
-      ['keys', piece.parts[0].role, piece.parts[0].sound.id, false],
-      ['low', 'bass', piece.parts[1].sound.id, false],
+      ['keys', piece.parts[0].role, piece.parts[0].sound.name, 'piano', false],
+      ['low', 'bass', piece.parts[1].sound.name, 'keys', false],
     ])
     expect(asked.map(({ performing }) => performing)).toEqual([{ free: 1 }, { heavy: 1 }])
     const [{ sections, secondsAt, beatAt, seed, loop, key }] = asked

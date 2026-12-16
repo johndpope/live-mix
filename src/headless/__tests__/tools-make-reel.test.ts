@@ -684,7 +684,8 @@ describe('a reel of a piece that make_music made', () => {
 
   it('has its bars where somebody plays them, and not where they are written', async () => {
     host = hostOf({ held })
-    const performed = { ...DOUBTED, title: 'Performed', performing: true }
+    // Further than a player would go, so that the bars lie well apart from the written ones.
+    const performed = { ...DOUBTED, title: 'Performed', performing: { bend: 2, close: 2 } }
     await callTool(makeMusic, { piece: performed }, host)
     await done({ of: 'performed', only: ['hidden_part'] })
     const { places } = await documentOf('reel-of-performed')

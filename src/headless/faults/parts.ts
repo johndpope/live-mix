@@ -9,7 +9,7 @@ import { groupOf, placeOf, type Role } from '../piece/roles'
 import { type PartReport } from '../report'
 import { mapIn } from '../report/heard'
 import { amount, quoted } from '../say'
-import { freeName, isPlayed, numberIn, partIn, sectionsOf } from './document'
+import { freeName, isPerformed, isPlayed, numberIn, partIn, sectionsOf } from './document'
 import { type Fault, type FinishedPiece, firstFrom } from './types'
 
 /** How far a part can be turned, in dB from where its role puts it. */
@@ -98,6 +98,10 @@ export const secondBass: Fault = {
     const lowest = parts.filter((part) => part.role === 'bass')
     const basses = lowest.length > 0 ? lowest : parts.filter((part) => part.role === 'drone')
     const isFull = Object.keys(mapIn(document, 'parts')).length >= MOST_PARTS
+    // Where somebody gives and takes, it goes with them: every bar stays where it was.
+    const goingAlong: JsonObject = isPerformed(document)
+      ? { performing: { bend: 0, close: 0 } }
+      : {}
     if (role === undefined || isFull) return undefined
     return firstFrom(basses, pick, (bass) => {
       const level = placeOf(bass.role) + bass.level - placeOf(role) + strength
@@ -116,7 +120,7 @@ export const secondBass: Fault = {
       if (level < least || level > most || plays.every(([, line]) => line === OFF)) return undefined
       return {
         change: {
-          parts: { [name]: { sound: 'organ', role, level } },
+          parts: { [name]: { sound: 'organ', role, level, ...goingAlong } },
           sections: Object.fromEntries(
             plays.map(([section, line]) => [section, { play: { [name]: line } }]),
           ),

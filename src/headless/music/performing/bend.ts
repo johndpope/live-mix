@@ -9,7 +9,8 @@
 // them drifting apart, and whatever else is fitted to the clock, a pedal, a
 // control that moves, a recording laid beside the notes, has to be bent with
 // them. So somebody leads and the others go with that one: the tune where there
-// is one, and where it rests whoever plays on. Somebody else may keep time for
+// is one, and where it rests whoever plays on. Who is asked to bend nothing
+// leads nobody and goes with the others. Somebody else may keep time for
 // everybody, a drum or a part that plays like a machine. Nothing is bent there,
 // because a band does not slow down over its drummer.
 //
@@ -195,7 +196,7 @@ function phrasesOf(
   beatAt: (sec: number) => number,
 ): Phrase[] {
   const { beat: start, beats, beatsPerBar } = section
-  const players = band.filter(({ keeps }) => !keeps)
+  const players = band.filter(({ keeps, bend }) => !keeps && bend > 0)
   const lines = [0, 1, 2, 3].map((rank) =>
     lineOf(
       players.filter(({ player }) => rankOf(player) === rank),
@@ -358,8 +359,10 @@ function stopOf(
   const isShort = to - start <= SHORTEST_BARS * beatsPerBar + NEAR
   if (isShort || closing.length === 0 || isKept(kept, { from, to })) return undefined
   if (falls) return { from, to, left: 1 }
-  const close = closing.reduce((sum, each) => sum + each.close, 0) / closing.length
-  return close < NEAR ? undefined : { from, to, left: 1 - (1 - LEFT_AT_END) * Math.min(1, close) }
+  const asked = closing.filter(({ close }) => close > 0)
+  if (asked.length === 0) return undefined
+  const close = asked.reduce((sum, each) => sum + each.close, 0) / asked.length
+  return { from, to, left: 1 - (1 - LEFT_AT_END) * Math.min(1, close) }
 }
 
 /**

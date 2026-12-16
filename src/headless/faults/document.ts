@@ -39,6 +39,12 @@ export function numberIn(map: JsonObject, key: string): number | undefined {
 export const partIn = (document: JsonObject, name: string): JsonObject =>
   mapIn(mapIn(document, 'parts'), name)
 
+/** Whether a hand plays anything of the piece. */
+export const isPerformed = (document: JsonObject): boolean =>
+  [document, ...Object.keys(mapIn(document, 'parts')).map((name) => partIn(document, name))].some(
+    ({ performing = false }) => performing !== false,
+  )
+
 /** The sections that are played, each once, in the order they are first heard. */
 export function sectionsOf({ document, report: { piece } }: FinishedPiece): WrittenSection[] {
   const bars = new Map((piece?.sections ?? []).map((section) => [section.name, section.bars]))

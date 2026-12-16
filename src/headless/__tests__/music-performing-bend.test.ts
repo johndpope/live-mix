@@ -259,10 +259,23 @@ describe('whoever leads', () => {
     // A phrase that two share goes as far as both do in the middle.
     const [one, other] = [on(everyBeat(0, 8)), on(everyBeat(8, 16))]
     const shared = clockOf(
-      [plain(one), plain(other, { part: 'b', performing: { ...asked, bend: 0 } })],
+      [plain(one), plain(other, { part: 'b', performing: asked })],
       [section(4)],
     )
-    expect(share(before(shared, 16))).toBeCloseTo(piano / 2, 1)
+    expect(share(before(shared, 16))).toBeCloseTo(0.7 * piano, 1)
+  })
+
+  it('is nobody who gives nothing, who goes with the others as if it were not there', () => {
+    const still = { ...FULLY, bend: 0, close: 0 }
+    const its = clockOf([player(tune(4, 2))], [section(8)])
+    for (const role of ['voice', 'lead', 'pluck', 'pad', 'bass']) {
+      // Higher than the tune, on every half beat and through all of its rests.
+      const busy = on(everyBeat(0, 30.5, 0.5), 91, 0.5)
+      const beside = player(busy, { part: 'busy', role, performing: still })
+      expect(clockOf([player(tune(4, 2)), beside], [section(8)])).toEqual(its)
+      // Alone it has nobody to go with.
+      expect(clockOf([beside], [section(8)])).toEqual([])
+    }
   })
 
   it('is found by how long notes are held where nothing says how many beats they have', () => {
@@ -369,9 +382,13 @@ describe('the end of a piece', () => {
     expect(leftBy(piano)).toBeCloseTo(0.43, 2)
     expect(leftBy(organ)).toBeCloseTo(1 - 0.57 * 0.7, 2)
     expect(leftBy(piano, organ)).toBeCloseTo(1 - 0.57 * 0.85, 2)
-    // One that rests by then has no say.
+    // One that rests by then has no say, and neither has one that is asked for nothing.
     const early = player(on(everyBeat(0, 16)), { performing: still, instrument: 'organ' })
     expect(leftBy(piano, early)).toBeCloseTo(0.43, 2)
+    expect(leftBy(piano, player(lines, { performing: { ...still, close: 0 } }))).toBeCloseTo(
+      0.43,
+      2,
+    )
   })
 
   it('is as any other phrase ends where nothing slows it', () => {
