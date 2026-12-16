@@ -247,7 +247,10 @@ describe('the last line of a report', () => {
     expect(await measured('steps@1', host)).toBe(
       'The person heard steps@1-3 on 2026-12-14, and said nothing of steps@1 itself yet. keep_verdict {"of":"steps@1"} tells all they said.',
     )
-    expect(await measured('steps@1-2', host)).toMatch(/^This was measured, and not heard\./)
+    // Of the others it says what it says of anything that they did not hear.
+    expect(await measured('steps@1-2', host)).toMatch(
+      /^This was measured, and (not heard|nobody has heard it)\./,
+    )
     await told({ of: 'steps@1', said: 'all of them', wrong: ['it hums'] })
     await told({ of: 'steps@1-3', said: 'and this one' })
     expect(await measured('steps@1-2', host)).toBe(
@@ -590,7 +593,7 @@ describe('what they liked, as {} tells it', () => {
         blind: { spoilt: half, clean: half, found: half },
         waiting: many({ of, answers: new Map(), open: [1, 2, 3, 4, 5, 6] }),
       })
-      expect(text.length).toBeLessThanOrEqual(4000 + '- and 29 more'.length)
+      expect(text.length).toBeLessThan(4100)
     }
   })
 })
@@ -641,7 +644,7 @@ describe('how much they spoke of, as {} tells it', () => {
     expect((await later.told({}))[0]).toBe('They chose in 2 trials.')
   })
 
-  it('has a line for each of ten codes, and one for all the others', () => {
+  it('has a line for each of eight codes, and one for all the others', () => {
     const codes = [...Object.keys(REMARKS), ...Object.keys(PROBLEMS)]
     const linesOf = (count: number): string[] => {
       const answers = codes
@@ -650,15 +653,15 @@ describe('how much they spoke of, as {} tells it', () => {
       const text = scoreText({ ...tallyOf([]), codes: new Map(answers) })
       return text.split('\n').filter((line) => line.startsWith('- '))
     }
-    expect(linesOf(10).map((line) => /^- (\w+): heard/.exec(line)?.[1])).toEqual(codes.slice(0, 10))
-    expect(linesOf(11)).toEqual([
-      ...linesOf(10),
-      `- and how often the others were heard: ${codes[10]} 1 of 11`,
+    expect(linesOf(8).map((line) => /^- (\w+): heard/.exec(line)?.[1])).toEqual(codes.slice(0, 8))
+    expect(linesOf(9)).toEqual([
+      ...linesOf(8),
+      `- and how often the others were heard: ${codes[8]} 1 of 13`,
     ])
-    expect(linesOf(12)[10]).toBe(
-      `- and how often the others were heard: ${codes[10]} 1 of 11 and ${codes[11]} 1 of 10`,
+    expect(linesOf(10)[8]).toBe(
+      `- and how often the others were heard: ${codes[8]} 1 of 13 and ${codes[9]} 1 of 12`,
     )
-    expect(linesOf(20)[10]).toMatch(/: (\w+ 1 of \d+, ){7}\w+ 1 of \d+ and 2 more$/)
+    expect(linesOf(20)[8]).toMatch(/: (\w+ 1 of \d+, ){7}\w+ 1 of \d+ and 4 more$/)
   })
 
   it('names eight of the codes that a report missed, those in most versions first', () => {

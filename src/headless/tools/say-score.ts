@@ -14,7 +14,7 @@ import { counted, quoted, quotedUpTo } from '../say'
 const LONGEST = 4000
 
 /** How many codes have a line each, and how many are named one after the other. */
-const MOST_CODES = 10
+const MOST_CODES = 8
 const MOST_NAMED = 8
 /** How many are told of what nothing looks for, of what they liked where there is room and where there is none, and of the reels that wait. */
 const MOST_COMPLAINTS = 6
