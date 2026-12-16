@@ -329,7 +329,7 @@ function checkNames(
 }
 
 /** Everything that can move: the parts with what plays them, the groups, the spaces and the mix. */
-function movablesOf(
+export function movablesOf(
   parts: readonly PiecePart[],
   groups: readonly PieceGroup[],
   spaces: readonly PieceSpace[],

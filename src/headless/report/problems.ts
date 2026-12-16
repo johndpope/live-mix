@@ -6,10 +6,11 @@ import { type JsonObject } from '../../core/json'
 import { type Duck } from '../piece/format'
 import { HOP_SEC, loudnessOf } from '../piece/series'
 import { counted, quoted } from '../say'
-import { type HeardPiece, mapIn } from './heard'
+import { type HeardPiece } from './heard'
 import { hiddenParts } from './hidden'
 import { crowdedLowEnd } from './low-end'
 import { isSilence, isSilent, type SoundMeasures } from './measure'
+import { withoutLostMoves, withoutMoves } from './moves'
 import { type PartRows } from './rows'
 import { rounded } from './say'
 import { type Problem } from './types'
@@ -81,7 +82,11 @@ function softParts(heard: HeardPiece): Problem[] {
     const named = quoted(part.name)
     if (!rows.sounds) {
       const said = `${named} plays and makes no sound that can be heard`
-      const bare: JsonObject = { parts: { [part.name]: { effects: null } } }
+      const sections = withoutLostMoves(heard, part.name, [])
+      const bare: JsonObject = {
+        parts: { [part.name]: { effects: null } },
+        ...(Object.keys(sections).length > 0 ? { sections } : {}),
+      }
       return part.effects.length > 0
         ? [{ code: 'silent_part', said, parts, try: bare, how: 'Or give it another sound' }]
         : [{ code: 'silent_part', said, parts, how: 'Give it another sound, or other notes' }]
@@ -129,12 +134,7 @@ function nearer(
     // Its own moves, and those of the group it is in.
     const names = part.group === undefined ? [part.name] : [part.name, part.group]
     const targets = names.map((name) => `${name}.level`)
-    const without = Object.entries(mapIn(document, 'sections')).flatMap(([name, section]) => {
-      const there = targets.filter((target) => Object.hasOwn(mapIn(section, 'moves'), target))
-      if (there.length === 0) return []
-      return [[name, { moves: Object.fromEntries(there.map((each) => [each, null])) }] as const]
-    })
-    return { try: { sections: Object.fromEntries(without) } }
+    return { try: { sections: withoutMoves(document, (move) => targets.includes(move)) } }
   }
   const { by, note } = part.duck ?? { by: '' }
   const drums = rendered.prepared.piece.parts.find(({ name }) => name === by)?.sound.drums ?? {}

@@ -5,7 +5,7 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { type Role } from '../piece/roles'
 import { type Problem } from '../report'
@@ -276,6 +276,33 @@ describe('a part that steps back too far', () => {
   )
 })
 
+describe('a part that is not heard', () => {
+  it('is without its effects where they leave nothing of it, and without what a section moves in those', async () => {
+    const problem = await answered(
+      tones(
+        {
+          ...LEAD,
+          pad: { sound: 'high', effects: [{ device: 'utility', params: { gainDb: -80 } }] },
+        },
+        {},
+        { moves: { 'pad.utility.gainDb': [-80, -70], 'pad.level': [0, -3] } },
+      ),
+    )
+    expect(problem).toMatchObject({ code: 'silent_part', parts: ['pad'] })
+    expect(problem.try).toEqual({
+      parts: { pad: { effects: null } },
+      sections: { A: { moves: { 'pad.utility.gainDb': null } } },
+    })
+  })
+
+  it('comes back without the moves of its own level, and what else is moved stays', async () => {
+    const moves = { 'pad.level': -60, 'pad.pan': [-1, 1], 'mix.level': [0, -3] }
+    const problem = await answered(tones({ ...LEAD, pad: { sound: 'high' } }, {}, { moves }))
+    expect(problem).toMatchObject({ code: 'silent_part', parts: ['pad'] })
+    expect(problem.try).toEqual({ sections: { A: { moves: { 'pad.level': null } } } })
+  })
+})
+
 describe('a section that is silent for most of its time', () => {
   it('is told of by the longest of its silences where it is played twice', async () => {
     // What is played in A is held for two seconds more, into the second B, which is silent for 6 then.
@@ -444,6 +471,35 @@ describe('a part in the way of a bass', () => {
       const { report } = await reporter.of(document)
       expect(problemsIn(report)).toEqual(['crowded_low_end pad'])
       expect(report.problems[0]).not.toHaveProperty('try')
+    }
+  })
+
+  it('is cut off by another effect where a section moves what an equaliser of its own has', async () => {
+    const own = { device: 'parametric-eq', params: { highCut: 9000 } }
+    const problem = await answered(cutting([own], { 'pad.highCut': [900, 9000] }))
+    expect(problem).toMatchObject({ code: 'crowded_low_end', parts: ['pad', 'bass'] })
+    const filter = { device: 'filter', params: { type: 'High pass', frequency: 150 } }
+    expect(problem.try).toEqual({ parts: { pad: { effects: [own, filter] } } })
+  })
+  const cutting = (effects: JsonValue[], moves: JsonObject = {}): JsonObject => {
+    const pad = { sound: 'deep and high', level: 12, effects }
+    const play = { lead: 'C4:8', bass: 'C4:8', pad: ALL_OF_IT }
+    return tones({ ...LEAD, bass: { sound: 'deep' }, pad }, {}, { play, moves })
+  }
+
+  it('is told of with no change where nothing that cuts it off can stand there', async () => {
+    const [equaliser, filter] = [{ device: 'parametric-eq' }, { device: 'filter' }]
+    for (const document of [
+      cutting(Array<JsonValue>(16).fill('utility')),
+      cutting([equaliser, filter], {
+        'pad.highCut': [9000, 12000],
+        'pad.frequency': [9000, 12000],
+      }),
+    ]) {
+      const { report } = await reporter.of(document)
+      expect(problemsIn(report)).toEqual(['crowded_low_end pad'])
+      expect(report.problems[0]).not.toHaveProperty('try')
+      expect(report.problems[0].how).toMatch(/^Cut it off under \d+ Hz, or /)
     }
   })
 
