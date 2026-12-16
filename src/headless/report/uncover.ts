@@ -16,9 +16,10 @@ import { type PartRows } from './rows'
 import { rounded } from './say'
 import { type Problem } from './types'
 
-/** How much more than the least a change has to leave of a part, and how much more in each bar: what is reckoned comes out a sixth lower at times. */
+/** How much more than the least a change is to leave of a part. */
 const ENOUGH = 1.5
-const ENOUGH_IN_A_BAR = 1.2
+/** How much more it has to leave in each bar, and over some bars alone where no level leaves more: what is reckoned comes out a sixth lower at times. */
+const JUST_ENOUGH = 1.2
 /** How far a part is turned up at most, and what covers it down, in dB from where their roles put them. */
 const MOST_UP = 6
 const MOST_DOWN = -6
@@ -42,40 +43,48 @@ export function uncovering(
   const standsAt = ({ levelAt, groupAt }: PartRows, end: 'lowest' | 'highest'): number =>
     rounded(dbOf(endOf((row) => levelAt(row) * groupAt(row), stretches, end)))
   const [mine, its] = [standsAt(own, 'lowest'), other ? standsAt(other, 'highest') : 0]
-  for (const [toMine, toIts] of levels(mine, its)) {
-    const changed: Changed[] = [
-      ...(toMine > mine
-        ? [{ rows: own, db: rounded(toMine - ofGroup(own)), way: 'least' as const }]
-        : []),
-      ...(other && toIts < its
-        ? [{ rows: other, db: rounded(toIts - ofGroup(other)), way: 'most' as const }]
-        : []),
-    ]
-    if (changed.some(({ db }) => db > MOST_LOUDER)) continue
-    const gains = new Map(
-      changed.map(({ rows, ...limit }) => [
-        masking.parts.indexOf(rows),
-        gainTo(rows, limit, stretches),
-      ]),
-    )
-    const leaves = ({ voice, least }: HiddenIn, there: readonly Rows[]): number =>
-      masking.heard(voice, there, gains).share / least
-    if (hidden.some((each) => leaves(each, each.stretches) < ENOUGH)) continue
-    // And no bars in a row stay hidden, or it would be told of again.
-    const stay = hidden.flatMap((each) =>
-      each.bars.filter((bar) => leaves(each, [bar]) < ENOUGH_IN_A_BAR),
-    )
-    if (isMissedIn(stay, heard)) continue
-    const change = changeOf(heard, changed, hidden)
-    if (change) return { try: change }
+  /** The first change of those that are tried that leaves so much more of it than the least. */
+  const leaving = (enough: number): JsonObject | undefined => {
+    for (const [toMine, toIts] of levels(mine, its)) {
+      const changed: Changed[] = [
+        ...(toMine > mine
+          ? [{ rows: own, db: rounded(toMine - ofGroup(own)), way: 'least' as const }]
+          : []),
+        ...(other && toIts < its
+          ? [{ rows: other, db: rounded(toIts - ofGroup(other)), way: 'most' as const }]
+          : []),
+      ]
+      if (changed.some(({ db }) => db > MOST_LOUDER)) continue
+      const gains = new Map(
+        changed.map(({ rows, ...limit }) => [
+          masking.parts.indexOf(rows),
+          gainTo(rows, limit, stretches),
+        ]),
+      )
+      const leaves = ({ voice, least }: HiddenIn, there: readonly Rows[]): number =>
+        masking.heard(voice, there, gains).share / least
+      if (hidden.some((each) => leaves(each, each.stretches) < enough)) continue
+      // And no bars in a row stay hidden, or it would be told of again.
+      const stay = hidden.flatMap((each) =>
+        each.bars.filter((bar) => leaves(each, [bar]) < JUST_ENOUGH),
+      )
+      if (isMissedIn(stay, heard)) continue
+      const change = changeOf(heard, changed, hidden)
+      if (change) return change
+    }
+    return undefined
   }
+  // Beside bars in which it is heard as it was, a little more than the least does.
+  const isSome = hidden.some(({ some }) => some !== undefined)
+  const change = leaving(ENOUGH) ?? (isSome ? leaving(JUST_ENOUGH) : undefined)
+  if (change) return { try: change }
   const group = own.part.within?.group
   if (group && ofGroup(own) < -MOST_LOUDER) {
     return {
       how: `The group it is in, ${quoted(group.name)}, is ${-ofGroup(own)} dB down there, and no level of its own makes up for that: turn the group up`,
     }
   }
-  const alone = hidden.some(({ some }) => some !== undefined) ? ' in those bars alone' : ''
+  const alone = isSome ? ' in those bars alone' : ''
   const rest = other ? ` while ${quoted(other.part.part.name)} plays` : ''
   return {
     how: `No level${alone} makes room for it: move one of them an octave away, or let ${quoted(own.part.part.name)} rest${rest}`,

@@ -670,6 +670,9 @@ describe('a part that is covered for a while', () => {
   const inTwo = (level: number): JsonValue =>
     [0, 0, level, level, 0, 0].map((each, n) => [[0, 8, 8, 16, 16, 32][n], each])
   const some = expect.any(Number) as unknown as number
+  /** What a change makes of its level in B. */
+  const levelIn = (change: JsonObject): JsonValue =>
+    (change as { sections: { B: { moves: JsonObject } } }).sections.B.moves['pad.level']
 
   it('is answered in the bars in which it is covered, and stays as it is in the others', async () => {
     expect(await answer(await moved(inTwo(-24)))).toEqual(moves('B', { 'pad.level': inTwo(some) }))
@@ -688,13 +691,17 @@ describe('a part that is covered for a while', () => {
     expect(await answer(soft)).toEqual(moves('B', { 'pad.level': inTwo(some) }))
   })
 
+  it('is answered in those bars with as much as in all of a section that is covered like them', async () => {
+    const whole = levelIn(await answer(await moved(-24)))
+    expect(levelIn(await answer(await moved(inTwo(-24))))).toEqual(inTwo(whole as number))
+  })
+
   it('is answered up to where its level gets by itself, and does not fall back on the way', async () => {
     /** The level that is named for B, in place of one that is under the other in so many bars of it. */
     const heldAt = async (move: JsonValue, bars = 3): Promise<readonly (readonly number[])[]> => {
       const made = await moved(move)
       expect(only(made.report, 'hidden_part').said).toContain(`is covered in ${bars} bars of B`)
-      const { sections } = (await answer(made)) as { sections: { B: { moves: JsonObject } } }
-      return sections.B.moves['pad.level'] as number[][]
+      return levelIn(await answer(made)) as number[][]
     }
     // Three dB a beat, up from the third bar to the fourth and down from the fifth to the sixth.
     const up = await heldAt([
@@ -798,6 +805,26 @@ describe('a part that is covered for a while', () => {
         F: { moves: { 'pad.level': inTwo(-24) } },
       },
     })
+  })
+
+  it('is answered by levels that leave a little more than enough, where none leave more', async () => {
+    // Three lie over it, and two of them stay as they are.
+    const { A, B } = covered([3, 4]).sections as { A: JsonObject; B: JsonObject }
+    const { pad, cover } = B.play as JsonObject
+    const made = await reporter.of({
+      parts: {
+        pad: { sound: 'soft', level: 0 },
+        cover: { sound: 'cover', level: 12 },
+        ...{ second: { sound: 'cover', level: 12 }, third: { sound: 'cover', level: 9 } },
+      },
+      sections: { A, B: { ...B, play: { pad, cover, second: cover, third: cover } } },
+      form: 'A B',
+    })
+    expect(only(made.report, 'hidden_part').said).toContain('is covered in 2 bars of B')
+    const { parts, ...change } = await answer(made)
+    expect(Object.keys(parts as JsonObject)).toHaveLength(1)
+    // It goes up itself as far as a part is turned up for that.
+    expect(change).toEqual(moves('B', { 'pad.level': inTwo(6) }))
   })
 
   it('is answered in words where its level cannot be moved in those bars alone', async () => {
