@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { type Lesson } from '../listening/lessons'
+import { compared } from '../listening/standing'
 import { heldBy, holdsBroken } from '../piece/holds'
 import { type Piece } from '../piece/format'
 import { memoryRecords } from '../tools/records'
@@ -12,7 +13,7 @@ import { pieceOf, STRICT } from './piece-support'
 const SHORT = 'the phrases are cut too short'
 
 const lesson = (its: Partial<Lesson> = {}): Lesson => ({
-  ...{ matter: `words ${SHORT}`, words: SHORT, scope: { of: 'piece' } },
+  ...{ matter: `words ${compared(SHORT)}`, words: SHORT, scope: { of: 'piece' } },
   ...{ standing: 2, works: ['harbour', 'low-tide', 'night-ferry'] },
   ...{ versions: ['harbour@2', 'low-tide@1', 'night-ferry@1'] },
   ...its,
@@ -44,7 +45,7 @@ describe('a piece held to a lesson that can be measured', () => {
     expect(rest).toEqual([])
     expect(issue.path).toBe('parts.pad')
     expect(issue.message).toContain(`they said "${SHORT}" of pad`)
-    expect(issue.message).toContain('the longest pad sounds for')
+    expect(issue.message).toContain('the longest pad sounds without a break')
     expect(issue.message).toContain('keep_verdict')
   })
 
@@ -61,8 +62,8 @@ describe('a piece held to a lesson that can be measured', () => {
   it('names the parts that break one widened to the whole piece, and counts the rest', async () => {
     const [issue] = holdsBroken(await cutUp(), [lesson()])
     expect(issue.path).toBe('')
-    expect(issue.message).toContain('the longest pad sounds for')
-    expect(issue.message).toContain('the longest keys sounds for')
+    expect(issue.message).toContain('the longest pad sounds without a break')
+    expect(issue.message).toContain('the longest keys sounds without a break')
   })
 
   it('tells it as mended, so nothing of it stops the piece being made', async () => {
@@ -85,7 +86,7 @@ describe('a piece held to a lesson that can be measured', () => {
   })
 
   it('answers nothing for a matter nothing here measures', async () => {
-    const cheap = lesson({ matter: 'words it sounds cheap', words: 'it sounds cheap' })
+    const cheap = lesson({ matter: `words ${compared('it sounds cheap')}`, words: 'it sounds cheap' })
     expect(holdsBroken(await cutUp(), [cheap])).toEqual([])
   })
 

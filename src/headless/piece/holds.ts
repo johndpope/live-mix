@@ -8,6 +8,7 @@
 
 import { type Issue } from '../issues'
 import { type Lesson, lessonsIn, type Scope } from '../listening/lessons'
+import { compared } from '../listening/standing'
 import { brokenLine, wordsOfLessons } from '../listening/say-lesson'
 import { type ToolHost } from '../tools/host'
 import { roleNamed } from './roles'
@@ -22,13 +23,19 @@ import { type Timeline } from './timeline'
  */
 const JOINED_SEC = 0.05
 
+/** How near two figures in seconds count as the same: seconds counted from beats do not land exactly. */
+const HAIR_SEC = 1e-6
+
 /**
  * How much of a bar a part sounds through at a stretch, at least, before it is
- * cut too short. One bar of the piece itself, so that the figure follows its
- * own tempo and metre: a part that never sounds through a whole bar is heard as
- * strokes and not as a phrase.
+ * cut too short: nine tenths of one bar of the piece itself. A bar, because a
+ * part that never sounds through a whole bar is heard as strokes and not as a
+ * phrase, and one of this piece, so that the figure follows its own tempo and
+ * metre. Nine tenths of it, because a player lifts a note before the next one,
+ * so a phrase written to fill a bar sounds a hair under it. The figure is this
+ * package's own and comes from nobody's recordings.
  */
-const SHORT_BARS = 1
+const SHORT_OF_BAR = 0.9
 
 /** How many parts a broken lesson names before the rest are counted. */
 const NAMED = 3
@@ -84,10 +91,10 @@ const sounds = (its: PlayedPart): boolean => its.notes.length + its.held.length 
 
 const isCutShort: Found = (its, timeline) => {
   if (!sounds(its)) return undefined
-  const bar = barSec(timeline) * SHORT_BARS
+  const bar = barSec(timeline) * SHORT_OF_BAR
   const longest = longestSec(its)
-  if (bar <= 0 || longest >= bar) return undefined
-  return `the longest ${its.part.name} sounds for is ${longest.toFixed(2)} s, under the ${bar.toFixed(2)} s of a bar here`
+  if (bar <= 0 || longest >= bar - HAIR_SEC) return undefined
+  return `the longest ${its.part.name} sounds without a break is ${longest.toFixed(2)} s, under the ${bar.toFixed(2)} s that is nine tenths of a bar here`
 }
 
 /**
@@ -114,7 +121,7 @@ const matterOf = ({ matter, code }: Lesson): Matter | undefined =>
   MATTERS.find(
     (its) =>
       (code !== undefined && its.code === code) ||
-      its.words.some((words) => matter === `words ${words}`),
+      its.words.some((words) => matter === `words ${compared(words)}`),
   )
 
 // --- Where a lesson reaches ------------------------------------------------------------------------
