@@ -105,12 +105,22 @@ export const isPlayed = ({ play }: WrittenSection, part: string): boolean =>
   Object.hasOwn(play, part) &&
   !(typeof play[part] === 'string' && play[part].trim().toLowerCase() === OFF)
 
+/** The names of all that can move: the parts, the groups, the spaces and the mix. */
+const namesIn = (document: JsonObject): string[] => [
+  MIX,
+  ...['parts', 'groups', 'spaces'].flatMap((field) => Object.keys(mapIn(document, field))),
+]
+
+/** What a move is of. A name can hold dots, so it is the longest of those that the move begins with. */
+export const movedBy = (document: JsonObject, move: string): string | undefined =>
+  namesIn(document)
+    .filter((name) => move.startsWith(`${name}.`))
+    .sort((a, b) => b.length - a.length)
+    .at(0)
+
 /** `name`, with a number after it where the document has something of that name. */
 export function freeName(document: JsonObject, name: string): string {
-  const taken = new Set([
-    MIX,
-    ...['parts', 'groups', 'spaces'].flatMap((field) => Object.keys(mapIn(document, field))),
-  ])
+  const taken = new Set(namesIn(document))
   let free = name
   for (let n = 2; taken.has(free); n += 1) free = `${name} ${n}`
   return free

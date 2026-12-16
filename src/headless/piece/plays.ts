@@ -36,7 +36,7 @@ export const OFF = 'off'
 
 /** The ways there are to say what a part plays. */
 export const WAYS = ['notes', 'steps', 'follow', 'motif', 'hold', 'cut'] as const
-const MOST_TOGETHER = 8
+export const MOST_TOGETHER = 8
 
 /** The most of its time a note can last: over 1 it runs into the next, as bowed and blown notes do. */
 const LONGEST_SHARE = 1.5

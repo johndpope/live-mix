@@ -69,11 +69,13 @@ async function read(document: JsonObject, { change }: Planted): Promise<Piece> {
 const notesIn = (lines: readonly Line[] = []): BeatNote[] =>
   lines.flatMap((line) => (line.kind === 'notes' ? line.notes : []))
 
-/** Every place that a fault finds in a piece, looked for from each number. */
+/** Every place that a fault finds in a piece, looked for from each number. Two that are said alike are still two. */
 function places(fault: Fault, name: string, strength = fault.strengths[0]): Planted[] {
   const all = Array.from({ length: 40 }, (_, pick) => fault.plant(pieceNamed(name), strength, pick))
-  const said = new Map(all.flatMap((planted) => (planted ? [[planted.said, planted]] : [])))
-  return [...said.values()]
+  const each = all.flatMap((planted) =>
+    planted ? [[JSON.stringify(planted.change), planted] as const] : [],
+  )
+  return [...new Map(each).values()]
 }
 
 /** Each of these at each strength of a fault. One test for each: every one of them renders a piece. */
@@ -86,12 +88,18 @@ const atEach = <T extends object>(
 describe('every fault', () => {
   it('has a name of its own, and strengths that rise', () => {
     expect(new Set(FAULTS.map(({ name }) => name)).size).toBe(FAULTS.length)
-    expect(FAULTS.filter(({ of }) => of === 'place').length).toBeGreaterThan(4)
     for (const { strengths } of FAULTS) {
       expect(strengths).toHaveLength(4)
       expect([...strengths].sort((a, b) => a - b)).toEqual(strengths)
       expect(new Set(strengths).size).toBe(4)
     }
+  })
+
+  it('is of a place only where that place gives it away, and otherwise of the whole', () => {
+    const ofPlaces = FAULTS.filter(({ of }) => of === 'place').map(({ name }) => name)
+    expect(ofPlaces).toEqual([
+      ...['turned_down', 'turned_up', 'wrong_note', 'second_bass', 'late', 'low_thirds', 'rest'],
+    ])
   })
 
   it.each(FAULTS)('$name fits a clean piece, and can be made', async (fault) => {
@@ -370,6 +378,31 @@ describe('a wrong note', () => {
     for (const planted of found) await read(list, planted)
   })
 
+  it.each([
+    '(F#4:1/3 A4:2/3)*4',
+    '(F#4:2/3 A4:1/3)*4',
+    '(A4:2/3)*6',
+    '(A4:0.6666667)*6',
+    '(F#4:2/3 A4:2/3 C#5:2/3)*2',
+  ])('leaves a bar as long as it was that is written in thirds of a beat: %s', async (bar) => {
+    const { report } = pieceNamed('alone')
+    const document: JsonObject = {
+      ...pieceNamed('alone').document,
+      sections: { A: { bars: 4, play: { piano: `${bar} | F#4:4 | F#4:4 | F#4:4` } } },
+    }
+    const wrong = Array.from({ length: 6 }, (_, pick) => [
+      ...[0.25, 0.5].flatMap((strength) => fault.plant({ document, report }, strength, pick) ?? []),
+    ]).flat()
+    // Another note of the bar is to go wrong, and not one of those that are four beats long.
+    const inThirds = wrong.filter(({ said }) => said.includes('where A4 is written'))
+    expect(inThirds.length).toBeGreaterThan(0)
+    for (const { change } of inThirds) {
+      const changed = await checkPiece(changePiece(document, change).document)
+      expect(changed.issues).toEqual([])
+      expect(changed.piece?.form[0].lines.get('piano')).toHaveLength(1)
+    }
+  })
+
   it('leaves alone what a tie holds over, and a note with no length of its own', () => {
     const { report } = pieceNamed('alone')
     const document: JsonObject = {
@@ -442,6 +475,18 @@ describe('a second bass', () => {
     }).document
     const { change } = plant(fault, { document: twice, report }, 0)
     expect(Object.keys(change.parts as JsonObject)).toEqual(['second bass 3'])
+  })
+
+  it('fits no piece that has as many parts as one can have', async () => {
+    const { document, report } = pieceNamed('harbour')
+    const among = (others: number): JsonObject =>
+      changePiece(document, {
+        parts: Object.fromEntries(
+          Array.from({ length: others }, (_, n) => [`one more ${n}`, { sound: 'organ' }]),
+        ),
+      }).document
+    await read(among(27), plant(fault, { document: among(27), report }, 0))
+    expect(fault.plant({ document: among(28), report }, 0, 0)).toBeUndefined()
   })
 
   it('has a name that no group and no room has', () => {
@@ -590,6 +635,59 @@ describe('a filter over the whole', () => {
   })
 })
 
+describe('an effect over the whole', () => {
+  const ADDED = [
+    { name: 'filtered', effects: 2, device: 'filter', control: 'frequency', ends: [2000, 12_000] },
+    { name: 'tilt', effects: 1, device: 'filter', control: 'frequency', ends: [2000, 12_000] },
+    { name: 'to_the_middle', effects: 1, device: 'utility', control: 'width', ends: [0.2, 1] },
+  ]
+  /** The harbour with these effects over the whole of it, and what moves in one of its sections. */
+  const mixed = (effects: readonly string[], moves: JsonObject = {}): JsonObject =>
+    changePiece(pieceNamed('harbour').document, {
+      mix: { effects: [...effects] },
+      sections: { B: { moves } },
+    }).document
+
+  it.each(ADDED)(
+    '$name goes where a move still says which effect it means, and nowhere else',
+    async ({ name, device, control, ends }) => {
+      const { report } = pieceNamed('harbour')
+      const fault = faultNamed(name)
+      const plantIn = (document: JsonObject) => fault.plant({ document, report }, 6, 0)
+      /** Which effect of the whole the section moves, once the fault is in it. */
+      const meant = async (document: JsonObject): Promise<unknown[]> => {
+        const { form } = await read(document, plant(fault, { document, report }, 6))
+        return form[2].moves.map(({ target }) => target)
+      }
+      const target = { kind: 'control', of: 'mix', control }
+      // The first effect is meant by a control alone, whatever comes after it, and so is one that is named.
+      expect(await meant(mixed([device, 'tape'], { [`mix.${control}`]: ends }))).toEqual([
+        { ...target, device: 0 },
+      ])
+      expect(await meant(mixed(['tape', device], { [`mix.${device}.${control}`]: ends }))).toEqual([
+        { ...target, device: 1 },
+      ])
+      // It is the only one that has such a control, and with another it would not be.
+      expect(plantIn(mixed(['tape', device]))).toBeDefined()
+      expect(plantIn(mixed(['tape', device], { [`mix.${control}`]: ends }))).toBeUndefined()
+      // What moves is no effect of the whole where a part has the name of one.
+      const part = changePiece(mixed(['tape', device]), {
+        parts: { [`mix.${control}`]: { sound: 'organ' } },
+        sections: { B: { moves: { [`mix.${control}.level`]: -6 } } },
+      }).document
+      expect(plantIn(part)).toBeDefined()
+    },
+  )
+
+  it.each(ADDED)('$name goes where there is room for it', async ({ name, effects }) => {
+    const { report } = pieceNamed('harbour')
+    const fault = faultNamed(name)
+    const some = (count: number): JsonObject => mixed(Array<string>(count).fill('tape'))
+    await read(some(16 - effects), plant(fault, { document: some(16 - effects), report }, 6))
+    expect(fault.plant({ document: some(17 - effects), report }, 6, 0)).toBeUndefined()
+  })
+})
+
 describe('one band of the whole lifted', () => {
   const fault = faultNamed('tilt')
   const middleOf = ({ said }: Planted): number => Number(/around (\d+) Hz/.exec(said)?.[1])
@@ -699,6 +797,25 @@ describe('no rooms', () => {
     ])
   })
 
+  it('leaves what moves a part or a group whose name begins with that of a room', async () => {
+    const { report, document } = pieceNamed('station')
+    const named = changePiece(document, {
+      parts: { 'room.two': { sound: 'organ', role: 'pad' }, bass: { group: 'echo.low' } },
+      groups: { 'echo.low': {} },
+      sections: {
+        A: {
+          play: { 'room.two': { follow: 'chords' } },
+          moves: { 'room.level': 0, 'room.two.level': [-6, 0], 'echo.low.level': [-6, 0] },
+        },
+      },
+    }).document
+    const { form } = await read(named, plant(fault, { document: named, report }, 60))
+    expect(form[0].moves.map(({ target }) => target)).toEqual([
+      { kind: 'level', of: 'room.two' },
+      { kind: 'level', of: 'echo.low' },
+    ])
+  })
+
   it('fits no piece that has none', () => {
     for (const strength of fault.strengths) {
       expect(fault.plant(pieceNamed('arcade'), strength, 0)).toBeUndefined()
@@ -797,6 +914,8 @@ describe('a section that falls silent, and everything at rest', () => {
     // Two bars, or six beats: what is as long as one of them has nothing after it.
     expect(restIn('waltz', 2, 2)).toEqual([3, 5])
     expect(restIn('waltz', 3, 2)).toBeUndefined()
+    // One bar has no bar line inside it, and a rest that begins with it has nothing before it.
+    expect(restIn('waltz', 1, 1)).toBeUndefined()
   })
 
   it.each(['emptied', 'rest'])('%s fits no section that moves the whole already', (name) => {
@@ -990,6 +1109,18 @@ describe('low thirds', () => {
       })
     expect(fault.plant(await early('F#2:1 | F#4:4'), 1, 0)).toBeUndefined()
     expect(fault.plant(await early('F#4:1 | F#2:4'), 1, 0)).toBeDefined()
+  })
+
+  it('fits where there is room for one thing more that sounds together', async () => {
+    const { report } = pieceNamed('alone')
+    const among = (others: number): JsonObject => ({
+      ...pieceNamed('alone').document,
+      sections: {
+        A: { bars: 4, play: { piano: ['F#2:4', ...Array<string>(others).fill('r:4 | F#4:4')] } },
+      },
+    })
+    await read(among(6), plant(fault, { document: among(6), report }, 1))
+    expect(fault.plant({ document: among(7), report }, 1, 0)).toBeUndefined()
   })
 
   it('fits no part of which no note is that low, and none that stops before it is over', () => {

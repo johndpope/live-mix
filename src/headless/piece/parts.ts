@@ -14,7 +14,7 @@ import { type Duck, type PartFeel, type PartSound, type PiecePart } from './form
 import { groupOf, type Role, roleNamed, ROLES } from './roles'
 import { bankPreset, bankSound, type SoundFinder } from './sounds'
 
-const MOST_PARTS = 32
+export const MOST_PARTS = 32
 const FIELDS = [
   ...['sound', 'preset', 'params', 'role', 'group', 'level', 'pan', 'effects', 'send'],
   ...['duck', 'feel'],

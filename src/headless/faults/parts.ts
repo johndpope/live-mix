@@ -3,6 +3,7 @@
 
 import { type JsonObject } from '../../core/json'
 import { pitchName } from '../music'
+import { MOST_PARTS } from '../piece/parts'
 import { OFF } from '../piece/plays'
 import { groupOf, placeOf, type Role } from '../piece/roles'
 import { type PartReport } from '../report'
@@ -95,7 +96,8 @@ export const secondBass: Fault = {
     )
     const lowest = parts.filter((part) => part.role === 'bass')
     const basses = lowest.length > 0 ? lowest : parts.filter((part) => part.role === 'drone')
-    if (role === undefined) return undefined
+    const isFull = Object.keys(mapIn(document, 'parts')).length >= MOST_PARTS
+    if (role === undefined || isFull) return undefined
     return firstFrom(basses, pick, (bass) => {
       const level = placeOf(bass.role) + bass.level - placeOf(role) + strength
       const name = freeName(document, 'second bass')
