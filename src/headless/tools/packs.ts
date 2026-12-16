@@ -1,7 +1,7 @@
 // Where in a person's library a call means: a folder that was named to it, one
 // inside that by its path, or any folder by what it is called, such as a pack.
 
-import { type LibraryEntry } from '../../library/types'
+import { type LibraryEntry, type SoundPlace } from '../../library/types'
 import { nearestNames } from '../names'
 import { type Lying } from './folder-tree'
 import { type ToolLibrary } from './library'
@@ -26,6 +26,7 @@ export async function placeNamed(library: ToolLibrary, asked: string): Promise<F
 /** Something that lies in a place, and the whole path of the folder that is meant by it there. */
 export interface LyingIn extends Lying {
   readonly at: string
+  readonly place: SoundPlace
 }
 
 /** All that lies in a place, each with the folders it is in from there on. What is there twice is told of twice. */
@@ -36,14 +37,15 @@ export async function lyingIn(library: ToolLibrary, within: Within): Promise<Lyi
   const names = compared(namesIn(within.path ?? ''))
   const asked = within.whole ? `${names}/` : names.slice(1)
   const inPlace = (entry: LibraryEntry): LyingIn[] =>
-    placesOf(library, entry).flatMap(({ folder, path }) => {
+    placesOf(library, entry).flatMap((place) => {
+      const { folder, path } = place
       if (within.folder !== undefined && folder !== within.folder) return []
       const folders = path.split('/').slice(0, -1)
       for (let count = 0; count <= folders.length; count += 1) {
         const over = folders.slice(0, count)
         if (!`${compared(over)}/`.includes(asked)) continue
         const at = [roots.get(folder) ?? '', ...over].join('/')
-        return [{ entry, folders: folders.slice(count), at }]
+        return [{ entry, folders: folders.slice(count), at, place }]
       }
       return []
     })

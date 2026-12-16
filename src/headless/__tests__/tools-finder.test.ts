@@ -119,6 +119,15 @@ describe('a sound of the library', () => {
     expect(asked).toMatchObject([{ sound: { name: 'Tom 4' } }, { sound: { name: 'Tom 4' } }])
     expect(looked).toBe(1)
   })
+
+  it("is in nobody's way where the library cannot be opened", async () => {
+    const refresh = () => Promise.reject(new Error('it was written by a later version'))
+    const closed = { library: { ...library, refresh } }
+    expect(await found(closed, 'door-close')).toMatchObject({ sound: { id: 'door-close' } })
+    expect(await found(closed, 'footsteps on gravel')).toMatchObject({
+      sound: { id: 'footstep-gravel' },
+    })
+  })
 })
 
 describe('a file that is named by its place', () => {
@@ -340,6 +349,20 @@ describe('plain words', () => {
       said: `"a dusty snare" is the name of no sound, and the nearest to it in the library was taken: ${id} ("Snare Dusty")`,
     })
     expect(await found({}, 'a dusty snare')).not.toMatchObject({ sound: { id } })
+  })
+
+  it('take the next nearest where the nearest is not where it was', async () => {
+    const knock = filed('Knocks/Snare Knock Two.wav', hit(0.2, 11))
+    const gone = ['One', 'Three'].map((name, index) =>
+      listed(`Knocks/Snare Knock ${name}.wav`, { number: 40 + index }),
+    )
+    const knocks = libraryOf({ '/music': [gone[0], knock, gone[1]] })
+    const asked = 'a snare knock'
+    const [nearest] = (await knocks.search({ text: asked, limit: 1 })).hits
+    expect(gone.map(({ found: { id } }) => id)).toContain(nearest.entry.id)
+    expect(await found({ library: knocks }, asked)).toMatchObject({
+      sound: { id: knock.found.id },
+    })
   })
 
   it('take a loop only where they ask for one', async () => {

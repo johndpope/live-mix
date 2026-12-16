@@ -16,6 +16,7 @@ import {
 } from '../../library/__tests__/fixtures/made-audio'
 import { inline, type Workers } from '../jobs'
 import { type FoundSound } from '../piece'
+import { describeSoundsTool } from '../tools/describe-sounds'
 import { soundFinder } from '../tools/finder'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
@@ -25,7 +26,7 @@ import { readRejections, type SaidOfSounds } from '../tools/rejections'
 import { callTool } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'
 import { readAssetsFromSource } from './support'
-import { type Filed, filed, hostOf, libraryOf } from './tools-support'
+import { type Filed, filed, hostOf, libraryOf, listed } from './tools-support'
 
 // The first words that are asked load all that can be found by words, and some open the packs.
 vi.setConfig({ testTimeout: 60_000 })
@@ -74,7 +75,6 @@ const pianos = (): ToolLibrary => libraryOf({ [PIANOS]: [...TWELVE, UPRIGHT] })
 describe('a piece that asks for a piano, where a folder of twelve was rejected', () => {
   const upright = UPRIGHT.found.id
   const FOLDER = reject(['Old Piano'], { whole: 'folder', said: 'tinny, like a toy' })
-  const LIFT = `keep_verdict {"allow":["${PIANOS}/Old Piano"]} offers it again`
 
   const told = async (host: ToolHost, sound: string): Promise<string> => {
     const piece = {
@@ -90,11 +90,11 @@ describe('a piece that asks for a piano, where a folder of twelve was rejected',
     const before = await taken(hostOf({ library: pianos() }), 'piano')
     expect(before).toMatchObject({ name: 'Piano', said: '' })
     const host = await after([FOLDER], { library: pianos() })
-    const said = `"piano" would be ${before.id} "Piano", which was rejected with the folder "Old Piano" ("tinny, like a toy"): ${LIFT}. The next nearest was taken: ${upright} ("Upright Piano")`
+    const said = `"piano" would be ${before.id} "Piano", which was rejected with the folder "Old Piano" ("tinny, like a toy"): keep_verdict {"allow":["${before.id}"]} offers it again. The next nearest was taken: ${upright} ("Upright Piano")`
     expect(await taken(host, 'piano')).toMatchObject({ id: upright, said })
     expect(await told(host, 'piano')).toContain(`- parts.keys.sound: ${said}\n`)
     // It is not said to be played all the same, since it is not.
-    expect(await told(host, 'piano')).not.toContain('and is played')
+    expect(await told(host, 'piano')).not.toContain('played all the same')
   })
 
   it('plays it as well where the instrument was rejected that the twelve make', async () => {
@@ -127,7 +127,9 @@ describe('a piece that asks for a piano, where a folder of twelve was rejected',
     for (const name of names) {
       const its = await taken(host, name)
       expect(its).toEqual(await taken(hostOf({ library: pianos() }), name))
-      expect(await told(host, name)).toMatch(/was rejected.*and is played all the same/)
+      expect(await told(host, name)).toMatch(
+        /it is played all the same:\n- parts\.keys\.sound: lib:\w+ ".*" was rejected/,
+      )
     }
   })
 })
@@ -173,6 +175,23 @@ describe('words for something a person has', () => {
     )
   })
 
+  it('lead away from it where it lies in another folder too, which was rejected', async () => {
+    // Of a folder that it is not offered from any more nobody asks what lies beside it there.
+    const library = libraryOf({
+      [SNARES]: [
+        ...hits('Old', ['Snare Bright'], 1),
+        ...hits('One', ['Snare Bright', 'Snare Old'], 1),
+        ...hits('Two', ['Snare Dark'], 3),
+      ],
+    })
+    const host = await after([reject(['Old'], { whole: 'folder' })], { library })
+    expect(await taken(host, 'a snare')).toMatchObject({ name: 'Snare Bright' })
+    const both = [reject(['Old'], { whole: 'folder' }), reject(['Snare Old'])]
+    expect(await taken(await after(both, { library }), 'a snare')).toMatchObject({
+      name: 'Snare Dark',
+    })
+  })
+
   it('lead to it all the same before what is only of its kind, however much was rejected beside it', async () => {
     const old = Array.from({ length: 30 }, (_, index) => `Cello Old ${index + 1}`)
     const others = ['Viola', 'Viola Dark', 'Violin', 'Violin Dark']
@@ -215,6 +234,32 @@ describe('words for something a person has', () => {
   })
 })
 
+describe('a sound that is not where it was', () => {
+  it('is told what is near to it without what was rejected, in a piece and where all is told of it', async () => {
+    const gone = listed('Dry/Snare Dry 01.wav', { number: 1 })
+    const others = hits('Dry', ['Snare Dry 02', 'Snare Dry 03', 'Snare Dry 04'], 2)
+    const ids = others.map((each) => each.found.id)
+    const shelf = libraryOf({ '/home/me/Snares': [gone, ...others] })
+    const library: ToolLibrary = {
+      ...shelf,
+      // A library says which of the others are like it.
+      missing: (id) =>
+        id === gone.found.id
+          ? Promise.resolve({ said: '"Snare Dry 01" is not where it was', near: ids })
+          : shelf.missing(id),
+    }
+    const near = async (host: ToolHost): Promise<readonly (readonly string[])[]> => {
+      const its = await found(host, 'Snare Dry 01')
+      const { text } = await callTool(describeSoundsTool, { sounds: ['Snare Dry 01'] }, host)
+      const line = text.split('\n').find((each) => each.includes('it cannot be played now'))
+      return ['near' in its ? (its.near ?? []) : [], line?.match(/lib:\w+/g) ?? []]
+    }
+    expect(await near(hostOf({ library }))).toEqual([ids, ids])
+    const [first, ...left] = ids
+    expect(await near(await after([reject([first])], { library }))).toEqual([left, left])
+  })
+})
+
 describe('a name that several sounds have', () => {
   it('is that of the one that was not rejected', async () => {
     const [one, other] = [filed('One/Kick 1.wav', hit(1)), filed('Two/Kick 1.wav', hit(2))]
@@ -224,10 +269,11 @@ describe('a name that several sounds have', () => {
     const its = await taken(host, 'Kick 1')
     expect([one.found.id, other.found.id].filter((id) => id !== first.id)).toEqual([its.id])
     expect(its.said).toContain('2 sounds are called "Kick 1"')
-    expect(its.said).toContain(`The others: ${first.id} in `)
+    // The other one is not offered in its place, and how it is told that there is one.
+    expect(its.said).toMatch(/and the one in ".*" was taken\. 1 more was rejected$/)
     // With both of them out it is a name as any other.
     const none = await after([reject([first.id, its.id])], { library })
-    expect(await taken(none, 'Kick 1')).toEqual(first)
+    expect(await taken(none, 'Kick 1')).toMatchObject({ id: first.id })
   })
 })
 
@@ -286,7 +332,7 @@ describe('words for something that comes with the package', () => {
     const its = await found(host, 'accordion')
     expect(its).toMatchObject({
       wrong:
-        '"accordion" would be organ with the preset "Accordion", which was rejected with organ "Reed Organ" ("no organs"): keep_verdict {"allow":["organ"]} offers it again. Beside it, nothing that a part can play is "accordion"',
+        '"accordion" would be organ with the preset "Accordion", which was rejected with organ "Reed Organ" ("no organs"): keep_verdict {"allow":["organ: Accordion"]} offers it again. Beside it, nothing that a part can play is "accordion"',
     })
     const near = 'near' in its ? (its.near ?? []) : []
     expect(near.length).toBeGreaterThan(0)
@@ -297,6 +343,14 @@ describe('words for something that comes with the package', () => {
     const before = await taken(hostOf(), 'whale song')
     expect(before.id).toBe('whale-song')
     expect(await taken(await after([reject(['whale-song'])]), 'whale song')).toEqual(before)
+    // A name is one however it is written.
+    const quiet = await after([reject(['door-close'])])
+    for (const name of ['door-close', 'door close', 'Door-Close', 'Door closes']) {
+      const its = await taken(quiet, name)
+      expect(its.id).toBe('door-close')
+      expect(its.said).not.toContain('would be')
+    }
+    expect((await taken(quiet, 'a door that closes')).id).not.toBe('door-close')
     const bare = await after([reject(['felt-piano: Bare'])])
     for (const name of ['Felt Piano: Bare', 'felt-piano: Bare']) {
       expect(await taken(bare, name)).toMatchObject({ id: 'felt-piano', preset: 'Bare' })
@@ -306,6 +360,20 @@ describe('words for something that comes with the package', () => {
 })
 
 describe('whoever else finds a sound by words', () => {
+  it('passes over a kit with its preset', async () => {
+    const asked = 'a muffled drum kit'
+    expect(await taken(hostOf(), asked)).toMatchObject({ id: 'drum-kit', preset: 'Muffled' })
+    const host = await after([reject(['drum-kit: Muffled'], { said: 'boxy' })])
+    const its = await taken(host, asked)
+    expect([its.id, its.preset]).not.toEqual(['drum-kit', 'Muffled'])
+    expect(its.said).toContain(
+      `"${asked}" would be drum-kit with the preset "Muffled", which was rejected ("boxy"): keep_verdict {"allow":["drum-kit: Muffled"]} offers it again.`,
+    )
+    const { text, data } = await callTool(trySounds, { sounds: [asked], as: 'drums' }, host)
+    expect(text).toContain(its.said)
+    expect(data).toMatchObject({ sounds: [{ id: its.id, preset: its.preset }] })
+  })
+
   it('passes over the same', async () => {
     const names = ['Snare Dusty', 'Dusty Snare Two']
     const library = libraryOf({ '/home/me/Hits': hits('One', names, 1) })

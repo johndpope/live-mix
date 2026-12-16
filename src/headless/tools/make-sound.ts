@@ -29,6 +29,8 @@ import { type ToolHost } from './host'
 import { type Craft, makeWith, type Product, type Read } from './make'
 import { type Nowhere } from './memory-works'
 import { inSentences, madeCalled, type Recording, recordingOf } from './named-audio'
+import { playedInSound } from './played'
+import { type Rejected, rejectedIn } from './rejected'
 import { type HeadlessTool, type ToolRun } from './tool'
 
 /** How much of the way it is when all are rendered and measured. The rest goes by while the first is drawn. */
@@ -50,6 +52,7 @@ const SOUNDS: Craft<Ready> = {
   lacks,
   holds: (document) => `layers: ${layersSaid(document)}`,
   outline: ({ recipe }) => outlineOf(recipe),
+  plays: playedInSound,
   make: makeReady,
 }
 
@@ -167,15 +170,19 @@ async function withRecordings(
   )
   const finder = soundFinder(host)
   // Looked up side by side, since a library may have to be asked, and told of in the order of the layers.
-  const found = await Promise.all(
+  const heard = await Promise.all(
     asked.map(async (each) => {
       const made = await madeCalled(each.sound, host)
       const its = await finder.find(made?.name ?? each.sound)
       const said = made && `${quoted(each.sound)} is the ${made.kind} ${made.name}`
-      const heard = made && 'sound' in its ? { ...its, said } : its
-      return { ...each, its: recordingIn(each.sound, heard, host) }
+      return { ...each, its: made && 'sound' in its ? { ...its, said } : its }
     }),
   )
+  const rejected = await rejectedIn(host)
+  const found = heard.map(({ its, ...each }) => ({
+    ...each,
+    its: recordingIn(each.sound, its, host, rejected),
+  }))
   const reader = new FieldReader()
   const recordings = new Map<string, Recording>()
   const named: JsonObject = { ...layers }
@@ -205,7 +212,12 @@ type FoundRecording =
   | { readonly wrong: string; readonly near?: readonly string[] }
 
 /** What a layer plays of what was found, or why it cannot and what it could. */
-function recordingIn(asked: string, found: FoundSound, host: ToolHost): FoundRecording {
+function recordingIn(
+  asked: string,
+  found: FoundSound,
+  host: ToolHost,
+  rejected: Rejected,
+): FoundRecording {
   const { library } = host
   if ('wrong' in found) {
     // What is near to it can be an instrument as well, which would be refused in its turn. And
@@ -226,7 +238,9 @@ function recordingIn(asked: string, found: FoundSound, host: ToolHost): FoundRec
   const what = `${said === undefined ? quoted(asked) : `${said}. That`} is an instrument, and a layer of the kind "recorded" plays a recording`
   const entry = library?.get(sound.id)
   if (entry?.type === 'instrument') {
-    const one = library?.get(entry.zones[0].sound)
+    const one = entry.zones
+      .flatMap((zone) => library?.get(zone.sound) ?? [])
+      .find((each) => !rejected.by(each))
     return {
       wrong: `${what}${one ? `, such as ${one.id} (${quoted(one.name)}), which is one of this instrument` : ''}. A part of a piece plays the instrument itself, with make_music`,
     }

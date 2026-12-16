@@ -1,0 +1,366 @@
+// What was said against each sound, where a person says several things at once:
+// which of it is kept as the reason, what to send where one call cannot say it
+// all, and how everything that was rejected is told of on another day.
+
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { type JsonObject } from '../../core/json'
+import { madeId } from '../../library/__tests__/made-sounds'
+import { type ToolHost } from '../tools/host'
+import { type ToolLibrary } from '../tools/library'
+import { memoryRecords } from '../tools/records'
+import { rejectedList } from '../tools/say-rejected'
+import { soundFoldersTool } from '../tools/sound-folders'
+import { type KeptWork } from '../tools/works'
+import {
+  answerOf,
+  instrumentIn,
+  keptIn,
+  kicks,
+  pianoNotes,
+  type Said,
+  say,
+  trialOf,
+  wrongIn,
+} from './rejections-support'
+import { readAssetsFromSource } from './support'
+import { hostOf, libraryOf, listed } from './tools-support'
+
+vi.setConfig({ testTimeout: 60_000 })
+beforeAll(readAssetsFromSource)
+
+const SAMPLES = '/home/me/Samples'
+
+let library: ToolLibrary
+let host: ToolHost
+/** A trial of five sounds: a kick, an instrument of the package, one of a person's own, and two presets. */
+let of: KeptWork
+/** The instrument of their own, by its id and as an answer calls it. */
+let keys: string
+let called: string
+
+beforeEach(async () => {
+  library = libraryOf({
+    [SAMPLES]: [
+      ...pianoNotes('Bright Keys', 'Bright Keys', 200),
+      ...kicks('Dusty Drums', ['1', '2', '3', 'Round'], 1),
+    ],
+  })
+  host = hostOf({ library })
+  keys = await instrumentIn(library, 'Bright Keys')
+  called = `${keys} "Bright Keys"`
+  of = trialOf([
+    [madeId(1), 'Kick 1'],
+    ['felt-piano', 'Felt Piano'],
+    [keys, 'Bright Keys'],
+    ['felt-piano', 'Felt Piano: Bare', 'Bare'],
+    ['slowed-tape-piano', 'Slowed tape piano'],
+  ])
+})
+
+/** Why each thing is rejected, by its id. */
+const reasonsIn = async (its: ToolHost): Promise<Record<string, string>> =>
+  Object.fromEntries((await keptIn(its)).map(({ id, preset, why }) => [preset ?? id, why]))
+
+/** The calls that a text gives, as whoever reads it can send them. */
+const callsIn = (text: string): Said[] =>
+  [...text.matchAll(/\{"(?:of|said|reject)".*?\}(?=[ .])/g)].map(
+    ([call]) => JSON.parse(call) as Said,
+  )
+/** The same with the trial itself, which a tool opens by the name in the call. */
+const sent = (call: Said): Said => ({ ...call, ...('of' in call && { of }) })
+
+// --- The reason ----------------------------------------------------------------------------------------
+
+describe('the reason that is kept', () => {
+  const WORDS = 'The third is a toy, the fifth is dull, and it stops too suddenly.'
+
+  it('is what is said beside a number, and all that was said for the others', async () => {
+    const said = await say(host, { of, said: WORDS, reject: ['3: sounds like a toy', '#5.'] })
+    expect(await reasonsIn(host)).toEqual({
+      [keys]: 'sounds like a toy',
+      'slowed-tape-piano': WORDS,
+    })
+    expect(said).toContain(
+      `${called} is not offered again, nor the 12 recordings it plays ("sounds like a toy").`,
+    )
+    // A part of what was said is about the other one, which has no words of its own.
+    expect(said.split('\n').at(-1)).toBe(
+      'The reason that is kept is all of "said". Where only a part of it is about this, send that alone: {"of":"trial-of-keys@1","said":"…","reject":["#5."]}.',
+    )
+  })
+
+  it('is what is said beside a number, whatever else goes with it', async () => {
+    await say(host, { of, said: WORDS, reject: ['3: sounds like a toy'], whole: 'folder' })
+    expect(await keptIn(host)).toMatchObject([{ what: 'folder', why: 'sounds like a toy' }])
+  })
+
+  it('is not read from what stands after a name, which is a preset', async () => {
+    await say(host, { said: WORDS, reject: ['felt-piano: Bare'] })
+    expect(await reasonsIn(host)).toEqual({ Bare: WORDS })
+    const [wrong] = await wrongIn(host, { reject: ['3: sounds like a toy'] })
+    expect(wrong).toMatch(/^"3" is a number, and without "of" nobody knows of which trial\./)
+  })
+
+  it.each<readonly [what: string, more: Said]>([
+    ['what they liked', { liked: ['2'] }],
+    ['anything else', { more: { wrong: ['it stops too suddenly'] } }],
+  ])('is said to be all of it where the call says %s as well', async (_, more) => {
+    const said = await say(host, { of, said: WORDS, reject: ['5'], ...more })
+    const [, line] = said.split('\n')
+    expect(line).toBe(
+      'The reason that is kept is all of "said". Where only a part of it is about this, send that alone: {"of":"trial-of-keys@1","said":"…","reject":["5"]}.',
+    )
+    const [call] = callsIn(line)
+    await say(host, { ...sent(call), said: 'it is dull' })
+    expect(await reasonsIn(host)).toEqual({ 'slowed-tape-piano': 'it is dull' })
+  })
+
+  it('is made narrower for several numbers in one call, and for several names one by one', async () => {
+    const numbers = await say(host, { of, said: WORDS, reject: ['3', '5'] })
+    expect(numbers.split('\n').at(-1)).toBe(
+      'The reason that is kept for each is all of "said". To keep for each what is about it alone, send them again with that: {"of":"trial-of-keys@1","reject":["3: …","5: …"]}.',
+    )
+    const [call] = callsIn(numbers)
+    await say(host, sent({ ...call, reject: ['3: a toy', '5: dull'] }))
+    expect(await reasonsIn(host)).toEqual({ [keys]: 'a toy', 'slowed-tape-piano': 'dull' })
+
+    const oneByOne =
+      'The reason that is kept for each is all of "said". To keep for each what is about it alone, send them again one by one with that: '
+    const names = await say(host, { said: WORDS, reject: ['Kick 1', 'felt-piano: Bare'] })
+    expect(names.split('\n').at(-1)).toBe(`${oneByOne}{"said":"…","reject":["Kick 1"]}.`)
+    // Beside a name no words can stand, so with one among the numbers they are sent like that too.
+    // What is called by a number that the trial has not is a name.
+    const added = libraryOf({ [SAMPLES]: [listed('808.wav', { number: 8 })] })
+    for (const [its, name] of [
+      [host, 'Kick 1'],
+      [hostOf({ library: added }), '808'],
+    ] as const) {
+      const both = await say(its, { of, said: WORDS, reject: ['5', name] })
+      expect(both.split('\n').at(-1)).toBe(
+        `${oneByOne}{"of":"trial-of-keys@1","said":"…","reject":["5"]}.`,
+      )
+    }
+  })
+
+  it('is made narrower with all that goes with it, and with what of it is offered', async () => {
+    const said = await say(host, {
+      ...{ of, said: WORDS, liked: ['2'] },
+      ...{ reject: ['3'], whole: 'folder', allow: [madeId(203)] },
+    })
+    const [call] = callsIn(said)
+    expect(call).toEqual({
+      ...{ of: 'trial-of-keys@1', said: '…', reject: ['3'], whole: 'folder' },
+      allow: [madeId(203)],
+    })
+    await say(host, sent(call))
+    expect(await keptIn(host)).toMatchObject([
+      { what: 'folder', why: '…', except: [{ id: madeId(203) }] },
+    ])
+  })
+
+  it.each<readonly [what: string, said: Said]>([
+    ['nothing else is said', { said: WORDS, reject: ['5'] }],
+    ['nothing was said', { reject: ['3', '5'], liked: ['2'] }],
+    ['each has its own', { said: WORDS, reject: ['3: a toy', '5: dull'], liked: ['2'] }],
+    ['one thing is named twice', { said: WORDS, reject: ['5', 'slowed-tape-piano'] }],
+  ])('has nothing more said of it where %s', async (_, said) => {
+    expect(await say(host, { of, ...said })).not.toContain('The reason that is kept')
+  })
+})
+
+// --- What one call cannot say -----------------------------------------------------------------------------
+
+describe('all that goes with several sounds', () => {
+  const said = 'Two and four are nice. Three and five never again, nor that pack.'
+
+  it('is asked for in two calls where one of them lies in no folder', async () => {
+    const more: JsonObject = { chosen: '2' }
+    const [why, calls] = await wrongIn(host, {
+      ...{ of, said, liked: ['2', '4'], more },
+      ...{ reject: ['3', '5'], whole: 'folder' },
+    })
+    expect(why).toBe('slowed-tape-piano comes with Live Mix and lies in no folder.')
+    const [first, second] = [
+      {
+        of: 'trial-of-keys@1',
+        said,
+        chosen: '2',
+        liked: ['2', '4'],
+        reject: ['3'],
+        whole: 'folder',
+      },
+      { of: 'trial-of-keys@1', said, reject: ['5'] },
+    ].map((each) => JSON.stringify(each))
+    expect(calls).toBe(`Send it as two calls: ${first} and ${second}.`)
+    expect(await keptIn(host)).toEqual([])
+
+    // Sent as they stand, they come to what was meant, and what they liked is still offered.
+    for (const call of callsIn(calls)) await say(host, sent(call))
+    expect(await keptIn(host)).toMatchObject([
+      { what: 'folder', id: 'Bright Keys' },
+      { what: 'preset', preset: 'slowed-tape-piano' },
+    ])
+  })
+
+  it('is asked for in two calls where one of them is of no series, with what is allowed', async () => {
+    const wrong = await wrongIn(host, {
+      ...{ reject: ['Kick 1', 'Kick Round'], whole: 'series', allow: ['Kick 3'] },
+    })
+    expect(wrong).toEqual([
+      `${madeId(4)} "Kick Round" has no number in its name, so it is of no series.`,
+      'Send it as two calls: {"reject":["Kick 1"],"whole":"series","allow":["Kick 3"]} and {"reject":["Kick Round"]}.',
+    ])
+  })
+
+  it('is refused by itself where none of them has it', async () => {
+    const none =
+      'comes with Live Mix and lies in no folder. Leave "whole" out to reject it alone. "whole":"instrument" rejects felt-piano with all its presets.'
+    expect(await wrongIn(host, { of, reject: ['4', '5'], whole: 'folder' })).toEqual([
+      `felt-piano with the preset "Bare" ${none}`,
+      `slowed-tape-piano ${none}`,
+    ])
+  })
+
+  it.each<readonly [asked: Said, wrong: string, kept: JsonObject]>([
+    [
+      { liked: ['4'], reject: ['2'], whole: 'instrument' },
+      '4 is in "liked", and it goes with felt-piano, which would be rejected. "allow":["4"] in the same call keeps it.',
+      { what: 'instrument', id: 'felt-piano', except: [{ what: 'preset', preset: 'Bare' }] },
+    ],
+    [
+      { liked: ['1: warm'], reject: ['Kick 2'], whole: 'folder' },
+      '1 is in "liked", and it goes with the folder "Dusty Drums", which would be rejected. "allow":["1"] in the same call keeps it.',
+      { what: 'folder', id: 'Dusty Drums', except: [{ what: 'sound', id: madeId(1) }] },
+    ],
+  ])('is refused where that takes in what they liked: %j', async (asked, wrong, kept) => {
+    expect(await wrongIn(host, { of, ...asked })).toEqual([wrong])
+    expect(await keptIn(host)).toEqual([])
+    const [, allow] = /("allow":\[.*?\])/.exec(wrong) ?? []
+    await say(host, { of, ...asked, ...(JSON.parse(`{${allow}}`) as Said) })
+    expect(await keptIn(host)).toMatchObject([kept])
+  })
+
+  it('leaves alone what they liked that does not go with it', async () => {
+    await say(host, { of, liked: ['1', 'the way it ends'], reject: ['3'], whole: 'folder' })
+    expect(await keptIn(host)).toMatchObject([{ what: 'folder', id: 'Bright Keys' }])
+    // One and the same number in both is told by the tool, which knows its own fields.
+    await say(host, { of, liked: ['2'], reject: ['2'] })
+    expect(await keptIn(host)).toHaveLength(2)
+    // What was left out before does not go with it either.
+    await say(host, { of, liked: ['3'], reject: ['1'] })
+    expect(await keptIn(host)).toHaveLength(3)
+  })
+})
+
+// --- What a list of folders says ------------------------------------------------------------------------------
+
+describe('a list of folders', () => {
+  const folders = (args: JsonObject = {}): Promise<string> => answerOf(soundFoldersTool, args, host)
+  const lineOf = (text: string, start: string): string =>
+    text.split('\n').find((line) => line.startsWith(start)) ?? ''
+
+  it('marks a folder that was rejected with the reason, and counts what was rejected in the others', async () => {
+    expect(await folders()).not.toContain('rejected')
+    await say(host, { reject: ['Bright Keys'], whole: 'folder', said: 'horrible, all of it' })
+    await say(host, { reject: ['Kick 1', 'Kick 3'], said: 'boomy' })
+    const text = await folders()
+    expect(lineOf(text, '- Bright Keys: ')).toMatch(
+      /12 sounds, 1 instrument: keys 12\. It was rejected \("horrible, all of it"\)\.$/,
+    )
+    expect(lineOf(text, '- Dusty Drums: ')).toMatch(
+      /4 sounds: kick 4\. 2 of these were rejected\.$/,
+    )
+    // Each of the sounds and the instrument that is counted before it.
+    expect(lineOf(text, `"${SAMPLES}" has`)).toMatch(
+      /16 sounds, 1 instrument: .* 15 of these were rejected\./,
+    )
+  })
+
+  it('marks it with the wider one that was rejected, and with what of it is offered', async () => {
+    const all = [...kicks('Drums/Old', ['1', '2'], 1), ...kicks('Drums/New', ['3', '4'], 3)]
+    host = hostOf({ library: libraryOf({ [SAMPLES]: all }) })
+    const said = {
+      reject: ['Drums'],
+      whole: 'folder',
+      said: 'none of it',
+      allow: ['Kick 3'],
+    } as const
+    await say(host, said)
+    const text = await folders()
+    expect(lineOf(text, '- Drums/Old: ')).toMatch(
+      /2 sounds: kick 2\. It was rejected with the folder "Drums" \("none of it"\), but for .*"Kick 3"\.$/,
+    )
+    await say(host, { ...said, reject: [SAMPLES] })
+    expect(lineOf(await folders(), `"${SAMPLES}" has`)).toBe(
+      `"${SAMPLES}" has 4 sounds: kick 4. It was rejected ("none of it"), but for ${madeId(3)} "Kick 3".`,
+    )
+  })
+
+  it('leaves out what was rejected, and gives something else for an example', async () => {
+    const example = 'A part plays one with {"sound":'
+    expect(await folders({ in: 'Bright Keys' })).toContain(`${example}"Bright Keys C2"}`)
+    await say(host, { reject: [keys], said: 'like a toy' })
+    const all = await folders({ in: SAMPLES })
+    expect(all).not.toContain(`- ${keys}`)
+    expect(all).toContain(`1 was left out, because it was rejected: ${called} ("like a toy").`)
+    expect(all).toContain(`${example}"${madeId(1)}"}`)
+
+    // Where nothing else is there, there is no example.
+    const none = await folders({ in: 'Bright Keys' })
+    expect(none).toContain('1 was left out, because it was rejected')
+    expect(none).not.toContain(example)
+  })
+})
+
+// --- All there is ------------------------------------------------------------------------------------------------
+
+describe('the list of all that is rejected', () => {
+  const on = (day: number): string => `2031-04-${String(day).padStart(2, '0')}T06:07:08.000Z`
+
+  it('has each as it is allowed again, with the whole reason, where it was heard and when', async () => {
+    const reason = `${'It sounds like a toy, and '.repeat(8)}it clacks.`
+    await say(host, { reject: ['tape: Hot glue'], when: on(1) })
+    await say(host, { of, reject: ['5'], said: `  ${reason}\n`, when: on(2) })
+    await say(host, { of, reject: ['3'], said: 'horrible', when: on(3) })
+    await say(host, { reject: ['Kick 1'], whole: 'series', said: 'boomy', when: on(4) })
+    await say(host, {
+      ...{ reject: ['Bright Keys'], whole: 'folder', said: 'the whole pack', when: on(5) },
+      allow: [madeId(203), madeId(205)],
+    })
+    const lines = await rejectedList(host)
+    const but = `, but for "${madeId(203)}" ("Bright Keys C3") and "${madeId(205)}" ("Bright Keys G#3")`
+    expect(lines).toEqual([
+      `- "${SAMPLES}/Bright Keys" with all that lies in it: "the whole pack", on 2031-04-05${but}`,
+      `- "${SAMPLES}/Dusty Drums/Kick #", which is a series: "boomy", on 2031-04-04`,
+      // It would keep those two out as well.
+      `- "${keys}" ("Bright Keys") with all that it plays: "horrible", heard in trial-of-keys@1, on 2031-04-03${but}`,
+      `- "slowed-tape-piano": ${JSON.stringify(reason)}, heard in trial-of-keys@1, on 2031-04-02`,
+      '- "tape: Hot glue": no reason was given, on 2031-04-01',
+    ])
+    // Each goes as it stands there.
+    for (const line of [...lines].reverse()) {
+      const [, handle] = /^- "(.*?)"/.exec(line) ?? []
+      await say(host, { allow: [handle] })
+    }
+    expect(await rejectedList(host)).toEqual([])
+  })
+
+  it('has a dozen in full, the newest of them, and counts the others', async () => {
+    // They are not said in the order of their days.
+    for (const day of [14, 1, 13, 2, 12, 3, 11, 4, 10, 5, 9, 6, 8, 7]) {
+      await say(host, { reject: [day > 12 ? madeId(day - 12) : madeId(199 + day)], when: on(day) })
+    }
+    const lines = await rejectedList(host)
+    expect(lines).toHaveLength(13)
+    expect(lines[0]).toContain('on 2031-04-14')
+    expect(lines[11]).toContain('on 2031-04-03')
+    expect(lines[12]).toBe('- and 2 more, from before that')
+  })
+
+  it('is empty where nothing was, and where a host keeps nothing', async () => {
+    expect(await rejectedList(host)).toEqual([])
+    expect(await rejectedList({ records: undefined, library })).toEqual([])
+    expect(await rejectedList({ records: memoryRecords(), library: undefined })).toEqual([])
+  })
+})
