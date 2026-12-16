@@ -1,9 +1,9 @@
-// How a file of starting recipes is written: the recipes by their ids, with
+// How a file of the recipes that ship is written: the recipes by their ids, with
 // what is the same in all of them said once.
 
 import { type SoundEffectFamily, type SoundRecipe, type StartingRecipe } from '../types'
 
-/** A starting recipe as its file holds it. */
+/** A recipe that ships, as its file holds it. */
 export type BankRecipe = Omit<SoundRecipe, 'format'> & {
   readonly about: string
   readonly tags: readonly string[]

@@ -14,7 +14,7 @@ import { TRANSITIONS } from './transitions'
 import { WATER } from './water'
 import { WEATHER } from './weather'
 
-/** Every starting recipe, family by family. */
+/** Every recipe that ships, family by family. */
 export const RECIPES: readonly StartingRecipe[] = [
   ...INTERFACE,
   ...OBJECTS,
@@ -31,7 +31,7 @@ export const RECIPES: readonly StartingRecipe[] = [
 
 const byId = new Map(RECIPES.map((recipe) => [recipe.id, recipe]))
 
-/** The starting recipe of an id. */
+/** The recipe that ships under an id. */
 export function recipeNamed(id: string): StartingRecipe | undefined {
   return byId.get(id)
 }

@@ -160,7 +160,7 @@ export function readControl(
   })
 }
 
-/** `{ device, preset?, params?, bypass? }`, for a place that takes an effect. */
+/** `{ device, preset?, params? }`, for a place that takes an effect. */
 export function readEffect(
   value: unknown,
   path: string,

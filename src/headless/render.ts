@@ -55,7 +55,11 @@ export function seededDevices(seed: number): DeviceRegistry {
 
 export interface BounceScoreOptions
   extends HeadlessRenderOptions, Pick<RenderScoreOptions, 'durationSec' | 'sampleRate'> {
-  /** The sound behind a source of the score. A source with none is looked for at its `url`. */
+  /**
+   * The sound behind a source of the score. It has to be handed in: nothing here
+   * decodes what lies at a `url`, so a source that has only that ends the render.
+   * One with neither is silent.
+   */
   sources?: (source: ScoreSource) => PlanarAudio | undefined
   /** What chance is drawn from (default 0). */
   seed?: number

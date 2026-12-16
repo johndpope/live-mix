@@ -21,7 +21,7 @@ export const LINES = {
    */
   patience: 30,
   filePatience: 2.5,
-  /** An urgent line waits for one that is over within this time, and cuts one that is not. */
+  /** An urgent line waits for one that is over within this time or urgent too, and cuts others. */
   finish: 2.5,
   /** The fade of a line that is hushed, and of one that makes way for an urgent one. */
   fade: 0.4,
@@ -54,8 +54,8 @@ export type LineStep =
 export interface Lines {
   /**
    * Asks for a line. One that waits or is being said already is not asked for
-   * twice. An urgent one goes ahead of those that wait, and takes the word from
-   * somebody who is not nearly done.
+   * twice. An urgent one goes ahead of those that wait and are not urgent, and
+   * takes the word from somebody who is neither urgent nor nearly done.
    */
   say(line: string, how: { readonly who?: string; readonly urgent?: boolean }, now: number): void
   /**

@@ -181,6 +181,9 @@ Only WASM devices render this way (`canRenderPatch`): the node devices
 `convolver-reverb`) and the worklet `ducker` need an audio context. That is
 why the bank uses none of them. A patch of an instrument and two effects
 renders eight seconds in roughly half a second to a second and a half.
+`HeadlessContext` of `./headless` is an audio context for Node: with it a
+score or a piece that has node devices in it renders there as well
+([headless.md](./headless.md)).
 
 `wasmDeviceDescriptor` returns a `WasmDeviceDescriptor`, which keeps its
 `definition` (where its module is); `isWasmDescriptor` tells one from the
@@ -1089,7 +1092,9 @@ and the last column the render cost.
    one side while the preview chord measures centred (see the devices below).
 3. A new sound gets its row in `shipped-sounds.json`:
    `UPDATE_SHIPPED_SOUNDS=1 pnpm vitest run src/dsp/factory/__tests__/shipped-sounds.test.ts`.
-4. `pnpm vitest run src/dsp/factory` must pass.
+4. A new preset or chain is measured for the search of `./headless`:
+   `node scripts/measure-bank.mjs` ([what ships is measured](./contributing.md#conventions)).
+5. `pnpm vitest run src/dsp/factory` must pass.
 
 ### Writing a sound
 
@@ -1636,7 +1641,8 @@ from the code every page loads.
 
 `pnpm pack:check` holds the build to it: every path a built script resolves
 against itself must land on a file of the tarball, and a device loads its
-module from a copy of the tarball installed in an empty folder.
+module from a copy of the tarball installed in an empty folder. The program
+`live-mix` makes a short piece from the same copy.
 
 ## Pack chains
 

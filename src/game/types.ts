@@ -28,7 +28,7 @@ export interface BankFile {
 
 /** Where a sound comes from. */
 export interface SoundSource {
-  /** What to make: a starting recipe, a made sound or a library sound by name, or a whole recipe. */
+  /** What to make: a sound recipe, a made sound or a library sound by name, or a whole recipe. */
   sound?: string | Record<string, unknown>
   /** How many different ones to make of it (default 1). */
   variations?: number
