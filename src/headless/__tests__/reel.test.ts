@@ -6,15 +6,16 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { seededRandom } from '../../core/clips/chance'
 import { type JsonObject } from '../../core/json'
-import { type PlanarAudio } from '../../core/render/encode'
+import { decodeWav, encodeWav, type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { FAULTS } from '../faults'
 import { issueLine } from '../issues'
+import { isAlike } from '../listening/alike'
 import { type BlindReel, blindReel, type Unspoilt } from '../listening/blind-reel'
 import { type ReelTruth } from '../listening/kept'
 import { besideSounds, excerpt, lineUp } from '../listening/line-up'
-import { type Claim, questionOf } from '../listening/questions'
-import { type Choice, choose, cutOut, type Source } from '../listening/reel'
+import { type Claim, questionOf, questionOfAll } from '../listening/questions'
+import { type Choice, choose, cutOut, momentIn, type Source, type Wanted } from '../listening/reel'
 import { readPitch } from '../music'
 import { checkPiece } from '../piece/check'
 import { HeldRenders } from '../piece/held'
@@ -133,6 +134,12 @@ describe('a question', () => {
     expect(asked()).toBe('a part?')
   })
 
+  it('names the parts that are meant at that time, where those are not all', () => {
+    const asked = (at: Moment) => questionOf(claim('one_bar', [43.2], 'kick', 'hats'), at, report)
+    expect(asked(AT)).toContain('in the kick or the hats?')
+    expect(asked({ ...AT, parts: ['kick'] })).toContain('in the kick?')
+  })
+
   it('is there for every code but those that are true of all of a sound', () => {
     const codes = [...Object.keys(PROBLEMS), ...Object.keys(REMARKS)] as Code[]
     const without = codes.filter(
@@ -142,7 +149,24 @@ describe('a question', () => {
       ...['silent', 'dark', 'dry', 'clean', 'narrow', 'one_loudness', 'all_play'],
     ])
     expect(codes).toHaveLength(ASKED.length + without.length)
+    // Those have one about all of it.
+    expect(codes.filter((code) => questionOfAll({ code }) !== undefined)).toEqual(without)
   })
+
+  it.each([
+    ['silent', 'Is there nothing to hear in it, from beginning to end?'],
+    ['dark', 'Does all of it sound dark to you, as if from behind a curtain?'],
+    ['dry', 'Does all of it sound dry to you, as if there were no room around it?'],
+    ['clean', 'Does all of it sound too clean to you, with nothing rough or warm in it?'],
+    ['narrow', 'Does all of it sound narrow to you, as if it came from one spot?'],
+    ['one_loudness', 'Does it stay equally loud to you, from beginning to end?'],
+    ['all_play', 'Do you miss a stretch of it in which something stays out for a while?'],
+  ] as const)(
+    'about all of a sound that is %s agrees with the report as well',
+    (code, question) => {
+      expect(questionOfAll({ code })).toBe(question)
+    },
+  )
 
   it('is one that anybody understands: one line, no code and no figure in dB', () => {
     for (const [code, parts] of ASKED) {
@@ -258,17 +282,26 @@ const saying = (claims: readonly Claim[], close: readonly Close[] = []): Report 
     close,
   })
 
-const asking = (report: Report, source: Source, more: { seconds?: number; only?: Code[] } = {}) =>
+const asking = (report: Report, source: Source, more: Partial<Wanted> = {}): Choice =>
   choose(report, source, { seconds: 25, ...more })
 
-/** Which times are asked about, in the order of their numbers, each held to be in its place. */
+/**
+ * Which times are asked about, in the order of their numbers. Each is held to
+ * be in its place: a little after it begins, and with as much of it as an ear
+ * needs. A section that comes again is heard from its first beat on.
+ */
 function timesOf({ asked }: Choice, claims: readonly Claim[]): number[] {
-  return asked.map(({ claim: { code }, startSec, endSec }) => {
+  return asked.map(({ claim: { code }, at, startSec, endSec }) => {
     const all = claims.flatMap((each) => (each.code === code ? (each.at ?? []) : []))
     const inside = all.filter(({ seconds }) => seconds >= startSec && seconds < endSec)
-    expect(inside, `${code} from ${startSec} to ${endSec}`).toHaveLength(1)
+    const where = `${code} from ${startSec} to ${endSec}`
+    expect(inside, where).toHaveLength(1)
     const [{ seconds, lasts = 0 }] = inside
-    expect(endSec - seconds).toBeGreaterThanOrEqual(Math.min(2, lasts))
+    expect(at.seconds).toBe(seconds)
+    expect(endSec - seconds, where).toBeGreaterThanOrEqual(Math.min(2, lasts))
+    const before = seconds - startSec
+    if (startSec > 0 && code !== 'same_again') expect(before, where).toBeGreaterThan(0.299)
+    expect(before, where).toBeLessThan(1.601)
     return seconds
   })
 }
@@ -341,6 +374,42 @@ describe('the places of a reel', () => {
     expect(asked.map(({ startSec, endSec }) => Math.round(endSec - startSec))).toEqual([5, 5])
   })
 
+  it('are only as long as leaves room for the next thing, before anything is asked about again', () => {
+    // The next section begins 4.4 seconds after the first of the notes.
+    const [wrong, again] = [claim('wrong_notes', [33.6, 10.5], 'lead'), claim('same_again', [38])]
+    const choice = asking(saying([wrong, again]), source)
+    expect(timesOf(choice, [wrong, again])).toEqual([33.6, 38, 10.5])
+    expect(choice.left).toEqual([])
+    const [{ startSec, endSec }] = choice.asked
+    expect(endSec - startSec).toBeGreaterThan(4)
+  })
+
+  it('ask about no less where the reel is to be longer, and leave nothing out while its seconds are free', () => {
+    const random = seededRandom(1, 'some claims')
+    const codes = ['hidden_part', 'wrong_notes', 'low_thirds', 'limited', 'one_bar', 'silent_part']
+    for (let n = 0; n < 40; n += 1) {
+      // Up to nine things within half a minute, where one is often near another.
+      const claims = Array.from({ length: 3 + Math.floor(random() * 7) }, (_, index) => ({
+        ...claim(codes[index % codes.length] as Code, [], `part ${index}`),
+        at: Array.from({ length: 1 + Math.floor(random() * 3) }, () => ({
+          ...{ seconds: Math.round(300 * random()) / 10, lasts: Math.ceil(40 * random()) / 10 },
+        })),
+      })) as Claim[]
+      let most = 0
+      for (let seconds = 8; seconds <= 60; seconds += 4) {
+        const { asked, left } = asking(saying(claims), source, { seconds })
+        const things = new Set(asked.map((place) => place.claim)).size
+        expect(things, `of ${n} in ${seconds} s`).toBeGreaterThanOrEqual(most)
+        expect(things + left.length).toBe(claims.length)
+        most = things
+        // One more of the shortest would not fit beside them.
+        const lasts = asked.reduce((sum, { startSec, endSec }) => sum + endSec - startSec, 0)
+        const isFull = lasts + 3 + besideSounds(asked.length + 1) > seconds
+        for (const { number } of left) expect(number !== undefined || isFull).toBe(true)
+      }
+    }
+  })
+
   describe('ask about one thing each', () => {
     it('so what lies where another is asked about is left out, with where that is', () => {
       const [crowded, rubbing] = [
@@ -349,19 +418,43 @@ describe('the places of a reel', () => {
       ]
       const { asked, left } = asking(saying([crowded, claim('limited', [20]), rubbing]), source)
       expect(asked.map(({ claim: { code } }) => code)).toEqual(['crowded_low_end', 'limited'])
-      expect(left).toEqual([{ claim: rubbing, at: { seconds: 100.5, lasts: 2 }, number: 1 }])
+      expect(left).toEqual([
+        {
+          ...{ claim: rubbing, at: { seconds: 100.5, lasts: 2 }, name: 'rubbing_notes' },
+          ...{ number: 1, isHeard: true },
+        },
+      ])
     })
 
-    it('and it is heard there where a second of it is', () => {
-      // From 97.9 to 102.9.
-      const crowded = claim('crowded_low_end', [100], 'pad', 'bass')
-      const thirds = { ...claim('low_thirds', [], 'keys'), at: [{ seconds: 101.5, lasts: 8 }] }
-      const silent = { ...claim('silent_part', [], 'keys'), at: [{ seconds: 102.2, lasts: 8 }] }
-      const { asked, left } = asking(saying([crowded, thirds], [silent]), source)
-      expect(asked.map(({ startSec, endSec }) => [startSec, endSec])).toEqual([[97.9, 102.9]])
-      expect(left.map(({ claim: { code }, number }) => [code, number])).toEqual([
-        ['low_thirds', 1],
-        ['silent_part', undefined],
+    it('and it is heard there where a second of it is, wherever that began', () => {
+      const place = { ...claim('crowded_low_end', [], 'pad', 'bass') }
+      const heardAt = (seconds: number, lasts: number): (readonly unknown[])[] => {
+        const other = { ...claim('low_thirds', [], 'keys'), at: [{ seconds, lasts }] }
+        const crowded = { ...place, at: [{ seconds: 100, lasts: 2 }] }
+        const { asked, left } = asking(saying([crowded, other]), source)
+        expect(asked.map(({ claim: { code } }) => code)).toEqual(['crowded_low_end'])
+        const [{ startSec, endSec }] = asked
+        expect([startSec, endSec]).toEqual([98.9, 103.9])
+        return left.map(({ number, isHeard }) => [number, isHeard])
+      }
+      expect(heardAt(100.6, 8)).toEqual([[1, true]])
+      expect(heardAt(100.3, 0.1)).toEqual([[1, true]])
+      // From long before the place to long after it.
+      expect(heardAt(98.2, 40)).toEqual([[1, true]])
+    })
+
+    it('and what begins too soon after a place for one of its own is said to', () => {
+      const soft = (name: string, seconds: number, lasts: number) => ({
+        ...{ ...claim('hidden_part', [], name), at: [{ seconds, lasts }] },
+      })
+      // With four more to ask about each has 3.6 seconds, and half a second of the one is all there is of it.
+      const [first, second] = [soft('pad', 100, 0.5), soft('choir', 101.8, 2)]
+      const others = [20, 40, 60, 140].map((seconds, index) => soft(`part ${index}`, seconds, 1))
+      const { asked, left } = asking(saying([first, second, ...others]), source)
+      expect(asked.map((place) => place.claim)).toEqual([first, ...others])
+      expect(asked[0]).toMatchObject({ startSec: 98.9, endSec: 102.5 })
+      expect(left).toEqual([
+        { claim: second, at: second.at[0], name: 'hidden_part choir', number: 1 },
       ])
     })
 
@@ -410,10 +503,31 @@ describe('the places of a reel', () => {
     )
     const { asked, left } = asking(saying(claims), source)
     expect(asked).toHaveLength(5)
+    // By that name the others are asked about as well: there is one for each of them once less is.
+    const name = 'hidden_part pad'
     expect(left).toEqual([
-      { claim: claims[5], at: { seconds: 10, lasts: 2 } },
-      { claim: claims[6], at: { seconds: 130, lasts: 2 } },
+      { claim: claims[5], at: { seconds: 10, lasts: 2 }, name },
+      { claim: claims[6], at: { seconds: 130, lasts: 2 }, name },
     ])
+  })
+
+  it('are of what is left out by its name, call after call, until all of it was asked about', () => {
+    // Seven parts that nobody hears in the same two bars, and a remark about one of them.
+    const soft = ['pad', 'choir', 'bell', 'harp', 'horn', 'flute', 'reed'].map((name, index) => ({
+      ...{ ...claim('silent_part', [], name), at: [{ seconds: 100 + index / 10, lasts: 4 }] },
+    }))
+    const all: readonly Claim[] = [...soft, claim('one_bar', [100.2], 'bell')]
+    const met = new Set<Claim>()
+    let only: string[] | undefined
+    for (let calls = 1; calls <= all.length; calls += 1) {
+      const { asked, left } = asking(saying(all), source, { only })
+      for (const place of asked) met.add(place.claim)
+      expect(met.size).toBe(calls)
+      expect(met.size + left.length).toBe(all.length)
+      only = left.flatMap(({ name }) => name ?? [])
+      expect(only).toHaveLength(left.length)
+    }
+    expect(only).toEqual([])
   })
 
   it('are none of what is true of all of it', () => {
@@ -436,28 +550,71 @@ describe('the places of a reel', () => {
     expect([some.left, some.ofAll]).toEqual([[], []])
   })
 
+  it('are of one part, or of one section, where it is asked for with that after its code', () => {
+    const when = (seconds: number, section: string) => ({ at: [{ seconds, lasts: 2, section }] })
+    const claims = [
+      { ...claim('hidden_part', [], 'pad', 'organ'), ...when(40, 'A') },
+      { ...claim('hidden_part', [], 'choir', 'organ'), ...when(60, 'B') },
+      { ...claim('crowded_low_end', [], 'choir', 'bass'), ...when(80, 'B') },
+      { ...claim('same_again'), ...when(108, 'C') },
+      { ...claim('same_again'), ...when(144, 'D') },
+    ]
+    const askedBy = (...only: string[]): number[] =>
+      asking(saying(claims), source, { only }).asked.map(({ at }) => at.seconds)
+    expect(askedBy('hidden_part')).toEqual([40, 60])
+    expect(askedBy('hidden_part choir')).toEqual([60])
+    expect(askedBy('hidden_part A')).toEqual([40])
+    expect(askedBy('hidden_part choir B', 'same_again D')).toEqual([60, 144])
+    expect(askedBy('crowded_low_end choir')).toEqual([80])
+    expect(askedBy('crowded_low_end bass')).toEqual([80])
+    // What covers a part is none that is hidden, and nothing is found by a part of its name.
+    expect(askedBy('hidden_part organ')).toEqual([])
+    expect(askedBy('hidden_part choir A', 'hidden', 'choir')).toEqual([])
+  })
+
+  it('are of what is to come last once there is nothing else to ask, by all that is said of it', () => {
+    const when = (seconds: number, section: string, bar: number) => ({
+      ...{ seconds, lasts: 2, section, bar },
+    })
+    const claims = [
+      { ...claim('hidden_part', [], 'pad', 'organ'), at: [when(40, 'A', 21), when(60, 'B', 31)] },
+      { ...claim('hidden_part', [], 'choir', 'organ'), at: [when(80, 'B', 41)] },
+      { ...claim('low_thirds', [], 'keys'), at: [when(100, 'B', 51)] },
+    ]
+    /** The first that is asked about, of a file that has room for one, and all in their turn. */
+    const inTurn = (...last: NonNullable<Wanted['last']>): readonly number[][] =>
+      [8, 25].map((seconds) => timesOf(asking(saying(claims), source, { seconds, last }), claims))
+    expect(inTurn()).toEqual([[40], [40, 80, 100, 60]])
+    expect(inTurn({ code: 'hidden_part', parts: ['pad'] })).toEqual([[80], [80, 100, 40, 60]])
+    expect(inTurn({ code: 'hidden_part', bar: 21 })).toEqual([[80], [80, 100, 60, 40]])
+    expect(inTurn({ code: 'hidden_part', section: 'B' })).toEqual([[40], [40, 100, 80, 60]])
+    expect(inTurn({ code: 'hidden_part' }, { code: 'low_thirds', bar: 50 })).toEqual([
+      ...[[100], [100, 40, 80, 60]],
+    ])
+  })
+
   describe('begin', () => {
     /** Where the place begins that asks about this, and what the piece has there. */
     const begins = (its: Claim, from: Source = source) => {
       const choice = asking(saying([its]), from)
       timesOf(choice, [its])
-      const [{ startSec, at }] = choice.asked
-      expect(at.seconds).toBe(startSec)
-      return { startSec, section: at.section, bar: at.bar }
+      const [place] = choice.asked
+      const { seconds, section, bar } = momentIn(place, from)
+      expect(seconds).toBe(place.startSec)
+      return { startSec: seconds, section, bar }
     }
     const at = (seconds: number, lasts: number, code: Code = 'wrong_notes') =>
       ({ ...claim(code, [], 'keys'), at: [{ seconds, lasts }] }) as Claim
 
     it('on the bar line before, where one is near', () => {
       expect(begins(at(41.5, 0.5))).toEqual({ startSec: 39.9, section: 'A', bar: 21 })
-      // On the first beat of a bar there has to be something before it as well.
-      expect(begins(at(44, 0.1))).toEqual({ startSec: 41.9, section: 'A', bar: 22 })
     })
 
-    it('with the bar that is meant, where the one before leaves too little of it', async () => {
+    it('a beat or two before what is on the first beat of a bar, so that something comes before it', async () => {
+      expect(begins(at(44, 0.1))).toEqual({ startSec: 42.9, section: 'A', bar: 22 })
       const slow = await sourceOf({ tempo: 60, sections: { A: { bars: 10 } }, form: 'A A A' })
       expect(begins(at(40, 4, 'hidden_part'), slow)).toEqual({
-        ...{ startSec: 39.9, section: 'A', bar: 11 },
+        ...{ startSec: 38.9, section: 'A', bar: 10 },
       })
     })
 
@@ -478,23 +635,27 @@ describe('the places of a reel', () => {
       return asked.map(({ startSec }) => startSec)
     }
 
-    it('on the bar line also where it asks about more than it has room for', () => {
+    it('no later where it asks about more than it has room for', () => {
       const starts = beginsAt([20, 40, 60, 80, 100], 16, source)
-      expect(starts).toEqual([19.9, 39.9, 59.9, 79.9, 99.9])
+      expect(starts).toEqual([18.9, 38.9, 58.9, 78.9, 98.9])
     })
 
-    it('a second before, where the bar line leaves less than a second after it', async () => {
+    it('on a beat, where the bar line leaves less than a second after it', async () => {
       const waltz = await sourceOf({
         ...{ tempo: 60, meter: '3/4', sections: { A: { bars: 40 } }, form: 'A' },
       })
       // Bars of three seconds, and something in the last third of a second of each fifth one.
       const starts = beginsAt([14.7, 29.7, 44.7, 59.7, 74.7], 0.1, waltz)
-      expect(starts).toEqual([13.7, 28.7, 43.7, 58.7, 73.7])
+      expect(starts).toEqual([13.9, 28.9, 43.9, 58.9, 73.9])
     })
 
     it('a second before, in a sound without bars', () => {
       const { asked } = asking(saying([claim('clipped', [40.5])]), { seconds: 180 })
-      expect(asked[0].at).toEqual({ seconds: 39.5, lasts: 5 })
+      expect(asked[0]).toMatchObject({
+        startSec: 39.5,
+        endSec: 44.5,
+        at: { seconds: 40.5, lasts: 2 },
+      })
     })
 
     it('where the tempo has brought the bar line, and after a pickup', async () => {
@@ -516,8 +677,8 @@ describe('the places of a reel', () => {
       const again = at(108, 36, 'same_again')
       expect(begins(again)).toEqual({ startSec: 107.9, section: 'A', bar: 55 })
       // What was before it is another one, and is not heard with it for want of room.
-      const claims = [claim('hidden_part', [114], 'pad'), again]
-      const { asked, left } = asking(saying(claims), source, { seconds: 11 })
+      const claims = [claim('hidden_part', [110.5], 'pad'), again]
+      const { asked, left } = asking(saying(claims), source)
       expect(asked.map(({ claim: { code } }) => code)).toEqual(['hidden_part'])
       expect(left.map((each) => each.claim)).toEqual([again])
       // Where its bars are not known it begins there as well.
@@ -525,11 +686,10 @@ describe('the places of a reel', () => {
       expect(bare.map(({ startSec }) => startSec)).toEqual([107.9])
     })
 
-    it('with what is heard before a silence', async () => {
+    it('with what is heard before a silence, and with the sound where that begins with one', async () => {
       const slow = await sourceOf({ tempo: 60, sections: { A: { bars: 10 } }, form: 'A A A' })
-      expect(begins(at(40, 12), slow).startSec).toBe(39.9)
       for (const code of ['empty_section', 'silence_inside'] as const) {
-        expect(begins(at(40, 12, code), slow).startSec, code).toBe(39)
+        expect(begins(at(40, 12, code), slow).startSec, code).toBe(38.9)
       }
       expect(begins(at(0, 3, 'silence_before'))).toEqual({ startSec: 0, section: 'A', bar: 1 })
     })
@@ -541,7 +701,8 @@ describe('the places of a reel', () => {
     const { asked } = asking(report, { seconds })
     expect(asked.map(({ startSec, endSec }) => [startSec, endSec])).toEqual([
       [0, 5],
-      [36.2, seconds],
+      // As much as an ear needs, and no more: what is asked about is heard early in it.
+      [38.2, seconds],
     ])
     const sound = noiseOf(seconds)
     const [first, last] = asked.map((each) => cutOut(sound, [each]).channels[1])
@@ -582,6 +743,46 @@ describe('a reel', () => {
     // The first number comes first, wherever it is in the sound, and both sides go together.
     expect(heard[0][0]).toBeLessThan(heard[0][1])
     expect(heard[1]).toEqual(heard[0])
+  })
+})
+
+describe('two sounds', () => {
+  const sound = noiseOf(3)
+  /** The same sound, once this was done to each of its samples. */
+  const but = (at: (x: number, sec: number, side: number) => number): PlanarAudio => ({
+    ...sound,
+    channels: sound.channels.map((channel, side) => channel.map((x, i) => at(x, i / 8000, side))),
+  })
+
+  it('are one where one of them went through a file of 16 bits', () => {
+    expect(isAlike(sound, decodeWav(encodeWav(sound, { bitDepth: 16 })))).toBe(true)
+    const none = but(() => 0)
+    expect(isAlike(none, none)).toBe(true)
+  })
+
+  it('are two where they differ for a tenth of a second in one channel, or a little everywhere', () => {
+    const knocked = but((x, sec, side) => (side === 1 && sec >= 2 && sec < 2.1 ? 0.99 * x : x))
+    expect(isAlike(sound, knocked)).toBe(false)
+    expect(isAlike(knocked, sound)).toBe(false)
+    expect(
+      isAlike(
+        sound,
+        but((x) => 0.99 * x),
+      ),
+    ).toBe(false)
+  })
+
+  it('are two where one goes on for longer, has another rate or has one channel', () => {
+    const { channels, sampleRate } = sound
+    const longer = channels.map((channel) => Float32Array.of(...channel, 0))
+    for (const other of [
+      { channels: longer, sampleRate },
+      { channels, sampleRate: 2 * sampleRate },
+      { channels: channels.slice(0, 1), sampleRate },
+    ]) {
+      expect(isAlike(sound, other)).toBe(false)
+      expect(isAlike(other, sound)).toBe(false)
+    }
   })
 })
 
@@ -657,8 +858,11 @@ async function unspoilt(written: JsonObject): Promise<Unspoilt> {
   return { rendered, document, ...(await reportEverywhere(rendered, document, { sliceMs: 0 })) }
 }
 
-const tryBlind = (piece: Unspoilt, name: string, more: { seconds?: number; only?: Code[] } = {}) =>
-  blindReel(piece, { name, seconds: 25, finder, held, sliceMs: 0, ...more })
+const tryBlind = (
+  piece: Unspoilt,
+  draw: string,
+  more: Partial<Wanted & { readonly before: ReelTruth }> = {},
+) => blindReel(piece, { draw, seconds: 25, finder, held, sliceMs: 0, ...more })
 
 async function blind(...of: Parameters<typeof tryBlind>): Promise<BlindReel> {
   const reel = await tryBlind(...of)
@@ -668,16 +872,19 @@ async function blind(...of: Parameters<typeof tryBlind>): Promise<BlindReel> {
 
 const those = ({ truth }: BlindReel, what: ReelTruth['what']): ReelTruth[] =>
   truth.filter((each) => each.what === what)
-const stretchOf = ({ at: { seconds, lasts = 0 } }: ReelTruth) => ({
+/** What is heard of the piece in a place. */
+const stretchOf = ({ at, cut: { seconds, lasts = 0 } = at }: Pick<ReelTruth, 'at' | 'cut'>) => ({
   ...{ startSec: seconds, endSec: seconds + lasts },
 })
+const lastsOf = (truth: readonly ReelTruth[]): number[] =>
+  truth.map(({ at, cut }) => (cut ?? at).lasts ?? 0)
 type Stretched = ReturnType<typeof stretchOf>
 const overlap = (one: Stretched, other: Stretched): boolean =>
   one.startSec < other.endSec - 1e-6 && other.startSec < one.endSec - 1e-6
 
 describe('a blind reel', () => {
   let piece: Unspoilt
-  /** Twenty of them, each by another name. */
+  /** Twenty of them, each by another draw. */
   let reels: readonly BlindReel[]
 
   /** Has each of the faults do this to a piece, wherever and however strong it is asked for. */
@@ -696,7 +903,7 @@ describe('a blind reel', () => {
   beforeAll(async () => {
     piece = await unspoilt(DOUBTFUL)
     const made: BlindReel[] = []
-    for (let n = 1; n <= 20; n += 1) made.push(await blind(piece, `reel-of-in-doubt@${n}`))
+    for (let n = 1; n <= 20; n += 1) made.push(await blind(piece, `draw ${n}`))
     reels = made
   })
 
@@ -723,10 +930,10 @@ describe('a blind reel', () => {
 
   it('has places of one length, which have nothing of each other', () => {
     for (const reel of reels) {
-      const [{ at }] = reel.truth
-      expect(at.lasts).toBeGreaterThan(3)
-      expect(new Set(reel.truth.map((each) => each.at.lasts)).size).toBe(1)
-      expect(secondsOf(reel.audio)).toBeCloseTo(besideSounds(5) + 5 * (at.lasts ?? 0), 3)
+      const lasts = lastsOf(reel.truth)
+      expect(lasts[0]).toBeGreaterThan(3)
+      expect(new Set(lasts).size).toBe(1)
+      expect(secondsOf(reel.audio)).toBeCloseTo(besideSounds(5) + 5 * lasts[0], 3)
       const places = reel.truth.map(stretchOf)
       places.forEach((place, index) => {
         expect(places.slice(index + 1).filter((other) => overlap(place, other))).toEqual([])
@@ -769,8 +976,10 @@ describe('a blind reel', () => {
     expect(form).toHaveLength(6)
     for (const [{ said = '', at, fault }] of reels.map((reel) => those(reel, 'spoilt'))) {
       const [, name] = /"([^"]+)"/.exec(said) ?? []
-      const { startSec, endSec } = stretchOf({ at, number: 1, what: 'spoilt' })
-      const notes = parts.find(({ part }) => part.name === name)?.notes ?? []
+      const { startSec, endSec } = stretchOf({ at })
+      // What is done to all of it is heard in whatever plays there.
+      const own = parts.filter(({ part }) => name === undefined || part.name === name)
+      const notes = own.flatMap((each) => each.notes)
       const [, written, section] = / where (\S+) is written, in (\S+)$/.exec(said) ?? []
       expect(written !== undefined).toBe(fault === 'wrong_note')
       const meant = notes.filter(({ note, beat }) => {
@@ -792,6 +1001,19 @@ describe('a blind reel', () => {
     }
   })
 
+  it('is not spoilt where the part is alone until the last half second', async () => {
+    plantOnly({ pad: { level: 2 } })
+    const others = piece.rendered.parts.filter(({ part }) => !['pad', 'ghost'].includes(part.name))
+    for (const draw of ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']) {
+      const [{ at }] = those(await blind(piece, draw), 'spoilt')
+      const { startSec, endSec } = stretchOf({ at })
+      const withIt = others.filter(({ notes }) =>
+        notes.some(({ atSec, durSec }) => atSec < endSec - 0.5 && atSec + durSec > startSec + 0.1),
+      )
+      expect(withIt.length, `from ${startSec} to ${endSec}`).toBeGreaterThan(0)
+    }
+  })
+
   it('has what a plain one would ask about', () => {
     const { problems } = piece.report
     for (const reel of reels) {
@@ -799,14 +1021,15 @@ describe('a blind reel', () => {
       expect(found.map(({ code }) => code).sort()).toEqual([
         ...['hidden_part', 'hidden_part', 'silent_part'],
       ])
-      for (const { code, said, at } of found) {
-        const problem = problems.find((each) => each.code === code)
-        expect(said).toBe(problem?.said)
-        const from = at.seconds
-        const its = (problem?.at ?? []).filter(
-          ({ seconds }) => seconds >= from && seconds < from + (at.lasts ?? 0),
-        )
-        expect(its).toHaveLength(1)
+      for (const place of found) {
+        const problem = problems.find(({ code }) => code === place.code)
+        expect(place.said).toBe(problem?.said)
+        // It has the time that the report has, and is cut out with something before it.
+        expect(problem?.at).toContainEqual(place.at)
+        const { startSec, endSec } = stretchOf(place)
+        expect(place.at.seconds - startSec).toBeGreaterThan(0.299)
+        expect(place.at.seconds - startSec).toBeLessThan(1.601)
+        expect(endSec - place.at.seconds).toBeGreaterThan(1.999)
       }
     }
   })
@@ -833,7 +1056,16 @@ describe('a blind reel', () => {
     expect((await blind(its, 'one')).everywhere).toEqual(remarks.map(({ said }) => said))
   })
 
-  it('is another one by every name, and the same again by the same one', async () => {
+  it('says how strong that was as it was planted', () => {
+    for (const reel of reels) {
+      const [{ said, fault, strength = 0 }] = those(reel, 'spoilt')
+      const its = FAULTS.find(({ name }) => name === fault)
+      const planted = Array.from({ length: 200 }, (_, pick) => its?.plant(piece, strength, pick))
+      expect(planted.map((each) => each?.said)).toContain(said)
+    }
+  })
+
+  it('is another one by every draw, and the same again by the same one', async () => {
     const orders = reels.map(({ truth }) => truth.map(({ what }) => what).join())
     expect(new Set(orders).size).toBeGreaterThan(8)
     for (const what of ['spoilt', 'clean'] as const) {
@@ -848,8 +1080,34 @@ describe('a blind reel', () => {
     expect(kinds(({ said }) => said)).toBeGreaterThan(12)
     expect(kinds(({ at }) => at.seconds)).toBeGreaterThan(4)
     expect(new Set(reels.map((reel) => those(reel, 'clean')[0].at.seconds)).size).toBeGreaterThan(4)
-    const again = await blind(piece, 'reel-of-in-doubt@7')
+    const again = await blind(piece, 'draw 7')
     expect(again).toEqual(reels[6])
+  })
+
+  it('is not the same as the one before, also by the same draw', async () => {
+    for (const n of [1, 2, 3, 4]) {
+      const [before] = those(reels[n - 1], 'spoilt')
+      const [next] = those(await blind(piece, `draw ${n}`, { before }), 'spoilt')
+      const isThere = overlap(stretchOf(next), stretchOf(before))
+      expect(next.said === before.said && isThere, next.said).toBe(false)
+    }
+  })
+
+  it('is spoilt elsewhere than the one before where one thing alone can be done to it', async () => {
+    for (const fault of FAULTS) {
+      const planted = { change: { parts: { pad: { level: 2 } } }, said: 'it is done' }
+      vi.spyOn(fault, 'plant').mockReturnValue(planted)
+    }
+    for (const draw of ['one', 'two', 'three', 'four']) {
+      const [before] = those(await blind(piece, draw), 'spoilt')
+      const [next] = those(await blind(piece, draw, { before }), 'spoilt')
+      expect(next.said).toBe(before.said)
+      expect(overlap(stretchOf(next), stretchOf(before))).toBe(false)
+      // And there once more where nothing else can be spoilt.
+      const everywhere = { ...before, at: { seconds: 0, lasts: 100 } }
+      const [again] = those(await blind(piece, draw, { before: everywhere }), 'spoilt')
+      expect([again.said, again.at]).toEqual([before.said, before.at])
+    }
   })
 
   it('asks about some codes alone where only those are asked for', async () => {
@@ -885,23 +1143,25 @@ describe('a blind reel', () => {
     const its = { ...piece, rendered: { ...rendered, audio }, report: { ...report, problems } }
     const { truth } = await blind(its, 'one')
     expect(truth.filter(({ what }) => what === 'found')).toMatchObject([{ code: 'cut_ending' }])
-    expect(truth.map(({ at }) => at.lasts)).toEqual([5, 5, 5])
+    expect(lastsOf(truth)).toEqual([5, 5, 5])
   })
 
-  it('asks about a time beside its own two places, and not over them', async () => {
-    // Four seconds of the second section. A place for them begins two before, unless that is taken.
+  it('asks about a time where a plain one would, and has its own two places beside that', async () => {
+    // Four seconds of the second section. The place for them begins two beats before.
     const hidden = { ...claim('hidden_part', [], 'pad'), at: [{ seconds: 24, lasts: 4 }] }
     const its = { ...piece, report: { ...piece.report, problems: [hidden], remarks: [] } }
     plantOnly({ lead: { level: -12 } })
-    const begins = new Set<number>()
-    for (const name of ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']) {
-      const { truth } = await blind(its, name)
+    for (const draw of ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']) {
+      const { truth } = await blind(its, draw)
       const [found] = truth.filter(({ what }) => what === 'found')
       const own = truth.filter((each) => each !== found)
+      expect(own).toHaveLength(2)
       expect(own.filter((each) => overlap(stretchOf(each), stretchOf(found)))).toEqual([])
-      begins.add(found.at.seconds)
+      expect(found).toMatchObject({
+        at: { seconds: 24, lasts: 4 },
+        cut: { seconds: 22.9, lasts: 5 },
+      })
     }
-    expect([...begins].sort()).toEqual([21.9, 23.9])
   })
 
   it('has two places at the least, however short it is to be', async () => {
@@ -927,7 +1187,10 @@ describe('a blind reel', () => {
       expect(those(reel, 'spoilt')).toHaveLength(1)
       expect(those(reel, 'clean')).toEqual([])
       expect(those(reel, 'found').length).toBeGreaterThan(1)
-      expect(new Set(reel.truth.map(({ at }) => at.lasts)).size).toBe(1)
+      expect(new Set(lastsOf(reel.truth)).size).toBe(1)
+      expect(reel.noClean).toBe(
+        'Something is said of nearly every bar, so there is none where nothing was found.',
+      )
     }
     // One more that is asked about takes its place, where there is one.
     const often = claim('limited', [1, 5, 9, 13, 17, 21, 25, 29])
@@ -935,23 +1198,40 @@ describe('a blind reel', () => {
     expect(those(await blind({ ...doubted, report }, 'one'), 'found')).toHaveLength(4)
   })
 
-  it('leaves room for its clean place wherever there is some', async () => {
-    // Seven bars of which nothing is said, and one more in which it stops. A place in the middle of
-    // the seven leaves too little on both sides.
-    const lead = 'C4 D4 E4 F4 | G4 A4 B4 C5 | D5 E5 F5 G5 | A5 B5 C6 D6 | C5 G4 E4 C4 | F4 A4 C5 F5'
-    const pad = 'E4:4 | G4:4 | E4:4 | G4:4 | E4:4 | G4:4 | E4:4 | G4:4'
-    const narrow = await unspoilt({
+  /** Something is said of the first eight bars and of the last one, in which it stops, and nothing of so many between them. */
+  const freeFor = (between: number): Promise<Unspoilt> => {
+    const bars = between + 1
+    const lead =
+      'C4 D4 E4 F4 | G4 A4 B4 C5 | D5 E5 F5 G5 | A5 B5 C6 D6 | C5 G4 E4 C4 | F4 A4 C5 F5 | G4 D4 B3 G3'
+    const first = (line: string): string => line.split(' | ').slice(0, bars).join(' | ')
+    const pad = 'E4:4 | G4:4 | E4:4 | G4:4 | E4:4 | G4:4 | E4:4'
+    return unspoilt({
       ...DOUBTFUL,
       sections: {
         ...{ A: covered(1, {}, 8) },
-        B: { bars: 8, play: { pad, lead: `${lead} | G4 D4 B3 G3 | C4 E4 G4 C5` } },
+        B: { bars, play: { pad: first(pad), lead: first(lead) } },
       },
       form: 'A B',
     })
+  }
+
+  it('leaves room for its clean place wherever there is some', async () => {
+    // Twelve seconds of which nothing is said. A place in the middle of them leaves too little on both sides.
+    const narrow = await freeFor(6)
     for (let n = 1; n <= 12; n += 1) {
-      const reel = await blind(narrow, `narrow@${n}`)
-      const taken = [...those(reel, 'spoilt'), ...those(reel, 'clean')]
-      expect(taken.map(({ at }) => at.seconds).sort()).toEqual([17.9, 23.9])
+      const { truth, noClean } = await blind(narrow, `narrow ${n}`)
+      expect(truth.map(({ what }) => what).sort()).toEqual(['clean', 'found', 'found', 'spoilt'])
+      expect(noClean).toBeUndefined()
+    }
+  })
+
+  it('has no clean place where there is room for one alone of which nothing is said', async () => {
+    const short = await freeFor(2)
+    for (const draw of ['one', 'two', 'three', 'four']) {
+      const { truth, noClean } = await blind(short, draw)
+      expect(truth.map(({ what }) => what).sort()).toEqual(['found', 'spoilt'])
+      expect(truth.find(({ what }) => what === 'spoilt')?.at.section).toBe('B')
+      expect(noClean).toBe('There was no room for one where nothing was found.')
     }
   })
 
@@ -992,14 +1272,73 @@ describe('a blind reel', () => {
     expect(where.map(({ startSec }) => Math.round(startSec))).toEqual([4, 20])
     for (const name of ['one', 'two', 'three', 'four', 'five', 'six']) {
       const { truth } = await blind(near, name)
-      expect(truth.map(({ what }) => what).sort()).toEqual(['clean', 'spoilt'])
+      expect(truth.map(({ what, code }) => code ?? what).sort()).toEqual([
+        ...['clean', 'spoilt', 'sudden_end'],
+      ])
       const isNear = truth.filter((place) => where.some((each) => overlap(each, stretchOf(place))))
       expect(isNear).toEqual([])
     }
   })
 
+  it('keeps away from what a remark speaks of, also where that is not asked about', async () => {
+    const low = bars((bar) => (bar === 3 || bar === 4 ? '[C2 E2]:4' : 'C5:2 E5:2'))
+    const pad = bars((bar) => (bar % 2 ? 'E4:4' : 'G4:4'))
+    const blurred = await unspoilt({
+      ...DOUBTFUL,
+      parts: { pad: { sound: 'soft' }, lead: { sound: 'felt-piano' } },
+      sections: {
+        ...{ A: { bars: 8, play: { pad, lead: low } } },
+        B: { bars: 8, play: { pad, lead: low } },
+      },
+      form: 'A B',
+    })
+    expect(blurred.report.problems).toEqual([])
+    const said = blurred.claims.remarks.filter(({ where }) => where.length > 0)
+    expect(said.map(({ its }) => its.code)).toEqual(['low_thirds', 'sudden_end'])
+    const where = said.flatMap((each) => each.where)
+    expect(where.map(({ startSec }) => Math.round(startSec))).toEqual([4, 20, 30])
+    for (const draw of ['one', 'two', 'three', 'four', 'five', 'six']) {
+      const { truth } = await blind(blurred, draw, { only: ['dry'] })
+      expect(truth.map(({ what }) => what).sort()).toEqual(['clean', 'spoilt'])
+      const isSaid = truth.filter((place) => where.some((each) => overlap(each, stretchOf(place))))
+      expect(isSaid).toEqual([])
+    }
+  })
+
+  it('has shorter places where there is no room for longer ones', async () => {
+    // Ten seconds and what rings on: two of five seconds do not both begin with a beat in them.
+    const short = await unspoilt({
+      ...DOUBTFUL,
+      parts: { pad: { sound: 'soft' }, lead: { sound: 'felt-piano' } },
+      sections: {
+        A: {
+          bars: 5,
+          play: {
+            pad: 'C4:4 | E4:4 | G4:4 | E4:4 | C4:4',
+            lead: 'C5:2 E5:2 | G4:4 | E5:2 C5:2 | G4:4 | E5:4',
+          },
+        },
+      },
+      form: 'A',
+    })
+    expect(short.report.whole.seconds).toBeGreaterThan(10)
+    expect(short.report.whole.seconds).toBeLessThan(11)
+    const nothing = { problems: [], remarks: [], close: [] }
+    const its = { ...short, claims: nothing, report: { ...short.report, ...nothing } }
+    for (const seconds of [25, 8]) {
+      for (const draw of ['one', 'two', 'three']) {
+        const { truth } = await blind(its, draw, { seconds })
+        expect(truth.map(({ what }) => what).sort()).toEqual(['clean', 'spoilt'])
+        const [lasts, other] = lastsOf(truth)
+        expect(other).toBe(lasts)
+        expect(lasts).toBeGreaterThan(2.99)
+        expect(lasts).toBeLessThan(5)
+      }
+    }
+  })
+
   it('is none where there is no room for two places', async () => {
-    // Four seconds have no place of five, and six have one.
+    // In four seconds and in six there is one of three seconds, and none beside it that begins with a beat.
     for (const bars of [2, 3]) {
       const line = (...notes: string[]): string => notes.slice(0, bars).join(' | ')
       const play = { pad: line('C4:4', 'E4:4', 'G4:4'), bass: line('C4:4', 'G3:4', 'C4:4') }
@@ -1085,13 +1424,17 @@ describe('a blind reel', () => {
     const its = { ...once, claims: nothing, report: { ...once.report, ...nothing } }
     plantOnly({ bell: { level: -12 } })
     const begin = { spoilt: new Set<number>(), clean: new Set<number>() }
-    for (const name of ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']) {
-      for (const { what, at } of (await blind(its, name)).truth) {
+    for (let n = 1; n <= 24; n += 1) {
+      for (const { what, at } of (await blind(its, `once ${n}`)).truth) {
         if (what !== 'found') begin[what].add(at.seconds)
       }
     }
-    // Of the place from 1.9 to 6.9 the last alone would be spoilt, and the one from 11.9 has no end.
-    expect([...begin.spoilt].sort()).toEqual([3.9, 5.9])
-    expect([...begin.clean].sort()).toEqual([0, 9.9])
+    // Of the place from 1.9 to 6.9 the last alone would be spoilt, and the one from 11.4 has no end.
+    expect(begin.spoilt.size).toBeGreaterThan(5)
+    expect(Math.min(...begin.spoilt)).toBeGreaterThan(2.3)
+    expect(Math.max(...begin.spoilt)).toBeLessThan(6.5)
+    expect(begin.clean.size).toBeGreaterThan(5)
+    expect(Math.min(...begin.clean)).toBe(0)
+    expect(Math.max(...begin.clean)).toBeLessThan(11.1)
   })
 })

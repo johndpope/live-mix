@@ -87,7 +87,7 @@ export function soundProblems({
       where,
     })
   } else if (stops && under < HARDLY_DIED_AWAY) {
-    const said = `it stops ${under} dB under its loudest, and over ${DIED_AWAY} that is no end to it`
+    const said = `it stops ${under} dB under its loudest, and with less than ${DIED_AWAY} it would have no end`
     problems.push({ its: { code: 'cut_ending', said }, where, near: true })
   }
   return problems

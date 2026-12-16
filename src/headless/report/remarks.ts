@@ -127,7 +127,7 @@ export const slipsIn = (
       bars.size > 0,
       'low_thirds',
       `${quoted(part.part.name)} plays thirds or less under B flat 2 in ${counted(bars.size, 'bar')}, where they blur: an octave up they are clear`,
-      [...bars.values()],
+      joined([...bars.values()]),
       [part.part.name],
     )
   }),
@@ -161,9 +161,10 @@ export function samenessIn(
       oneBar.length > 0,
       'one_bar',
       `${listedShort(oneBar.map(quoted))} ${oneBar.length === 1 ? 'plays the same bar' : 'play the same bar each'} over and over: a fill or a rest now and then keeps it alive`,
-      parts
-        .filter(({ part }) => oneBar.includes(part.name))
-        .flatMap((part) => knownByHeart(part, timeline)),
+      knownByHeart(
+        parts.filter(({ part }) => oneBar.includes(part.name)),
+        timeline,
+      ),
       oneBar,
     ),
     ...remark(
@@ -176,14 +177,26 @@ export function samenessIn(
   ]
 }
 
-/** When a part that plays one bar over and over has done so often enough, the longest stretch of it first. */
-function knownByHeart(part: PlayedPart, timeline: Timeline): Spot[] {
+/** When parts that play one bar over and over have done so often enough, the longest stretch of it first. */
+function knownByHeart(parts: readonly PlayedPart[], timeline: Timeline): Spot[] {
   const bars = barsOf(timeline)
-  const played = barsPlayed(part, bars, timeline)
-  const again = bars.filter(({ number }) => played.has(number)).slice(ONE_BAR - 1)
-  return joined(again.map((bar) => ({ ...bar, weight: 0 }))).map(({ startSec, endSec }) => ({
-    ...{ startSec, endSec, weight: endSec - startSec },
-  }))
+  const known = parts.map((part) => {
+    const played = barsPlayed(part, bars, timeline)
+    const again = bars.filter(({ number }) => played.has(number)).slice(ONE_BAR - 1)
+    return { name: part.part.name, where: joined(again.map((bar) => ({ ...bar, weight: 0 }))) }
+  })
+  return known.flatMap(({ where }) =>
+    where.map(({ startSec, endSec }) => {
+      // One that came in later is not known by then.
+      const meant = known.filter((each) =>
+        each.where.some((its) => its.startSec <= startSec && its.endSec > startSec),
+      )
+      return {
+        ...{ startSec, endSec, weight: endSec - startSec },
+        ...(meant.length < known.length && { parts: meant.map(({ name }) => name) }),
+      }
+    }),
+  )
 }
 
 /** What to look at in a sound from anywhere, which was cut out of a longer one from this second of it on. */

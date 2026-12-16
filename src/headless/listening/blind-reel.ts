@@ -26,17 +26,21 @@ import { rowsOf } from '../report/rows'
 import { type ReelTruth } from './kept'
 import { excerpt, lineUp } from './line-up'
 import {
+  type Ask,
   asksOf,
   beginningsIn,
-  type Cut,
   cutFrom,
   downToATenth,
+  heardFrom,
   isWanted,
+  momentIn,
   ofAllIn,
   overlaps,
   placesFor,
-  sizeFor,
+  type Size,
+  sizesFor,
   type Source,
+  type Wanted,
 } from './reel'
 
 /** A finished piece that nothing was done to, with every stretch in which something is said of it. */
@@ -51,27 +55,49 @@ export interface BlindReel {
   readonly truth: readonly ReelTruth[]
   /** What the report says of all of the piece, which is heard in every place. */
   readonly everywhere: readonly string[]
+  /** Why nothing was found in none of its places. Absent where there is such a place. */
+  readonly noClean?: string
 }
 
-export interface BlindOptions extends Pick<
-  RenderPieceOptions,
-  'workers' | 'held' | 'signal' | 'sliceMs'
-> {
-  /** What everything is drawn from that is left to chance: the name the reel gets. */
-  readonly name: string
-  /** How long it is, about. */
-  readonly seconds: number
-  /** The codes that are asked about, beside the two places of its own. All of them unless given. */
-  readonly only?: readonly string[]
+/** What it asks about is asked beside the two places of its own. */
+export interface BlindOptions
+  extends Wanted, Pick<RenderPieceOptions, 'workers' | 'held' | 'signal' | 'sliceMs'> {
+  /** What everything is drawn from that is left to chance. By the same one it is the same again. */
+  readonly draw: string
+  /** What was spoilt in the one before. It is spoilt again only where nothing else can be. */
+  readonly before?: ReelTruth
   readonly finder: SoundFinder
 }
 
-/** The place that was spoilt, as it sounds. */
+/** A place as it sounds, with what it is. */
+interface BlindPlace {
+  readonly sound: PlanarAudio
+  readonly truth: Omit<ReelTruth, 'number'>
+}
+
+/** The place that was spoilt. */
 interface Spoilt {
-  readonly cut: Cut
+  readonly cut: Stretch
   readonly sound: PlanarAudio
   readonly truth: Pick<ReelTruth, 'said' | 'fault' | 'strength' | 'unit'>
 }
+
+/** The places of one size that a piece has. */
+interface Sized {
+  readonly size: Size
+  /** What a plain one of that size would ask about. */
+  readonly asked: readonly Stretch[]
+  readonly all: readonly Stretch[]
+  /** Those of which nothing is said. */
+  readonly free: readonly Stretch[]
+}
+
+/** What the two places are chosen from that a report has no part in. */
+interface Own {
+  readonly toSpoil: readonly Stretch[]
+  readonly clean: readonly Stretch[]
+}
+interface Room extends Own, Pick<Sized, 'size' | 'all'> {}
 
 /** The places that a report has no part in: the one that is spoilt, and the clean one. */
 const OWN = 2
@@ -98,93 +124,146 @@ const SAME_SEC = 1e-3
 
 /**
  * Makes one of a finished piece, or says why there can be none. The place that
- * was spoilt and the clean one lie where nothing is said. Where something is
- * said of every bar, the one that was spoilt lies anywhere, and there is no
- * clean one.
+ * was spoilt and the clean one lie where nothing is said, and in the way of
+ * nothing that is asked about. Where there is no room for both there is no
+ * clean one, and where something is said of every bar, the one that was
+ * spoilt lies anywhere.
  */
 export async function blindReel(
   piece: Unspoilt,
-  { name, seconds, only, finder, ...making }: BlindOptions,
+  { draw, before, seconds, only, last, finder, ...making }: BlindOptions,
 ): Promise<BlindReel | { readonly wrong: string }> {
-  const random = seededRandom(1, 'a blind reel', name)
-  const { report, rendered, claims } = piece
+  const random = seededRandom(1, 'a blind reel', draw)
+  const { report, rendered } = piece
   const { audio, prepared } = rendered
   // On a whole tenth, so that no place is longer than another for reaching the end.
   const source: Source = {
     seconds: downToATenth(audio.channels[0].length / audio.sampleRate),
     timeline: prepared.timeline,
   }
-  const asks = asksOf([...report.problems, ...report.remarks].filter(isWanted(only)), report)
-  const { count, length } = sizeFor(asks, source, seconds, OWN)
-
+  const said = [...report.problems, ...report.remarks].filter(isWanted(only))
+  const asks = asksOf(said, report, last)
   const heard = hear(audio).power
-  const least = meanOf(heard, 0, heard.length) * under(FAR_UNDER)
-  const all = beginningsIn(source, length)
-    .filter((start) => start + length <= source.seconds)
-    .map((start) => cutFrom(start, length, source))
-    .filter((cut) => strengthIn(heard, cut) > least)
-  if (all.length === 0) return noRoom
-  const said = [...claims.problems, ...claims.remarks, ...claims.close].flatMap(
-    ({ where }) => where,
-  )
-  const free = all.filter((cut) => !said.some((stretch) => overlaps(cut, stretch)))
-  // One that leaves no room for a clean one is spoilt only where there is none that does.
-  const roomy = free.filter((cut) => free.some((other) => !overlaps(cut, other)))
+  const sized = placesOf(piece, source, asks, sizesFor(asks, source, seconds, OWN), heard)
+  const room = roomIn(sized, source, asks)
+  if (!room) return { wrong: 'there is no room in it for two places' }
 
-  const spoilt = await spoil(piece, {
-    ...{ all, places: [roomy, free].find((each) => each.length > 0) ?? all, heard },
-    ...{ random, finder, making },
-  })
+  const spoilt = await spoil(piece, { ...room, heard, before, random, finder, making })
   if (!spoilt) return { wrong: 'nothing that is spoilt in it would be heard' }
+  const { size } = room
   const clean = drawn(
-    free.filter((cut) => !overlaps(cut, spoilt.cut)),
+    room.clean.filter((cut) => !overlaps(cut, spoilt.cut)),
     random,
   )
   const taken = clean ? [spoilt.cut, clean] : [spoilt.cut]
-  const found = placesFor(asks, source, { count: count - taken.length, length, taken })
+  const found = placesFor(asks, source, { ...size, count: size.count - taken.length }, taken)
   const asItIs = ({ startSec, endSec }: Stretch): PlanarAudio => excerpt(audio, startSec, endSec)
-  const places = shuffled(
-    [
-      { ...spoilt, what: 'spoilt' as const },
-      ...(clean ? [{ cut: clean, sound: asItIs(clean), what: 'clean' as const, truth: {} }] : []),
-      ...found.map((cut) => ({
-        ...{ cut, sound: asItIs(cut), what: 'found' as const },
-        truth: { said: cut.claim.said, code: cut.claim.code },
-      })),
-    ],
-    random,
-  )
-  if (places.length < 2) return noRoom
+  const its: readonly BlindPlace[] = [
+    {
+      sound: spoilt.sound,
+      truth: { at: momentIn(spoilt.cut, source), what: 'spoilt', ...spoilt.truth },
+    },
+    ...(clean ? [clean] : []).map((cut) => ({
+      sound: asItIs(cut),
+      truth: { at: momentIn(cut, source), what: 'clean' as const },
+    })),
+    ...found.map((place) => ({
+      sound: asItIs(place),
+      truth: {
+        ...{ at: place.at, cut: heardFrom(place), what: 'found' as const },
+        ...{ said: place.claim.said, code: place.claim.code },
+      },
+    })),
+  ]
+  const places = shuffled(its, random)
   return {
     audio: lineUp(places.map(({ sound }) => sound)).audio,
-    truth: places.map(({ cut, what, truth }, index) => ({
-      ...{ number: index + 1, at: cut.at, what, ...truth },
-    })),
+    truth: places.map(({ truth }, index) => ({ number: index + 1, ...truth })),
     everywhere: ofAllIn([...report.problems, ...report.remarks], report).map(({ said }) => said),
+    ...(!clean && { noClean: sized.some(({ free }) => free.length > 0) ? NO_ROOM : NONE_FREE }),
   }
 }
 
-const noRoom = { wrong: 'there is no room in it for two places' }
+const NO_ROOM = 'There was no room for one where nothing was found.'
+const NONE_FREE = 'Something is said of nearly every bar, so there is none where nothing was found.'
+
+/** The places of each size that begin with a beat, and in which there is something to hear. */
+function placesOf(
+  { claims }: Unspoilt,
+  source: Source,
+  asks: readonly Ask[],
+  sizes: readonly Size[],
+  heard: Float32Array,
+): Sized[] {
+  const least = meanOf(heard, 0, heard.length) * under(FAR_UNDER)
+  const said = [...claims.problems, ...claims.remarks, ...claims.close].flatMap(
+    ({ where }) => where,
+  )
+  // On any beat, as those begin in which something was found: where one begins tells nothing.
+  const beats = beginningsIn(source)
+  return sizes.map((size) => {
+    const all = beats
+      .filter(({ sec }) => sec + size.length <= source.seconds)
+      .map(({ sec }) => cutFrom(sec, size.length, source))
+      .filter((cut) => strengthIn(heard, cut) > least)
+    const free = all.filter(isBeside(said))
+    return { size, asked: placesFor(asks, source, { ...size, count: size.count - OWN }), all, free }
+  })
+}
+
+/** Whether a place has nothing of any of some stretches. */
+const isBeside =
+  (stretches: readonly Stretch[]) =>
+  (cut: Stretch): boolean =>
+    !stretches.some((stretch) => overlaps(cut, stretch))
+
+/**
+ * Where its own places may be, at the best size that allows it: where nothing
+ * is said and there is room for both beside all that is asked about, then for
+ * the one to spoil alone beside something that is asked about, and then for
+ * that one anywhere beside it. Undefined where there is no room for two places.
+ */
+function roomIn(sized: readonly Sized[], source: Source, asks: readonly Ask[]): Room | undefined {
+  const both = (free: readonly Stretch[]): Own => ({
+    toSpoil: free.filter((cut) => free.some((other) => !overlaps(cut, other))),
+    clean: free,
+  })
+  const alone = (size: Size, cuts: readonly Stretch[]): Own => ({
+    toSpoil: cuts.filter((cut) => placesFor(asks, source, { ...size, count: 1 }, [cut]).length > 0),
+    clean: [],
+  })
+  const ways: readonly ((its: Sized) => Own)[] = [
+    ({ free, asked }) => both(free.filter(isBeside(asked))),
+    ({ size, free }) => alone(size, free),
+    ({ size, all }) => alone(size, all),
+  ]
+  for (const way of ways) {
+    for (const its of sized) {
+      const own = way(its)
+      if (own.toSpoil.length > 0) return { size: its.size, all: its.all, ...own }
+    }
+  }
+  return undefined
+}
 
 /** Spoils a piece until that is heard in one of some places, and gives one in which it is heard best. */
 async function spoil(
   piece: Unspoilt,
   {
     all,
-    places,
+    toSpoil,
     heard,
+    before,
     random,
     finder,
     making,
-  }: Pick<BlindOptions, 'finder'> & {
-    /** Every place of the piece, and those that may be spoilt. */
-    readonly all: readonly Cut[]
-    readonly places: readonly Cut[]
-    /** How strong the piece is in each tenth of a second. */
-    readonly heard: Float32Array
-    readonly random: () => number
-    readonly making: RenderPieceOptions
-  },
+  }: Pick<Room, 'all' | 'toSpoil'> &
+    Pick<BlindOptions, 'before' | 'finder'> & {
+      /** How strong the piece is in each tenth of a second. */
+      readonly heard: Float32Array
+      readonly random: () => number
+      readonly making: RenderPieceOptions
+    },
 ): Promise<Spoilt | undefined> {
   const faults = shuffled(
     FAULTS.filter(({ of }) => of === 'place'),
@@ -192,6 +271,7 @@ async function spoil(
   )
   const parts = rowsOf(piece.rendered)
   const tried = new Set<string>()
+  let asBefore: Spoilt | undefined
   for (let n = 0; n < ROUNDS * faults.length && tried.size < MOST_TRIES; n += 1) {
     const fault = faults[n % faults.length]
     const strength = drawn(fault.strengths, random) ?? fault.strengths[0]
@@ -201,38 +281,51 @@ async function spoil(
     const rendered = await changed(piece, planted.change, finder, making)
     if (!rendered) continue
     const apart = apartOf(piece.rendered, rendered)
-    const by = (cut: Cut): number =>
-      strengthIn(apart, { ...cut, endSec: cut.endSec - LAST_SEC }) / strengthIn(heard, cut)
+    const by = (cut: Stretch): number => strengthIn(apart, butItsLast(cut)) / strengthIn(heard, cut)
     const isSpoilt = partsIn(planted.change)
     const others = parts.filter(({ part: { part } }) => !isSpoilt.has(part.name))
-    const isAlone = (cut: Cut): boolean =>
-      parts.length > 1 &&
-      isSpoilt.size > 0 &&
-      others.reduce((sum, { power }) => sum + strengthIn(power, cut), 0) <
-        strengthIn(heard, cut) * under(WITH_IT)
+    const isAlone = (place: Stretch): boolean => {
+      const cut = butItsLast(place)
+      const withIt = others.reduce((sum, { power }) => sum + strengthIn(power, cut), 0)
+      return (
+        parts.length > 1 && isSpoilt.size > 0 && withIt < strengthIn(heard, cut) * under(WITH_IT)
+      )
+    }
     const moved = movedIn(piece.rendered, rendered)
     // While it is held a note sounds as it did. That it came late is heard where it begins, beside one that did not.
-    const isLate = (cut: Cut): boolean =>
+    const isLate = (cut: Stretch): boolean =>
       [moved, others.flatMap(({ part }) => part.notes)].every((notes) =>
-        notes.some(({ atSec }) => atSec > cut.startSec && atSec < cut.endSec - LAST_SEC),
+        notes.some(({ atSec }) => atSec > cut.startSec && atSec < butItsLast(cut).endSec),
       )
-    const there = places.filter((cut) => !isAlone(cut) && (moved.length === 0 || isLate(cut)))
+    const there = toSpoil.filter((cut) => !isAlone(cut) && (moved.length === 0 || isLate(cut)))
     const most = Math.max(...there.map(by))
     const least = Math.max(under(UNHEARD), under(ELSEWHERE) * Math.max(...all.map(by)))
     if (most < least) continue
-    const cut = drawn(
-      there.filter((each) => by(each) >= most * under(AS_MUCH)),
-      random,
-    )
+    const heardBest = there.filter((each) => by(each) >= most * under(AS_MUCH))
+    const isNew = heardBest.filter((cut) => !isAsBefore(planted.said, cut, before))
+    const cut = drawn(isNew.length > 0 ? isNew : heardBest, random)
     if (!cut) continue
-    return {
+    const spoilt: Spoilt = {
       cut,
       sound: excerpt(rendered.audio, cut.startSec, cut.endSec),
       truth: { said: planted.said, ...namesOf(fault), strength },
     }
+    if (isNew.length > 0) return spoilt
+    asBefore ??= spoilt
   }
-  return undefined
+  return asBefore
 }
+
+/** Whether the same is done in the same place as in the one before. */
+const isAsBefore = (said: string, cut: Stretch, before: ReelTruth | undefined): boolean =>
+  before?.said === said &&
+  overlaps(cut, {
+    startSec: before.at.seconds,
+    endSec: before.at.seconds + (before.at.lasts ?? 0),
+  })
+
+/** A place without its last half second, in which nothing is heard that comes no sooner. */
+const butItsLast = (cut: Stretch): Stretch => ({ ...cut, endSec: cut.endSec - LAST_SEC })
 
 /** So many dB under something, as a share of its power. */
 const under = (db: number): number => 10 ** (-db / 10)

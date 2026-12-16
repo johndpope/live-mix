@@ -487,6 +487,13 @@ describe('a stretch of a sound', () => {
     expect(await done({ of: 'beat loop 120 bpm', from: 1 })).not.toContain('goes round')
     expect(await problemsIn({ of: 'day', from: 1 })).toEqual([])
     expect(await problemsIn({ of: 'night', from: 1 })).toEqual(['cut_ending'])
+    // Nor did a stretch come near to that for being over before the sound had died away.
+    const falls = shaped(tone(3, 330), (sec) => 0.5 * 10 ** ((-32.5 * sec) / 1.5 / 20))
+    await made('Falls', [alone(falls), alone(falls.slice(0, 1.5 * RATE))])
+    const near = async (args: JsonObject): Promise<string[] | undefined> =>
+      (await given(args)).report.close?.map(({ code }) => code)
+    expect(await near({ of: 'falls@1-1', to: 1.5 })).toEqual([])
+    expect(await near({ of: 'falls@1-2' })).toEqual(['cut_ending'])
   })
 
   it('that does not die away is no fault of the sound either, and one that ends with it is', async () => {

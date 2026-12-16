@@ -4,8 +4,9 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { seededRandom } from '../../core/clips/chance'
 import { type JsonObject } from '../../core/json'
-import { type PlanarAudio } from '../../core/render/encode'
+import { decodeWav, encodeWav, type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { noise } from '../../library/__tests__/fixtures/made-audio'
 import { FAULTS } from '../faults'
@@ -48,9 +49,17 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
 
+/** Draws what is left to chance, the same in each run of these tests. */
+const drawAlike = (): unknown =>
+  vi.spyOn(Math, 'random').mockImplementation(seededRandom(1, 'what a test draws'))
+
 let host: ToolHost
 beforeEach(() => {
   host = hostOf()
+  drawAlike()
+})
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 const call = (args: JsonObject, run: ToolRun = {}): Promise<ToolAnswer> =>
@@ -142,6 +151,12 @@ const DRY: Remark = { code: 'dry', said }
 const ONE_BAR: Remark = { code: 'one_bar', said, parts: ['bass'], at: [from(120, 8)] }
 const THIRDS: Remark = { code: 'low_thirds', said, parts: ['pad'], at: [from(140)] }
 
+/** What is asked about the whole of a piece that is dry. */
+const dryAsked = (of = 'harbour-at-six@1'): string[] => [
+  'dry: Does all of it sound dry to you, as if there were no room around it?',
+  `A yes to that goes to "wrong", and a no to "fine": keep_verdict with {"of":"${of}","wrong":["dry"]}.`,
+]
+
 const SOUND = noiseOf(180)
 let document: JsonObject
 
@@ -206,13 +221,14 @@ describe('a reel', () => {
     expect(seconds).toBeLessThan(25)
     expect(linesOf(answer)).toEqual([
       `reel-of-harbour-at-six@1 is made: ${seconds.toFixed(1)} s cut out of harbour-at-six@1, in 5 places. As many ticks come before each as its number.`,
-      '1. from 0:40 (bar 21): Do you find the pad hard to hear here?',
-      '2. from 1:00 (bar 31): Is it muddy down low here, where the pad and the bass play?',
-      '3. from 1:20 (bar 41): Do the hits sound pressed flat here?',
-      '4. from 2:00 (bar 61): By the time the piece gets here, do you miss a change in the bass?',
-      '5. from 2:20 (bar 71): Do the low notes of the pad sound muddy here?',
-      'Give the person the file with the questions, and ask for a yes or a no by number. A yes agrees with the report. Then keep what they say: keep_verdict with {"of":"reel-of-harbour-at-six@1","yes":[1,3,5],"no":[2,4]}.',
-      'True of all of it, so heard in every place: dry.',
+      '1. at 0:40 (bar 21): Do you find the pad hard to hear here?',
+      '2. at 1:00 (bar 31): Is it muddy down low here, where the pad and the bass play?',
+      '3. at 1:20 (bar 41): Do the hits sound pressed flat here?',
+      '4. at 2:00 (bar 61): By the time the piece gets here, do you miss a change in the bass?',
+      '5. at 2:20 (bar 71): Do the low notes of the pad sound muddy here?',
+      'Give the person the file with the questions, and ask for yes, no or cannot tell, by number. A yes agrees with the report. Then keep what they say: keep_verdict with {"of":"reel-of-harbour-at-six@1","yes":[1,4],"no":[2,5],"unsure":[3]}.',
+      'True of all of it, so heard in every place: dry. Ask about the whole of harbour-at-six@1 as well:',
+      ...dryAsked(),
     ])
     const { places, ...its } = await documentOf('reel-of-harbour-at-six@1')
     expect(its).toEqual({ title: 'Reel of Harbour at six', of: 'harbour-at-six@1' })
@@ -220,7 +236,8 @@ describe('a reel', () => {
     expect(places.map(({ code }) => code)).toEqual([
       ...['hidden_part', 'crowded_low_end', 'limited', 'one_bar', 'low_thirds'],
     ])
-    expect(places[0].at).toEqual({ seconds: 39.9, lasts: 3.6, section: 'A', bar: 21 })
+    // When it is heard, and the seconds that are cut out for it, which begin about a second before.
+    expect(places[0]).toMatchObject({ at: HIDDEN.at?.[0], cut: { seconds: 38.9, lasts: 3.6 } })
     // A program is given the same, and what the reel itself measures.
     expect(answer.data).toEqual({ name: 'reel-of-harbour-at-six@1', report, ...its, places })
     expect(report.whole.seconds).toBeCloseTo(seconds, 1)
@@ -239,7 +256,7 @@ describe('a reel', () => {
     heard
       .filter((each) => !isTick(each))
       .forEach(([, ends], index) => {
-        const { seconds = 0, lasts = 0 } = places[index].at ?? {}
+        const { seconds = 0, lasts = 0 } = places[index].cut ?? {}
         const length = Math.round(lasts * RATE)
         for (const [side, channel] of audio.channels.entries()) {
           // Its last frames are let out to nothing, so where it ends is known to a few of them.
@@ -277,13 +294,30 @@ describe('a reel', () => {
     await harbour({ problems: [HIDDEN], remarks: [near, ONE_BAR, THIRDS, others] })
     const answer = await done({ of: 'harbour-at-six', seconds: 10 })
     expect(asksIn(answer)).toEqual([
-      '1. from 0:40 (bar 21): Do you find the pad hard to hear here?',
-      '2. from 2:00 (bar 61): By the time the piece gets here, do you miss a change in the bass?',
+      '1. at 0:40 (bar 21): Do you find the pad hard to hear here?',
+      '2. at 2:00 (bar 61): By the time the piece gets here, do you miss a change in the bass?',
     ])
     expect(linesOf(answer).slice(-3)).toEqual([
       'Heard in the place of another, and not asked about: limited at 0:41 (bar 21), in number 1.',
-      'There was no room for low_thirds at 2:20 (bar 71) and low_thirds at 2:30 (bar 76).',
-      '{"only":["limited","low_thirds"]} asks about what was left out.',
+      'There was no room for low_thirds of "pad" at 2:20 (bar 71) and low_thirds of "bass" at 2:30 (bar 76).',
+      'make_reel with {"of":"harbour-at-six@1","only":["limited","low_thirds"]} asks about what was left out.',
+    ])
+    // Which it does as it stands there.
+    const [, offered = ''] = /^make_reel with (\{.*?\}) asks/m.exec(answer.text) ?? []
+    expect(asksIn(await done(JSON.parse(offered) as JsonObject))).toEqual([
+      '1. at 0:41 (bar 21): Do the hits sound pressed flat here?',
+      '2. at 2:20 (bar 71): Do the low notes of the pad sound muddy here?',
+      '3. at 2:30 (bar 76): Do the low notes of the bass sound muddy here?',
+    ])
+  })
+
+  it('names what is too near to another for a place of its own', async () => {
+    // It begins half a second before the end of the first place, which is too little to answer by.
+    await harbour({ remarks: [LIMITED, ONE_BAR, { ...THIRDS, at: [from(42)] }] })
+    const lines = linesOf(await done({ of: 'harbour-at-six' }))
+    expect(lines.slice(-2)).toEqual([
+      'Too near to another for a place of its own: low_thirds of "pad" at 0:42 (bar 22), beside number 1.',
+      'make_reel with {"of":"harbour-at-six@1","only":["low_thirds"]} asks about what was left out.',
     ])
   })
 
@@ -292,15 +326,40 @@ describe('a reel', () => {
     await harbour({ problems: [], remarks: [THIRDS], close })
     const answer = await done({ of: 'harbour-at-six' })
     expect(asksIn(answer)).toEqual([
-      '1. from 2:18 (bar 70): Do the low notes of the pad sound muddy here?',
-      '2. from 0:18 (bar 10): Do you find the bass too soft to hear here? (It came near to that, and is no problem in the report.)',
+      '1. at 2:20 (bar 71): Do the low notes of the pad sound muddy here?',
+      '2. at 0:20 (bar 11): Do you find the bass too soft to hear here? (The report only came near to saying so: a yes means that it missed it.)',
     ])
+    expect(answer.text).toContain(' A yes agrees with the report at 1. ')
     const { places } = await documentOf('reel-of-harbour-at-six@1')
     expect(places.map(({ code, near }) => [code, near])).toEqual([
       ['low_thirds', undefined],
       ['silent_part', true],
     ])
     expect(places[1].question).toBe('Do you find the bass too soft to hear here?')
+    // Where it only came near to all that is asked about, a yes agrees with it nowhere.
+    const near = await done({ of: 'harbour-at-six', only: ['silent_part'] })
+    expect(asksIn(near)).toHaveLength(1)
+    expect(near.text).not.toContain('agrees with the report')
+  })
+
+  it('asks about one part alone, where that is named after a code', async () => {
+    const other = { ...HIDDEN, parts: ['bass', 'pad'], at: [from(20)] }
+    await harbour({ problems: [HIDDEN, other], remarks: [] })
+    const asks = async (only: string): Promise<string[]> => [
+      ...new Set(
+        asksIn(await done({ of: 'harbour-at-six', only: [only] })).map((line) => line.slice(3)),
+      ),
+    ]
+    expect(await asks('hidden_part bass')).toEqual([
+      'at 0:20 (bar 11): Do you find the bass hard to hear here?',
+    ])
+    expect(await asks('hidden_part pad')).toEqual([
+      'at 0:40 (bar 21): Do you find the pad hard to hear here?',
+      'at 1:40 (bar 51): Do you find the pad hard to hear here?',
+    ])
+    expect(await refusal({ of: 'harbour-at-six', only: ['hidden_part lead'] })).toBe(
+      'The report of harbour-at-six@1 has no hidden_part lead. It has hidden_part pad and hidden_part bass.',
+    )
   })
 
   it('asks about some codes alone', async () => {
@@ -308,11 +367,11 @@ describe('a reel', () => {
     const answer = await done({ of: 'harbour-at-six', only: ['low_thirds', 'dry'] })
     const [first, ...rest] = linesOf(answer)
     expect(first).toMatch(/, in 1 place\. One tick comes before it\.$/)
-    // Where there is less to ask about a place is longer, and has the bar before in it.
     expect(rest).toEqual([
-      '1. from 2:18 (bar 70): Do the low notes of the pad sound muddy here?',
-      'Give the person the file with the question, and ask for a yes or a no. A yes agrees with the report. Then keep what they say: keep_verdict with {"of":"reel-of-harbour-at-six@1","yes":[1]}.',
-      'True of all of it, so heard in every place: dry.',
+      '1. at 2:20 (bar 71): Do the low notes of the pad sound muddy here?',
+      'Give the person the file with the question, and ask for yes, no or cannot tell. A yes agrees with the report. Then keep what they say: keep_verdict with {"of":"reel-of-harbour-at-six@1","yes":[1]}, or with "no" or "unsure" in place of "yes".',
+      'True of all of it, so heard in every place: dry. Ask about the whole of harbour-at-six@1 as well:',
+      ...dryAsked(),
     ])
     // A list of none is no wish for none.
     expect(asksIn(await done({ of: 'harbour-at-six', only: [] }))).toHaveLength(5)
@@ -390,21 +449,21 @@ describe('a reel of any other sound', () => {
     await door()
     const first = await done({ of: 'door' })
     expect(first.text).toMatch(/^reel-of-door@1 is made: .* out of door@1-1, in 1 place\. /)
-    expect(asksIn(first)).toEqual([`1. from 9.0 s: ${ENDS}`])
+    expect(asksIn(first)).toEqual([`1. at 14.0 s: ${ENDS}`])
     const second = await done({ of: 'door@1-2' })
     expect(second.text).toMatch(/^reel-of-door@2 is made: .* out of door@1-2, in 2 places\. /)
     expect(asksIn(second)).toEqual([
-      ...[`1. from 11.0 s: ${ENDS}`],
-      '2. from 0.0 s: It begins with 3 seconds of silence. Is that too long?',
+      ...[`1. at 16.0 s: ${ENDS}`],
+      '2. at 0.0 s: It begins with 3 seconds of silence. Is that too long?',
     ])
-    // A place at the end goes on to the end.
+    // A place at the end goes on to the end, and has no more before it than it has to have.
     const audio = await soundOf('reel-of-door@2')
-    const [{ at }] = (await documentOf('reel-of-door@2')).places
-    expect(at).toEqual({ seconds: 11, lasts: 5 })
+    const [{ cut }] = (await documentOf('reel-of-door@2')).places
+    expect(cut).toEqual({ seconds: 13, lasts: 3 })
     const [, place] = heardIn(audio)
     expect(audio.channels[0][place[1] - 1]).toBe(DOOR[1].channels[0].at(-1))
     // Its first frames are let in from nothing.
-    expect(5 * RATE - (place[1] - place[0])).toBeLessThan(8)
+    expect(3 * RATE - (place[1] - place[0])).toBeLessThan(8)
   })
 
   it('carries on what is to be said wherever that is heard', async () => {
@@ -430,10 +489,45 @@ describe('a reel of any other sound', () => {
 
     const answer = await done({ of: '~/Takes/Long one.wav' })
     expect(linesOf(answer)).toContain('It has the first two of its 3 channels.')
-    expect(asksIn(answer)[0]).toBe(`1. from 1:15: ${ENDS}`)
+    expect(asksIn(answer)[0]).toBe(`1. at 1:20: ${ENDS}`)
     const audio = await soundOf('reel-of-long-one')
     expect(audio.channels).toHaveLength(2)
     expect((await documentOf('reel-of-long-one')).of).toBe('~/Takes/Long one.wav')
+  })
+})
+
+describe('a reel of a file', () => {
+  /** A host in which there is one file, whatever it is called. */
+  const oneFile = (audio: PlanarAudio): void => {
+    const { found } = filed('', { ...audio, channels: audio.channels.slice(0, 2) })
+    host = hostOf({
+      hearFile: () => Promise.resolve(found),
+      openFile: () => Promise.resolve(audio),
+    })
+  }
+
+  it('says where what it was cut from goes over full scale, which a reel cannot', async () => {
+    const loud = noiseOf(20)
+    for (const channel of loud.channels) channel.fill(0, 0, 3 * RATE)
+    loud.channels[1][19 * RATE] = -1.4
+    oneFile(loud)
+    const answer = await done({ of: '~/Takes/Loud.wav' })
+    expect(asksIn(answer).map((line) => line.slice(0, 15))).toEqual([
+      '1. at 20.0 s: I',
+      '2. at 0.0 s: It',
+    ])
+    expect(linesOf(answer)).toContain(
+      'What it was cut from goes over full scale in number 1, and what is over is cut off here.',
+    )
+    loud.channels[1][19 * RATE] = -1
+    expect((await done({ of: '~/Takes/Loud.wav' })).text).not.toContain('full scale')
+  })
+
+  it('is none where that is short, and what they say of it is sent nowhere, since nothing is kept of a file', async () => {
+    oneFile(noiseOf(4))
+    expect(await refusal({ of: '~/Takes/Short.wav' })).toBe(
+      '~/Takes/Short.wav is over in 4 s. Let the person hear the whole of it.',
+    )
   })
 })
 
@@ -447,12 +541,18 @@ describe('no reel is made', () => {
     )
     await harbour({ problems: [], remarks: [DRY, { code: 'narrow', said }] })
     expect(await refusal({ of: 'harbour-at-six@2' })).toBe(
-      'No place of harbour-at-six@2 is asked about: dry and narrow are true of all of it. Let the person hear the whole of it.',
+      [
+        'No place of harbour-at-six@2 is asked about: dry and narrow are true of all of it. Let the person hear the whole of it, and ask about that:',
+        'dry: Does all of it sound dry to you, as if there were no room around it?',
+        'narrow: Does all of it sound narrow to you, as if it came from one spot?',
+        'A yes to one of those goes to "wrong", and a no to "fine": keep_verdict with {"of":"harbour-at-six@2","wrong":["dry"],"fine":["narrow"]}.',
+      ].join('\n'),
     )
     await harbour()
-    expect(await refusal({ of: 'harbour-at-six@3', only: ['dry'] })).toBe(
-      'No place of harbour-at-six@3 is asked about: dry is true of all of it. Let the person hear the whole of it.',
-    )
+    expect((await refusal({ of: 'harbour-at-six@3', only: ['dry'] })).split('\n')).toEqual([
+      'No place of harbour-at-six@3 is asked about: dry is true of all of it. Let the person hear the whole of it, and ask about that:',
+      ...dryAsked('harbour-at-six@3'),
+    ])
   })
 
   it('about a code that its report does not have', async () => {
@@ -473,7 +573,7 @@ describe('no reel is made', () => {
       await host.works.keep({ kind, title, document, report }, [noiseOf(seconds)])
       const name = `${title.toLowerCase()}@1`
       expect(await refusal({ of: name })).toBe(
-        `${name} is over in ${seconds} s. Let the person hear the whole of it, and send what they say to keep_verdict with {"of":"${name}"}.`,
+        `${name} is over in ${seconds} s. Let the person hear the whole of it, and send what they say to keep_verdict with {"of":"${name}","said":"…"}.`,
       )
     }
   })
@@ -612,6 +712,69 @@ describe('a reel of a piece that make_music made', () => {
   })
 })
 
+describe('the bars of a piece that goes round', () => {
+  it('are those that are heard, also after a pickup', async () => {
+    host = hostOf({ held })
+    // Three quarters of a second come in before the first bar, and are heard at the end of the round.
+    const tune = [
+      [-1.5, 1.5, 'G4'],
+      [0, 4, 'C5'],
+      [4, 4, 'E5'],
+    ]
+    const A = { ...covered(3, { lead: { notes: tune } }), pickup: 1.5 }
+    const sections = { A, B: covered(5, { bass: BASS }) }
+    const piece = { ...DOUBTED, title: 'Round', loop: true, sections, form: 'A B' }
+    await callTool(makeMusic, { piece }, host)
+    expect((await kept('round@1')).report.problems.map(({ code }) => code)).toEqual(['hidden_part'])
+    await done({ of: 'round', only: ['hidden_part'], blind: false })
+    const { places } = await documentOf('reel-of-round')
+    expect(places.map(({ at }) => at?.bar).sort()).toEqual([13, 3])
+    for (const { at, cut } of places) {
+      // A bar begins with each two seconds, and a place just before a beat.
+      expect((at?.seconds ?? 0) % 2).toBeLessThan(0.11)
+      expect((cut?.seconds ?? 0) % 0.5).toBeCloseTo(0.4, 6)
+    }
+  })
+})
+
+describe('a piece by the place of its file', () => {
+  const FILE = '~/Music/in-doubt/in-doubt@1.wav'
+  /** As it lies on a disk. */
+  const asFile = (audio: PlanarAudio): PlanarAudio => decodeWav(encodeWav(audio, { bitDepth: 16 }))
+
+  it('is asked about as by its name, and has blind ones', async () => {
+    const audio = asFile(doubted.audio)
+    const { found } = filed('', audio)
+    await inDoubt({
+      hearFile: () => Promise.resolve(found),
+      openFile: () => Promise.resolve(audio),
+    })
+    const byName = await done({ of: 'in-doubt', blind: false })
+    const byFile = await done({ of: FILE, blind: false })
+    const again = byFile.text.replaceAll('reel-of-in-doubt@2', 'reel-of-in-doubt@1')
+    expect(again).toBe(byName.text)
+    expect((await done({ of: FILE, blind: true })).text).toMatch(
+      /^reel-of-in-doubt@3 is made: .* cut out of in-doubt@1, in 5 places\./,
+    )
+  })
+
+  it('is a file like any other once something else lies there', async () => {
+    const audio = noiseOf(20)
+    for (const channel of audio.channels) channel.fill(0, 0, 3 * RATE)
+    const { found } = filed('', audio)
+    await inDoubt({
+      hearFile: () => Promise.resolve(found),
+      openFile: () => Promise.resolve(audio),
+    })
+    const answer = await done({ of: FILE })
+    expect(answer.text).toContain(` cut out of ${FILE}, in 2 places. `)
+    expect(asksIn(answer)).toEqual([
+      '1. at 20.0 s: It ends here. Does it stop too suddenly?',
+      '2. at 0.0 s: It begins with 3 seconds of silence. Is that too long?',
+    ])
+  })
+})
+
 // --- While it is made ---------------------------------------------------------------------------------
 
 describe('while a reel is made', () => {
@@ -695,6 +858,7 @@ describe('a blind reel', () => {
   const names = [2, 3, 4].map((number) => `reel-of-in-doubt@${number}`)
 
   beforeAll(async () => {
+    drawAlike()
     await inDoubt()
     expect(asksIn(await done({ of: 'in-doubt', blind: false }))).toHaveLength(5)
     const onProgress = (part: number, words: string): void => void told.push({ part, words })
@@ -719,16 +883,17 @@ describe('a blind reel', () => {
         `${name} is made: ${seconds.toFixed(1)} s cut out of in-doubt@1, in 5 places. As many ticks come before each as its number.`,
         'It is a blind one, as was asked. One place of it was spoilt on purpose, one is where nothing was found, and the report speaks of the others. Tell the person that before they listen.',
         'Ask them the same of each, 1 to 5: Does anything sound wrong to you here?',
-        `Then keep what they say: keep_verdict with {"of":"${name}","yes":[1,3,5],"no":[2,4]}. It answers which place was which, and when each is in the piece.`,
+        `They can answer with yes, no or cannot tell, and one place at a time. Then keep what they say: keep_verdict with {"of":"${name}","yes":[1,4],"no":[2,5],"unsure":[3]}. It tells what each place was, and when it is in the piece, once all of them have an answer.`,
       ])
       const { report, ...given } = data
       const document = {
         ...{ title: 'Reel of In doubt', of: 'in-doubt@1', blind: true },
-        // It is of the piece and of what was asked for, and so the same for all three.
-        digest: answers[0].data?.digest,
+        digest: data.digest,
         places: [1, 2, 3, 4, 5].map((number) => ({ number, question: BLIND_QUESTION })),
       }
       expect(document.digest).toMatch(/^[a-z2-7]{12}$/)
+      // Another one can have its name once it was thrown away, and no other has this.
+      expect(answers.filter((each) => each.data?.digest === data.digest)).toHaveLength(1)
       expect(given).toEqual({ name, ...document })
       const work = await kept(name)
       expect(work.document).toEqual(document)
@@ -752,12 +917,60 @@ describe('a blind reel', () => {
       expect(truth.map(({ what }) => what).sort()).toEqual([
         ...['clean', 'found', 'found', 'found', 'spoilt'],
       ])
-      expect(new Set(truth.map(({ at }) => at.lasts)).size).toBe(1)
+      expect(new Set(truth.map(({ at, cut = at }) => cut.lasts)).size).toBe(1)
     }
     const all = kinds.map((record) =>
       record?.truth?.map(({ what, said, at }) => `${what} ${said} ${at.seconds}`).join(),
     )
     expect(new Set(all).size).toBe(3)
+  })
+
+  it('is another one where several are made at the same time, each under its own name', async () => {
+    await inDoubt()
+    const made = await Promise.all([
+      done(BLIND),
+      done({ ...BLIND, seconds: 26 }),
+      done({ ...BLIND, only: ['hidden_part'] }),
+    ])
+    const names = made.map(({ text }) => text.split(' ')[0])
+    expect([...names].sort()).toEqual([1, 2, 3].map((number) => `reel-of-in-doubt@${number}`))
+    const its = await Promise.all(names.map(recordOf))
+    expect(its.map((record) => record?.name)).toEqual(names)
+    // And there is no other record than those three.
+    expect(await reelsMade(records())).toHaveLength(3)
+    const spoilt = its.map((record) => record?.truth?.find(({ what }) => what === 'spoilt'))
+    expect(new Set(spoilt.map((each) => `${each?.said} at ${each?.at.seconds}`)).size).toBe(3)
+  })
+
+  it('is another one once the last was thrown away, and is told apart from that', async () => {
+    await inDoubt()
+    await done(BLIND)
+    const thrown = await recordOf('reel-of-in-doubt@1')
+    // Its folder is gone, and what was written down is not.
+    const kept = records()
+    await inDoubt({ records: kept })
+    await done(BLIND)
+    const again = await recordOf('reel-of-in-doubt@1')
+    expect(again?.truth).toHaveLength(5)
+    expect(again?.truth).not.toEqual(thrown?.truth)
+    expect(await reelsMade(kept)).toHaveLength(2)
+  })
+
+  it('is not the one before once more, however it is drawn', async () => {
+    await inDoubt()
+    const spoiltOf = async (name: string): Promise<string> => {
+      const { truth = [] } = (await recordOf(name)) ?? {}
+      const { said = '', at } = truth.find(({ what }) => what === 'spoilt') ?? {}
+      return `${said} at ${at?.seconds}`
+    }
+    const spoilt: string[] = []
+    for (const number of [1, 2]) {
+      // Both are drawn alike.
+      vi.spyOn(Math, 'random').mockReturnValue(0.25)
+      await done(BLIND)
+      spoilt.push(await spoiltOf(`reel-of-in-doubt@${number}`))
+    }
+    expect(spoilt[1]).not.toBe(spoilt[0])
   })
 
   it('is another one for the same piece under another name', async () => {
@@ -828,8 +1041,11 @@ describe('a blind reel', () => {
     expect(forbidden.length).toBeGreaterThan(35)
     for (const word of forbidden) expect(words).not.toContain(word)
     const figures = (words.match(/\d+(\.\d+)?/g) ?? []).map(Number)
-    const begins = truth.map(({ at }) => at.seconds).filter((seconds) => seconds > 0)
-    expect(begins.length).toBeGreaterThan(3)
+    const begins = truth
+      .flatMap(({ at, cut = at }) => [at.seconds, cut.seconds])
+      // The numbers of its places are told, and are no times.
+      .filter((seconds) => seconds > truth.length)
+    expect(begins.length).toBeGreaterThan(5)
     for (const seconds of begins) expect(figures).not.toContain(seconds)
     expect(words).not.toMatch(/\d:\d\d|\bbar\b|"at"|"section"|"code"/)
   })
@@ -854,7 +1070,7 @@ describe('a blind reel', () => {
     expect(failed, text).toBe(true)
     expect(data).toBeUndefined()
     expect(text).toBe(
-      'reel-of-in-doubt@4 is a blind reel, and is not measured: what is wrong in it is for the person to find. keep_verdict tells it once their answers are kept.',
+      'reel-of-in-doubt@4 is a blind reel, and is not measured: what is wrong in it is for the person to find. keep_verdict tells it once every place of it has an answer.',
     )
     // A plain one is, and so is any other file.
     for (const of of ['reel-of-in-doubt@1', '/out/reel-of-in-doubt@1.wav', '/out/other.wav']) {
@@ -920,10 +1136,6 @@ describe('whether a reel is a blind one', () => {
     ])
   }
 
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
   it('is said by the call, and else every fourth is', async () => {
     await inDoubt()
     const args = { of: 'in-doubt' }
@@ -950,11 +1162,11 @@ describe('whether a reel is a blind one', () => {
     await gone()
     const answer = await done({ of: 'gone', only: ['hidden_part'] })
     expect(answer.text).not.toContain('blind')
-    // Its bars are not known then, so a place begins a second before what it asks about.
+    // Its bars are not known then, so a place begins a second before what it asks about, wherever that is.
     const [{ at: [worst] = [] } = {}] = doubted.work.report.problems
-    expect(asksIn(answer)[0]).toBe(
-      `1. from ${((worst?.seconds ?? 0) - 1).toFixed(1)} s: Do you find the pad hard to hear here?`,
-    )
+    expect(asksIn(answer)[0]).toBe('1. at 0:36 (bar 19): Do you find the pad hard to hear here?')
+    const [{ cut }] = (await documentOf('reel-of-gone')).places
+    expect(cut?.seconds).toBe((worst?.seconds ?? 0) - 1)
     // What only came near is asked about in a plain one, and in no blind one.
     const { report } = doubted.work
     const [{ code, said, at }] = report.problems
@@ -993,6 +1205,100 @@ describe('whether a reel is a blind one', () => {
       'There is no blind reel of in-doubt@1: which place was spoilt is kept for later, and nothing is kept here. Send it without "blind".',
     )
   })
+
+  it('is no where a recording that the piece plays is another one now, and a plain one is as it was', async () => {
+    let file = filed('', noiseOf(4, 1))
+    host = hostOf({
+      hearFile: () => Promise.resolve(file.found),
+      openFile: () => Promise.resolve(file.audio ?? noiseOf(4, 1)),
+    })
+    const cover = { sound: '~/Takes/Rain.wav', role: 'chords', level: 12 }
+    const piece = { ...DOUBTED, parts: { ...(DOUBTED.parts as JsonObject), cover } }
+    await callTool(makeMusic, { piece }, host)
+    const was = await soundOf('in-doubt@1')
+    expect((await done(BLIND)).text).toContain('It is a blind one, as was asked. ')
+
+    file = filed('', noiseOf(4, 5))
+    expect(await refusal(BLIND)).toBe(
+      'There is no blind reel of in-doubt@1: it is made once more for that, and does not come out as it was, so something that it plays has changed since. Send it without "blind".',
+    )
+    await made(false, false, false)
+    const { text } = await done({ of: 'in-doubt' })
+    expect(text).not.toContain('blind')
+    const name = text.split(' ')[0]
+    // The first of them is the end of the piece, which is silent before the place is over.
+    const [, { cut: { seconds = 0, lasts = 0 } = {} }] = (await documentOf(name)).places
+    const [first, last] = [seconds, seconds + lasts].map((sec) => Math.round(sec * 48_000))
+    const its = was.channels[0].subarray(first + 1000, last - 1000)
+    const reel = await soundOf(name)
+    const [, heard] = heardIn(reel).filter(([from, to]) => to - from > 0.05 * 48_000)
+    const place = reel.channels[0].subarray(...heard)
+    const at = place.indexOf(its[0])
+    expect(at).toBeGreaterThan(0)
+    expect(its.every((x, i) => place[at + i] === x)).toBe(true)
+  })
+
+  it('is told with one full stop after a reason that ends in one', async () => {
+    const gone = 'There is no file at "~/Takes/Rain.wav". Look at how it is written.'
+    await inDoubt({
+      hearFile: () => Promise.reject(new Error(gone)),
+      openFile: () => Promise.reject(new Error(gone)),
+    })
+    const { document } = doubted.work
+    const parts = { ...(document.parts as JsonObject), pad: { sound: '~/Takes/Rain.wav' } }
+    const work = { ...doubted.work, title: 'Gone', document: { ...document, parts } }
+    await host.works.keep(work, [doubted.audio])
+    expect(await refusal({ of: 'gone', blind: true })).toMatch(
+      /Look at how it is written\. Send it without "blind"\.$/,
+    )
+  })
+})
+
+describe('a reel of which nothing can be written down', () => {
+  /** Records that can be read and not written. */
+  const readOnly = (): Records => ({
+    ...records(),
+    keep: () => Promise.reject(new Error('"/home/reels" cannot be written.')),
+  })
+
+  it('is handed over all the same where it is a plain one, which is said', async () => {
+    await inDoubt()
+    host = { ...host, records: readOnly() }
+    const answer = await done({ of: 'in-doubt', blind: false })
+    expect(asksIn(answer)).toHaveLength(5)
+    expect(linesOf(answer)[1]).toBe(
+      'That it was made is not written down, by which it is known when a blind one is due: "/home/reels" cannot be written.',
+    )
+    expect(await all()).toEqual([['in-doubt 1', 'reel-of-in-doubt 1'], []])
+  })
+
+  it('is refused where it is a blind one, and leaves nothing behind of which nobody could be told', async () => {
+    await inDoubt()
+    host = { ...host, records: readOnly() }
+    expect(await refusal(BLIND)).toBe(
+      'There is no blind reel of in-doubt@1: what was spoilt in it cannot be written down. "/home/reels" cannot be written. Send it without "blind".',
+    )
+    expect(await all()).toEqual([['in-doubt 1'], []])
+  })
+
+  it('is a plain one where it was only the turn of a blind one', async () => {
+    await inDoubt()
+    for (const number of [1, 2, 3])
+      await done({ of: 'in-doubt', blind: false, seconds: 8 + number })
+    host = { ...host, records: readOnly() }
+    const { text } = await done({ of: 'in-doubt' })
+    expect(text).toContain('That it was made is not written down')
+    expect(text).not.toContain('It is a blind one')
+  })
+
+  it('has no record either where its sound cannot be kept', async () => {
+    await inDoubt()
+    const { works } = host
+    const keep = (): Promise<never> => Promise.reject(new Error('the disk is full'))
+    host = { ...host, works: { ...works, keep } }
+    expect(await refusal(BLIND)).toBe('make_reel failed: the disk is full')
+    expect(await all()).toEqual([['in-doubt 1'], []])
+  })
 })
 
 describe('the places of a blind reel', () => {
@@ -1024,7 +1330,7 @@ describe('the places of a blind reel', () => {
     await callTool(makeMusic, { piece: { ...DOUBTED, sections, form: 'A B' } }, host)
     const { text } = await done(BLIND)
     expect(text).toContain(
-      'One place of it was spoilt on purpose, and the report speaks of the others. There was no room for one where nothing was found. Tell the person that before they listen.',
+      'One place of it was spoilt on purpose, and the report speaks of the others. Something is said of nearly every bar, so there is none where nothing was found. Tell the person that before they listen.',
     )
     const { truth = [] } = (await recordOf('reel-of-in-doubt@1')) ?? {}
     const kinds = truth.map(({ what }) => what)

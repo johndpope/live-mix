@@ -1,6 +1,6 @@
-// What a person is asked about a place of a sound. Whoever answers has not
-// read the report and need not know a word of it. "Yes" agrees with the report
-// in every question, because the answers are counted by that.
+// What a person is asked about a place of a sound, or about all of it. Whoever
+// answers has not read the report and need not know a word of it. "Yes" agrees
+// with the report in every question, because the answers are counted by that.
 
 import { listed } from '../names'
 import {
@@ -22,8 +22,10 @@ export type Claim = Problem | Remark | Close
 /** What is asked about a claim at one of its times. */
 type Asks = (claim: Claim, at: Moment, report: Report) => string
 
-/** Stands where nothing is asked: what is true of all of a sound is heard as much in one place as in the next. */
-const TRUE_OF_ALL = 'true of all of it'
+/** What is asked about all of a sound: what is true of all of it is heard as much in one place as in the next. */
+interface AsksOfAll {
+  readonly ofAll: string
+}
 
 /** How many parts a question names. */
 const NAMED = 3
@@ -48,7 +50,7 @@ const stopsHere: Asks = () => 'It ends here. Does it stop too suddenly?'
 const silentFrom: Asks = (_, at) => `From here on it is silent for ${long(at)}. Is that too long?`
 
 const QUESTIONS = {
-  silent: TRUE_OF_ALL,
+  silent: { ofAll: 'Is there nothing to hear in it, from beginning to end?' },
   silent_part: ({ parts }) => `Do you find ${oneOf(parts)} too soft to hear here?`,
   // The part that is covered comes first, and after it what covers it.
   hidden_part: ({ parts }) => `Do you find ${oneOf(parts?.slice(0, 1))} hard to hear here?`,
@@ -74,28 +76,34 @@ const QUESTIONS = {
     const over = balance.map((each) => each ?? -Infinity)
     return TOO_MUCH[BALANCE_BANDS[over.indexOf(Math.max(...over))][0]]
   },
-  dark: TRUE_OF_ALL,
-  dry: TRUE_OF_ALL,
-  clean: TRUE_OF_ALL,
-  narrow: TRUE_OF_ALL,
-  one_loudness: TRUE_OF_ALL,
-  all_play: TRUE_OF_ALL,
+  dark: { ofAll: 'Does all of it sound dark to you, as if from behind a curtain?' },
+  dry: { ofAll: 'Does all of it sound dry to you, as if there were no room around it?' },
+  clean: { ofAll: 'Does all of it sound too clean to you, with nothing rough or warm in it?' },
+  narrow: { ofAll: 'Does all of it sound narrow to you, as if it came from one spot?' },
+  one_loudness: { ofAll: 'Does it stay equally loud to you, from beginning to end?' },
+  all_play: { ofAll: 'Do you miss a stretch of it in which something stays out for a while?' },
   same_again: () => 'By the time the piece gets here, have you heard what plays here too often?',
-  one_bar: ({ parts }) =>
-    `By the time the piece gets here, do you miss a change in ${oneOf(parts)}?`,
+  one_bar: ({ parts }, at) =>
+    `By the time the piece gets here, do you miss a change in ${oneOf(at.parts ?? parts)}?`,
   silence_before: (_, at) => `It begins with ${long(at)} of silence. Is that too long?`,
   silence_inside: silentFrom,
   sudden_end: stopsHere,
   over_full_scale: torn,
-} satisfies Record<ProblemCode | RemarkCode, Asks | typeof TRUE_OF_ALL>
+} satisfies Record<ProblemCode | RemarkCode, Asks | AsksOfAll>
 
 /** What is asked about every place of a blind reel. It leads to none of them. */
 export const BLIND_QUESTION = 'Does anything sound wrong to you here?'
 
 /** What to ask about a claim at one of its times. Undefined for one that is true of all of a sound. */
 export function questionOf(claim: Claim, at: Moment, report: Report): string | undefined {
-  const asks: Asks | typeof TRUE_OF_ALL = QUESTIONS[claim.code]
-  return asks === TRUE_OF_ALL ? undefined : asks(claim, at, report)
+  const asks: Asks | AsksOfAll = QUESTIONS[claim.code]
+  return typeof asks === 'function' ? asks(claim, at, report) : undefined
+}
+
+/** What to ask about all of a sound, for what is true of all of it. Undefined for what is heard somewhere. */
+export function questionOfAll({ code }: Pick<Claim, 'code'>): string | undefined {
+  const asks: Asks | AsksOfAll = QUESTIONS[code]
+  return typeof asks === 'function' ? undefined : asks.ofAll
 }
 
 const the = (part: string): string => `the ${part}`

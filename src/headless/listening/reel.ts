@@ -17,30 +17,29 @@ export interface Source {
   readonly timeline?: Timeline
 }
 
-/** A stretch of it, with where that is in it. */
-export interface Cut extends Stretch {
-  readonly at: Moment
-}
-
 /** A claim at one of its times, and what a person is asked about it there. */
 export interface Ask {
   readonly claim: Claim
   readonly at: Moment
-  /** Which of its times that is: 0 for the worst. */
+  /** When its turn comes: 0 for the worst time of a claim. */
   readonly turn: number
   readonly question: string
 }
 
-/** A stretch in which something is asked about. */
-export interface AskedPlace extends Cut, Pick<Ask, 'claim' | 'question'> {}
+/** A stretch in which something is asked about: a claim, at a time that is heard there. */
+export interface AskedPlace extends Stretch, Omit<Ask, 'turn'> {}
 
 /** Something that is heard somewhere and is not asked about. */
 export interface LeftOut {
   readonly claim: Claim
   /** When it is heard worst. */
   readonly at: Moment
-  /** The number of the place in which it is heard as well. Absent where there was no room for it. */
+  /** The number of the place that is in the way of one of its own. Absent where it is only the seconds that are full. */
   readonly number?: number
+  /** It is heard in that place as well. */
+  readonly isHeard?: true
+  /** What it can be asked for by. Absent where that would ask about the same as before. */
+  readonly name?: string
 }
 
 /** What a reel asks about. The first of the places is number 1. */
@@ -51,79 +50,170 @@ export interface Choice {
   readonly ofAll: readonly Claim[]
 }
 
+/** What a reel is asked to be. */
+export interface Wanted {
+  /** How long it is, about. */
+  readonly seconds: number
+  /** What to ask about, each by one of its names (`namesOf`). All that is said unless given. */
+  readonly only?: readonly string[]
+  /** What is asked about once there is nothing else left to ask: what the person has answered before, say. */
+  readonly last?: readonly Meant[]
+}
+
+/** A claim as it is known elsewhere, by its code and by what else of it matters there. */
+export interface Meant {
+  readonly code: string
+  readonly parts?: readonly string[]
+  readonly section?: string
+  readonly bar?: number
+}
+
+/** How many places there are at the most and how long each is, in seconds. */
+export interface Size {
+  readonly count: number
+  readonly length: number
+  /** How long one is where the sound ends before that. */
+  readonly least: number
+}
+
+/** Just before a beat of a piece, where a place begins well. */
+interface Beginning {
+  readonly sec: number
+  readonly isBar: boolean
+}
+
 /** How long a place lasts, in seconds. In less nobody knows what they heard, and in more not which of it is meant. */
 const SHORTEST = 3
 const LONGEST = 5
-/** How much is heard before what is asked about: this at the least, this where nothing begins near it, and this where there is no room for either. */
-const LEAD_SEC = 0.3
-const USUAL_LEAD_SEC = 1
-const SHORT_LEAD_SEC = 0.1
+/**
+ * How much is heard before what is asked about, in seconds: about so much, so
+ * much at the least, and so much at the most. The last beat of a bar of two
+ * seconds comes one and a half after its line, and a place begins up to a
+ * tenth before that.
+ */
+const LEAD_SEC = 1
+const LEAST_LEAD_SEC = 0.3
+const MOST_LEAD_SEC = 1.6
 /** How much of it is heard: all of it, but no more than this has to be, and no less than this with what comes after it. */
 const ENOUGH_SEC = 2
 const LEAST_SEC = 1
-/** A place on a bar line begins this long before it at the least, so that it is let in before anything is struck. */
+/** A place begins this long before a beat at the least, so that it is let in before anything is struck. */
 const LET_IN_SEC = 0.02
 /** Everything is cut on whole tenths of a second, but for the end of a sound: a place that comes this near to it goes on to it. */
 const TENTH = 0.1
 /** What a sum of tenths can be off by. */
 const OFF = 1e-6
 
-/** What is only heard as a silence after a sound, so that some of that has to come before it. */
-const AFTER_SOUND: readonly (ProblemCode | RemarkCode)[] = ['empty_section', 'silence_inside']
 /** What is said of all that plays from there on, so that nothing else comes before it. */
 const FROM_THERE: readonly (ProblemCode | RemarkCode)[] = ['same_again']
 
 export const downToATenth = (seconds: number): number => Math.floor(seconds * 10 + OFF) / 10
 
-/** The most places that so many seconds have room for. */
-export function mostPlaces(seconds: number): number {
+/** The most places of a length that so many seconds have room for. */
+export function mostPlaces(seconds: number, length = SHORTEST): number {
   let count = 1
-  while ((count + 1) * SHORTEST + besideSounds(count + 1) <= seconds) count += 1
+  while ((count + 1) * length + besideSounds(count + 1) < seconds + OFF) count += 1
   return count
 }
 
-/** How long each of so many places lasts, for the whole to last about so many seconds. */
-const lengthOf = (count: number, seconds: number): number =>
-  Math.min(LONGEST, Math.max(SHORTEST, downToATenth((seconds - besideSounds(count)) / count)))
+/** Every length a place can have, the longest first. */
+const LENGTHS: readonly number[] = Array.from(
+  { length: Math.round((LONGEST - SHORTEST) / TENTH) + 1 },
+  (_, n) => rounded(LONGEST - n * TENTH),
+)
 
 /**
- * How many places there are in so many seconds, and how long each is: fewer
- * and longer ones where there is less to ask about. `own` of them are there
- * whatever is asked.
+ * The sizes that a reel of so many seconds can have, the best first: the one at
+ * which most things are asked about, then the one with most of their times, and
+ * then the one with the longest places. `own` of the places, those of a blind
+ * one, are there whatever is asked, and then all are as long as each other.
  */
-export function sizeFor(
+export function sizesFor(
   asks: readonly Ask[],
   source: Source,
   seconds: number,
   own = 0,
-): { readonly count: number; readonly length: number } {
-  let count = Math.max(own, mostPlaces(seconds))
-  const isFull = (): boolean => {
-    const asked = placesFor(asks, source, { count: count - own, length: lengthOf(count, seconds) })
-    return asked.length === count - own
-  }
-  while (!isFull()) count -= 1
-  return { count, length: lengthOf(count, seconds) }
+): readonly Size[] {
+  // Where so few seconds have no room for its own at any length, those are as short as they can be.
+  const long = LENGTHS.filter((length) => mostPlaces(seconds, length) >= own)
+  return (long.length > 0 ? long : [SHORTEST])
+    .map((length) => {
+      const size = { length, least: own > 0 ? length : SHORTEST }
+      const count = Math.max(0, mostPlaces(seconds, length) - own)
+      const places = placesFor(asks, source, { ...size, count })
+      const things = new Set(places.map(({ claim }) => claim)).size
+      return { ...size, count: own + places.length, things }
+    })
+    .sort((a, b) => b.things - a.things || b.count - a.count)
 }
 
 /** Every claim at each of its times. One that is true of all of a sound has none. */
-export const asksOf = (claims: readonly Claim[], report: Report): Ask[] =>
-  claims.flatMap((claim) =>
-    (claim.at ?? []).flatMap((at, turn) => {
+export function asksOf(
+  claims: readonly Claim[],
+  report: Report,
+  last: readonly Meant[] = [],
+): Ask[] {
+  const most = Math.max(0, ...claims.map(({ at = [] }) => at.length))
+  return claims.flatMap((claim) =>
+    (claim.at ?? []).flatMap((at, time) => {
       const question = questionOf(claim, at, report)
-      return question === undefined ? [] : [{ claim, at, turn, question }]
+      const isLast = last.some((each) => isMeant(each, claim, at))
+      return question === undefined
+        ? []
+        : [{ claim, at, turn: isLast ? most + time : time, question }]
     }),
   )
+}
 
 /** What is true of all of a sound, and is asked about at no time of it. */
 export const ofAllIn = (claims: readonly Claim[], report: Report): Claim[] =>
   claims.filter((claim) => asksOf([claim], report).length === 0)
 
-/** Whether a claim is among those that are asked for: any is, where no codes are named. */
+const isMeant = (its: Meant, { code, parts = [] }: Claim, at: Moment): boolean =>
+  its.code === code &&
+  (its.parts ?? []).every((part) => parts.includes(part)) &&
+  (its.section === undefined || its.section === at.section) &&
+  (its.bar === undefined || its.bar === at.bar)
+
+/** The parts a claim is about, and the sections. Of a part that is covered and what covers it only the first is meant. */
+export function meantBy(claim: Claim): {
+  readonly parts: readonly string[]
+  readonly sections: readonly string[]
+} {
+  const { code, parts = [], at = [] } = claim
+  const named = 'sections' in claim ? (claim.sections ?? []) : []
+  return {
+    parts: code === 'hidden_part' ? parts.slice(0, 1) : parts,
+    sections: [...new Set([...named, ...at.flatMap(({ section }) => section ?? [])])],
+  }
+}
+
+/**
+ * What a claim can be asked for by, the shortest first: its code alone, and
+ * that with a part after it, with a section, or with both.
+ */
+export function namesOf(claim: Claim): string[] {
+  const { code } = claim
+  const { parts, sections } = meantBy(claim)
+  return [
+    code,
+    ...parts.map((part) => `${code} ${part}`),
+    ...sections.map((section) => `${code} ${section}`),
+    ...parts.flatMap((part) => sections.map((section) => `${code} ${part} ${section}`)),
+  ]
+}
+
+/** The shortest name of a claim that none of some others has. Undefined where they have all of its names. */
+export function nameBeside(claim: Claim, others: readonly Claim[]): string | undefined {
+  const theirs = new Set(others.flatMap(namesOf))
+  return namesOf(claim).find((name) => !theirs.has(name))
+}
+
+/** Whether a claim is among those that are asked for: any is, where none are named. */
 export const isWanted =
   (only: readonly string[] | undefined) =>
-  ({ code }: Claim): boolean =>
-    only === undefined || only.includes(code)
+  (claim: Claim): boolean =>
+    only === undefined || namesOf(claim).some((name) => only.includes(name))
 
 /**
  * What to ask a person about a sound, by what its report says: the worst time
@@ -131,43 +221,47 @@ export const isWanted =
  * second times, for as long as the seconds last. Where there is less to ask
  * about the places are longer.
  */
-export function choose(
-  report: Report,
-  source: Source,
-  { seconds, only }: { readonly seconds: number; readonly only?: readonly string[] },
-): Choice {
+export function choose(report: Report, source: Source, { seconds, only, last }: Wanted): Choice {
   const said: readonly Claim[] = [
     ...report.problems,
     ...report.remarks,
     ...(report.close ?? []),
   ].filter(isWanted(only))
-  const asks = asksOf(said, report)
-  const asked = placesFor(asks, source, sizeFor(asks, source, seconds))
-  return {
-    asked,
-    left: asks
-      .filter(({ claim, turn }) => turn === 0 && !asked.some((place) => place.claim === claim))
-      .map(({ claim, at }) => {
-        const index = asked.findIndex((place) => isHeardIn(at, place))
-        return { claim, at, ...(index >= 0 && { number: index + 1 }) }
-      }),
-    ofAll: ofAllIn(said, report),
-  }
+  const asks = asksOf(said, report, last)
+  const [size] = sizesFor(asks, source, seconds)
+  const asked = placesFor(asks, source, size)
+  const cutsOf = cutsIn(source, size)
+  const isFree = (cut: Stretch): boolean => !asked.some((place) => overlaps(cut, place))
+  const left = said.flatMap((claim): LeftOut[] => {
+    const its = asks.filter((ask) => ask.claim === claim)
+    if (its.length === 0 || asked.some((place) => place.claim === claim)) return []
+    const [worst] = its
+    const name = nameBeside(
+      claim,
+      asked.map((place) => place.claim),
+    )
+    const out = { claim, at: worst.at, ...(name !== undefined && { name }) }
+    const heardIn = asked.findIndex((place) => isHeardIn(worst.at, place))
+    if (heardIn >= 0) return [{ ...out, number: heardIn + 1, isHeard: true }]
+    // Where it is only the seconds that are full, there is room for it once less is asked for.
+    if (its.flatMap(cutsOf).some(isFree)) return [{ name: namesOf(claim).at(-1), ...out }]
+    const [first] = cutsOf(worst)
+    return [{ ...out, number: asked.findIndex((place) => overlaps(first, place)) + 1 }]
+  })
+  return { asked, left, ofAll: ofAllIn(said, report) }
 }
 
-/** So many places at the most, each this long, none of which has anything of another or of what is `taken`. */
+/** The places of a size in which something is asked about, none of which has anything of another or of what is `taken`. */
 export function placesFor(
   asks: readonly Ask[],
   source: Source,
-  {
-    count,
-    length,
-    taken = [],
-  }: { readonly count: number; readonly length: number; readonly taken?: readonly Stretch[] },
+  size: Size,
+  taken: readonly Stretch[] = [],
 ): AskedPlace[] {
-  const beginnings = beginningsIn(source, length)
+  const cutsOf = cutsIn(source, size)
   const places: AskedPlace[] = []
-  for (let turn = 0; asks.some((ask) => ask.turn === turn); turn += 1) {
+  const turns = [...new Set(asks.map(({ turn }) => turn))].sort((a, b) => a - b)
+  for (const turn of turns) {
     const before = new Set(places.map(({ claim }) => claim))
     const inTurn = asks.filter((ask) => ask.turn === turn)
     // What lay where another was asked about comes before what is asked about again.
@@ -175,74 +269,87 @@ export function placesFor(
       ...inTurn.filter(({ claim }) => !before.has(claim)),
       ...inTurn.filter(({ claim }) => before.has(claim)),
     ]) {
-      if (places.length === count) return places
-      const cut = startsFor(ask, length, beginnings)
-        .map((start) => cutFrom(start, length, source))
-        .find((each) => ![...taken, ...places].some((other) => overlaps(each, other)))
-      if (cut) places.push({ ...cut, claim: ask.claim, question: ask.question })
+      if (places.length === size.count) return places
+      const cut = cutsOf(ask).find(
+        (each) => ![...taken, ...places].some((other) => overlaps(each, other)),
+      )
+      const { claim, at, question } = ask
+      if (cut) places.push({ ...cut, claim, at, question })
     }
   }
   return places
 }
 
-/**
- * Where a place of this length can begin with a beat for an ear to stand on:
- * just before each bar, and before each beat of a bar that is longer than the place.
- */
-export function beginningsIn({ timeline }: Source, length: number): number[] {
-  if (!timeline) return []
-  const lines = barsOf(timeline).flatMap(({ startSec, endSec, number, place }) => {
-    if (endSec - startSec <= length) return [startSec]
-    const { beatsPerBar } = place.section
-    const beat = place.beat + (number - place.bar) * beatsPerBar
-    return Array.from({ length: Math.ceil(beatsPerBar) }, (_, n) => timeline.secondsAt(beat + n))
-  })
-  return lines.map((sec) => downToATenth(sec - LET_IN_SEC))
+/** Just before each beat of a piece: a place that begins there has a beat for an ear to stand on. */
+export const beginningsIn = ({ timeline }: Source): Beginning[] =>
+  timeline === undefined
+    ? []
+    : barsOf(timeline).flatMap(({ number, place }) => {
+        const { beatsPerBar } = place.section
+        const line = place.beat + (number - place.bar) * beatsPerBar
+        return Array.from({ length: Math.ceil(beatsPerBar) }, (_, beat) => ({
+          sec: downToATenth(timeline.secondsAt(line + beat) - LET_IN_SEC),
+          isBar: beat === 0,
+        }))
+      })
+
+/** Every stretch of a sound that can be cut out to ask about something, the best first. */
+function cutsIn(source: Source, { length, least }: Omit<Size, 'count'>): (ask: Ask) => Stretch[] {
+  const beginnings = beginningsIn(source)
+  return (ask) =>
+    startsFor(ask, length, beginnings).map((start) => cutFrom(start, length, source, least))
 }
 
-/** Where a place of this length can begin that asks about something, the best first. */
+/** Where a place of this length can begin that asks about something, the best first: with a bar, with a beat, and where neither is near without one. */
 function startsFor(
   { claim: { code }, at: { seconds, lasts = 0 } }: Ask,
   length: number,
-  beginnings: readonly number[],
+  beginnings: readonly Beginning[],
 ): number[] {
+  if (FROM_THERE.includes(code)) {
+    return [beginnings.filter(({ sec }) => sec < seconds).at(-1)?.sec ?? seconds - TENTH]
+  }
   const needed = Math.min(ENOUGH_SEC, Math.max(LEAST_SEC, lasts))
-  const near = beginnings.filter(
-    (start) => start <= seconds && start + length > seconds + needed - OFF,
-  )
-  const isBefore = (start: number): boolean => seconds - start > LEAD_SEC - OFF
-  // The beat before, the beat that is meant, and where neither will do without one.
-  const starts = [
-    ...near.filter(isBefore).slice(-1),
-    ...near.slice(-1),
-    seconds - USUAL_LEAD_SEC,
-    seconds - SHORT_LEAD_SEC,
+  const most = Math.min(MOST_LEAD_SEC, length - needed)
+  const near = beginnings
+    .filter(({ sec }) => seconds - sec > LEAST_LEAD_SEC - OFF && seconds - sec < most + OFF)
+    .sort((a, b) => Math.abs(seconds - a.sec - LEAD_SEC) - Math.abs(seconds - b.sec - LEAD_SEC))
+  return [
+    ...near.filter(({ isBar }) => isBar).map(({ sec }) => sec),
+    ...near.filter(({ isBar }) => !isBar).map(({ sec }) => sec),
+    ...[seconds - LEAD_SEC, seconds - LEAST_LEAD_SEC],
   ]
-  if (AFTER_SOUND.includes(code)) return starts.filter(isBefore)
-  return FROM_THERE.includes(code) ? starts.filter((start) => !isBefore(start)) : starts
 }
 
-/** A stretch of a sound from there on, or as near to there as it has room for. */
-export function cutFrom(start: number, length: number, { seconds, timeline }: Source): Cut {
-  const startSec = rounded(Math.max(0, Math.min(start, downToATenth(seconds - length))))
+/** A stretch of a sound from there on. Where the sound ends sooner it is shorter, but for `least`: there it begins sooner. */
+export function cutFrom(
+  start: number,
+  length: number,
+  { seconds }: Pick<Source, 'seconds'>,
+  least = length,
+): Stretch {
+  const startSec = rounded(Math.max(0, Math.min(start, downToATenth(seconds - least))))
   const ends = rounded(startSec + length)
-  const endSec = ends > seconds - TENTH ? seconds : ends
-  return {
-    ...{ startSec, endSec },
-    at: {
-      ...{ seconds: startSec, lasts: rounded(endSec - startSec) },
-      // It is of the bar that it begins just before.
-      ...(timeline && barAt(startSec + LET_IN_SEC + TENTH, timeline)),
-    },
-  }
+  return { startSec, endSec: ends > seconds - TENTH ? seconds : ends }
 }
+
+/** A place as a time of its sound. It is of the bar that it begins just before. */
+export const momentIn = ({ startSec, endSec }: Stretch, { timeline }: Source): Moment => ({
+  ...heardFrom({ startSec, endSec }),
+  ...(timeline && barAt(startSec + LET_IN_SEC + TENTH, timeline)),
+})
+
+/** The seconds of a sound that are heard in a place. */
+export const heardFrom = ({ startSec, endSec }: Stretch): Pick<Moment, 'seconds' | 'lasts'> => ({
+  ...{ seconds: startSec, lasts: rounded(endSec - startSec) },
+})
 
 export const overlaps = (one: Stretch, other: Stretch): boolean =>
   one.startSec < other.endSec && other.startSec < one.endSec
 
 /** Whether a second of a moment is heard in a place, or all of it where it is shorter. */
 const isHeardIn = ({ seconds, lasts = 0 }: Moment, { startSec, endSec }: Stretch): boolean =>
-  seconds >= startSec && seconds + Math.min(1, lasts) < endSec + OFF
+  Math.min(endSec, seconds + lasts) - Math.max(startSec, seconds) > Math.min(1, lasts) - OFF
 
 /** Some stretches of a sound as one file, each after as many ticks as its number. Each is heard as it is in the sound. */
 export const cutOut = (audio: PlanarAudio, cuts: readonly Stretch[]): PlanarAudio =>

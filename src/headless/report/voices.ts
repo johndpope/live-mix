@@ -44,7 +44,9 @@ export function voicesIn(parts: readonly PlayedPart[], place: PlacedSection): Vo
     if (!own.some((other) => isOne(index, other))) own.push(index)
   }
   return {
-    of: (part) => sounding.filter((other) => other === part || isOne(part, other)),
+    // One that strikes nothing here can still sound: a note from before goes on.
+    of: (part) =>
+      parts.flatMap((_, other) => (other === part || isOne(part, other) ? [other] : [])),
     count: own.length,
   }
 }

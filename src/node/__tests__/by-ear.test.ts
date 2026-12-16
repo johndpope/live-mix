@@ -143,7 +143,7 @@ it('what is said of a piece is asked about where it is heard, and one place is s
   for (const nth of [1, 2, 3]) {
     const reel = await call('make_reel', { of: 'late-light' })
     expect(reel).toContain(`reel-of-late-light@${nth} is made`)
-    expect(reel).toMatch(/\n1\. from \d:\d\d \(bar \d\): Do(es)? .*\?\n/)
+    expect(reel).toMatch(/\n1\. at \d:\d\d \(bar \d\): Do(es)? .*\?\n/)
     const kept = await call('keep_verdict', given(reel, 'keep_verdict'))
     expect(kept).toContain(`Kept for reel-of-late-light@${nth}, which was cut from late-light@1.`)
     expect(kept).toContain('\nThe report was right about ')

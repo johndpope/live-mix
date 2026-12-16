@@ -296,9 +296,20 @@ describe('a part that is covered for a while', () => {
     expect(report.close).toEqual([])
   })
 
+  it('is told as one stretch, from where its first bar begins to where its last one ends', async () => {
+    const { report } = await reporter.of(covered([3, 4], { tempo: 120 }))
+    expect(only(report, 'hidden_part').at).toEqual([
+      { seconds: 20, lasts: 4, section: 'B', bar: 11 },
+    ])
+    const long = (await reporter.of(covered([2, 3, 4, 5, 6]))).report
+    expect(only(long, 'hidden_part').at).toEqual([
+      { seconds: 21.6, lasts: 12, section: 'B', bar: 10 },
+    ])
+  })
+
   it('has the clock and the bar of its worst time in the text', () => {
     expect(reportText(made.report)).toMatch(
-      /1\. hidden_part: "pad" is covered in 2 bars of B: .* Hz, at 0:2[4-6] \(bar 1[12]\)\n/,
+      /1\. hidden_part: "pad" is covered in 2 bars of B: .* Hz, at 0:24 \(bar 11\)\n/,
     )
   })
 
@@ -307,21 +318,6 @@ describe('a part that is covered for a while', () => {
     // What was turned up goes back down first.
     expect(problem.try).toEqual(level('cover', expect.any(Number) as unknown as number))
     expect(problemsIn(await reporter.answered(made, problem))).toEqual([])
-  })
-
-  it('is answered in words where a level would move the bars in which nothing is wrong', async () => {
-    const { report } = await reporter.changed(
-      covered([1, 2, 3, 4, 5, 6, 7, 8], {
-        parts: { pad: { sound: 'soft', level: 0 }, cover: { sound: 'cover', level: -6 } },
-      }),
-      moves('B', { 'pad.level': steps(0, 0, -24, -24, 0) }),
-    )
-    const problem = only(report, 'hidden_part')
-    expect(problem.said).toContain('is covered in 2 bars of B')
-    expect(problem).not.toHaveProperty('try')
-    expect(problem.how).toBe(
-      'Make room for it there alone, with a move: "pad.level" goes up in those bars, or "cover.level" goes down',
-    )
   })
 
   it('is no problem for one bar, and has that bar among what came near', async () => {
@@ -510,7 +506,7 @@ describe('a part that is covered for a while', () => {
     expect(problemsIn(await reporter.answered(all, problem))).toEqual([])
   })
 
-  it('is answered in words where it is covered in one section and in some bars of another', async () => {
+  it('is answered with a change that leaves no two bars in a row covered', async () => {
     // Where A ends and B begins three notes lie over it, and one in the bars beside those.
     const over = (bars: number, at: (bar: number) => string): JsonObject => ({
       ...{ bars, play: { pad: line(bars, () => 'C4:4'), cover: line(bars, at) } },
@@ -526,26 +522,383 @@ describe('a part that is covered for a while', () => {
     )
     const problem = only(made.report, 'hidden_part')
     expect(problem.said).toMatch(/^"pad" is covered in B and 2 bars of A: /)
-    // It takes more than a level for what covers it, and the pad plays in all of A.
-    expect(problem).not.toHaveProperty('try')
-    expect(problem.how).toContain('Make room for it there alone')
+    expect(problemsIn(await reporter.answered(made, problem))).toEqual([])
   })
 
-  it('is none while it comes in or goes, and is one where its level was put down', async () => {
-    const beside = covered([1, 2, 3, 4, 5, 6, 7, 8], {
-      parts: { pad: { sound: 'soft', level: 0 }, cover: { sound: 'cover', level: -6 } },
-    })
-    const moved = async (move: JsonValue): Promise<string[]> => {
-      const { report } = await reporter.changed(beside, moves('B', { 'pad.level': move }))
-      return problemsIn(report)
+  it('is asked after where it sounds, and not in a section that it only plays up to', async () => {
+    const into = (notes: JsonValue): JsonObject => {
+      const { A, B } = covered([1, 2]).sections as { A: JsonObject; B: JsonObject }
+      const cover = (B.play as JsonObject).cover
+      return {
+        parts: {
+          fill: { sound: 'soft', level: -4 },
+          ...{ cover: { sound: 'cover', level: 12 }, high: 'high' },
+        },
+        sections: {
+          A: { ...A, play: { high: line(8, () => 'C4:4') } },
+          B: { ...B, pickup: 2, play: { cover, fill: { notes }, high: line(8, () => 'C4:4') } },
+        },
+        form: 'A B',
+      }
     }
-    expect(await moved(0)).toEqual([])
-    expect(await moved([-40, 0])).toEqual([])
-    expect(await moved([0, -40])).toEqual([])
-    expect(await moved(steps(0, 0, -24, -24, 0))).toEqual(['hidden_part pad'])
-    // As good as taken out there, which nobody takes for covered.
-    expect(await moved(steps(0, 0, -40, -40, 0))).toEqual([])
-    expect(await moved(-40)).toEqual([])
+    // It is over where B begins, and the other one begins there.
+    const before = await reporter.of(
+      into([
+        [-2, 1, 'C4'],
+        [-1, 1, 'C4'],
+      ]),
+    )
+    expect([problemsIn(before.report), before.report.close]).toEqual([[], []])
+    // It is struck before B, and held under the other one for two bars of it.
+    const held = only((await reporter.of(into([[-1, 9, 'C4']]))).report, 'hidden_part')
+    expect(held.said).toMatch(/^"fill" is covered in B: [1-6]\.\d% of its loudness is left/)
+    expect(held.at).toEqual([{ seconds: 19.2, lasts: 4.8, section: 'B', bar: 9 }])
+  })
+
+  /** The same with one that lies over all of B and leaves the hum enough, until the level of that is moved. */
+  const beside = covered([1, 2, 3, 4, 5, 6, 7, 8], {
+    parts: { pad: { sound: 'soft', level: 0 }, cover: { sound: 'cover', level: -6 } },
+  })
+  const moved = async (move: JsonValue, document = beside): Promise<Made> =>
+    reporter.changed(document, moves('B', { 'pad.level': move }))
+
+  it('is one where its level was put down, however far, until it is as good as taken out', async () => {
+    expect(problemsIn((await moved(0)).report)).toEqual([])
+    for (const level of [-24, -34, -40]) {
+      const { report } = await moved(steps(0, 0, level, level, 0))
+      const problem = only(report, 'hidden_part')
+      expect(problem.said, `${level} dB`).toMatch(/^"pad" is covered in 2 bars of B: /)
+      expect(problem.at).toEqual([{ seconds: 24, lasts: 4.8, section: 'B', bar: 11 }])
+      expect(only((await moved(level)).report, 'hidden_part').said).toMatch(
+        /^"pad" is covered in B: /,
+      )
+    }
+    for (const out of [steps(0, 0, -60, -60, 0), -60]) {
+      const { report } = await moved(out)
+      expect([problemsIn(report), report.close]).toEqual([[], []])
+    }
+  })
+
+  it('is one where its level goes down after a bar line and comes up before one', async () => {
+    for (const ends of [0.1, 0.25]) {
+      const [down, up] = [8 + ends, 16 - ends]
+      const ramps = [
+        [8, 0],
+        [down, -30],
+        [up, -30],
+        [16, 0],
+      ]
+      const { report } = await moved(ramps)
+      expect(only(report, 'hidden_part').said).toContain('is covered in 2 bars of B')
+    }
+  })
+
+  it('has the bars first in which it was put down furthest', async () => {
+    const { report } = await moved(steps(0, -24, -24, 0, 0, -36, -36, 0))
+    expect(only(report, 'hidden_part').said).toContain('is covered in 4 bars of B')
+    expect(only(report, 'hidden_part').at?.map(({ bar }) => bar)).toEqual([14, 10])
+  })
+
+  it('is one while its level goes up and down', async () => {
+    // Another covers it in four bars of B, wherever its own level is.
+    for (const swell of [
+      [-8, -4],
+      [0, -6],
+      [-12, 0],
+      [0, -4, 0, -4, 0],
+    ]) {
+      const { report } = await moved(swell, covered([3, 4, 5, 6]))
+      const problem = only(report, 'hidden_part')
+      expect(problem.said, swell.join()).toMatch(/^"pad" is covered in 4 bars of B: /)
+      expect(problem.at).toEqual([{ seconds: 24, lasts: 9.6, section: 'B', bar: 11 }])
+    }
+    // And so it does where nothing but that level is the reason.
+    const { report } = await moved([
+      [8, 0],
+      [8, -20],
+      [24, -14],
+      [24, 0],
+    ])
+    expect(only(report, 'hidden_part').said).toContain('is covered in 4 bars of B')
+  })
+
+  it('is none while it comes in or dies away, and has those bars among what came near', async () => {
+    for (const [fade, first] of [
+      [[-40, 0], 9],
+      [[0, -40], 13],
+      // It waits before it comes in.
+      [
+        [
+          [8, -45],
+          [24, 0],
+        ],
+        9,
+      ],
+      // Seventeen dB in two bars.
+      [
+        [
+          [0, -28],
+          [8, -11],
+          [32, -11],
+        ],
+        9,
+      ],
+    ] as const) {
+      const { report } = await moved(fade as unknown as JsonValue)
+      expect(problemsIn(report), JSON.stringify(fade)).toEqual([])
+      expect(report.close?.map(({ code }) => code)).toEqual(['hidden_part'])
+      const [close] = report.close ?? []
+      expect(close.said).toMatch(
+        /^"pad" is covered in \d bars of B while it comes in or dies away there: /,
+      )
+      expect(close.at).toHaveLength(1)
+      expect(close.at?.[0].bar).toBeLessThanOrEqual(first)
+    }
+    // Where another covers it the way it comes in is not the reason.
+    const { report } = await moved([-20, 0], covered([5, 6]))
+    expect(only(report, 'hidden_part').said).toContain('is covered in 2 bars of B')
+  })
+
+  /** The change that is named for a part that is covered, once it was made and nothing more is said of it. */
+  const answer = async (made: Made): Promise<JsonObject> => {
+    const problem = only(made.report, 'hidden_part')
+    const report = await reporter.answered(made, problem)
+    expect([problemsIn(report), report.close], JSON.stringify(problem.try)).toEqual([[], []])
+    return problem.try ?? {}
+  }
+  /** A level that is somewhere else in the third bar and in the fourth than in the others, of eight. */
+  const inTwo = (level: number): JsonValue =>
+    [0, 0, level, level, 0, 0].map((each, n) => [[0, 8, 8, 16, 16, 32][n], each])
+  const some = expect.any(Number) as unknown as number
+
+  it('is answered in the bars in which it is covered, and stays as it is in the others', async () => {
+    expect(await answer(await moved(inTwo(-24)))).toEqual(moves('B', { 'pad.level': inTwo(some) }))
+    // What was turned up over it goes back down.
+    const louder = await reporter.changed(beside, {
+      parts: { pad: { level: -4 }, cover: { level: -2 } },
+      ...moves('B', { 'cover.level': inTwo(12) }),
+    })
+    expect(await answer(louder)).toEqual(moves('B', { 'cover.level': inTwo(some) }))
+    // Nothing moved it before: it is too soft in all of the piece, and that is heard in two bars.
+    const soft = await reporter.of(
+      covered([3, 4], {
+        parts: { pad: { sound: 'soft', level: -14 }, cover: { sound: 'cover', level: 0 } },
+      }),
+    )
+    expect(await answer(soft)).toEqual(moves('B', { 'pad.level': inTwo(some) }))
+  })
+
+  it('is answered up to where its level gets by itself, and does not fall back on the way', async () => {
+    /** The level that is named for B, in place of one that is under the other in so many bars of it. */
+    const heldAt = async (move: JsonValue, bars = 3): Promise<readonly (readonly number[])[]> => {
+      const made = await moved(move)
+      expect(only(made.report, 'hidden_part').said).toContain(`is covered in ${bars} bars of B`)
+      const { sections } = (await answer(made)) as { sections: { B: { moves: JsonObject } } }
+      return sections.B.moves['pad.level'] as number[][]
+    }
+    // Three dB a beat, up from the third bar to the fourth and down from the fifth to the sixth.
+    const up = await heldAt([
+      [0, -24],
+      [8, -24],
+      [16, 0],
+      [32, 0],
+    ])
+    const [[, from]] = up
+    expect(from).toBeGreaterThan(-24)
+    expect(up).toEqual([
+      [0, from],
+      [expect.closeTo(8 + (from + 24) / 3, 1), from],
+      [16, 0],
+      [32, 0],
+    ])
+    const down = await heldAt([
+      [0, 0],
+      [16, 0],
+      [24, -24],
+      [32, -24],
+    ])
+    const [, to] = down[down.length - 1]
+    expect(to).toBeGreaterThan(-24)
+    expect(down).toEqual([
+      [0, 0],
+      [16, 0],
+      [expect.closeTo(16 - to / 3, 1), to],
+      [32, to],
+    ])
+    // It gets there within the last bar that is meant, and goes on from there as it was written.
+    const within = await heldAt([
+      [0, -24],
+      [8, -24],
+      [12, -10],
+      [13, 0],
+      [32, 0],
+    ])
+    const [[, least]] = within
+    expect(least).toBeGreaterThan(-24)
+    expect(least).toBeLessThan(-10)
+    expect(within).toEqual([
+      [0, least],
+      [expect.closeTo(8 + (least + 24) / 3.5, 1), least],
+      [12, -10],
+      [13, 0],
+      [32, 0],
+    ])
+    // It is over that for a moment between the two bars, and stays as it was written there.
+    const over = await heldAt(
+      [
+        [0, 0],
+        [8, 0],
+        [8, -24],
+        [11, -24],
+        [12, -6],
+        [13, -24],
+        [16, -24],
+        [16, 0],
+        [32, 0],
+      ],
+      2,
+    )
+    const [, , [, level]] = over
+    expect(level).toBeGreaterThan(-24)
+    expect(level).toBeLessThan(-6)
+    const after = (level + 24) / 18
+    expect(over).toEqual([
+      [0, 0],
+      [8, 0],
+      [8, level],
+      [expect.closeTo(11 + after, 1), level],
+      [12, -6],
+      [expect.closeTo(13 - after, 1), level],
+      [16, level],
+      [16, 0],
+      [32, 0],
+    ])
+  })
+
+  it('is answered where it is covered, and not in a section that is like that one', async () => {
+    const { A, B } = beside.sections as { A: JsonObject; B: JsonObject }
+    // It is as far down there, and nothing covers it.
+    const alone = { play: { cover: null } }
+    const alike = await reporter.of({
+      ...beside,
+      sections: {
+        ...{ B: { ...B, moves: { 'pad.level': inTwo(-24) } }, C: A },
+        A: { like: 'B', ...alone },
+        // One that says itself what the level does has nothing of it, and one that is not played is not heard.
+        ...{ D: { like: 'B', ...alone, moves: { 'pad.level': 0 } }, E: { like: 'B', ...alone } },
+        F: { like: 'E' },
+      },
+      form: 'C B A D F',
+    })
+    expect(only(alike.report, 'hidden_part').sections).toEqual(['B'])
+    expect(await answer(alike)).toEqual({
+      sections: {
+        B: { moves: { 'pad.level': inTwo(some) } },
+        A: { moves: { 'pad.level': inTwo(-24) } },
+        F: { moves: { 'pad.level': inTwo(-24) } },
+      },
+    })
+  })
+
+  it('is answered in words where its level cannot be moved in those bars alone', async () => {
+    const words =
+      'No level in those bars alone makes room for it: move one of them an octave away, or let "pad" rest while "cover" plays'
+    // A move turns it up as far as one goes, in every bar of the piece.
+    const most = await reporter.of(
+      covered([3, 4], {
+        parts: { pad: { sound: 'soft', level: -30 }, cover: { sound: 'cover', level: -4 } },
+      }),
+    )
+    const up = await reporter.changed(most.document, {
+      sections: { A: { moves: { 'pad.level': 12 } }, B: { moves: { 'pad.level': 12 } } },
+    })
+    // It is covered in two bars of each three, more often than a move has values for.
+    const often = await reporter.of({
+      tempo: 240,
+      parts: { pad: { sound: 'soft', level: -4 }, cover: { sound: 'cover', level: 12 } },
+      sections: {
+        A: {
+          bars: 54,
+          play: {
+            pad: line(54, () => 'C4:4'),
+            cover: line(54, (bar) => (bar % 3 === 0 ? 'r:4' : 'D4:4')),
+          },
+        },
+      },
+    })
+    for (const { report } of [up, often]) {
+      const { said, how, try: change } = only(report, 'hidden_part')
+      expect(said).toMatch(/^"pad" is covered in (2 bars of B|\d\d bars of A): /)
+      expect([change, how]).toEqual([undefined, words])
+    }
+  })
+
+  /** Organs, one of which moves under the chords of another. A few bars of those lie closer to it than the rest. */
+  const organs = (
+    [pad, cover]: readonly [pad: number, cover: number],
+    move: readonly number[],
+    chords: string,
+    close: readonly number[],
+    tempo: number,
+  ): JsonObject => ({
+    ...{ tempo, key: 'C major' },
+    parts: {
+      pad: { sound: 'organ', role: 'pad', level: pad },
+      cover: { sound: 'organ', role: 'chords', level: cover },
+      third: { sound: 'felt-piano', role: 'lead', level: -3 },
+    },
+    sections: {
+      A: {
+        bars: 4,
+        play: {
+          pad: line(4, (bar) => (bar % 2 === 1 ? 'E3:4' : 'G3:4')),
+          third: line(4, () => 'C5:1 D5:1 E5:1 G5:1'),
+        },
+      },
+      B: {
+        bars: 8,
+        play: {
+          pad: line(8, (bar) => (bar % 2 === 1 ? 'C3:4' : 'D3:4')),
+          cover: line(8, (bar) => (close.includes(bar) ? '[C3 D3 E3 F3]:4' : chords)),
+          third: line(8, () => 'C5:1 D5:1 E5:1 G5:1'),
+        },
+        moves: { 'pad.level': [...move] },
+      },
+    },
+    form: 'A B',
+  })
+
+  it.each([
+    [
+      'what is reckoned is a little more than what comes',
+      organs([-7, 6], [0, -10], '[D3 G3]:4', [4, 5, 6], 84),
+    ],
+    [
+      'it is the last bars that are covered most',
+      organs([-3, 3], [-12, -2], '[D3 G3]:4', [5, 6, 7, 8], 84),
+    ],
+    [
+      'a space still holds what it was sent before it was put down',
+      {
+        ...{ tempo: 96, spaces: { hall: 'hall-reverb' }, form: 'A B' },
+        parts: {
+          pad: { sound: 'organ', role: 'pad', level: -4, send: { hall: -9 } },
+          cover: { sound: 'organ', role: 'chords', level: 3 },
+        },
+        sections: {
+          A: { bars: 2, play: { pad: line(2, () => '[C3 G3]:4') } },
+          B: {
+            bars: 8,
+            play: { pad: line(8, () => '[C3 G3]:4'), cover: line(8, () => '[E3 A3]:4') },
+            moves: { 'pad.level': inTwo(-36) },
+          },
+        },
+      },
+    ],
+  ])('is answered at once where %s', async (_, document) => {
+    const made = await reporter.of(document)
+    const report = await reporter.answered(made, only(made.report, 'hidden_part'))
+    expect(problemsIn(report)).toEqual([])
   })
 })
 
@@ -568,16 +921,19 @@ describe('a part that is too soft', () => {
     },
   })
   const EACH = ['C4:4', 'C4:4', 'C4:4', 'C4:4']
-  const ONE_LOUD = ['C4:4', 'C4:4', '[C4 E4 G4]:4', 'C4:4']
+  const TWO_TIMES = ['C4:4', 'r:4', '[C4 E4 G4]:4', 'r:4']
   const SHUT = { device: 'gate', params: { threshold: 0, range: -80 } }
 
   it('is missed most where it is made strongest, whatever is done to it there', async () => {
-    const down = beside({ level: -40 }, ONE_LOUD, { moves: { 'one.level': steps(0, 0, -12, 0) } })
-    const shut = beside({ effects: [SHUT] }, ONE_LOUD)
+    const down = beside({ level: -40 }, TWO_TIMES, { moves: { 'one.level': steps(0, 0, -12, 0) } })
+    const shut = beside({ effects: [SHUT] }, TWO_TIMES)
     for (const document of [down, shut]) {
       const { report, where } = await heldIn(document, 'silent_part')
-      expect(where).toEqual([[0, 96]])
-      expect(only(report, 'silent_part').at?.map(({ bar }) => bar)).toEqual([3])
+      expect(where).toEqual([
+        [0, 24],
+        [48, 72],
+      ])
+      expect(only(report, 'silent_part').at?.map(({ bar }) => bar)).toEqual([3, 1])
     }
   })
 
@@ -585,7 +941,9 @@ describe('a part that is too soft', () => {
     const moved = { moves: { 'one.level': steps(0, -6, -6, -6) } }
     const { report, where } = await heldIn(beside({ level: -32 }, EACH, moved), 'silent_part')
     expect(where).toEqual([[24, 96]])
-    expect(only(report, 'silent_part').at?.map(({ bar }) => bar)).toEqual([3])
+    expect(only(report, 'silent_part').at).toEqual([
+      { seconds: 2.4, lasts: 7.2, section: 'A', bar: 2 },
+    ])
   })
 
   it('has the bar in which it is softest, where it is too soft over all of it and in none by itself', async () => {
@@ -616,10 +974,14 @@ describe('a part that is too soft', () => {
   })
 
   it('is far away where its moves take most of it, and not where they leave it', async () => {
-    const moved = { moves: { 'one.level': steps(-10, -40, -60, -40) } }
+    const moved = { moves: { 'one.level': steps(-20, -14, -60, -14) } }
     const { report, where } = await heldIn(beside({}, EACH, moved), 'far_part')
-    expect(where).toEqual([[24, 96]])
-    expect(only(report, 'far_part').at?.map(({ bar }) => bar)).toEqual([3])
+    expect(where).toEqual([
+      [0, 24],
+      [48, 72],
+    ])
+    // Worst where they take most.
+    expect(only(report, 'far_part').at?.map(({ bar }) => bar)).toEqual([3, 1])
   })
 
   it('is far away where it steps back for most of a bar', async () => {
@@ -666,6 +1028,18 @@ describe('a part that is too soft', () => {
     expect(problemsIn(report)).toEqual(['hidden_part one'])
     expect(report.close?.map(({ code }) => code)).toEqual(['silent_part'])
   })
+
+  it('is nearly that also where its moves take much of it, or most', async () => {
+    // Thirty-four dB under the other all in all, of which its moves take fourteen, or sixteen.
+    for (const [level, move, said] of [
+      [-20, -14, [[], ['silent_part', 'far_part']]],
+      [-18, -16, [['far_part one'], ['silent_part']]],
+    ] as const) {
+      const moved = { moves: { 'one.level': move } }
+      const { report } = await reporter.of(beside({ level }, EACH, moved))
+      expect([problemsIn(report), report.close?.map(({ code }) => code)]).toEqual(said)
+    }
+  })
 })
 
 describe('a low end that two parts are in', () => {
@@ -690,8 +1064,9 @@ describe('a low end that two parts are in', () => {
   })
 
   it('is worst where the weaker of the two is strongest', async () => {
-    const { report } = await reporter.of(two([4, 12, 6, 4], [0, -6, 2, 0]))
-    expect(only(report, 'crowded_low_end').at?.map(({ bar }) => bar)).toEqual([3])
+    // In the second bar and in the fourth the bass has it to itself.
+    const { report } = await reporter.of(two([12, -30, 6, -30], [-6, 0, 2, 0]))
+    expect(only(report, 'crowded_low_end').at?.map(({ bar }) => bar)).toEqual([3, 1])
   })
 
   it('is so where the one is a little softer than the other, and not where both are soft or one plays alone', async () => {
@@ -699,6 +1074,12 @@ describe('a low end that two parts are in', () => {
       two([8, 4, 4, -30], [0, 0, 0, -36], { form: 'A B' }),
       'crowded_low_end',
     )
+    expect(where).toEqual([[0, 72]])
+  })
+
+  it('is not so in a bar in which the bass is well over the other, however strong both are', async () => {
+    // The one is as loud there as before, and the bass is nine dB louder.
+    const { where } = await heldIn(two([8, 8, 8, 9], [0, 0, 0, 9]), 'crowded_low_end')
     expect(where).toEqual([[0, 72]])
   })
 })
@@ -864,15 +1245,15 @@ describe('a note', () => {
     const { report } = await reporter.of(
       piano({
         A: {
-          bars: 2,
+          bars: 4,
           play: {
             keys: {
               notes: [
                 [0, 4, 'C2'],
                 [0, 4, 'E2'],
-                [4, 4, 'C2'],
-                [4, 4, 'E2'],
-                [4, 1, 'G2'],
+                [12, 4, 'C2'],
+                [12, 4, 'E2'],
+                [12, 1, 'G2'],
               ],
             },
           },
@@ -880,9 +1261,44 @@ describe('a note', () => {
       }),
     )
     expect(remarked(report, 'low_thirds').at).toEqual([
-      { seconds: 2, lasts: 2, section: 'A', bar: 2, beat: 1 },
+      { seconds: 6, lasts: 2, section: 'A', bar: 4, beat: 1 },
       { seconds: 0, lasts: 2, section: 'A', bar: 1, beat: 1 },
     ])
+  })
+
+  it('that is low blurs for as many bars in a row as have one, and not over the end of a section', async () => {
+    const low = 'r:1 [C2 E2]:2 r:1'
+    const { report } = await reporter.of(
+      piano(
+        {
+          A: { bars: 3, play: { keys: `C4:4 | ${low} | ${low}` } },
+          B: { bars: 3, play: { keys: `${low} | C4:4 | ${low}` } },
+        },
+        { form: 'A B' },
+      ),
+    )
+    expect(remarked(report, 'low_thirds').said).toContain(' in 4 bars,')
+    expect(remarked(report, 'low_thirds').at).toEqual([
+      { seconds: 2.5, lasts: 3, section: 'A', bar: 2, beat: 2 },
+      { seconds: 6.5, lasts: 1, section: 'B', bar: 4, beat: 2 },
+      { seconds: 10.5, lasts: 1, section: 'B', bar: 6, beat: 2 },
+    ])
+  })
+
+  it('on the first beat of a section is of that one, and of no bar after the end of the one before', async () => {
+    const { report } = await reporter.of(
+      piano(
+        {
+          A: { bars: 2, play: { keys: 'C4:4 | C4:4' } },
+          B: { bars: 2, play: { keys: 'F#4:2 C4:2 | C4:4' } },
+        },
+        { form: 'A B' },
+      ),
+    )
+    expect(remarked(report, 'wrong_notes').at).toMatchObject([
+      { seconds: 4, section: 'B', bar: 3, beat: 1 },
+    ])
+    expect(remarked(report, 'wrong_notes').said).toContain('("keys" in B, bar 1, beat 1)')
   })
 
   it('that rubs is found where it does', async () => {
@@ -995,6 +1411,30 @@ describe('what is worth a look in a piece', () => {
     )
     expect(where).toEqual([[40, 41]])
     expect(remarked(report, 'limited').at).toMatchObject([{ bar: 3, beat: 1 }])
+  })
+
+  it('has the times of all that were held down hard, also under a lower ceiling than usual', async () => {
+    // Twelve dB, and four less where it is struck more softly.
+    const { report, where } = await heldIn(
+      {
+        ...{ feel: STRICT, tempo: 120, parts: { one: 'hit', bed: 'soft' } },
+        sections: {
+          A: {
+            bars: 4,
+            play: {
+              ...{ one: 'C4:4@80 | C4:4@50 | C4:4@127 | C4:4@50', bed: line(4, () => 'C4:4') },
+            },
+          },
+        },
+        mix: { loudness: -24, peak: -3 },
+      },
+      'limited',
+    )
+    expect(report.piece?.limited).toBeCloseTo(12, 0)
+    expect(where).toEqual([
+      [0, 1],
+      [40, 41],
+    ])
   })
 
   it('has the time of the peak that kept it from its loudness', async () => {
@@ -1117,6 +1557,25 @@ describe('what is worth a look in a piece', () => {
     ])
   })
 
+  it('has the parts that are meant at each time, where one of them came in later', async () => {
+    const bars = (count: number): string => line(count, () => 'C4:4')
+    const { report } = await reporter.of({
+      ...{ tempo: 120, parts: { first: 'high', later: 'low' }, form: 'A B' },
+      sections: {
+        A: { bars: 16, play: { first: bars(16) } },
+        B: { bars: 16, play: { first: bars(16), later: bars(16) } },
+      },
+    })
+    const { parts, at } = remarked(report, 'one_bar')
+    expect(parts).toEqual(['first', 'later'])
+    expect(at).toEqual([
+      { seconds: 32, lasts: 32, section: 'B', bar: 17, parts: ['first'] },
+      { seconds: 22, lasts: 10, section: 'A', bar: 12, parts: ['first'] },
+      // By then both have played it for twelve bars.
+      { seconds: 54, lasts: 10, section: 'B', bar: 28 },
+    ])
+  })
+
   it('has the silence it begins with', async () => {
     const { report } = await reporter.of(piano({ A: { bars: 2, play: { keys: 'r:4 | C4:4' } } }))
     expect(remarked(report, 'silence_before').at).toEqual([
@@ -1194,6 +1653,14 @@ describe('a sound from anywhere', () => {
     expect(only(long, 'cut_ending').at).toEqual([{ seconds: 3, lasts: 2 }])
     const short = await sound(1, tone(330, 0.5))
     expect(only(short, 'cut_ending').at).toEqual([{ seconds: 0, lasts: 1 }])
+    // In the text it stops when it does, and not where one begins to listen for that.
+    for (const [report, end] of [
+      [long, '5.0 s'],
+      [short, '1.0 s'],
+      [await sound(70, tone(330, 0.5)), '1:10'],
+    ] as const) {
+      expect(reportText(report)).toContain(` under its loudest, with no end to it, at ${end}\n`)
+    }
   })
 
   it('has the last two seconds of what is heard where it does not die away', async () => {
@@ -1331,7 +1798,9 @@ describe('what came near to being a problem', () => {
     expect(report.close?.map((each) => each.code)).toEqual([code])
     const [close] = report.close ?? []
     expect(timesOf(report, close).length).toBeGreaterThan(0)
-    expect(close.said).toMatch(/ from \d+ on | over \d+|more than \d+ LU|under \d+%/)
+    expect(close.said).toMatch(
+      / from \d+ on | over \d+|more than \d+ LU|under \d+%|with less than \d+ between them/,
+    )
     expect((await reporter.of(of(wrong))).report.problems.map((each) => each.code)).toEqual([code])
   })
 
@@ -1342,7 +1811,15 @@ describe('what came near to being a problem', () => {
     // The last twentieth of a second is heard a little louder than its end is.
     const near = await sound(3, fallen(32.5))
     expect(near.problems).toEqual([])
-    expect(near.close).toMatchObject([{ code: 'cut_ending', at: [{ seconds: 1, lasts: 2 }] }])
+    expect(near.close).toEqual([
+      {
+        code: 'cut_ending',
+        said: expect.stringMatching(
+          /^it stops 3[0-2](\.\d)? dB under its loudest, and with less than 30 it would have no end$/,
+        ) as string,
+        at: [{ seconds: 1, lasts: 2 }],
+      },
+    ])
     expect((await sound(3, fallen(37))).close).toEqual([])
     expect(problemsIn(await sound(3, fallen(28)))).toEqual(['cut_ending'])
   })
@@ -1400,9 +1877,10 @@ describe('the worst times', () => {
     ])
   })
 
-  it('are where in a stretch it holds most, when that is known', () => {
-    const where = [spot(2, 1, { endSec: 10, worst: { startSec: 6, endSec: 8 } })]
-    expect(worstOf(where, timeline)).toEqual([{ seconds: 6, lasts: 2, section: 'A', bar: 4 }])
+  it('are from where a stretch begins for as long as it goes on', () => {
+    expect(worstOf([spot(2, 1, { endSec: 10 })], timeline)).toEqual([
+      { seconds: 2, lasts: 8, section: 'A', bar: 2 },
+    ])
   })
 
   it('have the beat of what is struck, and no bar past the last or before the first', () => {
@@ -1424,6 +1902,27 @@ describe('the beat that something is struck on', () => {
       ...[0, 0.25, 0.5, 2.75, 3],
     ])
   })
+
+  it('is the first of a piece, or of a section, where it comes a hair after that begins', () => {
+    const four = { bars: 2, beatsPerBar: 4, pickup: 0, chords: [], lines: new Map(), moves: [] }
+    for (let tempo = 60; tempo <= 180; tempo += 1) {
+      const [A, B] = ['A', 'B'].map((name) => ({ ...four, name, tempo: [tempo, tempo] as const }))
+      const timeline = new Timeline([A, B], false)
+      // A peak that is struck there stands highest up to 30 ms later.
+      for (let sample = 1; sample < 1440; sample += 47) {
+        const struck = timeline.places.flatMap((place) => {
+          const startSec = place.startSec + sample / 48_000
+          const spot = { startSec, endSec: startSec + 0.1, weight: 1 }
+          return worstOf([{ ...spot, beat: strikesOn(startSec, timeline) }], timeline)
+        })
+        const where = struck.map(({ section, bar, beat }) => [section, bar, beat])
+        expect(where, `${sample} samples after it, at ${tempo} BPM`).toEqual([
+          ['A', 1, 1],
+          ['B', 3, 1],
+        ])
+      }
+    }
+  })
 })
 
 describe('a time as it is said', () => {
@@ -1442,7 +1941,7 @@ describe('a time as it is said', () => {
     [[{ seconds: 59.96 }], ', at 1:00'],
     [[{ seconds: 125 }, { seconds: 3 }], ', worst at 2:05'],
   ])('%j is "%s"', (at, said) => {
-    expect(whenSaid(at)).toBe(said)
+    expect(whenSaid({ code: 'clipped', at })).toBe(said)
   })
 })
 
