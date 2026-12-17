@@ -98,7 +98,7 @@ export function footOf(
 /** What the foot is to do from the start of a piece to its end, or in one round of it. */
 function stepsOf(
   part: PiecePart,
-  { places, loop, pickup }: Timeline,
+  { places, loop, pickup, isAnew }: Timeline,
   notes: readonly PlayedNote[],
   seed: number,
 ): Step[] {
@@ -134,7 +134,8 @@ function stepsOf(
         else steps.push({ beat: start + beat, depth, by: 'hand' })
       }
     } else if (pedal.change === 'down') {
-      const goesOn = before?.change === 'down' && before.depth === pedal.depth
+      const isAfterEnd = isAnew && place.index === 0
+      const goesOn = !isAfterEnd && before?.change === 'down' && before.depth === pedal.depth
       // Nothing rings before a piece begins, so there is nothing to damp.
       if (isFirst) steps.push({ beat: from, depth: pedal.depth, by: 'rule' })
       else if (!goesOn) changeAt(start, pedal.depth, 'rule')

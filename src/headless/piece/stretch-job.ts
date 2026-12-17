@@ -194,7 +194,9 @@ async function playing(
         ? await broughtTo(range, all, { deviceId, sampleRate }, play)
         : [{ notes: all, gains: [] }]
       for (const { notes, gains, settings } of turned) {
-        const made = await play(notes, total, { moves: own, settings })
+        // What is set for these notes stays as it is, whatever moves it.
+        const its = settings ? own.filter(({ param }) => !Object.hasOwn(settings, param)) : own
+        const made = await play(notes, total, { moves: its, settings })
         swell(made, gains, 0)
         if (audio) add(audio, made)
         else audio = made

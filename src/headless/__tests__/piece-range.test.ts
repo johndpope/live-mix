@@ -333,26 +333,35 @@ describe('a part with a range', () => {
     }
   })
 
-  it('has a pedal that is as loud as it is, however many strengths are played', async () => {
-    const strengths = [20, 35, 50, 65, 80, 95, 110, 125]
-    const notes = strengths.map((each) => `E4:.5@${each}`).join(' ')
-    // It goes down and comes up where nothing is heard any more.
-    const pedal = [
-      [0, 0],
-      [7, 0],
-      [7.05, 1],
-      [9, 1],
-      [9.05, 0],
-    ]
-    const section = { play: { a: `${notes} | r:4 | r:4` }, moves: { 'a.sustain': pedal } }
-    const plain = await soundingIn({ sound: 'felt-piano' }, section, [])
-    const made = await soundingIn({ sound: 'felt-piano', range: 9 }, section, [])
-    expect(loud(plain, 6.4, 0.4)).toBeLessThan(-100)
-    for (const sec of [7, 9]) {
-      expect(loud(plain, sec, 0.4)).toBeGreaterThan(-60)
-      expect(loud(made, sec, 0.4) - loud(plain, sec, 0.4), `${sec}`).toBeCloseTo(0, 0)
-    }
-  })
+  it.each<[string, JsonObject]>([
+    ['as it is set', {}],
+    ['where that moves', { 'a.pedalNoise': [0.8, 0.8] }],
+  ])(
+    'has a pedal that is as loud as it is %s, however many strengths are played',
+    async (_, more) => {
+      const strengths = [20, 35, 50, 65, 80, 95, 110, 125]
+      const notes = strengths.map((each) => `E4:.5@${each}`).join(' ')
+      // It goes down and comes up where nothing is heard any more.
+      const pedal = [
+        [0, 0],
+        [7, 0],
+        [7.05, 1],
+        [9, 1],
+        [9.05, 0],
+      ]
+      const section = {
+        play: { a: `${notes} | r:4 | r:4` },
+        moves: { 'a.sustain': pedal, ...more },
+      }
+      const plain = await soundingIn({ sound: 'felt-piano' }, section, [])
+      const made = await soundingIn({ sound: 'felt-piano', range: 9 }, section, [])
+      expect(loud(plain, 6.4, 0.4)).toBeLessThan(-100)
+      for (const sec of [7, 9]) {
+        expect(loud(plain, sec, 0.4)).toBeGreaterThan(-60)
+        expect(loud(made, sec, 0.4) - loud(plain, sec, 0.4), `${sec}`).toBeCloseTo(0, 0)
+      }
+    },
+  )
 
   it('turns one voice from note to note, and none before the next is struck', async () => {
     const line = 'C2:1@ff C2:1@pp C2:1@ff C2:1@pp'

@@ -8,7 +8,7 @@ import { type PhraseSound } from '../game/music'
 import { inline, type Workers } from '../jobs'
 import { type PartSound } from '../piece/format'
 import { type ToolHost } from '../tools/host'
-import { hiss, recording, take } from './piece-support'
+import { hiss, recording, take, tone } from './piece-support'
 import { filed } from './tools-support'
 
 /** What the tests render at. Half of what a game has: it takes half as long. */
@@ -66,6 +66,13 @@ export const BEATS = recording(
 )
 
 export const SOUNDS: readonly PartSound[] = [THUD, BELL, AIR, BEATS]
+
+/** A string that was recorded for eight seconds, and is as loud at the end of them: middle C. */
+export const WIRE = recording(
+  'long-wire',
+  { seconds: 8, note: 60, takes: () => Promise.resolve([take(8, tone(261.6256, 0.3))]) },
+  { role: 'chords' },
+)
 
 /** A sound of a tenth of a second, which takes no time to make. */
 export const KNOCK: JsonObject = {

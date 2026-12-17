@@ -4,10 +4,11 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { readBank } from '../../game/bank'
 import { liveMusic, whyNotLive } from '../game/live'
+import { inline, type Workers } from '../jobs'
 import { renderPiece } from '../piece/render'
 import { dbOf } from '../piece/series'
 import { AIR, BELL, RATE } from './game-support'
@@ -40,6 +41,15 @@ const EVENING: JsonObject = {
     },
   },
   form: 'a b',
+}
+
+/** A piano that a hand performs. It is struck harder and softer than its player means it, to be heard as that. */
+const PERFORMED: JsonObject = {
+  ...{ feel: STRICT, performing: true, parts: { keys: 'tine-piano' }, form: 'soft full' },
+  sections: {
+    soft: { bars: 1, play: { keys: ['C5:1@30 E5:1@50 G5:1@70 E5:1@40', { hold: ['C3'] }] } },
+    full: { bars: 1, play: { keys: 'D5:1@60 F5:1@80 A5:1@110 F5:1@70' } },
+  },
 }
 
 describe('a piece that a game plays note by note', () => {
@@ -145,13 +155,7 @@ describe('a piece that a game plays note by note', () => {
   })
 
   it('strikes each note as hard as the piece does, also where a hand goes deeper than its instrument', async () => {
-    const piece = await pieceOf({
-      ...{ feel: STRICT, performing: true, parts: { keys: 'tine-piano' }, form: 'soft full' },
-      sections: {
-        soft: { bars: 1, play: { keys: ['C5:1@30 E5:1@50 G5:1@70 E5:1@40', { hold: ['C3'] }] } },
-        full: { bars: 1, play: { keys: 'D5:1@60 F5:1@80 A5:1@110 F5:1@70' } },
-      },
-    })
+    const piece = await pieceOf(PERFORMED)
     const { prepared } = await renderPiece(piece, RUN)
     const [{ played, work }] = prepared.parts
     /** How hard each note is struck, in the order of their pitch. */
@@ -166,6 +170,13 @@ describe('a piece that a game plays note by note', () => {
     const { phrases } = await liveMusic(piece, RUN)
     const live = phrases.flatMap(({ notes }) => notes?.keys ?? [])
     expect(hard(live.map(({ note = 0, velocity }) => ({ note, gain: velocity })))).toEqual(struck)
+  })
+
+  it('has a part that a hand performs as loud as it is in the piece, by how hard it is struck there', async () => {
+    const piece = await pieceOf(PERFORMED)
+    const [{ gain }] = (await renderPiece(piece, RUN)).parts
+    const { parts } = await liveMusic(piece, RUN)
+    expect(parts.keys.level).toBeCloseTo(dbOf(gain), 1)
   })
 
   it('has no part that plays recordings, and says what to do with one', async () => {
@@ -184,5 +195,165 @@ describe('a piece that a game plays note by note', () => {
     expect(wind).toContain('plays the recording "air"')
     expect(keys).toBeUndefined()
     expect(spine).toContain('a note maker')
+  })
+})
+
+describe('how loud a game plays a part that has less there than in its piece', () => {
+  /** Two bars of a tune, or of a chord that is held, as a game has them. */
+  const of = async (tune: JsonObject, play: JsonValue = 'C4:1 E4:1 G4:2', more: JsonObject = {}) =>
+    liveMusic(
+      await pieceOf({
+        ...{ feel: STRICT, parts: { tune }, form: 'a a' },
+        sections: { a: { bars: 1, play: { tune: play }, ...more } },
+      }),
+      RUN,
+    )
+  const HELD: JsonObject = { hold: ['C3', 'G3'] }
+  const FILTER: JsonObject = { sound: 'tine-piano', effects: ['auto-filter'] }
+  const PAD: JsonObject = { sound: 'aurora' }
+
+  // What a game plays is the same notes on the same instrument, so it has to be at the same level.
+  it.each<[string, JsonObject, JsonObject, JsonValue?, JsonObject?]>([
+    ['its range', { sound: 'tine-piano', range: 30 }, { sound: 'tine-piano' }],
+    ['a control that moves', { ...FILTER, moves: { cutoffHz: [200, 9000] } }, FILTER],
+    ['where it goes', { ...FILTER, moves: { pan: [-1, 1] } }, FILTER],
+    ['how a pad grows', { ...PAD, moves: { dynamics: ['pp', 'p'] } }, PAD],
+    ['how softly a section has it', PAD, PAD, 'C4:4', { moves: { 'tune.dynamics': 'pp' } }],
+    [
+      'how softly it is held',
+      { sound: 'organ', moves: { dynamics: 'pp' } },
+      { sound: 'organ' },
+      HELD,
+    ],
+  ])('is as loud without %s', async (_, tune, bare, play, more) => {
+    const [music, its] = [await of(tune, play, more), await of(bare, play)]
+    expect(music.without).toHaveLength(1)
+    expect(music.phrases).toEqual(its.phrases)
+    expect(music.parts).toEqual(its.parts)
+    expect(music.levelDb).toBeCloseTo(its.levelDb, 0)
+  })
+
+  it('is as loud with its own pedal up and its keys held for that', async () => {
+    const felt = { sound: 'felt-piano', params: { sustain: 1 }, pedal: 'bars' }
+    const pedalled = await of(felt, 'C4:1 E4:1 r:2')
+    const held = await of({ sound: 'felt-piano' }, ['C4:4', 'r:1 E4:3'])
+    expect(pedalled.phrases).toEqual(held.phrases)
+    expect(pedalled.parts.tune.level).toBeCloseTo(held.parts.tune.level ?? 0, 1)
+  })
+
+  it.each<[string, JsonObject]>([
+    ['however loose it is played', { feel: {} }],
+    ['also where a hand performs it', { performing: true }],
+  ])('makes no part again of which a game leaves out nothing, %s', async (_, how) => {
+    let made = 0
+    const workers: Workers = {
+      width: 1,
+      run: (kind, ...job) => {
+        if (kind === 'stretch') made += 1
+        return inline.run(kind, ...job)
+      },
+    }
+    const piece = await pieceOf({ ...EVENING, ...how, form: 'a b a' })
+    await renderPiece(piece, { ...RUN, workers })
+    const once = made
+    await liveMusic(piece, { ...RUN, workers })
+    expect(made).toBe(2 * once)
+  })
+})
+
+describe('a piece that a game plays note by note, with a foot on the pedal', () => {
+  const of = async (keys: JsonObject, more: JsonObject = {}) =>
+    liveMusic(
+      await pieceOf({
+        ...{ feel: STRICT, parts: { keys }, form: 'a b' },
+        sections: {
+          a: { bars: 1, play: { keys: 'C4:1 E4:1 r:2' } },
+          b: { bars: 1, play: { keys: 'F4:1 A4:1 r:2' } },
+        },
+        ...more,
+      }),
+      RUN,
+    )
+  const secondsOf = ({ phrases }: Awaited<ReturnType<typeof of>>): number[][] =>
+    phrases.map(({ notes }) => notes?.keys.map(({ seconds }) => seconds) ?? [])
+
+  it('has each note for as long as it rings, up to where the pedal comes up', async () => {
+    const short = { sound: 'tine-piano', params: { release: 0.03 } }
+    const dry = await of(short)
+    expect(secondsOf(dry)).toEqual([
+      [0.5, 0.5],
+      [0.5, 0.5],
+    ])
+    // A bar is two seconds, and the last one goes over into the first.
+    const wet = await of({ ...short, pedal: 'bars' })
+    expect(secondsOf(wet)).toEqual([
+      [2, 1.5],
+      [2, 1.5],
+    ])
+    // A damper ends no string at once.
+    const releaseOf = ({ parts }: typeof wet) => parts.keys.patch?.instrument?.params?.release
+    expect([dry, wet].map(releaseOf)).toEqual([0.03, 0.08])
+  })
+
+  it('has them ring on by themselves where the instrument has a pedal of its own, which nobody moves', async () => {
+    const felt = { sound: 'felt-piano', params: { sustain: 1 } }
+    const wet = await of({ ...felt, pedal: 'bars' })
+    expect(secondsOf(wet)).toEqual([
+      [2, 1.5],
+      [2, 1.5],
+    ])
+    expect(wet.parts.keys.patch?.instrument?.params?.sustain).toBe(0)
+    // With no foot on it that pedal is as it was set.
+    const { parts } = await of(felt)
+    expect(parts.keys.patch?.instrument?.params?.sustain).toBe(1)
+  })
+
+  it.each(['felt-piano', 'tine-piano'])(
+    'has each until its key is struck again at the latest, on a %s with the pedal down all the way',
+    async (sound) => {
+      const keys = { sound, pedal: 'down' }
+      // A round is six seconds, and both keys of `a` are struck twice in it.
+      expect(secondsOf(await of(keys, { form: 'a b a', loop: true }))).toEqual([
+        [4, 4],
+        [6, 6],
+        [2, 2],
+      ])
+      // One that ends has its foot come up where the next round begins.
+      expect(secondsOf(await of(keys, { form: 'a b a' }))).toEqual([
+        [4, 4],
+        [4, 3.5],
+        [2, 1.5],
+      ])
+    },
+  )
+
+  it('is told what else of a part it is without', async () => {
+    const keys = {
+      ...{ sound: 'tine-piano', effects: ['auto-filter'], range: 30 },
+      moves: { cutoffHz: [200, 6000], dynamics: ['pp', 'ff'] },
+    }
+    const { without, phrases } = await of(keys)
+    expect(without).toEqual([
+      'the "range" of "keys"',
+      'what "keys.cutoffHz" does over the whole piece',
+    ])
+    // How hard it is struck is in its notes, also over the whole piece.
+    const hard = phrases.flatMap(
+      ({ notes }) => notes?.keys.map(({ velocity = 0 }) => velocity) ?? [],
+    )
+    expect([...hard].sort((a, b) => a - b)).toEqual(hard)
+    expect(hard[3]).toBeGreaterThan(1.5 * hard[0])
+  })
+
+  it('is told that what is held does not grow', async () => {
+    const play = { keys: { hold: ['C3', 'G3'] } }
+    const { without } = await of(
+      { sound: 'organ', moves: { dynamics: ['pp', 'ff'] } },
+      { sections: { a: { bars: 1, play, moves: { 'keys.dynamics': 'mf' } } }, form: 'a' },
+    )
+    expect(without).toEqual([
+      'what "keys.dynamics" does in "a"',
+      'what "keys.dynamics" does over the whole piece',
+    ])
   })
 })

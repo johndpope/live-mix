@@ -6,19 +6,22 @@ import { type Breakpoint } from '../../core/automation/ParamLane'
 import { type PlanarAudio } from '../../core/render/encode'
 import { type JobRun } from '../jobs'
 import { REST_SEC } from '../piece/chain'
-import { scoreOf, type SetPart, type Setting } from '../piece/compile'
-import { rungOut } from '../piece/ends'
-import { coursesOf, type DuckingStroke, type Path, rounds, strokesFor } from '../piece/lanes'
+import { scoreOf, type SetPart, type Setting, tickOf } from '../piece/compile'
+import { overAt, rungOut } from '../piece/ends'
+import { type Path, rounds } from '../piece/lanes'
 import { type PlacedStretch, type SoundingPart } from '../piece/mix'
 import { type Maker } from '../piece/render'
-import { STOCK_DEVICES } from '../piece/sounds'
+import { underFoot } from '../piece/ringing'
 import { TAIL_SEC } from '../piece/stretches'
 import { type Work, workOf } from '../piece/work'
 import { bounceOnTime } from '../render'
-import { type PhrasePart, type PlannedMusic, type PlannedPhrase, type Share } from './phrases'
+import { downAlready, footFrom, type Heard, type Play, strokesUntil } from './goes-on'
+import { type PhrasePart, type PlannedMusic, type Share } from './phrases'
 
 /** A tail is over once it stays this far under the loudest of its sound, in dB. */
 const OVER_DB = 80
+/** What moves is heard of a sound until it stays this far under its loudest, in dB. */
+const HEARD_DB = 50
 /** What is held over the border of two phrases goes from one into the other over this many seconds. */
 const CROSS_SEC = 0.02
 /** The silence after the last sound where nothing rings on: what ends in it has rung out, and is not faded. */
@@ -36,18 +39,24 @@ interface Placed {
   readonly audio: PlanarAudio
 }
 
+/** Some parts of a phrase as they are heard. */
+export interface MixedPhrase {
+  readonly sound: PlanarAudio
+  readonly heard: Heard
+}
+
 /**
  * What mixes parts of a phrase. `set` is how each part stands in the mix of
  * the whole piece.
  */
 export function phraseMixer(
-  { piece, timeline, seconds, played }: PlannedMusic,
+  plan: PlannedMusic,
   set: readonly SoundingPart[],
   { make, made, sampleRate, run }: PhraseMixOptions,
-): (phrase: PlannedPhrase, parts: readonly PhrasePart[]) => Promise<PlanarAudio> {
+): (play: Play) => Promise<MixedPhrase> {
+  const { piece, courses, seconds, played } = plan
   const { seed } = piece
   const lapSec = piece.loop ? seconds : undefined
-  const courses = coursesOf(piece, timeline, STOCK_DEVICES)
   const frameOf = (sec: number): number => Math.round(sec * sampleRate)
   const playedBy = (name: string | undefined) => played.find(({ part }) => part.name === name)
   const setOf = (name: string): SoundingPart => {
@@ -63,35 +72,45 @@ export function phraseMixer(
       timeSec: each.timeSec - fromSec,
     }))
 
-  /** What has to be made of something a part plays that begins at a second of the piece. */
+  /**
+   * What has to be made of something a part plays that begins at a second of
+   * the piece, and goes over so many seconds of it.
+   */
   const workAt = (
     startSec: number,
     { part, notes, held }: Pick<PhrasePart, 'part' | 'notes' | 'held'>,
+    overSec: number,
     round: boolean,
   ): Work[] => {
-    const swell = playedBy(part.name)?.swell ?? []
-    const ends = [...notes, ...held].map(({ atSec, durSec }) => atSec + durSec)
+    const { swell = [], pedal } = playedBy(part.name) ?? {}
+    const keys = [...notes, ...held]
+    const ends = keys.map(({ atSec, durSec, ringsSec = durSec }) => atSec + ringsSec)
     const lasts = ends.reduce((most, end) => Math.max(most, end), 0) + 2 * TAIL_SEC
     const its = round
-      ? { courses, swell }
+      ? { courses, swell, pedal }
       : {
           courses: courses.map((each) => ({
             ...each,
             points: onFrom(each.points, startSec, lasts),
           })),
           swell: onFrom(swell, startSec, lasts),
+          pedal: pedal && footFrom(pedal, keys, [startSec, overSec], seconds),
         }
     const how = { sampleRate, seed, lapSec: round ? lapSec : undefined }
-    const into = intoAt(setOf(part.name).sounds, frameOf(startSec), lapSec && frameOf(lapSec))
-    return workOf({ part, notes, held, swell: its.swell }, its.courses, how).map((work) =>
-      into === undefined
-        ? work
-        : {
-            ...work,
-            key: `${into} ${work.key}`,
-            job: async () => ({ ...(await work.job()), into }),
-          },
-    )
+    const all = { part, notes, held, swell: its.swell, pedal: its.pedal }
+    const playing = round ? ([all, courses] as const) : downAlready(all, its.courses, piece.moves)
+    const { sounds } = setOf(part.name)
+    return workOf(...underFoot(...playing, how.lapSec), how).map((work) => {
+      // One frame into it, since both of them are to the nearest.
+      const from = frameOf(startSec) + work.stretch.at + 1
+      const into = intoAt(sounds, from, lapSec && frameOf(lapSec))
+      if (into === undefined) return work
+      return {
+        ...work,
+        key: `${into} ${work.key}`,
+        job: async () => ({ ...(await work.job()), into }),
+      }
+    })
   }
 
   /** What a phrase has of something that goes over its borders. All that the phrases have of it adds up to it. */
@@ -128,14 +147,20 @@ export function phraseMixer(
     return { channels, sampleRate }
   }
 
-  return async ({ place: { startSec }, seconds: lasts }, parts) => {
+  /** Until when a sound is heard, in seconds from its start. */
+  const untilOf = ({ channels }: PlanarAudio): number =>
+    overAt(channels, sampleRate, HEARD_DB) / sampleRate
+
+  return async ({ phrase: { place, seconds: lasts }, parts }) => {
+    const { startSec } = place
     const work = parts.map((each) => ({
       each,
-      own: workAt(startSec, each, false),
-      shares: each.shares.map((share) => ({
-        share,
-        work: workAt(share.span.startSec, { part: each.part, ...share.span }, share.span.round),
-      })),
+      own: workAt(startSec, each, lasts, false),
+      shares: each.shares.map((share) => {
+        const { span } = share
+        const work = workAt(span.startSec, { part: each.part, ...span }, span.seconds, span.round)
+        return { share, work }
+      }),
     }))
     await make(
       work.flatMap(({ own, shares }) => [...own, ...shares.flatMap((share) => share.work)]),
@@ -179,13 +204,7 @@ export function phraseMixer(
           sounds: sounds[index].map(({ at, source, audio }) => ({
             ...{ at: start + at, source, frames: audio.channels[0].length },
           })),
-          strokes: part.duck
-            ? inRounds(
-                strokesFor(part.duck, playedBy(part.duck.by)?.notes ?? [], timeline),
-                span[0] + span[1],
-                lapSec,
-              )
-            : [],
+          strokes: part.duck ? strokesUntil(part.duck, span[0] + span[1], plan) : [],
         }
       }),
       groups: [...groups.values()].map((each) => ({ ...each, back: going(each.back) })),
@@ -195,30 +214,30 @@ export function phraseMixer(
     const audio = new Map(sounds.flat().map((each) => [each.source, each.audio]))
     const { channels } = await bounceOnTime(scoreOf(setting, courses.map(going), window), {
       ...{ ...run, sampleRate, seed, durationSec: window.frames / sampleRate },
+      tickSec: tickOf(setting, courses),
       sources: ({ id }) => audio.get(id),
     })
-    const heard = channels.map((channel) => channel.subarray(lead))
-    return { sampleRate, channels: rungOut(heard, sampleRate, OVER_DB) }
+    const its = channels.map((channel) => channel.subarray(lead))
+    const sound = { sampleRate, channels: rungOut(its, sampleRate, OVER_DB) }
+    const ofParts = parts.map(({ part }, index) => {
+      const each = sounds[index].map(({ at, audio }) => at / sampleRate + untilOf(audio))
+      return [part.name, mostOf(each)] as const
+    })
+    const untilSec = mostOf([untilOf(sound), ...ofParts.map(([, sec]) => sec)])
+    return { sound, heard: { untilSec, parts: new Map(ofParts) } }
   }
 }
 
-/** The gain at which a part's own effects hear it at a frame of the piece, as it was heard whole. Nothing for one that has none. */
-function intoAt(sounds: readonly PlacedStretch[], frame: number, lap = 0): number | undefined {
-  const there = sounds.find(({ at, made: { audio } }) =>
-    [frame, frame + lap].some((each) => each >= at && each < at + audio.channels[0].length),
-  )
-  return (there ?? sounds.at(0))?.made.into
-}
+const mostOf = (all: readonly number[]): number => all.reduce((a, b) => Math.max(a, b), 0)
 
-/** Strokes that come again with each round of a piece that loops, from the round before it on. */
-function inRounds(
-  strokes: readonly DuckingStroke[],
-  untilSec: number,
-  lapSec: number | undefined,
-): readonly DuckingStroke[] {
-  if (lapSec === undefined) return strokes
-  const laps = Array.from({ length: Math.ceil(untilSec / lapSec) + 1 }, (_, lap) => lap - 1)
-  return laps.flatMap((lap) =>
-    strokes.map((each) => ({ ...each, atSec: each.atSec + lap * lapSec })),
+/**
+ * The gain at which a part's own effects hear what it plays at a frame of the
+ * piece, as it was heard whole. After a long rest that is another one. Nothing
+ * for a part that has none.
+ */
+function intoAt(sounds: readonly PlacedStretch[], frame: number, lap = 0): number | undefined {
+  const there = [frame, frame + lap, frame - lap].flatMap((each) =>
+    sounds.filter(({ at, made: { audio } }) => each >= at && each < at + audio.channels[0].length),
   )
+  return (there.at(0) ?? sounds.at(0))?.made.into
 }

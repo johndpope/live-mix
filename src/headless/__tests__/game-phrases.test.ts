@@ -129,6 +129,40 @@ describe('a phrase', () => {
   })
 })
 
+describe('a phrase with a foot on the pedal', () => {
+  const sections = {
+    a: { bars: 1, play: { keys: 'C4:2 E4:2' } },
+    b: { bars: 1, play: { keys: 'D4:1 F4:1 r:2' } },
+  }
+  const parts = { keys: { sound: 'tine-piano', pedal: 'bars' } }
+
+  it('has a note end when it did, also where a hand strikes it before its time', async () => {
+    const plan = await planOf({ feel: { ...STRICT, late: -40 }, parts, sections, form: 'a b a' })
+    const early = plan.played[0].notes.find(({ note }) => note === 62)
+    const [placed] = plan.phrases[1].parts[0].notes
+    expect(early?.atSec).toBeCloseTo(1.96, 6)
+    expect(placed).toMatchObject({ note: 62, atSec: 0 })
+    // It rings until the next bar begins, where the foot goes with the hand.
+    expect(2 + (placed.ringsSec ?? 0)).toBeCloseTo(3.96, 6)
+  })
+
+  it('has the pedal come up where a round begins, once the one before was over', async () => {
+    const footOf = async (loop: boolean) => {
+      const down = { keys: { sound: 'tine-piano', pedal: 'down' } }
+      const { played } = await planOf({ parts: down, sections, form: 'a b', loop })
+      return played[0]
+    }
+    const ended = await footOf(false)
+    expect(ended.pedal?.map(({ depth }) => depth)).toEqual([0, 1])
+    // Nothing of a round is heard over the start of the next: each note rings for as long as is left.
+    expect(ended.notes.map(({ atSec, ringsSec }) => atSec + (ringsSec ?? 0))).toEqual([4, 4, 4, 4])
+    // One that loops goes on, up to where the same key is struck again.
+    const goesOn = await footOf(true)
+    expect(goesOn.pedal).toEqual([{ atSec: 0, depth: 1 }])
+    expect(goesOn.notes.map(({ ringsSec }) => ringsSec)).toEqual([4, 4, 4, 4])
+  })
+})
+
 describe('a section that comes again', () => {
   it('is the same sound, also under another name', async () => {
     const plan = await planOf({

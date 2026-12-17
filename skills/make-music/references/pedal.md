@@ -81,18 +81,18 @@ Decide it with the form. Pianists have it down for about 70 % of a piece. Dry is
 
 ## Which pedal
 
-| What is played                          | `pedal`                              |
-| --------------------------------------- | ------------------------------------ |
-| Chords, broken chords                   | `"chords"`                           |
-| A tune in steps, a run                  | `{"change": "chords", "depth": 0.5}` |
-| Both hands in one part                  | the same with 0.75                   |
-| A low note that stays under new chords  | `[0, [4, 0.3], [4.3, 1]]`            |
-| One harmony, its bass struck once       | `"down"`                             |
-| One harmony that opens slowly           | `[[0, 0], [4, 0.5], [12, 1]]`        |
-| A waltz: up on the third beat           | `[0, [2, 0], 3, [5, 0]]`             |
-| A breath before the bass on 8           | `[0, 4, [7, 0], 8]`                  |
-| A chord that rings on into this section | `[[0, 1], 4]`                        |
-| Repeated notes, a rhythm                | `"off"`                              |
+| What is played                           | `pedal`                              |
+| ---------------------------------------- | ------------------------------------ |
+| Chords, broken chords                    | `"chords"`                           |
+| A tune in steps, a run                   | `{"change": "chords", "depth": 0.5}` |
+| Both hands in one part                   | the same with 0.75                   |
+| A low note that stays under new chords   | `[0, [4, 0.3], [4.3, 1]]`            |
+| One harmony, its bass struck once        | `"down"`                             |
+| One harmony that opens slowly            | `[[0, 0], [4, 0.5], [12, 1]]`        |
+| A waltz: up on the third beat            | `[0, [2, 0], 3, [5, 0]]`             |
+| A breath before the bass on 8            | `[0, 4, [7, 0], 8]`                  |
+| A chord that rings on into this section  | `[[0, 1], 4]`                        |
+| Repeated notes, a rhythm, a game's sting | `"off"`                              |
 
 A list does not come again: write it for the whole section. Each value holds until the next, and the last to the end. `[4, 0.3], [4.3, 1]` is half a change: what lies above E flat 3 is cleared, the rest rings on, so strike only the bass down there. With both hands in one part, set one where the tune moves on. Never `"beats"` under a broken chord: it damps the bass, and no remark tells you.
 

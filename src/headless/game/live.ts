@@ -8,18 +8,25 @@
 import { type Patch, type PatchDevice } from '../../core/devices/patch'
 import { type BankNote, type BankPart, type BankPhrase } from '../../game/types'
 import { inline, type JobRun, type Workers } from '../jobs'
-import { type MoveTarget, type Piece, type PiecePart } from '../piece/format'
+import { type Move, type MoveTarget, type Piece, type PiecePart } from '../piece/format'
 import { HeldRenders } from '../piece/held'
 import { levelInGroup } from '../piece/levels'
-import { struckOn } from '../piece/make'
-import { HELD_GAIN } from '../piece/perform'
+import { type MakingWith, struckOn } from '../piece/make'
+import { type MadePart, madeInto } from '../piece/mix'
+import { pedalControl } from '../piece/pedal'
+import { HELD_GAIN, type PlayedPart } from '../piece/perform'
+import { type PreparedPiece } from '../piece/prepare'
 import { renderPiece } from '../piece/render'
+import { type Key, ringsIn, underFoot } from '../piece/ringing'
 import { dbOf, gainOf, loudnessOf } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
+import { workOf } from '../piece/work'
 import { listed } from '../names'
 import { quoted } from '../say'
+import { nameOf, withSettings } from './goes-on'
 import { layerOf, type Layers, MAIN } from './layers'
-import { type PhrasePart, planMusic } from './phrases'
+import { makerOf } from './music'
+import { type PhrasePart, planMusic, type PlannedMusic } from './phrases'
 
 const USUAL_RATE = 48_000
 
@@ -70,9 +77,9 @@ export async function liveMusic(
 ): Promise<LiveMusic> {
   const written = await renderPiece(piece, { workers, held, sampleRate, ...run })
   const open = held.open()
-  const plan = await planMusic(piece, struckOn(sampleRate, { open, workers, run })).finally(() => {
-    open.close()
-  })
+  const { plan, heard } = await inGame(written.prepared, { open, workers, run }).finally(() =>
+    open.close(),
+  )
   const phrases = plan.phrases.map(({ section, seconds, parts }): BankPhrase => {
     const notes = parts.map((each) => {
       const inAll = layerOf(layers, each.part.name) === MAIN
@@ -84,8 +91,8 @@ export async function liveMusic(
     }
   })
 
-  const loud = new Float64Array(written.parts[0]?.power.length ?? 0)
-  const parts = written.parts.map(({ part, gain, power }) => {
+  const loud = new Float64Array(heard[0]?.power.length ?? 0)
+  const parts = heard.map(({ part, gain, power }) => {
     const level = dbOf(gain) + levelInGroup(part, piece.groups)
     power.forEach((each, n) => (loud[n] += each * gainOf(level) ** 2))
     const layer = layerOf(layers, part.name)
@@ -101,7 +108,62 @@ export async function liveMusic(
   })
   const own = loudnessOf(loud)
   const levelDb = Number.isFinite(own) ? written.loudness - own : 0
-  return { phrases, parts: Object.fromEntries(parts), levelDb, without: lostOf(piece) }
+  return { phrases, parts: Object.fromEntries(parts), levelDb, without: lostOf(piece, plan) }
+}
+
+/**
+ * The phrases of a piece as a game plays them, and its parts, each at the level
+ * that has it as loud as it is there. What a game leaves out of a part, such as
+ * its range, a control that moves or a pedal that goes down, made it louder or
+ * softer in the piece. One of which it leaves out nothing is not made again.
+ */
+async function inGame(
+  prepared: PreparedPiece,
+  how: MakingWith,
+): Promise<{ readonly plan: PlannedMusic; readonly heard: readonly MadePart[] }> {
+  const { sampleRate, lap, piece, timeline } = prepared
+  const strikes = struckOn(sampleRate, how)
+  const plan = await planMusic(piece, strikes, ringing)
+  const lapSec = lap === undefined ? undefined : lap / sampleRate
+  // As hard as its instrument is struck in the piece, and not as hard as a hand means it.
+  const parts = (await strikes(piece, timeline)).map((each) => {
+    const { part, notes, held } = footed(each.part, plan) ?? each
+    const played = { part: { ...damped(part, plan), rangeDb: undefined }, notes, held }
+    return { played, work: workOf(played, [], { sampleRate, seed: piece.seed, lapSec }) }
+  })
+  const { make, made } = makerOf(how)
+  await make(parts.flatMap(({ work }) => work))
+  return { plan, heard: madeInto({ ...prepared, courses: [], parts }, made) }
+}
+
+// --- The pedal ------------------------------------------------------------------------
+
+/** What a part plays that has its foot on a pedal, as the phrases have it. */
+const footed = ({ name }: PiecePart, { played }: PlannedMusic): PlayedPart | undefined =>
+  played.find(({ part, pedal }) => part.name === name && pedal !== undefined)
+
+/**
+ * What a part plays where its instrument has a pedal of its own. Nobody moves
+ * that while the game runs, so each key is held for as long as a foot has its
+ * string ring on: until the dampers are back, or until it is struck again,
+ * which is a round later at the latest.
+ */
+function ringing(played: PlayedPart, roundSec: number): PlayedPart {
+  const { part, notes, held, pedal } = played
+  if (!pedal || pedalControl(part.sound) === undefined) return played
+  const rings = ringsIn(played, [...notes, ...held], { loop: true, seconds: roundSec })
+  const withRings = <T extends Key>(all: readonly T[], from: number): T[] =>
+    all.map((key, i) => ({ ...key, ringsSec: rings[from + i] }))
+  return { ...played, notes: withRings(notes, 0), held: withRings(held, notes.length) }
+}
+
+/** What plays a part that has a pedal: it ends no note faster than a damper does, and leaves its own up. */
+function damped(part: PiecePart, plan: PlannedMusic): PiecePart {
+  const played = footed(part, plan)
+  if (!played) return part
+  const its = { ...part, sound: underFoot(played, [])[0].part.sound }
+  const own = pedalControl(part.sound)
+  return own === undefined ? its : withSettings(its, { [own]: 0 })
 }
 
 /**
@@ -115,24 +177,29 @@ function notesOf(
   isAlwaysThere: boolean,
 ): BankNote[] {
   const through = shares.flatMap(({ span, fromSec, goesOn }) => {
-    if (!isAlwaysThere) {
-      return span.held.map((each) => ({
-        ...{ ...each, atSec: 0 },
-        durSec: goesOn ? lasts : span.seconds - fromSec,
-      }))
-    }
-    return fromSec > 0 ? [] : span.held.map((each) => ({ ...each, atSec: 0, durSec: span.seconds }))
+    if (isAlwaysThere && fromSec > 0) return []
+    const isLast = isAlwaysThere || !goesOn
+    return span.held.map((each) => ({
+      ...{ ...each, atSec: 0 },
+      ...(isLast
+        ? { durSec: span.seconds - fromSec, ringsSec: ringsOf(each) - fromSec }
+        : { durSec: lasts, ringsSec: lasts }),
+    }))
   })
   return [
     ...notes,
     ...[...held, ...through].map((each) => ({ ...each, gain: each.gain ?? HELD_GAIN })),
   ]
     .sort((a, b) => a.atSec - b.atSec || a.note - b.note)
-    .map(({ atSec, durSec, note, gain }) => ({
-      ...{ at: rounded(atSec, 5), seconds: rounded(durSec, 5) },
-      ...{ note, velocity: rounded(gain, 4) },
+    .map((each) => ({
+      ...{ at: rounded(each.atSec, 5), seconds: rounded(ringsOf(each), 5) },
+      ...{ note: each.note, velocity: rounded(each.gain, 4) },
     }))
 }
+
+/** How long a key sounds: for as long as it is held, or as a foot has it ring on after that. */
+const ringsOf = ({ durSec, ringsSec = durSec }: Key & { readonly ringsSec?: number }): number =>
+  ringsSec
 
 const rounded = (value: number, places: number): number => Number(value.toFixed(places))
 
@@ -158,19 +225,24 @@ function intoRooms({ sends }: PiecePart, { spaces }: Piece): number | undefined 
 }
 
 /** What a game does not play of a piece, in the order in which a piece says it. */
-function lostOf({ parts, groups, spaces, mix, form }: Piece): string[] {
+function lostOf(
+  { parts, groups, spaces, mix, form, moves: long }: Piece,
+  { played }: PlannedMusic,
+): string[] {
   const named = (devices: readonly PatchDevice[]): string =>
     listed(
       devices.map(({ deviceId }) => `the ${deviceId}`),
       'and',
     )
+  /** How hard a part strikes its notes is in them. How it grows and falls while they sound is not. */
+  const isKept = ({ kind, of }: MoveTarget): boolean =>
+    kind === 'dynamics' && !played.some(({ part, swell }) => part.name === of && swell)
+  const namesIn = (moves: readonly Move[]): string[] =>
+    moves.flatMap(({ target }) => (isKept(target) ? [] : [nameOf(target)]))
   const moved = new Map<string, Set<string>>()
   for (const { name, moves } of form) {
-    for (const { target } of moves) {
-      // How hard a part plays is in its notes.
-      if (target.kind === 'dynamics') continue
-      const sections = moved.get(nameOf(target)) ?? new Set()
-      moved.set(nameOf(target), sections.add(name))
+    for (const target of namesIn(moves)) {
+      moved.set(target, (moved.get(target) ?? new Set()).add(name))
     }
   }
   return [
@@ -186,12 +258,15 @@ function lostOf({ parts, groups, spaces, mix, form }: Piece): string[] {
     ...parts.flatMap(({ name, duck }) =>
       duck ? [`how ${quoted(name)} steps back for ${quoted(duck.by)}`] : [],
     ),
+    ...parts.flatMap(({ name, rangeDb }) =>
+      rangeDb === undefined ? [] : [`the "range" of ${quoted(name)}`],
+    ),
     ...[...moved].map(
       ([target, sections]) =>
         `what ${quoted(target)} does in ${listed([...sections].map(quoted), 'and')}`,
     ),
+    ...[...new Set(namesIn(long))].map(
+      (target) => `what ${quoted(target)} does over the whole piece`,
+    ),
   ]
 }
-
-const nameOf = (target: MoveTarget): string =>
-  `${target.of}.${target.kind === 'control' ? target.control : target.kind}`

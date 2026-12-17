@@ -1,35 +1,44 @@
 // What there is to say of music once it is made for a game: what of the piece
 // is not in it, and where it is not what the piece was.
 
+import { type PlanarAudio } from '../../core/render/encode'
 import { BUDGET, FOR_THE_REST } from '../../game/loader'
 import { listed } from '../names'
 import { type Piece } from '../piece'
+import { pedalIn } from '../piece/pedal'
 import { counted, quoted, sizeSaid } from '../say'
+import { nameOf } from './goes-on'
 import { type Layers } from './layers'
 import { type SharedDevice } from './left-out'
 import { type LiveMusic } from './live'
 import { type MusicSound } from './music'
 
-/** What is louder or softer than it was by more than this is told of, in dB. */
+/** What is louder or softer than it was by more than this is told of, in dB: the whole of a mix, and a section beside the others. */
 const MUCH = 2
+const APART = 1
+/** How loud a section is that is this far under the strongest is nothing to anybody, in dB. */
+const HARDLY_HEARD = 45
 /** A layer that gets no louder than this is not heard, in dB under full scale. */
 const SILENT = -70
+/** What takes more than this share of all the sound there is, and could take less, is told of. */
+const MUCH_OF_IT = 0.25
 
 /** Everything of one piece of music, in sentences. */
 export function saidOfMusic(piece: Piece, layers: Layers, made: MusicSound): string[] {
-  const { leftOut, apart, changedDb } = made
+  const { leftOut, apart, changedDb, heldDb } = made
   const gone = [...leftOutSaid(leftOut), ...fadesSaid(piece)]
-  const why = gone.length > 0 ? 'for that' : 'without the limiter at its end'
+  const why = gone.length > 0 ? ' for that' : heldDb > 0 ? ' without the limiter at its end' : ''
   return [
     ...gone,
     ...(Math.abs(changedDb) > MUCH
-      ? [`Its mix came out ${byDb(changedDb)} ${why}, which the level of the music makes up for.`]
+      ? [`Its mix came out ${byDb(changedDb)}${why}, which the level of the music makes up for.`]
       : []),
     ...apartSaid(apart),
     ...phrasesSaid(made),
     ...pickupSaid(piece),
+    ...jumpsSaid(piece, made),
     ...silentSaid(layers, made),
-    ...largeSaid(made),
+    ...largeSaid(piece, made),
   ]
 }
 
@@ -61,17 +70,30 @@ function apartSaid(apart: readonly SharedDevice[]): string[] {
   ]
 }
 
-/** The sections that are not as loud beside each other as they were, each once. */
-function phrasesSaid({ phrases }: MusicSound): string[] {
+/**
+ * The sections that are not as loud beside the rest as they were, each once.
+ * The rest is as much of the music as is louder or softer by the same.
+ */
+function phrasesSaid({ phrases, leftOut, heldDb }: MusicSound): string[] {
+  const heard = phrases.filter(({ underDb }) => underDb < HARDLY_HEARD)
+  const lastsAt = (db: number): number =>
+    sumOf(heard.map(({ louderDb, seconds }) => (Math.abs(louderDb - db) > APART ? 0 : seconds)))
+  const rest = heard
+    .map(({ louderDb }) => louderDb)
+    .reduce((a, b) => {
+      const more = lastsAt(b) - lastsAt(a) || Math.abs(a) - Math.abs(b)
+      return more > 0 ? b : a
+    }, 0)
   const apart = new Map<string, number>()
-  for (const { section, louderDb } of phrases) {
-    const most = apart.get(section) ?? 0
-    if (Math.abs(louderDb) > Math.max(MUCH, Math.abs(most))) apart.set(section, louderDb)
+  for (const { section, louderDb } of heard) {
+    const [by, most] = [louderDb - rest, apart.get(section) ?? 0]
+    if (Math.abs(by) > Math.max(APART, Math.abs(most))) apart.set(section, by)
   }
   if (apart.size === 0) return []
   const each = [...apart].map(([section, db]) => `${quoted(section)} is ${byDb(db)}`)
+  const why = leftOut.length > 0 || heldDb > 0 ? ': nothing holds the mix any more' : ''
   return [
-    `Beside the rest of the music, ${listed(each)} than in the piece as it was written: nothing holds the mix any more.`,
+    `Beside the rest of the music, ${listed(each)} than in the piece as it was written${why}.`,
   ]
 }
 
@@ -95,6 +117,25 @@ function pickupSaid({ form: [first], loop }: Piece): string[] {
       ]
 }
 
+/** What begins again with each round and is somewhere else by then, and how it does not jump there. */
+function jumpsSaid({ form, moves }: Piece, { jumps }: MusicSound): string[] {
+  const names = [...new Set(jumps.map(nameOf))]
+  if (names.length === 0) return []
+  const isLfo = (name: string): boolean =>
+    moves.some(({ target, lfo }) => nameOf(target) === name && lfo !== undefined)
+  const beats = form.reduce((sum, { bars, beatsPerBar }) => sum + bars * beatsPerBar, 0)
+  const how = [
+    ...(names.every(isLfo) ? [] : ['What ends where it begins does not.']),
+    ...(names.some(isLfo)
+      ? [`An LFO does not where its round goes into the ${counted(beats, 'beat')} of the piece.`]
+      : []),
+  ]
+  const jump = names.length === 1 ? 'jumps' : 'jump'
+  return [
+    `What moves over the whole piece begins again with each round of it, so ${listed(names.map(quoted), 'and')} ${jump} back where the last phrase goes over into the first. ${how.join(' ')}`,
+  ]
+}
+
 function silentSaid(layers: Layers, { phrases }: MusicSound): string[] {
   return Object.entries(layers).flatMap(([layer, { parts = [] }]) => {
     const heard = phrases.some(({ layers: its }) => {
@@ -114,14 +155,48 @@ function loudestOf(channels: readonly Float32Array[]): number {
 }
 
 /** All of the music that plays is held at once, each sound of it as it is decoded. */
-function largeSaid({ phrases }: MusicSound): string[] {
-  const sounds = new Set(phrases.flatMap(({ layers }) => [...layers.values()]))
-  const bytes = [...sounds].reduce(
-    (sum, { channels }) => sum + 4 * channels.length * channels[0].length,
-    0,
+function largeSaid({ parts, form, moves }: Piece, { phrases, again }: MusicSound): string[] {
+  /** How long the phrase of each sound is, for each sound once. */
+  const sounds = new Map(
+    phrases.flatMap(({ seconds, layers }) =>
+      [...layers.values()].map((sound) => [sound, seconds] as const),
+    ),
   )
+  const bytesOf = ({ channels }: PlanarAudio, from = 0): number =>
+    4 * channels.length * Math.max(0, channels[0].length - from)
+  const bytes = sumOf([...sounds.keys()].map((sound) => bytesOf(sound)))
   if (bytes <= BUDGET) return []
+  const rings = sumOf(
+    [...sounds].map(([sound, seconds]) => bytesOf(sound, Math.round(seconds * sound.sampleRate))),
+  )
+  const others = sumOf(again.map((sound) => bytesOf(sound)))
+  const isLong = moves.length > 0
+  const isOnPedal = form.some((section) => parts.some((part) => pedalIn(part, section)))
+  const reasons = [
+    ...(isLong ? ['what moves over the whole piece is somewhere else by then'] : []),
+    ...(isOnPedal
+      ? [
+          'the "pedal" comes up at another time after them, or what still rings there is moved another way',
+        ]
+      : []),
+  ]
+  const why =
+    reasons.length > 0
+      ? reasons.join(', and since ')
+      : 'the sections around them do something else to them'
   return [
     `Decoded it is ${sizeSaid(bytes)}, and a game holds ${sizeSaid(BUDGET)} of sound unless it is made with another "budgetBytes". It plays all the same, and leaves ${sizeSaid(BUDGET * FOR_THE_REST)} to what does not play just then. It takes less with fewer layers, or with a shorter round.`,
+    ...(rings > MUCH_OF_IT * bytes
+      ? [
+          `${sizeSaid(rings)} of that rings on after its phrase, over the next one. That is less in a shorter room, and where a "pedal" is changed as a section ends.`,
+        ]
+      : []),
+    ...(others > MUCH_OF_IT * bytes
+      ? [
+          `${sizeSaid(others)} of that is sections that come again and are another sound each time, since ${why}.`,
+        ]
+      : []),
   ]
 }
+
+const sumOf = (all: readonly number[]): number => all.reduce((sum, each) => sum + each, 0)

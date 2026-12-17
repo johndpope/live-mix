@@ -1178,7 +1178,8 @@ far open as if nothing had come between, and an LFO keeps its phase. A control w
 settings, such as the shape of a wave, has none over the whole piece.
 
 In a piece that goes round, an LFO begins again at the seam where its round does not go into
-the length of the piece. A `drift` comes back to where it began by itself.
+the length of the piece. A `drift` comes back to where it began by itself. A game plays every
+piece round and round, and there [the same is so of all that moves](./game-audio.md#bake-and-rehearse).
 
 ## The mix
 
