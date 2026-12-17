@@ -518,11 +518,12 @@ the person says of them goes to [`keep_verdict`](#what-a-person-said) with the
 numbers: those they like in `liked`, and in `reject` those they [never want to
 hear again](#left-out-of-every-search).
 
-A sound is named as a part of a piece names it, with its preset after it. What
-`find_sounds` calls a sound by can be sent as it stands. All names are looked up
-before anything is rendered, and one that leads nowhere is answered with what is
-near it. An effect such as a reverb has no sound of its own, and the answer says
-how it is heard on a part.
+A sound is named as a part of a piece names it, with its preset after it. An
+instrument that is named by itself is told with the preset that it comes with.
+What `find_sounds` calls a sound by can be sent as it stands. All names are
+looked up before anything is rendered, and one that leads nowhere is answered
+with what is near it. An effect such as a reverb has no sound of its own, and the
+answer says how it is heard on a part.
 
 ### One passage for all of them
 
@@ -640,10 +641,12 @@ rendered for it.
 What a person never wants to hear again goes to `keep_verdict` in `reject`: by
 its number in a trial, by its id, or by its whole name. A name that is only like
 one is not taken, and the near ones are told, because what is rejected is not
-seen again. Where a sign alone tells two names apart, as in `Bass C1` and
-`Bass C-1`, the one that is written as it was sent is meant. After a number can
-stand what was said of that one alone: `"3: sounds like a toy"`. The reason of
-all the others is `said`. A number that is written in another way, such as
+seen again. Case makes no difference, nor the space, `_` or `-` between two
+words. Any other sign does, the minus before a number too, in a name and in each
+folder of a path: `808 C#` is not `808 C`, and `Bass C-1` is not `Bass C1`. What
+is written just as it was sent is meant before all else. After a number can stand
+what was said of that one alone: `"3: sounds like a toy"`. The reason of all the
+others is `said`. A number that is written in another way, such as
 `"3) like a toy"`, is not taken, and the answer shows how it is.
 
 | What is sent                                                 | What is rejected                                                                                                              |
@@ -662,10 +665,11 @@ and with a version, as in `owl@1`, only what was made here. One drum of a kit
 cannot be rejected by itself, and the answer says what can. An answer writes a
 series with a sign for its number, such as `Kick #`, and it is meant by that too,
 with the path of its folder before it or with `whole`. Only a sound that is
-called just that comes first. Where `whole` can mean nothing of one of the names,
-nothing is rejected, and the answer has the two calls to send in place of the
-one. Nor is anything rejected where a sound that is in `liked` would go with it.
-Then `allow` in the same call keeps that sound.
+called just that comes first, and a folder that has just that path. Where `whole`
+can mean nothing of one of the names, nothing is rejected, and the answer has the
+two calls to send in place of the one. Nor is anything rejected where a sound
+that is in `liked` would go with it. Then `allow` in the same call keeps that
+sound.
 
 What comes into a rejected folder or series later is rejected too. `allow`
 offers again what it names, and no more. A sound that was rejected with its
@@ -682,6 +686,10 @@ that does not allow it. The answer says what is offered again, and what still
 keeps some of it out where more than one rejection is of it. Where a name in
 `allow` is that of nothing that was rejected, it tells the nearest that are, and
 `keep_verdict` with nothing in it [lists them all](#what-comes-of-it).
+
+What they said against a sound in a trial, with its number in `wrong`, is no
+rejection and is not lifted with one. Where it stands, the answer to `allow` says
+so, with the call that takes its place once they like that sound.
 
 From then on a search leaves it out, and says how many were left out, why in the
 person's own words, and what to send to have them again:
@@ -717,9 +725,9 @@ or among the presets of its instrument, is still offered, after what is as good
 and lies elsewhere.
 
 What is named by its id or its whole name is played, whatever was said of it: as
-the sound of a part, in a trial, as a layer of a sound effect, as the recipe that
-one begins from, and as an effect behind any of these. The answer says so before
-all else, with the place where each stands:
+the sound of a part, in a trial, as a layer of a sound effect, as the recipe or
+the version that a new one begins from, and as an effect behind any of these. The
+answer says so before all else and each time, with the place where each stands:
 
 ```
 They asked never to hear this again, and it is played all the same:
@@ -1335,13 +1343,7 @@ well, with the sounds of the package and with sounds that the tests make.
   as well, that were read from MP3 files and are not in this repository.
 - Others than those who wrote them used each of these parts by this page and by
   what the tools answer, and changed them one line at a time to see whether a
-  test notices. What they found is mended, but for what stands here.
-
-What is known not to be right yet:
-
-- **A trial calls an instrument by its title** and a rejection by the preset it
-  comes with: `organ "Reed Organ"` and `organ with the preset "Harmonium"` are one
-  sound.
+  test notices. What they found is mended, or stands on this page as a limit.
 
 Nobody has listened to a reel, and one person to one trial. The questions of a
 reel, how long a place of it is, how strong a planted fault has to be to be

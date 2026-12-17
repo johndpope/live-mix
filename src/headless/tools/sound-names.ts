@@ -14,9 +14,10 @@ import { namedPreset } from '../devices'
 import { FieldReader } from '../fields'
 import { type TrialSound } from '../listening/kept'
 import { plainName } from '../names'
-import { asItComes, STOCK_DEVICES } from '../piece/sounds'
+import { soundAsItComes, STOCK_DEVICES } from '../piece/sounds'
 import { type BankNames, bankNames, BETWEEN, writtenOf } from './bank-names'
 import { type ToolHost } from './host'
+import { type Writing } from './likeness'
 import { type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace } from './named'
 import { type KeptWork, readWorkName } from './works'
@@ -90,12 +91,14 @@ export type IsOut = (its: Offered | LibraryEntry) => boolean
  * a person has. After those comes what a part does not know by this name: the
  * title of a sound effect, and all that others go through. Undefined for a text
  * that is nobody's name, which a part takes for words. Of a person's own sounds
- * one that is out is taken only where all that are called so are.
+ * one that is out is taken only where all that are called so are. How surely one
+ * has to be called so is told by the writings.
  */
 export async function soundCalled(
   name: string,
   { works, library }: Pick<ToolHost, 'works' | 'library'>,
   isOut: IsOut = () => false,
+  writings?: readonly Writing[],
 ): Promise<Meant | Nowhere | undefined> {
   const [named] = bankNamed(name)
   if (named?.kind === 'sound') return named
@@ -103,7 +106,7 @@ export async function soundCalled(
   if ('work' in made && made.work.kind === 'sound') return ofWork(made.work, name)
   // A sound effect that is asked for by its id comes before what a person has under that name.
   const isEffect = named?.kind === 'recipe' && named.id === name
-  const own = library && !isEffect ? await entryNamed(library, name, isOut) : undefined
+  const own = library && !isEffect ? await entryNamed(library, name, isOut, writings) : undefined
   if (!own) return named ?? lacksPreset(name, isOut)
   if ('wrong' in own) return own
   const { entry, said } = own
@@ -137,7 +140,7 @@ export async function soundOf(
   if (entry) return { id, name: entry.name, entry }
   // What was made here, what the library has not and a file that cannot be read are known by their id alone.
   const isOwn = isId(id) || isFile || readWorkName(id).version !== undefined
-  return (isOwn ? undefined : await ofPackage(id, preset ?? asItComes(id))) ?? { id, name }
+  return (isOwn ? undefined : await ofPackage(id, preset ?? soundAsItComes(id))) ?? { id, name }
 }
 
 /** What comes with the package under an id and can be heard. An effect can have the same id. */

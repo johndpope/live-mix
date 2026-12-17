@@ -608,6 +608,23 @@ describe('what they liked, as {} tells it', () => {
     ])
   })
 
+  it('is one sound where a trial says which preset an instrument is as it comes, and where one does not', async () => {
+    const { trial, told } = talk()
+    const organ = { number: 1, id: 'organ' }
+    await trial({ ...TRIAL, sounds: [{ ...organ, name: 'Reed Organ' }] })
+    await trial({
+      ...TRIAL,
+      sounds: [{ ...organ, preset: 'Harmonium', name: 'Reed Organ: Harmonium' }],
+    })
+    await told({ of: 'trial-of-chords@1', liked: ['1'] })
+    await told({ of: 'trial-of-chords@2', liked: ['1'] })
+    expect(likedIn(await told({}))).toEqual([
+      '- "Reed Organ: Harmonium", as chords, in trial-of-chords@2',
+    ])
+    await told({ of: 'trial-of-chords@1', wrong: ['1'] })
+    expect(likedIn(await told({}))).toEqual([])
+  })
+
   it('is a dozen at most with the others counted, and has a line before it for what was turned down', async () => {
     const { made, told, kept } = talk()
     await made(HARBOUR.title, HARBOUR)

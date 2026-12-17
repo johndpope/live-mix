@@ -52,6 +52,13 @@ export function asItComes(id: string): string | undefined {
   return comesWith.get(id)
 }
 
+/**
+ * The same of what is heard by itself. A sound that has no presets can have the
+ * id of an effect that comes with one.
+ */
+export const soundAsItComes = (id: string): string | undefined =>
+  STOCK_DEVICES.describe(id)?.category === 'instrument' ? asItComes(id) : undefined
+
 function presetAsItComes(id: string): string | undefined {
   const device = STOCK_DEVICES.describe(id)
   if (!device) return undefined

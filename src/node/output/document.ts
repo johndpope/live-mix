@@ -107,7 +107,7 @@ export async function isCutOff(path: string): Promise<boolean> {
 
 const draftOf = ({ kind, title, document }: Fields) => ({ kind, title, document }) as DraftFields
 
-/** The version it is a change to, where it is one. */
+/** What it is a change to, where it is one. */
 const originOf = ({ from }: Fields) => (typeof from === 'string' ? { from } : {})
 
 function lackOf(fields: Fields, more: Readonly<Record<string, boolean>> = {}): string | undefined {

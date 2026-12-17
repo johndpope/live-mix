@@ -31,7 +31,7 @@ import {
   wordsOf,
 } from './label-fields'
 import { type ToolLibrary } from './library'
-import { entryNamed, isFileName, isPlace } from './named'
+import { entriesNamed, entryNamed, isFileName, isPlace } from './named'
 import { placeNamed } from './packs'
 import { isSame, keptRejections, ofWhat, rejectedIn } from './rejected'
 import { entryLine } from './say-entry'
@@ -67,7 +67,7 @@ async function entryMeant(
   if (own && 'wrong' in own) {
     return `The library has nothing with the id ${asked}. find_sounds gives the ids of those it has.`
   }
-  if (own) return own.said === undefined ? own.entry : severalSaid(asked, own.entry.name, library)
+  if (own) return own.said === undefined ? own.entry : severalSaid(asked, library)
 
   const made = await works.open(asked)
   if (!('wrong' in made)) {
@@ -96,12 +96,12 @@ async function entryMeant(
   return `None of the person's sounds is called ${quoted(asked)}.${nearest} find_sounds looks for one by what it is.${later}`
 }
 
-async function severalSaid(asked: string, name: string, library: ToolLibrary): Promise<string> {
-  const { hits } = await library.search({ text: name, named: name, limit: Infinity })
-  const told = hits.slice(0, ALIKE).map(({ entry }) => `- ${entryLine(library, entry)}`)
-  const more = hits.length - told.length
+async function severalSaid(asked: string, library: ToolLibrary): Promise<string> {
+  const all = await entriesNamed(library, asked)
+  const told = all.slice(0, ALIKE).map((entry) => `- ${entryLine(library, entry)}`)
+  const more = all.length - told.length
   return [
-    `${hits.length} of the sounds are called ${quoted(asked)}, so say which by its id:`,
+    `${all.length} of the sounds are called ${quoted(asked)}, so say which by its id:`,
     ...told,
     ...(more === 0 ? [] : [`- and ${more} more, which find_sounds gives`]),
   ].join('\n')

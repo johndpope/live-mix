@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { describeSoundsTool } from '../tools/describe-sounds'
+import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
 import { makeMusic } from '../tools/make-music'
@@ -288,6 +289,20 @@ describe('a trial', () => {
     expect(lines).toHaveLength(3)
     expect(lines.join('\n')).not.toContain('rejected')
   })
+
+  it('is told of a sound that an effect shares its id with, and so is a piece', async () => {
+    const sound = 'overtone-singer'
+    await say(host, { reject: [sound], said: 'it whistles' })
+    const told = `${sound} was rejected ("it whistles")`
+    const { text } = await tried(host, [sound])
+    expect(toldIn(text).split('\n')).toEqual([ONE, `- number 1: ${told}`, insteadOfOne(sound)])
+    const piece = await toldOfPiece(host, pieceOf({ low: { sound } }))
+    expect(toldIn(piece).split('\n')).toEqual([
+      ONE,
+      `- parts.low.sound: ${told}`,
+      insteadOfOne(sound),
+    ])
+  })
 })
 
 describe('a preset that an instrument has not', () => {
@@ -307,7 +322,12 @@ describe('a name with a letter wrong', () => {
   const through = (effect: JsonValue): Call => playing({ sound: 'organ', effects: [effect] })
   const INTIMATE = playing({ sound: 'felt-piano', preset: 'Intimat' })
   const HOT_GLUE = 'tape: Hot glue'
-  const WASHED: Call = [makeSound, { from: 'owl', change: { effects: ['tapee'] } }]
+  const washed = (effects: JsonValue): Call => [makeSound, { from: 'owl', change: { effects } }]
+  // A layer is called what whoever writes it likes, with a point in it too.
+  const layered = (its: JsonObject): Call => [
+    makeSound,
+    { sound: { title: 'Hit', layers: { 'hit.low': { kind: 'played', notes: 'C4:1', ...its } } } },
+  ]
   // Each of these is what something else is called too: a sound of the bank, and a recipe.
   const WIDE = playing({ sound: 'aurora', preset: 'Wide stringz' })
   const STUMBLE = 'glitch: Gentle stumble'
@@ -360,7 +380,19 @@ describe('a name with a letter wrong', () => {
     ['an effect', through('tapee'), 'tape', 'tape'],
     ['the device of an effect', through({ device: 'tapee' }), 'tape', 'tape'],
     ['the preset of one', through({ device: 'Tape', preset: 'Hot gluee' }), 'Hot glue', HOT_GLUE],
-    ['an effect of a sound', WASHED, 'tape', 'tape'],
+    ['an effect of a sound', washed(['tapee']), 'tape', 'tape'],
+    ['one that stands in no list', washed('tapee'), 'tape', 'tape'],
+    [
+      'the preset of one that stands in none',
+      washed({ device: 'tape', preset: 'Hot gluee' }),
+      ...(['Hot glue', HOT_GLUE] as const),
+    ],
+    ['what a layer plays', layered({ sound: 'felt-pianoo' }), 'felt-piano', 'felt-piano'],
+    [
+      'the preset of a layer',
+      layered({ sound: 'felt-piano', preset: 'Intimat' }),
+      ...(['Intimate', 'felt-piano: Intimate'] as const),
+    ],
     ['a preset like the name of a sound', WIDE, 'Wide strings', 'aurora: Wide strings'],
     ['an effect like a recipe', through('glitc'), 'glitch', STUMBLE],
   ])('is near to nothing that was rejected where it is %s', async (_, call, near, rejected) => {
@@ -404,14 +436,14 @@ describe('a name with a letter wrong', () => {
 
 // --- A sound effect --------------------------------------------------------------------------------------------
 
+const made = async (args: JsonObject): Promise<string> =>
+  (await callTool(makeSound, args, host)).text
+
 describe('a sound that is made of others', () => {
   const soundOf = (sound: string, over: JsonObject = {}): JsonObject => ({
     sound: { title: 'Hit', layers: { hit: { kind: 'recorded', sound, ...over } } },
     check: true,
   })
-  const made = async (args: JsonObject): Promise<string> =>
-    (await callTool(makeSound, args, host)).text
-
   it.each<readonly [asked: string, called: string, handle: string]>([
     ['Kick One', `${KICK.found.id} "Kick One"`, KICK.found.id],
     ['door-close', 'door-close "Door closes"', 'door-close'],
@@ -457,13 +489,6 @@ describe('a sound that is made of others', () => {
     expect(toldIn(await made(args)).split('\n')).toEqual(told)
   })
 
-  it('is told nothing of what was made here and is changed because it was rejected', async () => {
-    await host.works.keep(workOf('Gate', 1, 'sound'), [beep(60)])
-    await say(host, { reject: ['gate@1'], said: 'too shrill' })
-    const text = await made({ from: 'gate@1', change: { title: 'Low gate' }, check: true })
-    expect(toldIn(text)).toBe('nothing')
-  })
-
   it('is offered no recording of an instrument that was rejected', async () => {
     const refused = `- layers.hit.sound: "Bright Keys" is an instrument, and a layer of the kind "recorded" plays a recording`
     expect(await made(soundOf('Bright Keys'))).toContain(
@@ -478,6 +503,158 @@ describe('a sound that is made of others', () => {
     expect(none).toContain(`${refused}. A part of a piece plays the instrument itself`)
     // Nothing is made of it, so nothing is played.
     expect(toldIn(none)).toBe('nothing')
+  })
+})
+
+describe('what a sound begins from', () => {
+  const GATE = {
+    title: 'Gate',
+    layers: { latch: { kind: 'struck', material: 'metal', size: 0.3 } },
+  }
+  const change = { title: 'Low gate' }
+  const more = (layer: JsonValue): JsonObject => ({ layers: { more: layer } })
+  const DOOR = 'door-close "Door closes"'
+
+  const reject = (...names: readonly string[]): Promise<string> =>
+    say(host, { reject: names, said: 'no more' })
+  const toldOf = (called: string, handle = called, at = 'from'): string =>
+    [ONE, `- ${at}: ${called} was rejected ("no more")`, insteadOfOne(handle)].join('\n')
+  /** What each of some calls is told of what was rejected, one call after another. */
+  async function toldEach(...calls: readonly JsonObject[]): Promise<readonly string[]> {
+    const told: string[] = []
+    for (const args of calls) told.push(toldIn(await made(args)))
+    return told
+  }
+
+  it.each<readonly [how: string, args: JsonObject]>([
+    ['alone', { from: 'gate@1' }],
+    ['by its title', { from: 'Gate' }],
+    ['with a change', { from: 'gate@1', change }],
+    ['with one that is only checked', { from: 'gate', change, check: true }],
+  ])('is told each time where it was made here and rejected: %s', async (_, args) => {
+    await made({ sound: GATE })
+    expect(await toldEach(args)).toEqual(['nothing'])
+    await reject('gate@1')
+    expect(await toldEach(args, args)).toEqual([toldOf('gate@1'), toldOf('gate@1')])
+  })
+
+  it('is told of the recipe that it is, also once that goes by a name of its own', async () => {
+    await reject('door-close')
+    const calls: readonly JsonObject[] = [
+      ...[{ from: 'door-close' }, { from: 'door-close' }, { from: 'Door closes' }],
+      ...[{ from: 'door-closes@1' }, { from: 'door-closes@1', change }],
+    ]
+    expect(await toldEach(...calls)).toEqual(calls.map(() => toldOf(DOOR, 'door-close')))
+  })
+
+  it('is told of both where a recipe and what was made of it have one name', async () => {
+    await made({ from: 'owl' })
+    await reject('owl')
+    const calls: readonly JsonObject[] = [
+      ...[{ from: 'owl' }, { from: 'owl@1' }],
+      ...[
+        { from: 'owl', change },
+        { from: 'owl', change },
+      ],
+    ]
+    const both = [
+      SEVERAL,
+      ...['owl@1', 'owl'].map((name) => `- from: ${name} was rejected ("no more")`),
+      insteadOf('owl@1', 'owl'),
+    ].join('\n')
+    expect(await toldEach(...calls)).toEqual(calls.map(() => both))
+  })
+
+  it('is another sound once it was changed, which is offered and told nothing of', async () => {
+    await made({ from: 'owl' })
+    await reject('owl')
+    // One of them takes over the name.
+    await toldEach({ from: 'owl', change }, { from: 'owl', change: { seconds: 1 } })
+    expect(await toldEach({ from: 'low-gate' }, { from: 'owl' })).toEqual(['nothing', 'nothing'])
+    const offered = await answerOf(findSoundsTool, { text: 'low gate', from: 'made' }, host)
+    expect(offered).toContain('low-gate@1')
+  })
+
+  it.each<readonly [what: string, first: JsonObject, called: string, handle: string]>([
+    ['a recipe', { from: 'door-close', change }, DOOR, 'door-close'],
+    ['one in a whole sound', { sound: { ...change, from: 'door-close' } }, DOOR, 'door-close'],
+    ['what was made here', { from: 'gate@1', change }, 'gate@1', 'gate@1'],
+    ['what was made of a recipe', { from: 'door-closes@1', change }, DOOR, 'door-close'],
+  ])('is told of until all that is wrong is right: %s', async (_, first, called, handle) => {
+    await toldEach({ sound: GATE }, { from: 'door-close' })
+    await reject(handle)
+    const wrong = Object.entries(first).map(([field, its]) => [
+      field,
+      typeof its === 'string' ? its : { ...(its as JsonObject), ...more({ kind: 'sung' }) },
+    ])
+    expect(
+      await toldEach(
+        Object.fromEntries(wrong) as JsonObject,
+        { from: 'low-gate@draft', change: more({ kind: 'hummed' }) },
+        { from: 'low-gate@draft', change: more(null) },
+      ),
+    ).toEqual([1, 2, 3].map(() => toldOf(called, handle)))
+    expect(await host.works.open('low-gate@1')).toHaveProperty('work')
+  })
+
+  it('is that recipe still where something else was made under its name since', async () => {
+    await reject('owl')
+    await toldEach(
+      { from: 'owl', change: more({ kind: 'sung' }) },
+      { from: 'owl', change: { seconds: 1 } },
+    )
+    expect(
+      await toldEach(
+        { from: 'owl@draft', change: more({ kind: 'hummed' }) },
+        { from: 'owl@draft', change: more(null) },
+      ),
+    ).toEqual([toldOf('owl'), toldOf('owl')])
+  })
+
+  it('is one variation where that is named, and nothing is told of the others', async () => {
+    await made({ sound: { ...GATE, variations: 2 } })
+    await reject('gate@1-2')
+    expect(await toldEach({ from: 'gate@1-2' }, { from: 'gate@1-1' }, { from: 'gate@1' })).toEqual([
+      toldOf('gate@1-2'),
+      ...['nothing', 'nothing'],
+    ])
+  })
+
+  it('is told of where what comes of it is there and was rejected', async () => {
+    await toldEach({ from: 'door-close' }, { sound: GATE })
+    await reject('door-closes@1', 'gate@1')
+    expect(await toldEach({ from: 'door-close' }, { sound: GATE })).toEqual([
+      toldOf('door-closes@1'),
+      toldOf('gate@1', 'gate@1', 'sound'),
+    ])
+    // Once, though it is what was named and what comes of it.
+    expect(await toldEach({ from: 'gate@1', sound: { title: 'Gate' } })).toEqual([toldOf('gate@1')])
+    // One that is all new begins from nothing, whatever it is set beside.
+    const sound = { ...GATE, ...change }
+    expect(await toldEach({ from: 'gate@1', sound })).toEqual(['nothing'])
+  })
+
+  it('is told of before what plays in it', async () => {
+    await reject('door-close', 'tape: Hot glue')
+    const text = toldIn(await made({ from: 'door-close', change: { effects: [HOT] } }))
+    expect(text.split('\n').slice(0, 3)).toEqual([
+      SEVERAL,
+      `- from: ${DOOR} was rejected ("no more")`,
+      '- effects[0]: tape with the preset "Hot glue" was rejected ("no more")',
+    ])
+  })
+
+  it('is told of where that is a piece as well', async () => {
+    const piece = pieceOf({ low: 'sub-bass' })
+    await answerOf(makeMusic, { piece }, host)
+    await reject('one-bar@1')
+    const calls: readonly JsonObject[] = [
+      { from: 'one-bar' },
+      { from: 'one-bar@1', change: { tempo: 200 } },
+    ]
+    for (const args of calls) {
+      expect(toldIn(await answerOf(makeMusic, args, host))).toBe(toldOf('one-bar@1'))
+    }
   })
 })
 

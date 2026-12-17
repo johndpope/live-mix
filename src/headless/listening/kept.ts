@@ -6,6 +6,7 @@
 
 import { isJsonObject, type JsonObject } from '../../core/json'
 import { type Role } from '../piece'
+import { soundAsItComes } from '../piece/sounds'
 import { type Moment, type ProblemCode, type RemarkCode } from '../report'
 import { recordOf, type Records } from '../tools/records'
 import { type KeptWork } from '../tools/works'
@@ -80,6 +81,17 @@ export interface TrialSound {
   /** For a file, whose id is its place, what it is known by wherever it lies: the id that a library gives it. */
   readonly content?: string
   readonly name: string
+}
+
+/**
+ * A sound with the preset that it was heard with. As it comes an instrument is
+ * one of its presets, and all else that tells of it calls it by that. A trial
+ * that was kept before may not say which one it is.
+ */
+export function withItsPreset(sound: TrialSound): TrialSound {
+  const { id, name } = sound
+  const preset = sound.preset === undefined ? soundAsItComes(id) : undefined
+  return preset === undefined ? sound : { ...sound, preset, name: `${name}: ${preset}` }
 }
 
 /** A sound of a trial as it was heard: where it is in the file, and what was measured of it. */

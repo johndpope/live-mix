@@ -168,6 +168,11 @@ describe('its document', () => {
     expect(cut.slice(cut.indexOf('{'))).toHaveLength(60_000)
     expect(told({ document: long(60_001) }).at(-1)).toContain('It has 60,001 letters: {"about":"a')
   })
+
+  it('is cut off behind a whole sign, where one takes two characters', () => {
+    const about = `${'a'.repeat(60_000 - '{"about":"'.length - 1)}👏👏`
+    expect(told({ document: { about } }).at(-1)).toMatch(/: \{"about":"a+$/)
+  })
 })
 
 describe('a draft', () => {

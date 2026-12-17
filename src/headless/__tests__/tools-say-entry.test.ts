@@ -209,6 +209,9 @@ describe('one line about a sound', () => {
     expect(line(`Top/${long}/loops/low/cello.wav`)).toContain(`, in "${long}/loops/low"`)
     expect(line(`Top/${long}/${long}/cello.wav`)).toContain(`, in "${long}"`)
     expect(line(`Top/${long}${long}/cello.wav`)).toContain(`, in "${'a'.repeat(80)}"`)
+    // A sign that takes two characters is there whole or not at all.
+    const nearly = 'a'.repeat(79)
+    expect(line(`Top/${nearly}👏 claps/cello.wav`)).toContain(`, in "${nearly}"`)
     const library = libraryOf({ '/sounds': [listed(path, { number: 1 })] })
     for (const within of [`packs/${pack}/loops/strings_loops`, pack]) {
       expect((await library.search({ within: { path: within } })).hits).toHaveLength(1)

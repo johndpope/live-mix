@@ -3,7 +3,7 @@
 // which is how most sounds begin. A file for each variation, a picture and a
 // report come out.
 
-import { type JsonObject, type JsonValue } from '../../core/json'
+import { type JsonObject, type JsonValue, sameJson } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { isId } from '../../library/entry'
 import { FieldReader, inside } from '../fields'
@@ -49,6 +49,7 @@ const SOUNDS: Craft<Ready> = {
   kind: 'sound',
   field: 'sound',
   base: ofBank,
+  comesAs,
   read: readSound,
   change: changeSound,
   lacks,
@@ -86,6 +87,15 @@ function ofBank(name: string): { name: string; document: JsonObject } | Nowhere 
       RECIPES.map(({ id }) => id),
     ),
   }
+}
+
+/** The recipe that a document is, just as that comes with the package. Under another title it is another sound. */
+function comesAs(document: JsonObject): string | undefined {
+  const same = RECIPES.find(
+    ({ recipe }) =>
+      recipe.title === document.title && sameJson(readRecipe(recipe).document ?? {}, document),
+  )
+  return same?.id
 }
 
 function lacks(document: JsonObject): string | undefined {

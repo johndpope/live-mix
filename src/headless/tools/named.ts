@@ -8,7 +8,17 @@ import { type SoundQuery } from '../../library/search'
 import { type LibraryEntry, type SoundPlace } from '../../library/types'
 import { plainName } from '../names'
 import { counted, quoted } from '../say'
-import { type ToolLibrary } from './library'
+import { type LibraryFolder, type ToolLibrary } from './library'
+import {
+  AS_SAID,
+  composed,
+  JUST_SO,
+  likenessTo,
+  stepsIn,
+  surest,
+  WITH_GAPS,
+  type Writing,
+} from './likeness'
 
 /** A place in a library as a search takes it. */
 export type Within = NonNullable<SoundQuery['within']>
@@ -30,43 +40,54 @@ const OTHERS = 3
 
 const withNoEnding = (text: string): string => text.replace(ENDING, '')
 
-/** A name as it is written, but for its case and what stands between its words. */
-const spelled = (name: string): string =>
-  name
-    .normalize('NFC')
-    .toLowerCase()
-    .replace(/[\s_-]+/g, ' ')
-    .trim()
+/** A folder that was named to a library. */
+type Root = Pick<LibraryFolder, 'id' | 'path'>
 
-/**
- * How surely a name is the one that was asked for: 2 where it is the same sign
- * for sign, 1 where only its case and what stands between its words are other.
- * A search reads no signs, and finds a C#3 for a C3 as well: that is 0.
- */
-export function likeness(name: string, asked: string): number {
-  if (name.normalize('NFC') === asked.normalize('NFC')) return 2
-  return spelled(name) === spelled(asked) ? 1 : 0
-}
+/** The names on the way to a place from the top of its disk: the folders, and the file. */
+const wayTo = (roots: readonly Root[], { folder, path }: SoundPlace): readonly string[] =>
+  stepsIn(`${roots.find(({ id }) => id === folder)?.path ?? folder}/${path}`)
 
 /**
  * What of a library is called this, the nearest first: also with the folders it
  * is in before it. Where something is written just as it was asked for, what is
- * written in another way is not meant.
+ * written in another way is not meant. What has other signs than the name, or
+ * than a folder before it, is meant where nothing has the same, and not at all
+ * where the name is to be read just so.
  */
 export async function entriesNamed(
   library: ToolLibrary,
   asked: string,
+  writings: readonly Writing[] = AS_SAID,
 ): Promise<readonly LibraryEntry[]> {
-  const [, path, name] = WRITTEN.exec(withNoEnding(asked.trim())) ?? []
+  const text = asked.trim()
+  const [, path, name] = WRITTEN.exec(withNoEnding(text)) ?? []
   if (name === undefined) return []
-  const called = (within?: Within) =>
-    library.search({ text: name, named: name, limit: Infinity, within })
-  let { hits } = await called(path ? { path } : undefined)
+  // Each is looked for on its disk whenever it is asked which there are.
+  const roots = path ? library.folders() : []
   // Folders are written as they lie in the one that was named, or with the way to that before them.
-  const place = path && hits.length === 0 ? inNamed(library, namesIn(path)) : undefined
-  if (place) hits = (await called(place)).hits
-  const most = Math.max(...hits.map(({ entry }) => likeness(entry.name, name)))
-  return hits.flatMap(({ entry }) => (likeness(entry.name, name) === most ? [entry] : []))
+  const places = path ? [{ path }, ...inNamed(roots, namesIn(path))] : [undefined]
+  async function lyingThere(named?: string): Promise<readonly LibraryEntry[]> {
+    const query = { text: named, named, limit: Infinity }
+    const found = await Promise.all(places.map((within) => library.search({ ...query, within })))
+    return [...new Set(found.flatMap(({ hits }) => hits.map(({ entry }) => entry)))]
+  }
+
+  const called = await lyingThere(name)
+  if (path && isFileName(text)) {
+    // A file is meant whatever its sound is called. What is only a part of it is not.
+    const isAt = likenessTo(stepsIn(text), [composed])
+    const isIt = (entry: LibraryEntry): number =>
+      Math.max(0, ...entry.places.map((each) => (each.stretch ? 0 : isAt(wayTo(roots, each)))))
+    const known = surest(called, isIt)
+    const files = known.length > 0 ? known : surest(await lyingThere(), isIt)
+    if (files.length > 0) return files
+  }
+  const isCalled = likenessTo(stepsIn(withNoEnding(text)), writings, WITH_GAPS)
+  const found = surest(called, (entry) => {
+    const lies = path ? placesOf(library, entry).map((each) => wayTo(roots, each)) : [[]]
+    return Math.max(...lies.map((way) => isCalled([...way.slice(0, -1), entry.name])))
+  })
+  return found.length > 0 || writings === JUST_SO ? found : called
 }
 
 /**
@@ -77,13 +98,14 @@ export async function entryNamed(
   library: ToolLibrary,
   asked: string,
   isOut: (entry: LibraryEntry) => boolean = () => false,
+  writings: readonly Writing[] = AS_SAID,
 ): Promise<NamedEntry | undefined> {
   const text = asked.trim()
   if (isId(text)) {
     const entry = library.get(text)
     return entry ? { entry } : { wrong: `the library has nothing with the id ${text}`, near: [] }
   }
-  const entries = await entriesNamed(library, text)
+  const entries = await entriesNamed(library, text, writings)
   if (entries.length === 0) return undefined
   const entry = entries.find((each) => !isOut(each)) ?? entries[0]
   const others = entries.filter((each) => each !== entry)
@@ -119,15 +141,22 @@ export const namesIn = (path: string): string[] =>
 export const compared = (names: readonly string[]): string =>
   names.map((name) => `/${plainName(name)}`).join('')
 
-/** A folder that was named, and the way from there. It is meant by its whole path, and by the end of that. */
-export function inNamed(library: ToolLibrary, names: readonly string[]): Within | undefined {
-  const folders = library.folders().map(({ id, path }) => ({ id, path: compared(namesIn(path)) }))
-  for (let count = names.length; count > 0; count -= 1) {
-    const start = compared(names.slice(0, count))
-    const folder = folders.find(({ path }) => path.endsWith(start))
-    if (folder) return { folder: folder.id, path: names.slice(count).join('/') }
-  }
-  return undefined
+/**
+ * Each folder that was named and begins a path, with the way from there. It is
+ * meant by its whole path, and by the end of that: the longest first, and of
+ * those the one that is written so.
+ */
+export function inNamed(roots: readonly Root[], names: readonly string[]): readonly Within[] {
+  const folders = roots.map(({ id, path }) => ({ id, its: namesIn(path) }))
+  return names.flatMap((_, index) => {
+    const start = names.slice(0, names.length - index)
+    const path = names.slice(start.length).join('/')
+    const sureOf = likenessTo(start, AS_SAID)
+    return folders
+      .filter(({ its }) => compared(its).endsWith(compared(start)))
+      .sort((a, b) => sureOf(b.its) - sureOf(a.its))
+      .map(({ id }) => ({ folder: id, path }))
+  })
 }
 
 /** The path of the folder over something, or nothing where that is the top. */

@@ -12,6 +12,7 @@ import {
   type ReelDocument,
   type ReelRecord,
   type ReelTruth,
+  type TrialSound,
 } from '../listening/kept'
 import { type Label, scoreIn, type Verdict } from '../listening/verdicts'
 import { listed } from '../names'
@@ -1492,6 +1493,37 @@ describe('a choice in a trial', () => {
     await call({ of: 'trial-of-chords@1', liked: [text] })
     const [{ chosen }] = await kept()
     expect(chosen?.sounds.map((its) => [its.number, its.words])).toEqual([[number, words]])
+  })
+
+  describe('of an instrument with its presets', () => {
+    const [HARMONIUM, PIPES] = ['Harmonium', 'Church pipes'].map((preset, index) => ({
+      ...{ number: index + 1, id: 'organ', preset, name: `Reed Organ: ${preset}` },
+    }))
+    /** The same as a trial that was kept before may have it. */
+    const PLAIN = { number: 1, id: 'organ', name: 'Reed Organ' }
+    const tried = (...sounds: TrialSound[]): Promise<KeptWork> => {
+      const document = asDocument({ ...TRIAL, sounds })
+      return made(TRIAL.title, report(TRIAL.title, { piece: undefined }), 'trial', document)
+    }
+
+    it.each<[text: string, sounds: TrialSound[], words: string | undefined]>([
+      ['Reed Organ: so soft', [HARMONIUM], 'so soft'],
+      ['organ: Harmonium', [HARMONIUM, PIPES], undefined],
+      ['Reed Organ: Harmonium', [HARMONIUM, PIPES], undefined],
+      ['Reed Organ', [PLAIN, PIPES], undefined],
+    ])('is of the first one: %s', async (text, sounds, words) => {
+      await tried(...sounds)
+      await call({ of: 'trial-of-chords@1', liked: [text] })
+      const [{ chosen }] = await kept()
+      expect(chosen?.sounds.map((its) => [its.number, its.words])).toEqual([[1, words]])
+    })
+
+    it('is by number where the title is that of two', async () => {
+      await tried(HARMONIUM, PIPES)
+      expect(await wrong({ of: 'trial-of-chords@1', liked: ['Reed Organ'] })).toEqual([
+        '1 and 2 of trial-of-chords@1 go by one name. Send the one they mean by its number.',
+      ])
+    })
   })
 
   it('is kept in their words where they name no number, and says nothing of a report', async () => {
