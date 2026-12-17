@@ -248,8 +248,10 @@ async function onePlace(
 
   const leftLying = lying.filter((each) => isLeft(each, rejected))
   const left = entriesOf(leftLying)
+  // A folder can have tens of thousands: each of them looked for in the whole list takes seconds.
+  const isTold = new Set(left)
   const out = leftOutOf(
-    entries.filter((entry) => !left.includes(entry)),
+    entries.filter((entry) => !isTold.has(entry)),
     { all: (its) => rejected.anywhere(its) },
   )
   const isFew = left.length <= FEW

@@ -119,9 +119,9 @@ describe('a piece read against what a person said before', () => {
   it('hands over the words of a matter nothing here measures', async () => {
     const records = memoryRecords()
     const host = hostOf({ records })
-    await said(records, 'harbour', 'keys', 1, 'it sounds cheap')
+    await said(records, 'harbour', 'keys', 1, 'the sound is thin')
     const text = await told(host, WHOLE)
-    expect(under(text, OTHERS)).toEqual(['- "it sounds cheap" of keys, last said of harbour@1'])
+    expect(under(text, OTHERS)).toEqual(['- "the sound is thin" of keys, last said of harbour@1'])
   })
 
   it('hands over the words of a matter it could measure but has nowhere to', async () => {
@@ -220,12 +220,14 @@ describe('a piece read against what a person said before', () => {
     const records = memoryRecords()
     const host = hostOf({ records })
     await spoke(records, 'one-bar@1', 1, { liked: ['the slow start'] })
-    await spoke(records, 'low-tide@1', 2, { liked: ['it tells a story'] })
+    await spoke(records, 'low-tide@1', 2, { liked: ['the middle breathes'] })
     const text = await told(host, WHOLE)
     expect(under(text, 'What they liked in this piece, to be kept:')).toEqual([
       '- one-bar@1: "the slow start"',
     ])
-    expect(under(text, 'What they liked in others:')).toEqual(['- low-tide@1: "it tells a story"'])
+    expect(under(text, 'What they liked in others:')).toEqual([
+      '- low-tide@1: "the middle breathes"',
+    ])
     expect(text).not.toContain('Only their own word')
   })
 
@@ -272,11 +274,11 @@ describe('a piece read against what a person said before', () => {
       sections: { A: { bars: 1, play: { bass: 'C2:4' } } },
     }
     await told(host, beat, { check: false })
-    await spoke(records, 'low-tide@1', 1, { liked: ['it tells a story', 'so patient'] })
+    await spoke(records, 'low-tide@1', 1, { liked: ['the middle breathes', 'so patient'] })
     await spoke(records, 'night-ferry@1', 2, { liked: ['it moves', 'so patient'] })
     expect(under(await told(host, WHOLE), 'What they liked in others:')).toEqual([
       '- low-tide@1: "so patient"',
-      '- low-tide@1: "it tells a story"',
+      '- low-tide@1: "the middle breathes"',
       '- night-ferry@1: "it moves"',
     ])
   })
