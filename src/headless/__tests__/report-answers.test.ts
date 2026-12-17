@@ -610,6 +610,8 @@ describe('a section that is silent for most of its time', () => {
       { sections: { A: full, B: other() }, ...filtered([0, 20], [16, 20], [16, 18000]) },
     ],
     ['A B A', ['B'], WHOLE, { sections: { A: late, B: other() }, loop: true }],
+    // Right behind the last time comes the first one of the next round.
+    ['A B A A', ['B'], WHOLE, { sections: { A: late, B: other() }, loop: true }],
     // The first time stays where it is, and is not shut there.
     [
       ...(['A B A', ['A', 'B'], THERE] as const),
