@@ -254,6 +254,72 @@ describe('a path where a sign alone tells two folders apart', () => {
   })
 })
 
+describe('a path with a folder that is written in another way than it lies', () => {
+  const ROOT = '/music/Samples'
+  const file = (path: string, number: number) => listed(path, { number })
+  /** What a path leads to of the files that lie there, by where that is, with what is said of others. */
+  async function means(asked: string, paths: readonly string[]): Promise<unknown> {
+    const its = libraryOf({ [ROOT]: paths.map((path, index) => file(path, index + 1)) })
+    const found = await entryNamed(its, asked)
+    return found && 'entry' in found ? [found.entry.places[0].path, found.said] : found
+  }
+
+  it.each([
+    // The folder, how it is asked for, and two names in it that hardly anything tells apart.
+    ['Vol. 2', 'Vol 2', '808 C', '808 C#'],
+    ["80's Drums", '80s Drums', 'Snare', 'Snare +'],
+    ['Kit (Dry)', 'Kit Dry', 'Bass C1', 'Bass C-1'],
+    ['Drums & Bass', 'Drums Bass', 'Loop 90', 'Loop 9.0'],
+    ['Vol. 2', 'Vol 2', 'Dub Loop', 'Dub-Loop'],
+    ['Packs', 'packs', 'kick 1', 'Kick_1'],
+    ['One-Shots', 'one shots', 'Hat Open', 'Hat-Open'],
+    ['Percussão', 'Percussao', 'Caixa', 'Caixá'],
+  ])(
+    'is that of the sound which has its last name just so: %s as %s',
+    async (its, sent, ...names) => {
+      const paths = names.map((name) => `${its}/${name}.wav`)
+      for (const [index, name] of names.entries()) {
+        const only = [paths[index], undefined]
+        for (const asked of [`${sent}/${name}`, `${ROOT}/${sent}/${name}`]) {
+          expect(await means(asked, paths), asked).toEqual(only)
+          expect(await means(`${asked}.wav`, paths), `${asked}.wav`).toEqual(only)
+          expect(await means(asked, [...paths].reverse()), asked).toEqual(only)
+        }
+      }
+    },
+  )
+
+  it('is that of the sound with just that name also where another has fewer folders before it', async () => {
+    const paths = ['Packs/kick 1.wav', 'Packs/Old/Kick_1.wav']
+    expect(await means('packs/Kick_1', paths)).toEqual([paths[1], undefined])
+    expect(await means('packs/kick 1', paths)).toEqual([paths[0], undefined])
+  })
+
+  it.each([
+    ["80's Loops", '80s Loops', 'Cm', 'C#m'],
+    ["80's Loops", '80s Loops', 'cm', 'c#m'],
+    ['Packs', 'packs', 'Kicks 1', 'Kicks_1'],
+  ])(
+    'is that of the sound in the folder which is written so: %s as %s, %s and %s',
+    async (its, sent, ...folders) => {
+      const paths = folders.map((folder) => `${its}/${folder}/Boom.wav`)
+      for (const [index, folder] of folders.entries()) {
+        for (const lying of [paths, [...paths].reverse()]) {
+          expect(await means(`${sent}/${folder}/Boom`, lying)).toEqual([paths[index], undefined])
+        }
+      }
+    },
+  )
+
+  it('is that of all where none has its last name just so, and the others are told', async () => {
+    const paths = ['Packs/kick 1.wav', 'Packs/Kick_1.wav']
+    expect(await means('packs/KICK 1', paths)).toEqual([
+      expect.any(String),
+      expect.stringMatching(/^2 sounds are called "KICK 1", and the one in "Packs" was taken\. /),
+    ])
+  })
+})
+
 describe('a text', () => {
   it('is the name of a file by how it ends', () => {
     const read = ['a.wav', 'a.WAVE', 'a.bwf', 'a.aif', 'a.aiff', 'a.aifc', 'a.flac', 'a.caf']

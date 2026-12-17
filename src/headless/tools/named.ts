@@ -14,6 +14,7 @@ import {
   composed,
   JUST_SO,
   likenessTo,
+  likeOneByOne,
   stepsIn,
   surest,
   WITH_GAPS,
@@ -85,12 +86,16 @@ export async function entriesNamed(
     const files = known.length > 0 ? known : surest(await lyingThere(), isIt)
     if (files.length > 0) return files
   }
-  const isCalled = likenessTo(stepsIn(withNoEnding(text)), writings, WITH_GAPS)
-  const found = surest(called, (entry) => {
-    const lies = path ? placesOf(library, entry).map((each) => wayTo(roots, each)) : [[]]
-    return Math.max(...lies.map((way) => isCalled([...way.slice(0, -1), entry.name])))
-  })
-  return found.length > 0 || writings === JUST_SO ? found : called
+  const steps = stepsIn(withNoEnding(text))
+  const surestBy = (sureOf: (way: readonly string[]) => number): readonly LibraryEntry[] =>
+    surest(called, (entry) => {
+      const lies = path ? placesOf(library, entry).map((each) => wayTo(roots, each)) : [[]]
+      return Math.max(...lies.map((way) => sureOf([...way.slice(0, -1), entry.name])))
+    })
+  const found = surestBy(likenessTo(steps, writings, WITH_GAPS))
+  if (found.length > 0 || writings === JUST_SO) return found
+  const like = surestBy(likeOneByOne(steps, writings))
+  return like.length > 0 ? like : called
 }
 
 /**

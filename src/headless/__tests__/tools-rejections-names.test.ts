@@ -307,6 +307,29 @@ describe('the path of a sound that a sign in a folder tells from another', () =>
   )
 })
 
+describe('the path of one of two that only their case and what divides their words tell apart', () => {
+  const paths = ['kick 1', 'Kick_1', 'Loops 1/One', 'loops_1/One']
+  const files = paths.map((path, index) => listed(`Case/${path}.wav`, { number: index + 1 }))
+
+  it.each([
+    ['kick 1', 'Kick_1'],
+    ['Loops 1', 'loops_1'],
+    ['kick #', 'Kick_#'],
+  ])(
+    'is that of the one which is called just so, also after a folder in another case: %s and %s',
+    async (...both) => {
+      for (const [index, name] of both.entries()) {
+        const host = hostOf({ library: libraryOf({ [PACKS]: files }) })
+        await say(host, { reject: [`case/${name}`] })
+        expect(await keptIn(host)).toMatchObject([{ name }])
+        await say(host, { reject: [`case/${both[1 - index]}`] })
+        await say(host, { allow: [`case/${name}`] })
+        expect(await keptIn(host)).toMatchObject([{ name: both[1 - index] }])
+      }
+    },
+  )
+})
+
 describe('a number that something in the library is called by as well', () => {
   const library = libraryOf({
     [PACKS]: [listed('Numbered/2.wav', { number: 2 }), ...kicks('Kicks', ['1'], 11)],
