@@ -156,7 +156,7 @@ interface Strange {
 }
 
 /** How long a note is meant to be: as long as it is written, whoever plays it. */
-const lasting = ({ durSec, writtenSec = durSec }: PlayedNote): number => writtenSec
+export const lasting = ({ durSec, writtenSec = durSec }: PlayedNote): number => writtenSec
 
 /** Every time a written note lies outside both the chord and the key, or rubs against the chord. */
 function* strangeIn(parts: readonly PlayedPart[], timeline: Timeline): Generator<Strange> {

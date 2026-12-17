@@ -283,11 +283,12 @@ told above, and counts in each of them who joins in:
   `effect`.
 
 A bar is bare where no more than two join in. It is not where one holds a tone for two beats
-or longer and another one moves, nor where the chords themselves move all through it. The
-remark is made where there are sixteen of those bars or more and more than half of them are
-bare. So a beginning, a break and an end can be as empty as they like. It says in how many
-bars that is so, and which of three are missing: a chord that is held, a shaker in
-sixteenths, a voice that answers where the chords rest.
+or longer and another one moves, nor where the chords themselves move all through it. How
+long a tone is held is read off what is written, whoever plays it. The remark is made where
+there are sixteen of those bars or more and more than half of them are bare. So a beginning,
+a break and an end can be as empty as they like. It says in how many bars that is so, and
+which of three are missing: a chord that is held, a shaker in sixteenths, a voice that
+answers where the chords rest.
 
 The limits were set beside finished pieces that are not in this repository. In two grooves
 that a listener found empty every bar was bare, and in fuller versions of the same two 16
