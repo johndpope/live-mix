@@ -241,10 +241,53 @@ describe('the passage of a role', () => {
         expect(each.velocity).toBeLessThan(last.velocity)
         expect(each.note).toBeLessThan(last.note)
       }
-      // Then it rests for a beat, in which they do.
-      expect(last.beat + last.beats).toBe(alone.bars * alone.beatsPerBar - 1)
     },
   )
+
+  it.each<[role: Role, beats: number]>([
+    ['lead', 1],
+    ['voice', 1],
+    ['bass', 1],
+    ['pluck', 1],
+    ['bell', 1],
+    ['chords', 0.5],
+    ['pad', 0],
+    ['drone', 0],
+  ])(
+    '%s rests for %f beats before its last bars, while the others come in',
+    async (role, beats) => {
+      const [alone] = (await read(TYPICAL[role], role)).piece.form
+      const ends = strikesIn(alone).map((each) => each.beat + each.beats)
+      expect(alone.bars * alone.beatsPerBar - Math.max(...ends)).toBe(beats)
+    },
+  )
+
+  it.each([...TUNEFUL, 'drone'] as const)('%s has nothing under it that rubs', async (role) => {
+    const { piece } = await read(TYPICAL[role], role)
+    const [alone, together] = piece.form
+    const from = alone.bars * alone.beatsPerBar
+    const later = (each: Struck): Struck => ({ ...each, beat: each.beat + from })
+    const its = [...strikesIn(alone), ...strikesIn(together).map(later)]
+    const under = underIn(together)
+      .filter((name) => name !== 'drums')
+      .flatMap((name) => notesOf(together, name).map(later))
+    // A semitone from a note, or as much and some octaves.
+    const rubs = under.flatMap((one) =>
+      its
+        .filter((each) => each.beat < one.beat + one.beats && one.beat < each.beat + each.beats)
+        .filter((each) => Math.abs(each.note - one.note) % 12 === 1)
+        .map((each) => `${pitchName(each.note)} beside ${pitchName(one.note)}`),
+    )
+    expect(under.length).toBeGreaterThan(0)
+    expect(rubs).toEqual([])
+  })
+
+  it('gives what rings for seconds no note that is a semitone from the one before', async () => {
+    const { form } = (await read(TYPICAL.bell, 'bell')).piece
+    const notes = form.flatMap(strikesIn).map(({ note }) => note)
+    const steps = notes.slice(1).map((note, n) => Math.abs(note - notes[n]))
+    expect(Math.min(...steps)).toBeGreaterThan(1)
+  })
 
   it.each(TUNEFUL)('%s is one line, with no note that stands out of it', async (role) => {
     const { form } = (await read(TYPICAL[role], role)).piece

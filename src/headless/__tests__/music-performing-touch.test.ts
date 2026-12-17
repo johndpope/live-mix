@@ -7,6 +7,8 @@ import {
   carrying,
   type HandName,
   handOf,
+  lasting,
+  meanNear,
   performNotes,
   type Performing,
   type PlayerAt,
@@ -190,9 +192,12 @@ describe('how hard a hand strikes what nobody wrote a strength for', () => {
     // It lies further under where the line is higher, and is struck harder all the same.
     expect(line[3] - line[0]).toBeGreaterThan(10)
     expect(under[14] - under[0]).toBeGreaterThan((line[3] - line[0]) / 2)
-    // And it does so little by little, though the line goes in steps.
-    const steps = under.slice(1).map((units, n) => units - under[n])
-    expect(Math.max(...steps)).toBeLessThan(2)
+    // And it does so over some beats, though the line goes there from one note to the next.
+    const stepsOf = (units: readonly number[]): number[] =>
+      units.slice(1).map((each, n) => each - units[n])
+    expect(Math.max(...stepsOf(under))).toBeLessThan(0.7 * Math.max(...stepsOf(line)))
+    // Where the line is fullest it has come up with it.
+    expect(under[12] - under[0]).toBeGreaterThan(0.7 * (line[3] - line[0]))
   })
 
   it('is half of all that at half of its amount', () => {
@@ -290,5 +295,42 @@ describe('how hard a hand strikes what somebody wrote a strength for', () => {
     expect(Math.max(...played)).toBeLessThanOrEqual(FULL)
     for (const n of [1, 2, 3]) expect(played[n]).toBeGreaterThan(played[n - 1])
     expect(played[3] - played[4]).toBeGreaterThan(14)
+  })
+})
+
+describe('where a line is', () => {
+  const at = (...beats: readonly number[]): { beat: number }[] => beats.map((beat) => ({ beat }))
+
+  it('is told by each of its notes until the next one, and for a bar at most', () => {
+    const line = lasting(at(0, 1, 1.5, 9, 13), BAR)
+    expect(line.map(({ lasts }) => lasts)).toEqual([1, 0.5, 4, 4, 2])
+  })
+
+  it('is what the notes around a beat come to, the nearer and the longer ones for more', () => {
+    const near = meanNear(lasting(at(0, 1, 2, 3), BAR), [0, 0, 30, 0], 1)
+    const [before, on, after] = [1, 2, 3].map(near)
+    expect(on).toBeGreaterThan(10)
+    expect(on).toBeLessThan(20)
+    expect(before).toBeLessThan(on)
+    expect(after).toBeLessThan(on)
+    const long = meanNear(lasting(at(0, 3), BAR), [0, 30], 1.5)
+    const short = meanNear(lasting(at(0, 0.5), BAR), [0, 30], 1.5)
+    // In the middle between two of them it is nearer to the one that lasts.
+    expect(long(1.5)).toBeCloseTo((30 * 2) / 5, 4)
+    expect(short(0.25)).toBeCloseTo((30 * 2) / 2.5, 4)
+  })
+
+  it('counts a note that is three widths away, though for little', () => {
+    const near = meanNear(lasting(at(0, 6), BAR), [100, 0], 2)
+    expect(near(6)).toBeGreaterThan(1)
+    expect(near(6)).toBeLessThan(4)
+  })
+
+  it('stays where its last note was, far from any other', () => {
+    const near = meanNear(lasting(at(0, 1, 40), BAR), [10, 20, 90], 0.5)
+    expect(near(20)).toBe(20)
+    expect(near(60)).toBe(90)
+    // And what comes before the first of them is with that one.
+    expect(near(-20)).toBe(10)
   })
 })

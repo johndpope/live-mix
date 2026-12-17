@@ -16,6 +16,7 @@
 
 import { type Arc, arcsOf, liftAt } from '../arcs'
 import { VELOCITY } from '../types'
+import { type InLine, lasting, meanNear } from './around'
 import { type Performing, type StruckAt } from './types'
 import { type Carrier, carrying, type Stroke } from './voices'
 
@@ -61,14 +62,17 @@ const FULLER = 16
  * notes.
  */
 const UNDER = 14
-/** What lies under the line goes with where the line is over half a bar to each side, and not with one note of it. */
-const WITH_BARS = 0.5
+/**
+ * What lies under the line goes with where the line is over a quarter of a bar
+ * to each side, and not with one note of it. Over half a bar comes a little
+ * nearer to the pianists, by a tenth of a unit. But then the fullest note of a
+ * phrase stands alone: its chord has not come up with it.
+ */
+const WITH_BARS = 0.25
 /** How much less than the rest the line strays: a pianist who plays a piece again strays by 3 units in it, and by 4.5 over all notes. */
 const STEADIER = 0.4
 /** What is written goes somewhere by itself from so many units on, over what comes and goes within a bar. */
 const WRITTEN_OUT = 3
-/** How many widths away a note no longer counts for where the line is. */
-const FAR = 3.5
 
 const NEAR = 1e-6
 
@@ -83,16 +87,12 @@ export interface Played {
   readonly carrier: Carrier
 }
 
-/** A note of the line. */
-interface OfLine {
-  /** In beats from the start of the section. */
-  readonly beat: number
+/** A note of the line, its beat counted from the start of the section. */
+interface OfLine extends InLine {
   readonly beats: number
   readonly note: number
   /** How hard the document says, in units. */
   readonly said: number
-  /** How long it is where the line is, in beats: until its next note, and no longer than a bar. */
-  readonly lasts: number
 }
 
 /** The strokes with each note struck as a hand strikes it. */
@@ -167,11 +167,7 @@ function lineOf(
     const beats = note.beats ?? beatAt(note.atSec + note.durSec) - beatAt(note.atSec)
     return [{ beat: note.beat - from, beats, note: note.note, said: saidOf(note) }]
   })
-  return notes.map((note, n) => {
-    const next = notes[n + 1]
-    const until = next ? next.beat - note.beat : beatsPerBar / 2
-    return { ...note, lasts: Math.min(until, beatsPerBar) }
-  })
+  return lasting(notes, beatsPerBar)
 }
 
 /** How far a line goes up and down by itself. */
@@ -265,38 +261,8 @@ function goesBy(
 }
 
 /** What these values come to in the middle, each counted for as long as its note is where the line is. */
-function meanOf(line: readonly Pick<OfLine, 'lasts'>[], values: readonly number[]): number {
+function meanOf(line: readonly Pick<InLine, 'lasts'>[], values: readonly number[]): number {
   const all = line.reduce((sum, { lasts }) => sum + lasts, 0)
   if (all <= 0) return values[0]
   return line.reduce((sum, { lasts }, n) => sum + lasts * values[n], 0) / all
-}
-
-/** What the values of a line are around a beat, the nearer notes counted for more. `width` is in beats. */
-function meanNear(
-  line: readonly OfLine[],
-  values: readonly number[],
-  width: number,
-): (beat: number) => number {
-  return (beat) => {
-    let [sum, all] = [0, 0]
-    const first = firstFrom(line, beat - FAR * width)
-    for (let n = first; n < line.length && line[n].beat <= beat + FAR * width; n++) {
-      const weight = line[n].lasts * Math.exp(-0.5 * ((beat - line[n].beat) / width) ** 2)
-      sum += weight * values[n]
-      all += weight
-    }
-    // Far from any other it is what the last one was, which is held.
-    return all > 0 ? sum / all : values[Math.max(0, first - 1)]
-  }
-}
-
-/** The place of the first note of a line that begins at this beat or later. */
-function firstFrom(line: readonly OfLine[], beat: number): number {
-  let [low, high] = [0, line.length]
-  while (low < high) {
-    const middle = (low + high) >> 1
-    if (line[middle].beat < beat) low = middle + 1
-    else high = middle
-  }
-  return low
 }

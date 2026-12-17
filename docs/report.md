@@ -526,7 +526,7 @@ same moment as another.
 | Heard as                              | What it plays                                                                                                                                                             | What is under it            |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
 | `chords`                              | The tune with its chords under it, as two hands play them                                                                                                                 | `string-bass`, `drum-kit`   |
-| `pad`                                 | The chords, each held for a bar or for half of one                                                                                                                        | `string-bass`, `drum-kit`   |
+| `pad`                                 | The chords, each held for a bar                                                                                                                                           | `string-bass`, `drum-kit`   |
 | `drone`                               | A low note that lies on, and others that come over it                                                                                                                     | `string-bass`, `drum-kit`   |
 | `lead`, `voice`                       | The tune                                                                                                                                                                  | `felt-piano`, `string-bass` |
 | `pluck`, `bell`                       | The chords broken up, with the tune at their top, and an octave higher for a bell                                                                                         | `organ`, `string-bass`      |
@@ -570,21 +570,21 @@ peak at -1 dB. One trial for each passage came out at:
 
 | Heard as     | The sounds                                                              | How loud   | How long | Work   |
 | ------------ | ----------------------------------------------------------------------- | ---------- | -------- | ------ |
-| `chords`     | `felt-piano`, `tine-piano`, `organ`, `choir`, `harp`, `chamber-strings` | -17.8 LUFS | 74 s     | 11.4 s |
-| `pad`        | `choir`, `chamber-strings`, `aurora`, `organ`                           | -16.8 LUFS | 48.6 s   | 7.3 s  |
-| `drone`      | `tanpura`, `organ`, `sub-bass`                                          | -16.6 LUFS | 36.1 s   | 5.7 s  |
-| `lead`       | `flute`, `string-machine: Muted violins`, `shellac-trumpet`             | -13.5 LUFS | 36.1 s   | 7.2 s  |
-| `voice`      | `choir`, `flute`                                                        | -13.5 LUFS | 23.9 s   | 5.3 s  |
-| `pluck`      | `harp`, `acoustic-guitar: Nylon dusk`, `felt-piano`                     | -17.6 LUFS | 36.1 s   | 8.0 s  |
-| `bell`       | `modal-bells`, `mallets: Celesta`, `fm-glass`                           | -14 LUFS   | 36.1 s   | 6.8 s  |
-| `bass`       | `string-bass`, `sub-bass`, `acid-bass`                                  | -16.9 LUFS | 36.1 s   | 6.7 s  |
-| `drums`      | `drum-kit`, `club-kit`                                                  | -23.8 LUFS | 23.9 s   | 4.9 s  |
-| `kick`       | `drum-kit`, `club-kit`                                                  | -21.1 LUFS | 23.9 s   | 4.9 s  |
-| `snare`      | `drum-kit`, `club-kit`                                                  | -23.2 LUFS | 23.9 s   | 5.0 s  |
-| `hats`       | `drum-kit`, `club-kit`                                                  | -27.5 LUFS | 23.9 s   | 5.0 s  |
-| `percussion` | `drum-kit`, `yarn-marimba`                                              | -17.2 LUFS | 23.9 s   | 5.2 s  |
-| `effect`     | `door-close`, `whale-song`, `footstep-gravel`                           | -23.2 LUFS | 30.6 s   | 11.7 s |
-| `texture`    | `rain-light`, `radio-static`                                            | -20.6 LUFS | 23.9 s   | 7.3 s  |
+| `chords`     | `felt-piano`, `tine-piano`, `organ`, `choir`, `harp`, `chamber-strings` | -18.1 LUFS | 74 s     | 11.4 s |
+| `pad`        | `choir`, `chamber-strings`, `aurora`, `organ`                           | -15.6 LUFS | 48.6 s   | 7.3 s  |
+| `drone`      | `tanpura`, `organ`, `sub-bass`                                          | -15.2 LUFS | 36.1 s   | 5.7 s  |
+| `lead`       | `flute`, `string-machine: Muted violins`, `shellac-trumpet`             | -13.7 LUFS | 36.1 s   | 7.2 s  |
+| `voice`      | `choir`, `flute`                                                        | -13.7 LUFS | 23.9 s   | 5.3 s  |
+| `pluck`      | `harp`, `acoustic-guitar: Nylon dusk`, `felt-piano`                     | -16.9 LUFS | 36.1 s   | 8.0 s  |
+| `bell`       | `modal-bells`, `mallets: Celesta`, `fm-glass`                           | -14.5 LUFS | 36.1 s   | 6.8 s  |
+| `bass`       | `string-bass`, `sub-bass`, `acid-bass`                                  | -17.1 LUFS | 36.1 s   | 6.7 s  |
+| `drums`      | `drum-kit`, `club-kit`                                                  | -23.7 LUFS | 23.9 s   | 4.9 s  |
+| `kick`       | `drum-kit`, `club-kit`                                                  | -20.9 LUFS | 23.9 s   | 4.9 s  |
+| `snare`      | `drum-kit`, `club-kit`                                                  | -22.9 LUFS | 23.9 s   | 5.0 s  |
+| `hats`       | `drum-kit`, `club-kit`                                                  | -27.4 LUFS | 23.9 s   | 5.0 s  |
+| `percussion` | `drum-kit`, `yarn-marimba`                                              | -17 LUFS   | 23.9 s   | 5.2 s  |
+| `effect`     | `door-close`, `whale-song`, `footstep-gravel`                           | -23 LUFS   | 30.6 s   | 11.7 s |
+| `texture`    | `rain-light`, `radio-static`                                            | -20.2 LUFS | 23.9 s   | 7.3 s  |
 
 Another program's loudness meter was held to each stretch of these files by
 itself. It was within 0.1 dB of what the answer says for every one of them, and
@@ -594,7 +594,7 @@ that computer took between 7 and 17 seconds for each.
 
 Under -26 LUFS, ten less than what a piece is finished at, the answer says that
 it is soft, and which number is the reason, so that the person turns it up. The
-two hats of the table are: the peaks of the first stand 26.5 dB over its
+two hats of the table are: the peaks of the first stand 26.3 dB over its
 loudness.
 
 ### What is said of each
