@@ -799,6 +799,9 @@ What it rests on, how far it can be believed and how often it misses something i
 | `since`                           | What is different from the version it was changed from                                                                                                                                                                                                                                                                                                                                                                                               |
 | `to be said wherever it is heard` | The credits of the recordings in it                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
+`bars` of a part ends with `2-bar figure` where its rhythm goes round, whatever its notes
+are ([what counts as one](./report.md#whether-the-chords-go-round)).
+
 `since` tells each figure that moved by more than a little, the parts that have another
 sound or play something else, a pedal, a range and a move that came, went or is another
 one, and the problems and remarks that came or went. It leaves out what is small and ends
@@ -823,9 +826,10 @@ and where there is one a change that answers it:
 A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and the
 key), `rubbing_notes`, `low_thirds`, `muddy_pedal` (notes under C3 that a pedal lets
 ring on into another harmony), `struck_at_once` and `one_touch` (what shows that [no
-hand plays it](./report.md#whether-a-hand-plays-it)), `limited` (peaks held down by
-more than 6 dB), `too_peaky` (only beside recordings: its peaks are too high to be as
-dense as they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
+hand plays it](./report.md#whether-a-hand-plays-it)), `no_figure` (over drums that go
+round [the chords never do](./report.md#whether-the-chords-go-round)), `limited` (peaks
+held down by more than 6 dB), `too_peaky` (only beside recordings: its peaks are too high
+to be as dense as they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
 (nothing roughens it or holds it together), `narrow`, `one_loudness`, `all_play`,
 `same_again`, `one_bar`, `silence_before`, `silence_inside`, `sudden_end` (from 20 to
 40 dB under the whole takes it less than half a second, as it also does at the end of a

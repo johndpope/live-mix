@@ -2,7 +2,7 @@
 
 Felt piano with strings, house, two-step, fast breaks, dusty beats, big, no beat: tempo, strokes, form, how each goes wrong.
 
-The forms are one way of many. In each something that a person played carries the tune or the beat: look for that first ([recordings](recordings.md)). Beside a drum machine somebody plays, from its first bar on: [glue](glue.md). The room is short ([mixing](mixing.md)), and what opens is in [movement](movement.md).
+The forms are one way of many. In each, what a person played carries the tune or the beat: look for that first ([recordings](recordings.md)). Over a drum machine chords and bass are a figure each ([grooves](grooves.md)), filled as in [layers](layers.md), and beside it somebody plays: [glue](glue.md). The room is short: [mixing](mixing.md). What opens: [movement](movement.md).
 
 ## Where the strokes lie
 
@@ -72,7 +72,7 @@ The forms are one way of many. In each something that a person played carries th
 }
 ```
 
-`swing` moves only the sixteenths in between, and `loose` at 0 keeps the low strokes in place.
+`swing` moves only the sixteenths in between.
 
 ## Felt piano with strings, about 62
 
@@ -80,7 +80,7 @@ A tune in one hand, alone for 8 bars, then over a figure in eighths with holes i
 
 ## Deep and organic house, 119 to 122
 
-A minor ninth that a hand played, off the beat, and hand drums with a line of their own ([lining-up](lining-up.md)), another every 4 bars. The bass lies between the kicks. A voice says three words into an echo of three sixteenths (`tape-echo`, its `time` 45000 / tempo) and is silent for 4 bars. All is in by bar 8, one by one, in the middle of a phrase. One filter opens over 16 bars, once. From bar 40 the kick is out for 16, then one beat of nothing, then something new, 80 in all. Wrong: all in from bar 1, a riser before each section.
+A minor ninth that a hand played, off the beat in one figure, and hand drums with a line of their own ([lining-up](lining-up.md)), another every 4 bars. The bass lies between the kicks. A voice says three words into an echo of three sixteenths (`tape-echo`, its `time` 45000 / tempo) and is silent for 4 bars. The groove is in by bar 8, one by one, in mid-phrase. One filter opens over 16 bars, once. From bar 40 the kick is out for 16, then a beat of nothing, then something new, 80 in all. Wrong: all in from bar 1, a riser before each section.
 
 ## Chopped, funky house, 122 to 126
 
@@ -88,7 +88,7 @@ Two bars of one session are the hook, cut into pieces of a sixteenth to a beat, 
 
 ## Swung two-step, 130 to 133
 
-The kick on 1 and on one "and", never on all four. The bass talks: short notes, a leap of an octave, a bar of nothing. One chord in two or three positions, struck short. A voice cut into syllables, moved by 2 to 5 semitones, answers. 8 bars of chords, 16 full, 8 without kick, one at half speed, 24 with another bass. Wrong: straight hats, a bass that never stops.
+The kick on 1 and on one "and", never on all four. The bass talks: short notes, a leap of an octave, a bar of nothing. One chord in two or three positions, struck short, in one figure. A voice cut into syllables, moved by 2 to 5 semitones, answers. 8 bars of chords, 16 full, 8 without kick, one at half speed, 24 with new bass notes. Wrong: straight hats, a bass that never stops.
 
 ## Fast breaks, 172 to 178
 
@@ -96,7 +96,7 @@ Bass, chords and tune live at half that speed. One recorded break carries kick a
 
 ## Slow dusty beats, 78 to 90
 
-One break with its own swing, or a kit with the snare 15 ms late. Two bars of recorded chords in four pieces, in another order each time. A noise opens it and goes when the drums come. 4 bars of the phrase, 16 with drums, 4 without, 16 in a new order, and it ends in the middle of the phrase. Wrong: four bars go round, with crackle over everything.
+One break with its own swing, or a kit with the snare 15 ms late. Two bars of recorded chords in four pieces, in another order each time. A noise opens it and goes when the drums come. 4 bars of the phrase, 16 with drums, 4 without, 16 in a new order, and it ends in mid-phrase. Wrong: four bars go round, with crackle over everything.
 
 ## Big, 140 felt as 70
 

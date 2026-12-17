@@ -56,9 +56,9 @@ are taken together until they last that long.
 | `silence_before`, `silence_inside`        | That silence                                                                           |
 
 `silent`, `dark`, `dry`, `clean`, `narrow`, `one_loudness` and `all_play` are
-true of all of a piece, so they have no time. `struck_at_once` and `one_touch` are
-true of all that a part plays, and have none either. Nor has `too_peaky` where no
-peak is held down so hard that `limited` is said too.
+true of all of a piece, so they have no time. `struck_at_once`, `one_touch` and
+`no_figure` are true of all that a part plays, and have none either. Nor has
+`too_peaky` where no peak is held down so hard that `limited` is said too.
 
 `hidden_part` is said where too little of a part is left over a whole section,
 and also where that is so for two bars in a row that last two seconds together.
@@ -175,6 +175,82 @@ Both leave out a kit, what lies behind the others by its role, an instrument tha
 into its notes, and pieces of a recording. Neither is a fault. A stab can be meant to
 be as even as that, and a line for a synthesizer as well.
 
+Both say that `performing` has a hand play the part. That is left out where the line of
+the part has a [figure](#whether-the-chords-go-round) and the drums go round in half or
+more of the bars that it plays in. Such a figure is to come the same each time, while a
+hand rolls its chords, and slows the end down where no drum plays there. If a tune beside
+it is struck as evenly, the remark names the tune as what a hand can play.
+
+## Whether the chords go round
+
+Beside a machine that plays its bars again and again the chords and the bass are mostly
+one figure of a bar or two each, and what changes is something else. How many bars of a
+part are different says nothing of that, since another chord lies under each of them. So
+the rhythms of its bars are set side by side. Notes that begin within 70 ms of each other
+are one stroke, and a stroke stands on the step that it is written nearest to: on a
+sixteenth, or on a third of a beat where the strokes of that part lie nearer to those. How
+far the part lies behind the steps or before them, as a whole, is taken off first. A hand
+that comes late, a chord that is rolled, a swing and a tempo that moves make no other
+rhythm of it.
+
+A rhythm of one to four bars goes round where it is the very same in more than half of the
+stretches of so many bars. It also does where it is nearly so in three quarters of them:
+with one stroke more or less, or with all of its strokes and up to half as many in between.
+A cell that runs on over the bar lines is a rhythm too, where it begins on the one again
+after 5, 7, 9, 11, 13 or 15 bars, as one of five sixteenths does after five.
+
+The line of a part says so from the third time on, behind the count of its bars. `16, 7
+different, 1-bar figure` has one rhythm in each of its bars. With `2-bar figure 4 of 5` one
+stretch of five is another, and with `2-bar figures` each section has its own. `16, all
+alike` says it already. In the report the part has its `figure`, with the rhythm as a row
+of steps and with what was counted. Nothing is said of drums, of a tune, of what lies
+behind the others by its role, of an even pulse, or of a part with no more than three
+strokes in two bars.
+
+`no_figure` says that over drums that go round the chords never settle on a rhythm. That is
+a law of a style and not of music, so it is said only where all of this is true:
+
+- **The drums are a machine.** The beat is the kick, the snare and all else that is no hat,
+  no cymbal and no percussion. Those are played beside it, and a hand can play them another
+  way each time. Each drum of the beat is taken by itself and counts for as many bars as it
+  plays in, and nine tenths of that is played by drums that go round, the very same each
+  time. A single drum whose strokes lie two beats apart or more is a heart and no beat. A
+  beat that somebody recorded goes round where its loop comes three times, or where it is
+  cut and its bars come three times, one with another.
+- **The chords lie over it.** A part carries the chords where a sixth of its strokes or more
+  have three tones. Where no part does, hands with two tones each can have them together.
+  The bass is never one of these, whatever it strikes. Eight bars of such a part have to lie
+  over those drums, and half of all that it plays, with more than three strokes in two bars.
+  Where the chords are dealt out and no part strikes as often, this is asked of all those
+  parts together.
+- **Nothing comes back.** No rhythm is in four tenths of what these parts play there, be it
+  all of them together or by itself one that strikes often. Nor is so much of it like the
+  stretch before or behind it.
+
+The limits were set beside finished pieces that are not in this repository, some of them
+versions of one piece. In nine whose chords had been played freely over such drums the
+rhythm that came most often was in 19 to 28 of 100 stretches, and in ten whose chords go
+round in 87 or more. It was said of the nine alone. Of a piano over a slow beat, where 54 in
+100 of the beat goes round, nothing is said, and nothing of a piano alone, of recordings
+that are cut into phrases, or of fast breaks. Where chance throws the strokes of eight bars,
+their best rhythm is in no more than 38 of 100 stretches in 95 of 100 tries, and in fewer
+where there are more bars.
+
+What is known to be told for nothing, or to be missed:
+
+- A cell that runs on over the bar lines and begins anew inside of a section, as after a
+  turn, can be told of as if it never came back. Where each time is a section of its own it
+  is not.
+- A figure of which a hand leaves out another stroke in every bar is told of as well.
+- Four bars that are played again at once are a figure of four bars, however they are
+  struck.
+- Over drums that are exact a part can be meant to be free. It is told of all the same, and
+  there the remark is to be left.
+- A recorded loop is taken for no beat that goes round where nothing says how many beats it
+  has.
+- An instrument that grows into its notes is left out, so chords on a synthesizer that does
+  are not looked at.
+
 ## The seconds in doubt
 
 `make_reel` cuts the seconds that a report is in doubt about out of the finished
@@ -233,7 +309,7 @@ being a problem and is one by now, where a wrong note is another one, and where 
 over 3 dB further off by now than it was then. A silence that lasts twice as long is
 that, and so is a section that is played twice as often. The 3 dB are a choice that
 nothing was measured for. A report has no figure for how far off `low_thirds`, `one_bar`,
-`all_play`, `one_loudness`, `struck_at_once`, `one_touch`, `dry`, `clean` and
+`all_play`, `one_loudness`, `struck_at_once`, `one_touch`, `no_figure`, `dry`, `clean` and
 `sudden_end` are, so a no to one of these holds however much of it there is by now.
 
 The versions of a piece are those with its title, so "Etude 1" and "Etude 2" are two
@@ -292,17 +368,18 @@ that was cut out of it. Where there is nothing else to ask about no file is made
 the answer has those questions alone. Of a sound or a file of which no answer is kept it
 has none.
 
-| What is said     | What is asked about the whole                                            |
-| ---------------- | ------------------------------------------------------------------------ |
-| `silent`         | Is there nothing to hear in it, from beginning to end?                   |
-| `struck_at_once` | Do the chords of the piano sound to you as if a machine strikes them?    |
-| `one_touch`      | Do the notes of the piano sound too even to you, all about as loud?      |
-| `dark`           | Does all of it sound dark to you, as if from behind a curtain?           |
-| `dry`            | Does all of it sound dry to you, as if there were no room around it?     |
-| `clean`          | Does all of it sound too clean to you, with nothing rough or warm in it? |
-| `narrow`         | Does all of it sound narrow to you, as if it came from one spot?         |
-| `one_loudness`   | Does it stay equally loud to you, from beginning to end?                 |
-| `all_play`       | Do you miss a stretch of it in which something stays out for a while?    |
+| What is said     | What is asked about the whole                                                      |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `silent`         | Is there nothing to hear in it, from beginning to end?                             |
+| `struck_at_once` | Do the chords of the piano sound to you as if a machine strikes them?              |
+| `one_touch`      | Do the notes of the piano sound too even to you, all about as loud?                |
+| `no_figure`      | Over these drums, do you miss a rhythm in the chords of the piano that comes back? |
+| `dark`           | Does all of it sound dark to you, as if from behind a curtain?                     |
+| `dry`            | Does all of it sound dry to you, as if there were no room around it?               |
+| `clean`          | Does all of it sound too clean to you, with nothing rough or warm in it?           |
+| `narrow`         | Does all of it sound narrow to you, as if it came from one spot?                   |
+| `one_loudness`   | Does it stay equally loud to you, from beginning to end?                           |
+| `all_play`       | Do you miss a stretch of it in which something stays out for a while?              |
 
 ### One place that was spoilt on purpose
 
@@ -1245,7 +1322,7 @@ was turned a little, are not seen in a report.
 
 A report that says nothing leaves two things open: that nothing is wrong, or
 that something is and it did not see it. To tell the two apart, faults are
-planted where there are none. There are sixteen of them
+planted where there are none. There are seventeen of them
 (`src/headless/faults/`), each at four strengths from slight to gross, and ten
 pieces in which the report finds no problem
 (`src/headless/__tests__/report-pieces.ts`). None of the ten says anything of its
@@ -1259,16 +1336,16 @@ that is new it is no miss, but whoever reads it is not told what is wrong.
 
 <!-- survey:start -->
 
-Of 1153 faults that were planted the report missed 595, which is 52 in 100.
+Of 1165 faults that were planted the report missed 603, which is 52 in 100.
 
 | What the report says of a fault                                  | Faults | Missed |
 | ---------------------------------------------------------------- | -----: | -----: |
-| What it is                                                       |    426 |      0 |
+| What it is                                                       |    430 |      0 |
 | Something else that is new                                       |    132 |      0 |
 | Nothing new, and it said the same of the piece without the fault |     41 |     41 |
-| Nothing new                                                      |    478 |    478 |
+| Nothing new                                                      |    486 |    486 |
 | No code looks for it                                             |     76 |     76 |
-| All                                                              |   1153 |    595 |
+| All                                                              |   1165 |    603 |
 
 At how many of the places where it was planted the report says what the fault is, at each strength. `turned_down`, `turned_up`, `silenced`, `emptied`, `tilt` are planted at each place that they fit: each part, each section or each band. The others are planted once in a piece: at its first place in the first piece, at its second in the second and so on, or at the next one that they fit. Another part, note, chord or moment of a piece may be told of from another strength on.
 
@@ -1295,6 +1372,7 @@ At how many of the places where it was planted the report says what the fault is
 | `to_the_middle`    | everything moved to the middle (% of the sides taken away)                | `narrow`                         | 50: 6 of 10  | 75: 7 of 10   | 90: 7 of 10  | 100: 7 of 10 |   13 of 40 |
 | `no_rooms`         | its rooms turned down, and at last taken away (dB)                        | `dry`                            | 6: 0 of 8    | 12: 0 of 8    | 24: 0 of 8   | 60: 8 of 8   |   21 of 32 |
 | `short_fade`       | the end faded out, and faster than it died away (halvings of 32 beats)    | `sudden_end`                     | 1: 0 of 9    | 2: 1 of 9     | 3: 4 of 9    | 4: 8 of 9    |   22 of 36 |
+| `thrown_rhythm`    | chords that are struck somewhere else each time (bars of every 4)         | `no_figure`                      | 1: 0 of 3    | 2: 0 of 3     | 3: 2 of 3    | 4: 2 of 3    |    8 of 12 |
 
 Where each code begins to speak: the weakest strength at which it is said at any of those places, and the one from which on it is said at half of them and at all of them.
 
@@ -1323,6 +1401,7 @@ Where each code begins to speak: the weakest strength at which it is said at any
 | `narrow`          | `to_the_middle`    | % of the sides taken away |              50 |                   50 |               never |
 | `dry`             | `no_rooms`         | dB                        |              60 |                   60 |                  60 |
 | `sudden_end`      | `short_fade`       | halvings of 32 beats      |               2 |                    4 |               never |
+| `no_figure`       | `thrown_rhythm`    | bars of every 4           |               3 |                    3 |               never |
 
 Each fault in each piece, from its weakest strength to its strongest. Where each part or each section has its turn it has four signs of its own, in the order in which the piece names them. `x`: the report says what the fault is. `o`: it says something else that is new. `=`: it says nothing new, and said what the fault is of the piece without it. `.`: it says nothing new. `-`: the fault fits nowhere.
 
@@ -1337,6 +1416,7 @@ Each fault in each piece, from its weakest strength to its strongest. Where each
 | `rest`             | ....                | ....                | ....                     | ....                | ....                     | ....                     | ....  | ....                | ....                     | ....                |
 | `silenced`         | xxxx xxx- ..xx xxxx | xxxx .xx- xxxx xxxx | xxxx oxxx xxxx xxxx xxxx | xxxx xxxx xxxx .xxx | xxxx ..xx xxxx ..xx xxxx | xxxx xxxx xxxx xxxx xxxx | ----  | xxxx xxxx .xx- ooox | xxxx .xxx xxxx xxxx ..xx | xxx- ..xx xxxx xxxx |
 | `one_bar`          | o=-x                | o-x-                | ooox                     | .--x                | =--x                     | o--x                     | -.--  | -o--                | ----                     | .o--                |
+| `thrown_rhythm`    | ----                | ----                | ..xx                     | ----                | ..xx                     | ----                     | ----  | ----                | ....                     | ----                |
 | `emptied`          | ooxx ..xx           | ooxx ..xx           | ..xx oooo                | oox-                | ..xx ooxx                | oox-                     | oox-  | oox-                | ..x-                     | ..x-                |
 | `too_loud`         | xxxx                | .xxx                | xxxx                     | .xxx                | =xxx                     | xxxx                     | .xxx  | .xxx                | xxxx                     | .xxx                |
 | `filtered`         | ====                | ====                | xxxx                     | ===o                | xxxx                     | xxxx                     | ====  | ====                | xxxx                     | ====                |
@@ -1424,6 +1504,8 @@ them than what is kept.
   there it is told of.
 - **A loop beside other bars.** `one_bar` is said of a part that plays one bar,
   twelve times at least, and nothing else in all of the piece.
+- **Chords that lose their figure in half of their bars.** `no_figure` is said where
+  they never settle, and in the other half they still do.
 - **More of what was so before.** Some of the pieces are dark, narrow or dry as
   they are, one ends suddenly, in three the limiter holds the peaks down by more
   than 6 dB, and in eight a part strikes all of its notes about as hard. A fault

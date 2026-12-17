@@ -78,6 +78,10 @@ const QUESTIONS = {
     ofAll: ({ parts }) =>
       `Do the notes of ${oneOf(parts)} sound too even to you, all about as loud?`,
   },
+  no_figure: {
+    ofAll: ({ parts }) =>
+      `Over these drums, do you miss a rhythm in the chords of ${oneOf(parts)} that comes back?`,
+  },
   limited: pressedFlat,
   // Its peaks stick out where they lie further over the rest than those of the recordings. Else its last limiter keeps them down.
   too_peaky: (claim, at, report) =>

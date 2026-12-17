@@ -87,6 +87,7 @@ export const REMARKS = {
   muddy_pedal: 'Low notes ring on under a pedal into another harmony.',
   struck_at_once: 'The notes of each chord of a part begin in one instant.',
   one_touch: 'A part strikes all of its notes about as hard.',
+  no_figure: 'Over drums that go round, the chords never settle on a rhythm that comes back.',
   limited: 'Its peaks are held far down to make it as loud as was asked.',
   too_peaky:
     'Before its last limiter its peaks are too high to make it as loud as was asked and as dense as the recordings it is read beside.',
@@ -242,8 +243,26 @@ export interface PartOutline {
   readonly notes: number
   readonly bars: number
   readonly different: number
+  /** The rhythm of what it strikes, where that goes round three times or more. Left out for drums, for a tune, for what lies behind the rest, and for what strikes as evenly as a pulse or no more than three times in two bars. */
+  readonly figure?: FigureOutline
   /** Where its pedal comes up, for each section it is used in. Left out for a part that uses none. */
   readonly pedal?: readonly PedalOutline[]
+}
+
+/** The rhythm that a part comes back to most, whatever its notes are. */
+export interface FigureOutline {
+  /** How many bars it has: 1 to 4, or as many as a cell that runs on over the bar lines takes to begin on the one again. */
+  readonly bars: number
+  /** Its strokes as a document has them as steps, a sixteenth for each sign or a third of a beat: `x..x..x.|..x..x..`. */
+  readonly row: string
+  /** The part cut into stretches of so many bars from the start of each section on: how many of them it strikes something in. */
+  readonly stretches: number
+  /** In how many of those it is the very same. */
+  readonly same: number
+  /** In how many it is that, has one stroke more or one less, or has all of its strokes and up to half as many in between. */
+  readonly near: number
+  /** In how many the rhythm is that of the stretch before or behind it, whichever that is: a verse and a chorus can each have a figure of their own. */
+  readonly again: number
 }
 
 /** What a foot does with the sustain pedal in a section. */

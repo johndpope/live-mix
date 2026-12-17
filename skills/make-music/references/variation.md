@@ -2,7 +2,7 @@
 
 A tune that comes back is told differently each time, and a glitch has a reason.
 
-One phrase five times over one ground is a loop, and so is one half of it four times in a row: count halves.
+One phrase five times over one ground is a loop, and so is one half of it four times in a row: count halves. Over a drum machine the figure under it stays: [grooves](grooves.md).
 
 ## On the lead sheet
 
@@ -90,7 +90,7 @@ The story chooses, not this list. Another begins at its top, or ends there ([a-p
 
 ## How you see it
 
-Louder, wider or with one more shaker it is the same hearing again. No balance tells: a shaker moved the highs by 28 dB, and other chords under one tune only the sub. So read the lead sheet, and in the report the last column of the parts: their bars, and how many differ. Here `bow` has `16, 5 different`, and `hands`, which brings what is new, `19, 16 different`. Five times alike they had `20, 4 different` and `20, 3 different`. "Same again" in the report sees one section three times in the `form`, and no copy under another name.
+Louder, wider or with one more shaker it is the same hearing again. No balance tells: a shaker moved the highs by 28 dB, and other chords under one tune only the sub. So read the lead sheet, and in the report the last column of the parts: their bars, and how many differ. Here `bow` has `16, 5 different`, and `hands`, which brings what is new, `19, 16 different`. "Same again" in the report sees one section three times in the `form`, and no copy under another name.
 
 ## Glitches
 

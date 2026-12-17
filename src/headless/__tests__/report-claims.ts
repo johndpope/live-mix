@@ -229,6 +229,25 @@ const byTurns = (what: string, count: number, one: number, other: number): strin
 /** Eight chords, each harder or softer than the last. */
 const EIGHT = byTurns('[C4 E4]', 8, 60, 100)
 
+/** Eight bars of three strokes, no two of them alike. */
+const FREE = [
+  ...['x.....x...x.....', '...x....x....x..', '..x..x.......x..', 'x......x.....x..'],
+  ...['....x..x...x....', 'x..x.......x....', '..x......x..x...', '.x....x...x.....'],
+]
+/** The same with the first of them so many times, in every second bar. */
+const often = (times: number): readonly string[] =>
+  FREE.map((row, bar) => (bar % 2 === 0 && bar < 2 * times ? FREE[0] : row))
+/** Eight bars of chords in a rhythm, over a drum on each beat. */
+const overKick = (rows: readonly string[]): JsonObject => ({
+  ...{ tempo: 120, feel: STRICT, parts: { ...LEAD, kick: { sound: 'clack', role: 'kick' } } },
+  sections: {
+    A: {
+      ...{ bars: 8, chords: 'Am | F' },
+      play: { lead: { follow: 'chords', rhythm: rows.join(' ') }, kick: ON_EACH_BEAT },
+    },
+  },
+})
+
 /** Four parts that all play in both of its sections. */
 const FOUR = {
   ...{ ...LEAD, chords: { sound: 'low' } },
@@ -705,7 +724,24 @@ export const CLAIMS = {
         { performing: true },
       ),
       when: 'a tune that is played as it is written, and not one that a hand performs',
-      said: /about as hard: "performing": true has a hand play it, "@" behind a note says/,
+      said: /about as hard: "performing": true has a hand play it, "@" behind a note, or X, x and o in a "rhythm", say how hard/,
+    },
+  ],
+  no_figure: [
+    {
+      ...piece(overKick(FREE), plays('A', { lead: { rhythm: FREE.slice(0, 2).join(' ') } })),
+      when: 'chords that are struck somewhere else in each of eight bars, and not ones that go round in two of them',
+      said: /^over drums that go round, the chords of "lead" never settle on a figure, and each of their 8 bars has a rhythm of its own: /,
+    },
+    {
+      ...piece(overKick(FREE), plays('A', { kick: { steps: [...FREE].reverse().join(' ') } })),
+      when: 'chords over a kick that is the same in every bar, and not over one that never is',
+      said: /^over drums that go round, the chords of "lead" never settle on a figure/,
+    },
+    {
+      ...piece(overKick(often(3)), plays('A', { lead: { rhythm: often(4).join(' ') } })),
+      when: 'a rhythm that is in three of eight bars, and not one that is in four of them',
+      said: /^over drums that go round, .*, "x\.{5}x\.{3}x\.{5}", is in 3 of 8 bars: /,
     },
   ],
   limited: [
@@ -1256,6 +1292,17 @@ export const CLAIMS = {
       ...piece(tune('C4:4 | D4:4'), plays('A', { lead: 'C4:4 | C4:4' })),
       when: 'one of two unlike bars is made like the other',
       read: (report) => partOf(report)?.different,
+      moves: -1,
+    },
+  ],
+  'part.figure': [
+    {
+      ...piece(
+        tune({ follow: 'chords', rhythm: FREE[0] }, {}, { bars: 4, chords: 'Am | F | C | G' }),
+        plays('A', { lead: { rhythm: `${`${FREE[0]} `.repeat(3)}${FREE[1]}` } }),
+      ),
+      when: 'one of its four bars is given another rhythm',
+      read: (report) => partOf(report)?.figure?.near,
       moves: -1,
     },
   ],
