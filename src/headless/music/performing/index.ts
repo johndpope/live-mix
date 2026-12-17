@@ -48,7 +48,7 @@ export function performNotes<N extends StruckAt>(
 ): readonly N[] {
   const performing = handed(context)
   if (!performing || performing.amount <= 0 || notes.length === 0) return notes
-  const [carrier, { beatAt, shape = 0, sections, loop }] = [carrierOf(context), context]
+  const [carrier, { beatAt, shape = 0, sections, loop, pedals }] = [carrierOf(context), context]
   // Each note is marked with where it was given, since every step here answers with new notes.
   const marked = notes.map((note, place) => ({ ...note, place }))
   const all = sections.map((section, n) => {
@@ -58,8 +58,8 @@ export function performNotes<N extends StruckAt>(
   const round = loop ? sections.reduce((sum, { beats }) => sum + beats, 0) : undefined
   const played = [...notes]
   touched(all, performing, { beatAt, shape, carrier, round }).forEach((strokes, n) => {
-    const ends = !loop && n === sections.length - 1
-    for (const stroke of lengths(struck(strokes, performing), performing, ends)) {
+    const how = { ends: !loop && n === sections.length - 1, pedalled: pedals?.[n] }
+    for (const stroke of lengths(struck(strokes, performing), performing, how)) {
       for (const { place, ...note } of stroke.notes) {
         const { atSec, durSec, gain } = note
         played[place] = { ...played[place], atSec, durSec, gain }

@@ -1774,7 +1774,7 @@ What you do write is where the hand sets out from. A phrase that you write to gr
 
 ## When it strikes
 
-The line comes first, by 1.12 ms for each unit that it is struck harder. The rest follows it, rolled from low to high, all within 18 to 35 ms. A note is held into the next one, and the last of a phrase is let go early: by a bow after three quarters of it. \`"length": 0\` holds both as long as they are written.
+The line comes first, by 1.12 ms for each unit that it is struck harder. The rest follows it, rolled from low to high, all within 18 to 35 ms. A note is held into the next one, and the last of a phrase is let go early: by a bow after three quarters of it, by a hand after four fifths, and after little over half where a \`pedal\` holds it. \`"length": 0\` holds both as long as they are written.
 
 One clock is bent for all parts. The tune leads, and where it rests for more than a bar whoever plays on. The tempo pulls forward to the fullest note, the last beat of a phrase takes a fifth longer, and the next phrase is in tempo at once. Over the last six beats the piece slows down to 0.43 of its tempo, unless its own \`tempo\` falls there.
 

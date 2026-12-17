@@ -112,4 +112,10 @@ export interface PlayerAt {
    * phrases are in that.
    */
   readonly shape?: number
+  /**
+   * In which of the sections a foot holds what its hand lets go, by their
+   * place. There it lets a note go as early as the measuring of players found,
+   * since the string rings on by itself.
+   */
+  readonly pedals?: readonly boolean[]
 }

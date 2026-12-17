@@ -15,6 +15,8 @@ import { type JsonObject, type JsonValue } from '../../core/json'
 import { FieldReader } from '../fields'
 import { bankFinder, checkPiece } from '../piece'
 import { perform } from '../piece/perform'
+import { strikesOf } from '../piece/strikes'
+import { timelineOf } from '../piece/clock'
 import { Timeline } from '../piece/timeline'
 import { codeIn, fileText, tablesOn } from './docs-pages'
 
@@ -187,6 +189,24 @@ describe('a part as it is performed', () => {
     const [section] = context(piano).sections
     const after = { ...section, name: 'after', beat: section.beats }
     expect(heldFor({ sections: [section, after] })).toBeLessThan(0.9 * BEAT)
+  })
+
+  it('lets a note go as early as the measuring found where a foot holds it', () => {
+    const last = (over: Partial<Performing> = {}, pedals = false): number => {
+      const at = { ...context({ ...piano, ...over }), pedals: [pedals] }
+      const played = performNotes([note(0, 60), note(1, 62), note(8, 65)], at)
+      return played[1].durSec / BEAT
+    }
+    // With no pedal the hand stays mild, because nothing would hold the sound.
+    expect(last()).toBeCloseTo(0.82, 2)
+    // With one, it lets go at what was measured over whole performances, and
+    // the string rings on until the dampers come back.
+    expect(last({}, true)).toBeCloseTo(0.55, 2)
+    // Either way, half as much asked for is half as far from the written length.
+    expect(last({ length: 0.5 }, true)).toBeCloseTo(0.775, 2)
+    // And a quarter of it is left, however much is asked for.
+    expect(last({ length: 2, amount: 2 }, true)).toBeCloseTo(0.25, 2)
+    expect(last({ length: 2, amount: 2 })).toBeCloseTo(0.28, 2)
   })
 
   it('leaves a note that is written to ring past the next stroke alone', () => {
@@ -384,5 +404,26 @@ describe('a piece that asks to be performed', () => {
     expect(notes.map(({ atSec }) => atSec)).toEqual(notes.map(({ beat }) => beat))
     expect(new Set(notes.map(({ gain }) => gain))).toEqual(new Set([0.72]))
     expect(notes.map(({ durSec }) => durSec)).toEqual([...Array<number>(9).fill(2), 1, 1, 1])
+  })
+
+  it('lets the end of a phrase go earlier in each section where the part has a pedal', async () => {
+    const section = { bars: 2, play: { keys: LINE } }
+    const { piece } = await checkPiece(
+      {
+        ...{ title: 'Two hands', tempo: 60, performing: true },
+        ...{ parts: { keys: { sound: 'felt-piano', pedal: 'chords' } } },
+        sections: { Wet: section, Dry: { ...section, pedal: { keys: 'off' } }, Last: section },
+        form: 'Wet Dry Last',
+      },
+      { finder: bankFinder },
+    )
+    if (!piece) throw new Error('no piece')
+    // Before the foot: what the hand itself holds down, and lets go of.
+    const [wet, dry, last] = strikesOf(piece, piece.parts[0], timelineOf(piece)).map(
+      ({ strikes }) => strikes[strikes.length - 1].note.durSec,
+    )
+    expect(wet / dry).toBeCloseTo(0.55 / 0.82, 2)
+    // And what the piece ends on is held as long as it is written.
+    expect(last).toBeGreaterThan(1.1 * dry)
   })
 })

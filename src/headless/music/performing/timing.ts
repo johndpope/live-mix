@@ -49,18 +49,25 @@ const SPREAD_MS = [0, 0, 16, 29, 35, 39] as const
 const OVERLAP_MS = 50
 /**
  * How much of its written length the last note of a phrase sounds, where
- * `length` is 1. The other two thirds of abutting notes were let go a median
- * 275 ms early, and over a whole performance a note sounded about 0.5 to 0.6
- * of its written length. That is the pedal doing most of the work: the hand
- * leaves the key and the string rings on. Shortening a note by that much in an
- * engine with no pedal leaves a hole where the pianist left none, so this
- * stays mild until the pedal is there to hold what the hand lets go.
+ * `length` is 1: the first figure where a foot holds what the hand lets go,
+ * the second where there is no pedal.
+ *
+ * Measured: the other two thirds of abutting notes were let go a median 275 ms
+ * early, and over a whole performance a note sounded about 0.5 to 0.6 of its
+ * written length. That is the pedal doing most of the work, since the hand
+ * leaves the key and the string rings on. So a part that pedals lets go as far
+ * as the measuring found, and one that does not stays mild: shortening by that
+ * much with nothing to hold the sound leaves a hole where the pianist left
+ * none.
  *
  * What a piece ends on is not let go early. In the middle of 22 performances of
  * each of the four pieces that sounded, with the pedal, from 0.94 to 3.17 times
  * as long as it was written at the tempo of its last four beats.
  */
+const PEDALLED_OF = 0.55
 const LAST_OF = 0.82
+/** And this much of it at least, however much of that is asked for. */
+const LEAST_OF = 0.25
 /** No note is moved by more than this share of the way to the next stroke. */
 const ROOM = 0.4
 /** The shortest a note can be, in seconds. */
@@ -128,17 +135,18 @@ export function struck<T extends StruckAt>(
  * The strokes with the lengths a hand really gives them: a note held into the
  * one that follows it where the line goes on, and let go early where it ends.
  * A note that is written to ring far past the next stroke is left alone: it is
- * held on purpose. So is the last one where the piece `ends` with these.
+ * held on purpose. So is the last one where the piece `ends` with these. Where
+ * they are `pedalled` a foot holds what the hand lets go.
  */
 export function lengths<T extends StruckAt>(
   strokes: readonly Stroke<T>[],
   performing: Performing,
-  ends: boolean,
+  { ends = false, pedalled = false }: { readonly ends?: boolean; readonly pedalled?: boolean } = {},
 ): Stroke<T>[] {
   const length = performing.amount * performing.length
   if (length <= 0) return [...strokes]
   const over = (length * OVERLAP_MS) / 1000
-  const shorter = 1 - length * (1 - LAST_OF)
+  const shorter = Math.max(LEAST_OF, 1 - length * (1 - (pedalled ? PEDALLED_OF : LAST_OF)))
   return strokes.map((stroke, index) => {
     const next = strokes[index + 1]
     if (!next && ends) return stroke

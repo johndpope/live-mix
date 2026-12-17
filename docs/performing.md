@@ -341,17 +341,18 @@ is meant.
 
 ### Timing (`timing.ts`)
 
-| What                       | Figure                                                            | Where from                                                                                                                            |
-| -------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| The line comes first       | 1.12 ms per unit it stands over the rest, +1.3 ms, up to 36 units | Vienna, fitted over the 12,301 strokes: `lead_ms = 1.12 × units + 1.3` (r² 0.23); median lead 20.8 ms. Past 35 units it grows no more |
-| A chord is spread          | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes, the line among them      | Vienna, by the count of notes in the stroke. It is what a stroke aims at: what the line is ahead is taken off it                      |
-| Held into the next note    | 50 ms                                                             | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                           |
-| Let go early               | to 0.82 of what was written                                       | Vienna measured 0.5–0.6, which is the pedal doing it. Shortening that far with no pedal leaves holes, so this is kept mild            |
-| The last stroke of a piece | as long as it is written                                          | Vienna: with the pedal it sounded for 0.94 to 3.17 times what is written, in the middle of the 22 performances of each piece          |
+| What                       | Figure                                                                                         | Where from                                                                                                                                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The line comes first       | 1.12 ms per unit it stands over the rest, +1.3 ms, up to 36 units                              | Vienna, fitted over the 12,301 strokes: `lead_ms = 1.12 × units + 1.3` (r² 0.23); median lead 20.8 ms. Past 35 units it grows no more                                                                       |
+| A chord is spread          | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes, the line among them                                   | Vienna, by the count of notes in the stroke. It is what a stroke aims at: what the line is ahead is taken off it                                                                                            |
+| Held into the next note    | 50 ms                                                                                          | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                                                                                                 |
+| Let go early               | to 0.55 of what was written in a section where the part has a pedal, to 0.82 where it has none | Vienna measured 0.5–0.6 over whole performances, which is the pedal doing it: the hand leaves the key and the string rings on. With nothing to hold the sound that leaves holes, so there this is kept mild |
+| The last stroke of a piece | as long as it is written                                                                       | Vienna: with the pedal it sounded for 0.94 to 3.17 times what is written, in the middle of the 22 performances of each piece                                                                                |
 
 How early the last note of a phrase is let go goes with the `length` of the
 hand. A bow, at 1.4, keeps three quarters of what is written. `"length": 0`
-holds it to its end, and every other note as long as it is written.
+holds it to its end, and every other note as long as it is written. A quarter of
+it is left however much is asked for.
 
 What comes of the spread, on a felt piano with nothing that strays: two, three,
 four and five notes alone lie over 18, 24, 30 and 34 ms. Under a tune that is
@@ -413,7 +414,9 @@ much that no rule here knows.
 
 - It does not touch the strokes of a kit. What a drummer's hands do is already
   in `feel`.
-- It writes no pedal, no filter and no automation. Those are the piece's.
+- It writes no pedal, no filter and no automation. Those are the piece's. It
+  does ask whether the part has a pedal, because a hand that knows a foot will
+  hold the sound lets a key go sooner.
 - It plays the same notes in the same way each time they come, but for what the
   `feel` lets them stray. What is different when a tune returns is for whoever
   writes it.
