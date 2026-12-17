@@ -102,6 +102,23 @@ describe('a change put into a piece', () => {
     expect(said).toEqual([])
   })
 
+  it('says that it cannot take from a section what moves in the one it is like', () => {
+    const A = { bars: 4, moves: { 'keys.level': [-12, 0] } }
+    const C = { like: 'B', moves: { 'keys.level': 3 } }
+    const base = { ...BASE, sections: { A, B: { like: 'A' }, C, D: { like: 'B' } } }
+    const said = (section: string, move = 'keys.level'): string[] =>
+      changePiece(base, { sections: { [section]: { moves: { [move]: null } } } }).issues.map(
+        (issue) => `${issue.kind}: ${issueLine(issue)}`,
+      )
+    for (const like of ['B', 'D']) {
+      expect(said(like)).toEqual([
+        `mended: sections.${like}.moves.keys.level: null was left out, since this move stands in A, which ${like} is like, and goes on here: write where it is to stand, as one value`,
+      ])
+    }
+    // What a section says itself it takes, and nothing is said of what is nowhere.
+    expect([said('A'), said('C'), said('B', 'keys.pan')]).toEqual([[], [], []])
+  })
+
   it('takes no list for the parts, and leaves those that are there', () => {
     const parts = [{ name: 'keys', level: -4 }]
     const { document, said } = changed({ title: 'Other', parts, sections: 'A B' })

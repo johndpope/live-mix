@@ -87,6 +87,7 @@ describe('a question', () => {
     ['wrong_notes', ['lead'], 'Does a note of the lead sound wrong here?'],
     ['rubbing_notes', ['lead'], 'Does a note of the lead clash with the others here?'],
     ['low_thirds', ['keys'], 'Do the low notes of the keys sound muddy here?'],
+    ['muddy_pedal', ['keys'], 'Do the low notes of the keys ring on for too long here?'],
     ['limited', [], 'Do the hits sound pressed flat here?'],
     ['too_peaky', [], 'Do the hits sound pressed flat here?'],
     ['lopsided', [], 'Is there too much bass here?'],
@@ -1338,6 +1339,37 @@ describe('a blind reel', () => {
       expect(begin, `${said} from ${at.seconds} s`).toEqual([true, true])
     }
     expect(new Set(late)).toEqual(new Set(['pad', 'lead']))
+  })
+
+  it('has the note that was spoilt in it, and not only what that leaves of the phase of a bass', async () => {
+    for (const fault of FAULTS) {
+      if (fault.name !== 'wrong_note') vi.spyOn(fault, 'plant').mockReturnValue(undefined)
+    }
+    // Every bar has a note of its own in the bass, whose one voice goes on from each to the next.
+    const line = ['C2', 'D2', 'E2', 'F2', 'G2', 'A2', 'B2', 'C3', 'D3', 'E3', 'F3', 'G3']
+    // No note of a chord is spoilt, and with the pad there is something beside the bass in each bar.
+    const play = {
+      pad: line.map(() => '[E4 G4]:4').join(' | '),
+      low: line.map((note) => `${note}:4`).join(' | '),
+    }
+    const sliding = await unspoilt({
+      ...DOUBTFUL,
+      parts: { pad: { sound: 'soft' }, low: { sound: 'sub-bass' } },
+      sections: { A: { bars: 12, play } },
+      form: 'A',
+    })
+    const nothing = { problems: [], remarks: [], close: [] }
+    const its = { ...sliding, claims: nothing, report: { ...sliding.report, ...nothing } }
+    for (let n = 1; n <= 12; n += 1) {
+      const [{ said = '', at }] = those(await blind(its, `sliding ${n}`), 'spoilt')
+      const [, written] = /^"low" plays .* where (\S+) is written/.exec(said) ?? []
+      // A bar lasts two seconds.
+      const begins = 2 * line.indexOf(written)
+      expect(begins, said).toBeGreaterThanOrEqual(0)
+      const { startSec, endSec } = stretchOf({ at })
+      const where = `${said} at ${begins} s, and it goes from ${startSec} to ${endSec}`
+      expect(begins >= startSec && begins < endSec - 0.5, where).toBe(true)
+    }
   })
 
   it('keeps away from what came near as well, and asks nothing about it', async () => {

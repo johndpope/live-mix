@@ -121,6 +121,8 @@ const LAST_SEC = 0.5
 const FAR_UNDER = 20
 /** Two times this near are one, in seconds. */
 const SAME_SEC = 1e-3
+/** The same in beats. */
+const SAME_BEAT = 1e-3
 
 /**
  * Makes one of a finished piece, or says why there can be none. The place that
@@ -294,10 +296,15 @@ async function spoil(
     const moved = movedIn(piece.rendered, rendered)
     // While it is held a note sounds as it did. That it came late is heard where it begins, beside one that did not.
     const isLate = (cut: Stretch): boolean =>
-      [moved, others.flatMap(({ part }) => part.notes)].every((notes) =>
-        notes.some(({ atSec }) => atSec > cut.startSec && atSec < butItsLast(cut).endSec),
-      )
-    const there = toSpoil.filter((cut) => !isAlone(cut) && (moved.length === 0 || isLate(cut)))
+      [moved, others.flatMap(({ part }) => part.notes)].every(beginIn(cut))
+    // After another note one voice goes on in another phase. That differs as much, and nobody hears it.
+    const rewritten = inOneOnly(piece.rendered, rendered)
+    const there = toSpoil.filter(
+      (cut) =>
+        !isAlone(cut) &&
+        (moved.length === 0 || isLate(cut)) &&
+        (rewritten.length === 0 || beginIn(cut)(rewritten)),
+    )
     const most = Math.max(...there.map(by))
     const least = Math.max(under(UNHEARD), under(ELSEWHERE) * Math.max(...all.map(by)))
     if (most < least) continue
@@ -347,6 +354,34 @@ function movedIn(was: RenderedPiece, now: RenderedPiece): PlayedNote[] {
     return then.length === notes.length
       ? notes.filter(({ atSec }, index) => Math.abs(atSec - then[index].atSec) > SAME_SEC)
       : []
+  })
+}
+
+/** Whether one of some notes begins in a place, before the last half second of that. */
+const beginIn =
+  (cut: Stretch) =>
+  (notes: readonly PlayedNote[]): boolean =>
+    notes.some(({ atSec }) => atSec >= cut.startSec && atSec < butItsLast(cut).endSec)
+
+/**
+ * The notes that a part has in one of two renders where it has none as high in
+ * the other. One that is only struck again there, while it sounded on, is none.
+ */
+function inOneOnly(was: RenderedPiece, now: RenderedPiece): PlayedNote[] {
+  const before = new Map(was.parts.map(({ part, notes }) => [part.name, notes]))
+  const besides = (these: readonly PlayedNote[], those: readonly PlayedNote[]): PlayedNote[] =>
+    these.filter(
+      ({ note, beat, atSec }) =>
+        !those.some(
+          (other) =>
+            other.note === note &&
+            (Math.abs(other.beat - beat) < SAME_BEAT ||
+              (other.beat < beat && other.atSec + other.durSec > atSec + SAME_SEC)),
+        ),
+    )
+  return now.parts.flatMap(({ part, notes }) => {
+    const then = before.get(part.name)
+    return then ? [...besides(then, notes), ...besides(notes, then)] : []
   })
 }
 

@@ -169,6 +169,33 @@ const PLANTED: readonly Planted[] = [
     answer: moves('A', { 'high.level': null, 'pad.level': null }),
   },
   {
+    piece: 'harbour',
+    what: 'a part that is moved out of hearing over the whole piece',
+    change: { parts: { pad: { moves: { level: -60 } } } },
+    found: 'silent_part pad',
+    answer: { parts: { pad: { moves: { level: null } } } },
+  },
+  {
+    piece: 'harbour',
+    what: 'a grouped part, moved far away with its group over the whole piece',
+    change: {
+      parts: { pad: { group: 'high', moves: { 'pad.level': -10 } } },
+      groups: { high: { moves: { level: -15 } } },
+    },
+    found: 'far_part pad',
+    answer: {
+      parts: { pad: { moves: { 'pad.level': null } } },
+      groups: { high: { moves: { level: null } } },
+    },
+  },
+  {
+    piece: 'arcade',
+    what: 'a part that a move over the whole piece hides wherever it plays',
+    change: { parts: { arp: { moves: { level: -14 } } } },
+    found: 'hidden_part arp',
+    answer: moves('A', { 'arp.level': ANY }),
+  },
+  {
     piece: 'arcade',
     what: 'a part that a move hides in one of two sections',
     change: { sections: { B: { like: 'A', moves: { 'arp.level': -20 } } }, form: 'A B' },

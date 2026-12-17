@@ -1,6 +1,6 @@
-// A level as a section moves it: points of a beat and a level, between which
-// it goes in a straight line. A change to it is made in some bars alone, and
-// what was written for the others stays.
+// A level as something moves it: points of a beat and a level, between which
+// it goes in a straight line. A change to it is made in some bars of a section
+// alone, and what was written for the others stays.
 
 import { type JsonValue } from '../../core/json'
 import { type Move } from '../piece/format'
@@ -20,13 +20,32 @@ export interface Limit {
 /** Points nearer to a line than this lie on it, in dB. */
 const ON_THE_LINE = 0.01
 
-/** Where a section of so many beats has a level. Where nothing moves it that is 0 all along. */
+/** Where a level is over so many beats, of a section or of the whole piece. Where nothing moves it that is 0 all along. */
 export function curveOf(
   { values, beats: stands }: Pick<Move, 'values' | 'beats'> = { values: [0] },
   beats: number,
 ): Curve {
   const evenly = beats / Math.max(1, values.length - 1)
   return values.map((value, index) => [stands?.[index] ?? index * evenly, value])
+}
+
+/**
+ * What a curve over the whole piece does in a stretch of it, counted from the
+ * start of that. It goes straight in seconds, and a beat is not as long in
+ * every section, so where it is at both ends is asked in seconds.
+ */
+export function stretchOf(
+  curve: Curve,
+  [from, to]: Span,
+  secondsAt: (beat: number) => number,
+): Curve {
+  const inTime = curve.map(([beat, db]): Point => [secondsAt(beat), db])
+  const within = curve.filter(([beat]) => beat > from && beat < to)
+  return [
+    [0, around(inTime, secondsAt(from))[1]],
+    ...within.map(([beat, db]): Point => [beat - from, db]),
+    [to - from, around(inTime, secondsAt(to))[0]],
+  ]
 }
 
 /**

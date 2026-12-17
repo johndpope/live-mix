@@ -62,14 +62,22 @@ export const notesOf = (
 function spotsIn(report: NonNullable<Word['report']>, { code = '', about }: Label): Spot[] {
   const problems = report.problems.filter((its) => its.code === code)
   const remarks = report.remarks.filter((its) => its.code === code)
-  const all = [...problems, ...remarks.map((its) => ({ ...its, parts: [], sections: [] }))]
+  // A remark is of each of its parts. Its words can have more in quotes: `"pedal": "chords"`.
+  const all = [
+    ...problems.map((its) => ({ ...its, owners: undefined })),
+    ...remarks.map((its) => ({ ...its, owners: its.parts, parts: [] })),
+  ]
   const first = all.filter(({ parts = [] }) => about !== undefined && parts.at(0) === about)
-  const named = all.filter(({ said }) => about !== undefined && said.includes(quoted(about)))
+  const named = all.filter(
+    ({ said, owners }) =>
+      about !== undefined && (owners?.includes(about) ?? said.includes(quoted(about))),
+  )
   const its = first.length > 0 ? first : named.length > 0 ? named : all
   const notes = notesOf(code, report) ?? []
-  return its.flatMap(({ said, at = [], parts = [], sections = [] }) => {
-    const names = [...said.matchAll(/"([^"]+)"/g)].map(([, name]) => name)
-    const of = [parts.slice(0, 1), notes.map(({ part }) => part), sections, names]
+  return its.flatMap(({ said, owners, at = [], parts = [], sections = [] }) => {
+    const names = owners ?? [...said.matchAll(/"([^"]+)"/g)].map(([, name]) => name)
+    const theirNotes = notes.map(({ part }) => part)
+    const of = [parts.slice(0, 1), theirNotes, owners ?? [], sections, names]
     const whom = about === undefined ? once(of.find((list) => list.length > 0) ?? []) : [about]
     return (whom.length > 0 ? whom : [undefined]).flatMap((who): Spot[] => {
       const theirs = notes.filter(({ part }) => part === who).map(({ section }) => section)

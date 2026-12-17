@@ -38,5 +38,5 @@ reads any sound beside them once.
 `~/.live-mix` or in the folder that `LIVE_MIX_HOME` names, and nothing of it goes into the folder
 of what is made. A host of your own needs `records` for that, such as `memoryRecords()`.
 `docs/report.md` says how a report is to be read and how often it stays silent, and the page
-`by-ear` of the skill `make-music` tells an agent how to ask. A piece that was made before comes
-out with the same samples.
+`by-ear` of the skill `make-music` tells an agent how to ask. None of this changes a sample of a
+piece, unless that asks in words for a sound that was turned down.

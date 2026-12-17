@@ -7,9 +7,10 @@ import { MOST_PARTS } from '../piece/parts'
 import { OFF } from '../piece/plays'
 import { groupOf, placeOf, type Role } from '../piece/roles'
 import { type PartReport } from '../report'
+import { partIn } from '../report/document'
 import { mapIn } from '../report/heard'
 import { amount, quoted } from '../say'
-import { freeName, isPlayed, numberIn, partIn, sectionsOf } from './document'
+import { freeName, isPlayed, numberIn, sectionsOf } from './document'
 import { type Fault, type FinishedPiece, firstFrom } from './types'
 
 /** How far a part can be turned, in dB from where its role puts it. */

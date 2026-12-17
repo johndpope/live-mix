@@ -692,6 +692,13 @@ describe('a sound beside another', () => {
     expect(await done({ of: 'night@2', against: 'night@1' })).toContain(
       '\nbeside night@1 ("Night"): "bass" +3.0 dB against the rest',
     )
+    // What no figure tells is in what both are written as.
+    const { document, ...open } = pieceOf('Night')
+    const keys = { sound: 'felt-piano', moves: { level: [-6, 0] } }
+    await host.works.keep({ ...open, document: { ...document, parts: { keys } } }, [steady(1)])
+    expect(await done({ of: 'night@3', against: 'night@1' })).toContain(
+      '\nbeside night@1 ("Night"): moves here alone: "keys.level" (over the whole piece); no other figure',
+    )
     expect(jobs).toEqual([])
     // A piece beside a sound is told as any two sounds are.
     host = { ...host, ...withFiles({ './Steady.wav': steady(0.4) }) }

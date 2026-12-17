@@ -95,7 +95,7 @@ function problemClaim(
 }
 
 /** A remark has nobody in a field of its own. Its words begin with their names, or it is of notes that the report lists. */
-function remarkClaim({ code, said, at = [] }: Remark, piece?: PieceReport): Claim {
+function remarkClaim({ code, said, at = [], sections = [] }: Remark, piece?: PieceReport): Claim {
   const lists = { wrong_notes: piece?.outside, rubbing_notes: piece?.rubbing }
   const notes = Object.hasOwn(lists, code) ? lists[code as keyof typeof lists] : undefined
   if (notes) {
@@ -108,7 +108,7 @@ function remarkClaim({ code, said, at = [] }: Remark, piece?: PieceReport): Clai
   return {
     ...{ code, of, at, told: true },
     ...(more !== undefined && { more: { but: [] } }),
-    within: [...of.filter((name) => !isPart(name)), ...sectionsAt(at)],
+    within: [...of.filter((name) => !isPart(name)), ...sections, ...sectionsAt(at)],
   }
 }
 

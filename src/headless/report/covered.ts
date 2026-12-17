@@ -177,11 +177,11 @@ function fadesIn(heard: HeardPiece, index: number, own: readonly OwnBar[]): Read
 }
 
 /** Bars as they follow on each other. In a piece that goes round the first one follows on the last. */
-function inRows(
-  bars: readonly OwnBar[],
+function inRows<Its extends HeardBar>(
+  bars: readonly Its[],
   { bars: all, rendered: { prepared } }: HeardPiece,
-): OwnBar[][] {
-  const runs: OwnBar[][] = []
+): Its[][] {
+  const runs: Its[][] = []
   for (const bar of bars) {
     const run = runs.at(-1)
     if (run?.at(-1)?.number === bar.number - 1) run.push(bar)
@@ -193,12 +193,12 @@ function inRows(
 }
 
 /** Whether a part is missed when it is covered for so many bars in a row. */
-const isLong = (run: readonly OwnBar[]): boolean =>
+const isLong = (run: readonly HeardBar[]): boolean =>
   run.length >= IN_A_ROW &&
   run.reduce((sum, { startSec, endSec }) => sum + endSec - startSec, 0) > LOOK_SEC - 1e-3
 
 /** Whether a part that is covered in some bars is missed there: some of them follow on each other for long enough. */
-export const isMissedIn = (bars: readonly OwnBar[], heard: HeardPiece): boolean =>
+export const isMissedIn = (bars: readonly HeardBar[], heard: HeardPiece): boolean =>
   inRows(
     [...bars].sort((a, b) => a.number - b.number),
     heard,

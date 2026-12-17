@@ -15,7 +15,7 @@ import {
   type Score,
   type ScoreDevice,
 } from '../../score/schema'
-import { bounceOnTime, type HeadlessRenderOptions } from '../render'
+import { type BounceScoreOptions, bounceOnTime, type HeadlessRenderOptions } from '../render'
 
 /** Whether a device has to have an audio context: it is a node of the browser, or a worklet with no module. */
 export function livesInContext({ deviceId }: PatchDevice): boolean {
@@ -60,7 +60,10 @@ export async function throughDevices(
   audio: PlanarAudio,
   devices: readonly PatchDevice[],
   moves: readonly PatchMove[],
-  { seed, ...run }: HeadlessRenderOptions & { readonly seed: number },
+  {
+    seed,
+    ...run
+  }: HeadlessRenderOptions & Pick<BounceScoreOptions, 'tickSec'> & { readonly seed: number },
 ): Promise<PlanarAudio> {
   const { channels, sampleRate } = audio
   const durationSec = channels[0].length / sampleRate

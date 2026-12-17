@@ -13,6 +13,7 @@ import {
   type SoundFile,
   type RefusedFile,
 } from '../library/hear-file'
+import { type Flaws, flawsIn, type RingJob, rung } from '../library/ringing/ring'
 import { type RenderedStretch, renderStretch, type StretchJob } from './piece/stretch-job'
 import { type MeasureJob, measureSound, type SoundMeasures } from './report/measure'
 import { renderSound, type RenderSoundOptions } from './sound/render'
@@ -49,6 +50,10 @@ export const JOBS = {
   hear: (job: SoundFile): Promise<HeardFile | RefusedFile> => Promise.resolve(hearFile(job)),
   /** Reads a sound file for its samples. */
   open: (job: SoundFile): Promise<OpenedFile | RefusedFile> => Promise.resolve(openFile(job)),
+  /** Finds out whether a recording stops while it rings, or has a hole in it. */
+  flaws: (audio: PlanarAudio): Promise<Flaws> => Promise.resolve(flawsIn(audio)),
+  /** Mends one of those. */
+  ring: (job: RingJob): Promise<PlanarAudio> => Promise.resolve(rung(job)),
   /** Measures a finished sound for its report. */
   measure: (job: MeasureJob): Promise<SoundMeasures> => Promise.resolve(measureSound(job)),
 }

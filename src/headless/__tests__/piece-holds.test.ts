@@ -50,6 +50,25 @@ describe('a piece held to a lesson that can be measured', () => {
     expect(issue.message).toContain('the longest pad sounds without a break')
   })
 
+  it('hears notes that a pedal has ring on into each other as one phrase', async () => {
+    const strokes = 'C4:0.25 r:0.75 E4:0.25 r:0.75 G4:0.25 r:0.75 C5:0.25 r:0.75'
+    /** What is said of an instrument with a pedal of its own, and of one that its notes are held for. */
+    const saidOf = async (pedal: string): Promise<(string | undefined)[]> => {
+      const piece = await pieceOf({
+        ...{ feel: STRICT, key: 'C major', seed: 7 },
+        parts: { pad: { sound: 'felt-piano', pedal }, keys: { sound: 'tine-piano', pedal } },
+        sections: { A: { bars: 2, play: { pad: `${strokes} | ${strokes}`, keys: strokes } } },
+        form: 'A',
+      })
+      const parts = [{ part: 'pad' }, { part: 'keys' }]
+      return parts.map(
+        ({ part }) => holdsBroken(piece, [lesson({ scope: { of: 'part', part } })])[0]?.path,
+      )
+    }
+    expect(await saidOf('off')).toEqual(['parts.pad', 'parts.keys'])
+    expect(await saidOf('bars')).toEqual([undefined, undefined])
+  })
+
   it('leaves the piece alone where the lesson is of another part', async () => {
     expect(holdsBroken(await cutUp(), [lesson({ scope: { of: 'part', part: 'low' } })])).toEqual([])
   })

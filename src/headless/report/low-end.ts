@@ -2,18 +2,20 @@
 // there takes its place from it: two low sounds beat against each other, and
 // neither is clear.
 
-import { type JsonObject, type JsonValue } from '../../core/json'
+import { type JsonObject } from '../../core/json'
 import { BAND_EDGES, BANDS, bandsOf } from '../piece/bands'
 import { groupOf } from '../piece/roles'
 import { dbOf, HOP_SEC, loudnessOf } from '../piece/series'
 import { quoted } from '../say'
+import { movesUnfit, partIn } from './document'
 import { BAND_WEIGHTS } from './ear'
-import { type HeardPiece, mapIn } from './heard'
+import { type HeardPiece } from './heard'
 import { type Rows } from './masking'
 import { holding, joined, type Spot, type Wrong } from './moments'
 import { playsIn } from './notes'
 import { type PartRows } from './rows'
 import { rounded } from './say'
+import { type Problem } from './types'
 
 /** The low end ends here, in Hz. */
 const LOW_END = 112
@@ -23,6 +25,8 @@ const IN_THE_WAY = 3
 const A_TRACE = 12
 /** From this far under it on it is nearly in the way. */
 const NEARLY = 3.3
+/** What cuts a part off below. */
+const CUTTER = 'parametric-eq'
 /** Where a part can be cut off below to leave the low end alone, in Hz. Over the last of these it loses its body. */
 const CUTS = [150, 200, 250, 300]
 /** How much further under the bass than it has to be a cut has to bring it, in dB: it is reckoned here and not tried. */
@@ -69,9 +73,7 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
             ...{ measured: rounded(over), wanted: -IN_THE_WAY },
             ...(cut !== undefined
               ? {
-                  try: {
-                    parts: { [part.name]: { effects: withLowCut(heard.document, part.name, cut) } },
-                  },
+                  ...cutOff(heard.document, rows.part, cut),
                   how: `Cut it off under ${cut} Hz, or ${higher}`,
                 }
               : {
@@ -175,9 +177,19 @@ const loudnessIn = (bands: Float32Array): number =>
     ),
   )
 
-/** The effects of a part as its document has them, with the low end cut away after them. */
-function withLowCut(document: JsonObject, part: string, cut: number): JsonValue {
-  const written = mapIn(mapIn(document, 'parts'), part).effects ?? []
+/**
+ * The change that cuts a part off after the effects that it has. None where one
+ * of its moves names a control alone that this one has as well: nobody could
+ * tell which of the two was meant.
+ */
+function cutOff(
+  document: JsonObject,
+  { part }: PartRows['part'],
+  lowCut: number,
+): Pick<Problem, 'try'> {
+  if (movesUnfit(document, part, [...part.effects, { deviceId: CUTTER }]).length > 0) return {}
+  const written = partIn(document, part.name).effects ?? []
   const effects = Array.isArray(written) ? written : [written]
-  return [...effects, { device: 'parametric-eq', params: { lowCut: cut } }]
+  const cut = { device: CUTTER, params: { lowCut } }
+  return { try: { parts: { [part.name]: { effects: [...effects, cut] } } } }
 }

@@ -239,17 +239,17 @@ try {
 programs on this page: Node 22 has taken a `.ts` file as it stands since 22.18. The
 WAV file it writes holds the same bytes as the one of the command above.
 
-| Function                                      | What it takes and gives                                                                                                                                                                                                                                                                             |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `checkPiece(written, options?)`               | Any JSON value, read as a piece. Gives `{ piece, document, issues }`. An issue is `wrong`, which stops the work and leaves `piece` null, or `mended`, which was taken in the one way it could be meant. `finder` in the options says where a part's `sound` is looked for: what ships, unless given |
-| `issueLine(issue)`                            | One issue as a line, with its place in the document, its bar and the nearest names                                                                                                                                                                                                                  |
-| `changePiece(document, change)`               | `{ document, issues }`: a document with a change merged into it, by names, and what went because of that. `null` takes a field away. The new `document` goes to `checkPiece`                                                                                                                        |
-| `renderPiece(piece, options?)`                | The sound: `audio` (planar samples with their `sampleRate`), `loudness`, `peak`, `gainDb` (what all of it was turned up by), `heldDb` (how far peaks were held down), and what it was made of in `prepared` and `parts`                                                                             |
-| `reportPiece(rendered, document, options?)`   | `{ report, picture }`. The report is JSON, and `picture()` draws a PNG file                                                                                                                                                                                                                         |
-| `reportText(report, options?)`                | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one                                                                                                                                                                               |
-| `compareReports(before, after, how?)`         | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone, and not what came and went                                                                                                                               |
-| `outlinePiece(piece)`, `outlineText(outline)` | What a piece comes to with nothing rendered: its bars, seconds, sections and parts                                                                                                                                                                                                                  |
-| `encodeWav(audio, options)`                   | From the main entry. `bitDepth` 16, 24 or 32 (16 unless given), and `dither: { seed }`, which gives the same bytes every time                                                                                                                                                                       |
+| Function                                          | What it takes and gives                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checkPiece(written, options?)`                   | Any JSON value, read as a piece. Gives `{ piece, document, issues }`. An issue is `wrong`, which stops the work and leaves `piece` null, or `mended`, which was taken in the one way it could be meant. `finder` in the options says where a part's `sound` is looked for: what ships, unless given      |
+| `issueLine(issue)`                                | One issue as a line, with its place in the document, its bar and the nearest names                                                                                                                                                                                                                       |
+| `changePiece(document, change)`                   | `{ document, issues }`: a document with a change merged into it, by names, and what went because of that. `null` takes a field away. The new `document` goes to `checkPiece`                                                                                                                             |
+| `renderPiece(piece, options?)`                    | The sound: `audio` (planar samples with their `sampleRate`), `loudness`, `peak`, `gainDb` (what all of it was turned up by), `heldDb` (how far peaks were held down), and what it was made of in `prepared` and `parts`                                                                                  |
+| `reportPiece(rendered, document, options?)`       | `{ report, picture }`. The report is JSON, and `picture()` draws a PNG file                                                                                                                                                                                                                              |
+| `reportText(report, options?)`                    | A report as the text above. With `since` or `beside`, `{ name, changes }`, it says what is different from another one                                                                                                                                                                                    |
+| `compareReports(before, after, how?, documents?)` | Those `changes`, in words. `how` is `'beside'` where `after` was not made from `before`: then it tells what is there alone and here alone, and not what came and went. With `documents`, `[before, after]`, it tells of the pedals, the ranges and the moves of two pieces as well, which no figure does |
+| `outlinePiece(piece)`, `outlineText(outline)`     | What a piece comes to with nothing rendered: its bars, seconds, sections and parts                                                                                                                                                                                                                       |
+| `encodeWav(audio, options)`                       | From the main entry. `bitDepth` 16, 24 or 32 (16 unless given), and `dither: { seed }`, which gives the same bytes every time                                                                                                                                                                            |
 
 The options of `renderPiece`:
 
@@ -521,9 +521,9 @@ have. `live-mix help make-music` prints what a tool does and takes.
 
 ### `music_guide`
 
-| Input of `music_guide` | What it is                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------- |
-| `topic`                | The page to read. The first page is answered without it, and ends with a list of the others |
+| Input of `music_guide` | What it is                                                                        |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `topic`                | The page to read. The first page is answered without it, and names all the others |
 
 ### `make_music` and `make_sound`
 
@@ -770,27 +770,29 @@ Each record is a JSON file of its own, which can be read, carried to another com
 deleted. A folder is there from the first record in it on.
 
 A picture shows, from the top, the sections with their bars, the notes of every
-part (darker is harder), the wave and the spectrum over time.
+part (darker is harder), with a grey line under them where its pedal is down, the
+wave and the spectrum over time.
 
 ## The report
 
 What it rests on, how far it can be believed and how often it misses something is on
 [a page of its own](./report.md). These are its lines:
 
-| Line                              | What it says                                                                                                                                                                                                                                                                            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `whole`                           | Loudness in LUFS, the highest peak between the samples in dBTP, how far peaks were held down to get there, how far the soft stretches lie under the loud ones (range), and how strong the sides are beside the middle                                                                   |
-| `balance`                         | How far each band lies over or under an even mix that is as loud. An even one falls 4.5 dB with each octave. The bands begin at 20, 60, 250, 500, 2,000, 4,000 and 10,000 Hz                                                                                                            |
-| sections                          | How many bars each has, where it begins, how loud it is, how many notes are struck in a bar, and who plays                                                                                                                                                                              |
-| parts                             | What plays each and what it is in the mix, how loud it is there, and whether it is `clear`, `behind`, `faint` or `not` heard beside what plays with it. Then how many notes it plays, from which to which (`what`), and in how many bars, with how many of those are different (`bars`) |
-| parts by section                  | How loud each part is in each section, in dB beside the whole of it                                                                                                                                                                                                                     |
-| `over time`                       | For a sound of 2 s or more that is no piece: how loud it is in each of twelve stretches, or in one for each whole second where it is shorter than 12 s                                                                                                                                  |
-| `since`                           | What is different from the version it was changed from                                                                                                                                                                                                                                  |
-| `to be said wherever it is heard` | The credits of the recordings in it                                                                                                                                                                                                                                                     |
+| Line                              | What it says                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `whole`                           | Loudness in LUFS, the highest peak between the samples in dBTP, how far peaks were held down to get there, how far the soft stretches lie under the loud ones (range), and how strong the sides are beside the middle                                                                                                                                                                                                                                |
+| `balance`                         | How far each band lies over or under an even mix that is as loud. An even one falls 4.5 dB with each octave. The bands begin at 20, 60, 250, 500, 2,000, 4,000 and 10,000 Hz                                                                                                                                                                                                                                                                         |
+| sections                          | How many bars each has, where it begins, how loud it is, how many notes are struck in a bar, and who plays. Where one time is more than 1.5 dB louder than another, as when something moves over the whole piece, it is told of the two times that are furthest apart, in their order: `-22.0 to -14.5`                                                                                                                                              |
+| parts                             | What plays each and what it is in the mix, how loud it is there, and whether it is `clear`, `behind`, `faint` or `not` heard beside what plays with it. Then how many notes it plays, from which to which (`what`), and in how many bars, and how many of those are different, in whatever order they come (`bars`). Under one that uses the sustain pedal stands on which beats that comes up, counted from 0: `pedal: up on beats 0, 4 and 6 in A` |
+| parts by section                  | How loud each part is in each section, in dB beside the whole of it. Where that is another one each time, it is told in the same way: `-12 to -3`                                                                                                                                                                                                                                                                                                    |
+| `over time`                       | For a sound of 2 s or more that is no piece: how loud it is in each of twelve stretches, or in one for each whole second where it is shorter than 12 s                                                                                                                                                                                                                                                                                               |
+| `since`                           | What is different from the version it was changed from                                                                                                                                                                                                                                                                                                                                                                                               |
+| `to be said wherever it is heard` | The credits of the recordings in it                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 `since` tells each figure that moved by more than a little, the parts that have another
-sound or play something else, and the problems and remarks that came or went. It leaves
-out what is small and ends with `no other figure moved by much`
+sound or play something else, a pedal, a range and a move that came, went or is another
+one, and the problems and remarks that came or went. It leaves out what is small and ends
+with `no other figure moved by much`
 ([from how much on each is told](./report.md#what-is-different-since-the-version-before)).
 
 A problem has a code, what was measured, [when it is heard](./report.md#when-it-is-heard),
@@ -809,16 +811,17 @@ and where there is one a change that answers it:
 | `cut_ending`      | A sound stops while it is still loud                                   |
 
 A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and the
-key), `rubbing_notes`, `low_thirds`, `struck_at_once` and `one_touch` (what shows
-that [no hand plays it](./report.md#whether-a-hand-plays-it)), `limited` (peaks held
-down by more than 6 dB), `too_peaky` (only beside recordings: its peaks are too high
-to be as dense as they are), `lopsided`, `dark`, `dry` (no room and no delay
-anywhere), `clean` (nothing roughens it or holds it together), `narrow`,
-`one_loudness`, `all_play`, `same_again`, `one_bar`, `silence_before`,
-`silence_inside`, `sudden_end` (from 20 to 40 dB under the whole takes it less than
-half a second, as it also does at the end of a fade in a straight line that is
-shorter than five seconds) and `over_full_scale`. The codes of those that are told
-stand in the line over them, so that a person's answer can name them.
+key), `rubbing_notes`, `low_thirds`, `muddy_pedal` (notes under C3 that a pedal lets
+ring on into another harmony), `struck_at_once` and `one_touch` (what shows that [no
+hand plays it](./report.md#whether-a-hand-plays-it)), `limited` (peaks held down by
+more than 6 dB), `too_peaky` (only beside recordings: its peaks are too high to be as
+dense as they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
+(nothing roughens it or holds it together), `narrow`, `one_loudness`, `all_play`,
+`same_again`, `one_bar`, `silence_before`, `silence_inside`, `sudden_end` (from 20 to
+40 dB under the whole takes it less than half a second, as it also does at the end of a
+fade in a straight line that is shorter than five seconds) and `over_full_scale`. The
+codes of those that are told stand in the line over them, so that a person's answer can
+name them.
 
 An empty list of problems means that nothing this looks for was found. It does
 not mean that the piece is good. What nothing looked at is in `unseen` of the
@@ -886,8 +889,8 @@ Measured, each on the machine that is named:
 
 ## What it cannot do
 
-- A piece lasts ten minutes at most and has 32 parts at most, and its notes have
-  no pedal. The other limits are on the pages of [pieces](./pieces.md#limits) and of
+- A piece lasts ten minutes at most and has 32 parts at most. The other limits are
+  on the pages of [pieces](./pieces.md#limits) and of
   [sound recipes](./sound-recipes.md#limits).
 - It measures and does not listen. It cannot tell whether a tune is a good one.
 - It writes WAV files. For anything else another program converts them.

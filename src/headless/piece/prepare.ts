@@ -5,6 +5,7 @@ import { timelineOf } from './clock'
 import { type Piece, type PieceGroup, type PieceSpace } from './format'
 import { type Course, coursesOf } from './lanes'
 import { perform, type PlayedPart } from './perform'
+import { underFoot } from './ringing'
 import { STOCK_DEVICES } from './sounds'
 import { type Timeline } from './timeline'
 import { type Work, workOf } from './work'
@@ -31,7 +32,7 @@ export function prepare(piece: Piece, sampleRate: number): PreparedPiece {
   const courses = coursesOf(piece, timeline, STOCK_DEVICES)
   const how = { sampleRate, seed, lapSec: lap === undefined ? undefined : lap / sampleRate }
   const parts = perform(piece, timeline)
-    .map((played) => ({ played, work: workOf(played, courses, how) }))
+    .map((played) => ({ played, work: workOf(...underFoot(played, courses, how.lapSec), how) }))
     .filter(({ work }) => work.length > 0)
   const groups = piece.groups.filter(({ name }) =>
     parts.some(({ played }) => played.part.group === name),

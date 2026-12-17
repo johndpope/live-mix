@@ -49,6 +49,7 @@ are taken together until they last that long.
 | `cut_ending`, `sudden_end`                | The last two seconds. In words it is the second at which the sound ends                |
 | `wrong_notes`, `rubbing_notes`            | Each of those notes, wherever it is played. The longest first                          |
 | `low_thirds`                              | The bars that have them                                                                |
+| `muddy_pedal`                             | Each harmony into which low notes ring on. The most, the longest and the hardest first |
 | `lopsided`                                | The bars in which the band that is furthest over an even mix is over it                |
 | `same_again`                              | Each time the section is played from the third on. The last time first                 |
 | `one_bar`                                 | From the twelfth bar on in which the part plays its one bar. The longest stretch first |
@@ -75,9 +76,38 @@ The change that a report names for a part that is covered is for those bars, and
 leaves the others as they were written. The level is held there to one that
 uncovers the part, and for as much longer as it takes to come to that by itself.
 What it leaves of the part was worked out from what was measured: half as much again
-as has to be left, or for some bars of a section a fifth more where no level leaves
-that, and never less than a tenth more in two bars in a row. Where no level does
-that the report says so, and what to do instead.
+as has to be left. A fifth more does where no level leaves that, for some bars of a
+section or where only one of the two levels can be changed. It is never less than a
+tenth more in two bars in a row. Where no level does that the report says so, and what
+to do instead.
+
+A level that [moves over the whole piece](./pieces.md#over-the-whole-piece) is answered in
+the section as well. What it does there is written out with the stretch in which it has to
+stay, and the report says that this takes the place of what it does over the whole piece. A
+section that is `like` that one gets what it had. A move that bends or goes by an LFO cannot
+be written out so, and neither can a long one that comes to something else each time the
+section is played. Then it is the other of the two parts whose level is changed. Where a
+section is covered from end to end, one level for all of it can stand in for a long one, and
+for no move that is written in the section itself.
+
+What is written in a section is done each time it is played. One time differs from another
+where something moves over the whole piece, or where chance draws a wave in the section:
+then enough is left each time by itself. A bar can be covered at one of those times and heard
+well at another, a tenth or more over the limit. A single bar like that is left as it is, and
+from then on it is among what came near.
+
+The answer is in words where two such bars lie in a row, where no two in a row are covered
+each time, and where none of the above can be written. It says which level goes up or down in
+those bars, one of two or both, and what a move there would take the place of. Where not all
+of the bars are covered each time, the move belongs in a new section that is `like` this one.
+Where it is only chance that draws another wave each time, it would do so in a new section
+too. The change is then for every bar that is covered at one time or another.
+
+A part that is not heard at all, and a section that is silent, are answered by what does it.
+For the part that is whatever takes the most from it: its level, its moves, stepping back
+for another part, or what moves the mix. For a section in which something is played it is a
+level that goes so far down there over the whole piece, that of a part, a group or the mix.
+Any other section is left out of the form at the times when it is silent.
 
 What came near to being a problem is in `close`, with its times: a part that is
 covered for one bar alone, or while it comes in or dies away, and a figure within a
@@ -191,6 +221,7 @@ only a report uses. Where something only came near, the answer and the document
 | `wrong_notes`                                 | Does a note of the lead sound wrong here?                                                                                                                                                                                           |
 | `rubbing_notes`                               | Does a note of the lead clash with the others here?                                                                                                                                                                                 |
 | `low_thirds`                                  | Do the low notes of the pad sound muddy here?                                                                                                                                                                                       |
+| `muddy_pedal`                                 | Do the low notes of the keys ring on for too long here?                                                                                                                                                                             |
 | `lopsided`, by the band that is furthest over | Does it rumble too much here? Is there too much bass here? Does it sound boomy here? Does it sound boxed in here, as if through a telephone? Is it hard on the ear here? Does it sound too sharp here? Is there too much hiss here? |
 | `same_again`                                  | By the time the piece gets here, have you heard what plays here too often?                                                                                                                                                          |
 | `one_bar`                                     | By the time the piece gets here, do you miss a change in the hats?                                                                                                                                                                  |
@@ -251,7 +282,9 @@ the disk for whoever goes looking.
   the ear weighs it. Another fault is tried where what is left lies 25 dB under
   what is heard there, or where nothing but the spoilt part is heard. That a part
   comes late is heard where one of its notes begins beside one of another part, so
-  the place has both.
+  the place has both. Where notes were changed one of those begins in the place:
+  a bass of one voice goes on in another phase after them, which is left over just
+  as much and which nobody hears.
 - **Where it may lie.** Outside every bar of which anything is said, and not only
   outside the three times a report keeps, and outside what came near. So does the
   place in which nothing was found. Both keep clear of the places that a file that
@@ -265,9 +298,9 @@ the disk for whoever goes looking.
 - **Where there is none.** Of a sound or a file, which has no document to plant
   anything in, where no records are kept, where two places have no room, where
   nothing that is planted would be heard, and where the piece does not come out as
-  it was, because a recording that it plays is another one now. The answer says
-  which it is where one was asked for, and makes one that is not blind where it was
-  only its turn.
+  it was, because a recording that it plays is another one now, or is played in
+  another way since. The answer says which it is where one was asked for, and makes
+  one that is not blind where it was only its turn.
 
 ### What was tried
 
@@ -1018,7 +1051,8 @@ ten things in each. Every answer that has a report in it does that once.
 Where a piece is made anew, a line that begins with `since` says what is
 different from the version it was changed from. With `"against"`,
 `measure_audio` says the same of any two sounds, in a line that begins with
-`beside`. Both are worked out from the two reports alone.
+`beside`. Both are worked out from the two reports, and of two pieces from what
+is written in them as well.
 
 | What is told                                             | From how much on |
 | -------------------------------------------------------- | ---------------- |
@@ -1033,7 +1067,9 @@ different from the version it was changed from. With `"against"`,
 
 Of a piece only the two bands that moved most are named, and the others are
 counted, since each part that moves colours the whole. The sides, the middle or a
-band that only one of the two has are `new` or `gone`, and have no figure.
+band that only one of the two has are `new` or `gone`, and have no figure. A section
+is as loud as all the times together that it is played, since what moves over the
+whole piece can make one of them louder than another.
 
 Of a piece these are named as well:
 
@@ -1045,7 +1081,21 @@ Of a piece these are named as well:
   plays more or less of the same, so there its number of notes says nothing and
   only the rest counts. Where a section came in or went, nothing is said of what
   the parts play,
-- a section that is silent now, or no longer is.
+- a section that is silent now, or no longer is,
+- a [sustain pedal](./pieces.md#the-sustain-pedal) that a part has now, has no
+  longer or uses in another way, as in `a pedal now for "keys" (in B)`. No section
+  is named where it is so in all that both versions play,
+- another range from soft to hard, as in
+  `from pp to ff: "flute" 24 dB (before as it comes)`,
+- what [moves](./pieces.md#moves) now, moves no longer or moves in another way, of
+  a part, a group, a space or the mix, as in
+  `moves now: "pad.level" (in waves, over the whole piece)`. How it goes is told
+  where that is no straight way: `in waves`, `on a curve` or `in steps`.
+
+The last three are read from the documents of both, since a report has too little
+of them. A pedal that comes up on the same beats and goes as far down is no other
+one, whatever it is called: `"bars"` does what `"chords"` did where the harmony
+changes once a bar. Of a part that came or went nothing more than that is told.
 
 Each problem and each remark that came or went is named by its code and the part
 it is of, so of two parts with wrong notes the one that was mended is told. Where
@@ -1061,7 +1111,8 @@ sound. The line then says nothing of what lies outside, nor of `too_peaky`,
 
 Of two sounds that were not made one from the other nothing came or went, so with
 `"against"` the same is told as `outside there alone: loudness; outside here
-alone: bass`, where `there` is the sound that the other is set against.
+alone: bass`, where `there` is the sound that the other is set against. So it is
+with a pedal, `a pedal here alone for "keys"`, and with what moves.
 
 The line ends with `no other figure moved by much`, or with `no other figure is
 much different` where it began with `beside`, and that is all it can say. Other
@@ -1222,7 +1273,11 @@ them than what is kept.
   report has it in its figures alone, as sides far over the middle.
 - **What is held.** `wrong_notes`, `rubbing_notes` and `low_thirds` read the
   notes that are struck. What a part holds with `hold` is not looked at, so a
-  third over a held bass is missed.
+  third over a held bass is missed. `muddy_pedal` reads what is held as well.
+- **What nobody spoilt.** Not every code has a fault that should raise it. Among
+  those with none are `far_part`, `cut_ending`, `rubbing_notes`, `muddy_pedal` and
+  `same_again`, so how often they stay silent is not known. That each is said and
+  goes again is held ([below](#what-holds-it-to-its-claims)).
 - **How much there is of a room.** `dry` and `clean` read what the sounds go
   through, and not how much of it is heard. A room that is turned down 24 dB is
   still a room.
@@ -1298,6 +1353,13 @@ What is known not to be right yet:
 - **A trial calls an instrument by its title** and a rejection by the preset it
   comes with: `organ "Reed Organ"` and `organ with the preset "Harmonium"` are one
   sound.
+- **A remark has three times at the most** and no list of its sections, but for
+  `muddy_pedal` and those that name notes or sections in their words. What a person says of
+  a section in which none of the three lies counts as something that was missed.
+- **A deep and slow wave on a level** is taken for a part that comes in and dies away: from
+  about 12 dB on, where one round of it takes four bars. A part that is covered where such a
+  wave is low is among what came near then, and no problem, unless that is so over the whole
+  section.
 
 Nobody has listened to a reel, and one person to one trial. The questions of a
 reel, how long a place of it is, how strong a planted fault has to be to be

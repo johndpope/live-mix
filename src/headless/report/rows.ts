@@ -31,10 +31,12 @@ export interface PartRows {
   readonly ducked: number
   /** How much of it both of them take from one tenth of a second to another, in dB. */
   readonly takenIn: (from: number, to: number) => number
-  /** What its own level is in a tenth of a second, as a factor: what the part says, or what a move of its section does. */
+  /** What its own level is in a tenth of a second, as a factor: what the part says, or what a move does there. */
   readonly levelAt: (row: number) => number
   /** The same of its group. 1 for a part that is in none. */
   readonly groupAt: (row: number) => number
+  /** The same of the mix, which every part goes through. 1 where nothing moves it. */
+  readonly mixAt: (row: number) => number
 }
 
 /** Every part of a finished piece as it is in the file. */
@@ -101,6 +103,7 @@ export function rowsOf({ prepared, parts, audio, gainDb }: RenderedPiece): PartR
       takenIn: (from, to) => -movedIn(from, to) - duckedIn(from, to),
       levelAt: (row) => own((row + 0.5) * HOP_SEC),
       groupAt: (row) => ofGroup((row + 0.5) * HOP_SEC),
+      mixAt: (row) => ofMix((row + 0.5) * HOP_SEC),
     }
   })
 }

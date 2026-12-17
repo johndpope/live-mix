@@ -54,6 +54,7 @@ interface Lane {
   /** What each pitch is, where it has a row of its own. */
   readonly rows?: 'drum' | 'piece'
   readonly nameOf: (pitch: number) => string
+  readonly pedal?: PictureLane['pedal']
 }
 
 /** How much of the lanes there is room for. */
@@ -76,7 +77,7 @@ export function laneStrips(parts: readonly PictureLane[], room: number, flats: b
   return [...shown.map((lane) => stripOf(lane, fit)), ...leftOut(lanes, fit)]
 }
 
-function laneOf({ name, notes, drums, pieces }: PictureLane, flats: boolean): Lane {
+function laneOf({ name, notes, drums, pieces, pedal }: PictureLane, flats: boolean): Lane {
   const pitches = new Map<number, PictureNote[]>()
   for (const note of notes) {
     const same = pitches.get(note.note)
@@ -89,6 +90,7 @@ function laneOf({ name, notes, drums, pieces }: PictureLane, flats: boolean): La
     pitches: [...pitches].sort(([a], [b]) => b - a),
     rows: drums ? 'drum' : pieces && 'piece',
     nameOf: (pitch) => rows.get(pitch) ?? pitchName(pitch, flats),
+    pedal,
   }
 }
 
@@ -102,7 +104,9 @@ function fitOf(lanes: readonly Lane[], room: number): Fit {
     parts: lanes.length,
   }
   const over = (): boolean => {
-    const highs = lanes.slice(0, fit.parts).map((lane) => ABOVE + highOf(lane, fit) + BELOW)
+    const highs = lanes
+      .slice(0, fit.parts)
+      .map((lane) => ABOVE + highOf(lane, fit) + underOf(lane) + BELOW)
     const all = [...highs, ...leftOut(lanes, fit).map(({ high }) => high)]
     return all.reduce((sum, high) => sum + high, 0) > room
   }
@@ -119,6 +123,9 @@ function highOf({ pitches, rows }: Lane, fit: Fit): number {
   const semitones = pitches[0][0] - pitches[pitches.length - 1][0]
   return Math.floor(Math.min(fit.high, Math.max(TWO_NAMES, semitones * SEMITONE + 2 * HALF)))
 }
+
+/** How high the line of its pedal is, which is under them. */
+const underOf = ({ pedal }: Lane): number => (pedal ? ROW : 0)
 
 /** A strip that says what is not in the picture, or none. */
 function leftOut(lanes: readonly Lane[], fit: Fit): Strip[] {
@@ -152,9 +159,10 @@ type Shown = Pick<Strip, 'marks' | 'draw'>
 
 function stripOf(lane: Lane, fit: Fit): Strip {
   const high = highOf(lane, fit)
+  const shown = shownOf(lane, fit, high)
   return {
-    ...{ name: lane.name, high: ABOVE + high + BELOW, apart: true, ruled: true },
-    ...shownOf(lane, fit, high),
+    ...{ name: lane.name, high: ABOVE + high + underOf(lane) + BELOW, apart: true, ruled: true },
+    ...(lane.pedal ? withPedal(shown, lane.pedal, ABOVE + high + ROW / 2) : shown),
   }
 }
 
@@ -249,5 +257,36 @@ function* barsOf(
     while (to < wide && touch[to] === touch[from]) to += 1
     if (touch[from] > 0) yield [left + from, to - from, TOUCHES[touch[from] - 1][1]]
     from = to
+  }
+}
+
+// --- Its pedal --------------------------------------------------------------------
+
+/** How thick the line of a pedal is that is all the way down. */
+const PEDAL = 6
+/** What is free in it at least where the pedal is up, however short that is. */
+const FREE = 2
+
+/** The same lane with a line under it where the pedal is down, as thick as that is deep. */
+function withPedal(
+  { marks = [], draw }: Shown,
+  pedal: NonNullable<Lane['pedal']>,
+  middle: number,
+): Shown {
+  return {
+    marks: [...marks, { text: 'pedal', middle }],
+    draw: (paint, axis) => {
+      draw(paint, axis)
+      let [end, endSec] = [-Infinity, -Infinity]
+      for (const { atSec, durSec, depth } of pedal) {
+        const isAnew = atSec > endSec + 1e-6
+        const from = isAnew ? Math.max(axis.column(atSec), end + FREE) : end
+        const to = axis.column(atSec + durSec)
+        if (to <= from) continue
+        const thick = Math.max(1, Math.round(PEDAL * depth))
+        paint.fill(from, middle - Math.ceil(thick / 2), to - from, thick, 'small')
+        ;[end, endSec] = [to, atSec + durSec]
+      }
+    },
   }
 }
