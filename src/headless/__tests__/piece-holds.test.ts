@@ -87,8 +87,8 @@ describe('a piece held to a lesson that can be measured', () => {
   })
 
   it('answers nothing for a matter nothing here measures', async () => {
-    const cheap = lesson({ matter: matterOfWords('it sounds cheap'), words: 'it sounds cheap' })
-    expect(holdsBroken(await cutUp(), [cheap])).toEqual([])
+    const thin = lesson({ matter: matterOfWords('the sound is thin'), words: 'the sound is thin' })
+    expect(holdsBroken(await cutUp(), [thin])).toEqual([])
   })
 
   it.each([

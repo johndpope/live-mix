@@ -94,7 +94,7 @@ One thing a person says already acts: a rejected sound is taken out of what `fin
 
 - More measurable matters. This plan builds the hold with one matter; another is a row in that table and its check. How many of a part's bars are unlike each other is the next candidate, once a verdict gives a counted reason for its figure.
 - Writing a praised style into the skill pages, which is another piece of work.
-- Detectors for the sound a listener calls cheap, which are another piece of work.
+- Detectors for a sound a listener does not believe, which are another piece of work.
 
 ### Outstanding Questions
 
