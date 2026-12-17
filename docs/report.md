@@ -667,6 +667,10 @@ keeps some of it out where more than one rejection is of it. Where a name in
 `allow` is that of nothing that was rejected, it tells the nearest that are, and
 `keep_verdict` with nothing in it [lists them all](#what-comes-of-it).
 
+What they said against a sound in a trial, with its number in `wrong`, is no
+rejection and is not lifted with one. Where it stands, the answer to `allow` says
+so, with the call that takes its place once they like that sound.
+
 From then on a search leaves it out, and says how many were left out, why in the
 person's own words, and what to send to have them again:
 

@@ -433,3 +433,28 @@ export function choiceLines(
         ]),
   ]
 }
+
+/** A trial in which they did not like some of what is offered again, by its numbers, and whether it is still here to be spoken of. */
+export interface Against {
+  readonly of: string
+  readonly numbers: readonly number[]
+  readonly isHere: boolean
+}
+
+/**
+ * That what they said in trials against something stays where that is offered
+ * again, and the call that takes its place. It is for them to like it.
+ */
+export function stillAgainstLines(trials: readonly Against[]): string[] {
+  if (trials.length === 0) return []
+  const what = trials.map(
+    ({ of, numbers }) =>
+      `number${numbers.length === 1 ? '' : 's'} ${listed(numbers.map(String))} of ${of}`,
+  )
+  const open = trials.find(({ isHere }) => isHere)
+  const { of, numbers = [] } = open ?? {}
+  const call = `keep_verdict ${JSON.stringify({ of, liked: numbers.map(String) })}`
+  const like = trials.flatMap((each) => each.numbers).length === 1 ? 'it' : 'them'
+  const until = ` until they like ${like} and ${trials.length === 1 ? call : `a call such as ${call}`} says so`
+  return [`What they said against ${listedShort(what, MOST_WORDS)} stays${open ? until : ''}.`]
+}

@@ -27,6 +27,7 @@ import {
 } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { hostOf, libraryOf, listed } from './tools-support'
+import { soundOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
@@ -168,6 +169,91 @@ describe('the reason that is kept', () => {
     ['one thing is named twice', { said: WORDS, reject: ['5', 'slowed-tape-piano'] }],
   ])('has nothing more said of it where %s', async (_, said) => {
     expect(await say(host, { of, ...said })).not.toContain('The reason that is kept')
+  })
+})
+
+// --- What they said in a trial -----------------------------------------------------------------------------
+
+describe('what they said against a sound of a trial', () => {
+  const TRIAL = 'trial-of-keys@1'
+  const says = (said: JsonObject, its = host): Promise<string> => answerOf(keepVerdict, said, its)
+  const back = async (allow: string, its = host): Promise<string[]> =>
+    (await says({ allow: [allow] }, its)).split('\n')
+  const stays = (what: string, them: string, liked: JsonObject): string =>
+    `What they said against ${what} stays until they like ${them} keep_verdict ${JSON.stringify(liked)} says so.`
+  const THIRD = stays(`number 3 of ${TRIAL}`, 'it and', { of: TRIAL, liked: ['3'] })
+
+  beforeEach(async () => {
+    await host.works.keep(of, [soundOf(1)])
+  })
+
+  it('stays where that is offered again, and is told with the call that takes its place', async () => {
+    await says({ of: TRIAL, said: 'not the third', wrong: ['3: a toy'], reject: ['3'] })
+    expect(await back(keys)).toEqual([`${called} is offered again.`, THIRD])
+    // It is so too where nothing keeps it out any more.
+    const offered = `${called} is not rejected, so nothing was changed.`
+    expect(await back(keys)).toEqual([offered, THIRD])
+    const [, call] = /keep_verdict (\{.*\}) says so/.exec(THIRD) ?? []
+    await says(JSON.parse(call) as JsonObject)
+    expect(await back(keys)).toEqual([offered])
+  })
+
+  it.each<readonly [what: string, said: JsonObject]>([
+    ['the words are of all of it', { said: 'the third is a toy', reject: ['3'] }],
+    ['they are of another sound', { wrong: ['2: a toy'], reject: ['3'] }],
+  ])('is told of nowhere where %s', async (_, said) => {
+    await says({ of: TRIAL, ...said })
+    expect(await back(keys)).toEqual([`${called} is offered again.`])
+  })
+
+  it('is told of nowhere where the same call says that they like it', async () => {
+    await says({ of: TRIAL, wrong: ['3'], reject: ['3'] })
+    const text = await says({ of: TRIAL, liked: ['3'], allow: ['3'] })
+    expect(text).toContain(`${called} is offered again.`)
+    expect(text).not.toContain('What they said against')
+  })
+
+  it('is told of all that is offered again with a folder, in up to three trials', async () => {
+    const ids = [madeId(1), madeId(2), madeId(3), 'felt-piano']
+    const sounds = ids.map((id, index) => ({ number: index + 1, id, name: `Sound ${id}` }))
+    for (const as of ['bass', 'pad', 'lead', 'chords', 'percussion'] as const) {
+      await host.works.keep({ ...of, title: as, document: { title: as, as, sounds } }, [soundOf(1)])
+      await says({ of: `${as}@1`, wrong: ['1', '3', '4'] })
+    }
+    await say(host, { reject: ['Dusty Drums'], whole: 'folder' })
+    const [, line] = await back('Dusty Drums')
+    const numbers = ['percussion', 'chords', 'lead'].map((as) => `numbers 1 and 3 of ${as}@1`)
+    expect(line).toBe(
+      stays(`${numbers.join(', ')} and 2 more`, 'them and a call such as', {
+        of: 'percussion@1',
+        liked: ['1', '3'],
+      }),
+    )
+  })
+
+  it('is told of a file by what was in it, wherever that lies by now', async () => {
+    const path = '/home/me/Downloads/thump.wav'
+    const sounds = [{ number: 1, id: path, content: madeId(1), name: 'thump' }]
+    const document = { title: 'Thumps', as: 'percussion', sounds }
+    await host.works.keep({ ...of, title: 'Thumps', document }, [soundOf(1)])
+    await says({ of: 'thumps@1', wrong: ['1'], reject: ['1'] })
+    const [, line] = await back('Kick 1')
+    expect(line).toBe(stays('number 1 of thumps@1', 'it and', { of: 'thumps@1', liked: ['1'] }))
+  })
+
+  it('is told with no call where that trial is not here any more', async () => {
+    await says({ of: TRIAL, wrong: ['3'], reject: ['3'] })
+    const { records } = host
+    const its = hostOf({ library, records })
+    expect(await back(keys, its)).toEqual([
+      `${called} is offered again.`,
+      `What they said against number 3 of ${TRIAL} stays.`,
+    ])
+    // Another one has its name by now.
+    await its.works.keep({ ...of, document: { ...of.document, as: 'lead' } }, [soundOf(1)])
+    expect((await back(keys, its)).at(-1)).toBe(
+      `What they said against number 3 of ${TRIAL} stays.`,
+    )
   })
 })
 
