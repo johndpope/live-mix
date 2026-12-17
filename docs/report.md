@@ -110,12 +110,18 @@ to 1.6. In two other pieces of that corpus the strengths lie on another scale, s
 were left out. Of twelve strikes in a row four in ten stretches were as even, so it
 says less of a short phrase than of a whole piece.
 
-A part that a hand performs is counted by what is heard of it. Each step of its strikes
-is heard as deep as the hand means it, whatever the instrument makes of a strike by
-itself ([performing](performing.md)). So it is even only where fewer than 13 of 127 lie
-between the two as well, taken by the `depth` of its hand. The least that any of the 88
-performances had was 15. With a hand on it `one_touch` means a tune that goes nowhere,
-and it is said of an organ, which does not answer to how it is struck.
+A part that a hand performs is counted by how far apart its strikes lie as well.
+A hand makes each step of them heard, on most instruments as a quarter or a
+third of a decibel ([performing](performing.md)). So such a part is even only
+where fewer than 13 of 127 lie between the two as well. The least that any of
+the 88 performances had was 15. With a hand on it `one_touch` means a line that
+stays where it is.
+
+It is never said of a bass that a hand plays. That goes half as deep as the
+others on purpose, and to be steady is no fault in it. It is said of an organ as
+of any other, though that is hardly louder where it is struck harder: what is
+counted is how a part is struck, and nothing there knows how its instrument
+answers.
 
 In the ten pieces that [faults are planted in](#how-often-it-stays-silent) the hardest
 notes of a part are 1.3 to 1.55 times its softest, counted in this way. That is what the
