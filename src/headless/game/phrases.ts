@@ -63,7 +63,10 @@ export interface PlannedPhrase {
   readonly parts: readonly PhrasePart[]
 }
 
-/** A piece as its phrases have it: each time a section comes it is played the same way. */
+/**
+ * A piece as its phrases have it. Where nobody performs it, a section is
+ * played the same way each time it comes.
+ */
 export interface PlannedMusic {
   readonly piece: Piece
   readonly timeline: Timeline

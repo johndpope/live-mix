@@ -241,6 +241,15 @@ describe('how long a note is held to hear how loud it is', () => {
     const quick = 'C4:.5@110 E4:.5@60 D4:.5@85 C4:.5@60'
     expect(await heldOn(quick, { pedal: 'down' })).toEqual([expect.closeTo(0.8, 6)])
   })
+
+  it('is as long as that too on an instrument whose own pedal the foot moves', async () => {
+    const quick = 'C4:.5@110 E4:.5@60 D4:.5@85 C4:.5@60'
+    const felt = { sound: 'felt-piano' }
+    expect(await heldOn(quick, felt)).toEqual([expect.closeTo(0.3, 6)])
+    expect(await heldOn(quick, { ...felt, pedal: 'down' })).toEqual([expect.closeTo(0.8, 6)])
+    // Changed with each beat, the pedal lets the notes on a beat sound for all of it.
+    expect(await heldOn(quick, { ...felt, pedal: 1 })).toEqual([expect.closeTo(0.6, 6)])
+  })
 })
 
 describe('how hard a note is struck by a hand that goes deep', () => {
@@ -1002,6 +1011,25 @@ describe('a phrase that a hand plays on a keyboard, with nothing written for how
       expect(Math.max(...over)).toBeLessThan(7)
     },
   )
+
+  it('leans from note to note as far as in the take that these rules were chosen by', async () => {
+    // Stroke by stroke, from the lowest note to the highest, in dB beside the middle one of them all.
+    const LIKED = [
+      ...[[-3.2, -3.7, -3.3, -1.2], [-0.5], [-0.1], [1.6]],
+      ...[[0.6, -2.4, -2, 3.1], [2], [-2, -2.9, -1.1, 2.5]],
+      ...[[-0.6, -1.5, 2.7], [3.9], [7.2], [2.1, 0.9, 2.3, 8.7]],
+      [0.4, 0, 0, 4.4],
+    ]
+    const strokes = await comesOut('tines-over-felt')
+    expect(strokes.map(({ length }) => length)).toEqual(LIKED.map(({ length }) => length))
+    const all = strokes.flat()
+    const middle = [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)]
+    for (const [n, stroke] of strokes.entries()) {
+      for (const [i, loud] of stroke.entries()) {
+        expect(loud - middle, `note ${i + 1} of stroke ${n + 1}`).toBeCloseTo(LIKED[n][i], 0)
+      }
+    }
+  })
 
   it.each(['tine-piano', 'tines-over-felt'])(
     'goes further on %s than by itself where it is played softly too, and its tune stands no nearer to its chords',

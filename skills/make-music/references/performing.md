@@ -80,7 +80,7 @@ Leave out `roll` and how hard each note is struck: the hand adds its own. Write:
 - **A note held on purpose**, past the next chord, and the last chord until it has died away.
 - **An accent or an echo**, with `@` on that note. Keep every other step small: from note to note of a tune pianists move by 4 of 127, and nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar.
 - **Where a section goes**: `"keys.dynamics": ["p", "ff"]`.
-- **What is different when a tune comes back.** The same notes are played the same way.
+- **What is different when a tune comes back.** The same notes are played nearly the same way.
 
 The report says `one_touch` of a part that strikes all of its notes about as hard. With a hand on it that is a tune that stays where it is, and never a bass.
 
