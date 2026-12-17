@@ -247,7 +247,7 @@ A part that is a text is its sound and nothing else: `"bass": "string-bass"` is
 | `pan`        | -1 to 1                                                                                                       | `0`                                 | brought in   | From left to right. Past 1, up to 100 to either side, it is read as percent                                                     |
 | `effects`    | a list, up to 16 ([effects](#effects))                                                                        | none                                | refused      | What it goes through, after the effects its preset has                                                                          |
 | `send`       | -80 to 12 for each space, as in `{"room": -14}`                                                               | none                                | brought in   | How much of it goes to a space, in dB ([spaces](#spaces)). A name alone or a list of names is sent at -12                       |
-| `duck`       | the name of a part, or fields of its own ([duck](#duck))                                                      | none                                | refused      | What it steps back for                                                                                                          |
+| `duck`       | the name of a part, a list of names, or fields of its own ([duck](#duck))                                     | none                                | refused      | What it steps back for                                                                                                          |
 | `feel`       | fields of its own ([feel](#feel))                                                                             | as the piece has it, field by field |              | How it is played                                                                                                                |
 | `range`      | 3 to 40                                                                                                       | as what plays it has it             | brought in   | How many dB louder it is at `ff` than at `pp` ([range](#range))                                                                 |
 | `pedal`      | a word, a number of beats from 0.5 to 32, a list of beats, or fields of its own ([pedal](#the-sustain-pedal)) | none                                | refused      | How it uses the sustain pedal                                                                                                   |
@@ -462,14 +462,18 @@ A part can step back each time another one strikes, as a bass does for a kick.
 alone means its kick. Each note, stroke and piece of a cut counts. A loop that is held
 never strikes, which is told.
 
+Several stand in a list, at most eight: with `"duck": ["keys", "kick"]` held strings
+make room for the hand that plays the figure and for the kick, as far for one as for
+the other. Where two strike close together, it goes down again from where it has come to.
+
 <!-- fields: duck -->
 
-| Field   | Takes                                  | Left out                                            | Out of range | What it is                                         |
-| ------- | -------------------------------------- | --------------------------------------------------- | ------------ | -------------------------------------------------- |
-| `by`    | the name of a part, or a drum as above | needed                                              | refused      | What it steps back for                             |
-| `voice` | the name of a drum                     | the kick of a kit, and every note of any other part | refused      | Which drum of `by` counts                          |
-| `down`  | -40 to 40                              | `6`                                                 | brought in   | How far, in dB. It goes down whichever sign it has |
-| `back`  | 1/16 to 16                             | `0.5`                                               | brought in   | The beats it takes to come back                    |
+| Field   | Takes                                                  | Left out                                            | Out of range | What it is                                                          |
+| ------- | ------------------------------------------------------ | --------------------------------------------------- | ------------ | ------------------------------------------------------------------- |
+| `by`    | the name of a part, a drum as above, or a list of them | needed                                              | refused      | What it steps back for                                              |
+| `voice` | the name of a drum                                     | the kick of a kit, and every note of any other part | refused      | Which drum of `by` counts. In a list a drum is named after its part |
+| `down`  | -40 to 40                                              | `6`                                                 | brought in   | How far, in dB. It goes down whichever sign it has                  |
+| `back`  | 1/16 to 16                                             | `0.5`                                               | brought in   | The beats it takes to come back                                     |
 
 ### The drums of a kit
 

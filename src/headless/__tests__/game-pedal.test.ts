@@ -14,6 +14,7 @@ import { type MusicSound, type PhraseSound, renderMusic } from '../game/music'
 import { planMusic } from '../game/phrases'
 import { thingsOf } from '../game/things'
 import { inline } from '../jobs'
+import { timelineOf } from '../piece/clock'
 import { type PartSound } from '../piece/format'
 import { HeldRenders } from '../piece/held'
 import { struckOn } from '../piece/make'
@@ -241,7 +242,8 @@ describe('strings that ring on under a pedal', () => {
       sections: { a: { bars: 4, play: { keys: line.join(' ') } } },
     }
     const written = await pieceOf(document)
-    const [{ played }] = prepare(written, RATE).parts
+    // At the tempo at which a game has it, which slows down for no end.
+    const [{ played }] = prepare(written, RATE, timelineOf(written, true)).parts
     const open = RUN.held.open()
     const strikes = struckOn(RATE, { open, workers: inline, run: { sliceMs: 0 } })
     const { played: all, seconds } = await planMusic(written, strikes).finally(() => open.close())

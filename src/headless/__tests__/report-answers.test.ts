@@ -307,6 +307,24 @@ describe('a part that steps back too far', () => {
       })
     },
   )
+
+  it('goes on stepping back for each of several, and is told of all of them', async () => {
+    const parts = {
+      ...{ ...LEAD, drums: { sound: 'drum-kit' } },
+      air: { sound: 'high', duck: { by: ['lead', 'snare', 'kick'], down: 30, back: 4 } },
+    }
+    const beats = { steps: { kick: 'x.......x.......', snare: 'x...x...x...x...' } }
+    const problem = await answered(
+      tones(parts, {}, { play: { lead: 'C4:8', drums: beats, air: 'C4:8' } }),
+    )
+    expect(problem).toMatchObject({ code: 'far_part', parts: ['air'] })
+    expect(problem.said).toContain('stepping back for "lead" and "drums" takes')
+    expect(problem.try).toEqual({
+      parts: {
+        air: { duck: { by: ['lead', 'drums.snare', 'drums.kick'], down: 6, back: 0.5 } },
+      },
+    })
+  })
 })
 
 describe('a part that is not heard', () => {

@@ -128,6 +128,25 @@ describe('the mix of a piece', () => {
     expect(Math.abs(levelOf(air, 2.7, 3.5) - still)).toBeLessThan(0.5)
   })
 
+  it('has a part step back for the strokes of two others', async () => {
+    const mix = await mixing({
+      parts: {
+        ...{ kick: 'clack', hand: 'clack' },
+        air: { sound: 'hiss', duck: { by: ['hand', 'kick'], down: 12, back: 1 } },
+      },
+      sections: { A: { bars: 2, play: { kick: bar(0), hand: bar(8), air: { hold: true } } } },
+    })
+    const air = await mix(only('air'))
+    const still = levelOf(air, 1.7, 1.95)
+    // A bar is two seconds: the kick on one, the hand on three.
+    for (const at of [1, 2, 3]) {
+      const down = levelOf(air, at + 0.02, at + 0.05) - still
+      expect(down).toBeGreaterThan(-12.5)
+      expect(down).toBeLessThan(-9)
+    }
+    expect(Math.abs(levelOf(air, 2.7, 2.95) - still)).toBeLessThan(0.5)
+  })
+
   it.each([
     ['hall-reverb', 'strokes', 'burst', 'x...x...x...x...'],
     ['hall-reverb', 'what is held', 'hiss', { hold: true }],

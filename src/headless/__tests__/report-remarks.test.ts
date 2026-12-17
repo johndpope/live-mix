@@ -155,7 +155,7 @@ const REMARKED: readonly Remarked[] = [
     code: 'one_touch',
     when: 'nobody says how hard a part strikes its notes, and not where a move lets them grow',
     of: piano(EIGHTHS),
-    said: /^"keys" \(\d\d to 1\d\d of 127\) strikes all of its notes about as hard: "performing": true has a hand play it, "@" behind a note says how hard it is struck, and a move of "keys\.dynamics" lets a stretch grow or fall$/,
+    said: /^"keys" \(\d\d to 1\d\d of 127\) strikes all of its notes about as hard: "performing": true has a hand play it, "@" behind a note, or X, x and o in a "rhythm", say how hard it is struck, and a move of "keys\.dynamics" lets a stretch grow or fall$/,
     not: piano('', {
       sections: {
         A: { bars: 4, play: { keys: EIGHTHS }, moves: { 'keys.dynamics': ['p', 'ff'] } },
@@ -417,7 +417,7 @@ describe('what shows that no hand plays it', () => {
     // Nothing is written of how hard a note is struck, so a hand has to be asked for or it is all alike.
     const alike = await said(false)
     expect(alike).toMatch(/^"keys" \(\d+ to \d+ of 127\) strikes all of its notes about as hard: /)
-    expect(alike).toContain('"performing": true has a hand play it, "@" behind a note says')
+    expect(alike).toContain('"performing": true has a hand play it, "@" behind a note, or ')
     // It is no harder at its fullest than half as hard again as at its softest, and each step is heard.
     expect(await said(true)).toBeUndefined()
     // Where the instrument answers as it does by itself, the same strikes are heard as nearly level.

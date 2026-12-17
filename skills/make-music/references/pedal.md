@@ -2,7 +2,7 @@
 
 How a piano, a harp or a guitar rings on, and when it is cleared.
 
-Give every piano, electric piano and guitar `"pedal": "chords"`: it changes with the harmony. It needs no `chords` on the section, but with them it is sure. Without a pedal each note stops as its key goes up. No report tells you: without its pedals this piece is silent before bar 3, and gets "no problem found".
+Give every piano, electric piano and guitar `"pedal": "chords"` (not a [figure over a machine](grooves.md)): it changes with the harmony. It needs no `chords` on the section, but with them it is sure. Without a pedal each note stops as its key goes up. No report tells you: without its pedals this piece is silent before bar 3, and gets "no problem found".
 
 ```json piece
 {

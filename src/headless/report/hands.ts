@@ -6,8 +6,9 @@
 // the rest. A kit is struck one drum at a time, and keeps time for the others.
 // Where a hand performs a part, how far apart it strikes a chord is said there.
 // How hard it strikes is heard step by step, so less of that is enough, and a
-// bass is steady under it on purpose. Both are habits, and true of all that a
-// part plays, so neither has a time.
+// bass is steady under it on purpose. What goes round with the drums is to come
+// the same each time, so no hand is offered to that. Both are habits, and true
+// of all that a part plays, so neither has a time.
 
 import { depthOf } from '../piece/depth'
 import { type PlayedPart } from '../piece/perform'
@@ -65,16 +66,22 @@ interface Struck {
   readonly isDeep: boolean
   /** Whether it is a bass that a hand performs, which goes less far than the rest so that they can stand on it. */
   readonly isSteady: boolean
+  /** Whether it goes round with the drums. */
+  readonly isLocked: boolean
 }
 
-/** What shows in the notes of a piece that no hand played them. */
-export function handsIn(parts: readonly PlayedPart[]): Found<Remark>[] {
+/** What shows in the notes of a piece that no hand played them. Those that are locked, by their names, go round with the drums. */
+export function handsIn(
+  parts: readonly PlayedPart[],
+  locked: ReadonlySet<string>,
+): Found<Remark>[] {
   const struck = parts.filter(isStruck).map((played): Struck => {
     const { name, role, performing } = played.part
     const isByHand = (performing?.amount ?? 0) > 0
     return {
       ...{ name, strikes: strikesOf(played), isByHand },
       ...{ isDeep: depthOf(played) > 0, isSteady: isByHand && role === 'bass' },
+      isLocked: locked.has(name),
     }
   })
   const chordsOf = ({ strikes, ...part }: Struck): Struck => ({
@@ -106,24 +113,30 @@ export function handsIn(parts: readonly PlayedPart[]): Found<Remark>[] {
       'struck_at_once',
       atOnce,
       (named) =>
-        `the notes of each chord of ${named(({ strikes }) => `${strikes.length}`)} begin in one instant, as no hand strikes them: "performing": true has a hand play it, and "roll" in the "feel" of a part spreads its chords over so many milliseconds`,
+        `the notes of each chord of ${named(({ strikes }) => `${strikes.length}`)} begin in one instant, as no hand strikes them: ${handFor(atOnce, ', and ')}"roll" in the "feel" of a part spreads its chords over so many milliseconds`,
     ),
     ...says('one_touch', even, (named) => {
       const range = (part: Struck): string =>
         [...new Set(strengthsOf(part).map((strength) => rounded(strength, 0)))].join(' to ')
-      const isOne = even.length === 1
-      const its = isOne ? 'strikes all of its notes' : 'each strike all of their notes'
-      const byHand = even.every(({ isByHand }) => isByHand)
-        ? ''
-        : `"performing": true has a hand play ${isOne ? 'it' : 'them'}, `
+      const its = even.length === 1 ? 'strikes all of its notes' : 'each strike all of their notes'
       const move = JSON.stringify(`${even[0].name}.dynamics`)
-      return `${named((part) => `${range(part)} of ${HARDEST}`)} ${its} about as hard: ${byHand}"@" behind a note says how hard it is struck, and a move of ${move} lets a stretch grow or fall`
+      return `${named((part) => `${range(part)} of ${HARDEST}`)} ${its} about as hard: ${handFor(even, ', ')}"@" behind a note, or X, x and o in a "rhythm", say how hard it is struck, and a move of ${move} lets a stretch grow or fall`
     }),
   ]
 }
 
+/** What has a hand play them, up to what comes behind it. Only those that have none yet, and none that go round with the drums: a hand rolls the chords, and slows the end down where no drum plays there. */
+function handFor(those: readonly Struck[], behind: string): string {
+  const free = those.filter(({ isByHand, isLocked }) => !isByHand && !isLocked)
+  if (free.length === 0) return ''
+  const all = those.length === 1 ? 'it' : 'them'
+  const whom =
+    free.length === those.length ? all : listedShort(free.map(({ name }) => quoted(name)))
+  return `"performing": true has a hand play ${whom}${behind}`
+}
+
 /** Whether somebody could be heard to strike it. */
-function isStruck({ part: { role, sound } }: PlayedPart): boolean {
+export function isStruck({ part: { role, sound } }: PlayedPart): boolean {
   if (sound.drums !== undefined || groupOf(role) === 'drums' || BEHIND.includes(role)) return false
   return sound.plays.kind !== 'instrument' || sound.plays.swells === undefined
 }

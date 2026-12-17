@@ -28,7 +28,7 @@ The main recording gives the tempo and is not stretched. The others follow:
 - A move in pitch is a tape that runs faster. A voice or a piano bears two half steps, a bow four.
 - One break has the kick and the snare. Of a second one keep the top, from 2.5 kHz on ([glue](glue.md)).
 - They count alike: triplets, with hits on 0.33 and 0.67 of a beat, stumble over straight sixteenths.
-- Two that strike together lie within 12 ms of each other. `"feel": {"late": 13}` moves what is cut, and so does a swing. What is held does not move. A bow speaks 15 to 55 ms late: -25 puts it in time.
+- Two that strike together lie within 12 ms. `"feel": {"late": 13}` moves what is cut, and so does a swing. What is held does not move. A bow speaks 15 to 55 ms late: -25 puts it in time.
 
 ## A piece out of them
 
@@ -81,13 +81,13 @@ The main recording gives the tempo and is not stretched. The others follow:
 }
 ```
 
-- What has no beat is cut in seconds and laid on beats with `at`. It follows neither the tempo nor the key. If the report takes it for a loop, tell `label_sound`, which changes no file: `{"sound": "…", "loop": false}`. In one row each piece takes whole beats, or what stands behind it: `0s-0.25s:.5`.
+- What has no beat is cut in seconds and laid on beats with `at`. It follows neither the tempo nor the key. If the report takes it for a loop, tell `label_sound`: `{"sound": "…", "loop": false}`. In one row each piece takes whole beats, or what stands behind it: `0s-0.25s:.5`.
 - A piece of a break begins on a stroke: `hits` tells where.
 - A piece brings its chord along. Take it from the same bar, or move it ([lining-up](lining-up.md)).
 
 ## Before it is a loop
 
-Three rounds of a loop can be alike. The fourth is not ([variation](variation.md)): another order, a softer piece, one backwards, a bar without it. One of a real hand can stay, if what is over it changes.
+Three rounds of a loop can be alike. The fourth is not ([variation](variation.md)): another order, a softer piece, one backwards, a bar without it. One of a real hand can stay, if what is over it changes. Chords over a drum machine do: [grooves](grooves.md).
 
 A loop under a tune gives way to it: these chords lose 5 dB at 400 Hz, where it lies too.
 

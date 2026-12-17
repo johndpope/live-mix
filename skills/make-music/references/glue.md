@@ -84,7 +84,7 @@ What a stroke is over or under a whole eighth, times `30000 / tempo`, is its lea
 
 ## 3. Somebody under the machine
 
-A machine's strokes are alike, so from bar one a hand plays under it: a hand drum, a shaker, the top of a break. If none is recorded, write it: a strength for each stroke, two or three holes a bar, never the same ones. Some styles want none. Accents go by their place in the bar: `x` is only 2.5 dB under `X`, `o` 7. A clap cut to `0s-0.05s` is over after a tenth of a second.
+A machine's strokes are alike, so from bar one a hand plays under it: a hand drum, a shaker, the top of a break. If none is recorded, write it: a strength for each stroke, two or three holes a bar, never the same ones, but always one before each stroke of a figure in the keys ([layers](layers.md)). Some styles want none. Chords and bass go round with the machine: [grooves](grooves.md). Accents go by their place in the bar: `x` is only 2.5 dB under `X`, `o` 7. A clap cut to `0s-0.05s` is over after a tenth of a second.
 
 ## 4. One room, one width, one bus
 

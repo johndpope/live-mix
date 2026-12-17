@@ -25,7 +25,7 @@ Write the notes alone, and set it on the piece, or on each part that a hand play
 }
 ```
 
-That sound is a clean electric piano that opens up where it is struck harder, with a felt piano quietly under it. Any other that answers to a hand will do.
+That sound is a clean electric piano that opens up where it is struck harder, over a quiet felt piano. Any other that answers to a hand will do.
 
 Both hands of one player are one part, as two texts of its list: so it is known which note is the tune. A left hand in a part of its own is another player. Give that one a lower `level` and `"feel": { "late": 18 }`. A sound in unison is a second part with the same text and hand, at a lower `level`, and with `loose` and `touch` at 0 in both.
 
@@ -76,7 +76,7 @@ With `depth` at 0 both are as the instrument has them, and so they are where a p
 Leave out `roll` and how hard each note is struck: the hand adds its own. Write:
 
 - **Rests.** Phrases are found by them.
-- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. Over a drum machine it is the other way round: one figure of one or two bars repeats to the end, and what changes is the layers, the filter and the hook.
+- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. But over a drum machine one figure of one or two bars repeats to the end ([grooves](grooves.md)), and what changes is the layers ([layers](layers.md)), the filter and the hook.
 - **A note held on purpose**, past the next chord, and the last chord until it has died away.
 - **An accent or an echo**, with `@` on that note. Keep every other step small: from note to note of a tune pianists move by 4 of 127, and nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar.
 - **Where a section goes**: `"keys.dynamics": ["p", "ff"]`.

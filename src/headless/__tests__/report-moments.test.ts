@@ -21,6 +21,7 @@ import {
   reportText,
 } from '../report'
 import { type Close, type Spot, strikesOn, timeOf, whenSaid, worstOf } from '../report/moments'
+import { FREE } from './groove-support'
 import { click, recording, STRICT, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { type Made, problemsIn, Reporter } from './report-support'
@@ -2445,9 +2446,14 @@ describe('what is worth a look in a piece', () => {
   })
 
   it('has no time where it is a habit of a part, and true of all that it plays', async () => {
-    const chords = line(8, () => '[C4 E4]:1 [D4 F4] [C4 E4] [D4 F4]')
-    const { report } = await reporter.of(piano({ A: { bars: 8, play: { keys: chords } } }))
-    for (const code of ['struck_at_once', 'one_touch'] as const) {
+    const free = { follow: 'chords', rhythm: FREE.slice(0, 8).join(' ') }
+    const { report } = await reporter.of(
+      piano(
+        { A: { bars: 8, chords: 'Am | F', play: { keys: free, drum: { steps: 'x...' } } } },
+        { parts: { keys: 'felt-piano', drum: { sound: 'hit', role: 'kick' } }, form: 'A A' },
+      ),
+    )
+    for (const code of ['struck_at_once', 'one_touch', 'no_figure', 'bare'] as const) {
       const { parts, ...its } = remarked(report, code)
       expect(parts).toEqual(['keys'])
       expect(its).not.toHaveProperty('at')

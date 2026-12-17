@@ -18,6 +18,7 @@ harbour | silenced | bass | x hidden_part | x hidden_part | x silent_part | -
 harbour | silenced | drums | . | . | x hidden_part | x silent_part
 harbour | silenced | pad | x hidden_part | x silent_part | x silent_part | x silent_part
 harbour | one_bar |  | o rubbing_notes | = | - | x rubbing_notes one_bar
+harbour | thrown_rhythm |  | - | - | - | -
 harbour | emptied | A | o sudden_end | o sudden_end | x empty_section sudden_end | x empty_section silence_before sudden_end
 harbour | emptied | B | . | . | x empty_section | x empty_section
 harbour | too_loud |  | x loudness_missed | x loudness_missed | x loudness_missed | x loudness_missed
@@ -49,6 +50,7 @@ glasshouse | silenced | low | . | x silent_part | x silent_part | -
 glasshouse | silenced | bells | x hidden_part | x hidden_part | x silent_part | x silent_part
 glasshouse | silenced | rain | x silent_part | x silent_part | x silent_part | x silent_part
 glasshouse | one_bar |  | o rubbing_notes | - | x one_bar | -
+glasshouse | thrown_rhythm |  | - | - | - | -
 glasshouse | emptied | A | o sudden_end | o sudden_end | x empty_section sudden_end | x empty_section silence_before sudden_end
 glasshouse | emptied | B | . | . | x empty_section | x empty_section
 glasshouse | too_loud |  | . | x limited | x loudness_missed limited | x loudness_missed limited
@@ -83,6 +85,7 @@ station | silenced | stabs | x hidden_part limited | x silent_part limited | x s
 station | silenced | lead | x hidden_part limited | x hidden_part limited | x silent_part limited | x silent_part limited
 station | silenced | air | x silent_part | x silent_part | x silent_part | x silent_part
 station | one_bar |  | o rubbing_notes | o rubbing_notes | o rubbing_notes | x rubbing_notes one_bar
+station | thrown_rhythm |  | . | . | x no_figure | x no_figure
 station | emptied | A | . | . | x empty_section | x empty_section silence_before
 station | emptied | B | o sudden_end | o sudden_end | o sudden_end | o silent_part hidden_part sudden_end
 station | too_loud |  | x limited | x loudness_missed limited | x loudness_missed limited | x loudness_missed limited
@@ -114,6 +117,7 @@ waltz | silenced | harp | x silent_part | x silent_part | x silent_part | x sile
 waltz | silenced | strings | x silent_part | x silent_part | x silent_part | x silent_part
 waltz | silenced | bass | . | x silent_part | x silent_part | x silent_part
 waltz | one_bar |  | . | - | - | x one_bar
+waltz | thrown_rhythm |  | - | - | - | -
 waltz | emptied | A | o sudden_end | o sudden_end | x empty_section sudden_end | -
 waltz | too_loud |  | . | x limited | x loudness_missed limited | x loudness_missed limited
 waltz | filtered |  | = | = | = | o narrow
@@ -147,6 +151,7 @@ bedroom | silenced | drums | x hidden_part dark | x hidden_part dark | x silent_
 bedroom | silenced | guitar | . | . | x silent_part | x silent_part
 bedroom | silenced | dust | x silent_part | x silent_part | x silent_part | x silent_part
 bedroom | one_bar |  | = | - | - | x one_bar all_play
+bedroom | thrown_rhythm |  | . | . | x no_figure | x no_figure
 bedroom | emptied | A | . | . | x empty_section | x empty_section silence_before
 bedroom | emptied | B | o sudden_end | o sudden_end | x empty_section sudden_end | x empty_section sudden_end
 bedroom | too_loud |  | = | x loudness_missed | x loudness_missed | x loudness_missed
@@ -181,6 +186,7 @@ arcade | silenced | bass | x hidden_part | x silent_part | x silent_part | x sil
 arcade | silenced | drums | x silent_part | x silent_part | x silent_part | x silent_part
 arcade | silenced | beat | x hidden_part | x silent_part | x silent_part | x silent_part
 arcade | one_bar |  | o rubbing_notes | - | - | x rubbing_notes one_bar
+arcade | thrown_rhythm |  | - | - | - | -
 arcade | emptied | A | o sudden_end | o sudden_end | x empty_section sudden_end | -
 arcade | too_loud |  | x limited | x loudness_missed limited sudden_end | x loudness_missed limited sudden_end | x loudness_missed limited sudden_end
 arcade | filtered |  | x dark | x dark | x dark | x dark narrow
@@ -202,6 +208,7 @@ alone | low_thirds |  | x low_thirds | x low_thirds | x low_thirds | -
 alone | rest |  | . | . | . | .
 alone | silenced | piano | - | - | - | -
 alone | one_bar |  | - | . | - | -
+alone | thrown_rhythm |  | - | - | - | -
 alone | emptied | A | o sudden_end | o sudden_end | x empty_section sudden_end | -
 alone | too_loud |  | . | x limited | x loudness_missed limited | x loudness_missed limited
 alone | filtered |  | = | = | = | =
@@ -232,6 +239,7 @@ chapel | silenced | organ | x silent_part | x silent_part | x silent_part | x si
 chapel | silenced | bell | . | x silent_part | x silent_part | -
 chapel | silenced | low | o lopsided | o lopsided | o lopsided | x silent_part lopsided
 chapel | one_bar |  | - | o rubbing_notes | - | -
+chapel | thrown_rhythm |  | - | - | - | -
 chapel | emptied | A | o sudden_end | o sudden_end | x empty_section sudden_end | -
 chapel | too_loud |  | . | x limited | x loudness_missed limited | x loudness_missed limited
 chapel | filtered |  | = | = | = | =
@@ -265,6 +273,7 @@ four | silenced | hats | x silent_part | x silent_part | x silent_part | x silen
 four | silenced | bass | x hidden_part loudness_missed | x hidden_part loudness_missed | x hidden_part loudness_missed | x silent_part loudness_missed
 four | silenced | chords | . | . | x silent_part | x silent_part
 four | one_bar |  | - | - | - | -
+four | thrown_rhythm |  | . | . | . | .
 four | emptied | A | . | . | x empty_section | -
 four | too_loud |  | x loudness_missed | x loudness_missed | x loudness_missed | x loudness_missed
 four | filtered |  | x dark | x dark | x dark | x dark
@@ -295,6 +304,7 @@ loop | silenced | sand | . | . | x silent_part | x silent_part
 loop | silenced | drops | x hidden_part | x hidden_part | x silent_part | x silent_part
 loop | silenced | sea | x silent_part | x silent_part | x silent_part | x silent_part
 loop | one_bar |  | . | o one_touch | - | -
+loop | thrown_rhythm |  | - | - | - | -
 loop | emptied | A | . | . | x empty_section | -
 loop | too_loud |  | . | x limited | x loudness_missed limited | x loudness_missed limited
 loop | filtered |  | = | = | = | =
