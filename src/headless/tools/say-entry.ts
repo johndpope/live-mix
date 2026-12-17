@@ -17,7 +17,7 @@ import { plainKey, readKey } from '../music'
 import { listed } from '../names'
 import { drumsOf } from '../piece/shelf-kit'
 import { listedShort } from '../report/say'
-import { amount, counted, quoted } from '../say'
+import { amount, counted, cutAt, quoted } from '../say'
 import { type ToolLibrary } from './library'
 import { folderOf } from './named'
 
@@ -221,5 +221,5 @@ function keyFit({ key }: LoopFacts, wanted: SoundKey): string | undefined {
 function placeSaid(library: ToolLibrary, entry: LibraryEntry): string {
   const folders = folderOf(library, entry).split('/').slice(-FOLDERS)
   while (folders.length > 1 && folders.join('/').length > PLACE_LETTERS) folders.shift()
-  return folders.join('/').slice(0, PLACE_LETTERS)
+  return cutAt(folders.join('/'), PLACE_LETTERS)
 }

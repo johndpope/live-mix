@@ -172,15 +172,15 @@ const LOWEST_BASS = 28
 
 /**
  * The notes of one thing that a part plays: those that are written, one that
- * is held all through, or what the chords stand on. None where only the engine
- * knows them. `lowest` is the lowest note that the part has anywhere.
+ * is held all through, or what the chords stand on. Nothing where only the
+ * engine knows them. `lowest` is the lowest note that the part has anywhere.
  */
 function notesOf(
   document: JsonObject,
   section: WrittenSection,
   play: JsonValue,
   lowest: number,
-): readonly BeatNote[] {
+): readonly BeatNote[] | undefined {
   const { chords, shape } = section
   const map = asMap(play)
   const { follow: style, line = 'roots', range, rhythm, hold } = map
@@ -196,7 +196,7 @@ function notesOf(
       ...{ seed: 0, place: [] },
     }).notes
   }
-  if (style !== undefined || hold === undefined) return []
+  if (style !== undefined || hold === undefined) return undefined
   const held = (Array.isArray(hold) ? hold : [hold]).flatMap((each) =>
     typeof each === 'string' || typeof each === 'number' ? (readPitch(String(each)) ?? []) : [],
   )
@@ -263,7 +263,11 @@ export const lowThirds: Fault = {
     const lows = sections.flatMap((section) =>
       [...rangesOf(piece)].flatMap(([part, [lowest]]) => {
         const plays = togetherIn(section, part)
-        const notes = plays.flatMap((play) => notesOf(piece.document, section, play, lowest))
+        const known = plays.map((play) => notesOf(piece.document, section, play, lowest))
+        const areKnown = known.every((notes): notes is readonly BeatNote[] => notes !== undefined)
+        // One that is not known can lie as near to a low note as its third would.
+        if (!areKnown) return []
+        const notes = known.flat()
         return notes
           .filter(({ beat, note }) => beat >= 0 && note < LOW)
           .map(({ beat }) => ({ section, part, plays, notes, beat }))

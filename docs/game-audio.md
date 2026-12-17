@@ -1104,9 +1104,10 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   The layers are added up in the game, so a compressor, a drive, a tape or a limiter
   that parts of several layers share is left out, and named. A section that comes
   again unchanged is one file. In a piece with `"performing"` most of its returns are
-  takes of their own, each with a file. A phrase begins with its instruments at
-  rest, so its first tenth of a second can be a little louder than when it runs on:
-  `sub-bass` by up to 2.4 dB, `ladder-bass` by up to 5.0 dB.
+  takes of their own, each with a file. What a hand plays goes as deep there as it does
+  in the piece, and in live music the `velocity` of each note has it. A phrase begins
+  with its instruments at rest, so its first tenth of a second can be a little louder
+  than when it runs on: `sub-bass` by up to 2.4 dB, `ladder-bass` by up to 5.0 dB.
 - **ffmpeg** writes Opus in WebM and MP3. Without it all is WAV, which is about nine
   times as much for what would have been packed.
 - **What is worth a look** is named: a held sound or a bed that does not go round,

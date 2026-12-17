@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { listedShort, short } from '../report/say'
 import { cutAt, quoted, quotedUpTo } from '../say'
+import { whySaid } from '../tools/say-rejected'
 
 /** One sign each, and all of them several characters: two halves, an accent of its own, a flag, and four people joined to one. */
 const SIGNS = ['👏', 'é', '🇳🇱', '👩‍👩‍👧‍👦']
@@ -24,6 +25,14 @@ describe('a text that is cut', () => {
       expect(isWhole(cut, all)).toBe(true)
       expect(cut.length).toBeLessThanOrEqual(14)
       expect(cut.length + sign.length).toBeGreaterThan(14)
+    }
+  })
+
+  it.each(SIGNS)('has whole signs where it is why a sound was rejected: %s', (sign) => {
+    for (let before = 1; before < 12; before += 1) {
+      const all = ['x'.repeat(before), ...Array<string>(200).fill(sign)]
+      const [, told = ''] = /^\("(.*) …"\)$/.exec(whySaid({ why: all.join('') })) ?? []
+      expect(isWhole(told, all)).toBe(true)
     }
   })
 
@@ -68,7 +77,22 @@ describe('what a person said, with so much room', () => {
     expect(quotedUpTo('one two three', 6)).toBe('"one..."')
   })
 
+  it('has less of it where a sign is written as two', () => {
+    expect(quotedUpTo('a "b" c', 9)).toBe(String.raw`"a \"b\" c"`)
+    expect(quotedUpTo('a "b" c', 8)).toBe(String.raw`"a \"b\"..."`)
+    expect(quotedUpTo('a "b" c', 7)).toBe(String.raw`"a \"b\"..."`)
+    expect(quotedUpTo('a "b" c', 6)).toBe('"a..."')
+    expect(quotedUpTo(String.raw`c:\a\b`, 6)).toBe(String.raw`"c:\\a..."`)
+  })
+
   it('is cut between two signs where no space stands between its words', () => {
     expect(quotedUpTo('とてもきれいな音でした', 5)).toBe('"とてもきれ..."')
+  })
+
+  it.each(SIGNS)('has as many whole signs as there is room for: %s', (sign) => {
+    for (let most = 0; most < 24; most += 1) {
+      const whole = sign.repeat(Math.floor(most / sign.length))
+      expect(quotedUpTo(sign.repeat(12), most)).toBe(`"${whole}..."`)
+    }
   })
 })

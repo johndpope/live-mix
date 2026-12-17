@@ -11,6 +11,7 @@ const SIXTHS = 4
 const FIFTHS = 5
 const FOURTHS = 6
 const FAUXBOURDON = 7
+const UNISON = 8
 
 const BOTH = { companion: { deviceId: 'flute' }, third: { deviceId: 'choir' } }
 
@@ -115,6 +116,44 @@ describe('Companion Voice: the intervals', () => {
 
   it('moves by octaves', () => {
     expect(companions([69, 71], { rule: THIRDS, octave: -1 })).toEqual([53, 55])
+  })
+})
+
+describe('Companion Voice: the note itself', () => {
+  it('plays every note once more on an instrument of its own, as hard as its level says', () => {
+    const notes = [...chord([53, 60, 69], 2), ...chord([72], 1, 2)]
+    const params = { rule: UNISON, follow: 0, level: 0.5 }
+    const again = beside(notes, params)
+    expect(again.map((n) => n.note)).toEqual([53, 60, 69, 72])
+    for (const [i, one] of again.entries()) {
+      // Within a moment that nobody hears as two.
+      expect(one.atSec - notes[i].atSec).toBeCloseTo(0.005)
+      expect(one.durSec).toBeCloseTo(notes[i].durSec)
+      expect(one.gain).toBeCloseTo(0.4)
+    }
+    // The line itself stays as it was played.
+    const line = made(COMPANION_VOICE, notes, { params, parts: BOTH }).filter((n) => !n.part)
+    expect(line.map(({ atSec, durSec, note, gain }) => ({ atSec, durSec, note, gain }))).toEqual(
+      notes,
+    )
+  })
+
+  it('stays with a note outside the key, and with one between the keys', () => {
+    expect(companions([70, 73, 69.3], { rule: UNISON })).toEqual([70, 73, 69.3])
+  })
+
+  it('goes octaves away with it, on whichever side it keeps', () => {
+    for (const side of [0, 1]) {
+      expect(companions([60, 61], { rule: UNISON, side, octave: -1 })).toEqual([48, 49])
+      expect(companions([60, 61], { rule: UNISON, side, octave: 2 })).toEqual([84, 85])
+    }
+  })
+
+  it('writes nothing more on the instrument of the line, whose note it is', () => {
+    const notes = made(COMPANION_VOICE, chord([60, 64], 1), {
+      params: { rule: UNISON, follow: 0, level: 1 },
+    })
+    expect(notes.map((n) => n.note)).toEqual([60, 64])
   })
 })
 

@@ -5,16 +5,15 @@
 // left of its loudness is counted.
 
 import { BAND_EDGES, BANDS } from '../piece/bands'
-import { type PieceSpace } from '../piece/format'
-import { gainOf } from '../piece/series'
 import { BAND_WEIGHTS } from './ear'
 import { type PartRows } from './rows'
 
 /** How loudness grows with power: ten times as much of it is twice as loud. */
 export const GROWS = 0.3
-/** What a space still holds of what it was sent a tenth of a second ago, as power: it is gone in about six seconds. */
-const LINGERS = 0.8
-/** The same of one that holds it long. A change is worked out with this, so that it is not taken for more than comes of it. */
+/**
+ * What a space still holds of what it was sent a tenth of a second ago, as power, where it holds that long. A change is
+ * worked out with this, so that it is not taken for more than comes of it.
+ */
 const LINGERS_LONG = 0.9
 
 /** A stretch of a piece, in tenths of a second. */
@@ -47,46 +46,24 @@ const MOST_OF_IT = 0.6
 
 /** The parts of a finished piece beside each other. */
 export class Masking {
-  /** Each part with what its spaces give back of it. */
+  /** What there is of each part in the file, with what its spaces give back of it. */
   private readonly own: readonly Float32Array[]
-  /** All there is: the parts, and what none of them explains. */
+  /** All that sounds. */
   private readonly all: Float32Array
 
   /** `file` is the finished piece in rows of `BANDS`, as its parts are. */
   constructor(
     readonly parts: readonly PartRows[],
     file: Float32Array,
-    spaces: readonly Pick<PieceSpace, 'name' | 'level'>[] = [],
   ) {
-    const levels = new Map(spaces.map(({ name, level }) => [name, level]))
-    /** What the spaces are to give back of each part beside it, as a factor of its power. */
-    const sent = parts.map(({ part: { part } }) =>
-      [...part.sends].reduce(
-        (sum, [space, db]) => sum + gainOf(db + (levels.get(space) ?? 0)) ** 2,
-        0,
+    this.own = parts.map(({ bands, wet }) => bands.map((power, at) => power + wet[at]))
+    // What the file has over what the parts come to is of none of them, and lies beside each.
+    this.all = file.map((power, at) =>
+      Math.max(
+        power,
+        this.own.reduce((sum, each) => sum + each[at], 0),
       ),
     )
-    this.own = parts.map(({ bands }) => bands.slice())
-    this.all = new Float32Array(file.length)
-    /** What the spaces hold of each part in each band. */
-    const held = parts.map(() => new Float64Array(BANDS))
-    for (let at = 0; at < file.length; at += 1) {
-      const band = at % BANDS
-      let dry = 0
-      let holds = 0
-      for (let n = 0; n < parts.length; n += 1) {
-        const power = parts[n].bands[at]
-        dry += power
-        held[n][band] = held[n][band] * LINGERS + power * sent[n]
-        holds += held[n][band]
-      }
-      const wet = Math.max(0, file[at] - dry)
-      this.all[at] = dry + wet
-      if (wet === 0 || holds === 0) continue
-      // They give back no more than they hold. What is over that is of no part, however little one has there.
-      const back = Math.min(wet, holds)
-      for (let n = 0; n < parts.length; n += 1) this.own[n][at] += (back * held[n][band]) / holds
-    }
   }
 
   /**

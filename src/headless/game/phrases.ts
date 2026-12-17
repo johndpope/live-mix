@@ -7,7 +7,13 @@
 // that comes in there has it from there on.
 
 import { timelineOf } from '../piece/clock'
-import { type HeldNote, perform, type PlayedNote, type PlayedPart } from '../piece/perform'
+import {
+  HELD_GAIN,
+  type HeldNote,
+  perform,
+  type PlayedNote,
+  type PlayedPart,
+} from '../piece/perform'
 import { type Piece, type PiecePart, type Section } from '../piece/format'
 import { SHORTEST_SEC } from '../piece/slurs'
 import { planLoop } from '../piece/takes'
@@ -67,13 +73,25 @@ export interface PlannedMusic {
   readonly phrases: readonly PlannedPhrase[]
 }
 
-/** Cuts a piece into its phrases. */
-export function planMusic(written: Piece): PlannedMusic {
+/** Says what each part of a piece plays on a timeline. */
+export type Performs = (
+  piece: Piece,
+  timeline: Timeline,
+) => readonly PlayedPart[] | Promise<readonly PlayedPart[]>
+
+/**
+ * Cuts a piece into its phrases. `performs` says what its instruments are
+ * given. Without it that is what is played, and none of them was heard.
+ */
+export async function planMusic(
+  written: Piece,
+  performs: Performs = perform,
+): Promise<PlannedMusic> {
   const piece = { ...written, form: firstsOf(written.form) }
   const timeline = timelineOf(piece, true)
   const { places } = timeline
   const seconds = timeline.seconds - places[0].startSec
-  const played = perform(piece, timeline)
+  const played = await performs(piece, timeline)
   const split = played.map((each) => ({ part: each.part, ...splitUp(each, timeline, seconds) }))
   const phrases = places.map((place, index): PlannedPhrase => {
     const lasts = place.endSec - place.startSec
@@ -239,6 +257,8 @@ function shareOf(
 }
 
 const rounded = (value: number): number => Math.round(value / SAME)
+/** How hard a note that is held is struck, as a name has it. */
+const strikeOf = ({ gain = HELD_GAIN }: HeldNote): number => rounded(gain)
 
 /**
  * What tells the sound of some parts in a phrase from every other. Two phrases
@@ -259,7 +279,7 @@ export function soundOf(
         ...[rounded(atSec), until(atSec + durSec), note, rounded(gain), slurred, goesOn],
         cut && [cut.from, cut.to, cut.semitones].map(rounded),
       ]),
-      held.map(({ note, durSec }) => [note, until(durSec)]),
+      held.map((each) => [each.note, until(each.durSec), strikeOf(each)]),
       shares.map((share) => shareName(share, seconds, part)),
     ]),
   ])
@@ -272,10 +292,11 @@ function shareName({ span, fromSec, goesOn }: Share, seconds: number, part: Piec
   const toSec = fromSec + seconds
   return [
     ...[fromSec < SAME && !span.round, goesOn],
-    span.held.map(({ note, bpm, key }) => {
+    span.held.map((each) => {
+      const { note, bpm, key } = each
       const plan = loop && planLoop(loop, bpm, key)
       const turn = plan && 'beats' in plan ? (plan.beats * 60) / bpm : Infinity
-      return [note, bpm, key, placeIn(fromSec, turn)]
+      return [note, bpm, key, placeIn(fromSec, turn), strikeOf(each)]
     }),
     span.notes.flatMap(({ atSec, durSec, gain, cut }) => {
       const [from, to] = [Math.max(atSec, fromSec), Math.min(atSec + durSec, toSec)]

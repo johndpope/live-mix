@@ -50,7 +50,6 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
   "tempo": 76,
   "key": "G major",
   "performing": true,
-  "feel": { "loose": 0, "touch": 0, "shape": 0.1 },
   "parts": {
     "right": {
       "sound": "felt-piano",
@@ -100,10 +99,10 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 
 ## What a hand does
 
-`"performing": true` plays chords, joins and time as one does: [performing](performing.md). The rest is yours:
+`"performing": true` strikes, joins and times the notes as one does: [performing](performing.md). The rest is yours:
 
 - **A phrase.** The program finds it by its rests and lets it grow to its highest note and fall. So write rests, after two bars at the latest. Its first note comes softer than its top: `@110` where a big section begins on it.
-- **Touch** is one long line, up to the fullest note and home, some 12 dB from softest to fullest. Here `dynamics` draws it, or an `@` on each note. Where nothing is said all is nearly `f`. The usual `feel` (`loose` in time, up to 6 ms, at 1 up to 29, `touch` in strength, `shape` at tops and first beats) made steps of 11 of 127 from note to note, these values 5. A jump has a reason: a short note falls away under the long one it leaves, an upbeat too, and the one a phrase walks to may stand up. At the biggest place `level` lifts the tune, not `@127` on every note.
+- **Touch** is one long line, up to the fullest note and home, some 12 dB from softest to fullest. In a phrase the hand draws it, by pitch and place, over a section `dynamics` does, as here. Where nothing is said all lies round `f`. The `feel` strays on top: `loose` in time, up to 6 ms, at 1 up to 29, and `touch` in strength. A jump has a reason: a short note falls away under the long one it leaves, an upbeat too, and the one a phrase walks to may stand up. At the biggest place `level` lifts the tune, not `@127` on every note.
 - **Two hands** in two parts have a foot each ([pedal](pedal.md)), `level` sets one against the other, and only `late` brings the tune first. In two rows of one part it comes first by itself, and strengths count, in a hand that accompanies too: [story-for-piano](../../make-music-from-a-story/references/story-for-piano.md).
 - **Two notes alike** of a sampled bow or breath melt into one. `"release": 0.05` in its `params` and `{"notes": "G4:1 G4:1", "hold": 0.9}` part them.
 - **Exactly**: `{"notes": [[0.95, 6, "E4", 96]]}` is beat, length, note, strength, and rings over the end of its section. `performing` takes it as a row.

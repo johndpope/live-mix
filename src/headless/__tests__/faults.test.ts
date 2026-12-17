@@ -1296,6 +1296,8 @@ describe('low thirds', () => {
     expect(plays(['F#2:4', 'F#3:4'], 1)).toBeDefined()
     expect(plays(['F#2:4', 'r:2 A2:2'], 2)).toBeDefined()
     expect(plays(['F#2:4', 'r:2 A2:2'], 4)).toBeUndefined()
+    // What a pattern comes to only the engine knows, and that can lie as near.
+    expect(plays(['F#2:4', { follow: 'arp' }], 1)).toBeUndefined()
     expect(plays(['F#4:4', { notes: [[2, 1, 42]] }], 1)).toEqual({
       sections: {
         A: { play: { piano: ['F#4:4', { notes: [[2, 1, 42]] }, { notes: [[2, 1, 45]] }] } },
@@ -1426,6 +1428,22 @@ describe('one bar over and over', () => {
     expect(fault.plant(await fourBarsThen(held, 4), 8, 0)).toBeDefined()
     // After four bars of eight it would have to go on with what no bar of it says.
     expect(fault.plant(await fourBarsThen(held, 8), 8, 0)).toBeUndefined()
+  })
+
+  it('is nowhere beside a bar that is not written note by note, since that can be the same', async () => {
+    const beside = (low: JsonObject['x'], form: string): Promise<Made> =>
+      reporter.of({
+        ...{ tempo: 240, parts: { low: { sound: 'string-bass' } }, form },
+        sections: {
+          A: { bars: 4, play: { low: 'C2:4 | D2:4 | E2:4 | F2:4' } },
+          B: { bars: 4, chords: 'C | F | G | C', play: { low } },
+        },
+      })
+    // The bass of B begins and ends with a C, which would be the fifth in a row.
+    for (const form of ['A B', 'B A']) {
+      expect(fault.plant(await beside({ follow: 'bass' }, form), 4, 0), form).toBeUndefined()
+      expect(fault.plant(await beside('G2:4 | A2:4 | B2:4 | C3:4', form), 4, 0), form).toBeDefined()
+    }
   })
 
   it.each([

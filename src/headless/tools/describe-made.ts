@@ -5,6 +5,7 @@
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { readReel } from '../listening/kept'
 import { clock } from '../report/say'
+import { cutAt } from '../say'
 import { changeTo, fileLines } from './make'
 import { versionsSaid } from './memory-works'
 import { playedOnce, RUN, secondsSaid } from './say-entry'
@@ -111,5 +112,5 @@ function documentSaid(document: JsonObject, isAlone: boolean, file?: string): st
   }
   if (text.length <= LETTERS) return `its document: ${text}`
   const where = file === undefined ? '' : `, and all of it is in ${file}`
-  return `its document, of which this is the beginning. It has ${many}${where}: ${text.slice(0, LETTERS)}`
+  return `its document, of which this is the beginning. It has ${many}${where}: ${cutAt(text, LETTERS)}`
 }

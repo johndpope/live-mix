@@ -101,11 +101,14 @@ function percentDb(percent: number): number {
   return dbOf(gainAt(FF) / gainAt(PP))
 }
 
+/** What is said of what else a part has that goes for how much louder harder is. */
+const SAYS_IT = 'since "range" says how much louder harder is'
+
 /** The range for what plays the part, which is not for every sound to have. */
 export function rangeOn(
   asked: AskedRange | undefined,
   { name, drums, plays }: PartSound,
-  { params }: Fields,
+  { params, performing }: Fields,
   path: string,
   reader: FieldReader,
 ): Pick<PiecePart, 'rangeDb'> {
@@ -119,10 +122,10 @@ export function rangeOn(
     plays.kind === 'instrument' && plays.patch.instrument.deviceId === 'zone-sampler'
   for (const control of isSampler ? Object.keys(params ?? {}) : []) {
     if (plainName(control) !== 'velocity') continue
-    reader.mended(
-      inside(inside(path, 'params'), control),
-      'is left out, since "range" says how much louder harder is',
-    )
+    reader.mended(inside(inside(path, 'params'), control), `is left out, ${SAYS_IT}`)
+  }
+  if (performing && typeof performing === 'object' && 'depth' in performing) {
+    reader.mended(inside(inside(path, 'performing'), 'depth'), `is not used, ${SAYS_IT}`)
   }
   return { rangeDb: asked.db }
 }

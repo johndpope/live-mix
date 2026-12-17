@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
+import { bandsOf } from '../piece/bands'
 import { type PartSound } from '../piece/format'
 import { dbOf } from '../piece/series'
 import { type Problem } from '../report'
@@ -100,7 +101,7 @@ const hiddenIn = ({ report }: Made): Problem => {
 /** Where each level is at each tenth of a second that lies in a bar as a whole, in dB, but for those of some bars. */
 function levelsBeside({ rendered }: Made, bars: readonly number[]): number[][] {
   const beside = barsOf(rendered.prepared.timeline).filter(({ number }) => !bars.includes(number))
-  return rowsOf(rendered).map(({ levelAt }) =>
+  return rowsOf(rendered, bandsOf(rendered.audio)).map(({ levelAt }) =>
     beside.flatMap(({ startSec, endSec }) => {
       const [from, to] = [Math.ceil(10 * startSec - 1e-6), Math.floor(10 * endSec + 1e-6)]
       return Array.from({ length: to - from }, (_, n) => dbOf(levelAt(from + n)))

@@ -10,6 +10,7 @@ import { barAt, barsOf, type Stretch } from '../report/moments'
 import { rounded } from '../report/say'
 import { besideSounds, excerpt, lineUp } from './line-up'
 import { type Claim, questionOf } from './questions'
+import { deniedIn, type NoTo } from './said-no'
 
 /** A sound that a reel is cut from: how long it is, and its bars where it has any. */
 export interface Source {
@@ -42,12 +43,22 @@ export interface LeftOut {
   readonly name?: string
 }
 
+/** Something that is not asked about because the person said no to it before. */
+export interface Denied extends Pick<LeftOut, 'claim' | 'name'> {
+  /** When it is heard worst. Absent for what is true of all of the sound. */
+  readonly at?: Moment
+  /** The version they said it of. */
+  readonly of: string
+}
+
 /** What a reel asks about. The first of the places is number 1. */
 export interface Choice {
   readonly asked: readonly AskedPlace[]
   readonly left: readonly LeftOut[]
   /** What is true of all of the sound, or of all that a part of it plays. */
   readonly ofAll: readonly Claim[]
+  /** What they said no to, at each of its times or as a whole. It is in none of the others. */
+  readonly denied: readonly Denied[]
 }
 
 /** What a reel is asked to be. */
@@ -56,16 +67,8 @@ export interface Wanted {
   readonly seconds: number
   /** What to ask about, each by one of its names (`namesOf`). All that is said unless given. */
   readonly only?: readonly string[]
-  /** What is asked about once there is nothing else left to ask: what the person has answered before, say. */
-  readonly last?: readonly Meant[]
-}
-
-/** A claim as it is known elsewhere, by its code and by what else of it matters there. */
-export interface Meant {
-  readonly code: string
-  readonly parts?: readonly string[]
-  readonly section?: string
-  readonly bar?: number
+  /** What the person said no to before. That is not asked about, and another place like it comes once there is nothing else left to ask. */
+  readonly noTo?: NoTo
 }
 
 /** How many places there are at the most and how long each is, in seconds. */
@@ -146,20 +149,16 @@ export function sizesFor(
     .sort((a, b) => b.things - a.things || b.count - a.count)
 }
 
-/** Every claim at each of its times. One that is true of all of a sound has none. */
-export function asksOf(
-  claims: readonly Claim[],
-  report: Report,
-  last: readonly Meant[] = [],
-): Ask[] {
+/** Every claim at each of its times, but for those that the person said no to. One that is true of all of a sound has none. */
+export function asksOf(claims: readonly Claim[], report: Report, noTo?: NoTo): Ask[] {
   const most = Math.max(0, ...claims.map(({ at = [] }) => at.length))
   return claims.flatMap((claim) =>
     (claim.at ?? []).flatMap((at, time) => {
       const question = questionOf(claim, at, report)
-      const isLast = last.some((each) => isMeant(each, claim, at))
-      return question === undefined
+      const no = noTo?.(claim, at)
+      return question === undefined || no?.isHere
         ? []
-        : [{ claim, at, turn: isLast ? most + time : time, question }]
+        : [{ claim, at, turn: no ? most + time : time, question }]
     }),
   )
 }
@@ -167,12 +166,6 @@ export function asksOf(
 /** What is true of all of a sound, and is asked about at no time of it. */
 export const ofAllIn = (claims: readonly Claim[], report: Report): Claim[] =>
   claims.filter((claim) => asksOf([claim], report).length === 0)
-
-const isMeant = (its: Meant, { code, parts = [] }: Claim, at: Moment): boolean =>
-  its.code === code &&
-  (its.parts ?? []).every((part) => parts.includes(part)) &&
-  (its.section === undefined || its.section === at.section) &&
-  (its.bar === undefined || its.bar === at.bar)
 
 /** The parts a claim is about, and the sections. Of a part that is covered and what covers it only the first is meant. */
 export function meantBy(claim: Claim): {
@@ -220,15 +213,19 @@ export const isWanted =
  * second times, for as long as the seconds last. Where there is less to ask
  * about the places are longer.
  */
-export function choose(report: Report, source: Source, { seconds, only, last }: Wanted): Choice {
+export function choose(report: Report, source: Source, { seconds, only, noTo }: Wanted): Choice {
   const said: readonly Claim[] = [
     ...report.problems,
     ...report.remarks,
     ...(report.close ?? []),
   ].filter(isWanted(only))
-  const asks = asksOf(said, report, last)
+  const asks = asksOf(said, report, noTo)
   const [size] = sizesFor(asks, source, seconds)
   const asked = placesFor(asks, source, size)
+  const denied = said.flatMap((claim): Denied[] => {
+    const of = noTo && deniedIn(claim, noTo)
+    return of === undefined ? [] : [{ claim, at: claim.at?.[0], of }]
+  })
   const cutsOf = cutsIn(source, size)
   const isFree = (cut: Stretch): boolean => !asked.some((place) => overlaps(cut, place))
   const left = said.flatMap((claim): LeftOut[] => {
@@ -237,7 +234,7 @@ export function choose(report: Report, source: Source, { seconds, only, last }: 
     const [worst] = its
     const name = nameBeside(
       claim,
-      asked.map((place) => place.claim),
+      [...asked, ...denied].map((each) => each.claim),
     )
     const out = { claim, at: worst.at, ...(name !== undefined && { name }) }
     const heardIn = asked.findIndex((place) => isHeardIn(worst.at, place))
@@ -247,7 +244,12 @@ export function choose(report: Report, source: Source, { seconds, only, last }: 
     const [first] = cutsOf(worst)
     return [{ ...out, number: asked.findIndex((place) => overlaps(first, place)) + 1 }]
   })
-  return { asked, left, ofAll: ofAllIn(said, report) }
+  const others = [...asked, ...left].map((each) => each.claim)
+  return {
+    ...{ asked, left },
+    ofAll: ofAllIn(said, report).filter((claim) => !denied.some((each) => each.claim === claim)),
+    denied: denied.map((each) => ({ ...each, name: nameBeside(each.claim, others) })),
+  }
 }
 
 /** The places of a size in which something is asked about, none of which has anything of another or of what is `taken`. */

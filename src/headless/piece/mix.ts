@@ -15,7 +15,7 @@ import { balance, levelInGroup, powerOver } from './levels'
 import { type PlayedPart } from './perform'
 import { type PreparedPiece } from './prepare'
 import { gainOf, HOP_SEC } from './series'
-import { correctionOf, type Trial, trialOf } from './spaces'
+import { correctionOf, sharesBack, type Trial, trialOf } from './spaces'
 import { type RenderedStretch } from './stretch-job'
 import { JOIN_SEC, TAIL_SEC } from './stretches'
 import { type Asked } from './work'
@@ -50,6 +50,8 @@ export interface MadePart extends PlayedPart {
 export interface SoundingPart extends MadePart {
   /** What makes each space it is sent to give back as much as it is sent, before the level of the send. */
   readonly wet: ReadonlyMap<string, number>
+  /** How much of it each of them gives back so many tenths of a second later, before the level of the space. */
+  readonly back: ReadonlyMap<string, Float64Array>
   /** The group it goes through, as that is set in the mix. */
   readonly within?: SetGroup
 }
@@ -138,13 +140,22 @@ export function setInMix(
       return [group.name, trial ? setGroup(trial, made) : still] as const
     }),
   )
-  return parts.map((each) => ({
-    ...each,
-    wet: new Map(
-      [...each.trials].map(([space, trial]) => [space, gainOf(correctionOf(trial, made(trial)))]),
-    ),
-    within: each.part.group === undefined ? undefined : set.get(each.part.group),
-  }))
+  return parts.map((each) => {
+    const wet = new Map<string, number>()
+    const back = new Map<string, Float64Array>()
+    for (const [space, trial] of each.trials) {
+      const heard = made(trial)
+      const turned = gainOf(correctionOf(trial, heard))
+      const sent = gainOf(each.part.sends.get(space) ?? 0) * turned
+      wet.set(space, turned)
+      back.set(
+        space,
+        sharesBack(trial, heard).map((share) => share * sent * sent),
+      )
+    }
+    const within = each.part.group === undefined ? undefined : set.get(each.part.group)
+    return { ...each, wet, back, within }
+  })
 }
 
 /** The parts as a score has them. */

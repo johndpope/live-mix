@@ -4,12 +4,13 @@
 
 import { type JsonValue } from '../../core/json'
 import { type Move } from '../piece/format'
+import { FADES } from './covered'
 import { rounded } from './say'
 
 /** Of two points on one beat the last stands, and what comes before them goes to the first. */
 export type Curve = readonly Point[]
 type Point = readonly [beat: number, db: number]
-type Span = readonly [from: number, to: number]
+export type Span = readonly [from: number, to: number]
 
 /** What a level is held to: no lower than something, or no higher. */
 export interface Limit {
@@ -52,12 +53,15 @@ export function stretchOf(
  * A curve that is held to a limit in some stretches of its section, and is as
  * it was beside them. Where it is on its way to the limit it is held until it
  * gets there, or it would fall back after a stretch and come up a second time.
+ * In a stretch in which it comes in or dies away it goes on doing that, and is
+ * only brought up to the limit.
  */
 export function heldTo(
   curve: Curve,
   limit: Limit,
   stretches: readonly Span[],
   beats: number,
+  fades: readonly Span[] = [],
 ): Curve {
   const { db, way } = limit
   const hold = (value: number): number =>
@@ -66,16 +70,19 @@ export function heldTo(
     -reachedFrom(turnedRound(curve), -from, limit),
     reachedFrom(curve, to, limit),
   ])
-  const stops = new Set([0, beats, ...curve.map(([beat]) => beat), ...held.flat()])
+  const faded = fades.map((span) => ({ span, up: broughtUp(valuesIn(curve, span), db) }))
+  const stops = new Set([0, beats, ...curve.map(([beat]) => beat), ...[...held, ...fades].flat()])
   const inTurn = [...stops].sort((a, b) => a - b)
   return withoutRests(
     inTurn.slice(1).flatMap((to, index): Point[] => {
       const from = inTurn[index]
       const [first, last] = [around(curve, from)[1], around(curve, to)[0]]
-      if (!held.some((each) => from >= each[0] && to <= each[1])) {
+      const isIn = (span: Span): boolean => from >= span[0] && to <= span[1]
+      const up = faded.find(({ span }) => isIn(span))?.up
+      if (up || !held.some(isIn)) {
         return [
-          [from, first],
-          [to, last],
+          [from, up ? up(first) : first],
+          [to, up ? up(last) : last],
         ]
       }
       const crosses = (first - db) * (last - db) < 0
@@ -85,10 +92,28 @@ export function heldTo(
   )
 }
 
-/** The beat at which a curve comes to a limit, where from some beat on it does nothing but go there. Otherwise that beat. */
+/**
+ * What each level becomes of some that come in or die away, once the highest of
+ * them is brought up to a limit: the lowest stays, and those between go along.
+ */
+export function broughtUp(levels: readonly number[], db: number): (level: number) => number {
+  const [low, high] = [Math.min(...levels), Math.max(...levels)]
+  if (high >= db) return (level) => level
+  // It is its group that goes that way, and it stands still itself.
+  if (high - low < ON_THE_LINE) return () => db
+  return (level) => low + ((level - low) * (db - low)) / (high - low)
+}
+
+/**
+ * The beat at which a curve comes to a limit, where from some beat on it does
+ * nothing but go there. Otherwise that beat, and also where it goes far back on
+ * it by itself: what it does from there on is something else.
+ */
 function reachedFrom(curve: Curve, start: number, { db, way }: Limit): number {
   const missing = (value: number): number => (way === 'least' ? db - value : value - db)
-  let [from, left] = [start, missing(around(curve, start)[1])]
+  const [before, after] = around(curve, start).map(missing)
+  if (after - before >= FADES) return start
+  let [from, left] = [start, after]
   for (const [beat, value] of curve.filter(([at]) => at > start)) {
     if (left <= 0) break
     const then = missing(value)
@@ -111,6 +136,13 @@ function around(curve: Curve, beat: number): readonly [before: number, after: nu
   const value = last && next ? between(last, next, beat) : ((last ?? next)?.[1] ?? 0)
   return [value, value]
 }
+
+/** What a curve goes through in a stretch of its section. */
+const valuesIn = (curve: Curve, [from, to]: Span): number[] => [
+  around(curve, from)[1],
+  ...curve.filter(([beat]) => beat > from && beat < to).map(([, db]) => db),
+  around(curve, to)[0],
+]
 
 const between = ([from, first]: Point, [to, last]: Point, beat: number): number =>
   first + ((last - first) * (beat - from)) / (to - from)

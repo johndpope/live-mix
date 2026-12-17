@@ -8,9 +8,9 @@ import { finish, type Finished } from './finish'
 import { type Piece } from './format'
 import { GROUP_TRIAL_SEC, waysOf } from './groups'
 import { HeldRenders } from './held'
-import { makeAll, missingOf } from './make'
+import { madeOf, makeAll, missingOf, prepareToPlay } from './make'
 import { groupTrials, type Made, madeInto, mixOf, setInMix, type SoundingPart } from './mix'
-import { prepare, type PreparedPiece } from './prepare'
+import { type PreparedPiece } from './prepare'
 import { TRIAL_SEC } from './spaces'
 import { type RenderedStretch } from './stretch-job'
 import { type Asked } from './work'
@@ -51,20 +51,16 @@ export async function renderPiece(
     ...run
   }: RenderPieceOptions = {},
 ): Promise<RenderedPiece> {
-  const prepared = prepare(piece, sampleRate)
   const open = held.open()
-  const told = progressOf(prepared, workers.width, onProgress)
-  const make = async (asked: readonly Asked[]): Promise<void> => {
-    const missing = missingOf(asked, open)
-    told.missing(missing)
-    await makeAll(missing, open, workers, run, told.made)
-  }
-  const made = ({ key }: Asked): RenderedStretch => {
-    const render = open.take(key)
-    if (!render) throw new Error('live-mix: a sound was lost while its piece was made')
-    return render
-  }
+  const made = (one: Asked): RenderedStretch => madeOf(one, open)
   try {
+    const prepared = await prepareToPlay(piece, sampleRate, { open, workers, run })
+    const told = progressOf(prepared, workers.width, onProgress)
+    const make = async (asked: readonly Asked[]): Promise<void> => {
+      const missing = missingOf(asked, open)
+      told.missing(missing)
+      await makeAll(missing, open, workers, run, told.made)
+    }
     const parts = await soundingParts(prepared, { make, made }, run)
     const mix = await mixOf(prepared, parts, { ...run, onProgress: told.mixed })
     return { ...(await finish(mix, piece.mix, piece.loop, run)), prepared, parts }

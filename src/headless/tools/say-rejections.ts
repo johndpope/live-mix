@@ -212,7 +212,8 @@ export function notRejectedSaid(
 ): readonly string[] {
   const lying = offered.filter(({ its }) => its === undefined)
   if (lying.length > 1) {
-    const kind = lying[0].unit.what === 'folder' ? 'folders' : 'series'
+    const isFolder = ({ unit }: Allowed): boolean => unit.what === 'folder'
+    const kind = lying.every(isFolder) ? 'folders' : lying.some(isFolder) ? 'things' : 'series'
     return [
       `${quoted(asked)} is the name of ${lying.length} ${kind}, and none of them is rejected, so nothing was changed.`,
     ]

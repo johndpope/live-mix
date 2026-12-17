@@ -9,7 +9,7 @@ import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { changePiece } from '../piece/change'
 import { type Role } from '../piece/roles'
-import { type Problem } from '../report'
+import { type Problem, reportText } from '../report'
 import { recording, take, tone } from './piece-support'
 import { hum, LEAD, level, plays, tones } from './report-claims'
 import { problemsIn, Reporter } from './report-support'
@@ -230,6 +230,20 @@ describe('a part that is covered', () => {
     expect(report.problems[0].said).toMatch(/^"first", with "second" along, is covered in A:/)
   })
 
+  it('is lost to what takes most of all that goes along with it, and where that lies', async () => {
+    // One tune in two places, each under a pad of its own. Most of it is in the higher one.
+    const parts = {
+      tune: { sound: 'mid', role: 'lead', level: -18 },
+      double: { sound: 'high', role: 'lead', level: -10 },
+      over: { sound: 'mid', role: 'pad', level: 7 },
+      above: { sound: 'high', role: 'pad', level: 7 },
+    } as const
+    const play = { tune: 'C4:8', double: 'C4:8', over: 'C#4:8', above: 'C#4:8' }
+    const problem = await answered(tones(parts, {}, { play }))
+    expect(problem).toMatchObject({ code: 'hidden_part', parts: ['tune', 'above'] })
+    expect(problem.said).toMatch(/^"tune", with "double" along, .* lost to "above" between 5\.6k/)
+  })
+
   it('is told of in a section where it is far down, and passed over where it is as good as taken out', async () => {
     /** A pad beside the lead for two bars, and then so far down for eight. */
     const down = async (by: number): Promise<string[]> => {
@@ -265,7 +279,7 @@ describe('a part that its effects leave nothing of', () => {
       moves: { 'auto-filter.cutoffHz': [2000, 8000], level: [-3, 0] },
     }
     const problem = await answered(
-      tones({ ...LEAD, air }, {}, { moves: { 'air.resonance': 2, 'air.pan': [-0.5, 0.5] } }),
+      tones({ ...LEAD, air }, {}, { moves: { 'air.resonance': 0.6, 'air.pan': [-0.5, 0.5] } }),
     )
     expect(problem).toMatchObject({ code: 'silent_part', parts: ['air'] })
     expect(problem.try).toEqual({
@@ -293,6 +307,106 @@ describe('a part that steps back too far', () => {
       })
     },
   )
+})
+
+describe('a part that is not heard', () => {
+  it('is without its effects where they leave nothing of it, and without what a section moves in those', async () => {
+    const problem = await answered(
+      tones(
+        {
+          ...LEAD,
+          pad: { sound: 'high', effects: [{ device: 'utility', params: { gainDb: -80 } }] },
+        },
+        {},
+        { moves: { 'pad.utility.gainDb': [-80, -70], 'pad.level': [0, -3] } },
+      ),
+    )
+    expect(problem).toMatchObject({ code: 'silent_part', parts: ['pad'] })
+    expect(problem.try).toEqual({
+      parts: { pad: { effects: null } },
+      sections: { A: { moves: { 'pad.utility.gainDb': null } } },
+    })
+  })
+
+  it('comes back without the moves of its own level, and what else is moved stays', async () => {
+    const moves = { 'pad.level': -60, 'pad.pan': [-1, 1], 'mix.level': [0, -3] }
+    const problem = await answered(tones({ ...LEAD, pad: { sound: 'high' } }, {}, { moves }))
+    expect(problem).toMatchObject({ code: 'silent_part', parts: ['pad'] })
+    expect(problem.try).toEqual({ sections: { A: { moves: { 'pad.level': null } } } })
+  })
+
+  it('comes back from what takes most of it: its own level, that of its group, or its moves', async () => {
+    const pad = { sound: 'high', group: 'air' }
+    const down = (own: number, group: number, move: number): JsonObject =>
+      tones(
+        { ...LEAD, pad: { ...pad, level: own } },
+        { groups: { air: { level: group } } },
+        { moves: { 'pad.level': move } },
+      )
+    expect((await answered(down(-40, -5, -8))).try).toEqual(level('pad', 0))
+    expect((await answered(down(-5, -40, -8))).try).toEqual({ groups: { air: { level: 0 } } })
+    const still = { sections: { A: { moves: { 'pad.level': null } } } }
+    expect((await answered(down(-5, -8, -40))).try).toEqual(still)
+  })
+
+  it('is told of with nothing to change in the part where that would not bring it back', async () => {
+    // The pad lies two octaves over a filter that all of it goes through.
+    const through = (frequency: number): JsonObject => {
+      const filter = { device: 'filter', params: { type: 'Low pass', frequency } }
+      return { mix: { effects: [filter, filter] } }
+    }
+    const pad = (at: number): JsonObject => ({ ...LEAD, pad: { sound: 'high', level: at } })
+    for (const at of [0, -6]) {
+      const { document, report } = await reporter.of(tones(pad(at), through(1500)))
+      expect(problemsIn(report)).toEqual(['silent_part pad'])
+      expect(report.problems[0]).not.toHaveProperty('try')
+      expect(report.problems[0].how).toMatch(/^What is done to the whole takes it away/)
+      const unfiltered = await reporter.changed(document, { mix: { effects: null } })
+      expect(problemsIn(unfiltered.report)).toEqual([])
+    }
+    // Where the filter takes less of it than its own level does, or than its moves do, that is what brings it back.
+    expect((await answered(tones(pad(-30), through(5000)))).try).toEqual(level('pad', 0))
+    const moved = tones(pad(12), through(2400), { moves: { 'pad.level': -60 } })
+    const still = { sections: { A: { moves: { 'pad.level': null } } } }
+    expect((await answered(moved)).try).toEqual(still)
+  })
+
+  it('is told of with nothing to change in the part where the effects of its group take it away', async () => {
+    const filter = { device: 'filter', params: { type: 'Low pass', frequency: 1500 } }
+    const grouped = (at: number, effects: JsonValue[], more: JsonObject = {}): JsonObject =>
+      tones(
+        { lead: { sound: 'mid', group: 'both' }, pad: { sound: 'high', level: at, group: 'both' } },
+        { groups: { both: { effects } }, ...more },
+      )
+    const shut = { device: 'utility', params: { gainDb: -80 } }
+    const alone = { ...LEAD, pad: { sound: 'high', group: 'one' } }
+    for (const [asked, by] of [
+      [grouped(0, [filter, filter]), '"both"'],
+      [grouped(-40, [filter, filter]), '"both"'],
+      [tones(alone, { groups: { one: { effects: [shut] } } }), '"one"'],
+      [grouped(0, ['utility'], { mix: { effects: [filter, filter] } }), 'the whole'],
+    ] as const) {
+      const { report } = await reporter.of(asked)
+      expect(problemsIn(report)).toEqual(['silent_part pad'])
+      expect(report.problems[0]).not.toHaveProperty('try')
+      expect(report.problems[0].how).toContain(`What is done to ${by} takes it away`)
+    }
+    expect(problemsIn((await reporter.of(grouped(0, ['utility']))).report)).toEqual([])
+  })
+
+  it('is told of from the level on at which the table of the parts has it so', async () => {
+    // At -28 it lies 35.0 dB under the whole, which is heard. Every figure is told to a tenth.
+    for (const [at, isHeard] of [
+      [-28, true],
+      [-28.03, true],
+      [-28.07, false],
+    ] as const) {
+      const { report } = await reporter.of(tones({ ...LEAD, pad: { sound: 'high', level: at } }))
+      expect(problemsIn(report), `${at}`).toEqual(isHeard ? [] : ['silent_part pad'])
+      const row = /^pad \|.*$/m.exec(reportText(report))?.[0]
+      expect(row?.split(' | ')[4], `${at}`).toBe(isHeard ? 'clear' : 'not')
+    }
+  })
 })
 
 describe('a part that is played only where the whole mix is down', () => {
@@ -351,6 +465,19 @@ describe('a section that is silent for most of its time', () => {
     )
     expect(problemsIn(report)).toEqual(['empty_section B'])
     expect(report.problems[0].measured).toBeCloseTo(7.7, 1)
+  })
+
+  it('is told of at the end of a piece that fades out, and not where the file ends with the last sound', async () => {
+    const endsIn = async (mix: JsonObject): Promise<string[]> => {
+      const sections = {
+        A: { bars: 1, play: { lead: 'C4:4' } },
+        B: { bars: 4, play: { lead: { notes: [[0, 1, 'C4']] } } },
+      }
+      const { report } = await reporter.of(tones(LEAD, { sections, form: 'A B', mix }))
+      return problemsIn(report)
+    }
+    expect(await endsIn({})).toEqual([])
+    expect(await endsIn({ fadeOut: 2 })).toEqual(['empty_section B'])
   })
 
   it('is left out where the rest is as long as what moves over the whole piece', async () => {
@@ -596,18 +723,20 @@ describe('a part in the way of a bass', () => {
     expect(JSON.stringify(change)).toContain('"lowCut":250')
   })
 
-  it('is named no change where one of its moves could mean the cut then as well', async () => {
+  it('is cut off by another effect where one of its moves could mean the cut then as well', async () => {
     // A move that names a control alone is refused once two effects have it.
     const long = (move: string) => ({ parts: { pad: { moves: { [move]: [20_000, 2000] } } } })
     const inA = (move: string) => ({ sections: { A: { moves: { [`pad.${move}`]: 2000 } } } })
     const own = { parts: { pad: { effects: ['parametric-eq'] } } }
+    const filter = { device: 'filter', params: { type: 'High pass', frequency: 200 } }
     for (const moves of [long, inA]) {
       const document = changePiece(beside(-6), own).document
       const problem = await answered(changePiece(document, moves('parametric-eq.highCut')).document)
       expect(problem.how).toBe('Cut it off under 200 Hz, or lay it an octave higher')
-      const { report } = await reporter.of(changePiece(document, moves('highCut')).document)
-      expect(report.problems).toEqual([expect.objectContaining({ how: problem.how })])
-      expect(report.problems[0]).not.toHaveProperty('try')
+      expect(JSON.stringify(problem.try)).toContain('"lowCut":200')
+      const alone = await answered(changePiece(document, moves('highCut')).document)
+      expect(alone.how).toBe(problem.how)
+      expect(alone.try).toEqual({ parts: { pad: { effects: ['parametric-eq', filter] } } })
     }
   })
 
@@ -618,6 +747,102 @@ describe('a part in the way of a bass', () => {
       expect(report.problems[0]).not.toHaveProperty('try')
     }
   })
+
+  it('is cut off by another effect where a section moves what an equaliser of its own has', async () => {
+    const own = { device: 'parametric-eq', params: { highCut: 9000 } }
+    const problem = await answered(cutting([own], { 'pad.highCut': [900, 9000] }))
+    expect(problem).toMatchObject({ code: 'crowded_low_end', parts: ['pad', 'bass'] })
+    const filter = { device: 'filter', params: { type: 'High pass', frequency: 150 } }
+    expect(problem.try).toEqual({ parts: { pad: { effects: [own, filter] } } })
+  })
+  const cutting = (effects: JsonValue[], moves: JsonObject = {}): JsonObject => {
+    const pad = { sound: 'deep and high', level: 12, effects }
+    const play = { lead: 'C4:8', bass: 'C4:8', pad: ALL_OF_IT }
+    return tones({ ...LEAD, bass: { sound: 'deep' }, pad }, {}, { play, moves })
+  }
+
+  it('is told of with no change where nothing that cuts it off can stand there', async () => {
+    const [equaliser, filter] = [{ device: 'parametric-eq' }, { device: 'filter' }]
+    for (const document of [
+      cutting(Array<JsonValue>(16).fill('utility')),
+      cutting([equaliser, filter], {
+        'pad.highCut': [9000, 12000],
+        'pad.frequency': [9000, 12000],
+      }),
+    ]) {
+      const { report } = await reporter.of(document)
+      expect(problemsIn(report)).toEqual(['crowded_low_end pad'])
+      expect(report.problems[0]).not.toHaveProperty('try')
+      expect(report.problems[0].how).toMatch(/^Cut it off under \d+ Hz, or /)
+    }
+  })
+
+  it('is told of as what its group makes of it, and not once that cuts it off', async () => {
+    const through = (params: JsonObject): JsonObject => ({
+      parts: { lead: { group: 'both' }, pad: { group: 'both' } },
+      groups: { both: { effects: [{ device: 'parametric-eq', params }] } },
+    })
+    const crowded = beside(0)
+    const { report } = await reporter.changed(crowded, through({ lowCut: 200 }))
+    expect(problemsIn(report)).toEqual([])
+    const clear = tones({ ...LEAD, bass: { sound: 'deep' }, pad: { sound: 'as deep', level: 0 } })
+    expect(problemsIn((await reporter.of(clear)).report)).toEqual([])
+    const lifted = await reporter.changed(clear, through({ band1Freq: 80, band1Gain: 9 }))
+    expect(problemsIn(lifted.report)).toEqual(['crowded_low_end pad'])
+  })
+
+  /** Some parts, with those that are named in one group. */
+  const grouped = (names: readonly string[], parts: Record<string, JsonObject>): JsonObject =>
+    Object.fromEntries(
+      Object.entries(parts).map(([name, part]) => [
+        name,
+        names.includes(name) ? { ...part, group: 'one' } : part,
+      ]),
+    )
+
+  // A group is made as loud as its parts are. What a cut leaves of one comes up with all of the
+  // group, where its effects let less of that through, and what else is in it does as well.
+  const dull = { device: 'filter', params: { type: 'Low pass', frequency: 300 } }
+  const deep = { device: 'parametric-eq', params: { band1Freq: 80, band1Gain: 12 } }
+  it.each<[string, readonly string[], JsonObject, string, number, number]>([
+    ['takes the rest away', ['lead', 'pad'], dull, 'high in its band', -4, 300],
+    ['lifts it there', ['lead', 'pad'], deep, 'high in its band', 2, 300],
+    ['has nothing else in it', ['pad'], deep, 'low in its band', 4, 200],
+    ['has the bass in it too', ['pad', 'bass'], deep, 'high in its band', 8, 300],
+  ])(
+    'is cut off as far as it has to be where its group %s',
+    async (_, names, effect, pad, level, cut) => {
+      const each = { lead: { sound: 'mid' }, bass: { sound: 'deep' }, pad: { sound: pad, level } }
+      const groups = { one: { effects: [effect] } }
+      const problem = await answered(tones(grouped(names, each), { groups }))
+      expect(problem).toMatchObject({ code: 'crowded_low_end', parts: ['pad', 'bass'] })
+      expect(JSON.stringify(problem.try)).toContain(`"lowCut":${cut}`)
+    },
+  )
+
+  it.each(['pad', 'bass'])(
+    'is cut off no less far where "%s" is in a group that goes through no effect',
+    async (name) => {
+      // It is 20 dB further down where a cut takes far more of it. No group comes up for that.
+      const each = {
+        ...{ ...LEAD, bass: { sound: 'deep', level: -4 } },
+        pad: { sound: 'deep, and then deeper', level: 7 },
+      }
+      const play = (cut: string) => ({
+        play: { lead: 'C4:8', bass: 'C4:8', pad: { cut, at: [0] } },
+      })
+      const { try: change } = await answered(
+        tones(grouped([name], each), {
+          ...{ groups: { one: {} }, form: 'A B' },
+          sections: {
+            A: { bars: 2, ...play('0s-4s') },
+            B: { bars: 2, ...play('4s-8s'), moves: { 'pad.level': -20 } },
+          },
+        }),
+      )
+      expect(JSON.stringify(change)).toContain('"lowCut":200')
+    },
+  )
 
   it('is one where both play, and not where the bass rests', async () => {
     const parts = { ...LEAD, bass: { sound: 'deep' }, pad: { sound: 'as deep', level: 5 } }

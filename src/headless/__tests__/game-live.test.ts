@@ -144,6 +144,30 @@ describe('a piece that a game plays note by note', () => {
     expect(without.join()).not.toContain('dynamics')
   })
 
+  it('strikes each note as hard as the piece does, also where a hand goes deeper than its instrument', async () => {
+    const piece = await pieceOf({
+      ...{ feel: STRICT, performing: true, parts: { keys: 'tine-piano' }, form: 'soft full' },
+      sections: {
+        soft: { bars: 1, play: { keys: ['C5:1@30 E5:1@50 G5:1@70 E5:1@40', { hold: ['C3'] }] } },
+        full: { bars: 1, play: { keys: 'D5:1@60 F5:1@80 A5:1@110 F5:1@70' } },
+      },
+    })
+    const { prepared } = await renderPiece(piece, RUN)
+    const [{ played, work }] = prepared.parts
+    /** How hard each note is struck, in the order of their pitch. */
+    const hard = (all: readonly { note: number; gain?: number }[]): number[][] =>
+      all
+        .map(({ note, gain = 0 }) => [note, Number(gain.toFixed(4))])
+        .sort(([a, x], [b, y]) => a - b || x - y)
+    const struck = hard(work.flatMap(({ stretch }) => stretch.sounds))
+    // Its player means them otherwise: the instrument gives less than half of that by itself.
+    expect(struck).toHaveLength(9)
+    expect(struck).not.toEqual(hard([...played.notes, ...played.held]))
+    const { phrases } = await liveMusic(piece, RUN)
+    const live = phrases.flatMap(({ notes }) => notes?.keys ?? [])
+    expect(hard(live.map(({ note = 0, velocity }) => ({ note, gain: velocity })))).toEqual(struck)
+  })
+
   it('has no part that plays recordings, and says what to do with one', async () => {
     const piece = await pieceOf(
       {

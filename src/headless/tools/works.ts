@@ -67,7 +67,10 @@ export interface Draft {
   readonly kind: WorkKind
   readonly title: string
   readonly document: JsonObject
-  /** The version it is a change to, whatever it is called itself: `harbour-at-six@1`. */
+  /**
+   * What it is a change to, whatever it is called itself: the version
+   * `harbour-at-six@1`, or what comes with the package under a name, `owl`.
+   */
   readonly from?: string
   /** `harbour-at-six@draft`. */
   readonly name: string

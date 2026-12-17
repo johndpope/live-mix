@@ -12,6 +12,7 @@ import {
   isRight,
   isWrong,
   type Known,
+  lyingCalled,
   meantBy,
   seriesCalled,
   type Thing,
@@ -40,12 +41,18 @@ export async function rejecting(
   known: Known,
 ): Promise<readonly Rejecting[] | Wrong> {
   const things = await meantBy(asked, known)
-  const isSeriesAsked = whole === 'series' || (whole === undefined && isPath(asked))
-  const isFolderAsked = whole === 'folder' || (whole === undefined && isPath(asked))
+  // With nothing said of how much goes with it, a path means what lies there: a folder, a sound or a series.
+  const lying = whole === undefined && isPath(asked) ? lyingCalled(asked, known) : []
   const its = isWrong(things) ? things : withAll(asked, things, whole, known)
   return (
-    (isWrong(things) && isSeriesAsked ? theOne(asked, seriesCalled(asked, known)) : undefined) ??
-    (isFolderAsked && (isPath(asked) || !isSound(asked, things))
+    theOne(
+      asked,
+      lying.filter(({ what }) => what === 'folder' || isWrong(things)),
+    ) ??
+    (isWrong(things) && whole === 'series'
+      ? theOne(asked, seriesCalled(asked, known))
+      : undefined) ??
+    (whole === 'folder' && (isPath(asked) || !isSound(asked, things))
       ? theOne(asked, foldersCalled(asked, known))
       : undefined) ??
     // The path of a folder means that, where nothing that is called so has what "whole" says.

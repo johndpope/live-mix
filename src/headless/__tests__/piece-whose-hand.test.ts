@@ -1,0 +1,174 @@
+// Whose hand plays a part of a piece that is performed: what its document says
+// of it, or else what its sound is, whether that is one of the engine's or a
+// recording of a person's own.
+
+import { describe, expect, it } from 'vitest'
+
+import { type JsonObject } from '../../core/json'
+import { factoryPreset } from '../../dsp/factory'
+import { STOCK_WASM_DEVICES } from '../../dsp/registry'
+import { madeSound } from '../../library/__tests__/made-sounds'
+import { type SoundFamily } from '../../library/types'
+import { handed, type HandName } from '../music/performing'
+import { checkPiece } from '../piece/check'
+import { type PartSound } from '../piece/format'
+import { INSTRUMENT_ROLES } from '../piece/roles'
+import { type Shelf, shelfSound } from '../piece/shelf'
+import { bankFinder } from '../piece/sounds'
+import { playerOf } from '../piece/strikes'
+import { handOfInstrument, handOfRecording, PLAYED_BY } from '../piece/whose-hand'
+import { finderOf } from './piece-support'
+
+/** The hand that each of these parts is played by in a piece that is performed. */
+async function handsOf(
+  parts: Record<string, JsonObject>,
+  finder = bankFinder,
+): Promise<Record<string, HandName | undefined>> {
+  const play = Object.fromEntries(Object.keys(parts).map((name) => [name, 'C3:4']))
+  const { piece, issues } = await checkPiece(
+    {
+      ...{ title: 'Many hands', tempo: 60, performing: true, parts },
+      ...{ sections: { A: { bars: 1, play } }, form: 'A' },
+    },
+    { finder },
+  )
+  if (!piece) throw new Error(JSON.stringify(issues))
+  return Object.fromEntries(piece.parts.map((part) => [part.name, handed(playerOf(part))?.hand]))
+}
+
+describe('whose hand plays a sound of the engine', () => {
+  it('knows each instrument of its list, once', () => {
+    const listed = Object.values(PLAYED_BY).flat()
+    const there = STOCK_WASM_DEVICES.filter(({ category }) => category === 'instrument')
+    expect(listed.filter((id) => !there.some((device) => device.id === id))).toEqual([])
+    expect(new Set(listed).size).toBe(listed.length)
+  })
+
+  it('is told by the instrument, whatever a preset of it is called', async () => {
+    const called = {
+      'dry-booth-tines': 'piano',
+      'suitcase-phaser': 'piano',
+      'tines-over-felt': 'piano',
+      // An upright that is a bass, flutes that are an organ's, and a flame that beats.
+      'far-dark-upright': 'plucked',
+      'flute-pipe-cascade': 'keys',
+      'chapel-flutes-nave': 'keys',
+      'flame-organ-beating-pair-drift': 'keys',
+      'steel-fingerstyle-room': 'guitar',
+      'twelve-string-hall': 'guitar',
+    } as const
+    const ids = Object.keys(called)
+    expect(ids.filter((id) => factoryPreset(id) === undefined)).toEqual([])
+    expect(await handsOf(Object.fromEntries(ids.map((id) => [id, { sound: id }])))).toEqual(called)
+  })
+
+  it('plucks what is a pluck of a string that can be bowed', async () => {
+    expect(handOfInstrument('bowed-string', 'pluck')).toBe('plucked')
+    expect(handOfInstrument('bowed-string', INSTRUMENT_ROLES['bowed-string'])).toBe('strings')
+    expect(await handsOf({ it: { sound: 'close-pizzicato' } })).toEqual({ it: 'plucked' })
+  })
+
+  it('stays what it is whatever its part is in the mix', async () => {
+    const parts = {
+      piano: { sound: 'felt-piano', role: 'pluck' },
+      flute: { sound: 'flute', role: 'bell' },
+    }
+    expect(await handsOf(parts)).toEqual({ piano: 'piano', flute: 'winds' })
+  })
+
+  it('is a kit where its part is a drum, but for one that has a hand of its own', async () => {
+    const parts = {
+      plain: { sound: 'ember', role: 'percussion' },
+      tines: { sound: 'ember-tine-keys', role: 'kick' },
+      handpan: { sound: 'handpan', role: 'percussion' },
+      piano: { sound: 'felt-piano', role: 'kick' },
+    }
+    const hands = { plain: 'drums', tines: 'drums', handpan: 'plucked', piano: 'piano' }
+    expect(await handsOf(parts)).toEqual(hands)
+  })
+
+  it('is what the document says, where that says it', async () => {
+    const parts = {
+      piano: { sound: 'felt-piano', performing: { hand: 'guitar' } },
+      other: { sound: 'felt-piano' },
+      exact: { sound: 'felt-piano', performing: false },
+    }
+    expect(await handsOf(parts)).toEqual({ piano: 'guitar', other: 'piano', exact: undefined })
+  })
+
+  it('is told by its name for an instrument that is played in many ways', async () => {
+    const parts = {
+      tines: { sound: 'ember-tine-keys' },
+      ember: { sound: 'ember' },
+      kit: { sound: 'drum-kit' },
+    }
+    expect(factoryPreset('ember-tine-keys')?.instrument?.deviceId).toBe('ember')
+    expect(await handsOf(parts)).toEqual({ tines: 'piano', ember: 'keys', kit: 'drums' })
+  })
+})
+
+/** A sound of a person's own as a part plays it, with nothing known of it but what its file is called. Each has its number. */
+async function onAShelf(path: string, number = 0): Promise<PartSound> {
+  const entry = madeSound(path, { number })
+  const shelf: Shelf = {
+    get: (id) => (id === entry.id ? entry : undefined),
+    missing: () => Promise.resolve(null),
+    audio: () => Promise.reject(new Error('nobody listens here')),
+    credit: () => undefined,
+  }
+  const found = await shelfSound(shelf, entry.id)
+  if (!found || 'wrong' in found) throw new Error(found?.wrong ?? 'there is no such sound')
+  return found.sound
+}
+
+describe('whose hand plays a recording', () => {
+  const by = (family: SoundFamily, name: string, tags: string[] = []) =>
+    handOfRecording({ name, tags, family: { value: family, from: 'sound', sure: 0.8 } })
+
+  it('is told by what it was heard to be, whatever it is called', () => {
+    expect(by('piano', 'Room 4 C3')).toBe('piano')
+    expect(by('strings', 'Take 12, grand hall')).toBe('strings')
+    expect(by('winds', 'Take 13')).toBe('winds')
+    expect(by('brass', 'Take 14')).toBe('winds')
+    expect(by('voice', 'Take 15')).toBe('winds')
+    expect(by('guitar', 'Plucked in the kitchen')).toBe('guitar')
+    expect(by('organ', 'Pipe 8 foot')).toBe('keys')
+    expect(by('mallet', 'Bars')).toBe('plucked')
+    expect(by('bell', 'Small one')).toBe('plucked')
+    expect(by('pluck', 'Low one')).toBe('plucked')
+  })
+
+  it('is told by its name and by its tags where that leaves it open', () => {
+    expect(by('keys', 'Accordion')).toBeUndefined()
+    expect(by('keys', 'Stage, Rhodes')).toBe('piano')
+    expect(by('keys', 'MK1 C3', ['electric piano'])).toBe('piano')
+    expect(by('bass', 'Growl')).toBeUndefined()
+    expect(by('bass', 'Fingers', ['upright bass'])).toBe('plucked')
+    expect(by('bass', 'Bass guitar, soft')).toBe('guitar')
+    expect(by('unknown', 'Viola 3')).toBe('strings')
+  })
+
+  it('is that of a pluck for a string that is called one', () => {
+    expect(by('strings', 'Viola pizz')).toBe('plucked')
+    expect(by('strings', 'Low', ['harp'])).toBe('plucked')
+    expect(by('strings', 'Low', ['cello'])).toBe('strings')
+  })
+
+  it('goes with the sound into the part that plays it', async () => {
+    expect((await onAShelf('Old piano C3.wav')).hand).toBe('piano')
+    expect((await onAShelf('Viola pizz C3.wav')).hand).toBe('plucked')
+    expect((await onAShelf('Something C3.wav')).hand).toBeUndefined()
+  })
+
+  it('is a kit where its part is a drum, but for one that its family or its name gives a hand', async () => {
+    const piano = await onAShelf('Old piano C3.wav', 1)
+    const other = await onAShelf('Something C3.wav', 2)
+    const hands = (role: string) =>
+      handsOf(
+        { piano: { sound: piano.id, role }, other: { sound: other.id, role } },
+        finderOf(piano, other),
+      )
+    expect(await hands('percussion')).toEqual({ piano: 'piano', other: 'drums' })
+    expect(await hands('lead')).toEqual({ piano: 'piano', other: 'keys' })
+  })
+})

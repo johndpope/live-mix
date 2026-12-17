@@ -4,24 +4,25 @@
 import { describe, expect, it } from 'vitest'
 
 import { type Lesson } from '../listening/lessons'
-import {
-  brokenLine,
-  lessonLine,
-  lessonStanding,
-  liftLesson,
-  makerLine,
-} from '../listening/say-lesson'
+import { brokenLine, lessonLine, lessonStanding, makerLine } from '../listening/say-lesson'
 
 const SHORT = 'the phrases are cut too short'
 
 const lesson = (its: Partial<Lesson> = {}): Lesson => ({
-  ...{ matter: `words ${SHORT}`, words: SHORT, scope: { of: 'part', part: 'pad' } },
-  ...{ standing: 0, works: ['harbour'], versions: ['harbour@2'] },
-  ...{ parts: ['pad'], turn: 0, last: [] },
+  ...{ matter: `words ${SHORT}`, words: SHORT, scope: { of: 'parts', parts: ['pad'] } },
+  ...{ standing: 0, times: 1, works: ['harbour'], versions: ['harbour@2'] },
+  ...{ parts: ['pad'], turn: 0 },
   ...its,
 })
 
-const TWO = { works: ['harbour', 'low-tide'], versions: ['low-tide@1', 'harbour@2'] }
+/** One that was said in several words, or in none of their own: it is told by the code. */
+const coded = (its: Partial<Lesson> = {}): Lesson =>
+  lesson({ matter: 'code hidden_part', code: 'hidden_part', words: undefined, ...its })
+
+const TWO = {
+  ...{ standing: 1, times: 2 },
+  ...{ works: ['harbour', 'low-tide'], versions: ['low-tide@1', 'harbour@2'] },
+}
 
 describe('what is said of one lesson', () => {
   it('is their own words, where it holds, and the call that takes it off', () => {
@@ -38,18 +39,44 @@ describe('what is said of one lesson', () => {
   })
 
   it('counts the material it stands on, and says how wide it has grown', () => {
-    const wide = lesson({ scope: { of: 'role', role: 'pad' }, standing: 1, ...TWO })
+    const wide = lesson({ ...TWO, scope: { of: 'role', role: 'pad' } })
     expect(lessonLine(wide)).toContain('of any pad, said of 2 pieces')
     expect(
       lessonLine(lesson({ scope: { of: 'piece' }, standing: 2, works: ['a', 'b', 'c'] })),
     ).toContain('anywhere in a piece, said of 3 pieces')
   })
 
-  it('says so rather than quoting nothing, where they put it in no words', () => {
-    expect(lessonLine(lesson({ words: '', code: 'one_bar' }))).toContain(
-      'what "one_bar" looks for, which they put in no words of pad',
+  it('counts the versions of one piece, and says once only of what was said once', () => {
+    const versions = ['harbour@1', 'harbour@2']
+    expect(lessonLine(lesson({ times: 3, versions }))).toContain(' of pad, said of 2 versions. If')
+    expect(lessonLine(lesson({ times: 3 }))).toContain(' of pad, said 3 times. If')
+  })
+
+  it('names every part and every section it is of', () => {
+    const parts = ['bass', 'keys', 'pad']
+    expect(lessonLine(lesson({ scope: { of: 'parts', parts } }))).toContain(
+      ' of bass, keys and pad,',
     )
-    expect(lessonLine(lesson({ words: '' }))).toContain('something they put in no words of pad')
+    const sections = ['verse', 'chorus']
+    expect(lessonLine(lesson({ scope: { of: 'sections', sections } }))).toContain(
+      ' in verse and chorus,',
+    )
+  })
+
+  it('is the code with their newest words beside it, where they put it in several', () => {
+    const two = coded({ ...TWO, lately: 'hidden_part: the pad' })
+    expect(lessonLine(two)).toBe(
+      'hidden_part of pad, said of 2 pieces, last as "hidden_part: the pad". If they say it is fine now: keep_verdict {"of":"harbour@2","fine":["hidden_part"]}.',
+    )
+  })
+
+  it('never has the question of a reel for their words, and says that a reel asked', () => {
+    expect(lessonLine(coded({ isAsked: true }))).toBe(
+      'hidden_part of pad, said once in a reel. If they say it is fine now: keep_verdict {"of":"harbour@2","fine":["hidden_part"]}.',
+    )
+    expect(lessonLine(coded({ ...TWO, isAsked: true }))).toContain(
+      'hidden_part of pad, said of 2 pieces, last in a reel. If',
+    )
   })
 
   it('cuts words too long for a line, and writes no call that would take nothing off', () => {
@@ -58,12 +85,60 @@ describe('what is said of one lesson', () => {
     expect(line.length).toBeLessThan(200)
     expect(line).not.toContain('keep_verdict {')
     expect(line).toContain('It is taken off by its very words in "fine", with harbour@2 in "of".')
+    // What just fits is told whole, and the call with it.
+    const whole = `cut too short ${'la '.repeat(18)}end.`
+    expect(whole).toHaveLength(72)
+    expect(lessonLine(lesson({ words: whole }))).toContain(`"fine":["${whole}"]}.`)
+    expect(lessonLine(lesson({ words: `${whole}.` }))).not.toContain('keep_verdict {')
   })
 
-  it('names the version they last said it of in the call that takes it off', () => {
-    expect(liftLesson(lesson({ versions: ['harbour@1', 'low-tide@3'] }))).toBe(
-      'keep_verdict {"of":"low-tide@3","fine":["the phrases are cut too short"]}',
+  it('names the newest version that is still here in the call that takes it off', () => {
+    const versions = ['harbour@1', 'low-tide@3', 'low-tide@4']
+    const call = (isHere?: (version: string) => boolean): string =>
+      lessonLine(lesson({ versions }), isHere)
+    expect(call()).toContain('keep_verdict {"of":"low-tide@4","fine":["the phrases')
+    expect(call((version) => version !== 'low-tide@4')).toContain('keep_verdict {"of":"low-tide@3"')
+    expect(call((version) => version === 'harbour@1')).toContain('keep_verdict {"of":"harbour@1"')
+  })
+
+  it('has a number of a variation in the call only where it was said of that one alone', () => {
+    const call = (...versions: readonly string[]): string =>
+      lessonLine(lesson({ versions, times: versions.length }))
+    expect(call('footstep@2-3')).toContain(
+      'said once. If they say it is fine now: keep_verdict {"of":"footstep@2-3"',
     )
+    expect(call('footstep@2-1', 'footstep@2-3')).toContain(
+      'said 2 times. If they say it is fine now: keep_verdict {"of":"footstep@2"',
+    )
+    expect(call('footstep@1-3', 'footstep@2-3')).toContain('said of 2 versions. If')
+  })
+
+  it('says where the call is taken where none of them is in this folder, and what else takes it off', () => {
+    const gone = (its: Lesson): string => lessonLine(its, () => false)
+    const call = (fine: string): string =>
+      `harbour@2 is not in this folder. If they say it is fine now: keep_verdict {"of":"harbour@2","fine":["${fine}"]} in the folder it is in.`
+    expect(gone(lesson())).toBe(
+      `"${SHORT}" of pad, said once. ${call(SHORT)} If it was thrown away, the same words in "fine" of another piece take it off.`,
+    )
+    const byItsCode =
+      'If it was thrown away, hidden_part in "fine" of another piece whose report does not say it takes it off.'
+    expect(gone(coded({ isAsked: true }))).toBe(
+      `hidden_part of pad, said once in a reel. ${call('hidden_part')} ${byItsCode}`,
+    )
+    expect(gone(coded({ words: 'hidden_part: the pad' }))).toBe(
+      `"hidden_part: the pad" of pad, said once. ${call('hidden_part: the pad')} ${byItsCode}`,
+    )
+    // Of several versions it is the one that they said it of last, and not one variation of that.
+    expect(gone(lesson({ versions: ['footstep@1-3', 'footstep@2-3'] }))).toContain(
+      '. footstep@2 is not in this folder. If they say it is fine now: keep_verdict {"of":"footstep@2",',
+    )
+  })
+
+  it('has their words whole in that call, as nothing else tells them there', () => {
+    const words = `cut too short ${'la '.repeat(40)}end`
+    const line = lessonLine(lesson({ words }), () => false)
+    expect(line).toContain('la..." of pad, said once.')
+    expect(line).toContain(`"fine":["${words}"]} in the folder it is in.`)
   })
 })
 
@@ -72,7 +147,7 @@ describe('the line a maker is told', () => {
     expect(makerLine(lesson())).toBe(
       '"the phrases are cut too short" of pad, last said of harbour@2',
     )
-    const wide = lesson({ scope: { of: 'role', role: 'pad' }, standing: 1, ...TWO })
+    const wide = lesson({ ...TWO, scope: { of: 'role', role: 'pad' } })
     expect(makerLine(wide)).toBe(
       '"the phrases are cut too short" of any pad, said of 2 pieces, last said of harbour@2',
     )
@@ -103,6 +178,16 @@ describe('the line a maker is told', () => {
     )
   })
 
+  it('has the code where the words are several, and how it was said last', () => {
+    const two = coded({ ...TWO, lately: 'hidden_part: the pad' })
+    expect(makerLine(two)).toBe(
+      'hidden_part of pad, said of 2 pieces, last said of harbour@2 as "hidden_part: the pad"',
+    )
+    expect(makerLine(coded({ isAsked: true, unsaidOf: 'harbour@4' }))).toBe(
+      'hidden_part of pad, last said of harbour@2 in a reel, not said again of harbour@4',
+    )
+  })
+
   it('has as much of their words as there is room for', () => {
     const long = lesson({ words: 'la '.repeat(40).trim() })
     expect(makerLine(long)).toContain('..."')
@@ -118,6 +203,12 @@ describe('how the lessons stand', () => {
       '2 matters they spoke of again and no longer call wrong.',
       '1 lesson with no later word at all.',
     ])
+  })
+
+  it('writes the calls by what is still here', () => {
+    const [, line] = lessonStanding([lesson()], { stopped: 0, unspoken: 0 }, () => false)
+    expect(line).toBe(lessonLine(lesson(), () => false))
+    expect(line).toContain('harbour@2 is not in this folder.')
   })
 
   it('says nothing of a count that is nothing, and nothing at all of no lessons', () => {

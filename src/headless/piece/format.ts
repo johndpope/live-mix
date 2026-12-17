@@ -7,7 +7,7 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { type PreparedZoneLoad } from '../../dsp/zones/zone-map'
 import { type LoopFacts } from '../../library/fit'
 import { type BeatNote, type FollowOptions, type MusicKey, type TimedChord } from '../music'
-import { type Performing } from '../music/performing'
+import { type HandName, type Performing } from '../music/performing'
 import { type Pedalling } from './pedal'
 import { type Role } from './roles'
 
@@ -122,6 +122,8 @@ export interface PartSound {
   readonly range?: readonly [low: number, high: number]
   /** The notes of its drums by name, when its keys are drums. */
   readonly drums?: Readonly<Record<string, number>>
+  /** Whose hand plays it, where that is known of more than its name. */
+  readonly hand?: HandName
   /** What its recordings are known by: other recordings have another. Absent when it has none. */
   readonly content?: string
   /** What its licence asks to be said where it is used. */
@@ -335,8 +337,6 @@ export interface PieceMix {
 export interface Piece {
   readonly title: string
   readonly seed: number
-  /** How it is performed as a whole, its beat with it. Absent: the beat is as it is written. */
-  readonly performing?: Performing
   readonly key?: MusicKey
   readonly parts: readonly PiecePart[]
   readonly groups: readonly PieceGroup[]

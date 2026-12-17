@@ -12,7 +12,7 @@ import { type Issue } from '../issues'
 import { listed } from '../names'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { listedShort } from '../report/say'
-import { amount, quoted } from '../say'
+import { amount, cutAt, quoted } from '../say'
 import { writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { type PlayedAt } from './played'
@@ -62,7 +62,7 @@ export function whySaid(rejection: Pick<Rejection, 'why' | 'by'>): string {
 }
 
 function shortened(line: string): string {
-  const start = [...line].slice(0, LETTERS).join('')
+  const start = cutAt(line, LETTERS)
   const end = start.lastIndexOf(' ')
   // Not all that is written has a space after each word.
   const words = end > LETTERS / 2 ? start.slice(0, end) : start
@@ -332,9 +332,24 @@ function anywaySaid(
 /** The place of something in a document, and the field of it that a name stands in. */
 const NAMED_AT = /^(.*)\.(preset|device)$/
 
+/** Where a layer of a sound effect says what it plays. */
+const OF_LAYER = /^layers\..*\.sound$/
+
+/**
+ * What kind of thing a name stands for in a document. Not told of what a part
+ * plays: that is looked for among all there is, and what is near to it comes
+ * without what was rejected.
+ */
+function kindAt(path: string, its: PlayedAt | undefined): Meant['kind'] {
+  if (its?.isEffect) return 'effect'
+  if (OF_LAYER.test(path)) return 'sound'
+  return path === 'from' ? 'recipe' : undefined
+}
+
 /**
  * What is wrong with a document, with nothing that was rejected among what is
- * told as near: no preset of what plays there, no effect and no recipe.
+ * told as near: no preset of what plays there, no instrument of a layer, no
+ * effect and no recipe.
  */
 export async function nearLeft(
   issues: readonly Issue[],
@@ -344,18 +359,20 @@ export async function nearLeft(
   const rejected = await rejectedIn(host)
   if (!rejected.isAny) return issues
   const at = new Map(played.map((each) => [each.path.replace(/\.sound$/, ''), each]))
-  /** What a name that is near means. Nothing where it is that of a section, a setting or the like. */
-  function meantAt(path: string, name: string): readonly Meant[] {
+  /** What a name that is near means there. Nothing where it is that of a section, a setting or the like. */
+  function meantAt(path: string, name: string): Meant | undefined {
     const [, over = path, field] = NAMED_AT.exec(path) ?? []
     const its = at.get(over)
-    if (its && field === 'preset') return bankNamed(writtenOf({ id: its.id, preset: name }))
-    return its?.isEffect || path === 'from' ? bankNamed(name) : []
+    // What a preset is called after its instrument, another sound can be called as well.
+    if (its && field === 'preset') return bankNamed(writtenOf({ id: its.id, preset: name }))[0]
+    const kind = kindAt(path, its)
+    return kind && bankNamed(name).find((each) => each.kind === kind)
   }
   return issues.map((issue) => ({
     ...issue,
     near: issue.near?.filter((name) => {
       const meant = meantAt(issue.path, name)
-      return meant.length === 0 || meant.some((each) => !rejected.by(each))
+      return !meant || !rejected.by(meant)
     }),
   }))
 }

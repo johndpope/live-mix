@@ -5,8 +5,11 @@
 // because nobody hears when one of those begins, and so is what lies behind
 // the rest. A kit is struck one drum at a time, and keeps time for the others.
 // Where a hand performs a part, how far apart it strikes a chord is said there.
-// Both are habits, and true of all that a part plays, so neither has a time.
+// How hard it strikes is heard step by step, so less of that is enough, and a
+// bass is steady under it on purpose. Both are habits, and true of all that a
+// part plays, so neither has a time.
 
+import { depthOf } from '../piece/depth'
 import { type PlayedPart } from '../piece/perform'
 import { groupOf, type Role } from '../piece/roles'
 import { quoted } from '../say'
@@ -22,9 +25,24 @@ const AN_INSTANT_SEC = 0.01
 /** So many chords have to be struck like that, and so many times has a part to strike, before a habit can be heard in it. */
 const CHORDS = 8
 const STRIKES = 12
-/** Of what a part strikes, the softest and the hardest tenth are left aside. What is left is even where its hardest is less than so many times its softest. Over a whole excerpt none of those pianists came as near to that as 1.6. */
+/**
+ * Of what a part strikes, the softest and the hardest tenth are left aside. What
+ * is left is even where its hardest is less than so many times its softest. Over
+ * a whole excerpt of two slow pieces none of those pianists came as near to that
+ * as 1.6.
+ */
 const ASIDE = 0.1
 const UNEVEN = 1.5
+/**
+ * What a hand performs is even where in addition fewer than so many of 127 lie
+ * between the two. No performance of those pianists had fewer than 15. On most
+ * instruments a hand makes a quarter to a third of a decibel of each, so all of
+ * them together are about as much as those times make of a note by the usual law.
+ * An organ hardly gets louder however hard it is struck, and a few others get
+ * little. Nothing that is known here tells which: that only shows once they are
+ * heard.
+ */
+const APART = 13
 /** How hard a note can be struck, as a document counts it. */
 const HARDEST = 127
 
@@ -43,14 +61,22 @@ interface Struck {
   readonly strikes: readonly Strike[]
   /** Whether a hand performs it, a little of the way or all of it. */
   readonly isByHand: boolean
+  /** Whether each step of its strikes is heard as a hand means it, and not as its instrument answers by itself. */
+  readonly isDeep: boolean
+  /** Whether it is a bass that a hand performs, which goes less far than the rest so that they can stand on it. */
+  readonly isSteady: boolean
 }
 
 /** What shows in the notes of a piece that no hand played them. */
 export function handsIn(parts: readonly PlayedPart[]): Found<Remark>[] {
-  const struck = parts.filter(isStruck).map((played): Struck => ({
-    ...{ name: played.part.name, strikes: strikesOf(played) },
-    isByHand: (played.part.performing?.amount ?? 0) > 0,
-  }))
+  const struck = parts.filter(isStruck).map((played): Struck => {
+    const { name, role, performing } = played.part
+    const isByHand = (performing?.amount ?? 0) > 0
+    return {
+      ...{ name, strikes: strikesOf(played), isByHand },
+      ...{ isDeep: depthOf(played) > 0, isSteady: isByHand && role === 'bass' },
+    }
+  })
   const chordsOf = ({ strikes, ...part }: Struck): Struck => ({
     ...{ ...part, strikes: strikes.filter(({ pitches }) => pitches.size > 1) },
   })
@@ -60,8 +86,9 @@ export function handsIn(parts: readonly PlayedPart[]): Found<Remark>[] {
     return spreads[spreads.length >> 1] < AN_INSTANT_SEC
   })
   const even = struck.filter((part) => {
+    if (part.isSteady || part.strikes.length < STRIKES) return false
     const [least, most] = strengthsOf(part)
-    return part.strikes.length >= STRIKES && most < least * UNEVEN
+    return most < least * UNEVEN && (!part.isDeep || most - least < APART)
   })
   const says = (
     code: Remark['code'],
@@ -84,9 +111,13 @@ export function handsIn(parts: readonly PlayedPart[]): Found<Remark>[] {
     ...says('one_touch', even, (named) => {
       const range = (part: Struck): string =>
         [...new Set(strengthsOf(part).map((strength) => rounded(strength, 0)))].join(' to ')
-      const its = even.length === 1 ? 'strikes all of its notes' : 'each strike all of their notes'
+      const isOne = even.length === 1
+      const its = isOne ? 'strikes all of its notes' : 'each strike all of their notes'
+      const byHand = even.every(({ isByHand }) => isByHand)
+        ? ''
+        : `"performing": true has a hand play ${isOne ? 'it' : 'them'}, `
       const move = JSON.stringify(`${even[0].name}.dynamics`)
-      return `${named((part) => `${range(part)} of ${HARDEST}`)} ${its} about as hard: "@" behind a note says how hard it is struck, and a move of ${move} lets a stretch grow or fall`
+      return `${named((part) => `${range(part)} of ${HARDEST}`)} ${its} about as hard: ${byHand}"@" behind a note says how hard it is struck, and a move of ${move} lets a stretch grow or fall`
     }),
   ]
 }

@@ -65,8 +65,8 @@ live-mix find-sounds text="soft electric piano" kind=instrument limit=4
 What comes with Live Mix:
 - tine-piano with the preset "Soft suitcase": instrument (keys), C1 to C8
 - ember-tine-keys: instrument (keys), C1 to C8. A sine with a triangle an octave up and a quick filter bark, fading while held, panned gently from side to side.
+- tines-over-felt: instrument (keys), C1 to C8. A clean electric piano that opens up the harder it is struck, with a felt piano quietly under every note, in a small room.
 - tine-piano with the preset "Dark felt": instrument (keys), C1 to C7
-- panning-tine-keys: instrument (keys), C1 to C8. FM tine keys, a pure tone under a short metallic ting, swaying from side to side in a small room.
 
 None of the person's own sounds are in the library yet. add_sounds takes a folder of them.
 
@@ -652,7 +652,7 @@ back, and [report.md](./report.md) has them in full.
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `try_sounds`   | `sounds` (needed): one to six, each named as a part of a piece names its sound. `as`: the role they are heard in, that of the first unless given. `tempo` and `key`: what loops are fitted to. `title`: what it is kept under                                                                                                                                                                                                                                                                                            |
 | `make_profile` | `name`: what the person calls that music. `of`: the recordings, each named as in `measure_audio`, or a folder for those that lie in it. `add: true` adds them to what is kept under that name. `forget: true` takes out what `of` names, and without `of` it deletes all of it. With nothing in it a call lists all there are                                                                                                                                                                                            |
-| `make_reel`    | `of` (needed): named as in `measure_audio`. `only`: a list of codes of its report to ask about. `seconds`: how long the file is, about, 25 unless given. `blind`: whether one place in it is spoilt on purpose, which every fourth has unless given                                                                                                                                                                                                                                                                      |
+| `make_reel`    | `of` (needed): named as in `measure_audio`. `only`: a list of codes of its report to ask about, all but what they said no to before unless given. `seconds`: how long the file is, about, 25 unless given. `blind`: whether one place in it is spoilt on purpose, which every fourth has unless given                                                                                                                                                                                                                    |
 | `keep_verdict` | `of`: what they heard. `said`: their own words. `liked`, `wrong` and `fine`: what they liked, what was wrong and what was not, each a list. `yes`, `no` and `unsure`: the places of a reel by their numbers, the last for those they cannot tell. `reject`: sounds that no search is to offer again, with `whole` for all of a `series`, a `folder` or an `instrument`, and `allow` to take that back. With `of` alone a call tells all that was said of that one, and with nothing in it how often the report was right |
 
 Sounds are chosen like this:
@@ -661,7 +661,7 @@ Sounds are chosen like this:
 live-mix try-sounds sounds='["felt-piano","tine-piano: Soft suitcase","organ"]' as=chords
 ```
 
-It writes one file, in which each of the three plays the same five bars, equally loud,
+It writes one file, in which each of the three plays the same four bars, equally loud,
 after as many ticks as its number. What the person says of them goes back by those
 numbers, and what was heard third is offered by no search again:
 

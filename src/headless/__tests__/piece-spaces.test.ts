@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { type PieceSpace } from '../piece/format'
 import { hear } from '../piece/series'
-import { correctionOf, type Trial, trialOf } from '../piece/spaces'
+import { correctionOf, sharesBack, type Trial, trialOf } from '../piece/spaces'
 import { type RenderedStretch } from '../piece/stretch-job'
 import { hiss, take } from './piece-support'
 
@@ -90,6 +90,39 @@ describe('what a part is turned up by in a space', () => {
     expect(backWith(1e-9)).toBe(24)
     expect(backWith(1e9)).toBe(-24)
     expect(backWith(0)).toBe(0)
+  })
+})
+
+describe('when a space gives back what a part sends it', () => {
+  /** What is found where so much goes in, and each of the `shares` of that comes out so many tenths of a second later. */
+  const found = (into: readonly number[], shares: Readonly<Record<number, number>>): number[] => {
+    const power = new Float32Array(into.length + 40)
+    for (const [late, share] of Object.entries(shares)) {
+      into.forEach((each, at) => (power[at + Number(late)] += each * share))
+    }
+    const sent = into.reduce((sum, each) => sum + each, 0)
+    const tried = { ...trial(['a', 2, () => 0.1]), sent, into: Float32Array.from(into) }
+    return Array.from(sharesBack(tried, { ...hear(take2(1)), power }))
+  }
+  const strokes = Array.from({ length: 50 }, (_, at) => ({ 0: 1, 9: 0.2, 30: 0.6 })[at] ?? 0)
+
+  it('is told by what came out of it and what went in', () => {
+    const shares = found(strokes, { 0: 0.1, 14: 0.6, 28: 0.3 })
+    expect(shares[0]).toBeCloseTo(0.1, 2)
+    expect(shares[14]).toBeCloseTo(0.6, 2)
+    expect(shares[28]).toBeCloseTo(0.3, 2)
+    expect(Math.max(...shares.filter((_, late) => ![0, 14, 28].includes(late)))).toBeLessThan(0.02)
+  })
+
+  it('comes to as much as came out for what went in, of a sound that is held as well', () => {
+    for (const into of [strokes, strokes.map(() => 0.5)]) {
+      const shares = found(into, { 0: 0.1, 14: 0.6 })
+      expect(shares.reduce((sum, each) => sum + each, 0)).toBeCloseTo(0.7, 4)
+    }
+  })
+
+  it('is never where nothing came out', () => {
+    expect(Math.max(...found(strokes, {}))).toBe(0)
   })
 })
 

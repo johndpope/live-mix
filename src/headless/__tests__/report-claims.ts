@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest'
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { readPitch } from '../music'
+import { changePiece } from '../piece/change'
 import { type PartSound } from '../piece/format'
 import { type Role } from '../piece/roles'
 import {
@@ -241,6 +242,13 @@ const FOUR_EVERYWHERE = tones(FOUR, {
 /** A lead, and a pad under it. */
 const TWO = { ...LEAD, pad: { sound: 'high' } }
 
+/** A change to that pad: before it comes into the mix it is turned down by so much, once or more often. */
+const madeSoft = (...by: readonly number[]): JsonObject => ({
+  parts: { pad: { effects: by.map((gainDb) => ({ device: 'utility', params: { gainDb } })) } },
+})
+const withSoft = (...by: readonly number[]): JsonObject =>
+  changePiece(tones(TWO), madeSoft(...by)).document
+
 /** A lead, and a part that lies in its place 10.5 dB under it. */
 const COVERED = tones(
   { ...LEAD, under: { sound: 'mid', role: 'chords', level: -6.5 } },
@@ -416,6 +424,18 @@ export const CLAIMS = {
       ...piece(tones({ ...LEAD, pad: { sound: 'hush' } }), { parts: { pad: { sound: 'high' } } }),
       when: 'a part that makes no sound, and not with a sound that does',
       said: /^"pad" plays and makes no sound that can be heard/,
+    },
+    {
+      // Down to -59 dB it is only soft, and the mix brings it to its place. From there on it is nothing.
+      ...piece(withSoft(-60), madeSoft(-59)),
+      when: 'a part that is taken away before the mix, and not one that is made softly',
+      said: /^"pad" plays and makes no sound that can be heard$/,
+    },
+    {
+      // By itself it is made at -12.8 dB, and one step of a file of 16 bits lies at -90.3.
+      ...piece(withSoft(-40, -38), madeSoft(-40, -37)),
+      when: 'a part of which 90.8 dB under full scale is left before the mix, and not 89.8',
+      said: /^"pad" plays and makes no sound that can be heard until the mix turns it up by 64 dB$/,
     },
   ],
   hidden_part: [
@@ -670,6 +690,22 @@ export const CLAIMS = {
       ),
       when: 'twelve notes, and not eleven',
       said: /^"lead" \(80 to 118 of 127\) strikes all of its notes about as hard/,
+    },
+    {
+      ...piece(
+        {
+          ...{ tempo: 120, feel: STRICT, parts: { keys: 'felt-piano' } },
+          sections: {
+            A: {
+              bars: 4,
+              play: { keys: 'C4:1 E4 G4 C5 | A4:2 G4:1 E4 | F4:1 A4 C5 F5 | E5:2 D5:1 C5' },
+            },
+          },
+        },
+        { performing: true },
+      ),
+      when: 'a tune that is played as it is written, and not one that a hand performs',
+      said: /about as hard: "performing": true has a hand play it, "@" behind a note says/,
     },
   ],
   limited: [

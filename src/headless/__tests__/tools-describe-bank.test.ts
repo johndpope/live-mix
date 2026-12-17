@@ -104,7 +104,7 @@ describe('a sound of the bank', () => {
     const entry = { kind: 'sound', id: 'a', name: 'A', about: 'It.', family: 'drums' } as const
     const kit = {
       ...{ of: 'preset', entry, instrument: { device: 'club-kit' }, effects: [] },
-      ...{ maker: 'arp', drums: ['kick', 'rim'] },
+      ...{ maker: { makerId: 'companion-voice', preset: 'Bell over' }, drums: ['kick', 'rim'] },
     } as unknown as CatalogueDescription
     const lines = bankTold(kit, ROOM).split('\n- ')
     expect(lines).toEqual([
@@ -114,6 +114,18 @@ describe('a sound of the bank', () => {
       'the same as a part of its own, to change more of it: {"sound":"club-kit"}',
       'it plays notes of its own beside those that are written, and only the preset does that',
     ])
+  })
+
+  it('says where a second instrument plays each of its notes as well', async () => {
+    const lines = await linesOf('tines-over-felt')
+    expect(lines.at(-1)).toBe(
+      'each of its notes is played on felt-piano with the preset "Close and creaky" as well, and only the preset does that',
+    )
+    // One that comes an octave under it is a note of its own.
+    const told = await described('tines-over-felt')
+    if (told.of !== 'preset' || !told.maker) throw new Error('it has no maker')
+    const under = { ...told, maker: { ...told.maker, preset: 'An octave under' } }
+    expect(bankTold(under, ROOM)).toContain('\n- it plays notes of its own beside those that are')
   })
 })
 

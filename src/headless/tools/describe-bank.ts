@@ -2,6 +2,8 @@
 // is written to have it, what can be set of it, and what it is made of, so that
 // something else can be made of that.
 
+import { type PatchMaker } from '../../core/devices/patch'
+import { makePhrase } from '../../core/makers'
 import {
   type CatalogueDescription,
   type DescribedChain,
@@ -9,7 +11,8 @@ import {
   type DescribedPreset,
   type DescribedRecipe,
 } from '../catalogue'
-import { bankHead } from './say-bank'
+import { listed } from '../names'
+import { bankHead, bankName } from './say-bank'
 import { playedOnce, RUN, stepsOf } from './say-entry'
 import { controlSaid, handleSaid } from './say-settings'
 
@@ -82,10 +85,27 @@ function ofPreset({ entry, instrument, effects, maker, drums }: DescribedPreset)
     `to play it: a part with ${written({ sound: entry.id })}${inSection(drums)}. "params" are those of ${device}, and go over what it has`,
     ...drumsSaid(drums),
     `the same as a part of its own, to change more of it: ${written(whole)}`,
-    ...(maker
-      ? ['it plays notes of its own beside those that are written, and only the preset does that']
-      : []),
+    ...(maker ? [`${makerSaid(maker)}, and only the preset does that`] : []),
   ]
+}
+
+/** A line of single notes, a second from one to the next, to see what is made of it. */
+const LINE = [60, 64, 62, 67].map((note, atSec) => ({ atSec, durSec: 0.9, note }))
+/** What begins within this of a note begins with it, in seconds. */
+const TOGETHER_SEC = 0.03
+
+/** What a sound plays beside what is written: other notes, or the same ones on a second instrument. */
+function makerSaid(maker: PatchMaker): string {
+  const made = makePhrase(LINE, maker, { durationSec: LINE.length })
+  const isWritten = made.every(({ atSec, note }) =>
+    LINE.some((its) => its.note === note && Math.abs(atSec - its.atSec) < TOGETHER_SEC),
+  )
+  const also = Object.entries(maker.parts ?? {}).flatMap(([part, { deviceId, preset }]) =>
+    made.some((its) => its.part === part) ? [bankName({ id: deviceId, preset })] : [],
+  )
+  return isWritten && also.length > 0
+    ? `each of its notes is played on ${listed(also)} as well`
+    : 'it plays notes of its own beside those that are written'
 }
 
 const ofChain = ({ entry, effects }: DescribedChain): string[] => [

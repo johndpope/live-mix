@@ -13,6 +13,7 @@ import { quoted } from '../say'
 import { kitDrums } from './drums'
 import { type InstrumentSound, type PartSound } from './format'
 import { CATEGORY_ROLES, INSTRUMENT_ROLES, type Role, swellsAs } from './roles'
+import { handOfInstrument } from './whose-hand'
 
 /** What a finder answers: the sound, with what there is to say of the choice, or why there is none. */
 export type FoundSound =
@@ -51,6 +52,13 @@ export function asItComes(id: string): string | undefined {
   return comesWith.get(id)
 }
 
+/**
+ * The same of what is heard by itself. A sound that has no presets can have the
+ * id of an effect that comes with one.
+ */
+export const soundAsItComes = (id: string): string | undefined =>
+  STOCK_DEVICES.describe(id)?.category === 'instrument' ? asItComes(id) : undefined
+
 function presetAsItComes(id: string): string | undefined {
   const device = STOCK_DEVICES.describe(id)
   if (!device) return undefined
@@ -81,6 +89,7 @@ function instrumentSound(asked: string): PartSound | undefined {
   const role = INSTRUMENT_ROLES[device.id] ?? 'chords'
   return {
     ...{ id: device.id, name: device.name, role, drums: kitDrums(device.id) },
+    hand: handOfInstrument(device.id, role),
     plays: playing(patch, role),
   }
 }
@@ -96,9 +105,10 @@ export function presetSound(preset: Patch & { readonly instrument: PatchDevice }
   const role = Object.hasOwn(CATEGORY_ROLES, preset.category)
     ? CATEGORY_ROLES[preset.category]
     : (INSTRUMENT_ROLES[preset.instrument.deviceId] ?? 'chords')
+  const { deviceId } = preset.instrument
   return {
     ...{ id: preset.id, name: preset.name, role },
-    drums: kitDrums(preset.instrument.deviceId),
+    ...{ drums: kitDrums(deviceId), hand: handOfInstrument(deviceId, role) },
     plays: playing(preset, role),
   }
 }

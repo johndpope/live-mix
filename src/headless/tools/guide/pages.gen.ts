@@ -75,7 +75,7 @@ Ask for three to ten recordings of the kind of music that they want. \`make_prof
 
 ## Which sound it is to be
 
-Do not describe sounds to them, let them hear them. Take two to six that would do. An instrument and a single sound play one and the same passage, and a loop plays itself, fitted to \`tempo\` and \`key\`. They come one after another in one file, all equally loud, each after as many ticks as its number:
+Do not describe sounds to them, let them hear them. Take two to six that would do. An instrument and a single sound play one and the same passage, as a hand plays it and from soft to full. A loop plays itself, fitted to \`tempo\` and \`key\`. They come one after another in one file, all equally loud, each after as many ticks as its number:
 
 \`\`\`json try_sounds
 {
@@ -149,8 +149,8 @@ It has a question for each place. Give the person the file with the questions, a
 { "of": "reel-of-back-porch@1", "yes": [2], "no": [1], "unsure": [3] }
 \`\`\`
 
-- Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it.
-- \`only\` asks about one thing: \`"only": ["hidden_part"]\`.
+- Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, and no reel of a later version asks about it, unless it got worse.
+- \`only\` asks about one thing, also about one they said no to: \`"only": ["hidden_part"]\`.
 - Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then \`keep_verdict\` says which it was.
 
 ## What they say of a piece
@@ -166,7 +166,7 @@ All that they say of it goes there too. \`wrong\` takes a code of the report or 
 }
 \`\`\`
 
-Before the next piece, \`keep_verdict\` with \`{}\` tells how often each code was right. One that was wrong more often than right is no reason to change anything. It also says how what they said stands as lessons, which the next piece is held to: topic "learned".`,
+Before the next piece, \`keep_verdict\` with \`{}\` tells what came of all they said: how often each code was right, what they heard that no report said, what they liked, and what they never want to hear again. A code that was wrong more often than right is no reason to change anything. It also says how what they said stands as lessons, which the next piece is held to: topic "learned".`,
   },
   {
     topic: 'learned',
@@ -178,9 +178,11 @@ A lesson is their own complaint, read again as something a piece can be held to.
 
 ## How a lesson grows and how it goes
 
-- It begins at the one part they said it of. A pad that is cut too short in one piece is no word on the bass.
-- It widens as other material bears it out: said of another piece, it holds of every part of that role; said of a third, it holds anywhere in a piece. Two verdicts of one piece are one telling, not two, and so is one message about seven pieces.
-- One later word of theirs takes it off. Say a matter is fine in \`fine\`, in their very words, and the lesson is gone from the next piece on.
+- It begins at the part they said it of, or at each where they named several. A pad that is cut too short in one piece is no word on the bass.
+- It widens as other material bears it out: said of another piece, it holds of every part of that role; said of a third, it holds anywhere in a piece. Two verdicts of one piece are one telling, not two, and so is one message about seven pieces. One message is known by their words in \`said\`: the same ones within eight hours. Of two calls less than 20 seconds apart, one of which has none of them, both are taken for one message.
+- What a report looks for is one matter, in whatever words they put it. What nothing looks for, such as the timing, is as many matters as they said different things of it.
+- Their later word that it is fine takes it off, whichever version of that piece they said it of. Where one message is on two versions, what they said of the later one counts. What they said of other pieces goes with it only where the word is plainly meant of those as well: it is in the very same words, is the code alone, or is the code of what a report looks for with a part of the same kind and no place. That the report is wrong about one piece is no word on another, and neither is a no to a place of a reel.
+- What they said of the very piece you make stays until they say of that piece that it is fine.
 - A matter they call wrong again after that begins at its part once more, and stands on nothing until other pieces bear it out again.
 
 ## What you are told, and when
@@ -200,7 +202,7 @@ Nothing here measures what has no figure beside it, such as a sound they did not
 
 ## How to see the loop working
 
-\`keep_verdict\` with \`{}\` says which lessons hold and where each holds, and counts two things apart:
+\`keep_verdict\` with \`{}\` says which lessons hold and where each holds. It says how each one it names is taken off once they say that it is fine, with the call where that fits in the line. It counts two things apart:
 
 - **Matters they spoke of again and no longer call wrong**, which is what has stopped coming back.
 - **Lessons nobody has spoken of since**, which is silence and is no repair. Ask about one of those before you count it mended.
@@ -746,7 +748,7 @@ It is heard whole within the first half minute. Then it goes, and comes back at 
 
 ## What makes it arrive
 
-\`both\` is 7 dB louder than \`door\`, 6 on a phone. The second voice and the hands gave most of it, the sides 2, the bass half of one and on a phone nothing.
+\`both\` is 8 dB louder than \`door\`, 7 on a phone. The second voice and the hands gave most of it, the sides 2, the bass half of one and on a phone nothing.
 
 Write the biggest scene first, and keep out of the others what only it may have: the lowest note, the highest, the sides, the open filter. Except in dance music it is under a third of the piece. Before it take something away, in each piece another: a beat of nothing while the room rings, or one voice alone. Or take nothing.
 
@@ -1312,7 +1314,6 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
   "tempo": 76,
   "key": "G major",
   "performing": true,
-  "feel": { "loose": 0, "touch": 0, "shape": 0.1 },
   "parts": {
     "right": {
       "sound": "felt-piano",
@@ -1362,10 +1363,10 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 
 ## What a hand does
 
-\`"performing": true\` plays chords, joins and time as one does: topic "performing". The rest is yours:
+\`"performing": true\` strikes, joins and times the notes as one does: topic "performing". The rest is yours:
 
 - **A phrase.** The program finds it by its rests and lets it grow to its highest note and fall. So write rests, after two bars at the latest. Its first note comes softer than its top: \`@110\` where a big section begins on it.
-- **Touch** is one long line, up to the fullest note and home, some 12 dB from softest to fullest. Here \`dynamics\` draws it, or an \`@\` on each note. Where nothing is said all is nearly \`f\`. The usual \`feel\` (\`loose\` in time, up to 6 ms, at 1 up to 29, \`touch\` in strength, \`shape\` at tops and first beats) made steps of 11 of 127 from note to note, these values 5. A jump has a reason: a short note falls away under the long one it leaves, an upbeat too, and the one a phrase walks to may stand up. At the biggest place \`level\` lifts the tune, not \`@127\` on every note.
+- **Touch** is one long line, up to the fullest note and home, some 12 dB from softest to fullest. In a phrase the hand draws it, by pitch and place, over a section \`dynamics\` does, as here. Where nothing is said all lies round \`f\`. The \`feel\` strays on top: \`loose\` in time, up to 6 ms, at 1 up to 29, and \`touch\` in strength. A jump has a reason: a short note falls away under the long one it leaves, an upbeat too, and the one a phrase walks to may stand up. At the biggest place \`level\` lifts the tune, not \`@127\` on every note.
 - **Two hands** in two parts have a foot each (topic "pedal"), \`level\` sets one against the other, and only \`late\` brings the tune first. In two rows of one part it comes first by itself, and strengths count, in a hand that accompanies too: topic "story-for-piano".
 - **Two notes alike** of a sampled bow or breath melt into one. \`"release": 0.05\` in its \`params\` and \`{"notes": "G4:1 G4:1", "hold": 0.9}\` part them.
 - **Exactly**: \`{"notes": [[0.95, 6, "E4", 96]]}\` is beat, length, note, strength, and rings over the end of its section. \`performing\` takes it as a row.
@@ -1716,7 +1717,7 @@ A list does not come again: write it for the whole section. Each value holds unt
 
 ## The last chord
 
-It rings in a section of its own of 12 s or more, the tune with all of the pedal too, the rests written out (a short row comes again), and \`"mix.level": [0, 0, -20]\`. Without that move a grand is cut off where the section ends, while it still rings. With \`performing\` on the piece give it \`{"close": 0}\`, and the section before \`"tempo": [72, 60]\`: it slows before this chord, not in its ring.
+It rings in a section of its own of 12 s or more, the tune with all of the pedal too, the rests written out (a short row comes again), and \`"mix.level": [0, 0, -20]\`. Without that move a grand is cut off where the section ends, while it still rings. With \`performing\` the piece slows before this chord by itself, and not in its ring.
 
 ## Instruments
 
@@ -1730,21 +1731,24 @@ It rings in a section of its own of 12 s or more, the tune with all of the pedal
     topic: 'performing',
     text: `# Performing
 
-Written notes are exact and no player is: \`performing\` puts back what a hand does, from figures measured of real players.
+Written notes are exact and no player is: \`performing\` has a hand play them, by figures measured of real players.
 
-Set it on the piece and every part gets it. Beside a drum machine it goes on each part that a hand plays, the bass too, and not on the machine:
+Write the notes alone, and set it on the piece, or on each part that a hand plays:
 
 \`\`\`json piece
 {
   "title": "Two hands",
-  "tempo": 60,
+  "tempo": 63,
   "performing": true,
-  "parts": { "keys": { "sound": "felt-piano" } },
+  "parts": { "keys": { "sound": "tines-over-felt" } },
   "sections": {
     "A": {
-      "bars": 4,
+      "bars": 5,
       "play": {
-        "keys": "[C3 G3 E4]:2 [C3 G3 G4]:2 | [A2 E3 A4]:2 [A2 E3 G4]:2 | [F2 C3 F4]:2 [F2 C3 E4]:2 | [G2 D3 D4]:3 r:1"
+        "keys": [
+          "r:.5 F#4:.5 A4:1 D5:1.5 C#5:.5 | B4:1 A4:.5 B4:.5 F#4:1 r | r:.5 G4:.5 B4:1 E5:1.5 D5:.5 | C#5:1 B4:.5 A4:.5 D5:2~ | D5:4",
+          "[D3 A3 C#4 E4]:4 | [B2 F#3 A3 D4]:4 | [E3 G3 B3 D4]:4 | [A2 G3 C#4]:2 [D3 A3 F#4]:2~ | [D3 A3 F#4]:4"
+        ]
       }
     }
   },
@@ -1752,115 +1756,66 @@ Set it on the piece and every part gets it. Beside a drum machine it goes on eac
 }
 \`\`\`
 
-Whose hand it is comes from the sound: a piano is played with two hands and a
-pedal, a section of strings with many bows, a wind with one breath, a kit by
-somebody keeping time for everyone else. Each does a different amount.
+That sound is a clean electric piano that opens up where it is struck harder, with a felt piano quietly under it. Any other that answers to a hand will do.
 
-## What it does to a chord
+Both hands of one player are one part, as two texts of its list: so it is known which note is the tune. A left hand in a part of its own is another player. Give that one a lower \`level\` and \`"feel": { "late": 18 }\`. A sound in unison is a second part with the same text and hand, at a lower \`level\`, and with \`loose\` and \`touch\` at 0 in both.
 
-It reads which note of a part carries the line, the top note in a right hand
-and the bottom one in a bass, and then:
+Whose hand it is comes from the sound: its instrument, or for a recording what it was heard to be, its name and its tags. \`"performing": "piano"\` names one (\`keys\`, \`strings\`, \`winds\`, \`guitar\`, \`plucked\`, \`drums\`), and \`false\` leaves a part to its \`feel\`, which still strays and lets a phrase grow. A machine needs \`loose\`, \`touch\` and \`shape\` at 0 there as well.
 
-- **The line goes down first** and the rest follow it. How far behind depends
-  on how much harder the line is struck: a melody struck no harder than its
-  chord does not lead it at all. Measured over 12,301 chords of 88 recorded
-  performances, 1.12 ms for each velocity unit it stands over the rest, which
-  comes to about 20 ms where a hand leans fully.
-- **The chord is rolled**, wider the more notes it has: 16 ms for two notes,
-  29 for three, 35 for four, 39 for five.
-- **The hand leans on the line**, by up to 16.7 velocity units of 127, and
-  hardest where the phrase is full. At the
-  quiet edges of a phrase it hardly leans, and on a few chords the line comes
-  out under what is beneath it. That is measured too. A line raised by the same
-  amount on every chord is one of the things that gives a machine away.
-- **A note is held into the next** inside a phrase, and let go early at the end
-  of one: to about four fifths of its written length, and to little over half
-  of it where the part has a \`pedal\`, since the foot then holds what the hand
-  lets go.
+## How hard it strikes
 
-Nothing is ever struck harder than you wrote it. The line keeps the loudness
-the document asked for and the rest stand under it.
+- **The line** is the highest note of a stroke for as long as it is held, and in a bass the lowest. It is struck harder as it climbs, by 1.7 of 127 for each semitone, and fuller in the middle of its phrase. A quick leap counts for less.
+- **What is under it** is struck 14 softer, and a little more the lower it lies.
+- **Each step is heard**: one of 127 is a third of a dB on a piano and a quarter on most others, about twice what they give by themselves.
 
-## What it does to time
+So a tune that climbs to the note it is going to, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others and 2 to 3 in a bass. One that stays where it is goes about two thirds as far.
 
-One clock for the whole piece, made of the phrases of every part together, so
-the parts stay with each other. Inside a phrase the tempo pulls forward towards
-the note the phrase is going to and gives it back at the end; the last beat of
-a phrase takes a third longer; and at the very end the piece comes to a stop
-over its last six beats, down to 0.43 of its tempo, on the curve that was
-fitted to measured ritardandi.
+What you do write is where the hand sets out from. A phrase that you write to grow by 50 of 127 stays as it is. One that grows by less can be levelled by what the hand adds: write more, or set \`contour\` to 0.
+
+## When it strikes
+
+The line comes first, by 1.12 ms for each unit that it is struck harder. The rest follows it, rolled from low to high, all within 18 to 35 ms. A note is held into the next one, and the last of a phrase is let go early: by a bow after three quarters of it, by a hand after four fifths, and after little over half where a \`pedal\` holds it. \`"length": 0\` holds both as long as they are written.
+
+One clock is bent for all parts. The tune leads, and where it rests for more than a bar whoever plays on. The tempo pulls forward to the fullest note, the last beat of a phrase takes a fifth longer, and the next phrase is in tempo at once. Over the last six beats the piece slows down to 0.43 of its tempo, unless its own \`tempo\` falls there.
+
+A loop keeps the beat even for everybody. So does a drum, or a part that nobody performs, but for a \`drone\`, an \`effect\` and a \`texture\`. For an exact length, a recorded take beside it, or an end that fades out, write \`"bend": 0, "close": 0\`: a slow piece comes out seconds longer than written.
 
 ## Asking for less, or for more
 
-Each thing is a share, where 1 is as far as a player goes. Write only what you
-want to move:
+Each thing is a share of what was measured, from 0 to 2:
 
 \`\`\`json change
 { "parts": { "keys": { "performing": { "bend": 0.4, "length": 0 } } } }
 \`\`\`
 
-|           |                                                            |
-| --------- | ---------------------------------------------------------- |
-| \`amount\`  | all of it at once; every share below is multiplied by this |
-| \`lead\`    | how far ahead of its chord the line is struck              |
-| \`spread\`  | how far apart the notes of one chord lie                   |
-| \`voice\`   | how far the line stands over what is under it              |
-| \`bend\`    | how far a phrase bends in time                             |
-| \`close\`   | how far the piece slows at its end                         |
-| \`length\`  | how far a note is held over the next, or let go early      |
-| \`contour\` | how far a line struck low sounds under one struck high     |
+|           |                                                               |
+| --------- | ------------------------------------------------------------- |
+| \`amount\`  | all of it at once: every share below is multiplied by this    |
+| \`contour\` | how much harder the line is struck as it goes up              |
+| \`voice\`   | how far the line stands over what is under it                 |
+| \`depth\`   | how much louder a harder strike is, and how even the keys are |
+| \`lead\`    | how far ahead of its chord the line is struck                 |
+| \`spread\`  | how far apart the notes of one chord lie                      |
+| \`length\`  | how far a note is held over the next, or let go early         |
+| \`bend\`    | how far a phrase bends in time                                |
+| \`close\`   | how far the piece slows at its end                            |
 
-\`"performing": "piano"\` plays a part by hand whatever its sound is, and
-\`false\` leaves it exactly as written. A hand's own shares are the starting
-point: \`strings\` spreads widest and bends most, \`winds\` has no chord to spread
-at all, \`drums\` is left alone so it can keep time.
+With \`depth\` at 0 both are as the instrument has them, and so they are where a part has a \`range\`. How far a phrase grows by itself is \`"feel": { "shape": 0.5 }\`, up to 1.
 
-## What you no longer write by hand
+## What you still write
 
-With \`performing\` on, do not also write the hand into the notes. Leave out the
-left hand's \`late\`, its \`roll\`, and the loudness on each note of a chord: they
-are added to what the performing does and come out twice. Keep writing:
+Leave out \`roll\` and how hard each note is struck: the hand adds its own. Write:
 
-- **The rests.** Phrases are found by them, and everything here is built on
-  where a phrase begins and ends.
-- **How hard a phrase is struck**, and a section.
-- **The holes.** Eighths that run on evenly are a machine however they are
-  performed. Leave two or three of eight out, and not the same ones next bar.
-- **A note held on purpose**, past the next chord. Those are left alone.
+- **Rests.** Phrases are found by them.
+- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. Over a drum machine it is the other way round: one figure of one or two bars repeats to the end, and what changes is the layers, the filter and the hook.
+- **A note held on purpose**, past the next chord, and the last chord until it has died away.
+- **An accent or an echo**, with \`@\` on that note. Keep every other step small: from note to note of a tune pianists move by 4 of 127, and nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar.
+- **Where a section goes**: \`"keys.dynamics": ["p", "ff"]\`.
+- **What is different when a tune comes back.** The same notes are played the same way.
 
-## How far it grows is yours
+The report says \`one_touch\` of a part that strikes all of its notes about as hard. With a hand on it that is a tune that stays where it is, and never a bass.
 
-A hand lets a phrase rise and fall a little and makes nothing grow. Where no strength
-is written, the hardest notes of a part come to about one and a half times its softest,
-and the report says \`one_touch\`. Of 44 performances that were measured the most even had
-1.6, the middle one 2 and the widest 2.9. So write one line for each phrase: soft where
-it begins, up to the note it is going to, and home.
-
-\`\`\`json change
-{
-  "sections": {
-    "A": {
-      "play": {
-        "keys": "[C3 G3 E4]:2@48 [C3 G3 G4]:2@58 | [A2 E3 A4]:2@68 [A2 E3 G4]:2@78 | [F2 C3 F4]:2@88 [F2 C3 E4]:2@80 | [G2 D3 D4]:3@66 r:1"
-      }
-    }
-  }
-}
-\`\`\`
-
-Keep its steps small. From one note of a melody to the next those pianists moved by about
-4 of 127, and nine times in ten by no more than 13. A line that jumps by 20 at every note
-is no hand's. Only a pattern may jump: a short note that falls away under the long one
-before it, in the same place of every bar.
-
-A section grows with a move, \`"keys.dynamics": ["p", "ff"]\`, on top of what its notes say.
-
-## What it will not do
-
-It does not write the music. A piece with nothing happening in it is a piece
-with nothing happening in it, played by a hand. It does not touch the pedal: topic "pedal".
-And it is not chance: everything it does happens for a reason that can be named,
-because a stray in time is heard as sloppy playing and never as a performance.`,
+It writes no music and no topic "pedal", and nothing that it does is left to chance.`,
   },
   {
     topic: 'mixing',
@@ -2345,7 +2300,7 @@ Somebody runs for the last bus, and it waits:
 }
 \`\`\`
 
-- All play from the first beat. Then one note is held, and then they are home: \`run\` is 4 dB louder than \`stop\` and 5 than \`home\`, on a phone 3 and 4.
+- All play from the first beat. Then one note is held, and then they are home: \`run\` is 5 dB louder than \`stop\` and \`home\`, on a phone 4.
 - The held note is the fifth of F# minor, then alone, then the third of A major. On major chords the tune comes back, softly, and somebody else has it.
 - The chords have one habit in each scene: in \`run\` on 1 and on the half after 2, in \`home\` a beat behind the bass. Only the bar that leads on has two of them, on 1 and on 3.
 - \`performing\` stands on the four that hands play, and not on the kit. It lets the last note of a phrase go early, a bow after three quarters: \`"length": 0\` holds it.
@@ -3359,18 +3314,18 @@ The tent of topic "make-music-from-a-story" on the beach, folded once, and under
 }
 \`\`\`
 
-- **One piano is one part.** Each part is brought to one loudness by all it plays, so between two of them no strength counts. The tune is a plain row, the other hand a row with a \`velocity\`: at 55 the tune stands 6 dB over it and comes 23 ms before it, with none 1 dB and 5 ms. Where the left has the tune the right gets the \`velocity\` and strikes between its notes, for \`performing\` takes the top note for the tune.
-- **One long line through a phrase** (topic "notation"): here from 44 of 127 to 97 and home to 38, in steps of 6. With the usual \`feel\`, which leans on single beats, they were 10.
+- **One piano is one part.** Each part is brought to one loudness by all it plays, so between two of them no strength counts. The tune is a plain row, the other hand a row with a \`velocity\`: at 55 the tune stands 7 dB over it and comes 21 ms before it, with none 4 dB and 13 ms. Where the left has the tune the right gets the \`velocity\` and strikes between its notes, for \`performing\` takes the top note for the tune.
+- **One long line through a phrase** (topic "notation"): here from 67 of 127 to 106 and home to 46, in steps of 5. \`dynamics\` draws it over all four bars, and the hand by pitch and by the place in the phrase.
 - **No two returns are struck alike**, and \`performing\` plays the same notes the same way each time. Write what the scene does to them: an \`@\` on the two or three that carry it, a wait, or the top at another beat, \`[[0, "mp"], [17, "f"], [24, "p"]]\`.
-- **\`dynamics\` for each scene.** Many keys and low ones are louder. Without it the scenes lay at -17.9, -19.5 and -16.1 LUFS, one chord the loudest, with it at -16.4, -23.2 and -22.2.
-- **A tempo for each scene**, up to 30 from the next, and its own meter where its people move otherwise. Then read \`starts\` beside your table: what comes behind the end of a phrase stays slow for bars. So \`fold\` began at 71 and not at 96, and at 87 with a \`bend\` of 0.3. Two values slow a scene from its first beat on. To slow its end alone, make the last bar a section. \`close\` slows the last six beats of a piece: here one chord rings in them.
+- **\`dynamics\` for each scene.** Without it the scenes lay at -17.4, -18.8 and -20.1 LUFS, with it at -16.7, -21.4 and -22.1.
+- **A tempo for each scene**, up to 30 from the next, and its own meter where its people move otherwise. Then read \`starts\` beside your table: a hand takes longer over the last beat of a phrase, and with a \`bend\` of 0.3 less so. Two values slow a scene from its first beat on. To slow its end alone, make the last bar a section. \`close\` slows the six beats before the last stroke, and nothing where a \`tempo\` of yours falls there, as in \`fold\`.
 
 ## While you practise
 
 - **A wait** stands before a step down, on the highest note or before the word that counts, and never because a bar is over. What it takes the next note gives back, as in \`E5:2.9 D5:.6\`, or the bar becomes a section with a beat more, \`"meter": "14/8"\`, and its strengths begin anew there.
 - **A run is not even.** It hurries into its last note, or slows and dies away: \`A3:.3@44 B3:.2@47 C#4:.15@50 E4:.13@54\`. Short notes have three lengths: the bass longest, the echo hardly there.
 - **The left hand is somebody** or something in the story: here the sea, and then half of the tent. When that changes it plays something else, and not before.
-- **Where it only accompanies others**, with a low note and a chord by turns, the piano comes out upside down. Struck alike, a chord of two keys lay 2 to 4 dB over its low note, and more than 5 with \`performing\`, which plays softer what lies low. So the part gets \`"performing": { "contour": 0 }\` and two rows: \`G2:2@100 D2:2@76\`, each held to the next, and over it \`r:1 [Bb3 D4]:.5@42 r:1.5 [Bb3 D4]:.5@40 r:.5\`. Now the low notes are a line, and the chords lie 5 dB under them. Now and then leave a chord out. 37 strokes of one length and one strength were heard as an exercise.
+- **Where it only accompanies others**, with a low note and a chord by turns, the piano comes out upside down. Struck alike, a chord of two keys lay 2 to 4 dB over its low note, and more than 4 with \`performing\`, which plays softer what lies low. So the part gets \`"performing": { "contour": 0 }\` and two rows: \`G2:2@96 D2:2@86\`, each held to the next, and over it \`r:1 [Bb3 D4]:.5@66 r:1.5 [Bb3 D4]:.5@64 r:.5\`. Now the low notes are a line, and the chords lie 5 to 7 dB under them. Now and then leave a chord out. 37 strokes of one length and one strength were heard as an exercise.
 - **Read each bar for hands**: a tenth at most in one, none in two places.
 - **Each scene has its own foot.** Dry is for talk, work and a blow, the pedal for what sings: topic "pedal".
 - **One piano stands in one place.** Near and far are strength and pedal: a \`pan\` or a room that moves is a fader. Two \`hall-reverb\`s hold it all through, \`midDecay\` 1 at a \`send\` of -16 and 2.6 at -22, each with a \`parametric-eq\` in its \`effects\`: \`lowCut\` 200, \`highCut\` 7000. On the mix lies _Quiet acoustic_ of topic "mastering".
