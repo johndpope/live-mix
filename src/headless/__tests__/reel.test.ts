@@ -630,8 +630,65 @@ describe('the places of a reel', () => {
       // The pad is asked about at its other time, once there is room for that.
       expect(left).toEqual([{ claim: pad, at: when(60, 'B'), name: 'hidden_part pad' }])
       expect(denied).toEqual([
+        { claim: pad, at: when(40, 'A'), of: 'piece@40' },
         { claim: choir, at: when(80, 'B'), of: 'piece@80', name: 'hidden_part choir' },
       ])
+    })
+
+    it('are told of each time by itself where others of the same thing are still asked about', () => {
+      const its = { ...pad, at: [when(40, 'A'), when(60, 'B'), when(120, 'B')] }
+      const asked = (noTo: NoTo) => {
+        const choice = asking(saying([its, keys]), source, { noTo })
+        return [timesOf(choice, [its, keys]), choice.denied]
+      }
+      // No call asks about one time alone, so none is offered for it.
+      expect(asked(noAt([60]))).toEqual([
+        [40, 100, 120],
+        [{ claim: its, at: when(60, 'B'), of: 'piece@60' }],
+      ])
+      expect(asked(noAt([40, 120]))).toEqual([
+        [100, 60],
+        [
+          { claim: its, at: when(40, 'A'), of: 'piece@40' },
+          { claim: its, at: when(120, 'B'), of: 'piece@120' },
+        ],
+      ])
+      // One of all of its times is told once, by the time at which it is worst.
+      expect(asked(noAt([40, 60, 120]))).toEqual([
+        [100],
+        [{ claim: its, at: when(40, 'A'), of: 'piece@40', name: 'hidden_part' }],
+      ])
+    })
+
+    it('are none of a name that is asked for either, unless they said no to all that it names', () => {
+      const bell = { ...claim('hidden_part', [140], 'bell', 'organ') }
+      const by = (only: readonly string[], ...noes: readonly number[]) => {
+        const report = saying(claims, [bell])
+        const choice = asking(report, source, { only, noTo: noAt(noes) })
+        expect(choice.left).toEqual([])
+        return [
+          timesOf(choice, [...claims, bell]),
+          choice.denied.map(({ at, name }) => [at?.seconds, name]),
+        ]
+      }
+      expect(by(['hidden_part pad'], 40)).toEqual([[60], [[40, undefined]]])
+      expect(by(['hidden_part pad'], 40, 60)).toEqual([[40, 60], []])
+      // The choir and the bell go by that name as well, and one of those was only near to it.
+      expect(by(['hidden_part'], 40, 60)).toEqual([[80, 140], [[40, 'hidden_part pad']]])
+      expect(by(['hidden_part'], 40, 60, 80)).toEqual([
+        [140],
+        [
+          [40, 'hidden_part pad'],
+          [80, 'hidden_part choir'],
+        ],
+      ])
+      expect(by(['hidden_part'], 40, 60, 80, 140)).toEqual([[40, 80, 140, 60], []])
+      // Each name is taken by itself.
+      expect(by(['hidden_part', 'low_thirds'], 40, 60, 100)).toEqual([
+        [80, 100, 140],
+        [[40, 'hidden_part pad']],
+      ])
+      expect(by(['hidden_part', 'hidden_part pad'], 40, 60)).toEqual([[40, 80, 140, 60], []])
     })
 
     it('are named by what asks about them alone, beside all that is asked and all that is left', () => {
@@ -643,6 +700,16 @@ describe('the places of a reel', () => {
       // Nothing asks about one of the two alone. Of what there is no room for the same is so.
       expect(denied(noAt([120]), [pad, more])).toEqual([undefined])
       expect(denied(noAt([120]), [keys, pad, more], 8)).toEqual([undefined])
+      // The name of a section is that of all that is hidden there, also where that was not asked for.
+      const [later, harp] = [
+        { ...pad, at: [when(60, 'B')] },
+        { ...claim('hidden_part', [], 'harp', 'organ'), at: [when(140, 'A')] },
+      ]
+      const only = ['hidden_part pad']
+      const named = (...its: readonly Claim[]) =>
+        asking(saying(its), source, { only, noTo: noAt([120]) }).denied.map((each) => each.name)
+      expect(named(later, more)).toEqual(['hidden_part A'])
+      expect(named(later, more, harp)).toEqual(['hidden_part pad A'])
     })
 
     it('are none of what is true of all of it either', () => {
@@ -1246,6 +1313,22 @@ describe('a blind reel', () => {
     const none = await blind(piece, 'one', { only: ['dry'] })
     expect(none.truth.map(({ what }) => what).sort()).toEqual(['clean', 'spoilt'])
     expect(none.everywhere).toEqual(piece.report.remarks.map(({ said }) => said))
+  })
+
+  it('asks about no time of those that they said no to there, unless it is each of them', async () => {
+    const [{ at: times = [] }] = piece.report.problems.filter(({ code }) => code === 'hidden_part')
+    /** Which times of the only thing that is asked for are asked about, where they said no to some. */
+    const askedOf = async (...noes: readonly number[]) => {
+      const noTo: NoTo = (_, at) =>
+        noes.some((n) => times[n] === at) ? { of: 'piece@1', isHere: true } : undefined
+      const reel = await blind(piece, 'one', { only: ['hidden_part'], noTo })
+      return those(reel, 'found')
+        .map(({ at }) => times.findIndex(({ seconds }) => seconds === at.seconds))
+        .sort()
+    }
+    expect(await askedOf()).toEqual([0, 1, 2])
+    expect(await askedOf(0)).toEqual([1, 2])
+    expect(await askedOf(0, 1, 2)).toEqual([0, 1, 2])
   })
 
   it('has fewer places that are longer, where less is asked about than is said', async () => {

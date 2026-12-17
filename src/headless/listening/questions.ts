@@ -14,6 +14,7 @@ import {
   type Remark,
   type RemarkCode,
   type Report,
+  type SectionOutline,
 } from '../report'
 import { counted } from '../say'
 import { notesOf } from './standing'
@@ -64,9 +65,9 @@ const QUESTIONS = {
   clipped: torn,
   cut_ending: stopsHere,
   wrong_notes: (claim, at, report) =>
-    `Does a note of ${oneOf(playing(claim, at, report))} sound wrong here?`,
+    `Does a note of ${oneOf(playing(claim, at, report.piece))} sound wrong here?`,
   rubbing_notes: (claim, at, report) =>
-    `Does a note of ${oneOf(playing(claim, at, report))} clash with the others here?`,
+    `Does a note of ${oneOf(playing(claim, at, report.piece))} clash with the others here?`,
   low_thirds: ({ parts }) => `Do the low notes of ${oneOf(parts)} sound muddy here?`,
   muddy_pedal: ({ parts }) => `Do the low notes of ${oneOf(parts)} ring on for too long here?`,
   struck_at_once: {
@@ -141,28 +142,43 @@ export function strongestIn(balance: readonly (number | null)[]): number {
   return over.indexOf(Math.max(...over))
 }
 
-/**
- * The notes that a claim is of in the bar of a moment, and all of them without
- * one. A note names the bar of its section, and a moment that of the piece.
- */
-export function notesIn(
-  { code }: Claim,
-  at: Moment | undefined,
-  { piece }: Report,
-): readonly NoteReport[] {
-  const notes = notesOf(code, piece ?? {}) ?? []
-  if (!at) return notes
-  const { section, bar = 0 } = at
-  const place = piece?.sections.find(
+/** Which notes the remarks of a report are of, and where its sections are played: a report of a piece has that, and so has what is kept of one. */
+export interface Laid {
+  readonly outside?: readonly NoteReport[]
+  readonly rubbing?: readonly NoteReport[]
+  readonly sections?: readonly Pick<SectionOutline, 'name' | 'bar' | 'bars'>[]
+}
+
+/** The bar of its section that a moment is in, from 1: it names that of the piece. Undefined where nobody knows. */
+export function barInSection(
+  { section, bar = 0 }: Moment,
+  { sections = [] }: Laid,
+): number | undefined {
+  const place = sections.find(
     ({ name, bar: first, bars }) => name === section && bar >= first && bar < first + bars,
   )
-  const inSection = bar - (place?.bar ?? bar) + 1
-  return notes.filter((note) => note.section === section && note.bar === inSection)
+  return place && bar - place.bar + 1
+}
+
+/** The notes that a claim is of in the bar of a moment, and all of them without one. A note names the bar of its section. */
+export function notesIn(
+  { code }: Pick<Claim, 'code'>,
+  at: Moment | undefined,
+  laid: Laid = {},
+): readonly NoteReport[] {
+  const notes = notesOf(code, laid) ?? []
+  if (!at) return notes
+  const bar = barInSection(at, laid)
+  return notes.filter((note) => note.section === at.section && note.bar === bar)
 }
 
 /** Which of the parts a claim is about have such a note at a moment. */
-export function playing(claim: Claim, at: Moment, report: Report): readonly string[] | undefined {
+export function playing(
+  claim: Pick<Claim, 'code' | 'parts'>,
+  at: Moment,
+  laid?: Laid,
+): readonly string[] | undefined {
   const { beat = 0 } = at
-  const there = notesIn(claim, at, report).filter((note) => Math.abs(note.beat - beat) < SAME_BEAT)
+  const there = notesIn(claim, at, laid).filter((note) => Math.abs(note.beat - beat) < SAME_BEAT)
   return there.length > 0 ? [...new Set(there.map(({ part }) => part))] : claim.parts
 }

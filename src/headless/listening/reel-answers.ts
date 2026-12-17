@@ -12,7 +12,7 @@ interface Numbered {
 }
 
 /** Which reel of its name it is, by what its places are: one that was thrown away can have had that name before. */
-export const reelOf = (places: readonly Numbered[]): Verdict['reel'] => ({
+export const reelOf = (places: readonly Numbered[]): NonNullable<Verdict['reel']> => ({
   digest: digestOf(JSON.stringify(places)),
   places: places.map(({ number }) => number),
 })
