@@ -211,7 +211,10 @@ const eachOf = (
 function unseenLabels(label: Label, items: readonly Item[], subject: Subject): Label[] {
   const rows = rowsIn(items).map((row) => sorted(row, subject))
   const [parts = []] = rows.map(([its]) => its).filter((its) => its.length > 0)
-  const sections = [...new Set(rows.flatMap(([, its]) => its))]
+  const places = rows.map(([, its]) => its).filter((its) => its.length > 0)
+  // A complaint is on all the places in it, or one could get lost. In "tighter in the verse than in the
+  // chorus" only the verse is fine.
+  const sections = [...new Set(places.slice(0, label.heard ? undefined : 1).flat())]
   return eachOf(parts, sections).map(({ part, section }) => labelOn(label, part, section))
 }
 
@@ -229,20 +232,23 @@ const labelOn = (
 
 /** What the words behind a code of a report say of it. */
 interface Behind {
-  /** The parts and the sections that it is said of. */
+  /** The parts and the sections that it is said of: who is named first, and where. */
   readonly names: readonly string[]
-  /** Those that are named only in what can be something else, and are not left out by that. */
-  readonly others: readonly string[]
+  /** Those that are named later, or only in what can be something else, and are not left out by that. */
+  readonly later: readonly string[]
+  /** Whether a section is named first, and a part only behind other words than names. */
+  readonly isPlaceFirst: boolean
   /** Whether there is more behind that than names, which can be something else as well. */
   readonly saysMore: boolean
 }
 
 /**
- * Whom a code is said of. That is who is named right behind it: one that the
- * report says it of, which is what `isMeant` tells, wherever that stands there,
- * and else whoever is named first. What can be something else names more of them
- * only where it is names and nothing else: in "dry, and the claps come late" the
- * claps are not dry.
+ * Whom a code is said of. That is who is named first right behind it, with those
+ * who stand in one list with that one, and in the same way where. Whoever is
+ * named later can be what covers them, or what they are held against. What can be
+ * something else names more of them only where it is names and nothing else: in
+ * "dry, and the claps come late" the claps are not dry. `isMeant` tells of whom
+ * the report says it.
  */
 function namedIn(
   items: readonly Item[],
@@ -250,34 +256,43 @@ function namedIn(
   isSection: (name: string) => boolean,
 ): Behind {
   const [near, ...far] = apartIn(items, isSection)
-  const rows = rowsIn(near)
-  const meant = rows.filter((names) => names.some(isMeant))
   // Behind a "not" a list can go on with who is not meant: "the claps, not the keys, the bass or the pad".
   const out = far.findIndex(leavesOut)
-  const lists = (out < 0 ? far : far.slice(0, out)).filter(isNames)
+  const besides = (out < 0 ? far : far.slice(0, out)).filter(isNames).flatMap(rowsIn).flat()
   // "hidden_part, the bass is gone" is of the bass where the report says it of that one, and so is "in
   // the verse, the bass is gone", which names no other place. Nothing tells that from "dry, the claps
   // come late", so there it is said as well that not all of it is counted.
-  const [next = []] = isNames(near) && rows.flat().every(isSection) ? far : []
-  const all = rowsIn(next).flat()
-  const isOne = all.some(isMeant) && (rows.length === 0 || !all.some(isSection))
-  const known = isOne ? all.filter((name) => isMeant(name) || isSection(name)) : []
-  const names = [
-    ...(meant.length > 0 ? meant : rows.slice(0, 1)).flat(),
-    ...rows.flat().filter(isSection),
-    ...lists.flatMap((its) => rowsIn(its).flat()),
-    ...known,
-  ]
+  const before = rowsIn(near)
+  const [next = []] = isNames(near) && before.flat().every(isSection) ? far.map(rowsIn) : []
+  const isOne = next.flat().some(isMeant) && (before.length === 0 || !next.flat().some(isSection))
+  const known = (names: readonly string[]): readonly string[] =>
+    names.some(isMeant) ? names.filter((name) => isMeant(name) || isSection(name)) : names
+  const rows = [...before, ...(isOne ? next.map(known) : [])]
+  // Names that stand alone behind them go on with the last list: in "the bass is lost behind the keys,
+  // the claps" these are one more of what covers it.
+  const listsOf = (is: (name: string) => boolean): readonly (readonly string[])[] => {
+    const lists = rows.map((names) => names.filter(is)).filter((names) => names.length > 0)
+    return [...lists.slice(0, -1), [...lists.slice(-1).flat(), ...besides.filter(is)]]
+  }
+  const lists = [listsOf((name) => !isSection(name)), listsOf(isSection)]
+  const names = lists.flatMap(([first]) => first)
   // Whoever is named behind a "not" is left out where there are only names in front of it. Behind more it
   // can be the other way round: "the claps are there, but not the bass".
   const more = isNames(near) ? far.findIndex((its) => !isNames(its) && !leavesOut(its)) : 0
-  const others = new Set((more < 0 ? [] : far.slice(more)).flat().flatMap(({ name }) => name ?? []))
+  const others = (more < 0 ? [] : far.slice(more)).flat().flatMap(({ name }) => name ?? [])
+  const later = new Set([...lists.flatMap(([, ...rest]) => rest.flat()), ...others])
   return {
     names,
-    others: [...others].filter((name) => !names.includes(name)),
+    later: [...later].filter((name) => !names.includes(name)),
+    isPlaceFirst:
+      rows.at(0)?.every(isSection) === true &&
+      (besides.every(isSection) || !rows.flat().every(isSection)),
     saysMore: !far.every(isNames),
   }
 }
+
+/** What becomes of the rest of an entry that is asked about, whichever list it is in. */
+const ELSE = 'What else was said goes in an entry of its own.'
 
 /** The labels of a code of a report with what stands behind it. */
 function codeLabels(
@@ -293,7 +308,7 @@ function codeLabels(
     said.some(({ of, beside = [], along = [] }) => [...of, ...beside, ...along].includes(name))
   const isSection = (name: string): boolean =>
     subject.sections.includes(name) && !subject.parts.includes(name)
-  const { names, others, saysMore } = namedIn(items, isMeant, isSection)
+  const { names, later, isPlaceFirst, saysMore } = namedIn(items, isMeant, isSection)
   const [parts, sections] = sorted(names, subject)
   if (parts.length > 1 && sections.length > 1) {
     return {
@@ -317,24 +332,41 @@ function codeLabels(
       })
     })
   const labels = labelsOn(parts, sections)
-  // The claps are not meant in "the claps are fine but the bass is gone", nor is the verse in "fine in
-  // the verse, gone in the chorus". So the report has missed nothing yet where the one that it says it
-  // of, or the place, is named behind that.
-  const [open] = labels.some(({ told }) => told)
+  // By a section alone it is of whoever the report says it of there. A part behind that can be meant, as in
+  // "in the verse, the claps are gone", or not, as in "in the verse it is lost under the claps".
+  const isByPlace = parts.length === 0 && labels.some(({ told }) => told)
+  const [others, places] = sorted(later, subject)
+  const whom = isByPlace ? others.slice(0, 1) : parts
+  const [open] = labelsOn(whom, sections).some(({ told }) => told)
     ? []
-    : others
-        .flatMap((name) => (isSection(name) ? labelsOn(parts, [name]) : labelsOn([name], [])))
-        .filter(({ told }) => told)
-  if (open || (names.length === 0 && of.length > 0 && items.length > 0)) {
-    const isElsewhere = items.some(({ name }) => name !== undefined)
-    const one = [open?.about ?? of[0], open?.section].flatMap((name) => name ?? [])
+    : [
+        ...others.flatMap((name) => labelsOn([name], []).map((its) => ({ ...its, about: name }))),
+        ...(isPlaceFirst ? labelsOn([], sections) : []),
+        ...places.flatMap((name) => labelsOn(isPlaceFirst ? [] : parts, [name])),
+      ].filter(({ told }) => told)
+  // Nothing tells who is meant where the report says it of somebody who is named, and not of who is named
+  // first: "the claps are buried under the bass", "the claps are fine but the bass is gone".
+  if (open) {
+    const { about, section } = open
+    const where = names.length > 0 ? sections : places.slice(0, 1)
+    const there = section !== undefined ? [section] : whom.length > 0 ? where : []
+    const [first, other] = [
+      [whom, where],
+      [about === undefined || about === section ? [] : [about], there],
+    ].map((its) => its.flatMap((names) => (names.length > 0 ? listed(names) : [])).join(' in '))
     return {
       wrong: [
-        `The report says ${open ? onWhat(open) : `${code} of ${listed(of.map(quoted))}`}, and what stands behind it in ${list} ${
-          isElsewhere ? 'does not say whether that is meant' : 'names no part or section'
-        }. Name the one they mean, "${code}: ${[...new Set(one)].join(' in ')}", or send ${quoted(code)} alone for all that the report says of it.${
-          isElsewhere ? ' What else was wrong goes in an entry of its own.' : ''
-        }`,
+        `The report says ${onWhat({ code, about, section })}, and not of what is named first in ${list}. Send the one they mean, "${code}: ${first}" or "${code}: ${other}". ${ELSE}`,
+      ],
+    }
+  }
+  if (names.length === 0 && of.length > 0 && items.length > 0) {
+    const [does, more] = items.some(({ name }) => name !== undefined)
+      ? ['does not say whether that is meant', ` ${ELSE}`]
+      : ['names no part or section', '']
+    return {
+      wrong: [
+        `The report says ${code} of ${listed(of.map(quoted))}, and what stands behind it in ${list} ${does}. Name the one they mean, "${code}: ${of[0]}", or send ${quoted(code)} alone for all that the report says of it.${more}`,
       ],
     }
   }

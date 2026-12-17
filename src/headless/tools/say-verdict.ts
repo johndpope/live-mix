@@ -207,18 +207,19 @@ export function stillLines(
 
 /** What is said of words of which not all was read as it can have been meant. */
 export function readLines({ more, named }: Pick<ReadWords, 'more' | 'named'>): string[] {
-  const [is, its] = more.length === 1 ? ['is', 'it says'] : ['are', 'they say']
+  const [codeIs, it, itSays] =
+    more.length === 1 ? ['code is', 'it', 'it says'] : ['codes are', 'each', 'they say']
+  const begin =
+    named.length === 1
+      ? 'begins with a name that is in the piece and is a code as well, and was taken for the name. Where the code'
+      : 'begin with names that are in the piece and are codes as well, and were taken for the names. Where a code'
   return [
     ...(more.length === 0
       ? []
       : [
-          `Of ${asSaid(more)} only the code ${is} counted, with who is named right behind it. What else ${its} goes in an entry of its own.`,
+          `Of ${asSaid(more)} only the ${codeIs} counted, with who is named right behind ${it}. What else ${itSays} goes in an entry of its own.`,
         ]),
-    ...(named.length === 0
-      ? []
-      : [
-          `${asSaid(named)} ${named.length === 1 ? 'begins' : 'begin'} with a name that is in the piece and is a code as well, and was taken for the name. Where the code is meant, send that alone.`,
-        ]),
+    ...(named.length === 0 ? [] : [`${asSaid(named)} ${begin} is meant, send that alone.`]),
   ]
 }
 

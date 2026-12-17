@@ -128,13 +128,11 @@ export function meantOf(
   if (section !== undefined && !isThere(claim, section, part)) return []
   // What is said of all of a piece is said of whatever they name in it.
   if (of.length === 0) return [part]
+  // What is said of a section is said of it whoever they name there.
+  if (section !== undefined && of.includes(section)) return [section]
   if (part === undefined) {
     // Where they name a section alone, it is whoever the report says it of there.
-    return section === undefined
-      ? of
-      : of.includes(section)
-        ? [section]
-        : of.filter((name) => isThere(claim, section, name))
+    return section === undefined ? of : of.filter((name) => isThere(claim, section, name))
   }
   if (of.includes(part) || along.includes(part)) return [part]
   if (beside.includes(part)) return of

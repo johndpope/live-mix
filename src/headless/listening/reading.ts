@@ -92,11 +92,11 @@ export function behindCode(text: string, code: string): string | undefined {
 export const namesIn = (text: string, ...kinds: readonly (readonly string[])[]): string[] =>
   itemsIn(text, ...kinds).flatMap(({ name }) => name ?? [])
 
-/** Splits a list where something begins. */
-function splitAt<T>(all: readonly T[], begins: (each: T) => boolean): T[][] {
+/** Splits a list where something begins. `begins` is told with what the list before it begins. */
+function splitAt<T>(all: readonly T[], begins: (each: T, first: T | undefined) => boolean): T[][] {
   const lists: T[][] = [[]]
   for (const each of all) {
-    if (begins(each)) lists.push([])
+    if (begins(each, lists[lists.length - 1].at(0))) lists.push([])
     lists[lists.length - 1].push(each)
   }
   return lists
@@ -133,12 +133,17 @@ export const isNames = (items: readonly Item[]): boolean =>
 
 /**
  * The names that stand in a row, with nothing but small words between them, for
- * each row. Behind a "not" are none that anything is said of, and nor are there
- * behind an "except".
+ * each row. "from 1 to 2" is one as well. Behind a "not" are none that anything
+ * is said of, and nor are there behind an "except".
  */
 export function rowsIn(items: readonly Item[]): string[][] {
   const [said] = splitAt(items, (item) => isWord(item, ['except']))
-  const rows = splitAt(said, (item) => item.name === undefined && !isWord(item, SMALL))
+  const isUpTo = (item: Item, first: Item | undefined): boolean =>
+    isWord(item, ['to']) && first !== undefined && isWord(first, ['from'])
+  const rows = splitAt(
+    said,
+    (item, first) => item.name === undefined && !isWord(item, SMALL) && !isUpTo(item, first),
+  )
   return rows
     .filter(([first]) => first === undefined || !isWord(first, ['not']))
     .map((row) => row.flatMap(({ name }) => name ?? []))
