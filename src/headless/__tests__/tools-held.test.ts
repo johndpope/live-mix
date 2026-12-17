@@ -225,7 +225,9 @@ describe('a piece read against what a person said before', () => {
     expect(under(text, 'What they liked in this piece, to be kept:')).toEqual([
       '- one-bar@1: "the slow start"',
     ])
-    expect(under(text, 'What they liked in others:')).toEqual(['- low-tide@1: "the middle breathes"'])
+    expect(under(text, 'What they liked in others:')).toEqual([
+      '- low-tide@1: "the middle breathes"',
+    ])
     expect(text).not.toContain('Only their own word')
   })
 
