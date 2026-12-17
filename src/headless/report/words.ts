@@ -9,6 +9,7 @@ import { counted } from '../say'
 import { type Compared, problemNamed } from './compare'
 import { gameLines } from './game-words'
 import { whenSaid } from './moments'
+import { throughSaid } from './on-mix'
 import { type Outline } from './outline'
 import { pedalSaid } from './pedals'
 import { besideEvenMix, otherRemarks } from './profile'
@@ -121,8 +122,14 @@ function textOf(
 
 /** What a piece comes to, as text, before any of it is made into sound. */
 export function outlineText({ title, seconds, piece, remarks }: Outline): string {
+  const { through, asked } = piece
   return [
     `${title}: ${lengthOf(seconds)}, ${aboutPiece(piece)}`,
+    ...(through
+      ? [
+          `mix: ${throughSaid(through)}, for ${asked.loudness} LUFS and no peak over ${asked.peak} dBTP`,
+        ]
+      : []),
     '',
     ...sectionLines(piece),
     '',
@@ -213,6 +220,7 @@ function wholeLines(report: Report, besideThem: string | undefined): string[] {
   ]
   return [
     ...(figures.length > 0 ? [`whole: ${figures.join(', ')}`] : []),
+    ...(piece?.through ? [`mix: ${throughSaid(piece.through)}`] : []),
     ...(besideThem === undefined ? [] : [besideThem]),
     ...(known.length > 1
       ? [`balance, in dB beside ${besideWhat(report)}: ${known.join(', ')}`]

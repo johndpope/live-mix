@@ -23,7 +23,14 @@ import { type FitTo, inPlainWords, isFitted, passageFor, type Range } from '../l
 import { type ReadPassage, renderTrial } from '../listening/trial'
 import { keyName, readKey } from '../music'
 import { listed } from '../names'
-import { type FoundSound, type PartSound, type Role, ROLES, type SoundFinder } from '../piece'
+import {
+  type FoundSound,
+  type PartSound,
+  type Role,
+  ROLES,
+  type SoundFinder,
+  USUAL_MIX,
+} from '../piece'
 import { checkPiece } from '../piece/check'
 import { bankSound, soundAsItComes } from '../piece/sounds'
 import { clock } from '../report/say'
@@ -67,7 +74,7 @@ interface Named {
 
 const MOST = 6
 /** A trial under this is turned up by whoever hears it, in LUFS: it lies ten under what a piece is finished at. */
-const SOFT = -26
+const SOFT = USUAL_MIX.loudness - 10
 
 // --- What is asked --------------------------------------------------------------------------------
 

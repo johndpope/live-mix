@@ -891,6 +891,7 @@ const headlessSymbols = [
   'Making',
   'memoryRecords',
   'memoryWorks',
+  'MIX_PRESETS',
   'outlinePiece',
   'outlineText',
   'PIECE_FORMAT',

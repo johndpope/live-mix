@@ -41,6 +41,7 @@ export { OVER_LOUDNESS, type ProfileReport } from './profile'
 export { type Answers, type Score } from './score'
 export {
   BALANCE_BANDS,
+  type MixOutline,
   type Moment,
   type NoteReport,
   type PartOutline,

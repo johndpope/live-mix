@@ -23,7 +23,7 @@ import { STOCK_DEVICES } from '../piece/sounds'
 import { workOf } from '../piece/work'
 import { listed } from '../names'
 import { quoted } from '../say'
-import { nameOf, withSettings } from './goes-on'
+import { isSetting, nameOf, withSettings } from './goes-on'
 import { layerOf, type Layers, MAIN } from './layers'
 import { makerOf } from './music'
 import { type PhrasePart, planMusic, type PlannedMusic } from './phrases'
@@ -239,6 +239,11 @@ function lostOf(
     kind === 'dynamics' && !played.some(({ part, swell }) => part.name === of && swell)
   const namesIn = (moves: readonly Move[]): string[] =>
     moves.flatMap(({ target }) => (isKept(target) ? [] : [nameOf(target)]))
+  /** What an effect of the mix, a group or a space is set to is gone with that effect, which is told already. */
+  const isToldOf = (move: Move): boolean =>
+    isSetting(move) &&
+    move.target.kind === 'control' &&
+    !parts.some(({ name }) => name === move.target.of)
   const moved = new Map<string, Set<string>>()
   for (const { name, moves } of form) {
     for (const target of namesIn(moves)) {
@@ -265,7 +270,7 @@ function lostOf(
       ([target, sections]) =>
         `what ${quoted(target)} does in ${listed([...sections].map(quoted), 'and')}`,
     ),
-    ...[...new Set(namesIn(long))].map(
+    ...[...new Set(namesIn(long.filter((move) => !isToldOf(move))))].map(
       (target) => `what ${quoted(target)} does over the whole piece`,
     ),
   ]

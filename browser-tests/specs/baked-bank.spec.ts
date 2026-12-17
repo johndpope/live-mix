@@ -36,6 +36,9 @@ const BANK = {
     village: {
       piece: {
         ...{ tempo: 120, form: 'a', loop: true },
+        // Quiet enough that the limiter of the game has nothing to hold. What it
+        // holds before a line would be missing in how far things step back for it.
+        mix: { loudness: -24 },
         parts: {
           // A pure sine for as long as its key is down.
           low: {
@@ -126,7 +129,7 @@ test('the music, the bed and the door are heard, and the first two step back for
   expect(line.line - before.line).toBeGreaterThan(30)
   // As much as the engine turns each of them down for a voice.
   expect(line.music - before.music).toBeCloseTo(-9, 0)
-  expect(line.bed - before.bed).toBeCloseTo(-6, 0)
+  expect(line.bed - before.bed).toBeCloseTo(-6, 1)
 })
 
 /** How the bed of the bank goes round in the page. */

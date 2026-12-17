@@ -287,7 +287,11 @@ describe('a trial of a snare, a hat and rain', () => {
     const { audio, sounds, text } = await made
     const loud = sounds.map(({ from, to }) => metered(between(audio, from, to)).loudness)
     expect(Math.max(...loud) - Math.min(...loud)).toBeLessThan(0.5)
-    const [, told] = / All are equally loud, at (\S+) LUFS, and none .*? down\./.exec(text) ?? []
+    // It lies more than ten under what a piece is finished at, so the person is asked to turn it up.
+    const [, told] =
+      / All are equally loud, at (\S+) LUFS, and none .*? down\. That is soft, so ask .+\.$/m.exec(
+        text,
+      ) ?? []
     for (const each of loud) expect(each).toBeCloseTo(Number(told), 0)
   })
 
@@ -396,6 +400,16 @@ describe('sounds that are very unlike', () => {
   it('are asked to be turned up only where they are soft, which most trials are not', async () => {
     const { text } = await trialOf({ sounds: ['aurora'], as: 'pad' })
     expect(text).toMatch(/ It is at -\d+(\.\d)? LUFS, and has no peak held down\.$/m)
+  })
+
+  it('are soft from ten under what a piece is finished at', async () => {
+    const said = async (sound: string, as: Role): Promise<string> =>
+      (await trialOf({ sounds: [sound], as })).text
+    const hats = await said('club-long-kick', 'hats')
+    expect(hats).toMatch(/ at -24\.\d LUFS, .*\. That is soft, so ask the person /)
+    const snare = await said('club-short-dry', 'snare')
+    expect(snare).toMatch(/ at -23\.\d LUFS, /)
+    expect(snare).not.toContain('That is soft')
   })
 
   it('are as loud as the others allow where one of them makes no sound', async () => {

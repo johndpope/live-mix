@@ -115,6 +115,6 @@ One climb that lands is what everybody writes. Let the first one break off into 
 - One loud trumpet or trombone weighs as much as two horns.
 - A player who was recorded softly stays soft at any level. `analog-drive` with `"circuit": "Triode", "drive": 0.8` gave a softly blown horn as much from 2 to 5 kHz as blowing hard does.
 
-The mix is bare. Its chain, with -14, is _Slow and wide_ ([mastering](mastering.md)).
+The mix is bare. Last comes `{"mix": {"preset": "Slow and wide"}}` ([mastering](mastering.md)): at -14 nothing is held down.
 
-Wrong: all enter at once and stay, the same tune in three parts at one pitch, a hall for each group, a climb by `mix.level` alone.
+Wrong: all enter at once and stay, one tune in three parts at one pitch, a hall for each group, a climb by `mix.level` alone.
