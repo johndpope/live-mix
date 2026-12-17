@@ -322,6 +322,27 @@ describe('a piece read against what a person said before', () => {
     expect(under(await told(host, CUT), AGAIN)).toEqual([])
   })
 
+  it('is measured also where they said the same words of the timing, and that is what they are kept as', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    const [bare, coded] = [{ words: 'too short' }, { words: 'timing: too short', code: 'timing' }]
+    await spoke(records, 'harbour@1', 1, { wrong: [bare] })
+    await spoke(records, 'low-tide@1', 2, { wrong: [bare] })
+    const broken = async (): Promise<string[]> => under(await told(host, CUT), AGAIN)
+    expect(await broken()).toHaveLength(1)
+    // It is one thing in either wording, also once that with the code was taken back.
+    await spoke(records, 'night-ferry@1', 3, { wrong: [coded] })
+    expect(await broken()).toHaveLength(1)
+    await spoke(records, 'night-ferry@1', 4, { wrong: [{ ...coded, heard: false }] })
+    expect(await broken()).toEqual([])
+    await spoke(records, 'slow-glass@1', 5, { wrong: [bare] })
+    await spoke(records, 'first-light@1', 6, { wrong: [bare] })
+    const [line, ...rest] = await broken()
+    expect(rest).toEqual([])
+    expect(line).toContain('they said "too short" anywhere in a piece, last said of first-light@1')
+    expect(await told(host, WHOLE)).not.toContain('too short')
+  })
+
   it('is held to what they said of its own part, though they said it of no part elsewhere', async () => {
     const records = memoryRecords()
     const host = hostOf({ records })
