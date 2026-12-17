@@ -571,4 +571,20 @@ describe('two files', () => {
     const short = await file({ channels: channels.map((x) => x.slice(sampleRate)), sampleRate })
     expect(compareReports(await report(1), short)).toContain('1 s shorter')
   })
+
+  it('differ in the sides or the middle that only one of them has', async () => {
+    const [left] = channels
+    const beside = (right: Float32Array): Promise<Report> =>
+      file({ channels: [left, right], sampleRate })
+    const [alike, against] = [await beside(left), await beside(left.map((x) => -x))]
+    // As loud as these two, with something at its sides and in its middle.
+    const apart = await beside(Float32Array.from([...left.slice(1), 0]))
+    expect(compareReports(alike, apart)).toEqual(['its sides new'])
+    expect(compareReports(apart, alike)).toEqual(['its sides gone'])
+    expect(compareReports(against, apart)).toEqual(['its middle new'])
+    expect(compareReports(apart, against)).toEqual(['its middle gone'])
+    expect(compareReports(alike, against)).toEqual(['its middle gone', 'its sides new'])
+    // One that is silent has neither, and that is told as what is wrong with it.
+    expect(compareReports(apart, await report(0))).toEqual(['new: silent'])
+  })
 })

@@ -4,24 +4,29 @@
 
 import { type JsonObject } from '../../core/json'
 import { type Duck } from '../piece/format'
-import { HOP_SEC, loudnessOf } from '../piece/series'
+import { dbOf, gainOf, HOP_SEC, loudnessOf } from '../piece/series'
 import { counted, quoted } from '../say'
-import { barsAtWork, type HeardPiece, heldDown, mapIn, meanOf } from './heard'
+import { barsAtWork, type HeardPiece, heldDown, meanOf } from './heard'
 import { hiddenParts } from './hidden'
 import { crowdedLowEnd } from './low-end'
 import { isSilence, isSilent, type SoundMeasures } from './measure'
 import { endAt, holding, joined, type Spot, tenthFrom, type Wrong } from './moments'
+import { withoutLostMoves, withoutMoves } from './moves'
 import { type PartRows } from './rows'
-import { rounded } from './say'
+import { isHeard, NOT_HEARD, rounded, roundedOr } from './say'
 import { type Problem } from './types'
 
-/** How far under the whole a part is not heard any more, in LU, and from where on it is all the same. */
-const SILENT_UNDER = 35
+/** From how far under the whole on it is all the same how far a part lies there, in LU. */
 const MEASURED_UNDER = 60
 /** What moves and ducking can take from a part before it is far away, in dB. A slow fade from nothing takes 13. */
 const FAR = 15
 /** The gentlest ducking that is heard as one. */
 const GENTLE: Pick<Duck, 'down' | 'back'> = { down: 6, back: 0.5 }
+/** What answers a part that no change of its own brings back: what is done to the whole takes it away, or to its group. */
+const LOST_IN_THE_WHOLE =
+  'What is done to the whole takes it away: change the effects of the mix or the moves of its level, and not the part'
+const lostIn = (group: string): string =>
+  `What is done to ${quoted(group)} takes it away: change the effects of that group, and not the part`
 /** How far from the loudness that was asked for a piece can be, in LU. */
 const NEAR = 1
 /** Silence of so many seconds is a hole, where it is more than half of a section. */
@@ -101,7 +106,8 @@ const silent: Wrong = {
 // --- Parts that are too soft --------------------------------------------------------
 
 function softParts(heard: HeardPiece): Wrong[] {
-  const { masking, rendered } = heard
+  const { masking, rendered, measures } = heard
+  const whole = roundedOr(measures.whole.integratedLufs)
   return masking.parts.flatMap((rows): Wrong[] => {
     const { part } = rows.part
     const parts = [part.name]
@@ -112,8 +118,14 @@ function softParts(heard: HeardPiece): Wrong[] {
       weight: meanOf(rows.made, bar.from, bar.to),
     }))
     if (!rows.sounds) {
-      const said = `${named} plays and makes no sound that can be heard`
-      const bare: JsonObject = { parts: { [part.name]: { effects: null } } }
+      // Where there is anything at all, it stands at its place in the file all the same.
+      const up = Math.round(dbOf(rows.part.gain))
+      const said = `${named} plays and makes no sound that can be heard${up > 0 ? ` until the mix turns it up by ${up} dB` : ''}`
+      const sections = withoutLostMoves(heard, part.name, [])
+      const bare: JsonObject = {
+        parts: { [part.name]: { effects: null } },
+        ...(Object.keys(sections).length > 0 ? { sections } : {}),
+      }
       const its: Problem =
         part.effects.length > 0
           ? { code: 'silent_part', said, parts, try: bare, how: 'Or give it another sound' }
@@ -126,10 +138,16 @@ function softParts(heard: HeardPiece): Wrong[] {
     const under = underAt()
     const softer = (limit: number): Spot[] =>
       joined(holding(bars, ({ from, to }) => underAt(from, to) - limit))
-    if (under > SILENT_UNDER) {
+    if (!isHeard(roundedOr(loudnessOf(rows.power)), whole)) {
       const group = rows.part.within?.group
+      const levels = [part.level, group?.level ?? 0].map((level) => Math.min(0, level))
+      // All that its own level, that of its group, its moves and its stepping back take from it.
+      const lacks = taken - levels[0] - levels[1]
+      /** Whether it is heard with so much more of it. That is no figure where all of it was taken away. */
+      const isBackWith = (db: number): boolean =>
+        db === Infinity ||
+        isHeard(roundedOr(loudnessOf(rows.power.map((power) => power * gainOf(db) ** 2))), whole)
       const byGroup = group !== undefined && group.level < part.level
-      const turnedDown = -Math.min(part.level, group?.level ?? 0) > taken
       const back: JsonObject = byGroup
         ? { groups: { [group.name]: { level: 0 } } }
         : { parts: { [part.name]: { level: 0 } } }
@@ -138,22 +156,31 @@ function softParts(heard: HeardPiece): Wrong[] {
           its: {
             ...{ code: 'silent_part', parts },
             said: `${named} is not heard: it lies ${under < MEASURED_UNDER ? '' : 'more than '}${Math.round(under)} dB under the whole`,
-            ...{ measured: rounded(-under), wanted: -SILENT_UNDER },
-            ...(turnedDown ? { try: back } : nearer(heard, rows)),
+            ...{ measured: rounded(-under), wanted: -NOT_HEARD },
+            ...(!isBackWith(lacks)
+              ? {
+                  how:
+                    group && isBackWith(lacks - rows.behindGroup)
+                      ? lostIn(group.name)
+                      : LOST_IN_THE_WHOLE,
+                }
+              : -Math.min(...levels) > taken
+                ? { try: back }
+                : nearer(heard, rows)),
           },
-          where: softer(SILENT_UNDER),
+          where: softer(NOT_HEARD),
         },
       ]
     }
     const hardly: Wrong[] =
-      under > SILENT_UNDER * NEARLY
+      under > NOT_HEARD * NEARLY
         ? [
             {
               its: {
                 ...{ code: 'silent_part', parts },
-                said: `${named} lies ${rounded(under)} dB under the whole, and from ${SILENT_UNDER} on it is not heard`,
+                said: `${named} lies ${rounded(under)} dB under the whole, and from ${NOT_HEARD} on it is not heard`,
               },
-              ...{ where: softer(SILENT_UNDER * NEARLY), near: true },
+              ...{ where: softer(NOT_HEARD * NEARLY), near: true },
             },
           ]
         : []
@@ -195,12 +222,7 @@ function nearer(
     // Its own moves, and those of the group it is in.
     const names = part.group === undefined ? [part.name] : [part.name, part.group]
     const targets = names.map((name) => `${name}.level`)
-    const without = Object.entries(mapIn(document, 'sections')).flatMap(([name, section]) => {
-      const there = targets.filter((target) => Object.hasOwn(mapIn(section, 'moves'), target))
-      if (there.length === 0) return []
-      return [[name, { moves: Object.fromEntries(there.map((each) => [each, null])) }] as const]
-    })
-    return { try: { sections: Object.fromEntries(without) } }
+    return { try: { sections: withoutMoves(document, (move) => targets.includes(move)) } }
   }
   const { by, note } = part.duck ?? { by: '' }
   const drums = rendered.prepared.piece.parts.find(({ name }) => name === by)?.sound.drums ?? {}

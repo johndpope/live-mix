@@ -226,7 +226,8 @@ describe('the line a report has for it', () => {
       quiet.report,
       ...(await Promise.all(
         [['roof'], ['roof', 'singer']].map(async (off) => {
-          const parts = Object.fromEntries(off.map((name) => [name, { level: -60 }]))
+          const down = Object.fromEntries(off.map((name) => [name, { level: -60 }]))
+          const parts = { ...down, keys: { level: 3 } }
           return (await reporter.changed(quiet.document, { parts })).report
         }),
       )),

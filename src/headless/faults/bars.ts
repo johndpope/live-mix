@@ -20,9 +20,12 @@ interface Row {
 interface Played {
   /** Each thing that sounds together there. Nothing where one is played in any other way than by its notes. */
   readonly lines?: readonly WrittenNotes[]
-  /** What begins in each bar, as a text that is the same for bars that are alike. Empty where nothing is known to. */
-  readonly bars: readonly string[]
+  /** What begins in each bar, as a text that is the same for bars that are alike: empty for one in which nothing does. */
+  readonly bars: readonly Bar[]
 }
+
+/** What begins in a bar. Nothing where that is not written note by note, so that nobody knows here. */
+type Bar = string | undefined
 
 /** Two notes this near stand in one place of a bar: a beat has so many. */
 const PLACES_IN_A_BEAT = 48
@@ -46,7 +49,7 @@ export const oneBar: Fault = {
         const bars = form.flatMap(({ name }) => {
           const own = played.get(name)?.bars ?? []
           const count = bar === undefined ? 0 : (filled.get(name) ?? 0)
-          return [...Array<string>(count).fill(bar ?? ''), ...own.slice(count)]
+          return [...Array<Bar>(count).fill(bar), ...own.slice(count)]
         })
         return mostInARow(bars, piece.report.piece?.loop ?? false)
       }
@@ -117,7 +120,7 @@ function playedIn({ document }: FinishedPiece, part: string, section: WrittenSec
   const { bars, beatsPerBar } = section.shape
   const lines = togetherIn(section, part).map((play) => writtenIn(document, section, play))
   const isWritten = lines.every((line): line is WrittenNotes => line !== undefined)
-  if (!isWritten) return { bars: Array<string>(bars).fill('') }
+  if (!isWritten) return { bars: Array<Bar>(bars).fill(undefined) }
   const begins = Array.from({ length: bars }, (_, bar) => {
     const from = bar * beatsPerBar
     return between(lines, from, from + beatsPerBar)
@@ -141,14 +144,18 @@ function between(lines: readonly WrittenNotes[], from: number, to: number): Writ
 
 /**
  * How often in a row the same bar comes at most, of those in which something
- * begins. A piece that goes round goes on from its last bar into its first.
+ * begins. One beside them that is not known counts as well, since it can be
+ * the same. A piece that goes round goes on from its last bar into its first.
  */
-function mostInARow(bars: readonly string[], loop: boolean): number {
+function mostInARow(bars: readonly Bar[], loop: boolean): number {
   const all = loop ? [...bars, ...bars] : bars
   let most = 0
   let run = 0
   all.forEach((bar, at) => {
-    run = bar === '' ? 0 : bar === all[at - 1] ? run + 1 : 1
+    const before = at > 0 ? all[at - 1] : ''
+    if (bar === '') run = 0
+    else if (bar === undefined) run = before ? run + 1 : 1
+    else run = bar === before ? run + 1 : before === undefined ? 2 : 1
     most = Math.max(most, run)
   })
   return Math.min(most, bars.length)

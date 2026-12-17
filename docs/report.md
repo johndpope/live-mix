@@ -1247,9 +1247,23 @@ them than what is kept.
 - **How much there is of a room.** `dry` and `clean` read what the sounds go
   through, and not how much of it is heard. A room that is turned down 24 dB is
   still a room.
-- **A last section that falls silent.** The file of a piece ends with its last
-  sound. So a last section that falls silent early, or is silent all through, is
-  told of only in a piece that goes round.
+- **Just what a room or an effect makes of one part.** How much a room gives back
+  of a part, and when, is read off the two by themselves, and taken to be so for
+  low and high tones alike. In a room that swallows the highs that is not so: the
+  drums of `harbour`, 32 dB down, are called hidden with 5% of their loudness
+  left, and have 9%. What the effects of a group make of each band is read off
+  the group by itself, where it is loudest, and taken to be so wherever it plays.
+  An effect over the whole is taken to do to each part what it does to all that
+  sounds in the same band at that moment. All of that is near the truth and no
+  more. In 114 pieces each part was also mixed by itself, to know what of it is
+  in the file. Of 485 parts 12 were called by another word than the true one,
+  such as "clear" for "behind", and one was called hidden that is not. How loud a
+  part is said to be behind an effect over the whole was 0.2 dB off on average,
+  and 1.6 dB at the most.
+- **How a piece ends.** Its file ends with its last sound, so nothing is said of
+  a last section that falls silent early, or is silent all through. A piece that
+  goes round and one with a `fadeOut` last to the end of their last bar, and
+  there it is told of.
 - **A loop beside other bars.** `one_bar` is said of a part that plays one bar,
   twelve times at least, and nothing else in all of the piece.
 - **More of what was so before.** Some of the pieces are dark, narrow or dry as
@@ -1278,9 +1292,9 @@ turned round or left out, another band, another section, a sum without its last
 row. The tests that were there noticed 81 of them. Of the other 31 most were
 limits of the remarks and the problems, and how the change is worked out that a
 problem names. With the table of claims and `report-answers.test.ts` all 112 were
-noticed. Then somebody else chose 38 more, of which 25 were noticed. Ten of the
-other 13 have tests now. Two of the three that are left change nothing that is
-said. Under the third a group is named, and not the part in it, where both are
+noticed. Then somebody else chose 38 more, of which 25 were noticed. Eleven of the
+other 13 have tests now. One of the two that are left changes nothing that is
+said. Under the other a group is named, and not the part in it, where both are
 turned down by as much.
 
 All of this ran on Linux with Node 22, with sounds that come with the package or

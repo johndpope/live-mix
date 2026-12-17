@@ -11,6 +11,13 @@ export const rounded = (value: number, decimals = 1): number => Number(value.toF
 export const roundedOr = (value: number | null, decimals = 1): number | null =>
   value === null || !Number.isFinite(value) ? null : rounded(value, decimals)
 
+/** A part that lies further under the whole than this is not heard, in LU. */
+export const NOT_HEARD = 35
+
+/** Whether a part is heard beside the whole, by how loud a report says that each of them is. */
+export const isHeard = (part: number | null, whole: number | null): boolean =>
+  part !== null && part >= (whole ?? 0) - NOT_HEARD
+
 /** A level as it is read: `-16.1`, `+2.0`. */
 export const signed = (value: number): string => `${value > 0 ? '+' : ''}${value.toFixed(1)}`
 

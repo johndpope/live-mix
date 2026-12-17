@@ -18,6 +18,7 @@ import {
   type RenderPieceOptions,
   type SoundFinder,
 } from '../piece'
+import { bandsOf } from '../piece/bands'
 import { type PlayedNote } from '../piece/perform'
 import { gainOf, hear, HOP_SEC } from '../piece/series'
 import { mapIn, meanOf } from '../report/heard'
@@ -269,7 +270,7 @@ async function spoil(
     FAULTS.filter(({ of }) => of === 'place'),
     random,
   )
-  const parts = rowsOf(piece.rendered)
+  const parts = rowsOf(piece.rendered, bandsOf(piece.rendered.audio))
   const tried = new Set<string>()
   let asBefore: Spoilt | undefined
   for (let n = 0; n < ROUNDS * faults.length && tried.size < MOST_TRIES; n += 1) {
