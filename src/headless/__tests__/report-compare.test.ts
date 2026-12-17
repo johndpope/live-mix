@@ -486,8 +486,16 @@ describe('two versions of a piece', () => {
       expect(compareReports(withIt(older, code), report), code).toEqual([`answered: ${its}`])
       expect(compareReports(report, withIt(report, code)), code).toEqual([`new: ${its}`])
       // And what is found in more cases later goes by the format that a report was made in.
-      expect(compareReports({ ...report, format: 0 }, withIt(report, code)), code).toEqual([])
+      const from = SAID_FROM[code] ?? 0
+      expect(compareReports({ ...report, format: from - 1 }, withIt(report, code)), code).toEqual(
+        [],
+      )
+      expect(compareReports({ ...report, format: from }, withIt(report, code)), code).toEqual([
+        `new: ${its}`,
+      ])
     }
+    // Of two parts that go along with each other the second was told of in no bar of its own.
+    expect(compareReports({ ...report, format: 1 }, withIt(report, 'hidden_part'))).toEqual([])
     expect(compareReports(older, withIt(report, 'far_part'))).toEqual(['new: far_part "low"'])
   })
 

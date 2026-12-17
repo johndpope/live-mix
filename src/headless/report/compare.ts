@@ -46,8 +46,9 @@ export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number
   silent: 1,
   // It did not know what the effects of a group and of the mix leave of a part.
   silent_part: 1,
-  // It went by whole sections, and not by one bar or two and by what comes in or dies away.
-  hidden_part: 1,
+  // It went by whole sections, then by one bar or two and by what comes in or dies away. Until 2
+  // a part was not told of in bars in which one that it goes along with elsewhere did nothing.
+  hidden_part: 2,
   // It went by the whole, and not by some of its bars.
   lopsided: 1,
   too_peaky: 1,

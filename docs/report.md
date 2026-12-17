@@ -77,6 +77,11 @@ the bars in which it is lost. Two things are passed over:
   dying away too: from about 12 dB on, where one round of it takes four bars.
 - **A part that was taken out.** Its level lies 60 dB under its highest.
 
+Parts that play the same thing together, note for note or in octaves, are one voice to an
+ear, as a flute is with the violins. What is left is asked of all of them at once, and they
+are told of together: `"pad", with "flute" along`. In the bars in which one of them does
+nothing, the other is told of by itself.
+
 The change that a report names for a part that is covered is for those bars, and
 leaves the others as they were written, with one exception. A move turns a part up
 by 12 dB at the most: where all of a section is meant and that is not enough, the

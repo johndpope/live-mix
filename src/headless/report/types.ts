@@ -15,7 +15,7 @@ import { type Unseen } from './unseen'
  * What form a report is in. It goes up by one when a report can say something that
  * it could not, or says it in more cases, and `SAID_FROM` in compare.ts has what.
  */
-export const REPORT_FORMAT = 1
+export const REPORT_FORMAT = 2
 
 /**
  * What can be wrong, and what each of them means. Nothing else is called a

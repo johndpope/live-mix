@@ -535,6 +535,97 @@ describe('a part that is covered for a while', () => {
     )
   })
 
+  /**
+   * The same with a second hum that plays with the pad, which plays in some bars
+   * of B alone. Each is half as loud, so that both are as loud as the one was.
+   */
+  const doubled = (
+    bars: readonly number[],
+    pad: readonly number[],
+    more: JsonObject = {},
+  ): JsonObject => {
+    const other = line(8, () => 'C4:4')
+    const its = line(8, (bar) => (pad.includes(bar) ? 'C4:4' : 'r:4'))
+    const { document } = changePiece(covered(bars, more), {
+      parts: { pad: { level: -10 }, other: { sound: 'soft', level: -10 } },
+      sections: { A: { play: { other } }, B: { play: { pad: its, other } } },
+    })
+    return document
+  }
+
+  it('is told of by itself in the bars in which the one it goes along with rests', async () => {
+    const made = await reporter.of(doubled([3, 4, 6, 7, 8], [1, 3, 4]))
+    const { report } = made
+    expect(problemsIn(report)).toEqual(['hidden_part pad', 'hidden_part other'])
+    const [first, second] = report.problems
+    expect(first.said).toMatch(/^"pad", with "other" along, is covered in 2 bars of B: /)
+    expect(timesOf(report, first).map(({ bar }) => bar)).toEqual([11])
+    // The pad does nothing in these, and what is left there is less than of the two of them.
+    expect(second.said).toMatch(/^"other" is covered in 3 bars of B: /)
+    expect(timesOf(report, second).map(({ bar }) => bar)).toEqual([14])
+    expect(second.measured).toBeLessThan(first.measured ?? 0)
+    expect(report.close).toEqual([])
+    // Each change answers its own.
+    const once = await reporter.changed(made.document, first.try ?? {})
+    expect(problemsIn(once.report)).toEqual(['hidden_part other'])
+    expect(problemsIn(await reporter.answered(once, once.report.problems[0]))).toEqual([])
+    expect(problemsIn(await reporter.answered(made, second))).toEqual(['hidden_part pad'])
+  })
+
+  it('is told of by itself in the bars that are left of a section in which both are covered', async () => {
+    const { report } = await reporter.of(doubled([1, 2, 3, 4, 5, 6, 7, 8], [3, 4]))
+    expect(problemsIn(report)).toEqual(['hidden_part pad', 'hidden_part other'])
+    const [first, second] = report.problems
+    expect(first.said).toMatch(/^"pad", with "other" along, is covered in B: /)
+    expect(second.said).toMatch(/^"other" is covered in 6 bars of B: /)
+    expect(
+      timesOf(report, second)
+        .map(({ bar }) => bar)
+        .sort((a = 0, b = 0) => a - b),
+    ).toEqual([9, 13])
+    expect(report.close).toEqual([])
+  })
+
+  it('is told of by itself where that is as long as it has to be, and the bars beside the others are not', async () => {
+    for (const [bars, pad, more, told] of [
+      // A third bar is one by itself, and so are two that are over in less than two seconds.
+      [[3, 4, 5], [3, 4], {}, ['pad']],
+      [[3, 4, 5, 6, 7], [3, 4, 5], { tempo: 300 }, ['pad']],
+      [[3, 4, 5, 6, 7, 8], [3, 4, 5], { tempo: 300 }, ['pad', 'other']],
+      // Both are covered in the same bars, whatever else they do.
+      [[3, 4], [1, 3, 4, 6], {}, ['pad']],
+      // It is told with the other one where that is told of, and not once more for its one bar.
+      [[3, 4], [1, 3], {}, ['other']],
+    ] as const) {
+      const { report } = await reporter.of(doubled(bars, pad, more))
+      expect([problemsIn(report), report.close], JSON.stringify([bars, pad, more])).toEqual([
+        told.map((name) => `hidden_part ${name}`),
+        [],
+      ])
+    }
+  })
+
+  it('has each bar by itself among what came near, of whichever of two that go along with each other', async () => {
+    const closeOf = async (bars: readonly number[], pad: readonly number[]) => {
+      const { report } = await reporter.of(doubled(bars, pad))
+      const close = report.close ?? []
+      return close.map((each) => [
+        each.parts?.[0],
+        each.said.replace(/^"\w+" is covered (.*): .*$/, '$1'),
+        ...timesOf(report, each).map(({ bar }) => bar),
+      ])
+    }
+    expect(await closeOf([3], [1, 3])).toEqual([['pad', 'for one bar of B', 11]])
+    expect(await closeOf([3, 6], [1, 3])).toEqual([
+      ['pad', 'for one bar of B', 11],
+      ['other', 'for one bar of B', 14],
+    ])
+    expect(await closeOf([3, 6, 8], [1, 3, 6])).toEqual([
+      ['pad', 'in 2 bars of B, each time for a moment', 11, 14],
+      ['other', 'for one bar of B', 16],
+    ])
+  })
+
   /** The same with the pad written as notes of so many beats, on some sound. */
   const long = (sound: string, beats = 8, bars: readonly number[] = [3, 4]): JsonObject => {
     const notes = { notes: Array.from({ length: 32 / beats }, (_, n) => [n * beats, beats, 'C4']) }
@@ -744,6 +835,25 @@ describe('a part that is covered for a while', () => {
     // Where another covers it the way it comes in is not the reason.
     const { report } = await moved([-20, 0], covered([5, 6]))
     expect(only(report, 'hidden_part').said).toContain('is covered in 2 bars of B')
+  })
+
+  it('has those bars by themselves for each of two parts that come in together, where one of them plays on alone', async () => {
+    const both = changePiece(doubled([1, 2, 3, 4, 5, 6, 7, 8], [1, 2]), {
+      parts: { pad: { level: -6 }, other: { level: -6 }, cover: { level: -9 } },
+    })
+    const { report } = await reporter.changed(
+      both.document,
+      moves('B', { 'pad.level': [-40, 0], 'other.level': [-40, 0] }),
+    )
+    expect(problemsIn(report)).toEqual([])
+    const close = report.close ?? []
+    expect(close.map(({ said }) => said.replace(/ there: .*$/, ''))).toEqual([
+      '"pad" is covered in B while it comes in or dies away',
+      expect.stringMatching(
+        /^"other" is covered in [234] bars of B while it comes in or dies away$/,
+      ),
+    ])
+    expect(close.map((each) => timesOf(report, each).map(({ bar }) => bar))).toEqual([[9], [11]])
   })
 
   /** Holds that nothing is said of a piece but that it is covered while it comes in or dies away. */

@@ -3,8 +3,7 @@
 
 import { counted, quoted } from '../say'
 import { hiddenWhere, type HiddenIn, type HiddenWhere, IN_A_ROW } from './covered'
-import { type Crowd } from './crowd'
-import { type HeardPiece, LOOK_SEC } from './heard'
+import { barsAtWork, type HeardPiece, LOOK_SEC } from './heard'
 import { type Close, type Found, joined, type Spot, type Wrong } from './moments'
 import { hertz, listedShort, percent, rounded } from './say'
 import { type Problem } from './types'
@@ -12,42 +11,33 @@ import { uncovering } from './uncover'
 
 /** The parts that are hidden for longer than a bar, but for those that were told of already. */
 export function hiddenParts(heard: HeardPiece, told: ReadonlySet<string>): Wrong[] {
-  const { crowds, masking } = heard
-  const all = masking.parts.map((rows, index) =>
-    told.has(rows.part.part.name)
-      ? { hidden: [], single: [], fading: [], hardly: [] }
-      : hiddenWhere(heard, index),
+  const { parts } = heard.masking
+  const all = parts.map((rows, index) =>
+    told.has(rows.part.part.name) ? undefined : hiddenWhere(heard, index),
   )
+  // For each part the bars in which it was told of, by their numbers. What goes along with another
+  // is told with it there.
+  const done = parts.map(() => new Set<number>())
   const tell = <Its>(
     which: keyof HiddenWhere,
     said: (heard: HeardPiece, index: number, hidden: readonly HiddenIn[]) => Its,
-    ...done: readonly ToldIn[]
   ): Found<Its>[] =>
     all.flatMap((each, index) => {
-      const hidden = each[which].filter(({ section }) =>
-        done.every((toldIn) => !toldIn.get(section.name)?.has(index)),
-      )
-      for (const { section, voice } of hidden) {
-        for (const toldIn of done) for (const one of voice) toldIn.get(section.name)?.add(one)
+      const hidden = each?.[which](done[index]) ?? []
+      if (hidden.length === 0) return []
+      for (const { voice, bars } of hidden) {
+        for (const one of voice) for (const { number } of bars) done[one].add(number)
       }
-      return hidden.length > 0 ? [{ its: said(heard, index, hidden), where: spotsIn(hidden) }] : []
+      return [{ its: said(heard, index, hidden), where: spotsIn(hidden) }]
     })
-  const [long, short, slow] = [noneOf(crowds), noneOf(crowds), noneOf(crowds)]
-  const problems = tell('hidden', hiddenSaid, long)
-  // Where some bars in a row were told of, one by itself still is. That hardly enough is left is not.
+  const problems = tell('hidden', hiddenSaid)
   const near = [
-    ...tell('single', singleSaid, short),
-    ...tell('fading', fadingSaid, slow),
-    ...tell('hardly', hardlySaid, long, short, slow),
+    ...tell('single', singleSaid),
+    ...tell('fading', fadingSaid),
+    ...tell('hardly', hardlySaid),
   ]
   return [...problems, ...near.map((each) => ({ ...each, near: true }) as const)]
 }
-
-/** The parts that were told of, by section. What goes along with one of them was told with it. */
-type ToldIn = ReadonlyMap<string, Set<number>>
-
-const noneOf = (crowds: readonly Crowd[]): ToldIn =>
-  new Map(crowds.map(({ section }) => [section.name, new Set<number>()]))
 
 /** The section in which least of a part is left, beside what has to be. */
 const worstIn = (hidden: readonly HiddenIn[]): HiddenIn =>
@@ -60,6 +50,16 @@ const spotsIn = (hidden: readonly HiddenIn[]): Spot[] =>
 const placeSaid = ({ section, some }: HiddenIn): string =>
   some === undefined ? section.name : `${counted(some, 'bar')} of ${section.name}`
 
+/** Those that go along with a part and do something where it is hidden, by their names. */
+function alongWith(heard: HeardPiece, index: number, { voice, bars }: HiddenIn): string[] {
+  const meant = new Set(bars.map(({ number }) => number))
+  return voice
+    .filter((each) => each !== index)
+    .map((each) => heard.masking.parts[each])
+    .filter((rows) => barsAtWork(heard, rows).some(({ number }) => meant.has(number)))
+    .map(({ part: { part } }) => quoted(part.name))
+}
+
 /** A part and what hides it most, by their names. */
 const bothOf = ({ masking }: HeardPiece, index: number, { voice, stretches }: HiddenIn) => {
   const loss = masking.lossOf(voice, stretches)
@@ -70,8 +70,7 @@ const bothOf = ({ masking }: HeardPiece, index: number, { voice, stretches }: Hi
 function hiddenSaid(heard: HeardPiece, index: number, hidden: readonly HiddenIn[]): Problem {
   const { parts } = heard.masking
   const worst = worstIn(hidden)
-  const along = worst.voice.filter((each) => each !== index)
-  const names = along.map((each) => quoted(parts[each].part.part.name))
+  const names = alongWith(heard, index, worst)
   const { loss, parts: both } = bothOf(heard, index, worst)
   const to = loss ? `, most of it lost to ${quoted(both[1])} ${hertz(loss.between)}` : ''
   return {
