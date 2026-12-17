@@ -1508,6 +1508,7 @@ describe('a choice in a trial', () => {
     it.each<[text: string, sounds: TrialSound[], words: string | undefined]>([
       ['Reed Organ: so soft', [HARMONIUM], 'so soft'],
       ['organ: Harmonium', [HARMONIUM, PIPES], undefined],
+      ['Reed Organ: Harmonium', [HARMONIUM, PIPES], undefined],
       ['Reed Organ', [PLAIN, PIPES], undefined],
     ])('is of the first one: %s', async (text, sounds, words) => {
       await tried(...sounds)
