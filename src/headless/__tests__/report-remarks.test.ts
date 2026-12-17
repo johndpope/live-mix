@@ -328,6 +328,7 @@ describe('what a report remarks on', () => {
     expect(report.remarks.find(({ code }) => code === 'limited')).toEqual({
       code: 'limited',
       at: expect.any(Array) as unknown,
+      sections: ['A'],
       said: `its peaks are held down by ${String(report.piece?.limited)} dB to make it this loud, which takes the edge off what strikes: a lower "mix.loudness" gives it back`,
     })
     const softer = (await at(-18)).report

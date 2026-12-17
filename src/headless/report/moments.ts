@@ -60,7 +60,7 @@ export interface Bar extends Stretch {
 }
 
 /** How many times of one claim a report keeps. */
-const KEPT = 3
+export const KEPT = 3
 /** Where a sound has no bars, two times of one claim lie this far apart, in seconds: nearer an ear takes them for one. */
 const APART_SEC = 2
 /** How much of an end is listened to, in seconds. */
@@ -144,12 +144,22 @@ export function strikesOn(sec: number, timeline: Timeline): number {
   return place.beat + (inBar.bar - place.bar) * beatsPerBar + quarters / 4
 }
 
-/** The worst times of a claim, the worst first, no two in one bar. Without a timeline the sound has no bars. */
+/**
+ * The worst times of a claim, no two in one bar: the worst of all, then the worst
+ * of each other section, since nobody who hears the one has heard the next, and
+ * then what is left. Without a timeline a sound has no bars and no sections.
+ */
 export function worstOf(where: readonly Spot[], timeline?: Timeline): Moment[] {
+  const all = [...where]
+    .sort((a, b) => b.weight - a.weight || a.startSec - b.startSec)
+    .map((spot) => momentOf(spot, timeline))
+  const sections = all.map(({ section }) => section)
+  const firsts = all.filter(
+    ({ section }, index) =>
+      index === 0 || (section !== undefined && sections.indexOf(section) === index),
+  )
   const times: Moment[] = []
-  const inTurn = [...where].sort((a, b) => b.weight - a.weight || a.startSec - b.startSec)
-  for (const spot of inTurn) {
-    const moment = momentOf(spot, timeline)
+  for (const moment of [...firsts, ...all]) {
     if (times.some((other) => isOnePlace(moment, other))) continue
     if (times.push(moment) === KEPT) break
   }
@@ -200,6 +210,20 @@ export function withTimes<Its extends Problem | Remark | Close>(
   timeline?: Timeline,
 ): Its {
   return where.length === 0 ? its : { ...its, at: worstOf(where, timeline) }
+}
+
+/**
+ * The same of a remark, with every section that it is heard in, one after another:
+ * there can be more of those than it has times. What comes too often is said of a
+ * section, and of no other thing in there.
+ */
+export function withSections(found: Found<Remark>, timeline?: Timeline): Remark {
+  const its = withTimes(found, timeline)
+  if (its.sections || its.code === 'same_again') return its
+  const sections = [...found.where]
+    .sort((a, b) => a.startSec - b.startSec)
+    .flatMap((spot) => momentOf(spot, timeline).section ?? [])
+  return sections.length === 0 ? its : { ...its, sections: [...new Set(sections)] }
 }
 
 /** A time as it is told: `0:43 (bar 17)`, or `3.4 s` in a short sound that has no bars. */
