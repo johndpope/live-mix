@@ -6,7 +6,7 @@ import { type PatchDevice } from '../../core/devices/patch'
 import { hasPreset } from '../../core/devices/presets'
 import { type KnownDevices, namedPreset, readControls } from '../devices'
 import { FieldReader, type Fields, inside } from '../fields'
-import { type Performing, readPerforming } from '../music/performing'
+import { type HandName, type Performing, readPerforming } from '../music/performing'
 import { nearestNames } from '../names'
 import { amount, quoted, shown } from '../say'
 import { drumNamed } from './drums'
@@ -110,7 +110,8 @@ async function readPart(
     fields.performing,
     inside(path, 'performing'),
     reader,
-    context.performing,
+    // Its hand is handed on once it is known what the part is.
+    context.performing && { ...context.performing, hand: undefined },
   )
   const pedal = readPedal(fields.pedal, inside(path, 'pedal'), undefined, reader)
   const effects = readEffects(fields.effects, inside(path, 'effects'), devices, reader)
@@ -126,16 +127,24 @@ async function readPart(
   const found = await readSound(fields, path, context)
   if (!found) return undefined
   const { sound, kept } = found
+  const is = role ?? roleByName(name, sound)
+  // Whose hand a piece names plays all of it but the drums. They have hands of their own.
+  const isDrum = sound.drums !== undefined || groupOf(is) === groupOf('drums')
   return {
     part: {
-      ...{ name, sound, role: role ?? roleByName(name, sound), group },
-      ...{ level, pan, effects, sends, feel, performing, ...(pedal && { pedal }) },
+      ...{ name, sound, role: is, group },
+      ...{ level, pan, effects, sends, feel, ...(pedal && { pedal }) },
+      performing: isDrum ? performing : handedOn(performing, context.performing?.hand),
       ...rangeOn(range, sound, fields, path, reader),
     },
     duck: fields.duck,
     document: { ...(fields as JsonObject), ...kept },
   }
 }
+
+/** How a part is performed, by the hand that its piece names where it names none itself. */
+const handedOn = (own: Performing | undefined, hand: HandName | undefined): typeof own =>
+  own && { ...own, hand: own.hand ?? hand }
 
 /** What a part is by its name, where that says it, and by its sound. A kit stays with the drums. */
 function roleByName(name: string, sound: PartSound): Role {

@@ -80,7 +80,10 @@ hand in a part of its own is another player with a line of its own.
 
 ## Whose hand plays
 
-The `hand` of the document comes first. Where it names none, the sound says it:
+The `hand` of the document comes first: the one a part names, and else the one
+the piece does. What a piece names plays all of it but the drums, so a kit, and a
+part whose role is a drum, are played as if it named none. Where the document
+names no hand, the sound says it:
 
 1. **An instrument of the package**, by what it is, whatever its preset calls
    itself. The flutes of an organ are played from its keys. The list is
