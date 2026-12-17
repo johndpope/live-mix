@@ -3,17 +3,21 @@
 // `remarks.ts`.
 
 import { type JsonObject } from '../../core/json'
-import { type Duck } from '../piece/format'
-import { HOP_SEC, loudnessOf } from '../piece/series'
-import { counted, quoted } from '../say'
-import { barsAtWork, type HeardPiece, heldDown, mapIn, meanOf } from './heard'
+import { type Duck, MIX, type Way } from '../piece/format'
+import { gainOf, HOP_SEC, loudnessOf } from '../piece/series'
+import { type PlacedSection } from '../piece/timeline'
+import { amount, counted, quoted } from '../say'
+import { likeOf, movesUnfit } from './document'
+import { barsAtWork, type HeardBar, type HeardPiece, heldDown, mapIn, meanOf } from './heard'
 import { hiddenParts } from './hidden'
 import { crowdedLowEnd } from './low-end'
+import { type Rows } from './masking'
 import { isSilence, isSilent, type SoundMeasures } from './measure'
 import { endAt, holding, joined, type Spot, tenthFrom, type Wrong } from './moments'
 import { type PartRows } from './rows'
 import { rounded } from './say'
 import { type Problem } from './types'
+import { longSaid, moveOf } from './uncover'
 
 /** How far under the whole a part is not heard any more, in LU, and from where on it is all the same. */
 const SILENT_UNDER = 35
@@ -101,7 +105,7 @@ const silent: Wrong = {
 // --- Parts that are too soft --------------------------------------------------------
 
 function softParts(heard: HeardPiece): Wrong[] {
-  const { masking, rendered } = heard
+  const { document, masking, rendered } = heard
   return masking.parts.flatMap((rows): Wrong[] => {
     const { part } = rows.part
     const parts = [part.name]
@@ -113,12 +117,15 @@ function softParts(heard: HeardPiece): Wrong[] {
     }))
     if (!rows.sounds) {
       const said = `${named} plays and makes no sound that can be heard`
-      const bare: JsonObject = { parts: { [part.name]: { effects: null } } }
-      const its: Problem =
+      // What moves in its effects goes with them.
+      const still = stilled(document, parts, movesUnfit(document, part, []))
+      const its = mapIn(mapIn(still, 'parts'), part.name)
+      const bare: JsonObject = { ...still, parts: { [part.name]: { ...its, effects: null } } }
+      const problem: Problem =
         part.effects.length > 0
           ? { code: 'silent_part', said, parts, try: bare, how: 'Or give it another sound' }
           : { code: 'silent_part', said, parts, how: 'Give it another sound, or other notes' }
-      return [{ its, where: joined(bars) }]
+      return [{ its: problem, where: joined(bars) }]
     }
     const taken = -rows.moved - rows.ducked
     const underAt = (from = 0, to = rows.power.length): number =>
@@ -127,19 +134,13 @@ function softParts(heard: HeardPiece): Wrong[] {
     const softer = (limit: number): Spot[] =>
       joined(holding(bars, ({ from, to }) => underAt(from, to) - limit))
     if (under > SILENT_UNDER) {
-      const group = rows.part.within?.group
-      const byGroup = group !== undefined && group.level < part.level
-      const turnedDown = -Math.min(part.level, group?.level ?? 0) > taken
-      const back: JsonObject = byGroup
-        ? { groups: { [group.name]: { level: 0 } } }
-        : { parts: { [part.name]: { level: 0 } } }
       return [
         {
           its: {
             ...{ code: 'silent_part', parts },
             said: `${named} is not heard: it lies ${under < MEASURED_UNDER ? '' : 'more than '}${Math.round(under)} dB under the whole`,
             ...{ measured: rounded(-under), wanted: -SILENT_UNDER },
-            ...(turnedDown ? { try: back } : nearer(heard, rows)),
+            ...heardAgain(heard, rows, bars, taken),
           },
           where: softer(SILENT_UNDER),
         },
@@ -186,6 +187,57 @@ function softParts(heard: HeardPiece): Wrong[] {
   })
 }
 
+/** What brings back a part that is not heard: its level, what is `taken` by its moves and its ducking, or how the mix moves, whatever takes the most from it. */
+function heardAgain(
+  heard: HeardPiece,
+  rows: PartRows,
+  bars: readonly HeardBar[],
+  taken: number,
+): Pick<Problem, 'try' | 'how'> {
+  const { part } = rows.part
+  const group = rows.part.within?.group
+  const turnedDown = -Math.min(part.level, group?.level ?? 0)
+  if (takenByMix(heard, rows) > Math.max(turnedDown, taken)) {
+    return {
+      try: mixStilled(heard.document, bars),
+      how: 'Or let the mix go down less where it plays',
+    }
+  }
+  if (turnedDown <= taken) return nearer(heard, rows)
+  return group && group.level < part.level
+    ? { try: { groups: { [group.name]: { level: 0 } } } }
+    : { try: { parts: { [part.name]: { level: 0 } } } }
+}
+
+/**
+ * How much what moves the mix takes from a part, beside what it takes from the
+ * whole, in dB. One that plays only where all of it is down lies far under that.
+ */
+function takenByMix({ measures }: HeardPiece, { power, mixAt }: PartRows): number {
+  const under = (mix: PartRows['mixAt']): number => {
+    const [whole, own] = [measures.power, power].map((all) =>
+      loudnessOf(Float64Array.from(all, (each, row) => each / mix(row) ** 2)),
+    )
+    return Math.min(MEASURED_UNDER, whole - own)
+  }
+  return under(() => 1) - under(mixAt)
+}
+
+/** The change after which the mix does not move any more in these bars. */
+function mixStilled(document: JsonObject, bars: readonly HeardBar[]): JsonObject {
+  const names = new Set(bars.map(({ place }) => place.section.name))
+  // Where the move is written that holds in a section: in it, in one that it is like, or over the whole piece.
+  const written = [...names].map((name) =>
+    likeOf(document, name).find((each) =>
+      Object.hasOwn(mapIn(mapIn(mapIn(document, 'sections'), each), 'moves'), `${MIX}.level`),
+    ),
+  )
+  return stilled(document, [MIX], ['level'], {
+    sections: written.flatMap((name) => name ?? []),
+    isWhole: written.includes(undefined),
+  })
+}
+
 /** What brings back a part that is moved out of hearing, or steps back too far. */
 function nearer(
   { document, rendered }: HeardPiece,
@@ -194,15 +246,10 @@ function nearer(
   if (moved < ducked) {
     // Its own moves, and those of the group it is in.
     const names = part.group === undefined ? [part.name] : [part.name, part.group]
-    const targets = names.map((name) => `${name}.level`)
-    const without = Object.entries(mapIn(document, 'sections')).flatMap(([name, section]) => {
-      const there = targets.filter((target) => Object.hasOwn(mapIn(section, 'moves'), target))
-      if (there.length === 0) return []
-      return [[name, { moves: Object.fromEntries(there.map((each) => [each, null])) }] as const]
-    })
-    return { try: { sections: Object.fromEntries(without) } }
+    return { try: stilled(document, names, ['level']) }
   }
-  const { by, note } = part.duck ?? { by: '' }
+  if (!part.duck) return { how: 'Give it a higher level, or another sound' }
+  const { by, note } = part.duck
   const drums = rendered.prepared.piece.parts.find(({ name }) => name === by)?.sound.drums ?? {}
   const voice = Object.keys(drums).find((name) => drums[name] === note)
   return {
@@ -210,12 +257,63 @@ function nearer(
   }
 }
 
+/** Where moves are taken out: of these sections, and of what goes over the whole piece. */
+interface Within {
+  readonly sections: readonly string[]
+  readonly isWhole: boolean
+}
+
+/** The change after which these controls of some parts, groups or the mix do not move any more. */
+function stilled(
+  document: JsonObject,
+  names: readonly string[],
+  controls: readonly string[],
+  within: Within = { sections: Object.keys(mapIn(document, 'sections')), isWhole: true },
+): JsonObject {
+  /** What takes those of `written` that are there out of some moves. */
+  const still = (moves: JsonObject, written: readonly string[]): JsonObject | undefined => {
+    const there = written.filter((each) => Object.hasOwn(moves, each))
+    if (there.length === 0) return undefined
+    return { moves: Object.fromEntries(there.map((each) => [each, null])) }
+  }
+  const targets = (name: string): string[] => controls.map((control) => `${name}.${control}`)
+  /** What that comes to for these names in a field of the document. */
+  const among = (
+    field: string,
+    its: readonly string[],
+    written: (name: string) => readonly string[],
+  ): JsonObject => {
+    const changes = its.flatMap((name) => {
+      const change = still(mapIn(mapIn(mapIn(document, field), name), 'moves'), written(name))
+      return change ? [[name, change] as const] : []
+    })
+    return changes.length > 0 ? { [field]: Object.fromEntries(changes) } : {}
+  }
+  const sections = among('sections', within.sections, () => names.flatMap(targets))
+  if (!within.isWhole) return sections
+  // Over the whole piece each stands on what it moves, where its control alone is name enough.
+  const own = (name: string): string[] => [...controls, ...targets(name)]
+  const mix = names.includes(MIX)
+    ? still(mapIn(mapIn(document, MIX), 'moves'), own(MIX))
+    : undefined
+  return {
+    ...{ ...sections, ...among('parts', names, own), ...among('groups', names, own) },
+    ...(mix && { [MIX]: mix }),
+  }
+}
+
 // --- The whole ----------------------------------------------------------------------
+
+/** The longest silence of a section at one of its places, with the tenths of a second it lasts, where that is a hole. */
+interface Hole extends Spot, Rows {
+  readonly place: PlacedSection
+}
 
 /** Sections that are for the most part silence. */
 function emptySections(heard: HeardPiece): Wrong[] {
-  const form = heard.rendered.prepared.timeline.places.map(({ section }) => section.name)
-  return [...new Set(form)].flatMap((name): Wrong[] => {
+  const { places } = heard.rendered.prepared.timeline
+  const names = new Set(places.map(({ section }) => section.name))
+  return [...names].flatMap((name): Wrong[] => {
     const [holes, nearly] = [1, NEARLY].map((much) => holesIn(heard, name, much))
     if (nearly.length === 0) return []
     const seconds = Math.max(...(holes.length > 0 ? holes : nearly).map(({ weight }) => weight))
@@ -224,7 +322,6 @@ function emptySections(heard: HeardPiece): Wrong[] {
       const said = `${silentFor} ${counted(rounded(seconds), 'second')}, and over ${HOLE_SEC}, where that is more than half of it, it is a hole`
       return [{ its: { code: 'empty_section', said }, where: nearly, near: true }]
     }
-    const left = form.filter((other) => other !== name)
     return [
       {
         its: {
@@ -232,8 +329,7 @@ function emptySections(heard: HeardPiece): Wrong[] {
           said: `${silentFor} ${counted(Math.round(seconds), 'second')}`,
           sections: [name],
           ...{ measured: rounded(seconds), wanted: 0 },
-          ...(left.length > 0 ? { try: { form: left } } : {}),
-          how: `${left.length > 0 ? 'Leave it out, or give' : 'Give'} it something to play`,
+          ...filled(heard, name, holes),
         },
         where: holes,
       },
@@ -241,8 +337,89 @@ function emptySections(heard: HeardPiece): Wrong[] {
   })
 }
 
+/** What answers a section that is silent. Where what moves over the whole piece takes away what it plays, that does so no more. */
+function filled(
+  heard: HeardPiece,
+  name: string,
+  holes: readonly Hole[],
+): Pick<Problem, 'try' | 'how'> {
+  const takers = [...new Set(holes.flatMap((hole) => takersIn(heard, hole)))]
+  if (takers.length === 0) return leftOut(heard, name, holes)
+  return {
+    try: stilled(heard.document, takers, ['level'], { sections: [], isWhole: true }),
+    how: `Or let ${longSaid(takers.map((each) => quoted(`${each}.level`)))} take less from it there`,
+  }
+}
+
+/**
+ * Whose level takes away what is played in a silence, by how it moves over the
+ * whole piece: of a part, its group and the mix those that take the most, and
+ * no more of them than it takes. None where nobody plays, or where that would
+ * not be heard without those moves either.
+ */
+function takersIn(
+  { masking, rendered: { prepared, loudness } }: HeardPiece,
+  { place: { section }, from, to }: Hole,
+): string[] {
+  return masking.parts.flatMap(({ part: { part, within }, power, levelAt, groupAt, mixAt }) => {
+    if (!section.lines.has(part.name)) return []
+    const group = within?.group
+    const moved = [
+      { name: part.name, by: (row: number) => levelAt(row) / gainOf(part.level) },
+      ...(group
+        ? [{ name: group.name, by: (row: number) => groupAt(row) / gainOf(group.level) }]
+        : []),
+      { name: MIX, by: mixAt },
+    ]
+      // A section that moves the same has its own word there.
+      .filter(({ name }) => moveOf(name, prepared.piece) && !moveOf(name, section))
+      .map(({ name, by }) => {
+        const left = Float64Array.from({ length: to - from }, (_, row) => by(from + row) ** 2)
+        return { name, left, inAll: meanOf(left, 0, left.length) }
+      })
+      .sort((one, other) => one.inAll - other.inAll)
+    let its = power.slice(from, to)
+    const isHeard = (): boolean => loudnessOf(its) > loudness - SILENT_UNDER
+    const takers: string[] = []
+    for (const { name, left } of moved) {
+      if (isHeard()) break
+      takers.push(name)
+      its = its.map((each, row) => each / left[row])
+    }
+    return isHeard() ? takers : []
+  })
+}
+
+/** What answers it otherwise: the piece without it at the times when it is silent, or something to play. */
+function leftOut(
+  { rendered: { prepared } }: HeardPiece,
+  name: string,
+  holes: readonly Hole[],
+): Pick<Problem, 'try' | 'how'> {
+  const silent = new Set(holes.map(({ place }) => place))
+  const left = prepared.timeline.places.filter((place) => !silent.has(place))
+  if (left.length === 0) return { how: 'Give it something to play' }
+  // It can be heard at another time.
+  const isHeard = left.some(({ section }) => section.name === name)
+  const [out, or] = isHeard
+    ? ['Leave it out there', 'or let something be heard in it']
+    : ['Leave it out', 'or give it something to play']
+  const beats = left.reduce((sum, place) => sum + place.beats, 0)
+  // What moves over the whole piece is refused where it says a beat past the end of that.
+  const isPast = (way?: Way): boolean => way?.beats?.some((beat) => beat > beats) ?? false
+  if (prepared.piece.moves.some((move) => isPast(move) || isPast(move.lfo?.to))) {
+    return {
+      how: `${out} and bring what moves over the whole piece into the ${amount(beats)} beats that are left, ${or}`,
+    }
+  }
+  return {
+    try: { form: left.map(({ section }) => section.name) },
+    how: `${out}, ${or}`,
+  }
+}
+
 /** The longest silence of a section at each of its places, where it is a hole, or this much of one. */
-function holesIn({ places, measures }: HeardPiece, name: string, much: number): Spot[] {
+function holesIn({ places, measures }: HeardPiece, name: string, much: number): Hole[] {
   return places.flatMap(({ place, from, to }) => {
     if (place.section.name !== name) return []
     let run = 0
@@ -258,6 +435,7 @@ function holesIn({ places, measures }: HeardPiece, name: string, much: number): 
         startSec: Math.max(place.startSec, end * HOP_SEC - seconds),
         endSec: Math.min(place.endSec, end * HOP_SEC),
         weight: seconds,
+        ...{ place, from: end - longest, to: end },
       },
     ]
   })

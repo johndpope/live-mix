@@ -4,11 +4,14 @@
 // rings until it is struck again, and chords go on from where the ones before
 // them left off.
 
-import { type Breakpoint, ParamLane } from '../../core/automation/ParamLane'
+import { type Breakpoint } from '../../core/automation/ParamLane'
 import { arcsOf, endOf, liftAt, type MusicKey, strokeOf, VELOCITY, weightOf } from '../music'
 import { type InstrumentSound, type PartSound, type Piece, type PiecePart } from './format'
-import { dynamicsOf, JUMP_SEC } from './lanes'
+import { dynamicsOf, JUMP_SEC, valueAt } from './lanes'
 import { cutsOf, type PlayedCut } from './play-cut'
+import { type FootPoint } from './foot'
+import { powerOf } from './range'
+import { pedalled } from './ringing'
 import { onEachBeat, SHORTEST_SEC, slurred, slursOf } from './slurs'
 import { linesOf, type Strike, strikesOf, type StruckIn } from './strikes'
 import { type Stroke, swellOf } from './swell'
@@ -38,6 +41,8 @@ export interface PlayedNote {
   readonly slurred?: boolean
   /** Another goes on from it. */
   readonly goesOn?: boolean
+  /** How long it sounds, where a pedal has it ring on after it is let go. */
+  readonly ringsSec?: number
   /** It is no note but a piece of a recording, as it was recorded there. */
   readonly cut?: PlayedCut
 }
@@ -52,6 +57,8 @@ export interface HeldNote {
   /** The tempo and the key it is held in: what a loop is fitted to. */
   readonly bpm: number
   readonly key?: MusicKey
+  /** As for a note that is struck. */
+  readonly ringsSec?: number
 }
 
 /** Everything one part plays. */
@@ -62,17 +69,25 @@ export interface PlayedPart {
   readonly held: readonly HeldNote[]
   /** How it grows and falls while its notes are held, as gains over the piece. Absent where it does not. */
   readonly swell?: readonly Breakpoint[]
+  /** Where the dampers of its strings are, for one that uses a pedal. */
+  readonly pedal?: readonly FootPoint[]
 }
 
 /** What each part plays from the start of the piece to its end. */
-export function perform(piece: Piece, timeline: Timeline): PlayedPart[] {
+export const perform = (piece: Piece, timeline: Timeline): PlayedPart[] =>
+  beforePedals(piece, timeline).map((played) =>
+    pedalled(played, timeline, piece.seed, (note) => lengthOf(played.part.sound, note)),
+  )
+
+/** The same before a foot does anything: every note ends with its key. */
+function beforePedals(piece: Piece, timeline: Timeline): PlayedPart[] {
   const lapSec = timeline.loop ? timeline.seconds : undefined
   return piece.parts.map((part) => {
     const held = heldBy(part, timeline)
     const cuts = cutsOf(part, timeline, piece.seed)
     const { plays } = part.sound
     const swells = plays.kind === 'instrument' ? plays.swells : undefined
-    const dynamics = dynamicsOf(part.name, timeline)
+    const dynamics = dynamicsOf(part.name, timeline, piece)
     const all = strikesOf(piece, part, timeline)
     const { notes: struck, strokes } = notesOf(part, all, timeline, dynamics, swells)
     const notes = [...struck, ...cuts].sort(inOrder)
@@ -80,11 +95,15 @@ export function perform(piece: Piece, timeline: Timeline): PlayedPart[] {
     if (swells === undefined && still.length === 0) return { part, notes, held }
     const swell = swellOf(
       [...strokes, ...still].sort((a, b) => a.atSec - b.atSec),
-      { depth: part.feel.shape, lapSec },
+      { depth: part.feel.shape, lapSec, louder: powerOf(part.rangeDb) },
     )
     return { part, notes, held, ...(swell.length > 0 ? { swell } : {}) }
   })
 }
+
+/** The least and the most of some numbers, which can be too many to hand to `Math.min` at once. */
+const leastOf = (all: readonly number[]): number => all.reduce((a, b) => Math.min(a, b))
+const mostOf = (all: readonly number[]): number => all.reduce((a, b) => Math.max(a, b))
 
 /** Notes as they are struck, and those of one time from the lowest. */
 const inOrder = (a: PlayedNote, b: PlayedNote): number => a.atSec - b.atSec || a.note - b.note
@@ -98,14 +117,14 @@ function stillOf(
   dynamics: readonly Breakpoint[],
   lapSec = Infinity,
 ): Stroke[] {
-  const lane = new ParamLane({ breakpoints: dynamics, defaultValue: 1 })
+  const marked = { base: 1, points: dynamics }
   const turns = dynamics.flatMap(({ timeSec }) => [timeSec, timeSec + lapSec])
   return all.map(({ atSec, durSec }) => {
     const endSec = atSec + durSec
     return {
       ...{ atSec, endSec, turns, still: true },
       // What comes after its end is nothing to it. Over the end of a piece that loops it is at its start.
-      fullAt: (sec) => lane.valueAt(Math.min(sec, endSec - JUMP_SEC) % lapSec),
+      fullAt: (sec) => valueAt(marked, Math.min(sec, endSec - JUMP_SEC) % lapSec),
     }
   })
 }
@@ -150,7 +169,7 @@ function notesOf(
   const notes: PlayedNote[] = []
   const ringing: PlayedNote[] = []
   const strokes: Stroke[] = []
-  const lane = new ParamLane({ breakpoints: dynamics, defaultValue: 1 })
+  const marked = { base: 1, points: dynamics }
   // Drums are struck as they are written. Everything else goes somewhere.
   const shape = sound.drums ? 0 : feel.shape
   for (const { place, lines, strikes: struck } of all) {
@@ -164,7 +183,7 @@ function notesOf(
 
     /** How hard the section has the part play at a second, beside what its notes say. */
     const markedAt = (sec: number): number =>
-      lane.valueAt(Math.min(Math.max(sec, startSec), endSec - JUMP_SEC))
+      valueAt(marked, Math.min(Math.max(sec, startSec), endSec - JUMP_SEC))
     const turns = dynamics
       .map(({ timeSec }) => timeSec)
       .filter((sec) => sec > startSec && sec < endSec)
@@ -176,7 +195,7 @@ function notesOf(
     /** How full what is held is at a second, here or in the section before it, where a pickup is heard. */
     const heldAt = (sec: number): number | undefined => {
       if (sec >= startSec) return holds ? markedAt(sec) : undefined
-      return holdsBefore ? lane.valueAt(sec < 0 ? sec + timeline.seconds : sec) : undefined
+      return holdsBefore ? valueAt(marked, sec < 0 ? sec + timeline.seconds : sec) : undefined
     }
     const isOver = together.some(({ notes: its }, i) => {
       const next = together[i + 1]
@@ -187,7 +206,7 @@ function notesOf(
     /** The fullest that all of them can be struck: no note is harder than it can be. */
     const most = 1 / (hardest * (1 + shape * HEAVIER))
     /** How full they are struck where one swell goes through several of them. */
-    const middle = Math.min(most, Math.sqrt(Math.min(...marks) * Math.max(...marks)))
+    const middle = Math.min(most, Math.sqrt(leastOf(marks) * mostOf(marks)))
 
     together.forEach(({ beat, atSec, endSec: ends, notes: its }, i) => {
       const own = secondsAt(beat)
@@ -209,7 +228,7 @@ function notesOf(
         if (swells === 'whole') return 1
         if (isOver) return middle
         const inside = turns.filter((sec) => sec > own && sec < ends - off)
-        return Math.max(fullAt(own), Math.max(...[...inside, ends - off].map(fullAt)) / FURTHEST)
+        return Math.max(fullAt(own), mostOf([...inside, ends - off].map(fullAt)) / FURTHEST)
       }
       const full = strike()
       const goes = (sec: number): number => {
@@ -221,7 +240,11 @@ function notesOf(
         return (held / beside) * (fullAt(own) / full)
       }
       strokes.push({
-        ...{ atSec, endSec: ends, fullAt: goes, turns: turns.map((sec) => sec + off) },
+        ...{ atSec, endSec: ends, fullAt: goes },
+        // Worked out for one after the other: a part can have thousands of strokes and of turns.
+        get turns() {
+          return turns.map((sec) => sec + off)
+        },
         still: beside !== undefined || isOver || !swells,
       })
       const weight = 1 + shape * HEAVIER * weightOf(beat, section.beatsPerBar)

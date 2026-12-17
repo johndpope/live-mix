@@ -18,12 +18,24 @@ import {
 import { nearestNames } from '../names'
 import { amount, quoted, shown } from '../say'
 import { type Line, type Move, type PartSound, type Section } from './format'
+import { targetName } from './lanes'
+import { meansMoves } from './long-moves'
 import { type Movable, readMove } from './moves'
+import { meansPedal, type Pedalling, readPedal } from './pedal'
 import { readPlay } from './plays'
 
 const MOST_SECTIONS = 64
 const MOST_BARS = 512
-const FIELDS = ['like', 'bars', 'chords', 'play', 'moves', 'tempo', 'meter', 'key', 'pickup']
+const FIELDS = [
+  ...['like', 'bars', 'chords', 'play', 'moves', 'tempo', 'meter', 'key', 'pickup'],
+  'pedal',
+]
+/** What of a section is a map, and what stands in it. One like another takes over each entry by itself. */
+const MAPS = {
+  play: 'what each part plays',
+  moves: 'what moves',
+  pedal: 'the pedal of each part, as in {"keys": "bars"},',
+}
 
 /** What the sections are read against. */
 export interface SectionContext {
@@ -83,6 +95,7 @@ interface Whole {
   readonly fields: ReadonlyMap<string, Written>
   readonly play: ReadonlyMap<string, Written>
   readonly moves: ReadonlyMap<string, Written>
+  readonly pedal: ReadonlyMap<string, Written>
 }
 
 /** The sections written out, each after the one it is like. */
@@ -110,14 +123,13 @@ function wholes(sections: ReadonlyMap<string, Fields>, reader: FieldReader): Map
         )
       } else from = within(like, [...trail, name])
     }
-    const taken = (field: 'play' | 'moves'): Map<string, Written> => {
+    const taken = (field: keyof typeof MAPS): Map<string, Written> => {
       const at = inside(inside('sections', name), field)
-      const what = field === 'play' ? 'what each part plays' : 'what moves'
-      const map = reader.map(own[field], at, what) ?? {}
+      const map = reader.map(own[field], at, MAPS[field]) ?? {}
       const written = Object.entries(map).map(([key, value]) => [key, { value, of: name }] as const)
       return new Map<string, Written>([...(from?.[field] ?? []), ...written])
     }
-    const fields = Object.entries(own).filter(([key]) => !['like', 'play', 'moves'].includes(key))
+    const fields = Object.entries(own).filter(([key]) => key !== 'like' && !(key in MAPS))
     const whole = {
       fields: new Map<string, Written>([
         ...(from?.fields ?? []),
@@ -125,6 +137,7 @@ function wholes(sections: ReadonlyMap<string, Fields>, reader: FieldReader): Map
       ]),
       play: taken('play'),
       moves: taken('moves'),
+      pedal: taken('pedal'),
     }
     done.set(name, whole)
     return whole
@@ -150,7 +163,8 @@ export function readSections(
     reader.only(fields, path, FIELDS, (part) =>
       context.sounds.has(part) || context.unread.has(part)
         ? `is the name of a part, and what a part plays stands in "play", as in {"play": {${JSON.stringify(part)}: …}}`
-        : undefined,
+        : (meansMoves(part, `${context.movables[0].name}.level`) ??
+          meansPedal(part, 'section', [...context.sounds.keys()][0])),
     )
     sections.set(name, fields)
   }
@@ -245,12 +259,30 @@ class SectionReader {
       if (line.length > 0) lines.set(part, line)
     }
     const { movables, known, unread } = context
+    const over = {
+      ...{ what: 'the section', beats: bars * beatsPerBar, beatsPerBar },
+      tempo: Math.max(...ends),
+    }
+    /** What those before it move: what each is called here, and the section it stands in. */
+    const moved = new Map<string, { readonly name: string; readonly of: string }>()
     const moving = [...moves].flatMap(([target, written]): Move[] => {
       if (!isRead(written)) return []
       if ([...unread].some((part) => target.startsWith(`${part}.`))) return []
-      const move = this.at(inside('moves', target), written, (value, path, found) =>
-        readMove(target, value, path, movables, known, bars * beatsPerBar, found),
-      )
+      const move = this.at(inside('moves', target), written, (value, path, found) => {
+        const read = readMove(target, value, path, movables, known, over, found)
+        if (!read) return undefined
+        const other = moved.get(targetName(read.target))
+        if (!other) {
+          moved.set(targetName(read.target), { name: target, of: written.of })
+          return read
+        }
+        const why =
+          other.of === written.of
+            ? 'stands before it and moves the same: one of the two is enough'
+            : `moves the same and is taken over from ${other.of}: under that name it stands in its place`
+        found.mended(path, `was left out, since ${quoted(other.name)} ${why}`)
+        return undefined
+      })
       return move ? [move] : []
     })
     return {
@@ -261,7 +293,24 @@ class SectionReader {
       chords: chords ?? [],
       lines,
       moves: moving,
+      ...this.pedals(bars * beatsPerBar),
     }
+  }
+
+  /** How its parts are pedalled in its `beats`, for those it says it of. */
+  private pedals(beats: number): Pick<Section, 'pedals'> {
+    const { sounds, unread } = this.context
+    const pedals = new Map<string, Pedalling>()
+    for (const [part, written] of this.whole.pedal) {
+      const pedal = this.at(inside('pedal', part), written, (value, path, found) => {
+        if (sounds.has(part)) return readPedal(value, path, beats, found)
+        const near = () => nearestNames(part, sounds.keys(), 3, true)
+        if (!unread.has(part)) found.wrong(path, `there is no part ${quoted(part)}`, near)
+        return undefined
+      })
+      if (pedal) pedals.set(part, pedal)
+    }
+    return pedals.size > 0 ? { pedals } : {}
   }
 
   /** How many bars it has: those it says, or those of its chords. */

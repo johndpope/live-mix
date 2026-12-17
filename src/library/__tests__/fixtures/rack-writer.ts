@@ -136,6 +136,8 @@ export interface RackSampler {
   readonly transpose?: readonly [keys: number, fine: number]
   /** In dB. It usually has -12. */
   readonly volume?: number
+  /** How far its level goes by the velocity, 1 being all the way. A file written without it says nothing of that. */
+  readonly follows?: number
   readonly pan?: number
   /** How far each note is put to one side or the other by chance. */
   readonly scatter?: number
@@ -187,6 +189,7 @@ export function sampler(its: RackSampler): string {
       'VolumeAndPan',
       ...[moved('Volume', its.volume ?? -12), moved('Panorama', its.pan ?? 0)],
       moved('PanoramaRnd', its.scatter ?? 0),
+      ...(its.follows === undefined ? [] : [moved('VolumeVelScale', its.follows)]),
       element(
         'Envelope',
         ...[moved('AttackTime', its.attack ?? 0.1), moved('DecayTime', 600)],

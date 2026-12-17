@@ -137,6 +137,37 @@ function played(
   )
 }
 
+/** How far a hand lies behind the beat at each bar line, in ms: it leans one way for a while, and then the other. */
+const LEANS = [0, 12, 22, 14, 2, -10, -14, -4, 6, 6]
+
+/** A line over a chord to a bar, as somebody plays both by themselves who keeps the beat in their head. It begins after a second. */
+function leaningTake(
+  bpm: number,
+  line: string,
+  chords: readonly (readonly number[])[],
+): Float32Array {
+  const { notes, beats } = readPhrase(line, 4).value
+  const seconds = (count: number): number => {
+    const bar = Math.min(LEANS.length - 2, Math.floor(count / 4))
+    const behind = LEANS[bar] + (count / 4 - bar) * (LEANS[bar + 1] - LEANS[bar])
+    return 1 + (count * 60) / bpm + behind / 1000
+  }
+  // What is held rings on a little under the next.
+  const held = (note: number, beat: number, long: number, gain: number, spread = 0): Laid => [
+    seconds(beat) + spread,
+    struck(note, 1.15 * (seconds(beat + long) - seconds(beat)), harmonics(1, 9)),
+    gain,
+  ]
+  return laid(2 + (beats * 60) / bpm, [
+    ...notes.map((each) =>
+      held(each.note, each.beat, each.beats, each.beat % 1 === 0 ? 0.26 : 0.18),
+    ),
+    ...chords.flatMap((chord, bar) =>
+      chord.map((note, i) => held(note, 4 * bar, 4, 0.09, 0.012 * (i + 1))),
+    ),
+  ])
+}
+
 /** A finished recording: the chords, the cello and the bass from the list below, each of them this loud. */
 const together = (chords: number, cello: number, bass: number): Float32Array =>
   laid(12, [
@@ -185,6 +216,24 @@ export const SOUNDS: Readonly<Record<string, () => Float32Array>> = {
     (note) => struck(note, 2, HARD),
   ),
   'Old upright/Evening take.wav': eveningTake,
+  // A tune with its chords, played to no machine: a hand that keeps a beat, and is never quite on it.
+  'Old upright/Sunday take.wav': () =>
+    leaningTake(
+      84,
+      'A4:1.5 C5:0.5 D5:1 C5 | A4:1.5 F4:0.5 G4:1 A4 | C5:1.5 D5:0.5 F5:1 D5 | C5:2 G4:0.5 A4 G4:1 | ' +
+        'A4:1.5 C5:0.5 D5:1 F5 | D5:1.5 C5:0.5 A4:2 | C5:1.5 A4:0.5 G4:1 F4 | E4:1 F4 G4 E4 | D4:4',
+      [
+        [50, 57, 60, 65],
+        [46, 53, 62],
+        [53, 57, 62],
+        [48, 55, 64],
+        [50, 57, 60, 65],
+        [46, 53, 62],
+        [53, 57, 62],
+        [48, 55, 60],
+        [50, 57, 65],
+      ],
+    ),
   // A bass and a cello that go with the felt chords.
   'Porch session/Porch bass 84bpm Dm.wav': () =>
     played(

@@ -16,6 +16,12 @@ export interface ParsedInstrument {
   map: ZoneMap
   /** Envelope times the file sets for the whole instrument, for the device's Attack and Release. */
   hints: { attackSec?: number; releaseSec?: number }
+  /**
+   * How much louder a hard note is than a soft one, in dB, by what the file
+   * says of its level alone: from a velocity of 33, which is pp, to one of
+   * 112, which is ff. Absent where the file says nothing that is understood.
+   */
+  rangeDb?: number
   unsupported: UnsupportedFeature[]
   warnings: string[]
 }
@@ -53,6 +59,37 @@ export function mostCommon(values: readonly number[]): { value?: number; uniform
     }
   }
   return { value: best, uniform: counts.size <= 1 }
+}
+
+/** How loud a zone is struck, as a gain, and at which velocities it plays. */
+export interface StruckZone {
+  loVel?: number
+  hiVel?: number
+  gainAt: (velocity: number) => number
+}
+
+const [PP, FF] = [33, 112]
+/** What is struck softer than this is silent, as a gain. */
+const SILENT = 1e-5
+
+/** The `rangeDb` of some zones: each of the two notes is as loud as most of those are that it plays. */
+export function rangeDbOf(zones: readonly StruckZone[]): number | undefined {
+  if (zones.length === 0) return undefined
+  const gainAt = (velocity: number): number => {
+    const played = zones.filter(
+      ({ loVel = 0, hiVel = 127 }) => loVel <= velocity && velocity <= hiVel,
+    )
+    const those = played.length > 0 ? played : zones
+    const { value = 1 } = mostCommon(those.map((zone) => zone.gainAt(velocity)))
+    return Math.max(SILENT, value)
+  }
+  return Math.round(2000 * Math.log10(gainAt(FF) / gainAt(PP))) / 100
+}
+
+/** A gain that goes by the velocity as far as `share` says, from 0 for not at all to 1 for all of it. */
+export function gainBy(share: number): (velocity: number) => number {
+  const by = Math.min(1, Math.max(0, share))
+  return (velocity) => 1 - by + (by * velocity) / 127
 }
 
 /** A number as a file wants it: no exponent, no trailing zeros, six decimals at most. */

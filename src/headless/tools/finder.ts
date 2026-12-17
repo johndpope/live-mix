@@ -83,7 +83,7 @@ export function soundFinder(host: FinderHost): SoundFinder {
         (await byPlace(asked, host)) ??
         (await byWork(asked, host)) ??
         (await byRecipe(asked, host)) ??
-        (library ? await byEntry(asked, library, rejected) : idAlone(asked)) ??
+        (library ? await byEntry(asked, library, host, rejected) : idAlone(asked)) ??
         (isFileName(asked) ? await ofFile(asked, host) : undefined) ??
         (await byPack(asked)) ??
         (await byPreset(asked)) ??
@@ -99,6 +99,7 @@ export function soundFinder(host: FinderHost): SoundFinder {
 async function byEntry(
   asked: string,
   library: ToolLibrary,
+  { workers }: FinderHost,
   rejected: Rejected,
 ): Promise<FoundSound | undefined> {
   const isOut = (entry: LibraryEntry): boolean => rejected.by(entry) !== undefined
@@ -110,7 +111,7 @@ async function byEntry(
   const { version } = readWorkName(asked)
   if (version !== undefined && readWorkName(named.entry.name).version !== version) return undefined
   if (isOut(named.entry) && isKind(asked)) return undefined
-  const found = await shelfSound(library, named.entry.id)
+  const found = await shelfSound(library, named.entry.id, workers)
   if (found && 'wrong' in found) return { ...found, near: found.near?.filter(isLeft) }
   return found && named.said !== undefined ? { ...found, said: named.said } : found
 }
@@ -126,7 +127,7 @@ const byPlace = async (asked: string, host: FinderHost): Promise<FoundSound | un
   isPlace(asked) ? ofFile(asked, host) : undefined
 
 async function ofFile(asked: string, host: FinderHost): Promise<FoundSound> {
-  const { library, hearFile, openFile } = host
+  const { library, workers, hearFile, openFile } = host
   const place = asked.trim()
   if (!hearFile || !openFile) {
     return { wrong: `${quoted(place)} is the place of a file, and no files are read here` }
@@ -138,7 +139,7 @@ async function ofFile(asked: string, host: FinderHost): Promise<FoundSound> {
     return { wrong: saidOf(error) }
   }
   // One that the library has as well is known by more than its own name, and found wherever it goes.
-  const own = library && (await shelfSound(library, file.id))
+  const own = library && (await shelfSound(library, file.id, workers))
   if (own && 'sound' in own) {
     return { sound: own.sound, said: `${quoted(place)} is in the library, as ${own.sound.id}` }
   }
@@ -288,7 +289,7 @@ async function byWords(asked: string, host: FinderHost, rejected: Rejected): Pro
   const hits = library ? await nearestOwn(asked, library, mostOf(rejected)) : []
   const near = leftOf(hits, rejected)
   const led =
-    (await firstOf(near, asked, library)) ??
+    (await firstOf(near, asked, host)) ??
     (await inBank(asked, host, butNamed(asked, rejected.ofBank)))
   const passed = rejected.isAny ? await passedOver(asked, hits, led, host, rejected) : undefined
   if ('wrong' in led) {
@@ -350,10 +351,10 @@ function leftOf(hits: readonly SearchHit[], rejected: Rejected): readonly Search
 async function firstOf(
   hits: readonly SearchHit[],
   asked: string,
-  library: ToolLibrary | undefined,
+  { library, workers }: FinderHost,
 ): Promise<Led | undefined> {
   for (const { entry, score } of hits.slice(0, NEAREST)) {
-    const found = library && score >= OWN ? await shelfSound(library, entry.id) : undefined
+    const found = library && score >= OWN ? await shelfSound(library, entry.id, workers) : undefined
     if (!found || 'wrong' in found) continue
     const { id, name } = entry
     const said = `${quoted(asked)} is the name of no sound, and the nearest to it in the library was taken: ${written(entry)}`
@@ -407,7 +408,7 @@ async function passedOver(
   const first: Played | Refused | undefined =
     named && 'entry' in named
       ? named.entry
-      : ((await firstOf(hits, asked, library)) ??
+      : ((await firstOf(hits, asked, host)) ??
         (rejected.ofBank ? await inBank(asked, host) : undefined))
   if (!first || 'wrong' in first) return undefined
   const isTaken = 'id' in taken && taken.id === first.id && taken.preset === first.preset

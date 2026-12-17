@@ -29,7 +29,10 @@ export async function makeAll(
   const work = async (): Promise<void> => {
     for (let one = waiting.shift(); one; one = waiting.shift()) {
       ended.throwIfAborted()
-      open.keep(one.key, await workers.run('stretch', await one.job(), { sliceMs, signal: ended }))
+      open.keep(
+        one.key,
+        await workers.run('stretch', await one.job(ended), { sliceMs, signal: ended }),
+      )
       told(one)
     }
   }

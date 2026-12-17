@@ -2,7 +2,7 @@
 
 Written notes are exact and no player is: `performing` puts back what a hand does, from figures measured of real players.
 
-Set it on the piece and every part gets it:
+Set it on the piece and every part gets it. Beside a drum machine it goes on each part that a hand plays, the bass too, and not on the machine:
 
 ```json piece
 {
@@ -126,6 +126,6 @@ A section grows with a move, `"keys.dynamics": ["p", "ff"]`, on top of what its 
 ## What it will not do
 
 It does not write the music. A piece with nothing happening in it is a piece
-with nothing happening in it, played by a hand. It does not touch the pedal.
+with nothing happening in it, played by a hand. It does not touch the pedal: [pedal](pedal.md).
 And it is not chance: everything it does happens for a reason that can be named,
 because a stray in time is heard as sloppy playing and never as a performance.

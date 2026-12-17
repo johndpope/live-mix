@@ -181,7 +181,7 @@ const NOTHING_FOUND = /^Nothing (?:is really that|that comes with)/m
 const MENDED = /^filled in or mended:\n((?:- .*\n)+)/m
 /** What is told of how something is played, and is as it should be. */
 const TOLD =
-  /: \d+ bars?(?: of .+?)? repeats? to fill | is a loop: | is in the library, as |: "[^"]+" is \S+@\d+$|seconds: is missing, so it is \d/
+  /: (?:as .+? has it, )?\d+ bars?(?: of .+?)? repeats? to fill | is a loop: | is in the library, as |: "[^"]+" is \S+@\d+$|seconds: is missing, so it is \d/
 const DRAFT = /^It is kept as (\S+),/m
 
 const saidOf = (issues: readonly Issue[]): Wrong => {

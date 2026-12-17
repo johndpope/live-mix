@@ -2,31 +2,33 @@
 
 How to find recordings that belong together, and cut them.
 
-The tune, the chords and the beat are people playing, and what is computed stands behind them. `measure_audio` of a recording tells by `over time` whether somebody plays: a hand moves by several dB and leaves gaps of 15 dB and more. What stays within 1 dB for ten seconds is a machine. If all their loops do, and an instrument of theirs answers the hand ([notation](notation.md)), that one leads.
+The tune, the chords and the beat are people who play. `measure_audio` tells by `over time` whether somebody does. It has twelve values, so ask for ten seconds: a hand moves by several dB, a machine by 1. A name is no proof: `strings, by its name (noise by its sound)` is noise. Where they want a piece out of their own recordings, those have the tune: ask which they made themselves.
+
+**A phrase is played whole**, from the breath before it to the breath after it, with its ring. Cut only where the recording rests or where its own phrase ends. Never build a tune of your own out of single strokes of a recording, and never put half a phrase of one take behind half a phrase of another. Drums and chords can be cut by the beat. When one comes back, tell it differently: [variation](variation.md). Whether a take fits a machine or a loop, and how it is laid on it: [glue](glue.md).
 
 ## Look one pack through
 
-Choose the recording that the piece is about, with a figure that comes back and can be hummed. `read_notes` shows a tune as one line, over 80 percent sure. Then look at all that lies beside it, and not at twelve searches. There one word finds more than four.
+Choose the recording that the piece is about, with a figure that comes back and can be hummed. `read_notes`, where your version has it, shows a tune as one line, over 80 percent sure. Then look at all that lies beside it.
 
 ```json sound_folders
 { "in": "Porch session" }
 ```
 
-- Names that share a word or a number, at one tempo, are one session, and what was made together goes together. Take the bass, the chords and the tune from there. Two or three packs are enough.
-- `describe_sounds` takes six at once. Its `spectrum` says how much lies under 150 Hz, up to 2 kHz, up to 8 kHz and over. A break can be three quarters bass, and a cello has nothing on top: a hat has to bring it. "As a person said" counts most, and "perhaps" is a guess.
-- A free voice that is taken for a loop is stretched with the piece. Tell `label_sound`: `{"sound": "…", "loop": false}`.
+- Names that share a word or a number, at one tempo, are one session. Take the bass, the chords and the tune from there.
+- `describe_sounds` takes six at once. Its `spectrum` says how much lies under 150 Hz, up to 2 kHz, up to 8 kHz and over. Without a line `hits` a break has no strokes.
+- A kick or a clap whose hits are `0s 0.3s` has a second stroke, and stammers on every beat. Keep the first: `{"cut": "0s-0.25s", "at": [0, 4]}`. Look at a cut in a picture before you use it often: a hum can swell in it.
 
 ## What goes over what
 
-Before two of them sound together, read what each plays, since the key in a name says little: [lining-up](lining-up.md).
+Before two sound together, read what each plays: [lining-up](lining-up.md).
 
-The piece takes its tempo from the main recording, which is then played as it is. The others follow:
+The main recording gives the tempo and is not stretched. The others follow:
 
-- A loop of 100 BPM fits a piece from 80 to 133. A bow, a voice or a horn blurs sooner: stay within 20 percent of its tempo.
-- A move in pitch is a tape that runs faster, and only what is left is stretched. So a loop of 84 BPM in D minor is not stretched at all in a piece of 94 in E minor. Beyond three half steps it is another instrument.
-- One break has the kick and the snare. Of a second one keep the top: `{"device": "auto-filter", "params": {"type": "Highpass", "cutoffHz": 2500}}`.
-- They count alike. Triplets stumble over straight sixteenths in every bar: `describe_sounds` lists the beats of the hits, and triplets stand on 0.33 and 0.67.
-- Two that strike together lie within 12 ms of each other. `"feel": {"late": 13}` moves a part that is cut. One that is held does not move. A bow that is cut speaks 15 to 55 ms late: -25 puts it in time.
+- A loop of 100 BPM fits a piece from 80 to 133, a bow, a voice or a horn from 85 to 125: they blur sooner.
+- A move in pitch is a tape that runs faster. A voice or a piano bears two half steps, a bow four.
+- One break has the kick and the snare. Of a second one keep the top, from 2.5 kHz on ([glue](glue.md)).
+- They count alike: triplets, with hits on 0.33 and 0.67 of a beat, stumble over straight sixteenths.
+- Two that strike together lie within 12 ms of each other. `"feel": {"late": 13}` moves what is cut, and so does a swing. What is held does not move. A bow speaks 15 to 55 ms late: -25 puts it in time.
 
 ## A piece out of them
 
@@ -55,7 +57,7 @@ The piece takes its tempo from the main recording, which is then played as it is
       "play": {
         "keys": { "hold": true },
         "rain": { "hold": true },
-        "voice": { "cut": "1s-3s", "at": 8 }
+        "voice": { "cut": "4.1s-6.5s", "at": 8 }
       },
       "moves": { "rain.level": [0, -40] }
     },
@@ -65,53 +67,50 @@ The piece takes its tempo from the main recording, which is then played as it is
         "rain": "off",
         "bass": { "hold": true },
         "drums": { "cut": "0-4 | 4-6 2-4 | 8-10 8-9 11-12 | 4-6 14-16" },
-        "bow": { "cut": "r:4 | 4-8 | r:4 | 12-16" },
+        "bow": { "cut": "r:8 | 8-16" },
         "voice": [
-          { "cut": "1s-3s", "at": [0, 8] },
-          { "cut": "7.2s-9.5s", "at": 12 }
+          { "cut": "4.1s-6.5s", "at": 0 },
+          { "cut": "7.2s-9.5s", "at": 4 }
         ]
-      }
+      },
+      "moves": { "voice.level": 3 }
     }
   },
   "form": "A B",
-  "mix": { "loudness": -14 }
+  "mix": { "loudness": -24 }
 }
 ```
 
-- What has no beat is cut in seconds and laid on beats with `at`. It follows neither the tempo nor the key.
-- The rain opens the piece and goes. Under all of it, it would be heard as noise.
-- The bow answers the voice: two that lie in one octave take turns.
-- A piece of a break begins on a stroke. `read_notes` shows where kick and snare lie.
-- A piece of a tune or of chords brings its chord along. Take it from the same bar, or move it: `{"cut": "0-2", "semitones": -2}`.
-- Pieces that follow each other in the recording, as `0-4 4-8`, stay one take.
-- Bar lines are for pieces of a bar or less: between two of them stand four beats. With longer pieces leave all of them out: `0-15 r:1 16-32`.
+- What has no beat is cut in seconds and laid on beats with `at`. It follows neither the tempo nor the key. If the report takes it for a loop, tell `label_sound`, which changes no file: `{"sound": "…", "loop": false}`. In one row each piece takes whole beats, or what stands behind it: `0s-0.25s:.5`.
+- A piece of a break begins on a stroke: `hits` tells where.
+- A piece brings its chord along. Take it from the same bar, or move it ([lining-up](lining-up.md)).
 
 ## Before it is a loop
 
-Three rounds of a loop can be alike. The fourth is not: another order, a softer piece, one backwards, a bar without it.
+Three rounds of a loop can be alike. The fourth is not ([variation](variation.md)): another order, a softer piece, one backwards, a bar without it. One of a real hand can stay, if what is over it changes.
+
+A loop under a tune gives way to it: these chords lose 5 dB at 400 Hz, where it lies too.
 
 ```json change
 {
+  "parts": {
+    "keys": { "effects": [{ "device": "parametric-eq", "params": { "band2Gain": -5 } }] }
+  },
   "sections": {
-    "B": {
-      "play": { "keys": { "cut": "0-4 | 4-6 4-6@60 | 8-12 | 14-12 14-16" } }
-    },
-    "End": {
-      "bars": 2,
-      "play": { "keys": { "cut": "0-8", "speed": 0.5 } }
-    }
+    "B": { "play": { "keys": { "cut": "0-4 | 4-6 4-6@60 | 8-12 | 14-12 14-16" } } },
+    "End": { "bars": 2, "play": { "keys": { "cut": "0-8", "speed": 0.5 } } }
   },
   "form": "A B End"
 }
 ```
 
-- `@60` plays a piece softer. So a note that jumps out is cut out and given less.
-- A cut stops within milliseconds. A held tone needs a way out: `"moves": {"bow.level": [[7, 0], [8, -40]]}`. It often swells for a second first: begin the cut behind that.
-- `"speed": 0.5` beside a cut plays it half as fast and an octave lower, and its first bar is then `0-8`: for an end, or for one section in which a break breathes.
-- A single stroke takes notes. A loop never does: each note starts the whole loop again, and nothing warns you.
+- `@60` plays a piece softer: a note that jumps out gets less. A drive takes up to half of that back, `level` comes after it.
+- A loop stops within 30 ms, a free take within 150 or at its next stroke. A held tone needs a way out: `"moves": {"bow.level": [[7, 0], [8, -40]]}`.
+- `"speed": 0.5` beside a cut plays it half as fast and an octave lower, and its first bar is then `0-8`: for an end, or where a break breathes.
+- A single stroke takes notes. A loop does not: each starts it again, and nothing warns you.
 
 ## Behind them
 
-- An instrument gives itself away beside somebody who plays. Give it little: a low note under the first chord, an octave to the last word, in the middle of its range and softer than the recording.
-- What is computed is good for a sub, a riser and a room. A kit can be made as well, stroke by stroke, with `make_sound`.
-- A stroke with a second one in it stammers: `describe_sounds` lists its hits, as `0s 0.3s`. Keep the first: `{"cut": "0s-0.25s", "at": [0, 4]}`.
+- An instrument gives itself away beside somebody who plays. Give it little, softly, in the middle of its range.
+- A sub, a riser and a room may be computed, a kit too, each stroke by `make_sound`, its `pitch` a note of the key.
+- A piece of your own is a recording too: `"sound": "porch-in-the-rain@1"` in the next one. Made with `"loop": true` beside its `tempo` it is cut by beats, without it in seconds.

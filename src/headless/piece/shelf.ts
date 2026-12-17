@@ -13,6 +13,7 @@ import {
   type LibraryInstrument,
   type LibrarySound,
 } from '../../library/types'
+import { inline, type Workers } from '../jobs'
 import { quoted } from '../say'
 import { type InstrumentSound, type PartSound } from './format'
 import { FAMILY_ROLES } from './roles'
@@ -39,8 +40,16 @@ const SURE = 0.5
 /** How far a recording can be from the note it is named for, in semitones. */
 const SAME_NOTE = 0.6
 
-/** The entry of a library with this id, as something a part can play. Undefined for an id the library has not. */
-export async function shelfSound(shelf: Shelf, id: string): Promise<FoundSound | undefined> {
+/**
+ * The entry of a library with this id, as something a part can play. Undefined
+ * for an id the library has not. What has to be made of its recordings before
+ * they are played is made by `workers`.
+ */
+export async function shelfSound(
+  shelf: Shelf,
+  id: string,
+  workers: Workers = inline,
+): Promise<FoundSound | undefined> {
   const entry = shelf.get(id)
   if (!entry) return undefined
   const missing = await shelf.missing(id)
@@ -49,7 +58,7 @@ export async function shelfSound(shelf: Shelf, id: string): Promise<FoundSound |
     sound: {
       ...{ id, name: entry.name, content: id, credit: shelf.credit(id) },
       role: FAMILY_ROLES[entry.family.value],
-      ...(entry.type === 'sound' ? ofSound(shelf, entry) : ofInstrument(shelf, entry)),
+      ...(entry.type === 'sound' ? ofSound(shelf, entry) : ofInstrument(shelf, entry, workers)),
     },
   }
 }
@@ -79,13 +88,13 @@ function ofSound(shelf: Shelf, sound: LibrarySound): Played {
   return { range, content, plays: zonesPlayed(shelf, sound, [zone]) }
 }
 
-function ofInstrument(shelf: Shelf, instrument: LibraryInstrument): Played {
+function ofInstrument(shelf: Shelf, instrument: LibraryInstrument, workers: Workers): Played {
   const { lowNote, highNote, zones } = instrument
   const plays = zonesPlayed(shelf, instrument, zones)
   const drums = drumsOf(shelf, instrument)
   // A kit is as loud as its drums were struck.
   if (drums) return { role: 'drums', drums, plays }
-  return readied(shelf, instrument, { range: [lowNote, highNote], plays })
+  return readied(shelf, instrument, { range: [lowNote, highNote], plays }, workers)
 }
 
 /** Recordings over the keys, each read once the notes that play it are known. */

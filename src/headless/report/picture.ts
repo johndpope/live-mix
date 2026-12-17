@@ -44,6 +44,12 @@ export interface PictureLane {
   readonly drums?: ReadonlyMap<string, number>
   /** What stands for notes where it plays a recording, as the pieces it is cut into: by name, the lowest row first. */
   readonly pieces?: ReadonlyMap<string, number>
+  /** When its pedal is down, and how far, 0 to 1. Left out for a part that uses none. */
+  readonly pedal?: readonly {
+    readonly atSec: number
+    readonly durSec: number
+    readonly depth: number
+  }[]
 }
 
 export interface PictureNote {

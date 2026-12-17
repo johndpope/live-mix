@@ -38,14 +38,7 @@ import {
   undone,
 } from './lanes'
 import { gainOf } from './series'
-
-/**
- * How long it takes at most until a compiled device has followed a control that
- * moves in a mix: it is told of that every twentieth of a second, and goes there
- * smoothly. So it is moved as much sooner, to be there on the beat. A node of
- * the browser follows to the sample.
- */
-const FOLLOWS_SEC = 0.065
+import { followsSec, tickFor } from './ticks'
 
 /** A sound of a part, at its place. */
 export interface PlacedSound {
@@ -93,6 +86,24 @@ export interface Window {
   readonly lap?: number
 }
 
+/** How long a tick of the clock has to be, so that the compiled devices of a mix follow what moves them. */
+export function tickOf(
+  { groups, spaces, effects }: Omit<Setting, 'parts'>,
+  courses: readonly Course[],
+): number {
+  const ticks = [
+    ...groups.map(({ group }) => [group.name, group.effects] as const),
+    ...spaces.map(({ name, devices }) => [name, devices] as const),
+    [MIX, effects] as const,
+  ].map(([of, devices]) =>
+    tickFor(
+      devices,
+      courses.filter(({ target }) => target.of === of),
+    ),
+  )
+  return Math.min(...ticks)
+}
+
 /** The score of what is heard in `window`. Its own time begins where the window does. */
 export function scoreOf(
   { parts, groups, spaces, effects }: Setting,
@@ -105,6 +116,7 @@ export function scoreOf(
     (from + frames) / sampleRate,
     lap === undefined ? undefined : lap / sampleRate,
   ] as const
+  const follows = followsSec(tickOf({ groups, spaces, effects }, courses))
   const lanes: ScoreLane[] = []
   const move = (target: ScoreLane['target'], breakpoints: Breakpoint[]): void => {
     if (breakpoints.length > 0) lanes.push({ id: `lane-${lanes.length}`, target, breakpoints })
@@ -120,7 +132,7 @@ export function scoreOf(
   const devicesOf = (of: string, devices: readonly PatchDevice[], late = 0): ScoreDevice[] =>
     devices.map((device, index) => {
       const id = `device:${of}:${index}`
-      const early = livesInContext(device) ? 0 : FOLLOWS_SEC
+      const early = livesInContext(device) ? 0 : follows
       const wait = late + latencyOf(devices.slice(0, index), sampleRate) - early
       for (const { target, ...path } of courses) {
         if (target.kind !== 'control' || target.of !== of || target.device !== index) continue
@@ -160,13 +172,13 @@ export function scoreOf(
     if (own.length === 0) return { ...bus, strip: defaultStrip() }
     // Its effects meet its parts as loud as ever, however far its level turns those down.
     const moved = levelOf(name, level)
-    const follows = courses.some(
+    const isSlow = courses.some(
       ({ target }) =>
         target.kind === 'control' && target.of === name && !livesInContext(own[target.device]),
     )
     // While one of them is on its way, the group is as loud as it is at the softer end: at the
     // other it would be too loud.
-    const behind = follows ? downSooner(back, FOLLOWS_SEC + JUMP_SEC, span[2]) : back
+    const behind = isSlow ? downSooner(back, follows + JUMP_SEC, span[2]) : back
     return {
       ...bus,
       strip: defaultStrip({

@@ -354,6 +354,21 @@ describe('two versions of a piece', () => {
     expect(softer).toMatch(/^section .*\bB -\d\.\d dB against the whole$/)
   })
 
+  it('are set beside each other by all the times that a section is played', async () => {
+    /** What is said once the mix is at another level in each of the three bars. */
+    const stepped = (...values: number[]): Promise<string[]> =>
+      since({ mix: { moves: { level: { values, curve: 'steps' } } } })
+    const ofSections = (said: readonly string[]): string[] =>
+      said.filter((each) => each.startsWith('section'))
+    // A has a quarter of its power the first time and seven quarters the last time, which is as much as before.
+    const [soft, loud] = [0.25, 1.75].map((power) => 10 * Math.log10(power))
+    expect(ofSections(await stepped(soft, 0, loud))).toEqual([])
+    // With a quarter the first time and all of it the last, A has 5 eighths and the whole 3 quarters: -0.8 and +1.2 dB.
+    expect(ofSections(await stepped(soft, 0, 0))).toEqual([
+      expect.stringMatching(/^section A -0\.[789] dB and B \+1\.[123] dB against the whole$/),
+    ])
+  })
+
   it('differ in what they measure as a whole', async () => {
     expect(await since({ mix: { loudness: -22 } })).toEqual(['the whole -6.0 dB'])
     expect(await since({ form: 'A B A A' })).toContain('2.4 s longer')

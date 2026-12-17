@@ -75,6 +75,8 @@ export interface Remark {
   readonly at?: readonly Moment[]
   /** The parts it is about, where it is about some of them. */
   readonly parts?: readonly string[]
+  /** Every section it is heard in, where it names its places: `at` has three of those at the most. */
+  readonly sections?: readonly string[]
 }
 
 /** What can be worth a look, and what each of them means. */
@@ -82,6 +84,7 @@ export const REMARKS = {
   wrong_notes: 'Written notes lie outside both the chord and the key.',
   rubbing_notes: 'Long notes lie a half step over a note of the chord.',
   low_thirds: 'A part plays notes a third or less apart far down.',
+  muddy_pedal: 'Low notes ring on under a pedal into another harmony.',
   struck_at_once: 'The notes of each chord of a part begin in one instant.',
   one_touch: 'A part strikes all of its notes about as hard.',
   limited: 'Its peaks are held far down to make it as loud as was asked.',
@@ -95,7 +98,7 @@ export const REMARKS = {
   narrow: 'Left and right are nearly the same, or its sides are under what those recordings span.',
   one_loudness: 'All of its sections are about as loud.',
   all_play: 'Every part plays in every section.',
-  same_again: 'A section comes back often and is the same each time.',
+  same_again: 'A section comes back often and is written once.',
   one_bar: 'A part plays one bar over and over.',
   silence_before: 'It begins with more than a second of silence.',
   silence_inside: 'It is silent for long between two things that are heard.',
@@ -218,6 +221,17 @@ export interface PartOutline {
   readonly notes: number
   readonly bars: number
   readonly different: number
+  /** Where its pedal comes up, for each section it is used in. Left out for a part that uses none. */
+  readonly pedal?: readonly PedalOutline[]
+}
+
+/** What a foot does with the sustain pedal in a section. */
+export interface PedalOutline {
+  readonly section: string
+  /** How many beats that has. */
+  readonly beats: number
+  /** The beats it comes up on, to be changed or to stay up. They count from 0, as the marks of a pedal do. */
+  readonly changes: readonly number[]
 }
 
 export interface PartReport extends PartOutline {

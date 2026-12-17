@@ -4,11 +4,12 @@
 import { type JsonObject } from '../../core/json'
 import { MIX } from '../piece/format'
 import { amount, counted } from '../say'
-import { changeIn, sectionsOf, type WrittenSection } from './document'
-import { type Fault, firstFrom } from './types'
+import { changeIn, movedAllThrough, sectionsOf, type WrittenSection } from './document'
+import { type Fault, type FinishedPiece, firstFrom } from './types'
 
-/** What moves the whole piece, and how far down it goes, in dB: nothing is heard there. */
-const LEVEL = `${MIX}.level`
+/** What moves the whole piece, as a section names it, and how far down it goes, in dB: nothing is heard there. */
+const LEVEL = 'level'
+const LEVEL_OF_ALL = `${MIX}.${LEVEL}`
 const NOTHING = -80
 
 /** The beats of a section. */
@@ -16,20 +17,22 @@ const beatsIn = ({ shape: { bars, beatsPerBar } }: WrittenSection): number => ba
 
 /**
  * One section with nothing to be heard from one of its beats to another, also
- * nothing of what rings on. Not one that moves the whole already: what it does
- * there would be lost.
+ * nothing of what rings on. Not one that moves the whole already, and none
+ * where that moves all through: what it does there would be lost.
  */
 function silent(
+  { document }: FinishedPiece,
   sections: readonly WrittenSection[],
   section: WrittenSection,
   from: number,
   to: number,
 ): JsonObject | undefined {
-  if (Object.hasOwn(section.moves, LEVEL)) return undefined
+  if (Object.hasOwn(section.moves, LEVEL_OF_ALL)) return undefined
+  if (movedAllThrough(document).includes(LEVEL)) return undefined
   const stops = from > 0 ? [[from, 0]] : []
   const goesOn = to < beatsIn(section) ? [[to, 0]] : []
   const level = [...stops, [from, NOTHING], [to, NOTHING], ...goesOn]
-  return changeIn(sections, 'moves', LEVEL, new Map([[section.name, level]]), 0)
+  return changeIn(sections, 'moves', LEVEL_OF_ALL, new Map([[section.name, level]]), 0)
 }
 
 export const emptied: Fault = {
@@ -45,7 +48,7 @@ export const emptied: Fault = {
     if (strength >= 100 && sections.length < 2) return undefined
     return firstFrom(sections, pick, (section) => {
       const beats = beatsIn(section)
-      const change = silent(sections, section, beats * (1 - strength / 100), beats)
+      const change = silent(piece, sections, section, beats * (1 - strength / 100), beats)
       const last = strength >= 100 ? 'all through' : `for the last ${amount(strength)}% of its bars`
       return change && { change, said: `${section.name} is silent ${last}` }
     })
@@ -66,7 +69,7 @@ export const rest: Fault = {
       // From the bar line that leaves about as much before it as after it.
       const from = Math.round((beatsIn(section) - strength) / 2 / beatsPerBar) * beatsPerBar
       if (from <= 0 || from + strength >= beatsIn(section)) return undefined
-      const change = silent(sections, section, from, from + strength)
+      const change = silent(piece, sections, section, from, from + strength)
       return (
         change && {
           change,

@@ -333,7 +333,7 @@ describe('an instrument', () => {
       'kind: piano, by its name',
       'made of: 3 recordings, put together by its .sfz file, 2 layers from soft to loud, 2 takes in turn',
       'notes: E2 to C5',
-      'a note lasts no longer than its recording: 3 s to 5 s',
+      'a note lasts as long as its recording: 3 s to 5 s. One that stops while it sounds rings on from there',
       'dies away over 0.4 s once let go',
       'put right or left out: a filter that follows the keys is left out; a pan is left out',
       'to play it: a part with {"sound":"lib:pianopianopi"}, and in a section notes: "C4:2". Its "params" are those of zone-sampler',
@@ -378,6 +378,54 @@ describe('an instrument', () => {
     expect(await played(72, 96)).toContain(' notes: "C5:2"')
   })
 
+  it('says how far it goes from soft to hard as it was recorded, and what plays it so', async () => {
+    /** As it is with the soft one of its recordings so loud and the hard one, and with what its file says. */
+    const goes = async (soft: number, hard: number, rangeDb?: number): Promise<string[]> => {
+      const files = [soft, hard, hard].map((loudestDb, i) =>
+        listed(`Piano/One ${i + 1}.wav`, { number: i + 1, heard: { loudestDb } }),
+      )
+      const lines = await ofInstrument(
+        { ...PIANO, ...(rangeDb !== undefined && { rangeDb }) },
+        files,
+      )
+      return lines.filter((line) => line.includes('from pp to ff'))
+    }
+    expect(await goes(-32, -14)).toEqual([
+      'from pp to ff: 18 dB by its recordings. A part plays it so with "range":18',
+    ])
+    expect(await goes(-32, -14, 4.2)).toEqual([
+      'from pp to ff: 22 dB by its recordings and its file. A part plays it so with "range":22',
+    ])
+    expect(await goes(-14, -14, 21.23)).toEqual([
+      'from pp to ff: 21 dB by its recordings and its file. A part plays it so with "range":21',
+    ])
+    // As far as a part can go, and nothing where all are as loud.
+    expect(await goes(-50, -14, 21)).toEqual([
+      'from pp to ff: 57 dB by its recordings and its file. A part plays it so with "range":40',
+    ])
+    expect(await goes(-14, -14)).toEqual([])
+    expect(await goes(-14, -14, 0)).toEqual([])
+  })
+
+  it('rings on also where one key plays several recordings at once', async () => {
+    const near = PIANO.zones.map(({ turn: _, ...zone }) => zone)
+    const zones = [...near, { ...near[0], sound: madeId(2) }]
+    expect(await ofInstrument({ ...PIANO, zones })).toContain(
+      'a note lasts as long as its recording: 3 s to 5 s. One that stops while it sounds rings on from there',
+    )
+  })
+
+  it('stops with its recording where it was blown or bowed', async () => {
+    const family = { value: 'strings', from: 'name', sure: 0.9 } as const
+    // As loud all along as at its loudest: strings that die away are those of a harp.
+    const bowed = NOTES.map(({ found }) => ({
+      found: { ...found, heard: { ...found.heard, lufs: -15, loudestDb: -14, tailSec: 3 } },
+    }))
+    expect(await ofInstrument({ ...PIANO, family }, bowed)).toContain(
+      'a note lasts no longer than its recording: 3 s to 5 s',
+    )
+  })
+
   it('holds a note where every recording goes round', async () => {
     const loop = { startFrame: 100, endFrame: 20_000 }
     const zones = PIANO.zones.map((zone) => ({ ...zone, loop }))
@@ -395,7 +443,9 @@ describe('an instrument', () => {
     const { hits } = await library.search({ type: 'instrument' })
     const lines = (await entryTold(library, hits[0].entry)).split('\n- ')
     expect(lines).toContain('made of: 4 recordings, put together by the notes in their names')
-    expect(lines).toContain('a note lasts no longer than its recording: 5 s')
+    expect(lines).toContain(
+      'a note lasts as long as its recording: 5 s. One that stops while it sounds rings on from there',
+    )
     expect(lines.at(-1)).toBe(`lies in: "${FOLDER}/Upright/Felt Piano C3.wav"`)
   })
 

@@ -237,20 +237,23 @@ A part that is a text is its sound and nothing else: `"bass": "string-bass"` is
 
 <!-- fields: part -->
 
-| Field        | Takes                                                    | Left out                            | Out of range | What it is                                                                                                                      |
-| ------------ | -------------------------------------------------------- | ----------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `sound`      | text, up to 400 characters                               | needed                              | refused      | What plays it ([below](#what-a-part-can-play))                                                                                  |
-| `preset`     | text                                                     | the instrument as it comes          | refused      | A preset of the instrument, by its name                                                                                         |
-| `params`     | controls of the instrument, by name                      | as the preset has them              | brought in   | What is set apart from the preset. A control is named by its key or as its panel prints it, and one with named settings by word |
-| `role`       | a word ([roles](#roles))                                 | what its name says, or its sound is | refused      | What it is in the mix                                                                                                           |
-| `level`      | -40 to 12                                                | `0`                                 | brought in   | In dB from where its role puts it                                                                                               |
-| `pan`        | -1 to 1                                                  | `0`                                 | brought in   | From left to right. Past 1, up to 100 to either side, it is read as percent                                                     |
-| `effects`    | a list, up to 16 ([effects](#effects))                   | none                                | refused      | What it goes through, after the effects its preset has                                                                          |
-| `send`       | -80 to 12 for each space, as in `{"room": -14}`          | none                                | brought in   | How much of it goes to a space, in dB ([spaces](#spaces)). A name alone or a list of names is sent at -12                       |
-| `duck`       | the name of a part, or fields of its own ([duck](#duck)) | none                                | refused      | What it steps back for                                                                                                          |
-| `feel`       | fields of its own ([feel](#feel))                        | as the piece has it, field by field |              | How it is played                                                                                                                |
-| `performing` | the same as the piece's ([performing](#performing))      | as the piece has it                 |              | Who plays this part, where another hand plays it than its sound says, or nobody (`false`)                                       |
-| `group`      | the name of a group ([groups](#groups))                  | none                                | refused      | What it goes through together with others                                                                                       |
+| Field        | Takes                                                                                                         | Left out                            | Out of range | What it is                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `sound`      | text, up to 400 characters                                                                                    | needed                              | refused      | What plays it ([below](#what-a-part-can-play))                                                                                  |
+| `preset`     | text                                                                                                          | the instrument as it comes          | refused      | A preset of the instrument, by its name                                                                                         |
+| `params`     | controls of the instrument, by name                                                                           | as the preset has them              | brought in   | What is set apart from the preset. A control is named by its key or as its panel prints it, and one with named settings by word |
+| `role`       | a word ([roles](#roles))                                                                                      | what its name says, or its sound is | refused      | What it is in the mix                                                                                                           |
+| `level`      | -40 to 12                                                                                                     | `0`                                 | brought in   | In dB from where its role puts it                                                                                               |
+| `pan`        | -1 to 1                                                                                                       | `0`                                 | brought in   | From left to right. Past 1, up to 100 to either side, it is read as percent                                                     |
+| `effects`    | a list, up to 16 ([effects](#effects))                                                                        | none                                | refused      | What it goes through, after the effects its preset has                                                                          |
+| `send`       | -80 to 12 for each space, as in `{"room": -14}`                                                               | none                                | brought in   | How much of it goes to a space, in dB ([spaces](#spaces)). A name alone or a list of names is sent at -12                       |
+| `duck`       | the name of a part, or fields of its own ([duck](#duck))                                                      | none                                | refused      | What it steps back for                                                                                                          |
+| `feel`       | fields of its own ([feel](#feel))                                                                             | as the piece has it, field by field |              | How it is played                                                                                                                |
+| `range`      | 3 to 40                                                                                                       | as what plays it has it             | brought in   | How many dB louder it is at `ff` than at `pp` ([range](#range))                                                                 |
+| `pedal`      | a word, a number of beats from 0.5 to 32, a list of beats, or fields of its own ([pedal](#the-sustain-pedal)) | none                                | refused      | How it uses the sustain pedal                                                                                                   |
+| `moves`      | what changes over the whole piece, by the name of the control ([moves](#over-the-whole-piece))                | none                                | refused      | A filter that opens from the first bar to the last, a sound that goes from side to side                                         |
+| `performing` | the same as the piece's ([performing](#performing))                                                           | as the piece has it                 |              | Who plays this part, where another hand plays it than its sound says, or nobody (`false`)                                       |
+| `group`      | the name of a group ([groups](#groups))                                                                       | none                                | refused      | What it goes through together with others                                                                                       |
 
 ### What a part can play
 
@@ -370,6 +373,50 @@ beat comes late. Whatever lies inside a pair moves with it, triplets as well.
 
 A cut follows `swing`, `grid` and `late`, and none of the others.
 
+### Range
+
+How much louder a part is where it is played hard than where it is played softly. Every
+instrument has that in a way of its own: one of your library goes 16 dB from `pp` to `ff`, and
+most of those that ship from 4 to 16. With `"range": 24` it is 24 dB, whatever plays the part,
+and the other marks lie in between.
+
+- It moves the loudness and not the tone: each note plays what it played before.
+- How a phrase grows, and how far notes stray by `touch`, goes as much further. Where 28 dB are
+  asked for, half the `touch` leaves notes of one mark about as even as they were.
+- A kit has none. How hard each drum is struck is said in its steps.
+- `describe_sounds` tells how far the recordings of an instrument went from soft to hard before
+  each was brought to one level, and what to write for that.
+- What other programs call it is understood: a `dynamicRange` in dB, and an `amp_veltrack` or a
+  `velocitySensitivity` in percent.
+
+### The sustain pedal
+
+A note ends with its key. With a `pedal` it rings on for as long as that is down, or until the
+same key is struck again. A change brings the pedal up with the stroke it stands on. It goes down
+again 70 ms later, as players do it, and has the dampers off the strings 0.15 s after the stroke:
+what is struck there rings on, and what rang before is damped. What is struck last rings to the
+end of the bars, or for 8 seconds where that is longer. `"pedal": "chords"` is enough.
+
+<!-- fields: pedal -->
+
+| Field    | Takes                                                                             | Left out   | Out of range | What it is                                                                                                                               |
+| -------- | --------------------------------------------------------------------------------- | ---------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `change` | `"chords"`, `"bars"`, `"beats"`, `"down"`, `"off"`, 0.5 to 32, or a list of beats | `"chords"` | refused      | When it is changed: with the harmony, once a bar, once a beat, every so many beats, or on the beats of the list. `"down"` never comes up |
+| `depth`  | 0 to 1                                                                            | `1`        | brought in   | How far down it goes. Half of the way, low strings ring on and high ones die soon. Past 1, up to 100, it is read as percent              |
+
+The beats of a list count from the start of the section, and each is a change. One can say how
+far down the pedal is from there on, as in `[[0, 1], [3, 0]]`: down from the first beat, up from
+beat 3. It is up until the first of them where that one puts it down. With the harmony it is
+changed at each of the `chords` of the section. Where it has none, it is changed where the part
+plays another chord: at a new bass, where most of the tones are new, or on a bar line at any new
+tone. Written chords are surer, since two broken chords in one bar with two tones in common are
+taken for one. While something is struck it is changed at least once in two bars, and never twice
+within half a second.
+
+A kit has no pedal, and neither has a recording that is held or cut, which is told. An instrument
+that rings by itself, such as `mallets`, sounds the same with one. One that sounds for as long as
+its key is held, such as `organ`, goes on under it at full level, and ends with the last bar.
+
 ### Performing
 
 `feel` is what a hand adds to what is written; `performing` is the hand itself.
@@ -384,9 +431,14 @@ Every figure in it was measured of recorded performances. What each share is,
 and where each figure comes from, is on the page of
 [performing](./performing.md).
 
-With `performing` on, leave the hand out of the notes themselves: a left hand's
-`late`, its `roll` and a loudness written on each note of a chord are added to
-what the performing does and come out twice.
+The clock is one for all parts. With `performing` on the piece it bends for a
+drum machine too, and for a part that says `false`. Where only single parts ask
+for a hand it does not bend. A section in which a loop plays keeps its tempo.
+
+With `performing` on, leave the hand out of the notes themselves: the `roll` of
+a chord and a loudness written on each of its notes are added to what the
+performing does and come out twice. A left hand in a part of its own keeps its
+`late`, for a tune is struck before the rest inside one part only.
 
 ### Duck
 
@@ -491,13 +543,14 @@ A space is a room or an echo that several parts share. Each is sent there by its
 
 <!-- fields: space -->
 
-| Field     | Takes                              | Left out               | Out of range | What it is                                                                                                               |
-| --------- | ---------------------------------- | ---------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `device`  | the id of an effect, or of a chain | needed                 | refused      | The room or the echo. A text in place of all the fields is this alone: `"spaces": {"room": "hall-reverb"}`               |
-| `preset`  | text                               | the device as it comes | refused      | One of its presets                                                                                                       |
-| `params`  | controls of the device, by name    | as the preset has them | brought in   | Set `mix` only to let the sound through as well: left out, the last reverb or delay of the space gives back nothing else |
-| `effects` | a list, up to 16                   | none                   | refused      | What comes after it                                                                                                      |
-| `level`   | -60 to 12                          | `0`                    | brought in   | How loud it comes back, in dB from where the sends put it                                                                |
+| Field     | Takes                                                                    | Left out               | Out of range | What it is                                                                                                               |
+| --------- | ------------------------------------------------------------------------ | ---------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `device`  | the id of an effect, or of a chain                                       | needed                 | refused      | The room or the echo. A text in place of all the fields is this alone: `"spaces": {"room": "hall-reverb"}`               |
+| `preset`  | text                                                                     | the device as it comes | refused      | One of its presets                                                                                                       |
+| `params`  | controls of the device, by name                                          | as the preset has them | brought in   | Set `mix` only to let the sound through as well: left out, the last reverb or delay of the space gives back nothing else |
+| `effects` | a list, up to 16                                                         | none                   | refused      | What comes after it                                                                                                      |
+| `level`   | -60 to 12                                                                | `0`                    | brought in   | How loud it comes back, in dB from where the sends put it                                                                |
+| `moves`   | what changes over the whole piece, [as of a part](#over-the-whole-piece) | none                   | refused      | A room that gets longer                                                                                                  |
 
 A `send` says what is heard and not what goes in. Each part is tried in each of
 its spaces first, on the 12 s that have the most in them, and turned up or down
@@ -524,10 +577,11 @@ list its parts.
 
 <!-- fields: group -->
 
-| Field     | Takes            | Left out | Out of range | What it is                                                    |
-| --------- | ---------------- | -------- | ------------ | ------------------------------------------------------------- |
-| `effects` | a list, up to 16 | none     | refused      | What its parts go through together                            |
-| `level`   | -40 to 12        | `0`      | brought in   | All of them up or down, in dB from where their roles put them |
+| Field     | Takes                                                                    | Left out | Out of range | What it is                                                    |
+| --------- | ------------------------------------------------------------------------ | -------- | ------------ | ------------------------------------------------------------- |
+| `effects` | a list, up to 16                                                         | none     | refused      | What its parts go through together                            |
+| `level`   | -40 to 12                                                                | `0`      | brought in   | All of them up or down, in dB from where their roles put them |
+| `moves`   | what changes over the whole piece, [as of a part](#over-the-whole-piece) | none     | refused      | One filter that opens over all of them                        |
 
 ## The way through the mix
 
@@ -541,8 +595,9 @@ list its parts.
 7. The effects of the group, which meet its parts together at -20 LUFS. How much
    louder or softer they make them is measured and taken back.
 8. The effects of the mix. The parts together meet them at -20 LUFS, and what the spaces
-   give back is added to that. Where a section [moves](#moves) `mix.level`, they are met by
-   as much more or less.
+   give back is added to that. Where [moves](#moves) take `mix.level` up or down, in a
+   section or [over the whole piece](#over-the-whole-piece), they are met by as much more
+   or less.
 9. The loudness of the whole, and its ceiling.
 
 Three things follow from that order:
@@ -570,17 +625,18 @@ tune has a hole.
 
 <!-- fields: section -->
 
-| Field    | Takes                                              | Left out                     | Out of range | What it is                                                                                                               |
-| -------- | -------------------------------------------------- | ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `bars`   | a whole number, 1 to 512                           | as many as its `chords` have | refused      | How long it is                                                                                                           |
-| `chords` | text, or a list with the text of each bar          | none                         | refused      | What parts that [follow](#following-the-chords) play ([chords](#chords))                                                 |
-| `play`   | what each part plays, by the name of the part      | every part rests             | refused      | See [below](#what-a-part-plays)                                                                                          |
-| `moves`  | what changes on the way, by name ([moves](#moves)) | none                         | refused      | A part that comes up, a filter that opens                                                                                |
-| `like`   | the name of a section                              | none                         | refused      | Takes over all that this one does not say, and of `play` and `moves` each entry by itself. The other may be further down |
-| `pickup` | 0 to the beats of one bar                          | `0`                          | refused      | Beats before its first bar in which it begins already. They are played over the end of the section before it             |
-| `tempo`  | 20 to 300, or a list of two                        | as the piece has it          | refused      | With two it goes evenly from the one to the other, from its first beat to its last                                       |
-| `meter`  | text: `"3/4"`                                      | as the piece has it          | refused      | As that of the piece                                                                                                     |
-| `key`    | text: `"F major"`                                  | as the piece has it          | refused      | As that of the piece                                                                                                     |
+| Field    | Takes                                                                                                  | Left out                     | Out of range | What it is                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------ | ---------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `bars`   | a whole number, 1 to 512                                                                               | as many as its `chords` have | refused      | How long it is                                                                                                                    |
+| `chords` | text, or a list with the text of each bar                                                              | none                         | refused      | What parts that [follow](#following-the-chords) play ([chords](#chords))                                                          |
+| `play`   | what each part plays, by the name of the part                                                          | every part rests             | refused      | See [below](#what-a-part-plays)                                                                                                   |
+| `moves`  | what changes on the way, by name ([moves](#moves))                                                     | none                         | refused      | A part that comes up, a filter that opens                                                                                         |
+| `pedal`  | how each part uses it, by the name of the part, as in `{"keys": "bars"}` ([pedal](#the-sustain-pedal)) | as the part has it           | refused      | The sustain pedal, for those that use it otherwise in this section                                                                |
+| `like`   | the name of a section                                                                                  | none                         | refused      | Takes over all that this one does not say, and of `play`, `moves` and `pedal` each entry by itself. The other may be further down |
+| `pickup` | 0 to the beats of one bar                                                                              | `0`                          | refused      | Beats before its first bar in which it begins already. They are played over the end of the section before it                      |
+| `tempo`  | 20 to 300, or a list of two                                                                            | as the piece has it          | refused      | With two it goes evenly from the one to the other, from its first beat to its last                                                |
+| `meter`  | text: `"3/4"`                                                                                          | as the piece has it          | refused      | As that of the piece                                                                                                              |
+| `key`    | text: `"F major"`                                                                                      | as the piece has it          | refused      | As that of the piece                                                                                                              |
 
 A part that a section says nothing of rests in it. In a section that is `like`
 another, `"off"` makes one rest that plays in the other. A move that it takes over is
@@ -682,8 +738,8 @@ How a text goes into its section:
 - **In a section with a pickup** a first bar that is no longer than the pickup is
   played in it, before beat 0, and does not come again with the rest.
 
-There is no sign for a pedal, and a text has no words for one: write a chord as long
-as it is to sound, or give the part a `hold` over 1.
+There is no sign for a pedal in a text. A part has its [`pedal`](#the-sustain-pedal)
+for that, and without one a chord is written as long as it is to sound.
 
 <!-- fields: notes -->
 
@@ -901,7 +957,9 @@ tempo to fit the piece is counted that way here too.
 
 A loop is cut at its hits: where a piece begins or ends within 25 ms of one, the cut
 moves there. What a hit lets ring goes on for up to 30 ms after a cut, and up to 150 ms in
-a recording with no beat, so that nothing clicks.
+a recording with no beat, so that nothing clicks. It stops where the recording's next hit
+begins. So a piece that is shorter than its place leaves silence there, unless it is written
+to end more than 25 ms after the next one begins.
 
 ## Chords
 
@@ -993,9 +1051,10 @@ note is major.
 
 ## Moves
 
-A move takes something from one value to another while a section plays. It is named by
-whose it is and what moves: `"tune.level"`, `"mix.tape.drive"`. The names in this table are
-those of [the kettle](#a-whole-one).
+A move takes something from one value to another while a section plays, or [over the whole
+piece](#over-the-whole-piece). In a section it is named by whose it is and what moves:
+`"tune.level"`, `"mix.tape.drive"`. The names in this table are those of
+[the kettle](#a-whole-one).
 
 <!-- fields: moves -->
 
@@ -1011,33 +1070,115 @@ A second effect of one kind has a number after its id: `"keys.auto-filter 2.cuto
 The effect can be left out, as in `mix.drive`. What is meant is then the first device that is
 there, which for a part is its instrument, and where that has no such control, the only effect
 that has one. Name the effect wherever more than one has the control: the first device would be
-taken, and nothing said. A send does not move. The `level` of its space does.
+taken, and nothing said. Where a section moves one control under both of its names, the first
+one written stands, and that is told. A send does not move. The `level` of its space does.
 
 What it goes through is one of these:
 
 <!-- try: moves -->
 
-| Written                        | What it does                                                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `-6`                           | Stays there for the whole section                                                                            |
-| `[-20, 0]`                     | Goes evenly from the first to the last, from the start of the section to its end. There can be more than two |
-| `[[0, -20], [8, 0], [12, -3]]` | A beat of the section with each value. It waits at the first until its beat, and stays at the last           |
-| `[[0, 0], [8, 0], [8, -12]]`   | The same beat twice is a jump, which takes 5 ms                                                              |
+| Written                                            | What it does                                                                                                 |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `-6`                                               | Stays there for the whole section                                                                            |
+| `[-20, 0]`                                         | Goes evenly from the first to the last, from the start of the section to its end. There can be more than two |
+| `[[0, -20], [8, 0], [12, -3]]`                     | A beat of the section with each value. It waits at the first until its beat, and stays at the last           |
+| `[[0, 0], [8, 0], [8, -12]]`                       | The same beat twice is a jump, which takes 5 ms                                                              |
+| `{"values": [-20, 0], "curve": "ease-in"}`         | By a [curve](#curves). `values` can be any of those above                                                    |
+| `[[0, -20, "ease-in"], [8, 0], [12, -3]]`          | A curve behind a value is for the way from it to the next                                                    |
+| `{"lfo": "sine", "every": 2, "from": -9, "to": 0}` | [To and fro](#to-and-fro), once in two beats                                                                 |
 
-A move holds for its own section. In the next one, what moved is back where it stood,
-unless that section moves it too.
+A setting that is a choice between names changes halfway between two beats. So write the beat
+twice where it changes: `[[8, "Play"], [8, "Stop"]]`.
+
+A move in a section holds for that section. In the next one, what moved is back where it
+stood, or where [its move over the whole piece](#over-the-whole-piece) is by then, unless
+that section moves it too.
+
+### Curves
+
+<!-- table: curves -->
+
+| Curve      | How it gets from one value to the next                                                                         |
+| ---------- | -------------------------------------------------------------------------------------------------------------- |
+| `straight` | Evenly, as it does with no curve                                                                               |
+| `ease-in`  | Slowly at first, then fast: after half of the time it is a quarter of the way there                            |
+| `ease-out` | Fast at first, then slowly                                                                                     |
+| `ease`     | Slowly at both ends                                                                                            |
+| `steps`    | It does not: each value stands until the next one. Spread evenly, four of them have a quarter of the time each |
+
+A curve bends in what is heard, which is octaves for a frequency and dB for a level. So
+halfway from 300 to 5000 Hz is 1225 Hz, and with `ease-in` it is at 606 Hz by then.
+
+### To and fro
+
+`{"lfo": "sine", "every": 8, "from": 400, "to": 1600}` goes from the one to the other and
+back, once in every 8 beats. On a `level` that is a tremolo, on `pan` it goes from side to
+side, and on the fine tuning of an instrument it is a vibrato.
+
+<!-- fields: lfo -->
+
+| Field   | Takes                             | Left out   | Out of range | What it is                                                                                                                                   |
+| ------- | --------------------------------- | ---------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lfo`   | a [wave](#waves)                  | `sine`     | refused      | How it goes there and back                                                                                                                   |
+| `every` | beats                             | needed     | brought in   | How long one round takes. An eighth is 0.5, and a bar of 4/4 is 4. It can be 4,096 beats at most, and so few that 30 rounds go into a second |
+| `hz`    | 0.001 to 30                       | needed     | brought in   | How many rounds go into a second, whatever the tempo is. It stands in place of `every`                                                       |
+| `from`  | what the control takes, or a list | needed     | brought in   | The end at which a round begins                                                                                                              |
+| `to`    | what the control takes, or a list | needed     | brought in   | The other end                                                                                                                                |
+| `phase` | 0 to 1                            | `0`        | refused      | Where in a round it begins: 0 is at `from`, and a half at `to`                                                                               |
+| `fade`  | 0 to 4,096                        | `0`        | refused      | The beats in which it grows from standing in the middle to its full width                                                                    |
+| `curve` | a [curve](#curves)                | `straight` | refused      | How `from` and `to` get from each of their values to the next, where they have several                                                       |
+
+Where `from` or `to` is a list, that end goes somewhere itself, as a move does. This is a
+filter that opens while it wobbles:
+`{"lfo": "triangle", "every": 0.5, "from": [200, 900], "to": [700, 7000]}`.
+
+What other programs call these is read as well, and told: `"rate": "1/8"` is `"every": 0.5`,
+`"sawtooth"` is `up`, and `min` and `max` are the two ends. Only how wide it goes, as a
+`depth`, has to be said by the two ends.
+
+### Waves
+
+<!-- table: waves -->
+
+| Wave       | How it goes                                                              |
+| ---------- | ------------------------------------------------------------------------ |
+| `sine`     | Softly, there and back                                                   |
+| `triangle` | Evenly, there and back                                                   |
+| `up`       | Evenly from `from` to `to`, and at once back                             |
+| `down`     | At `to` first, evenly to `from`, and at once back                        |
+| `square`   | Half of the time at `from`, and half of it at `to`                       |
+| `random`   | Somewhere else between the two in each round, and it stands there        |
+| `drift`    | Somewhere else in each round as well, and it glides from one to the next |
+
+What is by chance comes from the `seed` of the piece and is the same every time. All that is
+at once takes 5 ms and arrives on its beat.
+
+### Over the whole piece
+
+`moves` can stand on a part, a group, a space and on `mix` too. It goes from the first beat
+of the piece to its last then, and is named by the control alone:
+`"keys": {"sound": "felt-piano", "moves": {"pan": {"lfo": "sine", "every": 16, "from": -0.4, "to": 0.4}}}`.
+
+In a section that moves the same control, what the section says stands instead. After it the
+long one goes on where it would have been by then, and not where it left off: a filter is as
+far open as if nothing had come between, and an LFO keeps its phase. A control with named
+settings, such as the shape of a wave, has none over the whole piece.
+
+In a piece that goes round, an LFO begins again at the seam where its round does not go into
+the length of the piece. A `drift` comes back to where it began by itself.
 
 ## The mix
 
 <!-- fields: mix -->
 
-| Field      | Takes            | Left out | Out of range | What it is                                                                                     |
-| ---------- | ---------------- | -------- | ------------ | ---------------------------------------------------------------------------------------------- |
-| `loudness` | -40 to -6        | `-16`    | brought in   | How loud the whole is, in LUFS                                                                 |
-| `peak`     | -12 to 0         | `-1`     | brought in   | What no peak goes over, in dBTP                                                                |
-| `effects`  | a list, up to 16 | none     | refused      | What everything goes through together                                                          |
-| `fadeIn`   | 0 to 128         | `0`      | brought in   | The beats it takes to come in, counted from the first thing that is heard, a pickup among it   |
-| `fadeOut`  | 0 to 128         | `0`      | brought in   | The beats it takes to go out, up to the end of the last bar. What still rings there is cut off |
+| Field      | Takes                                                                    | Left out | Out of range | What it is                                                                                     |
+| ---------- | ------------------------------------------------------------------------ | -------- | ------------ | ---------------------------------------------------------------------------------------------- |
+| `loudness` | -40 to -6                                                                | `-16`    | brought in   | How loud the whole is, in LUFS                                                                 |
+| `peak`     | -12 to 0                                                                 | `-1`     | brought in   | What no peak goes over, in dBTP                                                                |
+| `effects`  | a list, up to 16                                                         | none     | refused      | What everything goes through together                                                          |
+| `fadeIn`   | 0 to 128                                                                 | `0`      | brought in   | The beats it takes to come in, counted from the first thing that is heard, a pickup among it   |
+| `fadeOut`  | 0 to 128                                                                 | `0`      | brought in   | The beats it takes to go out, up to the end of the last bar. What still rings there is cut off |
+| `moves`    | what changes over the whole piece, [as of a part](#over-the-whole-piece) | none     | refused      | Everything through a filter that opens                                                         |
 
 The whole is turned up or down to its loudness once it is mixed. Where peaks would then
 go over the ceiling they are held down, by up to 12 dB. Music with sharp peaks may come
@@ -1089,7 +1230,8 @@ in the change it becomes the first version of a piece of its own.
   `"tune": {"sound": "flute"}`.
 - **`null` takes away** what is under that name. For a part in a section it takes back
   what the section said of it. Where the section said nothing itself, and only the one it
-  is `like` does, the part rests.
+  is `like` does, the part rests. A move that only that one has goes on, and that is told:
+  write where it is to stand, as one value.
 - **Another `sound`, another `device` or another way to play** drops what belonged to the
   one before: the `preset` and the `params`, or the fields of the way before. That is told.
 - **A part that is taken out** has to leave every section as well, as the drums do here.
@@ -1115,7 +1257,7 @@ it. These are changes to the kettle, and what comes back:
 | `{"parts": {"keys": {"sound": "felt-pino"}}}`                                         | `parts.keys.sound: there is no instrument and no preset "felt-pino". Nearest: felt-piano, Close felt piano, Felt magnet piano.`                                                               |
 | `{"parts": {"keys": {"preset": "Loud"}}}`                                             | `parts.keys.preset: felt-piano has no preset "Loud". Nearest: Soft thud, Lean, Pedal down.`                                                                                                   |
 | `{"parts": {"keys": {"send": {"hall": -12}}}}`                                        | `parts.keys.send.hall: there is no space "hall". Nearest: room.`                                                                                                                              |
-| `{"mix": {"volume": 0}}`                                                              | `mix.volume: there is no "volume" here, where loudness, peak, effects, fadeIn and fadeOut can stand`                                                                                          |
+| `{"mix": {"volume": 0}}`                                                              | `mix.volume: there is no "volume" here, where loudness, peak, effects, fadeIn, fadeOut and moves can stand`                                                                                   |
 | `{"sections": {"A": {"play": {"tune": {"motif": "cal"}}}}}`                           | `sections.A.play.tune.motif: there is no motif "cal". Nearest: call.`                                                                                                                         |
 | `{"sections": {"A": {"play": {"tune": "x..x"}}}}`                                     | `sections.A.play.tune: "x..x" says when and not what: name the note, as in {"steps": {"C3": "x..x"}}`                                                                                         |
 | `{"sections": {"A": {"play": {"drums": {"steps": {"cowbell": "x..."}, "step": 4}}}}}` | `sections.A.play.drums.steps.cowbell: "Drum Kit" has no "cowbell". It has kick, sub, snare, brush, rim, closed hat, shaker, open hat, clap, low tom, tick and high tom, and club-kit has one` |

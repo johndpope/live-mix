@@ -23,6 +23,7 @@ import { parseSfz, writeSfz, parseDspreset, writeDspreset } from '@kieranklaasse
 
 const { map, hints, unsupported, warnings } = parseSfz(text, { include: (path) => files.get(path) })
 // map: a ZoneMap; hints: { attackSec?, releaseSec? } for the device's Attack and Release
+// and rangeDb?: how many dB louder ff is than pp by what the file says of its level
 // unsupported: [{ name: 'cutoff', count: 12 }, ...]   warnings: sentences
 const { text: out, warnings: lost } = writeSfz(map)
 ```
@@ -48,6 +49,13 @@ file agrees on them. `<control>`, `<global>`, `<master>`, `<group>` and
 `include` function the caller gives and reported when there is none. Note
 names (`c4`, `f#3`) are read with C4 as 60. Comments, and sample paths with
 spaces, are handled.
+
+How far the level goes with the velocity (`amp_veltrack`, and `amp_velcurve_N` where a
+file draws that itself) is in no zone map, and so it is counted in `unsupported`. What it
+comes to is `rangeDb`: from a velocity of 33, which is pp, to one of 112, which is ff. All
+of it is a square of the velocity, 21.2 dB, and a file that says nothing has all of it. A
+curve goes in straight lines through the points that are drawn. Where the regions differ,
+each of the two velocities counts as most of those have it that play there.
 
 ### What plays when a key is struck
 
@@ -177,10 +185,10 @@ Read, on `<sample>` and inherited from its `<group>` and from `<groups>`:
 `tuning` (semitones), `volume` (linear, or `"3dB"`), `pan` (-100 to 100),
 `loopEnabled`, `loopStart`, `loopEnd`, `loopCrossfade`, `seqMode`,
 `seqPosition`, `seqLength`, `pitchKeyTrack`, `trigger`; `globalTuning` and
-`groupTuning`; `attack` and `release` as hints. The XML reader is a small one
-of its own (`src/dsp/zones/xml.ts`): elements, attributes, comments, CDATA,
-the five named entities and numeric ones; a document it cannot follow gives
-no zones and a warning.
+`groupTuning`; `attack` and `release` as hints; `ampVelTrack` as `rangeDb`. The
+XML reader is a small one of its own (`src/dsp/zones/xml.ts`): elements,
+attributes, comments, CDATA, the five named entities and numeric ones; a
+document it cannot follow gives no zones and a warning.
 
 Reported and not played: `<ui>`, `<effects>`, `<midi>`, `<modulators>`,
 `<tags>`, per-sample envelopes beyond attack and release, release and legato
@@ -190,10 +198,11 @@ any attribute not listed above.
 Written: one `<group>` holding a `<sample>` a zone.
 
 Written from the format's published description, and not yet checked against
-a preset another tool made. Three readings are assumptions until one is:
+a preset another tool made. Four readings are assumptions until one is:
 `end` and `loopEnd` are taken as inclusive; `volume` on `<groups>`, `<group>`
-and `<sample>` is multiplied together rather than the nearest winning; and
-note names are read with C4 as 60.
+and `<sample>` is multiplied together rather than the nearest winning;
+note names are read with C4 as 60; and `ampVelTrack` goes with the velocity in a
+straight line, not with its square.
 
 ## In the sound library
 
@@ -234,6 +243,11 @@ that is the library of `@kieranklaassen/live-mix/node`.
   (`pitchTrack`) are kept as the file has them.
 - **How loud the zones are beside each other** is kept too. A zone is turned up by 24 dB
   at most, so where one is over that, all of them are turned down by as much.
+- **How much louder hard is than soft** (`rangeDb`) is kept where the file says it. A piece
+  does not play the instrument by it: each recording is brought to one level, and ff is
+  16 dB over pp then, until the `range` of a part asks for more or for less.
+  `describe_sounds` tells what the recordings and the file come to together, so that a
+  part can ask for that.
 - **More than the sampler plays is said.** For a note it looks at no more than 16 zones
   and plays at most 4 of them at once. An instrument that has more layers, or more takes
   and layers together, on one key keeps them all, and its notes say how many are heard.
@@ -341,6 +355,64 @@ waves of its root, is tuned by the length of the loop and not by what was heard
 (`src/library/playable.ts`). One that has no loop in its file plays once, and is over
 before anybody hears a note.
 
+### Recordings that stop while they sound
+
+A note of a piano rings for half a minute, and not every maker recorded all of that. In
+some instruments the soft notes are whole and the loud ones are over after a few seconds,
+far from silence. In others a recording has a hole in it. Both are mended when a piece
+plays them (`src/library/ringing/`), and the files stay as they are:
+
+- **A hole** is a run of zeros in all channels, of 2 to 60 ms, with sound before and
+  behind it that is about as loud. It is jumped. Where the two sides do not meet from one
+  frame to the next, they are crossed over 10 ms, at the place where they are most alike.
+  A recording in which there is more than one is meant to be like that, and is left alone.
+- **A stop** is an end at which the note still sounds, and up to which it was dying as it
+  always did. An end that somebody faded or damped is none. What rings is a row of notes,
+  up to 48 of them, and they are read from the last moments of the recording: the pitch of
+  each, how loud it is on each side, where it is in its turn and how fast it dies. Each goes
+  on from there at its own pitch and in step with itself, and the recording is crossed over
+  into them in its last 0.4 s.
+- **Where a string has a longer recording**, each of them gets softer and beats as the same
+  note of that one does, for as long as that stands over the hiss there. It is one of the
+  same key, or of the nearest key that has one, three semitones away at the most. Of those
+  that are about as long as the longest it is the one that was struck most nearly as hard.
+  Nothing of it is heard, so its hiss, its picture and what was in the room do not come in.
+- **Where it has none**, or none is like it, and for all that comes after the longer one is
+  over, each dies by itself, beginning as fast as it was dying, and ever slower, as a string
+  does (a piano, a guitar, what is plucked, a bell). None dies much more slowly than all of
+  them together have since they were struck. That goes on until it has gone, and for 30 s at
+  the most.
+- **A bar and a reed** (a mallet, an electric piano) go on by themselves in any case, and at
+  one speed. A pickup makes all the notes of a reed out of one swing, and how they go depends
+  on how wide that is: in a recording that was struck harder the lowest can grow for seconds.
+- **What is left alone:** kits, what is bowed or blown, what goes round, and what is not
+  made of notes, as a rhythm is not: they are less than four fifths of its power, and of
+  what is heard of that. So is what is silent again and again, as a gate leaves it. Several
+  recordings that sound together are not held against others, and go on each by itself.
+
+It is done for the notes that hear it, once for each recording, and no longer than they
+last. A note that is over before its recording stops plays the very samples of its file.
+The hiss of a recording is no note, and ends where the recording does.
+
+Measured on a free grand piano whose recordings are whole, with its loud layer cut to three
+seconds and a hole of zeros put into the soft one: beside the uncut recordings, and from
+the pitch of each key up, the level at each half second until the tenth is 0.1 to 0.5 dB
+off at the median of up to twelve keys. Of all those half seconds 92 in 100 are within
+2 dB, and the furthest is 3.6 dB off. No step within 5 ms is more than 0.5 dB over what the
+uncut note has there, and the pitch is within 0.3 cents up to C6 and within 1 cent over it.
+On the two highest keys hardly more than the rumble of the room is left at the stop. It
+ends with the recording, which takes the whole level there up to 1.5 dB further from the
+uncut one than a plain stop did. Where only the next key that was recorded has a longer
+one, three semitones up or down, it is further off: over 23 keys of that piano, cut after
+1, 2 and 3.5 s, 3.9 dB on average, and each of the notes that a key is made of 6 dB. By
+themselves the same ones are 5.1 and 10 dB off. Where no longer recording is there, the
+level is 1 to 2 dB off at the median in the first two and a half seconds after the stop and
+3 to 7 dB after that. The furthest are C6 and F#6 with 22 dB: they were about to die more
+slowly, and nothing in their last moments says so. A free electric piano, cut 111 times
+after 0.7 to 2 s, goes on 1.9 dB off on average, and gets louder again nowhere. Beside its
+longer recordings it was 2.5 dB off, and got louder again by 2 to 12 dB in 18 of those.
+Nobody has listened to any of it.
+
 ### Read again by a later version
 
 A library keeps what it made of each file. `INSTRUMENT_VERSION` goes up when one would come
@@ -410,7 +482,9 @@ paths of older files, which is 57 MB of text, was read in a second and a half wi
   cents. At a `TuneScale` of 100 the pitch follows the keys, at 0 it stays, and
   between the two it follows by that much. Over 100 it is played as at 100.
 - **Level.** The `Volume` of a part and of a chain is a gain. That of a device is in dB
-  and counts from -12, which is what it has until somebody moves it.
+  and counts from -12, which is what it has until somebody moves it. How far it follows the
+  velocity (`VolumeVelScale`, from 0 to 1) is kept as `rangeDb`. It is taken to go in a
+  straight line, since no file says how it does.
 - **Where a sample begins, ends and goes round.** `SampleEnd` and the end of
   `SustainLoop` name the last frame, where a zone map names the one behind it. `Mode` 1
   goes round forwards. `Mode` 2 goes there and back: it is played forwards, with a fade
@@ -446,8 +520,6 @@ Not read, and not said:
 - macros, which pads stop each other, and the chains that others send to, since how a
   file has these was not seen. What a macro moves is read as it stands in the file;
 - what a controller moves (`MidiCtrl`), since nothing is moved at rest;
-- how far the level follows the velocity (`VolumeVelScale`). It does here, for every
-  instrument alike;
 - what is played once a key is let go (`ReleaseLoop`), and a shift of the keys
   (`KeyZoneShift`) and a tuning of the loop alone (its `Detune`), which were 0 where
   they were seen;
@@ -563,13 +635,17 @@ of what their zone plays. A loop with nothing between its start and its end is n
 Not known:
 
 - What is in the parts of kind 4 and 7 to 9, in most of the bytes of a zone and a
-  group, and in what looks like envelopes. None of it is read.
+  group, and in what looks like envelopes. None of it is read. A number for how far the
+  level follows the velocity is likely to be among them.
 - Takes in turn. Nothing in the files that were seen does that.
 - How the sampler chooses a string, or one of the tempos. The numbers fit the names of
   the groups, and what sets them was not found.
 - Where the sampler itself ends the notes of some pianos. Their zones have a loop that is
   switched on and lies seconds behind their end. Here they play on to where it ends, where
-  no other zone begins before that, and nobody has held that against the sampler.
+  no other zone begins before that, and nobody has held that against the sampler. Some of
+  these recordings have a run of zeros that begins where the zone ends, with the note going
+  on behind it, which no number in the file names. That is
+  [mended](#recordings-that-stop-while-they-sound).
 - Whether the fade of a loop is counted in frames. It is read as such.
 
 ## Loops of Apple
@@ -651,8 +727,9 @@ Nobody has listened to what comes out beside the program that wrote the file.
 `src/dsp/zones/__tests__/`: round trips through each writer and reader,
 inheritance at every level, and odd input (empty files, a byte-order mark,
 unterminated elements, ranges the wrong way round, keys out of range, unknown
-opcodes). No instrument file made by another tool is in the repository, so
-every test file was written here.
+opcodes). `velocity-range.test.ts` has what a file says of how loud a hard note is. No
+instrument file made by another tool is in the repository, so every test file was written
+here.
 
 `src/library/__tests__/`: `rack*.test.ts`, `exs.test.ts`, `decode-caf.test.ts` and
 `decode-aiff.test.ts` each have a file that is written out byte by byte or line by
@@ -669,3 +746,8 @@ octaves.
 them read and heard from a disk, plays the instruments in a piece, and measures that each
 note is the one that was written. `library-scan-older.test.ts` looks through folders that
 an older version has read.
+
+`src/library/ringing/__tests__/` makes strings that die away, some of which stop, are
+damped or have a hole in them, and measures what they are mended to beside the string as it
+was. `piece-shelf-ring.test.ts` in `src/headless/__tests__/` has a piece play such an
+instrument.

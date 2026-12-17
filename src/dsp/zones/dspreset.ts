@@ -8,18 +8,21 @@
 // rootNote, loNote, hiNote, loVel, hiVel, start, end, tuning (semitones),
 // volume (linear, or "3dB"), pan, loopEnabled, loopStart, loopEnd,
 // loopCrossfade, seqMode, seqPosition, seqLength, pitchKeyTrack, trigger;
-// plus globalTuning on <groups> and groupTuning on <group>, and attack and
-// release as hints.
+// plus globalTuning on <groups> and groupTuning on <group>, attack and
+// release as hints, and ampVelTrack as `rangeDb`, which a map cannot say.
 //
 // Written from the format's published description and not checked against
 // presets made by other tools (docs/instrument-formats.md lists what that leaves open).
 
 import {
   formatNumber,
+  gainBy,
   mostCommon,
   parseKey,
+  rangeDbOf,
   Tally,
   type ParsedInstrument,
+  type StruckZone,
   type WrittenInstrument,
 } from './report'
 import { encodeXmlAttribute, parseXml, type XmlElement } from './xml'
@@ -82,6 +85,7 @@ export function parseDspreset(text: string, options: DspresetReadOptions = {}): 
   const zones: Zone[] = []
   const attacks: number[] = []
   const releases: number[] = []
+  const struck: StruckZone[] = []
   const robins = new Map<string, number>()
   let namedKeys = false
 
@@ -208,6 +212,9 @@ export function parseDspreset(text: string, options: DspresetReadOptions = {}): 
     if (attack !== undefined && Number.isFinite(Number(attack))) attacks.push(Number(attack))
     if (release !== undefined && Number.isFinite(Number(release))) releases.push(Number(release))
     zones.push(zone)
+    // What is no number says nothing, and then all of it goes by the velocity.
+    const follows = parseFloat(get('ampVelTrack') ?? '1')
+    struck.push({ loVel, hiVel, gainAt: gainBy(Number.isFinite(follows) ? follows : 1) })
   }
 
   for (const element of root?.children ?? []) {
@@ -245,7 +252,7 @@ export function parseDspreset(text: string, options: DspresetReadOptions = {}): 
 
   const map: ZoneMap = { zones }
   if (options.name) map.name = options.name
-  return { map, hints, unsupported: unsupported.list(), warnings }
+  return { map, hints, rangeDb: rangeDbOf(struck), unsupported: unsupported.list(), warnings }
 }
 
 export interface DspresetWriteOptions {

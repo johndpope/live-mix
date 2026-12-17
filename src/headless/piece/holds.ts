@@ -13,6 +13,7 @@ import { roleNamed } from './roles'
 import { timelineOf } from './clock'
 import { type Piece } from './format'
 import { perform, type PlayedPart } from './perform'
+import { ringsIn } from './ringing'
 import { type Timeline } from './timeline'
 
 /**
@@ -57,10 +58,12 @@ function barSec(timeline: Timeline): number {
   return bars.length > 0 ? Math.min(...bars) : 0
 }
 
-/** The longest a part sounds without a break, in seconds. Notes that join are one stretch. */
-function longestSec(its: PlayedPart): number {
-  const spans = [...its.notes, ...its.held]
-    .map(({ atSec, durSec }): readonly [number, number] => [atSec, atSec + durSec])
+/** The longest a part sounds without a break, in seconds. Notes that join are one stretch, and a pedal joins them too. */
+function longestSec(its: PlayedPart, timeline: Timeline): number {
+  const keys = [...its.notes, ...its.held]
+  const rings = ringsIn(its, keys, timeline)
+  const spans = keys
+    .map(({ atSec }, i): readonly [number, number] => [atSec, atSec + rings[i]])
     .sort(([one], [other]) => one - other)
   let from = spans[0]?.[0] ?? 0
   let to = from
@@ -98,7 +101,7 @@ const sounds = (its: PlayedPart): boolean => its.notes.length + its.held.length 
 const isCutShort: Found = (its, timeline) => {
   if (!sounds(its)) return undefined
   const bar = barSec(timeline) * SHORT_OF_BAR
-  const longest = longestSec(its)
+  const longest = longestSec(its, timeline)
   if (bar <= 0 || longest >= bar - HAIR_SEC) return undefined
   return `the longest ${its.part.name} sounds without a break is ${longest.toFixed(2)} s, under the ${bar.toFixed(2)} s that is nine tenths of a bar here`
 }

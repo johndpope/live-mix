@@ -26,9 +26,11 @@ export interface SwellOptions {
   readonly depth: number
   /** How long a piece that loops is, whose last note goes over into its first. */
   readonly lapSec?: number
+  /** Louder goes with harder by this power. */
+  readonly louder?: number
 }
 
-/** What is played twice as hard is as much louder as this power of two, as `playable` has it. */
+/** What is played twice as hard is as much louder as this power of two where nothing else is asked, as `playable` has it. */
 const LOUDER = 1.5
 /** The most a long note grows of itself, in dB, where it is fullest, and how long it has to be for it. */
 const MOST_DB = 4
@@ -58,7 +60,10 @@ const grown = (share: number): number =>
  * does, for as long as any of them sounds. Nothing where it stays as it is
  * struck.
  */
-export function swellOf(strokes: readonly Stroke[], { depth, lapSec }: SwellOptions): Breakpoint[] {
+export function swellOf(
+  strokes: readonly Stroke[],
+  { depth, lapSec, louder = LOUDER }: SwellOptions,
+): Breakpoint[] {
   if (strokes.length === 0) return []
   const points: Breakpoint[] = []
   const add = (timeSec: number, value: number): void => {
@@ -88,13 +93,13 @@ export function swellOf(strokes: readonly Stroke[], { depth, lapSec }: SwellOpti
     ]
     for (const sec of times.filter((each) => each >= turned).sort((a, b) => a - b)) {
       const gain = gainOf(db * grown((sec - atSec) / lasts))
-      add(sec, fullAt(sec) ** LOUDER * gain)
+      add(sec, fullAt(sec) ** louder * gain)
     }
     if (next === Infinity) return
     // It stays there until it is time to go to where the next one begins. What rings on is not turned up
     // before that, and what is under way for a softer note is not heard as loud as the one before.
     const { value } = points[points.length - 1]
-    const goesTo = after.fullAt(after.atSec) ** LOUDER
+    const goesTo = after.fullAt(after.atSec) ** louder
     const most = goesTo < value ? LEAD_SEC + TURN_SEC : TURN_SEC
     const room = Math.min(most, Math.max(0, next - until))
     add(next - room, value)
@@ -115,8 +120,12 @@ const BRIGHTER = 0.5
 /** Frames between two looks at the course. */
 const BLOCK = 32
 
-/** Takes a sound through the gains of `points`, in its own place. */
-export function swell({ channels, sampleRate }: PlanarAudio, points: readonly Breakpoint[]): void {
+/** Takes a sound through the gains of `points`, in its own place. Its highs go by that power of them further. */
+export function swell(
+  { channels, sampleRate }: PlanarAudio,
+  points: readonly Breakpoint[],
+  brighter = BRIGHTER,
+): void {
   if (points.length === 0) return
   const blocks = Math.ceil(channels[0].length / BLOCK)
   const gains = new Float64Array(blocks + 1)
@@ -130,14 +139,14 @@ export function swell({ channels, sampleRate }: PlanarAudio, points: readonly Br
     let low = 0
     for (let block = 0; block < blocks; block += 1) {
       const [from, to] = [gains[block], gains[block + 1]]
-      const [bright, brighter] = [from ** BRIGHTER, to ** BRIGHTER]
+      const [bright, after] = [from ** brighter, to ** brighter]
       const start = block * BLOCK
       const end = Math.min(channel.length, start + BLOCK)
       for (let i = start; i < end; i += 1) {
         const share = (i - start) / BLOCK
         const x = channel[i]
         low += follows * (x - low)
-        const high = (bright + (brighter - bright) * share) * (x - low)
+        const high = (bright + (after - bright) * share) * (x - low)
         channel[i] = (from + (to - from) * share) * (low + high)
       }
     }

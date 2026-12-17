@@ -13,7 +13,7 @@ export const musicGuide: HeadlessTool = {
   title: 'Read how it is done',
   description: [
     'Tells how music, sound effects and the sound of a game are made with these tools, and made well: the format by example, the order in which to work, and what every kind of a sound effect takes.',
-    'Call it with nothing before you make anything. It answers with its first page, which ends with a list of the others. Each is short, so read one when you come to what it is about.',
+    'Call it with nothing before you make anything. It answers with its first page, which names all the others. Each is short, so read one when you come to what it is about.',
   ].join('\n'),
   input: {
     type: 'object',

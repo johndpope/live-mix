@@ -29,17 +29,26 @@ export function drawnOf(
       }),
     ),
     lanes: parts.map((part) => {
-      const lane = piecesOf(part, flats) ?? notesOf(part)
+      const lane = piecesOf(part, flats) ?? notesOf(part, seconds)
       // A drum is shown where it is struck, and not for as long as it rings.
       return lane.drums ? lane : { ...lane, notes: lane.notes.flatMap(around) }
     }),
   }
 }
 
-const notesOf = ({ part: { name, sound }, notes, held }: PlayedPart): PictureLane => ({
+const notesOf = (
+  { part: { name, sound }, notes, held, pedal }: PlayedPart,
+  seconds: number,
+): PictureLane => ({
   name,
   notes: [...notes, ...held.map((each) => ({ ...each, gain: HELD_GAIN }))],
   ...(sound.drums ? { drums: new Map(Object.entries(sound.drums)) } : {}),
+  // From each point where it is down to the next. The last of a piece that loops goes on to its end.
+  ...(pedal && {
+    pedal: pedal.flatMap(({ atSec, depth }, i) =>
+      depth > 0 ? [{ atSec, durSec: (pedal[i + 1]?.atSec ?? seconds) - atSec, depth }] : [],
+    ),
+  }),
 })
 
 /**

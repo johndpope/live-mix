@@ -357,6 +357,35 @@ describe('the work of a part whose instrument plays recordings', () => {
     expect(asked[0][1].gain).toBe(1)
   })
 
+  it('tells whoever reads them when the call is ended', async () => {
+    const piece = await pieceOf(written(), piano)
+    const [played] = perform(piece, new Timeline(piece.form, piece.loop))
+    const { part } = played
+    const { signal } = new AbortController()
+    const told: (AbortSignal | undefined)[] = []
+    const zones: ReadyInstrument['zones'] = (_, ends) => {
+      told.push(ends)
+      return Promise.resolve([])
+    }
+    const ready = (those: readonly StruckNote[]): ReadyInstrument => ({
+      handed: those.map(({ gain }) => ({ early: 0, gain })),
+      ...{ settings: {}, zones },
+    })
+    // As its recordings are, and once they were made ready.
+    for (const plays of [{ zones }, { ready }]) {
+      const sound = {
+        ...part.sound,
+        plays: { ...part.sound.plays, ...plays } as PartSound['plays'],
+      }
+      const [work] = workOf({ ...played, part: { ...part, sound } }, [], {
+        sampleRate: RATE,
+        seed: 1,
+      })
+      await work.job(signal)
+    }
+    expect(told).toEqual([signal, signal])
+  })
+
   it('has as many hands as it takes to hold them, and is the same work for that', async () => {
     const [alone] = (await playing()).keys
     const more = { samples: [], fields: new Float32Array(20) }

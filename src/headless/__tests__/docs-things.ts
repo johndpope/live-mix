@@ -104,6 +104,7 @@ export const OF_A_PIECE: Readonly<Record<string, Thing>> = {
     },
   ),
   feel: inPiece(['feel'], {}),
+  pedal: inPiece(['parts', 'keys', 'pedal'], { change: 'chords' }),
   duck: inPiece(['parts', 'bass', 'duck'], { by: 'drums' }),
   effect: {
     within: (effect) => put(PIECE, ['parts', 'keys', 'effects'], [effect]),
@@ -150,6 +151,21 @@ export const OF_A_PIECE: Readonly<Record<string, Thing>> = {
         ['sections', 'B', 'moves'],
         moves,
       ),
+  },
+  lfo: {
+    ...inPiece(
+      ['sections', 'A', 'moves', 'keys.level'],
+      { lfo: 'sine', every: 2, from: -6, to: 0 },
+      {
+        lfo: { wrong: 'zzzz' },
+        // At 120 beats a minute thirty of the shortest go into a second. None of no length is a round.
+        every: { ends: [0.066667, 4096], past: [0.001, 1e6] },
+        hz: { beside: { every: null }, past: [1e-6, 1e6] },
+        ...{ from: { ends: [-80, 12] }, to: { ends: [-80, 12] } },
+        curve: { beside: { from: [-12, -6] }, other: 'ease' },
+      },
+    ),
+    elsewhere: ['values'],
   },
   mix: inPiece(['mix'], {}, { effects }),
 }

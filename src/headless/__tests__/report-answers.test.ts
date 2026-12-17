@@ -5,8 +5,9 @@
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
+import { changePiece } from '../piece/change'
 import { type Role } from '../piece/roles'
 import { type Problem } from '../report'
 import { recording, take, tone } from './piece-support'
@@ -256,6 +257,24 @@ describe('a part that is covered', () => {
   })
 })
 
+describe('a part that its effects leave nothing of', () => {
+  it('loses what moves in them along with them, and moves on as it did in all else', async () => {
+    const shut = { device: 'gate', params: { threshold: 0, range: -80 } }
+    const air = {
+      ...{ sound: 'high', effects: ['auto-filter', shut] },
+      moves: { 'auto-filter.cutoffHz': [2000, 8000], level: [-3, 0] },
+    }
+    const problem = await answered(
+      tones({ ...LEAD, air }, {}, { moves: { 'air.resonance': 2, 'air.pan': [-0.5, 0.5] } }),
+    )
+    expect(problem).toMatchObject({ code: 'silent_part', parts: ['air'] })
+    expect(problem.try).toEqual({
+      sections: { A: { moves: { 'air.resonance': null } } },
+      parts: { air: { effects: null, moves: { 'auto-filter.cutoffHz': null } } },
+    })
+  })
+})
+
 describe('a part that steps back too far', () => {
   it.each(['kick', 'snare'])(
     'goes on stepping back for the %s, and for no other drum',
@@ -276,6 +295,47 @@ describe('a part that steps back too far', () => {
   )
 })
 
+describe('a part that is played only where the whole mix is down', () => {
+  // The place of a pad is 7 dB under that of a lead. 40 dB further down nobody hears it, and it is no
+  // silence yet. It is over before the mix is up again, or its end would be heard.
+  const parts = { ...LEAD, pad: { sound: 'high' } }
+  const sections = {
+    A: { bars: 2, play: { pad: 'C4:6 r:2' } },
+    B: { bars: 2, play: { lead: 'C4:8' } },
+  }
+  const DOWN = -40
+
+  it('is heard once nothing over the whole piece moves the mix, and steps back for no part', async () => {
+    const mix = {
+      moves: {
+        level: [
+          [0, DOWN],
+          [8, DOWN],
+          [8, 0],
+        ],
+      },
+    }
+    const problem = await answered(tones(parts, { sections, form: 'A B B', mix }))
+    expect(problem).toMatchObject({ code: 'silent_part', parts: ['pad'] })
+    expect(problem.try).toEqual({ mix: { moves: { level: null } } })
+    expect(problem.how).toBe('Or let the mix go down less where it plays')
+  })
+
+  it('is heard once nothing moves the mix in the section it plays in, and all other moves stay', async () => {
+    const moving = {
+      A: { ...sections.A, moves: { 'mix.level': DOWN } },
+      B: { ...sections.B, moves: { 'mix.level': [0, -3] } },
+    }
+    const mix = { moves: { level: { lfo: 'sine', every: 4, from: 0, to: -1 } } }
+    const pad = { ...parts.pad, moves: { level: { lfo: 'sine', every: 4, from: 0, to: -3 } } }
+    const problem = await answered(
+      tones({ ...parts, pad }, { sections: moving, form: 'A B B', mix }),
+    )
+    expect(problem).toMatchObject({ code: 'silent_part', parts: ['pad'] })
+    expect(problem.try).toEqual({ sections: { A: { moves: { 'mix.level': null } } } })
+  })
+})
+
 describe('a section that is silent for most of its time', () => {
   it('is told of by the longest of its silences where it is played twice', async () => {
     // What is played in A is held for two seconds more, into the second B, which is silent for 6 then.
@@ -291,6 +351,103 @@ describe('a section that is silent for most of its time', () => {
     )
     expect(problemsIn(report)).toEqual(['empty_section B'])
     expect(report.problems[0].measured).toBeCloseTo(7.7, 1)
+  })
+
+  it('is left out where the rest is as long as what moves over the whole piece', async () => {
+    // Without the section there are 16 beats, and a value on a later one would be refused.
+    const sections = { A: { bars: 2, play: { lead: 'C4:8' } }, B: { bars: 4 } }
+    const mix = { moves: { level: [-3, 0] } }
+    const moving = (level: JsonValue): JsonObject =>
+      tones({ lead: { sound: 'mid', moves: { level } } }, { sections, form: 'A B A', mix })
+    const ways = (beat: number): JsonValue[] => {
+      const to: JsonValue = [
+        [0, -3],
+        [beat, 0],
+      ]
+      return [to, { lfo: 'sine', every: 4, from: -3, to }]
+    }
+    for (const way of ways(16)) {
+      const { code, try: change, how } = await answered(moving(way))
+      expect([code, change]).toEqual(['empty_section', { form: ['A', 'A'] }])
+      expect(how).toBe('Leave it out, or give it something to play')
+    }
+    for (const way of ways(17)) {
+      const { report } = await reporter.of(moving(way))
+      expect(problemsIn(report)).toEqual(['empty_section B'])
+      expect(report.problems[0]).not.toHaveProperty('try')
+      expect(report.problems[0].how).toBe(
+        'Leave it out and bring what moves over the whole piece into the 16 beats that are left, or give it something to play',
+      )
+    }
+  })
+
+  // The pad is played in both times of A, and only something else takes it away in the second.
+  const parts = { ...LEAD, pad: { sound: 'high' } }
+  const sections = { A: { bars: 2, play: { pad: 'C4:8' } }, B: { bars: 2, play: { lead: 'C4:8' } } }
+  const twice = (more: JsonObject, pad: JsonObject = {}): JsonObject =>
+    tones({ ...parts, pad: { ...parts.pad, ...pad } }, { sections, form: 'A B A B', ...more })
+  /** Down from beat 16 on, which is where A is played again. */
+  const down = (by: number): JsonValue => [
+    [0, 0],
+    [16, 0],
+    [16, by],
+  ]
+  const gone = { moves: { level: null } }
+
+  it.each<[of: string, document: JsonObject, change: JsonObject, named: string]>([
+    [
+      'a part',
+      twice({}, { moves: { level: down(-60) } }),
+      { parts: { pad: gone } },
+      '"pad.level" does',
+    ],
+    [
+      'a group',
+      twice({ groups: { far: { moves: { level: down(-60) } } } }, { group: 'far' }),
+      { groups: { far: gone } },
+      '"far.level" does',
+    ],
+    [
+      'the mix, and not what the part does beside that',
+      twice(
+        { mix: { moves: { level: down(-60) } } },
+        { moves: { level: { lfo: 'sine', every: 4, from: 0, to: -3 } } },
+      ),
+      { mix: gone },
+      '"mix.level" does',
+    ],
+    [
+      'two at once, where each takes enough of it',
+      twice({ mix: { moves: { level: down(-50) } } }, { moves: { level: down(-45) } }),
+      { mix: gone, parts: { pad: gone } },
+      '"mix.level" and "pad.level" do',
+    ],
+  ])(
+    'is heard again once %s moves no more over the whole piece',
+    async (_, document, change, named) => {
+      const problem = await answered(document)
+      expect(problem).toMatchObject({ code: 'empty_section', sections: ['A'] })
+      expect(problem.try).toEqual(change)
+      expect(problem.how).toBe(`Or let what ${named} over the whole piece take less from it there`)
+    },
+  )
+
+  it('is left out where it is silent and nowhere else', async () => {
+    // A filter that shuts over the whole piece leaves nothing of a tone at 6,300 Hz.
+    const shuts = {
+      effects: ['auto-filter'],
+      moves: {
+        'auto-filter.cutoffHz': [
+          [0, 18000],
+          [16, 18000],
+          [16, 20],
+        ],
+      },
+    }
+    const problem = await answered(twice({}, shuts))
+    expect(problem).toMatchObject({ code: 'empty_section', sections: ['A'] })
+    expect(problem.try).toEqual({ form: ['A', 'B', 'B'] })
+    expect(problem.how).toBe('Leave it out there, or let something be heard in it')
   })
 })
 
@@ -437,6 +594,21 @@ describe('a part in the way of a bass', () => {
       }),
     )
     expect(JSON.stringify(change)).toContain('"lowCut":250')
+  })
+
+  it('is named no change where one of its moves could mean the cut then as well', async () => {
+    // A move that names a control alone is refused once two effects have it.
+    const long = (move: string) => ({ parts: { pad: { moves: { [move]: [20_000, 2000] } } } })
+    const inA = (move: string) => ({ sections: { A: { moves: { [`pad.${move}`]: 2000 } } } })
+    const own = { parts: { pad: { effects: ['parametric-eq'] } } }
+    for (const moves of [long, inA]) {
+      const document = changePiece(beside(-6), own).document
+      const problem = await answered(changePiece(document, moves('parametric-eq.highCut')).document)
+      expect(problem.how).toBe('Cut it off under 200 Hz, or lay it an octave higher')
+      const { report } = await reporter.of(changePiece(document, moves('highCut')).document)
+      expect(report.problems).toEqual([expect.objectContaining({ how: problem.how })])
+      expect(report.problems[0]).not.toHaveProperty('try')
+    }
   })
 
   it('has to be laid higher where 300 Hz is not enough', async () => {

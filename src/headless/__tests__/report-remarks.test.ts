@@ -55,6 +55,11 @@ const piano = (play: string, more: JsonObject = {}): JsonObject => ({
   ...more,
 })
 
+/** Two chords. The bass of the second lies a whole step under a low tone of the first. */
+const TWO = '[C2 G2 E3]:4 | [F2 C3 A3]:4'
+/** The same piano with a pedal. */
+const pedalled = (pedal: string): JsonObject => ({ keys: { sound: 'felt-piano', pedal } })
+
 /** The same piano as it is sent to a space. */
 const SENT = { keys: { sound: 'felt-piano', send: { space: -12 } } }
 
@@ -123,6 +128,13 @@ const REMARKED: readonly Remarked[] = [
     of: piano('[C2 E2]:4 | [C2 G2]:4'),
     said: /^"keys" plays thirds or less under B flat 2 in 1 bar,/,
     not: piano('[C3 E3]:4 | [C2 G2]:4'),
+  },
+  {
+    code: 'muddy_pedal',
+    when: 'a pedal stays down while the harmony over low notes changes',
+    of: piano(TWO, { parts: pedalled('down') }),
+    said: /^"keys" keeps its pedal down while the harmony changes, .*: G2 \(A, bar 2, beat 1\)\. .*: "pedal": "chords", or a mark there$/,
+    not: piano(TWO, { parts: pedalled('chords') }),
   },
   {
     code: 'struck_at_once',
@@ -364,6 +376,32 @@ describe('what shows that no hand plays it', () => {
     }
     // None of the way is no hand at all.
     expect(await said({ amount: 0 })).toEqual(['struck_at_once', 'one_touch'])
+  })
+
+  it('hears a part grow by a move in its section, over the whole piece, and to and fro', async () => {
+    const codesOf = async (moves: JsonObject, section: JsonObject = {}): Promise<string[]> => {
+      const { sections, ...song } = evenly({ sound: 'felt-piano', moves })
+      const A = { ...(sections as { A: JsonObject }).A, moves: section }
+      return (await saidOf({ ...song, sections: { A } })).map(([code]) => code)
+    }
+    expect(await codesOf({}, { 'one.dynamics': ['p', 'f'] })).toEqual(['struck_at_once'])
+    expect(await codesOf({ dynamics: ['p', 'f'] })).toEqual(['struck_at_once'])
+    const wave = { lfo: 'sine', every: 16, from: 'p', to: 'f' }
+    expect(await codesOf({ dynamics: wave })).toEqual(['struck_at_once'])
+    // A level is not how hard it is struck, and one that hardly grows is as even as before.
+    expect(await codesOf({ level: [-12, 0] })).toEqual(['struck_at_once', 'one_touch'])
+    expect(await codesOf({ dynamics: ['mf', 'f'] })).toEqual(['struck_at_once', 'one_touch'])
+  })
+
+  it('is told the same of a part with a pedal, which strikes nothing, and with a range, which is how loud and not how hard', async () => {
+    const said = async (more: JsonObject): Promise<readonly (string | undefined)[]> => {
+      const { report } = await reporter.of(evenly({ sound: 'tine-piano', ...more }))
+      return HANDS.map((code) => report.remarks.find((each) => each.code === code)?.said)
+    }
+    const plain = await said({})
+    expect(plain).not.toContain(undefined)
+    expect(await said({ pedal: 'bars' })).toEqual(plain)
+    expect(await said({ range: 30 })).toEqual(plain)
   })
 
   it('is told of no kit, which strikes two drums at once and all of them as hard', async () => {

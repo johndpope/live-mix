@@ -317,7 +317,60 @@ describe('a part that is covered for a while', () => {
     const problem = only(made.report, 'hidden_part')
     // What was turned up goes back down first.
     expect(problem.try).toEqual(level('cover', expect.any(Number) as unknown as number))
+    expect(problem).not.toHaveProperty('how')
     expect(problemsIn(await reporter.answered(made, problem))).toEqual([])
+  })
+
+  it('is answered in its section where what covers it moves over the whole piece', async () => {
+    const planted = await reporter.changed(covered([3, 4]), {
+      parts: { cover: { moves: { level: [-2, 2] } } },
+    })
+    expect(problemsIn(planted.report)).toEqual(['hidden_part pad'])
+    const problem = only(planted.report, 'hidden_part')
+    expect(problem.said).toContain('is covered in 2 bars of B')
+    // B is the second half of the piece, and has the second half of that in its other bars.
+    const down = expect.any(Number) as unknown as number
+    const points = [
+      [0, 0],
+      [8, 0.5],
+      [8, down],
+      [16, down],
+      [16, 1],
+      [32, 2],
+    ]
+    expect(problem.try).toEqual(moves('B', { 'cover.level': points }))
+    expect(problemsIn(await reporter.answered(planted, problem))).toEqual([])
+    // The long way ends there, which nobody would see in the change alone.
+    expect(problem.how).toBe(
+      'In B that takes the place of what "cover.level" does over the whole piece',
+    )
+    expect(reportText(planted.report)).toContain(
+      `   change: ${JSON.stringify(problem.try)}\n   In B`,
+    )
+  })
+
+  it('is told what a move in its section takes the place of, where a level moves over the whole piece', async () => {
+    const howOf = async (change: JsonObject): Promise<string | undefined> => {
+      const { report } = await reporter.changed(covered([3, 4]), change)
+      const problem = only(report, 'hidden_part')
+      expect(problem.said).toMatch(/^"pad" is covered in \d bars of B: /)
+      expect(problem).not.toHaveProperty('try')
+      return problem.how
+    }
+    const how =
+      'Make room for it there alone, with a move: "pad.level" goes up in those bars, or "cover.level" goes down. In a section it takes the place of what'
+    const over = (level: JsonValue): JsonObject => ({ moves: { level } })
+    // No points say what a wave does.
+    const wave = over({ lfo: 'sine', every: 8, from: -1, to: 1 })
+    expect(await howOf({ parts: { pad: wave, cover: wave } })).toBe(
+      `${how} "pad.level" and "cover.level" do over the whole piece`,
+    )
+    // Nor what a long way does in a section that is played twice, on another stretch of it each time.
+    const twice = {
+      ...{ parts: { pad: over([-2, 2]) }, form: 'A B B' },
+      ...moves('B', { 'cover.level': { values: [-1, 1], curve: 'ease' } }),
+    }
+    expect(await howOf(twice)).toBe(`${how} "pad.level" does over the whole piece`)
   })
 
   it('is no problem for one bar, and has that bar among what came near', async () => {

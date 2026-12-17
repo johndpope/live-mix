@@ -32,8 +32,9 @@ back in the order it was handed them.
 ```
 
 That is every part played by the hand its own sound says it is: a piano sound
-by a piano's two hands, a flute by one breath, a kit by nobody. A part can ask
-for its own, and a name or a share can be set:
+by a piano's two hands, a flute by one breath, a kit by nobody, though the
+clock bends for the kit as well. A part can ask for its own, and a name or a
+share can be set:
 
 ```json
 { "parts": { "keys": { "sound": "felt-piano", "performing": { "bend": 0.5 } } } }
@@ -104,8 +105,8 @@ factor is held at 1.
 
 ## What it does not do
 
-- It does not touch a kit. A kit keeps time for everything else, and what a
-  drummer's hands do is already in `feel`.
+- It does not touch the strokes of a kit. What a drummer's hands do is already
+  in `feel`.
 - It writes no pedal, no filter and no automation. Those are the piece's.
 - It does not know how anything sounds. It reads notes and answers notes.
 

@@ -12,13 +12,16 @@ import { amount, quoted, shown } from '../say'
 import { drumNamed } from './drums'
 import { readEffects } from './effects'
 import { type Duck, type PartFeel, type PartSound, type PiecePart } from './format'
+import { meansMoves } from './long-moves'
+import { meansPedal, readPedal } from './pedal'
+import { rangeOn, rangeWords, readRange } from './range'
 import { groupOf, type Role, roleNamed, ROLES } from './roles'
 import { bankPreset, bankSound, type SoundFinder } from './sounds'
 
 export const MOST_PARTS = 32
 const FIELDS = [
   ...['sound', 'preset', 'params', 'role', 'group', 'level', 'pan', 'effects', 'send'],
-  ...['duck', 'feel', 'performing'],
+  ...['duck', 'feel', 'performing', 'moves', 'pedal', 'range'],
 ]
 const LEVEL = { what: 'a level in dB', least: -40, most: 12, bring: true } as const
 /** How much goes to a space that is named with nothing said about it, in dB. */
@@ -94,7 +97,13 @@ async function readPart(
   const fields =
     typeof written === 'string' ? { sound: written } : reader.map(written, path, 'a part')
   if (!fields) return undefined
-  reader.only(fields, path, FIELDS)
+  reader.only(
+    fields,
+    path,
+    [...FIELDS, ...rangeWords(fields)],
+    (field) => meansMoves(field, 'level') ?? meansPedal(field, 'part'),
+  )
+  const range = readRange(fields, path, reader)
   const group = readGroup(fields.group, inside(path, 'group'), groups, reader)
   const feel = readFeel(fields.feel, inside(path, 'feel'), reader, context.feel)
   const performing = readPerforming(
@@ -103,6 +112,7 @@ async function readPart(
     reader,
     context.performing,
   )
+  const pedal = readPedal(fields.pedal, inside(path, 'pedal'), undefined, reader)
   const effects = readEffects(fields.effects, inside(path, 'effects'), devices, reader)
   const sends = readSends(fields.send, inside(path, 'send'), spaces, reader)
   const level = reader.number(fields.level, inside(path, 'level'), LEVEL) ?? 0
@@ -119,7 +129,8 @@ async function readPart(
   return {
     part: {
       ...{ name, sound, role: role ?? roleByName(name, sound), group },
-      ...{ level, pan, effects, sends, feel, performing },
+      ...{ level, pan, effects, sends, feel, performing, ...(pedal && { pedal }) },
+      ...rangeOn(range, sound, fields, path, reader),
     },
     duck: fields.duck,
     document: { ...(fields as JsonObject), ...kept },

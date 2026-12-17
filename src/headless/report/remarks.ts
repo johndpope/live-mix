@@ -15,6 +15,7 @@ import { handsIn } from './hands'
 import { HELD_HARD, type HeardPiece, heldDown, meanOf } from './heard'
 import { isSilence, type SoundMeasures } from './measure'
 import { barsOf, endAt, type Found, holding, joined, type Spot, tenthFrom } from './moments'
+import { mudSaid } from './mud'
 import { barsPlayed, playsIn, strangeSpots, thirdsIn } from './notes'
 import { clock, listedShort, rounded } from './say'
 import {
@@ -133,6 +134,7 @@ export const slipsIn = (
       [part.part.name],
     )
   }),
+  ...mudSaid(parts, timeline),
 ]
 
 /** What stays the same for long, which nothing has to be heard for either. */

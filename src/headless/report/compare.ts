@@ -1,9 +1,12 @@
-// What is different between two sounds, from their reports alone. A piece is
-// always brought to the loudness that was asked, so one part that was turned
-// up moves all the others down. That is told once and not for each of them:
-// a part has moved when it moved against the others.
+// What is different between two sounds, from their reports. A piece is always
+// brought to the loudness that was asked, so one part that was turned up moves
+// all the others down. That is told once and not for each of them: a part has
+// moved when it moved against the others. What a report has nothing of is told
+// where the documents of both are at hand.
 
+import { type JsonObject } from '../../core/json'
 import { listed } from '../names'
+import { dbOf, gainOf } from '../piece/series'
 import { counted, quoted } from '../say'
 import { gamesApart } from './game-words'
 import { BESIDE, besideEvenMix, figureRemarks, type ProfileReport } from './profile'
@@ -18,6 +21,7 @@ import {
   type WholeReport,
 } from './types'
 import { NO_MIDDLE } from './whole'
+import { type Pair, writtenApart, type WrittenWords } from './written'
 
 /** Two loudnesses an ear can tell apart, and two levels of a part or a section beside the others, in dB. */
 const LOUDER = 0.2
@@ -38,9 +42,7 @@ const SAID_SINCE: readonly RemarkCode[] = ['too_peaky', 'sudden_end', 'struck_at
 export type Compared = 'since' | 'beside'
 
 /** What is said of each kind of thing that only the first of them has, and only the second. */
-interface Words {
-  /** What stands before a figure of the first. */
-  readonly there: string
+interface Words extends WrittenWords {
   readonly unheld: string
   /** Of a part, and of what a sound can have none of: its sides, or one of its bands. */
   readonly parts: Pair
@@ -50,13 +52,13 @@ interface Words {
   readonly remarks: Pair
 }
 
-type Pair = readonly [first: string, second: string]
-
 const WORDS: Readonly<Record<Compared, Words>> = {
   since: {
     there: 'before',
     unheld: 'no longer held down',
     parts: ['gone', 'new'],
+    pedals: ['no pedal any more', 'a pedal now'],
+    moves: ['moves no longer', 'moves now'],
     sections: ['silent now', 'heard now'],
     problems: ['answered', 'new'],
     outside: ['no longer outside', 'outside now'],
@@ -66,6 +68,8 @@ const WORDS: Readonly<Record<Compared, Words>> = {
     there: 'there',
     unheld: 'not held down',
     parts: ['there alone', 'here alone'],
+    pedals: ['a pedal there alone', 'a pedal here alone'],
+    moves: ['moves there alone', 'moves here alone'],
     sections: ['heard there alone', 'heard here alone'],
     problems: ['a problem there alone', 'a problem here alone'],
     outside: ['outside there alone', 'outside here alone'],
@@ -73,18 +77,29 @@ const WORDS: Readonly<Record<Compared, Words>> = {
   },
 }
 
+/** The documents of two pieces, the one before first. */
+type Documents = readonly [before: JsonObject, after: JsonObject]
+
 /**
  * What is different in `after`, in words, what matters most first. Nothing when
  * they measure the same. `how` is 'since' where it was made from `before`, and
- * 'beside' where that is another sound.
+ * 'beside' where that is another sound. With the `documents` of two pieces it
+ * tells of their pedals, their ranges and what moves in them as well.
  */
-export function compareReports(before: Report, after: Report, how: Compared = 'since'): string[] {
+export function compareReports(
+  before: Report,
+  after: Report,
+  how: Compared = 'since',
+  documents?: Documents,
+): string[] {
   const words = WORDS[how]
   const louder = change(loudnessIn(before), loudnessIn(after)) ?? 0
   const problems = [before, after].map((report) => report.problems.map(problemNamed))
   return [
     ...told(Math.abs(louder) >= LOUDER, `the whole ${signed(louder)} dB`),
-    ...(before.piece && after.piece ? piecesApart(before.piece, after.piece, louder, words) : []),
+    ...(before.piece && after.piece
+      ? piecesApart(before.piece, after.piece, louder, words, documents)
+      : []),
     ...(before.game && after.game ? gamesApart(before.game, after.game) : []),
     ...figuresApart(before, after, louder, words),
     ...inOneAlone(problems, words.problems),
@@ -193,8 +208,14 @@ const heldApart = (
 
 // --- The parts and the sections -------------------------------------------------------
 
-const piecesApart = (was: PieceReport, is: PieceReport, louder: number, words: Words): string[] => [
-  ...partsApart(was, is, louder, words),
+const piecesApart = (
+  was: PieceReport,
+  is: PieceReport,
+  louder: number,
+  words: Words,
+  documents?: Documents,
+): string[] => [
+  ...partsApart(was, is, louder, words, documents),
   ...groundApart(was, is, words),
   ...sectionsApart(was, is, louder, words),
 ]
@@ -213,8 +234,10 @@ function partsApart(
   was: PieceReport,
   is: PieceReport,
   louder: number,
-  { parts: [first, second] }: Words,
+  words: Words,
+  documents?: Documents,
 ): string[] {
+  const [first, second] = words.parts
   const before = new Map(was.parts.map((part) => [part.name, part]))
   const left = new Set(is.parts.map(({ name }) => name))
   const both = is.parts.flatMap((part) => {
@@ -225,11 +248,24 @@ function partsApart(
   const reset = both.filter(({ old, part }) => old.sound === part.sound && isReset(old, part))
   const playedIn = playedAlike(was, is)
   const rewritten = both.filter(({ old, part }) => playedIn(old) !== playedIn(part))
+  const played = formOf(was)
+  const written =
+    documents &&
+    writtenApart(
+      {
+        documents,
+        pieces: [was, is],
+        parts: both.map(({ part }) => part.name),
+        sections: [...new Set(formOf(is))].filter((name) => played.includes(name)),
+      },
+      words,
+    )
   // Those that nobody touched say how far the others were moved with them.
   const untouched = both.filter(
     (each) =>
       each.old.level === each.part.level &&
       each.old.role === each.part.role &&
+      !written?.touched.has(each.part.name) &&
       ![resounded, reset, rewritten].some((changed) => changed.includes(each)),
   )
   const all = usual((untouched.length > 0 ? untouched : both).flatMap(({ by }) => by ?? []))
@@ -251,6 +287,7 @@ function partsApart(
       rewritten.length > 0,
       `${namesOf(rewritten)} ${rewritten.length === 1 ? 'plays' : 'play'} something else`,
     ),
+    ...(written?.said ?? []),
     ...told(moved.length > 0, `${listedShort(moved, 8)} against the rest`),
     ...told(
       areMoved && isFar(all - louder, MOVED),
@@ -295,10 +332,15 @@ function sectionsApart(
     return [`its form ${listedShort(after, 12)}, ${there} ${listedShort(before, 12)}`]
   }
   const names = [...new Set(after)]
+  // By all the times it is played: what moves over the whole piece makes one of them louder than another.
   const loudnessOf =
     ({ sections: all }: PieceReport) =>
-    (n: number): number | null =>
-      all[after.indexOf(names[n])].loudness
+    (n: number): number | null => {
+      const times = all.filter(({ name }) => name === names[n])
+      if (times.every(({ loudness }) => loudness === null)) return null
+      const power = times.reduce((sum, { loudness }) => sum + gainOf(loudness ?? -Infinity) ** 2, 0)
+      return rounded(dbOf(Math.sqrt(power / times.length)))
+    }
   const [had, has] = [was, is].map(loudnessOf)
   const off = names.flatMap((name, n) => {
     const by = change(had(n), has(n))

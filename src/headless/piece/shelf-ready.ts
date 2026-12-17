@@ -2,11 +2,25 @@
 // ready for the notes it is given, and it is given each of them a little before
 // its time, as a player begins a bow before the beat.
 
-import { playable, type PlayedZone, type Slurs, speedOf } from '../../library/playable'
-import { type InstrumentZone, type LibraryInstrument } from '../../library/types'
-import { type HandedNote, type InstrumentSound, type PartSound, type StruckNote } from './format'
+import {
+  playable,
+  type Playable,
+  type PlayedZone,
+  type Slurs,
+  speedOf,
+} from '../../library/playable'
+import { type HeardSound, type InstrumentZone, type LibraryInstrument } from '../../library/types'
+import { inline, type Workers } from '../jobs'
+import {
+  type HandedNote,
+  type InstrumentSound,
+  type PartSound,
+  type ReadsZones,
+  type StruckNote,
+} from './format'
 import { type Shelf } from './shelf'
 import { picksOf } from './shelf-picks'
+import { mendingOf } from './shelf-ring'
 import { loadZones, resolvedZones, withRoom } from './shelf-zones'
 
 /** A note starts at most this share of itself before it speaks, and never more than so many seconds. */
@@ -37,18 +51,40 @@ interface Played {
   readonly slurs?: Slurs
 }
 
-/** What plays an instrument, with its recordings made ready for what it is given. */
+/** The same as far as there is room for it, how each note is handed to it, and for how long it is heard then. */
+interface Fitted extends Played {
+  readonly handed: HandedNote[]
+  readonly heard: readonly StruckNote[]
+}
+
+/** What plays an instrument, with its recordings made ready for what it is given, by these workers where they are mended. */
 export function readied<S extends Pick<PartSound, 'plays'>>(
   shelf: Pick<Shelf, 'get' | 'audio'>,
   entry: LibraryInstrument,
   sound: S,
+  workers: Workers = inline,
 ): S {
   const { plays } = sound
   if (plays.kind !== 'instrument') return sound
-  const { settings, swells, strike, zones, ...all } = playable(entry, (id) => {
+  const heardIn = (id: string): HeardSound | undefined => {
     const found = shelf.get(id)
     return found?.type === 'sound' ? found.heard : undefined
-  })
+  }
+  const usual = playable(entry, heardIn)
+  const { settings, swells, zones: tuned, ends, dies } = usual
+  /** The same where louder is asked to go with harder by so much, once for all the stretches of a part. */
+  const answers = new Map<number, Playable>()
+  const answering = (touch: number | undefined): Playable => {
+    if (touch === undefined) return usual
+    const found = answers.get(touch) ?? playable(entry, heardIn, touch)
+    answers.set(touch, found)
+    return found
+  }
+  const mending = mendingOf(
+    shelf,
+    { own: entry.zones, tuned: () => tuned(0, 0), ends, dies },
+    workers,
+  )
   const { patch } = plays
   const { instrument } = patch
   const ready: InstrumentSound = {
@@ -61,14 +97,15 @@ export function readied<S extends Pick<PartSound, 'plays'>>(
         params: { ...instrument.params, ...settings, ...said(entry) },
       },
     },
-    ready(notes) {
+    ready(notes, touch) {
+      const { strike, zones, slurs: goneOnTo } = answering(touch)
       const { instrument: own } = this.patch
       const { attack: asked, release = 0, tune = 0, fine = 0 } = own.params ?? {}
       /** A part can tune all of its instrument, and then every recording of that goes by as much faster. */
       const faster = 2 ** ((tune + fine / 100) / 12)
       const given = notes.map((each) => ({ ...each, gain: strike(each.gain) }))
       /** What there is room for of what plays them, and how they are handed to that. */
-      const fitted = ({ struck, slurs }: Played): Played & { handed: HandedNote[] } => {
+      const fitted = ({ struck, slurs }: Played): Fitted => {
         const handed = handedTo({ struck, slurs }, given, faster, asked === undefined)
         const heard = given.map(({ note, seconds }, i) => {
           const { gain, early, sooner = 0, slurred = false } = handed[i]
@@ -87,24 +124,30 @@ export function readied<S extends Pick<PartSound, 'plays'>>(
         }
         // A note whose layer is left out plays another one, and is as early as that takes to be heard.
         return left.struck === struck && left.slurs?.zones === slurs?.zones
-          ? { struck, slurs, handed }
+          ? { struck, slurs, handed, heard }
           : fitted(left)
       }
       const lowest = notes.reduce((least, { note }) => Math.min(least, note), Infinity)
-      const { struck, slurs, handed } = fitted({
-        ...all,
+      const { struck, slurs, handed, heard } = fitted({
         struck: zones(leadFor(notes) * faster, lowest),
+        slurs: goneOnTo,
       })
       const first = handed.reduce(
         (least, { early, slurred }) => (slurred ? least : Math.min(least, early)),
         MOST_LEAD,
       )
       const attack = asked ?? Math.max(slurs ? LEAST_HELD : 0, COMES_IN * first)
-      const load = (those: readonly InstrumentZone[]) => (heard: readonly StruckNote[]) =>
-        loadZones(shelf, entry.name, those, heard, own)
+      mending.expects(struck, heard, own)
+      const load =
+        (those: readonly InstrumentZone[]): ReadsZones =>
+        async (notes, signal) => {
+          const reads = await mending.reads(those, notes, own, signal)
+          return loadZones(reads.shelf, entry.name, reads.zones, notes, own)
+        }
       return {
         handed,
-        settings: { attack },
+        // Nothing but how hard it is struck says how loud it is then, whatever it is set to.
+        settings: { attack, ...(touch !== undefined && { velocity: 1 }) },
         zones: load(struck),
         ...(slurs && {
           slurs: {

@@ -8,6 +8,7 @@ import { type PreparedZoneLoad } from '../../dsp/zones/zone-map'
 import { type LoopFacts } from '../../library/fit'
 import { type BeatNote, type FollowOptions, type MusicKey, type TimedChord } from '../music'
 import { type Performing } from '../music/performing'
+import { type Pedalling } from './pedal'
 import { type Role } from './roles'
 
 /** The version of the format a document is written in. */
@@ -30,9 +31,12 @@ export interface InstrumentSound {
    * those that these notes ask for, in as many shares as it takes for each to
    * fit into one.
    */
-  readonly zones?: (notes: readonly StruckNote[]) => Promise<readonly LoadedNotes[]>
-  /** The same once it knows what it plays, for one whose recordings have to be made ready for it. */
-  readonly ready?: (notes: readonly StruckNote[]) => ReadyInstrument
+  readonly zones?: ReadsZones
+  /**
+   * The same once it knows what it plays, for one whose recordings have to be
+   * made ready for it. `touch` asks for louder to go with harder by that power.
+   */
+  readonly ready?: (notes: readonly StruckNote[], touch?: number) => ReadyInstrument
   /**
    * Its notes can grow and fall while they are held, as those of a bow and a
    * breath do. One that is `struck` as loud as it is played has each note go
@@ -47,6 +51,12 @@ export interface LoadedNotes {
   readonly zones: PreparedZoneLoad
 }
 
+/** What reads the recordings that some notes play. Once the call has ended it begins no other. */
+export type ReadsZones = (
+  notes: readonly StruckNote[],
+  signal?: AbortSignal,
+) => Promise<readonly LoadedNotes[]>
+
 /** A sampling instrument that is made ready for some notes. */
 export interface ReadyInstrument {
   /** How it is given each of them, so that they are heard as they are written. */
@@ -54,13 +64,13 @@ export interface ReadyInstrument {
   /** How it is set for them, beside how it is. */
   readonly settings: Readonly<Record<string, number>>
   /** Its recordings, for the notes as it is given them. */
-  readonly zones: (notes: readonly StruckNote[]) => Promise<readonly LoadedNotes[]>
+  readonly zones: ReadsZones
   /** The same for the notes that are slurred, which are played beside the others. Absent where they are played as those are. */
   readonly slurs?: {
     readonly settings: Readonly<Record<string, number>>
     /** Seconds a note takes to die away that another goes on from. */
     readonly release: number
-    readonly zones: (notes: readonly StruckNote[]) => Promise<readonly LoadedNotes[]>
+    readonly zones: ReadsZones
   }
 }
 
@@ -165,8 +175,12 @@ export interface PiecePart {
   readonly group?: string
   readonly duck?: Duck
   readonly feel: PartFeel
+  /** How many dB louder it is at ff than at pp. Absent: as many as what plays it makes of that. */
+  readonly rangeDb?: number
   /** How it is performed. Absent: as it is written, with its feel. */
   readonly performing?: Performing
+  /** How it uses the sustain pedal, where its section does not say. Absent: not at all. */
+  readonly pedal?: Pedalling
 }
 
 export interface PieceSpace {
@@ -239,16 +253,53 @@ export type MoveTarget =
     }
 
 /**
+ * How something goes from one value to the next: evenly, slowly at first,
+ * slowly at last, slowly at both, or not before the time of the next one.
+ */
+export const CURVES = ['straight', 'ease-in', 'ease-out', 'ease', 'steps'] as const
+export type Curve = (typeof CURVES)[number]
+
+/**
+ * How an LFO goes between its two ends. `up` goes from the first to the other
+ * and is at once back, and `down` the other way round. `random` is somewhere
+ * else in each round and stays there, and `drift` glides from one such place
+ * to the next.
+ */
+export const WAVES = ['sine', 'triangle', 'up', 'down', 'square', 'random', 'drift'] as const
+export type Wave = (typeof WAVES)[number]
+
+/** Values that something goes through, over a section or over the whole piece. */
+export interface Way {
+  readonly values: readonly number[]
+  /** The beat each value stands on, from the start of what they go over. Left out, they are evenly spaced from start to end. */
+  readonly beats?: readonly number[]
+  /** How it goes from each of them to the next one. Left out: straight. */
+  readonly curves?: readonly Curve[]
+}
+
+/** To and fro between two ends, round after round. */
+export interface Lfo {
+  readonly wave: Wave
+  /** How long a round is: in beats, or in seconds whatever the tempo is. */
+  readonly every: { readonly beats: number } | { readonly seconds: number }
+  /** The end it goes to. The one it comes from is in the values of its move. */
+  readonly to: Way
+  /** Where in a round it begins, 0 to 1: 0 is at the first end, and a half at the other. */
+  readonly phase: number
+  /** The beats in which it grows from standing in the middle to its full width. */
+  readonly fade: number
+}
+
+/**
  * A control that goes somewhere over a section, through its values. Those of
  * a level are dB from where the level of what it moves puts it: at 0 it is as
  * loud as it is with no move. Those of a pan are places, and those of a
  * control are what it is set to.
  */
-export interface Move {
+export interface Move extends Way {
   readonly target: MoveTarget
-  readonly values: readonly number[]
-  /** The beat of the section each value stands on. Left out, they are evenly spaced from start to end. */
-  readonly beats?: readonly number[]
+  /** It goes to and fro between those values and the ones in here. */
+  readonly lfo?: Lfo
 }
 
 export interface Section {
@@ -264,6 +315,8 @@ export interface Section {
   /** What each part does, for those that do something. */
   readonly lines: ReadonlyMap<string, readonly Line[]>
   readonly moves: readonly Move[]
+  /** How its parts use the sustain pedal in it, for those it says it of. Absent where it says it of none. */
+  readonly pedals?: ReadonlyMap<string, Pedalling>
 }
 
 // --- The whole ----------------------------------------------------------------------
@@ -290,6 +343,8 @@ export interface Piece {
   readonly spaces: readonly PieceSpace[]
   /** The sections in the order they are played, one as often as it comes. */
   readonly form: readonly Section[]
+  /** What moves over the whole of it. A section that moves the same itself has its own word. */
+  readonly moves: readonly Move[]
   readonly loop: boolean
   readonly mix: PieceMix
 }

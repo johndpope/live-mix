@@ -90,6 +90,24 @@ describe('what a piece asks for', () => {
     expect(workers.began).toEqual(['long', 'middle'])
   })
 
+  it('is told of its end while what it plays is still being read', async () => {
+    const stop = new AbortController()
+    const workers = workersOf(1)
+    const reading: Asked = {
+      ...asked('long', 9),
+      job: (signal) =>
+        new Promise((_, reject) => {
+          if (!signal) reject(new Error('it is told of no end'))
+          signal?.addEventListener('abort', () => reject(signal.reason as Error))
+        }),
+    }
+    const open = new HeldRenders().open()
+    const making = makeAll([reading], open, workers, { signal: stop.signal }, () => undefined)
+    stop.abort(new Error('enough'))
+    await expect(making).rejects.toThrow('enough')
+    expect(workers.began).toEqual([])
+  })
+
   it('is kept as far as it was made when it is ended', async () => {
     const open = new HeldRenders().open()
     const stop = new AbortController()

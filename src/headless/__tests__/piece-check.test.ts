@@ -503,7 +503,7 @@ describe('a group of parts', () => {
       expect.stringMatching(
         /^wrong: groups\.bass\.effects\[0\]: there is no effect "tap"\. Nearest: tape/,
       ),
-      'wrong: groups.rhythm.pan: there is no "pan" here, where effects and level can stand',
+      'wrong: groups.rhythm.pan: there is no "pan" here, where effects, level and moves can stand',
       'wrong: groups.air: is a list of 1, where a group, as in {"effects": ["tape"]}, is meant, written as an object',
       'wrong: parts.keys.group: is a list of 1, where the name of one group is meant',
       'wrong: parts.keys.send.hal: there is no space "hal". Nearest: hall.',

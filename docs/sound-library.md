@@ -574,7 +574,8 @@ lib:tugonfso36zd "Upright", in the library:
 - kind: perhaps bass or piano, by its name
 - made of: 6 recordings, put together by its .sfz file, 2 layers from soft to loud
 - notes: C2 to C5
-- a note lasts no longer than its recording: 3.6 s
+- a note lasts as long as its recording: 3.6 s. One that stops while it sounds rings on from there
+- from pp to ff: 28 dB by its recordings and its file. A part plays it so with "range":28
 - dies away over 0.6 s once let go
 - to play it: a part with {"sound":"lib:tugonfso36zd"}, and in a section notes: "C4:2". Its "params" are those of zone-sampler
 …
@@ -613,6 +614,10 @@ the disk stay as they are:
   that it speaks on its beat.
 - Where notes are short and have fewer than four takes, those of their neighbours within five
   semitones are played in turn with their own.
+- What is struck or plucked rings on where its recording stops while it still sounds, and a
+  short hole in a recording is closed
+  ([how](./instrument-formats.md#recordings-that-stop-while-they-sound)). What is bowed, blown
+  or sung ends with its recording.
 - What is bowed, blown or sung swells as the piece asks it to, and its notes can be slurred.
 - A note dies away over 0.12 s for an organ, 0.35 s for a piano, 0.7 s for strings, 3 s for
   a mallet and 8 s for a bell, and over half a second where its family was only guessed at.
