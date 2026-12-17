@@ -1121,6 +1121,36 @@ describe('a name that is only like what several are called', () => {
     const [none] = await wrongIn(host, { allow: ['Clapp'] })
     expect([...nearIn(none)].sort()).toEqual(claps.slice(3).sort())
   })
+
+  it('is near to one by the folders that it lies in, and not by its own name once more', async () => {
+    const files = [...kicks('Old/Loops', ['1'], 1), ...kicks('Loops/Loopy', ['1'], 2)]
+    const host = hostOf({ library: libraryOf({ [PACKS]: files }) })
+    const [wrong] = await wrongIn(host, { reject: ['Loops/Loopz'] })
+    expect(nearIn(wrong)[0]).toBe(`${PACKS}/Loops/Loopy`)
+  })
+
+  it('is near to what lies in no folder first, where that is called most like it', async () => {
+    const felts = [1, 2, 3].map((volume) => listed(`Vol. ${volume}/Felt.wav`, { number: volume }))
+    const host = hostOf({ library: libraryOf({ [PACKS]: felts }) })
+    await say(host, { reject: [madeId(1), madeId(2), madeId(3), 'felt-piano'] })
+    const [wrong] = await wrongIn(host, { allow: ['Felt Pianu'] })
+    expect(nearIn(wrong)).toEqual(['felt-piano', madeId(1), madeId(2)])
+  })
+})
+
+describe('a name that is like nothing that was rejected', () => {
+  it('is told some of what was all the same, up to three', async () => {
+    const files = kicks('Drums', ['1', '2', '3', '4'], 1)
+    const host = hostOf({ library: libraryOf({ [PACKS]: files }) })
+    const all = files.map(({ found }) => found.id)
+    await say(host, { reject: all })
+    const [wrong] = await wrongIn(host, { allow: ['Blorptangle'] })
+    const [start, near] = wrong.split(' Nearest: ')
+    expect(start).toBe('"Blorptangle" is the name of nothing that was rejected.')
+    const told = near.replace(/\.$/, '').split(', ')
+    expect(told).toHaveLength(3)
+    expect(all).toEqual(expect.arrayContaining(told))
+  })
 })
 
 describe('what several are called of which none was rejected', () => {
