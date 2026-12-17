@@ -1794,14 +1794,17 @@ describe('the score', () => {
       '- b@1: "timing: late claps"',
       'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.',
       'Of what a report does not look at they spoke of timing in 2 versions and hit_pitch in 1: a look at timing would have caught most.',
-      '5 lessons from what they said and stand by:',
-      '"timing: the bass drags" of claps, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"d@1","fine":["timing: the bass drags"]}.',
+      '7 lessons from what they said and stand by:',
+      // That the report of F is wrong is no word on A and B.
+      '"hidden_part" of bass and strings, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"b@1","fine":["hidden_part"]}.',
       '"dark" anywhere in a piece, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"e@1","fine":["dark"]}.',
+      // Two complaints under one code that nothing looks for are two.
+      '"timing: late claps" of claps, said once. If they say it is fine now: keep_verdict {"of":"b@1","fine":["timing: late claps"]}.',
+      '"timing: the bass drags" of bass, said once. If they say it is fine now: keep_verdict {"of":"d@1","fine":["timing: the bass drags"]}.',
       '"narrow" of e, said once. If they say it is fine now: keep_verdict {"of":"e@1","fine":["narrow"]}.',
       '"the end is odd" of e, said once. If they say it is fine now: keep_verdict {"of":"e@1","fine":["the end is odd"]}.',
-      '"hit_pitch: the kick is off" of f, said once. If they say it is fine now: keep_verdict {"of":"f@1","fine":["hit_pitch: the kick is off"]}.',
-      '1 matter they spoke of again and no longer call wrong.',
-      '2 lessons with no later word at all.',
+      'and 1 more',
+      '5 lessons with no later word at all.',
       'What they liked, the newest first:',
       '- "Slow glass", as chords, in trial-of-chords@1',
       'No answer yet to one_bar in 3 versions and dry in 3, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".',
@@ -1818,6 +1821,62 @@ describe('the score', () => {
     const score = await told({})
     expect(score).not.toContain('from what they said and stand by')
     expect(score).toContain('1 matter they spoke of again and no longer call wrong.')
+  })
+
+  /** The lessons as they are told, each with the call that stands in it. */
+  const lessons = async (): Promise<{ readonly line: string; readonly sent?: JsonObject }[]> => {
+    const lines = (await told({})).split('\n')
+    const from = lines.findIndex((line) => line.endsWith('from what they said and stand by:'))
+    return from < 0
+      ? []
+      : lines.slice(from + 1, from + 1 + Number.parseInt(lines[from], 10)).map((line) => {
+          const [, sent] = /keep_verdict (\{.*\})\.$/.exec(line) ?? []
+          return { line, ...(sent !== undefined && { sent: JSON.parse(sent) as JsonObject }) }
+        })
+  }
+
+  it('has in each lesson the call that takes it off, and takes off no other one', async () => {
+    await harbour()
+    await reel()
+    await made('Steps', undefined, 'sound', undefined, 4)
+    const { name } = await made('Low tide')
+    const said: JsonObject[] = [
+      { of: NAME, yes: [1] },
+      { of: name, wrong: ['timing: late claps', 'timing: the bass drags'] },
+      { of: 'steps@1-2', wrong: ['it rings'] },
+      { of: 'steps@1-3', wrong: ['too sharp'] },
+      { of: 'steps@1-4', wrong: ['too sharp'] },
+    ]
+    for (const all of said) await told(all)
+    const before = await lessons()
+    expect(before.map(({ line }) => line)).toEqual([
+      'hidden_part of bass, said once in a reel. If they say it is fine now: keep_verdict {"of":"harbour-at-six@1","fine":["hidden_part"]}.',
+      '"timing: late claps" of claps, said once. If they say it is fine now: keep_verdict {"of":"low-tide@1","fine":["timing: late claps"]}.',
+      '"timing: the bass drags" of bass, said once. If they say it is fine now: keep_verdict {"of":"low-tide@1","fine":["timing: the bass drags"]}.',
+      '"it rings" of steps, said once. If they say it is fine now: keep_verdict {"of":"steps@1-2","fine":["it rings"]}.',
+      '"too sharp" of steps, said 2 times. If they say it is fine now: keep_verdict {"of":"steps@1","fine":["too sharp"]}.',
+    ])
+    const left = before.map(({ line }) => line)
+    for (const { line, sent } of before) {
+      await told(sent ?? {})
+      left.splice(left.indexOf(line), 1)
+      expect((await lessons()).map((its) => its.line)).toEqual(left)
+    }
+  })
+
+  it('names no call for a lesson of what was thrown away, and says what else takes it off', async () => {
+    await harbour()
+    await call({ of: 'harbour-at-six@1', wrong: ['hidden_part: bass', 'the end is odd'] })
+    host = { ...host, works: memoryWorks() }
+    const gone = 'said once. harbour-at-six@1 is not here any more.'
+    expect((await lessons()).map(({ line }) => line)).toEqual([
+      `"hidden_part: bass" of bass, ${gone} hidden_part in "fine" of another piece whose report does not say it takes it off.`,
+      `"the end is odd" of harbour-at-six, ${gone} The same words in "fine" of another piece take it off.`,
+    ])
+    expect(await wrong({ of: 'harbour-at-six@1', fine: ['the end is odd'] })).toHaveLength(1)
+    const { name } = await made('Low tide')
+    await call({ of: name, fine: ['hidden_part', 'the end is odd'] })
+    expect(await lessons()).toEqual([])
   })
 
   it('says of a remark that it is told last now, and of no problem', async () => {

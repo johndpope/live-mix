@@ -57,19 +57,27 @@ const said = async (
   )
 }
 
-/** A verdict on one version of a piece, with what they heard in it and what they liked. */
+/**
+ * A verdict on one version of a piece, with what they heard in it and what they
+ * liked: of the version itself, or of a reel that was cut from it.
+ */
 const spoke = async (
   records: Records,
   work: string,
   turn: number,
-  its: { readonly wrong?: readonly Partial<Label>[]; readonly liked?: readonly string[] },
+  its: {
+    readonly wrong?: readonly Partial<Label>[]
+    readonly liked?: readonly string[]
+    readonly reel?: string
+  },
 ): Promise<void> => {
-  const { wrong = [], liked } = its
+  const { wrong = [], liked, reel } = its
   await writeVerdict(
     records,
     { name: work, document: { title: work } },
     {
-      ...{ of: work, kind: 'piece', title: work, work, digest: `digest-${work}` },
+      ...{ of: reel ?? work, kind: reel === undefined ? 'piece' : 'reel' },
+      ...{ title: work, work, digest: `digest-${work}` },
       ...{ when: '2026-12-16T10:00:00.000Z', turn, ...(liked && { liked }) },
       labels: wrong.map((label) => ({ words: '', heard: true, told: false, ...label })),
     },
@@ -213,6 +221,66 @@ describe('a piece read against what a person said before', () => {
     expect(under(await told(host, WHOLE), OWN)).toEqual([
       '- "it is dull" of one-bar, last said of one-bar@4',
       '- "the phrasing is odd" of one-bar, last said of one-bar@3, not said again of one-bar@4',
+    ])
+  })
+
+  it('is told what they said of this very piece, whatever they said of another one since', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    const [dull, short] = [{ words: 'it is dull' }, { words: SHORT, about: 'keys' }]
+    await spoke(records, 'one-bar@1', 1, { wrong: [dull, short] })
+    const isFine = (label: Partial<Label>) => ({ ...label, heard: false })
+    await spoke(records, 'low-tide@1', 2, { wrong: [isFine(dull), isFine(short)] })
+    const text = await told(host, CUT)
+    expect(under(text, OWN)).toEqual(['- "it is dull" of one-bar, last said of one-bar@1'])
+    // What can be measured is held against the piece all the same.
+    expect(text).toContain(`they said "${SHORT}" of keys, last said of one-bar@1`)
+    const another = await told(host, { ...CUT, title: 'Night ferry' })
+    expect(another).not.toContain('they said')
+    expect(another).not.toContain('called wrong')
+    await spoke(records, 'one-bar@1', 3, { wrong: [isFine(dull), isFine(short)] })
+    expect(await told(host, CUT)).not.toContain('called wrong')
+  })
+
+  it('is told two complaints under one code as two, each in its own words', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    const late = { words: 'timing: late claps', code: 'timing', about: 'claps' }
+    const drags = { words: 'timing: the bass drags', code: 'timing', about: 'bass' }
+    await spoke(records, 'one-bar@1', 1, { wrong: [late, drags] })
+    const lines = [
+      '- "timing: late claps" of claps, last said of one-bar@1',
+      '- "timing: the bass drags" of bass, last said of one-bar@1',
+    ]
+    expect(under(await told(host, WHOLE), OWN)).toEqual(lines)
+    expect(under(await told(host, { ...WHOLE, title: 'Low tide' }), OTHERS)).toEqual(lines)
+  })
+
+  it('is told of both what was said of this piece and of another', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    const gone = (part: string) => ({
+      ...{ words: `hidden_part: the ${part}`, code: 'hidden_part', about: part },
+    })
+    await spoke(records, 'one-bar@1', 1, { wrong: [gone('pad')] })
+    await spoke(records, 'low-tide@1', 2, { wrong: [gone('strings')] })
+    const text = await told(host, WHOLE)
+    expect(under(text, OWN)).toEqual(['- "hidden_part: the pad" of pad, last said of one-bar@1'])
+    expect(under(text, OTHERS)).toEqual([
+      '- hidden_part of any pad, said of 2 pieces, last said of low-tide@1 as "hidden_part: the strings"',
+    ])
+  })
+
+  it('names the piece where they answered a place of a reel, and has no question for their words', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    const yes = {
+      ...{ words: 'Is the keys part hard to hear here?', code: 'hidden_part', about: 'keys' },
+      ...{ number: 1, at: { seconds: 0.5 }, told: true },
+    }
+    await spoke(records, 'one-bar@1', 1, { wrong: [yes], reel: 'reel-of-one-bar@1' })
+    expect(under(await told(host, WHOLE), OWN)).toEqual([
+      '- hidden_part of keys, last said of one-bar@1 in a reel',
     ])
   })
 

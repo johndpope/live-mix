@@ -159,7 +159,7 @@ const areAlike = (a: Word, b: Word): boolean =>
  * what it says as a whole: hats that they like can still come late, and what a
  * report says of a piece can be there and be liked.
  */
-const areItsWords = (its: Word, word: Word): boolean =>
+export const areItsWords = (its: Word, word: Word): boolean =>
   its.isLiked ? isUnseen(word.label) && its.letters === word.letters : areAlike(its, word)
 
 /** Whether a later word can be on the same: what is said of one variation is on no other. */
@@ -233,8 +233,12 @@ export function isTakenBack(
 const after = (word: Word, words: readonly Word[]): Word[] =>
   words.filter(({ label, turn }) => !label.heard && turn > word.turn)
 
+/** Whether a word still stands: it says that something is fine, or none of the later ones takes it back. */
+export const isStill = (word: Word, words: readonly Word[]): boolean =>
+  !word.label.heard || !isTakenBack(word, after(word, words), words)
+
 /** Whether one says the other better: with a code in front, or with words behind the same one. */
-const isBetter = (one: Word, other: Word): boolean =>
+export const isBetter = (one: Word, other: Word): boolean =>
   one.label.heard === other.label.heard &&
   one.variation === other.variation &&
   (hasCodeFor(one, other) ||
@@ -244,10 +248,8 @@ const isBetter = (one: Word, other: Word): boolean =>
       one.behind !== ''))
 
 /** The words that still stand: those that nobody took back later, and that nobody said better. */
-export function standingOf(words: readonly Word[]): Word[] {
-  const left = words.filter(
-    (word) => !word.label.heard || !isTakenBack(word, after(word, words), words),
-  )
+export function standingOf<W extends Word>(words: readonly W[]): W[] {
+  const left = words.filter((word) => isStill(word, words))
   return left.filter((word) => !left.some((other) => isBetter(other, word)))
 }
 

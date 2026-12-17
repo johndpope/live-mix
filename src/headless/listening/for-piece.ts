@@ -6,7 +6,7 @@
 import { isJsonObject, type JsonObject } from '../../core/json'
 import { groupOf, INSTRUMENT_ROLES, type Role, roleNamed } from '../piece/roles'
 import { inSeries, isAsLate, type ListedWork } from '../tools/works'
-import { asSaidOf, type Lesson } from './lessons'
+import { type Lesson } from './lessons'
 import { compared } from './standing'
 import { type Liked, likedIn, type Verdict } from './verdicts'
 
@@ -70,25 +70,29 @@ function likenessIn({ made, roles }: InHand): (works: readonly string[]) => numb
   return (works) => Math.max(0, ...works.map((work) => all.get(work) ?? 0))
 }
 
-/** The lessons in the order in which they bear on a piece. Of two that are as near, the one said later comes first. */
-export function lessonsFor(lessons: readonly Lesson[], inHand: InHand): Bearing<Lesson> {
+/**
+ * What they called wrong in the order in which it bears on a piece: `own` is
+ * what they said of that very piece, and `others` all that has been said so far,
+ * of which what was said of nothing else is left out. Of two that are as near,
+ * the one said later comes first.
+ */
+export function lessonsFor({ own, others }: Bearing<Lesson>, inHand: InHand): Bearing<Lesson> {
   const { series } = inSeries(inHand.name)
   const kinds = kindsOf(inHand.roles)
   const likeness = likenessIn(inHand)
-  const isOwn = ({ works }: Lesson): boolean => works.includes(series)
   const isUnsaid = ({ unsaidOf }: Lesson): number => (unsaidOf === undefined ? 0 : 1)
-  const isFar = ({ scope, parts, words }: Lesson): number =>
+  const isFar = ({ scope, parts, words, lately = '' }: Lesson): number =>
     // Three pieces bore out what holds anywhere.
     scope.of === 'piece'
       ? 0
-      : distance(parts.length > 0 ? kindsOf(parts.map(roleNamed)) : kindsNamed(words), kinds)
+      : distance(
+          parts.length > 0 ? kindsOf(parts.map(roleNamed)) : kindsNamed(words ?? lately),
+          kinds,
+        )
   return {
-    own: lessons
-      .filter(isOwn)
-      .map((lesson) => asSaidOf(lesson, series))
-      .sort((one, other) => isUnsaid(one) - isUnsaid(other) || other.turn - one.turn),
-    others: lessons
-      .filter((lesson) => !isOwn(lesson))
+    own: [...own].sort((one, other) => isUnsaid(one) - isUnsaid(other) || other.turn - one.turn),
+    others: others
+      .filter(({ works }) => works.some((work) => work !== series))
       .sort(
         (one, other) =>
           isFar(one) - isFar(other) ||

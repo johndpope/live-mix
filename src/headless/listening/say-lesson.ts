@@ -3,7 +3,9 @@
 // call that takes it off. Whoever makes a piece is told once, for all of them, that
 // the person's word alone does: the maker never sends that call for them.
 
-import { counted, quoted, quotedUpTo } from '../say'
+import { listedShort } from '../report/say'
+import { counted, quotedUpTo } from '../say'
+import { readWorkName, versionName } from '../tools/works'
 import { type Lesson, type LessonCounts, type Scope } from './lessons'
 
 /** How many lessons are named at once, before the rest are counted in a tail. */
@@ -16,13 +18,17 @@ export const MOST_SAID = 6
  */
 const MOST_LETTERS = 72
 
+/** Whether a version is still here, by its name: of one that was thrown away nothing more can be kept. */
+type IsHere = (version: string) => boolean
+const allAreHere: IsHere = () => true
+
 /** Where a lesson holds, said plainly. */
 export function whereOf(scope: Scope): string {
   switch (scope.of) {
-    case 'part':
-      return `of ${scope.part}`
-    case 'section':
-      return `in ${scope.section}`
+    case 'parts':
+      return `of ${listedShort(scope.parts)}`
+    case 'sections':
+      return `in ${listedShort(scope.sections)}`
     case 'work':
       return `of ${scope.work}`
     case 'role':
@@ -32,20 +38,38 @@ export function whereOf(scope: Scope): string {
   }
 }
 
-/** What the matter is, in their words where they gave any. */
-const saidOf = ({ words, code }: Lesson, letters = MOST_LETTERS): string => {
-  if (words !== '') return quotedUpTo(words, letters)
-  return code === undefined
-    ? 'something they put in no words'
-    : `what ${quoted(code)} looks for, which they put in no words`
+/** What the matter is: in their words where it always was in the same ones, and else by its code. */
+const saidOf = ({ words, code = '' }: Lesson, letters = MOST_LETTERS): string =>
+  words === undefined ? code : quotedUpTo(words, letters)
+
+/** In what they said it last, where it is told by its code: that alone does not say it. */
+const lastIn = ({ isAsked, lately }: Lesson, letters = MOST_LETTERS): string =>
+  isAsked ? ' in a reel' : lately === undefined ? '' : ` as ${quotedUpTo(lately, letters)}`
+
+/** A version with no number of a variation behind it. */
+const wholeOf = (version: string): string => {
+  const its = readWorkName(version)
+  return its.variation === undefined || its.version === undefined
+    ? version
+    : versionName(its.name, its.version)
 }
 
-/** How often it was said and of how much. Nothing is said of a matter that was said once, of one piece. */
+/** How often it was said and of how many works. Undefined where it was of one. */
 const oftenSaid = ({ standing, works }: Lesson): string | undefined => {
   const of = counted(works.length, 'piece')
   if (works.length < 2) return undefined
   if (standing + 1 >= works.length) return `said of ${of}`
   return standing < 1 ? `said once, of ${of}` : `said ${standing + 1} times, of ${of}`
+}
+
+/** The same where it was of one work, by how many versions of it. */
+const oftenInOne = ({ times, versions }: Lesson): string => {
+  const all = new Set(versions.map(wholeOf)).size
+  return times < 2
+    ? 'said once'
+    : all > 1
+      ? `said of ${counted(all, 'version')}`
+      : `said ${times} times`
 }
 
 /** Where it holds, or nothing where one message was on several whole pieces: then none of them is the place. */
@@ -59,31 +83,43 @@ const unsaid = ({ unsaidOf, versions }: Lesson): string => {
   return `, not said again of ${unsaidOf === versions.at(-1) ? 'a later render' : unsaidOf}`
 }
 
-/** The call that takes a lesson off, which is theirs to make and nobody else's. */
-export const liftLesson = ({ words, versions }: Lesson): string =>
-  `keep_verdict {"of":${JSON.stringify(versions.at(-1) ?? '')},"fine":[${JSON.stringify(words)}]}`
-
-/** How a lesson goes, said at the end of every sentence about one. */
-const offWith = (lesson: Lesson): string => {
-  const { words, versions } = lesson
-  const of = versions.at(-1) ?? ''
-  return words === '' || words.length > MOST_LETTERS
+/**
+ * How a lesson goes, said at the end of every sentence about one: the call that
+ * takes it off, which is theirs to make and nobody else's.
+ */
+function offWith({ words, code, versions }: Lesson, isHere: IsHere): string {
+  const newest = versions.filter(isHere).at(-1)
+  if (newest === undefined) {
+    const gone = `${versions.at(-1) ?? 'It'} is not here any more.`
+    // Beside a report that says it, a word that it is fine is on that report.
+    return code === undefined
+      ? `${gone} The same words in "fine" of another piece take it off.`
+      : `${gone} ${code} in "fine" of another piece whose report does not say it takes it off.`
+  }
+  // What was said of several is taken off of none of them alone.
+  const of = versions.length > 1 ? wholeOf(newest) : newest
+  const what = words ?? code ?? ''
+  return what.length > MOST_LETTERS
     ? `It is taken off by its very words in "fine", with ${of} in "of".`
-    : `If they say it is fine now: ${liftLesson(lesson)}.`
+    : `If they say it is fine now: keep_verdict {"of":${JSON.stringify(of)},"fine":[${JSON.stringify(what)}]}.`
 }
 
 /** One lesson, as a person is told it who asks how their lessons stand. */
-export const lessonLine = (lesson: Lesson): string =>
-  `${saidOf(lesson)}${placed(lesson)}, ${oftenSaid(lesson) ?? 'said once'}${unsaid(lesson)}. ${offWith(lesson)}`
+export function lessonLine(lesson: Lesson, isHere: IsHere = allAreHere): string {
+  const often = oftenSaid(lesson) ?? oftenInOne(lesson)
+  const last = lastIn(lesson)
+  const said = `${often}${last === '' || lesson.times < 2 ? last : `, last${last}`}`
+  return `${saidOf(lesson)}${placed(lesson)}, ${said}${unsaid(lesson)}. ${offWith(lesson, isHere)}`
+}
 
-/** What a lesson was last said of, and whether it was said again after that. */
-const lastSaid = (lesson: Lesson): string =>
-  `last said of ${lesson.versions.at(-1) ?? 'a piece'}${unsaid(lesson)}`
+/** What a lesson was last said of and in which words, and whether it was said again after that. */
+const lastSaid = (lesson: Lesson, letters?: number): string =>
+  `last said of ${lesson.versions.at(-1) ?? 'a piece'}${lastIn(lesson, letters)}${unsaid(lesson)}`
 
 /** One lesson, as whoever makes a piece is told it. */
 export const makerLine = (lesson: Lesson, letters?: number): string => {
   const often = oftenSaid(lesson)
-  return `${saidOf(lesson, letters)}${placed(lesson)}, ${often ? `${often}, ` : ''}${lastSaid(lesson)}`
+  return `${saidOf(lesson, letters)}${placed(lesson)}, ${often ? `${often}, ` : ''}${lastSaid(lesson, letters)}`
 }
 
 /** What is told of a piece that breaks a lesson, with what was found in it. */
@@ -91,8 +127,8 @@ export const brokenLine = (lesson: Lesson, found: string): string =>
   `they said ${saidOf(lesson)}${placed(lesson)}, ${lastSaid(lesson)}, and ${found}`
 
 /** The lessons named up to `most`, with a tail that counts the rest. */
-const named = (lessons: readonly Lesson[], most: number): string[] => {
-  const said = lessons.slice(0, most).map((lesson) => lessonLine(lesson))
+const named = (lessons: readonly Lesson[], isHere: IsHere, most: number): string[] => {
+  const said = lessons.slice(0, most).map((lesson) => lessonLine(lesson, isHere))
   const left = lessons.length - said.length
   return left > 0 ? [...said, `and ${left} more`] : said
 }
@@ -101,6 +137,7 @@ const named = (lessons: readonly Lesson[], most: number): string[] => {
 export function lessonStanding(
   lessons: readonly Lesson[],
   counts: LessonCounts,
+  isHere: IsHere = allAreHere,
   most = MOST_SAID,
 ): string[] {
   const { stopped, unspoken } = counts
@@ -114,5 +151,5 @@ export function lessonStanding(
       : `${counted(stopped, 'matter')} they spoke of again and no longer call wrong.`,
     unspoken === 0 ? undefined : `${counted(unspoken, 'lesson')} with no later word at all.`,
   ].filter((line) => line !== undefined)
-  return [...head, ...named(lessons, most), ...after]
+  return [...head, ...named(lessons, isHere, most), ...after]
 }

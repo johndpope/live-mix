@@ -672,7 +672,7 @@ describe('what they liked, as {} tells it', () => {
     const liked = likedIn(await told({}))
     // The lessons they left are told before this, and take the room first: what
     // they still call wrong is what the next piece is held to.
-    expect([liked.length, liked.at(-1)]).toEqual([4, '- and 21 more'])
+    expect([liked.length, liked.at(-1)]).toEqual([2, '- and 23 more'])
     // Of their words each has a line's worth, up to the end of a word.
     expect(liked[0]).toBe(
       '- a-piece-with-quite-a-long-name-12@1: "32 and then it goes on for a while and then it goes on for a while and..."',
