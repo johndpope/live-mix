@@ -9,8 +9,8 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { inline, type JobRun, type Workers } from '../jobs'
 import { truePeakOf } from '../piece/finish'
 import { type Piece } from '../piece/format'
-import { HeldRenders, type OpenRenders } from '../piece/held'
-import { makeAll, madeOf, missingOf, prepareToPlay } from '../piece/make'
+import { HeldRenders } from '../piece/held'
+import { makeAll, type MakingWith, madeOf, missingOf, prepareToPlay, struckOn } from '../piece/make'
 import { type Maker, renderPiece, type RenderedPiece, soundingParts } from '../piece/render'
 import { dbOf, gainOf, hear, loudnessOf } from '../piece/series'
 import { layerOf, type Layers, MAIN } from './layers'
@@ -71,18 +71,15 @@ export async function renderMusic(
   const inLayer = (part: string): string => layerOf(layers, part)
   const written = await renderPiece(piece, { workers, held, sampleRate, ...run })
   const { piece: bare, ...shared } = await withoutShared(piece, inLayer, { sampleRate, ...run })
-  const plan = planMusic(bare)
   const open = held.open()
   try {
-    const maker = makerOf(open, workers, run)
+    const how = { open, workers, run }
+    const plan = await planMusic(bare, struckOn(sampleRate, how))
+    const maker = makerOf(how)
     const set =
       shared.leftOut.length === 0
         ? written.parts
-        : await soundingParts(
-            await prepareToPlay(bare, sampleRate, { open, workers, run }),
-            maker,
-            run,
-          )
+        : await soundingParts(await prepareToPlay(bare, sampleRate, how), maker, run)
     const mixed = phraseMixer(plan, set, { ...maker, sampleRate, run })
     const made = new Map<string, PlanarAudio>()
     const silence = silent(SILENCE_SEC, sampleRate)
@@ -105,7 +102,7 @@ export async function renderMusic(
 }
 
 /** What makes the sounds that are asked for, and holds them for as long as `open` is. */
-function makerOf(open: OpenRenders, workers: Workers, run: JobRun): Maker {
+function makerOf({ open, workers, run }: MakingWith): Maker {
   return {
     make: (asked) => makeAll(missingOf(asked, open), open, workers, run, () => undefined),
     made: (one) => madeOf(one, open),

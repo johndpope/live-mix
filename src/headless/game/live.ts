@@ -11,6 +11,7 @@ import { inline, type JobRun, type Workers } from '../jobs'
 import { type MoveTarget, type Piece, type PiecePart } from '../piece/format'
 import { HeldRenders } from '../piece/held'
 import { levelInGroup } from '../piece/levels'
+import { struckOn } from '../piece/make'
 import { HELD_GAIN } from '../piece/perform'
 import { renderPiece } from '../piece/render'
 import { dbOf, gainOf, loudnessOf } from '../piece/series'
@@ -68,7 +69,10 @@ export async function liveMusic(
   }: LiveMusicOptions = {},
 ): Promise<LiveMusic> {
   const written = await renderPiece(piece, { workers, held, sampleRate, ...run })
-  const plan = planMusic(piece)
+  const open = held.open()
+  const plan = await planMusic(piece, struckOn(sampleRate, { open, workers, run })).finally(() => {
+    open.close()
+  })
   const phrases = plan.phrases.map(({ section, seconds, parts }): BankPhrase => {
     const notes = parts.map((each) => {
       const inAll = layerOf(layers, each.part.name) === MAIN
@@ -119,7 +123,10 @@ function notesOf(
     }
     return fromSec > 0 ? [] : span.held.map((each) => ({ ...each, atSec: 0, durSec: span.seconds }))
   })
-  return [...notes, ...[...held, ...through].map((each) => ({ ...each, gain: HELD_GAIN }))]
+  return [
+    ...notes,
+    ...[...held, ...through].map((each) => ({ ...each, gain: each.gain ?? HELD_GAIN })),
+  ]
     .sort((a, b) => a.atSec - b.atSec || a.note - b.note)
     .map(({ atSec, durSec, note, gain }) => ({
       ...{ at: rounded(atSec, 5), seconds: rounded(durSec, 5) },

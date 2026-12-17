@@ -24,8 +24,11 @@ export interface PreparedPiece {
   readonly spaces: readonly PieceSpace[]
 }
 
-export function prepare(piece: Piece, sampleRate: number): PreparedPiece {
-  const timeline = timelineOf(piece)
+export function prepare(
+  piece: Piece,
+  sampleRate: number,
+  timeline = timelineOf(piece),
+): PreparedPiece {
   const lap = piece.loop ? Math.round(timeline.seconds * sampleRate) : undefined
   const courses = coursesOf(piece, timeline, STOCK_DEVICES)
   const parts = perform(piece, timeline)

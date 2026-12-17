@@ -15,7 +15,7 @@ import { HELD_GAIN, type PlayedNote, type PlayedPart } from './perform'
 import { type PreparedPiece, workIn } from './prepare'
 import { type Heard, HOP_SEC } from './series'
 import { playerOf } from './strikes'
-import { type Asked, type Work } from './work'
+import { type Asked } from './work'
 
 /** Hears some sounds, each by itself. */
 export type Hears = (asked: readonly Asked[]) => Promise<readonly Heard[]>
@@ -41,7 +41,7 @@ const AROUND_BARS = 0.5
  * In that a note counts for no more than so many units over or under the notes
  * around it. Of the notes of a melody, pianists strike 98 in a hundred within
  * that. One that goes further is an accent. It is louder itself, and the notes
- * beside it are no softer for it.
+ * beside it are hardly softer for it.
  */
 const STANDS_OUT = 12
 /**
@@ -100,11 +100,11 @@ interface Instrument {
  * A piece with each part struck so that it goes as deep as its player does.
  * Each section is taken by itself: where its line is fullest it is as loud as
  * a usual note of its instrument that is struck so hard, and the others are as
- * much softer than that as they are meant to be. So a section that is played
- * softly is as soft as its instrument makes it, and its line goes as deep as
- * that leaves room for. No note of it is louder than a usual one that is struck
- * as hard as it is meant, so an instrument that goes deeper by itself keeps
- * what it has.
+ * much softer than that as they are meant to be. So the fullest note of a
+ * section that is played softly is as loud as its instrument makes it, and its
+ * line goes as deep under that as there is room for. No note of it is louder
+ * than a usual one that is struck as hard as it is meant, so an instrument that
+ * goes deeper by itself keeps what it has.
  *
  * Every note is struck for how loud it is to be, whatever its key gives by
  * itself. A line is then even where its player means it to be, soft or full,
@@ -114,27 +114,40 @@ interface Instrument {
  * and for what grows while it is held.
  */
 export async function inDepth(prepared: PreparedPiece, hears: Hears): Promise<PreparedPiece> {
+  const struck = await struckInDepth(prepared, hears)
+  if (struck.size === 0) return prepared
+  const parts = prepared.parts.map(({ played, work }) => {
+    const its = struck.get(played)
+    return { played, work: its ? workIn(prepared, its) : work }
+  })
+  return { ...prepared, parts }
+}
+
+/**
+ * What the instruments of such a piece are given, by what is played on them.
+ * A part that gives its instrument what it plays is not in it.
+ */
+export async function struckInDepth(
+  prepared: PreparedPiece,
+  hears: Hears,
+): Promise<ReadonlyMap<PlayedPart, PlayedPart>> {
   const deep = prepared.parts.flatMap(({ played }) => {
     const depth = depthOf(played)
     return depth > 0 ? [{ played, depth }] : []
   })
-  if (deep.length === 0) return prepared
+  if (deep.length === 0) return new Map()
   const instruments = await instrumentsOf(
     prepared,
     deep.map(({ played }) => played),
     hears,
   )
-  const struck = new Map<PlayedPart, readonly Work[]>()
-  deep.forEach(({ played, depth }, n) => {
-    const instrument = instruments[n]
-    if (rangeOf(instrument.usual) < ANSWERS_DB) return
-    struck.set(played, workIn(prepared, struckFor(played, instrument, depth, prepared)))
-  })
-  const parts = prepared.parts.map(({ played, work }) => ({
-    played,
-    work: struck.get(played) ?? work,
-  }))
-  return { ...prepared, parts }
+  return new Map(
+    deep.flatMap(({ played, depth }, n) =>
+      rangeOf(instruments[n].usual) < ANSWERS_DB
+        ? []
+        : [[played, struckFor(played, instruments[n], depth, prepared)] as const],
+    ),
+  )
 }
 
 // --- Who goes how deep ----------------------------------------------------------------

@@ -2,11 +2,13 @@
 // before is taken as it is, and the workers make the rest side by side.
 
 import { type JobRun, type Workers } from '../jobs'
-import { inDepth } from './depth'
+import { type Hears, inDepth, struckInDepth } from './depth'
 import { type Piece } from './format'
 import { type OpenRenders } from './held'
+import { type PlayedPart } from './perform'
 import { prepare, type PreparedPiece } from './prepare'
 import { type RenderedStretch } from './stretch-job'
+import { type Timeline } from './timeline'
 import { type Asked } from './work'
 
 /** What has to be made of what is asked, once each and the longest first, so that none is left alone at the end. */
@@ -23,6 +25,20 @@ export function madeOf({ key }: Asked, open: OpenRenders): RenderedStretch {
   return render
 }
 
+/** Who makes sounds, and where they are held. */
+export interface MakingWith {
+  readonly open: OpenRenders
+  readonly workers: Workers
+  readonly run: JobRun
+}
+
+const hearing =
+  ({ open, workers, run }: MakingWith): Hears =>
+  async (asked) => {
+    await makeAll(missingOf(asked, open), open, workers, run, () => undefined)
+    return asked.map((one) => madeOf(one, open))
+  }
+
 /**
  * What a piece comes to, once the instruments of those who perform in it have
  * been heard: how hard each of them has to be struck follows from that.
@@ -30,12 +46,21 @@ export function madeOf({ key }: Asked, open: OpenRenders): RenderedStretch {
 export const prepareToPlay = (
   piece: Piece,
   sampleRate: number,
-  { open, workers, run }: { open: OpenRenders; workers: Workers; run: JobRun },
-): Promise<PreparedPiece> =>
-  inDepth(prepare(piece, sampleRate), async (asked) => {
-    await makeAll(missingOf(asked, open), open, workers, run, () => undefined)
-    return asked.map((one) => madeOf(one, open))
-  })
+  how: MakingWith,
+): Promise<PreparedPiece> => inDepth(prepare(piece, sampleRate), hearing(how))
+
+/**
+ * Says what each part of a piece that plays something does on a timeline, struck
+ * as hard as it is there. This is for whoever has the sounds of a piece made
+ * otherwise than the piece does: a game has them phrase by phrase.
+ */
+export const struckOn =
+  (sampleRate: number, how: MakingWith) =>
+  async (piece: Piece, timeline: Timeline): Promise<PlayedPart[]> => {
+    const prepared = prepare(piece, sampleRate, timeline)
+    const struck = await struckInDepth(prepared, hearing(how))
+    return prepared.parts.map(({ played }) => struck.get(played) ?? played)
+  }
 
 /**
  * Makes it, and hands each to `open` as soon as it is there, so that one that
