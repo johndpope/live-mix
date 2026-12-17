@@ -11,12 +11,18 @@ import { makeMusic } from '../tools/make-music'
 import { memoryRecords, type Records } from '../tools/records'
 import { callTool } from '../tools/tool'
 import { readAssetsFromSource } from './support'
-import { hostOf } from './tools-support'
+import { hostOf as hostWith, markedWorks } from './tools-support'
 
 // A piece that is made is rendered from the sounds the package carries.
 beforeAll(readAssetsFromSource)
 
 const SHORT = 'the phrases are cut too short'
+
+/** What tells the folder that all of it was made in, and mostly thrown away again, from any other. */
+const FOLDER = 'this-folder'
+
+const hostOf = (its: Partial<ToolHost> = {}): ToolHost =>
+  hostWith({ works: markedWorks(FOLDER), ...its })
 
 /** A bar of strokes a quarter of a beat each, which no phrase lasts a bar of. */
 const CUT: JsonObject = {
@@ -45,7 +51,7 @@ const said = async (
     { name: work, document: { title: work } },
     {
       ...{ of: `${work}@1`, kind: 'piece', title: work, work, digest: `digest-${turn}` },
-      ...{ when: `2026-12-16T1${turn}:00:00.000Z`, turn },
+      ...{ folder: FOLDER, when: `2026-12-16T1${turn}:00:00.000Z`, turn },
       labels: [
         {
           ...{ words, heard, told: false },
@@ -79,7 +85,7 @@ const spoke = async (
     {
       ...{ of: reel ?? work, kind: reel === undefined ? 'piece' : 'reel' },
       ...{ title: work, work, digest: `digest-${work}` },
-      ...{ when: `2026-12-16T1${turn}:00:00.000Z`, turn, ...(liked && { liked }) },
+      ...{ folder: FOLDER, when: `2026-12-16T1${turn}:00:00.000Z`, turn, ...(liked && { liked }) },
       ...(message !== undefined && { said: message }),
       labels: wrong.map((label) => ({ words: '', heard: true, told: false, ...label })),
     },

@@ -20,6 +20,7 @@ import { type LibraryCounts, type ToolLibrary } from '../tools/library'
 import { Making } from '../tools/making'
 import { memoryWorks } from '../tools/memory-works'
 import { memoryRecords } from '../tools/records'
+import { type Works } from '../tools/works'
 
 /** A file of a folder: what a scan finds in it, and its samples where it is to be played. */
 export interface Filed {
@@ -143,6 +144,12 @@ export function libraryOf(disk: Disk, named: readonly string[] = Object.keys(dis
       }),
   }
 }
+
+/** What is made in a folder on a disk, which something tells from any other. */
+export const markedWorks = (mark = 'this-folder'): Works => ({
+  ...memoryWorks(),
+  mark: () => Promise.resolve(mark),
+})
 
 /** A host as a test needs one: the jobs are done on this thread, and every call is waited for. */
 export const hostOf = (over: Partial<ToolHost> = {}): ToolHost => ({

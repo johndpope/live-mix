@@ -5,7 +5,7 @@
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
 import { readTrial, reelKnown } from '../listening/kept'
-import { lessonCounts, lessonsOf } from '../listening/lessons'
+import { heardIn, lessonCounts, lessonsOf } from '../listening/lessons'
 import { lessonStanding } from '../listening/say-lesson'
 import {
   digestIn,
@@ -17,6 +17,7 @@ import {
   verdictsRead,
   writeVerdict,
 } from '../listening/verdicts'
+import { areHere, hereIn, whose } from '../listening/whose'
 import { listedShort } from '../report/say'
 import { leftLines, saidOf, soFarLines } from './heard'
 import { type ToolHost } from './host'
@@ -144,8 +145,10 @@ async function keep(
   const { of, said, reject, whole, allow } = asked
   const when = new Date().toISOString()
   const missed: Unread[] = []
-  const before = await verdictsIn(records, (each) => missed.push(each))
+  const kept = await verdictsIn(records, (each) => missed.push(each))
   const unread = unreadSaid('verdicts', missed)
+  const here = hereIn(host.works)
+  const before = await whose(kept, here)
   const found = of === undefined ? undefined : await heardAs(of, host.works)
   const heard = typeof found === 'string' ? undefined : found
   if (heard && !isOfWork(asked) && !isOfSounds(asked) && whole === undefined) {
@@ -160,7 +163,7 @@ async function keep(
   const { works, workers } = host
   const taken =
     heard && isOfWork(asked)
-      ? await takenOf(heard, asked, { works, workers, signal, records, before, when })
+      ? await takenOf(heard, asked, { works, workers, signal, records, here, before, when })
       : undefined
   // A number is that of a sound in a trial, and means nothing where that was not found.
   const [never, again] = [reject, allow].map((names) =>
@@ -206,8 +209,10 @@ async function keep(
   }
   const { work, name, isOnly } = heard
   const turn = before.reduce((most, each) => Math.max(most, each.turn), 0) + 1
+  const folder = await here.mark()
   await writeVerdict(records, work, {
     ...{ of: name, kind: work.kind, title: work.title, ...taken.its, when, turn },
+    ...(folder !== undefined && { folder }),
     ...(said !== undefined && { said }),
   })
   const lines = await linesOf(taken, records)
@@ -237,8 +242,10 @@ async function stillAgainst(
   const { works, library } = host
   const units = again.map((unit) => ({ ...unit, why: '', when: '' }))
   const offered = rejectedBy(units, library)
+  const all = await whose(await verdictsIn(records), hereIn(works))
   const trials = await Promise.all(
-    notLikedIn(await verdictsIn(records)).map(async ({ of, digest, sounds }) => {
+    notLikedIn(all).map(async ({ sounds, digest, ...its }) => {
+      const { of } = its
       const found = await works.open(of).catch(() => undefined)
       const work = found && 'work' in found ? found.work : undefined
       const trial = work && digestIn(work) === digest ? readTrial(work) : undefined
@@ -251,7 +258,7 @@ async function stillAgainst(
           return offered.anywhere(its.entry ?? its).length > 0 ? [number] : []
         }),
       )
-      return { of, numbers: numbers.flat(), isHere: trial !== undefined }
+      return { ...its, numbers: numbers.flat(), isHere: trial !== undefined }
     }),
   )
   return stillAgainstLines(trials.filter(({ numbers }) => numbers.length > 0))
@@ -293,7 +300,9 @@ async function whyNotCounted(
 }
 
 async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
-  const { its: all, unread } = await verdictsRead(host)
+  const { its, unread } = await verdictsRead(host)
+  const here = hereIn(host.works)
+  const all = await whose(its, here)
   const tally = tallyOf(all)
   // A reel that was thrown away cannot be answered any more, and another one can have its name by now.
   const isThere = await Promise.all(
@@ -304,26 +313,21 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
     }),
   )
   const waiting = tally.waiting.filter((_, n) => isThere[n])
-  // Nor can what a report said of a version that was thrown away, and nothing is taken back of one.
-  const made = await host.works.all().catch(() => undefined)
-  const here = made?.flatMap(({ name, versions }) =>
-    versions.map((each) => versionName(name, each)),
-  )
-  const isHere = (of: string): boolean => {
-    const { name, version } = readWorkName(of)
-    return version === undefined || (here?.includes(versionName(name, version)) ?? true)
-  }
-  const open = tally.open.filter(({ work }) => isHere(work))
+  // Nor can what a report said of a version that is not here, and nothing is taken back of one.
+  const lessons = lessonsOf(all)
+  const asked = tally.open.map((each) => ({ ...each, of: each.work }))
+  const isHere = await areHere([...asked, ...lessons.flatMap(heardIn)], here)
+  const open = asked.filter((each) => isHere(each.of, each))
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
     ...{ versions, works, trials, codes: Object.fromEntries(codes) },
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
-  const lessons = lessonStanding(lessonsOf(all), lessonCounts(all), isHere)
+  const standing = lessonStanding(lessons, lessonCounts(all), isHere)
   const lost = [...unread, ...reelsUnread(await whyNotCounted(all, host, records))]
   return {
-    text: scoreText({ ...tally, waiting, open }, await rejectedList(host), lessons, lost),
+    text: scoreText({ ...tally, waiting, open }, await rejectedList(host), standing, lost),
     data: data as unknown as JsonObject,
   }
 }

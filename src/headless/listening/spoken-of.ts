@@ -1,0 +1,64 @@
+// What a person spoke of, told apart from everything that has its name. Their
+// words are kept for all that they ever hear, and names are given by each folder
+// to what lies in it. So a sound can have the name of a piece, and a piece in
+// another folder the name of this one. What a word is on is its kind, the folder
+// and the name together, and never the name alone.
+
+import { inSeries, readWorkName, type WorkKind } from '../tools/works'
+import { type Verdict } from './verdicts'
+
+/** What can be spoken of: what is made here, and what a reel can be cut from besides: a file, or a sound of the library. */
+export type HeardKind = WorkKind | 'file'
+
+/** What a verdict is on, beside one folder. `whose` works it out for all of them. */
+export interface SpokenOf {
+  readonly kind: HeardKind
+  /** The mark of the folder it is in, where that is another one, and empty where nobody knows which. */
+  readonly elsewhere?: string
+}
+
+/** A version that something was said of. */
+export interface HeardVersion {
+  /** Its name, which another one can have in another folder, or here once it was thrown away. */
+  readonly of: string
+  /** What tells its document from that of any other one. Absent where nobody knows. */
+  readonly digest?: string
+  readonly isElsewhere?: true
+}
+
+/**
+ * Of what kind the thing is that a verdict is on, as far as it says so. An
+ * answer to a reel is on what that was cut from, and what has no version was
+ * not made here. Undefined for one from before a reel said it of anything else.
+ */
+export function kindSaid({ kind, reel, work }: Verdict): HeardKind | undefined {
+  if (kind !== 'reel') return kind
+  return reel?.kind ?? (readWorkName(work).version === undefined ? 'file' : undefined)
+}
+
+/** What a verdict is on. One that was held against no folder is on something of this one. */
+export const spokenOf = (verdict: Verdict): SpokenOf =>
+  verdict.on ?? { kind: kindSaid(verdict) ?? 'piece' }
+
+export const isElsewhere = (verdict: Verdict): boolean => spokenOf(verdict).elsewhere !== undefined
+
+/** The same as a field of what is worked out of a verdict, which has none for what is of this folder. */
+export const elsewhereIn = (verdict: Verdict): { readonly isElsewhere?: true } =>
+  isElsewhere(verdict) ? { isElsewhere: true } : {}
+
+/**
+ * What everything of one title is known by, in all its versions: a piece of this
+ * folder by its name, and all else by its kind and its folder as well. No name
+ * has the signs in it that those are written with.
+ */
+export function knownBy(verdict: Verdict): string {
+  const { kind, elsewhere } = spokenOf(verdict)
+  const { series } = inSeries(verdict.work)
+  return kind === 'piece' && elsewhere === undefined
+    ? series
+    : JSON.stringify([kind, elsewhere, series])
+}
+
+/** What is said behind the name of something, which without that would be read as the name of what is here. */
+export const whereItIs = (its: { readonly isElsewhere?: boolean }): string =>
+  its.isElsewhere ? ' in another folder' : ''

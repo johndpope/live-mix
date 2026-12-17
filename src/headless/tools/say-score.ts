@@ -2,6 +2,7 @@
 // far. It is told to them alone, so it has their own words, cut short where they
 // are long.
 
+import { whereItIs } from '../listening/spoken-of'
 import { type Complaint, type Liked, type Tally } from '../listening/verdicts'
 import { listed } from '../names'
 import { type Answers, REMARKS } from '../report'
@@ -134,12 +135,16 @@ function codeLine([code, answers]: readonly [string, Answers & { readonly open: 
 /** What nothing looks for, and how one of them is taken off again: by its very words, which "of" alone tells whole. */
 function complaintLines(complaints: readonly Complaint[]): string[] {
   if (complaints.length === 0) return []
-  const more = complaints.length - MOST_COMPLAINTS
+  const told = complaints.slice(0, MOST_COMPLAINTS)
+  const more = complaints.length - told.length
+  const there = told.some(({ isElsewhere }) => isElsewhere)
+    ? ' One in another folder is taken off there.'
+    : ''
   return [
     'What nothing looks for, in their words, the newest first:',
-    ...complaints.slice(0, MOST_COMPLAINTS).map(({ work, words }) => `- ${work}: ${quoted(words)}`),
+    ...told.map((its) => `- ${its.work}${whereItIs(its)}: ${quoted(its.words)}`),
     ...(more > 0 ? [`- and ${more} more`] : []),
-    'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.',
+    `One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.${there}`,
   ]
 }
 
@@ -157,7 +162,9 @@ function likedLines(liked: readonly Liked[], room: number): string[] {
   if (liked.length === 0) return []
   const all = [
     'What they liked, the newest first:',
-    ...liked.slice(0, MOST_LIKED).map(({ of, sound, as, words }) => {
+    ...liked.slice(0, MOST_LIKED).map((its) => {
+      const { sound, as, words } = its
+      const of = `${its.of}${whereItIs(its)}`
       const what =
         sound === undefined || as === undefined ? of : `${quoted(sound)}, as ${as}, in ${of}`
       return `- ${what}${words === undefined ? '' : `: ${quotedUpTo(words, LONGEST_LIKED)}`}`

@@ -237,11 +237,10 @@ nothing was measured for. A report has no figure for how far off `low_thirds`, `
 `sudden_end` are, so a no to one of these holds however much of it there is by now.
 
 The versions of a piece are those with its title, so "Etude 1" and "Etude 2" are two
-pieces. What a person says is kept for them, and what is made is kept in a folder, so a
-piece in another folder can have the same title. A no counts while the version they said
-it of is still what is here by that name, or was thrown away. One of a later version
-than the last that is here is taken for one of another folder. Of a sound in several
-variations a reel is cut from one, and a no at a place of it is on that one alone.
+pieces. A piece in another folder can have the same title, and a no counts for [the one
+that they said it of](#which-one-it-is-of) alone, also once the version that they heard
+was thrown away. Of a sound in several variations a reel is cut from one, and a no at a
+place of it is on that one alone.
 
 The answer names what it leaves out, with the version they said it of. Of a thing that
 is asked about at another time it names the time. For a thing that is left out
@@ -991,6 +990,37 @@ the report either, it says what still stands. A complaint that nothing looks for
 is also taken back by its very words in `liked`. What is said again after that
 counts again.
 
+### Which one it is of
+
+What they say is of the very thing that they heard, and a name does not say which that
+is. What is made gets its name in the folder that it is kept in, and what a person says
+is kept for them, in one place for all their folders. So a piece in another folder can
+have the title of this one, and a sound in this folder can have it too.
+
+A verdict has the mark of the folder that it was said in: twelve signs that tell it from
+any other and do not say where it is. What was said in this folder is of the piece here,
+also where the version that they heard was thrown away, and where the next one has its
+number by now. A folder that has another name or another place by now is known by what
+lies in it. Where one of the versions that they spoke of there is here as they heard it,
+all that they said there of that name is of what is here. So a piece that was copied
+with its files is one piece in both places. What was kept before there was such a mark
+goes by what they heard. Where that is not here any more, a number that this folder has
+come to is taken for one that was thrown away here, and a higher one for one of another
+folder.
+
+Whoever makes a piece is told first what was said of it in this folder. What was said of
+a piece of its title in another folder comes next, under a heading that says so: it can
+be the same one, begun again in another place, and it can be another one. What is named
+and is of another folder has that behind its name, wherever it is told. A word that
+something is fine takes off what was said of the piece that it is on. What was said of
+the one in the other folder goes with it only where it would for a piece of any other
+title: in the very same words, by the code alone, or by the code of what a report looks
+for with a part of the same kind and no place.
+
+What was said of a sound, or of the rehearsal of a game, is of things of that kind
+alone. Nobody who makes a piece is told it, it bears out nothing that was said of a
+piece, and it takes nothing of that back.
+
 ### Where it is kept
 
 What is said in one call is a file of its own, in the folder `verdicts` beside
@@ -1003,7 +1033,8 @@ down leaves out what a person said, and so does an error. It tells back only wha
 is to be put right, such as a name that nothing has, or a code that is written
 wrong.
 
-The file has their words, what was counted of them, and a copy of what the
+The file has their words, what was counted of them, the mark of
+[the folder](#which-one-it-is-of) and a copy of what the
 report said: each problem and remark with its times, what was measured and what
 was wanted, the figures of the whole, where each section begins, the profile it was
 read beside and the version of live-mix that made it. An answer to a reel of a sound in

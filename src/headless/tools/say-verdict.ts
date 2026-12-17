@@ -7,6 +7,7 @@ import { type ReelRecord, type ReelTruth } from '../listening/kept'
 import { onWhat, type ReadWords } from '../listening/labels'
 import { type TakenBack } from '../listening/lessons'
 import { type OnBlindReel } from '../listening/reel-answers'
+import { whereItIs } from '../listening/spoken-of'
 import { isBare, type Word } from '../listening/standing'
 import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listening/verdicts'
 import { listed } from '../names'
@@ -185,7 +186,7 @@ export function takenBackLines(
 export function lessonsOffLines(all: readonly TakenBack[]): string[] {
   if (all.length === 0) return []
   const what = once(all.map(({ word }) => wordSaid(word)))
-  const of = once(all.map((its) => its.of))
+  const of = once(all.map((its) => `${its.of}${whereItIs(its)}`))
   return [
     `That takes off the ${what.length === 1 ? 'lesson' : 'lessons'} from what they said of ${listedShort(of, MOST_WORDS)}: ${listedShort(what, MOST_WORDS)}.`,
   ]
@@ -455,6 +456,7 @@ export function choiceLines(
 /** A trial in which they did not like some of what is offered again, by its numbers, and whether it is still here to be spoken of. */
 export interface Against {
   readonly of: string
+  readonly isElsewhere?: true
   readonly numbers: readonly number[]
   readonly isHere: boolean
 }
@@ -466,8 +468,8 @@ export interface Against {
 export function stillAgainstLines(trials: readonly Against[]): string[] {
   if (trials.length === 0) return []
   const what = trials.map(
-    ({ of, numbers }) =>
-      `number${numbers.length === 1 ? '' : 's'} ${listed(numbers.map(String))} of ${of}`,
+    ({ of, numbers, ...its }) =>
+      `number${numbers.length === 1 ? '' : 's'} ${listed(numbers.map(String))} of ${of}${whereItIs(its)}`,
   )
   const open = trials.find(({ isHere }) => isHere)
   const { of, numbers = [] } = open ?? {}

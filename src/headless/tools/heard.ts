@@ -6,6 +6,7 @@ import { readReel, reelKnown } from '../listening/kept'
 import { onWhat } from '../listening/labels'
 import { blindSoFar, onBlindReels, onReel, openIn, reelOf } from '../listening/reel-answers'
 import { deniedAt, deniedIn, noToIn } from '../listening/said-no'
+import { isElsewhere, kindSaid } from '../listening/spoken-of'
 import { isOnSame, standingOf } from '../listening/standing'
 import {
   byWork,
@@ -18,6 +19,7 @@ import {
   verdictsRead,
   wordsIn,
 } from '../listening/verdicts'
+import { hereIn, whose } from '../listening/whose'
 import { listed } from '../names'
 import { type WordsOptions } from '../report'
 import { listedShort } from '../report/say'
@@ -55,40 +57,22 @@ export async function saidOf(
 }
 
 /**
- * Of all verdicts those that are on a version of something. What they say is kept
- * by the person and what is made by a folder, so another piece in another folder
- * can have its title. What is here by the name that they spoke of tells the two
- * apart. One that is not here was thrown away, but for a number that nothing has
- * come to here: that is of a piece which has gone on further elsewhere.
+ * Of all verdicts those that are on a version of something here. What they say is
+ * kept by the person and what is made by a folder, so another piece in another
+ * folder can have its title.
  */
 export async function saidOfVersions(
   name: string,
   verdicts: readonly Verdict[],
-  works: Pick<Works, 'open'>,
+  works: Pick<Works, 'all' | 'open' | 'mark'>,
 ): Promise<readonly Verdict[]> {
   const title = readWorkName(name).name
-  const own = verdicts.filter(({ work }) => readWorkName(work).name === title)
-  if (own.length === 0) return own
-  const open = async (its: string): Promise<KeptWork | undefined> => {
-    const found = await works.open(its).catch(() => undefined)
-    return found && 'work' in found ? found.work : undefined
-  }
-  const newest = await open(title)
-  const last = newest ? numberOf(newest.name) : Infinity
-  const left = await Promise.all(
-    byWork(own).map(async (turns) => {
-      const those = turns.map(({ verdict }) => verdict)
-      const [{ work, digest }] = those
-      const here = await open(work)
-      return (here ? digestIn(here) === digest : numberOf(work) <= last) ? those : []
-    }),
+  const own = verdicts.filter(
+    (its) => kindSaid(its) !== 'file' && readWorkName(its.work).name === title,
   )
-  const those = new Set(left.flat())
-  return own.filter((each) => those.has(each))
+  if (own.length === 0) return own
+  return (await whose(own, hereIn(works))).filter((its) => !isElsewhere(its))
 }
-
-/** Which version of its title something is. */
-const numberOf = (name: string): number => Number(readWorkName(name).version)
 
 /** What the places of a blind reel are. Undefined where nobody knows any more. */
 const truthOf = async (work: KeptWork, records: Records) =>
