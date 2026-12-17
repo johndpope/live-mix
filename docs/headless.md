@@ -899,9 +899,13 @@ Measured, each on the machine that is named:
 | An install from GitHub, with the build in it         | 92 s                                | not measured                       | GitHub's own Linux machine, Node 22              |
 | An install from git, with the build in it            | 90 s from a copy on the same disk   | 1.9 GB, and 1.5 GB for the build   | A Linux container, 4 processors, Node 22, npm 12 |
 | "First light": 26 s, 4 parts                         | 3.9 s, with 4.6 s of processor time | 571 MB, and 388 MB with one thread | The same, while other work kept it busy          |
-| A piece of 3 minutes with 8 parts                    | under 30 s                          | not measured                       | The same, with nothing else running              |
+| A piece of 3 minutes with 8 parts                    | 18 s, with 36 s of processor time   | 1.5 GB                             | The same, with nothing else running              |
 | A piece of 2:24 with 14 parts out of real recordings | one to three minutes                | not measured                       | The same                                         |
 | A sound effect that goes round for 120 s             | not measured                        | 584 MB                             | The same                                         |
+
+The piece of 3 minutes is the one in `scripts/measure-headless.mjs`, played by the
+instruments that come with the package. Three runs on 17 December 2026 rendered it in 15.7
+to 16.2 s and measured it in 2.2 to 2.3 s more, on four threads.
 
 ## What it cannot do
 
