@@ -11,10 +11,12 @@ import { listed } from '../names'
 import { asItComes } from '../piece/sounds'
 import { amount, counted, quoted } from '../say'
 import { readRecipe, RECIPES } from '../sound'
-import { type Allowed } from './allowed'
+import { type Allowed, type Offering } from './allowed'
 import { type ToolLibrary } from './library'
+import { isOfOne } from './made-here'
 import { liesIn } from './named'
 import { isHeardAs, numberIn } from './named-units'
+import { digestOfDocument } from './records'
 import {
   countOf,
   isPartOf,
@@ -97,7 +99,7 @@ export async function rejectedSaid(
     `${no} ${whySaid(rejection)}${butFor(rejection)}.`,
     ...(isWide ? wideSaid(rejection, its, outcome) : []),
     ...(what === 'preset' ? presetSaid(rejection, outcome) : []),
-    ...(what === 'sound' ? await recipeSaid(rejection, outcome) : []),
+    ...(what === 'sound' ? await madeSaid(rejection, outcome) : []),
     ...(ended.length === 0 ? [] : [`That ends what was allowed of it: ${inARow(ended)}.`]),
     ...(its?.said === undefined ? [] : [`${its.said}.`]),
   ].join(' ')
@@ -141,11 +143,22 @@ function presetSaid({ id, preset }: Rejection, { rejected }: Outcome): string[] 
   ]
 }
 
-/** That something made here is still offered under another name, where it is a recipe of the package as that comes. */
-async function recipeSaid({ id, why }: Rejection, { rejected, works }: Outcome): Promise<string[]> {
+/** What else there is of something made here: another sound that has its name by now, or a recipe of the package that it is as that comes. */
+async function madeSaid(
+  rejection: Rejection,
+  { rejected, works }: Outcome,
+): Promise<readonly string[]> {
+  const { id, why } = rejection
   const found = readWorkName(id).version === undefined ? undefined : await works.open(id)
   if (!found || !('work' in found)) return []
   const { document } = found.work
+  const digest = digestOfDocument(document)
+  if (!isOfOne(rejection, { digest })) {
+    const isLeft = rejected.by({ id, digest }) === undefined
+    return [
+      `What is called ${id} here is another sound by now${isLeft ? ', and is still offered' : ''}.`,
+    ]
+  }
   const its = RECIPES.find(({ recipe }) => {
     const { document: whole } = readRecipe(recipe)
     // A sound can be called something else and be the same.
@@ -205,7 +218,7 @@ export function allowedSaid({ unit, wasOut, over, called = [] }: Again, outcome:
 /** That what is called so was not rejected, and what of it is, where it is more than one sound. */
 export function notRejectedSaid(
   asked: string,
-  offered: readonly Allowed[],
+  { offered, others = [] }: Offering,
   outcome: Outcome,
 ): readonly string[] {
   const lying = offered.filter(({ its }) => its === undefined)
@@ -216,12 +229,19 @@ export function notRejectedSaid(
       `${quoted(asked)} is the name of ${lying.length} ${kind}, and none of them is rejected, so nothing was changed.`,
     ]
   }
-  return offered.map(({ unit, its }) =>
+  const said = offered.map(({ unit, its }) =>
     [
       `${its ? calledBy(its) : asStart(wholePath(unit))} is not rejected, so nothing was changed.`,
       ...stillSaid(unit, outcome),
     ].join(' '),
   )
+  return [
+    ...said,
+    ...others.map(
+      (each) =>
+        `Another ${unitSaid(each)} stays rejected ${whySaid(each)}: it was made in another folder, or thrown away since.`,
+    ),
+  ]
 }
 
 /** What stays out of something that is offered, for a reason of its own. */

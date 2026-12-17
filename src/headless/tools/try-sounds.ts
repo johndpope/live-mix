@@ -31,6 +31,7 @@ import { counted, quoted } from '../say'
 import { soundFinder } from './finder'
 import { type ToolHost } from './host'
 import { dataOf, fileLines, isWhole } from './make'
+import { digestHere } from './made-here'
 import { type HowFar, type Order } from './making'
 import { saidWhole } from './memory-works'
 import { isPlace, liesIn } from './named'
@@ -340,7 +341,7 @@ function answered(
     ].join('\n'),
     data: {
       ...dataOf(work),
-      sounds: trial.sounds.map((sound, index) => {
+      sounds: trial.sounds.map(({ digest: _, ...sound }, index) => {
         const { from, to } = heard.sounds[index]
         return { ...sound, from, to }
       }),
@@ -386,16 +387,19 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
 
   const given = asked.title?.trim() ?? ''
   const title = given === '' ? titleOf(as) : given
+  const digests = await Promise.all(all.map(({ sound }) => digestHere(sound.id, works)))
   const trial: TrialDocument = {
     ...{ title, as, ...fit },
-    sounds: all.map(({ sound: { id, name }, preset, content }, index) =>
-      withItsPreset({
+    sounds: all.map(({ sound: { id, name }, preset, content }, index) => {
+      const digest = digests[index]
+      return withItsPreset({
         ...{ number: index + 1, id },
         ...(preset !== undefined && { preset }),
         ...(content !== undefined && { content }),
+        ...(digest !== undefined && { digest }),
         name: preset === undefined ? name : `${name}: ${preset}`,
-      }),
-    ),
+      })
+    }),
   }
   const order: Order<Made> = {
     name: `trial ${nameOfTitle(title, 'trial')}`,

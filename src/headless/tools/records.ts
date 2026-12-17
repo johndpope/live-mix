@@ -56,6 +56,10 @@ export const recordName = (name: string): string => name.normalize('NFC')
 /** A text as twelve letters and digits, which another text does not have. */
 export const digestOf = (text: string): string => idOfText(text).replace(/^lib:/, '')
 
+/** What something was made from in twelve letters and digits. Another one that has its name has others. */
+export const digestOfDocument = (document: JsonObject): string =>
+  digestOf(JSON.stringify(canonicalJson(document)))
+
 /**
  * What the record beside a work is called. One name can stand for two works:
  * in two folders, or one after the other where the first was thrown away. So
@@ -65,7 +69,7 @@ export const recordOf = ({
   name,
   document,
 }: Pick<Work, 'document'> & { readonly name: string }): string =>
-  `${name} ${digestOf(JSON.stringify(canonicalJson(document)))}`
+  `${name} ${digestOfDocument(document)}`
 
 /** Records in the order in which they are told. */
 export const inOrder = (records: readonly KeptRecord[]): KeptRecord[] =>

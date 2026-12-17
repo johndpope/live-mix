@@ -725,7 +725,8 @@ and what was said against it.
 The file `trial-of-chords@1.json` beside the sound has what was done and found
 of each too, and when each number begins and ends, in seconds, under `heard` in
 its `document`. The same call again is answered from there, and nothing is
-rendered for it.
+rendered for it, unless a sound that was made here is
+[another one by now](#where-a-rejection-is-kept) than the one that was heard.
 
 ### Left out of every search
 
@@ -873,6 +874,18 @@ A recording goes by what is in it and not by where it lies, whether a library
 has it or not. So a file that was rejected in a trial stays rejected under
 another path, and once its folder is added to the library. Another recording that
 is put in its place was not rejected.
+
+What was made here goes by what it was made from, and not by its name alone. Each
+folder numbers for itself what is made in it, and the next sound of a title gets the
+number of one that was thrown away. So where `door@1` was rejected in one folder, the
+`door@1` of another is still offered, and so is the next one in the same folder that
+gets that name. The same recipe made again is the one that was rejected. By its number
+in a trial the sound that they heard is meant, whatever has its name by now. `allow`
+takes back the one that has the name here. Where that was not rejected and another one
+of its name was, it takes nothing back and says so, and where nothing here has the
+name, it takes back all that had it. A rejection that an earlier live-mix kept, and a
+number in a trial that one made, do not know what the sound was made from. They count
+for every sound of that name, as they did, until it is allowed, or rejected again.
 
 A folder goes by the one that was named to the library and the way from there. So
 of two packs that each have a folder `Kicks` one can be rejected and the other
@@ -1085,7 +1098,8 @@ line names nine at most and counts the rest.
 Before that come the sounds they [never want to hear
 again](#left-out-of-every-search), the newest first: each as `allow` takes it,
 with all they said against it, what they heard it in and when, and what of it is
-offered all the same. A dozen are told like that, and the others are counted.
+offered all the same. Something that was made says so too where another one has
+its name here, or nothing has. A dozen are told like that, and the others are counted.
 What a model turned down comes after them, under a heading of its own.
 
 The score moves one thing in a report. A remark that has an answer in four

@@ -15,6 +15,7 @@ import { listedShort } from '../report/say'
 import { amount, cutAt, quoted } from '../say'
 import { writtenOf } from './bank-names'
 import { type ToolHost } from './host'
+import { asHere, digestHere, isOfOne } from './made-here'
 import { type PlayedAt } from './played'
 import {
   isOfLibrary,
@@ -235,9 +236,9 @@ const handleFor = (its: Meant, asked: Pick<Played, 'preset'>): string =>
 export async function saidOfRejected(
   asked: Played,
   rejected: Rejected,
-  host: Pick<ToolHost, 'library' | 'hearFile'>,
+  host: Pick<ToolHost, 'works' | 'library' | 'hearFile'>,
 ): Promise<SaidRejected | undefined> {
-  const its = await soundOf(asked, host)
+  const its = await asHere(await soundOf(asked, host), rejected, host.works)
   const rejection = theirsFirst(rejected.all(its.entry ?? its)).at(0)
   if (!rejection) return undefined
   const handle = handleFor(its, asked)
@@ -282,7 +283,7 @@ async function saidOfAsked(
  */
 export async function playedAnyway(
   played: readonly PlayedAt[],
-  host: Pick<ToolHost, 'records' | 'library' | 'hearFile'>,
+  host: Pick<ToolHost, 'works' | 'records' | 'library' | 'hearFile'>,
 ): Promise<string[]> {
   const rejected = await rejectedIn(host)
   // With nothing rejected no file has to be heard for it.
@@ -485,7 +486,9 @@ function handleSaid(unit: WhatIsOut): string {
  * all the same. What a model turned down comes after what the person did, and
  * what cannot be read before both. None where nothing is.
  */
-export async function rejectedList(host: Pick<ToolHost, 'records' | 'library'>): Promise<string[]> {
+export async function rejectedList(
+  host: Pick<ToolHost, 'works' | 'records' | 'library'>,
+): Promise<string[]> {
   // What a model turned down is known to the library alone, and not before that was opened. One that
   // cannot be is in the way of nothing that is kept beside it.
   await host.library?.refresh().catch(() => undefined)
@@ -499,25 +502,40 @@ export async function rejectedList(host: Pick<ToolHost, 'records' | 'library'>):
       ? []
       : [
           'What they never want to hear again, the newest first:',
-          ...linesOf(theirs, ', from before that'),
+          ...(await linesOf(theirs, ', from before that', host)),
         ]),
     ...(others.length === 0
       ? []
       : [
           'What a model turned down, and they did not:',
-          ...linesOf(others, ''),
+          ...(await linesOf(others, '', host)),
           'label_sound with "rejected":null takes one of these back.',
         ]),
   ]
 }
 
 /** A dozen of these, and how many more there are. */
-function linesOf(all: readonly Rejection[], since: string): string[] {
-  const lines = all.slice(0, TOLD).map((each) => {
-    const { what, except = [] } = each
-    const why = reasonIn(each)
-    const left = except.length === 0 ? '' : `, but for ${listed(except.map(handleSaid))}`
-    return `- ${handleSaid(each)}${ABOUT[what]}: ${why === '' ? NO_REASON : JSON.stringify(why)}${whenSaid(each)}${left}`
-  })
+async function linesOf(
+  all: readonly Rejection[],
+  since: string,
+  { works }: Pick<ToolHost, 'works'>,
+): Promise<string[]> {
+  const lines = await Promise.all(
+    all.slice(0, TOLD).map(async (each) => {
+      const { what, except = [] } = each
+      const why = reasonIn(each)
+      const left = except.length === 0 ? '' : `, but for ${listed(except.map(handleSaid))}`
+      const about = `${ABOUT[what]}${await elsewhereSaid(each, works)}`
+      return `- ${handleSaid(each)}${about}: ${why === '' ? NO_REASON : JSON.stringify(why)}${whenSaid(each)}${left}`
+    }),
+  )
   return [...lines, ...(all.length > TOLD ? [`- and ${all.length - TOLD} more${since}`] : [])]
+}
+
+/** That something made is not what has its name here, or that nothing has. Nothing of what is here, or of which nobody knows. */
+async function elsewhereSaid(each: Rejection, works: ToolHost['works']): Promise<string> {
+  if (each.digest === undefined) return ''
+  const digest = await digestHere(each.id, works)
+  if (digest === undefined) return ', and nothing of that name is here'
+  return isOfOne(each, { digest }) ? '' : ', which is not the one of that name here'
 }

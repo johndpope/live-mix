@@ -6,6 +6,7 @@ import { listed } from '../names'
 import { quoted } from '../say'
 import { type ToolLibrary } from './library'
 import { composed, JUST_SO, likenessTo } from './likeness'
+import { digestHere, isOfOne } from './made-here'
 import { saidWhole } from './memory-works'
 import { entriesNamed } from './named'
 import {
@@ -22,10 +23,19 @@ import {
   thingOf,
   type Wrong,
 } from './named-units'
-import { isOfLibrary, isSame, ofWhat, type Rejected, rejectedBy, type Unit } from './rejected'
+import {
+  countsFor,
+  isOfLibrary,
+  isSame,
+  ofWhat,
+  type Rejected,
+  rejectedBy,
+  type Unit,
+} from './rejected'
 import { type Rejection, type WhatIsOut } from './rejections'
 import { handleOf } from './say-rejected'
 import { type IsOut, type Meant, withoutItsName } from './sound-names'
+import { type Works } from './works'
 
 /** One thing that is offered again. */
 export interface Allowed {
@@ -36,15 +46,21 @@ export interface Allowed {
   readonly called?: readonly Rejection[]
 }
 
-/** What a name in `allow` comes to: what is offered again, or what is called so and nothing keeps out. */
-export type Lifting =
-  { readonly allowed: readonly Allowed[] } | { readonly offered: readonly Allowed[] }
+/** What is called so and nothing keeps out, so that nothing is taken back. */
+export interface Offering {
+  readonly offered: readonly Allowed[]
+  /** What was rejected of another one that has its name, and stays so. */
+  readonly others?: readonly Rejection[]
+}
+
+/** What a name in `allow` comes to: what is offered again, or what was offered all the time. */
+export type Lifting = { readonly allowed: readonly Allowed[] } | Offering
 
 /** Each thing once: the first of those that are the same. */
 const onceEach = (all: readonly Allowed[]): readonly Allowed[] =>
   all.filter(({ unit }, index) => index === all.findIndex((each) => isSame(each.unit, unit)))
 
-/** What a rejection is of, without what was said of it. */
+/** What a rejection is of by its name, without what was said of it. */
 function unitOf(rejection: WhatIsOut): WhatIsOut {
   const { what, id, name, within, folder, holds, preset, series, plays } = rejection
   return {
@@ -60,6 +76,28 @@ function unitOf(rejection: WhatIsOut): WhatIsOut {
 
 /** Whether a rejection is of all that lies together somewhere, and not of one thing alone. */
 const isWide = ({ within }: Rejection): boolean => within !== undefined
+
+/**
+ * What a name takes back of these. Of what was made here that is what has the
+ * name in this folder, and no other one that had it: another folder has a sound
+ * of its own under it, and so had one that was thrown away. Where nothing here
+ * has it, all that had it is meant.
+ */
+async function lifted(
+  rejections: readonly Rejection[],
+  works: Pick<Works, 'open'>,
+): Promise<{ readonly units: readonly WhatIsOut[]; readonly others: readonly Rejection[] }> {
+  const known = await Promise.all(
+    rejections.map(async (each) => ({ each, digest: await digestHere(each.id, works) })),
+  )
+  const isMeant = ({ each, digest }: (typeof known)[number]): boolean => isOfOne(each, { digest })
+  return {
+    units: known
+      .filter(isMeant)
+      .map(({ each, digest }) => ({ ...unitOf(each), ...(digest !== undefined && { digest }) })),
+    others: known.flatMap((its) => (isMeant(its) ? [] : [its.each])),
+  }
+}
 
 /** The rejections of one thing that is called this. Of the sounds in a library one that is written just so is meant, also where that was not rejected. */
 function calledSo(
@@ -101,7 +139,7 @@ export async function lifting(
   rejections: readonly Rejection[],
   known: Known,
 ): Promise<Lifting | Wrong> {
-  const { library } = known.host
+  const { library, works } = known.host
   const rejected = rejectedBy(rejections, library)
   const isOut: IsOut = (its) => rejected.by(its) !== undefined
   const name = await withoutItsName(asked)
@@ -121,15 +159,17 @@ export async function lifting(
   // Whatever tells of a rejection says how it is lifted, and that is taken as it stands.
   const exact = rejections.filter((each) => composed(handleOf(each)) === composed(name))
   if (exact.some((each) => !isWide(each))) {
+    const { units, others } = await lifted(exact, works)
     const also = out.filter(
-      ({ its, alone }) => !its.entry && !exact.some((each) => isSame(each, alone)),
+      ({ its, alone }) => !its.entry && !units.some((unit) => isSame(unit, alone)),
     )
     // An instrument is allowed with what it plays now, as it is by its name.
-    const its = exact.map((each) => {
-      const now = named.find(({ alone }) => isSame(each, alone))
-      return { unit: now?.alone ?? unitOf(each), its: now?.its }
+    const its = units.map((unit) => {
+      const now = named.find(({ alone }) => isSame(unit, alone))
+      return { unit: now?.alone ?? unit, its: now?.its }
     })
-    return { allowed: [...its, ...also.map((each) => allowedOf(each, rejected))] }
+    const allowed = [...onceEach(its), ...also.map((each) => allowedOf(each, rejected))]
+    return allowed.length > 0 ? { allowed } : { offered: named.map(asOffered), others }
   }
   if (isHeard) {
     return out.length > 0
@@ -153,13 +193,11 @@ export async function lifting(
 
   // Something that was made here and what comes with the package are both meant by a name they share.
   const isShipped = out.length > 0 && !isOwn
+  // The name can be that of something else as well, or a number.
+  const { units, others } = await lifted(isShipped ? [] : calledSo(name, rejections, named), works)
   const narrow = onceEach([
     ...out.map((each) => allowedOf(each, rejected)),
-    // The name can be that of something else as well, or a number.
-    ...(isShipped ? [] : calledSo(name, rejections, named)).map((each) => ({
-      unit: unitOf(each),
-      its: ownOf(each, library),
-    })),
+    ...units.map((unit) => ({ unit, its: ownOf(unit, library) })),
   ]).map((each) => ({ ...each, called: wide }))
   // Answers write a series with its path, and the end of one means what the whole of it does.
   const inOrder: readonly (readonly Allowed[])[] = isPath(name)
@@ -167,7 +205,7 @@ export async function lifting(
     : [narrow, together]
   const found = inOrder.find((each) => each.length > 0)
   if (found) return isShipped ? { allowed: found } : theOne(name, found)
-  if (!isWrong(things)) return { offered: things.map(asOffered) }
+  if (!isWrong(things) || others.length > 0) return { offered: named.map(asOffered), others }
   if (lying.length > 0) return { offered: lying.map((unit) => ({ unit })) }
   return isNumber(name) || name === ''
     ? things
@@ -177,7 +215,7 @@ export async function lifting(
 const asOffered = ({ its, alone }: Thing): Allowed => ({ unit: alone, its })
 
 /** What a library has now of something that was rejected. */
-function ownOf({ id }: Rejection, library: ToolLibrary | undefined): Meant | undefined {
+function ownOf({ id }: WhatIsOut, library: ToolLibrary | undefined): Meant | undefined {
   const entry = library?.get(id)
   return entry && { id, name: entry.name, entry }
 }
@@ -200,7 +238,7 @@ export const isLeftOut = (
 ): boolean =>
   its
     ? rejected.by(its.entry ?? its) !== undefined
-    : rejections.some((each) => isSame(each, unit)) || rejected.over(unit).length > 0
+    : rejections.some((each) => countsFor(each, unit)) || rejected.over(unit).length > 0
 
 /** What is wider than something that was allowed, and would keep it out. */
 function widerThan({ unit, its }: Allowed, rejected: Rejected): readonly Rejection[] {
@@ -240,7 +278,7 @@ export function allowing(
   rejections: readonly Rejection[],
   library: ToolLibrary | undefined,
 ): Allowing {
-  const left = rejections.filter((each) => !allowed.some(({ unit }) => isSame(each, unit)))
+  const left = rejections.filter((each) => !allowed.some(({ unit }) => countsFor(each, unit)))
   const isRejected = (unit: Unit): boolean => left.some((each) => isSame(each, unit))
   // A folder that is rejected again is no exception, and what is wider keeps out all in it once more.
   const still = left.map((each) => closed(each, isRejected))

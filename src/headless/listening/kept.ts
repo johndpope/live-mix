@@ -80,6 +80,8 @@ export interface TrialSound {
   readonly preset?: string
   /** For a file, whose id is its place, what it is known by wherever it lies: the id that a library gives it. */
   readonly content?: string
+  /** For something that was made here, what it was made from. Another one can have its name by now. */
+  readonly digest?: string
   readonly name: string
 }
 
