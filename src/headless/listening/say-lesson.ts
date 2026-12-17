@@ -1,7 +1,7 @@
 // The words a lesson is told in: where it holds, what it is in their own words,
-// and how it goes. Where a person asks how their lessons stand, each has the one
-// call that takes it off. Whoever makes a piece is told once, for all of them, that
-// the person's word alone does: the maker never sends that call for them.
+// and how it goes. Where a person asks how their lessons stand, each says how it is
+// taken off. Whoever makes a piece is told once, for all of them, that the person's
+// word alone does that: the maker never sends the call for them.
 
 import { listedShort } from '../report/say'
 import { counted, quotedUpTo } from '../say'
@@ -14,11 +14,15 @@ export const MOST_SAID = 6
 /**
  * How much of their words a line holds, in characters. What is longer is cut,
  * and then no call is written out: a call with their words cut short in it would
- * take nothing off.
+ * take nothing off, and the name of the version alone tells them whole. It does
+ * not for one that is not here, so the call for that has them whole.
  */
 const MOST_LETTERS = 72
 
-/** Whether a version is still here, by its name: of one that was thrown away nothing more can be kept. */
+/**
+ * Whether a version is in this folder, by its name. What they said is kept for
+ * all folders, so one that is not can lie in another or have been thrown away.
+ */
 type IsHere = (version: string) => boolean
 const allAreHere: IsHere = () => true
 
@@ -89,19 +93,22 @@ const unsaid = ({ unsaidOf, versions }: Lesson): string => {
  */
 function offWith({ words, code, versions }: Lesson, isHere: IsHere): string {
   const newest = versions.filter(isHere).at(-1)
-  if (newest === undefined) {
-    const gone = `${versions.at(-1) ?? 'It'} is not here any more.`
-    // Beside a report that says it, a word that it is fine is on that report.
-    return code === undefined
-      ? `${gone} The same words in "fine" of another piece take it off.`
-      : `${gone} ${code} in "fine" of another piece whose report does not say it takes it off.`
-  }
+  const named = newest ?? versions.at(-1) ?? ''
   // What was said of several is taken off of none of them alone.
-  const of = versions.length > 1 ? wholeOf(newest) : newest
+  const of = versions.length > 1 ? wholeOf(named) : named
   const what = words ?? code ?? ''
+  const call = `If they say it is fine now: keep_verdict {"of":${JSON.stringify(of)},"fine":[${JSON.stringify(what)}]}`
+  if (newest === undefined) {
+    // Beside a report that says it, a word that it is fine is on that report.
+    const other =
+      code === undefined
+        ? 'the same words in "fine" of another piece take it off'
+        : `${code} in "fine" of another piece whose report does not say it takes it off`
+    return `${of} is not in this folder. ${call} in the folder it is in. If it was thrown away, ${other}.`
+  }
   return what.length > MOST_LETTERS
     ? `It is taken off by its very words in "fine", with ${of} in "of".`
-    : `If they say it is fine now: keep_verdict {"of":${JSON.stringify(of)},"fine":[${JSON.stringify(what)}]}.`
+    : `${call}.`
 }
 
 /** One lesson, as a person is told it who asks how their lessons stand. */

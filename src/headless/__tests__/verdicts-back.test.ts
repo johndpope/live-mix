@@ -346,6 +346,160 @@ describe('words in "fine" that take something back', () => {
   })
 })
 
+describe('what takes off a lesson from another version, or from another piece', () => {
+  const [LATER, TIDE] = ['harbour-at-six@2', 'low-tide@1']
+  const off = (what: string, of = OF, lesson = 'lesson'): string =>
+    `That takes off the ${lesson} from what they said of ${of}: ${what}.`
+
+  /** Two versions of one piece and another one, and a talk with a minute between two messages. */
+  const three = async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const { made, reel, told } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await made(HARBOUR.title, HARBOUR)
+    await made('Low tide')
+    await reel()
+    const say = (said: JsonObject): Promise<string[]> => {
+      vi.advanceTimersByTime(60_000)
+      return told(said)
+    }
+    return { say, told }
+  }
+
+  it.each<[string, string, JsonObject & { readonly of: string }, string[]]>([
+    [
+      'of another version, by its very words',
+      'timing: late claps',
+      { of: LATER, fine: ['timing: late claps'] },
+      [off('"timing: late claps"')],
+    ],
+    [
+      'of another piece, in words with no code',
+      'the end is odd',
+      { of: TIDE, fine: ['the end is odd'] },
+      [off('"the end is odd"')],
+    ],
+    [
+      'of another piece, by a code that its report does not say',
+      'hidden_part: bass',
+      { of: TIDE, fine: ['hidden_part'] },
+      [off('hidden_part of "bass"')],
+    ],
+    [
+      'of another version, by what the report says of both',
+      'narrow',
+      { of: LATER, fine: ['narrow'] },
+      ['They did not hear narrow, which the report said.', off('narrow')],
+    ],
+    [
+      'of another version, in words for what they like now, beside one that takes nothing off',
+      'the bass',
+      { of: LATER, liked: ['the bass'], fine: ['dark'] },
+      ['The report did not say dark, so there is nothing to answer in that.', off('"the bass"')],
+    ],
+  ])('says so: %s', async (_, wrong, said, lines) => {
+    const { say } = await three()
+    await say({ of: OF, wrong: [wrong] })
+    expect(await say(said)).toEqual([`Kept for ${said.of}.`, ...lines])
+    expect((await say({})).join()).not.toContain('from what they said and stand by')
+  })
+
+  it('says so of a no at a place of a reel, by the version that was heard and not by the reel', async () => {
+    const { say } = await three()
+    await say({ of: LATER, wrong: ['hidden_part: bass'] })
+    expect(await say({ of: NAME, no: [1] })).toContain(off('hidden_part of "bass"', LATER))
+    await say({ of: NAME, yes: [2] })
+    expect(await say({ of: LATER, fine: ['narrow'] })).toContain(off('narrow (place 2)'))
+  })
+
+  it('names each version once, and says beside it what comes of each other entry', async () => {
+    const { say } = await three()
+    await say({ of: OF, wrong: ['it drags', 'timing: late claps'] })
+    await say({ of: LATER, wrong: ['it drags'] })
+    expect(await say({ of: TIDE, fine: ['it drags', 'timing: late claps', 'dark'] })).toEqual([
+      `Kept for ${TIDE}.`,
+      'The report did not say dark, so there is nothing to answer in that.',
+      off('"it drags" and "timing: late claps"', `${OF} and ${LATER}`, 'lessons'),
+    ])
+  })
+
+  it('says it beside what is taken back of that version itself', async () => {
+    const { say } = await three()
+    for (const of of [OF, LATER]) await say({ of, wrong: ['it drags'] })
+    expect(await say({ of: LATER, fine: ['it drags'] })).toEqual([
+      ...[`Kept for ${LATER}.`, 'That takes back what they said before: "it drags".'],
+      off('"it drags"'),
+    ])
+  })
+
+  it('is said in the words that all they said was kept in, with two codes in them, of a blind reel too', async () => {
+    const { made, blindReel, told, labels, turnedDown } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    const fine = { of: NAME, fine: ['timing: the claps are late, and dark'] }
+    expect(await turnedDown(fine)).toHaveLength(1)
+    await told({ of: OF, wrong: ['timing'], said: 'the claps are late, and dark' })
+    await told(fine)
+    expect(await labels()).toHaveLength(1)
+  })
+
+  it.each([
+    [
+      ['it drags', '"it drags"'],
+      ['the end is odd', '"the end is odd"'],
+    ],
+    [
+      ['hidden_part: the bass in the bridge', 'hidden_part of "bass" in "bridge"'],
+      ['hidden_part: bass', 'hidden_part of "bass"'],
+    ],
+  ])(
+    'says of each once that it is off, also where it was said with another: %s',
+    async (...all) => {
+      const { say } = await three()
+      await say({ of: OF, wrong: all.map(([words]) => words) })
+      for (const [words, what] of all) {
+        expect(await say({ of: TIDE, fine: [words] })).toEqual([`Kept for ${TIDE}.`, off(what)])
+      }
+    },
+  )
+
+  it('leaves out what they said again of that version in the very message', async () => {
+    const { say } = await three()
+    const message = { said: 'it is still so in those two, and not in this one' }
+    await say({
+      of: OF,
+      wrong: ['timing: late claps', 'hidden_part: bass', 'hidden_part: strings'],
+    })
+    await say({ of: OF, wrong: ['hidden_part: bass'], ...message })
+    await say({ of: LATER, wrong: ['timing: late claps'], ...message })
+    const fine = ['timing: late claps', 'hidden_part']
+    expect(await say({ of: TIDE, fine, ...message })).toEqual([
+      `Kept for ${TIDE}.`,
+      off('"timing: late claps" and hidden_part of "strings"', OF, 'lessons'),
+    ])
+  })
+
+  it('says nothing of it where that is no word on the other one, or nothing stands there', async () => {
+    const { say, told } = await three()
+    const idle = [
+      `Kept for ${TIDE}.`,
+      'The report did not say timing of "claps", so there is nothing to answer in that.',
+    ]
+    const fine = { of: TIDE, fine: ['timing: late claps'] }
+    // In one breath it is said of this one alone, and so it is in one message.
+    await say({ of: OF, wrong: ['timing: late claps'] })
+    expect(await told(fine)).toEqual(idle)
+    const both = { said: 'late claps in the first of them, and they are fine in the other' }
+    await say({ of: OF, wrong: ['timing: late claps'], ...both })
+    expect(await say({ ...fine, ...both })).toEqual(idle)
+    // Nor is it off while that still stands, though they said it once more in another message.
+    await say({ of: OF, wrong: ['timing: late claps'] })
+    expect(await say({ ...fine, ...both })).toEqual(idle)
+    await say({ of: OF, fine: ['timing: late claps'] })
+    expect(await say(fine)).toEqual(idle)
+  })
+})
+
 describe('what they like after all', () => {
   it('is no complaint any more in the same words, and the answer says so', async () => {
     const { made, told } = talk()

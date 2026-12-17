@@ -25,7 +25,7 @@ import { digestOf, recordOf, type Records } from '../tools/records'
 import { type KeptWork, readWorkName, type WorkKind } from '../tools/works'
 import { type ReelTruth } from './kept'
 import { blindAnswersIn, type OnBlindReel, onBlindReels } from './reel-answers'
-import { compared, isUnseen, standingOf, type Word, wordOf } from './standing'
+import { compared, inFull, isUnseen, standingOf, type Word, wordOf } from './standing'
 
 export { isUnseen } from './standing'
 
@@ -353,7 +353,7 @@ export function byWork(verdicts: readonly Verdict[]): Turn[][] {
 const placeIn = ({ of, reel }: Pick<Verdict, 'of' | 'reel'>, number: number): string =>
   JSON.stringify([of, reel?.digest, number])
 
-/** The words on one work that count, each with what it was said beside. */
+/** The words on one work that count, each in full and with what it was said beside. */
 export function wordsIn(turns: readonly Turn[]): Word[] {
   // Of a place of a reel they can say later on that they cannot tell.
   const unsure = new Map(
@@ -363,7 +363,7 @@ export function wordsIn(turns: readonly Turn[]): Word[] {
       ),
     ),
   )
-  return turns.flatMap(({ verdict, turn }): Word[] => {
+  const words = turns.flatMap(({ verdict, turn }): Word[] => {
     const { kind, of, work, labels, report, blind, liked = [] } = verdict
     const isOfOne = kind !== 'reel' && of !== work
     const beside = { turn, report, ...(isOfOne && { variation: of }) }
@@ -378,6 +378,7 @@ export function wordsIn(turns: readonly Turn[]): Word[] {
       })),
     ]
   })
+  return inFull(words)
 }
 
 /** What one work comes to. */

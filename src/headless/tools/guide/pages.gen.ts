@@ -1662,9 +1662,9 @@ A lesson is their own complaint, read again as something a piece can be held to.
 ## How a lesson grows and how it goes
 
 - It begins at the part they said it of, or at each where they named several. A pad that is cut too short in one piece is no word on the bass.
-- It widens as other material bears it out: said of another piece, it holds of every part of that role; said of a third, it holds anywhere in a piece. Two verdicts of one piece are one telling, not two, and so is one message about seven pieces.
+- It widens as other material bears it out: said of another piece, it holds of every part of that role; said of a third, it holds anywhere in a piece. Two verdicts of one piece are one telling, not two, and so is one message about seven pieces. One message is known by their words in \`said\`: the same ones within eight hours. Of two calls less than 20 seconds apart, one of which has none of them, both are taken for one message.
 - What a report looks for is one matter, in whatever words they put it. What nothing looks for, such as the timing, is as many matters as they said different things of it.
-- Their later word that it is fine takes it off, whichever version of that piece they said it of. What they said of other pieces goes with it only where the word is plainly meant of those as well: it is in the very same words, is the code alone, or is the code with a part of the same kind. That the report is wrong about one piece is no word on another, and neither is a no to a place of a reel.
+- Their later word that it is fine takes it off, whichever version of that piece they said it of. Where one message is on two versions, what they said of the later one counts. What they said of other pieces goes with it only where the word is plainly meant of those as well: it is in the very same words, is the code alone, or is the code of what a report looks for with a part of the same kind and no place. That the report is wrong about one piece is no word on another, and neither is a no to a place of a reel.
 - What they said of the very piece you make stays until they say of that piece that it is fine.
 - A matter they call wrong again after that begins at its part once more, and stands on nothing until other pieces bear it out again.
 
@@ -1685,7 +1685,7 @@ Nothing here measures what has no figure beside it, such as a sound they called 
 
 ## How to see the loop working
 
-\`keep_verdict\` with \`{}\` says which lessons hold and where each holds, with the call that takes it off once they say that it is fine. It counts two things apart:
+\`keep_verdict\` with \`{}\` says which lessons hold and where each holds. It says how each one it names is taken off once they say that it is fine, with the call where that fits in the line. It counts two things apart:
 
 - **Matters they spoke of again and no longer call wrong**, which is what has stopped coming back.
 - **Lessons nobody has spoken of since**, which is silence and is no repair. Ask about one of those before you count it mended.

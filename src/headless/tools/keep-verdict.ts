@@ -142,7 +142,7 @@ async function keep(
   const { works, workers } = host
   const taken =
     heard && isOfWork(asked)
-      ? await takenOf(heard, asked, { works, workers, signal, records, before })
+      ? await takenOf(heard, asked, { works, workers, signal, records, before, when })
       : undefined
   // A number is that of a sound in a trial, and means nothing where that was not found.
   const [never, again] = [reject, allow].map((names) =>

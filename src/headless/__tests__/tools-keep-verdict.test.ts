@@ -25,6 +25,7 @@ import {
   type Report,
   UNSEEN,
 } from '../report'
+import { quotedUpTo } from '../say'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { makeMusic } from '../tools/make-music'
@@ -1775,7 +1776,8 @@ describe('the score', () => {
     for (const [title, its, ...all] of works) {
       const { name } = await made(title, its)
       for (const said of all) {
-        vi.advanceTimersByTime(1000)
+        // Each is a message of its own: what comes within seconds is more of the same one.
+        vi.advanceTimersByTime(60_000)
         await call({ of: name, ...said })
       }
     }
@@ -1816,7 +1818,7 @@ describe('the score', () => {
     const { name } = await made('Low tide')
     await call({ of: 'harbour-at-six@1', wrong: ['the end is odd'] })
     expect(await told({})).toContain('"the end is odd" of harbour-at-six, said once')
-    vi.advanceTimersByTime(1000)
+    vi.advanceTimersByTime(60_000)
     await call({ of: name, fine: ['the end is odd'] })
     const score = await told({})
     expect(score).not.toContain('from what they said and stand by')
@@ -1864,18 +1866,56 @@ describe('the score', () => {
     }
   })
 
-  it('names no call for a lesson of what was thrown away, and says what else takes it off', async () => {
+  it('has a call that is taken as it stands also where all they said is kept behind a code', async () => {
     await harbour()
-    await call({ of: 'harbour-at-six@1', wrong: ['hidden_part: bass', 'the end is odd'] })
-    host = { ...host, works: memoryWorks() }
-    const gone = 'said once. harbour-at-six@1 is not here any more.'
-    expect((await lessons()).map(({ line }) => line)).toEqual([
-      `"hidden_part: bass" of bass, ${gone} hidden_part in "fine" of another piece whose report does not say it takes it off.`,
-      `"the end is odd" of harbour-at-six, ${gone} The same words in "fine" of another piece take it off.`,
+    await reel()
+    const { name: tide } = await made('Low tide')
+    const [said, words] = ['the claps are late, and dark', 'timing: the claps are late, and dark']
+    // Of nothing that was kept it is an entry with two codes in it.
+    expect(await wrong({ of: tide, fine: [words] })).toHaveLength(1)
+    for (const of of ['harbour-at-six@1', NAME, tide]) {
+      await call({ of: 'harbour-at-six@1', wrong: ['timing'], said })
+      const [{ sent }] = await lessons()
+      expect(sent).toEqual({ of: 'harbour-at-six@1', fine: [words] })
+      vi.advanceTimersByTime(60_000)
+      await told({ ...sent, of })
+      expect(await lessons()).toEqual([])
+      vi.advanceTimersByTime(60_000)
+    }
+    expect(await wrong({ of: tide, wrong: [words] })).toHaveLength(1)
+  })
+
+  it('says how one goes that is not in this folder: in its own, or where it was thrown away', async () => {
+    await harbour()
+    const long = `the end is odd ${'and odd '.repeat(9)}still`
+    const wrongs = ['hidden_part: bass', long]
+    await call({ of: 'harbour-at-six@1', wrong: wrongs })
+    const itsOwn = host
+    const another: ToolHost = { ...host, works: memoryWorks() }
+    host = another
+    const lines = (await lessons()).map(({ line }) => line)
+    const inIts = (fine: string): string =>
+      `said once. harbour-at-six@1 is not in this folder. If they say it is fine now: keep_verdict {"of":"harbour-at-six@1","fine":["${fine}"]} in the folder it is in. If it was thrown away,`
+    expect(lines).toEqual([
+      `"hidden_part: bass" of bass, ${inIts('hidden_part: bass')} hidden_part in "fine" of another piece whose report does not say it takes it off.`,
+      `${quotedUpTo(long, 72)} of harbour-at-six, ${inIts(long)} the same words in "fine" of another piece take it off.`,
     ])
-    expect(await wrong({ of: 'harbour-at-six@1', fine: ['the end is odd'] })).toHaveLength(1)
+    const calls = lines.map(
+      (line) => JSON.parse(/keep_verdict (\{.*\})/.exec(line)?.[1] ?? '{}') as JsonObject,
+    )
+    // It is turned down in this one, and what they say of a piece that is here does the same.
+    expect(await wrong(calls[1])).toHaveLength(1)
     const { name } = await made('Low tide')
-    await call({ of: name, fine: ['hidden_part', 'the end is odd'] })
+    vi.advanceTimersByTime(60_000)
+    await call({ of: name, fine: ['hidden_part', long] })
+    expect(await lessons()).toEqual([])
+    vi.advanceTimersByTime(60_000)
+    host = itsOwn
+    await call({ of: 'harbour-at-six@1', wrong: wrongs })
+    host = another
+    expect(await lessons()).toHaveLength(2)
+    host = itsOwn
+    for (const sent of calls) await told(sent)
     expect(await lessons()).toEqual([])
   })
 

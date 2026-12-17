@@ -1149,9 +1149,9 @@ describe('a code that stands alone', () => {
     const score = await told({})
     expect(score).toContain('- song@1: "timing: late claps"')
     expect(score).not.toContain('- song@1: "timing"')
-    // Once there are some, nobody is asked for them again.
+    // Once there are some, nobody is asked for them again, and the code alone is those said once more.
     expect((await told({ of: OF, wrong: ['timing'] })).join()).not.toContain('is not in it')
-    expect(await told({})).toEqual(score)
+    expect(await told({})).toEqual(score.map((line) => line.replace('said once', 'said 2 times')))
   })
 })
 

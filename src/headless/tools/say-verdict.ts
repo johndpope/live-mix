@@ -5,6 +5,7 @@
 import { numbersSaid } from '../listening/answers'
 import { type ReelRecord, type ReelTruth } from '../listening/kept'
 import { onWhat, type ReadWords } from '../listening/labels'
+import { type TakenBack } from '../listening/lessons'
 import { type OnBlindReel } from '../listening/reel-answers'
 import { isBare, type Word } from '../listening/standing'
 import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listening/verdicts'
@@ -175,6 +176,20 @@ export function takenBackLines(
         ? []
         : [`The rest of that still stands: ${listedShort(once(rest), MOST_WORDS)}.`]),
     ].join(' '),
+  ]
+}
+
+/**
+ * The lessons that a call takes off of what they said of other versions and of
+ * other pieces. Their words on another piece still hold for whoever makes that
+ * one again, so those are not told as taken back.
+ */
+export function lessonsOffLines(all: readonly TakenBack[]): string[] {
+  if (all.length === 0) return []
+  const what = once(all.map(({ word }) => wordSaid(word)))
+  const of = once(all.map((its) => its.of))
+  return [
+    `That takes off the ${what.length === 1 ? 'lesson' : 'lessons'} from what they said of ${listedShort(of, MOST_WORDS)}: ${listedShort(what, MOST_WORDS)}.`,
   ]
 }
 
