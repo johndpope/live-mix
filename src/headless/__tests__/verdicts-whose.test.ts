@@ -297,6 +297,51 @@ describe('a sound, a rehearsal and a piece of one title', () => {
     expect(await lessons()).toEqual([saidOnce(DULL, 'rain')])
   })
 
+  it('are asked apart where nobody says which of them they heard', async () => {
+    const { made, told, turnedDown, kept } = studio()
+    await made('Rain', report('Rain'), { kind: 'sound' })
+    const said = { wrong: [DULL] }
+    // While there is one, its title is enough.
+    expect((await told({ of: 'Rain', ...said }))[0]).toBe(
+      'Kept for rain@1, the only version there is.',
+    )
+    for (const _ of [1, 2]) await made('Rain')
+    const either = 'a sound, rain@1, or a piece, rain-2@2 and rain-2@1'
+    for (const of of ['Rain', 'rain']) {
+      expect(await turnedDown({ of, ...said })).toEqual([
+        `"${of}" can be ${either}. Say which one they heard.`,
+      ])
+    }
+    // What has a name of its own is one thing.
+    expect(await turnedDown({ of: 'rain-2', ...said })).toEqual([
+      '"rain-2" has several versions: rain-2@2 and rain-2@1. Say which one they heard.',
+    ])
+    await made('Rain', report('Rain'), { kind: 'rehearsal' })
+    expect((await told({ of: 'rain-3', ...said }))[0]).toBe(
+      'Kept for rain-3@1, the only version there is.',
+    )
+    expect((await told({ of: 'rain@1', ...said }))[0]).toBe('Kept for rain@1.')
+    expect((await kept()).map(({ of }) => of)).toEqual(['rain@1', 'rain-3@1', 'rain@1'])
+    expect(await turnedDown({ of: 'Rain', ...said })).toEqual([
+      `"Rain" can be ${either.replace(' or', '')}, or a rehearsal, rain-3@1. Say which one they heard.`,
+    ])
+  })
+
+  it('have their own words also where the title of the piece ends in a number', async () => {
+    const { made, hears, before } = studio()
+    const own = 'What they called wrong in this piece before:\n- '
+    await made('Slow tide 3', report('Slow tide 3'), { kind: 'sound' })
+    await made('Slow tide 3')
+    await hears({ of: 'slow-tide-3-2@1', wrong: [DULL], liked: ['the drops'] })
+    const text = await before('Slow tide 3')
+    expect(text).toContain(
+      `${own}"${DULL}" of slow-tide-3, last said of slow-tide-3-2@1\nWhat they liked in this piece, to be kept:\n- slow-tide-3-2@1: "the drops"\n`,
+    )
+    expect(text).not.toContain('in others')
+    // One of another title is another one.
+    expect(await before('Slow tide 5')).not.toContain(own)
+  })
+
   it('are two works, also where they are in two folders', async () => {
     const { host, made, hears } = studio()
     await made('Rain', report('Rain'), { kind: 'sound' })

@@ -924,8 +924,9 @@ said of that very version. `keep_verdict` takes all of it in one call:
 
 `said` has their own words, whole and in their language, and the lists have
 what can be counted of them. `of` is the version they heard. A name without its
-number will do where there is only one version. Where there are more, or the one
-that is named is not there, the answer names those that are, and nothing is
+number will do where there is only one version. Where there are more, where a
+sound and a piece both have that title, or where the one that is named is not
+there, the answer names those that are, and nothing is
 kept: words beside another version than the one they were said of are worse than
 none. The same goes for the rest of a call. It is read whole, and where a part
 of it is wrong nothing of it is kept and all that is wrong is told at once.
@@ -1101,7 +1102,8 @@ One version counts once for each code, however often they speak of it. Four
 versions of one piece count four times, and the first line says then that they
 are versions of one work. Where a report said something of two parts and they
 heard it of one, it was right. What was said of a version that was thrown away
-goes on counting, and nothing is asked about it any more.
+goes on counting, and nothing is asked about it any more. The same goes for one that is
+in another folder, whatever has its name here.
 
 What they liked is a sound of a trial with what it was heard as, or anything else
 in their words. There are a dozen of them at most, and fewer where there is much

@@ -19,9 +19,10 @@ import {
 } from '../listening/verdicts'
 import { areHere, hereIn, whose } from '../listening/whose'
 import { listedShort } from '../report/say'
+import { quoted } from '../say'
 import { leftLines, saidOf, soFarLines } from './heard'
 import { type ToolHost } from './host'
-import { saidWhole } from './memory-works'
+import { KINDS, saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
 import { isNumber } from './named-units'
 import { type Records, type Unread } from './records'
@@ -34,7 +35,7 @@ import { soundOf } from './sound-names'
 import { type Heard, type Said, type Taken, takenOf } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { reelsUnread, unreadSaid } from './unread'
-import { readWorkName, versionName, type WorkKind, type Works } from './works'
+import { type KeptWork, readWorkName, versionName, type WorkKind, type Works } from './works'
 
 // --- What is sent -------------------------------------------------------------------------------
 
@@ -88,17 +89,34 @@ async function heardAs(
   const { work } = found
   const { version, variation } = readWorkName(asked, work.kind)
   const isOnly = version === undefined
-  if (isOnly) {
-    const { name } = readWorkName(work.name)
-    const { versions = [] } = (await works.all()).find((each) => each.name === name) ?? {}
-    if (versions.length > 1) {
-      const names = [...versions].reverse().map((each) => versionName(name, each))
-      return `"${name}" has several versions: ${listedShort(names)}. Say which one they heard.`
-    }
-  }
+  const several = isOnly ? await severalOf(asked, work, works) : undefined
+  if (several !== undefined) return `${several}. Say which one they heard.`
   return variation !== undefined && work.variations > 1
     ? { work, name: `${work.name}-${variation}`, variation, isOnly }
     : { work, name: work.name, isOnly }
+}
+
+/** What a name with no version can mean, where that is more than the one thing it leads to. Undefined where it is not. */
+async function severalOf(asked: string, work: KeptWork, works: Works): Promise<string | undefined> {
+  const all = await works.all()
+  const versionsOf = (its: KeptWork): string[] => {
+    const { name } = readWorkName(its.name)
+    const { versions = [] } = all.find((each) => each.name === name) ?? {}
+    return [...versions].reverse().map((each) => versionName(name, each))
+  }
+  // Something of another kind can have the title too. That has a number behind it in its name.
+  const others = await Promise.all(
+    KINDS.filter((kind) => kind !== work.kind).map((kind) => works.newest({ kind, title: asked })),
+  )
+  const kinds = [work, ...others.filter((each) => each !== undefined)]
+  if (kinds.length > 1) {
+    const each = kinds.map((its) => `a ${its.kind}, ${listedShort(versionsOf(its))}`)
+    return `${quoted(asked)} can be ${each.slice(0, -1).join(', ')}, or ${each.at(-1)}`
+  }
+  const names = versionsOf(work)
+  return names.length > 1
+    ? `"${readWorkName(work.name).name}" has several versions: ${listedShort(names)}`
+    : undefined
 }
 
 // --- Kept --------------------------------------------------------------------------------------------

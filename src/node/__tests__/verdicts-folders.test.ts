@@ -223,6 +223,50 @@ describe('two pieces of one title, in two folders', () => {
   })
 })
 
+describe('what is asked of them, and how a word is taken back', () => {
+  /** What there still is to be answered, and how what they said goes. */
+  const asked = 'No answer yet to narrow in 1 version'
+  const off = `If they say it is fine now: keep_verdict {"of":"main-theme@1","fine":["${LONG}"]}`
+  const thrownAway = 'the same words in "fine" of another piece take it off.'
+
+  it('is on what is here alone, and on nothing that only has its name', async () => {
+    const [a, b] = [at('a'), at('b')]
+    await a.make(1)
+    await a.hears({ of: 'main-theme@1', wrong: [LONG] })
+    const own = await a.hears({})
+    expect(own).toContain(asked)
+    expect(own).toContain(`\n"${LONG}" of main-theme, said once. ${off}.\n`)
+    // In a folder with nothing in it, and then beside another piece of that name.
+    const before = await b.hears({})
+    expect(before).not.toContain('No answer yet')
+    expect(before).toContain(
+      `said once. main-theme@1 is not in this folder. ${off} in the folder it is in. If it was thrown away, ${thrownAway}`,
+    )
+    await b.make(2)
+    const beside = await b.hears({})
+    expect(beside).not.toContain('No answer yet')
+    expect(beside).toContain(
+      `said once. What is called main-theme@1 here is not the one they heard. ${off} in the folder of that one. If it was thrown away, ${thrownAway}`,
+    )
+  })
+
+  it('is not on what has the number of a version by now that was thrown away', async () => {
+    const a = at('a')
+    await a.make(1)
+    await a.make(2)
+    await a.hears({ of: 'main-theme@2', wrong: [LONG] })
+    await a.throwAway(2)
+    expect((await a.make(3)).name).toBe('main-theme@2')
+    const score = await a.hears({})
+    expect(score).not.toContain('No answer yet')
+    expect(score).toContain('What is called main-theme@2 here is not the one they heard.')
+    // It is what was made since they said it, as whatever comes after it is.
+    expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 1 render since`] })
+    await a.make(4)
+    expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 2 renders since`] })
+  })
+})
+
 describe('a piece that stays the one they heard', () => {
   it('is that one where its folder has another name or another place by now', async () => {
     const a = at('a')
@@ -293,7 +337,7 @@ describe('a piece that stays the one they heard', () => {
     expect(again.name).toBe('main-theme@2')
     expect(await fine(again)).toBe('main-theme@2')
     expect(await fine(await a.make(4))).toBe('main-theme@2')
-    expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 1 render since`] })
+    expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 2 renders since`] })
     // Another folder comes to that number by itself, with a piece that they never heard.
     const b = at('b')
     await b.make(5)

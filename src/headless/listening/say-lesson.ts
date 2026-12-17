@@ -110,9 +110,10 @@ function offWith(lesson: Lesson, isHere: IsHere): string {
       code === undefined
         ? `the same words in "fine" of another ${kind} take it off`
         : `${code} in "fine" of another ${kind} whose report does not say it takes it off`
+    const gone = `If it was thrown away, ${other}.`
     return isHere(of)
-      ? `What is called ${of} here is another ${kind}. ${call} in the folder of the one they heard. If that was thrown away, ${other}.`
-      : `${of} is not in this folder. ${call} in the folder it is in. If it was thrown away, ${other}.`
+      ? `What is called ${of} here is not the one they heard. ${call} in the folder of that one. ${gone}`
+      : `${of} is not in this folder. ${call} in the folder it is in. ${gone}`
   }
   return what.length > MOST_LETTERS
     ? `It is taken off by its very words in "fine", with ${of} in "of".`

@@ -17,7 +17,7 @@ import {
 import { makerLine } from '../listening/say-lesson'
 import { isElsewhere, knownBy, spokenOf, whereItIs } from '../listening/spoken-of'
 import { type Liked, verdictsRead } from '../listening/verdicts'
-import { hereIn, whose } from '../listening/whose'
+import { areHere, hereIn, whose } from '../listening/whose'
 import { type Piece } from '../piece'
 import { holdsBroken, isHeld } from '../piece/holds'
 import { counted, quoted, quotedUpTo } from '../say'
@@ -68,10 +68,14 @@ export async function saidBefore(
   if (its.length === 0) return [...unread]
   const here = hereIn(host.works)
   const verdicts = await whose(its, here)
-  const name = nameOfTitle(piece.title, 'piece')
+  // Something else can have its title here, and then it has another name than that.
+  const { title } = piece
+  const kept = await host.works.newest({ kind: 'piece', title }).catch(() => undefined)
+  const name = kept?.name ?? nameOfTitle(title, 'piece')
   const { series } = inSeries(name)
+  const titles = [series, inSeries(nameOfTitle(title, 'piece')).series]
   const ofTitle = verdicts.filter(
-    (each) => spokenOf(each).kind === 'piece' && inSeries(each.work).series === series,
+    (each) => spokenOf(each).kind === 'piece' && titles.includes(inSeries(each.work).series),
   )
   const inHand: InHand = {
     name,
@@ -102,8 +106,15 @@ export async function saidBefore(
     { own: left(own), elsewhere: left(elsewhere), others: left(lessons) },
     inHand,
   )
+  // A number is given again once its version was thrown away. What has it by now was made since.
+  const isHere = await areHere(
+    said.own.flatMap((lesson) => heardIn(lesson).slice(-1)),
+    here,
+  )
   const ownLine = (lesson: Lesson): string => {
-    const since = madeSince(lesson.versions.at(-1) ?? '', inHand)
+    const last = heardIn(lesson).at(-1) ?? { of: '' }
+    const isGiven = isHere(last.of) && !isHere(last.of, last)
+    const since = madeSince(last.of, inHand) + (isGiven ? 1 : 0)
     const made = since > 0 ? `, ${counted(since, 'render')} since` : ''
     return `${makerLine(lesson, LETTERS)}${made}`
   }
