@@ -748,7 +748,7 @@ It is heard whole within the first half minute. Then it goes, and comes back at 
 
 ## What makes it arrive
 
-\`both\` is 7 dB louder than \`door\`, 6 on a phone. The second voice and the hands gave most of it, the sides 2, the bass half of one and on a phone nothing.
+\`both\` is 8 dB louder than \`door\`, 7 on a phone. The second voice and the hands gave most of it, the sides 2, the bass half of one and on a phone nothing.
 
 Write the biggest scene first, and keep out of the others what only it may have: the lowest note, the highest, the sides, the open filter. Except in dance music it is under a third of the piece. Before it take something away, in each piece another: a beat of nothing while the room rings, or one voice alone. Or take nothing.
 
@@ -2300,7 +2300,7 @@ Somebody runs for the last bus, and it waits:
 }
 \`\`\`
 
-- All play from the first beat. Then one note is held, and then they are home: \`run\` is 4 dB louder than \`stop\` and 5 than \`home\`, on a phone 3 and 4.
+- All play from the first beat. Then one note is held, and then they are home: \`run\` is 5 dB louder than \`stop\` and \`home\`, on a phone 4.
 - The held note is the fifth of F# minor, then alone, then the third of A major. On major chords the tune comes back, softly, and somebody else has it.
 - The chords have one habit in each scene: in \`run\` on 1 and on the half after 2, in \`home\` a beat behind the bass. Only the bar that leads on has two of them, on 1 and on 3.
 - \`performing\` stands on the four that hands play, and not on the kit. It lets the last note of a phrase go early, a bow after three quarters: \`"length": 0\` holds it.
