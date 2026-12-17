@@ -615,8 +615,8 @@ list its parts.
    give back is added to that. The levels count there as they are written. Where
    [moves](#moves) take that of a part, of a group or of the `mix` up or down, in a section or
    [over the whole piece](#over-the-whole-piece), the effects are met by as much more or less.
-   With `into` in [the mix](#the-mix) the moves count too, and the parts together come there
-   as loud as that says. A [ready chain](#a-chain-by-name) says it.
+   With `into` in [the mix](#the-mix) the moves and the spaces count too, and all of it comes
+   there as loud as that says. A [ready chain](#a-chain-by-name) says it.
 9. The loudness of the whole, and its ceiling.
 
 Three things follow from that order:
@@ -1191,16 +1191,16 @@ piece round and round, and there [the same is so of all that moves](./game-audio
 
 <!-- fields: mix -->
 
-| Field      | Takes                                                                     | Left out              | Out of range | What it is                                                                                                                                                                         |
-| ---------- | ------------------------------------------------------------------------- | --------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preset`   | the name of a [ready chain](#a-chain-by-name), as in `"House and garage"` | none                  | refused      | The loudness, the peak, the effects and `into` at once, chosen for a kind of music                                                                                                 |
-| `loudness` | -40 to -6                                                                 | `-14`                 | brought in   | How loud the whole is, in LUFS                                                                                                                                                     |
-| `peak`     | -12 to 0                                                                  | `-1`                  | brought in   | What no peak goes over, in dBTP                                                                                                                                                    |
-| `effects`  | a list, up to 16                                                          | none                  | refused      | What everything goes through together. It does not go beside a `preset`                                                                                                            |
-| `into`     | -40 to -6                                                                 | as the levels have it | brought in   | How loud the parts together come to those effects, in LUFS, with what moves their levels. Left out, that is -20 for the levels as they are written, and moves make it more or less |
-| `fadeIn`   | 0 to 128                                                                  | `0`                   | brought in   | The beats it takes to come in, counted from the first thing that is heard, a pickup among it                                                                                       |
-| `fadeOut`  | 0 to 128                                                                  | `0`                   | brought in   | The beats it takes to go out, up to the end of the last bar. What still rings there is cut off                                                                                     |
-| `moves`    | what changes over the whole piece, [as of a part](#over-the-whole-piece)  | none                  | refused      | Everything through a filter that opens, or one setting of an effect made another                                                                                                   |
+| Field      | Takes                                                                     | Left out              | Out of range | What it is                                                                                                                                                                                                           |
+| ---------- | ------------------------------------------------------------------------- | --------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preset`   | the name of a [ready chain](#a-chain-by-name), as in `"House and garage"` | none                  | refused      | The loudness, the peak, the effects and `into` at once, chosen for a kind of music                                                                                                                                   |
+| `loudness` | -40 to -6                                                                 | `-14`                 | brought in   | How loud the whole is, in LUFS                                                                                                                                                                                       |
+| `peak`     | -12 to 0                                                                  | `-1`                  | brought in   | What no peak goes over, in dBTP                                                                                                                                                                                      |
+| `effects`  | a list, up to 16                                                          | none                  | refused      | What everything goes through together. It does not go beside a `preset`                                                                                                                                              |
+| `into`     | -40 to -6                                                                 | as the levels have it | brought in   | How loud all of it comes to those effects, in LUFS, with its spaces and with what moves its levels. Left out, the parts together are at -20 as their levels are written, and spaces and moves make that more or less |
+| `fadeIn`   | 0 to 128                                                                  | `0`                   | brought in   | The beats it takes to come in, counted from the first thing that is heard, a pickup among it                                                                                                                         |
+| `fadeOut`  | 0 to 128                                                                  | `0`                   | brought in   | The beats it takes to go out, up to the end of the last bar. What still rings there is cut off                                                                                                                       |
+| `moves`    | what changes over the whole piece, [as of a part](#over-the-whole-piece)  | none                  | refused      | Everything through a filter that opens, or one setting of an effect made another                                                                                                                                     |
 
 The whole is turned up or down to its loudness once it is mixed. Where peaks would then
 go over the ceiling a limiter holds them down, by up to 12 dB. Music with sharp peaks may come
@@ -1239,23 +1239,27 @@ it when a piece names one, and `describe-sounds` when it is asked for one by its
 all five are in `MIX_PRESETS`.
 
 The numbers of a chain are set for one level, and `into` has a piece come to it at that level,
--20 LUFS, however its parts come in and go out. Without it, moves that take the levels down take
-the piece down on its way to the chain as well: the compressor and the `saturator` find less to do
-there, and what they leave the limiter has to hold down. In a slow piece of three minutes whose
-parts all come in from nothing and go out again that was 8 dB, and the limiter held 2.9 dB down
-where it has nothing to hold now.
+-20 LUFS, however its parts come in and go out and however loud its spaces are. For that the mix is
+made without the chain first, measured, and then put through it. Without `into`, moves that take
+the levels down take the piece down on its way to the chain as well: the compressor and the
+`saturator` find less to do there, and what they leave the limiter has to hold down. In a slow piece
+of three minutes whose parts all come in from nothing and go out again that was 8 dB, and the
+limiter held 2.9 dB down where it has nothing to hold now. And spaces that give back a lot take it
+up: another slow piece came to its chain 3 dB louder, with a range of 17.4 LU there, and 18.8 now.
 
-A `loudness`, a `peak` or an `into` beside the name stands in place of that of the chain. What
-the last effect cuts off belongs to the peak: for each dB that `peak` is lowered, `driveDb` goes
-up by one. `outputDb` can stay as it is, since the whole is brought to its loudness behind it.
+A `loudness`, a `peak` or an `into` beside the name stands in place of that of the chain. `into`
+goes with effects of your own as well, and with none it does nothing, which is told. What the last
+effect cuts off belongs to the peak: for each dB that `peak` is lowered, `driveDb` goes up by one.
+`outputDb` can stay as it is, since the whole is brought to its loudness behind it.
 
 The document that is kept has the chain written out as what it stands for, and its name no
 more. So a piece keeps the numbers it was made with, also under a later version of the engine
 in which a chain has others. The answers name it all the same, since a chain is known by its
 effects. Their line `mix: the chain "House and garage", with ambient-eq.air at 3` says which
-one is on and what was turned in it. What a section turns for itself is named there too, since a
-setting over the whole piece is not heard in that section. Effects that are no ready chain are
-named there one by one, and with none there is no such line.
+one is on and what was turned in it. An `into` that is not that of the chain stands there as
+well, and so does what a section turns for itself, since a setting over the whole piece is not
+heard in that section. Effects that are no ready chain are named there one by one, and with none
+there is no such line.
 [A change](#changing-a-piece) can do four things with a chain:
 
 - **Turn one of its settings** by a move of one value over the whole piece:

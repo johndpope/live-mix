@@ -180,6 +180,20 @@ describe('the phrases of a piece', () => {
     expect(apart(round, await mixedOf(document), gainOf(-fileDb))).toBeLessThan(-60)
   })
 
+  it('go as hard into the effects of a group and of the whole as all of it did', async () => {
+    // One phrase alone: of two, the tail of the first does not go through them with the second.
+    const document: JsonObject = {
+      ...{ ...EVENING, form: 'busy' },
+      parts: { ...PARTS, bell: { sound: 'bell', group: 'strip', send: { hall: -6, echo: -9 } } },
+      groups: { strip: { effects: ['saturator'] } },
+      mix: { effects: ['saturator'], into: -12 },
+    }
+    const heard = beforeItGoesOut(await mixedOf(document))
+    const { phrases, fileDb } = await madeOf(document)
+    const row = inARow(phrases, heard.channels[0].length)
+    expect(apart(row, heard, gainOf(-fileDb))).toBeLessThan(-60)
+  })
+
   it('are the piece round after round, with a loop that is held all the way through it', async () => {
     const document: JsonObject = {
       ...{ feel: STRICT, loop: true, form: 'quiet busy' },
@@ -292,6 +306,13 @@ describe('what is said of music in layers', () => {
       /^Its mix came out \d+\.\d dB louder without the limiter at its end, which the level of the music makes up for\.$/,
     )
     expect(await saidAt(-20)).toBe('')
+  })
+
+  it('is nothing where what is left out did nothing, however loud the piece had to come to it', async () => {
+    const effects = [{ device: 'compressor', params: { threshold: -10, knee: 0 } }]
+    const made = await madeOf(one({ mix: { loudness: -20, effects, into: -34 } }), layers)
+    expect(made.leftOut).toEqual([{ device: 'compressor', where: 'mix' }])
+    expect(made.changedDb).toBeCloseTo(0, 1)
   })
 
   it('is each room that every layer has one of its own of, and none that adds up', async () => {

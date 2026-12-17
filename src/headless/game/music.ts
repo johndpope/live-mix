@@ -89,7 +89,7 @@ export async function renderMusic(
       shared.leftOut.length === 0
         ? written.parts
         : await soundingParts(await prepareToPlay(bare, sampleRate, how), maker, run)
-    const mixed = phraseMixer(plan, set, { ...maker, sampleRate, run })
+    const mixed = phraseMixer(plan, set, { ...maker, sampleRate, run, up: written.up })
     const made = new Map<string, (MixedPhrase & { readonly play: Play })[]>()
     const silence = silent(SILENCE_SEC, sampleRate)
     const sounds: ReadonlyMap<string, PlanarAudio>[] = []

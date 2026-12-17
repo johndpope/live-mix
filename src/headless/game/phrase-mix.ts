@@ -30,6 +30,8 @@ const SILENCE_SEC = 0.1
 export interface PhraseMixOptions extends Maker {
   readonly sampleRate: number
   readonly run: JobRun
+  /** What all of the piece is turned up by on its way to the effects of its mix. */
+  readonly up: number
 }
 
 /** A sound of a part, by the frame of the phrase it begins on. */
@@ -52,7 +54,7 @@ export interface MixedPhrase {
 export function phraseMixer(
   plan: PlannedMusic,
   set: readonly SoundingPart[],
-  { make, made, sampleRate, run }: PhraseMixOptions,
+  { make, made, sampleRate, run, up }: PhraseMixOptions,
 ): (play: Play) => Promise<MixedPhrase> {
   const { piece, courses, seconds, played } = plan
   const { seed } = piece
@@ -209,7 +211,7 @@ export function phraseMixer(
       }),
       groups: [...groups.values()].map((each) => ({ ...each, back: going(each.back) })),
       spaces,
-      effects: piece.mix.effects,
+      ...{ effects: piece.mix.effects, up },
     }
     const audio = new Map(sounds.flat().map((each) => [each.source, each.audio]))
     const { channels } = await bounceOnTime(scoreOf(setting, courses.map(going), window), {

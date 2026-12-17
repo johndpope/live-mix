@@ -335,9 +335,10 @@ export interface PieceMix {
   readonly peak: number
   readonly effects: readonly PatchDevice[]
   /**
-   * How loud its parts together come to those effects, in LUFS, with what moves
-   * their levels. Absent where nothing is said of it: then they come to them at
-   * `INTO_EFFECTS` as their levels are written, and moves make that more or less.
+   * How loud all of it comes to those effects, in LUFS, with its spaces and with
+   * what moves its levels. Absent where nothing is said of it: then its parts come
+   * to them at `INTO_EFFECTS` as their levels are written, and spaces and moves
+   * make that more or less.
    */
   readonly into?: number
   /** Beats it takes to come in, and to go out. */

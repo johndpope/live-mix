@@ -14,11 +14,12 @@ out, so a piece that has one stays as it is if its numbers ever change. The answ
 same: a report and a `check` have a line `mix:` with the chain, or the effects, that is on and with
 what was turned in it.
 
-A mix can also say how loud it comes to its effects, with `into`, from -40 to -6 LUFS. The moves of
-its parts, of its groups and of its whole level count in that, so a piece whose parts all come in and
-go out meets a compressor as loud as any other. A ready chain says -20. A mix that says nothing of it
-is met as before: its parts come there at -20 LUFS as their levels are written, and what moves them
-makes that more or less.
+A mix can also say how loud it comes to its effects, with `into`, from -40 to -6 LUFS. It is made
+without them first and measured, so all of it counts: what its spaces give back, what its groups make
+of it, and the moves of all its levels. A piece with long rooms, or one whose parts all come in and go
+out, meets a compressor as loud as any other then. A ready chain says -20. A mix that says nothing of
+it is met as before: its parts come there at -20 LUFS as their levels are written, and spaces and
+moves make that more or less.
 
 A change that names another chain puts it in the place of the one before, with the loudness, the peak,
 `into` and the settings that were made in it, and the answer names all that went. A change to other
