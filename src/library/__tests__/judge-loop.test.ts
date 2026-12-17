@@ -351,6 +351,61 @@ describe('a single drum in a folder of loops', () => {
     // It goes round where that was heard.
     expect(loop('Percussion Loops/Cedar Cowbell 3.wav', 3, 4, round(0.6)).value).toBe(true)
   })
+
+  it('goes round where it has a tempo and one, two, four or eight whole beats of it', () => {
+    // One layer of a groove is cut to its length, also where it is a single stroke.
+    for (const path of [
+      'Copper Percussion/loops (dry)/shekere/xy_copper-perc_shekere5_07_126.wav',
+      'COPPER_LOOPS/COPPER_DRUM_LAYERS/CP3_126_Layer_Rim_Lantern.wav',
+      'Copper Drums/drum loops/xy_126_lantern_cym.wav',
+      'Copper Drums/drum loops/126 BPM/Lantern Clap.wav',
+    ]) {
+      for (const beats of [4, 8]) {
+        const found = loop(path, 1, secondsOf(beats, 126), once(0.95))
+        expect(found, path).toMatchObject({ value: true, from: 'name' })
+      }
+    }
+    const own = 'Copper Loops/xy_126_lantern_clap.wav'
+    for (const beats of [1, 2]) expect(loop(own, 1, secondsOf(beats, 126)).value).toBe(true)
+    for (const beats of [1.3, 3, 5, 7.5]) {
+      expect(loop(own, 1, secondsOf(beats, 126)).value).toBe(false)
+    }
+    // So is what else is played in it, and what has no stroke at all, as a wash of noise has none.
+    expect(loop('Copper Loops/xy_126_lantern_bass.wav', 1, secondsOf(1, 126)).value).toBe(true)
+    expect(loop(own, 0, secondsOf(8, 126), once(0.95)).value).toBe(true)
+  })
+
+  it('does so by the tempo of its file, where its name has none', () => {
+    const filed = (facts: FileFacts) =>
+      madeSound('Copper Loops/xy_lantern_clap.wav', {
+        ...{ seconds: secondsOf(4, 126), facts, heard: { loop: once(0.95) } },
+      }).loop
+    expect(filed({ tempo: 126 })).toMatchObject({ value: true, from: 'name' })
+    expect(filed({ tempo: 100 }).value).toBe(false)
+    expect(filed({}).value).toBe(false)
+  })
+
+  it('does not where a word calls it a hit, or no folder is of loops, or nothing tells a tempo', () => {
+    const bar = secondsOf(4, 126)
+    for (const path of [
+      'Copper Loops/xy_126_clap_one_shot.wav',
+      'Copper Loops/One Shots/xy_126_clap.wav',
+      'Copper Loops/xy_126_lantern_hit.wav',
+      'Copper Claps/xy_126_clap.wav',
+      'Copper Loops/xy_clap.wav',
+      // This was cut out of the break.
+      'Copper Breaks/Break 126 Snare.wav',
+      // Far above them lie all kinds of things.
+      'Loops/Copper Pack/Kits/Paper/126_lantern_Am/xy_126_lantern_impact.wav',
+    ]) {
+      expect(loop(path, 1, bar, once(0.95)).value, path).toBe(false)
+    }
+    // One stroke that rings for four bars is a crash and its tail, and two of them are a layer.
+    const crash = 'Copper Loops/Crash Tail 126.wav'
+    expect(loop(crash, 1, secondsOf(16, 126), once(0.95)).value).toBe(false)
+    expect(loop(crash, 2, secondsOf(16, 126), once(0.95)).value).toBe(true)
+    expect(loop(crash, 1, secondsOf(8, 126), once(0.95)).value).toBe(true)
+  })
 })
 
 describe('what leads from one part of a piece to the next', () => {
@@ -374,6 +429,28 @@ describe('what leads from one part of a piece to the next', () => {
     const filed = { oneShot: false, tempo: 120, beats: 16 }
     expect(loop('Copper Riser.wav', filed)).toEqual(loop('Copper Engine.wav', filed))
     expect(loop('Copper Riser.wav', filed).value).toBe(true)
+  })
+
+  it('ends where that was heard, for all that a folder far above it is one of loops', () => {
+    const ended = (path: string, seconds = 6.5) =>
+      madeSound(path, { seconds, heard: { loop: once(0.75) } }).loop
+    for (const name of [
+      'xy_risers/xy_riser_lantern',
+      'xy_impacts/xy_impact_copper',
+      'fx/xy_boom',
+    ]) {
+      const path = `Loops/Copper Pack/${name}.wav`
+      expect(ended(path), path).toMatchObject({ value: false, from: 'sound' })
+      // Where it was heard to go round the folder is believed.
+      expect(loop(path), path).toMatchObject({ value: true, from: 'name' })
+    }
+    expect(ended('Loop/Copper Samples/xy_riser_lantern.wav').value).toBe(false)
+    // Whole beats bear that folder out, and the one that it lies in speaks of this very sound.
+    const riser = 'Loops/Copper Pack/fx/xy_125_riser_lantern.wav'
+    expect(ended(riser, secondsOf(16, 125)).value).toBe(true)
+    expect(ended('Copper Loops/xy_riser_lantern.wav').value).toBe(true)
+    // Of what is no move, such a folder is believed as before.
+    expect(ended('Loops/Copper Pack/Textures/xy_lantern.wav').value).toBe(true)
   })
 })
 

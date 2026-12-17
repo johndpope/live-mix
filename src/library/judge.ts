@@ -94,7 +94,8 @@ function doubtsOf(evidence: Evidence, roots: readonly Root[], found: Believed): 
       )
     }
   }
-  if (key && key.sure >= CLEARLY && told(corrections, 'key').length === 0) {
+  const isDrums = groupOf(family.value) === 'drums'
+  if (key && key.sure >= CLEARLY && !isDrums && told(corrections, 'key').length === 0) {
     for (const [from, spoken] of [
       ['file', header.facts.key],
       ['name', named.key?.value],

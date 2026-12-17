@@ -9,16 +9,17 @@
 
 import { Fft } from '../../core/devices/native/cleanup/fft'
 import { type Ground, lengthsOf, lookAt, windowOf } from './ground'
+import { decibels } from './kit'
 import { hzOf } from './pitches'
-import { type Strike } from './strikes'
+import { type Looks, PARTS, type Strike } from './strikes'
 import { withoutKicks } from './under-drums'
 
 /** The lowest note that is looked for, and how many. */
-export const FROM_NOTE = 28
-export const NOTES = 69
+export const FROM_NOTE = 24
+export const NOTES = 73
 /** Time between two looks, and how long each is before it is brought to a power of two of samples. */
 export const FRAME_SEC = 0.1
-const WINDOW_SEC = 0.2786
+export const WINDOW_SEC = 0.2786
 /** Steps to a semitone, and the row of them. */
 const STEPS = 3
 const OCTAVES_OVER = 3
@@ -31,11 +32,15 @@ const TURNS = 40
 const EVEN = 0.7
 /** The tone of a kick is under this note. */
 const KICK_TO = 46
+/** A note's own pitch is not there where it is this far under the partials next to it, as a share of them: 48 dB. */
+const NOT_THERE = 0.004
 
 /** How much of every note there is in every look: rows of `NOTES`. */
 export interface Several {
   readonly frames: number
   readonly amount: Float32Array
+  /** The same, and nothing of a note whose own pitch is not there. */
+  readonly pitched: Float32Array
   /** How loud each look is: the root of its power. */
   readonly level: Float32Array
   /** How far all that sounds lies over the keys of a piano, in semitones, -0.5 to 0.5. */
@@ -49,6 +54,7 @@ export function severalOf(ground: Ground, drums: readonly Strike[] = []): Severa
   const rows = withoutKicks(all, ROW, lows, FRAME_SEC, ground.round, drums)
   const tuning = tuningOf(rows)
   const amount = new Float32Array(frames * NOTES)
+  const pitched = new Float32Array(frames * NOTES)
   const { from, step, part } = dictionary()
   const row = new Float64Array(ROW)
   const even = new Float64Array(ROW)
@@ -62,9 +68,28 @@ export function severalOf(ground: Ground, drums: readonly Strike[] = []): Severa
       row[s] = low + (shift - whole) * (at(s + whole + 1) - low)
     }
     evened(row, even)
-    added(even, model, amount.subarray(f * NOTES, (f + 1) * NOTES), from, step, part)
+    const own = amount.subarray(f * NOTES, (f + 1) * NOTES)
+    added(even, model, own, from, step, part)
+    own.forEach((value, note) => {
+      if (!isHollow(row, note)) pitched[f * NOTES + note] = value
+    })
   }
-  return { frames, amount, level, tuning }
+  return { frames, amount, pitched, level, tuning }
+}
+
+/**
+ * Whether a note is only what may be its partials. A few notes whose tones are pure
+ * lie as the partials of one do that is an octave under them, and that one is not
+ * there. Where a low cut has taken the pitch of a note away, a little of it is left.
+ * Where the tone of a kick was taken off, nothing is, and nothing can be said of it.
+ */
+function isHollow(row: Float64Array, note: number): boolean {
+  const near = (partial: number): number => {
+    const place = Math.round((note + 12 * Math.log2(partial)) * STEPS) + 1
+    return Math.max(row[place - 1], row[place], row[place + 1])
+  }
+  const own = near(1)
+  return own > 0 && own < NOT_THERE * Math.max(near(2), near(3), near(4), near(5))
 }
 
 /** The spectrum of every look on a row of semitones, `STEPS` to each of them. */
@@ -211,4 +236,56 @@ function added(
       amount[note] *= want[note] / sum
     }
   }
+}
+
+/**
+ * Where only the drums play, nothing is left between two of their strokes. So the
+ * quietest moment is asked of each half of a part, so many looks long, from 164 to
+ * 1,760 Hz: a kick and a hat have little there. Where the one is this far under the
+ * loudest of these moments, in dB, and the other this far, nobody plays a note. A
+ * chord that is let go before the part is over leaves one half of it as it was. So
+ * quiet are 1.1 of 100 beats with notes, held against 3,300 of them, and 75 of 100
+ * in which only the drums play.
+ */
+const MOMENT = 4
+const MIDDLE = [3, 13] as const
+const BETWEEN_DB = 22
+const OTHER_HALF_DB = 14
+
+/** The notes under some drums, as nothing in a part between two edges in which only the drums play. */
+export function whereNotes(
+  several: Several,
+  { hops, power }: Looks,
+  edges: readonly number[],
+): Several {
+  const seconds = edges[edges.length - 1]
+  const quietest = (from: number, to: number): number => {
+    const until = Math.round((to / seconds) * hops) - MOMENT
+    let least = Infinity
+    for (let look = Math.round((from / seconds) * hops); look <= until; look += 1) {
+      let sum = 0
+      for (let at = look; at < look + MOMENT; at += 1) {
+        for (let of = MIDDLE[0]; of < MIDDLE[1]; of += 1) sum += power[at * PARTS + of]
+      }
+      least = Math.min(least, sum)
+    }
+    return decibels(least)
+  }
+  const halves = edges.slice(1).map((end, part) => {
+    const middle = (edges[part] + end) / 2
+    const [one, other] = [quietest(edges[part], middle), quietest(middle, end)]
+    return { quiet: Math.min(one, other), louder: Math.max(one, other) }
+  })
+  const boundOf = (which: 'quiet' | 'louder', under: number): number =>
+    halves.reduce((most, each) => Math.max(most, each[which]), -Infinity) - under
+  const bounds = { quiet: boundOf('quiet', BETWEEN_DB), louder: boundOf('louder', OTHER_HALF_DB) }
+  const level = several.level.slice()
+  halves.forEach(({ quiet, louder }, part) => {
+    if (quiet >= bounds.quiet || louder >= bounds.louder) return
+    const [from, to] = [edges[part], edges[part + 1]].map((sec) =>
+      Math.round((sec / seconds) * several.frames),
+    )
+    level.fill(0, from, to)
+  })
+  return { ...several, level }
 }

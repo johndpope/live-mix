@@ -603,7 +603,7 @@ first two are measured.
 | `in`                   | A folder of the library, by its path or its name alone                                                                                                                       |
 | `tempo`                | Of the piece it is for, 20 to 300. Each loop is told with what has to be done to it, and what needs the least comes first                                                    |
 | `key`                  | Of the piece it is for: `D minor`, `F# dorian`                                                                                                                               |
-| `seconds`              | A list of two: the least and the most it may last                                                                                                                            |
+| `seconds`              | How long it may last: a list of the least and the most, `[0.5, 4]`, or one number for about that long, from three quarters of it to four thirds                              |
 | `like`                 | A sound of the library: finds others, and those that sound most like it come first                                                                                           |
 | `limit`                | 1 to 40, 8 unless given                                                                                                                                                      |
 
@@ -860,6 +860,7 @@ Measured, each on the machine that is named:
 
 | What                                                 | Time                                | Memory at most                     | Where                                                   |
 | ---------------------------------------------------- | ----------------------------------- | ---------------------------------- | ------------------------------------------------------- |
+| An install from GitHub, with the build in it         | 92 s                                | not measured                       | GitHub's own Linux machine, Node 22                     |
 | An install from git, with the build in it            | 90 s from a copy on the same disk   | 1.9 GB, and 1.5 GB for the build   | A Linux container, 4 processors, Node 22, npm 12        |
 | "First light": 30 s, 4 parts                         | 8.3 s, with 4.0 s of processor time | 585 MB, and 351 MB with one thread | The same, while other work kept it busy five times over |
 | A piece of 3 minutes with 8 parts                    | under 30 s                          | not measured                       | The same, with nothing else running                     |

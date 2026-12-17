@@ -21,8 +21,6 @@ export type NamedEntry =
 /** How the name of a file ends that has a sound in it, or an instrument. */
 const ENDING =
   /\.(?:wave?|bwf|aif[cf]?|flac|caf|mp3|m4a|aac|og[ga]|opus|wma|sfz|dspreset|exs|ad[gv])$/i
-/** The one ending that the library leaves in what it calls a sound (`readName`). */
-const LEFT_IN = /\.oga$/i
 /** A name, with the folders it is in where they are written before it. */
 const WRITTEN = /^(?:(.*)[\\/])?([^\\/]+)$/s
 /** A place that can be nothing else: in a home folder, from the top of a disk, or from where one is. */
@@ -30,8 +28,7 @@ const PLACE = /^(?:~|\.{0,2}[\\/]|[a-z]:[\\/])/i
 /** How many others of one name are told of. */
 const OTHERS = 3
 
-const withNoEnding = (text: string): string =>
-  LEFT_IN.test(text) ? text : text.replace(ENDING, '')
+const withNoEnding = (text: string): string => text.replace(ENDING, '')
 
 /** A name as it is written, but for its case and what stands between its words. */
 const spelled = (name: string): string =>

@@ -17,14 +17,13 @@ const SHORTEST_SEC = 0.06
 const SKIP_SEC = 0.03
 /** A note whose own partials are less than this beside those it shares with its octave is its octave. */
 const OWN_LEAST = 0.37
+/** An octave over the highest note looked for is asked as well: what lies there is looked for as the note under it. */
+const TOP = HIGHEST + 12
 const FINE_STEP = 0.1
 /** How much of what sounded before a note is taken to be still there in it. */
 const EARLIER = 0.3
 /** With less than this left when that is taken off, nothing new can be told from it. */
 const FRESH_LEAST = 0.3
-/** A first partial under this much of the strongest is missing, and one of the others under this is not there. */
-const FIRST_LEAST = 0.3
-const OTHERS_LEAST = 0.2
 /** A partial is looked for this far from where a pitch has it, in semitones. */
 const BESIDE = 0.5
 
@@ -86,40 +85,29 @@ export class Settle {
     const scale = 1 / Math.sqrt(sum + 1e-9)
     for (let k = 1; k < whole.length; k += 1) roots[k] = Math.sqrt(roots[k]) * scale
     const count = Math.round((HIGHEST - LOWEST + 1) / FINE_STEP)
-    const strengths = new Float32Array(count)
+    const strengths = new Float32Array(Math.round((TOP - LOWEST + 1) / FINE_STEP))
     let best = 1
-    for (let i = 0; i < count; i += 1) {
+    for (let i = 0; i < strengths.length; i += 1) {
       strengths[i] = this.strength(hzOf(LOWEST - 0.5 + i * FINE_STEP))
-      if (strengths[i] > strengths[best]) best = i
+      if (i < count && strengths[i] > strengths[best]) best = i
     }
     const noteAt = (i: number): number => LOWEST - 0.5 + i * FINE_STEP
-    if (this.hollow(hzOf(noteAt(best)))) {
-      let next = -1
-      for (let i = 1; i < count - 1; i += 1) {
-        const here = strengths[i]
-        if (here < strengths[i - 1] || here < strengths[i + 1] || here < 0.5 * strengths[best])
-          continue
-        if (next >= 0 && here <= strengths[next]) continue
-        if (!this.hollow(hzOf(noteAt(i)))) next = i
-      }
-      if (next >= 0) best = next
-    }
     let note = noteAt(best)
-    if (this.own(hzOf(note)) < OWN_LEAST && note + 12 < HIGHEST) {
+    if (this.own(hzOf(note)) < OWN_LEAST) {
       const from12 = best + Math.round(11.4 / FINE_STEP)
-      const to12 = Math.min(count - 1, best + Math.round(12.6 / FINE_STEP))
+      const to12 = Math.min(strengths.length - 1, best + Math.round(12.6 / FINE_STEP))
       let over = from12
       for (let i = from12; i <= to12; i += 1) if (strengths[i] > strengths[over]) over = i
       best = over
       note = noteAt(over)
     }
     const strength = strengths[best]
-    if (best > 0 && best < count - 1) {
+    if (best > 0 && best < strengths.length - 1) {
       note += FINE_STEP * topBetween(strengths[best - 1], strength, strengths[best + 1])
     }
     note = this.byPartials(note)
     let other = 0
-    for (let i = 0; i < count; i += 1) {
+    for (let i = 0; i < strengths.length; i += 1) {
       const apart = Math.abs(noteAt(i) - note)
       if (apart < 1.5 || Math.abs(apart - 12) < 1 || Math.abs(apart - 24) < 1) continue
       if (strengths[i] > other) other = strengths[i]
@@ -214,20 +202,5 @@ export class Settle {
     const odd = this.partial(hz, 1) + this.partial(hz, 3) + this.partial(hz, 5)
     const even = this.partial(hz, 2) + this.partial(hz, 4) + this.partial(hz, 6)
     return odd / (even + 1e-6)
-  }
-
-  /**
-   * Whether a pitch is only what two others have in common: a note whose first
-   * partial is missing still has the ones over it, and a root under two notes
-   * that ring together has but a few of them.
-   */
-  private hollow(hz: number): boolean {
-    const partials = [1, 2, 3, 4, 5, 6].map((multiple) => this.partial(hz, multiple))
-    const most = partials.reduce((a, b) => Math.max(a, b), 0)
-    if (partials[0] > FIRST_LEAST * most) return false
-    // The partials of a high note lie over what can be seen, and then all that can be are asked for.
-    const seen = Math.floor((0.48 * this.ground.rate) / hz) - 1
-    const there = partials.filter((value, i) => i > 0 && value > OTHERS_LEAST * most).length
-    return there < Math.max(3, Math.min(4, seen))
   }
 }

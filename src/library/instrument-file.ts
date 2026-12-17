@@ -18,7 +18,7 @@ import {
   type ZoneLoop,
 } from '../dsp/zones/zone-map'
 import { parseExs } from './formats/exs'
-import { familyOf, isCalledSkin } from './formats/family'
+import { familyOf, isCalledSkin, perhapsAlso } from './formats/family'
 import { atHeardNotes } from './formats/heard-notes'
 import { type NamedZone, type ParsedFile } from './formats/parsed'
 import { parseRack } from './formats/rack'
@@ -109,6 +109,7 @@ export async function readInstrumentFile(
     if (group !== undefined) apart.set(made, group)
     return [made]
   })
+  const family = familyOf({ name: called, made: kind, zones: laid, folder, sounds })
   const asItsFileSays = instrumentOf({
     name: called,
     made: kind,
@@ -121,8 +122,11 @@ export async function readInstrumentFile(
     }),
     notes: [...notes, ...leftOut(read, zones, unkept)],
     sounds,
-    family: familyOf({ name: called, made: kind, zones: laid, folder, sounds }),
-    tags: readName(called.replaceAll('/', ' ')).tags,
+    family,
+    tags: [
+      ...readName(called.replaceAll('/', ' ')).tags,
+      ...perhapsAlso({ name: called, zones: laid, folder }, family),
+    ],
   })
   const byId = new Map(sounds.map((sound) => [sound.id, sound]))
   const isSkin = isCalledSkin({ name: called, sounds })

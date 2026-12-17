@@ -372,7 +372,11 @@ describe('whether a sound goes round', () => {
     const loop = (path: string, beats: number) =>
       madeSound(path, { seconds: secondsOf(beats, 120), heard: once }).loop
     expect(loop('Drum Loops/Shuffle Hat 120.wav', 8)).toMatchObject({ value: true, from: 'name' })
-    expect(loop('Drum Loops/Shuffle Hat 120.wav', 1)).toMatchObject({ value: false, from: 'sound' })
+    // A beat of a groove is cut as exactly.
+    expect(loop('Drum Loops/Shuffle Hat 120.wav', 1)).toMatchObject({ value: true, from: 'name' })
+    expect(loop('Drum Loops/Shuffle Hat 120.wav', 1.4)).toMatchObject({
+      ...{ value: false, from: 'sound' },
+    })
     expect(loop('Drum Loops/Shuffle Hat.wav', 8)).toMatchObject({ value: false, from: 'sound' })
     // What says that it is hit once is no guess at a loop.
     expect(loop('One Shots/Boom 120bpm.wav', 8)).toMatchObject({ value: false, from: 'name' })

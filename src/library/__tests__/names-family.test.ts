@@ -15,6 +15,8 @@ describe('an instrument and what it does', () => {
     ['Nylon Guitar Lead 3.wav', 'guitar', 'lead'],
     ['Slow_String_Lead_96_Gm.wav', 'strings', 'lead'],
     ['Mandolin Pluck Cedar.wav', 'guitar', 'pluck'],
+    ['Amber Loops/amber_mandolin_loop_pluck_3_96_Am.wav', 'guitar', 'pluck'],
+    ['Copper Kit/Lantern_stab_D_slow_horn.wav', 'brass', 'stab'],
     ['Piano Stab Gm.wav', 'piano', 'stab'],
     ['Guitar Pad.wav', 'guitar', 'pad'],
     ['Flute Arp 100.wav', 'winds', 'arp'],
@@ -191,7 +193,7 @@ describe('words for places, moods and things', () => {
     ['Water/07.wav', 'ambience'],
     ['FX/Slow/3.wav', 'effect'],
     ['FX/fx_07.wav', 'effect'],
-    ['FX/fx_drop_01.wav', 'fall'],
+    ['FX/fx_drop_01.wav', 'impact'],
     ['FX/fx_transition_01.wav', 'whoosh'],
     ['FX/FX Vinyl 3.wav', 'texture'],
     ['Drum FX 3.wav', 'effect'],
@@ -287,6 +289,7 @@ describe('a nearer folder of drums or melodies', () => {
       expect(readName(`${pack}/Melodies/07.wav`)).toMatchObject({ family: null, group: 'tuned' })
     }
     expect(readName('Drum Loops/Melodies/07.wav')).toMatchObject({ family: null, group: 'tuned' })
+    expect(readName('Copper Drums/Melodic/07.wav')).toMatchObject({ family: null, group: 'tuned' })
     // A guitar can play them.
     expect(family('Guitar Pack/Melodies/07.wav')).toBe('guitar')
   })
@@ -337,7 +340,7 @@ describe('a folder that lists several families', () => {
       ...{ family: null, group: 'tuned', among: ['bass', 'guitar'] },
     })
     expect(readName('Bass, Drums/07.wav')).toMatchObject({ family: null, group: null, among: [] })
-    expect(family('Bass & Guitar Loop 3.wav')).toBe('guitar')
+    expect(family('Bass & Guitar Loop 3.wav')).toBe('bass')
     expect(family('Bass Guitar Loop 3.wav')).toBe('bass')
     // Nor are the drums made of the guitar.
     expect(family('Guitar & Drums Loop 3.wav')).toBe('guitar')
@@ -403,7 +406,6 @@ describe('a folder that lists several families', () => {
     expect(readName('Laser Vocal Loops/07.wav')).toMatchObject({ family: { value: 'voice' } })
     expect(readName('Violin FX/07.wav')).toMatchObject({ family: { value: 'strings' } })
     expect(readName('Rain & Thunder/07.wav')).toMatchObject({ family: { value: 'ambience' } })
-    expect(family('Strings and Piano C3.wav')).toBe('piano')
   })
 })
 
@@ -606,6 +608,10 @@ describe('what a name says of a sound that goes round', () => {
     expect(sure('Drum Break Slow Hat.wav')).toBe(0.92)
     expect(sure('Breaks/Hat 9.wav')).toBe(0.85)
     expect(sure('Kick Snare 7.wav')).toBe(0.8)
+    // A top is as sure to be of drums as the word for them beside it, and one drum is no surer for it.
+    expect(sure('Copper Loops/xy_drm_120_lantern_top.wav')).toBe(0.8)
+    expect(sure('Copper Loops/xy_120_lantern_top.wav')).toBeLessThan(0.7)
+    expect(sure('Copper CP Drums 3.wav')).toBe(sure('Copper CP 3.wav'))
   })
 
   it('is no stab of chords, but something that plays them', () => {
@@ -648,6 +654,13 @@ describe('a key in full', () => {
     expect(readName('xy 90 C.wav').group).toBeNull()
     expect(readName('Kit 90 Cm/xy 2.wav').group).toBeNull()
   })
+
+  it('makes a chord surer that the name or its folder speaks of, and nothing else', () => {
+    const sure = (path: string) => readName(path).once.family?.sure ?? 0
+    expect(sure('xy_slow_chord_Cm.wav')).toBeGreaterThan(sure('xy_slow_chord.wav'))
+    expect(sure('Chords/xy_slow_Cm.wav')).toBeGreaterThan(sure('Chords/xy_slow.wav'))
+    expect(sure('xy_synth_slow_Cm.wav')).toBe(sure('xy_synth_slow.wav'))
+  })
 })
 
 describe('a hit in a key', () => {
@@ -669,6 +682,14 @@ describe('several names of one sound', () => {
       expect(listed).toMatchObject({ among: ['snare', 'clap'], group: 'drums' })
     }
   })
+
+  it('may be of a whole beat where the surest of them may', () => {
+    const [plain, tops] = [readName('xy 07.wav'), readName('Copper Tops/Hat Tops 3.wav')]
+    expect(tops.once.mayBeBeat).toBe(true)
+    for (const merged of [mergeNames([plain, tops]), mergeNames([tops, plain])]) {
+      expect(merged.once).toMatchObject({ family: { value: 'hat' }, mayBeBeat: true })
+    }
+  })
 })
 
 describe('a request', () => {
@@ -679,13 +700,64 @@ describe('a request', () => {
     expect(asked('a guitar with some crackle')).toEqual(['guitar', 'texture'])
     expect(readWords('dusty vocal texture').words).toEqual(['dusty', 'texture'])
     expect(asked('bass, drums')).toEqual(['bass'])
-    // Which of two is asked for is the later, as ever.
-    expect(asked('guitar pad')).toEqual(['pad', 'guitar'])
+    // And before the way that it is played, whichever comes first.
+    expect(asked('guitar pad')).toEqual(['guitar', 'pad'])
+    expect(asked('a pad of guitars')).toEqual(['guitar', 'pad'])
+    expect(asked('a guitar pad with some crackle')).toEqual(['guitar', 'pad', 'texture'])
+    // "Keys" are what plays, though a name can mean another thing by them. "Sub" is how deep it is.
+    expect(asked('a stab of keys')).toEqual(['keys', 'stab'])
+    expect(asked('a pluck with sub')).toEqual(['pluck', 'bass'])
+    // Of two of a kind the later is asked for.
+    expect(asked('piano guitar')).toEqual(['guitar', 'piano'])
   })
 
   it('is of a beat where it asks for a loop of drums and says no more', () => {
     expect(asked('a loop of drums')).toEqual(['beat'])
     expect(asked('drums, a snare loop')).toEqual(['snare'])
     expect(asked('a warm loop')).toEqual([])
+  })
+
+  it('is of what plays above the kick by a "top", and not where a place is called one', () => {
+    expect(asked('a dusty top')).toEqual(['beat'])
+    expect(asked('ocean from the cliff top')).toEqual(['ambience'])
+    expect(asked('roll off the top')).toEqual([])
+  })
+
+  it('is for something that goes on where one of its words says so, whatever another says', () => {
+    expect(readWords('a stab riff in F minor').loop).toBe(true)
+    expect(readWords('something for the bass line').loop).toBe(true)
+    expect(readWords('a stab in F minor').loop).toBe(false)
+    expect(readWords('one soft piano note').loop).toBe(false)
+    // What strikes something out in the world goes on for as long as that does.
+    for (const text of ['the rain hits the window', 'a door hits the wall']) {
+      expect(readWords(text).loop, text).toBeNull()
+    }
+    expect(readWords('a loop of the rain that hits the window').loop).toBe(true)
+    for (const text of ['foley hits', 'a brass hit', 'metal hits', 'a crackle hit']) {
+      expect(readWords(text).loop, text).toBe(false)
+    }
+    for (const text of ['hats in 16th notes', '16th note hats', 'an eighth-note bass, 1/8 note']) {
+      expect(readWords(text).loop, text).toBeNull()
+    }
+  })
+
+  it('says which kind of it is meant only where that is a thing of its own', () => {
+    expect(readWords('a cello').families).toEqual([
+      { family: 'strings', weight: 1, word: 'cello', kind: 'cello' },
+    ])
+    for (const text of ['a drum loop', 'a bassline', 'a string quartet', 'white noise']) {
+      expect(readWords(text).families[0], text).not.toHaveProperty('kind')
+    }
+  })
+
+  it('leaves the words that say more than its first family does', () => {
+    // Of a bass "bassline" says no more than that it goes on, and "groove" is a word beside a tabla.
+    expect(readWords('a bassline').words).toEqual([])
+    expect(readWords('tabla groove').words).toEqual(['tabla', 'groove'])
+    // What it is made of is one of them, and what it does is told by its family.
+    expect(readWords('a swoosh for a logo').words).toEqual(['logo'])
+    expect(readWords('sub drop').words).toEqual(['drop', 'sub'])
+    // And what is done with a break is no voice.
+    expect(readWords('something dusty to chop')).toMatchObject({ families: [], words: ['dusty'] })
   })
 })

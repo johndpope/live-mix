@@ -126,14 +126,15 @@ describe('a sound of the library', () => {
   })
 
   it('is told of where it is like the name of a version that nothing has', async () => {
-    const loop = filed('Loops/kick @120.wav', deep)
-    const own = libraryOf({ '/music': [loop] })
+    // Under a beat of that tempo, so it is struck once in a folder of loops as well.
+    const kick = filed('Loops/kick @120.wav', hit(0.4, 7))
+    const own = libraryOf({ '/music': [kick] })
     const works = memoryWorks()
     await works.keep(workOf('Harbour at six', 1, 'sound'), [hit(0.2, 4)])
     // What was made is nothing like this one.
     expect(await found({ library: own, works }, 'kick @130')).toEqual({
       wrong: 'There is nothing named "kick @130".',
-      near: [`${loop.found.id} ("kick @120")`],
+      near: [`${kick.found.id} ("kick @120")`],
     })
     expect(await found({ library: own, works }, 'harbor-at-six@2')).toEqual({
       wrong: 'There is nothing named "harbor-at-six@2".',

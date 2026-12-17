@@ -9,8 +9,11 @@ interface Sure {
   readonly sure: number
 }
 
+/** How likely something is, from the log of its odds. */
+export const likely = (odds: number): number => 1 / (1 + Math.exp(-odds))
+
 /** How sure it is which of two things is so, from the log of the odds of them. */
-export const oddsSure = (odds: number): number => 1 / (1 + Math.exp(-Math.abs(odds)))
+export const oddsSure = (odds: number): number => likely(Math.abs(odds))
 
 /** How sure some things are together, each for as long as it lasts; 0 where there are none. */
 export function meanSure(things: readonly Sure[]): number {

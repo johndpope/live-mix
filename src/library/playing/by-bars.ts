@@ -1,7 +1,7 @@
 // A playing that goes by beats, told in bars: its rows as a piece writes them,
 // and beside them how it is played.
 
-import { type Count, countOf, type Moment } from './beats'
+import { chordStepOf, type Count, countOf, type Moment } from './beats'
 import { chordRow, type Measure, noteRow, type Placed, stepRow } from './rows'
 import { type Strength, strengthsOf } from './strengths'
 import { kindInDoubt, meanSure } from './sure'
@@ -125,11 +125,11 @@ function inARow({ notes }: Playing, grid: PlayingGrid, name: (note: number) => s
   const { placed, left } = voiceOf(notes, count.places, count, grid, name)
   const without =
     left > 0
-      ? `; ${counted(left, 'note')} between its steps ${left === 1 ? 'is' : 'are'} left out`
+      ? `; left out ${left === 1 ? 'is' : 'are'} ${counted(left, 'note')} on a step that another has`
       : ''
   return {
     rows: (parts) => [`notes: ${noteRow(placed, measureOf(count, parts))}`],
-    counts: `${timing('It counts', count)}${without}.`,
+    counts: timing('It counts', count, without),
     doubtful: notes.flatMap(({ note, sure }, i) =>
       sure < CLEAR_NOTE
         ? [{ what: `${name(note)} on ${placeOf(count.places[i] * count.step, grid)}`, sure }]
@@ -183,7 +183,7 @@ function outerVoices(
   return {
     rows: (parts) =>
       voices.map(({ which, placed }) => `${which}: ${noteRow(placed, measureOf(count, parts))}`),
-    counts: voices.length > 0 ? `${timing(what, count)}.` : '',
+    counts: voices.length > 0 ? timing(what, count) : '',
     doubtful,
   }
 }
@@ -191,8 +191,7 @@ function outerVoices(
 function chordsByBars(playing: Playing, grid: PlayingGrid): Told {
   const { chords } = playing
   const { name, said } = named(playing)
-  // A chord changes on a beat, or between two where a bar has half a beat too many.
-  const unit = Number.isInteger(grid.beatsPerBar) ? 1 : 0.5
+  const unit = chordStepOf(grid)
   const unitsOf = (seconds: number): number => Math.round((seconds * grid.bpm) / 60 / unit)
   const placed = chords.map(({ atSec, endSec, symbol }) => ({
     from: unitsOf(atSec),
@@ -265,7 +264,7 @@ function drumRows({ strokes }: Playing, grid: PlayingGrid, what: string): Rows {
   return {
     rows: (parts) =>
       rows.map(({ drum, signs }) => `${drum}: ${stepRow(signs, measureOf(count, parts))}`),
-    counts: `${timing(what, count)}; each sign is one of them (step ${step}).`,
+    counts: timing(what, count, `; each sign is one of them (step ${step})`),
     doubtful: strokes.flatMap(({ drums, sure }, i) =>
       sure < CLEAR_STROKE
         ? [{ what: `${listed(drums)} on ${placeOf(count.places[i] * count.step, grid)}`, sure }]

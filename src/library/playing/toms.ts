@@ -110,7 +110,7 @@ function kickOf(left: readonly Left[]): number {
     const near = tones.filter((other) => other >= tone && other <= tone + AGAIN_OCTAVES)
     if (near.length >= least) return near[near.length >> 1]
   }
-  return tones[0] ?? USUAL_KICK
+  return USUAL_KICK
 }
 
 /**

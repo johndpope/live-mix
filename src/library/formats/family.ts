@@ -13,6 +13,7 @@ import {
   SOUND_FAMILIES,
   type SoundFamily,
 } from '../types'
+import { singular } from '../words'
 import { hasNotes, notesHeard, type SoundOf } from './heard-notes'
 
 /** What is known of an instrument before anybody has said what it is. */
@@ -43,6 +44,12 @@ const KINDS: Partial<Record<SoundFamily, SoundFamily>> = {
 }
 /** No drum is there for so many keys. A set of timpani has two octaves, and a few keys beside them. */
 const DRUMS_REACH = 27
+/** What is called an upright is one of these: the first where nothing says which. */
+const UPRIGHTS: readonly SoundFamily[] = ['piano', 'bass']
+/** A bass that is one begins under G1 and has no recording of a note over C5. */
+const OF_A_BASS = { under: 31, upTo: 72 }
+/** How particular the word is where the notes tell which of the two it is, and where they leave it open. */
+const UPRIGHT = { told: 0.8, open: 0.55 }
 /** A drum whose skin is tuned is called one of these. A kick is none: hardly more is heard of it than one partial. */
 const HAVE_SKINS: readonly SoundFamily[] = ['tom', 'percussion', 'kit']
 
@@ -65,13 +72,17 @@ export function familyOf({ name, made, zones, folder, sounds }: Unnamed): Fact<S
   const known = new Map(sounds.map((sound) => [sound.id, sound]))
   const soundOf: SoundOf = (id) => known.get(id)
   const { isFar, isTuned } = shapeOf(zones, soundOf)
-  const inName = wordsIn(name.replaceAll('/', ' '), BY_NAME)
+  const ofSounds = familiesOf(sounds)
+  const called = calledIn(ofSounds)
+  const saidIn = (text: string, sure: number): Claim[] => [
+    ...wordsIn(text, sure),
+    ...asUpright(text, sure, zones, ofSounds),
+  ]
+  const inName = saidIn(name.replaceAll('/', ' '), BY_NAME)
   const inFolders = folder
     .split('/')
     .reverse()
-    .flatMap((text, up) => wordsIn(text, BY_NAME * BY_FOLDER ** (up + 1)))
-  const ofSounds = familiesOf(sounds)
-  const called = calledIn(ofSounds)
+    .flatMap((text, up) => saidIn(text, BY_NAME * BY_FOLDER ** (up + 1)))
 
   // The files of a set have its name, and somebody can have said of them what they are.
   const own = made === 'names' ? [...called, ...inName] : [...inName, ...called]
@@ -113,6 +124,42 @@ export function isCalledSkin({ name, sounds }: Pick<Unnamed, 'name' | 'sounds'>)
   const inName = wordsIn(name.replaceAll('/', ' '), BY_NAME)
   const called = [...inName, ...calledIn(familiesOf(sounds))].at(0)
   return called !== undefined && HAVE_SKINS.includes(called.value)
+}
+
+/**
+ * What an upright is that is called nothing else. One with notes that no bass has is a
+ * piano, and one with those of a bass alone is that. What can be both is perhaps the one
+ * that its sounds were taken for, and perhaps the other.
+ */
+function asUpright(
+  text: string,
+  sure: number,
+  zones: LibraryInstrument['zones'],
+  ofSounds: readonly Claim[],
+): Claim[] {
+  const { families, group, words } = readWords(text)
+  const isCalledMore = families.length > 0 || group === 'drums'
+  if (isCalledMore || !words.some((word) => singular(word) === 'upright')) return []
+  const claim = (value: SoundFamily, weight: number): Claim => ({
+    ...{ value, from: 'name', sure: sure * weight },
+  })
+  const roots = zones.map(({ rootNote }) => rootNote)
+  if (roots.some((root) => root > OF_A_BASS.upTo)) return [claim('piano', UPRIGHT.told)]
+  if (roots.some((root) => root < OF_A_BASS.under)) return [claim('bass', UPRIGHT.told)]
+  const taken = ofSounds.find(({ value }) => UPRIGHTS.includes(value))?.value
+  const first = UPRIGHTS.filter((each) => each === taken)
+  return [...new Set([...first, ...UPRIGHTS])].map((each) => claim(each, UPRIGHT.open))
+}
+
+/** What else an instrument may be, to be a tag of it: the piano, where an upright is perhaps a bass. */
+export function perhapsAlso(
+  { name, folder, zones }: Pick<Unnamed, 'name' | 'folder' | 'zones'>,
+  { value, sure }: Fact<SoundFamily>,
+): SoundFamily[] {
+  if (sure > UPRIGHT.open || !UPRIGHTS.includes(value)) return []
+  const texts = [name, ...folder.split('/')]
+  const isEither = texts.some((text) => asUpright(text, 1, zones, []).length > 1)
+  return isEither ? UPRIGHTS.filter((each) => each !== value) : []
 }
 
 /** What some sounds are called, that of the most of them first, up to the first that was only guessed. */

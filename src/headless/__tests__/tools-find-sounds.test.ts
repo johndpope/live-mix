@@ -3,7 +3,7 @@
 // is not really what was asked for is said to be so.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { madeId } from '../../library/__tests__/made-sounds'
 import { type HeardSound } from '../../library/types'
 import { type CatalogueEntry, catalogueEntries } from '../catalogue'
@@ -109,6 +109,41 @@ describe('sounds for a piece', () => {
     expect(lineOf(slow.text, 'Cello Slow 1 100bpm Emin loop')).toContain('fits the piece as it is')
   })
 
+  it('are what goes on, of the drum that is asked for, before single ones of it', async () => {
+    const hats = libraryOf({
+      '/sounds': [
+        ...['Alder', 'Birch', 'Cedar'].map((name, i) =>
+          listed(`Hats/Closed Hat ${name}.wav`, { number: 1 + i, seconds: 0.2 }),
+        ),
+        loop('Hat Loops/Hat Dogwood 124bpm loop.wav', 5, 124),
+        loop('Shaker Loops/Shaker Elm 123bpm loop.wav', 6, 123),
+      ],
+    })
+    const asked = { text: 'closed hi-hat loop', tempo: 123, from: 'library' }
+    const { own } = await told(asked, { library: hats })
+    expect(own[0]).toBe('Hat Dogwood 124bpm loop')
+    expect(own.slice(1).sort()).toEqual([
+      'Closed Hat Alder',
+      'Closed Hat Birch',
+      'Closed Hat Cedar',
+    ])
+  })
+
+  it('are the instrument that is asked for before what others play the same way', async () => {
+    const stabs = libraryOf({
+      '/sounds': [
+        listed('Stabs/Chord Stab Alder.wav', { number: 1, seconds: 0.5 }),
+        listed('Stabs/Chord Stab Birch.wav', { number: 2, seconds: 0.5 }),
+        loop('Organ Loops/Organ Cedar 120bpm loop.wav', 3, 120),
+        listed('Keys/Tonewheel Dogwood.wav', { number: 4, seconds: 2 }),
+      ],
+    })
+    const asked = { text: 'organ chord stab', from: 'library' }
+    const { own } = await told(asked, { library: stabs })
+    expect(own.slice(0, 2)).toEqual(['Tonewheel Dogwood', 'Organ Cedar 120bpm loop'])
+    expect(own.slice(2).sort()).toEqual(['Chord Stab Alder', 'Chord Stab Birch'])
+  })
+
   it('are the thing itself before what is only of its kind', async () => {
     const asked = { text: 'violin', kind: 'loop', key: 'G minor', from: 'library' }
     const { own } = await told({ ...asked, tempo: 120 })
@@ -208,6 +243,27 @@ describe('instruments, loops and one-shots', () => {
     expect(short.own).toEqual(['Cello Pluck'])
   })
 
+  it('last about as long as one number says, from three quarters of it to four thirds', async () => {
+    // The pluck lasts two seconds, and the notes four.
+    const about = async (seconds: JsonValue): Promise<string[]> =>
+      (await told({ text: 'cello', kind: 'one-shot', from: 'library', seconds })).own
+    expect(await about(1.45)).toEqual([])
+    expect(await about(1.55)).toEqual(['Cello Pluck'])
+    expect(await about(2.6)).toEqual(['Cello Pluck'])
+    expect(await about(2.7)).toEqual([])
+    expect(await about(4)).toEqual(['Cello C2', 'Cello C3', 'Cello C4', 'Cello C5'])
+    // From two to two is no more and no less than that.
+    expect(await about([2, 2])).toEqual(['Cello Pluck'])
+  })
+
+  it.each([
+    ...['2', ' 2 ', '~2', '~ 2', '2s', '2 sec', '2 secs', 'about 2 seconds', 'About 2 S'],
+    ...['[0.5, 3]', '0.5, 3', '.5 - 3', '.5 – 3', '1 to 3 s', '1 TO 3 S', '1s-3s'],
+  ])('last as long as "%s" says, which some clients send as a text', async (seconds) => {
+    const asked = { text: 'cello', kind: 'one-shot', from: 'library', seconds }
+    expect((await told(asked)).own).toEqual(['Cello Pluck'])
+  })
+
   it('are all that lies in a folder where nothing else is asked', async () => {
     const { own } = await told({ in: 'Field' })
     expect(own.sort()).toEqual(['Dumpster', 'Footsteps On Gravel'])
@@ -261,6 +317,11 @@ describe('what is like another', () => {
   it('has to be what the words say as well', async () => {
     const { own } = await told({ like: 'Kick Round', text: 'snare' }, { library })
     expect(own).toEqual(['Snare Crisp'])
+  })
+
+  it('is no list of all there is, and where nothing is like it that is said', async () => {
+    const { text } = await told({ like: 'Kick Round', seconds: [500, 600] }, { library })
+    expect(text).toBe('Nothing is really that. There is something without "seconds".')
   })
 
   it('is said to be unknown where there is no such sound', async () => {
@@ -377,6 +438,55 @@ describe('what comes with the package', () => {
   })
 })
 
+describe('a request without words', () => {
+  const single = libraryOf({
+    '/sounds': [
+      listed('Field/Dumpster.wav', { number: 1, seconds: 3 }),
+      listed('Kicks/Kick.wav', { number: 2, seconds: 0.4 }),
+    ],
+  })
+
+  it('lists what comes with the package where a person has none of the kind, and says so', async () => {
+    const loops: readonly JsonObject[] = [{ kind: 'loop' }, { kind: 'loop', text: ' ' }]
+    for (const asked of loops) {
+      const { text, own } = await told(asked, { library: single })
+      expect(own).toEqual([])
+      expect(text).toMatch(
+        /^The person's own folders hold no loop\.\n\nWhat comes with Live Mix, by its family:\n- /,
+      )
+      expect(text).toContain('rain-light')
+      expect(text).not.toContain('footstep-gravel')
+    }
+    const { text } = await told({ kind: 'instrument' }, { library: single })
+    expect(text).toMatch(/^The person's own folders hold no instrument\.\n\nWhat comes with /)
+    // It is not said of folders that nobody has named.
+    const none = await told({ kind: 'loop' }, { library: libraryOf({}, []) })
+    expect(none.text).toMatch(/^What comes with Live Mix, by its family:\n- /)
+    expect(none.text).not.toContain('hold no loop')
+  })
+
+  it.each<[string, JsonObject]>([
+    [
+      "The person's own folders hold no loop. sound_folders tells what there is in the library.",
+      { kind: 'loop', from: 'library' },
+    ],
+    [
+      '"Field" holds no instrument. sound_folders tells what there is in the library.',
+      { kind: 'instrument', in: 'Field' },
+    ],
+    [
+      'The person\'s own folders hold no one-shot that lasts that long. There is something without "seconds".',
+      { kind: 'one-shot', from: 'library', seconds: [20, 30] },
+    ],
+    [
+      '"Kicks" holds nothing that lasts that long. There is something without "in" or without "seconds".',
+      { in: 'Kicks', seconds: [2, 4] },
+    ],
+  ])('is answered with "%s" where only that is looked through', async (text, asked) => {
+    expect((await told(asked, { library: single })).text).toBe(text)
+  })
+})
+
 describe('what is not there', () => {
   it('is said, with the nearest', async () => {
     const { text, own } = await told({ text: 'trumpet', from: 'library' })
@@ -431,6 +541,17 @@ describe('what is not there', () => {
     expect((await told({ text: 'cello' })).text).not.toContain('Nothing has to do with')
   })
 
+  it('says of what was not wanted only that no name is without it', async () => {
+    const { text, own } = await told({ text: 'cello, no pluck', from: 'library' })
+    expect(own).toContain('Cello Low 120bpm Gmin loop')
+    expect(own).not.toContain('Cello Pluck')
+    expect(text).toContain('Nothing says that it has "no pluck".')
+    expect(text).not.toContain('Nothing has to do with')
+    const both = await told({ text: 'zorbing cello, no pluck', from: 'library' })
+    expect(both.text).toContain('Nothing has to do with "zorbing".')
+    expect(both.text).toContain('Nothing says that it has "no pluck".')
+  })
+
   it('does not say so of a word where there was nothing to look at', async () => {
     const nowhere = { text: 'cello', seconds: [500, 600] }
     const own = { ...nowhere, from: 'library', kind: 'instrument', in: 'Field' }
@@ -478,10 +599,14 @@ describe('a call that cannot be followed', () => {
       '"H minor" is no key. One is written as "D minor", "Bb" or "F# dorian".',
       { text: 'cello', key: 'H minor' },
     ],
-    [
-      '"seconds" is the least and then the most, as [0.5, 4].',
-      { text: 'cello', seconds: [4, 0.5] },
-    ],
+    ...[
+      ...[[4, 0.5], [1, 2, 3], [], [1, '3'], -1, 'a while', null, { least: 1 }],
+      // What has a number in it and says something else of it.
+      ...['under 3', '<3', '3+', '-3', '1:30', '1,5', '2 bars'],
+    ].map((seconds): [string, JsonObject] => [
+      '"seconds" is the least and then the most, as [0.5, 4], or one number for about that long.',
+      { text: 'cello', seconds },
+    ]),
   ])('is answered with "%s"', async (text, args, over) => {
     expect(await find(args, over)).toEqual({ text, failed: true })
   })
@@ -614,6 +739,24 @@ describe('what was rejected', () => {
     expect(text).toContain('In the library:\n')
     expect(text).toContain(
       `\n\n12 were left out, because they were rejected: the folder "Old Piano" ("tinny, like a toy"). keep_verdict {"allow":["${PIANOS}/Old Piano"]} offers them again.\n\n`,
+    )
+  })
+
+  it('leaves a list with nothing else of its kind where all of it was rejected', async () => {
+    const over = await after([
+      { reject: ['One Pack', 'Other Pack'], whole: 'folder', said: 'all click' },
+    ])
+    const first = async (asked: JsonObject): Promise<string | undefined> =>
+      (await told(asked, over)).text.split('\n')[0]
+    expect(await first({ kind: 'one-shot', in: 'Drums' })).toBe(
+      '"Drums" holds no other one-shot. There is something without "in".',
+    )
+    expect(await first({ in: 'Drums' })).toBe(
+      '"Drums" holds nothing else. There is something without "in".',
+    )
+    // Of these there were none to reject.
+    expect(await first({ kind: 'loop', in: 'Drums' })).toBe(
+      `"Drums" holds no loop. sound_folders tells what there is in the library.`,
     )
   })
 

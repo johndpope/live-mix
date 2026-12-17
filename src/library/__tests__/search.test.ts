@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { seededRandom } from '../../core/clips/chance'
+import { SoundLibrary } from '../library'
 import { searchLibrary, type SoundQuery } from '../search'
 import { findInstruments } from '../sets'
 import { SOUND_FAMILIES, type LibraryEntry, type LibrarySound, type SoundFamily } from '../types'
 import { stem } from '../words'
-import { madeId, madeShelf, madeSound, type Making } from './made-sounds'
+import { madeFile, madeId, madeShelf, madeSound, type Making } from './made-sounds'
 
 /** A library of these sounds and the instruments they make. */
 function shelf(sounds: readonly LibrarySound[] = madeShelf()) {
@@ -126,6 +127,10 @@ describe('a search in words', () => {
     }
   })
 
+  it('takes what a feeling is called for the word that says it, however short that is', () => {
+    expect(['darkness', 'sadness', 'wetness'].map(stem)).toEqual(['dark', 'sad', 'wet'])
+  })
+
   it('takes a short word for no other that begins or ends with it', () => {
     expect(['ring', 'bring', 'string', 'stringy'].map(stem)).toEqual([
       'ring',
@@ -134,6 +139,14 @@ describe('a search in words', () => {
       'string',
     ])
     expect(stem('water')).not.toBe(stem('watt'))
+    // A flutter is no flute, and a party no part. "His" is of no "hi" and of no hiss, nor is "off" one of "of".
+    expect(['flutter', 'flutters', 'party', 'parties', 'longing'].map(stem)).toEqual([
+      ...['flutter', 'flutter', 'party', 'party', 'longing'],
+    ])
+    expect(['his', 'was', 'off'].map(stem)).toEqual(['his', 'was', 'off'])
+    expect(['hiss', 'hissy', 'glass', 'glassy', 'snappy'].map(stem)).toEqual([
+      ...['hiss', 'hiss', 'glass', 'glass', 'snap'],
+    ])
   })
 
   it('goes by what was measured where no name has the word', () => {
@@ -301,6 +314,20 @@ describe('what decides between two', () => {
     ])
   })
 
+  it('is the name at last after one more came in, and after one was called otherwise', () => {
+    const kicks = ['Cedar', 'Alder', 'Birch'].map((name, number) =>
+      madeFile(`Kick ${name}.wav`, { number }),
+    )
+    const changing = new SoundLibrary()
+    const found = () => changing.search({}).hits.map(({ entry }) => entry.name)
+    for (const kick of kicks.slice(0, 2)) changing.put(kick)
+    expect(found()).toEqual(['Kick Alder', 'Kick Cedar'])
+    changing.put(kicks[2])
+    expect(found()).toEqual(['Kick Alder', 'Kick Birch', 'Kick Cedar'])
+    changing.correct(kicks[1].id, { by: 'person', name: 'Kick Zinnia' })
+    expect(found()).toEqual(['Kick Birch', 'Kick Cedar', 'Kick Zinnia'])
+  })
+
   it('is the family, then another that was named, then the group', () => {
     const found = among(
       'a kick or a snare',
@@ -343,6 +370,7 @@ describe('what decides between two', () => {
   it('is a word in a folder or in the name', () => {
     expect(among('quarry snare', ['Snare 1.wav'], ['Quarry/Snare 2.wav'])[0]).toBe('Snare 2')
     expect(among('snare 12', ['Snare 11.wav'], ['Snare 12.wav'])[0]).toBe('Snare 12')
+    expect(among('riser 4 bars', ['Riser 4.wav'], ['Riser Alder 4 Bars.wav'])[0]).toMatch(/Bars/)
   })
 
   it('is the word itself before one that begins with it', () => {
