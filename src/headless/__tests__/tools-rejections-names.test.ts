@@ -218,6 +218,65 @@ describe('a name that is that of the only sound like it but for a sign', () => {
     expect(await playedBy(host, asked)).toBe(OWN)
   })
 
+  /** What comes with the package and has a name of these but for a sign, and what was made here. */
+  const hostWithMade = async (name: string): Promise<ToolHost> => {
+    const host = hostWith(name)
+    for (const title of ['Low gate', 'Bell C'])
+      await host.works.keep(workOf(title, 1, 'sound'), [sound])
+    return host
+  }
+
+  it.each([
+    // A sound effect, an instrument, the preset of one effect, of several and of a pack, and what was made here.
+    ['Owl!', 'Owl', 'owl'],
+    ['Felt Piano!', 'Felt Piano', 'felt-piano'],
+    ['Small Plate!', 'Small Plate', 'plate-reverb: Small plate'],
+    ['Faint Sheen +', 'Faint Sheen', 'plate-reverb: Faint sheen, glimmer: Faint sheen'],
+    ['Unlit Chapel?', 'Unlit Chapel', 'polar-signal-unlit-chapel'],
+    ['Low Gate!', 'Low Gate', 'low-gate@1'],
+  ])(
+    'is not taken either where something else is as like it, and each is told: %s, %s and %s',
+    async (asked, name, others) => {
+      const host = await hostWithMade(name)
+      expect(await wrongIn(host, { reject: [asked] })).toEqual([
+        `"${asked}" is the name of no sound. Nearest: ${OWN} ("${name}"), ${others}.`,
+      ])
+      await say(host, { reject: [OWN] })
+      expect(await wrongIn(host, { allow: [asked] })).toEqual([
+        `"${asked}" is the name of nothing that was rejected. Nearest: ${OWN}.`,
+      ])
+      expect(await idsIn(host)).toEqual([OWN])
+    },
+  )
+
+  it.each([
+    ['Owl!', 'owl'],
+    ['Felt Piano!', 'felt-piano'],
+    ['Small Plate!', 'plate-reverb'],
+    ['Low Gate!', 'low-gate@1'],
+    ['Bell C#', 'bell-c@1'],
+  ])(
+    'is taken for what comes with the package or was made here where the library has none: %s',
+    async (asked, its) => {
+      const host = await hostWithMade('Else')
+      await say(host, { reject: [asked] })
+      expect(await idsIn(host)).toEqual([its])
+      await say(host, { allow: [asked] })
+      expect(await idsIn(host)).toEqual([])
+    },
+  )
+
+  it.each(['Felt Piano!', 'Organ Accordion', 'Small Plate!', 'Bell C#'])(
+    'is that of the sound in the library which is called just so, and of nothing else: %s',
+    async (name) => {
+      const host = await hostWithMade(name)
+      await say(host, { reject: [name] })
+      expect(await idsIn(host)).toEqual([OWN])
+      await say(host, { allow: [name] })
+      expect(await idsIn(host)).toEqual([])
+    },
+  )
+
   it.each([
     ['808c', '808 C'],
     ['808_c', '808 C'],
@@ -1014,6 +1073,33 @@ describe('one drum of a kit', () => {
     )
     await say(host, { reject: ['drum-felt-small-room'], said: 'awful' })
     expect(await keptIn(host)).toMatchObject([{ what: 'preset', preset: 'drum-felt-small-room' }])
+  })
+
+  it.each([
+    ['Snare', 'Snare!', ''],
+    ['Kick!', 'Kick', ''],
+    ['Open Hat', 'Open Hat *', ''],
+    ['the clap', 'Clap', ''],
+    // A sound effect is called so as well.
+    ['Click!', 'Click', ', ui-click'],
+  ])(
+    'is told after a sound of the library that is called so but for a sign: %s where there is %s',
+    async (asked, name, others) => {
+      const own = filed(`Mine/${name}.wav`, beep(48))
+      const host = hostOf({ library: libraryOf({ [PACKS]: [own] }) })
+      const drum = asked.replace('the ', '')
+      const [wrong] = await wrongIn(host, { reject: [asked], said: 'never again' })
+      expect(wrong).toContain(
+        `"${asked}" is the name of no sound. Nearest: ${own.found.id} ("${name}")${others}. "${drum}" is also one drum of a kit, and a kit is rejected whole. Keep their words`,
+      )
+      expect(await keptIn(host)).toEqual([])
+    },
+  )
+
+  it('is nothing else where its kit is written before it', async () => {
+    const library = libraryOf({ [PACKS]: [listed('Mine/Snare!.wav', { number: 1 })] })
+    const [wrong] = await wrongIn(hostOf({ library }), { reject: ['drum-kit: Snare'] })
+    expect(wrong).toMatch(/^"Snare" is one drum of a kit, and a kit is rejected whole\. /)
   })
 
   it('is a folder too where one is called so', async () => {
