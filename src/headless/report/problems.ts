@@ -437,7 +437,7 @@ function silentThen(
   const silent = new Set(holes.map(({ place }) => place))
   // In a piece that goes round the first is right behind the last. It stays where it lies, whatever moves there.
   const goesRound = loop && prepared.piece.moves.length === 0
-  let before = goesRound ? places.at(-1) : undefined
+  let before: PlacedSection | undefined
   for (const place of goesRound ? [...places, ...places] : places) {
     if (before && silent.has(before) && place.section.name === name) silent.add(place)
     before = place
