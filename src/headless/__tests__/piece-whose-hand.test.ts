@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { factoryPreset } from '../../dsp/factory'
 import { STOCK_WASM_DEVICES } from '../../dsp/registry'
 import { madeSound } from '../../library/__tests__/made-sounds'
@@ -23,11 +23,12 @@ import { finderOf } from './piece-support'
 async function handsOf(
   parts: Record<string, JsonObject>,
   finder = bankFinder,
+  performing: JsonValue = true,
 ): Promise<Record<string, HandName | undefined>> {
   const play = Object.fromEntries(Object.keys(parts).map((name) => [name, 'C3:4']))
   const { piece, issues } = await checkPiece(
     {
-      ...{ title: 'Many hands', tempo: 60, performing: true, parts },
+      ...{ title: 'Many hands', tempo: 60, performing, parts },
       ...{ sections: { A: { bars: 1, play } }, form: 'A' },
     },
     { finder },
@@ -94,6 +95,30 @@ describe('whose hand plays a sound of the engine', () => {
       exact: { sound: 'felt-piano', performing: false },
     }
     expect(await handsOf(parts)).toEqual({ piano: 'guitar', other: 'piano', exact: undefined })
+  })
+
+  it('is what the piece names for all of it, but for a kit and for each part that is a drum', async () => {
+    const parts = {
+      bass: { sound: 'string-bass' },
+      half: { sound: 'organ', performing: { bend: 0.5 } },
+      flute: { sound: 'flute', performing: 'winds' },
+      exact: { sound: 'organ', performing: false },
+      kit: { sound: 'drum-kit' },
+      // It is played as a kit, whatever it is in the mix.
+      far: { sound: 'drum-kit', role: 'texture' },
+      kick: { sound: 'ember', role: 'kick' },
+      // What it is by its name alone.
+      hats: { sound: 'ember' },
+      handpan: { sound: 'handpan', role: 'percussion' },
+      asked: { sound: 'drum-kit', performing: 'piano' },
+    }
+    const hands = {
+      ...{ bass: 'piano', half: 'piano', flute: 'winds', exact: undefined },
+      ...{ kit: 'drums', far: 'drums', kick: 'drums', hats: 'drums' },
+      ...{ handpan: 'plucked', asked: 'piano' },
+    }
+    expect(await handsOf(parts, bankFinder, 'piano')).toEqual(hands)
+    expect(await handsOf(parts, bankFinder, { hand: 'piano', amount: 0.5 })).toEqual(hands)
   })
 
   it('is told by its name for an instrument that is played in many ways', async () => {

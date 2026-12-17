@@ -6,11 +6,13 @@
 
 import { applyFeel, type BeatNote, endOf, follow, momentOf, strokeOf } from '../music'
 import { performNotes, type PieceAt, type PlayerAt, type StruckAt } from '../music/performing'
-import { type Line, type Piece, type PiecePart, type Section } from './format'
-import { pedalIn } from './pedal'
+import { footOf } from './foot'
+import { type InstrumentSound, type Line, type Piece, type PiecePart, type Section } from './format'
+import { controlsOf } from './pedal'
 import { type PlayedNote } from './perform'
 import { SHORTEST_SEC } from './slurs'
 import { type PlacedSection, type Timeline } from './timeline'
+import { chordSecOf, joinsHeld } from './voices'
 
 /** How far the loosest part strays from its time at most, in seconds, and in how hard it plays. */
 const LOOSEST_SEC = 0.03
@@ -20,6 +22,8 @@ const LOOSEST_TOUCH = 0.4
  * change places, and half of the time between them is left for a chord to roll in.
  */
 const NEAREST = 0.25
+/** A foot holds what is let go where the dampers are at least so far off the strings, of all the way. */
+const NEARLY_DOWN = 0.9
 
 /** A note of a section as it is played, and as it is written there. */
 export interface Strike {
@@ -55,8 +59,8 @@ export function strikesOf(piece: Piece, part: PiecePart, timeline: Timeline): St
   if (notes.length === 0) return written
   const performed = performNotes(notes, {
     ...{ ...playerOf(part), ...pieceAt(piece, timeline) },
-    // Where a foot holds what the hand lets go, it lets go as early as the measuring of players found.
-    pedals: timeline.places.map(({ section }) => pedalIn(part, section) !== undefined),
+    // The foot is asked as it goes with the strokes that are written. A hand moves them by little.
+    pedals: holdsOf(part, timeline, notes, piece.seed),
   })
   if (performed.length !== notes.length) {
     throw new Error(`live-mix: ${notes.length} notes were performed as ${performed.length}`)
@@ -100,18 +104,50 @@ export const asWritten = (all: readonly StruckIn[]): (PlayedNote & StruckAt)[] =
   all.flatMap(({ strikes }) =>
     strikes.map(({ note, of }) => ({
       ...note,
-      ...{ said: of.velocity, beats: endOf(of) - of.beat, pickup: of.beat < 0 },
+      ...{ said: of.velocity, beats: endOf(of) - of.beat, held: of.beats, pickup: of.beat < 0 },
     })),
   )
 
 export const playerOf = ({ name, role, sound, feel, performing }: PiecePart): PlayerAt => {
-  const swells = sound.plays.kind === 'instrument' && sound.plays.swells !== undefined
+  const { plays } = sound
+  const swells = plays.kind === 'instrument' && plays.swells !== undefined
   return {
     ...{ part: name, role, instrument: sound.name, drums: sound.drums !== undefined, performing },
     hand: sound.hand,
     // What grows while it is held has its phrases in that, and is not struck harder for them.
     ...(!swells && { shape: feel.shape }),
+    ...(plays.kind === 'instrument' && keysOn(plays)),
   }
+}
+
+/** What a hand has to know of an instrument: how long it takes for a chord, and what it does while a key is held. */
+function keysOn(sound: InstrumentSound): Pick<PlayerAt, 'chordSec' | 'joins'> {
+  const { deviceId } = sound.patch.instrument
+  return { chordSec: chordSecOf(deviceId), joins: joinsHeld(deviceId, controlsOf(sound)) }
+}
+
+/** Whether a foot holds what a part lets go all the way from one second to another. Nothing for a part with no pedal. */
+function holdsOf(
+  part: PiecePart,
+  timeline: Timeline,
+  notes: readonly PlayedNote[],
+  seed: number,
+): PlayerAt['pedals'] {
+  const foot = footOf(part, timeline, notes, [], seed)
+  if (foot.length === 0) return undefined
+  const { loop, seconds } = timeline
+  /** From when to when the dampers are on the strings, or so near that they end what is let go. */
+  const damped = foot.flatMap(({ atSec, depth }, n) =>
+    depth < NEARLY_DOWN ? [[atSec, foot[n + 1]?.atSec ?? (loop ? seconds : Infinity)]] : [],
+  )
+  // Before a piece no foot is on the pedal. One that goes round has none of that.
+  if (!loop) damped.push([-Infinity, foot[0].atSec])
+  return (fromSec, untilSec) =>
+    !damped.some(([from, to]) => {
+      // The first round in which that is not over yet.
+      const later = loop ? (Math.floor((fromSec - to) / seconds) + 1) * seconds : 0
+      return from + later <= Math.max(fromSec, untilSec) && to + later > fromSec
+    })
 }
 
 /** What a player knows of the piece. */

@@ -468,7 +468,7 @@ function checkPlayed(
     )
   }
   // Each part is held whole while a piece is mixed, for as long as it sounds.
-  const lap = loop ? Math.round(seconds) : undefined
+  const lap = loop ? Math.max(1, Math.round(seconds)) : undefined
   const sounding = heard
     .flatMap((part) => stretchesOf(part, 1, lap))
     .reduce((sum, { frames, ring }) => sum + frames + (ring ? 0 : TAIL_SEC), 0)

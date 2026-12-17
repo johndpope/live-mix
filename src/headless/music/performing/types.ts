@@ -61,6 +61,8 @@ export interface StruckAt {
   readonly beat: number
   /** How many beats it was given there. Left out, they are counted from how long it is held. */
   readonly beats?: number
+  /** How many beats it is held, where its document has that be more or less than it was given. */
+  readonly held?: number
   /** It leads into the section after the one that its beat lies in. */
   readonly pickup?: boolean
 }
@@ -113,9 +115,20 @@ export interface PlayerAt {
    */
   readonly shape?: number
   /**
-   * In which of the sections a foot holds what its hand lets go, by their
-   * place. There it lets a note go as early as the measuring of players found,
-   * since the string rings on by itself.
+   * Whether a foot holds what its hand lets go, all the way from one second to
+   * another. Where it does, it lets a note go as early as the measuring of
+   * players found, since the string rings on by itself.
    */
-  readonly pedals?: readonly boolean[]
+  readonly pedals?: (fromSec: number, untilSec: number) => boolean
+  /**
+   * How long its instrument takes for one chord, in seconds. A key that comes
+   * after that is no part of it, and may not be struck at all. Left out where
+   * none comes too late.
+   */
+  readonly chordSec?: number
+  /**
+   * Its instrument takes a key that is still held together with the next one:
+   * it slides from the one to the other, or it strikes both.
+   */
+  readonly joins?: boolean
 }

@@ -9,7 +9,7 @@ import { STOCK_WASM_DEVICES } from '../../dsp/registry'
 import { type FootPoint } from '../piece/foot'
 import { type Key, ringsOf, type Strings } from '../piece/ringing'
 import { bankSound } from '../piece/sounds'
-import { voicesOf } from '../piece/voices'
+import { chordSecOf, joinsHeld, voicesOf } from '../piece/voices'
 
 const PIANO: Strings = { voices: 48, endsSec: 0.1, undamped: true, lengthOf: () => Infinity }
 const [A0, C2, C4, FIS6, G6, C8] = [21, 36, 60, 90, 91, 108]
@@ -292,5 +292,51 @@ describe('the voices there are', () => {
       })
     }
     expect([voicesOf('zone-sampler'), voicesOf('felt-piano')]).toEqual([48, 32])
+  })
+})
+
+describe('what an instrument makes of keys that are struck together', () => {
+  const instruments = STOCK_WASM_DEVICES.filter(({ category }) => category === 'instrument')
+  const headersOf = (id: string): string => {
+    const folder = new URL(`../../../cpp/devices/${id}/`, import.meta.url)
+    const files = readdirSync(folder).filter((file) => file.endsWith('.h'))
+    return files.map((file) => readFileSync(new URL(file, folder), 'utf8')).join('\n')
+  }
+
+  it('is a chord for as long as its source says, counted from the first of them', () => {
+    const named = /constexpr\s+float\s+k(?:Chord|Gather|Gesture)Seconds\s*=\s*([\d.]+)f/g
+    const said = instruments.flatMap(({ id }) =>
+      [...headersOf(id).matchAll(named)].map(([, sec]) => [id, Number(sec)] as const),
+    )
+    // A guitar waits so long for the strings of a strum of its own, and picks a later one by itself.
+    // The other counts from each key to the next, so that no chord of a hand is too long for it.
+    const others = ['guitar', 'turned-time']
+    expect(said.filter(([id]) => others.includes(id))).toHaveLength(2)
+    expect(others.map(chordSecOf)).toEqual([undefined, undefined])
+    const those = said.filter(([id]) => !others.includes(id))
+    expect(those.map(([id]) => id).sort()).toEqual(['bent-blade', 'chord-harp', 'pedal-steel'])
+    expect(those.map(([id]) => [id, chordSecOf(id)])).toEqual(those)
+    expect(chordSecOf('felt-piano')).toBeUndefined()
+  })
+
+  it('is one thing with what is still held on those of one voice, and on others by a control of theirs', () => {
+    const paramOf = (id: string, key: string) =>
+      instruments.find((device) => device.id === id)?.params[key]
+    expect(paramOf('hand-horn', 'play')?.choices).toEqual(['Solo', 'Chords'])
+    expect(paramOf('ember', 'voiceMode')?.choices).toEqual(['Poly', 'Mono', 'Legato'])
+    expect(paramOf('pedal-steel', 'range')).toMatchObject({ min: 0, unit: 'st' })
+    expect(paramOf('chord-harp', 'strum')).toMatchObject({ min: 0, unit: 'ms' })
+    expect(headersOf('chord-harp')).toMatch(/kSingleBelowMs = 0\.5f/)
+    const joining = (controls: Record<string, number>): string[] =>
+      instruments.filter(({ id }) => joinsHeld(id, controls)).map(({ id }) => id)
+    const ones = instruments.filter(({ id }) => voicesOf(id) === 1).map(({ id }) => id)
+    expect(ones).toEqual(['acid-bass', 'fm-bass', 'ladder-bass', 'sub-bass'])
+    expect(joining({ range: 0, play: 1, voiceMode: 0, strum: 0 })).toEqual(ones)
+    expect(joining({ range: 0, play: 1, voiceMode: 1, strum: 0.4 })).toEqual(ones)
+    expect(joining({ range: 0.5, play: 0, voiceMode: 2, strum: 0.5 }).sort()).toEqual(
+      [...ones, 'chord-harp', 'ember', 'hand-horn', 'pedal-steel'].sort(),
+    )
+    // One of which nothing is known.
+    expect(joinsHeld('an-instrument-of-somebody', {})).toBe(false)
   })
 })

@@ -193,7 +193,7 @@ describe('a part as it is performed', () => {
 
   it('lets a note go as early as the measuring found where a foot holds it', () => {
     const last = (over: Partial<Performing> = {}, pedals = false): number => {
-      const at = { ...context({ ...piano, ...over }), pedals: [pedals] }
+      const at = { ...context({ ...piano, ...over }), pedals: () => pedals }
       const played = performNotes([note(0, 60), note(1, 62), note(8, 65)], at)
       return played[1].durSec / BEAT
     }
