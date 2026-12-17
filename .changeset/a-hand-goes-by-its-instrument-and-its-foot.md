@@ -8,7 +8,8 @@ a second for one chord, and a chord lies within six tenths of that now. A pedal 
 the top note of a rolled chord away, and that is the tune. Some instruments slide from a key that is
 still held to the next one: the basses of one voice, a pedal steel, a hand horn on Solo, an ember on
 Legato. A chord harp plucks both. On these no note is held into the next one, so each note of a line
-is struck by itself.
+is struck by itself. A chord that is struck under a tune and held, or that is strummed, is let go
+before the next chord is struck.
 
 The last note of a phrase is let go half a second before its end at the most, times `length`,
 however long it is written. So a chord of sixteen seconds on strings lasts for more than fifteen of

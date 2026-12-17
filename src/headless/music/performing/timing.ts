@@ -190,7 +190,8 @@ interface Holding {
  *
  * Where the instrument `joins` what is held to the next note, each ends as that
  * is struck. One that its document holds on over it, by however little, is meant
- * to be joined there and is left alone.
+ * to be joined there. It ends as what follows where it is written to end is
+ * struck, so the strings of a strum are let go before the next chord.
  */
 export function lengths<T extends StruckAt & { readonly held: number }>(
   strokes: readonly Stroke<T>[],
@@ -207,12 +208,18 @@ export function lengths<T extends StruckAt & { readonly held: number }>(
     const after = next(stroke.beat)
     const notes = stroke.notes.map((note) => {
       const until = note.atSec + note.durSec
-      // It already rings past the next stroke, so it is held on purpose and nothing is done to it.
-      const isHeld = joins ? note.beat + note.held > after.beat + NEAR : until > begins + over
-      if (isHeld) return note
+      /** What is struck on the beat that it is written to end on, or first after that. */
+      let then = after
+      while (then.beat < note.beat + note.held - NEAR) then = next(then.beat)
+      const most = joins ? then.atSec - CLEAR_SEC - note.atSec : Infinity
+      // It already rings past the next stroke, so it is held on purpose and is not let go for that.
+      const isHeld = joins ? then !== after : until > begins + over
       const goesOn = begins - until <= over
-      const lasts = goesOn ? begins + over - note.atSec : letGo(note, length, pedals)
-      const most = joins ? after.atSec - CLEAR_SEC - note.atSec : Infinity
+      const lasts = isHeld
+        ? note.durSec
+        : goesOn
+          ? begins + over - note.atSec
+          : letGo(note, length, pedals)
       return { ...note, durSec: Math.max(SHORTEST_SEC, Math.min(lasts, most)) }
     })
     return { ...stroke, notes }

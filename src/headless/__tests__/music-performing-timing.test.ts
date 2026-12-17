@@ -310,3 +310,54 @@ describe('a line on an instrument that joins what is held to the next note', () 
     expect(endOf(last)).toBeLessThan(3.98)
   })
 })
+
+describe('what is held under others on an instrument that joins what is held to the next note', () => {
+  /** A beat that six thirds of one come to, one after another, which is a hair less than two. */
+  const TWO = Array<number>(6)
+    .fill(1 / 3)
+    .reduce((sum, third) => sum + third, 0)
+  /** What is played over it. The third comes a little early. */
+  const TUNE = [note(0, 72), note(1, 74), note(TWO, 76, 1, { atSec: 1.996 }), note(3, 77)]
+  /** One that lasts until a beat, five milliseconds late, which takes it over that. */
+  const late = (beat: number, pitch: number, until: number): StruckAt =>
+    note(beat, pitch, until - beat, { atSec: beat + 0.005 })
+  /** When these are let go, that are struck under the tune. */
+  const endsUnder = (
+    under: readonly StruckAt[],
+    over: Parameters<typeof performed>[1] = {},
+  ): number[] =>
+    performed([...under, ...TUNE], { joins: true, ...over })
+      .slice(0, under.length)
+      .map(endOf)
+  const areJustBefore = (sec: number) => (ends: readonly number[]) =>
+    ends.every((end) => end < sec && end > sec - 0.002)
+
+  it('is let go just before what is struck where it is written to end', () => {
+    const chord = [48, 52, 55].map((pitch) => late(0, pitch, 2))
+    // The strings of a strum, each struck while the ones before it are held.
+    const strum = [48, 52, 55].map((pitch, n) => late(0.04 * n, pitch, 2))
+    for (const under of [chord, strum]) {
+      expect(endsUnder(under)).toSatisfy(areJustBefore(1.996))
+      // As well where that is in the next section.
+      expect(endsUnder(under, { beats: [2, 2] })).toSatisfy(areJustBefore(1.996))
+      // Any other instrument strikes the next one all the same.
+      expectNear(endsUnder(under, { joins: false }), [2.005, 2.005, 2.005])
+    }
+  })
+
+  it('is let go just before the next round where it is written to end with this one', () => {
+    const chord = [48, 52, 55].map((pitch) => late(2, pitch, 4))
+    expect(endsUnder(chord, { beats: [4], loop: true })).toSatisfy(areJustBefore(4))
+    // With nothing after it, it is over when it is.
+    expectNear(endsUnder(chord, { beats: [4] }), [4.005, 4.005, 4.005])
+  })
+
+  it('goes on over what comes before that, as its document has it', () => {
+    const until = [1.5, 2.02, 2.5]
+    const under = until.map((beat, n) => late(0, 48 + 4 * n, beat))
+    expectNear(
+      endsUnder(under),
+      until.map((beat) => beat + 0.005),
+    )
+  })
+})

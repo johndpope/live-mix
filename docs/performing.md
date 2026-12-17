@@ -376,7 +376,11 @@ to the other. So do `pedal-steel` where its `range` is over 0, `hand-horn` where
 its `play` is Solo and `ember` where its `voiceMode` is Legato, and not all of
 them strike anything then. `chord-harp` plucks the strings of both. On these a
 hand ends each note as the next one begins, so that each is struck by itself.
-What the document holds over the next note is left as it is written.
+What the document holds over others, such as a chord under a tune or a string of
+a strum, goes on over them as it is written. It ends just before what is struck
+where it is written to end, so no key of a chord is still down as the next chord
+begins. A `hold` is not struck by a hand. It ends with its section, and what
+comes next can be struck a few milliseconds before that.
 
 A key that is written twice in one stroke, for the tune and for the chord under
 it, goes down once: with the line where that is its note, and else with the first

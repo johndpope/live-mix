@@ -237,6 +237,33 @@ describe('a line on an instrument that joins a key that is held to the next', ()
     },
   )
 
+  it.each(['chord-harp', 'pedal-steel'])(
+    'has no key of a chord of %s still down when the next chord begins, whatever comes while it is held',
+    async (sound) => {
+      const chords = '[C3 E3 G3]:4 | [D3 F3 A3]:4 | [C3 E3 G3]:4 | [D3 F3 A3]:4'
+      const tune = 'C4:1 D4 E4 D4 | F4:1 E4 D4 E4 | G4:1 E4 C4 D4 | F4:1 D4 A3 B3'
+      const feels: readonly JsonObject[] = [{}, { loose: 1 }]
+      for (const play of [{ follow: 'strum' }, [tune, chords]]) {
+        for (const feel of feels) {
+          const piece = await pieceOf({
+            ...{ tempo: 80, loop: true, performing: true, feel, parts: { it: { sound } } },
+            sections: { A: { bars: 4, chords: 'C | Dm | C | Dm', play: { it: play } } },
+          })
+          const timeline = timelineOf(piece)
+          const [{ notes }] = perform(piece, timeline)
+          const inBar = (bar: number): PlayedNote[] =>
+            notes.filter(({ beat }) => Math.floor(beat / 4) === bar)
+          const over = [0, 1, 2, 3].map((bar) => {
+            const next = Math.min(...inBar((bar + 1) % 4).map(({ atSec }) => atSec))
+            const begins = bar < 3 ? next : next + timeline.seconds
+            return Math.max(...inBar(bar).map(({ atSec, durSec }) => atSec + durSec - begins))
+          })
+          expect(over).toSatisfy((all: number[]) => Math.max(...all) < 0)
+        }
+      }
+    },
+  )
+
   it('is held into the next where the same instrument strikes each key', async () => {
     const held = async (part: JsonObject): Promise<number> =>
       Math.max(...(await overIn(part, { feel: STRICT })))
