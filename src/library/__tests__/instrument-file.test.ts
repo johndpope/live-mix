@@ -225,6 +225,37 @@ describe('a file that says how sounds fit together', () => {
     expect(slow.id).not.toBe(plain.id)
   })
 
+  it('keeps how much louder a hard note is than a soft one, whichever way its file says it', async () => {
+    const [soft, hard] = [33 / 127, 112 / 127]
+    const db = (gain: (velocity: number) => number): number => {
+      const [pp, ff] = [soft, hard].map(gain)
+      return 20 * Math.log10(ff / pp)
+    }
+    const sfz = (opcodes: string) => `<region> sample=Takes/C3_pp.wav key=48 ${opcodes}`
+    const dspreset = (follows: string) =>
+      `<DecentSampler><groups><group><sample path="Takes/C3_pp.wav" rootNote="48" ${follows}/></group></groups></DecentSampler>`
+    const read = async (text: string, kind: 'sfz' | 'dspreset') =>
+      instrumentOf(await readInstrumentFile(text, kind, folder(sounds), 'Cello'))
+    const square = await read(sfz(''), 'sfz')
+    const half = await read(sfz('amp_veltrack=50'), 'sfz')
+    const drawn = await read(sfz('amp_velcurve_33=0.5'), 'sfz')
+    const none = await read(dspreset('ampVelTrack="0"'), 'dspreset')
+    expect(square.rangeDb).toBeCloseTo(
+      db((v) => v ** 2),
+      1,
+    )
+    expect(half.rangeDb).toBeCloseTo(
+      db((v) => 1 - 0.5 * (1 - v ** 2)),
+      1,
+    )
+    // From the point it names, the curve goes straight to 1 at the hardest.
+    expect(drawn.rangeDb).toBeCloseTo(20 * Math.log10((0.5 + (0.5 * (112 - 33)) / 94) / 0.5), 1)
+    expect(none.rangeDb).toBeCloseTo(0, 5)
+    // It is read, so nothing is said of what is left out, and it is the same instrument.
+    expect([half, drawn, none].flatMap(({ notes }) => notes)).toEqual([])
+    expect([half.id, drawn.id]).toEqual([square.id, square.id])
+  })
+
   it('says of a loop that ends with its key that it goes on', async () => {
     const text =
       '<region> sample=Takes/C3_pp.wav key=48 loop_mode=loop_sustain loop_start=100 loop_end=9000'

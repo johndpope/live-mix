@@ -273,6 +273,8 @@ export interface LibraryInstrument {
   readonly zones: readonly InstrumentZone[]
   /** How long a note takes to come in, and to die away once it is let go, where its own file says so. */
   readonly envelope?: { readonly attackSec?: number; readonly releaseSec?: number }
+  /** How much louder its own file has a hard note than a soft one, in dB, beside what is heard in its recordings: from pp to ff. */
+  readonly rangeDb?: number
   readonly lowNote: number
   readonly highNote: number
   readonly tags: readonly string[]

@@ -276,12 +276,15 @@ function saidOf({ by, to }: Moved): string {
 
 /** What some sounds and their zones make together, with the tags that all of those sounds have. */
 export function instrumentOf(
-  made: Pick<LibraryInstrument, 'name' | 'made' | 'zones' | 'envelope' | 'notes' | 'family'> & {
+  made: Pick<
+    LibraryInstrument,
+    'name' | 'made' | 'zones' | 'envelope' | 'rangeDb' | 'notes' | 'family'
+  > & {
     readonly sounds: readonly LibrarySound[]
     readonly tags?: readonly string[]
   },
 ): LibraryInstrument {
-  const { name, zones, envelope, notes, family, sounds } = made
+  const { name, zones, envelope, rangeDb, notes, family, sounds } = made
   const [first, ...rest] = sounds
   const shared = first.tags.filter((tag) => rest.every(({ tags }) => tags.includes(tag)))
   return {
@@ -292,6 +295,7 @@ export function instrumentOf(
     made: made.made,
     zones,
     ...(envelope && { envelope }),
+    ...(rangeDb !== undefined && { rangeDb }),
     ...keysOf(zones),
     tags: [...new Set([...(made.tags ?? []), ...shared])],
     notes: [...notes, ...unheard(zones)],

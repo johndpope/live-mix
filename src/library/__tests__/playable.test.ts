@@ -23,10 +23,15 @@ interface Recorded {
 interface Instrument {
   readonly zones: readonly InstrumentZone[]
   readonly heard: ReadonlyMap<string, HeardSound>
-  /** As it is played where a recording may start so many seconds before it speaks, for notes from the lowest on. */
+  /**
+   * As it is played where a recording may start so many seconds before it
+   * speaks, for notes from the lowest on, and where it is asked how much louder
+   * harder is.
+   */
   ready(
     lead?: number,
     lowest?: number,
+    touch?: number,
   ): Omit<Playable, 'zones'> & { readonly zones: readonly PlayedZone[] }
 }
 
@@ -44,9 +49,11 @@ function instrumentOf(
   )
   return {
     ...{ zones, heard },
-    ready(lead = 0.25, lowest = 60) {
-      const made = playable({ zones, family: { value: family, from, sure: 1 } }, (id) =>
-        heard.get(id),
+    ready(lead = 0.25, lowest = 60, touch) {
+      const made = playable(
+        { zones, family: { value: family, from, sure: 1 } },
+        (id) => heard.get(id),
+        touch,
       )
       return { ...made, zones: made.zones(lead, lowest) }
     },
@@ -242,7 +249,10 @@ describe('how loud the recordings of an instrument are', () => {
   })
 
   /** Which of the layers of one key a note plays that is written so hard. */
-  const layersPlayed = (layers: readonly (readonly [low: number, high: number])[]) => {
+  const layersPlayed = (
+    layers: readonly (readonly [low: number, high: number])[],
+    touch?: number,
+  ) => {
     const sound = held(60, 0, 0.5)
     const { zones, strike } = instrumentOf(
       'winds',
@@ -250,7 +260,7 @@ describe('how loud the recordings of an instrument are', () => {
         ...{ note: 60, sound },
         zone: { lowVelocity, highVelocity },
       })),
-    ).ready()
+    ).ready(0.25, 60, touch)
     // The sampler turns one round that ends before it starts, and would play it over another.
     for (const { lowVelocity = 0, highVelocity = 127 } of zones) {
       expect(highVelocity).toBeGreaterThanOrEqual(lowVelocity)
@@ -285,6 +295,132 @@ describe('how loud the recordings of an instrument are', () => {
       // Soft strokes lie so near each other that a layer between them has none.
       expect(Math.abs(layer - Math.floor(velocity / 2)), `at ${velocity}`).toBeLessThanOrEqual(2)
     }
+  })
+
+  describe('where it is asked how much louder harder is', () => {
+    const SOFT = { highVelocity: 60 }
+    const HARD = { lowVelocity: 61 }
+
+    it('is that, and nothing else about it changes', () => {
+      // Two layers that were recorded 13 dB apart.
+      const winds = instrumentOf('winds', [
+        { note: 60, sound: held(60, -13), zone: SOFT },
+        { note: 60, sound: held(60), zone: HARD },
+      ])
+      const usual = winds.ready()
+      for (const touch of [0.5, 1, 2.5]) {
+        const { strike, settings, zones, swells } = winds.ready(0.25, 60, touch)
+        expect(inDb(strike(1) / strike(0.5)), `${touch}`).toBeCloseTo(touch * inDb(2), 6)
+        expect({ settings, swells }).toEqual({ settings: usual.settings, swells: usual.swells })
+        const without = (those: readonly PlayedZone[]) =>
+          those.map(({ lowVelocity: _, highVelocity: __, ...zone }) => zone)
+        expect(without(zones)).toEqual(without(usual.zones))
+      }
+    })
+
+    it('has a stroke play the layer it did, or that of one which is the same stroke to the sampler', () => {
+      const layers = [
+        [0, 40],
+        [41, 90],
+        [91, 127],
+      ] as const
+      const velocities = Array.from({ length: 127 }, (_, i) => i + 1)
+      // From 3 dB between pp and ff to 40.
+      for (const touch of [0.28, 0.5, 1, 2, 3.77]) {
+        const played = layersPlayed(layers, touch)
+        const asked = (velocity: number): number => Math.round(127 * (velocity / 127) ** touch)
+        for (const velocity of velocities) {
+          const same = velocities.filter((other) => asked(other) === asked(velocity))
+          const [layer, ...more] = played(velocity)
+          expect(more, `${velocity} at ${touch}`).toEqual([])
+          const those = same.map((one) =>
+            layers.findIndex(([low, high]) => low <= one && one <= high),
+          )
+          expect(those, `${velocity} at ${touch}`).toContain(layer)
+          // Six of them at the most are one stroke, but for the softest.
+          if (velocity > 40) expect(same.length, `${velocity} at ${touch}`).toBeLessThan(7)
+        }
+      }
+    })
+
+    /** How loud all that sounds of a key is, in dB, for a stroke that is written so hard. */
+    const loudAt = (
+      { zones, heard, ready }: Instrument,
+      touch: number,
+      note: number,
+      velocity: number,
+    ): number => {
+      const { strike, settings, zones: played } = ready(0.25, 60, touch)
+      expect(settings.velocity).toBe(1)
+      const asked = strike(velocity / 127)
+      const at = Math.round(127 * asked)
+      const powers = played.flatMap(
+        ({ sound, lowNote, highNote, lowVelocity = 0, highVelocity = 127, gainDb = 0 }) => {
+          if (note < lowNote || note > highNote || at < lowVelocity || at > highVelocity) return []
+          const { loudestDb } = heard.get(sound) ?? {}
+          return [10 ** (((loudestDb ?? 0) + gainDb) / 10)]
+        },
+      )
+      expect(powers.length, `${zones.length}`).toBeGreaterThan(0)
+      return inDb(asked) + 10 * Math.log10(powers.reduce((sum, power) => sum + power, 0))
+    }
+
+    it('is that also for what sounds together, which is as loud as it was recorded otherwise', () => {
+      // Near and far, each soft and hard, and the far one twelve and five dB under the other.
+      const levels = [
+        { db: -20, zone: SOFT },
+        { db: -32, zone: SOFT },
+        { db: 0, zone: HARD },
+        { db: -5, zone: HARD },
+      ]
+      for (const family of ['piano', 'strings'] as const) {
+        const both = instrumentOf(
+          family,
+          levels.map(({ db, zone }) => ({ note: 60, sound: struck(60, db), zone })),
+        )
+        for (const touch of [0.5, 2]) {
+          const from = (velocity: number): number =>
+            loudAt(both, touch, 60, 127) - loudAt(both, touch, 60, velocity)
+          for (const velocity of [20, 60, 61, 100]) {
+            const wide = touch * inDb(127 / velocity)
+            expect(from(velocity), `${family} ${velocity} at ${touch}`).toBeCloseTo(wide, 1)
+          }
+        }
+        const gains = both.ready(0.25, 60, 2).zones.map(({ gainDb = 0 }) => gainDb)
+        expect(gains[0]).toBeCloseTo(gains[1], 6)
+        expect(gains.slice(2)).toEqual([0, 0])
+        // The soft ones are played up to 60 and the hard ones from 61 on, as they are otherwise.
+        for (const touch of [0.5, 2]) {
+          const { strike, zones } = both.ready(0.25, 60, touch)
+          const asked = (velocity: number): number => Math.round(127 * strike(velocity / 127))
+          const highest = zones.map(({ highVelocity }) => highVelocity)
+          expect(highest).toEqual([asked(60), asked(60), 127, 127])
+          const lowest = zones.map(({ lowVelocity }) => lowVelocity)
+          expect(lowest).toEqual([0, 0, asked(60) + 1, asked(60) + 1])
+        }
+      }
+    })
+
+    it('is that for each of a set of effects, which stay as loud beside each other as they were made', () => {
+      const set = instrumentOf('impact', [
+        { note: 60, sound: struck(60, -10), zone: SOFT },
+        { note: 60, sound: struck(60, 0), zone: HARD },
+        { note: 62, sound: struck(62, -15) },
+      ])
+      const full = [60, 62].map((note) => loudAt(set, 1, note, 127))
+      expect(full[0] - full[1]).toBeCloseTo(15, 0)
+      for (const note of [60, 62]) {
+        const wide = loudAt(set, 1, note, 127) - loudAt(set, 1, note, 40)
+        expect(wide, `${note}`).toBeCloseTo(inDb(127 / 40), 1)
+      }
+    })
+
+    it('is that for an instrument of which nothing was heard', () => {
+      const zones = [{ sound: 'gone', rootNote: 60, lowNote: 0, highNote: 127 }]
+      const family = { value: 'strings', from: 'name', sure: 1 } as const
+      const { strike, settings } = playable({ zones, family }, () => undefined, 2)
+      expect(inDb(strike(1) / strike(0.5)) * settings.velocity).toBeCloseTo(2 * inDb(2), 6)
+    })
   })
 })
 
@@ -901,6 +1037,102 @@ describe('how an instrument is held', () => {
     // A piano can be taken for a bell, and would blur for eight seconds.
     expect(release('sound')).toBeLessThan(1)
     expect(release('person')).toBe(release('name'))
+  })
+})
+
+describe('how the notes of an instrument end', () => {
+  const NOTES = [60, 64, 67]
+  const ends = (
+    family: SoundFamily,
+    of: (note: number) => Float32Array,
+    over: Partial<InstrumentZone> = {},
+  ): Playable['ends'] =>
+    instrumentOf(
+      family,
+      NOTES.map((note) => ({ note, sound: of(note), zone: over })),
+    ).ready().ends
+
+  it('is by themselves, one recording each, where they are struck', () => {
+    for (const family of ['piano', 'keys', 'guitar', 'mallet', 'bell', 'synth', 'strings'] as const)
+      expect(ends(family, struck), family).toBe('alone')
+  })
+
+  it('is when they are let go, where a bow, a breath or a key keeps them going', () => {
+    for (const family of ['strings', 'winds', 'voice', 'pad', 'organ'] as const)
+      expect(ends(family, bowed), family).toBe('held')
+    // Also where several notes follow each other in one recording, of which nothing more is known.
+    const parts = (family: SoundFamily) =>
+      instrumentOf(
+        family,
+        NOTES.map((note, i) => ({
+          ...{ note, sound: laid(9, [[3 * i, struck(note)]]) },
+          zone: { sound: 'all', startFrame: 3 * i * RATE, endFrame: 3 * (i + 1) * RATE },
+        })),
+      ).ready().ends
+    expect([parts('winds'), parts('organ'), parts('piano')]).toEqual(['held', 'held', 'alone'])
+  })
+
+  it('is by themselves and several at once, where one key plays more than one recording', () => {
+    const set = instrumentOf(
+      'piano',
+      NOTES.flatMap((note) => [0, -9].map((db) => ({ note, sound: struck(note, db) }))),
+    )
+    expect(set.ready().ends).toBe('together')
+  })
+
+  it('is as each was recorded, in a kit and in a set of effects', () => {
+    for (const family of ['percussion', 'kick', 'impact', 'foley'] as const)
+      expect(ends(family, struck), family).toBeUndefined()
+    expect(ends('piano', struck, { pitchTrack: 0 })).toBeUndefined()
+  })
+})
+
+describe('how a note of an instrument dies away', () => {
+  const NOTES = [60, 64, 67]
+  const diesOf = (
+    family: SoundFamily,
+    of: (note: number) => Float32Array = struck,
+    from: Fact<SoundFamily>['from'] = 'name',
+  ): Playable['dies'] =>
+    instrumentOf(
+      family,
+      NOTES.map((note) => ({
+        ...{ note, sound: of(note) },
+        zone: { lowNote: note - 1, highNote: note + 1 },
+      })),
+      from,
+    ).ready().dies
+
+  it('is ever slower on a string and at one speed on a bar or a reed, where it is surely struck', () => {
+    for (const family of ['piano', 'guitar', 'pluck', 'bell'] as const)
+      expect(diesOf(family), family).toBe('slower')
+    for (const family of ['mallet', 'tom', 'keys'] as const)
+      expect(diesOf(family), family).toBe('evenly')
+    // A harp is one of the strings.
+    expect(diesOf('strings')).toBe('slower')
+  })
+
+  it('is not told where it could have been held', () => {
+    for (const family of ['strings', 'winds', 'organ', 'synth', 'bass', 'pad'] as const)
+      expect(diesOf(family, bowed), family).toBeUndefined()
+    // An accordion has keys, and nothing of it is struck.
+    expect(diesOf('keys', bowed)).toBeUndefined()
+    // What was only guessed from its sound could be anything.
+    expect(diesOf('piano', struck, 'sound')).toBeUndefined()
+  })
+
+  it('is told by its name alone where many notes are in one recording', () => {
+    const parts = (family: SoundFamily) =>
+      instrumentOf(
+        family,
+        NOTES.map((note, i) => ({
+          ...{ note, sound: laid(9, [[3 * i, struck(note)]]) },
+          zone: { sound: 'all', startFrame: 3 * i * RATE, endFrame: 3 * (i + 1) * RATE },
+        })),
+      ).ready().dies
+    expect(
+      ['piano', 'strings', 'keys', 'mallet'].map((family) => parts(family as SoundFamily)),
+    ).toEqual(['slower', undefined, undefined, 'evenly'])
   })
 })
 

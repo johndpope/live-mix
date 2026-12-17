@@ -7,6 +7,7 @@
 // What is known of these files was learned from real ones. They say more than
 // is played here: docs/instrument-formats.md has what is left out.
 
+import { gainBy, rangeDbOf, type StruckZone } from '../../dsp/zones/report'
 import { type ZoneLoop } from '../../dsp/zones/zone-map'
 import { type NamedSound } from '../instrument-host'
 import { type NamedZone, type ParsedFile } from './parsed'
@@ -99,6 +100,7 @@ export function parseRack(text: string): ParsedFile {
     map: { zones: played.map(({ zone }) => zone) },
     sounds: finds.sounds,
     hints,
+    rangeDb: rangeDbOf(played.flatMap(struck)),
     unsupported: unplayed(played),
     warnings,
   }
@@ -396,6 +398,12 @@ function comingAndGoing(all: readonly Played[]): {
     },
     areUneven: isUneven(attacks) || isUneven(releases),
   }
+}
+
+/** How loud a sample is struck, where its device says how far that goes by the velocity. */
+function struck({ zone, device }: Played): StruckZone[] {
+  const follows = device.VolumeAndPan?.VolumeVelScale
+  return follows === undefined ? [] : [{ ...zone, gainAt: gainBy(follows) }]
 }
 
 // --- What has nothing recorded in it --------------------------------------------------------

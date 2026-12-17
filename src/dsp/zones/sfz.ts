@@ -9,7 +9,8 @@
 // Read: sample, default_path, key, lokey, hikey, pitch_keycenter, lovel,
 // hivel, tune, transpose, pitch_keytrack, volume, amplitude, pan, offset, end,
 // loop_mode, loop_start, loop_end, loop_crossfade, seq_length, seq_position,
-// note_offset, octave_offset, ampeg_attack and ampeg_release (as hints), and
+// note_offset, octave_offset, ampeg_attack and ampeg_release (as hints),
+// amp_veltrack and amp_velcurve_N (as `rangeDb`: a map cannot say them), and
 // the conditions, the chance, the fades and the levels of sfz-when.ts;
 // <control>, <global>, <master>, <group> and <region> inheritance; #define,
 // and #include through a resolver the caller gives.
@@ -18,14 +19,17 @@ import {
   formatNumber,
   mostCommon,
   parseKey,
+  rangeDbOf,
   Tally,
   type ParsedInstrument,
+  type StruckZone,
   type WrittenInstrument,
 } from './report'
 import {
   atItsLevel,
   atRest,
   conditionOf,
+  drawnThrough,
   keyShift,
   placeOf,
   playsAtRest,
@@ -209,6 +213,8 @@ const NUMBERS = new Set([
   ...['offset', 'end', 'loop_start', 'loop_end', 'loop_crossfade', 'seq_length', 'seq_position'],
   ...['ampeg_attack', 'ampeg_release'],
 ])
+/** What draws how loud a region is struck, by the velocity that each of them is of. */
+const CURVE = /^amp_velcurve_(\d{1,3})$/
 /** Those that are a key, and what each sets. */
 const KEYS = new Map([
   ['key', ['lokey', 'hikey', 'pitch_keycenter']],
@@ -228,6 +234,8 @@ interface Region extends When {
   /** What it says in words and in numbers, by the names of the opcodes. */
   words: Map<string, string>
   numbers: Map<string, number>
+  /** How loud it is struck at each velocity that it names. */
+  curve?: Map<number, number>
 }
 
 /** What the opcodes of a section set on every region beneath it, by slot. */
@@ -236,7 +244,7 @@ type Section = Map<string, (region: Region) => void>
 const ALWAYS: Range = [0, 1]
 
 /** A region that plays at rest, and what is settled once all of them are known. */
-interface Take extends Placed {
+interface Take extends Placed, Pick<StruckZone, 'gainAt'> {
   chance: Range
   /** Its place in a sequence, and how many places that has. */
   position: number
@@ -273,6 +281,20 @@ function regionOf(sections: readonly Section[], shift: number): Region {
     }
   })
   return region
+}
+
+/**
+ * How loud a region is struck: by the square of the velocity, or by the curve
+ * that it draws, and by all of that or a part of it. Under 0 it is the other
+ * way round.
+ */
+function struckBy({ numbers, curve }: Region): (velocity: number) => number {
+  const track = (numbers.get('amp_veltrack') ?? 100) / 100
+  return (velocity) => {
+    const full = curve ? drawnThrough(curve)[velocity] : (velocity / 127) ** 2
+    const less = Math.abs(track) * (1 - full)
+    return track < 0 ? less : 1 - less
+  }
 }
 
 /** Where a region repeats: between its own points, and where it gives none between those of its sound. */
@@ -531,6 +553,7 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
       length,
       attack: region.numbers.get('ampeg_attack'),
       release: region.numbers.get('ampeg_release'),
+      gainAt: struckBy(region),
       said,
     })
   }
@@ -545,6 +568,21 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
     }
     const moved = opcode.is === 'key'
     return (region: Region) => opcode.set(region, moved ? number + region.shift : number)
+  }
+
+  /** An opcode that a map has no place for, which is counted. How much louder a harder stroke is is told beside the map. */
+  const unread = (name: string): Opcode<Region> => {
+    const count = () => unsupported.add(name)
+    const [, at] = CURVE.exec(name) ?? []
+    if (at === undefined && name !== 'amp_veltrack') return { slot: name, is: 'word', set: count }
+    const set = (region: Region, text: string) => {
+      count()
+      const number = parseFloat(text)
+      if (!Number.isFinite(number)) return
+      if (at === undefined) region.numbers.set(name, number)
+      else (region.curve ??= new Map<number, number>()).set(Number(at), number)
+    }
+    return { slot: name, is: 'word', set }
   }
 
   for (const event of events) {
@@ -579,11 +617,7 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
     const name = ofSound ? 'pitch_keycenter=sample' : event.name
     if (inControl) control.set(name, value)
     else if (current) {
-      const opcode: Opcode<Region> = opcodeOf(name, rest) ?? {
-        slot: name,
-        is: 'word',
-        set: () => unsupported.add(name),
-      }
+      const opcode = opcodeOf(name, rest) ?? unread(name)
       const setting = settingOf(opcode, name, value)
       if (!setting) continue
       // Written again in the same section, an opcode moves to its new place in the order.
@@ -621,7 +655,8 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
 
   const map: ZoneMap = { zones }
   if (options.name) map.name = options.name
-  return { map, hints, unsupported: unsupported.list(), warnings }
+  const rangeDb = rangeDbOf(kept.map(({ zone, gainAt }) => ({ ...zone, gainAt })))
+  return { map, hints, rangeDb, unsupported: unsupported.list(), warnings }
 }
 
 /** The directory every sample shares, with its trailing slash, or ''. */

@@ -70,6 +70,8 @@ const DEVICE = {
     Volume: 'number',
     Panorama: 'number',
     PanoramaRnd: 'number',
+    /** How far the level goes by the velocity, 1 being all the way. */
+    VolumeVelScale: 'number',
     Envelope: { AttackTime: 'number', SustainLevel: 'number', ReleaseTime: 'number' },
   },
   AuxEnv: SWITCH,

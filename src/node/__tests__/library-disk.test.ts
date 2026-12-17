@@ -254,6 +254,19 @@ describe('a folder that is looked through again', () => {
   })
 })
 
+describe('an instrument that is kept', () => {
+  it('has how much louder a hard note is than a soft one by its file, also once all is opened again', async () => {
+    await put('A1.wav', wav(BASS))
+    await put('Keys.sfz', '<region> sample=A1.wav key=33 amp_veltrack=0')
+    const first = await opening()
+    await first.add(samples)
+    for (const library of [first, await opening()]) {
+      const { hits } = await library.search({ type: 'instrument' })
+      expect(hits.map(({ entry }) => entry)).toMatchObject([{ name: 'Keys', rangeDb: 0 }])
+    }
+  })
+})
+
 describe('a folder that is gone', () => {
   it('keeps its entries as away, and they come back with it', async () => {
     await put('Kick.wav', wav(KICK))

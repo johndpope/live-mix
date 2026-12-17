@@ -458,6 +458,35 @@ describe('an instrument rack', () => {
   })
 })
 
+describe('how much louder a hard note of a rack is than a soft one', () => {
+  const followed = (...shares: readonly (number | undefined)[]) =>
+    parseRack(
+      liveFile(
+        rack({
+          chains: shares.map((follows, i) => ({
+            devices: [sampler({ follows, parts: [part(`Voice ${i}`)] })],
+          })),
+        }),
+      ),
+    ).rangeDb
+  /** From a velocity of 33 to one of 112, for a level that goes by so much of the velocity. */
+  const goes = (share: number): number =>
+    20 * Math.log10((1 - share + (share * 112) / 127) / (1 - share + (share * 33) / 127))
+
+  it('is as far as its level goes by the velocity', () => {
+    expect(followed(0.35)).toBeCloseTo(goes(0.35), 1)
+    expect(followed(1)).toBeCloseTo(20 * Math.log10(112 / 33), 1)
+    expect(followed(0)).toBeCloseTo(0, 5)
+  })
+
+  it('is what most of its samples have, and nothing where none says it', () => {
+    expect(followed(0.35, 1, 0.35)).toBeCloseTo(goes(0.35), 1)
+    expect(followed(undefined)).toBeUndefined()
+    // One that says nothing takes no part in it.
+    expect(followed(undefined, undefined, 1)).toBeCloseTo(goes(1), 1)
+  })
+})
+
 describe('how the notes of a rack come and go', () => {
   const released = (...times: readonly number[]) =>
     parseRack(

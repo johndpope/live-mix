@@ -408,6 +408,7 @@ const readInstrument = record<Omit<LibraryInstrument, 'rejected'>>({
       releaseSec: maybe(readNumber),
     }),
   ),
+  rangeDb: maybe(readNumber),
   lowNote: readNumber,
   highNote: readNumber,
   tags: list(readText),
