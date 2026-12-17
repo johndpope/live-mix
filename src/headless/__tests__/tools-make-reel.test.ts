@@ -20,6 +20,7 @@ import {
   reelsMade,
 } from '../listening/kept'
 import { BLIND_QUESTION } from '../listening/questions'
+import { digestIn } from '../listening/verdicts'
 import { bankFinder, checkPiece, HeldRenders } from '../piece'
 import { timelineOf } from '../piece/clock'
 import { Timeline } from '../piece/timeline'
@@ -232,7 +233,11 @@ describe('a reel', () => {
       ...dryAsked(),
     ])
     const { places, ...its } = await documentOf('reel-of-harbour-at-six@1')
-    expect(its).toEqual({ title: 'Reel of Harbour at six', of: 'harbour-at-six@1' })
+    expect(its).toEqual({
+      ...{ title: 'Reel of Harbour at six', of: 'harbour-at-six@1' },
+      // Another one can have that name once this one was thrown away.
+      cutFrom: { kind: 'piece', digest: digestIn(await kept('harbour-at-six@1')) },
+    })
     expect([kind, title]).toEqual(['reel', 'Reel of Harbour at six'])
     expect(places.map(({ code }) => code)).toEqual([
       ...['hidden_part', 'crowded_low_end', 'limited', 'one_bar', 'low_thirds'],
@@ -476,8 +481,10 @@ describe('a reel of any other sound', () => {
     ])
     // A place at the end goes on to the end, and has no more before it than it has to have.
     const audio = await soundOf('reel-of-door@2')
-    const [{ cut }] = (await documentOf('reel-of-door@2')).places
-    expect(cut).toEqual({ seconds: 13, lasts: 3 })
+    const { of, cutFrom, places } = await documentOf('reel-of-door@2')
+    const digest = digestIn(await kept('door'))
+    expect([of, cutFrom]).toEqual(['door@1-2', { kind: 'sound', digest }])
+    expect(places[0].cut).toEqual({ seconds: 13, lasts: 3 })
     const [, place] = heardIn(audio)
     expect(audio.channels[0][place[1] - 1]).toBe(DOOR[1].channels[0].at(-1))
     // Its first frames are let in from nothing.
@@ -528,14 +535,20 @@ describe('a reel of any other sound', () => {
     })
     const { text } = await done({ of: 'heavy door' })
     expect(text).toMatch(new RegExp(`^reel-of-heavy-door@1 is made: .* of ${sound.found.id}, `))
-    expect((await documentOf('reel-of-heavy-door')).of).toBe(sound.found.id)
+    const { id } = sound.found
+    expect(await documentOf('reel-of-heavy-door')).toMatchObject({
+      ...{ of: id, cutFrom: { kind: 'file', digest: id } },
+    })
 
     const answer = await done({ of: '~/Takes/Long one.wav' })
     expect(linesOf(answer)).toContain('It has the first two of its 3 channels.')
     expect(asksIn(answer)[0]).toBe(`1. at 1:20: ${ENDS}`)
     const audio = await soundOf('reel-of-long-one')
     expect(audio.channels).toHaveLength(2)
-    expect((await documentOf('reel-of-long-one')).of).toBe('~/Takes/Long one.wav')
+    // By that it is known wherever it lies, and by its place whatever lies there.
+    expect(await documentOf('reel-of-long-one')).toMatchObject({
+      ...{ of: '~/Takes/Long one.wav', cutFrom: { kind: 'file', digest: found.id } },
+    })
   })
 })
 
@@ -564,6 +577,15 @@ describe('a reel of a file', () => {
     )
     loud.channels[1][19 * RATE] = -1
     expect((await done({ of: '~/Takes/Loud.wav' })).text).not.toContain('full scale')
+  })
+
+  it('is of the file, also where something that was made here has a name like its place', async () => {
+    const audio = noiseOf(20)
+    for (const channel of audio.channels) channel.fill(0, 0, 3 * RATE)
+    oneFile(audio)
+    await host.works.keep(workOf('Takes doors wav', 1, 'sound'), [noiseOf(1)])
+    await done({ of: '~/Takes/Doors.wav' })
+    expect((await documentOf('reel-of-doors')).cutFrom?.kind).toBe('file')
   })
 
   it('is none where that is short, and what they say of it is sent nowhere, since nothing is kept of a file', async () => {
@@ -1000,6 +1022,8 @@ describe('a blind reel', () => {
       const { report, ...given } = data
       const document = {
         ...{ title: 'Reel of In doubt', of: 'in-doubt@1', blind: true },
+        // What it was cut from is told in any case, and says nothing of a place.
+        cutFrom: { kind: 'piece', digest: digestIn(await kept('in-doubt@1')) },
         digest: data.digest,
         places: [1, 2, 3, 4, 5].map((number) => ({ number, question: BLIND_QUESTION })),
       }

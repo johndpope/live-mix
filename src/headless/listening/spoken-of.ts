@@ -26,15 +26,17 @@ export interface HeardVersion {
   readonly isElsewhere?: true
 }
 
+/** What a name says of the kind of what has it: with no version in it that was not made here. Undefined for all else. */
+export const kindNamed = (name: string): HeardKind | undefined =>
+  readWorkName(name).version === undefined ? 'file' : undefined
+
 /**
  * Of what kind the thing is that a verdict is on, as far as it says so. An
- * answer to a reel is on what that was cut from, and what has no version was
- * not made here. Undefined for one from before a reel said it of anything else.
+ * answer to a reel is on what that was cut from. Undefined for one from before
+ * a reel said what that is.
  */
-export function kindSaid({ kind, reel, work }: Verdict): HeardKind | undefined {
-  if (kind !== 'reel') return kind
-  return reel?.kind ?? (readWorkName(work).version === undefined ? 'file' : undefined)
-}
+export const kindSaid = ({ kind, reel, work }: Verdict): HeardKind | undefined =>
+  kind === 'reel' ? (reel?.kind ?? kindNamed(work)) : kind
 
 /** What a verdict is on. One that was held against no folder is on something of this one. */
 export const spokenOf = (verdict: Verdict): SpokenOf =>

@@ -10,6 +10,7 @@ import { isAlike } from '../listening/alike'
 import { blindReel, type Unspoilt } from '../listening/blind-reel'
 import {
   asDocument,
+  type CutFrom,
   keepReel,
   type ReelDocument,
   type ReelRecord,
@@ -27,7 +28,7 @@ import {
   namesOf,
 } from '../listening/reel'
 import { noToIn } from '../listening/said-no'
-import { type Verdict, verdictsRead } from '../listening/verdicts'
+import { digestIn, type Verdict, verdictsRead } from '../listening/verdicts'
 import { listed } from '../names'
 import { checkPiece, type Piece, renderPiece } from '../piece'
 import { timelineOf } from '../piece/clock'
@@ -131,8 +132,11 @@ async function makeOne(
   const { id, work } = named
   const audio = { ...sound, channels: sound.channels.slice(0, 2) }
   const seconds = secondsOf(audio)
-  // What they say is kept of what was made here, and of nothing else.
-  const isMade = 'work' in (await host.works.open(id))
+  // What they say is kept of what was made here, and of nothing else. The place of a file can read
+  // as the name of that.
+  const own = named.kind && (await host.works.open(id))
+  const isMade = own !== undefined && 'work' in own
+  const cutFrom = cutFromOf(named, isMade ? own.work : undefined)
   if (seconds <= SHORT_SEC) {
     const send = `, and send what they say to keep_verdict with ${JSON.stringify({ of: id, said: '…' })}`
     return refused(`${id} is over in ${amount(rounded(seconds))} s. ${WHOLE}${isMade ? send : ''}.`)
@@ -158,7 +162,7 @@ async function makeOne(
       : []),
   ]
   if (wish.blind ?? (await isDue(choice, wish, report, host))) {
-    const blind = await blindOne(named, audio, wish, { ...known, verdicts }, host, run)
+    const blind = await blindOne(named, audio, wish, { ...known, verdicts, cutFrom }, host, run)
     if (!('wrong' in blind)) return blindAnswer(blind, wish.blind === true, aside)
     if (wish.blind) {
       return refused(
@@ -171,7 +175,7 @@ async function makeOne(
     return refused([nothingToAsk(id, choice, isMade), ...again].join('\n'))
   }
   const document: ReelDocument = {
-    ...{ title: titleOf(named), of: id },
+    ...{ title: titleOf(named), of: id, cutFrom },
     places: places.map((place, index) => ({
       ...{ number: index + 1, question: place.question },
       ...{ at: place.at, code: place.claim.code, cut: heardFrom(place) },
@@ -187,6 +191,12 @@ const secondsOf = ({ channels: [{ length }], sampleRate }: PlanarAudio): number 
   length / sampleRate
 
 const titleOf = ({ title }: NamedAudio): string => `Reel of ${title}`
+
+/** Which one of its name this is: by its document where it was made here, and by what is in it where not. */
+const cutFromOf = ({ content }: NamedAudio, own: KeptWork | undefined): CutFrom =>
+  own
+    ? { kind: own.kind, digest: digestIn(own) }
+    : { kind: 'file', ...(content !== undefined && { digest: content }) }
 
 /** Why something is so, to be followed by more: what it says of a file can be a sentence of its own. */
 const clauseOf = (why: string): string => why.replace(/\.$/, '')
@@ -334,7 +344,15 @@ async function blindOne(
   named: NamedAudio,
   sound: PlanarAudio,
   { seconds, only }: Wish,
-  { report, remade, verdicts }: Known & { readonly verdicts: readonly Verdict[] },
+  {
+    report,
+    remade,
+    verdicts,
+    cutFrom,
+  }: Known & {
+    readonly verdicts: readonly Verdict[]
+    readonly cutFrom: CutFrom
+  },
   host: ToolHost,
   run: Required<ToolRun>,
 ): Promise<BlindOne | Wrong> {
@@ -363,7 +381,7 @@ async function blindOne(
   // Another one can have its name and as many places, and what was spoilt is found by its document.
   const digest = digestOf(JSON.stringify([piece.document, seconds, only, draw]))
   const document: ReelDocument = {
-    ...{ title: titleOf(named), of: id, blind: true, digest, places },
+    ...{ title: titleOf(named), of: id, cutFrom, blind: true, digest, places },
   }
   const cut = { audio, document }
   const kept = await keptBlind(records, cut, { truth, everywhere }, report, host, run)

@@ -4,15 +4,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { type JsonObject } from '../../core/json'
 import { type SpokenOf } from '../listening/spoken-of'
 import { digestIn, type Verdict } from '../listening/verdicts'
 import { hereIn, whose } from '../listening/whose'
-import { makeMusic } from '../tools/make-music'
-import { callTool } from '../tools/tool'
-import { type KeptWork, type ListedWork, type WorkKind } from '../tools/works'
-import { hostOf, markedWorks } from './tools-support'
-import { HARBOUR, REEL, report, talk } from './verdicts-support'
+import { type FoundWork, type KeptWork, type ListedWork, type WorkKind } from '../tools/works'
+import { markedWorks } from './tools-support'
+import { HARBOUR, inShort, NAME, REEL, report, studio, talk } from './verdicts-support'
 import { workOf } from './works-cases'
 
 // --- Of which folder -------------------------------------------------------------------------------
@@ -33,14 +30,14 @@ const FOLDER = [
 ]
 
 /** The folder, with what was asked of it. */
-function folder({ mark = HERE as string | undefined, isClosed = false } = {}) {
+function folder({ hasMark = true, isClosed = false } = {}) {
   const asked: string[] = []
   const list = (): ListedWork[] => {
     const all = new Map<string, ListedWork>()
     for (const { name: version, kind, title, document } of FOLDER) {
       const [name, number] = version.split('@')
       const versions = [...(all.get(name)?.versions ?? []), Number(number)]
-      all.set(name, { name, kind, title, versions, document } as unknown as ListedWork)
+      all.set(name, { name, kind, title, versions, document })
     }
     return [...all.values()]
   }
@@ -52,9 +49,9 @@ function folder({ mark = HERE as string | undefined, isClosed = false } = {}) {
     open: (name: string) => {
       asked.push(name)
       const work = FOLDER.find((each) => each.name === name)
-      return Promise.resolve(work ? { work } : { wrong: 'nothing', known: [] })
+      return Promise.resolve<FoundWork>(work ? { work } : { wrong: 'nothing', near: [] })
     },
-    ...(mark !== undefined && { mark: () => Promise.resolve(mark) }),
+    ...(hasMark && { mark: () => Promise.resolve(HERE) }),
   }
   return { asked, here: hereIn(works) }
 }
@@ -79,10 +76,10 @@ const whatOf = async (
   { here } = folder(),
 ): Promise<(SpokenOf | undefined)[]> => (await whose(verdicts, here)).map(({ on: its }) => its)
 
-const isHere = { kind: 'piece' }
-const isThere = { kind: 'piece', elsewhere: THERE }
+const isHere: SpokenOf = { kind: 'piece' }
+const isThere: SpokenOf = { kind: 'piece', elsewhere: THERE }
 /** It is not of this folder, and nobody knows of which it is. */
-const isUnknown = { kind: 'piece', elsewhere: '' }
+const isUnknown: SpokenOf = { kind: 'piece', elsewhere: '' }
 
 describe('the folder that a verdict is of', () => {
   const [first, third] = [digestOf('rain@1'), digestOf('rain@3')]
@@ -142,9 +139,12 @@ describe('the folder that a verdict is of', () => {
   })
 
   it('goes by what is here alone where nothing tells the folder from any other', async () => {
-    const all = [on('rain@1', { digest: first }), on('rain@2', { digest: 'gone', folder: THERE })]
-    expect(await whatOf(all, folder({ mark: undefined }))).toEqual([isHere, isThere])
-    expect(await whatOf([on('rain@4')], folder({ mark: undefined }))).toEqual([isUnknown])
+    const gone = on('rain@2', { digest: 'gone', folder: HERE })
+    const all = [on('rain@1', { digest: first }), gone, on('rain@4')]
+    expect(await whatOf(all)).toEqual([isHere, isHere, isUnknown])
+    expect(await whatOf(all, folder({ hasMark: false }))).toEqual([
+      ...[isHere, { kind: 'piece', elsewhere: HERE }, isUnknown],
+    ])
   })
 
   it('is taken for this one where that cannot be read and nobody knows another', async () => {
@@ -199,6 +199,23 @@ describe('the kind of thing that a verdict is on', () => {
   })
 })
 
+describe('what a verdict is on', () => {
+  it('is never kept, also where one that was kept is written again', async () => {
+    const { made, blindReel, told, kept } = studio()
+    await made(HARBOUR.title, HARBOUR)
+    await blindReel()
+    // Neither of the two has read the other, so what the words come to is written once both are there.
+    await Promise.all([
+      ...[told({ of: NAME, yes: [3], wrong: ['hidden_part: strings'] })],
+      told({ of: NAME, no: [1, 2] }),
+    ])
+    const all = await kept()
+    expect(all.flatMap(({ labels }) => inShort(labels))).toEqual(['+hidden_part strings told'])
+    for (const each of all) expect(each).not.toHaveProperty('on')
+    expect(all.map(({ folder: mark }) => mark)).toEqual([HERE, HERE])
+  })
+})
+
 // --- Of which kind ---------------------------------------------------------------------------------
 
 const DULL = 'it is dull'
@@ -212,37 +229,6 @@ describe('a sound, a rehearsal and a piece of one title', () => {
   afterEach(() => {
     vi.useRealTimers()
   })
-
-  /** Somebody who makes things of every kind, and is told what they say of them on one evening after the other. */
-  function studio() {
-    const its = talk(hostOf({ works: markedWorks() }))
-    return {
-      ...its,
-      hears: (args: JsonObject): Promise<string[]> => {
-        vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000)
-        return its.told(args)
-      },
-      /** What whoever makes a piece of this title is told of all that they said. */
-      before: async (title = 'Rain'): Promise<string> => {
-        const piece = {
-          ...{ title, tempo: 240, parts: { keys: { sound: 'felt-piano' } } },
-          sections: { A: { bars: 1, play: { keys: 'C4:4' } } },
-        }
-        const { text } = await callTool(makeMusic, { piece, check: true }, its.host)
-        return text
-      },
-      /** The lessons as {} tells them, each up to how it is taken off. */
-      lessons: async (): Promise<string[]> => {
-        const lines = await its.told({})
-        const from = lines.findIndex((line) => /^\d+ lessons? from what they said/.test(line))
-        if (from < 0) return []
-        const all = lines
-          .slice(from + 1)
-          .filter((line) => / If they say it is fine now: /.test(line))
-        return all.map((line) => line.split(' If they say')[0])
-      },
-    }
-  }
 
   it.each<WorkKind>(['sound', 'rehearsal'])(
     'have words of their own: what was said of a %s is told to nobody who makes a piece',
@@ -298,14 +284,14 @@ describe('a sound, a rehearsal and a piece of one title', () => {
   })
 
   it('are asked apart where nobody says which of them they heard', async () => {
-    const { made, told, turnedDown, kept } = studio()
+    const { made, told, hears, turnedDown, kept } = studio()
     await made('Rain', report('Rain'), { kind: 'sound' })
     const said = { wrong: [DULL] }
     // While there is one, its title is enough.
     expect((await told({ of: 'Rain', ...said }))[0]).toBe(
       'Kept for rain@1, the only version there is.',
     )
-    for (const _ of [1, 2]) await made('Rain')
+    for (let versions = 0; versions < 2; versions += 1) await made('Rain')
     const either = 'a sound, rain@1, or a piece, rain-2@2 and rain-2@1'
     for (const of of ['Rain', 'rain']) {
       expect(await turnedDown({ of, ...said })).toEqual([
@@ -320,7 +306,7 @@ describe('a sound, a rehearsal and a piece of one title', () => {
     expect((await told({ of: 'rain-3', ...said }))[0]).toBe(
       'Kept for rain-3@1, the only version there is.',
     )
-    expect((await told({ of: 'rain@1', ...said }))[0]).toBe('Kept for rain@1.')
+    expect((await hears({ of: 'rain@1', ...said }))[0]).toBe('Kept for rain@1.')
     expect((await kept()).map(({ of }) => of)).toEqual(['rain@1', 'rain-3@1', 'rain@1'])
     expect(await turnedDown({ of: 'Rain', ...said })).toEqual([
       `"Rain" can be ${either.replace(' or', '')}, or a rehearsal, rain-3@1. Say which one they heard.`,

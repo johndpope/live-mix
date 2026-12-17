@@ -89,6 +89,8 @@ export interface Choice {
   readonly number: number
   readonly id: string
   readonly preset?: string
+  /** For a file, whose id is its place, what it is known by wherever it lies. Absent where nobody knows. */
+  readonly content?: string
   readonly name: string
   readonly liked: boolean
   /** What they said of it, where they did. */
@@ -127,9 +129,10 @@ export interface Verdict {
   readonly kind: WorkKind
   readonly title: string
   /**
-   * What the labels are of: that very thing, or the piece a reel was cut from.
-   * The digest of its document tells it from another one that has its name, and
-   * is absent where a piece is not here any more.
+   * What the labels are of: that very thing, or what a reel was cut from. The
+   * digest of its document tells it from another one that has its name, and for
+   * a file that is what it is known by wherever it lies. Absent where nobody
+   * knows it.
    */
   readonly work: string
   readonly digest?: string
@@ -294,12 +297,12 @@ const isReport = (its: unknown): boolean =>
   [its.outside, its.rubbing].every((list) => canBeListOf(list, isNote)) &&
   canBeListOf(its.sections, isSection)
 
-const isChoice = ({ number, id, name, preset, words, liked }: JsonObject): boolean =>
+const isChoice = ({ number, id, name, preset, content, words, liked }: JsonObject): boolean =>
   typeof number === 'number' &&
   typeof id === 'string' &&
   typeof name === 'string' &&
   typeof liked === 'boolean' &&
-  areTexts(preset, words)
+  areTexts(preset, content, words)
 
 /** Whether a record can be counted, and told of. A person can have changed it, and a later version can have written it. */
 function isVerdict(record: JsonObject): boolean {
@@ -328,7 +331,7 @@ function isVerdict(record: JsonObject): boolean {
 
 /** What nothing looks for, in the words of whoever heard it. */
 export interface Complaint {
-  /** What it was said of: `harbour-at-six@2`, or one variation of a sound. */
+  /** What it was said of: `harbour-at-six@2`, or one variation of a sound, and for a file the reel of it. */
   readonly work: string
   /** That is in another folder, and has the name of something else here, or of nothing. */
   readonly isElsewhere?: true
@@ -379,6 +382,8 @@ export interface Tally {
   readonly waiting: readonly OnBlindReel[]
 }
 
+const isOnFile = (verdict: Verdict): boolean => spokenOf(verdict).kind === 'file'
+
 /** A verdict, and which one of all it is: the later word has the higher number. */
 export interface Turn {
   readonly verdict: Verdict
@@ -387,8 +392,9 @@ export interface Turn {
 
 /**
  * Verdicts by the work that they are on, those of each in the order in which
- * they were said. What is said once a piece is gone has no digest, and is on
- * the last one that had its name in that folder.
+ * they were said. A file is one work wherever it lies. What was said once a
+ * piece was gone can have no digest, and is on the last one that had its name in
+ * that folder.
  */
 export function byWork(verdicts: readonly Verdict[]): Turn[][] {
   const all = new Map<string, Turn[]>()
@@ -396,7 +402,8 @@ export function byWork(verdicts: readonly Verdict[]): Turn[][] {
   for (const [turn, verdict] of verdicts.entries()) {
     const { work, digest, folder, on } = verdict
     const name = JSON.stringify([work, on ? on.elsewhere : folder])
-    const key = digest === undefined ? (last.get(name) ?? name) : `${work} ${digest}`
+    const which = isOnFile(verdict) ? digest : digest && `${work} ${digest}`
+    const key = which ?? last.get(name) ?? name
     last.set(name, key)
     const its = all.get(key) ?? []
     its.push({ verdict, turn })
@@ -490,13 +497,16 @@ function versionsByCode(versions: readonly (readonly Word[])[]): ReadonlyMap<str
 }
 
 /** What nothing looks for, once for each thing it was said of, and the newest first. */
-function complaintsIn(versions: readonly Counted[]): Complaint[] {
-  const all = versions.flatMap(({ verdict, unseen }) => [
+function complaintsIn(versions: readonly Counted[], verdicts: readonly Verdict[]): Complaint[] {
+  const all = versions.flatMap(({ unseen }) => [
     ...new Map(
-      unseen.map(({ label: { words }, variation: work = verdict.work, turn }) => [
-        JSON.stringify([work, compared(words)]),
-        { turn, its: { work, ...elsewhereIn(verdict), words } },
-      ]),
+      unseen.map(({ label: { words }, variation, turn }) => {
+        const verdict = verdicts[turn]
+        // Nothing takes a file by its place, and that is theirs alone. The reel of it was made here.
+        const work = isOnFile(verdict) ? verdict.of : (variation ?? verdict.work)
+        const its = { work, ...elsewhereIn(verdict), words }
+        return [JSON.stringify([work, compared(words)]), { turn, its }] as const
+      }),
     ).values(),
   ])
   return all.sort((a, b) => b.turn - a.turn).map(({ its }) => its)
@@ -505,10 +515,17 @@ function complaintsIn(versions: readonly Counted[]): Complaint[] {
 /**
  * What stands for a sound of a trial and what it was heard as there. The later
  * word on one counts. An instrument as it comes is one of its presets, whether
- * its trial says so or not.
+ * its trial says so or not. A file is known by what is in it, since another one
+ * can lie at its place later on. `place` stands for it in what was said before
+ * that was kept.
  */
-const heardAs = (as: Role | undefined, { id, preset = soundAsItComes(id) }: Choice): string =>
-  JSON.stringify([as, id, preset])
+function heardAs(
+  as: Role | undefined,
+  { id, preset = soundAsItComes(id), content = id }: Choice,
+): { readonly sound: string; readonly place: string } {
+  const standing = (what: string): string => JSON.stringify([as, what, preset])
+  return { sound: standing(content), place: standing(id) }
+}
 
 /** What they liked, the last word on each, and the newest first. */
 export function likedIn(verdicts: readonly Verdict[]): Liked[] {
@@ -527,8 +544,10 @@ export function likedIn(verdicts: readonly Verdict[]): Liked[] {
     for (const each of chosen?.sounds ?? []) {
       const { as } = chosen ?? {}
       const { name: sound, words } = each
+      const heard = heardAs(as, each)
+      say(heard.place, undefined)
       say(
-        heardAs(as, each),
+        heard.sound,
         each.liked ? { ...its, sound, as, ...(words !== undefined && { words }) } : undefined,
       )
     }
@@ -543,18 +562,21 @@ export interface NotLiked extends HeardVersion {
 
 /** The trials in which they did not like something, for what it was heard as, and said no other word on it since. The newest first. */
 export function notLikedIn(verdicts: readonly Verdict[]): NotLiked[] {
-  const last = new Set(
-    new Map(
-      verdicts.flatMap(({ chosen }) =>
-        (chosen?.sounds ?? []).map((each) => [heardAs(chosen?.as, each), each] as const),
-      ),
-    ).values(),
+  const last = new Map(
+    verdicts.flatMap(({ chosen }) =>
+      (chosen?.sounds ?? []).flatMap((each) => {
+        const { sound, place } = heardAs(chosen?.as, each)
+        return [[place, each] as const, [sound, each] as const]
+      }),
+    ),
   )
   const all = byWork(verdicts).flatMap((turns): NotLiked[] => {
     const [{ verdict }] = turns
-    const sounds = turns
-      .flatMap((each) => each.verdict.chosen?.sounds ?? [])
-      .filter((each) => !each.liked && last.has(each))
+    const sounds = turns.flatMap(({ verdict: { chosen } }) =>
+      (chosen?.sounds ?? []).filter(
+        (each) => !each.liked && last.get(heardAs(chosen?.as, each).sound) === each,
+      ),
+    )
     const its = { of: verdict.work, digest: verdict.digest, ...elsewhereIn(verdict) }
     return sounds.length === 0 ? [] : [{ ...its, sounds }]
   })
@@ -597,7 +619,7 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
     }),
     missed: versionsByCode(versions.map(({ missed }) => missed)),
     unseen: versionsByCode(versions.map(({ unseen }) => unseen)),
-    ...{ complaints: complaintsIn(versions), liked: likedIn(verdicts) },
+    ...{ complaints: complaintsIn(versions, verdicts), liked: likedIn(verdicts) },
     blind: {
       ...{ spoilt: answersTo('spoilt'), clean: answersTo('clean'), found: answersTo('found') },
     },
@@ -608,7 +630,8 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
 /** What stands for all versions of what a verdict is on. One of which nobody knows the folder is counted with what has its name here. */
 const titleOn = (verdict: Verdict): string => {
   const { kind, elsewhere = '' } = spokenOf(verdict)
-  return JSON.stringify([kind, elsewhere, readWorkName(verdict.work).name])
+  const { work, digest = work } = verdict
+  return isOnFile(verdict) ? digest : JSON.stringify([kind, elsewhere, readWorkName(work).name])
 }
 
 /** The codes that a report had a time for. */

@@ -63,9 +63,11 @@ export function hereIn(works: Pick<Works, 'all' | 'open' | 'mark'>): Here {
   }
 }
 
-/** Which work of its name a verdict is on. Undefined where nobody knows. */
-const whichOf = ({ work, digest }: Verdict): string | undefined =>
-  digest === undefined ? undefined : `${work} ${digest}`
+/** Which work of its name a verdict is on. Undefined where nobody knows, and for a file: that is in no folder, and the reel of it is. */
+const whichOf = (its: Verdict): string | undefined => {
+  const { work, digest } = its
+  return digest === undefined || kindSaid(its) === 'file' ? undefined : `${work} ${digest}`
+}
 
 /**
  * All verdicts, each with what it is on beside this folder. One is of here
@@ -142,6 +144,12 @@ export async function whose(verdicts: readonly Verdict[], here: Here): Promise<r
   return verdicts.map((its) => ({ ...its, on: onWhat(its) }))
 }
 
+/** The version that one variation of a sound is in: all of them are in one document. */
+export const wholeOf = (of: string): string => {
+  const { name, version } = readWorkName(of)
+  return version === undefined ? of : versionName(name, version)
+}
+
 /** Whether a version is in this folder. With its name alone it is asked whether anything has that here. */
 export type IsHere = (of: string, its?: Omit<HeardVersion, 'of'>) => boolean
 
@@ -152,11 +160,6 @@ export type IsHere = (of: string, its?: Omit<HeardVersion, 'of'>) => boolean
 export async function areHere(versions: readonly HeardVersion[], here: Here): Promise<IsHere> {
   const made = await here.made()
   const names = versionsOf(made ?? [])
-  // Of a sound in several variations all are in one document.
-  const wholeOf = (of: string): string => {
-    const { name, version } = readWorkName(of)
-    return version === undefined ? of : versionName(name, version)
-  }
   const digests = await here.digests(versions.map(({ of }) => wholeOf(of)))
   return (of, its) => {
     // Where nobody can say what is there, nothing is taken for thrown away, and no name for given again.

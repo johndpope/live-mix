@@ -302,6 +302,10 @@ export const unsureLines = (unsure: readonly number[], before: readonly number[]
 export const otherLine = (of: string): string =>
   `What is called ${of} now is another piece: its report says nothing of what this reel asks about. So this is kept, and does not count.`
 
+/** The same where the reel says which one it was cut from, so that what they say is on that one. */
+export const anewLine = (of: string): string =>
+  `What is called ${of} here was made since, and is not what they heard. So this counts for the one that they did.`
+
 // --- A blind reel -----------------------------------------------------------------------------------
 
 /** What is said of a blind reel that is still closed: what one place was would tell what another is. */
@@ -328,9 +332,12 @@ export const unknownPlaces = (unread?: string): string =>
     ...(unread === undefined ? [] : [unread]),
   ].join(' ')
 
-/** What there is to send once it was told what the places of a blind reel were. */
-export const toldLine = (of: string): string =>
-  `What each of its places was has been told, so no answer to them counts any more. What they say of the piece itself goes with "of": "${of}".`
+/** What there is to send once it was told what the places of a blind reel were. `of` is the piece, where that is here. */
+export const toldLine = (of: string | undefined): string =>
+  [
+    'What each of its places was has been told, so no answer to them counts any more.',
+    ...(of === undefined ? [] : [`What they say of the piece itself goes with "of": "${of}".`]),
+  ].join(' ')
 
 /** What each place of a blind reel was, when it is in the piece, and whether they heard it. */
 export function truthLines(

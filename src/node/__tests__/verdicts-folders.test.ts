@@ -128,7 +128,8 @@ async function unmarked(): Promise<void> {
   for (const file of await readdir(join(home, 'verdicts'))) {
     const path = join(home, 'verdicts', file)
     const its = JSON.parse(await readFile(path, 'utf8')) as { record: JsonObject }
-    const { folder: _mark, ...record } = its.record
+    // What is undefined is not written.
+    const record = { ...its.record, folder: undefined }
     await writeFile(path, JSON.stringify({ ...its, record }))
   }
 }

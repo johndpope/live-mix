@@ -2,7 +2,7 @@
 // in a line, so that nobody asks them to listen to what they have heard, and
 // whoever asks for it alone is told all of it.
 
-import { readReel, reelKnown } from '../listening/kept'
+import { cutFromIn, readReel, reelKnown } from '../listening/kept'
 import { onWhat } from '../listening/labels'
 import { blindSoFar, onBlindReels, onReel, openIn, reelOf } from '../listening/reel-answers'
 import { deniedAt, deniedIn, noToIn } from '../listening/said-no'
@@ -19,7 +19,7 @@ import {
   verdictsRead,
   wordsIn,
 } from '../listening/verdicts'
-import { hereIn, whose } from '../listening/whose'
+import { areHere, type Here, hereIn, whose } from '../listening/whose'
 import { listed } from '../names'
 import { type WordsOptions } from '../report'
 import { listedShort } from '../report/say'
@@ -255,16 +255,22 @@ export async function leftLines(
   work: KeptWork,
   before: readonly Verdict[],
   records: Records,
+  here: Here,
 ): Promise<string[]> {
-  const { of, blind, places } = readReel(work) ?? { places: [] }
-  if (of === undefined) return []
+  const its = readReel(work)
+  if (!its) return []
+  const { of, blind, places } = its
   if (!blind) return [leftLine(openIn(places, before))]
   const { record, unread } = await reelKnown(records, work)
   if (!record?.truth) return [unknownPlaces(unread)]
   const { reel, earlier, isTold } = blindSoFar(work.name, record.truth, before)
-  if (isTold) return [toldLine(of)]
-  const [its] = onBlindReels([...earlier, { of: work.name, reel, blind: [] }])
-  return closedLines(its, false)
+  if (isTold) {
+    const { digest } = cutFromIn(its)
+    const isHere = await areHere([{ of, digest }], here)
+    return [toldLine(isHere(of, { digest }) ? of : undefined)]
+  }
+  const [now] = onBlindReels([...earlier, { of: work.name, reel, blind: [] }])
+  return closedLines(now, false)
 }
 
 const written = (words: string): string => JSON.stringify(words)

@@ -1039,9 +1039,11 @@ The file has their words, what was counted of them, the mark of
 report said: each problem and remark with its times, what was measured and what
 was wanted, the figures of the whole, where each section begins, the profile it was
 read beside and the version of live-mix that made it. An answer to a reel of a sound in
-several variations has the one that it was cut from. So it still counts when the piece was thrown
-away, and a limit can be looked at again with the figures that were held against
-it. What a report said is what was told of the piece, which can be something else
+several variations has the one that it was cut from. One to a reel of a file has the place
+that the file had, as the reel has it, and what tells it from another file at that place.
+So it still counts when the piece was thrown away, and a limit can be looked at again
+with the figures that were held against it. What a report said is what was told of the
+piece, which can be something else
 beside recordings than beside an even mix. A host without a disk keeps them in
 memory, for as long as it runs. One that keeps no records says that nothing was
 kept. What cannot be read of what they said does not count, and a report, a reel
@@ -1154,19 +1156,30 @@ asked whether anything sounds wrong there, so a no at a place that the report sp
 is one to what it says there, and [no later version asks about that](#the-seconds-in-doubt).
 A yes there takes such a no back.
 
-A reel names the piece that it was cut from. A yes and a no are on what the
+A reel says which piece it was cut from: by its name, and by what tells that
+very one from another that gets the name later. A yes and a no are on what the
 report said then. So they count also where the piece goes by other recordings by
 now and its report does not say that any more, and where it was thrown away. The
 names of its parts went with it then: words on two of them are told apart by the
 words alone, and of a number and words under the same code the later one counts.
-Another piece can have its name by now. Where a reel asks about something that is
-wrong, and the report on that one says nothing of what the reel asks about, they
-are kept and do not count. By a reel that asks about remarks alone the two cannot
-be told apart.
+Where another piece has the name by now, the answer says so, and what they say
+counts for the one that they heard. A reel from before this was kept has the
+name alone. Where it asks about something that is wrong, and the report on what
+has the name now says nothing of what it asks about, the answers are kept and do
+not count. By a reel that asks about remarks alone the two cannot be told apart.
+
+A reel can be cut from a file or from a sound of the library too. What they
+answer there counts for how often the reports are right, and is no lesson for
+anything that is made here: nobody who makes a piece is told of it. A file is
+known by what is in it and not by its place. So two that lay at one place, one
+after the other, are two, and one that was moved is still the same. An answer
+calls it by its name, without the folder that it lies in. What nothing looks for
+is listed under the name of the reel, and that name in `of` takes it off.
 
 In a trial, `liked` and `wrong` take the numbers of its sounds. What they chose
-is kept by the sound and its preset, with what it was heard as. A sound they did
-not like is still offered, and `reject` is for what they never want again.
+is kept by the sound and its preset, with what it was heard as, and a file goes
+by what is in it there as well. A sound they did not like is still offered, and
+`reject` is for what they never want again.
 
 ### What was not looked at
 

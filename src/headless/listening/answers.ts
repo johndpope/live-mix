@@ -245,9 +245,10 @@ export function choicesIn(
     all.flatMap(({ its }) => (its.length === 1 ? [its[0].number] : []))
   const chosen = (all: ReturnType<typeof read>, isLiked: boolean): Choice[] =>
     all.flatMap(({ its, words }) =>
-      its.map(({ number, id, preset, name: called }) => ({
-        ...{ number, id, ...(preset !== undefined && { preset }), name: called, liked: isLiked },
-        ...(words !== undefined && { words }),
+      its.map(({ number, id, preset, content, name: called }) => ({
+        ...{ number, id, ...(preset !== undefined && { preset }) },
+        ...(content !== undefined && { content }),
+        ...{ name: called, liked: isLiked, ...(words !== undefined && { words }) },
       })),
     )
   const others = (all: ReturnType<typeof read>): string[] =>

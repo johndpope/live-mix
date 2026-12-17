@@ -30,7 +30,7 @@ import { rejectedBy } from './rejected'
 import { readRejections, type SaidOfSounds, type WhatIsOut } from './rejections'
 import { rejectedList } from './say-rejected'
 import { scoreText } from './say-score'
-import { stillAgainstLines } from './say-verdict'
+import { anewLine, stillAgainstLines } from './say-verdict'
 import { soundOf } from './sound-names'
 import { type Heard, type Said, type Taken, takenOf } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
@@ -173,7 +173,7 @@ async function keep(
     const { work } = heard
     const own = await saidOf(work, before, records)
     const soFar = soFarLines(heard, own)
-    const left = work.kind === 'reel' ? await leftLines(work, own, records) : [toSend(heard)]
+    const left = work.kind === 'reel' ? await leftLines(work, own, records, here) : [toSend(heard)]
     if (soFar.length + unread.length > 0) {
       return { text: [...unread, ...soFar, ...left].join('\n') }
     }
@@ -242,9 +242,11 @@ async function keep(
   ].join(', ')
   const gone =
     cutFrom && !cutFrom.isHere ? ' No report of that is here, so none is kept beside it.' : ''
+  const anew = cutFrom?.isAnew ? [anewLine(cutFrom.name)] : []
   // What was said just now counts as well: they can like it in the same breath.
   const still = await stillAgainst(sounds.again, host, records)
-  return { text: [`${what}.${gone}`, ...unread, ...lines, ...saidOfSounds, ...still].join('\n') }
+  const all = [`${what}.${gone}`, ...anew, ...unread, ...lines, ...saidOfSounds, ...still]
+  return { text: all.join('\n') }
 }
 
 /**

@@ -10,6 +10,7 @@ import { soundAsItComes } from '../piece/sounds'
 import { type Moment, type ProblemCode, type RemarkCode } from '../report'
 import { recordOf, type Records } from '../tools/records'
 import { type KeptWork } from '../tools/works'
+import { type HeardKind, kindNamed } from './spoken-of'
 
 // --- A reel ------------------------------------------------------------------------------------
 
@@ -28,10 +29,22 @@ export interface ReelPlace {
   readonly near?: true
 }
 
+/** What a reel was cut from, as that was when the reel was made. Another one can have its name later on. */
+export interface CutFrom {
+  readonly kind: HeardKind
+  /**
+   * What tells it from another one of its name: the digest of its document, and
+   * for what was not made here what it is known by wherever it lies.
+   */
+  readonly digest?: string
+}
+
 export interface ReelDocument {
   readonly title: string
   /** What it was cut from: `harbour-at-six@2`. */
   readonly of: string
+  /** Which one of that name it was. Absent for a reel from before it said that. */
+  readonly cutFrom?: CutFrom
   readonly blind?: true
   /** Of the piece, of what was asked for and of what was drawn, which tells a blind one from another that has its name. */
   readonly digest?: string
@@ -147,6 +160,19 @@ export const readReel = ({ kind, document }: Its): ReelDocument | undefined =>
   kind === 'reel' && typeof document.of === 'string' && areAll(document.places, 'question')
     ? (document as unknown as ReelDocument)
     : undefined
+
+/**
+ * What is known of what a reel was cut from. One from before it said that says
+ * no more of it than the name does, and neither does one in which it was changed.
+ */
+export function cutFromIn({ of, cutFrom }: ReelDocument): Partial<CutFrom> {
+  const its: unknown = cutFrom
+  const isSaid =
+    isJsonObject(its) &&
+    typeof its.kind === 'string' &&
+    ['string', 'undefined'].includes(typeof its.digest)
+  return cutFrom && isSaid ? cutFrom : { kind: kindNamed(of) }
+}
 
 /** What was tried in a trial. Undefined for what is none, or does not say it any more. */
 export const readTrial = ({ kind, document }: Its): TrialDocument | undefined =>
