@@ -56,8 +56,8 @@ are taken together until they last that long.
 | `silence_before`, `silence_inside`        | That silence                                                                           |
 
 `silent`, `dark`, `dry`, `clean`, `narrow`, `one_loudness` and `all_play` are
-true of all of a piece, so they have no time. `struck_at_once`, `one_touch` and
-`no_figure` are true of all that a part plays, and have none either. Nor has
+true of all of a piece, so they have no time. `struck_at_once`, `one_touch`,
+`no_figure` and `bare` are true of all that a part plays, and have none either. Nor has
 `too_peaky` where no peak is held down so hard that `limited` is said too.
 
 `hidden_part` is said where too little of a part is left over a whole section,
@@ -251,6 +251,43 @@ What is known to be told for nothing, or to be missed:
 - An instrument that grows into its notes is left out, so chords on a synthesizer that does
   are not looked at.
 
+## Whether anybody joins them
+
+Drums that go round, a bass and one figure in the chords are what a groove stands on.
+Where nobody else plays, little lies between their strokes. `bare` says so. It is counted
+from the notes alone, so `"check": true` says it before anything is made.
+
+It looks at the bars in which chords are struck over drums that go round, both as they are
+told above, and counts in each of them who joins in:
+
+- **Whoever has a rhythm of its own.** Two with one rhythm are one. Whoever strikes with the
+  chords makes them thicker and joins nobody.
+- **Whoever moves all through the bar**, which is in more than half of its steps. Hats and a
+  shaker that both do are one, and of the bass only this counts.
+- **Whoever still sounds**, for a beat or longer into a later bar.
+- **A recording.** Nobody knows from the notes what is played in it, so one of percussion or
+  hats is taken for somebody who moves, and any other for somebody who holds.
+- **Nobody** is the beat, hats that do not move, and whatever has the role `texture` or
+  `effect`.
+
+A bar is bare where no more than two join in. It is not where one holds a tone for two beats
+or longer and another one moves, nor where the chords themselves move all through it. The
+remark is made where there are sixteen of those bars or more and more than half of them are
+bare. So a beginning, a break and an end can be as empty as they like. It says in how many
+bars that is so, and which of three are missing: a chord that is held, a shaker in
+sixteenths, a voice that answers where the chords rest.
+
+The limits were set beside finished pieces that are not in this repository. In two grooves
+that a listener found empty every bar was bare, and in fuller versions of the same two 16
+and 18 of 100. It is said of no piece without such drums.
+
+What it does not know:
+
+- Whether it is meant. A groove can be bare on purpose, and then this is no fault.
+- How loud anybody is. A part that is too soft to hear has joined in as well, and is told of
+  as a `hidden_part` once the piece is made.
+- In which octave they play. Three that join in down in the lows can leave the highs empty.
+
 ## The seconds in doubt
 
 `make_reel` cuts the seconds that a report is in doubt about out of the finished
@@ -309,8 +346,9 @@ being a problem and is one by now, where a wrong note is another one, and where 
 over 3 dB further off by now than it was then. A silence that lasts twice as long is
 that, and so is a section that is played twice as often. The 3 dB are a choice that
 nothing was measured for. A report has no figure for how far off `low_thirds`, `one_bar`,
-`all_play`, `one_loudness`, `struck_at_once`, `one_touch`, `no_figure`, `dry`, `clean` and
-`sudden_end` are, so a no to one of these holds however much of it there is by now.
+`all_play`, `one_loudness`, `struck_at_once`, `one_touch`, `no_figure`, `bare`, `dry`,
+`clean` and `sudden_end` are, so a no to one of these holds however much of it there is by
+now.
 
 The versions of a piece are those with its title, so "Etude 1" and "Etude 2" are two
 pieces. What a person says is kept for them, and what is made is kept in a folder, so a
@@ -374,6 +412,7 @@ has none.
 | `struck_at_once` | Do the chords of the piano sound to you as if a machine strikes them?              |
 | `one_touch`      | Do the notes of the piano sound too even to you, all about as loud?                |
 | `no_figure`      | Over these drums, do you miss a rhythm in the chords of the piano that comes back? |
+| `bare`           | Over these drums, does it sound empty to you between the chords of the piano?      |
 | `dark`           | Does all of it sound dark to you, as if from behind a curtain?                     |
 | `dry`            | Does all of it sound dry to you, as if there were no room around it?               |
 | `clean`          | Does all of it sound too clean to you, with nothing rough or warm in it?           |

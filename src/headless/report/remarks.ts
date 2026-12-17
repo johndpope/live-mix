@@ -11,6 +11,7 @@ import { HOP_SEC, loudnessOf } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { counted, quoted } from '../say'
+import { bareIn } from './bare'
 import { BAND_MIDDLES } from './ear'
 import { groovesIn, lockedIn } from './groove'
 import { handsIn } from './hands'
@@ -80,6 +81,7 @@ export function remarksOf(
   return [
     ...slipsIn(parts, prepared.timeline, piece),
     ...groovesIn(parts, prepared.timeline),
+    ...bareIn(parts, prepared.timeline),
     ...handsIn(parts, lockedIn(parts, prepared.timeline, piece)),
     ...remark(
       heldDb > HELD_HARD,

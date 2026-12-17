@@ -237,12 +237,12 @@ const FREE = [
 /** The same with the first of them so many times, in every second bar. */
 const often = (times: number): readonly string[] =>
   FREE.map((row, bar) => (bar % 2 === 0 && bar < 2 * times ? FREE[0] : row))
-/** Eight bars of chords in a rhythm, over a drum on each beat. */
-const overKick = (rows: readonly string[]): JsonObject => ({
+/** Eight bars of chords in a rhythm, or more of them, over a drum on each beat. */
+const overKick = (rows: readonly string[], bars = 8): JsonObject => ({
   ...{ tempo: 120, feel: STRICT, parts: { ...LEAD, kick: { sound: 'clack', role: 'kick' } } },
   sections: {
     A: {
-      ...{ bars: 8, chords: 'Am | F' },
+      ...{ bars, chords: 'Am | F' },
       play: { lead: { follow: 'chords', rhythm: rows.join(' ') }, kick: ON_EACH_BEAT },
     },
   },
@@ -282,6 +282,11 @@ const asked = (loudness: number): JsonObject => ({ mix: { loudness } })
 export const plays = (section: string, play: JsonObject): JsonObject => ({
   sections: { [section]: { play } },
 })
+/** Two who join them: one holds a tone in each bar, and one moves in sixteenths. */
+const JOINED: JsonObject = {
+  parts: { pad: { sound: 'high' }, shaker: { sound: 'clack', role: 'percussion' } },
+  ...plays('A', { pad: 'C4:4', shaker: { steps: 'x' } }),
+}
 const moves = (section: string, to: JsonObject): JsonObject => ({
   sections: { [section]: { moves: to } },
 })
@@ -742,6 +747,18 @@ export const CLAIMS = {
       ...piece(overKick(often(3)), plays('A', { lead: { rhythm: often(4).join(' ') } })),
       when: 'a rhythm that is in three of eight bars, and not one that is in four of them',
       said: /^over drums that go round, .*, "x\.{5}x\.{3}x\.{5}", is in 3 of 8 bars: /,
+    },
+  ],
+  bare: [
+    {
+      ...piece(overKick(FREE, 16), JOINED),
+      when: 'chords and a beat that nobody joins, and not where one holds and another one moves',
+      said: /^over drums that go round, no more than two others join the chords of "lead" and the beat in 16 of 16 bars, /,
+    },
+    {
+      ...piece(overKick(FREE, 16), { sections: { A: { bars: 15 } } }),
+      when: 'sixteen bars of them, and not fifteen',
+      said: /^over drums that go round, no more than two others join the chords of "lead"/,
     },
   ],
   limited: [

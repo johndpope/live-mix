@@ -20,7 +20,7 @@ import { barsPlayed, countNotes, isPiece } from './notes'
  */
 const MACHINE = 0.9
 /** What is played beside a beat, and is none by itself. */
-const BESIDE: readonly Role[] = ['hats', 'percussion']
+export const BESIDE: readonly Role[] = ['hats', 'percussion']
 /** One drum whose strokes lie so many beats apart is a heart. A beat has another drum, or strikes more often. */
 const HEART = 2
 /** What comes twice has come back once, and goes round from the next time on. */
@@ -49,7 +49,7 @@ function beatIn(played: PlayedPart, timeline: Timeline): Drum[] {
   const { part, notes, held } = played
   if (part.sound.drums !== undefined) {
     return Object.entries(part.sound.drums)
-      .filter(([name]) => !BESIDE.includes(roleOf(name)))
+      .filter(([name]) => !BESIDE.includes(roleOfDrum(name)))
       .map(([, drum]) => struck({ notes: notes.filter(({ note }) => note === drum) }, timeline))
   }
   if (groupOf(part.role) !== 'drums' || BESIDE.includes(part.role)) return []
@@ -58,7 +58,7 @@ function beatIn(played: PlayedPart, timeline: Timeline): Drum[] {
 }
 
 /** What a drum of a kit is beside the others. One with a name that nobody knows can be any. */
-const roleOf = (drum: string): Role =>
+export const roleOfDrum = (drum: string): Role =>
   FAMILY_ROLES[readWords(drum).families.at(0)?.family ?? 'unknown']
 
 /** A drum that is struck. */

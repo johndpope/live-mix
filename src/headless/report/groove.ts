@@ -95,7 +95,7 @@ export function groovesIn(parts: readonly PlayedPart[], timeline: Timeline): Fou
 }
 
 /** The parts that strike the chords of a piece: those that have them or, where none does, the hands that have them together. The bass is never one, whatever it strikes. */
-function chordsIn(parts: readonly PlayedPart[], timeline: Timeline): PlayedPart[] {
+export function chordsIn(parts: readonly PlayedPart[], timeline: Timeline): PlayedPart[] {
   const struck = parts.filter((played) => isStruck(played) && groupOf(played.part.role) !== 'bass')
   const alone = struck.filter((played) => haveChords([played], timeline))
   if (alone.length > 0) return alone

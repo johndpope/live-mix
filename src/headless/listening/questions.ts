@@ -82,6 +82,10 @@ const QUESTIONS = {
     ofAll: ({ parts }) =>
       `Over these drums, do you miss a rhythm in the chords of ${oneOf(parts)} that comes back?`,
   },
+  bare: {
+    ofAll: ({ parts }) =>
+      `Over these drums, does it sound empty to you between the chords of ${oneOf(parts)}?`,
+  },
   limited: pressedFlat,
   // Its peaks stick out where they lie further over the rest than those of the recordings. Else its last limiter keeps them down.
   too_peaky: (claim, at, report) =>

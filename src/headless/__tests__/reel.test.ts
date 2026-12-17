@@ -149,7 +149,7 @@ describe('a question', () => {
     expect(without.map(({ code }) => code)).toEqual([
       // What is said of a rehearsal is said of all of it.
       ...['silent', 'missing', 'never_heard', 'covered_line', 'cut_music'],
-      ...['struck_at_once', 'one_touch', 'no_figure'],
+      ...['struck_at_once', 'one_touch', 'no_figure', 'bare'],
       ...['dark', 'dry', 'clean', 'narrow', 'one_loudness', 'all_play', 'as_made'],
     ])
     expect(codes).toHaveLength(ASKED.length + without.length)
@@ -165,6 +165,7 @@ describe('a question', () => {
       'no_figure',
       'Over these drums, do you miss a rhythm in the chords of the keys that comes back?',
     ],
+    ['bare', 'Over these drums, does it sound empty to you between the chords of the keys?'],
     ['dark', 'Does all of it sound dark to you, as if from behind a curtain?'],
     ['dry', 'Does all of it sound dry to you, as if there were no room around it?'],
     ['clean', 'Does all of it sound too clean to you, with nothing rough or warm in it?'],

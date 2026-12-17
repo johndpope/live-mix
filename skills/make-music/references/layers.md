@@ -4,14 +4,14 @@ A groove of one figure, a bass and a machine is bare: who fills it, where each o
 
 ## Is it bare?
 
-Take eight bars at a time and ask of each:
+Ask of each eight bars:
 
 - **Who holds** a tone for two beats or longer?
 - **Who moves in sixteenths**, beside the hats of the machine?
 - **Who answers**, in the hole of the figure?
 - **Who goes on for four bars or more**, while the others go round?
 
-Where one is missing there is air. Where three are missing it is bare, and no level mends that. The first three are there within half a minute.
+With two or fewer it is bare, unless one holds and the other moves: `"check": true` counts that and says `bare`. No level mends it. The first three are in within half a minute.
 
 ## Four who fill
 
@@ -116,12 +116,12 @@ Filled:
 }
 ```
 
-- **Strings hold** two tones of each chord, under its top, on both sides and dark: 12 dB under the keys. In two finished grooves such a bed lay 9 to 13 under.
-- **A shaker moves**, left, in three strengths: 11 dB under. Hand drums do it too.
-- **A plucked string answers**, right, twice in eight bars, always at the same place: 13 dB under.
+- **Strings hold** two tones of each chord, under its top, on both sides and dark: 12 dB under the keys. In two finished grooves it lay 9 to 13 under.
+- **A shaker moves**, left, in three strengths: 11 dB under.
+- **A plucked string answers**, right, twice in eight bars, at the same place: 13 dB under.
 - **Flutes go on**, in a line that falls over the other four bars: 12 dB under.
 
-These distances are in the table "each part in each section". `narrow` is gone, the sides have 2 dB more, and the drums lie 1.8 dB lower beside the rest.
+These distances are in the table "each part in each section". `bare` and `narrow` are gone, and the drums lie 1.8 dB lower beside the rest.
 
 ## They make room
 
@@ -130,7 +130,7 @@ The figure stays in front. Filled for the first time, two grooves lost theirs: m
 To see it, make a copy with a `filter` on the `mix`, `"type": "Band pass", "frequency": 1300`. There `measure_audio` gives the `peak` of the tenth of a second before a stroke and of the one from it on. Here they lie 5 to 22 dB apart, in the bare one 10 to 28. So:
 
 - **What is held is dark**, or has a dip of 4 dB around 1300 Hz. Left bright, these strings took up to 3 dB from a stroke.
-- **It bows to the hand** that plays the figure, not to the kick: `duck` by the keys, 8 to 12 dB, 5 for a line, and a `back` nearly as long as the hole, here 2 beats. So it swells where nobody strikes. With 0.4 it took up to 5 dB from the next stroke.
+- **It bows to the hand** that plays the figure, not to the kick alone: `duck` by the keys, or by `["keys", "drums.kick"]`, 8 to 12 dB, 5 for a line, and a `back` nearly as long as the hole, here 2 beats. So it swells where nobody strikes. With 0.4 it took up to 5 dB from the next stroke.
 - **The sixteenth before a stroke is empty**, in the shaker and in hand drums. Over 800 Hz a shaker on every sixteenth took up to 9 dB.
 - **One voice in a hole.** Hook, answer and long line all like the octave over C5. Here the answer has the first half of eight bars, the line the second. It takes most, up to 7 dB: four bars are enough.
 - **A mallet doubles an octave higher.** On the very notes of an electric piano one took 10 dB off the first of them. It went up, and 8 dB softer.

@@ -827,7 +827,8 @@ A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and
 key), `rubbing_notes`, `low_thirds`, `muddy_pedal` (notes under C3 that a pedal lets
 ring on into another harmony), `struck_at_once` and `one_touch` (what shows that [no
 hand plays it](./report.md#whether-a-hand-plays-it)), `no_figure` (over drums that go
-round [the chords never do](./report.md#whether-the-chords-go-round)), `limited` (peaks
+round [the chords never do](./report.md#whether-the-chords-go-round)), `bare` (over such
+drums [hardly anybody joins them](./report.md#whether-anybody-joins-them)), `limited` (peaks
 held down by more than 6 dB), `too_peaky` (only beside recordings: its peaks are too high
 to be as dense as they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
 (nothing roughens it or holds it together), `narrow`, `one_loudness`, `all_play`,

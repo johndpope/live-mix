@@ -88,6 +88,7 @@ export const REMARKS = {
   struck_at_once: 'The notes of each chord of a part begin in one instant.',
   one_touch: 'A part strikes all of its notes about as hard.',
   no_figure: 'Over drums that go round, the chords never settle on a rhythm that comes back.',
+  bare: 'Over drums that go round, hardly anybody joins the beat, the bass and the chords.',
   limited: 'Its peaks are held far down to make it as loud as was asked.',
   too_peaky:
     'Before its last limiter its peaks are too high to make it as loud as was asked and as dense as the recordings it is read beside.',

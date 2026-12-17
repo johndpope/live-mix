@@ -2134,10 +2134,10 @@ describe('what is worth a look in a piece', () => {
     const { report } = await reporter.of(
       piano(
         { A: { bars: 8, chords: 'Am | F', play: { keys: free, drum: { steps: 'x...' } } } },
-        { parts: { keys: 'felt-piano', drum: { sound: 'hit', role: 'kick' } } },
+        { parts: { keys: 'felt-piano', drum: { sound: 'hit', role: 'kick' } }, form: 'A A' },
       ),
     )
-    for (const code of ['struck_at_once', 'one_touch', 'no_figure'] as const) {
+    for (const code of ['struck_at_once', 'one_touch', 'no_figure', 'bare'] as const) {
       const { parts, ...its } = remarked(report, code)
       expect(parts).toEqual(['keys'])
       expect(its).not.toHaveProperty('at')

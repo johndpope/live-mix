@@ -42,6 +42,7 @@ const SAID_SINCE: readonly RemarkCode[] = [
   'struck_at_once',
   'one_touch',
   'no_figure',
+  'bare',
 ]
 
 /** Whether one of them was changed into the other, or is another sound that it is set beside. */

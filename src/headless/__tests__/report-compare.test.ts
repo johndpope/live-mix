@@ -438,7 +438,7 @@ describe('two versions of a piece', () => {
       said: '"keys" plays Gb4 in bar 2.',
       parts: ['keys'],
     } as const
-    const hands = ['struck_at_once', 'one_touch', 'no_figure'] as const
+    const hands = ['struck_at_once', 'one_touch', 'no_figure', 'bare'] as const
     const since = ['sudden_end', 'too_peaky', ...hands] as const
     const [end, ...others] = since.map((code) => ({ code, said: `It is ${code}.` }))
     const its = (...remarks: readonly Remark[]): Report => ({ ...report, remarks })
