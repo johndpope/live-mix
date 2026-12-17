@@ -211,6 +211,31 @@ describe('a section that comes again', () => {
     expect(isSame(plan, 0, 3)).toBe(false)
   })
 
+  it('is another sound where a note in it is struck harder', async () => {
+    const plan = await planOf({
+      parts: {
+        bell: {
+          sound: 'bell',
+          moves: {
+            dynamics: [
+              [12, 80],
+              [16, 81],
+            ],
+          },
+        },
+      },
+      sections: {
+        a: { bars: 1, play: { bell: 'C5:2 E5:2' } },
+        b: { bars: 1, play: { bell: 'D5:4' } },
+      },
+      form: 'a b a b a',
+    })
+    // The same notes at the same times, and the last time they come by a unit harder.
+    expect(notesOf(plan.phrases[4])).toEqual(notesOf(plan.phrases[0]))
+    expect(isSame(plan, 0, 2)).toBe(true)
+    expect(isSame(plan, 0, 4)).toBe(false)
+  })
+
   it('is another sound where what is held in it is struck harder', async () => {
     const piece = await pieceOf({
       parts: { keys: 'organ' },

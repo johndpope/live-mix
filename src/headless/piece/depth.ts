@@ -23,8 +23,10 @@ import {
 } from '../music/performing'
 import { HELD_GAIN, type PlayedNote, type PlayedPart } from './perform'
 import { type PreparedPiece, workIn } from './prepare'
+import { ringsIn } from './ringing'
 import { type Heard, HOP_SEC } from './series'
 import { playerOf } from './strikes'
+import { type Timeline } from './timeline'
 import { type Asked } from './work'
 
 /** Hears some sounds, each by itself. */
@@ -296,7 +298,8 @@ const meanOf = (those: readonly number[]): number =>
 function probesOf(prepared: PreparedPiece, { played, notes, strikes }: Probes): Asked[] {
   const still = { ...prepared, courses: [], lap: undefined }
   const part = { ...played.part, effects: [] }
-  const beside = { ...{ atSec: 0, durSec: heldFor(played) }, ...{ beat: 0, written: true } }
+  const durSec = heldFor(played, prepared.timeline)
+  const beside = { ...{ atSec: 0, durSec }, ...{ beat: 0, written: true } }
   return notes
     .flatMap((note) => strikes.map((strike) => ({ ...beside, note, gain: strike / FULL })))
     .map((struck) => {
@@ -310,8 +313,8 @@ function probesOf(prepared: PreparedPiece, { played, notes, strikes }: Probes): 
 }
 
 /** How long a note of this part is held to be heard, in whole rows of how loud it is: as long as they ring under a pedal. */
-function heldFor({ notes }: PlayedPart): number {
-  const usual = middleOf(notes.filter(isStruck).map(({ durSec, ringsSec = durSec }) => ringsSec))
+function heldFor(played: PlayedPart, timeline: Timeline): number {
+  const usual = middleOf(ringsIn(played, played.notes.filter(isStruck), timeline))
   return Math.min(HELD_SEC, Math.max(1, Math.round(usual / HOP_SEC)) * HOP_SEC)
 }
 

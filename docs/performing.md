@@ -418,7 +418,8 @@ much that no rule here knows.
   does ask whether the part has a pedal, because a hand that knows a foot will
   hold the sound lets a key go sooner.
 - It plays the same notes in the same way each time they come, but for what the
-  `feel` lets them stray. What is different when a tune returns is for whoever
+  `feel` lets them stray and for how a line goes on from the section before them
+  and into the one after. What is different when a tune returns is for whoever
   writes it.
 - It knows nothing of harmony. A note that rubs is struck like one that does
   not.
