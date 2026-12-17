@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { type ReelTruth } from '../listening/kept'
 import { BLIND_QUESTION, type Claim, questionOf } from '../listening/questions'
-import { deniedIn, noToIn, type SaidNo } from '../listening/said-no'
+import { deniedIn, fineBandsIn, noToIn, type SaidNo } from '../listening/said-no'
 import { verdictsOrNone } from '../listening/verdicts'
 import {
   type Close,
@@ -18,6 +18,8 @@ import {
   type Report,
   type WholeReport,
 } from '../report'
+import { besideProfile, trackOf } from '../report/profile'
+import { type FineBand } from '../report/score'
 import { part, PIECE, report, talk } from './verdicts-support'
 import { soundOf } from './works-cases'
 
@@ -114,6 +116,9 @@ const claimsIn = ({ problems, remarks, close = [] }: Report): Claim[] => [
   ...close,
 ]
 
+const without = (its: JsonObject, what: string): JsonObject =>
+  Object.fromEntries(Object.entries(its).filter(([key]) => key !== what))
+
 /** A person who hears one version after another, and is asked about each time of all that is said of it. */
 function person() {
   const { host, call, made, reel, blindReel } = talk()
@@ -122,6 +127,12 @@ function person() {
     if (failed) throw new Error(text)
   }
   const noTo = async (its: Report, name: string) => noToIn(name, its, await verdictsOrNone(host))
+  /** Changes all that is kept of what they said so far. */
+  const rewritten = async (change: (record: JsonObject) => JsonObject): Promise<void> => {
+    for (const { name, record } of (await host.records?.all('verdicts')) ?? []) {
+      await host.records?.keep('verdicts', name, change(record))
+    }
+  }
   return {
     /** Makes the next version with this report and a reel of it, and keeps what they answer to that by number. The first can be thrown away by then. */
     hears: async (its: Report, answers: JsonObject = {}, isThere = true): Promise<void> => {
@@ -144,8 +155,9 @@ function person() {
       its: Report,
       truth: readonly Omit<ReelTruth, 'number'>[],
       answers: JsonObject,
+      isThere = true,
     ): Promise<void> => {
-      const { name } = await made(its.title, its)
+      const { name } = isThere ? await made(its.title, its) : { name: 'harbour-at-six@1' }
       const { name: of } = await blindReel(
         {
           ...{ name: `reel-of-${name}`, of: name, blind: true, when: '2026-12-14T17:00:00.000Z' },
@@ -159,16 +171,11 @@ function person() {
       await tell({ of, ...answers })
     },
     tell,
-    /** All that they said so far is as it was kept before it said where each section begins. */
-    keptBefore: async (): Promise<void> => {
-      for (const { name, record } of (await host.records?.all('verdicts')) ?? []) {
-        const report = Object.entries(record.report ?? {}).filter(([key]) => key !== 'sections')
-        await host.records?.keep('verdicts', name, {
-          ...record,
-          report: Object.fromEntries(report),
-        })
-      }
-    },
+    /** All that they said so far is as it was kept before it said which reel each answer is to. */
+    keptWithoutReel: () => rewritten((record) => without(record, 'reel')),
+    /** The same before a report that is kept said where each section begins, or something else. */
+    keptBefore: (what: 'sections' | 'bands' | 'whole' = 'sections') =>
+      rewritten((record) => ({ ...record, report: without(record.report as JsonObject, what) })),
     /** What stands of what they said for each time of all that a report says, or for all of what has none. */
     left: async (its: Report, name = 'harbour-at-six@9'): Promise<string[]> => {
       const no = await noTo(its, name)
@@ -179,7 +186,12 @@ function person() {
     /** The version that all of each claim has a no in. */
     denied: async (its: Report, name = 'harbour-at-six@9'): Promise<(string | undefined)[]> => {
       const no = await noTo(its, name)
-      return claimsIn(its).map((claim) => deniedIn(claim, no))
+      return claimsIn(its).map((claim) => deniedIn(claim, no, its))
+    },
+    /** In which of its bands each remark is fine by them. */
+    fineBands: async (its: Report, name = 'harbour-at-six@9'): Promise<readonly FineBand[]> => {
+      const no = await noTo(its, name)
+      return its.remarks.flatMap((claim) => fineBandsIn(claim, no, its))
     },
   }
 }
@@ -362,9 +374,10 @@ describe('a no to a place of a reel', () => {
     expect(await left(both(8, 7))).toEqual(['no@1'])
     // It has no more hiss than it had, and nobody asked them about that.
     expect(await left(both(7, 8))).toEqual(['ask'])
-    // What they say yes to is there, whatever they were asked.
+    // A yes to that is none to too much bass either.
     await hears(both(7, 8), { yes: [1] })
-    expect(await left(both(8, 7))).toEqual(['ask'])
+    expect(await left(both(8, 7))).toEqual(['no@1'])
+    expect(await left(both(7, 8))).toEqual(['ask'])
   })
 
   it('is of each part that the question was of, and of no other one', async () => {
@@ -390,6 +403,23 @@ describe('a no to a place of a reel', () => {
     await last.hears(said(wrong(notes, [3, 11])), { no: [1] })
     expect(await last.left(said(wrong(notes.slice(0, 1), [3])))).toEqual(['no@1'])
     expect(await last.left(said(wrong(notes, [11, 3])))).toEqual(['ask', 'no@1'])
+  })
+
+  it('stays beside a yes to a note of another part in that very bar', async () => {
+    // The verse is played twice. A report names one note of a bar, and that is another part's in each of the two.
+    const [lead, bass] = (['lead', 'bass'] as const).map((part, index) =>
+      wrongAt(3, { part, beat: index + 2, times: 2 }),
+    )
+    const its = (notes: readonly NoteReport[], ...at: readonly (readonly [number, number])[]) => {
+      const { piece, remarks = [] } = wrong(notes, [])
+      const times = at.map(([bar, beat]) => inBar(bar, { beat, lasts: 1 }))
+      return said({ piece, remarks: remarks.map((each) => ({ ...each, at: times })) })
+    }
+    const { hears, left } = person()
+    await hears(its([lead, bass], [19, 2], [3, 3]), { yes: [1], no: [2] })
+    expect(await left(its([lead, bass], [19, 2], [3, 3]))).toEqual(['ask', 'no@1'])
+    // Once the lead is mended the bass alone is left, which they said no to.
+    expect(await left(its([bass], [3, 3], [19, 3]))).toEqual(['no@1', 'no@1'])
   })
 
   it('leaves a yes to another place of the same section as it is', async () => {
@@ -431,14 +461,19 @@ describe('an answer to a blind reel', () => {
   })
 
   it('is of whom the report says it there', async () => {
-    const same = (...parts: readonly string[]): Report =>
-      said({ remarks: [{ code: 'one_bar', said: 'the same bar', parts, at: [inBar(3)] }] })
+    const notesOf = (...parts: readonly string[]): Report =>
+      said(
+        wrong(
+          parts.map((part) => wrongAt(3, { part })),
+          [3],
+        ),
+      )
     const one = person()
-    const its = same('pad', 'bass')
+    const its = notesOf('pad', 'bass')
     await one.hearsBlind(its, [found(its.remarks[0]), SPOILT, CLEAN], { yes: [2], no: [1, 3] })
-    expect(await one.left(same('pad'))).toEqual(['no@1'])
-    expect(await one.left(same('bass'))).toEqual(['no@1'])
-    expect(await one.left(same('pad', 'keys'))).toEqual(['ask'])
+    expect(await one.left(notesOf('pad'))).toEqual(['no@1'])
+    expect(await one.left(notesOf('bass'))).toEqual(['no@1'])
+    expect(await one.left(notesOf('pad', 'keys'))).toEqual(['ask'])
     // Of two remarks by one code it is the one that has these words.
     const other = person()
     const low = said({ remarks: [thirds([inBar(3)], 'keys'), thirds([inBar(3)])] })
@@ -446,38 +481,160 @@ describe('an answer to a blind reel', () => {
     expect(await other.left(low)).toEqual(['ask', 'no@1'])
   })
 
-  it('is none to a note of one of several parts where nobody knows any more whose it was', async () => {
-    const { hearsBlind, keptBefore, left } = person()
+  it('is none to a note of one of several parts where nobody knows any more whose it was, and a yes is one to each', async () => {
     const its = said(wrong([wrongAt(3), wrongAt(5, { part: 'keys' })], [3, 5]))
-    await hearsBlind(its, [SPOILT, found(its.remarks[0]), CLEAN], { yes: [1], no: [2, 3] })
-    expect(await left(its)).toEqual(['no@1', 'ask'])
-    await keptBefore()
-    expect(await left(its)).toEqual(['ask', 'ask'])
+    const reel = [SPOILT, found(its.remarks[0]), CLEAN]
+    const one = person()
+    await one.hearsBlind(its, reel, { yes: [1], no: [2, 3] })
+    expect(await one.left(its)).toEqual(['no@1', 'ask'])
+    await one.keptBefore()
+    expect(await one.left(its)).toEqual(['ask', 'ask'])
+    const other = person()
+    await other.hears(its, { no: [1, 2] })
+    await other.hearsBlind(its, reel, { yes: [1, 2], no: [3] })
+    await other.keptBefore()
+    expect(await other.left(its)).toEqual(['ask', 'no@1'])
   })
 
   it('is one to all that is wrong there, and so to every question on it', async () => {
+    const silent = (bar: number, lasts: number): Remark => ({
+      ...{ code: 'silence_inside', said: 'it is silent', at: [inBar(bar, { lasts })] },
+    })
     const its = said({
       remarks: [
         { code: 'limited', said: 'its peaks are held down', at: [inBar(3)] },
-        again('verse', [inBar(17)]),
+        silent(17, 4),
       ],
     })
-    const [limited, comes] = its.remarks
+    const [limited, silence] = its.remarks
     const { hearsBlind, left } = person()
-    await hearsBlind(its, [found(limited), found(comes), SPOILT, CLEAN], {
+    await hearsBlind(its, [found(limited), found(silence), SPOILT, CLEAN], {
       yes: [3],
       no: [1, 2, 4],
     })
-    const now = said({ remarks: [...its.remarks, again('chorus', [inBar(9)])] })
+    // Asked about by its name they would be told how long it lasts.
+    const now = said({ remarks: [limited, silent(17, 5), silent(9, 4)] })
     expect(await left(now)).toEqual(['no@1', 'no@1', 'else@1'])
   })
 
-  it('is a yes to whatever is wrong there, which has it asked about by its name', async () => {
+  it('is none to what nobody hears in a few seconds who is not told what to compare', async () => {
+    const stops = { said: 'it stops', at: [inBar(32)] }
+    const its = said({
+      problems: [{ code: 'cut_ending', ...stops }],
+      remarks: [
+        again('verse', [inBar(17)]),
+        { code: 'one_bar', said: 'the same bar', parts: ['bass'], at: [inBar(11)] },
+        { code: 'sudden_end', ...stops },
+        thirds([inBar(3)]),
+      ],
+    })
+    const claims = [...its.problems, ...its.remarks]
     const { hears, hearsBlind, left } = person()
-    const its = said({ remarks: [thirds([inBar(3)])] })
-    await hears(its, { no: [1] })
+    await hearsBlind(its, [SPOILT, ...claims.map((claim) => found(claim))], {
+      ...{ yes: [1], no: [2, 3, 4, 5, 6] },
+    })
+    expect(await left(its)).toEqual(['ask', 'ask', 'ask', 'ask', 'no@1'])
+    // Asked by its name each is answered, and a yes in a blind one says as little of it.
+    await hears(its, { no: [1, 2, 3, 4, 5] })
+    await hearsBlind(its, [SPOILT, ...claims.map((claim) => found(claim))], {
+      yes: [1, 2, 3, 4, 5, 6],
+    })
+    expect(await left(its)).toEqual(['no@2', 'no@2', 'no@2', 'no@2', 'ask'])
+  })
+
+  it.each<[string, boolean, ...JsonObject[]]>([
+    ['heard it', true, { yes: [1], no: [2, 3, 4] }],
+    ['did not', false, { no: [1, 2, 3, 4] }],
+    ['could not tell', false, { unsure: [1], no: [2, 3, 4] }],
+    ['heard it, and the clean one as well', true, { yes: [1, 3], no: [2, 4] }],
+    ['heard something in the clean one alone', false, { yes: [3], no: [1, 2, 4] }],
+    ['say so after the others', true, { no: [2, 3, 4] }, { yes: [1] }],
+    ['say so before them', true, { yes: [1] }, { no: [2, 3, 4] }],
+    ['say no at first and yes before the last', true, { no: [1, 2] }, { yes: [1] }, { no: [3, 4] }],
+    ['say yes at first and no before the last', false, { yes: [1] }, { no: [1, 2, 3, 4] }],
+    ['say so once it was told', false, { no: [1, 2, 3, 4] }, { yes: [1] }],
+  ])(
+    'is a no only where they heard what was spoilt in that reel: they %s',
+    async (_, isOne, first, ...later) => {
+      const its = said({ problems: [hidden([inBar(11)])], remarks: [thirds([inBar(3)])] })
+      const places = [SPOILT, found(its.problems[0]), CLEAN, found(its.remarks[0])]
+      const { hearsBlind, tell, left, keptWithoutReel } = person()
+      await hearsBlind(its, places, first)
+      for (const answers of later) await tell({ of: REEL, ...answers })
+      expect(await left(its)).toEqual(Array(2).fill(isOne ? 'no@1' : 'ask'))
+      // Kept before it was kept which reel that was, the first answer to each place counts.
+      if (later.length > 0) return
+      await keptWithoutReel()
+      expect(await left(its)).toEqual(Array(2).fill(isOne ? 'no@1' : 'ask'))
+    },
+  )
+
+  it('is of the band that stood out most there, and of no other one', async () => {
+    const stands = (bass: number, air: number, bar = 3): Report =>
+      said(
+        { remarks: [{ code: 'lopsided', said: 'two bands are far over', at: [inBar(bar)] }] },
+        { balance: [-9, bass, 2, 0, -3, -2, air] },
+      )
+    const its = stands(9, 8)
+    const { hears, hearsBlind, left, keptBefore } = person()
+    await hearsBlind(its, [SPOILT, found(its.remarks[0]), CLEAN], { yes: [1], no: [2, 3] })
+    expect([await left(stands(8, 7)), await left(stands(7, 8))]).toEqual([['no@1'], ['ask']])
+    // A yes there is one to that band as well, and an answer to a later reel takes the place of it.
+    await hears(stands(7, 8), { no: [1] })
     await hearsBlind(its, [SPOILT, found(its.remarks[0]), CLEAN], { yes: [1, 2], no: [3] })
+    expect([await left(stands(8, 7)), await left(stands(7, 8))]).toEqual([['ask'], ['no@2']])
+    await hearsBlind(its, [SPOILT, found(its.remarks[0]), CLEAN], { yes: [1], no: [2, 3] })
+    expect(await left(stands(8, 7))).toEqual(['no@4'])
+    // Without a balance nobody knows which one it was, and what they said no to stays that.
+    await keptBefore('whole')
+    expect(await left(stands(7, 8))).toEqual(['no@4'])
+  })
+
+  it('takes back what they heard of that band in a reel of the same version before', async () => {
+    const its = said(
+      { remarks: [{ code: 'lopsided', said: 'its air is far over', at: [inBar(3)] }] },
+      { balance: [0, 0, 0, 0, 0, 0, 12] },
+    )
+    const { hears, hearsBlind, left } = person()
+    await hears(its, { yes: [1] })
     expect(await left(its)).toEqual(['ask'])
+    await hearsBlind(its, [SPOILT, found(its.remarks[0])], { yes: [1], no: [2] }, false)
+    expect(await left(its)).toEqual(['no@1'])
+  })
+
+  it('goes by what was spoilt in its own reel, and in no other one', async () => {
+    const its = said({ remarks: [thirds([inBar(3)]), thirds([inBar(11)], 'keys')] })
+    const [lead, keys] = its.remarks
+    const { hearsBlind, left, keptWithoutReel } = person()
+    await hearsBlind(its, [SPOILT, found(lead), CLEAN], { no: [1, 2, 3] })
+    await hearsBlind(its, [SPOILT, found(keys), CLEAN], { yes: [1], no: [2, 3] })
+    expect(await left(its)).toEqual(['ask', 'no@2'])
+    // Before it was kept which reel an answer is to, all to one of that name are to one reel.
+    await keptWithoutReel()
+    expect(await left(its)).toEqual(['ask', 'no@2'])
+  })
+
+  it('is no no where nobody knows of anything that was spoilt', async () => {
+    const its = said({ remarks: [thirds([inBar(3)])] })
+    const { hearsBlind, left, keptWithoutReel } = person()
+    await hearsBlind(its, [found(its.remarks[0]), CLEAN], { no: [1, 2] })
+    expect(await left(its)).toEqual(['ask'])
+    await keptWithoutReel()
+    expect(await left(its)).toEqual(['ask'])
+  })
+
+  it('is a yes to whatever is wrong there, which has it asked about by its name', async () => {
+    const its = said({ remarks: [thirds([inBar(3)])] })
+    // That they heard something there holds whatever they heard of what was spoilt.
+    for (const answers of [
+      { yes: [1, 2], no: [3] },
+      { yes: [2], no: [1, 3] },
+    ]) {
+      const { hears, hearsBlind, left } = person()
+      await hears(its, { no: [1] })
+      await hearsBlind(its, [SPOILT, found(its.remarks[0]), CLEAN], answers)
+      expect(await left(its)).toEqual(['ask'])
+    }
   })
 
   it('is none where the report has nothing in these words, but for what they name by its code', async () => {
@@ -531,7 +688,83 @@ describe('a word that something is fine', () => {
       problems: [far('keys'), far('pad')],
       remarks: [thirds([inBar(27)]), thirds([inBar(3)], 'keys'), TOUCH],
     })
-    expect(await left(now)).toEqual(['no@1', 'ask', 'no@1', 'ask', 'no@1'])
+    expect(await left(now)).toEqual(['no@1', 'ask', 'else@1', 'ask', 'no@1'])
+  })
+
+  it('is of every section that the report said it of then where it is the code alone, and of no other one', async () => {
+    const { hears, tell, left } = person()
+    const muddy = (at: readonly Moment[], sections: readonly string[]): Remark => ({
+      ...{ code: 'muddy_pedal', said: '"keys" keeps its pedal down', parts: ['keys'] },
+      ...{ sections, at },
+    })
+    const stop = (bar: number): Remark => ({
+      ...{ code: 'sudden_end', said: 'it stops', at: [inBar(bar)] },
+    })
+    const far = (bar: number): Problem => ({
+      ...{ code: 'far_part', said: '"keys" is far away', parts: ['keys'], at: [inBar(bar)] },
+    })
+    await hears(
+      said({
+        problems: [far(3)],
+        remarks: [
+          ...[thirds([inBar(3), inBar(19)]), stop(32)],
+          // A pedal that is kept down has a remark for each way in which it is.
+          ...[muddy([inBar(3)], ['verse']), muddy([inBar(11)], ['chorus'])],
+        ],
+      }),
+    )
+    await tell({
+      of: 'harbour-at-six@1',
+      fine: ['far_part', 'low_thirds', 'sudden_end', 'muddy_pedal'],
+    })
+    const now = said({
+      problems: [far(5), far(11)],
+      remarks: [
+        ...[thirds([inBar(7), inBar(27)]), stop(32), stop(24)],
+        muddy([inBar(5), inBar(13), inBar(27)], ['verse', 'chorus', 'bridge']),
+      ],
+    })
+    expect(await left(now)).toEqual([
+      ...['no@1', 'else@1'],
+      ...['no@1', 'else@1', 'no@1', 'else@1'],
+      ...['no@1', 'no@1', 'else@1'],
+    ])
+  })
+
+  it('is of a section that has no time where the report names that, and of any where nobody knows', async () => {
+    const three = [inBar(3), inBar(5), inBar(7)]
+    const afterFine = async (then: Remark): Promise<string[]> => {
+      const { hears, tell, left } = person()
+      await hears(said({ remarks: [then] }))
+      await tell({ of: 'harbour-at-six@1', fine: ['low_thirds'] })
+      return left(said({ remarks: [thirds([inBar(3), inBar(11), inBar(27)])] }))
+    }
+    const named = { ...thirds(three), sections: ['verse', 'chorus'] }
+    expect(await afterFine(named)).toEqual(['no@1', 'no@1', 'else@1'])
+    // A report that was kept before it named them has room for three times, so there can be more.
+    expect(await afterFine(thirds(three))).toEqual(['no@1', 'no@1', 'no@1'])
+    expect(await afterFine(thirds(three.slice(1)))).toEqual(['no@1', 'else@1', 'else@1'])
+  })
+
+  it('is of the sections of each part by itself where the report says it of two', async () => {
+    const { hears, tell, left } = person()
+    await hears(said({ remarks: [thirds([inBar(3)]), thirds([inBar(11)], 'pad')] }))
+    await tell({ of: 'harbour-at-six@1', fine: ['low_thirds'] })
+    const both = [inBar(3), inBar(11)]
+    expect(await left(said({ remarks: [thirds(both), thirds(both, 'pad')] }))).toEqual([
+      ...['no@1', 'else@1'],
+      ...['else@1', 'no@1'],
+    ])
+  })
+
+  it('is taken back by a code alone in the sections that the report said it of then', async () => {
+    const { hears, tell, left } = person()
+    await hears(said({ remarks: [thirds([inBar(3), inBar(27)])] }))
+    await tell({ of: 'harbour-at-six@1', fine: ['low_thirds'] })
+    await hears(said({ remarks: [thirds([inBar(3)])] }))
+    await tell({ of: 'harbour-at-six@2', wrong: ['low_thirds'] })
+    const now = said({ remarks: [thirds([inBar(5), inBar(27)])] })
+    expect(await left(now)).toEqual(['ask', 'no@1'])
   })
 
   it('is of a part that is covered, whatever covers it by now', async () => {
@@ -896,6 +1129,22 @@ describe('what a no is not to', () => {
     ])
   })
 
+  it('is a longer silence by how long that very one was, whatever another one lasts', async () => {
+    const both = (before: number): Report => {
+      const [first, inside] = [silent('silence_before', before), silent('silence_inside', 6)]
+      return { ...first, remarks: [...first.remarks, ...inside.remarks] }
+    }
+    const { hears, tell, left } = person()
+    await hears(both(1.5))
+    await tell({ of: 'harbour-at-six@1', fine: ['silence_before'] })
+    expect([await left(both(2.5)), await left(both(5))]).toEqual([
+      ...[
+        ['no@1', 'ask'],
+        ['ask', 'ask'],
+      ],
+    ])
+  })
+
   it('is a section that is silent for twice as long, for whoever said that it is fine', async () => {
     const { hears, tell, left } = person()
     const empty = (measured: number, more: Partial<Problem> = {}): Report =>
@@ -923,6 +1172,107 @@ describe('what a no is not to', () => {
     expect(await other.left(remark('lopsided', { balance: [-9, 2, 2, 0, -3, -2, 9] }))).toEqual([
       'ask',
     ])
+  })
+
+  /** The same report beside three recordings with an even mix, but for so much bass. */
+  const beside = (its: Report, bass = 0): Report =>
+    besideProfile(its, {
+      title: 'quiet records',
+      tracks: [60, 70, 80].map((seconds) =>
+        trackOf({ ...its.whole, seconds, balance: [0, bass, 0, 0, 0, 0, 0] }),
+      ),
+    })
+  /** What stands out of all it plays: so much in its sub and so much in its air. */
+  const both = (sub: number, air: number): Report =>
+    remark('lopsided', { balance: [sub, 0, 0, 0, 0, 0, air] })
+
+  it('is a band that was nearly as high then, which nobody told them of', async () => {
+    const { hears, tell, left, keptBefore } = person()
+    const over = (lowMids: number, mids: number): Report =>
+      remark('lopsided', { balance: [-9, 2, lowMids, mids, -3, -13, -20] })
+    await hears(over(5.9, 7))
+    await tell({ of: 'harbour-at-six@1', fine: ['lopsided'] })
+    const now = async (): Promise<(string | number)[][]> =>
+      Promise.all([6.5, 7.5, 8.8, 9].map(async (db) => [db, ...(await left(over(db, 0)))]))
+    expect(await now()).toEqual([
+      [6.5, 'ask'],
+      [7.5, 'ask'],
+      [8.8, 'ask'],
+      [9, 'ask'],
+    ])
+    // Of what was kept before it said which bands stood out, each goes by how high it was.
+    await keptBefore('bands')
+    expect(await now()).toEqual([
+      [6.5, 'no@1'],
+      [7.5, 'no@1'],
+      [8.8, 'no@1'],
+      [9, 'ask'],
+    ])
+  })
+
+  it('is another band beside recordings, though a third one is the strongest over an even mix', async () => {
+    const { hears, tell, left } = person()
+    const its = (highs: number, air: number): Report =>
+      beside(remark('lopsided', { balance: [0, 5, 0, 0, 0, highs, air] }), 5)
+    await hears(its(4.5, 1))
+    await tell({ of: 'harbour-at-six@1', fine: ['lopsided'] })
+    // It rose by no more than what they said no to can rise.
+    expect([await left(its(4.5, 1)), await left(its(0, 3.9))]).toEqual([['no@1'], ['ask']])
+  })
+
+  it.each([
+    ['an even mix', (its: Report) => its],
+    ['recordings', beside],
+  ])('is the band that a place was not asked about, beside %s', async (_, lay) => {
+    const { hears, tell, left, denied } = person()
+    await hears(lay(both(14, 12)), { no: [1] })
+    expect(await left(lay(both(14, 12)))).toEqual(['no@1'])
+    expect(await denied(lay(both(14, 12)))).toEqual([undefined])
+    // With the sub in its place it is the air that is asked about.
+    expect(await left(lay(both(0, 12)))).toEqual(['ask'])
+    // In words it is on both, wherever the air is heard: the report said nothing of that.
+    await tell({ of: 'harbour-at-six@1', fine: ['lopsided'] })
+    expect(await denied(lay(both(14, 12)))).toEqual(['harbour-at-six@1'])
+    const { remarks, ...air } = both(0, 12)
+    const elsewhere = { ...air, remarks: remarks.map((each) => ({ ...each, at: [inBar(27)] })) }
+    expect(await left(lay(elsewhere))).toEqual(['no@1'])
+  })
+
+  it('is told of a band with the times that it is fine at, where the report tells of several', async () => {
+    const at = [inBar(3), inBar(11)]
+    const its = (air: number): Report => {
+      const { remarks, ...rest } = both(14, air)
+      const more = { at, sections: ['verse', 'chorus', 'bridge'] }
+      return { ...rest, remarks: remarks.map((each) => ({ ...each, ...more })) }
+    }
+    const { hears, tell, fineBands } = person()
+    await hears(its(12), { no: [1] })
+    const of = 'harbour-at-six@1'
+    const inVerse = { band: 'sub', of, at: { ...at[0], parts: ['sub'] } }
+    expect(await fineBands(its(12))).toEqual([inVerse])
+    // Where it tells of one alone, its times say all there is to say.
+    expect(await fineBands(its(0))).toEqual([])
+    // The bridge has no time that could be told.
+    await tell({ of, fine: ['lopsided: in the bridge'] })
+    expect(await fineBands(its(12))).toEqual([inVerse])
+    await tell({ of, fine: ['lopsided: in the chorus'] })
+    const inChorus = { band: 'air', of, at: { ...at[1], parts: ['air'] } }
+    expect(await fineBands(its(12))).toEqual([{ band: 'sub', of }, inChorus])
+  })
+
+  it('is each band that lies further out than it did, by its own figure of then', async () => {
+    const { hears, tell, left, denied } = person()
+    await hears(both(9, 7))
+    await tell({ of: 'harbour-at-six@1', fine: ['lopsided'] })
+    const now = async (sub: number, air: number): Promise<(string | undefined)[]> => [
+      ...(await left(both(sub, air))),
+      ...(await denied(both(sub, air))),
+    ]
+    expect(await now(12, 10)).toEqual(['no@1', 'harbour-at-six@1'])
+    expect(await now(12.1, 7)).toEqual(['ask', undefined])
+    expect(await now(9, 10.1)).toEqual(['ask', undefined])
+    // The sub is asked about here, and is no further out. The air is.
+    expect(await now(10.5, 10.1)).toEqual(['no@1', undefined])
   })
 
   it('goes by the figure of the same two parts where one of them is in the way of several', async () => {
@@ -985,12 +1335,41 @@ describe('what a no is not to', () => {
     expect(await left(beside('lead', 'bass', 'keys'))).toEqual(['ask', 'ask', 'ask'])
   })
 
+  it('is the same part in the way of another one as well, which is a question of its own', async () => {
+    const problems = ['lead', 'bass'].map((other) => ({
+      ...{ code: 'crowded_low_end', said: `"pad" is as strong as "${other}" under 112 Hz` },
+      ...{ parts: ['pad', other], at: [inBar(3)] },
+    })) as Problem[]
+    const [told, near] = [said({ problems }), said({ close: problems })]
+    // What they hear of one of the two takes back no word on the other.
+    const both: readonly JsonObject[] = [{ no: [2] }, { yes: [1], no: [2] }]
+    for (const answers of both) {
+      for (const its of [told, near]) {
+        const { hears, left } = person()
+        await hears(its, answers)
+        expect(await left(its)).toEqual(['ask', 'no@1'])
+      }
+    }
+    const { hearsBlind, left } = person()
+    const spoilt = { what: 'spoilt', at: inBar(20), said: '"lead" is turned down' } as const
+    const found = problems.map(({ code, said: words }) => ({
+      ...({ what: 'found', at: inBar(3), code, said: words } as const),
+    }))
+    await hearsBlind(told, [spoilt, ...found], { yes: [1, 2], no: [3] })
+    expect(await left(told)).toEqual(['ask', 'no@1'])
+  })
+
   it('is no less than they said no to where there is no figure to go by', async () => {
     const { hears, left } = person()
     await hears(said({ problems: [hidden([inBar(3)], { measured: undefined })] }), { no: [1] })
     expect(await left(said({ problems: [hidden([inBar(3)], { measured: 0.001 })] }))).toEqual([
       'no@1',
     ])
+    // Before it was kept which sections are played, nobody knows how often one of them was.
+    const other = person()
+    await other.hears(verses(6), { no: [1] })
+    await other.keptBefore()
+    expect(await other.left(verses(12))).toEqual(['no@1'])
   })
 
   it('is the same thing beside a report that somebody took the figures out of', async () => {
@@ -1072,7 +1451,100 @@ describe('several of them', () => {
     expect(await other.denied(timed)).toEqual([undefined])
   })
 
-  it('of a sound in several variations are those that were said of all of it', async () => {
+  it('leave a thing open that names a section in which they were asked about nothing', async () => {
+    // A report keeps three times, and names every section.
+    const its = said({
+      problems: [hidden([inBar(3), inBar(5), inBar(17)], { sections: ['verse', 'bridge'] })],
+    })
+    const { hears, left, denied } = person()
+    await hears(its, { no: [1, 2, 3] })
+    expect(await left(its)).toEqual(['no@1', 'no@1', 'no@1'])
+    expect(await denied(its)).toEqual([undefined])
+    // The next one has a time there, and they are asked.
+    await hears(said({ problems: [hidden([inBar(27)])] }), { no: [1] })
+    expect(await denied(its)).toEqual(['harbour-at-six@1'])
+
+    const other = person()
+    await other.hears(its)
+    await other.tell({ of: 'harbour-at-six@1', fine: ['hidden_part: the pad in the verse'] })
+    expect(await other.denied(its)).toEqual([undefined])
+    await other.tell({ of: 'harbour-at-six@1', fine: ['hidden_part: the pad in the bridge'] })
+    expect(await other.denied(its)).toEqual(['harbour-at-six@1'])
+
+    // The code alone is on every section that it was said of then, and on no later one.
+    const last = person()
+    await last.hears(its)
+    await last.tell({ of: 'harbour-at-six@1', fine: ['hidden_part'] })
+    const [problem] = its.problems
+    const more = said({ problems: [{ ...problem, sections: ['verse', 'bridge', 'chorus'] }] })
+    expect([await last.denied(its), await last.denied(more)]).toEqual([
+      ...[['harbour-at-six@1'], [undefined]],
+    ])
+  })
+
+  it('leave a thing open that names a part in which they were asked about nothing', async () => {
+    const parts = ['pad', 'bass', 'lead', 'keys']
+    const its = said({
+      remarks: [
+        {
+          ...{ code: 'one_bar', said: 'they play the same bar each over and over', parts },
+          sections: ['verse', 'chorus', 'bridge'],
+          // Each comes in later than the one before, and the last after three times.
+          at: [
+            inBar(3, { parts: ['pad'] }),
+            inBar(11, { parts: ['pad', 'bass'] }),
+            inBar(27, { parts: ['bass', 'lead'] }),
+          ],
+        },
+      ],
+    })
+    const { hears, tell, left, denied } = person()
+    await hears(its, { no: [1, 2, 3] })
+    expect(await left(its)).toEqual(['no@1', 'no@1', 'no@1'])
+    expect(await denied(its)).toEqual([undefined])
+    await tell({ of: 'harbour-at-six@1', fine: ['one_bar: the keys'] })
+    expect(await denied(its)).toEqual(['harbour-at-six@1'])
+  })
+
+  it('leave wrong notes open where one of them is of another part, or in a bar of no time', async () => {
+    const { hears, tell, left, denied } = person()
+    // A bar has one time, and the question on it names who plays on that beat.
+    const its = said(wrong([wrongAt(3), wrongAt(3, { part: 'keys', beat: 4 })], [3]))
+    await hears(its, { no: [1] })
+    expect(await left(its)).toEqual(['no@1'])
+    expect(await denied(its)).toEqual([undefined])
+    await tell({ of: 'harbour-at-six@1', fine: ['wrong_notes: the keys'] })
+    expect(await denied(its)).toEqual(['harbour-at-six@1'])
+    // Two notes of one part in one bar are heard together.
+    const one = person()
+    const twice = said(wrong([wrongAt(3), wrongAt(3, { beat: 4 })], [3]))
+    await one.hears(twice, { no: [1] })
+    expect(await one.denied(twice)).toEqual(['harbour-at-six@1'])
+
+    const many = person()
+    const last = (more: Partial<NoteReport> = {}): Report =>
+      said(wrong([wrongAt(3), wrongAt(5), wrongAt(11), wrongAt(27, more)], [3, 5, 11]))
+    const four = last()
+    await many.hears(four, { no: [1, 2, 3] })
+    expect(await many.left(four)).toEqual(['no@1', 'no@1', 'no@1'])
+    expect(await many.denied(four)).toEqual([undefined])
+    await many.tell({ of: 'harbour-at-six@1', fine: ['wrong_notes'] })
+    expect(await many.denied(four)).toEqual(['harbour-at-six@1'])
+    // The one of no time is another note by now.
+    expect(await many.denied(last({ note: 'G#4' }))).toEqual([undefined])
+  })
+
+  it('are to a note wherever its section is played', async () => {
+    const { hears, keptBefore, denied } = person()
+    // Of a note that comes twice the report keeps the later time alone.
+    const its = said(wrong([wrongAt(3, { times: 2 }), wrongAt(5, { times: 2 })], [19, 5]))
+    await hears(its, { no: [1, 2] })
+    expect(await denied(its)).toEqual(['harbour-at-six@1'])
+    await keptBefore()
+    expect(await denied(its)).toEqual(['harbour-at-six@1'])
+  })
+
+  it('of a sound in several variations are those that were said of all of it, and of its first those of one that has no other', async () => {
     const { host, call, made, reel } = talk()
     const its = (code: Remark['code']): Report =>
       report('Door', { piece: undefined, remarks: [{ code, said: 'so', at: [{ seconds: 9 }] }] })
@@ -1086,13 +1558,45 @@ describe('several of them', () => {
     })
     await call({ of: 'reel-of-door@1', no: [1] })
     const no = async (name: string): Promise<(string | undefined)[]> => {
-      const noTo = noToIn(name, its('sudden_end'), await verdictsOrNone(host))
-      return its('sudden_end').remarks.map((claim) => deniedIn(claim, noTo))
+      const door = its('sudden_end')
+      const noTo = noToIn(name, door, await verdictsOrNone(host))
+      return door.remarks.map((claim) => deniedIn(claim, noTo, door))
     }
-    // An answer to a reel does not say which of several it was cut from.
-    expect([await no('door@2'), await no('door@2-1')]).toEqual([['door@1'], [undefined]])
+    const all = async (): Promise<(string | undefined)[][]> =>
+      Promise.all(['door@2', 'door@2-1', 'door@2-2'].map(no))
+    // Made once more in several, the first of them is that very sound.
+    expect(await all()).toEqual([['door@1'], ['door@1'], [undefined]])
+    // Before it was kept what a reel was cut from, it can have been any of several.
+    const [{ name, record }] = (await host.records?.all('verdicts')) ?? []
+    await host.records?.keep('verdicts', name, without(record, 'reel'))
+    expect(await all()).toEqual([['door@1'], [undefined], [undefined]])
     await call({ of: 'door@1', fine: ['sudden_end'] })
-    expect([await no('door@2'), await no('door@2-1')]).toEqual([['door@1'], ['door@1']])
+    expect(await all()).toEqual([['door@1'], ['door@1'], ['door@1']])
+  })
+
+  it('of one of its variations are words on that one, in every version', async () => {
+    const { host, call, made } = talk()
+    const stops = (said: string): Report =>
+      report('Steps', { piece: undefined, problems: [{ code: 'cut_ending', said }] })
+    const document: JsonObject = { title: 'Steps', variations: 3 }
+    const audio = [soundOf(1), soundOf(2), soundOf(3)]
+    const each = stops('it stops. The same is wrong with variations 2 and 3')
+    await made('Steps', each, { kind: 'sound', document, audio })
+    const its = stops('it stops')
+    const all = async (): Promise<(string | undefined)[]> => {
+      const verdicts = await verdictsOrNone(host)
+      return ['steps@1-3', 'steps@2-3', 'steps@1-2', 'steps@2-1', 'steps@2'].map((name) =>
+        deniedIn(its.problems[0], noToIn(name, its, verdicts), its),
+      )
+    }
+    const none = undefined
+    await call({ of: 'steps@1-3', fine: ['cut_ending'] })
+    expect(await all()).toEqual(['steps@1', 'steps@1', none, none, none])
+    // The first of them is the one that a sound with no other goes on from.
+    await call({ of: 'steps@1-1', fine: ['cut_ending'] })
+    expect(await all()).toEqual(['steps@1', 'steps@1', none, 'steps@1', 'steps@1'])
+    await call({ of: 'steps@1-3', wrong: ['cut_ending'] })
+    expect(await all()).toEqual([none, none, none, 'steps@1', 'steps@1'])
   })
 
   it('of one of its variations are those to a reel that was cut from that one', async () => {
@@ -1111,12 +1615,36 @@ describe('several of them', () => {
       await call({ of: name, no: [1] })
     }
     const no = async (name: string): Promise<string | undefined> =>
-      deniedIn(its.remarks[0], noToIn(name, its, await verdictsOrNone(host)))
+      deniedIn(its.remarks[0], noToIn(name, its, await verdictsOrNone(host)), its)
     await saysNoTo('steps@1-2')
     expect([await no('steps@2-1'), await no('steps@2-2')]).toEqual([undefined, 'steps@1'])
     expect(await no('steps@2')).toBeUndefined()
     // The first of them is the one that a sound with no other goes on from.
     await saysNoTo('steps@1-1')
     expect([await no('steps@2-1'), await no('steps@2')]).toEqual(['steps@1', 'steps@1'])
+  })
+
+  it('of one of its variations are those to the band that a reel of that one asked about', async () => {
+    const { host, call, made, reel } = talk()
+    const at = { seconds: 9 }
+    const its = (bass: number, air: number): Report => {
+      const { whole, ...more } = report('Steps', {
+        piece: undefined,
+        remarks: [{ code: 'lopsided', said: 'so', at: [at] }],
+      })
+      return { ...more, whole: { ...whole, balance: [0, bass, 0, 0, 0, 0, air] } }
+    }
+    const document: JsonObject = { title: 'Steps', variations: 3 }
+    const audio = [soundOf(1), soundOf(2), soundOf(3)]
+    // What is kept with their answer is the report of the first of them.
+    await made('Steps', its(9, 7), { kind: 'sound', document, audio })
+    const places = [
+      { number: 1, question: 'Is there too much hiss here?', at, code: 'lopsided' as const },
+    ]
+    const { name } = await reel({ title: 'Reel of Steps', of: 'steps@1-3', places })
+    await call({ of: name, no: [1] })
+    const no = async (now: Report): Promise<string> =>
+      inShort(noToIn('steps@2-3', now, await verdictsOrNone(host))(now.remarks[0], at))
+    expect([await no(its(0, 9)), await no(its(9, 0))]).toEqual(['no@1', 'ask'])
   })
 })

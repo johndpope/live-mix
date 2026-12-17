@@ -78,6 +78,7 @@ export const leftBeside = (
   withoutCodes(
     profile,
     remarks.flatMap((its) => (isFine(its, before) ? [its.code] : [])),
+    (before.fineBands ?? []).flatMap(({ band, at }) => (at ? [] : [band])),
   )
 
 /**
@@ -96,7 +97,7 @@ export function profileTold(report: Report, before: SaidBefore = {}): readonly B
     const line = `${besideSaid(profile, title)}: nothing is heard in it, so there is nothing to compare`
     return [{ found: '', line, others: OTHERS }]
   }
-  const peaks = peaksOf(report.piece, left, profile.of === 1 ? 'that one is' : 'they are')
+  const peaks = peaksOf(report, left, profile.of === 1 ? 'that one is' : 'they are')
   const remedies = remediesFor(report, left)
   const codes = listed(
     BESIDE.flatMap((each) => remarks.filter(({ code }) => code === each)).map(

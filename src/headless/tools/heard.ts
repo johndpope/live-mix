@@ -5,7 +5,7 @@
 import { readReel, reelRecord } from '../listening/kept'
 import { onWhat } from '../listening/labels'
 import { blindSoFar, onBlindReels, onReel, openIn, reelOf } from '../listening/reel-answers'
-import { deniedAt, deniedIn, noToIn } from '../listening/said-no'
+import { deniedAt, deniedIn, fineBandsIn, noToIn } from '../listening/said-no'
 import { isOnSame, standingOf } from '../listening/standing'
 import {
   byWork,
@@ -114,7 +114,7 @@ export async function toldBefore(
   name: string,
   { works, records }: Pick<ToolHost, 'works' | 'records'>,
   its?: Pick<KeptWork, 'report' | 'variations'>,
-): Promise<Pick<WordsOptions, 'score' | 'heard' | 'saidNo'>> {
+): Promise<Pick<WordsOptions, 'score' | 'heard' | 'saidNo' | 'fineBands'>> {
   const all = await verdictsOrNone({ records })
   const before = {
     score: scoreOf(all),
@@ -129,23 +129,28 @@ export async function toldBefore(
   return { ...before, heard: heardLine(name, found.work, await saidOf(found.work, all, records)) }
 }
 
-/** What of a report they said is fine, with the version they said it of: all of it, or some of its times. Nothing where that is none of it. */
+/** What of a report they said is fine, with the version they said it of: all of it, or some of its times or its bands. Nothing where that is none of it. */
 function fineBefore(
   name: string,
   { report, variations }: Pick<KeptWork, 'report' | 'variations'>,
   all: readonly Verdict[],
-): Pick<WordsOptions, 'saidNo'> {
+): Pick<WordsOptions, 'saidNo' | 'fineBands'> {
   // Of several variations the report is of the first.
   const noTo = noToIn(variations > 1 ? `${name}-1` : name, report, all)
   const noes = new Map(
     [...report.problems, ...report.remarks].flatMap((claim) => {
       const at = new Map(deniedAt(claim, noTo).map((no) => [no.at, no.of] as const))
-      const of = deniedIn(claim, noTo)
+      const of = deniedIn(claim, noTo, report)
       return of === undefined && at.size === 0 ? [] : [[claim, { of, at }] as const]
     }),
   )
-  if (noes.size === 0) return {}
-  return { saidNo: (its, at) => (at ? noes.get(its)?.at.get(at) : noes.get(its)?.of) }
+  const fineBands = report.remarks.flatMap((claim) => fineBandsIn(claim, noTo, report))
+  return {
+    ...(noes.size > 0 && {
+      saidNo: (its, at) => (at ? noes.get(its)?.at.get(at) : noes.get(its)?.of),
+    }),
+    ...(fineBands.length > 0 && { fineBands }),
+  }
 }
 
 /** What they said of something by this name, or that they heard it in part. Undefined where they heard nothing of it. */

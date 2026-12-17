@@ -83,8 +83,8 @@ function spotsIn(report: NonNullable<Word['report']>, { code = '', about }: Labe
       const theirs = notes.filter(({ part }) => part === who).map(({ section }) => section)
       const there =
         theirs.length > 0 ? at.filter(({ section = '' }) => theirs.includes(section)) : at
-      // A report has room for a few moments, and names every section.
-      const others = once([...sections, ...theirs]).filter(
+      // A report has room for a few moments, and names every section: of notes those of all the parts.
+      const others = once(theirs.length > 0 ? theirs : sections).filter(
         (name) => !there.some(({ section }) => section === name),
       )
       const places = [...there, ...others.map((section) => ({ section }))]

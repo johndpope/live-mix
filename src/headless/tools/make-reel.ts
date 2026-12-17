@@ -16,13 +16,14 @@ import {
   type ReelRecord,
   reelsMade,
 } from '../listening/kept'
-import { BLIND_QUESTION, type Claim } from '../listening/questions'
+import { BLIND_QUESTION, type Claim, isHeardUntold } from '../listening/questions'
 import {
   type AskedPlace,
   type Choice,
   choose,
   cutOut,
   heardFrom,
+  isWanted,
   mostPlaces,
   nameBeside,
   namesOf,
@@ -222,7 +223,8 @@ function overIn({ channels, sampleRate }: PlanarAudio, places: readonly AskedPla
 /**
  * What was made here under its name, where a call names it by the place of its
  * file: by its name it has a report of its own. Undefined for what comes from
- * elsewhere, and for a file that has become another since.
+ * elsewhere, for a file that has become another since, and where what was made
+ * has no sound to hold that against, as when somebody moved it there.
  */
 async function underItsName(
   { id, work }: NamedAudio,
@@ -232,7 +234,9 @@ async function underItsName(
   const name = work ? undefined : fileNamed(id)
   if (name === undefined || !('work' in (await host.works.open(name)))) return undefined
   const own = await audioNamed(name, host)
-  return 'wrong' in own || !isAlike(sound, await own.read()) ? undefined : own
+  if ('wrong' in own) return undefined
+  const its = await own.read().catch(() => undefined)
+  return its && isAlike(sound, its) ? own : undefined
 }
 
 /** Why the sound of a piece is not cut up by what is said of the piece as it comes out now. */
@@ -245,18 +249,18 @@ const CHANGED =
  * is of what is cut up, and not of a piece that comes out as something else now.
  */
 async function whatIsKnown(
-  { title, round, work }: NamedAudio,
+  { title, round, work, credit }: NamedAudio,
   audio: PlanarAudio,
   host: ToolHost,
   { signal }: Required<ToolRun>,
 ): Promise<Known> {
   const { workers, held } = host
-  /** What is said of it as it lies there. Whose sounds are in it was kept with it. */
+  /** What is said of it as it lies there. Whose sounds are in it was known before. */
   const measured = async (): Promise<Report> => {
-    const { report } = await reportSound(title, { audio, round }, { workers, signal })
-    if (!work) return report
-    const { credits } = work.report
-    return asTold({ ...work, report: { ...report, ...(credits && { credits }) } }, host)
+    const sound = await reportSound(title, { audio, round }, { workers, signal })
+    const credits = work ? work.report.credits : credit === undefined ? undefined : [credit]
+    const report = { ...sound.report, ...(credits && { credits }) }
+    return work ? asTold({ ...work, report }, host) : report
   }
   if (work?.kind !== 'piece') {
     const wrong = 'one place of it would be rendered again, which is done with a piece'
@@ -309,14 +313,14 @@ const NOTHING = 'It has no problem and no remark.'
 
 // --- A blind one -------------------------------------------------------------------------------------
 
-/** Whether the next one is blind by itself: none of the last three was, and there is something to ask about beside its own two places. */
+/** Whether the next one is blind by itself: none of the last three was, and there is something that one can ask about beside its own two places. */
 async function isDue(
   { asked }: Choice,
   { seconds }: Wish,
   report: Report,
   { records }: ToolHost,
 ): Promise<boolean> {
-  const isAsked = asked.some(({ claim }) => !isNear(claim, report))
+  const isAsked = asked.some(({ claim }) => !isNear(claim, report) && isHeardUntold(claim))
   if (!records || !isAsked || mostPlaces(seconds) < LEAST_BLIND) return false
   const last = (await inTurn(records)).slice(1 - ONE_IN)
   return last.length === ONE_IN - 1 && !last.some(({ blind }) => blind)
@@ -338,6 +342,11 @@ async function blindOne(
   const { workers, held, records } = host
   if (!records) {
     return { wrong: 'which place was spoilt is kept for later, and nothing is kept here' }
+  }
+  const said = [...report.problems, ...report.remarks].filter(isWanted(only))
+  if (only && said.length > 0 && !said.some(isHeardUntold)) {
+    const codes = listed([...new Set(said.map(({ code }) => code))], 'or')
+    return { wrong: `in a few seconds nobody hears ${codes} who is not told what to compare` }
   }
   const piece = await remade()
   if ('wrong' in piece) return piece
@@ -512,7 +521,7 @@ export const makeReel: HeadlessTool = {
         type: 'array',
         items: { type: 'string' },
         description:
-          'What of its report to ask about: a code, or one with a part or a section after it, such as hidden_part pad. All of it unless given, but for what they said no to before.',
+          'What of its report to ask about: a code, or one with a part or a section after it. All of it unless given, but for what they said no to before. low_thirds A asks about that again in A.',
       },
       seconds: {
         type: 'number',
