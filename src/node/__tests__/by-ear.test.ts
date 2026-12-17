@@ -200,7 +200,7 @@ it('a sound is chosen among others by ear, and what is turned down is not offere
   const { of } = given(trial, 'keep_verdict')
   const said = { said: 'the second one is tinny', liked: ['1'], reject: ['2'], whole: 'folder' }
   const kept = await call('keep_verdict', { of, ...said })
-  expect(kept).toContain('A part plays it with {"sound":"felt-piano"}.')
+  expect(kept).toContain('A part plays it with {"sound":"felt-piano","preset":"Felt"}.')
   expect(kept).toContain('is offered again ("the second one is tinny").')
   expect(await pianos()).toEqual(['Soft Upright Piano C4'])
 

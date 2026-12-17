@@ -94,11 +94,16 @@ export interface SaidOfSounds {
  * What that comes to: all that is wrong with it, or what there is to say of it,
  * once `keep` has kept it. Whoever asks can so read everything first, and keep
  * nothing where a part of it is wrong. `keep` answers with what there is to say
- * beside that, where not all could be told of it that should be.
+ * beside that, where not all could be told of it that should be. `again` is what
+ * is offered again, or was offered all the time.
  */
 export type ReadRejections =
   | { readonly wrong: readonly string[] }
-  | { readonly said: readonly string[]; readonly keep: () => Promise<readonly string[]> }
+  | {
+      readonly said: readonly string[]
+      readonly keep: () => Promise<readonly string[]>
+      readonly again?: readonly WhatIsOut[]
+    }
 
 const nothingToKeep = (): Promise<readonly string[]> => Promise.resolve([])
 
@@ -270,9 +275,11 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
       })
     }),
   ]
+  const offered = lifts.flatMap((each) => ('offered' in each ? each.offered : []))
   return {
     said: [...new Set(lines)],
     keep: () => inTurn(records, () => keepRejections({ said, things, allowed }, records, host)),
+    again: [...allowed, ...offered].map(({ unit }) => unit),
   }
 }
 

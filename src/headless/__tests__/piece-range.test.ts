@@ -149,6 +149,20 @@ describe('the range of a part', () => {
       'parts.a.params.velocity: is left out, since "range" says how much louder harder is',
     ])
   })
+
+  it('goes before how deep a hand is told to go on the part, and says so', async () => {
+    const told = async (part: JsonObject): Promise<string[]> => (await read(piano(part))).said
+    expect(await told({ range: 24, performing: { depth: 1.5 } })).toEqual([
+      'parts.a.performing.depth: is not used, since "range" says how much louder harder is',
+    ])
+    // A hand that is told nothing of it is one like any other, and so is one on a part that has none.
+    expect(await told({ range: 24, performing: 'piano' })).toEqual([])
+    expect(await told({ performing: { depth: 1.5 } })).toEqual([])
+    // A range that cannot be read says nothing.
+    expect(await told({ range: 'far', performing: { depth: 1.5 } })).toEqual([
+      expect.stringContaining('parts.a.range: is "far"'),
+    ])
+  })
 })
 
 // --- What it comes to ---------------------------------------------------------------

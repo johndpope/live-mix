@@ -98,7 +98,7 @@ A list does not come again: write it for the whole section. Each value holds unt
 
 ## The last chord
 
-It rings in a section of its own of 12 s or more, the tune with all of the pedal too, the rests written out (a short row comes again), and `"mix.level": [0, 0, -20]`. Without that move a grand is cut off where the section ends, while it still rings. With `performing` on the piece give it `{"close": 0}`, and the section before `"tempo": [72, 60]`: it slows before this chord, not in its ring.
+It rings in a section of its own of 12 s or more, the tune with all of the pedal too, the rests written out (a short row comes again), and `"mix.level": [0, 0, -20]`. Without that move a grand is cut off where the section ends, while it still rings. With `performing` the piece slows before this chord by itself, and not in its ring.
 
 ## Instruments
 

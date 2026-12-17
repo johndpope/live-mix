@@ -40,8 +40,10 @@ export interface Performing {
   readonly close: number
   /** How far a note is held over the next, or let go before it. */
   readonly length: number
-  /** How far a note high in the keyboard is struck over a low one. */
+  /** How much harder its line is struck as it goes up. */
   readonly contour: number
+  /** How much louder a note is for how much harder it is struck, whatever its instrument makes of that by itself. */
+  readonly depth: number
 }
 
 /** A note as it is about to be struck. */
@@ -51,10 +53,16 @@ export interface StruckAt {
   /** How long its key is held down. */
   readonly durSec: number
   readonly note: number
-  /** How hard, 0 to 1, as its notes say it. What its section and its phrase make of that comes after. */
+  /** How hard, 0 to 1, with the feel of its part on it. What its section makes of that comes after. */
   readonly gain: number
+  /** How hard its document says, where that is another: before the feel of the part strays from it. */
+  readonly said?: number
   /** The beat of the piece it is written on. */
   readonly beat: number
+  /** How many beats it was given there. Left out, they are counted from how long it is held. */
+  readonly beats?: number
+  /** It leads into the section after the one that its beat lies in. */
+  readonly pickup?: boolean
 }
 
 /** A section at one of the places it has in the form. */
@@ -83,7 +91,6 @@ export interface PieceAt {
   /** The second a beat of the piece falls on, and the beat that is played at a second. */
   readonly secondsAt: (beat: number) => number
   readonly beatAt: (sec: number) => number
-  readonly performing: Performing
 }
 
 /** Who plays. */
@@ -91,16 +98,24 @@ export interface PlayerAt {
   /** The name of the part. */
   readonly part: string
   readonly role: string
-  /** The id of its sound. */
+  /** What its sound is called. */
   readonly instrument: string
   /** Its keys are drums. */
   readonly drums: boolean
+  /** How it is performed. Left out, it is struck to the instant that is written, as a machine does it. */
+  readonly performing?: Performing
   /** Whose hand plays its sound, where the document names none. */
   readonly hand?: HandName
   /**
-   * Whether a foot holds what its hand lets go: the part uses the sustain
-   * pedal somewhere in the piece. Then it lets a note go as early as the
-   * measuring of players found, since the string rings on by itself.
+   * How far its phrases grow and fall, 0 to 1, where that is in how hard its
+   * notes are struck. Left out for a sound that grows while a note is held: its
+   * phrases are in that.
    */
-  readonly pedals?: boolean
+  readonly shape?: number
+  /**
+   * In which of the sections a foot holds what its hand lets go, by their
+   * place. There it lets a note go as early as the measuring of players found,
+   * since the string rings on by itself.
+   */
+  readonly pedals?: readonly boolean[]
 }

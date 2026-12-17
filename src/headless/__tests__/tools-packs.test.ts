@@ -32,6 +32,22 @@ describe('a folder that was named', () => {
   ])('is meant by %s', async (asked, folder) => {
     expect(await placeNamed(library, asked)).toEqual({ within: { folder, path: '' } })
   })
+
+  it('is meant as it is written where a sign alone tells two of them apart', async () => {
+    const keyed = libraryOf({
+      '/home/me/C': [listed('Low/One.wav', { number: 1 })],
+      '/home/me/C#': [listed('Low/Two.wav', { number: 2 })],
+    })
+    const [plain, sharp] = keyed.folders().map(({ id }) => id)
+    for (const [asked, folder] of [
+      ['/home/me/C', plain],
+      ['/home/me/C#', sharp],
+    ]) {
+      expect(await placeNamed(keyed, asked)).toEqual({ within: { folder, path: '' } })
+      const within = { folder, path: 'Low', whole: true }
+      expect(await placeNamed(keyed, `${asked}/Low`)).toEqual({ within })
+    }
+  })
 })
 
 describe('a folder inside another', () => {

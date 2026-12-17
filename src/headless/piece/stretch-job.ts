@@ -79,11 +79,13 @@ export interface StretchJob {
   readonly seed: number
   /** Set for one that is made only to hear how loud it is: its sound is not handed back. */
   readonly onlyHeard?: boolean
+  /** Set for one of those that is heard in each band as well. */
+  readonly inBands?: boolean
 }
 
 export interface RenderedStretch extends Heard {
   readonly audio: PlanarAudio
-  /** Its power in each band, as `bandsOf` gives it. Empty for one that is only heard. */
+  /** Its power in each band, as `bandsOf` gives it. Empty for one that is only heard, and not in bands. */
   readonly bands: Float32Array
   /** The gain that brought it to the level its part's own effects hear it at. Absent where it has none. */
   readonly into?: number
@@ -113,12 +115,10 @@ export async function renderStretch(job: StretchJob, run: JobRun): Promise<Rende
           OVER_DB,
         ),
   }
-  const heard = hear(audio)
-  if (!job.onlyHeard) {
-    return { audio, ...heard, bands: bandsOf(audio), ...(into !== undefined && { into }) }
-  }
-  const nothing = channels.map(() => new Float32Array(0))
-  return { audio: { sampleRate, channels: nothing }, ...heard, bands: new Float32Array(0) }
+  const { onlyHeard = false, inBands = !onlyHeard } = job
+  const heard = { ...hear(audio), bands: inBands ? bandsOf(audio) : new Float32Array(0) }
+  if (!onlyHeard) return { audio, ...heard, ...(into !== undefined && { into }) }
+  return { audio: { sampleRate, channels: channels.map(() => new Float32Array(0)) }, ...heard }
 }
 
 /** What a channel has from a frame on, which it comes in at. */

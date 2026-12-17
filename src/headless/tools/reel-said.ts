@@ -4,7 +4,7 @@
 
 import { asDocument, type ReelDocument } from '../listening/kept'
 import { BLIND_QUESTION, type Claim, questionOfAll } from '../listening/questions'
-import { type Choice, type LeftOut, meantBy } from '../listening/reel'
+import { type Choice, type Denied, type LeftOut, meantBy } from '../listening/reel'
 import { listed } from '../names'
 import { timeOf } from '../report/moments'
 import { listedShort } from '../report/say'
@@ -19,7 +19,7 @@ export const WHOLE = 'Let the person hear the whole of it'
 export function plainAnswer(
   reel: KeptWork,
   document: ReelDocument,
-  { left, ofAll }: Choice,
+  { left, ofAll, denied }: Choice,
   aside: readonly string[],
 ): ToolAnswer {
   const { places, of } = document
@@ -35,6 +35,7 @@ export function plainAnswer(
       ),
       `Give the person the file with the ${isOne ? 'question' : 'questions'}, and ask for ${ANSWERS}${isOne ? '' : ', by number'}.${agrees} ${answersTo(reel, document)}`,
       ...leftLines(of, left),
+      ...deniedLines(of, denied),
       ...(ofAll.length > 0
         ? [
             `True of all of it, so asked about at no place: ${listed(codesOf(ofAll))}.${asksOfAll(ofAll).length > 0 ? ` Ask about the whole of ${of} as well:` : ''}`,
@@ -95,9 +96,12 @@ function called(claim: Claim): string {
   return OF_SECTIONS.includes(code) ? `${code} of ${listed(sections)}` : code
 }
 
+/** The same with the time at which it is heard worst, where it has one. */
+const heardAt = ({ claim, at }: Pick<Denied, 'claim' | 'at'>): string =>
+  `${called(claim)}${at ? ` at ${timeOf(claim.code, at)}` : ''}`
+
 /** What is heard somewhere and not asked about, why it is not, and the call that asks about it. */
 function leftLines(of: string, left: readonly LeftOut[]): string[] {
-  const said = ({ claim, at }: LeftOut): string => `${called(claim)} at ${timeOf(claim.code, at)}`
   const line = (
     words: string,
     which: readonly LeftOut[],
@@ -105,7 +109,7 @@ function leftLines(of: string, left: readonly LeftOut[]): string[] {
   ): string[] =>
     which.length === 0
       ? []
-      : [`${words} ${listedShort(which.map((each) => `${said(each)}${where(each)}`))}.`]
+      : [`${words} ${listedShort(which.map((each) => `${heardAt(each)}${where(each)}`))}.`]
   const beside = left.filter(({ number }) => number !== undefined)
   const only = [...new Set(left.flatMap(({ name }) => name ?? []))]
   const isAll = left.every(({ name }) => name !== undefined)
@@ -127,6 +131,25 @@ function leftLines(of: string, left: readonly LeftOut[]): string[] {
     ...(only.length > 0
       ? [
           `make_reel with ${JSON.stringify({ of, only })} asks about ${isAll ? 'what was left out' : 'those that can be asked for alone'}.`,
+        ]
+      : []),
+  ]
+}
+
+/** What they said no to before, a line for each version that they said it of, and the call that asks about it all the same. */
+function deniedLines(of: string, denied: readonly Denied[]): string[] {
+  const versions = [...new Set(denied.map((each) => each.of))]
+  const only = [...new Set(denied.flatMap(({ name }) => name ?? []))]
+  const isAll = denied.every(({ name }) => name !== undefined)
+  const those = (all: readonly Denied[]): string => (all.length === 1 ? 'it' : 'them')
+  return [
+    ...versions.map((version) => {
+      const its = denied.filter((each) => each.of === version)
+      return `Not asked about again, because they said no to ${those(its)} in ${version}: ${listedShort(its.map(heardAt))}.`
+    }),
+    ...(only.length > 0
+      ? [
+          `make_reel with ${JSON.stringify({ of, only })} asks about ${isAll ? those(denied) : 'those that can be asked for alone'} all the same.`,
         ]
       : []),
   ]
@@ -156,15 +179,20 @@ function ofAllLines(of: string, ofAll: readonly Claim[]): string[] {
 }
 
 /** Why there is no reel where no place is asked about, and what to ask instead where an answer to that is kept. */
-export function nothingToAsk(of: string, { ofAll }: Choice, isKept: boolean): string {
+export function nothingToAsk(of: string, { ofAll, denied }: Choice, isKept: boolean): string {
   const codes = codesOf(ofAll)
   if (codes.length === 0) {
-    return `The report of ${of} has no problem and no remark, so there is nothing to ask about. ${WHOLE}.`
+    const why =
+      denied.length === 0
+        ? `The report of ${of} has no problem and no remark, so there is nothing to ask about.`
+        : `The person said no to all that the report of ${of} says, so there is nothing left to ask about.`
+    return [`${why} ${WHOLE}.`, ...deniedLines(of, denied)].join('\n')
   }
   const lines = isKept ? ofAllLines(of, ofAll) : []
   return [
     `No place of ${of} is asked about: ${listed(codes)} ${codes.length === 1 ? 'is' : 'are'} true of all of it. ${WHOLE}${lines.length > 0 ? ', and ask about that:' : '.'}`,
     ...lines,
+    ...deniedLines(of, denied),
   ].join('\n')
 }
 

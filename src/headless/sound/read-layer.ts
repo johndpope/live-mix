@@ -240,7 +240,9 @@ export function readEffects(
   const kept: (string | SoundEffectDevice)[] = []
   const list = reader.list(value, path, 'effects', MOST_EFFECTS)
   list?.forEach((one, index) => {
-    const read = readEffect(one, inside(path, index), RENDERED_DEVICES, reader)
+    // One that stands in no list is told of at the place where it stands.
+    const at = Array.isArray(value) ? inside(path, index) : path
+    const read = readEffect(one, at, RENDERED_DEVICES, reader)
     if (!read) return
     const { deviceId: device, preset, params } = read
     if (preset === undefined && params === undefined) kept.push(device)

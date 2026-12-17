@@ -254,9 +254,9 @@ A report gives the worst moment first. What is true of all of a piece has none.
 
 ### Reel
 
-A short file of the seconds of a sound that a report is in doubt about. Each is announced by as many ticks as its number and comes with one question that can be answered with yes or no.
+A short file of the seconds of a sound that a report is in doubt about. Each is announced by as many ticks as its number and comes with one question that is answered with yes, no or cannot tell.
 
-A reel is cut from the file that was measured, so what is heard is what was judged. In a blind reel one place was spoilt on purpose and in one nothing was found. It gives no times until every place has an answer, because those would tell the two apart.
+A reel is cut from the file that was measured, so what is heard is what was judged. What the person said no to is not asked about in a later version, for as long as it is what they heard. In a blind reel one place was spoilt on purpose and in one nothing was found. It gives no times until every place has an answer, because those would tell the two apart.
 
 ### Fault
 
@@ -275,7 +275,7 @@ A report can be read beside a profile in place of an even mix. A piece that goes
 
 A few bars written once for a role, through which any sound for that role can be heard. A trial puts up to six sounds through one passage, at one loudness, in one numbered file.
 
-A passage is the same for every sound that plays it, so what differs between two of them is the sound.
+A passage is the same for every sound that plays it, so what differs between two of them is the sound. A hand plays it, from soft to full and home again, since a sound is not known from one strength alone.
 
 ### Rejection
 
@@ -295,4 +295,4 @@ Each thing they spoke of is a code of the report that they heard or did not hear
 A matter a person called wrong and has not since called fine, read off their Verdicts and held against the next piece.
 _Avoid:_ rule, which would hold of all music rather than of what they said it of
 
-A lesson is worked out afresh from the verdicts and is kept nowhere. It begins at the one part it was said of, widens to that part's role and then to the whole piece as other pieces bear it out, and goes on one later word of theirs. Nothing a model says raises, widens or lifts one. A piece that breaks a lesson is told so while it is read, and the figure it was held to is this package's own: a lesson moves no threshold of a report, as a verdict moves none.
+A lesson is worked out afresh from the verdicts and is kept nowhere. It begins at the parts it was said of, widens to their role and then to the whole piece as other pieces bear it out, and goes on a later word of theirs that it is fine. That word takes back what they said of the piece it is on, and what they said of others only where it is plainly meant of those as well. Nothing a model says raises, widens or lifts one. A piece that breaks a lesson is told so while it is read, and the figure it was held to is this package's own: a lesson moves no threshold of a report, as a verdict moves none.

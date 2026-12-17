@@ -67,6 +67,8 @@ export interface SetGroup {
   /** What brings its parts to how loud its effects are to meet them, and what comes out of those back to where the parts were. */
   readonly into: number
   readonly back: Path
+  /** What all of that makes of its power in each band. Absent where it goes through no effect. */
+  readonly bands?: readonly Path[]
 }
 
 /** All that a score is made of. A part whose group is not among the `groups` goes to the whole. */

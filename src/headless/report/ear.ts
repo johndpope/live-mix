@@ -25,3 +25,7 @@ export const BAND_MIDDLES: readonly number[] = Array.from({ length: BANDS }, (_,
   Math.sqrt(BAND_EDGES[band] * BAND_EDGES[band + 1]),
 )
 export const BAND_WEIGHTS: readonly number[] = BAND_MIDDLES.map(weightAt)
+
+/** The power of a row of bands as the ear weighs it. */
+export const weighed = (bands: Float32Array, row: number): number =>
+  BAND_WEIGHTS.reduce((sum, weight, band) => sum + weight * bands[row * BANDS + band], 0)

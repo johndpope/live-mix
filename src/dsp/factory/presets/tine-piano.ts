@@ -464,4 +464,25 @@ export const TINE_PIANO_PRESETS: readonly FactoryPreset[] = [
       { deviceId: 'expanse', preset: 'Small box', params: { lowCut: 250, mix: 0.15 } },
     ],
   },
+  {
+    id: 'tines-over-felt',
+    name: 'Tines over felt',
+    category: 'keys',
+    description:
+      'A clean electric piano that opens up the harder it is struck, with a felt piano quietly under every note, in a small room.',
+    maker: {
+      makerId: 'companion-voice',
+      preset: 'Under one hand',
+      // Struck alike the felt lies 12 dB under the tines. As loud as they are it would hide them.
+      parts: {
+        companion: {
+          deviceId: 'felt-piano',
+          preset: 'Close and creaky',
+          params: { outputDb: -20.4 },
+        },
+      },
+    },
+    instrument: { deviceId: 'tine-piano', preset: 'Clean and open', params: { volume: -13 } },
+    effects: [{ deviceId: 'fdn-reverb', preset: 'Room', params: { mix: 0.22 } }],
+  },
 ]

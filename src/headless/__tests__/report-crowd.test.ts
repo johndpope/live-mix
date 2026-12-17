@@ -178,7 +178,7 @@ async function stand(
     for (let row = 0; row < ROWS; row += 1) {
       bands[row * BANDS + 8] = typeof power === 'number' ? power : power[row]
     }
-    return { part, bands } as unknown as PartRows
+    return { part, bands, wet: new Float32Array(bands.length) } as unknown as PartRows
   })
   const file = new Float32Array(ROWS * BANDS)
   for (const { bands } of rows) bands.forEach((power, at) => (file[at] += power))
@@ -292,7 +292,10 @@ describe('how clear a part is over a whole piece', () => {
     // One row for each of them.
     const bands = new Float32Array(2 * BANDS)
     bands[8] = 0.01
-    const rows = perform(piece, timeline).map((part) => ({ part, bands }) as unknown as PartRows)
+    const wet = new Float32Array(bands.length)
+    const rows = perform(piece, timeline).map(
+      (part) => ({ part, bands, wet }) as unknown as PartRows,
+    )
     const places = timeline.places.map((place, row) => ({ place, from: row, to: row + 1 }))
     const crowds = crowdsIn(new Masking(rows, bands), places)
     expect(crowds.map(({ standing }) => standing.get(0)?.least)).toEqual([0.07, 0.07])

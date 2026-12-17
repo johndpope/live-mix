@@ -1,7 +1,10 @@
 // The smallest change of levels that uncovers a part. What a change does is
 // worked out from what was measured, so a change that is named is one that
-// answers the problem, and it leaves the bars alone in which there is none.
-// Where no such change can be written, words say what does it.
+// answers the problem, and it leaves the bars alone in which there is none. A
+// move turns a part up by so much and no more: where it is covered in all of a
+// section and that is not enough, the rest is put on the part itself, and is
+// heard in its other sections as well. Where no such change can be written,
+// words say what does it.
 
 import { type JsonObject } from '../../core/json'
 import { MIX, type Move, type Section } from '../piece/format'
@@ -12,8 +15,17 @@ import { type Timeline } from '../piece/timeline'
 import { isDrawn } from '../piece/waves'
 import { listed } from '../names'
 import { quoted } from '../say'
-import { type HiddenIn, isMissedIn } from './covered'
-import { type Curve, curveOf, heldTo, type Limit, stretchOf, writtenAs } from './curve'
+import { type Fade, fadesThrough, type HiddenIn, isMissedIn } from './covered'
+import {
+  broughtUp,
+  type Curve,
+  curveOf,
+  heldTo,
+  type Limit,
+  type Span,
+  stretchOf,
+  writtenAs,
+} from './curve'
 import { barsAtWork, type HeardBar, type HeardPiece, mapIn } from './heard'
 import { type GainAt, type Rows } from './masking'
 import { playsIn } from './notes'
@@ -44,6 +56,8 @@ interface MeantLine extends Line {
   readonly its: HiddenIn
   /** Whether one level stands in for it there. */
   readonly isFlat: boolean
+  /** Where the part comes in or dies away by it and goes on doing so. */
+  readonly fades: readonly Fade[]
 }
 
 /** The level of a part, with every section that a change to it is written in. */
@@ -54,11 +68,27 @@ interface Fader {
   readonly meant: readonly MeantLine[]
   /** What is like one that the change is written in, and has its moves from it. It stays as it is. */
   readonly alike: readonly Line[]
+  /** Where the part comes in or dies away and goes on doing so, each time a section is played. */
+  readonly fades: readonly Rows[]
 }
 
 /** A level with what it is held to where a part is hidden. */
 interface Changed extends Limit {
   readonly fader: Fader
+}
+
+/** A level in each tenth of a second, as a factor. */
+type LevelAt = PartRows['levelAt']
+
+/** What is known of a part and of what covers it before a level of either is changed. */
+interface Standing {
+  /** How high the part stands where it is lowest, how high the other one where it is highest, and how far up the part goes, in dB. */
+  readonly mine: number
+  readonly its: number
+  readonly most: number
+  readonly changedTo: (levels: Levels) => readonly Changed[]
+  /** Whether such levels leave so much more of the part than the least. */
+  readonly isEnough: (changed: readonly Changed[], enough: number) => boolean
 }
 
 /** The change that uncovers a part, and what does where none can be written. */
@@ -68,87 +98,54 @@ export function uncovering(
   other: PartRows | undefined,
   hidden: readonly HiddenIn[],
 ): Pick<Problem, 'try' | 'how'> {
-  const { masking } = heard
   const eachTime = hidden.map((its) => hiddenEachTime(heard, its))
   const others = hidden.filter((_, index) => !eachTime[index])
   const meant = hidden.map((its, index) => eachTime[index] ?? its)
-  const stretches = meant.flatMap((each) => each.stretches)
-  /** What its group turns a part up by there, in dB. */
-  const ofGroup = ({ groupAt }: PartRows): number => middleOf(groupAt, stretches)
-  const standsAt = ({ levelAt, groupAt }: PartRows, end: 'lowest' | 'highest'): number =>
-    rounded(dbOf(endOf((row) => levelAt(row) * groupAt(row), stretches, end)))
-  const [mine, its] = [standsAt(own, 'lowest'), other ? standsAt(other, 'highest') : 0]
   const up = faderOf(heard, own, meant, others)
   const down = other && faderOf(heard, other, meant, others)
-  const changedTo = ([toMine, toIts]: Levels): Changed[] => [
-    ...(toMine > mine
-      ? [{ fader: up, db: rounded(toMine - ofGroup(own)), way: 'least' as const }]
-      : []),
-    ...(down && toIts < its
-      ? [{ fader: down, db: rounded(toIts - ofGroup(down.rows)), way: 'most' as const }]
-      : []),
-  ]
   const isSome = hidden.some(({ some }) => some !== undefined)
   const [canUp, canDown] = [up, down].map(
     (fader) => fader !== undefined && others.length === 0 && (fader.isAlone || isWritable(fader)),
   )
   /** Whether one of the levels has to stay as it is written. */
   const isHeld = !canUp || (down !== undefined && !canDown)
-  const isLong = [up, down].some((fader) => fader?.meant.some((line) => line.isLong))
-  // How far up the part goes. Where one level does it alone, or beside what goes over the
-  // whole piece, that is no further than a move takes it: the part plays in other bars too.
-  const reach = ofGroup(own) + MOST_LOUDER + (up.isAlone ? 0 : Math.min(0, own.part.part.level))
-  const most = isHeld || isLong ? Math.min(MOST_UP, Math.floor(reach)) : MOST_UP
   /** Whether a level gets as far as that. Where some bars are meant a move has to do all of it. */
   const isInReach = ({ fader, db }: Changed): boolean =>
     db <= MOST_LOUDER &&
     (!isSome || fader.isAlone || db - fader.rows.part.part.level <= MOST_LOUDER)
-  /** Whether they leave so much more of it than the least. */
-  const isEnough = (changed: readonly Changed[], enough: number): boolean => {
-    const gains = new Map(
-      changed.map((each) => [masking.parts.indexOf(each.fader.rows), gainTo(each)]),
-    )
-    const leaves = ({ voice, least }: HiddenIn, there: readonly Rows[]): number =>
-      masking.heard(voice, there, gains).share / least
-    const isLeft = (each: HiddenIn): boolean =>
-      timesOf(heard, each).every((there) => leaves(each, there) >= enough)
-    if (!meant.every(isLeft)) return false
-    // And no bars in a row stay hidden, or it would be told of again. One level can hide some that were not.
-    const stay = hidden.flatMap((each, index) => {
-      const isFlat = changed.some(({ fader }) => fader.meant[index].isFlat)
-      const bars: readonly HeardBar[] = isFlat
-        ? barsAtWork(heard, own).filter(({ place }) => place.section.name === each.section.name)
-        : each.bars
-      return bars.filter((bar) => leaves(each, [bar]) < ENOUGH_IN_A_BAR)
-    })
-    return !isMissedIn(stay, heard)
-  }
+  const standing = (fader: Fader): Standing => standingOf(heard, fader, down, hidden, isHeld)
+  // Where it comes in or dies away it goes on doing so, if that is enough.
+  const fading = goingOn(heard, up)
+  const ways = [...(fading ? [standing(fading)] : []), standing(up)]
 
   // Beside that, or beside bars in which it is heard as it was, a little more than the least does.
   const enough = isHeld || isSome ? [ENOUGH, STILL_ENOUGH] : [ENOUGH]
-  for (const each of enough) {
-    for (const to of levels(mine, its, most, canUp, canDown)) {
-      const changed = changedTo(to)
-      if (!changed.every(isInReach) || !isEnough(changed, each)) continue
-      const change = changeOf(heard.rendered.prepared.timeline, changed, !isSome)
-      if (change) return change
+  for (const { mine, its, most, changedTo, isEnough } of ways) {
+    for (const each of enough) {
+      for (const to of levels(mine, its, most, canUp, canDown)) {
+        const changed = changedTo(to)
+        if (!changed.every(isInReach) || !isEnough(changed, each)) continue
+        const change = changeOf(heard.rendered.prepared.timeline, changed, !isSome)
+        if (change) return change
+      }
     }
   }
-  if (isHeld) {
+  for (const { mine, its, most, changedTo, isEnough } of isHeld ? ways : []) {
     // What goes far enough by itself is named so, and both together only where neither does.
     const [highest, lowest] = [Math.max(mine, most), Math.min(its, MOST_DOWN)]
     const does = (...to: Levels): readonly Changed[] =>
       isEnough(changedTo(to), STILL_ENOUGH) ? changedTo(to) : []
     const either = [...does(highest, its), ...does(mine, lowest)]
-    const ways = either.length > 0 ? either : does(highest, lowest)
-    if (ways.length > 0) {
-      return { how: inWords(own, ways, either.length > 0 ? 'or' : 'and', others) }
+    const goes = either.length > 0 ? either : does(highest, lowest)
+    if (goes.length > 0) {
+      return { how: inWords(own, goes, either.length > 0 ? 'or' : 'and', others) }
     }
   }
   const group = own.part.within?.group
-  if (group && ofGroup(own) < -MOST_LOUDER) {
+  const ofGroup = groupOf(up)
+  if (group && ofGroup < -MOST_LOUDER) {
     return {
-      how: `The group it is in, ${quoted(group.name)}, is ${-ofGroup(own)} dB down there, and no level of its own makes up for that: turn the group up`,
+      how: `The group it is in, ${quoted(group.name)}, is ${-ofGroup} dB down there, and no level of its own makes up for that: turn the group up`,
     }
   }
   const alone = isSome ? ' in those bars alone' : ''
@@ -158,21 +155,123 @@ export function uncovering(
   }
 }
 
-/** How much louder a part gets where its level is changed. It stays as it is beside that. */
-const gainTo =
-  ({ fader: { rows, meant }, db, way }: Changed): GainAt =>
-  (row) => {
-    const line = meant.find(({ its }) =>
-      its.stretches.some(({ from, to }) => row >= from && row < to),
+/** A part and what covers it, before and after a change of their levels. */
+function standingOf(
+  heard: HeardPiece,
+  up: Fader,
+  down: Fader | undefined,
+  hidden: readonly HiddenIn[],
+  isHeld: boolean,
+): Standing {
+  const { masking } = heard
+  const { rows: own, meant, fades } = up
+  const stretches = stretchesOf(up)
+  const inAll =
+    ({ levelAt, groupAt }: PartRows): LevelAt =>
+    (row) =>
+      levelAt(row) * groupAt(row)
+  const mine = rounded(dbOf(endOf(atHighest(inAll(own), fades), stretches, 'lowest')))
+  const its = down ? rounded(dbOf(endOf(inAll(down.rows), stretches, 'highest'))) : 0
+  const changedTo = ([toMine, toIts]: Levels): Changed[] => [
+    ...(toMine > mine
+      ? [{ fader: up, db: rounded(toMine - groupOf(up)), way: 'least' as const }]
+      : []),
+    ...(down && toIts < its
+      ? [{ fader: down, db: rounded(toIts - groupOf(down)), way: 'most' as const }]
+      : []),
+  ]
+  const isEnough = (changed: readonly Changed[], enough: number): boolean => {
+    const gains = new Map(
+      changed.map((each) => [masking.parts.indexOf(each.fader.rows), gainTo(each)]),
     )
+    // In bars in which it comes in or dies away it is asked for with its level as high as it gets on that way.
+    const index = masking.parts.indexOf(own)
+    const after = gains.get(index) ?? (() => 1)
+    const highest = atHighest((row) => after(row) * inAll(own)(row), fades)
+    const asked =
+      fades.length > 0 ? new Map(gains).set(index, (row) => highest(row) / inAll(own)(row)) : gains
+    const leaves = (
+      { voice, least }: HiddenIn,
+      there: readonly Rows[],
+      louder: ReadonlyMap<number, GainAt> = asked,
+    ): number => masking.heard(voice, there, louder).share / least
+    // And over all of a section as it comes and goes, as a report does.
+    const isLeft = (each: HiddenIn): boolean =>
+      timesOf(heard, each).every(
+        (there) => leaves(each, there, each.some === undefined ? gains : asked) >= enough,
+      )
+    if (!meant.every((line) => isLeft(line.its))) return false
+    // And no bars in a row stay hidden, or it would be told of again. One level can hide some that were not.
+    const stay = hidden.flatMap((each, n) => {
+      const isFlat = changed.some(({ fader }) => fader.meant[n].isFlat)
+      const bars: readonly HeardBar[] = isFlat
+        ? barsAtWork(heard, own).filter(({ place }) => place.section.name === each.section.name)
+        : each.bars
+      return bars.filter((bar) => leaves(each, [bar]) < ENOUGH_IN_A_BAR)
+    })
+    return !isMissedIn(stay, heard)
+  }
+  return { mine, its, most: mostOf(up, down, hidden, isHeld), changedTo, isEnough }
+}
+
+/**
+ * How high a part can be brought by its own level, in dB, with what its group
+ * does to it. From there on it is what covers it that goes down. Not for a part
+ * whose group is down by more than a level makes up for: that is what has to go up.
+ */
+function mostOf(
+  up: Fader,
+  down: Fader | undefined,
+  hidden: readonly HiddenIn[],
+  isHeld: boolean,
+): number {
+  const ofGroup = groupOf(up)
+  if (!isHeld && ofGroup < -MOST_LOUDER) return MOST_UP
+  // A move counts from what the part says, and that is turned up only where all of a section is
+  // meant and nothing goes over the whole piece: the part plays in other bars too.
+  const isLong = [up, down].some((fader) => fader?.meant.some((line) => line.isLong))
+  const isSome = hidden.some(({ some }) => some !== undefined)
+  const isMoved = !up.isAlone && (isSome || isHeld || isLong)
+  const says = isMoved ? Math.min(0, up.rows.part.part.level) : 0
+  return Math.min(MOST_UP, Math.floor(says + MOST_LOUDER + ofGroup))
+}
+
+const stretchesOf = ({ meant }: Fader): Rows[] => meant.flatMap(({ its }) => its.stretches)
+
+/** What its group turns a part up by where it is meant, in dB: along where it comes in or dies away as much as it does at the most. */
+const groupOf = (fader: Fader): number =>
+  middleOf(atHighest(fader.rows.groupAt, fader.fades), stretchesOf(fader))
+
+const isIn = ({ from, to }: Rows, row: number): boolean => row >= from && row < to
+
+/** A level as it is, and all along where a part comes in or dies away as it is where that is highest. */
+function atHighest(levelAt: LevelAt, fades: readonly Rows[]): LevelAt {
+  const highest = fades.map((rows) => ({ rows, level: endOf(levelAt, [rows], 'highest') }))
+  return (row) => highest.find(({ rows }) => isIn(rows, row))?.level ?? levelAt(row)
+}
+
+/** How much louder a part gets where its level is held to a limit, or brought up to it where it comes in or dies away. It stays as it is beside that. */
+function gainTo({ fader: { rows, meant, fades }, db, way }: Changed): GainAt {
+  const faded = fades.map((its) => {
+    const own = Array.from({ length: its.to - its.from }, (_, n) =>
+      dbOf(rows.levelAt(its.from + n)),
+    )
+    return { its, up: broughtUp(own, db) }
+  })
+  return (row) => {
+    const level = rows.levelAt(row)
+    const fade = faded.find(({ its }) => isIn(its, row))
+    if (fade) return gainOf(fade.up(dbOf(level))) / level
+    const line = meant.find(({ its }) => its.stretches.some((each) => isIn(each, row)))
     if (!line) return 1
-    const gain = gainOf(db) / rows.levelAt(row)
+    const gain = gainOf(db) / level
     if (line.isFlat) return gain
     return way === 'least' ? Math.max(1, gain) : Math.min(1, gain)
   }
+}
 
 /** The middle of a level over some stretches, in dB. */
-function middleOf(levelAt: PartRows['levelAt'], stretches: readonly Rows[]): number {
+function middleOf(levelAt: LevelAt, stretches: readonly Rows[]): number {
   let sum = 0
   let rows = 0
   for (const { from, to } of stretches) {
@@ -183,11 +282,7 @@ function middleOf(levelAt: PartRows['levelAt'], stretches: readonly Rows[]): num
 }
 
 /** The lowest level over some stretches, or the highest. */
-function endOf(
-  levelAt: PartRows['levelAt'],
-  stretches: readonly Rows[],
-  end: 'lowest' | 'highest',
-): number {
+function endOf(levelAt: LevelAt, stretches: readonly Rows[], end: 'lowest' | 'highest'): number {
   let found = end === 'lowest' ? Infinity : 0
   for (const { from, to } of stretches) {
     for (let row = from; row < to; row += 1) {
@@ -226,8 +321,10 @@ function faderOf(
     meant: hidden.map((its) => {
       const line = lineIn(heard, name, its.section)
       // What goes over the whole piece goes on beside a section. What was written for it alone is not given up.
-      return { ...line, its, isFlat: !line.curve && line.isLong && its.some === undefined }
+      const isFlat = !line.curve && line.isLong && its.some === undefined
+      return { ...line, its, isFlat, fades: [] }
     }),
+    fades: [],
     alike: heard.crowds
       .map(({ section }) => section)
       .filter(
@@ -236,6 +333,26 @@ function faderOf(
       .map((section) => lineIn(heard, name, section)),
   }
 }
+
+/** The same where the part goes on coming in and dying away. Nothing where it does so in no bar that is meant. */
+function goingOn(heard: HeardPiece, fader: Fader): Fader | undefined {
+  const index = heard.masking.parts.indexOf(fader.rows)
+  // What cannot be written cannot go on either.
+  const meant = fader.meant.map((line) => ({
+    ...line,
+    fades: line.curve ? fadesThrough(heard, index, line.its) : [],
+  }))
+  const fades = meant.flatMap((line) => rowsOf(heard, line))
+  return fades.length > 0 ? { ...fader, meant, fades } : undefined
+}
+
+/** Where a part comes in or dies away in a section, each time that is played. */
+const rowsOf = ({ bars }: HeardPiece, { section, fades }: MeantLine): Rows[] =>
+  fades.flatMap(([from, to]) => {
+    const its = bars.filter(({ place }) => place.section.name === section.name)
+    const nth = (bar: number) => its.filter(({ number, place }) => number - place.bar === bar)
+    return nth(from).map((first, at) => ({ from: first.from, to: nth(to - 1)[at].to }))
+  })
 
 /** What the level of a part does in a section: what is written there, or what goes over the whole piece. */
 function lineIn({ rendered: { prepared } }: HeardPiece, part: string, section: Section): Line {
@@ -351,7 +468,7 @@ function takesOver(
 // --- What is written ----------------------------------------------------------------
 
 /** The stretches of a section that are meant, in beats from its start: some of its bars, or all of it. */
-function beatsOf({ section, bars, some }: HiddenIn): (readonly [from: number, to: number])[] {
+function beatsOf({ section, bars, some }: HiddenIn): Span[] {
   const { beatsPerBar } = section
   if (some === undefined) return [[0, section.bars * beatsPerBar]]
   return bars.map(({ number, place }) => {
@@ -365,21 +482,26 @@ function beatsOf({ section, bars, some }: HiddenIn): (readonly [from: number, to
  * goes straight in seconds, and where the tempo changes or a hand bends the
  * beat that is not straight from beat to beat: it is held in seconds there.
  */
-function heldIn(timeline: Timeline, its: HiddenIn, curve: Curve, limit: Limit): Curve {
-  const { name, bars, beatsPerBar } = its.section
-  const [stretches, beats] = [beatsOf(its), bars * beatsPerBar]
+function heldIn(timeline: Timeline, line: MeantLine, curve: Curve, limit: Limit): Curve {
+  const { name, bars, beatsPerBar } = line.section
+  const beats = bars * beatsPerBar
+  const stretches = beatsOf(line.its)
+  const fades = line.fades.map(([from, to]): Span => [from * beatsPerBar, to * beatsPerBar])
   const start = timeline.places.find(({ section }) => section.name === name)?.beat ?? 0
   const first = timeline.secondsAt(start)
   const secondsOf = (beat: number): number => timeline.secondsAt(start + beat) - first
   const isEven = Array.from({ length: bars }, (_, bar) => bar * beatsPerBar).every(
     (beat) => Math.abs(secondsOf(beat) * beats - secondsOf(beats) * beat) < 1e-6,
   )
-  if (isEven) return heldTo(curve, limit, stretches, beats)
+  if (isEven) return heldTo(curve, limit, stretches, beats, fades)
+  const inSeconds = (spans: readonly Span[]): Span[] =>
+    spans.map(([from, to]) => [secondsOf(from), secondsOf(to)])
   return heldTo(
     curve.map(([beat, db]) => [secondsOf(beat), db]),
     limit,
-    stretches.map(([from, to]) => [secondsOf(from), secondsOf(to)]),
+    inSeconds(stretches),
     secondsOf(beats),
+    inSeconds(fades),
   ).map(([sec, db]) => [timeline.beatAt(first + sec) - start, db])
 }
 
@@ -406,9 +528,9 @@ function changeOf(
     const own = isWhole ? Math.max(level, rounded(db - MOST_LOUDER)) : level
     if (own > level) parts[name] = { level: own }
     const limit = { db: rounded(db - own), way }
-    const held = fader.meant.map(({ section, its, curve }) => ({
-      section,
-      curve: curve ? heldIn(timeline, its, curve, limit) : [[0, limit.db] as const],
+    const held = fader.meant.map((line) => ({
+      section: line.section,
+      curve: line.curve ? heldIn(timeline, line, line.curve, limit) : [[0, limit.db] as const],
     }))
     for (const { section, curve } of [...held, ...fader.alike]) {
       if (!curve || curve.length > MOST_VALUES) return undefined

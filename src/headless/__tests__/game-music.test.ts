@@ -144,6 +144,25 @@ describe('the phrases of a piece', () => {
     },
   )
 
+  it('go as deep as the piece where a hand performs it, also once a device is out of the mix', async () => {
+    // Nothing in this preset goes on by itself through the piece, which a phrase would begin anew.
+    const keys = { sound: 'tine-piano', preset: 'Clean and open', performing: true }
+    const document: JsonObject = {
+      ...{ feel: STRICT, form: 'soft full', parts: { keys, thud: 'thud' } },
+      sections: {
+        soft: { bars: 1, play: { keys: 'C5:1@30 E5:1@50 G5:1@70 E5:1@40', thud: 'x...x...' } },
+        full: { bars: 1, play: { keys: 'D5:1@60 F5:1@80 A5:1@110 F5:1@70', thud: 'x...x...' } },
+      },
+    }
+    const heard = beforeItGoesOut(await mixedOf(document))
+    const mixes: JsonObject[] = [{}, { mix: { effects: ['compressor'] } }]
+    for (const more of mixes) {
+      const { phrases, fileDb } = await madeOf({ ...document, ...more }, LAYERS)
+      const row = inARow(phrases, heard.channels[0].length)
+      expect(apart(row, heard, gainOf(-fileDb))).toBeLessThan(-60)
+    }
+  })
+
   it('are the piece round after round, with a loop that is held all the way through it', async () => {
     const document: JsonObject = {
       ...{ feel: STRICT, loop: true, form: 'quiet busy' },

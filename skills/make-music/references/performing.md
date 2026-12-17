@@ -1,20 +1,23 @@
 # Performing
 
-Written notes are exact and no player is: `performing` puts back what a hand does, from figures measured of real players.
+Written notes are exact and no player is: `performing` has a hand play them, by figures measured of real players.
 
-Set it on the piece and every part gets it. Beside a drum machine it goes on each part that a hand plays, the bass too, and not on the machine:
+Write the notes alone, and set it on the piece, or on each part that a hand plays:
 
 ```json piece
 {
   "title": "Two hands",
-  "tempo": 60,
+  "tempo": 63,
   "performing": true,
-  "parts": { "keys": { "sound": "felt-piano" } },
+  "parts": { "keys": { "sound": "tines-over-felt" } },
   "sections": {
     "A": {
-      "bars": 4,
+      "bars": 5,
       "play": {
-        "keys": "[C3 G3 E4]:2 [C3 G3 G4]:2 | [A2 E3 A4]:2 [A2 E3 G4]:2 | [F2 C3 F4]:2 [F2 C3 E4]:2 | [G2 D3 D4]:3 r:1"
+        "keys": [
+          "r:.5 F#4:.5 A4:1 D5:1.5 C#5:.5 | B4:1 A4:.5 B4:.5 F#4:1 r | r:.5 G4:.5 B4:1 E5:1.5 D5:.5 | C#5:1 B4:.5 A4:.5 D5:2~ | D5:4",
+          "[D3 A3 C#4 E4]:4 | [B2 F#3 A3 D4]:4 | [E3 G3 B3 D4]:4 | [A2 G3 C#4]:2 [D3 A3 F#4]:2~ | [D3 A3 F#4]:4"
+        ]
       }
     }
   },
@@ -22,112 +25,63 @@ Set it on the piece and every part gets it. Beside a drum machine it goes on eac
 }
 ```
 
-Whose hand it is comes from the sound: a piano is played with two hands and a
-pedal, a section of strings with many bows, a wind with one breath, a kit by
-somebody keeping time for everyone else. Each does a different amount.
+That sound is a clean electric piano that opens up where it is struck harder, with a felt piano quietly under it. Any other that answers to a hand will do.
 
-## What it does to a chord
+Both hands of one player are one part, as two texts of its list: so it is known which note is the tune. A left hand in a part of its own is another player. Give that one a lower `level` and `"feel": { "late": 18 }`. A sound in unison is a second part with the same text and hand, at a lower `level`, and with `loose` and `touch` at 0 in both.
 
-It reads which note of a part carries the line, the top note in a right hand
-and the bottom one in a bass, and then:
+Whose hand it is comes from the sound: its instrument, or for a recording what it was heard to be, its name and its tags. `"performing": "piano"` names one (`keys`, `strings`, `winds`, `guitar`, `plucked`, `drums`), and `false` leaves a part to its `feel`, which still strays and lets a phrase grow. A machine needs `loose`, `touch` and `shape` at 0 there as well.
 
-- **The line goes down first** and the rest follow it. How far behind depends
-  on how much harder the line is struck: a melody struck no harder than its
-  chord does not lead it at all. Measured over 12,301 chords of 88 recorded
-  performances, 1.12 ms for each velocity unit it stands over the rest, which
-  comes to about 20 ms where a hand leans fully.
-- **The chord is rolled**, wider the more notes it has: 16 ms for two notes,
-  29 for three, 35 for four, 39 for five.
-- **The hand leans on the line**, by up to 16.7 velocity units of 127, and
-  hardest where the phrase is full. At the
-  quiet edges of a phrase it hardly leans, and on a few chords the line comes
-  out under what is beneath it. That is measured too. A line raised by the same
-  amount on every chord is one of the things that gives a machine away.
-- **A note is held into the next** inside a phrase, and let go early at the end
-  of one: to about four fifths of its written length, and to little over half
-  of it where the part has a `pedal`, since the foot then holds what the hand
-  lets go.
+## How hard it strikes
 
-Nothing is ever struck harder than you wrote it. The line keeps the loudness
-the document asked for and the rest stand under it.
+- **The line** is the highest note of a stroke for as long as it is held, and in a bass the lowest. It is struck harder as it climbs, by 1.7 of 127 for each semitone, and fuller in the middle of its phrase. A quick leap counts for less.
+- **What is under it** is struck 14 softer, and a little more the lower it lies.
+- **Each step is heard**: one of 127 is a third of a dB on a piano and a quarter on most others, about twice what they give by themselves.
 
-## What it does to time
+So a tune that climbs to the note it is going to, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others and 2 to 3 in a bass. One that stays where it is goes about two thirds as far.
 
-One clock for the whole piece, made of the phrases of every part together, so
-the parts stay with each other. Inside a phrase the tempo pulls forward towards
-the note the phrase is going to and gives it back at the end; the last beat of
-a phrase takes a third longer; and at the very end the piece comes to a stop
-over its last six beats, down to 0.43 of its tempo, on the curve that was
-fitted to measured ritardandi.
+What you do write is where the hand sets out from. A phrase that you write to grow by 50 of 127 stays as it is. One that grows by less can be levelled by what the hand adds: write more, or set `contour` to 0.
+
+## When it strikes
+
+The line comes first, by 1.12 ms for each unit that it is struck harder. The rest follows it, rolled from low to high, all within 18 to 35 ms. A note is held into the next one, and the last of a phrase is let go early: by a bow after three quarters of it, by a hand after four fifths, and after little over half where a `pedal` holds it. `"length": 0` holds both as long as they are written.
+
+One clock is bent for all parts. The tune leads, and where it rests for more than a bar whoever plays on. The tempo pulls forward to the fullest note, the last beat of a phrase takes a fifth longer, and the next phrase is in tempo at once. Over the last six beats the piece slows down to 0.43 of its tempo, unless its own `tempo` falls there.
+
+A loop keeps the beat even for everybody. So does a drum, or a part that nobody performs, but for a `drone`, an `effect` and a `texture`. For an exact length, a recorded take beside it, or an end that fades out, write `"bend": 0, "close": 0`: a slow piece comes out seconds longer than written.
 
 ## Asking for less, or for more
 
-Each thing is a share, where 1 is as far as a player goes. Write only what you
-want to move:
+Each thing is a share of what was measured, from 0 to 2:
 
 ```json change
 { "parts": { "keys": { "performing": { "bend": 0.4, "length": 0 } } } }
 ```
 
-|           |                                                            |
-| --------- | ---------------------------------------------------------- |
-| `amount`  | all of it at once; every share below is multiplied by this |
-| `lead`    | how far ahead of its chord the line is struck              |
-| `spread`  | how far apart the notes of one chord lie                   |
-| `voice`   | how far the line stands over what is under it              |
-| `bend`    | how far a phrase bends in time                             |
-| `close`   | how far the piece slows at its end                         |
-| `length`  | how far a note is held over the next, or let go early      |
-| `contour` | how far a line struck low sounds under one struck high     |
+|           |                                                               |
+| --------- | ------------------------------------------------------------- |
+| `amount`  | all of it at once: every share below is multiplied by this    |
+| `contour` | how much harder the line is struck as it goes up              |
+| `voice`   | how far the line stands over what is under it                 |
+| `depth`   | how much louder a harder strike is, and how even the keys are |
+| `lead`    | how far ahead of its chord the line is struck                 |
+| `spread`  | how far apart the notes of one chord lie                      |
+| `length`  | how far a note is held over the next, or let go early         |
+| `bend`    | how far a phrase bends in time                                |
+| `close`   | how far the piece slows at its end                            |
 
-`"performing": "piano"` plays a part by hand whatever its sound is, and
-`false` leaves it exactly as written. A hand's own shares are the starting
-point: `strings` spreads widest and bends most, `winds` has no chord to spread
-at all, `drums` is left alone so it can keep time.
+With `depth` at 0 both are as the instrument has them, and so they are where a part has a `range`. How far a phrase grows by itself is `"feel": { "shape": 0.5 }`, up to 1.
 
-## What you no longer write by hand
+## What you still write
 
-With `performing` on, do not also write the hand into the notes. Leave out the
-left hand's `late`, its `roll`, and the loudness on each note of a chord: they
-are added to what the performing does and come out twice. Keep writing:
+Leave out `roll` and how hard each note is struck: the hand adds its own. Write:
 
-- **The rests.** Phrases are found by them, and everything here is built on
-  where a phrase begins and ends.
-- **How hard a phrase is struck**, and a section.
-- **The holes.** Eighths that run on evenly are a machine however they are
-  performed. Leave two or three of eight out, and not the same ones next bar.
-- **A note held on purpose**, past the next chord. Those are left alone.
+- **Rests.** Phrases are found by them.
+- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. Over a drum machine it is the other way round: one figure of one or two bars repeats to the end, and what changes is the layers, the filter and the hook.
+- **A note held on purpose**, past the next chord, and the last chord until it has died away.
+- **An accent or an echo**, with `@` on that note. Keep every other step small: from note to note of a tune pianists move by 4 of 127, and nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar.
+- **Where a section goes**: `"keys.dynamics": ["p", "ff"]`.
+- **What is different when a tune comes back.** The same notes are played the same way.
 
-## How far it grows is yours
+The report says `one_touch` of a part that strikes all of its notes about as hard. With a hand on it that is a tune that stays where it is, and never a bass.
 
-A hand lets a phrase rise and fall a little and makes nothing grow. Where no strength
-is written, the hardest notes of a part come to about one and a half times its softest,
-and the report says `one_touch`. Of 44 performances that were measured the most even had
-1.6, the middle one 2 and the widest 2.9. So write one line for each phrase: soft where
-it begins, up to the note it is going to, and home.
-
-```json change
-{
-  "sections": {
-    "A": {
-      "play": {
-        "keys": "[C3 G3 E4]:2@48 [C3 G3 G4]:2@58 | [A2 E3 A4]:2@68 [A2 E3 G4]:2@78 | [F2 C3 F4]:2@88 [F2 C3 E4]:2@80 | [G2 D3 D4]:3@66 r:1"
-      }
-    }
-  }
-}
-```
-
-Keep its steps small. From one note of a melody to the next those pianists moved by about
-4 of 127, and nine times in ten by no more than 13. A line that jumps by 20 at every note
-is no hand's. Only a pattern may jump: a short note that falls away under the long one
-before it, in the same place of every bar.
-
-A section grows with a move, `"keys.dynamics": ["p", "ff"]`, on top of what its notes say.
-
-## What it will not do
-
-It does not write the music. A piece with nothing happening in it is a piece
-with nothing happening in it, played by a hand. It does not touch the pedal: [pedal](pedal.md).
-And it is not chance: everything it does happens for a reason that can be named,
-because a stray in time is heard as sloppy playing and never as a performance.
+It writes no music and no [pedal](pedal.md), and nothing that it does is left to chance.

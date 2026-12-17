@@ -58,7 +58,7 @@ export function heardPiece(
 ): HeardPiece {
   const rows = measures.bands.length / BANDS
   const rowAt = (sec: number): number => Math.min(rows, Math.round(sec / HOP_SEC))
-  const masking = new Masking(rowsOf(rendered), measures.bands, rendered.prepared.piece.spaces)
+  const masking = new Masking(rowsOf(rendered, measures.bands), measures.bands)
   const { timeline } = rendered.prepared
   const inRows = <Its extends Stretch>(its: Its): Its & Rows => ({
     ...its,
@@ -92,6 +92,7 @@ const lookFrom = ({ startSec, from, place }: HeardBar, { endSec, to }: HeardBar)
 /**
  * The bars in which a part does something. What it struck before one and has
  * not died away yet is something as well: a chord can be held over many bars.
+ * There are none for a part that only leads into the first of them.
  */
 export function barsAtWork(
   { bars, rendered: { prepared } }: Pick<HeardPiece, 'bars' | 'rendered'>,
@@ -99,7 +100,11 @@ export function barsAtWork(
 ): HeardBar[] {
   const played = barsPlayed(part, bars, prepared.timeline)
   const strong = bars.map(({ from, to }) => meanOf(made, from, to))
-  const [goesOn, strikes] = [GOES_ON, STRIKES].map((db) => Math.max(...strong) * 10 ** (-db / 10))
+  // What leads into the first one lies in no bar. It is as strong as in one that begins with silence.
+  const [{ from, to }] = bars
+  const before = (meanOf(made, 0, from) * from) / Math.max(1, to - from)
+  const strongest = Math.max(before, ...strong)
+  const [goesOn, strikes] = [GOES_ON, STRIKES].map((db) => strongest * 10 ** (-db / 10))
   return bars.filter(
     ({ number }, index) =>
       strong[index] > goesOn || (played.has(number) && strong[index] >= strikes),

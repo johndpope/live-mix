@@ -4,8 +4,8 @@
 // notes placed by its player after that. How hard they are struck beside what
 // is written, and what is held beside them, is made of them later.
 
-import { applyFeel, type BeatNote, follow, momentOf, strokeOf } from '../music'
-import { performNotes, type Performing, type PieceAt, type PlayerAt } from '../music/performing'
+import { applyFeel, type BeatNote, endOf, follow, momentOf, strokeOf } from '../music'
+import { performNotes, type PieceAt, type PlayerAt, type StruckAt } from '../music/performing'
 import { type Line, type Piece, type PiecePart, type Section } from './format'
 import { pedalIn } from './pedal'
 import { type PlayedNote } from './perform'
@@ -50,14 +50,13 @@ interface Said {
 /** What a part strikes from the start of the piece to its end, one place of the form after another. */
 export function strikesOf(piece: Piece, part: PiecePart, timeline: Timeline): StruckIn[] {
   const written = writtenBy(piece, part, timeline)
-  const notes = written.flatMap(({ strikes }) => strikes.map(({ note }) => note))
-  if (part.performing === undefined || notes.length === 0) return written
+  if (part.performing === undefined) return written
+  const notes = asWritten(written)
+  if (notes.length === 0) return written
   const performed = performNotes(notes, {
-    ...playerOf(part),
-    // A foot holds what the hand lets go, so a part that pedals anywhere lets
-    // its notes go as early as the measuring of players found.
-    ...{ pedals: timeline.places.some(({ section }) => pedalIn(part, section) !== undefined) },
-    ...pieceAt(piece, timeline, part.performing),
+    ...{ ...playerOf(part), ...pieceAt(piece, timeline) },
+    // Where a foot holds what the hand lets go, it lets go as early as the measuring of players found.
+    pedals: timeline.places.map(({ section }) => pedalIn(part, section) !== undefined),
   })
   if (performed.length !== notes.length) {
     throw new Error(`live-mix: ${notes.length} notes were performed as ${performed.length}`)
@@ -96,15 +95,30 @@ export function writtenBy({ seed }: Piece, part: PiecePart, timeline: Timeline):
 
 // --- Who plays, and what -------------------------------------------------------------
 
-export const playerOf = ({ name, role, sound }: PiecePart): PlayerAt => ({
-  ...{ part: name, role, instrument: sound.id, drums: sound.drums !== undefined },
-})
+/** What a part strikes, with what its document says of each note beside what the feel of the part makes of it. */
+export const asWritten = (all: readonly StruckIn[]): (PlayedNote & StruckAt)[] =>
+  all.flatMap(({ strikes }) =>
+    strikes.map(({ note, of }) => ({
+      ...note,
+      ...{ said: of.velocity, beats: endOf(of) - of.beat, pickup: of.beat < 0 },
+    })),
+  )
+
+export const playerOf = ({ name, role, sound, feel, performing }: PiecePart): PlayerAt => {
+  const swells = sound.plays.kind === 'instrument' && sound.plays.swells !== undefined
+  return {
+    ...{ part: name, role, instrument: sound.name, drums: sound.drums !== undefined, performing },
+    hand: sound.hand,
+    // What grows while it is held has its phrases in that, and is not struck harder for them.
+    ...(!swells && { shape: feel.shape }),
+  }
+}
 
 /** What a player knows of the piece. */
-export function pieceAt(piece: Piece, timeline: Timeline, performing: Performing): PieceAt {
+export function pieceAt(piece: Piece, timeline: Timeline): PieceAt {
   const { seed, key, loop } = piece
   return {
-    ...{ seed, key, loop, performing },
+    ...{ seed, key, loop },
     sections: timeline.places.map(({ section, round, beat, beats }) => ({
       ...{ name: section.name, round, beat, beats, beatsPerBar: section.beatsPerBar },
       ...{ bpm: section.tempo, key: section.key, steady: isSteady(piece, section) },

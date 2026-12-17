@@ -97,7 +97,7 @@ It is heard whole within the first half minute. Then it goes, and comes back at 
 
 ## What makes it arrive
 
-`both` is 7 dB louder than `door`, 6 on a phone. The second voice and the hands gave most of it, the sides 2, the bass half of one and on a phone nothing.
+`both` is 8 dB louder than `door`, 7 on a phone. The second voice and the hands gave most of it, the sides 2, the bass half of one and on a phone nothing.
 
 Write the biggest scene first, and keep out of the others what only it may have: the lowest note, the highest, the sides, the open filter. Except in dance music it is under a third of the piece. Before it take something away, in each piece another: a beat of nothing while the room rings, or one voice alone. Or take nothing.
 

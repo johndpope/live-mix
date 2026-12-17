@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { planMusic, type PlannedMusic, type PlannedPhrase, soundOf } from '../game/phrases'
+import { perform } from '../piece/perform'
 import { SOUNDS } from './game-support'
 import { pieceOf, STRICT } from './piece-support'
 
@@ -174,5 +175,33 @@ describe('a section that comes again', () => {
     // The first is struck and goes on, the second only goes on, and the last is struck and ends.
     expect(isSame(plan, 0, 1)).toBe(false)
     expect(isSame(plan, 0, 3)).toBe(false)
+  })
+
+  it('is another sound where what is held in it is struck harder', async () => {
+    const piece = await pieceOf({
+      parts: { keys: 'organ' },
+      sections: {
+        a: { bars: 1, play: { keys: { hold: ['C3'] } } },
+        rest: { bars: 1, play: {} },
+        b: { bars: 1, play: { keys: { hold: ['C3', 'G3'] } } },
+      },
+      form: 'a rest a rest a rest b a rest b a',
+    })
+    const plan = await planMusic(piece, (its, timeline) =>
+      perform(its, timeline).map((each) => ({
+        ...each,
+        held: each.held.map((one, n) => ({ ...one, gain: n < 2 ? 0.5 : (n + 1) / 10 })),
+      })),
+    )
+    const alike = await planMusic(piece)
+    expect(isSame(plan, 0, 2)).toBe(true)
+    // By itself, and where it goes on from the section before it.
+    for (const [first, second] of [
+      [0, 4],
+      [7, 10],
+    ]) {
+      expect(isSame(alike, first, second)).toBe(true)
+      expect(isSame(plan, first, second)).toBe(false)
+    }
   })
 })

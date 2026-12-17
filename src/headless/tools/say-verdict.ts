@@ -5,6 +5,7 @@
 import { numbersSaid } from '../listening/answers'
 import { type ReelRecord, type ReelTruth } from '../listening/kept'
 import { onWhat, type ReadWords } from '../listening/labels'
+import { type TakenBack } from '../listening/lessons'
 import { type OnBlindReel } from '../listening/reel-answers'
 import { isBare, type Word } from '../listening/standing'
 import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listening/verdicts'
@@ -176,8 +177,26 @@ export function takenBackLines(
   ]
 }
 
+/**
+ * The lessons that a call takes off of what they said of other versions and of
+ * other pieces. Their words on another piece still hold for whoever makes that
+ * one again, so those are not told as taken back.
+ */
+export function lessonsOffLines(all: readonly TakenBack[]): string[] {
+  if (all.length === 0) return []
+  const what = once(all.map(({ word }) => wordSaid(word)))
+  const of = once(all.map((its) => its.of))
+  return [
+    `That takes off the ${what.length === 1 ? 'lesson' : 'lessons'} from what they said of ${listedShort(of, MOST_WORDS)}: ${listedShort(what, MOST_WORDS)}.`,
+  ]
+}
+
 /** What still stands where some words in "fine" took nothing back: of the same code, or all of it where they have none. */
-export function stillLines(idle: readonly Label[], left: readonly Word[]): string[] {
+export function stillLines(
+  idle: readonly Label[],
+  left: readonly Word[],
+  { codes }: ReportCodes,
+): string[] {
   const all = left.filter(({ label }) =>
     idle.some(({ code }) => code === undefined || code === label.code),
   )
@@ -185,34 +204,35 @@ export function stillLines(idle: readonly Label[], left: readonly Word[]): strin
     const those = once(all.filter(({ label }) => isUnseen(label) === is).map(wordSaid))
     return those.length === 0 ? [] : [said(listedShort(those, MOST_WORDS))]
   }
+  // Once the report is gone this works for no more than what a place of a reel asks about.
+  const how = codes
+    ? ' In "fine" a code takes back what is named behind it, and a code alone all that is under it.'
+    : ''
   return [
     ...line(
       true,
       (what) =>
         `Under what nothing looks for there is still ${what}. The very words of one in "fine" take it off.`,
     ),
-    ...line(
-      false,
-      (what) =>
-        `What they heard before still stands: ${what}. In "fine" a code takes back what is named behind it, and a code alone all that is under it.`,
-    ),
+    ...line(false, (what) => `What they heard before still stands: ${what}.${how}`),
   ]
 }
 
 /** What is said of words of which not all was read as it can have been meant. */
 export function readLines({ more, named }: Pick<ReadWords, 'more' | 'named'>): string[] {
-  const [is, its] = more.length === 1 ? ['is', 'it says'] : ['are', 'they say']
+  const [codeIs, it, itSays] =
+    more.length === 1 ? ['code is', 'it', 'it says'] : ['codes are', 'each', 'they say']
+  const begin =
+    named.length === 1
+      ? 'begins with a name that is in the piece and is a code as well, and was taken for the name. Where the code'
+      : 'begin with names that are in the piece and are codes as well, and were taken for the names. Where a code'
   return [
     ...(more.length === 0
       ? []
       : [
-          `Of ${asSaid(more)} only the code ${is} counted, with who is named right behind it. What else ${its} goes in an entry of its own.`,
+          `Of ${asSaid(more)} only the ${codeIs} counted, with who is named right behind ${it}. What else ${itSays} goes in an entry of its own.`,
         ]),
-    ...(named.length === 0
-      ? []
-      : [
-          `${asSaid(named)} ${named.length === 1 ? 'begins' : 'begin'} with a name that is in the piece and is a code as well, and was taken for the name. Where the code is meant, send that alone.`,
-        ]),
+    ...(named.length === 0 ? [] : [`${asSaid(named)} ${begin} is meant, send that alone.`]),
   ]
 }
 
@@ -426,4 +446,29 @@ export function choiceLines(
           `${asSaid(other)} ${name} none of its sounds, and ${are} kept in their words. A sound is named by its number, ${has}: "2", or "2: too bright".`,
         ]),
   ]
+}
+
+/** A trial in which they did not like some of what is offered again, by its numbers, and whether it is still here to be spoken of. */
+export interface Against {
+  readonly of: string
+  readonly numbers: readonly number[]
+  readonly isHere: boolean
+}
+
+/**
+ * That what they said in trials against something stays where that is offered
+ * again, and the call that takes its place. It is for them to like it.
+ */
+export function stillAgainstLines(trials: readonly Against[]): string[] {
+  if (trials.length === 0) return []
+  const what = trials.map(
+    ({ of, numbers }) =>
+      `number${numbers.length === 1 ? '' : 's'} ${listed(numbers.map(String))} of ${of}`,
+  )
+  const open = trials.find(({ isHere }) => isHere)
+  const { of, numbers = [] } = open ?? {}
+  const call = `keep_verdict ${JSON.stringify({ of, liked: numbers.map(String) })}`
+  const like = trials.flatMap((each) => each.numbers).length === 1 ? 'it' : 'them'
+  const until = ` until they like ${like} and ${trials.length === 1 ? call : `a call such as ${call}`} says so`
+  return [`What they said against ${listedShort(what, MOST_WORDS)} stays${open ? until : ''}.`]
 }

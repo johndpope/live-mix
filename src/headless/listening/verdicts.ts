@@ -8,6 +8,7 @@
 
 import { isJsonObject, type JsonObject } from '../../core/json'
 import { type Role } from '../piece'
+import { soundAsItComes } from '../piece/sounds'
 import {
   type Answers,
   type Close,
@@ -25,7 +26,7 @@ import { digestOf, recordOf, type Records } from '../tools/records'
 import { type KeptWork, readWorkName, type WorkKind } from '../tools/works'
 import { type ReelTruth } from './kept'
 import { blindAnswersIn, type OnBlindReel, onBlindReels } from './reel-answers'
-import { compared, isUnseen, standingOf, type Word, wordOf } from './standing'
+import { compared, inFull, isUnseen, standingOf, type Word, wordOf } from './standing'
 
 export { isUnseen } from './standing'
 
@@ -306,6 +307,8 @@ export interface Tally {
   readonly undecided: number
   /** For each code that a report said of them: how often they heard it, did not, and said nothing of it. */
   readonly codes: ReadonlyMap<string, Answers & { readonly open: number }>
+  /** What a report said and they said nothing of, once for each version, by the name of that. */
+  readonly open: readonly { readonly work: string; readonly code: string }[]
   /** The codes that a report had a time for, which is what a reel can ask about. */
   readonly timed: ReadonlySet<string>
   /** In how many versions they heard something that a report has a code for and did not say. */
@@ -351,7 +354,7 @@ export function byWork(verdicts: readonly Verdict[]): Turn[][] {
 const placeIn = ({ of, reel }: Pick<Verdict, 'of' | 'reel'>, number: number): string =>
   JSON.stringify([of, reel?.digest, number])
 
-/** The words on one work that count, each with what it was said beside. */
+/** The words on one work that count, each in full and with what it was said beside. */
 export function wordsIn(turns: readonly Turn[]): Word[] {
   // Of a place of a reel they can say later on that they cannot tell.
   const unsure = new Map(
@@ -361,7 +364,7 @@ export function wordsIn(turns: readonly Turn[]): Word[] {
       ),
     ),
   )
-  return turns.flatMap(({ verdict, turn }): Word[] => {
+  const words = turns.flatMap(({ verdict, turn }): Word[] => {
     const { kind, of, work, labels, report, blind, liked = [] } = verdict
     const isOfOne = kind !== 'reel' && of !== work
     const beside = { turn, report, ...(isOfOne && { variation: of }) }
@@ -376,6 +379,7 @@ export function wordsIn(turns: readonly Turn[]): Word[] {
       })),
     ]
   })
+  return inFull(words)
 }
 
 /** What one work comes to. */
@@ -442,26 +446,61 @@ function complaintsIn(versions: readonly Counted[]): Complaint[] {
   return all.sort((a, b) => b.turn - a.turn).map(({ work, words }) => ({ work, words }))
 }
 
+/**
+ * What stands for a sound of a trial and what it was heard as there. The later
+ * word on one counts. An instrument as it comes is one of its presets, whether
+ * its trial says so or not.
+ */
+const heardAs = (as: Role | undefined, { id, preset = soundAsItComes(id) }: Choice): string =>
+  JSON.stringify([as, id, preset])
+
 /** What they liked, the last word on each, and the newest first. */
 export function likedIn(verdicts: readonly Verdict[]): Liked[] {
   const all = new Map<string, Liked>()
-  const say = (key: readonly unknown[], its: Liked | undefined): void => {
-    const name = JSON.stringify(key)
+  const say = (name: string, its: Liked | undefined): void => {
     all.delete(name)
     if (its) all.set(name, its)
   }
   for (const { of, labels, liked = [], chosen } of verdicts) {
-    for (const { heard, words } of labels) if (heard) say([of, compared(words)], undefined)
-    for (const words of liked) say([of, compared(words)], { of, words })
-    for (const { id, preset, name: sound, words, liked: isLiked } of chosen?.sounds ?? []) {
+    const inWords = (words: string): string => JSON.stringify([of, compared(words)])
+    for (const { heard, words } of labels) if (heard) say(inWords(words), undefined)
+    for (const words of liked) say(inWords(words), { of, words })
+    for (const each of chosen?.sounds ?? []) {
       const { as } = chosen ?? {}
+      const { name: sound, words } = each
       say(
-        [as, id, preset],
-        isLiked ? { of, sound, as, ...(words !== undefined && { words }) } : undefined,
+        heardAs(as, each),
+        each.liked ? { of, sound, as, ...(words !== undefined && { words }) } : undefined,
       )
     }
   }
   return [...all.values()].reverse()
+}
+
+/** A trial, and what they did not like in it and have not liked since. */
+export interface NotLiked {
+  readonly of: string
+  readonly digest?: string
+  readonly sounds: readonly Choice[]
+}
+
+/** The trials in which they did not like something, for what it was heard as, and said no other word on it since. The newest first. */
+export function notLikedIn(verdicts: readonly Verdict[]): NotLiked[] {
+  const last = new Set(
+    new Map(
+      verdicts.flatMap(({ chosen }) =>
+        (chosen?.sounds ?? []).map((each) => [heardAs(chosen?.as, each), each] as const),
+      ),
+    ).values(),
+  )
+  const all = byWork(verdicts).flatMap((turns): NotLiked[] => {
+    const [{ verdict }] = turns
+    const sounds = turns
+      .flatMap((each) => each.verdict.chosen?.sounds ?? [])
+      .filter((each) => !each.liked && last.has(each))
+    return sounds.length === 0 ? [] : [{ of: verdict.work, digest: verdict.digest, sounds }]
+  })
+  return all.reverse()
 }
 
 /** Counts verdicts, which are in the order in which they were said. */
@@ -493,6 +532,9 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
     },
     ...{ trials: chosen.length, undecided: trials.length - chosen.length },
     ...{ codes, timed: timedIn(verdicts) },
+    open: versions.flatMap(({ work, told }) =>
+      [...told].flatMap(([code, heard]) => (heard === undefined ? [{ work, code }] : [])),
+    ),
     missed: versionsByCode(versions.map(({ missed }) => missed)),
     unseen: versionsByCode(versions.map(({ unseen }) => unseen)),
     ...{ complaints: complaintsIn(versions), liked: likedIn(verdicts) },

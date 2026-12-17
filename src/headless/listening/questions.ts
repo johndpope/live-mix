@@ -7,6 +7,7 @@ import {
   BALANCE_BANDS,
   type Close,
   type Moment,
+  type NoteReport,
   OVER_LOUDNESS,
   type Problem,
   type ProblemCode,
@@ -15,6 +16,7 @@ import {
   type Report,
 } from '../report'
 import { counted } from '../say'
+import { notesOf } from './standing'
 
 /** Something that a report says: a problem, a remark, or what came near to being a problem. */
 export type Claim = Problem | Remark | Close
@@ -62,9 +64,9 @@ const QUESTIONS = {
   clipped: torn,
   cut_ending: stopsHere,
   wrong_notes: (claim, at, report) =>
-    `Does a note of ${oneOf(playing(claim, 'outside', at, report))} sound wrong here?`,
+    `Does a note of ${oneOf(playing(claim, at, report))} sound wrong here?`,
   rubbing_notes: (claim, at, report) =>
-    `Does a note of ${oneOf(playing(claim, 'rubbing', at, report))} clash with the others here?`,
+    `Does a note of ${oneOf(playing(claim, at, report))} clash with the others here?`,
   low_thirds: ({ parts }) => `Do the low notes of ${oneOf(parts)} sound muddy here?`,
   muddy_pedal: ({ parts }) => `Do the low notes of ${oneOf(parts)} ring on for too long here?`,
   struck_at_once: {
@@ -81,10 +83,7 @@ const QUESTIONS = {
     report.profile?.outside.some(({ figure, by }) => figure === OVER_LOUDNESS && Number(by) > 0)
       ? 'Do the hits stick out from the rest here?'
       : pressedFlat(claim, at, report),
-  lopsided: (_, __, { whole: { balance } }) => {
-    const over = balance.map((each) => each ?? -Infinity)
-    return TOO_MUCH[BALANCE_BANDS[over.indexOf(Math.max(...over))][0]]
-  },
+  lopsided: (_, __, { whole: { balance } }) => TOO_MUCH[BALANCE_BANDS[strongestIn(balance)][0]],
   dark: { ofAll: () => 'Does all of it sound dark to you, as if from behind a curtain?' },
   dry: { ofAll: () => 'Does all of it sound dry to you, as if there were no room around it?' },
   clean: {
@@ -136,23 +135,34 @@ function oneOf(parts: readonly string[] = []): string {
 /** How long something lasts, as a person would count it. */
 const long = ({ lasts = 0 }: Moment): string => counted(Math.round(lasts), 'second')
 
+/** Which band of a balance stands out most, which is the one that is asked about. */
+export function strongestIn(balance: readonly (number | null)[]): number {
+  const over = balance.map((each) => each ?? -Infinity)
+  return over.indexOf(Math.max(...over))
+}
+
 /**
- * Which of the parts a claim is about have such a note at a moment. A note
- * names the bar of its section, and a moment that of the piece.
+ * The notes that a claim is of in the bar of a moment, and all of them without
+ * one. A note names the bar of its section, and a moment that of the piece.
  */
-function playing(
-  { parts }: Claim,
-  which: 'outside' | 'rubbing',
-  { section, bar = 0, beat = 0 }: Moment,
+export function notesIn(
+  { code }: Claim,
+  at: Moment | undefined,
   { piece }: Report,
-): readonly string[] | undefined {
+): readonly NoteReport[] {
+  const notes = notesOf(code, piece ?? {}) ?? []
+  if (!at) return notes
+  const { section, bar = 0 } = at
   const place = piece?.sections.find(
     ({ name, bar: first, bars }) => name === section && bar >= first && bar < first + bars,
   )
   const inSection = bar - (place?.bar ?? bar) + 1
-  const there = (piece?.[which] ?? []).filter(
-    (note) =>
-      note.section === section && note.bar === inSection && Math.abs(note.beat - beat) < SAME_BEAT,
-  )
-  return there.length > 0 ? [...new Set(there.map(({ part }) => part))] : parts
+  return notes.filter((note) => note.section === section && note.bar === inSection)
+}
+
+/** Which of the parts a claim is about have such a note at a moment. */
+export function playing(claim: Claim, at: Moment, report: Report): readonly string[] | undefined {
+  const { beat = 0 } = at
+  const there = notesIn(claim, at, report).filter((note) => Math.abs(note.beat - beat) < SAME_BEAT)
+  return there.length > 0 ? [...new Set(there.map(({ part }) => part))] : claim.parts
 }

@@ -89,6 +89,13 @@ describe('a file that lay elsewhere before', () => {
     expect(await offered(host, 'piano')).toEqual([warm.found.id])
   })
 
+  it('is of no series any more in the folder that it has left', async () => {
+    const [kick, snare] = [filed('Drums/Kick 1.wav', beep(36)), filed('Loose/Snare.wav', beep(50))]
+    const host = hostWith({ [SAMPLES]: [kick, leftAt('Loose/Kick 1.wav', kick), snare] })
+    await say(host, { reject: ['Kick #'], whole: 'series', said: 'dull' })
+    expect(await keptIn(host)).toMatchObject([{ what: 'series', id: 'Drums' }])
+  })
+
   it('is still in its folder where nothing of that can be reached', async () => {
     const away = [dull, tinny].map((its) => leftAt(its.found.place.path, its))
     const host = hostWith({ [SAMPLES]: [...away, warm] })
@@ -256,12 +263,18 @@ describe('an instrument that names make', () => {
     expect(await offered(later, 'piano')).toContain(is)
   })
 
-  it('keeps back a recording that it played then and that lies in another folder since', async () => {
+  /** Its folder as it was at first, and once one of its recordings lies in another one. */
+  function withOneMoved() {
     const all = pianoNotes('Old Piano', 'Piano', 100)
     const [moved] = pianoNotes('Loose', 'Piano', 106, [NOTES[6]])
-    const first = libraryOf({ [SAMPLES]: all })
-    const then = libraryOf({ [SAMPLES]: [...all.filter((_, index) => index !== 6), moved] })
-    expect(await offered(hostOf({ library: then }), 'piano')).toContain(madeId(106))
+    const others = all.filter((_, index) => index !== 6)
+    const [first, then] = [all, [...others, moved]].map((files) => libraryOf({ [SAMPLES]: files }))
+    return { first, then, moved: madeId(106) }
+  }
+
+  it('keeps back a recording that it played then and that lies in another folder since', async () => {
+    const { first, then, moved } = withOneMoved()
+    expect(await offered(hostOf({ library: then }), 'piano')).toContain(moved)
 
     const host = hostOf({ library: first })
     await say(host, { reject: [await instrumentIn(first, 'Piano')], said: 'like a toy' })
@@ -269,6 +282,23 @@ describe('an instrument that names make', () => {
     expect(await offered(later, 'piano')).toEqual([])
     expect((await searched(later, { in: `${SAMPLES}/Loose` })).own).toEqual([])
   })
+
+  it.each(['name', 'id'])(
+    'comes back by its %s without a recording that it does not play any more, where all around it stays out',
+    async (by) => {
+      const { first, then, moved } = withOneMoved()
+      const host = hostOf({ library: first })
+      await say(host, { reject: [await instrumentIn(first, 'Piano')], said: 'like a toy' })
+      await say(host, { reject: [SAMPLES], whole: 'folder', said: 'too soft' })
+
+      const later = hostOf({ library: then, records: host.records })
+      const is = await instrumentIn(then, 'Piano')
+      expect(await say(later, { allow: [by === 'id' ? is : 'Piano'] })).toContain('(1 sound)')
+      const { own } = await searched(later, { in: SAMPLES, kind: 'one-shot', limit: 40 })
+      expect(own).toHaveLength(NOTES.length - 1)
+      expect(own).not.toContain(moved)
+    },
+  )
 
   it('is not taken for one with a file of its own that plays the same recordings', async () => {
     const keys = NOTES.slice(0, -1).map((_, index) => [36 + 4 * index, 100 + index] as const)

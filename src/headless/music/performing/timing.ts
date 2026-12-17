@@ -29,6 +29,11 @@ import { type Stroke } from './voices'
 const LEAD_MS_PER_UNIT = 1.12
 const LEAD_MS_AT_LEVEL = 1.3
 /**
+ * From so many units on it lies no further ahead. Measured: 34 ms at 25 to 30
+ * units and 39 at 30 to 35, and then 42, 44 and 41 at 35, at 40 and at 50 and more.
+ */
+const LEAD_UNITS_MOST = 36
+/**
  * How far apart the notes of one stroke lie, lowest to highest, in
  * milliseconds, by how many notes it has. Measured medians, strokes of two,
  * three, four, and five or more; written rolls of over 400 ms were left out of
@@ -45,7 +50,7 @@ const OVERLAP_MS = 50
 /**
  * How much of its written length the last note of a phrase sounds, where
  * `length` is 1: the first figure where a foot holds what the hand lets go,
- * the second where there is no pedal at all.
+ * the second where there is no pedal.
  *
  * Measured: the other two thirds of abutting notes were let go a median 275 ms
  * early, and over a whole performance a note sounded about 0.5 to 0.6 of its
@@ -54,9 +59,15 @@ const OVERLAP_MS = 50
  * as the measuring found, and one that does not stays mild: shortening by that
  * much with nothing to hold the sound leaves a hole where the pianist left
  * none.
+ *
+ * What a piece ends on is not let go early. In the middle of 22 performances of
+ * each of the four pieces that sounded, with the pedal, from 0.94 to 3.17 times
+ * as long as it was written at the tempo of its last four beats.
  */
 const PEDALLED_OF = 0.55
 const LAST_OF = 0.82
+/** And this much of it at least, however much of that is asked for. */
+const LEAST_OF = 0.25
 /** No note is moved by more than this share of the way to the next stroke. */
 const ROOM = 0.4
 /** The shortest a note can be, in seconds. */
@@ -64,7 +75,7 @@ const SHORTEST_SEC = 0.001
 
 /** How many milliseconds the rest of a stroke lies behind a line that stands this far over it. */
 const leadMsOf = (units: number): number =>
-  units === 0 ? 0 : LEAD_MS_PER_UNIT * units + LEAD_MS_AT_LEVEL
+  units === 0 ? 0 : LEAD_MS_PER_UNIT * Math.min(units, LEAD_UNITS_MOST) + LEAD_MS_AT_LEVEL
 
 /** How many velocity units the carrying note of a stroke stands over the mean of the rest. */
 function overOf<T extends StruckAt>(stroke: Stroke<T>): number {
@@ -124,25 +135,27 @@ export function struck<T extends StruckAt>(
  * The strokes with the lengths a hand really gives them: a note held into the
  * one that follows it where the line goes on, and let go early where it ends.
  * A note that is written to ring far past the next stroke is left alone: it is
- * held on purpose.
+ * held on purpose. So is the last one where the piece `ends` with these. Where
+ * they are `pedalled` a foot holds what the hand lets go.
  */
 export function lengths<T extends StruckAt>(
   strokes: readonly Stroke<T>[],
   performing: Performing,
-  pedals = false,
+  { ends = false, pedalled = false }: { readonly ends?: boolean; readonly pedalled?: boolean } = {},
 ): Stroke<T>[] {
   const length = performing.amount * performing.length
   if (length <= 0) return [...strokes]
   const over = (length * OVERLAP_MS) / 1000
-  const shorter = 1 - length * (1 - (pedals ? PEDALLED_OF : LAST_OF))
+  const shorter = Math.max(LEAST_OF, 1 - length * (1 - (pedalled ? PEDALLED_OF : LAST_OF)))
   return strokes.map((stroke, index) => {
     const next = strokes[index + 1]
+    if (!next && ends) return stroke
     const notes = stroke.notes.map((note) => {
-      const ends = note.atSec + note.durSec
+      const until = note.atSec + note.durSec
       const begins = next ? Math.min(...next.notes.map(({ atSec }) => atSec)) : Infinity
       // It already rings past the next stroke, so it is held on purpose and nothing is done to it.
-      if (ends > begins + over) return note
-      const goesOn = next !== undefined && begins - ends <= over
+      if (until > begins + over) return note
+      const goesOn = next !== undefined && begins - until <= over
       const durSec = goesOn
         ? Math.max(SHORTEST_SEC, begins + over - note.atSec)
         : Math.max(SHORTEST_SEC, note.durSec * shorter)

@@ -106,6 +106,7 @@ async function measureNamed(
     [side, ...(beside ? [beside] : [])].map(({ measure }) => measure()),
   )
   const piece = its.work?.kind === 'piece' ? its.work : undefined
+  const isWhole = its.work ? isAll(its.work) : !isStretch
   const { report, lines } = await toldOnce(plain, profile, host, piece)
   // What is worth a look in both can be compared only where they are read beside the same.
   const setBeside = set && (await toldBeside(set.report, report.profile?.title, host)).report
@@ -137,7 +138,11 @@ async function measureNamed(
             beside.document && side.document && [beside.document, side.document],
           ),
         },
-        ...(await toldBefore(side.id, host)),
+        ...(await toldBefore(
+          side.id,
+          host,
+          isWhole ? { variations: its.work?.variations ?? 1, report } : undefined,
+        )),
       }),
     ].join('\n'),
     data: dataOf({ name: side.id, files: side.files, report }),

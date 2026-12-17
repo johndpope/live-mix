@@ -4,9 +4,17 @@
 
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
+import { readTrial } from '../listening/kept'
 import { lessonCounts, lessonsOf } from '../listening/lessons'
 import { lessonStanding } from '../listening/say-lesson'
-import { keptVerdicts, tallyOf, verdictsIn, writeVerdict } from '../listening/verdicts'
+import {
+  digestIn,
+  keptVerdicts,
+  notLikedIn,
+  tallyOf,
+  verdictsIn,
+  writeVerdict,
+} from '../listening/verdicts'
 import { listedShort } from '../report/say'
 import { leftLines, saidOf, soFarLines } from './heard'
 import { type ToolHost } from './host'
@@ -14,9 +22,12 @@ import { saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
 import { isNumber } from './named-units'
 import { type Records } from './records'
-import { readRejections, type SaidOfSounds } from './rejections'
+import { rejectedBy } from './rejected'
+import { readRejections, type SaidOfSounds, type WhatIsOut } from './rejections'
 import { rejectedList } from './say-rejected'
 import { scoreText } from './say-score'
+import { stillAgainstLines } from './say-verdict'
+import { soundOf } from './sound-names'
 import { type Heard, type Said, type Taken, takenOf } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { readWorkName, versionName, type WorkKind, type Works } from './works'
@@ -142,7 +153,7 @@ async function keep(
   const { works, workers } = host
   const taken =
     heard && isOfWork(asked)
-      ? await takenOf(heard, asked, { works, workers, signal, records, before })
+      ? await takenOf(heard, asked, { works, workers, signal, records, before, when })
       : undefined
   // A number is that of a sound in a trial, and means nothing where that was not found.
   const [never, again] = [reject, allow].map((names) =>
@@ -180,7 +191,8 @@ async function keep(
   if (!heard || !taken) {
     // What they reject has their words as its reason. What they allow again has none.
     const isLost = said !== undefined && reject.length === 0
-    return { text: [...saidOfSounds, ...(isLost ? [NOT_KEPT] : [])].join('\n') }
+    const still = await stillAgainst(sounds.again, host, records)
+    return { text: [...saidOfSounds, ...still, ...(isLost ? [NOT_KEPT] : [])].join('\n') }
   }
   const { work, name, isOnly } = heard
   const turn = before.reduce((most, each) => Math.max(most, each.turn), 0) + 1
@@ -197,7 +209,42 @@ async function keep(
   ].join(', ')
   const gone =
     cutFrom && !cutFrom.isHere ? ' No report of that is here, so none is kept beside it.' : ''
-  return { text: [`${what}.${gone}`, ...lines, ...saidOfSounds].join('\n') }
+  // What was said just now counts as well: they can like it in the same breath.
+  const still = await stillAgainst(sounds.again, host, records)
+  return { text: [`${what}.${gone}`, ...lines, ...saidOfSounds, ...still].join('\n') }
+}
+
+/**
+ * What they said in trials against what is offered again. That is no rejection
+ * and is not lifted with one: it stays until they say something else of it.
+ */
+async function stillAgainst(
+  again: readonly WhatIsOut[] = [],
+  host: ToolHost,
+  records: Records,
+): Promise<readonly string[]> {
+  if (again.length === 0) return []
+  const { works, library } = host
+  const units = again.map((unit) => ({ ...unit, why: '', when: '' }))
+  const offered = rejectedBy(units, library)
+  const trials = await Promise.all(
+    notLikedIn(await verdictsIn(records)).map(async ({ of, digest, sounds }) => {
+      const found = await works.open(of).catch(() => undefined)
+      const work = found && 'work' in found ? found.work : undefined
+      const trial = work && digestIn(work) === digest ? readTrial(work) : undefined
+      const numbers = await Promise.all(
+        sounds.map(async (choice) => {
+          const { number } = choice
+          // The trial knows what was in a file, which can be somewhere else by now.
+          const heard = trial?.sounds.find((each) => each.number === number) ?? choice
+          const its = await soundOf(heard, host)
+          return offered.anywhere(its.entry ?? its).length > 0 ? [number] : []
+        }),
+      )
+      return { of, numbers: numbers.flat(), isHere: trial !== undefined }
+    }),
+  )
+  return stillAgainstLines(trials.filter(({ numbers }) => numbers.length > 0))
 }
 
 /** What there is to say of what was kept. Where that is known only now, what the words come to by it is kept as well. */
@@ -226,15 +273,25 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
     }),
   )
   const waiting = tally.waiting.filter((_, n) => isThere[n])
+  // Nor can what a report said of a version that was thrown away, and nothing is taken back of one.
+  const made = await host.works.all().catch(() => undefined)
+  const here = made?.flatMap(({ name, versions }) =>
+    versions.map((each) => versionName(name, each)),
+  )
+  const isHere = (of: string): boolean => {
+    const { name, version } = readWorkName(of)
+    return version === undefined || (here?.includes(versionName(name, version)) ?? true)
+  }
+  const open = tally.open.filter(({ work }) => isHere(work))
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
     ...{ versions, works, trials, codes: Object.fromEntries(codes) },
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
-  const lessons = lessonStanding(lessonsOf(all), lessonCounts(all))
+  const lessons = lessonStanding(lessonsOf(all), lessonCounts(all), isHere)
   return {
-    text: scoreText({ ...tally, waiting }, await rejectedList(host), lessons),
+    text: scoreText({ ...tally, waiting, open }, await rejectedList(host), lessons),
     data: data as unknown as JsonObject,
   }
 }

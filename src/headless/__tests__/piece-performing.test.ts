@@ -66,10 +66,10 @@ describe('what a player is given', () => {
     playedOf(piece)
     const asked = vi.mocked(player.performNotes).mock.calls.map(([, context]) => context)
     expect(
-      asked.map(({ part, role, instrument, drums }) => [part, role, instrument, drums]),
+      asked.map(({ part, role, instrument, hand, drums }) => [part, role, instrument, hand, drums]),
     ).toEqual([
-      ['keys', piece.parts[0].role, piece.parts[0].sound.id, false],
-      ['low', 'bass', piece.parts[1].sound.id, false],
+      ['keys', piece.parts[0].role, piece.parts[0].sound.name, 'piano', false],
+      ['low', 'bass', piece.parts[1].sound.name, 'keys', false],
     ])
     expect(asked.map(({ performing }) => performing)).toEqual([{ free: 1 }, { heavy: 1 }])
     const [{ sections, secondsAt, beatAt, seed, loop, key }] = asked
@@ -97,6 +97,42 @@ describe('what a player is given', () => {
       [4, 60],
       [4, 64],
     ])
+  })
+})
+
+describe('what a player is told of each note', () => {
+  it('is how hard the document says beside what the feel makes of it, and how many beats it has', async () => {
+    const play = { keys: 'C4:1@64 E4:1 G4:2@110 | [C4 E4]:4@20' }
+    const feel = { ...STRICT, touch: 1 }
+    playedOf(
+      await pieceOf({
+        ...{ ...TWO, feel, performing: {}, form: 'A' },
+        sections: { A: { bars: 2, play } },
+      }),
+    )
+    const [notes = []] = vi.mocked(player.performNotes).mock.lastCall ?? []
+    expect(notes.map(({ said = 0, beats }) => [Math.round(127 * said), beats])).toEqual([
+      [64, 1],
+      [91, 1],
+      [110, 2],
+      [20, 4],
+      [20, 4],
+    ])
+    expect(notes.every(({ said, gain }) => said !== gain)).toBe(true)
+  })
+
+  it('has the phrases of the part in it, but for a sound that grows while it is held', async () => {
+    const feel = { ...STRICT, shape: 0.7 }
+    const document = {
+      ...{ feel, performing: {}, form: 'A' },
+      sections: { A: { bars: 1, play: { a: 'C4:2 E4:2' } } },
+    }
+    const shapeOf = async (sound: string): Promise<number | undefined> => {
+      playedOf(await pieceOf({ ...document, parts: { a: sound } }, bowed('struck')))
+      return vi.mocked(player.performNotes).mock.lastCall?.[1].shape
+    }
+    expect(await shapeOf('felt-piano')).toBe(0.7)
+    expect(await shapeOf('my-bow')).toBeUndefined()
   })
 })
 
@@ -191,18 +227,52 @@ describe('the beat that a player gives and takes', () => {
       performing: { free: 1 },
     })
     timelineOf(piece)
-    const [players, { sections, performing }] = vi.mocked(player.bendTempo).mock.calls[0]
-    expect(players.map(({ part, notes }) => [part, notes.map(({ atSec }) => atSec)])).toEqual([
-      ['keys', [0, 1, 2, 4]],
-      ['low', [0, 2]],
+    const [players, { sections, loop, beatAt }] = vi.mocked(player.bendTempo).mock.calls[0]
+    const timesOf = (notes: readonly player.StruckAt[]): (number | undefined)[][] =>
+      notes.map(({ atSec, beat, beats }) => [atSec, beat, beats])
+    expect(
+      players.map(({ part, performing, notes }) => [part, performing, timesOf(notes)]),
+    ).toEqual([
+      [
+        ...['keys', { free: 1 }],
+        [
+          [0, 0, 2],
+          [1, 2, 2],
+          [2, 4, 4],
+          [4, 8, 4],
+        ],
+      ],
+      [
+        ...['low', { free: 1 }],
+        [
+          [0, 0, 4],
+          [2, 4, 4],
+        ],
+      ],
     ])
-    expect([sections.length, performing]).toEqual([2, { free: 1 }])
+    expect([sections.length, loop, beatAt(5)]).toEqual([2, false, 9])
   })
 
-  it('is left alone by one part that is performed in its own way', async () => {
+  it('is asked for where one part alone is performed, with the others as machines beside it', async () => {
     const parts = { ...(TWO.parts as JsonObject), low: { sound: 'organ', performing: { free: 1 } } }
     timelineOf(await pieceOf({ ...TWO, parts }))
-    expect(player.bendTempo).not.toHaveBeenCalled()
+    const [players] = vi.mocked(player.bendTempo).mock.calls[0]
+    expect(players.map(({ part, performing }) => [part, performing])).toEqual([
+      ['keys', undefined],
+      ['low', { free: 1 }],
+    ])
+  })
+
+  it('is told which notes lead into the section after theirs', async () => {
+    const [A] = [(TWO.sections as JsonObject).A as JsonObject]
+    const B = { bars: 1, pickup: 1, play: { keys: 'D4:1/2 E4:1/2 | A4:4' } }
+    timelineOf(await pieceOf({ ...TWO, sections: { A, B }, performing: { free: 1 } }))
+    const [[{ notes }]] = vi.mocked(player.bendTempo).mock.calls[0]
+    const pickups = notes.filter(({ pickup }) => pickup === true)
+    expect(pickups.map(({ beat, note }) => [beat, note])).toEqual([
+      [7, 62],
+      [7.5, 64],
+    ])
   })
 
   it.each<[string, JsonObject]>([

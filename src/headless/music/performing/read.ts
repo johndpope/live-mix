@@ -9,10 +9,21 @@ import { HANDS, type Performing } from './types'
 /** Everything as far as the hand that plays it goes, which is what `true` asks for. */
 const FULLY: Performing = {
   ...{ amount: 1, lead: 1, spread: 1, voice: 1, bend: 1, close: 1, length: 1, contour: 1 },
+  depth: 1,
 }
 
 /** The shares, each a number from none to twice what was measured. */
-const SHARES = ['amount', 'lead', 'spread', 'voice', 'bend', 'close', 'length', 'contour'] as const
+const SHARES = [
+  'amount',
+  'lead',
+  'spread',
+  'voice',
+  'bend',
+  'close',
+  'length',
+  'contour',
+  'depth',
+] as const
 
 const FIELDS = ['hand', ...SHARES]
 
@@ -25,13 +36,14 @@ const WHAT: Readonly<Record<(typeof SHARES)[number], string>> = {
   bend: 'how far a phrase bends in time',
   close: 'how far the piece slows at its end',
   length: 'how far a note is held over the next or let go before it',
-  contour: 'how far a note high in the keyboard is struck over a low one',
+  contour: 'how much harder its line is struck as it goes up',
+  depth: 'how much louder a note is for how much harder it is struck',
 }
 
 /**
  * `"piano"`, or `{hand, amount, lead, spread, voice, bend, close, length,
- * contour}`, each as `base` has it where it is left out. Nothing at all, or
- * `false`, leaves the notes exactly as they are written.
+ * contour, depth}`, each as `base` has it where it is left out. `false` is no hand
+ * at all: the notes are then played as the feel of their part has it.
  */
 export function readPerforming(
   value: unknown,
@@ -60,6 +72,6 @@ export function readPerforming(
     ...(hand === undefined ? {} : { hand }),
     ...{ amount: read('amount'), lead: read('lead'), spread: read('spread') },
     ...{ voice: read('voice'), bend: read('bend'), close: read('close') },
-    ...{ length: read('length'), contour: read('contour') },
+    ...{ length: read('length'), contour: read('contour'), depth: read('depth') },
   }
 }

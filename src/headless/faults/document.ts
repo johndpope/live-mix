@@ -9,7 +9,7 @@ import { type BarShape, type MusicKey, readChords, readKey, type TimedChord } fr
 import { MIX } from '../piece/format'
 import { OFF } from '../piece/plays'
 import { readMeter } from '../piece/sections'
-import { likeOf, moversIn, sectionIn } from '../report/document'
+import { likeOf, moversIn, partIn, sectionIn } from '../report/document'
 import { mapIn } from '../report/heard'
 import { type FinishedPiece } from './types'
 
@@ -35,6 +35,12 @@ export function numberIn(map: JsonObject, key: string): number | undefined {
   const read = typeof value === 'string' && value.trim() !== '' ? Number(value) : value
   return typeof read === 'number' && Number.isFinite(read) ? read : undefined
 }
+
+/** Whether a hand plays anything of the piece. */
+export const isPerformed = (document: JsonObject): boolean =>
+  [document, ...Object.keys(mapIn(document, 'parts')).map((name) => partIn(document, name))].some(
+    ({ performing = false }) => performing !== false,
+  )
 
 /** The sections that are played, each once, in the order they are first heard. */
 export function sectionsOf({ document, report: { piece } }: FinishedPiece): WrittenSection[] {

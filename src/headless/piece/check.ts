@@ -147,7 +147,7 @@ export async function checkPiece(
   const moves = readLongMoves(document, over, reader)
   const piece: Piece = {
     title: title === '' ? 'Untitled' : title,
-    ...{ seed, performing, key, loop, groups, spaces, form, moves },
+    ...{ seed, key, loop, groups, spaces, form, moves },
     parts: parts.read,
     mix: loop ? { ...mix, fadeIn: 0, fadeOut: 0 } : mix,
   }

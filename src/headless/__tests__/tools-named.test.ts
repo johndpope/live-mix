@@ -115,12 +115,142 @@ describe('a name that a search takes for that of several', () => {
     })
   })
 
+  it.each([
+    ['NFC', 'NFC'],
+    ['NFD', 'NFC'],
+    ['NFC', 'NFD'],
+  ] as const)(
+    'is told from one with another sign or in another case, however an accent is written: %s on the disk, and asked for as %s',
+    async (onDisk, asked) => {
+      const own = ['Bär C', 'Bär C#', 'BÄR C'].map((name, index) =>
+        listed(`${name}.wav`.normalize(onDisk), { number: 40 + index }),
+      )
+      const bears = libraryOf({ '/music/Bears': own })
+      const means = async (name: string): Promise<unknown> => {
+        const found = await entryNamed(bears, name.normalize(asked))
+        return found && 'entry' in found ? [found.entry.id, found.said] : found
+      }
+      expect(await means('Bär C')).toEqual([madeId(40), undefined])
+      expect(await means('BÄR C')).toEqual([madeId(42), undefined])
+      expect(await means('bär_c#')).toEqual([madeId(41), undefined])
+    },
+  )
+
   it('is that of all of them where none is written so, and the others are told', async () => {
     const found = await entryNamed(alike, 'Thump1')
     if (!found || 'wrong' in found) throw new Error('nothing was found')
     expect(found.said).toMatch(/^3 sounds are called "Thump1", and the one in "Signs" was taken\./)
     const others = [20, 21, 22].map(madeId).filter((id) => id !== found.entry.id)
     for (const id of others) expect(found.said).toContain(id)
+  })
+})
+
+describe('a path where a sign alone tells two folders apart', () => {
+  const ROOT = '/music/By Key'
+  const file = (path: string, number: number) => listed(path, { number })
+  const keyed = libraryOf({
+    [ROOT]: [
+      ...['Cm', 'C#m', 'Fm', '_', '-'].map((key, index) =>
+        file(`${key}/Slow Bass.wav`, 50 + index),
+      ),
+      ...['Cm', 'C#m', 'Fm'].map((key, index) => file(`${key}/Old/Low Pad.wav`, 60 + index)),
+      file('Fm/Low Pad.wav', 63),
+      ...['Loops Cm', 'Loops C#m'].map((key, index) => file(`${key}/Break.wav`, 70 + index)),
+    ],
+    // A folder in this one is called as the one above, and has one of the two keys.
+    '/music/More': [file('By Key/C#m/Slow Bass.wav', 80), file('By Key/C#m/Slow Lead.wav', 81)],
+  })
+  const [CM, SHARP] = [50, 51].map(madeId)
+
+  /** What a path leads to, with what is said of others that it could lead to as well. */
+  const means = async (asked: string, of = keyed): Promise<unknown> => {
+    const found = await entryNamed(of, asked)
+    return found && 'entry' in found ? [found.entry.id, found.said] : found
+  }
+
+  it.each([
+    [`${ROOT}/Cm/Slow Bass.wav`, CM],
+    [`${ROOT}/C#m/Slow Bass.wav`, SHARP],
+    [`${ROOT}/C#m/Slow Bass`, SHARP],
+    ['/MUSIC/by_key/c#M/slow-bass.WAV', SHARP],
+    // The end of a path, as an answer writes it.
+    ['By Key/Cm/Slow Bass', CM],
+    ['By Key\\Cm\\Slow Bass', CM],
+    ['by-key/cm/slow bass', CM],
+    ['Cm/Slow Bass', CM],
+    // With a folder between left out.
+    ['C#m/Low Pad', madeId(61)],
+    ['By Key/Cm/Low Pad', madeId(60)],
+    ['by key/c#m/low pad', madeId(61)],
+    // Also where it lies further down on its disk than it says.
+    ['/Cm/Slow Bass', CM],
+    ['/Cm/Slow Bass.wav', CM],
+    // It is no other's where it is the end of a path.
+    ['Fm/Low Pad', madeId(63)],
+    // By a part of what the folder is called.
+    ['c#m/Break', madeId(71)],
+    [`${ROOT}/Cm/Break`, madeId(70)],
+    // Two that are nothing but signs.
+    [`${ROOT}/_/Slow Bass.wav`, madeId(53)],
+    [`${ROOT}/-/Slow Bass.wav`, madeId(54)],
+  ])('is that of the one that is written so, and of no other: %s', async (asked, id) => {
+    expect(await means(asked)).toEqual([id, undefined])
+  })
+
+  it('is that of both where it is the end of both, and the other one is told', async () => {
+    for (const asked of ['By Key/C#m/Slow Bass', 'C#m/Slow Bass']) {
+      expect(await means(asked)).toEqual([
+        expect.any(String),
+        expect.stringMatching(/^2 sounds are called "Slow Bass", and the one in ".+" was taken\. /),
+      ])
+    }
+  })
+
+  it('is that of the one at the top of its disk where it begins there, and else of both', async () => {
+    const disk = libraryOf({
+      '/Kits': [file('Kicks/Boom.wav', 1)],
+      '/home/me/Kits': [file('Kicks/Boom.wav', 2)],
+    })
+    const both = [expect.any(String), expect.stringMatching(/^2 sounds are called /)]
+    for (const end of ['', '.wav']) {
+      expect(await means(`/Kits/Kicks/Boom${end}`, disk)).toEqual([madeId(1), undefined])
+      expect(await means(`/home/me/Kits/Kicks/Boom${end}`, disk)).toEqual([madeId(2), undefined])
+      expect(await means(`Kits/Kicks/Boom${end}`, disk)).toEqual(both)
+      expect(await means(`~/Kits/Kicks/Boom${end}`, disk)).toEqual(both)
+    }
+  })
+
+  it('leads to the other one where that is all there is, as a name does', async () => {
+    expect(await means(`${ROOT}/F#m/Slow Bass.wav`)).toEqual([madeId(52), undefined])
+    expect(await means('By Key/Cm/Slow Lead')).toEqual([madeId(81), undefined])
+  })
+
+  it('is that of a file as it lies, whatever its sound is called', async () => {
+    const { found } = file('A/Take.wav', 5)
+    const twice = libraryOf({
+      '/music/Hits': [
+        file('A/Kick.wav', 1),
+        file('A/Kick.aif', 2),
+        // A take, and a part of it that is a file of its own as well.
+        file('A/Take.wav', 4),
+        file('B/Take.wav', 5),
+        { found: { ...found, place: { ...found.place, stretch: { from: 0, to: 100 } } } },
+        // The same sound once more, and beside it one that a sign alone tells from that.
+        file('B/Boom.wav', 1),
+        file('B/Boom!.wav', 3),
+      ],
+    })
+    expect(await means('/music/Hits/A/Kick.wav', twice)).toEqual([madeId(1), undefined])
+    expect(await means('/music/Hits/A/Kick.aif', twice)).toEqual([madeId(2), undefined])
+    expect(await means('/music/Hits/A/Take.wav', twice)).toEqual([madeId(4), undefined])
+    expect(await means('/music/Hits/B/Take.wav', twice)).toEqual([madeId(5), undefined])
+    expect(await means('Hits/B/Boom.wav', twice)).toEqual([madeId(1), undefined])
+    expect(await means('Hits/B/Boom!.wav', twice)).toEqual([madeId(3), undefined])
+    // Each of the two is one of that name where nothing says which.
+    expect(await means('Hits/A/Kick', twice)).toEqual([
+      expect.any(String),
+      expect.stringMatching(/^2 sounds are called "Kick"/),
+    ])
   })
 })
 

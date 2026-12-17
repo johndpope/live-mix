@@ -3,12 +3,16 @@
 // neither is clear.
 
 import { type JsonObject } from '../../core/json'
+import { FieldReader } from '../fields'
 import { BAND_EDGES, BANDS, bandsOf } from '../piece/bands'
+import { readEffects } from '../piece/effects'
+import { type PiecePart } from '../piece/format'
 import { groupOf } from '../piece/roles'
-import { dbOf, HOP_SEC, loudnessOf } from '../piece/series'
+import { dbOf, gainOf, HOP_SEC, loudnessOf } from '../piece/series'
+import { STOCK_DEVICES } from '../piece/sounds'
 import { quoted } from '../say'
 import { movesUnfit, partIn } from './document'
-import { BAND_WEIGHTS } from './ear'
+import { weighed } from './ear'
 import { type HeardPiece } from './heard'
 import { type Rows } from './masking'
 import { holding, joined, type Spot, type Wrong } from './moments'
@@ -25,8 +29,6 @@ const IN_THE_WAY = 3
 const A_TRACE = 12
 /** From this far under it on it is nearly in the way. */
 const NEARLY = 3.3
-/** What cuts a part off below. */
-const CUTTER = 'parametric-eq'
 /** Where a part can be cut off below to leave the low end alone, in Hz. Over the last of these it loses its body. */
 const CUTS = [150, 200, 250, 300]
 /** How much further under the bass than it has to be a cut has to bring it, in dB: it is reckoned here and not tried. */
@@ -61,7 +63,7 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
         const said = `${quoted(part.name)} is ${rounded(-over)} dB softer than ${quoted(name)} under ${LOW_END} Hz, and with less than ${IN_THE_WAY} between them it is in its way`
         return [{ its: { code: 'crowded_low_end', said, parts }, where, near: true }]
       }
-      const cut = cutThatDoes(heard, rows, both, over)
+      const cut = cutThatDoes(heard, rows, bass, both)
       const higher = 'lay it an octave higher'
       return [
         {
@@ -73,7 +75,7 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
             ...{ measured: rounded(over), wanted: -IN_THE_WAY },
             ...(cut !== undefined
               ? {
-                  ...cutOff(heard.document, rows.part, cut),
+                  ...withLowCut(heard.document, rows.part.part, cut),
                   how: `Cut it off under ${cut} Hz, or ${higher}`,
                 }
               : {
@@ -128,23 +130,39 @@ function spreadOf(bands: Float32Array, places: readonly Rows[]): Spread {
 }
 
 /**
- * The lowest cut-off that takes a part out of the way. What is cut away makes
- * it softer, and a part is brought back to its place by its loudness, so what
- * is left of it down there comes up again with all the rest.
+ * The lowest cut-off that takes a part out of the way of a bass. What is cut
+ * away makes it softer, and a part is brought back to its place by its
+ * loudness, so what is left of it down there comes up again with all the rest.
+ * A group whose effects let less of that through comes up in the same way.
  */
 function cutThatDoes(
   heard: HeardPiece,
   { part, bands }: PartRows,
+  bass: PartRows,
   both: HeardPiece['places'],
-  over: number,
 ): number | undefined {
+  const { within } = part
+  // The group that comes up. Where the bass is in it too it comes up as well, and the part is no nearer to it.
+  const group =
+    within?.bands && bass.part.within !== within
+      ? heard.masking.parts.filter((each) => each.part.within === within)
+      : []
+  /** How loud that is where the part is there with so much in each band. */
+  const loudWith = (own: Float32Array): number =>
+    loudnessIn(
+      own.map((power, at) =>
+        group.reduce((sum, each) => (each.part === part ? sum : sum + each.bands[at]), power),
+      ),
+    )
   const made = madeInBands(heard, part)
   return CUTS.find((cut) => {
     // A band is wide beside the slope of a cut, so what is left is measured where the part lies in it.
     const left = madeInBands(heard, part, (hz) => 1 / (1 + (cut / hz) ** 4))
-    const there = bands.map((power, at) => (made[at] > 0 ? (power * left[at]) / made[at] : 0))
-    const lost = decibels(low(spreadOf(there, both)) / low(spreadOf(bands, both)))
-    return over + lost + loudnessIn(made) - loudnessIn(left) <= -IN_THE_WAY - SURE
+    const up = gainOf(loudnessIn(made) - loudnessIn(left)) ** 2
+    const there = bands.map((power, at) => (made[at] > 0 ? (power * left[at] * up) / made[at] : 0))
+    const over = decibels(low(spreadOf(there, both)) / low(spreadOf(bass.bands, both)))
+    const lifted = group.length > 0 ? loudWith(bands) - loudWith(there) : 0
+    return over + lifted <= -IN_THE_WAY - SURE
   })
 }
 
@@ -171,25 +189,29 @@ function madeInBands(
 
 /** How loud a part is by what it has in each band, in LUFS. */
 const loudnessIn = (bands: Float32Array): number =>
-  loudnessOf(
-    Array.from({ length: bands.length / BANDS }, (_, row) =>
-      BAND_WEIGHTS.reduce((sum, weight, band) => sum + weight * bands[row * BANDS + band], 0),
-    ),
-  )
+  loudnessOf(Array.from({ length: bands.length / BANDS }, (_, row) => weighed(bands, row)))
+
+/** What cuts off all that lies under a frequency. Either does it alike: 12 dB with each octave down. */
+const cuttersAt = (hz: number): readonly JsonObject[] => [
+  { device: 'parametric-eq', params: { lowCut: hz } },
+  { device: 'filter', params: { type: 'High pass', frequency: hz } },
+]
 
 /**
- * The change that cuts a part off after the effects that it has. None where one
- * of its moves names a control alone that this one has as well: nobody could
- * tell which of the two was meant.
+ * The change that cuts the low end of a part away, after the effects that its
+ * document has. Where one of its moves names a control alone that the first
+ * cutter has as well, nobody could tell which is meant, and the other does it.
+ * Nothing where neither can stand there.
  */
-function cutOff(
-  document: JsonObject,
-  { part }: PartRows['part'],
-  lowCut: number,
-): Pick<Problem, 'try'> {
-  if (movesUnfit(document, part, [...part.effects, { deviceId: CUTTER }]).length > 0) return {}
+function withLowCut(document: JsonObject, part: PiecePart, cut: number): Pick<Problem, 'try'> {
   const written = partIn(document, part.name).effects ?? []
-  const effects = Array.isArray(written) ? written : [written]
-  const cut = { device: CUTTER, params: { lowCut } }
-  return { try: { parts: { [part.name]: { effects: [...effects, cut] } } } }
+  const before = Array.isArray(written) ? written : [written]
+  const effects = cuttersAt(cut)
+    .map((cutter) => [...before, cutter])
+    .find((all) => {
+      const reader = new FieldReader()
+      const devices = readEffects(all, '', STOCK_DEVICES, reader)
+      return !reader.stopped && movesUnfit(document, part, devices).length === 0
+    })
+  return effects ? { try: { parts: { [part.name]: { effects } } } } : {}
 }

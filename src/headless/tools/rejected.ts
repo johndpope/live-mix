@@ -11,6 +11,7 @@ import { type Unwanted } from '../catalogue/search'
 import { asItComes } from '../piece/sounds'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
+import { composed } from './likeness'
 import { liesIn, placesOf, upFrom } from './named'
 import { type RejectedUnit, type Rejection, type WhatIsOut } from './rejections'
 import { type Offered } from './sound-names'
@@ -58,9 +59,6 @@ export const pathOf = (within: string, way: string): string =>
 
 /** What a folder is called: the end of its path. */
 export const nameOfFolder = (path: string): string => path.split(/[\\/]/).at(-1) ?? path
-
-/** A name as it is compared. A letter with its accent is one letter, in whichever way a disk writes it. */
-export const composed = (name: string): string => name.normalize('NFC')
 
 /**
  * What a rejection is of as one text, which nothing else has. Its record is

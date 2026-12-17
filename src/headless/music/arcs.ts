@@ -10,6 +10,8 @@ export interface Arc {
   readonly from: number
   readonly to: number
   readonly peak: number
+  /** Where it has come home, if its last note is held for longer than that. */
+  readonly home?: number
   /** It is one note or one chord, which leads to no other. */
   readonly alone?: boolean
 }
@@ -37,8 +39,12 @@ export const endOf = ({ beat, beats, given = beats }: BeatNote): number => beat 
 /** The beat that a note is struck for: its own, or that of the strum it is a string of. */
 export const strokeOf = ({ beat, stroke = beat }: BeatNote): number => stroke
 
-/** The phrases that all of these notes together fall into, in their order. */
-export function arcsOf(notes: readonly BeatNote[], beatsPerBar: number): Arc[] {
+/**
+ * The phrases that all of these notes together fall into, in their order. Each
+ * has come home where its last note was held for `homeIn` beats, however much
+ * longer that goes on. Left out, it comes home where that note ends.
+ */
+export function arcsOf(notes: readonly BeatNote[], beatsPerBar: number, homeIn = Infinity): Arc[] {
   const sorted = [...notes].sort((a, b) => a.beat - b.beat)
   const last = sorted.reduce((end, note) => Math.max(end, endOf(note)), -Infinity)
   const phrases: BeatNote[][] = []
@@ -55,8 +61,13 @@ export function arcsOf(notes: readonly BeatNote[], beatsPerBar: number): Arc[] {
     const ends = phrase.reduce((end, note) => Math.max(end, endOf(note)), from)
     // A note that is held over into the next phrase does not make this one longer.
     const to = Math.min(ends, phrases[index + 1]?.[0].beat ?? Infinity)
-    const alone = strokeOf(phrase[phrase.length - 1]) - from < NEAR
-    return { from, to, peak: peakOf(phrase, from, to), ...(alone && { alone }) }
+    const last = strokeOf(phrase[phrase.length - 1])
+    const home = Math.min(to, last + homeIn)
+    return {
+      ...{ from, to, peak: peakOf(phrase, from, home) },
+      ...(home < to && { home }),
+      ...(last - from < NEAR && { alone: true }),
+    }
   })
 }
 
@@ -105,9 +116,9 @@ function peakOf(phrase: readonly BeatNote[], from: number, to: number): number {
 export function liftAt(arcs: readonly Arc[], beat: number, note = beat): number {
   const arc = arcs.find(({ from, to }) => note >= from && note < to)
   if (!arc) return 0
-  const { from, to, peak } = arc
+  const { from, peak, home = arc.to } = arc
   const rises = beat < peak - NEAR
-  const share = rises ? (beat - from) / (peak - from) : (beat - peak) / (to - peak)
+  const share = rises ? (beat - from) / (peak - from) : (beat - peak) / (home - peak)
   const eased = (1 - Math.cos(Math.PI * Math.min(1, share))) / 2
   return rises ? BEGINS + (1 - BEGINS) * eased : 1 + (ENDS - 1) * eased
 }

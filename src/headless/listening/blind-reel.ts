@@ -18,6 +18,7 @@ import {
   type RenderPieceOptions,
   type SoundFinder,
 } from '../piece'
+import { bandsOf } from '../piece/bands'
 import { type PlayedNote } from '../piece/perform'
 import { gainOf, hear, HOP_SEC } from '../piece/series'
 import { mapIn, meanOf } from '../report/heard'
@@ -133,7 +134,7 @@ const SAME_BEAT = 1e-3
  */
 export async function blindReel(
   piece: Unspoilt,
-  { draw, before, seconds, only, last, finder, ...making }: BlindOptions,
+  { draw, before, seconds, only, noTo, finder, ...making }: BlindOptions,
 ): Promise<BlindReel | { readonly wrong: string }> {
   const random = seededRandom(1, 'a blind reel', draw)
   const { report, rendered } = piece
@@ -144,7 +145,7 @@ export async function blindReel(
     timeline: prepared.timeline,
   }
   const said = [...report.problems, ...report.remarks].filter(isWanted(only))
-  const asks = asksOf(said, report, last)
+  const asks = asksOf(said, report, noTo)
   const heard = hear(audio).power
   const sized = placesOf(piece, source, asks, sizesFor(asks, source, seconds, OWN), heard)
   const room = roomIn(sized, source, asks)
@@ -271,7 +272,7 @@ async function spoil(
     FAULTS.filter(({ of }) => of === 'place'),
     random,
   )
-  const parts = rowsOf(piece.rendered)
+  const parts = rowsOf(piece.rendered, bandsOf(piece.rendered.audio))
   const tried = new Set<string>()
   let asBefore: Spoilt | undefined
   for (let n = 0; n < ROUNDS * faults.length && tried.size < MOST_TRIES; n += 1) {

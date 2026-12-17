@@ -125,6 +125,20 @@ describe('the phrases of a line', () => {
       [16, 32],
     ])
   })
+
+  it('come home where their last note is held for as long as it is told, however long that goes on', () => {
+    const held = (bars: number): readonly BeatNote[] =>
+      line(`C4:1 D4:1 C4:1 D4:1 | C4:${4 * bars}`, 1 + bars)
+    expect(arcsOf(held(3), 4)).toEqual([{ from: 0, to: 16, peak: 0.6 * 16 }])
+    expect(arcsOf(held(3), 4, 4)).toEqual([{ from: 0, to: 16, peak: 0.6 * 8, home: 8 }])
+    expect(arcsOf(held(1), 4, 4)).toEqual([{ from: 0, to: 8, peak: 0.6 * 8 }])
+    // One that the next phrase begins under is over there.
+    const next = line('C4:4 | D4:4 | r:.5 C4:3.5', 3)
+    expect(arcsOf(next, 4, 3).map(({ to, home }) => [to, home])).toEqual([
+      [8, 7],
+      [12, 11.5],
+    ])
+  })
 })
 
 describe('how full a phrase is', () => {
@@ -141,6 +155,13 @@ describe('how full a phrase is', () => {
     const gentle = (1 - Math.cos(Math.PI / 4)) / 2
     expect(liftAt(phrase, 2 + 5 / 4)).toBeCloseTo(-0.6 + 1.6 * gentle)
     expect(liftAt(phrase, 7 + 3 / 4)).toBeCloseTo(1 - 2 * gentle)
+  })
+
+  it('has fallen away once it has come home, and stays so while its last note goes on', () => {
+    const long = [{ from: 0, to: 20, peak: 4, home: 8 }]
+    expect(liftAt(long, 6)).toBeCloseTo(0)
+    expect([8, 12, 19].map((beat) => liftAt(long, beat))).toEqual([-1, -1, -1])
+    expect(liftAt(long, 20)).toBe(0)
   })
 
   it('falls from its start where that is its highest note, and is nothing beside it', () => {

@@ -312,6 +312,16 @@ export const TINE_PIANO_DESCRIPTOR = wasmDeviceDescriptor(TINE_PIANO_DEVICE, {
       drive: 0.85,
       volume: -2,
     },
+    'Clean and open': {
+      bell: 0.15,
+      bark: 0.6,
+      decay: 1.6,
+      release: 0.7,
+      hardness: 1,
+      tremolo: 0,
+      tone: 0.5,
+      drive: 0,
+    },
   },
 })
 

@@ -134,11 +134,11 @@ Presets: Both ways, Upside down, In its own place, The line falls, The bass stay
 
 ### Companion Voice (`companion-voice`)
 
-Writes a second voice beside a line by rule: the nearest note of one triad, like a bell of its own, or thirds, sixths, fifths, fourths, or two voices of fauxbourdon. It answers.
+Writes a second voice beside a line by rule: the nearest note of one triad, like a bell of its own, or thirds, sixths, fifths, fourths, two voices of fauxbourdon, or the note itself. It answers.
 
 | Id | Control | Range | Rest | What it does |
 | --- | --- | --- | --- | --- |
-| `rule` | Rule | Near triad, Second triad, Third triad, Thirds, Sixths, Fifths, Fourths, Fauxbourdon | Near triad | The nearest note of the tonic triad, the second or the third one from the line; one interval of the key; or two voices that make an inverted triad with the line. |
+| `rule` | Rule | Near triad, Second triad, Third triad, Thirds, Sixths, Fifths, Fourths, Fauxbourdon, Unison | Near triad | The nearest note of the tonic triad, the second or the third from the line; an interval of the key; two voices that make an inverted triad with it; or the note itself. |
 | `side` | Side | Below, Above, Alternate, Behind | Below | Which side of the line it keeps. Alternate changes at every note, from below. Behind is below while the line rises and above while it falls. |
 | `tonic` | Tonic | 1 to 7, by 1 | 1 | The degree of the key the triad stands on and cadences end on: 1 is the root, 6 of C is A minor. A scale of another size takes its note nearest to that degree of major. |
 | `octave` | Octave | -2 to 2 oct, by 1 | 0 | Moves the companion by whole octaves from where its rule puts it. |
@@ -153,7 +153,7 @@ Writes a second voice beside a line by rule: the nearest note of one triad, like
 
 Parts: `companion` (Companion), `third` (Third voice).
 
-Presets: Bell under, Bell over, Either hand, Second bell, Far bells, Late bell, Bell of the fourth, Homecoming, Deep bell, Only the bell, Chord and shadow, Close thirds, Slow tenths, Thirds in answer, Warm sixths, Sixths from behind, Bare fifths, Fifths overhead, Stone fourths, Sung in three, Three rising, Over the bass, Distant choirbook.
+Presets: Bell under, Bell over, Either hand, Second bell, Far bells, Late bell, Bell of the fourth, Homecoming, Deep bell, Only the bell, Chord and shadow, Close thirds, Slow tenths, Thirds in answer, Warm sixths, Sixths from behind, Bare fifths, Fifths overhead, Stone fourths, Sung in three, Three rising, Over the bass, Distant choirbook, Under one hand, An octave under.
 
 ### Rule of the Octave (`rule-of-the-octave`)
 
