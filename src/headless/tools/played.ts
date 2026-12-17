@@ -73,6 +73,32 @@ export function playedInSound(document: JsonObject): readonly PlayedAt[] {
   ]
 }
 
+/** What a place in a bank names, or all that is played in what is written out there. */
+function madeIn(
+  value: JsonValue | undefined,
+  path: string,
+  playedIn: (document: JsonObject) => readonly PlayedAt[],
+): readonly PlayedAt[] {
+  if (typeof value === 'string') return playedAs(value, {}, path)
+  return playedIn(mapIn(value)).map((each) => ({ ...each, path: inside(path, each.path) }))
+}
+
+/** All that the bank of a game plays: its sounds, its beds, its stings and its music. A line is a file that is said for this game alone. */
+export function playedInBank(bank: JsonObject): readonly PlayedAt[] {
+  const beds = namedIn(bank, 'ambience').flatMap(([place, its]) =>
+    namedIn(mapIn(its), 'beds').map(([bed, value]) => [inside(place, bed), value] as const),
+  )
+  const stings = namedIn(bank, 'stings')
+  return [
+    ...[...namedIn(bank, 'sounds'), ...beds, ...stings].flatMap(([path, its]) =>
+      madeIn(mapIn(its).sound, inside(path, 'sound'), playedInSound),
+    ),
+    ...[...namedIn(bank, 'music'), ...stings].flatMap(([path, its]) =>
+      madeIn(mapIn(its).piece, inside(path, 'piece'), playedInPiece),
+    ),
+  ]
+}
+
 /** What a document plays, with what only what was sent for it says: how each was asked for, and what all of it begins from. */
 export function playedAsSent(
   found: readonly PlayedAt[],

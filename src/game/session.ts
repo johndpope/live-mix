@@ -19,7 +19,13 @@ import { createNotePlayers, type DescribeDevice } from './notes'
 import { createPieces, type Pieces } from './pieces'
 import { type Report } from './report'
 import { createSpeech, type Speech } from './speech'
-import { type GameBank, type GameBus, type GameClock, type MakePlayer } from './types'
+import {
+  type GameBank,
+  type GameBus,
+  type GameClock,
+  type GameMeters,
+  type MakePlayer,
+} from './types'
 
 /** How often everything is asked what comes next, in seconds. */
 const TURN = 0.1
@@ -47,6 +53,7 @@ export interface SessionOptions {
   readonly describe: DescribeDevice
   /** Whether anything is heard just now. */
   readonly isHeard: () => boolean
+  readonly meters?: (context: BaseAudioContext) => GameMeters
 }
 
 /** The sound on one context. */
@@ -87,7 +94,11 @@ export function createSession(options: SessionOptions): Session {
   })
   // What the context before this one had to do without, this one may have.
   report.tell('mixer', null)
-  const mixer = createMixer(engine, bank, (sentence) => report.tell('mixer', sentence))
+  let meters: GameMeters = {}
+  report.quietly(() => {
+    meters = options.meters?.(context) ?? {}
+  })
+  const mixer = createMixer(engine, bank, (sentence) => report.tell('mixer', sentence), meters)
   const stage = { context, mixer, loader, report, seed, isHeard }
   const cues = createCues(bank.sounds ?? {}, stage)
   const speech = createSpeech(bank.lines ?? {}, stage)

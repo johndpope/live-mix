@@ -12,6 +12,9 @@ import { type PlanarAudio } from '../core/render/encode'
 import { reasonOf } from './report'
 import { type BankFile, type SoundSource } from './types'
 
+/** How much decoded sound is held unless the game says otherwise, in bytes. */
+export const BUDGET = 96 * 2 ** 20
+
 /** How long what could not be had is left alone, in seconds. */
 const WHILE = 30
 
@@ -25,7 +28,7 @@ const FOR_LINES = 1 / 4
  * What is left of the budget to all that nobody keeps, where what is kept takes
  * the whole of it. Without it every sound would be dropped as soon as it came.
  */
-const FOR_THE_REST = 1 / 4
+export const FOR_THE_REST = 1 / 4
 
 /** One sound somebody wants: a stretch of a file, or one variation of what is to be rendered. */
 export interface Wanted {

@@ -463,7 +463,7 @@ describe.skipIf(!ffmpeg)('ffmpeg itself, where it is there', () => {
     },
   )
 
-  it.each(['mp3', 'ogg', 'm4a', 'flac'] as const)(
+  it.each(['mp3', 'ogg', 'm4a', 'flac', 'webm'] as const)(
     'puts nothing into an %s file of what the other said of itself, and not its own version',
     async (format) => {
       // A title, a chapter of half a second with one of its own, and a picture of one dot.

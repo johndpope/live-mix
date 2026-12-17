@@ -106,7 +106,7 @@ export function createNotePlayers(
   /** Makes the devices of a part. What it gives puts the part into the mix. */
   const makePart = async (stage: MusicStage, name: string, bank: BankPart): Promise<() => Part> => {
     const { engine, music } = stage
-    const { instrument, effects } = bank.patch
+    const { instrument, effects = [] } = bank.patch ?? {}
     if (!instrument) throw new Error('its patch has no instrument')
     const made = await Promise.allSettled(
       [instrument, ...effects].map((each) => makeDevice(engine.context, each)),

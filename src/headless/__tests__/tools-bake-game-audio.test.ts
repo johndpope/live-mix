@@ -1,0 +1,563 @@
+// What is said of a bake. Whoever asked for it hears nothing and opens no
+// file, so the answer has to tell what the game gets, what it costs a player,
+// what is not as it was written, and whom the recordings in it belong to.
+
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+
+import { NODE_DEVICES } from '../../core/devices'
+import { type JsonObject } from '../../core/json'
+import { type PlanarAudio } from '../../core/render/encode'
+import { describeStockWasmDevice } from '../../dsp'
+import { setAssetReader } from '../../dsp/assets'
+import { readBank } from '../../game/bank'
+import { isMap } from '../../game/bank-reader'
+import { BUDGET } from '../../game/loader'
+import { type Bake } from '../game/bake'
+import { WAV } from '../game/pack'
+import { type KeptThing } from '../game/record'
+import { type Thing } from '../game/thing'
+import { type Jobs } from '../jobs'
+import { type Report } from '../report'
+import { bakeGameAudio } from '../tools/bake-game-audio'
+import { GUIDE_PAGES } from '../tools/guide/pages.gen'
+import { type ToolHost } from '../tools/host'
+import { Making } from '../tools/making'
+import { bakeText } from '../tools/say-bake'
+import { callTool } from '../tools/tool'
+import { heldGames, KNOCK, soundIn, toneOf, UNPACKED, watched, withFiles } from './game-support'
+import { untoldIn } from './guide-game'
+import { STRICT } from './piece-support'
+import { say } from './rejections-support'
+import { readAssetsFromSource } from './support'
+import { filed, hostOf, libraryOf } from './tools-support'
+import { workOf } from './works-cases'
+
+vi.setConfig({ testTimeout: 60_000 })
+beforeAll(readAssetsFromSource)
+afterAll(() => setAssetReader(undefined))
+
+const AROUND: JsonObject = { ...KNOCK, loop: true, seconds: 0.3 }
+
+/** A host that a bank can be baked on, and the calls to it. */
+function baking(over: Partial<ToolHost> = {}) {
+  const held = heldGames(UNPACKED)
+  const host = hostOf({ games: held.games, ...over })
+  const call = (args: JsonObject) => callTool(bakeGameAudio, args, host)
+  /** Bakes a bank called Harbour, and answers with what was said. */
+  const said = async (bank: JsonObject, more: JsonObject = {}): Promise<string> => {
+    const { text, failed } = await call({ bank: { title: 'Harbour', ...bank }, ...more })
+    if (failed) throw new Error(text)
+    return text
+  }
+  return { ...held, host, call, said }
+}
+
+/** The line of an answer that says something of this. */
+const lineOf = (text: string, what: string): string | undefined =>
+  text.split('\n').find((line) => line.includes(what))
+
+/** What is worth a look in one thing of a bank. */
+const lookAt = (text: string, path: string): string | undefined =>
+  text.split('\n').find((line) => line.startsWith(`- ${path}: `))
+
+/** A short tone as loud as this, which is let out at its end. */
+function quieter(gain: number): PlanarAudio {
+  const audio = toneOf(0.2, gain)
+  const [samples] = audio.channels
+  const fade = 480
+  for (let i = 1; i <= fade; i += 1) samples[samples.length - i] *= (i - 1) / fade
+  return audio
+}
+
+describe('what is said of a bake', () => {
+  it('is where it is, what was made of it, and what it costs a player', async () => {
+    const { files, call } = baking()
+    const bank = {
+      title: 'Harbour',
+      sounds: { door: { sound: KNOCK }, step: { sound: { ...KNOCK, variations: 3 } } },
+      ambience: { night: { beds: { wind: { sound: AROUND } } } },
+    }
+    const { text, data } = await call({ bank })
+    expect(text.split('\n')[0]).toBe('harbour is baked: 3 things were made.')
+    expect(text).toContain('/games/harbour/bank.json')
+    const sounds = [...files].filter(([name]) => !name.endsWith('.json'))
+    const bytes = sounds.reduce((sum, [, content]) => sum + content.length, 0)
+    // What is around the wind is cut off once it is decoded, and a game does not hold it.
+    const around = 2 * 4800
+    const decoded = sounds.reduce((sum, [name, content]) => {
+      const { channels } = soundIn(content)
+      const frames = channels[0].length - (name.includes('wind') ? around : 0)
+      return sum + 4 * frames * channels.length
+    }, 0)
+    expect(data).toMatchObject({
+      ...{ name: 'harbour', folder: '/games/harbour', bank: '/games/harbour/bank.json' },
+      ...{ made: ['sounds.door', 'sounds.step', 'ambience.night.beds.wind'], stood: [] },
+      ...{ bytes, decoded, unused: [], missing: [] },
+    })
+    const cost = lineOf(text, 'A player fetches') ?? ''
+    expect(cost).toMatch(
+      /in 5 files: \d+ KB of beds and \d+ KB of sounds\. The largest: ambience\.night\.beds\.wind \(\d+ KB\), sounds\.step/,
+    )
+    // The wind is packed no less, and the step has three sounds: what is large to fetch need not be so in memory.
+    expect(lineOf(text, 'Once it is decoded')).toMatch(/that is \d+ KB\. The largest: sounds\.step/)
+    const again = await call({ bank })
+    expect(again.text.split('\n')[0]).toContain('nothing was changed')
+  })
+
+  it('has each recording that is somebody else’s, with what its licence asks for', async () => {
+    const door = filed('doors/Old door.wav', quieter(0.1))
+    const gate = filed('doors/Gate.wav', quieter(0.2))
+    const rain = filed('rain/Rain.wav', toneOf(0.3, 0.1))
+    const library = {
+      ...libraryOf({ '/mine': [door, gate, rain] }),
+      credit: (id: string) => (id === rain.found.id ? undefined : 'Doors by Ada, CC BY 4.0'),
+    }
+    const { said } = baking({ library })
+    const text = await said({
+      sounds: {
+        door: { sound: door.found.id },
+        slam: {
+          sound: { title: 'Slam', layers: { it: { kind: 'recorded', sound: door.found.id } } },
+        },
+        gate: { sound: gate.found.id },
+        rain: { sound: rain.found.id },
+        knock: { sound: KNOCK },
+      },
+    })
+    // What is asked for is told once, with all that it is asked for.
+    const credited = text.split('\n').filter((line) => line.includes('Doors by Ada, CC BY 4.0'))
+    expect(credited).toHaveLength(1)
+    for (const word of ['"Old door"', 'sounds.door', 'sounds.slam', '"Gate"', 'sounds.gate']) {
+      expect(credited[0]).toContain(word)
+    }
+    expect(credited[0]).not.toContain('sounds.knock')
+    expect(lineOf(text, '"Rain"')).toContain('sounds.rain')
+    expect(lineOf(text, '"Rain"')).toContain('nothing is known')
+    expect(text).toContain('allowed')
+    const own = await said({ sounds: { knock: { sound: KNOCK } } })
+    expect(own).not.toContain('allowed')
+  })
+
+  it('is that a game does not hold all of it at once, where it is more than a game holds', () => {
+    /** What is said of a bed that is so many bytes once it is decoded. */
+    const saidOf = (decoded: number): string => {
+      const thing: Thing = {
+        ...{ path: 'ambience.night.beds.sea', kind: 'bed', names: ['night', 'sea'] },
+        ...{ goesOn: true, content: null, uses: [] },
+        make: () => Promise.reject(new Error('It is made already.')),
+      }
+      const kept: KeptThing = {
+        ...{ at: 'ambience/night/sea', made: '', baked: {}, said: [], loudest: null },
+        sizes: { 'ambience/night/sea.webm': [2048, decoded] },
+      }
+      const its: Bake = {
+        ...{ folder: '/games/harbour', bank: { format: 1 }, isNewBank: true, unused: [] },
+        ...{ packing: WAV, things: [{ thing, kept, isNew: true, said: [] }] },
+      }
+      return bakeText('harbour', its, { issues: [], missing: new Map() })
+    }
+    expect(lineOf(saidOf(BUDGET), 'A player fetches')).toMatch(/ 2 KB in 1 file\. The largest: /)
+    expect(lineOf(saidOf(BUDGET), 'Once it is decoded')).toContain('that is 96.0 MB.')
+    expect(saidOf(BUDGET)).not.toContain('at a time')
+    const more = lineOf(saidOf(BUDGET + 1), 'Once it is decoded')
+    expect(more).toContain('A game holds 96.0 MB of that at a time')
+    // What a game can do about it, and what it need not fear.
+    expect(more).toContain('"budgetBytes"')
+    expect(more).toContain('never of what plays')
+  })
+
+  it('has every file that is not used any more by its name, for whoever takes them away', async () => {
+    const { said } = baking()
+    const steps = (variations: number): JsonObject => ({
+      sounds: { step: { sound: KNOCK, variations } },
+    })
+    expect(await said(steps(32))).not.toContain('not used any more')
+    const line = lineOf(await said(steps(1)), 'not used any more') ?? ''
+    for (let n = 2; n <= 32; n += 1) expect(line).toContain(`sounds/step_${n}.wav`)
+    expect(line).toContain('Take them away before the folder goes out')
+  })
+
+  it('is that there was nothing to make, where a bank has nothing of which a file is made', async () => {
+    // Nothing packs sound here, which is of no matter where there is none.
+    const { said } = baking({ ...withFiles({}), games: heldGames().games })
+    const banks: [others: JsonObject, why: string][] = [
+      [{}, 'there is nothing in it to make'],
+      // Here there is, once somebody has spoken it.
+      [{ lines: { hello: { file: './hello.wav' } } }, 'there is no recording of its lines'],
+    ]
+    for (const [others, why] of banks) {
+      const text = await said({ rooms: { hall: { space: 'hall' } }, ...others })
+      expect(text.split('\n')[0]).toContain(why)
+      expect(text).not.toContain('stood there already')
+      expect(text).not.toContain('A player fetches')
+      expect(text).not.toContain('WAV')
+    }
+  })
+
+  it('has what was left out of music before what came of that', async () => {
+    const piece = {
+      ...{ feel: STRICT, tempo: 240, form: 'a', parts: { bell: 'fm-glass' } },
+      // It is struck while the piece is still coming in.
+      sections: { a: { bars: 2, play: { bell: 'C5:1 r:3 | r:4' } } },
+      mix: { fadeIn: 6 },
+    }
+    const text = await baking().said({ music: { village: { piece } } })
+    expect(lookAt(text, 'music.village')).toMatch(
+      /comes in over 6 beats.* left out\. Its mix came out [\d.]+ dB louder for that/,
+    )
+  })
+
+  it('tells of WAV files where something else was asked for, and why', async () => {
+    const { files, said } = baking({ games: heldGames().games })
+    const bank = { ambience: { night: { beds: { wind: { sound: AROUND } } } } }
+    const why = lineOf(await said(bank), 'WAV') ?? ''
+    expect(why).toContain('Nothing here packs sound.')
+    // A short effect is a WAV file in any case, so it is not all of it that is larger for that.
+    expect(why).toMatch(/Music, beds, stings, lines and long effects .* eight times/)
+    expect(files.size).toBe(0)
+    expect(await baking().said(bank)).not.toContain('WAV')
+    expect(await baking().said(bank, { format: 'wav' })).not.toContain('WAV')
+  })
+})
+
+describe('what is said of music that a game plays note by note', () => {
+  const piece = {
+    ...{ feel: STRICT, tempo: 240, form: 'a', parts: { bell: 'fm-glass', low: 'string-bass' } },
+    sections: { a: { bars: 1, play: { bell: 'C5:4', low: 'C2:4' } } },
+  }
+
+  it('is no word on what it takes to fetch, nor on how that is packed: it has no file', async () => {
+    const { said } = baking({ games: heldGames().games })
+    const text = await said({ music: { village: { piece, live: true } } })
+    expect(text.split('\n')[0]).toContain('1 thing was made')
+    expect(text).not.toMatch(/fetches|WAV/)
+  })
+
+  it('is what the game hands in for that, and where it finds it', async () => {
+    const text = await baking().said({ music: { village: { piece, live: true } } })
+    const line = lineOf(text, 'music.village is played live') ?? ''
+    const [, ids = ''] = /which finds (.+) by their ids/.exec(line) ?? []
+    const found = ids
+      .split(/, | and /)
+      .map((id) => describeStockWasmDevice(id) ?? NODE_DEVICES.find((each) => each.id === id))
+    expect(found.length).toBeGreaterThan(1)
+    expect(found).not.toContain(undefined)
+    // Whoever writes the game imports them, and nothing is found under a part of a name.
+    expect(line.match(/[@/\w-]*live-mix[/\w-]*/g)).toEqual([
+      '@kieranklaassen/live-mix/game',
+      '@kieranklaassen/live-mix/dsp',
+      '@kieranklaassen/live-mix',
+    ])
+  })
+})
+
+describe('what is said of the code that plays it', () => {
+  it('is the page of the guide that has it', async () => {
+    const text = await baking().said({ sounds: { knock: { sound: KNOCK } } })
+    const [, topic] =
+      /music_guide under "([\w-]+)"/.exec(lineOf(text, 'createGameAudio') ?? '') ?? []
+    const page = GUIDE_PAGES.find((each) => each.topic === topic)
+    expect(page?.text).toContain('createGameAudio({ bank, base })')
+  })
+})
+
+describe('what is said of music that the code of the game plays', () => {
+  it('is that the game hands in what plays it, by the names that the bank has for that', async () => {
+    const music = { village: { player: 'radio' }, chase: { player: 'band' } }
+    const text = await baking().said({ music })
+    expect(lineOf(text, 'createGameAudio')).toContain(
+      'music.village and music.chase are played by the code of the game, so it also hands in "players", with "radio" and "band" in it.',
+    )
+    // Nothing of it is fetched, and the lines on that leave no gap where they are not.
+    expect(text).not.toContain('\n\n\n')
+    expect(await baking().said({ sounds: { knock: { sound: KNOCK } } })).not.toContain('"players"')
+  })
+})
+
+describe('what was rejected and is in the bank all the same', () => {
+  it('is told above everything else, each at its place in the bank', async () => {
+    const { host, said } = baking()
+    const sounds = { knock: { sound: KNOCK }, step: { sound: 'footstep-gravel', variations: 1 } }
+    expect(await said({ sounds })).toMatch(/^harbour is baked/)
+    await say(host, { reject: ['footstep-gravel'], said: 'not again' })
+    const lines = (await said({ sounds })).split('\n')
+    expect(lines[0]).toContain('They asked never to hear this again, and it is played all the same')
+    expect(lines[1]).toMatch(
+      /^- sounds\.step\.sound: footstep-gravel .*was rejected \("not again"\)$/,
+    )
+    expect(lines.slice(3, 5)).toEqual(['', expect.stringMatching(/^harbour is baked/)])
+  })
+})
+
+describe('what is worth a look', () => {
+  it('is a held sound that is no loop, a line that nobody recorded, and a layer with nothing in it', async () => {
+    const files = withFiles({ './thud.wav': quieter(0.5), './bell.wav': quieter(0.1) })
+    const { said } = baking(files)
+    const text = await said({
+      ...{ dials: { danger: 0 } },
+      sounds: { drill: { sound: KNOCK, held: true } },
+      lines: { hello: { file: './hello.wav' } },
+      music: {
+        village: {
+          piece: {
+            ...{ feel: STRICT, tempo: 240, form: 'a', loop: true },
+            parts: { thud: './thud.wav', bell: './bell.wav' },
+            sections: { a: { bars: 1, play: { thud: 'x...x...x...x...' } } },
+          },
+          layers: { tune: { parts: ['bell'], when: { danger: 0.5 } } },
+        },
+      },
+    })
+    expect(lookAt(text, 'sounds.drill')).toContain('does not go round')
+    expect(lookAt(text, 'lines.hello')).toContain('There is no file "./hello.wav"')
+    expect(lookAt(text, 'music.village')).toMatch(/"tune".*silent/)
+  })
+
+  it('is an effect that is far louder than the others are, with its level counted', async () => {
+    // Ten times as much is 20 dB. A soft one can be meant so.
+    const gains = { a: 0.08, b: 0.085, c: 0.075, d: 0.08, loud: 0.8, soft: 0.008, mended: 0.8 }
+    const files = Object.fromEntries(
+      Object.entries(gains).map(([name, gain]) => [`./${name}.wav`, quieter(gain)]),
+    )
+    const sounds = Object.fromEntries(
+      Object.keys(gains).map((name) => [
+        name,
+        { sound: `./${name}.wav`, ...(name === 'mended' && { level: -20 }) },
+      ]),
+    )
+    const text = await baking(withFiles(files)).said({ sounds })
+    expect(lookAt(text, 'sounds.loud')).toContain('20 dB louder')
+    expect(lookAt(text, 'sounds.loud')).toContain('"level": -20')
+    for (const name of ['a', 'b', 'c', 'd', 'soft', 'mended']) {
+      expect(lookAt(text, `sounds.${name}`)).toBeUndefined()
+    }
+  })
+
+  it('is a line that its own level takes far from the others', async () => {
+    const files = withFiles({ './hello.wav': quieter(0.02), './bye.wav': quieter(0.02) })
+    const lines = { hello: { file: './hello.wav' }, bye: { file: './bye.wav', level: 3 } }
+    const its = baking(files)
+    const look = lookAt(await its.said({ lines }), 'lines.bye') ?? ''
+    expect(look).toMatch(/"level" is 3.* dB softer than the other lines/)
+    const level = Number(/"level": ([\d.]+)/.exec(look)?.[1])
+    expect(level).toBeGreaterThan(15)
+    // It is the level that the other one was given. One that is near to it is meant so.
+    const { lines: baked } = JSON.parse(String(its.files.get('harbour/bank.json'))) as {
+      lines: Record<string, { level: number }>
+    }
+    expect(Math.abs(baked.hello.level - level)).toBeLessThan(0.1)
+    const nearer = { ...lines, bye: { ...lines.bye, level: level + 4 } }
+    expect(await its.said({ lines: nearer })).not.toContain('worth a look')
+  })
+
+  it('is a recording that is cut off at its end, or is silent', async () => {
+    const files = withFiles({ './cut.wav': toneOf(0.2, 0.1), './none.wav': quieter(0) })
+    const text = await baking(files).said({
+      sounds: { cut: { sound: './cut.wav' }, none: { sound: './none.wav' } },
+    })
+    expect(lookAt(text, 'sounds.cut')).toContain('no end to it')
+    expect(lookAt(text, 'sounds.none')).toMatch(/othing is heard in it[^.]*\.$/)
+  })
+})
+
+describe('what cannot be baked', () => {
+  it('is told all at once, with nothing rendered', async () => {
+    const { workers, jobs } = watched()
+    const { files, call } = baking({ workers })
+    const { text, failed } = await call({
+      bank: {
+        sounds: { step: { sound: 'footstep-gravl' }, door: { sound: KNOCK, levl: 2 } },
+        stings: { won: {} },
+      },
+    })
+    expect(failed).toBe(true)
+    expect(text.split('\n')[0]).toMatch(/^Nothing was baked: \d things are wrong\.$/)
+    for (const path of ['title', 'sounds.step.sound', 'sounds.door.levl', 'stings.won']) {
+      expect(lineOf(text, path)).toBeDefined()
+    }
+    expect(lineOf(text, 'sounds.step.sound')).toContain('footstep-gravel')
+    expect([jobs, files.size]).toEqual([[], 0])
+  })
+
+  it('is a line by its whole place, which is told with how it is sent', async () => {
+    const { call, files } = baking(withFiles({ '/voices/hello.wav': toneOf(0.5, 0.1) }))
+    const bankOf = (file: string) => ({ title: 'Harbour', lines: { hello: { file } } })
+    const { text, failed } = await call({ bank: bankOf('/voices/hello.wav') })
+    expect(failed).toBe(true)
+    expect(lineOf(text, 'lines.hello.file')).toContain('"folder"')
+    await call({ bank: bankOf('hello.wav'), folder: '/voices' })
+    expect(
+      [...files.keys()].filter((name) => name.startsWith('harbour/lines/hello.')),
+    ).toHaveLength(1)
+  })
+
+  it('is said where nothing is written to a disk', async () => {
+    const { text, failed } = await callTool(
+      bakeGameAudio,
+      { bank: { title: 'Harbour', sounds: { knock: { sound: KNOCK } } } },
+      hostOf(),
+    )
+    expect(failed).toBe(true)
+    expect(text).toContain('disk')
+  })
+})
+
+describe('a bank by its name', () => {
+  const bank = { sounds: { knock: { sound: KNOCK } } }
+
+  it('is that of a rehearsal, or of one that was not made yet', async () => {
+    const { host, files, call } = baking()
+    const { report } = workOf('Harbour') as { report: Report }
+    const document = { bank: { ...bank, title: 'Harbour' }, script: [] }
+    await host.works.keep({ kind: 'rehearsal', title: 'Harbour', document, report }, [quieter(0.1)])
+    // A piece has the same title, and is no bank.
+    await host.works.keep(workOf('Harbour night'), [quieter(0.1)])
+    expect((await call({ from: 'harbour' })).failed).toBeUndefined()
+    expect([...files.keys()]).toContain('harbour/sounds/knock.wav')
+    expect((await call({ from: 'harbour@1' })).text).toContain('nothing was changed')
+    const other = await call({ from: 'harbour-night' })
+    expect([other.failed, other.text]).toEqual([true, expect.stringContaining('a piece') as string])
+    const lost = await call({ from: 'harbor' })
+    expect([lost.failed, lost.text]).toEqual([true, expect.stringContaining('harbour') as string])
+    await host.works.draft({
+      kind: 'rehearsal',
+      title: 'Forest',
+      document: { title: 'Forest', bank },
+    })
+    expect((await call({ from: 'forest@draft' })).text).toContain('forest is baked')
+  })
+
+  it('is that of the game where a piece has its title too', async () => {
+    const { host, files, call } = baking()
+    const { report } = workOf('Harbour') as { report: Report }
+    const document = { bank: { ...bank, title: 'Harbour' }, script: [] }
+    // The first of them has the name, and the other one gets a number.
+    await host.works.keep(workOf('Harbour'), [quieter(0.1)])
+    await host.works.keep({ kind: 'rehearsal', title: 'Harbour', document, report }, [quieter(0.1)])
+    expect((await call({ from: 'harbour' })).text).toContain('harbour is baked')
+    expect([...files.keys()]).toContain('harbour/sounds/knock.wav')
+    expect((await call({ from: 'harbour@1' })).text).toContain('harbour@1 is a piece')
+  })
+
+  it('is said to be baked where it was sent whole, with where it is and how it is changed', async () => {
+    const { call } = baking()
+    await call({ bank: { ...bank, title: 'Harbour' } })
+    const { text, failed } = await call({ from: 'harbour' })
+    expect(failed).toBe(true)
+    expect(text).toContain('harbour is baked')
+    expect(text).toContain('/games/harbour/bank.json')
+    expect(text).toContain('"bank"')
+    expect((await call({ from: 'harbor' })).text).not.toContain('is baked')
+  })
+
+  it('is waited for while it is baked, ended by it, and not baked twice at once', async () => {
+    let letGo = (): void => undefined
+    const held = new Promise<void>((resolve) => {
+      letGo = resolve
+    })
+    const { workers } = watched()
+    const slow: ToolHost['workers'] = {
+      width: 1,
+      run: (name, input, run) => {
+        const done = held.then((): Promise<unknown> => workers.run(name, input, run))
+        return done as ReturnType<Jobs[typeof name]>
+      },
+    }
+    const { files, call } = baking({ workers: slow, making: new Making(0) })
+    const whole = { ...bank, title: 'Harbour' }
+    const { text, failed } = await call({ bank: whole })
+    expect(failed).toBeUndefined()
+    expect(text).toContain('harbour is being baked')
+    expect(text).toContain('{"from":"harbour"}')
+    const other = { ...whole, sounds: { knock: { sound: { ...KNOCK, seed: 2 } } } }
+    const twice = await call({ bank: other })
+    expect([twice.failed, twice.text]).toEqual([
+      true,
+      expect.stringContaining('Wait for it') as string,
+    ])
+    expect((await call({ from: 'harbour', stop: true })).text).toContain('was ended')
+    expect((await call({ from: 'harbour', stop: true })).failed).toBe(true)
+    expect([...files.keys()]).not.toContain('harbour/bank.json')
+
+    await call({ bank: whole })
+    letGo()
+    await vi.waitFor(async () => {
+      expect((await call({ from: 'harbour' })).text).toContain('harbour is baked')
+    })
+  })
+
+  it('is said to have been ended to a call that waits for it, and no sound of it to be wrong', async () => {
+    const { workers } = watched()
+    /** Another call ends it as soon as there is work to do. */
+    const ending: ToolHost['workers'] = {
+      width: 1,
+      run: (name, input, run) => {
+        const ended = waiting.call({ from: 'harbour', stop: true })
+        const done = ended.then((): Promise<unknown> => workers.run(name, input, run))
+        return done as ReturnType<Jobs[typeof name]>
+      },
+    }
+    const waiting = baking({ workers: ending, making: new Making(Infinity) })
+    const { text, failed } = await waiting.call({ bank: { ...bank, title: 'Harbour' } })
+    expect(failed).toBe(true)
+    expect(text).toBe('bake_game_audio failed: the making of game harbour was stopped')
+  })
+})
+
+describe('what is told of a bank', () => {
+  it('is, in the tool, an example that is right', () => {
+    const shown = bakeGameAudio.description.split('\n').filter((line) => line.startsWith('{'))
+    const banks = shown.map((line) => (JSON.parse(line) as JsonObject).bank).filter(isMap)
+    expect(banks).toHaveLength(1)
+    expect(readBank(banks[0]).issues).toEqual([])
+  })
+
+  it('is, in the guide, everything that can be written in one', () => {
+    const odd = { nonsense: 1 }
+    const turn = { dial: 'danger', param: 'tone', from: 0, to: 1 }
+    const things = {
+      sounds: { owl: { sound: 'owl', ...odd } },
+      music: {
+        village: {
+          ...{ piece: 'village', live: true, ...odd },
+          layers: { drums: { parts: ['kit'], ...odd } },
+          parts: { lead: { turns: [{ ...turn, ...odd }], ...odd } },
+        },
+      },
+      stings: { won: { piece: 'won', ...odd } },
+      ambience: {
+        night: {
+          ...{ beds: { sea: { sound: 'sea', ...odd } }, ...odd },
+          now_and_then: { owl: { every: [8, 20], ...odd } },
+        },
+      },
+      rooms: { hall: { space: 'hall', ...odd } },
+      lines: { hello: { file: 'hello.wav', ...odd } },
+    }
+    const bank = { title: 'Harbour', dials: { danger: 0 }, mix: odd, ...things, ...odd }
+    const { issues } = readBank(bank)
+    // One for the bank, one for its mix and one for each kind of thing that can be in it.
+    expect(issues.map(({ path }) => path).filter((path) => path.endsWith('nonsense'))).toHaveLength(
+      13,
+    )
+    expect(untoldIn(['game-bank', 'game-music', 'game-code'], issues)).toEqual([])
+  })
+
+  it('is, in the guide, that something can be in only while a dial is low', () => {
+    const [page] = GUIDE_PAGES.filter(({ topic }) => topic === 'game-music')
+    expect(page.text).toMatch(/"when": \{ "\w+": \[0, 0\.\d+\] \}/)
+  })
+})
+
+describe('a call of the tool', () => {
+  it('says one thing to do', async () => {
+    const { call } = baking()
+    const both = await call({ bank: { title: 'Harbour' }, from: 'harbour' })
+    expect([both.failed, both.text]).toEqual([
+      true,
+      expect.stringContaining('one of the two') as string,
+    ])
+    expect((await call({})).failed).toBe(true)
+    expect((await call({ stop: true })).text).toContain('"from"')
+  })
+})

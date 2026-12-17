@@ -18,6 +18,7 @@ import { type FetchOrder, type FetchSounds, type ToolLibrary } from '../headless
 import { Making } from '../headless/tools/making'
 import { SoundLibrary } from '../library/library'
 import { readFromDisk } from './files'
+import { gamesIn } from './games'
 import { NAME as CREDIT, toBeSaid } from './library/credits'
 import { decoderOf } from './library/decoder'
 import { DiskLibrary, type LibraryOptions } from './library/disk-library'
@@ -82,6 +83,7 @@ export function nodeHost(options: NodeHostOptions): Promise<NodeHost> {
     openFolder: (place) => insideOf(wholeFrom(cwd, place)),
     knownFolders: () => knownFolders().filter(({ there }) => there),
     fetchSounds: fetchingInto(works.folder, ffmpeg, signal),
+    games: gamesIn(works.folder, ffmpeg),
     async close() {
       const reason = new Error('The program was ended.')
       closing.abort(reason)

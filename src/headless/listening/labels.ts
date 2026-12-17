@@ -7,7 +7,7 @@
 // the same words. Those are complaints, and are kept as they were said.
 
 import { editDistance, listed, plainName } from '../names'
-import { PROBLEMS, REMARKS, UNSEEN } from '../report'
+import { canSay, PROBLEMS, REMARKS, UNSEEN } from '../report'
 import { quoted } from '../say'
 import { meantOf, type Subject } from './claims'
 import { apartIn, isNames, type Item, itemsIn, rowsIn, thingsIn } from './reading'
@@ -142,8 +142,10 @@ function readOne(
   { heard, said }: { readonly heard: boolean; readonly said?: string },
   subject: Subject,
 ): ReadText {
-  const { claims, parts, sections } = subject
-  const codes = [...new Set([...CODES, ...claims.map(({ code }) => code)])]
+  const { claims, parts, sections, isGame = false } = subject
+  // Of anything but a game those that are of one alone are words like any other: "missing: the second verse".
+  const known = CODES.filter((code) => isGame || canSay('piece', code))
+  const codes = [...new Set([...known, ...claims.map(({ code }) => code)])]
   const list = heard ? '"wrong"' : '"fine"'
   const plain: Label = { words: text, heard, told: false }
   const found = codeIn(text, codes)

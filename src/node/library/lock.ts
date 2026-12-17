@@ -19,6 +19,8 @@ import { hostname } from 'node:os'
 import { dirname } from 'node:path'
 import { setTimeout as after } from 'node:timers/promises'
 
+import { cleaned } from '../../library/words'
+
 /** A lock that was not touched for so long has been left. */
 const LEFT_MS = 60_000
 /** Often enough that a few busy seconds of its holder do no harm. */
@@ -33,6 +35,12 @@ export interface Holder {
   readonly host: string
   /** When it was taken, as an ISO date. */
   readonly since: string
+}
+
+/** Who it is, in words. They are read from a file, which anybody can have written. */
+export function holderSaid({ pid, host, since }: Holder): string {
+  const where = host === hostname() ? '' : ` on "${cleaned(host, 60)}"`
+  return `process ${pid}${where}, since ${cleaned(since, 30)}`
 }
 
 /** What the system calls it that went wrong. */

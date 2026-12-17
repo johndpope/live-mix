@@ -7,7 +7,9 @@
 //   json sound           what is sent as "sound" to make_sound
 //   json change          what is sent as "change", to what was made last on the page
 //   json find_sounds     all that is sent to the tool of that name, as with every tool
-//   json bank            the bank of a game
+//   json bank            the bank of a game, whose sounds, pieces and files all have to be there
+//   json script          what a game does, with the bank before it on the page
+//   js                   the code of a page that plays what was baked before it
 //   notes                a phrase in each line, in bars of four beats
 //   sfz                  an instrument in the file of a sampler
 //   sfz Mine/Bowls.sfz   the same at this place among the sounds of the person, so that
@@ -18,11 +20,13 @@
 // end: `sh install`. Whatever else a block says is a mistake, and so is one
 // that says nothing.
 //
-// A piece or a sound is right when nothing in it had to be mended and its
-// report finds no problem. A piece that is longer than `SHORT` is only checked.
-// A row that comes again, a loop that is fitted and a file that the library has
-// too are no mistakes, though the answer tells of them. The sounds of a person
-// that the examples name are in guide-sounds.ts.
+// What is made is right when nothing in it had to be mended and its report
+// finds no problem. A piece or a rehearsal that is longer than `SHORT` is only
+// checked. A row that comes again, a loop that is fitted, a file that the
+// library has too, the version of what a bank names and the length of a script
+// are no mistakes, though the answer tells of them. The sounds of a person that
+// the examples name are in guide-sounds.ts, and what is done with the bank of a
+// game in guide-game.ts.
 
 import { EventEmitter } from 'node:events'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -30,15 +34,16 @@ import { posix } from 'node:path'
 import { PassThrough, Readable } from 'node:stream'
 import { text as allOf } from 'node:stream/consumers'
 
-import { type JsonObject } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { parseSfz } from '../../dsp/zones/sfz'
-import { readBank } from '../../game'
+import { type GameBank, readBank } from '../../game'
 import { dullNoise, RATE } from '../../library/__tests__/fixtures/made-audio'
 import { readInstrumentFile } from '../../library/instrument-file'
 import { type NamedSound } from '../../library/instrument-host'
 import { type LibrarySound, type SoundStretch } from '../../library/types'
 import { command } from '../../node/command'
 import { catalogueEntries } from '../catalogue'
+import { readScript } from '../game/script'
 import { at, type Issue, issueLine } from '../issues'
 import { readPhrase } from '../music'
 import { listed } from '../names'
@@ -50,13 +55,16 @@ import { type ToolHost } from '../tools/host'
 import { HEADLESS_TOOLS } from '../tools/list'
 import { makeMusic } from '../tools/make-music'
 import { makeSound } from '../tools/make-sound'
+import { rehearseGameAudio } from '../tools/rehearse-game-audio'
 import { callTool, type HeadlessTool } from '../tools/tool'
+import { heldGames, UNPACKED } from './game-support'
+import { lackedBy, readWhole } from './guide-game'
 import { SOUNDS, SOUNDS_FOLDER } from './guide-sounds'
 import { filed, type Filed, type FiledInstrument, hostOf, libraryOf } from './tools-support'
+import { workOf } from './works-cases'
 
 /** Tools that texts may name before they are there. Their examples only have to be JSON. */
 export const STILL_TO_COME: readonly string[] = [
-  ...['bake_game_audio', 'rehearse_game_audio'],
   // Tells which notes a recording or a finished piece plays, bar by bar.
   'read_notes',
 ]
@@ -72,7 +80,7 @@ const NOT_RUN: Readonly<Record<string, string>> = {
   install: 'It changes the computer that it is typed at, and gets something from the network.',
 }
 
-/** A longer piece is only checked, in seconds. */
+/** A longer piece is only checked, and so is what a game does for longer. In seconds. */
 const SHORT = 30
 
 const TOOLS: ReadonlyMap<string, HeadlessTool> = new Map(
@@ -172,13 +180,25 @@ type Wrong = string | undefined
 const NOTHING_FOUND = /^Nothing (?:is really that|that comes with)/m
 const MENDED = /^filled in or mended:\n((?:- .*\n)+)/m
 /** What is told of how something is played, and is as it should be. */
-const TOLD = /: \d+ bars?(?: of .+?)? repeats? to fill | is a loop: | is in the library, as /
+const TOLD =
+  /: \d+ bars?(?: of .+?)? repeats? to fill | is a loop: | is in the library, as |: "[^"]+" is \S+@\d+$|seconds: is missing, so it is \d/
 const DRAFT = /^It is kept as (\S+),/m
 
-const saidOf = (issues: readonly Issue[]): Wrong =>
-  issues.length === 0 ? undefined : issues.map(issueLine).join('\n')
+const saidOf = (issues: readonly Issue[]): Wrong => {
+  const lines = issues.map(issueLine).filter((line) => !TOLD.test(line))
+  return lines.length === 0 ? undefined : lines.join('\n')
+}
 
 const asObject = (text: string): JsonObject => JSON.parse(text) as JsonObject
+
+/** The last second that a script names. */
+const lastOf = (script: JsonValue | undefined): number =>
+  Math.max(
+    0,
+    ...((script ?? []) as JsonObject[])
+      .flatMap(({ at, until }) => [at, until])
+      .filter((second) => typeof second === 'number'),
+  )
 
 /** What the file of an instrument says that nobody here understands. */
 function unreadIn(sfz: string): Wrong {
@@ -202,8 +222,10 @@ class Desk {
     [SOUNDS_FOLDER]: [...theirs().values()],
   }
   private readonly library = libraryOf(this.disk)
+  private readonly baked = heldGames(UNPACKED)
   private readonly host: ToolHost = hostOf({
     library: this.library,
+    games: this.baked.games,
     openFile: async (place) => {
       const { audio } = await fileAt(place)
       return audio ?? { channels: [], sampleRate: RATE }
@@ -216,6 +238,7 @@ class Desk {
     },
   })
   private last: { readonly tool: HeadlessTool; readonly name: string } | undefined
+  private bank: GameBank | undefined
 
   async run({ says, text }: Block): Promise<Wrong> {
     const why = NOT_RUN[says.split(' ').at(-1) ?? '']
@@ -236,8 +259,15 @@ class Desk {
         return this.call(makeSound, { sound: asObject(text) })
       case 'json change':
         return this.change(asObject(text))
-      case 'json bank':
-        return saidOf(readBank(JSON.parse(text)).issues)
+      case 'json bank': {
+        const { bank, issues } = await readWhole(asObject(text), this.host)
+        this.bank = bank
+        return saidOf(issues)
+      }
+      case 'json script': {
+        if (!this.bank) return 'is a script, and no bank is before it on this page'
+        return saidOf(readScript({ script: JSON.parse(text) as JsonValue }, this.bank).issues)
+      }
       case 'notes':
         return saidOf(
           text
@@ -247,10 +277,12 @@ class Desk {
         )
       case 'sfz':
         return unreadIn(text)
+      case 'js':
+        return (await lackedBy(text, this.baked.files)).join('\n') || undefined
       case 'sh':
         return this.type(text)
       default:
-        return `does not say what it is: json piece, json sound, json change, json bank, notes, sfz, sh, or json with the name of a tool. One that is not run says why at its end, with ${listed(Object.keys(NOT_RUN), 'or')}`
+        return `does not say what it is: json piece, json sound, json change, json bank, json script, notes, sfz, js, sh, or json with the name of a tool. One that is not run says why at its end, with ${listed(Object.keys(NOT_RUN), 'or')}`
     }
   }
 
@@ -281,9 +313,14 @@ class Desk {
     await this.library.add(SOUNDS_FOLDER)
   }
 
-  /** Whether a call is for a whole new piece that would take too long to make. */
-  private async isLong({ name }: HeadlessTool, { piece: written }: JsonObject): Promise<boolean> {
-    if (name !== makeMusic.name || written === undefined) return false
+  /** Whether a call is for a whole new piece, or for what a game does, that would take too long to make. */
+  private async isLong(
+    tool: HeadlessTool,
+    { piece: written, script, seconds }: JsonObject,
+  ): Promise<boolean> {
+    if (tool === rehearseGameAudio)
+      return ((seconds as number | undefined) ?? lastOf(script)) > SHORT
+    if (tool !== makeMusic || written === undefined) return false
     const { piece } = await checkPiece(written, { finder: soundFinder(this.host) })
     return piece !== null && outlinePiece(piece).seconds > SHORT
   }
@@ -295,20 +332,32 @@ class Desk {
   }
 
   private async call(tool: HeadlessTool, sent: JsonObject): Promise<Wrong> {
-    const order = (await this.isLong(tool, sent)) ? { ...sent, check: true } : sent
+    const isLong = await this.isLong(tool, sent)
+    const order = isLong ? { ...sent, check: true } : sent
     const { text, data, failed } = await callTool(tool, order, this.host)
     if (failed || NOTHING_FOUND.test(text)) return text
     const [, all = ''] = MENDED.exec(text) ?? []
     const mended = all.split('\n').filter((line) => line !== '' && !TOLD.test(line))
     if (mended.length > 0) return `had to be mended:\n${mended.join('\n')}`
-    if (tool !== makeMusic && tool !== makeSound) return undefined
+    if (tool !== makeMusic && tool !== makeSound && tool !== rehearseGameAudio) return undefined
     const { name = DRAFT.exec(text)?.[1] ?? '', report } = (data ?? {}) as {
       readonly name?: string
       readonly report?: Report
     }
     this.last = { tool, name }
     this.names.add(name.replace(/@.*/, ''))
+    if (tool === rehearseGameAudio && sent.bank) this.bank = readBank(sent.bank).value ?? undefined
+    // Whoever follows the page has made it, and names it in the bank of a game.
+    if (tool === makeMusic && isLong) await this.keep(name)
     return report && report.problems.length > 0 ? text : undefined
+  }
+
+  /** Keeps what was only checked as if it had been made, with no sound to it. */
+  private async keep(draft: string): Promise<void> {
+    const found = await this.host.works.open(draft)
+    if (!('draft' in found)) return
+    const { title, document } = found.draft
+    await this.host.works.keep({ ...workOf(title), document }, [])
   }
 
   private async type(text: string): Promise<Wrong> {
@@ -333,12 +382,15 @@ class Desk {
 /**
  * All that is wrong with a page: each example that does not do what it says,
  * with the line it begins on, and each name of a tool, a sound or a page that
- * is none.
+ * is none. Of a page that goes on from another the examples find what those of
+ * the page `before` have made.
  */
-export async function problemsIn(page: string): Promise<string[]> {
+export async function problemsIn(page: string, before = ''): Promise<string[]> {
   const { blocks, open, beside } = taken(page)
   if (open) return [`line ${open.line}: the block of code that begins here is never closed`]
   const desk = new Desk()
+  // What is wrong with one of these is told where its own page is run.
+  for (const block of taken(before).blocks) await desk.run(block).catch(() => undefined)
   const problems: string[] = []
   for (const block of blocks) {
     const wrong = await desk.run(block).catch((error: unknown) => String(error))

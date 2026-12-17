@@ -80,6 +80,10 @@ export interface NamedAudio {
   readonly round: boolean
   /** What there is to say of the choice, where another could have been meant. */
   readonly said?: string
+  /** What is to be said wherever it is heard. */
+  readonly credit?: string
+  /** What it is known by: another sound has another. */
+  readonly content?: string
   /** What it was made as, where it was made here: all of it, or one of its variations. */
   readonly kind?: WorkKind
   /** The work, where all of it is meant: it has its report already. */
@@ -134,6 +138,8 @@ function ofWork(work: KeptWork, variation: number | undefined, { works }: ToolHo
   return {
     ...{ id, title, kind, what: `a ${kind} that was made here` },
     round: report.piece ? report.piece.loop : document.loop === true,
+    // A version is never written over.
+    ...{ credit: report.credits?.join('; '), content: JSON.stringify([id, document]) },
     ...(isAll && { work }),
     read: async () => (await works.audio(id))[0],
   }
@@ -193,9 +199,11 @@ function ofSound(
     return unplayed(said === undefined ? quoted(asked) : `${said}. That`, sound, library)
   }
   const { id, name: title, plays } = sound
+  const { credit, content } = recording
   const entry = library?.get(id)
   return {
     ...{ id, title, said, what: entry ? 'a sound of the library' : 'a file' },
+    ...{ credit, content },
     // A piece lets rain go on, whether or not it was made to go round.
     round:
       entry?.type === 'sound'

@@ -1,0 +1,254 @@
+// What a bake leaves beside the bank for the one after it: which files there
+// are its own, what each thing was made from, and what was found when it was
+// made. So the next one makes only what was changed, goes on where this one
+// was ended, says again what there is to say of what stands, and writes over
+// nothing that is somebody's. A game has no use for any of it, and the bank is
+// read by games alone, so it is in a file of its own.
+
+import { canonicalJson, type JsonValue } from '../../core/json'
+import { type GameBank } from '../../game/types'
+import { idOfText } from '../../library/entry'
+import { freeName } from './file-names'
+import { type GameFolder } from './games'
+import { type Baked, type Thing, type ThingKind } from './thing'
+
+/** The bank that a game reads, and what the next bake reads. */
+export const BANK_FILE = 'bank.json'
+const RECORD_FILE = 'bake.json'
+
+const FORMAT = 1
+const ABOUT =
+  'What bake_game_audio knows its own files by when it bakes into this folder again. Keep it beside them. A game has no use for it.'
+
+/** The folder that the files of each kind are in. */
+const FOLDERS: Readonly<Record<ThingKind, string>> = {
+  sound: 'sounds',
+  bed: 'ambience',
+  sting: 'stings',
+  line: 'lines',
+  music: 'music',
+}
+
+/** A thing as it was made. */
+export interface KeptThing {
+  /** What the names of its files begin with: `sounds/old-door`. */
+  readonly at: string
+  /** A hash of all that it was made from. */
+  readonly made: string
+  readonly baked: Baked
+  /** What there is to say of it. */
+  readonly said: readonly string[]
+  /** How loud its loudest moment is, in LUFS. Null where that was not measured. */
+  readonly loudest: number | null
+  /** What each of its files takes in bytes, as it is and once it is decoded. */
+  readonly sizes: Readonly<Record<string, readonly [file: number, decoded: number]>>
+}
+
+/** A thing as it is written down: with what the rest of it is known by, so that a change by hand shows. */
+type WrittenThing = KeptThing & { readonly known: string }
+
+/** What is in the file. */
+interface Written {
+  readonly format: typeof FORMAT
+  readonly about: string
+  /** What the last bank is known by that was baked, and the one before it. */
+  readonly banks: readonly string[]
+  /** All files that bakes wrote here. */
+  readonly files: readonly string[]
+  readonly things: Readonly<Record<string, WrittenThing>>
+}
+
+/** The record of a folder that nothing was baked into. */
+const NOTHING: Pick<Written, 'banks' | 'files' | 'things'> = { banks: [], files: [], things: {} }
+
+/** A short text that is another one when anything in a value is. */
+export const hashOf = (value: JsonValue): string =>
+  idOfText(JSON.stringify(canonicalJson(value))).slice('lib:'.length)
+
+/** The record of one folder, while something is baked into it. */
+export class BakeRecord {
+  private readonly ours: Set<string>
+  private readonly foreign: readonly string[]
+  private things: ReadonlyMap<string, WrittenThing>
+  private banks: readonly string[]
+  /** What is in the file now. */
+  private text?: string
+  private saving: Promise<void> = Promise.resolve()
+
+  private constructor(
+    private readonly folder: GameFolder,
+    private readonly there: Set<string>,
+    private readonly bank: string | undefined,
+    { banks, files, things }: typeof NOTHING,
+  ) {
+    this.banks = banks
+    this.ours = new Set(files.filter((file) => there.has(file)))
+    this.foreign = [...there].filter((file) => !this.ours.has(file))
+    this.things = new Map(Object.entries(things))
+  }
+
+  /** Reads what stands in a folder, or says why nothing is baked into it. */
+  static async open(folder: GameFolder): Promise<BakeRecord | { readonly wrong: string }> {
+    const there = new Set(await folder.files())
+    const bank = there.has(BANK_FILE) ? await folder.read(BANK_FILE) : undefined
+    const text = there.has(RECORD_FILE) ? await folder.read(RECORD_FILE) : undefined
+    const written = text === undefined ? NOTHING : writtenIn(text)
+    const { path } = folder
+    if (!written) {
+      return {
+        wrong: `"${path}/${RECORD_FILE}" is no file that this version of live-mix wrote, and nothing is written over that may be somebody's. Move what is in that folder away, or give the bank another title, and bake again.`,
+      }
+    }
+    if (bank !== undefined && text === undefined) {
+      return {
+        wrong: `"${path}/${BANK_FILE}" has no ${RECORD_FILE} beside it, by which a bake knows what is its own there, and nothing is written over that may be somebody's. Put that back, or move all that is in the folder away, and bake again.`,
+      }
+    }
+    if (bank !== undefined && !written.banks.includes(hashIn(bank) ?? '')) {
+      return {
+        wrong: `"${path}/${BANK_FILE}" is not as a bake wrote it, and nothing is written over that may be somebody's. Move it away, and bake again. What was changed in it by hand belongs in the bank that is sent here: this one is made from that.`,
+      }
+    }
+    const record = new BakeRecord(folder, there, bank, written)
+    record.text = text
+    return record
+  }
+
+  /** What is known of a thing, by its place in the bank. */
+  get(path: string): KeptThing | undefined {
+    return this.things.get(path)
+  }
+
+  /** The same, where it was made from this and all of it is there. */
+  standing(path: string, made: string): KeptThing | undefined {
+    const kept = this.things.get(path)
+    const isWhole = kept && Object.keys(kept.sizes).every((file) => this.there.has(file))
+    return isWhole && kept.made === made ? kept : undefined
+  }
+
+  /**
+   * What the names of the files of each of these begin with. One that was made
+   * before keeps what it has, unless a file that is somebody else's is in its
+   * way by now.
+   */
+  placesFor(things: readonly Thing[]): ReadonlyMap<string, string> {
+    const others = this.foreign.map((file) => file.toLowerCase())
+    const isFree = (at: string): boolean => !others.some((file) => isFileAt(file, at))
+    const used = new Set([...this.things.values()].map(({ at }) => at))
+    return new Map(
+      things.map(({ path, kind, names }) => {
+        const before = this.things.get(path)?.at
+        if (before !== undefined && isFree(before)) return [path, before]
+        const folders = names.slice(0, -1).map((name) => freeName(name, () => true))
+        const folder = [FOLDERS[kind], ...folders].join('/')
+        const name = freeName(names[names.length - 1], (each) => {
+          const at = `${folder}/${each}`
+          return !used.has(at) && isFree(at)
+        })
+        used.add(`${folder}/${name}`)
+        return [path, `${folder}/${name}`]
+      }),
+    )
+  }
+
+  /**
+   * Writes the files of a thing, and keeps what it is. That they are ours is
+   * written down before they are: where a bake ends in between, the next one
+   * would take them for somebody's.
+   */
+  async keep(path: string, kept: KeptThing, files: ReadonlyMap<string, Uint8Array>): Promise<void> {
+    for (const file of files.keys()) this.ours.add(file)
+    // Until they are all there it is none that was made.
+    this.things = new Map([...this.things].filter(([each]) => each !== path))
+    await this.save()
+    for (const [file, bytes] of files) {
+      await this.folder.write(file, bytes)
+      this.there.add(file)
+    }
+    this.things = new Map([...this.things, [path, { ...kept, known: knownBy(kept) }]])
+    await this.save()
+  }
+
+  /**
+   * Writes the bank, where it is another one than is there, and what is known of
+   * its things in their order. Answers whether it was another, and with those
+   * files of earlier bakes that it does not name.
+   */
+  async close(
+    bank: GameBank,
+    paths: readonly string[],
+  ): Promise<{ readonly isNewBank: boolean; readonly unused: readonly string[] }> {
+    const text = `${JSON.stringify(bank, null, 2)}\n`
+    const now = hashOf(JSON.parse(text) as JsonValue)
+    const before = this.bank === undefined ? undefined : hashIn(this.bank)
+    const named = new Set(paths)
+    const others = [...this.things].filter(([path, { sizes }]) => {
+      const files = Object.keys(sizes)
+      return !named.has(path) && files.length > 0 && files.every((file) => this.there.has(file))
+    })
+    const its = paths.flatMap((path) => {
+      const kept = this.things.get(path)
+      return kept ? [[path, kept] as const] : []
+    })
+    this.things = new Map([...its, ...others])
+    const isNewBank = now !== before
+    // Both, since a bake can end between the one file and the other.
+    if (isNewBank) this.banks = [now, ...(before === undefined ? [] : [before])]
+    await this.save()
+    if (isNewBank) await this.folder.write(BANK_FILE, text)
+    const used = new Set(its.flatMap(([, { sizes }]) => Object.keys(sizes)))
+    return { isNewBank, unused: [...this.ours].filter((file) => !used.has(file)).sort() }
+  }
+
+  /** Writes the record down, one time after the other, where it is another than it was. */
+  private save(): Promise<void> {
+    this.saving = this.saving.then(async () => {
+      const written: Written = {
+        ...{ format: FORMAT, about: ABOUT, banks: this.banks, files: [...this.ours].sort() },
+        things: Object.fromEntries(this.things),
+      }
+      const text = `${JSON.stringify(written, null, 2)}\n`
+      if (text === this.text) return
+      await this.folder.write(RECORD_FILE, text)
+      this.text = text
+    })
+    return this.saving
+  }
+}
+
+/** Whether a file is one of those whose names begin with `at`: `sounds/door.wav` and `sounds/door_2.wav`, and not `sounds/door-2.wav`. */
+const isFileAt = (file: string, at: string): boolean =>
+  file.startsWith(at) && ['', '.', '_', '/'].includes(file.charAt(at.length))
+
+/** What a bank is known by however its text is laid out, or undefined where a text is none. */
+function hashIn(text: string): string | undefined {
+  const value = valueIn(text)
+  return value === undefined ? undefined : hashOf(value)
+}
+
+const knownBy = (thing: object): string => hashOf(JSON.parse(JSON.stringify(thing)) as JsonValue)
+
+/**
+ * What a bake wrote down. A thing that was changed by hand since is none that
+ * was made: what it says of its files can not be gone by, so it is made again.
+ */
+function writtenIn(text: string): typeof NOTHING | undefined {
+  const value = valueIn(text) as Partial<Written> | null | undefined
+  if (value?.format !== FORMAT) return undefined
+  const { banks, files, things } = value
+  if (!Array.isArray(banks) || !Array.isArray(files)) return undefined
+  if (typeof things !== 'object' || things === null) return undefined
+  const asKept = Object.entries(things).filter(([, its]: [string, WrittenThing | null]) => {
+    const { known, ...rest } = its ?? { known: '' }
+    return known === knownBy(rest)
+  })
+  return { banks: banks as string[], files: files as string[], things: Object.fromEntries(asKept) }
+}
+
+function valueIn(text: string): JsonValue | undefined {
+  try {
+    return JSON.parse(text) as JsonValue
+  } catch {
+    return undefined
+  }
+}

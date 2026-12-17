@@ -200,7 +200,7 @@ describe('a bank with many mistakes', () => {
         [
           'effects',
           [
-            'there is no "effects" here, where format, title, sounds, music, stings, ambience, rooms, lines, dials and mix can stand',
+            'there is no "effects" here, where title, sounds, music, stings, ambience, rooms, lines, dials and mix can stand',
           ],
         ],
         ['dials.danger', ['is 3, and the value a dial begins with goes from 0 to 1']],
@@ -284,6 +284,24 @@ describe('a bank with many mistakes', () => {
       [path, `has nothing to play: it needs ${works}, or "files" once it is baked`],
     ])
     expect(JSON.stringify(kept)).not.toContain('"it"')
+  })
+
+  it('is not sent to what a bake writes, by a word that nothing here knows', () => {
+    const odd = { zzz: 1 }
+    const { said } = read({
+      sounds: { door: { sound: 'door', ...odd } },
+      music: { town: { piece: 'town', live: true, parts: { lead: odd }, ...odd } },
+      lines: { hello: { file: 'hello.wav', ...odd } },
+    })
+    expect(said).toHaveLength(4)
+    for (const [, message] of said) expect(message).not.toMatch(/files|phrases|patch|format/)
+    // Whoever writes the notes of a piece by hand says what plays them.
+    const phrases = [{ section: 'a', seconds: 2, notes: { lead: [] } }]
+    const patch = { instrument: { deviceId: 'glass' } }
+    const live = { town: { parts: { lead: { patch, ...odd } }, phrases } }
+    expect(read({ music: live }).said).toEqual([
+      ['music.town.parts.lead.zzz', expect.stringContaining('where patch, level') as string],
+    ])
   })
 
   it('gives no list of files or phrases that has nothing in it', () => {
@@ -452,6 +470,22 @@ describe('music in a bank', () => {
       ['town.parts.pad.turns[2].dial', 'there is no dial "dark"', 'danger'],
       ['town.parts.pad.turns[3].dial', 'is missing: the dial that turns it'],
       ['town.parts.pad.turns[3].to', 'is missing: the reading of the control with the dial at 1'],
+    ])
+  })
+
+  it('says of the parts of a piece that is still to be baked what a dial turns, and no patch', () => {
+    const turns = [{ dial: 'danger', param: 'cutoff', device: 1, from: 200, to: 4000 }]
+    const town = { piece: 'village', live: true, layers: { low: { parts: ['bass'] } } }
+    const written = {
+      dials: { danger: 0 },
+      music: { town: { ...town, parts: { pad: { turns } } } },
+    }
+    const { bank, said } = read(written)
+    expect(said).toEqual([])
+    expect(bank?.music?.town.parts).toEqual({ pad: { turns } })
+    // Without the piece there is nothing to take one from.
+    expect(music({ player: 'storm', parts: { pad: { turns } } })).toEqual([
+      ['town.parts.pad.patch', 'is missing: what plays the notes, and the effects after it'],
     ])
   })
 

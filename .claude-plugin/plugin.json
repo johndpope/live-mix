@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "live-mix",
-  "description": "Makes music and sound effects on your computer, out of your own recordings and the sounds it brings: the tools that render, mix and measure them, and skills that say how to use these well.",
+  "description": "Makes music, sound effects and the sound of whole games on your computer, out of your own recordings and the sounds it brings: the tools that render, mix and measure them, and skills that say how to use these well.",
   "author": { "name": "Kieran Klaassen" },
   "homepage": "https://github.com/kieranklaassen/live-mix#readme",
   "repository": "https://github.com/kieranklaassen/live-mix",

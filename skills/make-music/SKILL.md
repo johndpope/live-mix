@@ -52,4 +52,4 @@ If npm says that a script of it was blocked, leave that so: it has run by then. 
 
 One of four parts is written out in [a-piece](references/a-piece.md): a loop held and cut, chords, a bass on their roots, and an end at half speed.
 
-In these pages a block `piece` or `change` goes to `make_music`, any other to the tool it names. Their recordings stand for those you find. A door, rain or a click has [a guide of its own](../make-sound-effects/SKILL.md).
+In these pages a block `piece` or `change` goes to `make_music`, any other to the tool it names. Their recordings stand for those you find. A door, rain or a click has [a guide of its own](../make-sound-effects/SKILL.md), and so has [the sound of a game](../make-game-audio/SKILL.md).

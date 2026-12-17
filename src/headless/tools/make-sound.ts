@@ -8,6 +8,7 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { isId } from '../../library/entry'
 import { FieldReader, inside } from '../fields'
 import { type Issue, stops } from '../issues'
+import { type JobRun } from '../jobs'
 import { listed, nearestNames } from '../names'
 import { type FoundSound } from '../piece'
 import { bankSound } from '../piece/sounds'
@@ -38,7 +39,7 @@ import { readWorkName } from './works'
 const MEASURED = 0.97
 
 /** A recipe with the recordings in it found, so that it can be made. */
-interface Ready {
+export interface Ready {
   readonly recipe: SoundRecipe
   /** Each by what its layer calls it. */
   readonly recordings: ReadonlyMap<string, Recording>
@@ -98,7 +99,7 @@ function lacks(document: JsonObject): string | undefined {
   return bare && `"kind" for its layer ${quoted(bare[0])}`
 }
 
-async function readSound(document: JsonObject, host: ToolHost): Promise<Read<Ready>> {
+export async function readSound(document: JsonObject, host: ToolHost): Promise<Read<Ready>> {
   const { value, document: recipe, issues } = readRecipe(document)
   // Nothing comes of one that has a mistake in it, and its recordings are looked for all the same.
   const played = await withRecordings(layersIn(recipe ?? {}), host)
@@ -333,12 +334,31 @@ const howOften = ({ times, every }: Repeat): string =>
 
 // --- The making --------------------------------------------------------------------------------
 
-async function makeReady(
+/** Reads the recordings of a sound, and gives what makes one of its variations, from 0. */
+export async function variationsOf(
   { recipe, recordings }: Ready,
+  { workers }: Pick<ToolHost, 'workers'>,
+): Promise<(variation: number, run?: JobRun) => Promise<PlanarAudio>> {
+  const played = await Promise.all(
+    [...recordings].map(async ([id, { takes }]) => [id, await takes()] as const),
+  )
+  return (variation, run) => {
+    // Where there are several takes, each variation plays the next one.
+    const recorded: Record<string, PlanarAudio> = Object.fromEntries(
+      played.map(([id, takes]) => [id, takes[variation % takes.length]]),
+    )
+    return workers.run('sound', { recipe, variation, recorded }, run)
+  }
+}
+
+async function makeReady(
+  ready: Ready,
   _document: JsonObject,
-  { workers }: ToolHost,
+  host: ToolHost,
   { signal, onProgress }: Required<ToolRun>,
 ): Promise<Product> {
+  const { recipe, recordings } = ready
+  const { workers } = host
   const { title, loop = false, variations = 1 } = recipe
   let done = 0
   const tell = (): void => {
@@ -346,16 +366,10 @@ async function makeReady(
     onProgress(MEASURED * (done / variations), said)
   }
   tell()
-  const played = await Promise.all(
-    [...recordings].map(async ([id, { takes }]) => [id, await takes()] as const),
-  )
+  const render = await variationsOf(ready, host)
   const made = await sideBySide(variations, workers.width, signal, async (variation, ended) => {
-    // Where there are several takes, each variation plays the next one.
-    const recorded: Record<string, PlanarAudio> = Object.fromEntries(
-      played.map(([id, takes]) => [id, takes[variation % takes.length]]),
-    )
     const run = { signal: ended }
-    const audio = await workers.run('sound', { recipe, variation, recorded }, run)
+    const audio = await render(variation, run)
     const reported = await reportSound(title, { audio, round: loop }, { workers, ...run })
     done += 1
     tell()
@@ -369,7 +383,7 @@ async function makeReady(
 }
 
 /** Does something once for each of so many, as many at once as there are workers. */
-async function sideBySide<Made>(
+export async function sideBySide<Made>(
   count: number,
   width: number,
   signal: AbortSignal,

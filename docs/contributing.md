@@ -73,6 +73,7 @@ src/
   headless/music/     the text of notes, steps and chords, read; ways to follow chords; feel
   headless/piece/     a piece: read and checked, laid out, levelled, rendered
   headless/sound/     a sound recipe: read and checked, rendered; kinds/ of layer, the bank/ of recipes that ship
+  headless/game/      the sound of a game with no game: a bank made into the files that a game ships, and a script played on one
   headless/catalogue/ what ships, described and found by words; facts.gen.ts is measured (scripts/measure-bank.mjs)
   headless/report/    what was measured of a render, in words, and its picture
   headless/faults/    what is done to a piece to make it worse on purpose, to learn what a report misses and what an ear hears
