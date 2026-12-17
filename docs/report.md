@@ -319,10 +319,12 @@ What each place is, nobody is told before every place has an answer. The tool
 answers a model, and one that knew would lead the person. So the answer and the document
 of a blind file have numbers and that one question, and no time, section, bar or
 code: beside the report a time would say as much as a name. All places are as
-long as each other, and their order is drawn. Neither `measure_audio` nor
-`make_reel` takes such a file, by its name or by its place, because a report of
-it would say at which second something is wrong, and `describe_sounds` tells what
-it asks and nothing of what was measured.
+long as each other, and their order is drawn. Nothing measures such a file, and
+nothing that is measured plays it: `measure_audio`, `make_reel`, `make_sound`,
+`make_music`, `try_sounds` and the sound of a game do not take it, by its name or
+by its place, because a report would say at which second something is wrong.
+`describe_sounds` tells what it asks and nothing of what was measured. A profile
+takes it, as twelve numbers of all of it, which say nothing of a place.
 
 What each was is kept with the records, where `keep_verdict` finds it by the
 name and the document of the file. Another file can have that name, in another
@@ -333,7 +335,9 @@ Where it is gone since or cannot be read, what they answer is kept and counts
 for nothing. `keep_verdict` says so, and of one that cannot be read why and what
 to do. A file that is not blind is handed over all the same, and the answer says
 that it is not counted. All this guards against a slip and not against intent,
-because the record lies on the disk for whoever goes looking.
+because the record lies on the disk for whoever goes looking. The file is known
+by its name, so a copy under another one is a file like any other, and so is one
+in a folder of the library.
 
 - **How a place is spoilt.** One of the faults that are done to a place
   ([below](#how-often-it-stays-silent)) is planted in the document and the piece

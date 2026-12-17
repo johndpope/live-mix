@@ -16,6 +16,7 @@ import { type ToolLibrary } from './library'
 import { noSound, type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
 import { openLeft, type Rejected, rejectedIn } from './rejected'
+import { blindReelIn } from './unmeasured'
 import { type KeptWork, readWorkName, type WorkKind } from './works'
 
 // --- A recording -----------------------------------------------------------------------------
@@ -173,6 +174,9 @@ async function ofFile(
   host: ToolHost,
   stretch?: Stretch,
 ): Promise<NamedAudio | Nowhere> {
+  // By its file a blind reel is what it is by its name, or it would be measured by that.
+  const reel = await blindReelIn(asked, host)
+  if (reel) return ofWork(reel, undefined, host)
   const found = await soundFinder(host).find(asked)
   if (!('wrong' in found)) return ofSound(asked, found, host)
   const { openFile } = host

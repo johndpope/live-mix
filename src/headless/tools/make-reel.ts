@@ -11,7 +11,6 @@ import { blindReel, type Unspoilt } from '../listening/blind-reel'
 import {
   asDocument,
   keepReel,
-  readReel,
   type ReelDocument,
   type ReelRecord,
   reelsMade,
@@ -46,6 +45,7 @@ import { asTold, besideUnread } from './profiles'
 import { digestOf, recordOf, type Records } from './records'
 import { blindAnswer, type BlindOne, nothingToAsk, plainAnswer, WHOLE } from './reel-said'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
+import { fileNamed } from './unmeasured'
 import { isAnswered, type KeptWork, MAKERS, nameOfTitle, readWorkName, versionName } from './works'
 
 /** How long one is, in seconds, unless a call says it. */
@@ -372,11 +372,8 @@ async function blindOne(
   return { reel: kept, document, found, noClean }
 }
 
-/** The name that a file has without its ending. Undefined for what is no such file. */
-const fileNamed = (id: string): string | undefined => /([^/\\]+)\.wav$/i.exec(id)?.[1]
-
 /** What was made here that a call names, by its name or by the place of its file. Undefined for what comes from elsewhere. */
-async function madeHere(
+export async function madeHere(
   { id, work }: NamedAudio,
   { works }: Pick<ToolHost, 'works'>,
 ): Promise<KeptWork | undefined> {
@@ -384,17 +381,6 @@ async function madeHere(
   if (file === undefined) return work
   const found = await works.open(file)
   return 'work' in found ? found.work : undefined
-}
-
-/** Why something that a call names is not measured: what is wrong in a blind reel is for a person to find. Undefined for all else. */
-export async function whyUnmeasured(
-  named: NamedAudio,
-  host: Pick<ToolHost, 'works'>,
-): Promise<string | undefined> {
-  const made = await madeHere(named, host)
-  return made && readReel(made)?.blind
-    ? `${made.name} is a blind reel, and is not measured: what is wrong in it is for the person to find. keep_verdict tells it once every place of it has an answer.`
-    : undefined
 }
 
 // --- Kept --------------------------------------------------------------------------------------------

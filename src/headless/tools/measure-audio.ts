@@ -11,11 +11,12 @@ import { amount, quoted } from '../say'
 import { toldBefore } from './heard'
 import { type ToolHost } from './host'
 import { dataOf, fileLines, variationLines } from './make'
-import { whyUnmeasured } from './make-reel'
+import { madeHere } from './make-reel'
 import { type Nowhere, saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio, type Stretch } from './named-audio'
 import { notBeside, profileInstead, toldBeside, toldOnce } from './profiles'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
+import { whyUnmeasured } from './unmeasured'
 import { isAnswered, type KeptWork, type WorkFiles } from './works'
 
 /** How much of the way it is when all is read, and when it is measured. */
@@ -90,7 +91,7 @@ async function measureNamed(
     from === 0 && (to === undefined || to >= whole.seconds)
   const read = await Promise.all(
     [its, ...(other ? [other] : [])].map(async (named) => {
-      const wrong = await whyUnmeasured(named, host)
+      const wrong = whyUnmeasured(await madeHere(named, host))
       if (wrong !== undefined) return { wrong }
       return named.work && isAll(named.work)
         ? kept(named.work, named, host)
