@@ -177,6 +177,18 @@ describe('what lies in the folder', () => {
     }
   })
 
+  it('says nothing of where a draft came from either, or of what it is set against', async () => {
+    const its = { kind: 'piece', title: 'Rain', document: { bars: 4 } } as const
+    const draft = await folder().draft({ ...its, from: 'owl', against: 'hail@1' })
+    const path = at('.drafts/rain@draft.json')
+    const text = await readFile(path, 'utf8')
+    expect(text).toContain('  "from": "owl",\n  "against": "hail@1",\n  "made": ')
+    expect(await folder().open('rain')).toEqual({ draft })
+    const fields = JSON.parse(text) as Record<string, unknown>
+    await writeFile(path, JSON.stringify({ ...fields, from: 5, against: ['hail@1'] }))
+    expect(await folder().open('rain')).toEqual({ draft: { ...its, name: 'rain@draft' } })
+  })
+
   it('is made with the first thing that is kept, and not by asking for one', async () => {
     out = join(base, 'a/b/Made')
     // What is said of it is true as well where its disk is not connected, or another one was named.
