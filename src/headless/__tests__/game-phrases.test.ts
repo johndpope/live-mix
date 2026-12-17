@@ -23,7 +23,7 @@ import {
   pieceWith,
   PLAIN,
 } from './kit-support'
-import { pieceOf, STRICT } from './piece-support'
+import { pieceOf, played, STRICT } from './piece-support'
 
 const planOf = async (document: JsonObject): Promise<PlannedMusic> =>
   planMusic(await pieceOf({ feel: STRICT, parts: { bell: 'bell' }, ...document }, ...SOUNDS))
@@ -211,6 +211,30 @@ describe('a section that comes again', () => {
     expect(notesOf(plan.phrases[2])).toEqual(notesOf(plan.phrases[0]))
     expect(isSame(plan, 0, 2)).toBe(true)
   })
+
+  it.each(['a b a c', 'd a b a c'])(
+    'leaves the chords after it as they are in the piece, where it plays none, in %s',
+    async (form) => {
+      const chords = (name: string): JsonObject => ({
+        ...{ bars: 1, chords: name },
+        play: { bell: { follow: 'chords' } },
+      })
+      const document = {
+        ...{ feel: STRICT, parts: { bell: 'bell' }, form },
+        sections: {
+          a: { bars: 1, play: { bell: 'C5:4' } },
+          ...{ b: chords('G7b9'), c: chords('Abmaj7'), d: chords('G7') },
+        },
+      }
+      const { phrases } = await planOf(document)
+      const { bell } = await played(document, ...SOUNDS)
+      const last = 4 * (phrases.length - 1)
+      const inPiece = bell.notes.filter(({ beat }) => beat >= last).map(({ note }) => note)
+      // It goes on from that of "b", where it would lie otherwise by itself and after "d".
+      expect(notesOf(phrases[phrases.length - 1]).map(([, note]) => note)).toEqual(inPiece)
+      expect(inPiece).toEqual([55, 60, 63, 68])
+    },
+  )
 
   it('is another sound where something that was held before it goes on', async () => {
     const plan = await planOf({

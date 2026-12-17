@@ -383,6 +383,17 @@ describe('what is said of music in layers', () => {
     expect(await saidAt([0, 9, 0], [0, 50, 0], 2)).toBe('')
   })
 
+  it('is each part that an instrument plays another way in the piece, for what it has in it there', async () => {
+    const document = one({})
+    const made = await madeOf(document)
+    const saidAt = (thud: number, bell: number): Promise<string> =>
+      saidOf(document, { ...made, partsDb: new Map(Object.entries({ thud, bell })) })
+    expect(await saidAt(1.4, -2.2)).toBe(
+      'Each phrase begins with its instruments at rest, and in the piece they still have in them what they played before. So "thud" is up to 1.4 dB louder and "bell" is up to 2.2 dB softer than there.',
+    )
+    expect(await saidAt(0.9, -0.9)).toBe('')
+  })
+
   it('is no other loudness of a section than what is heard of it', async () => {
     // Of a stroke and a long rest a meter counts the stroke alone, or its last breath as well.
     const document = one({
@@ -456,7 +467,7 @@ describe('what is said of music in layers', () => {
     // What much of it is, where there is something to do about that.
     expect(await saidOfSize(1.25 * BUDGET, { ringsOn: 0.2, again: 0.2 })).toBe(said)
     expect(await saidOfSize(1.25 * BUDGET, { ringsOn: 0.5 })).toMatch(
-      / 60\.0 MB of that rings on after its phrase, over the next one\. .*"pedal" is changed/,
+      / 60\.0 MB of that rings on after its phrase, .*"pedal" is changed .*"params" of an instrument/,
     )
     expect(await saidOfSize(1.25 * BUDGET, { again: 0.5 })).toMatch(
       / 60\.0 MB of that is sections that come again .* since the sections around them do something/,

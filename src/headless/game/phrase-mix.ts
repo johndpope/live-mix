@@ -15,6 +15,7 @@ import { underFoot } from '../piece/ringing'
 import { TAIL_SEC } from '../piece/stretches'
 import { type Work, workOf } from '../piece/work'
 import { bounceOnTime } from '../render'
+import { type PlayedSound } from './at-rest'
 import { downAlready, footFrom, type Heard, type Play, strokesUntil } from './goes-on'
 import { type PhrasePart, type PlannedMusic, type Share } from './phrases'
 
@@ -35,16 +36,16 @@ export interface PhraseMixOptions extends Maker {
 }
 
 /** A sound of a part, by the frame of the phrase it begins on. */
-interface Placed {
-  readonly at: number
+interface Placed extends PlayedSound {
   readonly source: string
-  readonly audio: PlanarAudio
 }
 
 /** Some parts of a phrase as they are heard. */
 export interface MixedPhrase {
   readonly sound: PlanarAudio
   readonly heard: Heard
+  /** What each of the parts plays, by its name: before its level, its group and any room. */
+  readonly plays: ReadonlyMap<string, readonly PlayedSound[]>
 }
 
 /**
@@ -226,7 +227,8 @@ export function phraseMixer(
       return [part.name, mostOf(each)] as const
     })
     const untilSec = mostOf([untilOf(sound), ...ofParts.map(([, sec]) => sec)])
-    return { sound, heard: { untilSec, parts: new Map(ofParts) } }
+    const plays = new Map(parts.map(({ part }, index) => [part.name, sounds[index]]))
+    return { sound, heard: { untilSec, parts: new Map(ofParts) }, plays }
   }
 }
 

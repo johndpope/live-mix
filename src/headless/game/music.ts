@@ -13,6 +13,7 @@ import { HeldRenders } from '../piece/held'
 import { makeAll, type MakingWith, madeOf, missingOf, prepareToPlay, struckOn } from '../piece/make'
 import { type Maker, renderPiece, type RenderedPiece, soundingParts } from '../piece/render'
 import { dbOf, gainOf, hear, loudnessOf } from '../piece/series'
+import { partsBeside, type PlayedSound } from './at-rest'
 import { isAlike, jumpsOf, type Play } from './goes-on'
 import { layerOf, type Layers, MAIN } from './layers'
 import { type SharedDevice, withoutShared } from './left-out'
@@ -53,6 +54,8 @@ export interface MusicSound {
   readonly changedDb: number
   /** How far the limiter at the end of the piece held its peaks down, in dB: a game has none. */
   readonly heldDb: number
+  /** How much louder each part is in a phrase than in the piece, in dB, where that is most: by its name. */
+  readonly partsDb: ReadonlyMap<string, number>
   /** What moves over the whole piece and is not where it began once that is over: it jumps with each round. */
   readonly jumps: readonly MoveTarget[]
   /** Those of the sounds that play what one before them does, and are another one for where they stand in the piece. */
@@ -93,23 +96,28 @@ export async function renderMusic(
     const made = new Map<string, (MixedPhrase & { readonly play: Play })[]>()
     const silence = silent(SILENCE_SEC, sampleRate)
     const sounds: ReadonlyMap<string, PlanarAudio>[] = []
+    const plays: MixedPhrase['plays'][] = []
     for (const phrase of plan.phrases) {
       const its = new Map<string, PlanarAudio>()
+      const played: [string, readonly PlayedSound[]][] = []
       for (const name of new Set(phrase.parts.map(({ part }) => inLayer(part.name)))) {
         const parts = phrase.parts.filter(({ part }) => inLayer(part.name) === name)
         const play = { phrase, parts }
         const key = soundOf(phrase, parts, plan)
-        const plays = made.get(key) ?? []
-        const same = plays.find((each) => isAlike(each.play, play, each.heard, plan))
+        const known = made.get(key) ?? []
+        const same = known.find((each) => isAlike(each.play, play, each.heard, plan))
         const own = same ?? { play, ...(await mixed(play)) }
-        if (!same) made.set(key, [...plays, own])
+        if (!same) made.set(key, [...known, own])
         its.set(name, own.sound)
+        played.push(...own.plays)
       }
       sounds.push(its.size > 0 ? its : new Map([[MAIN, silence]]))
+      plays.push(new Map(played))
     }
-    const again = [...made.values()].flatMap((plays) => plays.slice(1).map(({ sound }) => sound))
+    const again = [...made.values()].flatMap((known) => known.slice(1).map(({ sound }) => sound))
     const levels = levelled(sounds, plan, written, sampleRate)
-    return { ...levels, ...shared, jumps: jumpsOf(plan), again }
+    const partsDb = partsBeside(plays, plan, set, sampleRate)
+    return { ...levels, ...shared, partsDb, jumps: jumpsOf(plan), again }
   } finally {
     open.close()
   }

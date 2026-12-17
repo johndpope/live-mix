@@ -13,7 +13,7 @@ import { type SharedDevice } from './left-out'
 import { type LiveMusic } from './live'
 import { type MusicSound } from './music'
 
-/** What is louder or softer than it was by more than this is told of, in dB: the whole of a mix, and a section beside the others. */
+/** What is louder or softer than it was by more than this is told of, in dB: the whole of a mix, and a section or a part of it. */
 const MUCH = 2
 const APART = 1
 /** How loud a section is that is this far under the strongest is nothing to anybody, in dB. */
@@ -35,6 +35,7 @@ export function saidOfMusic(piece: Piece, layers: Layers, made: MusicSound): str
       : []),
     ...apartSaid(apart),
     ...phrasesSaid(made),
+    ...partsSaid(made),
     ...pickupSaid(piece),
     ...jumpsSaid(piece, made),
     ...silentSaid(layers, made),
@@ -94,6 +95,16 @@ function phrasesSaid({ phrases, leftOut, heldDb }: MusicSound): string[] {
   const why = leftOut.length > 0 || heldDb > 0 ? ': nothing holds the mix any more' : ''
   return [
     `Beside the rest of the music, ${listed(each)} than in the piece as it was written${why}.`,
+  ]
+}
+
+/** The parts that are not as loud as they were, for what their instruments had in them in the piece. */
+function partsSaid({ partsDb }: MusicSound): string[] {
+  const apart = [...partsDb].filter(([, db]) => Math.abs(db) > APART)
+  if (apart.length === 0) return []
+  const each = apart.map(([part, db]) => `${quoted(part)} is up to ${byDb(db)}`)
+  return [
+    `Each phrase begins with its instruments at rest, and in the piece they still have in them what they played before. So ${listed(each)} than there.`,
   ]
 }
 
@@ -188,7 +199,7 @@ function largeSaid({ parts, form, moves }: Piece, { phrases, again }: MusicSound
     `Decoded it is ${sizeSaid(bytes)}, and a game holds ${sizeSaid(BUDGET)} of sound unless it is made with another "budgetBytes". It plays all the same, and leaves ${sizeSaid(BUDGET * FOR_THE_REST)} to what does not play just then. It takes less with fewer layers, or with a shorter round.`,
     ...(rings > MUCH_OF_IT * bytes
       ? [
-          `${sizeSaid(rings)} of that rings on after its phrase, over the next one. That is less in a shorter room, and where a "pedal" is changed as a section ends.`,
+          `${sizeSaid(rings)} of that rings on after its phrase, over the next one. That is less in a shorter room, where a "pedal" is changed as a section ends, and where the "params" of an instrument have it ring for a shorter time.`,
         ]
       : []),
     ...(others > MUCH_OF_IT * bytes
