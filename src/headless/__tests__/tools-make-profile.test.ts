@@ -529,16 +529,17 @@ it('names eight of many where one is not there, and counts the rest', async () =
 // --- A folder ------------------------------------------------------------------------------------------
 
 describe('a folder', () => {
-  /** A disk with these folders, and what lies in each of them by name. */
+  /** A disk with these folders, what lies in each of them by name, and how many more folders do. */
   function withFolders(
-    folders: Readonly<Record<string, readonly [sounds: string[], folders: string[]]>>,
+    folders: Readonly<
+      Record<string, readonly [sounds: string[], folders: string[], others?: number]>
+    >,
   ) {
-    const openFolder: ToolHost['openFolder'] = (place) =>
-      Promise.resolve(
-        Object.hasOwn(folders, place)
-          ? { sounds: folders[place][0], folders: folders[place][1] }
-          : undefined,
-      )
+    const openFolder: ToolHost['openFolder'] = (place) => {
+      if (!Object.hasOwn(folders, place)) return Promise.resolve(undefined)
+      const [sounds, named, others] = folders[place]
+      return Promise.resolve({ sounds, folders: named, ...(others !== undefined && { others }) })
+    }
     host = { ...host, openFolder }
   }
   const [EVENING, LATER] = ['~/Music/Evening', '~/Music/Later']
@@ -604,24 +605,49 @@ describe('a folder', () => {
     expect(both.length).toBeLessThan(3500)
   })
 
-  it.each<[string, string[], string]>([
+  it.each<[string, [names: string[], others?: number], string]>([
     [
       'has others in it',
-      ['Early', 'Late'],
+      [['Early', 'Late']],
       `There is no sound file in "${EVENING}" itself. The folders in it: "Early" and "Late". Name one of them by its place, or the files.`,
     ],
     [
       'has another one in it',
-      ['Early'],
+      [['Early']],
       `There is no sound file in "${EVENING}" itself. The folder in it: "Early". Name one of them by its place, or the files.`,
     ],
     [
+      'has others in it that all have some',
+      [['Early', 'Late'], 0],
+      `There is no sound file in "${EVENING}" itself. The folders in it: "Early" and "Late". Name one of them by its place, or the files.`,
+    ],
+    [
+      'has some in it that have none, and are not named',
+      [['Early', 'Late'], 7],
+      `There is no sound file in "${EVENING}" itself. The folders in it that have some: "Early" and "Late". Name one of them by its place, or the files. In the 7 others none was found.`,
+    ],
+    [
+      'has one in it that has none',
+      [['Early'], 1],
+      `There is no sound file in "${EVENING}" itself. The folder in it that has some: "Early". Name one of them by its place, or the files. In the other one none was found.`,
+    ],
+    [
+      'has none in it either',
+      [[], 7],
+      `There is no sound file in "${EVENING}", and none was found in the 7 folders in it. Name another one, or the files.`,
+    ],
+    [
+      'has none in the one in it either',
+      [[], 1],
+      `There is no sound file in "${EVENING}", and none was found in the folder in it. Name another one, or the files.`,
+    ],
+    [
       'is empty',
-      [],
+      [[], 0],
       `There is no sound file in "${EVENING}", and no folder. Name another one, or the files.`,
     ],
   ])('without a sound file is told as one that %s', async (_, folders, said) => {
-    withFolders({ [EVENING]: [[], folders], [LATER]: [['last.wav'], []] })
+    withFolders({ [EVENING]: [[], ...folders], [LATER]: [['last.wav'], []] })
     expect(await refusal({ name: NAME, of: [LATER, EVENING] })).toBe(said)
     expect([opened, await names()]).toEqual([[], []])
   })

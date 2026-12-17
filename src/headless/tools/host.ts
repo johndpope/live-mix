@@ -32,6 +32,8 @@ export interface InFolder {
   /** The files that have a sound in them, as far as their names tell. */
   readonly sounds: readonly string[]
   readonly folders: readonly string[]
+  /** How many more folders are in it, where only those are in `folders` that lead to a sound file. */
+  readonly others?: number
 }
 
 export interface ToolHost {

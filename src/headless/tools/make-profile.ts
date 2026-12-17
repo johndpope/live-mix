@@ -237,11 +237,25 @@ async function outOfFolders(
   return { wrong: [wrong, ...lines].join('\n') }
 }
 
-/** What is said of a folder that has no sound file, with the folders in it that may have some. */
-const noneIn = ({ name, folders }: InFolder & { readonly name: string }): string =>
-  folders.length === 0
-    ? `There is no sound file in ${name}, and no folder. Name another one, or the files.`
-    : `There is no sound file in ${name} itself. ${folders.length === 1 ? 'The folder' : 'The folders'} in it: ${namesSaid(folders)}. Name one of them by its place, or the files.`
+/** What is said of a folder that has no sound file, with the folders in it that may have some. How many have none is told, and not what they are called. */
+function noneIn({ name, folders, others = 0 }: InFolder & { readonly name: string }): string {
+  if (folders.length === 0) {
+    const none =
+      others === 0
+        ? 'no folder'
+        : `none was found in ${others === 1 ? 'the folder' : `the ${others} folders`} in it`
+    return `There is no sound file in ${name}, and ${none}. Name another one, or the files.`
+  }
+  const [its, have] = folders.length === 1 ? ['The folder', 'has'] : ['The folders', 'have']
+  return [
+    `There is no sound file in ${name} itself.`,
+    `${its} in it${others === 0 ? '' : ` that ${have} some`}: ${namesSaid(folders)}.`,
+    'Name one of them by its place, or the files.',
+    ...(others === 0
+      ? []
+      : [`In the ${others === 1 ? 'other one' : `${others} others`} none was found.`]),
+  ].join(' ')
+}
 
 /** As many of some names as there is room for, and how many more there are. Each is told whole, since it is sent again. */
 function namesSaid(names: readonly string[], room = NAMES_ROOM): string {

@@ -392,12 +392,14 @@ they measure under what the person calls that music:
 ```
 
 `of` takes files, sounds of the library, what was made here, and a folder for
-the sound files that lie in it. `"add": true` adds to a profile. `"forget": true`
-takes out what `of` names, and without `of` it deletes the profile and ends what
-is still being measured for it. A call with nothing in it lists them all, with
-what the recordings reached and how much room there is past that. `make_music`
-and `measure_audio` take the name as `profile`. The report then says where the
-piece lies, in its first line and in one of its own:
+the sound files that lie in it. With none in a folder itself, the answer names
+those folders in it that lead to one, and says how many others there are.
+`"add": true` adds to a profile. `"forget": true` takes out what `of` names, and
+without `of` it deletes the profile and ends what is still being measured for it.
+A call with nothing in it lists them all, with what the recordings reached and
+how much room there is past that. `make_music` and `measure_audio` take the name
+as `profile`. The report then says where the piece lies, in its first line and in
+one of its own:
 
 ```
 Harbour at six: 1 problem, and outside "quiet piano records" in air, sub and highs. 11.8 s, 4 bars, 84 BPM, D minor

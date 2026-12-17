@@ -616,6 +616,60 @@ describe('a folder', () => {
     expect(await openFolder('Evening takes/deep')).toEqual({ sounds: ['three.wav'], folders: [] })
   })
 
+  it('with no sound file is told with those in it in which one lies not far down, and how many have none', async () => {
+    const have = ['Tapes/hum.wav', 'Old/hum.mp3', 'Deep/a/b/hum.wav']
+    // What lies in these is no sound file, lies further down, or is hidden.
+    const others = [
+      'Letters/one.txt',
+      'Harp/Harp.sfz',
+      'Deeper/a/b/c/hum.wav',
+      'Closet/.box/hum.wav',
+    ]
+    for (const path of [...have, ...others, 'Shelf/.hum.wav', '.Secret/hum.wav']) {
+      await put(`Papers/${path}`)
+    }
+    await mkdir(join(base, 'Papers/Empty'))
+    const { openFolder } = await hostIn()
+    expect(await openFolder('Papers')).toEqual({
+      ...{ sounds: [], folders: ['Deep', 'Old', 'Tapes'], others: 6 },
+    })
+    expect(await openFolder('Papers/Deeper')).toEqual({ sounds: [], folders: ['a'], others: 0 })
+    expect(await openFolder('Papers/Letters')).toEqual({ sounds: [], folders: [], others: 0 })
+  })
+
+  it('has no more than 400 folders looked into for that, and each in it as many as the others', async () => {
+    const numbers = Array.from({ length: 500 }, (_, n) => String(n).padStart(3, '0'))
+    for (const name of numbers) await mkdir(join(base, 'Many', name), { recursive: true })
+    for (const name of ['007', '399', '400', '008/deep']) await put(`Many/${name}/hum.wav`)
+    // One with as many in it takes none from those that come after it.
+    for (const name of numbers) await mkdir(join(base, 'Few/All', name), { recursive: true })
+    await put('Few/Takes/one/two/hum.wav')
+    const { openFolder } = await hostIn()
+    const looked = vi.mocked(readdir)
+    for (const [place, folders, others] of [
+      ['Many', ['007', '399'], 498],
+      ['Few', ['Takes'], 1],
+    ] as const) {
+      looked.mockClear()
+      expect(await openFolder(place)).toEqual({ sounds: [], folders, others })
+      expect(looked.mock.calls.length - 1).toBeLessThanOrEqual(400)
+    }
+  })
+
+  it('that lies in one, and that the program is not let into, is one of those that have none', async () => {
+    for (const name of ['closed', 'open']) await put(`Papers/${name}/hum.wav`)
+    const { openFolder } = await hostIn()
+    const { readdir: real } = await vi.importActual<{ readdir: typeof readdir }>('node:fs/promises')
+    const looked = vi.mocked(readdir as (path: string, how: object) => Promise<unknown>)
+    looked.mockImplementation((path, how) =>
+      path.endsWith('closed')
+        ? Promise.reject(Object.assign(new Error('not permitted'), { code: 'EACCES' }))
+        : real(path, how as never),
+    )
+    expect(await openFolder('Papers')).toEqual({ sounds: [], folders: ['open'], others: 1 })
+    looked.mockReset()
+  })
+
   it('is none where a file is, or nothing', async () => {
     await put('one.wav')
     const { openFolder } = await hostIn()
