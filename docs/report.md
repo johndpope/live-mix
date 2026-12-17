@@ -63,18 +63,29 @@ filter is closed, and one whose level swells, or was put down for some bars, for
 the bars in which it is lost. Two things are passed over:
 
 - **A part that comes in or dies away.** Its level goes one way over 15 dB or more,
-  and at the highest level of that way it would be heard. Where it stays down for
-  two bars beside those it is told of for these, unless it is less than a tenth as
-  loud there as where it is loudest: then it waits to come in, or is gone.
+  and at the highest level of that way it would be heard. What it jumps is no part
+  of the way, and where it goes back by 15 dB or more between two bars the way is
+  over. Where it stays down for two bars beside those it is told of for these,
+  unless it is less than a tenth as loud there as where it is loudest: then it waits
+  to come in, or is gone.
 - **A part that was taken out.** Its level lies 60 dB under its highest.
 
 The change that a report names for a part that is covered is for those bars, and
-leaves the others as they were written. The level is held there to one that
-uncovers the part, and for as much longer as it takes to come to that by itself.
-What it leaves of the part was worked out from what was measured: half as much again
-as has to be left, or for some bars of a section a fifth more where no level leaves
-that, and never less than a tenth more in two bars in a row. Where no level does
-that the report says so, and what to do instead.
+leaves the others as they were written, with one exception. A move turns a part up
+by 12 dB at the most: where all of a section is meant and that is not enough, the
+rest is put on the part itself, and is heard in its other sections as well. The
+level is held in those bars to one that uncovers the part, and for as much longer as
+it takes to come to that by itself. Where the part comes in or dies away among them
+it goes on doing that, and only its highest level there is brought up. Where that
+leaves too little of it, or it stays about as far down beside those bars and has to be
+heard in these as well, it has one level all along.
+
+What the change leaves of the part was worked out from what was measured: half as
+much again as has to be left, or for some bars of a section a fifth more where no
+level leaves that, and never less than a tenth more in two bars in a row. In bars in
+which the part comes in or dies away it is its highest level there that leaves so
+much, and over all of a section it is the part as it comes and goes. Where no level
+does that the report says so, and what to do instead.
 
 What came near to being a problem is in `close`, with its times: a part that is
 covered for one bar alone, or while it comes in or dies away, and a figure within a
@@ -243,7 +254,8 @@ because the piece is rendered twice for it. Of each of the ten pieces with
 nothing wrong three blind files were made, and each had its spoilt place and its
 clean one. In 40 pieces that were drawn by chance, in which a part that is sent to
 no space is covered while its level moves, the change that the report names answered
-it at once.
+it at once. In 160 more, in most of which a part comes in or dies away, one was covered
+67 times, and each time the change answered it.
 
 Not known is whether three to five seconds are enough to judge a place by, whether
 the ticks are counted without trouble, whether a question means to a person what
