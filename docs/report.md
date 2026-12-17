@@ -1134,7 +1134,9 @@ in the report names what nothing looked at, as far as this piece has it:
 
 The text of a report has a line for the first of these alone, with the names of
 the parts, since a person can be asked whether those notes fit. It leaves out a
-part that is not heard, which is a problem of its own. One or another of the
+part that is not heard, which is a problem of its own. Once they heard that very
+version it asks nobody, and it leaves out each part of whose notes they said that
+they are `fine` or `wrong`, as in `recorded_notes: strings`. One or another of the
 rest is true of nearly every piece, and a line that is always there is not read
 any more. A complaint can be given under each of the six, as `timing` is above,
 and the score tells which of them would have caught most.

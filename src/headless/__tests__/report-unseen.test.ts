@@ -7,7 +7,14 @@ import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { type LoopFacts } from '../../library/fit'
 import { type PartSound } from '../piece/format'
-import { type Report, reportSound, reportText, type Unseen, type UnseenCode } from '../report'
+import {
+  type Report,
+  reportSound,
+  reportText,
+  type Unseen,
+  type UnseenCode,
+  type WordsOptions,
+} from '../report'
 import { hiss, recording, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { Reporter } from './report-support'
@@ -247,6 +254,20 @@ describe('the line a report has for it', () => {
     // They were not looked at all the same, and the report has both.
     expect(partsOf('recorded_notes', none.unseen ?? [])).toEqual(['singer', 'roof'])
     expect(none.problems.map(({ code }) => code)).toEqual(['silent_part', 'silent_part'])
+  })
+
+  it('asks nobody who heard it already, and names no part of whose notes they spoke', () => {
+    const its = report([{ code: 'recorded_notes', parts: ['singer', 'roof', 'keys'] }])
+    const lineWith = (saidOfNotes?: WordsOptions['saidOfNotes']): string | undefined =>
+      /^not looked at: .+/m.exec(reportText(its, { heard: 'They heard it.', saidOfNotes }))?.[0]
+    expect(lineWith()).toBe(
+      'not looked at: the notes in "singer", "roof" and "keys", which are recordings.',
+    )
+    expect(lineWith(['roof', 'singer'])).toBe(
+      'not looked at: the notes in "keys", which is a recording.',
+    )
+    // One that is of no such part is on all of them.
+    for (const about of [undefined, 'bass']) expect(lineWith(['roof', about])).toBeUndefined()
   })
 
   it('is not there where all that is left is true of every piece, and in a report from before it', () => {

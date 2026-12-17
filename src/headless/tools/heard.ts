@@ -114,7 +114,7 @@ export async function toldBefore(
   name: string,
   { works, records }: Pick<ToolHost, 'works' | 'records'>,
   its?: Pick<KeptWork, 'report' | 'variations'>,
-): Promise<Pick<WordsOptions, 'score' | 'heard' | 'saidNo'>> {
+): Promise<Pick<WordsOptions, 'score' | 'heard' | 'saidOfNotes' | 'saidNo'>> {
   const all = await verdictsOrNone({ records })
   const before = {
     score: scoreOf(all),
@@ -126,8 +126,19 @@ export async function toldBefore(
   if (!records || !isSpokenOf) return before
   const found = await works.open(name).catch(() => undefined)
   if (!found || !('work' in found)) return before
-  return { ...before, heard: heardLine(name, found.work, await saidOf(found.work, all, records)) }
+  const said = await saidOf(found.work, all, records)
+  const saidOfNotes = onNotes(said)
+  return {
+    ...{ ...before, heard: heardLine(name, found.work, said) },
+    ...(saidOfNotes.length > 0 && { saidOfNotes }),
+  }
 }
+
+/** Whose notes they said fit or do not fit, of those in a recording, which nothing here can read. */
+const onNotes = (all: readonly Verdict[]): (string | undefined)[] =>
+  byWork(all)
+    .flatMap((turns) => standingOf(wordsIn(turns)))
+    .flatMap(({ label: { code, about } }) => (code === 'recorded_notes' ? [about] : []))
 
 /** What of a report they said is fine, with the version they said it of: all of it, or some of its times. Nothing where that is none of it. */
 function fineBefore(
