@@ -289,6 +289,24 @@ describe('the passage of a role', () => {
     expect(Math.min(...steps)).toBeGreaterThan(1)
   })
 
+  it('gives what rings for seconds nothing that rings on into a last chord it is no part of', async () => {
+    const { piece } = await read(TYPICAL.bell, 'bell')
+    const [, together] = piece.form
+    const its = strikesIn(together)
+    const last = (together.bars - 1) * together.beatsPerBar
+    // What was struck in the half bar before it is still about as loud.
+    const ringing = its.filter(({ beat }) => beat >= last - 2 && beat < last)
+    const others = underIn(together).flatMap((name) => notesOf(together, name))
+    const home = [...its, ...others].filter(({ beat, beats }) => beat + beats > last)
+    expect([ringing.length > 1, home.length > 3]).toEqual([true, true])
+    const rubs = ringing.flatMap((one) =>
+      home
+        .filter(({ note }) => Math.abs(note - one.note) % 12 === 1)
+        .map(({ note }) => `${pitchName(one.note)} into ${pitchName(note)}`),
+    )
+    expect(rubs).toEqual([])
+  })
+
   it.each(TUNEFUL)('%s is one line, with no note that stands out of it', async (role) => {
     const { form } = (await read(TYPICAL[role], role)).piece
     // A chord that is held for a bar comes too seldom to be a step of a line.
