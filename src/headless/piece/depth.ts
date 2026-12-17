@@ -13,9 +13,8 @@
 import { carrierOf, carrying, handed, lasting, meanNear, strokesOf } from '../music/performing'
 import { HELD_GAIN, type PlayedNote, type PlayedPart } from './perform'
 import { type PreparedPiece, workIn } from './prepare'
-import { type Heard } from './series'
+import { type Heard, HOP_SEC } from './series'
 import { playerOf } from './strikes'
-import { type PlacedSection } from './timeline'
 import { type Asked, type Work } from './work'
 
 /** Hears some sounds, each by itself. */
@@ -30,14 +29,27 @@ export type Hears = (asked: readonly Asked[]) => Promise<readonly Heard[]>
  * There are two of them, since what makes a phrase deep is not what makes a
  * step from one note to the next. Where the whole line goes somewhere it goes
  * far. A note among its neighbours, and what is struck under the line, is told
- * apart by less, or each of those steps would be a jump. Both were chosen by
- * ear, so that a phrase goes as deep, and in steps as small, as the take of it
- * that was liked best.
+ * apart by less, or each of those steps would be a jump. Both were chosen so
+ * that one phrase goes as deep, and in steps as small, as the take of it that
+ * was liked best.
  */
 const OVER_A_PHRASE = 0.5
 const NOTE_TO_NOTE = 0.3
 /** Where the line is, is what its notes come to over so many bars to each side. */
 const AROUND_BARS = 0.5
+/**
+ * In that a note counts for no more than so many units over or under the notes
+ * around it. Of the notes of a melody, pianists strike 98 in a hundred within
+ * that. One that goes further is an accent. It is louder itself, and the notes
+ * beside it are no softer for it.
+ */
+const STANDS_OUT = 12
+/**
+ * How much harder than its middle the fullest note of a section is taken to be
+ * struck, at most, where others of its part go that far. Of eight bars that a
+ * pianist plays, the fullest is within that in nine cases of ten.
+ */
+const OVER_ITS_MIDDLE = 1.35
 /** An instrument that has less than this between its softest and its fullest does not answer to how it is struck. */
 const ANSWERS_DB = 6
 /** One that has little of it goes through all it has within so many units of a phrase. */
@@ -46,13 +58,24 @@ const WITHIN = 30
 const OF_A_BASS = 0.5
 /** A full strike, in the units that how hard a note is struck is told in. */
 const FULL = 127
+/**
+ * As soft as somebody strikes who can choose. What is meant softer than three
+ * times that goes on down, to a third of how hard it is meant, so that what
+ * dies away does so to its end.
+ */
+const SOFTEST = 12
+const SOFTER_THAN_MEANT = 3
 /** How hard a note is struck to hear how the instrument answers, of those. */
-const STRIKES = [12, 24, 38, 54, 70, 88, 106, 127] as const
+const STRIKES = [1, 4, 12, 24, 38, 54, 70, 88, 106, 127] as const
 /** Of those, how hard every note is struck first, which says whether they all answer alike. */
 const TRIED = [38, 127] as const
 /** They do where each gets softer by as much as the others, to within so many dB. */
 const ALIKE_DB = 2
-/** How long each of them is held, in seconds. */
+/**
+ * How long each of them is held, in seconds: as long as the notes of its part
+ * usually are, and no longer than this. Of two keys that are as loud in quick
+ * notes, one that rings on is the louder where both are held.
+ */
 const HELD_SEC = 0.8
 /** Two beats this near each other are the same one. */
 const NEAR = 1e-6
@@ -75,11 +98,13 @@ interface Instrument {
 
 /**
  * A piece with each part struck so that it goes as deep as its player does.
- * Each section is taken by itself: the note that is meant loudest in it is as
- * loud as the hardest strike of it makes a usual one, and the others are as
+ * Each section is taken by itself: where its line is fullest it is as loud as
+ * a usual note of its instrument that is struck so hard, and the others are as
  * much softer than that as they are meant to be. So a section that is played
  * softly is as soft as its instrument makes it, and its line goes as deep as
- * that leaves room for.
+ * that leaves room for. No note of it is louder than a usual one that is struck
+ * as hard as it is meant, so an instrument that goes deeper by itself keeps
+ * what it has.
  *
  * Every note is struck for how loud it is to be, whatever its key gives by
  * itself. A line is then even where its player means it to be, soft or full,
@@ -234,20 +259,26 @@ const meanOf = (those: readonly number[]): number =>
  * What has to be made into sound to hear that. The effects of the part itself
  * are left out, since they are not what is struck.
  */
-function probesOf(prepared: PreparedPiece, { played: { part }, notes, strikes }: Probes): Asked[] {
+function probesOf(prepared: PreparedPiece, { played, notes, strikes }: Probes): Asked[] {
   const still = { ...prepared, courses: [], lap: undefined }
-  const beside = { ...{ atSec: 0, durSec: HELD_SEC }, ...{ beat: 0, written: true } }
+  const part = { ...played.part, effects: [] }
+  const beside = { ...{ atSec: 0, durSec: heldFor(played) }, ...{ beat: 0, written: true } }
   return notes
     .flatMap((note) => strikes.map((strike) => ({ ...beside, note, gain: strike / FULL })))
     .map((struck) => {
-      const played = { part: { ...part, effects: [] }, notes: [struck], held: [] }
-      const [{ key, stretch, job }] = workIn(still, played)
+      const [{ key, stretch, job }] = workIn(still, { part, notes: [struck], held: [] })
       return {
         key: `heard ${key}`,
         frames: stretch.frames,
         job: async () => ({ ...(await job()), onlyHeard: true, tail: 0 }),
       }
     })
+}
+
+/** How long a note of this part is held to be heard, in whole rows of how loud it is. */
+function heldFor({ notes }: PlayedPart): number {
+  const usual = middleOf(notes.filter(isStruck).map(({ durSec }) => durSec))
+  return Math.min(HELD_SEC, Math.max(1, Math.round(usual / HOP_SEC)) * HOP_SEC)
 }
 
 const loudnessOf = ({ power }: Heard): number =>
@@ -282,8 +313,11 @@ function usualOf(notes: readonly Answers[]): Answers {
   }))
 }
 
+/** How much louder a full strike is than the softest one of somebody who plays as usual. */
 const rangeOf = (answers: Answers): number =>
-  answers.length === 0 ? 0 : answers[answers.length - 1].loud - answers[0].loud
+  answers.length === 0
+    ? 0
+    : between(answers, 'strike', 'loud', FULL) - between(answers, 'strike', 'loud', SOFTEST)
 
 /** What `of` comes to at a value of `by`, in straight lines from one answer to the next. */
 function between(
@@ -310,6 +344,22 @@ interface Meant {
   readonly gain: number
 }
 
+/** The line of a section, in the units that how hard a note is struck is told in. */
+interface Line {
+  /** Where it is around a beat. */
+  readonly at: (beat: number) => number
+  readonly mean: number
+  /** How hard a note is struck that is as loud as its fullest. */
+  readonly top: number
+}
+
+/** The line of a section where nothing is struck: what is held in it is all alike. */
+const HELD_ON: Line = {
+  at: () => FULL * HELD_GAIN,
+  mean: FULL * HELD_GAIN,
+  top: FULL * HELD_GAIN,
+}
+
 /** What a part plays, each note struck as hard as it takes to be heard as it is meant. */
 function struckFor(
   played: PlayedPart,
@@ -321,73 +371,101 @@ function struckFor(
   /** Which place of the form a beat of the piece is in. What comes before the first belongs to it. */
   const placeAt = (beat: number): number =>
     places.reduce((last, place, n) => (place.beat <= beat + NEAR ? n : last), 0)
-  const notes = played.notes.map((note) => ({ note, place: placeAt(note.beat) }))
   const held = played.held.map((each) => {
     const beat = timeline.beatAt(each.atSec)
-    return { each, place: placeAt(beat), meant: { note: each.note, beat, gain: HELD_GAIN } }
+    return { each, beat, place: placeAt(beat) }
   })
-  const strikes = places.map((section, place) => {
-    const inside = notes.flatMap((one) =>
-      one.place === place && isStruck(one.note) ? [one.note] : [],
-    )
-    const beside = held.flatMap((one) => (one.place === place ? [one.meant] : []))
-    return strikeIn([...inside, ...beside], standsIn(inside, played, section), instrument, depth)
-  })
+  // A pickup is played before its section begins, and with that section.
+  const notes = played.notes.map((note) => ({ note, place: note.leadsInto ?? placeAt(note.beat) }))
+  const struck = notes.filter(({ note }) => isStruck(note))
+  const playedIn = new Set([...struck, ...held].map(({ place }) => place))
+  const lines = new Map(
+    [...playedIn].map((place) => {
+      const its = struck.filter((one) => one.place === place).map(({ note }) => note)
+      return [place, lineOf(its, played, places[place].section.beatsPerBar)]
+    }),
+  )
+  const fullest = fullestOf([...lines.values()])
+  const strikes = new Map(
+    [...lines].map(([place, line]) => [place, strikeBy(line, fullest(line), instrument, depth)]),
+  )
+  const strike = (place: number, meant: Meant): number => strikes.get(place)?.(meant) ?? meant.gain
   return {
     ...played,
     notes: notes.map(({ note, place }) =>
-      isStruck(note) ? { ...note, gain: strikes[place](note) } : note,
+      isStruck(note) ? { ...note, gain: strike(place, note) } : note,
     ),
-    held: held.map(({ each, place, meant }) => ({ ...each, gain: strikes[place](meant) })),
+    held: held.map(({ each, beat, place }) => ({
+      ...each,
+      gain: strike(place, { note: each.note, beat, gain: HELD_GAIN }),
+    })),
   }
 }
 
-/** How loud a note is meant in a section beside the others there, in dB. */
-function standsIn(
-  struck: readonly PlayedNote[],
-  { part }: PlayedPart,
-  { section: { beatsPerBar } }: PlacedSection,
-): (meant: Meant) => number {
+/** The line that some notes of a part make, all of one section. */
+function lineOf(struck: readonly PlayedNote[], { part }: PlayedPart, beatsPerBar: number): Line {
   const strokes = strokesOf(struck, carrierOf(playerOf(part)))
   const line = lasting(
     strokes.flatMap((stroke) => carrying(stroke) ?? []),
     beatsPerBar,
   )
+  if (line.length === 0) return HELD_ON
+  const width = AROUND_BARS * beatsPerBar
   const units = line.map(({ gain }) => FULL * gain)
-  const near = meanNear(line, units, AROUND_BARS * beatsPerBar)
-  // Where nothing is struck there is only what is held, and that is all alike.
-  const lineAt = line.length === 0 ? (): number => FULL * HELD_GAIN : near
-  return ({ beat, gain }) => {
-    const around = lineAt(beat)
-    return OVER_A_PHRASE * around + NOTE_TO_NOTE * (FULL * gain - around)
-  }
+  const around = meanNear(line, units, width)
+  const near = line.map(({ beat }, n) =>
+    Math.min(Math.max(units[n], around(beat) - STANDS_OUT), around(beat) + STANDS_OUT),
+  )
+  const at = meanNear(line, near, width)
+  const tops = line.map(({ beat }, n) => standing(at(beat), near[n]) / OVER_A_PHRASE)
+  return { at, mean: meanNear(line, near, Infinity)(0), top: Math.max(...tops) }
 }
 
+/** How high a note stands that is meant so hard, over a line that is there, in dB from nothing at all. */
+const standing = (line: number, units: number): number =>
+  OVER_A_PHRASE * line + NOTE_TO_NOTE * (units - line)
+
 /**
- * How hard each of these notes is struck, 0 to 1. The one that stands highest is
- * as loud as the hardest of them makes a usual note. Each other one is as much
- * softer as it stands under that one, which comes to less and less where the
- * instrument has no more of it.
+ * How hard the fullest note of each of these lines is struck, which its others
+ * are counted from: about as hard as it is meant. A line that goes up and down
+ * comes out softer than that, all in all, and one that stays where it is does
+ * not, though the two may be meant alike. So where others of its part go far
+ * over their middle, a line that does not is counted from as far over its own,
+ * and never from higher up than the fullest of them all.
  */
-function strikeIn(
-  meant: readonly Meant[],
-  stands: (meant: Meant) => number,
+function fullestOf(lines: readonly Line[]): (line: Line) => number {
+  const far = Math.min(OVER_ITS_MIDDLE, Math.max(...lines.map(({ top, mean }) => top / mean)))
+  const most = Math.max(...lines.map(({ top }) => top))
+  return ({ top, mean }) => Math.max(top, Math.min(far * mean, most))
+}
+
+/** How hard a note over that line is struck, 0 to 1, for how hard it is meant. */
+function strikeBy(
+  { at }: Line,
+  full: number,
   { usual, notes }: Instrument,
   depth: number,
 ): (meant: Meant) => number {
-  const hardest = Math.max(...meant.map(({ gain }) => gain))
-  const highest = Math.max(...meant.map(stands))
-  const fullest = between(usual, 'strike', 'loud', FULL * hardest)
-  const range = fullest - usual[0].loud
-  const deeper = Math.min(Math.max(1, depth), range / (WITHIN * OVER_A_PHRASE))
-  return (one) => {
-    const own = notes.get(one.note) ?? []
+  const loudAt = (units: number): number => between(usual, 'strike', 'loud', units)
+  const fullest = loudAt(full)
+  const share = Math.max(1, depth) * Math.min(1, rangeOf(usual) / (WITHIN * OVER_A_PHRASE))
+  return ({ note, beat, gain }) => {
+    const units = FULL * gain
+    const least = Math.min(SOFTEST, units / SOFTER_THAN_MEANT)
+    const over = share * (standing(at(beat), units) - OVER_A_PHRASE * full)
+    const wanted =
+      over > 0
+        ? fullest + upTo(over, loudAt(FULL) - fullest)
+        : Math.min(fullest - upTo(-over, fullest - loudAt(least)), loudAt(units))
+    const own = notes.get(note) ?? []
     const answers = own.length > 0 ? own : usual
-    const under = deeper * (highest - stands(one))
-    const wanted = fullest - (range > 0 ? under / (1 + (under / range) ** 4) ** (1 / 4) : 0)
     // As far as it goes from what its instrument would do by itself.
-    const byItself = between(answers, 'strike', 'loud', FULL * one.gain)
+    const byItself = between(answers, 'strike', 'loud', units)
     const loud = byItself + Math.min(1, depth) * (wanted - byItself)
-    return between(answers, 'loud', 'strike', loud) / FULL
+    return Math.max(least, between(answers, 'loud', 'strike', loud)) / FULL
   }
 }
+
+/** So much, where there is only so much room: all of it at first, and less and less the nearer it comes to the end of that. */
+const upTo = (much: number, room: number): number =>
+  room > 0 ? much / (1 + (much / room) ** 4) ** (1 / 4) : 0
