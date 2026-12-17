@@ -14,8 +14,13 @@
 //
 // A written length is not a sounding length. Inside a phrase one note is held
 // into the next; at the end of one the last note is let go early.
+//
+// Some instruments have a say in that. Where one slides from a key that is still
+// held, nothing is held into the next note, so that each is struck by itself. And
+// where one takes a few hundredths of a second for a chord, it is given all of it
+// in that time.
 
-import { type Performing, type StruckAt } from './types'
+import { type Performing, type PlayerAt, type StruckAt } from './types'
 import { UNITS } from './touch'
 import { type Stroke } from './voices'
 
@@ -50,15 +55,14 @@ const OVERLAP_MS = 50
 /**
  * How much of its written length the last note of a phrase sounds, where
  * `length` is 1: the first figure where a foot holds what the hand lets go,
- * the second where there is no pedal.
+ * the second where none does.
  *
  * Measured: the other two thirds of abutting notes were let go a median 275 ms
  * early, and over a whole performance a note sounded about 0.5 to 0.6 of its
  * written length. That is the pedal doing most of the work, since the hand
- * leaves the key and the string rings on. So a part that pedals lets go as far
- * as the measuring found, and one that does not stays mild: shortening by that
- * much with nothing to hold the sound leaves a hole where the pianist left
- * none.
+ * leaves the key and the string rings on. So a note that a foot holds is let go
+ * as far as the measuring found, and one that nothing holds stays mild:
+ * shortening by that much leaves a hole where the pianist left none.
  *
  * What a piece ends on is not let go early. In the middle of 22 performances of
  * each of the four pieces that sounded, with the pedal, from 0.94 to 3.17 times
@@ -68,10 +72,29 @@ const PEDALLED_OF = 0.55
 const LAST_OF = 0.82
 /** And this much of it at least, however much of that is asked for. */
 const LEAST_OF = 0.25
+/**
+ * And however long it is, no sooner than this before its end, in seconds, where
+ * `length` is 1. Measured over the 88 performances: the key went up a median
+ * 0.42 s before the end of a note that was written to sound 0.7 to 1.2 s, and
+ * 0.46 s before that of one of 1.2 to 2 s and of one of 2 to 3 s alike. Longer
+ * notes were too few to go by.
+ */
+const SOONEST_SEC = 0.5
+/**
+ * A foot holds a note where it does so until this long before its end, in
+ * seconds. The pedal is changed with the stroke that comes there.
+ */
+const UNTIL_SEC = 0.03
+/** What is not to be held into the next note is let go so long before that is struck, in seconds. */
+const CLEAR_SEC = 0.001
 /** No note is moved by more than this share of the way to the next stroke. */
 const ROOM = 0.4
+/** All of a stroke is struck within this share of the time that its instrument takes for one chord. */
+const OF_A_CHORD = 0.6
 /** The shortest a note can be, in seconds. */
 const SHORTEST_SEC = 0.001
+
+const NEAR = 1e-6
 
 /** How many milliseconds the rest of a stroke lies behind a line that stands this far over it. */
 const leadMsOf = (units: number): number =>
@@ -91,25 +114,40 @@ function overOf<T extends StruckAt>(stroke: Stroke<T>): number {
 const spreadMsOf = (notes: number): number =>
   SPREAD_MS[Math.min(notes, SPREAD_MS.length - 1)] ?? SPREAD_MS[SPREAD_MS.length - 1]
 
+/** What a part strikes next: the beat of the piece it is written on, and the second its first note is struck at. */
+export interface Next {
+  readonly beat: number
+  readonly atSec: number
+}
+
 /**
  * The strokes as they are really struck: the notes under the line behind it,
  * each stroke rolled from its lowest note to its highest, and nothing moved so
- * far that it reaches the stroke after it.
+ * far that it reaches the stroke after it, or that it comes too late for the
+ * chord it is of. A key that is written twice in a stroke goes down once.
+ *
+ * `next` answers what the part strikes after a beat, in whichever section that
+ * is, and `chordSec` is how long its instrument takes for one chord.
  */
 export function struck<T extends StruckAt>(
   strokes: readonly Stroke<T>[],
   performing: Performing,
+  {
+    next,
+    chordSec = Infinity,
+  }: { readonly next: (beat: number) => Next; readonly chordSec?: number },
 ): Stroke<T>[] {
   const lead = performing.amount * performing.lead
   const spread = performing.amount * performing.spread
   if (lead <= 0 && spread <= 0) return [...strokes]
-  return strokes.map((stroke, index) => {
+  return strokes.map((stroke) => {
     const under = stroke.notes.length - 1
     if (under <= 0) return stroke
-    const next = strokes[index + 1]
-    const own = Math.min(...stroke.notes.map(({ atSec }) => atSec))
-    const until = next ? Math.min(...next.notes.map(({ atSec }) => atSec)) : Infinity
-    const room = Math.max(0, ROOM * (until - own))
+    const given = stroke.notes.map(({ atSec }) => atSec)
+    const own = Math.min(...given)
+    // What rolls a chord already is of the time that its instrument has for one.
+    const left = OF_A_CHORD * chordSec - (Math.max(...given) - own)
+    const room = Math.max(0, Math.min(ROOM * (next(stroke.beat).atSec - own), left))
     // How far the rest lies behind the line, which is below nothing where the
     // line is struck no harder than they are, and above it where it is softer.
     const behind = (lead * leadMsOf(overOf(stroke))) / 1000
@@ -117,50 +155,74 @@ export function struck<T extends StruckAt>(
     const after = Math.min(room, Math.max(0, behind))
     const first = Math.min(room, Math.max(0, -behind))
     const apart = Math.max(0, widest - after)
-    const notes = stroke.notes.map((note, place) => {
+    const times = given.map((atSec, place) => {
       // The lowest note of what stands under the line goes down first, the highest last.
       const share = under > 1 ? Math.min(place, under) / under : place
-      const late = place === stroke.carries ? first : after + apart * share
-      return {
-        ...note,
-        atSec: note.atSec + late,
-        durSec: Math.max(SHORTEST_SEC, note.durSec - late),
-      }
+      return atSec + (place === stroke.carries ? first : after + apart * share)
+    })
+    const line = stroke.notes[stroke.carries]?.note
+    const notes = stroke.notes.map((note) => {
+      // A key that is written twice goes down with the line where it is that, and else with the first of the two.
+      const its = times.filter((_, place) => stroke.notes[place].note === note.note)
+      const atSec = note.note === line ? times[stroke.carries] : Math.min(...its)
+      return { ...note, atSec, durSec: Math.max(SHORTEST_SEC, note.durSec - (atSec - note.atSec)) }
     })
     return { ...stroke, notes }
   })
+}
+
+/** What is known of what a hand holds and lets go. */
+interface Holding {
+  /** What the part strikes after a beat, in whichever section that is. */
+  readonly next: (beat: number) => Next
+  /** The piece ends with these. */
+  readonly ends?: boolean
+  /** As they are known of whoever plays. */
+  readonly joins?: PlayerAt['joins']
+  readonly pedals?: PlayerAt['pedals']
 }
 
 /**
  * The strokes with the lengths a hand really gives them: a note held into the
  * one that follows it where the line goes on, and let go early where it ends.
  * A note that is written to ring far past the next stroke is left alone: it is
- * held on purpose. So is the last one where the piece `ends` with these. Where
- * they are `pedalled` a foot holds what the hand lets go.
+ * held on purpose. So is the last one where the piece `ends` with these.
+ *
+ * Where the instrument `joins` what is held to the next note, each ends as that
+ * is struck. One that its document holds on over it, by however little, is meant
+ * to be joined there and is left alone.
  */
-export function lengths<T extends StruckAt>(
+export function lengths<T extends StruckAt & { readonly held: number }>(
   strokes: readonly Stroke<T>[],
   performing: Performing,
-  { ends = false, pedalled = false }: { readonly ends?: boolean; readonly pedalled?: boolean } = {},
+  { next, ends = false, joins = false, pedals }: Holding,
 ): Stroke<T>[] {
   const length = performing.amount * performing.length
   if (length <= 0) return [...strokes]
   const over = (length * OVERLAP_MS) / 1000
-  const shorter = Math.max(LEAST_OF, 1 - length * (1 - (pedalled ? PEDALLED_OF : LAST_OF)))
   return strokes.map((stroke, index) => {
-    const next = strokes[index + 1]
-    if (!next && ends) return stroke
+    const follows = strokes[index + 1]
+    if (!follows && ends) return stroke
+    const begins = follows ? Math.min(...follows.notes.map(({ atSec }) => atSec)) : Infinity
+    const after = next(stroke.beat)
     const notes = stroke.notes.map((note) => {
       const until = note.atSec + note.durSec
-      const begins = next ? Math.min(...next.notes.map(({ atSec }) => atSec)) : Infinity
       // It already rings past the next stroke, so it is held on purpose and nothing is done to it.
-      if (until > begins + over) return note
-      const goesOn = next !== undefined && begins - until <= over
-      const durSec = goesOn
-        ? Math.max(SHORTEST_SEC, begins + over - note.atSec)
-        : Math.max(SHORTEST_SEC, note.durSec * shorter)
-      return { ...note, durSec }
+      const isHeld = joins ? note.beat + note.held > after.beat + NEAR : until > begins + over
+      if (isHeld) return note
+      const goesOn = begins - until <= over
+      const lasts = goesOn ? begins + over - note.atSec : letGo(note, length, pedals)
+      const most = joins ? after.atSec - CLEAR_SEC - note.atSec : Infinity
+      return { ...note, durSec: Math.max(SHORTEST_SEC, Math.min(lasts, most)) }
     })
     return { ...stroke, notes }
   })
+}
+
+/** How long a note is held that is let go early: for less of it where a foot goes on holding it. */
+function letGo({ atSec, durSec }: StruckAt, length: number, pedals: Holding['pedals']): number {
+  const held = (share: number): number =>
+    Math.max(durSec * Math.max(LEAST_OF, 1 - length * (1 - share)), durSec - length * SOONEST_SEC)
+  const soon = held(PEDALLED_OF)
+  return pedals?.(atSec + soon, atSec + durSec - UNTIL_SEC) ? soon : held(LAST_OF)
 }

@@ -1,0 +1,26 @@
+---
+'@kieranklaassen/live-mix': patch
+---
+
+A hand that performs a part strikes every note of it on the instruments that make something else of
+their keys. A pedal steel, a chord harp and a bent blade take what comes within a few hundredths of
+a second for one chord, and a chord lies within six tenths of that now. A pedal steel used to bend
+the top note of a rolled chord away, and that is the tune. Some instruments slide from a key that is
+still held to the next one: the basses of one voice, a pedal steel, a hand horn on Solo, an ember on
+Legato. A chord harp plucks both. On these no note is held into the next one, so each note of a line
+is struck by itself.
+
+The last note of a phrase is let go half a second before its end at the most, times `length`,
+however long it is written. So a chord of sixteen seconds on strings lasts for more than fifteen of
+them, and no longer stops after twelve. It is let go as early as pianists do it under their pedal
+only where the foot holds that very note: not under half a pedal, and not where the pedal comes up
+before the note is over.
+
+A pickup is played with the section it leads into each time that comes, so it leads there when the
+tune comes back as it did the first time. The last chord of a section is rolled no further than the
+next stroke allows, also where that is in the next section. A key that the tune and the chord under
+it have both goes down once. A hand that a piece names, as in `"performing": "piano"`, plays all of
+it but the drums. A piece that goes round in less than half a second is read.
+
+A piece that nobody performs is exactly what it was. One with `performing` is another take when it
+is rendered again.
