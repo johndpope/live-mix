@@ -136,6 +136,22 @@ describe('a piece that a game plays note by note', () => {
     ])
   })
 
+  it('is without the knobs of an effect that it is without, and says so once', async () => {
+    const moves = { 'ambient-eq.air': 3, 'compressor.ratio': [2, 4], level: -3 }
+    const tune = { sound: 'fm-glass', effects: ['eq3'], moves: { midGain: -2 } }
+    const piece = await pieceOf({
+      ...{ parts: { tune }, mix: { effects: ['ambient-eq', 'compressor'], moves }, form: 'a' },
+      sections: { a: { bars: 1, play: { tune: 'C5:4' } } },
+    })
+    const { without } = await liveMusic(piece, RUN)
+    expect(without).toEqual([
+      'the ambient-eq and the compressor of the mix',
+      ...['tune.midGain', 'mix.ratio', 'mix.level'].map(
+        (name) => `what "${name}" does over the whole piece`,
+      ),
+    ])
+  })
+
   it('has in its notes how hard a part plays, also where a section moves that', async () => {
     const sections = {
       a: {

@@ -215,13 +215,15 @@ describe('the line a report has for it', () => {
   })
 
   it('asks for no recording that is not heard, since nobody can say whether its notes fit', async () => {
-    const quiet = await reporter.of(
-      piece({
+    const quiet = await reporter.of({
+      ...piece({
         singer: ['phrase', 'C4:4 | G4:4'],
         roof: ['rain', HELD],
         keys: ['felt-piano', 'C4:8'],
       }),
-    )
+      // Where the piano is held down, what is turned down lies less far under it.
+      mix: { loudness: -20 },
+    })
     const [both, one, none] = [
       quiet.report,
       ...(await Promise.all(

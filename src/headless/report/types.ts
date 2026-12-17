@@ -153,6 +153,8 @@ export interface PieceOutline {
   readonly key: string | null
   readonly loop: boolean
   readonly asked: { readonly loudness: number; readonly peak: number }
+  /** What the whole goes through. Absent where that is nothing, and in a report from before this was kept. */
+  readonly through?: MixOutline
   /** Its sections as they are played, one after another. */
   readonly sections: readonly SectionOutline[]
   /** The parts that play something. */
@@ -160,6 +162,25 @@ export interface PieceOutline {
   /** Notes that lie outside both the chord and the key, and long ones that rub against the chord. */
   readonly outside: readonly NoteReport[]
   readonly rubbing: readonly NoteReport[]
+}
+
+/** What the whole of a piece goes through. */
+export interface MixOutline {
+  /** The ready chain that its effects are, by its name. Absent where they are its own. */
+  readonly chain?: string
+  /** Each of them by its id, in the order the sound goes through them. */
+  readonly effects: readonly string[]
+  /**
+   * What is turned in them over the whole piece, apart from how they are
+   * written, by the name a change has for it, such as `ambient-eq.air`. Null
+   * for what goes somewhere and does not stay.
+   */
+  readonly turned: Readonly<Record<string, number | null>>
+  /**
+   * What sections turn in them for themselves, by the same names. What is
+   * turned over the whole piece is not heard in those sections.
+   */
+  readonly inSections: readonly string[]
 }
 
 /** A finished piece: its outline, and what was measured of each thing in it. */

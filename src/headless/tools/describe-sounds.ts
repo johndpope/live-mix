@@ -11,6 +11,7 @@ import { type CatalogueEntry, catalogueEntries, describeEntry, searchCatalogue }
 import { entryOfPreset } from '../catalogue/entries'
 import { packedPreset } from '../catalogue/packs'
 import { editDistance, nearestNames, plainName } from '../names'
+import { mixPresetNamed, placeOfChain } from '../piece/mix-presets'
 import { quoted } from '../say'
 import { type BankNames, bankNames, BETWEEN, writtenOf } from './bank-names'
 import { bankTold } from './describe-bank'
@@ -194,6 +195,10 @@ async function whyNothing(
   }
   if (isPlace(asked) || isFileName(asked)) {
     return `The library has no ${quoted(asked)}. measure_audio hears a file by its place, and add_sounds takes in the folder it lies in.`
+  }
+  const chain = mixPresetNamed(asked)
+  if (chain) {
+    return `${placeOfChain(chain)}. ${chain.about} It stands for ${JSON.stringify(chain.mix)}.`
   }
   // It is a name with a letter wrong, or else words for what a sound is to be.
   const query = { text: asked, limit: NEAREST }

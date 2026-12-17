@@ -359,7 +359,7 @@ What a model writes. A piece, and a change to it:
     "B": { "like": "A", "chords": "Gm9 | Dm9 | Bbmaj7 | A7", "play": { "drums": "off" } }
   },
   "form": "A A B A",
-  "mix": { "loudness": -16 }
+  "mix": { "loudness": -14 }
 }
 ```
 
@@ -433,7 +433,7 @@ The owner settled nothing beyond the request. These are readings and choices mad
 - A model writes notes and recipes and the engine plays them. This is not text in and a finished recording out.
 - "Maybe link it to Splice" is met by Splice's own MCP server beside this one, a link or a file it returns, and a scan of the folder its desktop app fills.
 - Files are the product. Nothing plays through the speakers of the machine the tools run on.
-- Defaults a person can change: 48 kHz, 24 bits, stereo, -16 LUFS for music with peaks under -1 dBTP, ten minutes a piece at most, files in `~/live-mix` for the MCP server and in `./live-mix` for the command line.
+- Defaults a person can change: 48 kHz, 24 bits, stereo, -14 LUFS for music with peaks under -1 dBTP (-16 until 15 December 2026, changed at the owner's word), ten minutes a piece at most, files in `~/live-mix` for the MCP server and in `./live-mix` for the command line.
 
 ### Risks
 

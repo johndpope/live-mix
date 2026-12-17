@@ -140,6 +140,12 @@ What a Part is in the mix, in one word: a lead, a bass, a pad.
 
 It says how far under the whole mix the part lies before its `level` counts. Where it is not written it is read from the name of the part, and else from what plays it. The depths are a choice of this package and no standard.
 
+### Ready chain
+
+The loudness, the peak and the effects of the whole mix of a Piece, and how loud it comes to them, under one name, chosen for a kind of music.
+
+A mix names it as its `preset`. What is kept is what the name stands for, so a piece stays as it was made. A ready chain is a start: it brings a mix to its loudness and holds it together, and mends no balance. A chain that stands among the `effects` of a Part is something else: a row of devices, with no loudness of its own.
+
 ### Space
 
 A room or an echo that several Parts of a Piece share, each as far as its `send` says.

@@ -82,7 +82,7 @@ This tune has an F# over D minor. No number knows whether that is a mistake or t
       "B": { "like": "A", "play": { "bow": { "hold": true } } }
     },
     "form": "A B",
-    "mix": { "loudness": -14 }
+    "mix": { "preset": "Quiet acoustic" }
   }
 }
 ```

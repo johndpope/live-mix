@@ -35,6 +35,7 @@ import { meansPedal, tellPedals } from './pedal'
 import { perform, type PlayedPart } from './perform'
 import { OFF } from './plays'
 import { tooManyPoints } from './points'
+import { readMix } from './read-mix'
 import { readKeyAt, readMeter, readSections, readTempo } from './sections'
 import { bankFinder, type SoundFinder, STOCK_DEVICES } from './sounds'
 import { stretchesOf, TAIL_SEC } from './stretches'
@@ -59,7 +60,7 @@ export interface CheckedPiece {
 }
 
 /** What a piece has when its document says nothing. */
-const USUAL = { tempo: 100, seed: 1, loudness: -16, peak: -1 } as const
+const USUAL = { tempo: 100, seed: 1 } as const
 const FIELDS = [
   ...['format', 'title', 'about', 'tempo', 'meter', 'key', 'feel', 'performing', 'seed'],
   ...['parts', 'groups', 'spaces', 'motifs', 'sections', 'form', 'loop', 'mix'],
@@ -123,7 +124,7 @@ export async function checkPiece(
     groups: groups.map(({ name }) => name),
     spaces: spaces.map(({ name }) => name),
   })
-  const mix = readMix(document.mix, devices, reader)
+  const { mix, document: keptMix } = readMix(document.mix, devices, reader)
   const loop = reader.flag(document.loop, 'loop') ?? false
   checkNames([...parts.read.map(({ name }) => name), ...parts.unread], groups, spaces, reader)
 
@@ -166,6 +167,7 @@ export async function checkPiece(
       seed,
       ...(isMap(document.parts) ? { parts: parts.document } : {}),
       ...(isMap(document.spaces) ? { spaces: spelledOut(document.spaces) } : {}),
+      ...(keptMix === undefined ? {} : { mix: keptMix }),
     },
     issues: reader.issues,
   }
@@ -298,31 +300,6 @@ function readMotifs(
     motifs.set(name, phrase)
   }
   return motifs
-}
-
-function readMix(
-  value: JsonValue | undefined,
-  devices: KnownDevices,
-  reader: FieldReader,
-): PieceMix {
-  const map = reader.map(value, MIX, 'what is said of the whole') ?? {}
-  reader.only(map, MIX, ['loudness', 'peak', 'effects', 'fadeIn', 'fadeOut', 'moves'], (field) =>
-    meansMoves(field, 'level'),
-  )
-  const number = (
-    field: 'loudness' | 'peak' | 'fadeIn' | 'fadeOut',
-    what: string,
-    least: number,
-    most: number,
-  ): number | undefined =>
-    reader.number(map[field], inside(MIX, field), { what, least, most, bring: true })
-  return {
-    loudness: number('loudness', 'the loudness of the whole in LUFS', -40, -6) ?? USUAL.loudness,
-    peak: number('peak', 'what no peak goes over, in dB,', -12, 0) ?? USUAL.peak,
-    effects: readEffects(map.effects, inside(MIX, 'effects'), devices, reader),
-    fadeIn: number('fadeIn', 'the beats it takes to come in', 0, 128) ?? 0,
-    fadeOut: number('fadeOut', 'the beats it takes to go out', 0, 128) ?? 0,
-  }
 }
 
 // --- What they are to each other ------------------------------------------------------

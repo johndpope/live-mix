@@ -11,6 +11,7 @@ import { applyChange } from '../change'
 import { inline, type Workers } from '../jobs'
 import { HeldRenders } from '../piece/held'
 import { mixOf } from '../piece/mix'
+import { USUAL_MIX } from '../piece/read-mix'
 import { type PieceProgress, type RenderedPiece, renderPiece } from '../piece/render'
 import { placeOf, type Role } from '../piece/roles'
 import { pieceOf, STRICT } from './piece-support'
@@ -84,7 +85,7 @@ describe('how loud a piece is', () => {
   it('is what it asks for, under the peak it asks for', async () => {
     const { audio, ...said } = await renderPiece(await pieceOf(SONG), { sliceMs: 0 })
     const { integratedLufs, truePeakDbtp } = measure(audio.channels, audio.sampleRate)
-    expect(Math.abs((integratedLufs ?? 0) + 16)).toBeLessThan(0.5)
+    expect(Math.abs((integratedLufs ?? 0) - USUAL_MIX.loudness)).toBeLessThan(0.5)
     expect(truePeakDbtp).toBeLessThanOrEqual(-0.99)
     expect(said.loudness).toBeCloseTo(integratedLufs ?? 0, 1)
     expect(said.peak).toBeCloseTo(truePeakDbtp ?? 0, 1)

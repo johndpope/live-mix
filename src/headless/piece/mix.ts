@@ -10,11 +10,12 @@ import { REST_SEC } from './chain'
 import { fade, rungOut } from './ends'
 import { type GroupTrial, groupTrialOf, setGroup } from './groups'
 import { joined } from './join'
+import { MIX } from './format'
 import { strokesFor, valueOver } from './lanes'
 import { balance, levelInGroup, powerOver } from './levels'
 import { type PlayedPart } from './perform'
 import { type PreparedPiece } from './prepare'
-import { gainOf, HOP_SEC } from './series'
+import { gainOf, HOP_SEC, loudnessOf } from './series'
 import { correctionOf, sharesBack, type Trial, trialOf } from './spaces'
 import { type RenderedStretch } from './stretch-job'
 import { JOIN_SEC, TAIL_SEC } from './stretches'
@@ -88,15 +89,66 @@ export function madeInto(prepared: PreparedPiece, made: Made): MadePart[] {
     ),
   }))
   const gains = balance(heard)
+  const placed = parts.map(({ part }, index) => ({
+    ...{ part, power: heard[index].power, gain: gains[index] },
+  }))
+  const up = upInto(prepared, placed)
   return parts.map((each, index) => {
     const trials = spaces.flatMap((space) => {
       if (!each.part.sends.has(space.name)) return []
       const trial = trialOf(space, each.sounds, sampleRate, piece.seed)
       return trial ? [[space.name, trial] as const] : []
     })
-    const { power } = heard[index]
-    return { ...each, power, gain: gains[index], trials: new Map(trials) }
+    const { power, gain } = placed[index]
+    return { ...each, power, gain: gain * up, trials: new Map(trials) }
   })
+}
+
+/** A part as it is placed, before anything moves its level. */
+type PlacedPart = Pick<MadePart, 'part' | 'power' | 'gain'>
+
+/** The power of parts together in each tenth of a second, with what moves the level of each. */
+function movedTogether(
+  hops: number,
+  parts: readonly PlacedPart[],
+  { courses, sampleRate, lap }: PreparedPiece,
+): Float64Array {
+  const lapSec = lap === undefined ? undefined : lap / sampleRate
+  const sum = new Float64Array(hops)
+  for (const { part, gain, power } of parts) {
+    const target = { kind: 'level', of: part.name } as const
+    const levelAt = valueOver(courses, target, gainOf(part.level), lapSec)
+    for (let n = 0; n < hops; n += 1) {
+      sum[n] += power[n] * (gain * levelAt((n + 0.5) * HOP_SEC)) ** 2
+    }
+  }
+  return sum
+}
+
+/**
+ * What turns every part up, so that all of them come to the effects of the mix
+ * as loud as it says in `into`, with what moves their levels on the way there.
+ * 1 where it says nothing of that: their levels count as they are written then.
+ */
+function upInto(prepared: PreparedPiece, parts: readonly PlacedPart[]): number {
+  const { piece, groups, courses, sampleRate, lap } = prepared
+  const { into } = piece.mix
+  if (into === undefined || parts.length === 0) return 1
+  const lapSec = lap === undefined ? undefined : lap / sampleRate
+  const ofMix = valueOver(courses, { kind: 'level', of: MIX }, 1, lapSec)
+  const all = new Float64Array(parts[0].power.length)
+  for (const group of [undefined, ...groups]) {
+    const its = parts.filter(({ part }) => part.group === group?.name)
+    const ofGroup = group
+      ? valueOver(courses, { kind: 'level', of: group.name }, gainOf(group.level), lapSec)
+      : () => 1
+    movedTogether(all.length, its, prepared).forEach((power, n) => {
+      const sec = (n + 0.5) * HOP_SEC
+      all[n] += power * (ofGroup(sec) * ofMix(sec)) ** 2
+    })
+  }
+  const loudness = loudnessOf(all)
+  return Number.isFinite(loudness) ? gainOf(into - loudness) : 1
 }
 
 /** What has to be rendered to hear each group behind its effects. The parts of one are put together for it here. */
@@ -105,20 +157,12 @@ export async function groupTrials(
   parts: readonly MadePart[],
   run: JobRun,
 ): Promise<GroupTrial[]> {
-  const { groups, courses, sampleRate, lap } = prepared
-  const lapSec = lap === undefined ? undefined : lap / sampleRate
+  const { groups } = prepared
   const set = setParts(prepared, parts)
   const trials: GroupTrial[] = []
   for (const group of groups) {
     const isIn = ({ part }: Pick<SetPart, 'part'>): boolean => part.group === group.name
-    const power = new Float64Array(parts[0].power.length)
-    for (const { part, gain, power: own } of parts.filter(isIn)) {
-      const target = { kind: 'level', of: part.name } as const
-      const levelAt = valueOver(courses, target, gainOf(part.level), lapSec)
-      for (let n = 0; n < power.length; n += 1) {
-        power[n] += own[n] * (gain * levelAt((n + 0.5) * HOP_SEC)) ** 2
-      }
-    }
+    const power = movedTogether(parts[0].power.length, parts.filter(isIn), prepared)
     const playing = { group, parts: set.filter(isIn), power, audioOf: audioIn(parts) }
     const trial = await groupTrialOf(playing, prepared, run)
     if (trial) trials.push(trial)

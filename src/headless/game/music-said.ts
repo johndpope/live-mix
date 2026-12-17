@@ -7,7 +7,7 @@ import { listed } from '../names'
 import { type Piece } from '../piece'
 import { pedalIn } from '../piece/pedal'
 import { counted, quoted, sizeSaid } from '../say'
-import { nameOf } from './goes-on'
+import { isSetting, nameOf } from './goes-on'
 import { type Layers } from './layers'
 import { type SharedDevice } from './left-out'
 import { type LiveMusic } from './live'
@@ -170,7 +170,7 @@ function largeSaid({ parts, form, moves }: Piece, { phrases, again }: MusicSound
     [...sounds].map(([sound, seconds]) => bytesOf(sound, Math.round(seconds * sound.sampleRate))),
   )
   const others = sumOf(again.map((sound) => bytesOf(sound)))
-  const isLong = moves.length > 0
+  const isLong = !moves.every(isSetting)
   const isOnPedal = form.some((section) => parts.some((part) => pedalIn(part, section)))
   const reasons = [
     ...(isLong ? ['what moves over the whole piece is somewhere else by then'] : []),

@@ -107,6 +107,7 @@ export async function withoutShared(
   if (leftOut.length === 0) return { piece, leftOut, apart }
 
   const gone = new Set(spaces.filter(({ devices }) => devices.length === 0).map(({ name }) => name))
+  /** The moves of a section, or of the whole piece, that still have something to move. */
   const left = (those: readonly Move[]): Move[] =>
     those.flatMap((move) =>
       gone.has(move.target.of) ? [] : movedOn(move, kept.get(move.target.of)),

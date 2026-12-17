@@ -2,11 +2,13 @@
 // the bank by its name, which stands for the devices in it.
 
 import { type PatchDevice } from '../../core/devices/patch'
+import { type JsonValue, sameJson } from '../../core/json'
 import { FACTORY_CHAINS } from '../../dsp/factory'
 import { deviceNamed, idsOf, type KnownDevices, readEffect } from '../devices'
-import { type FieldReader, type Fields, inside } from '../fields'
+import { FieldReader, type Fields, inside } from '../fields'
 import { nearestNames, plainName } from '../names'
 import { quoted } from '../say'
+import { MIX_PRESETS, type MixPreset, mixPresetNamed, placeOfChain } from './mix-presets'
 
 const MOST_EFFECTS = 16
 
@@ -31,7 +33,10 @@ export function readEffectOrChain(
   if (typeof name === 'string' && !deviceNamed(name, known)) {
     const chain = chainNamed(name)
     const at = map ? inside(path, 'device') : path
-    if (!chain) {
+    const ofMix = mixPresetNamed(name)
+    if (!chain && ofMix) {
+      reader.wrong(at, placeOfChain(ofMix))
+    } else if (!chain) {
       const names = () => [...idsOf('effect', known), ...FACTORY_CHAINS.map((each) => each.name)]
       reader.wrong(at, `there is no effect ${quoted(name)}`, () => nearestNames(name, names()))
     } else if (map && Object.keys(map).length > 1) {
@@ -55,6 +60,18 @@ export function readEffects(
   return list.flatMap((entry, index) =>
     readEffectOrChain(entry, Array.isArray(value) ? inside(path, index) : path, known, reader),
   )
+}
+
+/** The ready chain that these effects are, number for number: a piece has one written out, and its name no more. */
+export function chainThatIs(
+  effects: readonly PatchDevice[],
+  known: KnownDevices,
+): MixPreset | undefined {
+  const plain = (devices: readonly PatchDevice[]): JsonValue => devices as unknown as JsonValue
+  return MIX_PRESETS.find(({ mix }) => {
+    const its = readEffects(mix.effects, '', known, new FieldReader())
+    return sameJson(plain(its), plain(effects))
+  })
 }
 
 /**

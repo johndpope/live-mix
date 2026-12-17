@@ -44,13 +44,13 @@ import { Reporter } from './report-support'
 
 /**
  * What is told of a thing as it was given, and is measured of nothing: names,
- * what was asked, and where it stands in the document. The sections and the
- * parts of a piece are lists, and what is in them has rows of its own. So has
- * what is in the fields of a report.
+ * what was asked, what a mix goes through, and where it stands in the document.
+ * The sections and the parts of a piece are lists, and what is in them has rows
+ * of its own. So has what is in the fields of a report.
  */
 type GivenOfReport = 'format' | 'title'
 type HasRows = 'problems' | 'remarks' | 'whole' | 'piece' | 'stretches'
-type GivenOfPiece = 'bars' | 'tempo' | 'key' | 'loop' | 'asked' | 'sections' | 'parts'
+type GivenOfPiece = 'bars' | 'tempo' | 'key' | 'loop' | 'asked' | 'through' | 'sections' | 'parts'
 type GivenOfSection = 'name' | 'bar' | 'bars' | 'startSec' | 'endSec'
 type GivenOfPart = 'name' | 'sound' | 'preset' | 'role' | 'level'
 type GivenOfNote = 'part' | 'section'
@@ -525,8 +525,8 @@ export const CLAIMS = {
       measured: [3.1, 3.3],
     },
     {
-      // What is as loud as was asked, -16 LUFS, is brought so far down.
-      ...piece(pause(4, 16, { 'mix.level': -52 }), moves('B', { 'mix.level': -46 })),
+      // What is as loud as a piece is that asks for nothing, -14 LUFS, is brought so far down.
+      ...piece(pause(4, 16, { 'mix.level': -54 }), moves('B', { 'mix.level': -48 })),
       when: 'a section at -68 LUFS, and not at -62',
       said: /^section "B" is silent for 8 seconds/,
       measured: [7.8, 8],
@@ -950,9 +950,9 @@ export const CLAIMS = {
     },
     {
       ...piece(tones(LEAD), asked(-20)),
-      when: 'the piece is asked at -20 LUFS and not at -16',
+      when: 'the piece is asked at -20 LUFS and not at -14',
       read: ({ whole }) => whole.loudness,
-      moves: -3.9,
+      moves: -5.9,
     },
   ],
   'whole.loudest': [

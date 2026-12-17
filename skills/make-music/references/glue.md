@@ -68,16 +68,7 @@ This take is steady:
     }
   },
   "form": "in groove end",
-  "mix": {
-    "effects": [
-      {
-        "device": "compressor",
-        "params": { "threshold": -22, "ratio": 1.8, "knee": 8, "attack": 0.03, "release": 0.15 }
-      },
-      { "device": "tape", "preset": "Mastering deck", "params": { "drive": 0.3, "hiss": 0 } },
-      { "device": "saturator", "params": { "curve": "Soft", "driveDb": 4, "outputDb": -4 } }
-    ]
-  }
+  "mix": { "preset": "Breaks with strings" }
 }
 ```
 
@@ -99,7 +90,7 @@ A machine's strokes are alike, so from bar one a hand plays under it: a hand dru
 
 - All go into one small room, the kick hardly.
 - `measure_audio` tells how far the sides of the take lie under its middle. Beside drums in one channel 8 dB is right: `utility` with `width` 0.6 takes 4 off them, 0.4 takes 8.
-- One compressor takes up to 3 dB off the strokes, then one tape, then a round clip 1 or 2. These three stay when [mastering](mastering.md) comes, behind its `ambient-eq`. At -14 the limiter held 3.5 dB here and left 2 between the scenes, at -16 it held 1 and left 3: go to -16 where the strokes count, unless they asked for -14.
+- One chain on the whole holds takes and machine together: a ready one of [mastering](mastering.md), here _Breaks with strings_, with nothing of your own in front of it. A machine's strokes stand high: at -14 the limiter still held 0.4 dB here. `groove` came out 4 dB over `in`. With a compressor, a tape and a soft clip written by hand in place of the chain it held 3.5, and 2 were left between the two.
 - For the kick a take of chords steps back: `"duck": { "by": "kick", "down": 3 }`. A tune stays, or its first notes go.
 - In a copy without the take the mids fall by 3 dB or more, or the glue has buried it.
 

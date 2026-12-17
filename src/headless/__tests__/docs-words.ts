@@ -20,7 +20,7 @@ import {
   readRhythm,
   SCALES,
 } from '../music'
-import { changePiece, ROLES } from '../piece'
+import { changePiece, MIX_PRESETS, ROLES } from '../piece'
 import { drumNamed, kitDrums } from '../piece/drums'
 import { CURVES, WAVES } from '../piece/format'
 import { insideOf, placeOf, roleNamed } from '../piece/roles'
@@ -245,6 +245,16 @@ export const WORDS_OF_A_PIECE: Readonly<Record<string, Check>> = {
     'Things told of one text of notes, steps or chords': (count) =>
       isAllTold(readPhrase('H4 '.repeat(count), BAR.beatsPerBar).issues),
   }),
+  'table: chains': ({ head, rows }) => {
+    const settings = head.slice(2).map(code)
+    const chains = MIX_PRESETS.map(({ name, about, mix: { peak, effects } }) => {
+      const params = effects.flatMap((effect) => Object.entries(effect.params as JsonObject))
+      const has: JsonObject = { peak, ...Object.fromEntries(params) }
+      const values = settings.map((each) => (each in has ? JSON.stringify(has[each]) : 'none'))
+      return [`\`${name}\``, about.replaceAll('"', '`'), ...values]
+    })
+    expect(rows).toEqual(chains)
+  },
   'told: piece': async ({ rows }) => {
     for (const [written, told] of rows) {
       const change = changePiece(kettle, valueOf(code(written)) as JsonObject)

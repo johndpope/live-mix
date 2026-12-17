@@ -68,35 +68,15 @@ This is 15.000 seconds long:
     }
   },
   "form": "hook lift full end",
-  "mix": {
-    "loudness": -14,
-    "peak": -3,
-    "fadeOut": 0.5,
-    "effects": [
-      {
-        "device": "ambient-eq",
-        "params": { "lowCut": 30, "low": 2, "body": -3, "presence": -1.5, "air": 4, "clear": 0 }
-      },
-      {
-        "device": "compressor",
-        "params": { "threshold": -18, "ratio": 1.5, "attack": 0.03, "release": 0.15, "knee": 10 }
-      },
-      {
-        "device": "tape",
-        "preset": "Mastering deck",
-        "params": { "drive": 0.2, "hiss": 0, "tone": 0.65 }
-      },
-      { "device": "saturator", "params": { "curve": "Hard", "driveDb": 9.7, "outputDb": -9.7 } }
-    ]
-  }
+  "mix": { "preset": "Bright and short", "fadeOut": 0.5 }
 }
 ```
 
 - The hook sounds from the first moment, alone, and in one channel, so that a phone loses nothing of it. Then it lifts, with no bass yet, and is full from 6 seconds on. The glass doubles the tune an octave higher there, which a phone hears.
-- The full part is 7 dB louder than the hook, and 5 on a phone. The tune goes up by 2 there, to lie over the drums. Make the copy for a phone of the first version already, or nobody may hear the hook: the list in [checking](checking.md) says how far it may lie under the rest.
+- The full part is 6 dB louder than the hook, and 5 on a phone. The tune goes up by 2 there, to lie over the drums. Make the copy for a phone of the first version already, or nobody may hear the hook: the list in [checking](checking.md) says how far it may lie under the rest.
 - Before the last hit comes what nobody expects: the tune stops on a note that wants to go on, and one beat is empty but for the room. One is enough.
 - The last hit falls at 12 seconds: the kick, then the deep note, and both die away until the end. A `decay` of 5 seconds takes 12 dB a second. In 30 seconds it falls at 27.
-- The chain is _Bright and short_ of [mastering](mastering.md). Without it the limiter held 9 dB down, and of the 7 dB 2 were left.
+- The ready chain on the whole is _Bright and short_ of [mastering](mastering.md): the limiter held 0.3 dB down. Without its effects it held 12, the most that it does, and of the 6 dB 1 was left.
 
 Wrong: a slow start before the hook, a full part that brings only bass and drums, a full part as narrow as what was before it, the same clap twenty times, a low note that hums on after the last chord.
 
@@ -112,7 +92,7 @@ Shorter ones come out of the same piece. This is 6.000 seconds:
 
 30 seconds are ten of these bars: `hook lift full lift new end`, where `new` is four bars like `full` and has what that had not. For one to speak over, take out the tune and what doubles it (`"tune": null` in each `play`) and leave the middle empty from 1 to 4 kHz: what is bright goes to the sides.
 
-Ask where it will run: television wants -23 LUFS in Europe and -24 in America. The `peak` of -3 leaves room for packing it ([mastering](mastering.md)).
+Ask where it will run: television wants -23 LUFS in Europe and -24 in America, and `"loudness": -23` goes beside the `preset`. The `peak` of this chain, -3, leaves room for packing it ([mastering](mastering.md)).
 
 ## Loops for a video
 

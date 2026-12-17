@@ -23,10 +23,10 @@
 // What is made is right when nothing in it had to be mended and its report
 // finds no problem. A piece or a rehearsal that is longer than `SHORT` is only
 // checked. A row that comes again, a loop that is fitted, a file that the
-// library has too, the version of what a bank names and the length of a script
-// are no mistakes, though the answer tells of them. The sounds of a person that
-// the examples name are in guide-sounds.ts, and what is done with the bank of a
-// game in guide-game.ts.
+// library has too, a chain of the mix that is written out, the version of what a
+// bank names and the length of a script are no mistakes, though the answer tells
+// of them. The sounds of a person that the examples name are in guide-sounds.ts,
+// and what is done with the bank of a game in guide-game.ts.
 
 import { EventEmitter } from 'node:events'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -181,7 +181,7 @@ const NOTHING_FOUND = /^Nothing (?:is really that|that comes with)/m
 const MENDED = /^filled in or mended:\n((?:- .*\n)+)/m
 /** What is told of how something is played, and is as it should be. */
 const TOLD =
-  /: (?:as .+? has it, )?\d+ bars?(?: of .+?)? repeats? to fill | is a loop: | is in the library, as |: "[^"]+" is \S+@\d+$|seconds: is missing, so it is \d/
+  /: (?:as .+? has it, )?\d+ bars?(?: of .+?)? repeats? to fill | is a loop: | is in the library, as |mix\.preset: the chain "[^"]+" is on, |: "[^"]+" is \S+@\d+$|seconds: is missing, so it is \d/
 const DRAFT = /^It is kept as (\S+),/m
 
 const saidOf = (issues: readonly Issue[]): Wrong => {

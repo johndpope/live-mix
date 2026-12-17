@@ -124,8 +124,8 @@ group or the mix. Any other section is left out of the form at the times when it
 What came near to being a problem is in `close`, with its times: a part that is
 covered for one bar alone, or while it comes in or dies away, and a figure within a
 tenth of its limit. The words of a report have nothing of it. Of the 494 bars in
-which a part sounds in the ten pieces with nothing wrong, three lie under the limit
-of `hidden_part`, all of one part, and never two in a row.
+which a part sounds in the ten pieces with nothing wrong, none lies under the limit
+of `hidden_part` at the -14 LUFS they come out at. At -16 LUFS one does.
 
 A report that was kept before there were times has neither `at` nor `close`, and
 is read as it always was.
@@ -690,10 +690,10 @@ the highest true peak it found was -1.0 dB. The last column is how long the
 processors of a computer worked for it. With much else to do at the same time
 that computer took between 7 and 17 seconds for each.
 
-Under -26 LUFS, ten less than what a piece is finished at, the answer says that
-it is soft, and which number is the reason, so that the person turns it up. The
-two hats of the table are: the peaks of the first stand 26.3 dB over its
-loudness.
+Under -24 LUFS, ten less than a piece comes out at that names no loudness, the
+answer says that it is soft, and which number is the reason, so that the person
+turns it up. The two hats of the table are: the peaks of the first stand 26.3 dB
+over its loudness.
 
 ### What is said of each
 
@@ -1248,8 +1248,9 @@ that something is and it did not see it. To tell the two apart, faults are
 planted where there are none. There are sixteen of them
 (`src/headless/faults/`), each at four strengths from slight to gross, and ten
 pieces in which the report finds no problem
-(`src/headless/__tests__/report-pieces.ts`). One at a time is planted, the
-piece is rendered, and what the report says of it is set beside what it said
+(`src/headless/__tests__/report-pieces.ts`). None of the ten says anything of its
+mix, so each comes out at -14 LUFS with no chain. One fault at a time is planted,
+the piece is rendered, and what the report says of it is set beside what it said
 of the piece before.
 
 A miss is a fault of which the report says nothing new, and any fault that
@@ -1258,42 +1259,42 @@ that is new it is no miss, but whoever reads it is not told what is wrong.
 
 <!-- survey:start -->
 
-Of 1153 faults that were planted the report missed 547, which is 47 in 100.
+Of 1153 faults that were planted the report missed 595, which is 52 in 100.
 
 | What the report says of a fault                                  | Faults | Missed |
 | ---------------------------------------------------------------- | -----: | -----: |
-| What it is                                                       |    427 |      0 |
-| Something else that is new                                       |    179 |      0 |
-| Nothing new, and it said the same of the piece without the fault |     38 |     38 |
-| Nothing new                                                      |    433 |    433 |
+| What it is                                                       |    426 |      0 |
+| Something else that is new                                       |    132 |      0 |
+| Nothing new, and it said the same of the piece without the fault |     41 |     41 |
+| Nothing new                                                      |    478 |    478 |
 | No code looks for it                                             |     76 |     76 |
-| All                                                              |   1153 |    547 |
+| All                                                              |   1153 |    595 |
 
 At how many of the places where it was planted the report says what the fault is, at each strength. `turned_down`, `turned_up`, `silenced`, `emptied`, `tilt` are planted at each place that they fit: each part, each section or each band. The others are planted once in a piece: at its first place in the first piece, at its second in the second and so on, or at the next one that they fit. Another part, note, chord or moment of a piece may be told of from another strength on.
 
 | Fault              | What is done                                                              | Looked for by                    | Weakest      | Second        | Third        | Strongest    |     Missed |
 | ------------------ | ------------------------------------------------------------------------- | -------------------------------- | ------------ | ------------- | ------------ | ------------ | ---------: |
-| `turned_down`      | a part turned down (dB)                                                   | `hidden_part`, `silent_part`     | 6: 2 of 40   | 12: 9 of 40   | 18: 14 of 40 | 24: 22 of 40 |  79 of 160 |
-| `turned_up`        | a part turned up over the others (dB)                                     | `hidden_part`, `crowded_low_end` | 3: 0 of 40   | 6: 2 of 40    | 9: 3 of 40   | 12: 6 of 39  | 103 of 159 |
+| `turned_down`      | a part turned down (dB)                                                   | `hidden_part`, `silent_part`     | 6: 2 of 40   | 12: 9 of 40   | 18: 14 of 40 | 24: 22 of 40 |  87 of 160 |
+| `turned_up`        | a part turned up over the others (dB)                                     | `hidden_part`, `crowded_low_end` | 3: 0 of 40   | 6: 2 of 40    | 9: 3 of 40   | 12: 6 of 39  | 112 of 159 |
 | `wrong_note`       | a written note a half step off its chord and its key (beats)              | `wrong_notes`                    | 0.25: 9 of 9 | 0.5: 9 of 9   | 1: 9 of 9    | 2: 9 of 9    |    0 of 36 |
-| `second_bass`      | a second part that plays as low as the bass (dB beside the bass)          | `crowded_low_end`                | -12: 0 of 9  | -6: 3 of 9    | 0: 9 of 9    | 6: 9 of 9    |    8 of 36 |
+| `second_bass`      | a second part that plays as low as the bass (dB beside the bass)          | `crowded_low_end`                | -12: 0 of 9  | -6: 3 of 9    | 0: 9 of 9    | 6: 9 of 9    |    9 of 36 |
 | `late`             | a part that comes late (ms)                                               | nothing                          | 15: 0 of 9   | 30: 0 of 9    | 45: 0 of 9   | 60: 0 of 9   |   36 of 36 |
 | `low_thirds`       | two low notes a third apart where one stood (beats)                       | `low_thirds`                     | 1: 7 of 9    | 2: 7 of 9     | 4: 6 of 8    | 8: 5 of 7    |    8 of 33 |
 | `rest`             | everything silent for a moment in the middle of a section (beats)         | nothing                          | 1: 0 of 10   | 2: 0 of 10    | 4: 0 of 10   | 8: 0 of 10   |   40 of 40 |
-| `silenced`         | a part turned far down (dB)                                               | `hidden_part`, `silent_part`     | 28: 29 of 40 | 32: 35 of 40  | 36: 39 of 40 | 40: 36 of 36 |   9 of 156 |
-| `one_bar`          | a part that plays one of its bars over and over (bars in a row)           | `one_bar`                        | 4: 0 of 7    | 8: 0 of 5     | 12: 1 of 2   | 16: 5 of 5   |    4 of 19 |
-| `emptied`          | a section that falls silent before it is over (% of its bars)             | `empty_section`                  | 25: 0 of 14  | 50: 0 of 14   | 75: 13 of 14 | 100: 7 of 8  |   11 of 50 |
-| `too_loud`         | the mix asked louder than it was (LUFS)                                   | `limited`, `loudness_missed`     | -12: 5 of 10 | -10: 10 of 10 | -8: 10 of 10 | -6: 10 of 10 |    5 of 40 |
+| `silenced`         | a part turned far down (dB)                                               | `hidden_part`, `silent_part`     | 28: 29 of 40 | 32: 34 of 40  | 36: 39 of 40 | 40: 36 of 36 |  14 of 156 |
+| `one_bar`          | a part that plays one of its bars over and over (bars in a row)           | `one_bar`                        | 4: 0 of 7    | 8: 0 of 5     | 12: 1 of 2   | 16: 5 of 5   |    5 of 19 |
+| `emptied`          | a section that falls silent before it is over (% of its bars)             | `empty_section`                  | 25: 0 of 14  | 50: 0 of 14   | 75: 13 of 14 | 100: 7 of 8  |   12 of 50 |
+| `too_loud`         | the mix asked louder than it was (LUFS)                                   | `limited`, `loudness_missed`     | -12: 4 of 10 | -10: 10 of 10 | -8: 10 of 10 | -6: 10 of 10 |    6 of 40 |
 | `filtered`         | a filter over the whole that takes away its highs (octaves under 8000 Hz) | `dark`                           | 1: 4 of 10   | 2: 4 of 10    | 3: 4 of 10   | 4: 4 of 10   |   23 of 40 |
-| `tilt`, bass       | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   28 of 40 |
+| `tilt`, bass       | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   33 of 40 |
 | `tilt`, low mids   | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 2 of 10    | 9: 4 of 10   | 12: 7 of 10  |   23 of 40 |
-| `tilt`, mids       | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 4 of 10   | 12: 6 of 10  |   20 of 40 |
-| `tilt`, upper mids | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 1 of 10  |   27 of 40 |
-| `tilt`, highs      | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   34 of 40 |
+| `tilt`, mids       | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 4 of 10   | 12: 6 of 10  |   28 of 40 |
+| `tilt`, upper mids | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 1 of 10  |   33 of 40 |
+| `tilt`, highs      | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   35 of 40 |
 | `tilt`, sub        | one band of the whole lifted over the others (dB)                         | `lopsided`                       | 3: 0 of 10   | 6: 0 of 10    | 9: 0 of 10   | 12: 0 of 10  |   35 of 40 |
-| `to_the_middle`    | everything moved to the middle (% of the sides taken away)                | `narrow`                         | 50: 5 of 10  | 75: 7 of 10   | 90: 7 of 10  | 100: 7 of 10 |   14 of 40 |
-| `no_rooms`         | its rooms turned down, and at last taken away (dB)                        | `dry`                            | 6: 0 of 8    | 12: 0 of 8    | 24: 0 of 8   | 60: 8 of 8   |   20 of 32 |
-| `short_fade`       | the end faded out, and faster than it died away (halvings of 32 beats)    | `sudden_end`                     | 1: 0 of 9    | 2: 1 of 9     | 3: 4 of 9    | 4: 8 of 9    |   20 of 36 |
+| `to_the_middle`    | everything moved to the middle (% of the sides taken away)                | `narrow`                         | 50: 6 of 10  | 75: 7 of 10   | 90: 7 of 10  | 100: 7 of 10 |   13 of 40 |
+| `no_rooms`         | its rooms turned down, and at last taken away (dB)                        | `dry`                            | 6: 0 of 8    | 12: 0 of 8    | 24: 0 of 8   | 60: 8 of 8   |   21 of 32 |
+| `short_fade`       | the end faded out, and faster than it died away (halvings of 32 beats)    | `sudden_end`                     | 1: 0 of 9    | 2: 1 of 9     | 3: 4 of 9    | 4: 8 of 9    |   22 of 36 |
 
 Where each code begins to speak: the weakest strength at which it is said at any of those places, and the one from which on it is said at half of them and at all of them.
 
@@ -1310,7 +1311,7 @@ Where each code begins to speak: the weakest strength at which it is said at any
 | `silent_part`     | `silenced`         | dB                        |              28 |                   32 |                  40 |
 | `one_bar`         | `one_bar`          | bars in a row             |              12 |                   12 |                  16 |
 | `empty_section`   | `emptied`          | % of its bars             |              75 |                   75 |               never |
-| `limited`         | `too_loud`         | LUFS                      |             -12 |                  -12 |                 -10 |
+| `limited`         | `too_loud`         | LUFS                      |             -12 |                  -10 |               never |
 | `loudness_missed` | `too_loud`         | LUFS                      |             -12 |                  -10 |                  -8 |
 | `dark`            | `filtered`         | octaves under 8000 Hz     |               1 |                never |               never |
 | `lopsided`        | `tilt`, bass       | dB                        |           never |                never |               never |
@@ -1327,42 +1328,41 @@ Each fault in each piece, from its weakest strength to its strongest. Where each
 
 | Fault              | harbour             | glasshouse          | station                  | waltz               | bedroom                  | arcade                   | alone | chapel              | four                     | loop                |
 | ------------------ | ------------------- | ------------------- | ------------------------ | ------------------- | ------------------------ | ------------------------ | ----- | ------------------- | ------------------------ | ------------------- |
-| `turned_down`      | ...x ...x oooo ..o. | .... .... ..xx .xxx | oooo .... .xxx ..xx xxxx | ...x .xxx .xxx .... | ooox oooo oooo .... ...x | .oxx .xxx ...x xxxx ..xx | ----  | ..oo .xxx .... .ooo | ..xx .... ...x oooo oooo | .... .... ...x .xxx |
-| `turned_up`        | oooo oooo .... oooo | .... .... ..oo .... | .ooo ..xx .xxx .xxx .... | ...o .... ...x .ooo | ...o ..oo .ooo oooo .... | ...o ..o. ...x .... ..oo | ----  | ...x .... .... .... | ..oo oooo oooo .... .... | .... .... .... ...- |
+| `turned_down`      | ...x ...x .... .... | .... .... ..xx .xxx | oooo oooo oxxx ooxx xxxx | ...x .xxx .xxx .... | ...x .... oooo .... ...x | ooxx .xxx ...x xxxx ..xx | ----  | ..oo .xxx .... .ooo | ..xx .... ...x oooo .... | .... .... ...x .xxx |
+| `turned_up`        | ..oo .... ..oo .... | .... .... ...o .... | oooo ..xx .xxx .xxx .... | ...o .... ...x .ooo | ...o ..oo ..oo ...o .... | ...o ..o. ...x ...o ..oo | ----  | ...x .... ..oo .... | ..oo .ooo .ooo .... .... | .... .... ..oo ...- |
 | `wrong_note`       | xxxx                | xxxx                | xxxx                     | xxxx                | xxxx                     | xxxx                     | xxxx  | xxxx                | ----                     | xxxx                |
-| `second_bass`      | oxxx                | ooxx                | oxxx                     | oxxx                | ..xx                     | ..xx                     | ----  | ..xx                | ..xx                     | ooxx                |
+| `second_bass`      | .xxx                | ooxx                | oxxx                     | oxxx                | ..xx                     | ..xx                     | ----  | ..xx                | ..xx                     | ooxx                |
 | `late`             | ....                | ....                | ....                     | ....                | ....                     | ....                     | ----  | ....                | ....                     | ....                |
 | `low_thirds`       | xxxx                | ....                | xx--                     | xxxx                | xxxx                     | ----                     | xxx-  | xxxx                | xxxx                     | ....                |
-| `rest`             | oooo                | ....                | ....                     | ....                | ....                     | ....                     | ....  | ....                | ....                     | ....                |
-| `silenced`         | xxxx xxx- ooxx xxxx | xxxx .xx- xxxx xxxx | xxxx .xxx xxxx xxxx xxxx | xxxx xxxx xxxx .xxx | xxxx ooxx xxxx ..xx xxxx | xxxx xxxx xxxx xxxx xxxx | ----  | xxxx xxxx .xx- ooox | xxxx .xxx xxxx xxxx oxxx | xxx- ..xx xxxx xxxx |
-| `one_bar`          | oo-x                | o-x-                | ooox                     | .--x                | =--x                     | o--x                     | -.--  | -o--                | ----                     | .o--                |
-| `emptied`          | ooxx o.xx           | ooxx ..xx           | ..xx oooo                | oox-                | ..xx ooxx                | oox-                     | oox-  | oox-                | ..x-                     | ..x-                |
-| `too_loud`         | xxxx                | .xxx                | xxxx                     | .xxx                | xxxx                     | xxxx                     | .xxx  | .xxx                | xxxx                     | .xxx                |
+| `rest`             | ....                | ....                | ....                     | ....                | ....                     | ....                     | ....  | ....                | ....                     | ....                |
+| `silenced`         | xxxx xxx- ..xx xxxx | xxxx .xx- xxxx xxxx | xxxx oxxx xxxx xxxx xxxx | xxxx xxxx xxxx .xxx | xxxx ..xx xxxx ..xx xxxx | xxxx xxxx xxxx xxxx xxxx | ----  | xxxx xxxx .xx- ooox | xxxx .xxx xxxx xxxx ..xx | xxx- ..xx xxxx xxxx |
+| `one_bar`          | o=-x                | o-x-                | ooox                     | .--x                | =--x                     | o--x                     | -.--  | -o--                | ----                     | .o--                |
+| `emptied`          | ooxx ..xx           | ooxx ..xx           | ..xx oooo                | oox-                | ..xx ooxx                | oox-                     | oox-  | oox-                | ..x-                     | ..x-                |
+| `too_loud`         | xxxx                | .xxx                | xxxx                     | .xxx                | =xxx                     | xxxx                     | .xxx  | .xxx                | xxxx                     | .xxx                |
 | `filtered`         | ====                | ====                | xxxx                     | ===o                | xxxx                     | xxxx                     | ====  | ====                | xxxx                     | ====                |
-| `tilt`, bass       | oooo                | ...o                | ..oo                     | ..oo                | ..oo                     | ...o                     | ....  | ....                | ....                     | ....                |
-| `tilt`, low mids   | oxxx                | ..xx                | .oox                     | ..xx                | ...o                     | ....                     | .xxx  | ....                | ...x                     | ...x                |
-| `tilt`, mids       | oooo                | ..xx                | ooox                     | ..xx                | .ooo                     | ..xx                     | ....  | ...x                | ....                     | ..xx                |
-| `tilt`, upper mids | oooo                | ...x                | ...o                     | ....                | .ooo                     | ..oo                     | ....  | ....                | ..oo                     | ....                |
-| `tilt`, highs      | o...                | ....                | ....                     | ....                | ..oo                     | ....                     | ....  | ....                | .ooo                     | ....                |
+| `tilt`, bass       | ....                | ...o                | ..oo                     | ..oo                | ...o                     | ...o                     | ....  | ....                | ....                     | ....                |
+| `tilt`, low mids   | .xxx                | ..xx                | .oox                     | ..xx                | ...o                     | .o..                     | .xxx  | ....                | ...x                     | ...x                |
+| `tilt`, mids       | ....                | ..xx                | .oox                     | ..xx                | ....                     | ..xx                     | ....  | ...x                | ....                     | ..xx                |
+| `tilt`, upper mids | ....                | ...x                | .ooo                     | ....                | ....                     | ..oo                     | ....  | ....                | ...o                     | ....                |
+| `tilt`, highs      | ....                | ....                | .ooo                     | ....                | ....                     | ....                     | ....  | ....                | ..oo                     | ....                |
 | `tilt`, sub        | ....                | ....                | ..oo                     | ...o                | ...o                     | ...o                     | ....  | ....                | ....                     | ....                |
-| `to_the_middle`    | ====                | .xxx                | xxxx                     | xxxx                | ====                     | xxxx                     | xxxx  | xxxx                | ====                     | .xxx                |
-| `no_rooms`         | ooox                | ...x                | ...x                     | ...x                | ...x                     | ----                     | ..ox  | ...x                | ----                     | ...x                |
-| `short_fade`       | ooxx                | ...x                | ..xx                     | ..xx                | ...x                     | .xxx                     | ...x  | ...x                | o.==                     | ----                |
+| `to_the_middle`    | ====                | .xxx                | xxxx                     | xxxx                | ====                     | xxxx                     | xxxx  | xxxx                | ====                     | xxxx                |
+| `no_rooms`         | ..ox                | ...x                | ...x                     | ..ox                | ...x                     | ----                     | ..ox  | ...x                | ----                     | ...x                |
+| `short_fade`       | ..xx                | ...x                | o.xx                     | ..xx                | ...x                     | .xxx                     | ...x  | ...x                | .===                     | ----                |
 
 What is new where the report says something else. One fault can bring more than one of them.
 
 | What else is new  | Faults |
 | ----------------- | -----: |
-| `limited`         |     55 |
-| `one_loudness`    |     47 |
-| `sudden_end`      |     24 |
-| `dark`            |     21 |
+| `sudden_end`      |     27 |
+| `limited`         |     26 |
+| `loudness_missed` |     23 |
+| `dark`            |     20 |
 | `narrow`          |     16 |
-| `hidden_part`     |     14 |
-| `lopsided`        |     12 |
+| `hidden_part`     |     12 |
+| `lopsided`        |     11 |
 | `rubbing_notes`   |      7 |
 | `one_touch`       |      5 |
-| `loudness_missed` |      4 |
 | `silent_part`     |      1 |
 
 <!-- survey:end -->
@@ -1415,7 +1415,9 @@ them than what is kept.
   in the file. Of 485 parts 12 were called by another word than the true one,
   such as "clear" for "behind", and one was called hidden that is not. How loud a
   part is said to be behind an effect over the whole was 0.2 dB off on average,
-  and 1.6 dB at the most.
+  and 1.6 dB at the most. With each of the five
+  [ready chains](pieces.md#a-chain-by-name) on each of the ten pieces with nothing
+  wrong the report found no problem.
 - **How a piece ends.** Its file ends with its last sound, so nothing is said of
   a last section that falls silent early, or is silent all through. A piece that
   goes round and one with a `fadeOut` last to the end of their last bar, and
@@ -1423,8 +1425,9 @@ them than what is kept.
 - **A loop beside other bars.** `one_bar` is said of a part that plays one bar,
   twelve times at least, and nothing else in all of the piece.
 - **More of what was so before.** Some of the pieces are dark, narrow or dry as
-  they are, one ends suddenly, and in eight a part strikes all of its notes about
-  as hard. A fault that makes one more so brings nothing new.
+  they are, one ends suddenly, in three the limiter holds the peaks down by more
+  than 6 dB, and in eight a part strikes all of its notes about as hard. A fault
+  that makes one more so brings nothing new.
 
 A miss is not a failing each time. At its weakest a fault may be too slight for
 an ear, and nobody has listened to any of them.
@@ -1455,7 +1458,7 @@ turned down by as much.
 
 All of this ran on Linux with Node 22, with sounds that come with the package or
 are made by the tests. On four cores that others used as well the whole survey
-took an hour and a quarter, and the part of it in the suite a minute or two. What
+took about an hour, and the part of it in the suite a minute or two. What
 a person hears of these faults is another question, and nothing here answers it.
 
 ## What ran, and what nobody has heard
