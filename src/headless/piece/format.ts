@@ -329,6 +329,12 @@ export interface PieceMix {
   /** What no peak goes over, in dBTP. */
   readonly peak: number
   readonly effects: readonly PatchDevice[]
+  /**
+   * How loud its parts together come to those effects, in LUFS, with what moves
+   * their levels. Absent where nothing is said of it: then they come to them at
+   * `INTO_EFFECTS` as their levels are written, and moves make that more or less.
+   */
+  readonly into?: number
   /** Beats it takes to come in, and to go out. */
   readonly fadeIn: number
   readonly fadeOut: number

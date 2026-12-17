@@ -2,7 +2,7 @@
 
 What a piece is written in, by one example.
 
-Send it as `piece` to `make_music`, first with `"check": true`: that only says what is wrong, and what could stand there instead.
+Send it as `piece` to `make_music`, first with `"check": true`, which only says what is wrong and what could stand there.
 
 ```json piece
 {
@@ -82,20 +82,20 @@ It says only what is different:
 
 Every part is first brought to one loudness, by all that it plays: strengths compare only inside one part. Then its role puts it in its place, so many LU under the mix: `voice` 5, `lead` 6, all drums together 6 (`snare` 2 under the `kick`, `percussion` 8, `hats` 10), `bass` 8, `chords` 10, `pluck` 11, `bell` 12, `pad` and `effect` 13, `drone` 14, `texture` 20. `"level": 2` is 2 dB over that place.
 
-Parts of one role share its place, measured over all that they play: a third `lead` in one scene turned the other two down by 1 dB in every scene. A shaker with no other drum comes as loud as the tune: `level` -10.
+Parts of one role share its place, measured over all that they play: a third `lead` in one scene turned the other two down by 1 dB everywhere. A shaker with no other drum comes as loud as the tune: `level` -10.
 
-A part with the name of a role has it, and so have `keys`, `sub`, `clap` or `ride`. For any other the kind of its sound decides, so say it: without `lead` this cello would lie far back, and congas came as loud as the kick without `percussion`.
+A part with the name of a role has it, and so have `keys`, `sub`, `clap` or `ride`. For any other the kind of its sound decides, so say it: without `lead` this cello would lie far back, without `percussion` congas came as loud as the kick.
 
 ## The way through
 
-The effects of the part, then its level and its pan. There a share leaves for the room, and `send` says how far under the part it comes back, whatever room it is. Then come the effects of the group and its level, `mix.level`, the effects of the mix, and last the loudness.
+The effects of the part, then its level and its pan. There a share leaves for the room, and `send` says how far under the part it comes back, in any room. Then come the effects of the group and its level, `mix.level`, the effects of the mix or the chain its `preset` names ([mastering](mastering.md)), and last the loudness.
 
 - What the EQ of a group cuts still sounds in the room: that has a `lowCut` of its own.
-- What an effect does to loudness is taken back: only `level` counts. `describe_sounds` with its name lists its controls and presets.
+- What an effect does to loudness is taken back: only `level` counts. `describe_sounds` lists its controls and presets.
 
 ## Moves
 
-- `[4, 0]` goes evenly from the start of the section to its end, and `[0, 0, -45]` stays for its first half. `[[15, 0], [15, -80]]` names the beats: two values on one beat are a jump. A setting of names, such as "Play" and "Stop", needs that jump, or it changes halfway.
+- `[4, 0]` goes evenly from the section's start to its end, and `[0, 0, -45]` stays for its first half. `[[15, 0], [15, -80]]` names the beats: two values on one beat are a jump. A setting of names, such as "Play" and "Stop", needs that jump, or it changes halfway.
 - 0 is the level that the part has, -80 is silence, and 12 the most. `mix.level` at -80 silences the room too: for a stop that rings on, end the parts, as in B.
 - What moves: `level`, `pan` and `dynamics` of a part, the `level` of a group, a room and the `mix`, and each control of an instrument or an effect, as `last.felt` and `drums.analog-drive.mix`. A send does not: move `room.level`.
 - A move ends with its section. The next one begins with what the part itself says, and what still rings jumps there: say the level again, even if the part rests in it.
@@ -115,4 +115,4 @@ The effects of the part, then its level and its pan. There a share leaves for th
 - `chords` on a section: [notation](notation.md). `pedal` on one, in place of the part's: [pedal](pedal.md). `performing` plays as a hand does: [performing](performing.md). `range` on a part says how many dB `ff` lies over `pp`.
 - `"duck": "kick"` on a part that gives way to each written stroke of the kick: 6 dB down, and back in half a beat.
 
-Where nothing is said it is 100 BPM, 4/4, -16 LUFS with peaks at -1 dB, and a send of -12 dB. Without a `key` no loop is moved to another. The most are 32 parts, 8 rows at once in one of them, ten minutes, 64 values in a move, and 7 `semitones` for a cut.
+Where nothing is said it is 100 BPM, 4/4, -14 LUFS with peaks at -1 dB, and a send of -12 dB. Without a `key` no loop is moved to another. The most are 32 parts, 8 rows at once in one, ten minutes, 64 values in a move, and 7 `semitones` for a cut.

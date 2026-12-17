@@ -8,7 +8,7 @@ What the report says, and the list before the last render.
 
 1. **Problems.** Mend them all first, and read "filled in or mended": a value past its range is changed. A `hidden_part` is not too soft: something else fills its range ([mixing](mixing.md)).
 2. **The sections, in LUFS**: the form as it is heard. But one loud chord carries the number of its scene: measure the bars before it alone.
-3. **Each part in each section.** The highest number leads there, by 2 at least. If that is not the part you meant, this is the round. `behind` under `heard` says that the others cover most of a part. The table is taken before the effects of the `mix`, and tells nothing of a phone.
+3. **Each part in each section.** The highest number leads there, by 2 at least. If that is not the part you meant, this is the round. `behind` under `heard` says that the others cover most of a part. The table tells nothing of a phone.
 4. **The last column of the parts.** `8, all alike` only went round. Where all have `20, 4 different`, the piece did ([variation](variation.md)).
 5. **`pedal:` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings into the next chord ([pedal](pedal.md)).
 6. **Worth a look.** Low thirds, notes beside the chord and how a hand strikes ([performing](performing.md)) are more than taste: look at each. Of the rest answer one line, or none.
@@ -72,7 +72,7 @@ The line `since second-bridge@1` tells what moved. What moved unmeant is the nex
 
 ## Before the last render
 
-Go through it all at the final loudness. The copy for a phone keeps the chain, with the two effects behind it, and stays at -24: at -14 its limiter left 1 of 2.4 dB. Mend all that fails in one version, and begin at 1 again.
+Go through it all at the final loudness. Only the copy for a phone stays at -24, its two effects in place of the chain: at -14 its limiter left 3.6 of these 5 dB. Mend all that fails in one version, and begin at 1 again.
 
 1. The biggest section stands 3 dB or more over every one before it, in the table and in the copy for a phone. An earlier one that is as loud gets less to do, not less `level`.
 2. In that copy the opening lies at most 8 dB under it, or nobody hears that it began. A higher octave brings it up.

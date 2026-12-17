@@ -77,14 +77,14 @@ The tent of [make-music-from-a-story](../SKILL.md) on the beach, folded once, an
     }
   },
   "form": "beach fold knee",
-  "mix": { "loudness": -18 }
+  "mix": { "preset": "Quiet acoustic" }
 }
 ```
 
 - **One piano is one part.** Each part is brought to one loudness by all it plays, so between two of them no strength counts. The tune is a plain row, the other hand a row with a `velocity`: at 55 the tune stands 7 dB over it and comes 21 ms before it, with none 4 dB and 13 ms. Where the left has the tune the right gets the `velocity` and strikes between its notes, for `performing` takes the top note for the tune.
 - **One long line through a phrase** ([notation](../../make-music/references/notation.md)): here from 67 of 127 to 106 and home to 46, in steps of 5. `dynamics` draws it over all four bars, and the hand by pitch and by the place in the phrase.
 - **No two returns are struck alike**, and `performing` plays the same notes the same way each time. Write what the scene does to them: an `@` on the two or three that carry it, a wait, or the top at another beat, `[[0, "mp"], [17, "f"], [24, "p"]]`.
-- **`dynamics` for each scene.** Without it the scenes lay at -17.4, -18.8 and -20.1 LUFS, with it at -16.7, -21.4 and -22.1.
+- **`dynamics` for each scene.** Without it the scenes lay at -13.4, -14.5 and -16.6 LUFS, with it at -13.1, -16.9 and -18.3.
 - **A tempo for each scene**, up to 30 from the next, and its own meter where its people move otherwise. Then read `starts` beside your table: a hand takes longer over the last beat of a phrase, and with a `bend` of 0.3 less so. Two values slow a scene from its first beat on. To slow its end alone, make the last bar a section. `close` slows the six beats before the last stroke, and nothing where a `tempo` of yours falls there, as in `fold`.
 
 ## While you practise
@@ -95,5 +95,5 @@ The tent of [make-music-from-a-story](../SKILL.md) on the beach, folded once, an
 - **Where it only accompanies others**, with a low note and a chord by turns, the piano comes out upside down. Struck alike, a chord of two keys lay 2 to 4 dB over its low note, and more than 4 with `performing`, which plays softer what lies low. So the part gets `"performing": { "contour": 0 }` and two rows: `G2:2@96 D2:2@86`, each held to the next, and over it `r:1 [Bb3 D4]:.5@66 r:1.5 [Bb3 D4]:.5@64 r:.5`. Now the low notes are a line, and the chords lie 5 to 7 dB under them. Now and then leave a chord out. 37 strokes of one length and one strength were heard as an exercise.
 - **Read each bar for hands**: a tenth at most in one, none in two places.
 - **Each scene has its own foot.** Dry is for talk, work and a blow, the pedal for what sings: [pedal](../../make-music/references/pedal.md).
-- **One piano stands in one place.** Near and far are strength and pedal: a `pan` or a room that moves is a fader. Two `hall-reverb`s hold it all through, `midDecay` 1 at a `send` of -16 and 2.6 at -22, each with a `parametric-eq` in its `effects`: `lowCut` 200, `highCut` 7000. On the mix lies _Quiet acoustic_ of [mastering](../../make-music/references/mastering.md).
-- **-18 to -16 LUFS.** No peak of the whole tent was held down there, at -14 it was 2 dB of the full strokes.
+- **One piano stands in one place.** Near and far are strength and pedal: a `pan` or a room that moves is a fader. Two `hall-reverb`s hold it all through, `midDecay` 1 at a `send` of -16 and 2.6 at -22, each with a `parametric-eq` in its `effects`: `lowCut` 200, `highCut` 7000. On the mix lies _Quiet acoustic_, a ready chain of [mastering](../../make-music/references/mastering.md).
+- **-14 LUFS**, as the chain has it, where the limiter held 2.2 dB of the full strokes here. Over 3, `"loudness": -16` goes beside it.

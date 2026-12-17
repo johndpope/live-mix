@@ -59,7 +59,7 @@ describe('a piece with nothing wrong', () => {
       ['bass', 'bass', -1],
       ['drums', 'drums', 0],
     ])
-    expect(piece?.mix).toMatchObject({ loudness: -16, peak: -1, effects: [] })
+    expect(piece?.mix).toMatchObject({ loudness: -14, peak: -1, effects: [] })
     expect(document).toEqual({ format: 1, ...HARBOUR, seed: 1 })
   })
 

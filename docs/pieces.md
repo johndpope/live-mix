@@ -608,9 +608,11 @@ list its parts.
 7. The effects of the group, which meet its parts together at -20 LUFS. How much
    louder or softer they make them is measured and taken back.
 8. The effects of the mix. The parts together meet them at -20 LUFS, and what the spaces
-   give back is added to that. Where [moves](#moves) take `mix.level` up or down, in a
-   section or [over the whole piece](#over-the-whole-piece), they are met by as much more
-   or less.
+   give back is added to that. The levels count there as they are written. Where
+   [moves](#moves) take that of a part, of a group or of the `mix` up or down, in a section or
+   [over the whole piece](#over-the-whole-piece), the effects are met by as much more or less.
+   With `into` in [the mix](#the-mix) the moves count too, and the parts together come there
+   as loud as that says. A [ready chain](#a-chain-by-name) says it.
 9. The loudness of the whole, and its ceiling.
 
 Three things follow from that order:
@@ -1185,22 +1187,88 @@ piece round and round, and there [the same is so of all that moves](./game-audio
 
 <!-- fields: mix -->
 
-| Field      | Takes                                                                    | Left out | Out of range | What it is                                                                                     |
-| ---------- | ------------------------------------------------------------------------ | -------- | ------------ | ---------------------------------------------------------------------------------------------- |
-| `loudness` | -40 to -6                                                                | `-16`    | brought in   | How loud the whole is, in LUFS                                                                 |
-| `peak`     | -12 to 0                                                                 | `-1`     | brought in   | What no peak goes over, in dBTP                                                                |
-| `effects`  | a list, up to 16                                                         | none     | refused      | What everything goes through together                                                          |
-| `fadeIn`   | 0 to 128                                                                 | `0`      | brought in   | The beats it takes to come in, counted from the first thing that is heard, a pickup among it   |
-| `fadeOut`  | 0 to 128                                                                 | `0`      | brought in   | The beats it takes to go out, up to the end of the last bar. What still rings there is cut off |
-| `moves`    | what changes over the whole piece, [as of a part](#over-the-whole-piece) | none     | refused      | Everything through a filter that opens                                                         |
+| Field      | Takes                                                                     | Left out              | Out of range | What it is                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------- | --------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preset`   | the name of a [ready chain](#a-chain-by-name), as in `"House and garage"` | none                  | refused      | The loudness, the peak, the effects and `into` at once, chosen for a kind of music                                                                                                 |
+| `loudness` | -40 to -6                                                                 | `-14`                 | brought in   | How loud the whole is, in LUFS                                                                                                                                                     |
+| `peak`     | -12 to 0                                                                  | `-1`                  | brought in   | What no peak goes over, in dBTP                                                                                                                                                    |
+| `effects`  | a list, up to 16                                                          | none                  | refused      | What everything goes through together. It does not go beside a `preset`                                                                                                            |
+| `into`     | -40 to -6                                                                 | as the levels have it | brought in   | How loud the parts together come to those effects, in LUFS, with what moves their levels. Left out, that is -20 for the levels as they are written, and moves make it more or less |
+| `fadeIn`   | 0 to 128                                                                  | `0`                   | brought in   | The beats it takes to come in, counted from the first thing that is heard, a pickup among it                                                                                       |
+| `fadeOut`  | 0 to 128                                                                  | `0`                   | brought in   | The beats it takes to go out, up to the end of the last bar. What still rings there is cut off                                                                                     |
+| `moves`    | what changes over the whole piece, [as of a part](#over-the-whole-piece)  | none                  | refused      | Everything through a filter that opens, or one setting of an effect made another                                                                                                   |
 
 The whole is turned up or down to its loudness once it is mixed. Where peaks would then
-go over the ceiling they are held down, by up to 12 dB. Music with sharp peaks may come
+go over the ceiling a limiter holds them down, by up to 12 dB. Music with sharp peaks may come
 out softer than it was asked to be: the report says what was asked and what it came to.
 
 With no fade a piece ends where it has died away to 60 dB under its loudest, be that after
 its last bar or before it: bars of rest at the end are not in the file. A piece that goes
 round has all of its bars.
+
+### A chain by name
+
+`preset` puts a ready chain on the mix. It stands for all that a mix says but its fades and its
+moves: the loudness, the peak, the effects, and `into`, which is how loud everything comes to
+them. This is all there is to write: `"mix": {"preset": "Breaks with strings", "fadeOut": 8}`.
+
+<!-- table: chains -->
+
+| Chain                 | What it is for                                                                                                                                               | `peak` | `low` | `body` | `presence` | `air` | `ratio` | `drive` | `driveDb` |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ----- | ------ | ---------- | ----- | ------- | ------- | --------- |
+| `Quiet acoustic`      | For a piano, a guitar or a few players with no drums: hardly compressed and with no clip, so where more than 3 dB are held down it takes a lower `loudness`. | -1     | 1.5   | -3     | -2         | 4     | 1.2     | 0.2     | none      |
+| `Slow and wide`       | For slow scenes of pads, strings and long rooms: open, with peaks up to 13 dB over the loudness.                                                             | -1     | 2     | -3.5   | -4         | 2.5   | 2       | 0.35    | 10        |
+| `Breaks with strings` | For broken beats under strings and other long sounds, and for a small band with drums: lively, with peaks up to 13 dB over the loudness.                     | -1     | 2     | -2.5   | -3         | 1.5   | 2       | 0.3     | 9         |
+| `House and garage`    | For house, garage and other music to dance to: dense, with peaks up to 10 dB over the loudness.                                                              | -4     | 2     | -2.5   | -1         | 1     | 2       | 0.25    | 12        |
+| `Bright and short`    | For a spot, a jingle or a sound logo: bright, with peaks up to 11 dB over the loudness.                                                                      | -3     | 1.5   | -2.5   | -1.5       | 2.5   | 2       | 0.2     | 11        |
+
+All five are at -14 LUFS and are built alike. `ambient-eq` cuts what lies under 28 or 30 Hz and
+sets four broad tone controls, in dB: `low`, `body`, `presence` and `air`. In `Quiet acoustic` it
+cuts nothing there, since that raised the peaks of a piano. `compressor` holds the
+whole together by its `ratio`, and `tape` colours it by its `drive`, with no hiss.
+`stereo-widener` takes the sides of the bass down by 3 dB and leaves those over 1 kHz as they
+are. With that and the tone the sides of a whole come to lie further under its middle: by up to
+4 dB in the pieces they were tried on. Last, but for `Quiet acoustic`, a `saturator` with its hard
+curve is turned up by `driveDb` and down again by as much: what stands over full scale in between
+is cut off, so the limiter has less to hold down. `make-music` prints a chain with every number in
+it when a piece names one, and `describe-sounds` when it is asked for one by its name. From code
+all five are in `MIX_PRESETS`.
+
+The numbers of a chain are set for one level, and `into` has a piece come to it at that level,
+-20 LUFS, however its parts come in and go out. Without it, moves that take the levels down take
+the piece down on its way to the chain as well: the compressor and the `saturator` find less to do
+there, and what they leave the limiter has to hold down. In a slow piece of three minutes whose
+parts all come in from nothing and go out again that was 8 dB, and the limiter held 2.9 dB down
+where it has nothing to hold now.
+
+A `loudness`, a `peak` or an `into` beside the name stands in place of that of the chain. What
+the last effect cuts off belongs to the peak: for each dB that `peak` is lowered, `driveDb` goes
+up by one. `outputDb` can stay as it is, since the whole is brought to its loudness behind it.
+
+The document that is kept has the chain written out as what it stands for, and its name no
+more. So a piece keeps the numbers it was made with, also under a later version of the engine
+in which a chain has others. The answers name it all the same, since a chain is known by its
+effects. Their line `mix: the chain "House and garage", with ambient-eq.air at 3` says which
+one is on and what was turned in it. What a section turns for itself is named there too, since a
+setting over the whole piece is not heard in that section. Effects that are no ready chain are
+named there one by one, and with none there is no such line.
+[A change](#changing-a-piece) can do four things with a chain:
+
+- **Turn one of its settings** by a move of one value over the whole piece:
+  `{"mix": {"moves": {"ambient-eq.air": 3}}}`. That is the same, sample for sample, as the
+  number written in `effects`, and `null` in its place puts back that of the chain.
+- **Put in an effect or take one out**: that takes `effects` whole, with every effect that is
+  to stay. One of your own stands before the `saturator`, or it raises peaks that were cut. With
+  the `saturator` taken out, the low `peak` of the last two chains is left to the limiter alone.
+  It stays, which is told, and `null` puts it back at -1.
+- **Name another chain.** The loudness, the peak, `into` and the effects of the one before go
+  then, with what was set in them by moves of one value. So does every other move of `mix`, in a
+  section as well, whose effect or control is not in the new chain. The fades stay, and so does
+  what moves `level`.
+- **Take it off**: `{"mix": {"loudness": null, "peak": null, "effects": null}}`. Its `into` goes
+  with the effects.
+
+What else goes because of it is told each time.
 
 ## Changing a piece
 
@@ -1248,6 +1316,9 @@ in the change it becomes the first version of a piece of its own.
   write where it is to stand, as one value.
 - **Another `sound`, another `device` or another way to play** drops what belonged to the
   one before: the `preset` and the `params`, or the fields of the way before. That is told.
+- **Another chain on the mix** drops what the one before stood for
+  ([a chain by name](#a-chain-by-name)). Other `effects` on it, or `null` for all of it, drop the
+  moves of what is no longer there, in the sections too. That is told as well.
 - **A part that is taken out** has to leave every section as well, as the drums do here.
 
 From code `changePiece(document, change)` gives the changed `document`, and in `issues` what
@@ -1271,7 +1342,8 @@ it. These are changes to the kettle, and what comes back:
 | `{"parts": {"keys": {"sound": "felt-pino"}}}`                                         | `parts.keys.sound: there is no instrument and no preset "felt-pino". Nearest: felt-piano, Close felt piano, Felt magnet piano.`                                                               |
 | `{"parts": {"keys": {"preset": "Loud"}}}`                                             | `parts.keys.preset: felt-piano has no preset "Loud". Nearest: Soft thud, Lean, Pedal down.`                                                                                                   |
 | `{"parts": {"keys": {"send": {"hall": -12}}}}`                                        | `parts.keys.send.hall: there is no space "hall". Nearest: room.`                                                                                                                              |
-| `{"mix": {"volume": 0}}`                                                              | `mix.volume: there is no "volume" here, where loudness, peak, effects, fadeIn, fadeOut and moves can stand`                                                                                   |
+| `{"mix": {"volume": 0}}`                                                              | `mix.volume: there is no "volume" here, where preset, loudness, peak, effects, into, fadeIn, fadeOut and moves can stand`                                                                     |
+| `{"mix": {"preset": "Techno"}}`                                                       | `mix.preset: "Techno" is not a chain for the mix, which is one of Quiet acoustic, Slow and wide, Breaks with strings, House and garage or Bright and short`                                   |
 | `{"sections": {"A": {"play": {"tune": {"motif": "cal"}}}}}`                           | `sections.A.play.tune.motif: there is no motif "cal". Nearest: call.`                                                                                                                         |
 | `{"sections": {"A": {"play": {"tune": "x..x"}}}}`                                     | `sections.A.play.tune: "x..x" says when and not what: name the note, as in {"steps": {"C3": "x..x"}}`                                                                                         |
 | `{"sections": {"A": {"play": {"drums": {"steps": {"cowbell": "x..."}, "step": 4}}}}}` | `sections.A.play.drums.steps.cowbell: "Drum Kit" has no "cowbell". It has kick, sub, snare, brush, rim, closed hat, shaker, open hat, clap, low tom, tick and high tom, and club-kit has one` |
@@ -1368,9 +1440,11 @@ stand here, and whether one is missing is not looked at. The figures between the
 as how far a level is turned up on its way through the mix, were read in the code.
 
 All four were rendered whole in Node 22 on a Linux container with 4 processors. `two-dusty-bars`
-came to 5.1 s and -16.1 LUFS, `kettle-on-the-stove` to 47.2 s and -18.0 LUFS, its change to
-47.4 s and -20.0 LUFS, and `dusty-bars-cut-up` to 21.0 s and -16.4 LUFS. The report found no
-problem in any of them. What the engine does with a document is held by the `piece-*` and
+came to 5.1 s and -14.8 LUFS, with its peaks held down by 5.7 dB, `kettle-on-the-stove` to 47.2 s
+and -18.0 LUFS, its change to 47.4 s and -20.0 LUFS, and `dusty-bars-cut-up` to 21.0 s and -14.4
+LUFS, with 5.6 dB held down. The report found no problem in any of them. The first and the last
+say nothing of a mix: with the [chain](#a-chain-by-name) `Breaks with strings` on theirs, nothing
+was held down in either. What the engine does with a document is held by the `piece-*` and
 `music-*` tests in `src/headless/__tests__`.
 
 Nobody has listened to these pieces. The depths of the roles, the feel and the chords were

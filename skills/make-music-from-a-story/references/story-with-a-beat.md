@@ -81,8 +81,7 @@ A man tries running shoes on the belt in the shop. Its seam knocks once a round.
       }
     }
   },
-  "form": "notches walk trip run alone",
-  "mix": { "loudness": -14 }
+  "form": "notches walk trip run alone"
 }
 ```
 
@@ -90,7 +89,7 @@ A man tries running shoes on the belt in the shop. Its seam knocks once a round.
 
 - **Whole**, from just before its first stroke to before the next breath ([recordings](../../make-music/references/recordings.md)). A player cut into small pieces is one more machine.
 - **On the beat, most of the way.** A slow line may float once its first stroke lies on a bar. A take with strokes is laid on the beat first, or it stumbles, and with few cuts: a stroke that is a piece of its own loses its ring ([glue](../../make-music/references/glue.md)).
-- **Few, and again.** Two or three phrases carry three minutes. Each comes where something else starts or stops, each time with something new: the ground, who is silent, only half of it. After one that is not the tune its head comes back: a third other one in a row was heard as a hand that looks for something.
+- **Few, and again.** Two or three phrases carry three minutes. Each comes where something else starts or stops, and with something new: the ground, who is silent, only half of it. After one that is not the tune its head comes back: a third other one in a row was heard as a hand that looks for something.
 - **Whole before 0:50**, and there for half of the time, not much more. A silence is shorter here too, under 2 s.
 - **Treated and in company.** Take the thick band out of a loop, give it the tape and the room of the others, and a real hand beside it. A keyboard stays plain and is played by a hand: `"performing": true` on its part, not on the piece ([performing](../../make-music/references/performing.md)). Dirt is for drums, bass, recordings and the mix.
 
@@ -98,7 +97,7 @@ A man tries running shoes on the belt in the shop. Its seam knocks once a round.
 
 The machine is exact, its strokes alike, beside one loop of a real hand. **Bass and keys are players and no part of it**: under each return they do something new. Single notes get no time of their own from `performing`: `"feel": { "late": 8 }` lays this bass 8 ms behind the kick. A kick or a bass goes on under four fifths of the piece, in one tempo and meter, or nobody knows what a free phrase is late against.
 
-What goes tells as much as what comes. How much softer the `walk` is then, on speakers and on a phone:
+What goes tells as much as what comes. How much softer the `walk` gets, on speakers and on a phone:
 
 - the machine, and the phrase goes on over its bass: 2 and 1 dB, and all that is bright
 - the player with his bass: 5 and 5
@@ -113,10 +112,12 @@ A control moves because something happens, and ten are plenty. Four ways nearer,
 - **far away**, `belt.level` from -14, `room.level` from 8, a high-pass from 250 Hz: 9 and 6
 - **a small speaker**, a high-pass at 600 Hz, a low-pass at 2500, then all at once: 4 and 1
 
-The belt has taken the first. Yours is another, or none.
+The belt took the first. Take another, or none.
 
-**A glitch** has a reason too: he trips, he looks round, the power fails. Where it may stand and how it is made: [variation](../../make-music/references/variation.md). A stutter on a bow is cut where the tune moves: on a held note nothing changes.
+**A glitch** has a reason too: he trips, the power fails. Where it stands and how it is made: [variation](../../make-music/references/variation.md). A stutter on a bow is cut where the tune moves: on a held note nothing changes.
 
 ## One mix
 
-The machine is one group. All of it has one small room and one width: [mixing](../../make-music/references/mixing.md). If it is harsh, look for one sharp stroke a bar: [glue](../../make-music/references/glue.md). Air for a dark phrase goes on it, never on the mix.
+The machine is one group, with one small room and one width: [mixing](../../make-music/references/mixing.md). If it is harsh, look for one sharp stroke a bar: [glue](../../make-music/references/glue.md). Air for a dark phrase goes on it, never on the mix.
+
+Last comes `{"mix": {"preset": "Breaks with strings"}}`: [mastering](../../make-music/references/mastering.md).

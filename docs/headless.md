@@ -75,7 +75,9 @@ A part plays one with {"sound":"tine-piano","preset":"Soft suitcase"}. describe_
 
 The second makes a piece out of a file. A file behind the command holds all its
 arguments, so the piece in it stands under `"piece"`. This one has two sections of
-four bars and four parts. Save it as `first-light.json`:
+four bars and four parts. Its `mix` names one of the
+[five ready chains](./pieces.md#a-chain-by-name) that finish a whole piece. Save it
+as `first-light.json`:
 
 <!-- example: examples/headless/first-light.json -->
 
@@ -116,7 +118,7 @@ four bars and four parts. Save it as `first-light.json`:
       }
     },
     "form": "A B",
-    "mix": { "effects": ["tape"] }
+    "mix": { "preset": "Breaks with strings" }
   }
 }
 ```
@@ -131,32 +133,34 @@ file: /home/you/songs/live-mix/first-light/first-light@1.wav
 picture: /home/you/songs/live-mix/first-light/first-light@1.png
 
 filled in or mended:
+- mix.preset: the chain "Breaks with strings" is on, and is kept as what it stands for: {"loudness":-14,"peak":-1,"into":-20,"effects":[{"device":"ambient-eq","params":{"lowCut":28,"low":2,"body":-2.5,"presence":-3,"air":1.5,"clear":0}},{"device":"compressor","params":{"threshold":-18,"ratio":2,"attack":0.03,"release":0.15,"knee":10}},{"device":"tape","preset":"Mastering deck","params":{"drive":0.3,"hiss":0,"tone":0.65}},{"device":"stereo-widener","params":{"width":0.5}},{"device":"saturator","params":{"curve":"Hard","driveDb":9,"outputDb":-9}}]}. A change turns one of its knobs by its name: {"mix": {"moves": {"ambient-eq.air": …}}}
 - sections.B.play.drums.steps: 1 bar of kick, brush and hat repeats to fill 4
 
-First light: no problem found. 29.9 s, 8 bars, 76 BPM, G major
+First light: no problem found. 26.4 s, 8 bars, 76 BPM, G major
 
-whole: -16.4 LUFS (asked -16), peak -1.0 dBTP, peaks held down 3.5 dB, range 5.7 LU, sides 16.2 dB under the middle
-balance, in dB beside an even mix that is as loud: sub -6.2, bass +1.6, low mids +4.4, mids -0.3, upper mids -8.3, highs -9.9, air -18.4
+whole: -14.0 LUFS (asked -14), peak -1.7 dBTP, range 4.8 LU, sides 17.7 dB under the middle
+mix: the chain "Breaks with strings"
+balance, in dB beside an even mix that is as loud: sub -4.1, bass +2.3, low mids +3.1, mids -0.9, upper mids -9.8, highs -9.6, air -13.1
 
 section | bars | starts | LUFS | notes a bar | plays
-A | 4 | bar 1 (0:00) | -17.4 | 4.0 | tune and bass
-B | 4 | bar 5 (0:13) | -15.7 | 16 | all
+A | 4 | bar 1 (0:00) | -15.5 | 4.0 | tune and bass
+B | 4 | bar 5 (0:13) | -13.1 | 16 | all
 
 part | sound | role | LUFS | heard | notes | what | bars
-tune | felt-piano | lead | -18.6 | clear | 24 | E4 to F#5 | 8, 4 different
+tune | felt-piano | lead | -17.8 | clear | 24 | E4 to F#5 | 8, 4 different
 keys | tine-piano | chords | -22.6 | clear | 16 | F#3 to D5 | 4, 4 different
-bass | string-bass | bass | -20.6 | clear | 8 | E1 to D2 | 8, 4 different
-drums | drum-kit | drums | -18.6 | clear | 32 | kick, brush and closed hat | 4, all alike
+bass | string-bass | bass | -17.4 | clear | 8 | E1 to D2 | 8, 4 different
+drums | drum-kit | drums | -14.8 | clear | 32 | kick, brush and closed hat | 4, all alike
 
 each part in each section, in dB beside the whole of it:
 part | A | B
-tune | -1 | -3
-keys | . | -7
-bass | -3 | -5
-drums | . | -3
+tune | -2 | -5
+keys | . | -9
+bass | -2 | -5
+drums | . | -2
 
 worth a look, by taste (narrow):
-- the sides lie 16.2 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
+- the sides lie 17.7 dB under the middle, where they are hardly heard: "pan" moves parts aside, and a space opens it
 
 This was measured, and nobody has heard it. Ask the person to listen before you change more.
 A change to it is sent as {"from": "first-light@1", "change": {…}}.
@@ -164,11 +168,12 @@ A change to it is sent as {"from": "first-light@1", "change": {…}}.
 
 The places of files are shortened on this page. All else is as it was printed.
 
-The third takes up the one remark, and puts a compressor before the tape. A
-change names only what is different:
+The third takes up the one remark. It moves two parts aside, and turns one setting
+of the chain by its name: how wide the whole is. A change names only what is
+different:
 
 ```sh
-live-mix make-music from=first-light change='{"parts":{"tune":{"pan":-0.3},"keys":{"pan":0.4}},"mix":{"effects":["compressor","tape"]}}'
+live-mix make-music from=first-light change='{"parts":{"tune":{"pan":-0.3},"keys":{"pan":0.4}},"mix":{"moves":{"stereo-widener.width":0.56}}}'
 ```
 
 It answers with a report of the same kind. Among the lines that differ are these:
@@ -176,9 +181,10 @@ It answers with a report of the same kind. Among the lines that differ are these
 ```
 first-light@2 is made.
 
-whole: -16.1 LUFS (asked -16), peak -1.0 dBTP, peaks held down 1.6 dB, range 5.4 LU, sides 14.1 dB under the middle
+whole: -14.0 LUFS (asked -14), peak -1.4 dBTP, range 4.8 LU, sides 15.2 dB under the middle
+mix: the chain "Breaks with strings", with stereo-widener.width at 0.56
 
-since first-light@1: the whole +0.3 dB; 0.1 s longer; its peaks held down 1.6 dB, before 3.5; its sides +2.1 dB; no longer worth a look: narrow; no other figure moved by much
+since first-light@1: moves now: "mix.stereo-widener.width" (over the whole piece); its sides +2.5 dB; no longer worth a look: narrow; no other figure moved by much
 ```
 
 `first-light@1` is still there. Listen to both: that is the part no report does.
@@ -632,10 +638,12 @@ unless it is set and what it does, and every preset:
 live-mix describe-sounds sounds='["felt-piano","delay"]'
 ```
 
-Of a recipe it tells the whole of it. Of something that was made, its versions and
-its document. Of a sound of the person's own, all that is known of it and who says
-so, but for a word that it is not to be used. `find_sounds` says that one, and so does
-`sound_folders` of a folder with few sounds in it.
+Of a recipe it tells the whole of it, and of a
+[ready chain](./pieces.md#a-chain-by-name) for a mix where it stands and what it
+stands for. Of something that was made, its versions and its document. Of a sound of
+the person's own, all that is known of it and who says so, but for a word that it is
+not to be used. `find_sounds` says that one, and so does `sound_folders` of a folder
+with few sounds in it.
 
 ### The two for a game
 
@@ -781,6 +789,7 @@ What it rests on, how far it can be believed and how often it misses something i
 | Line                              | What it says                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `whole`                           | Loudness in LUFS, the highest peak between the samples in dBTP, how far peaks were held down to get there, how far the soft stretches lie under the loud ones (range), and how strong the sides are beside the middle                                                                                                                                                                                                                                |
+| `mix`                             | What the whole goes through: a [ready chain](./pieces.md#a-chain-by-name) by its name, or the effects one by one, and each setting that is turned in them, over the whole or by sections. Where that is nothing there is no such line                                                                                                                                                                                                                |
 | `balance`                         | How far each band lies over or under an even mix that is as loud. An even one falls 4.5 dB with each octave. The bands begin at 20, 60, 250, 500, 2,000, 4,000 and 10,000 Hz                                                                                                                                                                                                                                                                         |
 | sections                          | How many bars each has, where it begins, how loud it is, how many notes are struck in a bar, and who plays. Where one time is more than 1.5 dB louder than another, as when something moves over the whole piece, it is told of the two times that are furthest apart, in their order: `-22.0 to -14.5`                                                                                                                                              |
 | parts                             | What plays each and what it is in the mix, how loud it is there, and whether it is `clear`, `behind`, `faint` or `not` heard beside what plays with it. Then how many notes it plays, from which to which (`what`), and in how many bars, and how many of those are different, in whatever order they come (`bars`). Under one that uses the sustain pedal stands on which beats that comes up, counted from 0: `pedal: up on beats 0, 4 and 6 in A` |
@@ -844,11 +853,13 @@ Five more codes are [of a rehearsal](./game-audio.md#bake-and-rehearse) alone.
   part that was changed and mixes again. A command starts afresh each time.
 - **48,000 Hz and 24 bit**, with dither. From code any rate can be asked for, and
   16, 24 or 32 bit.
-- **-16 LUFS with peaks under -1 dBTP**, unless `mix.loudness` and `mix.peak` ask
+- **-14 LUFS with peaks under -1 dBTP**, unless `mix.loudness` and `mix.peak` ask
   for something else. Where the peaks allow it that is one gain over all of it.
   Where they do not, a limiter holds them down, by 12 dB at most. What comes out is
   mostly within half a dB of what was asked. When it is more than 1 dB away, the
-  report has `loudness_missed`.
+  report has `loudness_missed`. A [ready chain](./pieces.md#a-chain-by-name) leaves
+  the limiter less to do: in "First light" it holds nothing down with the one that is
+  named there, and 7.1 dB with no effects on the mix.
 - **Tails.** What still rings at the end is let ring out, and a piece that goes
   round has it laid over its start.
 
@@ -878,14 +889,14 @@ A page also differs in two ways that no such figure shows:
 
 Measured, each on the machine that is named:
 
-| What                                                 | Time                                | Memory at most                     | Where                                                   |
-| ---------------------------------------------------- | ----------------------------------- | ---------------------------------- | ------------------------------------------------------- |
-| An install from GitHub, with the build in it         | 92 s                                | not measured                       | GitHub's own Linux machine, Node 22                     |
-| An install from git, with the build in it            | 90 s from a copy on the same disk   | 1.9 GB, and 1.5 GB for the build   | A Linux container, 4 processors, Node 22, npm 12        |
-| "First light": 30 s, 4 parts                         | 8.3 s, with 4.0 s of processor time | 585 MB, and 351 MB with one thread | The same, while other work kept it busy five times over |
-| A piece of 3 minutes with 8 parts                    | under 30 s                          | not measured                       | The same, with nothing else running                     |
-| A piece of 2:24 with 14 parts out of real recordings | one to three minutes                | not measured                       | The same                                                |
-| A sound effect that goes round for 120 s             | not measured                        | 584 MB                             | The same                                                |
+| What                                                 | Time                                | Memory at most                     | Where                                            |
+| ---------------------------------------------------- | ----------------------------------- | ---------------------------------- | ------------------------------------------------ |
+| An install from GitHub, with the build in it         | 92 s                                | not measured                       | GitHub's own Linux machine, Node 22              |
+| An install from git, with the build in it            | 90 s from a copy on the same disk   | 1.9 GB, and 1.5 GB for the build   | A Linux container, 4 processors, Node 22, npm 12 |
+| "First light": 26 s, 4 parts                         | 3.9 s, with 4.6 s of processor time | 571 MB, and 388 MB with one thread | The same, while other work kept it busy          |
+| A piece of 3 minutes with 8 parts                    | under 30 s                          | not measured                       | The same, with nothing else running              |
+| A piece of 2:24 with 14 parts out of real recordings | one to three minutes                | not measured                       | The same                                         |
+| A sound effect that goes round for 120 s             | not measured                        | 584 MB                             | The same                                         |
 
 ## What it cannot do
 

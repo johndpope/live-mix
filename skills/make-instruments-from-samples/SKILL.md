@@ -65,7 +65,7 @@ The files are called `Upright piano C3 p 1.wav`, `Upright piano C3 f 1.wav` and 
 
 - The note is a letter with its octave: `C3`, `F#3`, `Bb3`. The number of a key, such as 48, is not read.
 - How loud is `p`, `mf`, `f`, or `v1`, `v2`, `v3`, and the take stands apart from it: `f1` is read as the note F1. With the words "soft" and "loud" you get two instruments.
-- Takes are played in turn, so that no two strokes are the same.
+- Takes are played in turn, so no two strokes are the same.
 - All else is the same in every name, and all lie in one folder. It takes three different notes or more.
 - The name says what it is. "Upright piano" is a piano, and "Upright" is only guessed at. This decides how a note ends when it is let go, so where the answer says "perhaps", put it right with `label_sound` and its `family`.
 
@@ -77,9 +77,9 @@ Never rename files that somebody bought or uses in another program: it looks for
 { "sounds": ["Upright piano"] }
 ```
 
-It tells the range, the layers from soft to loud, the takes, how long a note can last, and what was "put right or left out". A recording that is heard at another note than its name says is left out. Find out which of the two is right, and say it with `label_sound` and its `note`.
+It tells the range, the layers from soft to loud, the takes, how long a note can last, and what was "put right or left out". A recording that is heard at another note than its name says is left out. Find out which is right, and say it with `label_sound` and its `note`.
 
-Then give every note that was recorded a section of its own, and one of them a soft and a hard one as well:
+Then give every recorded note a section, and one of them a soft and a hard one too, at -24, where no limiter evens them out:
 
 ```json piece
 {
@@ -94,11 +94,12 @@ Then give every note that was recorded a section of its own, and one of them a s
     "soft": { "bars": 1, "play": { "it": "F3:3@40 r:1" } },
     "hard": { "bars": 1, "play": { "it": "F3:3@110 r:1" } }
   },
-  "form": "C3 F3 Bb3 Eb4 soft hard"
+  "form": "C3 F3 Bb3 Eb4 soft hard",
+  "mix": { "loudness": -24 }
 }
 ```
 
-The table of sections says how loud each is. Notes beside each other are within 3 dB, and the hard one is 12 to 15 dB over the soft one. A wrong note, a noise or a buzz is in no table. The person hears it at once, so give them this file before you write music with the instrument.
+The table of sections says how loud each is. Notes beside each other are within 3 dB, and the hard one is 12 to 15 over the soft one. A wrong note, a noise or a buzz is in no table, but the person hears it at once: give them this file before you write with it.
 
 ## One sound by notes
 
@@ -112,7 +113,7 @@ The table of sections says how loud each is. Notes beside each other are within 
 }
 ```
 
-It is played faster for a higher note and slower for a lower one, so it gets shorter or longer as well: an octave up it lasts half as long. As a rule it stays what it is for so many semitones each way:
+It is played faster for a higher note and slower for a lower one, so it gets shorter or longer too: an octave up it lasts half as long. As a rule it stays what it is for so many semitones each way:
 
 - a piano or a voice: 2
 - what is plucked, bowed or blown: 4
@@ -122,7 +123,7 @@ Further away it is a new sound, which may be what you want. More than two octave
 
 ## When you write with it
 
-- Stay where it was recorded. A note outside of it is refused, and at its edges each recording is moved the furthest.
+- Stay where it was recorded. A note outside is refused, and at its edges each recording is moved the furthest.
 - What is struck or plucked rings on where its recording stops. A bow, a breath or a voice ends there: play it again, or have it recorded longer.
 - A piano, a harp or a guitar gets a foot, `"pedal": "chords"` on its part, or each note stops as its key goes up: [pedal](../make-music/references/pedal.md).
 - A note with no number is struck at 91 of 127: the loudest of two or three layers. Write some as `C3:1@60` and some as `C3:1@30`, or nobody hears the others.

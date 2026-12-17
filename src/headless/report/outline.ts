@@ -11,6 +11,7 @@ import { asItComes } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { handsIn } from './hands'
 import { countNotes, notesPerBar, playsIn, strangeNotes } from './notes'
+import { throughOf } from './on-mix'
 import { whereUp } from './pedals'
 import { samenessIn, slipsIn } from './remarks'
 import { rounded } from './say'
@@ -41,16 +42,19 @@ export function outlinePiece(piece: Piece): Outline {
 
 /** The outline of a piece from what each of its parts plays. */
 export function outlineOf(
-  { form, key, loop, groups, mix }: Piece,
+  piece: Piece,
   timeline: Timeline,
   parts: readonly PlayedPart[],
 ): PieceOutline {
+  const { form, key, loop, groups, mix } = piece
+  const through = throughOf(piece)
   return {
     bars: form.reduce((sum, { bars }) => sum + bars, 0),
     tempo: [rounded(form[0].tempo[0], 2), rounded(form[form.length - 1].tempo[1], 2)],
     key: key ? keyName(key) : null,
     loop,
     asked: { loudness: mix.loudness, peak: mix.peak },
+    ...(through && { through }),
     sections: timeline.places.map((place) => ({
       ...{ name: place.section.name, bar: place.bar, bars: place.section.bars },
       startSec: rounded(place.startSec, 2),

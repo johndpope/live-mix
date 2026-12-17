@@ -276,10 +276,22 @@ describe('the phrases of a piece', () => {
 
 describe('what is said of music in layers', () => {
   const layers = { tune: { parts: ['bell'] } }
+  /** So soft that the limiter at its end has nothing to hold, whose absence would be told as well. */
   const one = (more: JsonObject): JsonObject => ({
-    ...{ parts: { thud: 'thud', bell: 'bell' }, form: 'a' },
+    ...{ parts: { thud: 'thud', bell: 'bell' }, form: 'a', mix: { loudness: -20 } },
     sections: { a: { bars: 1, play: { thud: 'x...x...x...x...', bell: 'C5:4' } } },
     ...more,
+  })
+
+  it('is how much louder it came out where the limiter had to hold it down', async () => {
+    const saidAt = async (loudness: number): Promise<string> => {
+      const document = one({ mix: { loudness } })
+      return saidOf(document, await madeOf(document, layers))
+    }
+    expect(await saidAt(-10)).toMatch(
+      /^Its mix came out \d+\.\d dB louder without the limiter at its end, which the level of the music makes up for\.$/,
+    )
+    expect(await saidAt(-20)).toBe('')
   })
 
   it('is each room that every layer has one of its own of, and none that adds up', async () => {
@@ -323,7 +335,7 @@ describe('what is said of music in layers', () => {
   it('is no other loudness of a section than what is heard of it', async () => {
     // Of a stroke and a long rest a meter counts the stroke alone, or its last breath as well.
     const document = one({
-      ...{ form: 'a b', loop: true, mix: { effects: ['compressor'] } },
+      ...{ form: 'a b', loop: true, mix: { loudness: -20, effects: ['compressor'] } },
       sections: {
         a: { bars: 1, play: { bell: 'C5:1 E5:1 G5:1 E5:1', thud: 'x...x...x...x...' } },
         b: { bars: 4, play: { bell: 'C5:1@20 r:15' } },
@@ -397,6 +409,11 @@ describe('what is said of music in layers', () => {
     )
     expect(await saidOfSize(1.25 * BUDGET, { again: 0.5 })).toMatch(
       / 60\.0 MB of that is sections that come again .* since the sections around them do something/,
+    )
+    // A knob that is turned is somewhere, and goes nowhere.
+    const turned = { effects: ['eq3'], moves: { lowGain: 2 } }
+    expect(await saidOfSize(1.25 * BUDGET, { again: 0.5, mix: turned })).toMatch(
+      / 60\.0 MB of that is .* since the sections around them do something/,
     )
     const mix = { moves: { level: [-6, 0] } }
     expect(await saidOfSize(1.25 * BUDGET, { again: 0.5, mix })).toMatch(

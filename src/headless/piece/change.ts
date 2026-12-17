@@ -10,6 +10,9 @@ import { inside } from '../fields'
 import { type Issue } from '../issues'
 import { listed } from '../names'
 import { shown } from '../say'
+import { chainStays, mixGivesWay, peakStays } from './change-mix'
+import { MIX } from './format'
+import { mixPresetNamed, placeOfChain } from './mix-presets'
 import { OFF, waysIn } from './plays'
 
 /** What a piece has several of, each by a name of its own. */
@@ -35,6 +38,14 @@ function pairs(
 const ownMap = (map: JsonValue | undefined, key: string): JsonObject => {
   const value = isMap(map) && Object.hasOwn(map, key) ? map[key] : undefined
   return isMap(value) ? value : {}
+}
+
+/** What a change is told that has something else in the place of a map, which would take all of it away. */
+function slipSaid(field: string, value: JsonValue): string {
+  const chain = field === MIX && typeof value === 'string' ? mixPresetNamed(value) : undefined
+  if (chain) return placeOfChain(chain)
+  const meant = field === MIX ? 'what is said of the whole is' : `${field} by their names are`
+  return `is ${shown(value)}, where ${meant} meant, written as an object`
 }
 
 /**
@@ -98,13 +109,12 @@ export function changePiece(
   const document = applyChange({}, base) as JsonObject
   const change = { ...asked }
   const issues: Issue[] = []
-  // A list of parts is a slip, and would take the place of all the parts there are.
-  for (const field of BY_NAME) {
+  // A list of parts is a slip, and would take the place of all the parts there are. So is a mix of one word.
+  for (const field of [...BY_NAME, MIX]) {
     const value = change[field] ?? null
     if (value === null || isMap(value) || !isMap(document[field])) continue
     delete change[field]
-    const message = `is ${shown(value)}, where ${field} by their names are meant, written as an object`
-    issues.push({ kind: 'wrong', path: field, message })
+    issues.push({ kind: 'wrong', path: field, message: slipSaid(field, value) })
   }
   const drop = (from: JsonObject, keys: readonly string[], path: string, why: string): void => {
     const gone = keys.filter((key) => Object.hasOwn(from, key))
@@ -126,6 +136,10 @@ export function changePiece(
       )
     }
   }
+  for (const { from, keys, path, why } of mixGivesWay(document, change)) {
+    drop(from, keys, path, why)
+  }
+  issues.push(...chainStays(document, change), ...peakStays(document, change))
   for (const [name, section, changes] of pairs(document, change, 'sections')) {
     for (const [part, was, becomes] of pairs(section, changes, 'play')) {
       const [way] = waysIn(becomes)

@@ -495,14 +495,14 @@ describe('how loud a group is', () => {
     expect(loudness(await only(await turned(-40), DRUMS)) - plain).toBeCloseTo(-16, 1)
     const silent = await turned(-60)
     expect(loudness(await only(silent, DRUMS))).toBe(-Infinity)
-    expect(loudness(silent.audio)).toBeCloseTo(-16, 0)
+    expect(loudness(silent.audio)).toBeCloseTo(-14, 0)
   })
 
   it('is silent where all that its parts play is, and the rest plays on', async () => {
     const nothing = { parts: { kick: { sound: 'nothing' }, snare: { sound: 'nothing' } } }
     const piece = await made(through([HARD], nothing))
     expect(loudness(await only(piece, DRUMS))).toBe(-Infinity)
-    expect(loudness(piece.audio)).toBeCloseTo(-16, 0)
+    expect(loudness(piece.audio)).toBeCloseTo(-14, 0)
   })
 })
 

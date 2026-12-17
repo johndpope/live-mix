@@ -55,6 +55,9 @@ const JUMPS = 0.05
 export const nameOf = (target: MoveTarget): string =>
   `${target.of}.${target.kind === 'control' ? target.control : target.kind}`
 
+/** Whether a move is one value from start to end: how something is set, as a knob of a ready chain is, and no way to go. */
+export const isSetting = ({ values, lfo }: Move): boolean => values.length === 1 && !lfo
+
 // --- The foot -------------------------------------------------------------------------
 
 /** The notes of a part that are struck and those that are held, without how long they ring. */

@@ -376,6 +376,18 @@ describe('a name that nothing has', () => {
     expect(await refusedFor('qwertzuiop')).toBe(`There is nothing called "qwertzuiop". ${FIND}`)
   })
 
+  it('is told for a chain of the whole mix where it is one, with all that it stands for', async () => {
+    const said = await refusedFor('breaks with Strings')
+    expect(said).toMatch(
+      /^"Breaks with strings" is a chain for the whole mix of a piece, and stands there: "mix": \{"preset": "Breaks with strings"\}\. For broken beats /,
+    )
+    const [, stands] = / It stands for (\{.*\})\.$/.exec(said) ?? []
+    expect(JSON.parse(stands)).toMatchObject({
+      ...{ loudness: -14, peak: -1 },
+      effects: [{ device: 'ambient-eq' }, {}, {}, {}, { params: { driveDb: 9, outputDb: -9 } }],
+    })
+  })
+
   it('is told for what it is: an id, a file, a folder or nothing at all', async () => {
     const nobody = 'lib:aaaaaaaaaaaa'
     expect(await refusedFor(nobody)).toBe(`${nobody} is the id of nothing in the library.`)

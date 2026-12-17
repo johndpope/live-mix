@@ -4,6 +4,7 @@
 
 import { type DeviceCategory } from '../../core/devices/registry'
 import { BANDS } from '../piece/bands'
+import { CLIP, MIX_PRESETS_SAID } from '../piece/mix-presets'
 import { type PlayedPart } from '../piece/perform'
 import { type PreparedPiece } from '../piece/prepare'
 import { HOP_SEC, loudnessOf } from '../piece/series'
@@ -81,7 +82,7 @@ export function remarksOf(
     ...remark(
       heldDb > HELD_HARD,
       'limited',
-      heldSaid(rounded(heldDb), 'a lower "mix.loudness" gives it back'),
+      heldSaid(rounded(heldDb), lessHeld(prepared)),
       heldDown(heard),
     ),
     ...silenceSaid(whole),
@@ -232,6 +233,14 @@ export function soundRemarks(
   ]
 }
 
+/** What gives back what is held down. Four of the ready chains cut the peaks off before the limiter comes to them. */
+const lessHeld = ({ piece: { mix } }: PreparedPiece): string => {
+  const lower = 'a lower "mix.loudness" gives it back'
+  return mix.effects.some(({ deviceId }) => deviceId === CLIP)
+    ? lower
+    : `${lower}, and in music with a beat a ready chain, such as "mix": {"preset": "Breaks with strings"}, leaves less to hold down`
+}
+
 /** What is said of peaks that are held down by so many dB, with what to do about it. */
 export const heldSaid = (heldDb: number, answer: string): string =>
   `its peaks are held down by ${heldDb} dB to make it this loud, which takes the edge off what strikes: ${answer}`
@@ -378,7 +387,7 @@ function treatmentSaid({ piece: { mix }, parts, groups, spaces }: PreparedPiece)
     ...remark(
       lacks(GRIT),
       'clean',
-      'it is as clean as it was made: some drive or tape on a part, and a compressor and tape on the mix, give it character and hold it together. A tape hisses on after the last note unless its "hiss" is 0',
+      `it is as clean as it was made: some drive or tape on a part gives that part character, and a ready chain holds the whole together, as the "preset" of the mix: ${MIX_PRESETS_SAID}. A tape hisses on after the last note unless its "hiss" is 0`,
     ),
   ]
 }

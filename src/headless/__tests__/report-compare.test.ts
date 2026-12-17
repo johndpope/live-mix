@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
+import { USUAL_MIX } from '../piece'
 import { compareReports, type Remark, type Report, reportSound } from '../report'
 import { type Past, type ProfileReport } from '../report/profile'
 import { hiss, recording, STRICT, take, tone } from './piece-support'
@@ -370,7 +371,8 @@ describe('two versions of a piece', () => {
   })
 
   it('differ in what they measure as a whole', async () => {
-    expect(await since({ mix: { loudness: -22 } })).toEqual(['the whole -6.0 dB'])
+    const loudness = USUAL_MIX.loudness - 6
+    expect(await since({ mix: { loudness } })).toEqual(['the whole -6.0 dB'])
     expect(await since({ form: 'A B A A' })).toContain('2.4 s longer')
   })
 

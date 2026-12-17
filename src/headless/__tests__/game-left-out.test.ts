@@ -73,6 +73,17 @@ describe('what layers share', () => {
     ])
   })
 
+  it('leaves what moves over the whole piece with its device as well', async () => {
+    const moves = { ratio: 3, level: [-6, 0], 'eq3.midGain': -2 }
+    const mix = { effects: ['compressor', 'eq3'], moves }
+    const piece = await pieceOf({ ...DRIVEN, mix }, ...SOUNDS)
+    const { piece: bare } = await withoutShared(piece, layered('thud'), RUN)
+    expect(bare.moves.map(({ target }) => target)).toEqual([
+      { kind: 'level', of: 'mix' },
+      { kind: 'control', of: 'mix', device: 0, control: 'midGain' },
+    ])
+  })
+
   it('stays where one layer has all the parts that go through it', async () => {
     const piece = await pieceOf(DRIVEN, ...SOUNDS)
     const { piece: bare, leftOut } = await withoutShared(piece, layered('air'), RUN)
@@ -110,13 +121,14 @@ describe('what layers share', () => {
     expect(bare.form[0].moves.map(({ target }) => target.of)).toEqual(['bell'])
   })
 
-  it('is asked as the piece has it set, also where a section moves it', async () => {
+  it('is asked as the piece has it set, also where a section or the whole of it moves it', async () => {
     const still = { device: 'compressor', params: { threshold: 0, knee: 0 } }
-    const of = async (moves: JsonObject) =>
+    const of = async (moves: JsonObject, long: JsonObject = {}) =>
       withoutShared(
         await pieceOf(
           {
-            ...{ parts: { thud: 'thud', bell: 'bell' }, mix: { effects: [still] }, form: 'a' },
+            ...{ parts: { thud: 'thud', bell: 'bell' }, form: 'a' },
+            mix: { effects: [still], moves: long },
             sections: { a: { bars: 1, play: { thud: 'x...', bell: 'C5:4' }, moves } },
           },
           ...SOUNDS,
@@ -127,6 +139,7 @@ describe('what layers share', () => {
     // One that holds down only what is over full scale has nothing to do.
     expect((await of({})).leftOut).toEqual([])
     expect((await of({ 'mix.threshold': [0, -40, 0] })).leftOut).toHaveLength(1)
+    expect((await of({}, { threshold: -40 })).leftOut).toHaveLength(1)
   })
 
   it('is a room all the same: each layer has one of its own, which is told', async () => {
