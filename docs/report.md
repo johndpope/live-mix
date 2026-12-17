@@ -725,10 +725,13 @@ one is not taken, and the near ones are told, because what is rejected is not
 seen again. Case makes no difference, nor the space, `_` or `-` between two
 words. Any other sign does, the minus before a number too, in a name and in each
 folder of a path: `808 C#` is not `808 C`, and `Bass C-1` is not `Bass C1`. What
-is written just as it was sent is meant before all else. After a number can stand
-what was said of that one alone: `"3: sounds like a toy"`. The reason of all the
-others is `said`. A number that is written in another way, such as
-`"3) like a toy"`, is not taken, and the answer shows how it is.
+is written just as it was sent is meant before all else. All of this goes for a
+library. What comes with the package or was made here is known by the letters and
+digits of its name alone: `Owl!` is `owl`, unless the library has a sound that is
+as like it. After a number can stand what was said of that one alone:
+`"3: sounds like a toy"`. The reason of all the others is `said`. A number that
+is written in another way, such as `"3) like a toy"`, is not taken, and the
+answer shows how it is.
 
 | What is sent                                                 | What is rejected                                                                                                              |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |

@@ -30,6 +30,7 @@ import {
   readWorkName,
   type WorkFiles,
   type WorkKind,
+  type Works,
 } from './works'
 
 /** How much is said of one document. */
@@ -101,8 +102,10 @@ interface Asked {
 interface Start {
   readonly document: JsonObject
   readonly issues: readonly Issue[]
-  /** What it was changed from. */
+  /** What it is set against. */
   readonly before?: KeptWork
+  /** The name of that, unless it is only the newest of its title. */
+  readonly against?: string
   /** What "from" names, which can be a draft. */
   readonly base?: Pick<Base, 'name' | 'document'>
   /** What it begins from. None for one that is all new, whatever it is set against. */
@@ -121,8 +124,9 @@ interface Base {
   readonly begins: readonly string[]
   /** What it is, where it is something that was made. */
   readonly work?: KeptWork
-  /** What a change to it is set against. */
+  /** What a change to it is set against, and the name of that, unless it is only the newest of its title. */
   readonly before?: KeptWork
+  readonly against?: string
 }
 
 /** A finished work, with what is said of it beside its report. */
@@ -220,9 +224,16 @@ export async function makeWith<T>(
   // In whatever order they are met, and each of them once.
   const recordings = read.recordings && [...new Set(read.recordings)].sort()
   if (thing === null || document === null || check) {
-    // It says what it is a change to also where that is a recipe, for the call that puts it right.
-    const changed = start.begins.at(0) ?? start.before?.name ?? begins.at(0)?.name
-    const its = { kind, title, ...(changed !== undefined && { from: changed }) }
+    // The call that puts it right is told of what it begins from, and of nothing that it is only set
+    // against. One that still waits for the name of its recipe says that in its document.
+    const isSaid = document !== null && begunFrom([], craft.plays(document)).length > 0
+    const begun = isSaid ? undefined : begins.at(0)?.name
+    const { against } = start
+    const its = {
+      ...{ kind, title },
+      ...(begun !== undefined && { from: begun }),
+      ...(against !== undefined && against !== begun && { against }),
+    }
     const draft = document && (await host.works.draft({ ...its, document }))
     // What puts it right is sent as a change to the draft, and does not say again what this did.
     const unkept = draft
@@ -335,16 +346,16 @@ async function startOf<T>(
   if (whole && lacks === undefined) {
     return {
       ...{ document: whole, issues: [], begins: [] },
-      ...('text' in base ? {} : { before: base.before, base }),
+      ...('text' in base ? {} : { before: base.before, against: base.against, base }),
     }
   }
   if ('text' in base) return base
-  const { before, work, begins } = base
+  const { before, against, work, begins } = base
   const changes = whole ?? change
   if (!changes) {
     return work && isWhole(work)
       ? toldAgain(craft, work, host, { picture, profile, begins: begunFrom(begins) })
-      : { document: base.document, issues: base.issues, before, base, begins }
+      : { document: base.document, issues: base.issues, before, against, base, begins }
   }
   const { variation } = readWorkName(from)
   if (work && work.variations > 1 && variation !== undefined) {
@@ -360,7 +371,7 @@ async function startOf<T>(
   }
   return {
     ...{ document, issues: [...base.issues, ...(whole ? [asChange] : []), ...issues] },
-    ...{ before, base, begins },
+    ...{ before, against, base, begins },
   }
 }
 
@@ -393,7 +404,7 @@ async function baseOf<T>(
   if (made) {
     const { name: its, document } = made
     const begins = namesOf(made, from)
-    return { name: its, document, issues: [], begins, work: made, before: made }
+    return { name: its, document, issues: [], begins, work: made, before: made, against: its }
   }
 
   const draft = 'draft' in found && found.draft.kind === kind ? found.draft : undefined
@@ -405,14 +416,12 @@ async function baseOf<T>(
   }
   if (draft) {
     const { name: its, title, document, from: origin = '' } = draft
-    // A recipe has no version, and what was made under its name since is something else.
-    const isOfMade = readWorkName(origin).version !== undefined
-    const changed = isOfMade ? await works.open(origin) : undefined
-    const work = changed && 'work' in changed ? changed.work : undefined
-    // One that does not say what it is a change to is set against the version before it.
-    const before = work ?? (await works.newest({ kind, title }))
+    const work = await versionNamed(origin, works)
+    const named = (await versionNamed(draft.against ?? '', works)) ?? work
+    // One that does not say what it is set against is set against the version before it.
+    const before = named ?? (await works.newest({ kind, title }))
     const begins = work ? namesOf(work, origin) : [origin].filter((each) => each !== '')
-    return { name: its, document, issues: [], begins, before }
+    return { name: its, document, issues: [], begins, before, against: named?.name }
   }
   if (!('wrong' in found)) {
     const other = 'work' in found ? found.work : found.draft
@@ -436,6 +445,13 @@ async function baseOf<T>(
   return refused(
     `${saidWhole(found)} ${quoted(starting.name)} comes with the package, and has no versions: ${asCall({ from: starting.name })} starts from it.`,
   )
+}
+
+/** The version that a draft names. A recipe has none, and what was made under its name since is something else. */
+async function versionNamed(name: string, works: Works): Promise<KeptWork | undefined> {
+  if (readWorkName(name).version === undefined) return undefined
+  const found = await works.open(name)
+  return 'work' in found ? found.work : undefined
 }
 
 /**

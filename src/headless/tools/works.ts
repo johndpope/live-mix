@@ -68,10 +68,13 @@ export interface Draft {
   readonly title: string
   readonly document: JsonObject
   /**
-   * What it is a change to, whatever it is called itself: the version
-   * `harbour-at-six@1`, or what comes with the package under a name, `owl`.
+   * What it begins from, whatever it is called itself: the version that it is a
+   * change to, `harbour-at-six@1`, or what comes with the package under a name,
+   * `owl`. Absent for one that is all new, and where its document says that.
    */
   readonly from?: string
+  /** The version that it is only set against, where one was named beside what is all new. */
+  readonly against?: string
   /** `harbour-at-six@draft`. */
   readonly name: string
 }
