@@ -19,7 +19,7 @@ import {
   reportSound,
   withoutItsEnd,
 } from '../report'
-import { CLEAR_BAND, DARK, LOPSIDED } from '../report/remarks'
+import { CLEAR_BAND, DARK, LOPSIDED, whereDark } from '../report/remarks'
 import { listedShort, roundedOr } from '../report/say'
 import { type TrialHeard } from './kept'
 import { excerpt, lineUp } from './line-up'
@@ -172,7 +172,7 @@ function balanceSaid({ whole: { balance } }: Report): string[] {
   const isDark = clear === null || clear < DARK
   const less = clear === null ? '' : ` (${-clear} dB less)`
   if (over.length > 0) {
-    const dark = isDark ? `, and little over 4 kHz${less}` : ''
+    const dark = isDark ? `, and little ${whereDark(balance)}${less}` : ''
     return [`By itself it has far more ${listedShort(over)} than ${EVEN}${dark}.`]
   }
   return isDark ? [`By itself it has little over 4 kHz beside ${EVEN}${less}.`] : []

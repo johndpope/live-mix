@@ -40,6 +40,11 @@ export const [CLEAR_BAND, AIR_BAND] = ['highs', 'air'].map((name) =>
 )
 /** With so little of its highs beside an even mix, in dB, it sounds as if behind a curtain. */
 export const DARK = -12
+/** Whether what lies over those is far too much already. */
+const isAiry = (balance: WholeReport['balance']): boolean => (balance[AIR_BAND] ?? 0) > LOPSIDED
+/** Where a sound has little, that has so little of its highs. */
+export const whereDark = (balance: WholeReport['balance']): string =>
+  isAiry(balance) ? 'between 4 and 10 kHz' : 'over 4 kHz'
 /** Sides this far under the middle are hardly heard as sides, in dB. */
 const NARROW = -16
 /** Sections that lie this near to each other are one loudness to an ear, in LU. */
@@ -317,10 +322,9 @@ function balanceSaid({ balance }: WholeReport, heard: HeardPiece): Found<Remark>
   )
   const clear = balance[CLEAR_BAND] ?? -Infinity
   // One that has too much of its air already gets its highs from what lifts nothing else.
-  const lets =
-    (balance[AIR_BAND] ?? 0) > LOPSIDED
-      ? 'an EQ that lifts "presence" lets'
-      : 'brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air" let'
+  const lets = isAiry(balance)
+    ? 'an EQ that lifts "presence" lets'
+    : 'brighter sounds, a filter that opens, or an EQ that lifts "presence" and "air" let'
   return [
     ...remark(
       over.length > 0,
@@ -331,7 +335,7 @@ function balanceSaid({ balance }: WholeReport, heard: HeardPiece): Found<Remark>
     ...remark(
       clear < DARK,
       'dark',
-      `there is little over 4 kHz${Number.isFinite(clear) ? `, ${rounded(-clear)} dB less than in an even mix` : ''}, so it sounds as if behind a curtain: ${lets} it out`,
+      `there is little ${whereDark(balance)}${Number.isFinite(clear) ? `, ${rounded(-clear)} dB less than in an even mix` : ''}, so it sounds as if behind a curtain: ${lets} it out`,
     ),
   ]
 }

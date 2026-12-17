@@ -364,11 +364,12 @@ describe('what is said of each', () => {
       HAT,
       filed('Low/Organ Dull E4.wav', mono(organ)),
       filed('Low/Organ Hissing E4.wav', mono(hissing)),
+      filed('High/Whine.wav', mono(tone(2, 13_000, [[1, 0.5]]))),
     ]
     const host = hostWith({ library: libraryOf({ '/home/me/Sounds': own }) })
     const { text } = await trialOf({ sounds: own.map(idOf), as: 'effect' }, host)
-    const said = [1, 2, 3, 4].map((number) =>
-      / By itself (.*)$/.exec(lineOf(text, number))?.[1].replace(/[\d.]+ dB/g, '? dB'),
+    const said = own.map((_, index) =>
+      / By itself (.*)$/.exec(lineOf(text, index + 1))?.[1].replace(/[\d.]+ dB/g, '? dB'),
     )
     const even = 'an even mix that is as loud'
     expect(said).toEqual([
@@ -376,6 +377,8 @@ describe('what is said of each', () => {
       `it has far more air (? dB) than ${even}.`,
       `it has far more low mids (? dB) than ${even}, and little over 4 kHz (? dB less).`,
       `it has far more low mids (? dB) than ${even}.`,
+      // What lies over 10 kHz is all there is of it.
+      `it has far more air (? dB) than ${even}, and little between 4 and 10 kHz (? dB less).`,
     ])
   })
 })

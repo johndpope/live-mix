@@ -203,7 +203,7 @@ const REMARKED: readonly Remarked[] = [
       parts: { keys: 'felt-piano', whine: { sound: 'whine', level: 6 } },
       sections: { A: { bars: 2, play: { keys: '[C3 G3]:4 | [C3 G3]:4', whine: { hold: true } } } },
     },
-    said: /^there is little over 4 kHz, .* a curtain: an EQ that lifts "presence" lets it out$/,
+    said: /^there is little between 4 and 10 kHz, \d\d(\.\d)? dB less than in an even mix, .* a curtain: an EQ that lifts "presence" lets it out$/,
     not: {
       parts: { keys: 'felt-piano', rain: { sound: 'rain', level: 6 } },
       sections: { A: { bars: 2, play: { keys: '[C3 G3]:4 | [C3 G3]:4', rain: { hold: true } } } },
