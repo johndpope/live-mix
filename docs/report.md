@@ -572,10 +572,11 @@ same moment, what one of them added is lost.
 
 Ten recordings of five minutes took a minute, and up to 1.9 GB of memory, on a
 computer with four cores that had other work as well. A call waits 40 seconds
-and then says how far it is, and the next one waits for the rest. The tests make
-their recordings themselves, in memory and on a disk, and the tools were also
-used on the command line and through `live-mix mcp`. Nobody has listened to any
-of it.
+and then says how far it is, and the next one waits for the rest. A recording that
+such a call added, and that was taken out since, is added again by the same call.
+The tests make their recordings themselves, in memory and on a disk, and the tools
+were also used on the command line and through `live-mix mcp`. Nobody has listened
+to any of it.
 
 ## Sounds side by side
 

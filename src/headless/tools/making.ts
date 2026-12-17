@@ -36,6 +36,8 @@ interface Running {
   readonly ending: AbortController
   readonly listeners: Set<(howFar: HowFar) => void>
   howFar: HowFar
+  /** What was ordered is there. It is held until a call has had it. */
+  isMade: boolean
   /** A call was told that it goes on, so it is not ended when nobody waits for it. */
   goesOn: boolean
   waiting: number
@@ -63,6 +65,11 @@ export class Making {
   /** The same of one order. */
   hasOrder(order: Pick<Order<unknown>, 'name' | 'content'>): boolean {
     return this.sameAs(order) !== undefined
+  }
+
+  /** Whether one was made already, by an earlier call, and nobody has had it yet. */
+  isMade(order: Pick<Order<unknown>, 'name' | 'content'>): boolean {
+    return this.sameAs(order)?.isMade ?? false
   }
 
   /** Makes something, or waits for it where the same is being made already. */
@@ -104,13 +111,16 @@ export class Making {
       for (const hear of listeners) hear(work.howFar)
     }
     const work: Running = {
-      ...{ name, content, ending, listeners, goesOn: false, waiting: 0 },
+      ...{ name, content, ending, listeners, isMade: false, goesOn: false, waiting: 0 },
       howFar: { done: 0, said: 'just begun' },
       // It can tell how far it is at once, and fail at once, so it begins when this is there to hear it.
       result: Promise.resolve().then(() => make({ signal: ending.signal, onProgress })),
     }
-    // Whoever waits hears that it failed. Where nobody does, the next one who asks hears it.
-    work.result.catch(() => undefined)
+    work.result.then(
+      () => (work.isMade = true),
+      // Whoever waits hears that it failed. Where nobody does, the next one who asks hears it.
+      () => undefined,
+    )
     this.running = [...this.running, work]
     return work
   }

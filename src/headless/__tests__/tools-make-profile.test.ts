@@ -930,6 +930,133 @@ describe('a call that takes long', () => {
     }
   })
 
+  /**
+   * Calls that wait for next to nothing, each done before anybody asks what
+   * came of it. It sends one, and waits until the profile has so many recordings.
+   */
+  function unheard(): (args: JsonObject & { name: string }, count: number) => Promise<void> {
+    let gate = Promise.resolve()
+    const run = ((...its) => gate.then(() => counting.run(...its) as unknown)) as Workers['run']
+    host = { ...host, making: new Making(5), workers: { width: 1, run } }
+    return async (args, count) => {
+      let open = (): void => undefined
+      gate = new Promise((resolve) => (open = resolve))
+      expect((await call(args)).text).toContain('is being measured: ')
+      open()
+      const isDone = async () => expect(await tracksOf(args.name)).toHaveLength(count)
+      await vi.waitFor(isDone, { timeout: 20_000 })
+    }
+  }
+
+  it('is no answer to a call that comes after what it did was undone', async () => {
+    await done({ name: NAME, of: [SNOW, THAW] })
+    const [add, takeOut] = ['add', 'forget'].map((does) => ({
+      name: NAME,
+      [does]: true,
+      of: [ICE],
+    }))
+    const send = unheard()
+    await send(add, 3)
+    await send(takeOut, 2)
+    // Each of the two is held by now, and the one undoes the other.
+    for (const [args, count] of [
+      [add, 3],
+      [takeOut, 2],
+      [add, 3],
+    ] as const) {
+      jobs = []
+      const { text, failed } = await whole(args)
+      expect(failed, text).toBeUndefined()
+      expect(text).toContain(`"${NAME}" is made of ${count} recordings now.\n- ${ICE} ("Ice")`)
+      expect(await tracksOf(NAME)).toHaveLength(count)
+      expect(jobs).toEqual(['measure'])
+    }
+  })
+
+  it('adds again what is missing of what it added, and counts nothing twice', async () => {
+    await done({ name: NAME, of: [ICE] })
+    const both = { name: NAME, add: true, of: [SNOW, THAW] }
+    await unheard()(both, 3)
+    await whole({ name: NAME, forget: true, of: [THAW] })
+    expect(await tracksOf(NAME)).toHaveLength(2)
+    const { text, failed } = await whole(both)
+    expect(failed, text).toBeUndefined()
+    expect(text).toContain(`"${NAME}" is made of 3 recordings now.\n`)
+    expect(await tracksOf(NAME)).toHaveLength(3)
+  })
+
+  it('makes a profile once more that another program has deleted since', async () => {
+    const args = { name: NAME, of: [SNOW] }
+    await unheard()(args, 1)
+    await records.drop('profiles', NAME)
+    expect((await whole(args)).text).toContain(`"${NAME}" is kept: what one recording measures`)
+    expect(await names()).toEqual([NAME])
+  })
+
+  it('is told as it is now, and not measured again, where all that it did is still so', async () => {
+    await done({ name: NAME, of: [SNOW, THAW] })
+    const send = unheard()
+    const [add, takeOut] = [
+      { name: NAME, add: true, of: [ICE] },
+      { name: NAME, forget: true, of: [SNOW] },
+    ]
+    await send(add, 3)
+    await send(takeOut, 2)
+    // Somebody else has added one of their own to it.
+    await keep(NAME, ...(await tracksOf(NAME)), track())
+    jobs = []
+    for (const args of [add, takeOut]) {
+      const { text, failed } = await call(args)
+      expect([text.split(':')[0], failed]).toEqual([`"${NAME}", 3 recordings`, undefined])
+    }
+    expect(jobs).toEqual([])
+  })
+
+  it('is waited for to its end, whatever was done to the profile meanwhile', async () => {
+    await done({ name: NAME, of: [SNOW] })
+    const open = held()
+    const args = { name: NAME, add: true, of: [ICE] }
+    await call(args)
+    jobs = []
+    const waits = whole(args)
+    // What it is about to do is undone right after it was done, before the call has heard of it.
+    const { keep: write } = records
+    records.keep = async (kind, name, record) => {
+      records.keep = write
+      await write(kind, name, record)
+      await write(kind, name, { ...record, tracks: [track()] })
+    }
+    open()
+    const { text, failed } = await waits
+    expect([text.split(':')[0], failed]).toEqual([`"${NAME}", one recording`, undefined])
+    expect(jobs).toEqual(['measure'])
+  })
+
+  it('says what of a call cannot be done now, where some of what it did was undone', async () => {
+    await done({ name: NAME, of: [SNOW, THAW, ICE] })
+    const send = unheard()
+    const both = { name: NAME, forget: true, of: [SNOW, THAW] }
+    await send(both, 1)
+    await whole({ name: NAME, add: true, of: [SNOW] })
+    const { text, failed } = await whole(both)
+    expect(failed).toBe(true)
+    expect(text).toMatch(
+      /^Nothing was taken out of "quiet piano records", which is made of 2 recordings\./,
+    )
+    expect(text).toContain(`\n- ${THAW} ("Slow thaw") is not one of them\n`)
+    expect(text).not.toContain(SNOW)
+
+    // A profile that is there already is not made again.
+    const first = { name: 'late', of: [SNOW, THAW] }
+    await send(first, 2)
+    await whole({ name: 'late', forget: true, of: [THAW] })
+    const again = await whole(first)
+    expect(again.failed).toBe(true)
+    expect(again.text).toMatch(
+      /^There is a profile "late" already, of one recording\. "add": true adds/,
+    )
+  })
+
   it('says by the name alone what went wrong, and then what is right can be sent', async () => {
     // It does so too where there is a profile already, to which something was to be added.
     for (const [more, right, said] of [
@@ -946,6 +1073,23 @@ describe('a call that takes long', () => {
       ])
       expect((await whole({ name: NAME, ...more, of: [right] })).text).toContain(said)
     }
+  })
+
+  it('says it to the same call too, where it was over before that came, and measures nothing again', async () => {
+    const open = held()
+    let isGone = false
+    const openFile = (place: string): Promise<PlanarAudio> => {
+      if (place !== THAW) return Promise.resolve(FILES[place])
+      isGone = true
+      return Promise.reject(new Error('The disk is gone.'))
+    }
+    host = { ...host, openFile }
+    const args = { name: NAME, of: [SNOW, THAW] }
+    await call(args)
+    open()
+    await vi.waitFor(() => expect(isGone).toBe(true), { timeout: 20_000 })
+    expect(await refusal(args)).toContain(`\n- ${THAW} ("Slow thaw"): The disk is gone.\n`)
+    expect(jobs).toEqual(['measure'])
   })
 
   it('is ended where the profile is to be forgotten, and keeps nothing', async () => {
