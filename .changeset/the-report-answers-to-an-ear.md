@@ -21,13 +21,14 @@ and another key, the parts that play something else or another preset, and the p
 that came or went, each with the part it is of.
 
 Sounds are chosen by ear. `try_sounds` plays up to six of them through one and the same passage,
-all equally loud. What a person turns down stays out of every search, and out of what a piece asks
-for in words: a sound, a preset, an instrument, a folder or a series. A number of a trial can have
-a reason of its own, as in `"3: too shrill"`. A folder that is moved on the disk stays turned down
-where it is named again. `allow` takes one thing back and nothing beside it. Whoever names a sound
-that was turned down gets it, and the answer says so before all else. `describe_sounds` and
-`sound_folders` say it as well, `keep_verdict` with nothing sent lists all of it, and what a model
-turned down is never told as the person's word.
+all equally loud. It is four bars of one tune, which a hand plays from soft to full, with others
+under it in the last two. What a person turns down stays out of every search, and out of what a
+piece asks for in words: a sound, a preset, an instrument, a folder or a series. A number of a
+trial can have a reason of its own, as in `"3: too shrill"`. A folder that is moved on the disk
+stays turned down where it is named again. `allow` takes one thing back and nothing beside it.
+Whoever names a sound that was turned down gets it, and the answer says so before all else.
+`describe_sounds` and `sound_folders` say it as well, `keep_verdict` with nothing sent lists all of
+it, and what a model turned down is never told as the person's word.
 
 A piece can be read beside recordings that a person names, in place of an even mix. `make_profile`
 keeps twelve numbers of each of them and none of its sound. With `profile` in `make_music` a piece

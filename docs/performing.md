@@ -164,23 +164,36 @@ The hammer of a piano gives 13 dB for that by its speed alone, and its felt gets
 harder with it. So a phrase that a hand strikes from soft to full came out
 nearly level.
 
-A part that is performed is therefore heard first: the note in the middle of all
-that it plays, struck eight times from soft to full, without the effects of the
-part. From that follows how hard each of its notes has to be struck to be as
+A part that is performed is therefore heard first, without its effects: every
+note that it plays, once softly and once hard. Where they all get softer by the
+same, the one in the middle is struck eight times from soft to full and speaks
+for the others. From that follows how hard each note has to be struck to be as
 much louder than another as its player means it.
 
 | What                                                | Figure                              | Where from                                                               |
 | --------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------ |
-| A unit                                              | 0.4 dB, by the `depth` of the hand  | **Chosen**, by ear on one phrase. The speed of a hammer alone gives 0.24 |
+| A unit                                              | 0.45 dB, by the `depth` of the hand | **Chosen**, by ear on one phrase. The speed of a hammer alone gives 0.24 |
 | A bass                                              | half of that                        | **Chosen**: everything else stands on it                                 |
-| An instrument with little between soft and full     | goes through all it has in 36 units | **Chosen**                                                               |
+| An instrument with little between soft and full     | goes through all it has in 30 units | **Chosen**                                                               |
 | An instrument with less than 6 dB, such as an organ | is left as it answers               | **Chosen**: it does not answer to how it is struck                       |
+| Notes that get softer by the same                   | to within 2 dB, from 127 to 38      | **Chosen**                                                               |
 
 In each section the hardest note is struck as it is, and the others are as much
 softer than that one as they are meant to be. An instrument that answers with
 more than that by itself is left to. A phrase of six bars with no strength
-written goes 9.6 dB from its softest note to its fullest on an electric piano,
-and 2.6 with a `depth` of 0.
+written goes 10.4 dB from its softest note to its fullest on an electric piano,
+and 2.4 with a `depth` of 0.
+
+Most instruments of the package answer alike from one key to the next. The felt
+piano does not, and neither does what is built on it: struck at 60 after 106,
+the D4 of its preset "Soft thud" got 7.7 dB softer and the E4 beside it 15.4. A
+line that is even while it is full falls to pieces there once it is soft. So
+where notes do not get softer by the same, each of them is heard from soft to
+full, and is struck so that it is as far under its own fullest as the middle one
+of all is under its own. Sixteen notes from A2 to A5, struck at 75 after 106,
+got between 3.4 and 12.7 dB softer by themselves, and between 12.6 and 15.3
+under a hand. How loud they are beside each other at a full strike stays as the
+instrument has it.
 
 It does nothing for a kit, for a recording that is played as it is, for what
 grows while it is held (a pad, a bow), and for a part that nobody performs. What

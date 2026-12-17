@@ -7,10 +7,11 @@ the line for as long as it is held, and in a bass the lowest does. It is struck 
 and towards the middle of its phrase, and it comes a little before the rest, which is struck softer
 and rolled from low to high. A note is held into the next one, and the last of a phrase is let go
 early. How hard a note is struck is heard on nearly every instrument, by 0.4 dB for each of the 127
-units of strength, also on one that by itself hardly answers. The tempo pulls forward to the fullest
-note of a phrase, takes longer over its last beat and slows down at the end of the piece. There is
-one clock for everybody. The tune leads it, and where a drum plays, a loop or a part that nobody
-performs, the beat stays even.
+units of strength, also on one that by itself hardly answers. On one that answers otherwise from one
+key to the next, as the felt piano does, a soft line is as even as a full one. The tempo pulls
+forward to the fullest note of a phrase, takes longer over its last beat and slows down at the end
+of the piece. There is one clock for everybody. The tune leads it, and where a drum plays, a loop or
+a part that nobody performs, the beat stays even.
 
 A part is played by the hand of its instrument, or of what a recording was heard to be. A document
 can name another one, ask for a share of each thing from 0 to 2 as in `{"bend": 0.5}`, or leave a
