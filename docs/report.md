@@ -617,15 +617,17 @@ down.
 Not every sound has the notes of its passage. All of it is moved by the same
 number of octaves to where the sound has it, and is one line still. Where the
 sound has not so many notes, each phrase is moved by itself, or each chord, or
-each note, and so are the phrases where all of it together would clash more with
-what is under it. A note that the sound has in no octave is left out. So is one
-of a chord that lies a semitone from another there, or that and some octaves. A
-tune of one note at a time loses none for that, so a very low or a very high
-sound can still clash with what is under it. A recording whose note nobody knows
-is struck alike all the way. A kit that has no snare plays the nearest of its
-drums. The answer says so of each sound for which that was done. A sound that
-has nothing left to play in one of the two halves is refused, with what it can
-be heard as.
+each note, and so are the phrases where all of it together would lie too low to
+be heard, under E0, or clash more with what is under it. A note that the sound
+has in no octave is left out. So is one of a chord that lies a semitone from
+another there, or that and some octaves. A tune of one note at a time loses none
+for that, so a very low or a very high sound can still clash with what is under
+it. An instrument that is heard as an effect, a texture or a drum loses none at
+all: in place of a note that it has in no octave it plays the nearest one. A
+recording whose note nobody knows is struck alike all the way. A kit that has no
+snare plays the nearest of its drums. The answer says so of each sound for which
+that was done. A sound that has nothing left to play in one of the two halves is
+refused, with what it can be heard as.
 
 A loop with a beat is played as it is: at its own tempo and pitch, with nothing
 under it, for as many bars, of 1, 2, 4 and so on, as come nearest to eight
@@ -677,8 +679,8 @@ loudness.
 
 ### What is said of each
 
-- What was done so that it could be played: notes that were moved or left out, a
-  loop that was fitted, how much of a long one is heard.
+- What was done so that it could be played: notes that were moved, replaced or
+  left out, a loop that was fitted, how much of a long one is heard.
 - What the report on its own passage found of it, such as that it makes no
   sound, or is hard to hear when the others play.
 - How it is spread from low to high for as long as it is alone: the bands that

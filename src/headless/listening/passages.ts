@@ -402,30 +402,64 @@ function heardAs({ sound, range: known }: Candidate, as: Role): Heard | Wrong {
   if (groupOf(as) === groupOf('drums')) {
     const drum = isDrum(as) ? as : isDrum(sound.role) ? sound.role : 'percussion'
     const { alone, together } = FIGURES[drum]
-    const [struck] = within([STRUCK_AT[drum]], range)
-    const row = recorded ? undefined : pitchName(struck)
+    // A recording is struck at the note it has.
+    const its = recorded ? undefined : within([STRUCK_AT[drum]], range)
     const steps = (signs: string): JsonObject => ({
-      steps: row === undefined ? signs : { [row]: signs },
+      steps: its ? { [pitchName(its.notes[0])]: signs } : signs,
     })
-    return { alone: steps(alone), together: steps(together), bars: ALONE, said: [] }
+    return { alone: steps(alone), together: steps(together), bars: ALONE, said: its?.said ?? [] }
   }
   if (isTuneful(as)) {
     return recorded?.note === null ? ofNoNote(TUNES[as]) : inReach(as, name, range)
   }
   if (recorded) return playedOnce(recorded.seconds)
-  const [first, second] = within(TWO_NOTES, range).map((note) => pitchName(note))
-  return { alone: `${first}:7 r:1`, together: `${second}:8`, bars: ALONE, said: [] }
+  const { notes, said } = within(TWO_NOTES, range)
+  const [first, second] = notes.map((note) => pitchName(note))
+  return { alone: `${first}:7 r:1`, together: `${second}:8`, bars: ALONE, said }
 }
 
-/** Notes as a range has them: some octaves away, as many for all of them where that can be. For one that it has in no octave it has only what is nearest. */
-const within = (notes: readonly number[], range: Range = [0, 127]): number[] => {
-  const [low, high] = range
-  const all = octavesInto(notes, range)
-  return notes.map((note) => {
-    const octaves = all ?? octavesInto([note], range)
-    return octaves === undefined ? Math.min(high, Math.max(low, note)) : note + 12 * octaves
-  })
+/** The notes that are played in place of some, and what there is to say of that. */
+interface Within {
+  readonly notes: readonly number[]
+  readonly said: readonly string[]
 }
+
+/** Notes as a range has them: some octaves away, as many for all of them where they are heard so. For one that it has in no octave it has only what is nearest. */
+function within(notes: readonly number[], range: Range = [0, 127]): Within {
+  const [low, high] = range
+  const all = togetherInto(notes, range)
+  const its = notes.map((note) => ({ note, octaves: all ?? octavesInto([note], range) }))
+  const nearest = (note: number): number => Math.min(high, Math.max(low, note))
+  const lacking = its.filter(({ octaves }) => octaves === undefined).map(({ note }) => note)
+  const instead = [...new Set(lacking.map(nearest))].map((note) => pitchName(note))
+  return {
+    notes: its.map(({ note, octaves }) =>
+      octaves === undefined ? nearest(note) : note + 12 * octaves,
+    ),
+    said: [
+      ...(its.some(({ octaves = 0 }) => octaves !== 0) ? [itHas(range, MOVED)] : []),
+      ...(lacking.length === 0
+        ? []
+        : [
+            itHas(
+              range,
+              `${listed(instead)} ${instead.length === 1 ? 'is' : 'are'} played in place of ${listed(lacking.map(nameOf))}`,
+            ),
+          ]),
+    ],
+  }
+}
+
+/** The notes of a range, from its lowest to its highest. */
+const endsOf = ([low, high]: Range): string =>
+  low === high ? pitchName(low) : `${pitchName(low)} to ${pitchName(high)}`
+
+/** What is said of a sound that has not every note of its passage. */
+const itHas = (range: Range, so: string): string => `It has ${endsOf(range)}, so ${so}.`
+const MOVED = 'notes of the passage are moved by whole octaves'
+
+/** What a note is called in every octave: `Bb`. */
+const nameOf = (note: number): string => pitchName(note % 12, true).slice(0, -2)
 
 /** An effect or a texture that is recorded: once by itself, and once more with the others. A long one goes on under them instead. */
 function playedOnce(seconds: number): Heard {
@@ -453,9 +487,10 @@ const written = (lines: Lines): JsonValue => {
   return all.length === 1 ? all[0] : all
 }
 
-const NOTE = /[A-G]b?\d/g
+/** The name of a note. In the lowest octave there is it has a minus: `Bb-1`. */
+const NOTE = /[A-G]b?-?\d/g
 /** A note, a chord or a rest, how long it lasts and how hard it is struck. */
-const STROKE = /(\[[^\]]+\]|[A-G]b?\d|r):([\d.]+)(@\d+)?/g
+const STROKE = /(\[[^\]]+\]|[A-G]b?-?\d|r):([\d.]+)(@\d+)?/g
 
 const notesIn = (text: string): number[] =>
   (text.match(NOTE) ?? []).flatMap((name) => readPitch(name) ?? [])
@@ -484,6 +519,13 @@ function octavesInto(notes: readonly number[], [low, high]: Range): number | und
   const most = Math.floor((high - Math.max(...notes)) / 12)
   return least > most ? undefined : Math.min(most, Math.max(least, 0))
 }
+
+/** The lowest note that is still heard as a note: E0, at 20.6 Hz. */
+const LOWEST_HEARD = 16
+
+/** The same for notes that are to stay together, which are not taken so far down that nobody hears them. */
+const togetherInto = (notes: readonly number[], [low, high]: Range): number | undefined =>
+  octavesInto(notes, [Math.max(LOWEST_HEARD, low), high])
 
 /** A note of a passage, and the beats of it from which and to which it sounds. */
 interface Sounding {
@@ -552,14 +594,12 @@ function withoutRubs(lines: Lines, start: number, under: readonly Sounding[]): C
 /** A tune in the notes that a sound has, and what that took. */
 interface Reached {
   readonly halves: readonly Cleared[]
-  readonly isMoved: boolean
   /** The notes that the sound has in no octave, from C. */
   readonly without: ReadonlySet<number>
 }
 
 /** The tune of a role in the notes of a range: all of it some octaves away, or each phrase, or each chord, or a note by itself. */
 function reached(as: Tuneful, range: Range, whole?: number): Reached {
-  let isMoved = false
   const without = new Set<number>()
   const reach = (phrase: Phrase): Phrase[] => {
     const all = whole ?? octavesInto(notesIn(phrase), range)
@@ -568,7 +608,6 @@ function reached(as: Tuneful, range: Range, whole?: number): Reached {
       return chord.flatMap((note) => {
         const octaves = same ?? octavesInto([note], range)
         if (octaves === undefined) without.add(note % 12)
-        else if (octaves !== 0) isMoved = true
         return octaves === undefined ? [] : note + 12 * octaves
       })
     })
@@ -582,41 +621,46 @@ function reached(as: Tuneful, range: Range, whole?: number): Reached {
       under,
     ),
   )
-  return { halves, isMoved, without }
+  return { halves, without }
+}
+
+/** Whether lines play a note that is not where it is written. One that was moved and then left out is none of them. */
+function isMoved(lines: Lines, tune: Lines): boolean {
+  const asWritten = soundingIn(tune, 0)
+  return soundingIn(lines, 0).some(
+    (one) => !asWritten.some(({ note, from }) => note === one.note && from === one.from),
+  )
 }
 
 /**
  * What a sound with some notes plays of a tune. It is moved as one where the
- * sound has all of it so, and is one line still, unless it would rub more there
- * with what is under it than its phrases by themselves.
+ * sound has all of it so and none of it is too low to be heard, and is one line
+ * still, unless it would rub more there with what is under it than its phrases
+ * by themselves.
  */
 function inReach(as: Tuneful, name: string, range: Range = [0, 127]): Heard | Wrong {
   const { alone, together } = TUNES[as]
-  const whole = octavesInto(notesIn([alone, together].flat(2).join(' ')), range)
+  const whole = togetherInto(notesIn([alone, together].flat(2).join(' ')), range)
   const rubs = ({ halves }: Reached): number => halves.reduce((sum, half) => sum + half.rubs, 0)
   const asOne = whole === undefined ? undefined : reached(as, range, whole)
   const byPhrase = reached(as, range)
   const its = asOne && rubs(asOne) <= rubs(byPhrase) ? asOne : byPhrase
   const [first, second] = its.halves.map(({ lines }) => lines)
-  const ends =
-    range[0] === range[1] ? pitchName(range[0]) : range.map((n) => pitchName(n)).join(' to ')
   // In neither half of it may there be nothing to hear.
   if ([first, second].some((lines) => notesIn(lines.flat().join(' ')).length === 0)) {
     return {
-      wrong: `${quoted(name)} has ${ends}, which is too little for this passage. Hear it as "effect", which asks for one note that it has.`,
+      wrong: `${quoted(name)} has ${endsOf(range)}, which is too little for this passage. Hear it as "effect", which asks for one note that it has.`,
     }
   }
   const leftOut = (notes: Iterable<number>, where: (they: string) => string): string[] => {
-    const names = [...new Set(notes)]
-      .sort((a, b) => a - b)
-      .map((note) => pitchName(note, true).slice(0, -2))
+    const names = [...new Set(notes)].sort((a, b) => a - b).map(nameOf)
     if (names.length === 0) return []
     const [are, they] = names.length === 1 ? ['is', 'it'] : ['are', 'they']
-    return [`It has ${ends}, so ${listed(names)} ${are} left out${where(they)}.`]
+    return [itHas(range, `${listed(names)} ${are} left out${where(they)}`)]
   }
   const rubbing = its.halves.flatMap(({ left }) => left.map(({ note }) => note % 12))
   const said = [
-    ...(its.isMoved ? [`It has ${ends}, so notes of the passage are moved by whole octaves.`] : []),
+    ...(isMoved(first, alone) || isMoved(second, together) ? [itHas(range, MOVED)] : []),
     ...leftOut(its.without, () => ''),
     ...leftOut(rubbing, (they) => ` of chords where ${they} would clash with another note`),
   ]
