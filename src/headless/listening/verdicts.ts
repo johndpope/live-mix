@@ -8,6 +8,7 @@
 
 import { isJsonObject, type JsonObject } from '../../core/json'
 import { type Role } from '../piece'
+import { soundAsItComes } from '../piece/sounds'
 import {
   type Answers,
   type Close,
@@ -442,8 +443,12 @@ function complaintsIn(versions: readonly Counted[]): Complaint[] {
   return all.sort((a, b) => b.turn - a.turn).map(({ work, words }) => ({ work, words }))
 }
 
-/** What stands for a sound of a trial and what it was heard as there. The later word on one counts. */
-const heardAs = (as: Role | undefined, { id, preset }: Choice): string =>
+/**
+ * What stands for a sound of a trial and what it was heard as there. The later
+ * word on one counts. An instrument as it comes is one of its presets, whether
+ * its trial says so or not.
+ */
+const heardAs = (as: Role | undefined, { id, preset = soundAsItComes(id) }: Choice): string =>
   JSON.stringify([as, id, preset])
 
 /** What they liked, the last word on each, and the newest first. */

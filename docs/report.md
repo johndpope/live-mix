@@ -502,11 +502,12 @@ the person says of them goes to [`keep_verdict`](#what-a-person-said) with the
 numbers: those they like in `liked`, and in `reject` those they [never want to
 hear again](#left-out-of-every-search).
 
-A sound is named as a part of a piece names it, with its preset after it. What
-`find_sounds` calls a sound by can be sent as it stands. All names are looked up
-before anything is rendered, and one that leads nowhere is answered with what is
-near it. An effect such as a reverb has no sound of its own, and the answer says
-how it is heard on a part.
+A sound is named as a part of a piece names it, with its preset after it. An
+instrument that is named by itself is told with the preset that it comes with.
+What `find_sounds` calls a sound by can be sent as it stands. All names are
+looked up before anything is rendered, and one that leads nowhere is answered
+with what is near it. An effect such as a reverb has no sound of its own, and the
+answer says how it is heard on a part.
 
 ### One passage for all of them
 
@@ -1320,9 +1321,6 @@ What is known not to be right yet:
 - **A slow echo** counts in the same way with what comes back of a part more than
   about a second later. So the more of a part such an echo gives back, the less
   of it is said to be left.
-- **A trial calls an instrument by its title** and a rejection by the preset it
-  comes with: `organ "Reed Organ"` and `organ with the preset "Harmonium"` are one
-  sound.
 
 Nobody has listened to a reel, and one person to one trial. The questions of a
 reel, how long a place of it is, how strong a planted fault has to be to be

@@ -28,6 +28,7 @@ import { HeldRenders, type PartSound, type Role } from '../piece'
 import { checkPiece } from '../piece/check'
 import { renderPiece } from '../piece/render'
 import { shelfSound } from '../piece/shelf'
+import { asItComes } from '../piece/sounds'
 import { findSoundsTool } from '../tools/find-sounds'
 import { type ToolHost } from '../tools/host'
 import { type ToolLibrary } from '../tools/library'
@@ -622,8 +623,9 @@ describe('what a search answers with', () => {
     const isLeftOut = (hit: string): boolean => text.includes(`${hit} was left out`)
     const its = hits.filter((_, index) => !isLeftOut(written[index]))
     expect(its.length).toBeGreaterThanOrEqual(Math.max(1, hits.length - 1))
+    const heardWith = (hit: { id: string; preset?: string }) => hit.preset ?? asItComes(hit.id)
     expect(sounds.map(({ id, preset }) => ({ id, preset }))).toEqual(
-      its.map((hit) => ({ id: hit.id, preset: 'preset' in hit ? hit.preset : undefined })),
+      its.map((hit) => ({ id: hit.id, preset: heardWith(hit) })),
     )
   })
 
@@ -649,17 +651,32 @@ describe('what a search answers with', () => {
 
 describe('a sound of the package', () => {
   it.each([
-    ['felt-piano', undefined],
-    ['Felt piano', undefined],
+    ['felt-piano', 'Felt'],
+    ['Felt piano', 'Felt'],
     ['felt-piano with the preset "Bare"', 'Bare'],
     ['felt-piano: Bare', 'Bare'],
     ['Felt piano: bare', 'Bare'],
   ])('is named as %s', async (asked, preset) => {
     const { sounds } = await trialOf({ sounds: [asked], as: 'effect' })
-    expect(sounds).toMatchObject([
-      { id: 'felt-piano', name: preset === undefined ? 'Felt Piano' : `Felt Piano: ${preset}` },
-    ])
-    expect(sounds[0].preset).toBe(preset)
+    expect(sounds).toMatchObject([{ id: 'felt-piano', preset, name: `Felt Piano: ${preset}` }])
+  })
+
+  it('is told and kept with the preset that it is as it comes, where it is one', async () => {
+    const host = hostWith()
+    const { name, sounds, text } = await trialOf({ sounds: ['organ', 'zither'], as: 'pad' }, host)
+    const [organ, zither] = [1, 2].map((number) => lineOf(text, number))
+    expect(organ).toMatch(/^1\. organ with the preset "Harmonium", from \d:\d\d\./)
+    // This one begins from settings that none of its presets has.
+    expect(zither).toMatch(/^2\. zither, from \d:\d\d\./)
+    const kept = [
+      { number: 1, id: 'organ', preset: 'Harmonium', name: 'Reed Organ: Harmonium' },
+      { number: 2, id: 'zither', name: 'Zither' },
+    ]
+    expect(sounds.map(({ from: _from, to: _to, ...its }) => its)).toEqual(kept)
+    expect(readTrial(await workNamed(name, host))?.sounds).toEqual(kept)
+    // Whoever asks for that preset asks for the same sound.
+    const again = await trialOf({ sounds: ['organ: Harmonium', 'zither'], as: 'pad' }, host)
+    expect(again.text).toContain(`the same as ${name}, so nothing was made`)
   })
 
   it('is refused by a preset it has not, with those that are near', async () => {
@@ -681,7 +698,7 @@ describe('a sound of the package', () => {
     ] as const) {
       const { sounds, text } = await trialOf({ sounds: [...asked], as: 'effect' })
       expect(sounds.map(({ number, preset }) => [number, preset])).toEqual([
-        [1, asked[0] === 'felt-piano' ? undefined : 'Felt'],
+        [1, 'Felt'],
         [2, 'Hall'],
       ])
       expect(text).toContain(`\n${left} was left out, since number 1 is the same sound`)
@@ -799,7 +816,7 @@ describe('what cannot be tried', () => {
       sounds: ['felt-piano: Bare', 'felt-piano: Hall', 'felt-piano'],
       as: 'effect',
     })
-    expect(sounds.map(({ preset }) => preset)).toEqual(['Bare', 'Hall', undefined])
+    expect(sounds.map(({ preset }) => preset)).toEqual(['Bare', 'Hall', 'Felt'])
   })
 
   it('is a name that leads nowhere, told with what is near and with all else that is wrong', async () => {
@@ -860,6 +877,21 @@ describe('what cannot be tried', () => {
 // --- The same again --------------------------------------------------------------------------------
 
 describe('a trial that is asked for again', () => {
+  /** The same host, where the document of one work says something else. */
+  function saying(
+    name: string,
+    host: ToolHost,
+    other: (document: JsonObject) => JsonObject,
+  ): ToolHost {
+    const { works } = host
+    const open: typeof works.open = async (asked) => {
+      const found = await works.open(asked)
+      if (!('work' in found) || found.work.name !== name) return found
+      return { work: { ...found.work, document: other(found.work.document) } }
+    }
+    return { ...host, works: { ...works, open } }
+  }
+
   it('is told again with nothing made, and all that was said of its sounds', async () => {
     const { workers, jobs } = counting()
     const host = hostWith({ workers })
@@ -1005,21 +1037,28 @@ describe('a trial that is asked for again', () => {
   ])('is made again where its document was changed by hand and %s', async (_, changed) => {
     const host = hostWith()
     const { name } = await trialOf({ sounds: ['Hat Thin'], as: 'hats' }, host)
-    const { works } = host
-    const byHand: ToolHost = {
-      ...host,
-      works: {
-        ...works,
-        open: async (asked) => {
-          const found = await works.open(asked)
-          if (!('work' in found) || found.work.name !== name) return found
-          return { work: { ...found.work, document: changed(found.work.document) } }
-        },
-      },
-    }
+    const byHand = saying(name, host, changed)
     const again = await trialOf({ sounds: ['Hat Thin'], as: 'hats' }, byHand)
     expect(again.name).toBe('trial-of-hats@2')
     expect(again.text).toContain('trial-of-hats@2 is made')
+  })
+
+  it('is told again where it was kept with no word of the preset that an instrument comes with', async () => {
+    const host = hostWith()
+    const args = { sounds: ['organ', 'felt-piano: Bare', 'Hat Thin'], as: 'pad' }
+    const first = await trialOf(args, host)
+    const [organ, ...others] = first.sounds.map(({ from: _from, to: _to, ...its }) => ({ ...its }))
+    const { preset, ...its } = organ
+    expect(preset).toBe('Harmonium')
+    const before = saying(first.name, host, (document) => ({
+      ...document,
+      sounds: [{ ...its, name: 'Reed Organ' }, ...others],
+    }))
+    const again = await trialOf(args, before)
+    expect(again.text).toContain(`the same as ${first.name}, so nothing was made`)
+    expect(again.sounds).toEqual(first.sounds)
+    for (const number of [1, 2, 3])
+      expect(lineOf(again.text, number)).toBe(lineOf(first.text, number))
   })
 
   it('is made again where a person deleted its file', async () => {
@@ -1196,7 +1235,7 @@ describe('a sound that was rejected', () => {
       `number 1: ${idOf(SNARE)} "Snare Crisp" was rejected with the folder "Kit" ("thin")`,
       'number 2: acid-dub-weight was rejected with acid-bass ("harsh")',
       // As it comes, this is the instrument with that preset.
-      'number 3: felt-piano was rejected ("dull")',
+      'number 3: felt-piano with the preset "Felt" was rejected ("dull")',
       'number 4: footstep-gravel "Step on gravel" was rejected ("wet")',
       'number 5: tap@1 "Tap" was rejected ("short")',
       `number 6: ${idOf(CELLO[0])} "Cello C3" was rejected with ${cello} "Cello" ("sour")`,

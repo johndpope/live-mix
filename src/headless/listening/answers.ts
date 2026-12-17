@@ -204,6 +204,14 @@ const NUMBERED = /^#?(\d{1,4})(?:\.|\s*(?:[:;,.)–—]|\s-+\s)\s*(.*\p{L}.*))?$
 /** A name with words behind it. The id of a sound has a colon as well, and no space after it. */
 const NAMED = /^(.+?):\s+(.+)$/su
 
+/** What a sound of a trial goes by. */
+const namesOf = ({ id, preset, name }: TrialSound): readonly string[] =>
+  preset === undefined ? [id, name] : [id, name, preset, `${id}: ${preset}`]
+
+/** What an instrument is called that was heard with one of its presets, without that. */
+const titleOf = ({ preset, name }: TrialSound): string =>
+  preset === undefined ? name : name.replace(`: ${preset}`, '')
+
 /** Which sounds of a trial a text names, and what else is in it. */
 function namedIn(
   text: string,
@@ -214,10 +222,11 @@ function namedIn(
     const number = Number(written)
     return { number, its: sounds.filter((each) => each.number === number), words: behind }
   }
-  const called = (name: string): readonly TrialSound[] =>
-    sounds.filter(({ id, preset, name: its }) =>
-      [id, preset, its].some((each) => each !== undefined && plainName(each) === plainName(name)),
-    )
+  function called(asked: string): readonly TrialSound[] {
+    const isIt = (its: string): boolean => plainName(its) === plainName(asked)
+    const all = sounds.filter((each) => namesOf(each).some(isIt))
+    return all.length > 0 ? all : sounds.filter((each) => isIt(titleOf(each)))
+  }
   const [, name = '', words] = NAMED.exec(text) ?? []
   const whole = called(text)
   return whole.length > 0 || name === '' ? { its: whole } : { its: called(name), words }

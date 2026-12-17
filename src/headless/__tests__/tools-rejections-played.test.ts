@@ -289,6 +289,20 @@ describe('a trial', () => {
     expect(lines).toHaveLength(3)
     expect(lines.join('\n')).not.toContain('rejected')
   })
+
+  it('is told of a sound that an effect shares its id with, and so is a piece', async () => {
+    const sound = 'overtone-singer'
+    await say(host, { reject: [sound], said: 'it whistles' })
+    const told = `${sound} was rejected ("it whistles")`
+    const { text } = await tried(host, [sound])
+    expect(toldIn(text).split('\n')).toEqual([ONE, `- number 1: ${told}`, insteadOfOne(sound)])
+    const piece = await toldOfPiece(host, pieceOf({ low: { sound } }))
+    expect(toldIn(piece).split('\n')).toEqual([
+      ONE,
+      `- parts.low.sound: ${told}`,
+      insteadOfOne(sound),
+    ])
+  })
 })
 
 describe('a preset that an instrument has not', () => {

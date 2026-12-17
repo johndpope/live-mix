@@ -14,7 +14,7 @@ import { namedPreset } from '../devices'
 import { FieldReader } from '../fields'
 import { type TrialSound } from '../listening/kept'
 import { plainName } from '../names'
-import { asItComes, STOCK_DEVICES } from '../piece/sounds'
+import { soundAsItComes, STOCK_DEVICES } from '../piece/sounds'
 import { type BankNames, bankNames, BETWEEN, writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { type Writing } from './likeness'
@@ -140,7 +140,7 @@ export async function soundOf(
   if (entry) return { id, name: entry.name, entry }
   // What was made here, what the library has not and a file that cannot be read are known by their id alone.
   const isOwn = isId(id) || isFile || readWorkName(id).version !== undefined
-  return (isOwn ? undefined : await ofPackage(id, preset ?? asItComes(id))) ?? { id, name }
+  return (isOwn ? undefined : await ofPackage(id, preset ?? soundAsItComes(id))) ?? { id, name }
 }
 
 /** What comes with the package under an id and can be heard. An effect can have the same id. */

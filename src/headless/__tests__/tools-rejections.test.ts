@@ -600,6 +600,16 @@ describe('a rejection', () => {
     expect((await searched(host, recipe)).builtIn).not.toContain('glitch')
   })
 
+  it('is of a sound of a trial, and not of the effect that has the same id', async () => {
+    const effect = { text: 'overtone singer', kind: 'effect' }
+    const instrument = { text: 'overtone singer', kind: 'instrument', from: 'built-in' }
+    expect((await searched(host, instrument)).builtIn).toContain('overtone-singer')
+    const of = trialOf([['overtone-singer', 'Overtone singer']])
+    await say(host, { of, reject: ['1'], said: 'it whistles' })
+    expect((await searched(host, effect)).builtIn).toContain('overtone-singer')
+    expect((await searched(host, instrument)).builtIn).not.toContain('overtone-singer')
+  })
+
   it('is of every variation of a sound made here, or of one of them', async () => {
     await host.works.keep(
       workOf('Step', 1, 'sound'),

@@ -17,6 +17,7 @@ import {
   readTrial,
   type TrialDocument,
   type TrialHeard,
+  withItsPreset,
 } from '../listening/kept'
 import { type FitTo, inPlainWords, isFitted, passageFor, type Range } from '../listening/passages'
 import { type ReadPassage, renderTrial } from '../listening/trial'
@@ -24,7 +25,7 @@ import { keyName, readKey } from '../music'
 import { listed } from '../names'
 import { type FoundSound, type PartSound, type Role, ROLES, type SoundFinder } from '../piece'
 import { checkPiece } from '../piece/check'
-import { asItComes, bankSound } from '../piece/sounds'
+import { bankSound, soundAsItComes } from '../piece/sounds'
 import { clock } from '../report/say'
 import { counted, quoted } from '../say'
 import { soundFinder } from './finder'
@@ -124,7 +125,7 @@ interface Once {
 
 /** What tells a sound from any other: what is in it, for a recording, and else its name. One recording can lie in two places. */
 const keyOf = ({ sound, preset, content = sound.content }: Named): string =>
-  content ?? bankName({ id: sound.id, preset: preset ?? asItComes(sound.id) })
+  content ?? bankName({ id: sound.id, preset: preset ?? soundAsItComes(sound.id) })
 
 function onceEach(named: readonly Named[]): Once {
   const seen = new Map<string, Named>()
@@ -240,7 +241,8 @@ interface Kept {
 function asKept(work: KeptWork): Kept | undefined {
   const trial = readTrial(work)
   const heard = trial && isWhole(work) ? heardIn(trial) : undefined
-  return trial && heard && { work, trial, heard }
+  if (!trial || !heard) return undefined
+  return { work, trial: { ...trial, sounds: trial.sounds.map(withItsPreset) }, heard }
 }
 
 /** A trial, and whether it was made just now or was there already. */
@@ -257,7 +259,7 @@ async function madeOf(document: TrialDocument, works: Works): Promise<Kept | und
   for (let number = Number(version); number > 0; number -= 1) {
     const found = await works.open(versionName(name, number))
     const kept = 'work' in found ? asKept(found.work) : undefined
-    if (kept && sameJson(askedOf(kept.work.document), asDocument(document))) return kept
+    if (kept && sameJson(askedOf(asDocument(kept.trial)), asDocument(document))) return kept
   }
   return undefined
 }
@@ -385,12 +387,14 @@ async function tryOut(asked: Asked, host: ToolHost, run: ToolRun): Promise<ToolA
   const title = given === '' ? titleOf(as) : given
   const trial: TrialDocument = {
     ...{ title, as, ...fit },
-    sounds: all.map(({ sound: { id, name }, preset, content }, index) => ({
-      ...{ number: index + 1, id },
-      ...(preset !== undefined && { preset }),
-      ...(content !== undefined && { content }),
-      name: preset === undefined ? name : `${name}: ${preset}`,
-    })),
+    sounds: all.map(({ sound: { id, name }, preset, content }, index) =>
+      withItsPreset({
+        ...{ number: index + 1, id },
+        ...(preset !== undefined && { preset }),
+        ...(content !== undefined && { content }),
+        name: preset === undefined ? name : `${name}: ${preset}`,
+      }),
+    ),
   }
   const order: Order<Made> = {
     name: `trial ${nameOfTitle(title, 'trial')}`,
