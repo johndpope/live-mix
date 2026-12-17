@@ -112,9 +112,10 @@ type Lines = readonly (readonly Phrase[])[]
 /**
  * Two bars alone and two with the others, over one chord to each half of a bar
  * at most: F and Bb with their sevenths, G minor and C with their ninths, and F
- * again. It is one line from the first note to the last. It begins softly, goes
- * up in small steps to the highest note and rests there for a beat, in which
- * the others come in, and then it goes down to where it comes home.
+ * again. It is one line from the first note to the last. It begins softly and
+ * goes up in small steps to the highest note. The others come in on the last
+ * beat of that bar, in which a tune takes a breath and what is held goes on.
+ * Then it goes down to where it comes home.
  */
 interface Tune {
   readonly alone: Lines
@@ -123,7 +124,7 @@ interface Tune {
 
 const SUNG: Tune = {
   alone: [
-    ['E4:1.5@70 D4:0.5@67 C4:1@64 A3:1@60', 'E4:1@68 F4:0.25@77 A4:0.25@85 C5:0.5@93 F5:1@102 r:1'],
+    ['E4:1.5@70 D4:0.5@67 C4:1@64 A3:1@60', 'E4:1@68 G4:0.25@77 A4:0.25@85 C5:0.5@93 F5:1@102 r:1'],
   ],
   together: [['D5:1.5@96 C5:0.5@91 A4:1.5@86 G4:0.5@81 | A4:4@80']],
 }
@@ -135,8 +136,8 @@ const TUNES: Readonly<Record<Tuneful, Tune>> = {
   // The tune with what carries it under it, as two hands play it.
   chords: {
     alone: [
-      ['E5:1.5@70 D5:0.5@67 C5:2@64', 'E5:1.5@76 D5:0.5@89 F5:1@102 r:1'],
-      ['[A3 C4 F4]:2@53 [A3 F4]:2@48', '[A3 C4 F4]:2@60 [Bb3 D4 A4]:1@84 r:1'],
+      ['E5:1.5@70 D5:0.5@67 C5:2@64', 'E5:1.5@76 D5:0.5@89 F5:1.5@102 r:0.5'],
+      ['[A3 C4 F4]:2@53 [A3 F4]:2@48', '[A3 C4 F4]:2@60 [Bb3 D4 A4]:1.5@84 r:0.5'],
     ],
     together: [
       ['D5:1.5@96 C5:0.5@91 A4:1.5@86 G4:0.5@81 | A4:4@80'],
@@ -152,21 +153,21 @@ const TUNES: Readonly<Record<Tuneful, Tune>> = {
     ],
     together: [
       [
-        'Bb3:0.5@82 F4:0.5@88 D5:0.5@96 C5:0.5@91 Bb3:0.5@80 E4:0.5@80 A4:0.5@86 G4:0.5@81 | C4:0.25@74 G4:0.25@77 A4:3.5@80',
+        'Bb3:0.5@82 F4:0.5@88 D5:0.5@96 C5:0.5@91 Bb3:0.5@80 E4:0.5@80 A4:0.5@86 G4:0.5@81 | C4:0.5@74 G4:0.5@77 A4:3@80',
       ],
     ],
   },
-  // The same an octave higher.
+  // Nearly the same an octave higher: on what rings for seconds no note is a semitone from the one before it.
   bell: {
     alone: [
       [
         'A4:0.5@56 F5:0.5@62 C6:0.5@67 E6:1@70 D6:0.5@67 C6:1@64',
-        'A4:0.5@60 F5:0.5@70 C6:0.5@80 E6:0.5@91 F6:1@102 r:1',
+        'A4:0.5@60 F5:0.5@70 A5:0.5@80 C6:0.5@91 F6:1@102 r:1',
       ],
     ],
     together: [
       [
-        'Bb4:0.5@82 F5:0.5@88 D6:0.5@96 C6:0.5@91 Bb4:0.5@80 E5:0.5@80 A5:0.5@86 G5:0.5@81 | C5:0.25@74 G5:0.25@77 A5:3.5@80',
+        'Bb4:0.5@82 D5:0.5@88 D6:0.5@96 C6:0.5@91 Bb4:0.5@80 E5:0.5@80 A5:0.5@86 G5:0.5@81 | C5:1@74 A5:3@80',
       ],
     ],
   },
@@ -179,13 +180,14 @@ const TUNES: Readonly<Record<Tuneful, Tune>> = {
     ],
     together: [['G2:1.5@94 D2:0.5@88 C2:1.5@86 E2:0.5@84 | F2:4@84']],
   },
+  // One chord to a bar: a sound that opens slowly has only then opened before the next.
   pad: {
-    alone: [['[F3 A3 C4 E4]:4@64', '[F3 Bb3 D4 A4]:3@100 r:1']],
-    together: [['[Bb3 D4 F4 A4]:2@92 [Bb3 D4 E4 A4]:2@87 | [A3 C4 E4 G4]:4@82']],
+    alone: [['[F3 A3 C4 E4]:4@64', '[F3 Bb3 D4 A4]:4@100']],
+    together: [['[Bb3 D4 F4 A4]:4@92 | [A3 C4 E4 G4]:4@82']],
   },
   drone: {
-    // One note lies on, and others come over it.
-    alone: [['F3:7@62 r:1'], ['r:2 A3:5@80 r:1'], ['r:4 [C4 E4]:3@100 r:1']],
+    // One note lies on, and others come over it. It never stops: two of them go on where the others come in.
+    alone: [['F3:8@62'], ['r:2 A3:5@80 r:1'], ['r:4 C4:4@100'], ['r:4 E4:3@100 r:1']],
     together: [['[F3 C4]:8@86']],
   },
 }
@@ -256,12 +258,14 @@ const UNDER: Readonly<Record<Under, Other>> = {
   chords: {
     sound: { sound: 'felt-piano' },
     called: 'the piano',
-    play: '[Bb3 D4 F4]:2 [Bb3 D4 E4]:2 | [A3 C4 E4]:4',
+    // It goes down with the tune, which would sink into it otherwise.
+    play: '[Bb3 D4 F4]:2@70 [Bb3 D4 E4]:2@65 | [A3 C4 E4]:4@55',
   },
   pad: {
     sound: { sound: 'organ' },
     called: 'the organ',
-    play: '[Bb3 D4 F4]:2 [Bb3 D4 E4]:2 | [A3 C4 E4]:4',
+    // Notes that what is struck over it seldom has: those would only be heard for as long as they begin.
+    play: '[G3 D4]:4 | [A3 E4]:4',
   },
   drums: {
     sound: { sound: 'drum-kit', preset: 'Brushed' },
@@ -275,6 +279,14 @@ const UNDER: Readonly<Record<Under, Other>> = {
     },
   },
 }
+
+/**
+ * What the bass plays under notes that are held from bar to bar. It leads on to
+ * nothing there: a note a semitone from one of those would rub for as long as it
+ * lasts, where a tune is past it at once.
+ */
+const BASS_UNDER_HELD = 'Bb2:0.5 F2:0.5 | G2:1.5 D2:0.5 C2:1.5 C2:0.5 | F2:4'
+const HELD_ON: readonly Role[] = ['pad', 'drone']
 
 /** What is under each role: nothing that shares its place in the mix. */
 const UNDER_ROLE: Readonly<Record<Role, readonly Under[]>> = {
@@ -344,7 +356,10 @@ interface Heard {
 
 function songOf(candidate: Candidate, as: Role, { alone, bars, together }: Heard): JsonObject {
   const under = UNDER_ROLE[as]
-  const others = under.map((name) => [name, UNDER[name].play] as const)
+  const others = under.map((name) => {
+    const isUnderHeld = name === 'bass' && HELD_ON.includes(as)
+    return [name, isUnderHeld ? BASS_UNDER_HELD : UNDER[name].play] as const
+  })
   return {
     ...{ title: titleOf(as), tempo: TEMPO, key: KEY, performing: PERFORMING },
     parts: partsOf(candidate, as, under),
