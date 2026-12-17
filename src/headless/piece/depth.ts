@@ -25,11 +25,11 @@ export type Hears = (asked: readonly Asked[]) => Promise<readonly Heard[]>
  * struck 25 units harder, and that alone is 6 dB, or 0.24 for each. Its felt
  * gets harder with it, which adds to that. How much was chosen by ear.
  */
-const A_UNIT = 0.4
+const A_UNIT = 0.45
 /** An instrument that has less than this between its softest and its fullest does not answer to how it is struck. */
 const ANSWERS_DB = 6
 /** One that has little of it goes through all it has within so many units. */
-const WITHIN = 36
+const WITHIN = 30
 /** What everything else stands on goes this much of the way. */
 const OF_A_BASS = 0.5
 /** A full strike, in the units that how hard a note is struck is told in. */

@@ -573,14 +573,14 @@ peak at -1 dB. One trial for each passage came out at:
 | `chords`     | `felt-piano`, `tine-piano`, `organ`, `choir`, `harp`, `chamber-strings` | -17.8 LUFS | 74 s     | 11.4 s |
 | `pad`        | `choir`, `chamber-strings`, `aurora`, `organ`                           | -16.8 LUFS | 48.6 s   | 7.3 s  |
 | `drone`      | `tanpura`, `organ`, `sub-bass`                                          | -16.6 LUFS | 36.1 s   | 5.7 s  |
-| `lead`       | `flute`, `string-machine: Muted violins`, `shellac-trumpet`             | -13.7 LUFS | 36.1 s   | 7.2 s  |
-| `voice`      | `choir`, `flute`                                                        | -13.7 LUFS | 23.9 s   | 5.3 s  |
-| `pluck`      | `harp`, `acoustic-guitar: Nylon dusk`, `felt-piano`                     | -17.5 LUFS | 36.1 s   | 8.0 s  |
-| `bell`       | `modal-bells`, `mallets: Celesta`, `fm-glass`                           | -13.9 LUFS | 36.1 s   | 6.8 s  |
-| `bass`       | `string-bass`, `sub-bass`, `acid-bass`                                  | -16.7 LUFS | 36.1 s   | 6.7 s  |
+| `lead`       | `flute`, `string-machine: Muted violins`, `shellac-trumpet`             | -13.5 LUFS | 36.1 s   | 7.2 s  |
+| `voice`      | `choir`, `flute`                                                        | -13.5 LUFS | 23.9 s   | 5.3 s  |
+| `pluck`      | `harp`, `acoustic-guitar: Nylon dusk`, `felt-piano`                     | -17.6 LUFS | 36.1 s   | 8.0 s  |
+| `bell`       | `modal-bells`, `mallets: Celesta`, `fm-glass`                           | -14 LUFS   | 36.1 s   | 6.8 s  |
+| `bass`       | `string-bass`, `sub-bass`, `acid-bass`                                  | -16.9 LUFS | 36.1 s   | 6.7 s  |
 | `drums`      | `drum-kit`, `club-kit`                                                  | -23.8 LUFS | 23.9 s   | 4.9 s  |
 | `kick`       | `drum-kit`, `club-kit`                                                  | -21.1 LUFS | 23.9 s   | 4.9 s  |
-| `snare`      | `drum-kit`, `club-kit`                                                  | -23.1 LUFS | 23.9 s   | 5.0 s  |
+| `snare`      | `drum-kit`, `club-kit`                                                  | -23.2 LUFS | 23.9 s   | 5.0 s  |
 | `hats`       | `drum-kit`, `club-kit`                                                  | -27.5 LUFS | 23.9 s   | 5.0 s  |
 | `percussion` | `drum-kit`, `yarn-marimba`                                              | -17.2 LUFS | 23.9 s   | 5.2 s  |
 | `effect`     | `door-close`, `whale-song`, `footstep-gravel`                           | -23.2 LUFS | 30.6 s   | 11.7 s |

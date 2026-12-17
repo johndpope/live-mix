@@ -153,14 +153,14 @@ describe('how an instrument is heard before a hand plays it', () => {
 })
 
 describe('how hard a note is struck by a hand that goes deep', () => {
-  it('is so much that it is 0.4 dB louder for each unit it is meant harder, from the hardest down', async () => {
-    const law = (strike: number): number => 0.2 * strike
+  it('is so much that it is 0.45 dB louder for each unit it is meant harder, from the hardest down', async () => {
+    const law = (strike: number): number => 0.225 * strike
     const struck = await struckOn(law, piece('C4:1@110 E4:1@105 D4:1@100 C4:1@90'))
     // The hardest is struck as it is meant, and the others by twice as many units under it.
     expect(struck[0]).toBeCloseTo(110, 4)
     expect(struck[1]).toBeCloseTo(100, 1)
     expect(struck[2]).toBeCloseTo(90, 1)
-    expect(law(struck[0]) - law(struck[3])).toBeCloseTo(8, 0)
+    expect(law(struck[0]) - law(struck[3])).toBeCloseTo(9, 0)
   })
 
   it('is left as it is on an instrument that answers with more than that', async () => {
@@ -179,7 +179,8 @@ describe('how hard a note is struck by a hand that goes deep', () => {
     for (const [n, each] of loud.slice(1).entries()) expect(each).toBeLessThan(loud[n])
     expect(Math.min(...struck)).toBeGreaterThan(12)
     // By 0.08 dB a unit it would have gone through 1.6 dB of it over the first twenty.
-    expect(loud[0] - loud[2]).toBeGreaterThan(2.5)
+    // It has 8.6, which over thirty units is 5.8 for twenty of them, and a little less as it comes to its end.
+    expect(loud[0] - loud[2]).toBeCloseTo(5.5, 0)
     expect(loud[0] - loud[10]).toBeGreaterThan(8)
   })
 
@@ -222,8 +223,8 @@ describe('how hard a note is struck by a hand that goes deep', () => {
       const struck = await struckOn(law, piece('C4:2@110 C4:2@105', { parts }))
       return law(struck[0]) - law(struck[1])
     }
-    expect(await deep('lead')).toBeGreaterThan(1.3)
-    expect(await deep('bass')).toBeCloseTo(1, 1)
+    expect(await deep('lead')).toBeGreaterThan(1.5)
+    expect(await deep('bass')).toBeCloseTo(1.125, 1)
   })
 
   it('is the same for what is held beside the notes as for a plain one of them', async () => {
