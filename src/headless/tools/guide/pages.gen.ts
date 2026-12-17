@@ -1763,7 +1763,7 @@ Leave out \`roll\` and how hard each note is struck: the hand adds its own. Writ
 - **A note held on purpose**, past the next chord, and the last chord until it has died away.
 - **An accent or an echo**, with \`@\` on that note. Keep every other step small: from note to note of a tune pianists move by 4 of 127, and nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar.
 - **Where a section goes**: \`"keys.dynamics": ["p", "ff"]\`.
-- **What is different when a tune comes back.** The same notes are played the same way.
+- **What is different when a tune comes back.** The same notes are played nearly the same way.
 
 The report says \`one_touch\` of a part that strikes all of its notes about as hard. With a hand on it that is a tune that stays where it is, and never a bass.
 
@@ -3250,8 +3250,8 @@ The tent of topic "make-music-from-a-story" on the beach, folded once, and under
 
 - **One piano is one part.** Each part is brought to one loudness by all it plays, so between two of them no strength counts. The tune is a plain row, the other hand a row with a \`velocity\`: at 55 the tune stands 7 dB over it and comes 21 ms before it, with none 4 dB and 13 ms. Where the left has the tune the right gets the \`velocity\` and strikes between its notes, for \`performing\` takes the top note for the tune.
 - **One long line through a phrase** (topic "notation"): here from 67 of 127 to 106 and home to 46, in steps of 5. \`dynamics\` draws it over all four bars, and the hand by pitch and by the place in the phrase.
-- **No two returns are struck alike**, and \`performing\` plays the same notes the same way each time. Write what the scene does to them: an \`@\` on the two or three that carry it, a wait, or the top at another beat, \`[[0, "mp"], [17, "f"], [24, "p"]]\`.
-- **\`dynamics\` for each scene.** Without it the scenes lay at -13.4, -14.5 and -16.6 LUFS, with it at -13.1, -16.9 and -18.3.
+- **No two returns are struck alike**, and \`performing\` plays the same notes nearly the same way each time. Write what the scene does to them: an \`@\` on the two or three that carry it, a wait, or the top at another beat, \`[[0, "mp"], [17, "f"], [24, "p"]]\`.
+- **\`dynamics\` for each scene.** Without it the scenes lay at -13.5, -14.5 and -16.6 LUFS, with it at -13.1, -16.9 and -18.3.
 - **A tempo for each scene**, up to 30 from the next, and its own meter where its people move otherwise. Then read \`starts\` beside your table: a hand takes longer over the last beat of a phrase, and with a \`bend\` of 0.3 less so. Two values slow a scene from its first beat on. To slow its end alone, make the last bar a section. \`close\` slows the six beats before the last stroke, and nothing where a \`tempo\` of yours falls there, as in \`fold\`.
 
 ## While you practise
