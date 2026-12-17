@@ -78,30 +78,37 @@ describe('a page of the guide', () => {
     expect(problems).toEqual([])
     expect(pages.map(({ topic }) => topic)).toEqual(['play-a-tune', 'notes', 'loudness'])
     const [tune, notes, loudness] = pages.map(({ text }) => text)
-    expect(tune).toContain(`# Play a tune
+    expect(tune).toBe(`# Play a tune
 
 A tune is a line of notes. It can be short.
 
 Read how a line is written (topic "notes") first, then topic "loudness".
-See [the standard](https://example.org/notes.md) as well.
-`)
+See [the standard](https://example.org/notes.md) as well.`)
     expect(notes).toBe(
       '# Notes\n\nA note is a letter and a number, in a tune (topic "play-a-tune").',
     )
     expect(loudness).toBe('# How loud\n\nHow hard is a note struck? In words.')
   })
 
-  it('that comes first is that of the skill for music, and it lists all others by what they say first', async () => {
+  it('that comes first is that of the skill for music, and it lists by what they say first all that it does not name', async () => {
     const { pages, problems } = await made({ 'make-music/SKILL.md': MUSIC, ...WHOLE })
     expect(problems).toEqual([])
     expect(pages.map(({ topic }) => topic)).toEqual([
       ...['make-music', 'play-a-tune', 'notes', 'loudness'],
     ])
-    expect(pages[0].text.split('\n').filter((line) => line.startsWith('- '))).toEqual([
+    const listed = ({ text }: { text: string }) =>
+      text.split('\n').filter((line) => line.startsWith('- '))
+    const [tune, notes, loudness] = [
       '- play-a-tune: A tune is a line of notes.',
       '- notes: A note is a letter and a number, in a tune (topic "play-a-tune").',
       '- loudness: How hard is a note struck?',
-    ])
+    ]
+    expect(listed(pages[0])).toEqual([tune, notes, loudness])
+
+    const leads = `${MUSIC}\nRead [the notes](../play-a-tune/references/notes.md) first.\n`
+    const guide = await made({ 'make-music/SKILL.md': leads, ...WHOLE })
+    expect(guide.problems).toEqual([])
+    expect(listed(guide.pages[0])).toEqual([tune, loudness])
   })
 
   it('does not tell how to get the tools, and every skill tells it in the words of the first', async () => {

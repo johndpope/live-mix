@@ -15,17 +15,21 @@ Before an instrument gets a line, play every key of it for one second, all alike
   "sections": {
     "A": { "bars": 3, "play": { "piano": "G3:1 G#3 A3 A#3 | B3 C4 C#4 D4 | D#4:1 r:3" } }
   },
-  "form": "A"
+  "mix": { "loudness": -30 }
 }
 ```
 
 ```json measure_audio
-{ "of": "keys-alone@1", "from": 0, "to": 12 }
+{ "of": "keys-alone@1", "from": 0, "to": 9 }
 ```
 
-`over time` gives each key its loudness. These lie within 1.5 dB; in one set of strings C4 lay 7 under C#4. Where it jumps, another recording begins: keep the tune on one side. With `"params": {"tune": -3}` and all notes three half steps higher, the border lies three lower. A key that stays weak gets its own `@`: 3 dB more is `@113` for `@90`.
+`over time` gives each key its loudness, twelve at most. `felt-piano` has E4 11 dB over D4, its preset "Bare" only 4. Where it jumps, another recording begins: keep the tune on one side, or give a weak key its own `@`: `@113` for `@90` gives this piano 3 dB, `felt-piano` 1 to 7. Soft strokes lie further apart, 23 dB in one octave at `@40`, 12 with `"range": 24` on the part.
 
-`read_notes` says which note each key sounds: a bass may sound an octave lower. `describe_sounds` says how long a note lasts and how long it rings once let go. Held for longer than its recording, it stops dead. One that rings into the next needs a `release` in `params`, such as 0.25. More: [make-instruments-from-samples](../../make-instruments-from-samples/SKILL.md).
+Then hold each for three beats. One piano lost 9 dB in a second at A#3 and 21 at B3: the long notes of a tune go on keys that sing.
+
+**Then strike one `@30`, `@75` and `@120`**, and measure each. Where it gets louder and its balance stands still, no strengths make a line live. `tine-piano` "Dark felt" came 12 dB louder at E4, its upper mids moved by 7. Open it: `"hardness": 1, "bark": 0.6, "tone": 0.5, "drive": 0` moved them by 22. A `felt-piano` under it, the same row and `role` at `"level": -12`, gives soft strokes a hammer.
+
+What is bowed or blown stops dead where its recording ends: `describe_sounds` says when. A note that rings into the next needs a `release` in `params`, such as 0.25. For keys that die: [make-instruments-from-samples](../../make-instruments-from-samples/SKILL.md).
 
 ## A row
 
@@ -34,9 +38,9 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 [D3 A3 F4]:3 r:1 | (D4:.5 F4:.5)*2 A4:1/3 G4:1/3 F4:1/3 D4:1
 ```
 
-- `D4:1` is one beat long, and C4 is middle C. A length holds until another is written. A loudness, `@80` of 127 or `@p`, is for its one note.
-- `r` is a rest. `~` holds a note over the bar line, and not into the next section. `[ ]` is a chord. `( )*2` comes twice.
-- A bar that is too full is refused, a short one ends in a rest, and a short row comes again.
+- `D4:1` is one beat long, and C4 is middle C. A length holds until another is written. A loudness, `@80` of 127 or `@p`, is for its one note or chord.
+- `r` is a rest. `~` holds a note over the bar line, not into the next section. `[ ]` is a chord. `( )*2` comes twice.
+- A bar that is too full is refused, a short one ends in a rest, a short row comes again.
 
 ## A piece
 
@@ -45,61 +49,67 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
   "title": "Light left on",
   "tempo": 76,
   "key": "G major",
+  "performing": true,
+  "feel": { "loose": 0, "touch": 0, "shape": 0.1 },
   "parts": {
-    "right": { "sound": "Upright piano", "role": "lead", "send": "room" },
-    "left": { "sound": "Upright piano", "role": "chords", "feel": { "late": 20 }, "send": "room" },
-    "bow": { "sound": "chamber-strings", "role": "lead", "feel": { "late": -60 }, "send": "room" }
+    "right": {
+      "sound": "felt-piano",
+      "preset": "Bare",
+      "role": "lead",
+      "pedal": { "change": "chords", "depth": 0.5 },
+      "send": "room"
+    },
+    "left": {
+      "sound": "felt-piano",
+      "preset": "Bare",
+      "pedal": "chords",
+      "feel": { "late": 20 },
+      "send": "room"
+    }
   },
   "spaces": {
     "room": { "device": "expanse", "params": { "size": 0.15, "decay": 1.2, "lowCut": 280 } }
   },
-  "motifs": { "call": "r:1 B3:.55 B3:.45 E4:1.5 D4:.5 | B3:1 G3:1.25@50 r:1.75" },
+  "motifs": { "call": "r:1 B3:.5 B3 E4:1.5 D4:.5 | B3:1 G3:1.25 r:1.75" },
   "sections": {
     "A": {
       "bars": 4,
       "chords": "Em9 | Cmaj7 | G/B | Am7",
       "play": {
         "right": ["call", { "motif": "call", "up": 2, "at": 8 }],
-        "left": [
-          "E2:4 | C2:4 | B2:4 | A2:4",
-          "r:1 B2:3 | r:1.5 G2:2.5 | r:1 D3:3 | r:1.5 E3:2.5",
-          "r:2.5 F#3:1.5 | r:2 E3:2 | r:2.5 G3:1.5 | r:2 C4:2"
-        ]
+        "left": "E2:.5 r B2 F#3:1 r:1.5 | C2:.5 r:1 G2:.5 E3:1 r | B2:.5 r D3 G3:1 r:1.5 | A2:.5 r:1 E3:.5 C4:1 r"
       },
-      "moves": { "left.dynamics": "p" }
+      "moves": { "right.dynamics": ["pp", "mp"], "left.dynamics": ["pp", "mp"] }
     },
     "B": {
       "like": "A",
       "play": {
-        "bow": {
-          "notes": "r:1 B4:.55@110 B4:.45 E5:1.5 D5:.5 | B4:1 G4:3 | r:1 D5:.55 D5:.45 G5:1.5 F#5:.5 | D5:1 B4:3@60",
-          "hold": 1.02
-        },
-        "right": "r:4 | r:1.5 D4:.5 E4:.5 G4:1.5 | F#4:1@50 r:3 | r:1.5 G4:.5 E4:.5 C4:1.5@45"
+        "right": [
+          { "motif": "call", "up": 7 },
+          { "motif": "call", "up": 9, "at": 8 },
+          "r:2 [G4 B4]:1.5@50 r:.5 | r:1 [C4 E4]:2@45 r:1"
+        ]
       },
-      "moves": { "right.level": -4, "left.dynamics": ["mp", "f"] }
+      "moves": { "right.dynamics": ["mp", "f", "p"], "left.dynamics": ["mp", "f", "p"] }
     }
   },
   "form": "A B",
-  "mix": { "loudness": -14 }
+  "mix": { "loudness": -24 }
 }
 ```
 
 ## What a hand does
 
-With `"performing": true` the program does most of this by itself, and then you leave out `late`, `roll` and the strength of each note of a chord: [performing](performing.md). By hand it goes like this:
+`"performing": true` plays chords, joins and time as one does: [performing](performing.md). The rest is yours:
 
-- **A phrase.** The program finds it by its rests and lets it grow to its highest note and fall: the call came out as 77 91 110 95 102 48. So write rests, after two bars at the latest, and few strengths. Its first note is 5 dB under the top: `@110` where a big section begins on it.
-- **Holes.** Eighths that run on are a machine, whatever `feel` says. Two or three of eight fall out, others in the next bar.
-- **Time.** In `B3:.55 B3:.45` the second comes 40 ms late. The last note before a new chord waits, the chord is on time. Where no loop plays, a section slows: `"tempo": [76, 60]`.
-- **Two hands** are two parts. The left is softer and 20 ms behind (`late`), and moves where the tune holds.
-- **Pedal.** Write a note for as long as the pedal would hold it: three rows that ring into each other. `felt-piano` has one: `"moves": {"piano.sustain": [[0, 1], [4, 1], [4, 0], [4.2, 0], [4.2, 1]]}` changes it on beat 4.
-- **A bow or a breath**: `hold` stands in `play` beside the notes and joins them until the next rest. `late`, `roll` and `swing` stand in the `feel` of the part.
-- **Exactly**: `{"notes": [[0.95, 6, "E4", 96]]}` is beat, length, note, strength. It rings over the end of its section.
-- **On the dot** are kick and sub, with the `feel` of the keys above.
+- **A phrase.** The program finds it by its rests and lets it grow to its highest note and fall. So write rests, after two bars at the latest. Its first note comes softer than its top: `@110` where a big section begins on it.
+- **Touch** is one long line, up to the fullest note and home, some 12 dB from softest to fullest. Here `dynamics` draws it, or an `@` on each note. Where nothing is said all is nearly `f`. The usual `feel` (`loose` in time, up to 6 ms, at 1 up to 29, `touch` in strength, `shape` at tops and first beats) made steps of 11 of 127 from note to note, these values 5. A jump has a reason: a short note falls away under the long one it leaves, an upbeat too, and the one a phrase walks to may stand up. At the biggest place `level` lifts the tune, not `@127` on every note.
+- **Two hands** in two parts have a foot each ([pedal](pedal.md)), `level` sets one against the other, and only `late` brings the tune first. In two rows of one part it comes first by itself, and strengths count, in a hand that accompanies too: [story-for-piano](../../make-music-from-a-story/references/story-for-piano.md).
+- **Two notes alike** of a sampled bow or breath melt into one. `"release": 0.05` in its `params` and `{"notes": "G4:1 G4:1", "hold": 0.9}` part them.
+- **Exactly**: `{"notes": [[0.95, 6, "E4", 96]]}` is beat, length, note, strength, and rings over the end of its section. `performing` takes it as a row.
 
 ## Motifs, chords, drums
 
-- `{"motif": "call", "up": 3, "stretch": 0.5, "at": [8, 12]}`: `up` goes by steps of the key, `semitones` by half steps, `back` from the end, `flip` upside down. Then read it over its chords.
-- `chords` stands on the section, a chord to a bar. `Am7:2 D7:2 |` is one bar with two, `%` the same again, `C/E` has E in the bass. `{"follow": "chords", "range": ["E3", "E4"]}` makes a part of them, exact and even: for what stands behind.
-- `{"steps": {"kick": "X... ..x. X... ...o", "snare": ".... X..o .... X..."}}` is a kit: a sign is a sixteenth, strong, plain or soft. Change every second bar. `"swing": 0.56` with `"grid": 0.25` holds back every second one.
+- `{"motif": "call", "up": 3, "stretch": 0.5, "at": [8, 12]}`: `up` goes by steps of the key, `semitones` by half steps, `back` from the end, `flip` upside down. It takes no `velocity`: a row with a strength of its own is written as `notes`.
+- `chords` stands on the section, a chord to a bar, and the report checks every note against it. `Am7:2 D7:2 |` is one bar with two, `%` the same again, `C/E` has E in the bass. `{"follow": "chords", "range": ["E3", "E4"]}` makes a part of them.
+- `{"steps": {"kick": "X... ..x. X... ...o", "snare": ".... X..o .... X..."}}` is a kit: a sign is a sixteenth, strong, plain or soft. `"swing": 0.56` with `"grid": 0.25` holds back every second one. As keys the drums take a strength each, from C4 up in the order of `describe_sounds`: `F4:.5@40` is the closed hat of `club-kit`.

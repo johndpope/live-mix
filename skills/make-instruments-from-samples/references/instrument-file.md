@@ -24,7 +24,7 @@ The answer says "one-shot at D3". Write it down with the keys around it:
 
 - `pitch_keycenter` is the note that was recorded. C4 is middle C. Where all of them are off by the same, the instrument is put right, and `describe_sounds` tells you. Where one is wrong among right ones, nothing does. So play every note once when you are done.
 - Each reaches halfway to the next. The lowest `lokey` and the highest `hikey` are the range of the instrument. A key that you forget in between is played by the nearest recording.
-- Where one is louder than the rest or a little out of tune, that is put right when it is played. `volume` does nothing here.
+- Where one is louder than the rest or a little out of tune, that is put right when it is played. `volume` does nothing here. In a take that a piece lays by `cut` nothing is put right: there a stroke that is out of tune gets a cut of its own, moved by a part of a half step, `{"cut": "4s-5.8s", "at": 4, "semitones": 0.3}`.
 
 ## A drum kit
 
@@ -118,4 +118,4 @@ A voice or a bow changes all the time, so going round is heard. Have those recor
 
 ## What is not read
 
-Filters, vibrato, and a closed hat that silences the open one. A filter or a movement goes on the part, in the piece.
+Filters, vibrato, and a closed hat that silences the open one. A filter or a vibrato goes on the part, in the piece: [movement](../../make-music/references/movement.md).

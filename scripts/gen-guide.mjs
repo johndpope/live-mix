@@ -9,7 +9,8 @@
 // a writer of one has to know, is what this script says of it:
 //
 //   - A page begins with `# A title`, and then with a sentence that says what it
-//     is about. That sentence stands for it in the list of topics.
+//     is about. That sentence stands for it in the list of topics, under the
+//     first page: of all pages that this one does not name itself.
 //   - A link to another page becomes the topic to ask for. A page is named by
 //     the SKILL.md beside it, in the order in which the pages are to be listed.
 //   - Every skill has `<!-- getting the tools -->` and `<!-- /getting the tools -->`
@@ -351,7 +352,8 @@ export async function guideOf(written, kinds = {}) {
   })
 
   const [first, ...others] = pages
-  if (first && others.length > 0) first.text += `\n\n${listOf(others)}`
+  const unnamed = others.filter(({ topic }) => !first.text.includes(`topic ${said(topic)}`))
+  if (unnamed.length > 0) first.text += `\n\n${listOf(unnamed)}`
   for (const { path, text } of pages) {
     if (text.length <= LONGEST_PAGE) continue
     wrongIn(path)(
@@ -361,12 +363,12 @@ export async function guideOf(written, kinds = {}) {
   return { files, pages: pages.map(({ topic, text }) => ({ topic, text })), problems }
 }
 
-/** The pages behind the first, for the end of that one. */
+/** The pages that the first does not name in its text, for the end of that one. */
 const listOf = (pages) =>
   [
-    '## Topics',
+    '## More topics',
     '',
-    `Each of these is a page, which \`music_guide\` answers with when it is sent, as in \`{"topic": ${said(pages[0].topic)}}\`:`,
+    `Each topic named above is a page, and so are these. \`music_guide\` answers with one when it is sent, as in \`{"topic": ${said(pages[0].topic)}}\`:`,
     '',
     ...pages.map(({ topic, text }) => `- ${topic}: ${aboutOf(text) ?? ''}`),
   ].join('\n')
