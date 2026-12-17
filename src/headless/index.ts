@@ -36,6 +36,7 @@ export {
   type MeasureOptions,
   searchCatalogue,
 } from './catalogue'
+export { type Encode, type GameFolder, type Games, type PackedFormat } from './game/games'
 export { issueLine, type Issue, type IssueKind } from './issues'
 export { inline, type JobRun, type Jobs, type PatchJob, type Workers } from './jobs'
 export {
@@ -76,6 +77,7 @@ export {
   type Close,
   type Compared,
   compareReports,
+  type GameReport,
   type Moment,
   type Outline,
   outlinePiece,

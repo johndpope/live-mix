@@ -145,8 +145,10 @@ describe('a question', () => {
     const said = codes.map((code) => claim(code, [43.2], 'keys', 'bass') as Claim)
     const without = said.filter((each) => questionOf(each, AT, report) === undefined)
     expect(without.map(({ code }) => code)).toEqual([
-      ...['silent', 'struck_at_once', 'one_touch'],
-      ...['dark', 'dry', 'clean', 'narrow', 'one_loudness', 'all_play'],
+      // What is said of a rehearsal is said of all of it.
+      ...['silent', 'missing', 'never_heard', 'covered_line', 'cut_music'],
+      ...['struck_at_once', 'one_touch'],
+      ...['dark', 'dry', 'clean', 'narrow', 'one_loudness', 'all_play', 'as_made'],
     ])
     expect(codes).toHaveLength(ASKED.length + without.length)
     // Those have one about all of it.
@@ -163,6 +165,11 @@ describe('a question', () => {
     ['narrow', 'Does all of it sound narrow to you, as if it came from one spot?'],
     ['one_loudness', 'Does it stay equally loud to you, from beginning to end?'],
     ['all_play', 'Do you miss a stretch of it in which something stays out for a while?'],
+    ['missing', 'Do you miss a sound in it that should be there?'],
+    ['never_heard', 'Do you miss a sound in it that should be there?'],
+    ['covered_line', 'Is anything that is said in it hard to understand?'],
+    ['cut_music', 'Does the music in it break off before it has come to an end?'],
+    ['as_made', 'Does anything in it sound otherwise than it was meant to?'],
   ] as const)(
     'about all of a sound of which %s is said agrees with the report as well',
     (code, question) => {

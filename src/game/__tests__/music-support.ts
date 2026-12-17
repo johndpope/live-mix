@@ -15,7 +15,10 @@ export const SINE: PatchDevice = {
 }
 
 /** A part that is played on `instrument`. */
-export function partOf(more: Partial<BankPart> = {}, instrument = SINE): BankPart {
+export function partOf(
+  more: Partial<BankPart> = {},
+  instrument = SINE,
+): Required<Pick<BankPart, 'patch'>> & BankPart {
   const patch = { id: 'sine', name: 'Sine', category: 'test', description: '' }
   return { patch: { ...patch, instrument, effects: [] }, ...more }
 }

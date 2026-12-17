@@ -5,6 +5,7 @@
 
 import { type JsonObject } from '../../core/json'
 import { type Role } from '../piece/roles'
+import { type GameReport } from './game'
 import { type Close } from './moments'
 // Without a trace in what runs: that module reads the bands below while it is loaded.
 import type { ProfileReport } from './profile'
@@ -27,6 +28,10 @@ export const PROBLEMS = {
   loudness_missed: 'The piece could not be made as loud as was asked.',
   clipped: 'The sound is cut off at full scale.',
   cut_ending: 'The sound stops while it is still loud.',
+  missing: 'Something that a game asks for could not be had.',
+  never_heard: 'Something that a game asks for was dropped every time.',
+  covered_line: 'What plays under a spoken line is too near to it.',
+  cut_music: 'Music was left in the middle of a phrase, since none of its phrases ended in time.',
 } as const
 
 export type ProblemCode = keyof typeof PROBLEMS
@@ -97,6 +102,7 @@ export const REMARKS = {
   sudden_end:
     'From 20 to 40 dB under the whole takes it less than half a second, so it stops and does not die away.',
   over_full_scale: 'Its peaks go over full scale between the samples.',
+  as_made: 'Something in the bank of a game came out otherwise than it is written there.',
 } as const
 
 export type RemarkCode = keyof typeof REMARKS
@@ -248,6 +254,8 @@ export interface Report {
   readonly whole: WholeReport
   /** Set for a piece that was made here: what it is made of. */
   readonly piece?: PieceReport
+  /** Set for a rehearsal: what the game did in it. */
+  readonly game?: GameReport
   /** How loud each twelfth of any other sound is. */
   readonly stretches?: readonly { readonly startSec: number; readonly loudness: number | null }[]
   /** What those who made the recordings in it ask to be said wherever it is heard. Absent where nobody asks. */

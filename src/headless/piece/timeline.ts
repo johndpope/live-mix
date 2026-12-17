@@ -107,11 +107,15 @@ export class Timeline {
   readonly beats: number
   readonly seconds: number
 
-  /** `bendOf` is how the beat is bent in a section, in beats of the piece. */
+  /**
+   * @param bendOf How the beat is bent in a section, in beats of the piece.
+   * @param alike A section is played each time it comes as it was the first time, down to what is left to chance.
+   */
   constructor(
     form: readonly Section[],
     readonly loop: boolean,
     bendOf: (section: Section) => Bend = () => [],
+    alike = false,
   ) {
     this.pickup = loop || form.length === 0 ? 0 : form[0].pickup
     const rounds = new Map<string, number>()
@@ -121,7 +125,7 @@ export class Timeline {
     let bar = 1
     let sec = 0
     form.forEach((section, index) => {
-      const round = rounds.get(section.name) ?? 0
+      const round = alike ? 0 : (rounds.get(section.name) ?? 0)
       rounds.set(section.name, round + 1)
       const beats = section.bars * section.beatsPerBar
       const its = rampsOf(section, beat, beats, bendOf(section))

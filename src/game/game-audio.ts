@@ -10,7 +10,7 @@ import { type PlanarAudio } from '../core/render/encode'
 import { issueLine } from '../headless/issues'
 import { readBank } from './bank'
 import { createLife, type Running } from './life'
-import { createLoader } from './loader'
+import { BUDGET, createLoader } from './loader'
 import { type DescribeDevice } from './notes'
 import { type GameNames, loadFirst, loadNamed } from './ready'
 import { createReport } from './report'
@@ -21,14 +21,12 @@ import {
   type GameBus,
   type GameClock,
   type GameEvent,
+  type GameMeters,
   type MakePlayer,
   type SoundSource,
   type Spot,
 } from './types'
 import { within } from './wait'
-
-/** How much decoded sound is held unless the game says otherwise. */
-const BUDGET = 96 * 2 ** 20
 
 /** How long a game that waits for the sound to be ready waits at most, in seconds. */
 const READY = 5
@@ -69,6 +67,11 @@ export interface GameAudioOptions {
   budgetBytes?: number
   /** Told of each thing as it happens. It may ask for the next thing at once. */
   onEvent?: (event: GameEvent) => void
+  /**
+   * Makes what measures the mix: a node for any of the groups, which hears it as
+   * it is heard. Called with each context.
+   */
+  meters?: (context: BaseAudioContext) => GameMeters
 }
 
 /** The sound of a game. No call of it throws, whatever goes wrong. */
@@ -177,6 +180,7 @@ export function createGameAudio(options: GameAudioOptions): GameAudio {
         ...{ context, bank, wishes, clock, loader, report, seed, players },
         describe: device,
         isHeard: () => life.isHeard(),
+        meters: options.meters,
       })
     },
   })

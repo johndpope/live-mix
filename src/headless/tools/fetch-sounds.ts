@@ -9,7 +9,7 @@
 
 import { canonicalJson, type JsonObject } from '../../core/json'
 import { type LibraryEntry } from '../../library/types'
-import { quoted } from '../say'
+import { quoted, sizeSaid } from '../say'
 import { type ToolHost } from './host'
 import {
   type FetchedSounds,
@@ -200,10 +200,6 @@ const broughtSaid = async (
     ? wholeSaid(order, got, brought.found, hidden)
     : oneSaid({ ...got, file: got.file }, brought.found, library)
 }
-
-/** A size as a person says it. */
-const sizeSaid = (bytes: number): string =>
-  bytes < 2 ** 20 ? `${Math.ceil(bytes / 2 ** 10)} KB` : `${(bytes / 2 ** 20).toFixed(1)} MB`
 
 const creditSaid = (credit: string | undefined): string[] =>
   credit === undefined

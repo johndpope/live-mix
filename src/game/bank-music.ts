@@ -43,21 +43,27 @@ const MAIN = 'main'
 interface Names {
   readonly layers: ReadonlySet<string>
   readonly parts: ReadonlySet<string>
+  /** It is still to be made from a piece, which has more parts and what plays them. */
+  readonly isWritten: boolean
 }
 
 /** One piece of music of a bank. It is nothing when there is nothing of it to play. */
 export const readMusic: Read<BankMusic> = (value, path, reader) => {
-  const known = ['piece', 'live', 'layers', 'level', 'phrases', 'parts', 'player']
-  const map = reader.open(value, path, 'a piece of music', known)
+  const known = ['piece', 'live', 'layers', 'level', 'parts', 'player']
+  const map = reader.open(value, path, 'a piece of music', known, ['phrases'])
   if (!map) return undefined
   const at = (key: string): string => inside(path, key)
   reader.needOne(map, path, ['piece', 'player'], 'phrases')
-  const names: Names = { layers: namesIn(map.layers), parts: namesIn(map.parts) }
+  const names: Names = {
+    ...{ layers: namesIn(map.layers), parts: namesIn(map.parts) },
+    isWritten: map.piece !== undefined,
+  }
+  const parts = map.parts === undefined || names.isWritten ? undefined : names.parts
   const music: BankMusic = {
     piece: readWork(map.piece, at('piece'), 'a piece or the name of one', reader),
     live: reader.flag(map.live, at('live')),
     layers: reader.things(map.layers, at('layers'), 'a layer', MOST_LAYERS, (one, place, _, name) =>
-      readLayer(one, place, reader, name, map.parts === undefined ? undefined : names.parts),
+      readLayer(one, place, reader, name, parts),
     ),
     level: reader.level(map.level, at('level')),
     phrases: filled(
@@ -181,13 +187,18 @@ function readPart(
   path: string,
   reader: BankReader,
   name: string,
-  { layers }: Names,
+  { layers, isWritten }: Names,
 ): BankPart | undefined {
-  const known = ['patch', 'level', 'pan', 'room', 'layer', 'turns']
-  const map = reader.open(value, path, 'a part', known)
+  const known = ['level', 'pan', 'room', 'layer', 'turns']
+  // A piece says itself what plays each part of it.
+  const map = isWritten
+    ? reader.open(value, path, 'a part', known, ['patch'])
+    : reader.open(value, path, 'a part', ['patch', ...known])
   if (!map) return undefined
   const at = (key: string): string => inside(path, key)
-  reader.need(map.patch, at('patch'), 'what plays the notes, and the effects after it')
+  if (!isWritten) {
+    reader.need(map.patch, at('patch'), 'what plays the notes, and the effects after it')
+  }
   const patch = readPatch(map.patch, at('patch'), reader, name)
   const layer = reader.text(map.layer, at('layer'), 'the name of a layer')
   const there = layer === undefined || reader.there(layer, at('layer'), 'layer', layers)
@@ -201,7 +212,8 @@ function readPart(
       ?.flatMap((one, index) => readTurn(one, inside(at('turns'), index), reader, patch) ?? []),
   }
   // Without its layer it would always be heard. It is left out instead.
-  if (!patch || !there || unread(map.layer, layer)) return undefined
+  const isWhole = patch !== undefined || (isWritten && map.patch === undefined)
+  if (!isWhole || !there || unread(map.layer, layer)) return undefined
   return given({ patch, ...part })
 }
 

@@ -1,0 +1,279 @@
+// What there is to say of a bake: where the sound of a game is now and what it
+// costs a player, what is not as it was written or stands out from the rest,
+// and whose recordings are in it. Whoever asked for it opens no file and hears
+// nothing, so all that a person would find out by playing has to be in here.
+
+import { type JsonObject } from '../../core/json'
+import { BUDGET } from '../../game/loader'
+import { type GameBank } from '../../game/types'
+import { type Bake, type BakedThing } from '../game/bake'
+import { type Packing } from '../game/pack'
+import { BANK_FILE } from '../game/record'
+import { type Thing, type ThingKind } from '../game/thing'
+import { type Issue } from '../issues'
+import { listed } from '../names'
+import { listedShort } from '../report/say'
+import { counted, quoted, sizeSaid } from '../say'
+import { mendedLines } from './make'
+
+/** How many things are named in a row, and how many get a line of their own. */
+const NAMED = 12
+const MOST_LINES = 40
+/** Of the files that nothing plays any more so many are named: somebody is to take them away. */
+const UNUSED = 60
+/** How many of the largest are named. */
+const LARGEST = 3
+/** So many of a kind have a middle, and what is this far over it is far louder than the others, in dB. */
+const SEVERAL = 3
+const FAR_LOUDER_DB = 12
+/** Those kinds that can be too loud beside each other. Music is as loud as its pieces say, and lines are brought to one level. */
+const COMPARED: Partial<Readonly<Record<ThingKind, string>>> = {
+  ...{ sound: 'sounds', bed: 'beds', sting: 'stings' },
+}
+/** What all the things of a kind are called. */
+const KINDS: Readonly<Record<ThingKind, string>> = {
+  ...{ sound: 'sounds', music: 'music', sting: 'stings', bed: 'beds', line: 'lines' },
+}
+
+/** What was found on the way to a bake. */
+export interface Found {
+  readonly issues: readonly Issue[]
+  /** The lines that there is no recording of, with why. */
+  readonly missing: ReadonlyMap<string, string>
+}
+
+/** All of it as a text. `name` is that of the folder. */
+export function bakeText(name: string, its: Bake, { issues, missing }: Found): string {
+  const { folder, packing, things, unused, bank } = its
+  return [
+    `${name} is baked: ${doneSaid(its, missing)}`,
+    `folder: ${folder}`,
+    `bank: ${folder}/${BANK_FILE}`,
+    ...namedLine('made', madeOf(its)),
+    '',
+    ...mendedLines(issues),
+    ...(filesOf(things).length === 0 ? [] : [...costLines(things), ...plainSaid(packing), '']),
+    ...lookLines(its, missing),
+    ...recordingLines(things),
+    ...unusedLines(unused),
+    playedSaid(bank),
+  ].join('\n')
+}
+
+/** The same for a program. */
+export function bakeData(name: string, its: Bake, { missing }: Found): JsonObject {
+  const { folder, things, unused } = its
+  const made = madeOf(its)
+  const [bytes, decoded] = sizeOf(things)
+  return {
+    ...{ name, folder, bank: `${folder}/${BANK_FILE}`, made },
+    stood: things.map(({ thing }) => thing.path).filter((path) => !made.includes(path)),
+    ...{ bytes, decoded, unused: [...unused], missing: [...missing.keys()] },
+  }
+}
+
+// --- What was made, and what it costs --------------------------------------------------------
+
+const madeOf = ({ things }: Bake): string[] =>
+  things.flatMap(({ thing, isNew }) => (isNew ? [thing.path] : []))
+
+function doneSaid({ things, isNewBank }: Bake, missing: Found['missing']): string {
+  const made = things.filter(({ isNew }) => isNew).length
+  const stood = things.length - made
+  const was = (count: number): string =>
+    `${counted(count, 'thing')} ${count === 1 ? 'was' : 'were'}`
+  if (things.length === 0 && isNewBank) {
+    const why = missing.size === 0 ? 'nothing in it to make' : 'no recording of its lines'
+    return `there is ${why}, so the bank alone was written.`
+  }
+  if (made === 0) {
+    return isNewBank
+      ? 'all that is in it stood there already, and the bank alone was written again.'
+      : 'nothing was changed since the last time, so nothing was made.'
+  }
+  return stood === 0 ? `${was(made)} made.` : `${was(made)} made, and ${stood} stood there already.`
+}
+
+const namedLine = (what: string, names: readonly string[]): string[] =>
+  names.length === 0 ? [] : [`${what}: ${listedShort(names, NAMED)}`]
+
+function unusedLines(unused: readonly string[]): string[] {
+  if (unused.length === 0) return []
+  const names = listedShort(unused, UNUSED)
+  return [
+    `not used any more, and left where they are: ${names}. Take them away before the folder goes out.`,
+    '',
+  ]
+}
+
+/** The files of some things. Music that is played live has none. */
+const filesOf = (things: readonly BakedThing[]): string[] =>
+  things.flatMap(({ kept }) => Object.keys(kept.sizes))
+
+/** What some things take in bytes: as files, and once they are decoded. */
+function sizeOf(things: readonly BakedThing[]): readonly [file: number, decoded: number] {
+  const sizes = things.flatMap(({ kept }) => Object.values(kept.sizes))
+  return [
+    sizes.reduce((sum, [file]) => sum + file, 0),
+    sizes.reduce((sum, [, decoded]) => sum + decoded, 0),
+  ]
+}
+
+/** What a player fetches, and what of it a game holds once it is decoded: the one is not large where the other is. */
+function costLines(things: readonly BakedThing[]): string[] {
+  const [bytes, decoded] = sizeOf(things)
+  const largest = (by: 0 | 1): string => {
+    const sizes = things
+      .map((each) => ({ path: each.thing.path, size: sizeOf([each])[by] }))
+      .filter(({ size }) => size > 0)
+      .sort((a, b) => b.size - a.size)
+    const named = sizes.slice(0, LARGEST).map(({ path, size }) => `${path} (${sizeSaid(size)})`)
+    return `The largest: ${listed(named)}.`
+  }
+  const kinds = Object.entries(KINDS)
+    .map(([kind, name]) => ({
+      name,
+      size: sizeOf(things.filter(({ thing }) => thing.kind === kind))[0],
+    }))
+    .filter(({ size }) => size > 0)
+    .sort((a, b) => b.size - a.size)
+    .map(({ name, size }) => `${sizeSaid(size)} of ${name}`)
+  const files = counted(filesOf(things).length, 'file')
+  return [
+    `A player fetches ${sizeSaid(bytes)} in ${files}${kinds.length > 1 ? `: ${listed(kinds)}` : ''}. ${largest(0)}`,
+    [
+      `Once it is decoded that is ${sizeSaid(decoded)}. ${largest(1)}`,
+      ...(decoded > BUDGET
+        ? [
+            `A game holds ${sizeSaid(BUDGET)} of that at a time unless it is made with another "budgetBytes". It lets go of what it used longest ago, never of what plays, and fetches that again when it is asked for.`,
+          ]
+        : []),
+    ].join(' '),
+  ]
+}
+
+/** Why all of it is WAV, where something else was asked for. */
+const plainSaid = ({ why }: Packing): string[] =>
+  why === undefined
+    ? []
+    : [
+        `All of it is WAV. Music, beds, stings, lines and long effects take at least eight times as many bytes so as they would packed. ${why}`,
+      ]
+
+// --- What is worth a look ------------------------------------------------------------------------
+
+function lookLines({ things, bank }: Bake, missing: Found['missing']): string[] {
+  const loud = tooLoud(things, bank)
+  const lines = [
+    ...things.flatMap(({ thing: { path }, said }) => {
+      const all = [...said, loud.get(path) ?? []].flat()
+      return all.length === 0 ? [] : [`- ${path}: ${all.join(' ')}`]
+    }),
+    ...[...missing].map(([path, why]) => `- ${path}: It is not in there. ${why}`),
+  ]
+  const more = lines.length - MOST_LINES
+  return lines.length === 0
+    ? []
+    : [
+        'worth a look:',
+        ...lines.slice(0, MOST_LINES),
+        ...(more > 0 ? [`- and ${more} more`] : []),
+        '',
+      ]
+}
+
+/** What is far louder in the game than most of its kind, by its place in the bank. */
+function tooLoud(things: readonly BakedThing[], bank: GameBank): Map<string, string> {
+  const loud = new Map<string, string>()
+  for (const [kind, what] of Object.entries(COMPARED)) {
+    const its = things.flatMap(({ thing, kept: { loudest } }) => {
+      const level = levelIn(bank, thing)
+      return thing.kind === kind && loudest !== null
+        ? [{ path: thing.path, level, heard: loudest + level }]
+        : []
+    })
+    if (its.length < SEVERAL) continue
+    const middle = its.map(({ heard }) => heard).sort((a, b) => a - b)[its.length >> 1]
+    for (const { path, level, heard } of its) {
+      const over = Math.round(heard - middle)
+      if (over < FAR_LOUDER_DB) continue
+      const message = `It is ${over} dB louder than most of the ${what}, and "level": ${Math.round(level - over)} makes it as loud as they are.`
+      loud.set(path, message)
+    }
+  }
+  return loud
+}
+
+/** How far the bank turns a thing up, in dB. */
+function levelIn({ sounds, stings, ambience }: GameBank, { kind, names }: Thing): number {
+  const [name, bed] = names
+  switch (kind) {
+    case 'sound':
+      return sounds?.[name].level ?? 0
+    case 'sting':
+      return stings?.[name].level ?? 0
+    case 'bed':
+      return ambience?.[name].beds?.[bed].level ?? 0
+    case 'line':
+    case 'music':
+      return 0
+  }
+}
+
+// --- Whose it is, and how it is played --------------------------------------------------------------
+
+/** The recordings that came from elsewhere, by what their licences ask for: all of it has to be said. */
+function recordingLines(things: readonly BakedThing[]): string[] {
+  const asked = new Map<string | undefined, Map<string, { name: string; places: string[] }>>()
+  for (const { thing } of things) {
+    for (const { id, name, credit } of thing.uses) {
+      const its = asked.get(credit) ?? new Map<string, { name: string; places: string[] }>()
+      const { places = [] } = its.get(id) ?? {}
+      asked.set(credit, its.set(id, { name, places: [...places, thing.path] }))
+    }
+  }
+  const lines = [...asked].map(([credit, its]) => {
+    const named = [...its.values()].map(
+      ({ name, places }) => `${quoted(name)} (${listedShort(places)})`,
+    )
+    const [it, is] = its.size === 1 ? ['it', 'is'] : ['they', 'are']
+    return credit === undefined
+      ? `- ${listed(named)}: nothing is known here of what may be done with ${its.size === 1 ? 'it' : 'them'}.`
+      : `- ${listed(named)}, and this is to be said wherever ${it} ${is} heard: ${credit}`
+  })
+  return lines.length === 0
+    ? []
+    : [
+        'recordings that came from elsewhere. Whoever ships the game has to be allowed to hand them out:',
+        ...lines,
+        '',
+      ]
+}
+
+function playedSaid({ music = {} }: GameBank): string {
+  const placesOf = (its: typeof live): string =>
+    `${listed(its.map(([name]) => `music.${name}`))} ${its.length === 1 ? 'is' : 'are'}`
+  const own = Object.entries(music).filter(([, { player }]) => player !== undefined)
+  const players = new Set(own.map(([, { player = '' }]) => quoted(player)))
+  const live = Object.entries(music).filter(([, { parts }]) => parts !== undefined)
+  const devices = live.flatMap(([, { parts = {} }]) =>
+    Object.values(parts).flatMap(({ patch }) =>
+      [...(patch?.instrument ? [patch.instrument] : []), ...(patch?.effects ?? [])].map(
+        ({ deviceId }) => deviceId,
+      ),
+    ),
+  )
+  return [
+    'The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, where "bank" is what is in bank.json and "base" the address of its folder, with a slash at the end. The code for it, and a page to try the folder, are in music_guide under "game-code".',
+    ...(own.length === 0
+      ? []
+      : [
+          `${placesOf(own)} played by the code of the game, so it also hands in "players", with ${listed([...players])} in it.`,
+        ]),
+    ...(live.length === 0
+      ? []
+      : [
+          `${placesOf(live)} played live, so it also hands in "device", which finds ${listed([...new Set(devices)])} by their ids: (id) => describeStockWasmDevice(id) ?? NODE_DEVICES.find((each) => each.id === id), the first of @kieranklaassen/live-mix/dsp and the second of @kieranklaassen/live-mix.`,
+        ]),
+  ].join(' ')
+}

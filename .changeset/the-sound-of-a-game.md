@@ -16,4 +16,10 @@ It loads what the first minute needs and the rest as it is asked for, and beside
 up to `budgetBytes` of decoded sound. No call throws: `state()` says what is heard, what was dropped
 and why, and what is missing. `readBank` says what is wrong in a bank and where, and `SPACES` has
 the places that a room can be, which a sound effect can be made in as well. A sound that has no file
-yet can be made in the page with `renderSound` of `./headless`. See docs/game-audio.md.
+yet can be made in the page with `renderSound` of `./headless`.
+
+Two tools make a bank ready for a game. `rehearse_game_audio` plays it from a script of what the game
+does, before there is a game, and reports when music changed, how loud it was with each set of its
+layers, what was dropped and how far the rest was under each spoken line. `bake_game_audio` makes the
+files, packed, with `bank.json` beside them, and after a change only what was changed. See
+docs/game-audio.md.

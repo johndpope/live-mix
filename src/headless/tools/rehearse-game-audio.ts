@@ -1,0 +1,197 @@
+// The tool that plays the sound of a game before there is a game. A bank goes
+// in with a script of what the game does and when, and a sound file comes out
+// with a picture and a report of what happened. The two are kept together as a
+// version of the title of the bank. So the next call sends only what is
+// different, and the bank is baked by its name.
+
+import { type JsonObject } from '../../core/json'
+import { readBank } from '../../game/bank'
+import { given, isMap } from '../../game/bank-reader'
+import { type GameBank } from '../../game/types'
+import { applyChange } from '../change'
+import { askedIn, isAsked, placesIn, unaskedIn } from '../game/asked'
+import { withFolderSaid } from '../game/line'
+import { hashOf } from '../game/record'
+import { rehearse, type RehearsalOrder } from '../game/rehearse'
+import { readScript } from '../game/script'
+import { thingsOf } from '../game/things'
+import { pinned } from '../game/versions'
+import { type Issue, stops } from '../issues'
+import { listedShort } from '../report/say'
+import { amount, counted, quoted } from '../say'
+import { type ToolHost } from './host'
+import { type Craft, makeWith, type Read } from './make'
+import { playedInBank } from './played'
+import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
+
+/** How much of the way it is when it was played and measured. The rest goes by while it is drawn. */
+const MEASURED = 0.97
+/** How many things are named in a row. */
+const NAMED = 12
+
+const UNTITLED: Issue = {
+  ...{ kind: 'wrong', path: 'title' },
+  message: 'is missing, and the rehearsals of a game are kept under it, such as "Harbour town"',
+}
+
+// --- The document -----------------------------------------------------------------------------
+
+/** Reads what is kept: a bank with the script that is played on it. */
+async function readRehearsal(document: JsonObject, host: ToolHost): Promise<Read<RehearsalOrder>> {
+  const { script, seconds, folder } = document
+  const { value: bank, issues: inBank } = readBank(document.bank)
+  const issues = withFolderSaid(inBank)
+  // Not even a change could be made to what is none.
+  if (!bank) return { thing: null, document: null, issues }
+
+  // A change can give the bank another title, and what is kept goes by that one.
+  const { title = '' } = bank
+  const kept = { ...document, title }
+  const found = await thingsOf(bank, host, { folder: folder as string | undefined })
+  // Where something could not be read of it, what the script names is there all the same.
+  const named = stops(issues) ? (document.bank as unknown as GameBank) : bank
+  const { value: read, issues: inScript } = readScript({ script, seconds }, named)
+  const all = [...(title === '' ? [UNTITLED] : []), ...issues, ...found.issues, ...inScript]
+  if (!read || stops(all)) return { thing: null, document: kept, issues: all }
+
+  const { things, missing } = found
+  const asked = askedIn(read.calls, bank)
+  return {
+    thing: { bank, things, missing, script: read },
+    document: { ...kept, bank: pinned(bank, things) },
+    issues: all,
+    // A file can be another one tomorrow under the same name, and only what is played is heard.
+    recordings: things
+      .filter((thing) => isAsked(asked, thing))
+      .map(({ content }) => hashOf(content)),
+  }
+}
+
+const REHEARSALS: Craft<RehearsalOrder> = {
+  kind: 'rehearsal',
+  field: 'bank',
+  read: readRehearsal,
+  change({ seconds, ...before }, { bank = {}, ...beside }) {
+    return {
+      document: {
+        ...before,
+        // How long it lasts goes with what is done in it.
+        ...(beside.script === undefined && seconds !== undefined && { seconds }),
+        ...beside,
+        bank: applyChange(before.bank ?? {}, bank),
+      },
+      issues: [],
+    }
+  },
+  lacks({ bank }) {
+    return isMap(bank) && bank.title !== undefined ? undefined : quoted('title')
+  },
+  /** What a change can name of the bank is in the report. A script is a list, and nothing in a list has a name. */
+  holds({ script }) {
+    const cues = Array.isArray(script) ? counted(script.length, 'cue') : 'none'
+    return `script: ${cues}. To change it, send all of it in "script" beside "from".`
+  },
+  outline({ bank, script, missing, things }) {
+    const asked = askedIn(script.calls, bank)
+    const places = placesIn(asked)
+    const others = unaskedIn(asked, bank)
+    const what = places.length === 0 ? 'nothing that is in the bank' : listedShort(places, NAMED)
+    return [
+      `It lasts ${amount(script.seconds)} s, and asks for ${what}.`,
+      ...places.flatMap((place) => {
+        const why = missing.get(place)
+        return why === undefined ? [] : [`- ${place}: It would not be heard. ${why}`]
+      }),
+      ...things
+        .filter((thing) => isAsked(asked, thing))
+        .flatMap(({ path, foretold = [] }) => foretold.map((said) => `- ${path}: ${said}`)),
+      ...(others.length === 0 ? [] : [`never asked for: ${listedShort(others, NAMED)}`]),
+    ].join('\n')
+  },
+  plays: ({ bank }) => (isMap(bank) ? playedInBank(bank) : []),
+  async make(order, _document, host, run) {
+    const { audio, report, picture } = await rehearse(order, host, run)
+    run.onProgress(MEASURED, 'drawing')
+    return { audio: [audio], report, picture: await picture() }
+  },
+}
+
+/** A change is one to the bank, and what stands beside it takes the place of what stood there. */
+async function rehearseNamed(
+  { bank, change, script, seconds, folder, ...how }: JsonObject,
+  host: ToolHost,
+  run: ToolRun,
+): Promise<ToolAnswer> {
+  const beside = given({ script, seconds, folder })
+  const isBeside = Object.keys(beside).length > 0
+  if (isBeside && [bank, change, how.from].every((each) => each === undefined)) {
+    return refused(
+      'A script is played on a bank. Send "bank" beside it, or in "from" the name of a rehearsal that has one.',
+    )
+  }
+  const isChange = change !== undefined || (isBeside && bank === undefined)
+  const args: JsonObject = {
+    ...how,
+    ...(bank !== undefined && { bank: { bank, ...beside } }),
+    ...(isChange && { change: { bank: change ?? {}, ...beside } }),
+  }
+  return makeWith(REHEARSALS, args, host, run)
+}
+
+// --- The tool ---------------------------------------------------------------------------------
+
+export const rehearseGameAudio: HeadlessTool = {
+  name: 'rehearse_game_audio',
+  title: 'Rehearse the sound of a game',
+  description: [
+    'Plays the sound of a game before there is a game. A bank is all of it in one document, by name, and a script says what the game does and when. Read music_guide under "make-game-audio" first. The least of a call:',
+    '{"bank":{"title":"Harbour town","sounds":{"step":{"sound":"footstep-gravel"}}},"script":[{"at":0,"play":"step","every":0.5,"until":6}]}',
+    'The answer is a WAV file and what happened in it: when music and layers changed, what played and what was dropped, and why, how far the rest was under each spoken line, and what is missing. Each is kept as a version of the title, and the next call is a change to the bank, another script, or both:',
+    '{"from":"harbour-town@1","change":{"sounds":{"step":{"level":-3}}}}',
+    'What a bank can say is in the guide under "game-bank" and "game-music", and a script and how to read its report under "game-script".',
+  ].join('\n'),
+  input: {
+    type: 'object',
+    properties: {
+      bank: {
+        type: 'object',
+        description: 'A whole bank. The rehearsal is kept under its title.',
+      },
+      script: {
+        type: 'array',
+        items: { type: 'object' },
+        description: 'What the game does, as a list of cues.',
+      },
+      seconds: {
+        type: 'number',
+        description: 'How long it lasts. A little longer than its last cue unless given.',
+      },
+      folder: {
+        type: 'string',
+        description: 'Where the files of the lines are counted from, as /home/ada/voices.',
+      },
+      from: {
+        type: 'string',
+        description:
+          'One that was made before: harbour-town@2, harbour-town for the newest, or harbour-town@draft for one that was not made.',
+      },
+      change: {
+        type: 'object',
+        description:
+          'What is different in its bank, written as a bank is. null takes a thing away.',
+      },
+      check: {
+        type: 'boolean',
+        description: 'Tells what is wrong and what is asked for, and makes nothing.',
+      },
+      picture: {
+        type: 'boolean',
+        description: 'Shows its picture, which is kept beside the sound in any case.',
+      },
+      stop: { type: 'boolean', description: 'Ends the making of the one in "from".' },
+    },
+    additionalProperties: false,
+  },
+  reach: 'open',
+  run: (args, host, run) => rehearseNamed(args, host, run),
+}

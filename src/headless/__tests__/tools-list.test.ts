@@ -43,6 +43,8 @@ describe('the list of tools', () => {
       'label_sound',
       'make_music',
       'make_sound',
+      'rehearse_game_audio',
+      'bake_game_audio',
       'measure_audio',
       'make_profile',
       'make_reel',
@@ -75,6 +77,7 @@ describe('the list of tools', () => {
 
   it('leaves a model room: all of them are short together', () => {
     const sent = HEADLESS_TOOLS.flatMap((tool) => given(tool)[0].sent)
-    expect(JSON.stringify(sent).length).toBeLessThan(24_000)
+    // Two of them are for games alone. What is left over is for two more that are on their way.
+    expect(JSON.stringify(sent).length).toBeLessThan(30_000)
   })
 })

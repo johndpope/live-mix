@@ -30,7 +30,7 @@ export interface BankFile {
 export interface SoundSource {
   /** What to make: a sound recipe, a made sound or a library sound by name, or a whole recipe. */
   sound?: string | Record<string, unknown>
-  /** How many different ones to make of it (default 1). */
+  /** How many different ones to make of it. Left out, as many as its recipe says. */
   variations?: number
   /** What a bake made of it: one file for each variation. */
   files?: BankFile[]
@@ -82,7 +82,8 @@ export interface BankTurn {
 
 /** One part of music that is played note by note while the game runs. */
 export interface BankPart {
-  patch: Patch
+  /** What plays it. A bake takes it from the piece, and the bank that is baked has it. */
+  patch?: Patch
   /** dB (default 0). */
   level?: number
   /** From -1 to 1 (default 0). */
@@ -126,7 +127,10 @@ export interface BankMusic {
   level?: number
   /** Played in this order, round and round. */
   phrases?: BankPhrase[]
-  /** For music played while the game runs: who plays the notes. */
+  /**
+   * For music played while the game runs: who plays the notes. Beside a `piece`,
+   * what a part of it has over what it is there: a dial that turns it.
+   */
   parts?: Record<string, BankPart>
   /** A player the game brings, by the name it was handed in under. */
   player?: string
@@ -203,6 +207,9 @@ export interface GameBank {
 
 /** The four groups a game's sound is mixed in, each with a volume of its own. */
 export type GameBus = 'music' | 'ambience' | 'effects' | 'voice'
+
+/** What hears the groups beside whoever plays, and what the rooms give back of all four of them. */
+export type GameMeters = Partial<Record<GameBus | 'rooms', AudioNode>>
 
 /** Where something is, as the game sees it. */
 export interface Spot {
@@ -288,6 +295,8 @@ export interface GameEvent {
     | 'held'
     | 'let go'
     | 'music'
+    /** It begins to fade there. Its layers go with it, and are not told of. */
+    | 'music over'
     | 'layer in'
     | 'layer out'
     | 'sting'

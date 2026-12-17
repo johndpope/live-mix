@@ -30,7 +30,8 @@ from code, or by a language model that is given the same tools.
 - [A person's own sounds](./sound-library.md): folders of recordings, what is
   worked out about each sound, and the instruments and loops made of them.
 - [The sound of a game](./game-audio.md): effects, music that follows what
-  happens, ambience and rooms in one document, and the engine that plays it.
+  happens, ambience and rooms in one document, the engine that plays it, and the
+  tools that rehearse it and make its files.
 - [The command line and the MCP server](./mcp.md): how the program is called,
   and how a client starts it.
 

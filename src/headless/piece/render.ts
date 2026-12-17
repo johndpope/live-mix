@@ -9,7 +9,7 @@ import { type Piece } from './format'
 import { GROUP_TRIAL_SEC, waysOf } from './groups'
 import { HeldRenders } from './held'
 import { makeAll, missingOf } from './make'
-import { groupTrials, madeInto, mixOf, setInMix, type SoundingPart } from './mix'
+import { groupTrials, type Made, madeInto, mixOf, setInMix, type SoundingPart } from './mix'
 import { prepare, type PreparedPiece } from './prepare'
 import { TRIAL_SEC } from './spaces'
 import { type RenderedStretch } from './stretch-job'
@@ -65,19 +65,34 @@ export async function renderPiece(
     return render
   }
   try {
-    await make(prepared.parts.flatMap(({ work }) => work))
-    const sounding = madeInto(prepared, made)
-    const groups = await groupTrials(prepared, sounding, run)
-    await make([
-      ...sounding.flatMap(({ trials }) => [...trials.values()]),
-      ...groups.flatMap(({ ways }) => ways),
-    ])
-    const parts = setInMix(prepared, sounding, groups, made)
+    const parts = await soundingParts(prepared, { make, made }, run)
     const mix = await mixOf(prepared, parts, { ...run, onProgress: told.mixed })
     return { ...(await finish(mix, piece.mix, piece.loop, run)), prepared, parts }
   } finally {
     open.close()
   }
+}
+
+/** Makes what is asked for, and hands back what was made. */
+export interface Maker {
+  readonly make: (asked: readonly Asked[]) => Promise<void>
+  readonly made: Made
+}
+
+/** The parts of a piece made into sound, heard, and set in its mix. */
+export async function soundingParts(
+  prepared: PreparedPiece,
+  { make, made }: Maker,
+  run: JobRun,
+): Promise<SoundingPart[]> {
+  await make(prepared.parts.flatMap(({ work }) => work))
+  const sounding = madeInto(prepared, made)
+  const groups = await groupTrials(prepared, sounding, run)
+  await make([
+    ...sounding.flatMap(({ trials }) => [...trials.values()]),
+    ...groups.flatMap(({ ways }) => ways),
+  ])
+  return setInMix(prepared, sounding, groups, made)
 }
 
 /** Tells how far a render is, by the frames that are made of those it needs: the parts, then their trials, then the mix. */

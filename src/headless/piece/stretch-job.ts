@@ -59,6 +59,11 @@ export interface StretchJob {
    * Absent: they all belong to it.
    */
   readonly ofSound?: number
+  /**
+   * The gain that brings it to that level, where this is a share of something
+   * that was heard whole. Absent: it is worked out from what there is of it.
+   */
+  readonly into?: number
   /** What the instrument plays. */
   readonly hands?: readonly Hand[]
   readonly recordings?: Recordings
@@ -75,6 +80,8 @@ export interface RenderedStretch extends Heard {
   readonly audio: PlanarAudio
   /** Its power in each band, as `bandsOf` gives it. Empty for one that is only heard. */
   readonly bands: Float32Array
+  /** The gain that brought it to the level its part's own effects hear it at. Absent where it has none. */
+  readonly into?: number
 }
 
 /** A tail is over once it stays this far under the loudest the stretch was, in dB. */
@@ -86,7 +93,7 @@ const COMES_IN_SEC = 0.002
 export async function renderStretch(job: StretchJob, run: JobRun): Promise<RenderedStretch> {
   const { sampleRate, ring, before = 0 } = job
   const total = ring ? ring.before + ring.frames + ring.after : before + job.frames + job.tail
-  const { channels } = await sounding(job, total, run)
+  const { channels, into } = await sounding(job, total, run)
   const audio = {
     sampleRate,
     channels: ring
@@ -102,7 +109,9 @@ export async function renderStretch(job: StretchJob, run: JobRun): Promise<Rende
         ),
   }
   const heard = hear(audio)
-  if (!job.onlyHeard) return { audio, ...heard, bands: bandsOf(audio) }
+  if (!job.onlyHeard) {
+    return { audio, ...heard, bands: bandsOf(audio), ...(into !== undefined && { into }) }
+  }
   const nothing = channels.map(() => new Float32Array(0))
   return { audio: { sampleRate, channels: nothing }, ...heard, bands: new Float32Array(0) }
 }
@@ -115,17 +124,21 @@ function from(channel: Float32Array, frame: number, sampleRate: number): Float32
   return rest
 }
 
-/** `total` frames of it, through all its effects and in time. */
-async function sounding(job: StretchJob, total: number, run: JobRun): Promise<PlanarAudio> {
+/** `total` frames of it, through all its effects and in time, with the gain its part's own effects heard it at. */
+async function sounding(
+  job: StretchJob,
+  total: number,
+  run: JobRun,
+): Promise<PlanarAudio & Pick<RenderedStretch, 'into'>> {
   const { effects } = job.patch
   const { ofSound = effects.length, ring } = job
   const audio = await through(job, await playing(job, total, run), [0, ofSound], run)
   if (ofSound === effects.length) return audio
-  const gain = intoEffects(audio, ring)
-  turn(audio, gain)
+  const into = job.into ?? intoEffects(audio, ring)
+  turn(audio, into)
   const made = await through(job, audio, [ofSound, effects.length], run)
-  turn(made, 1 / gain)
-  return made
+  turn(made, 1 / into)
+  return { ...made, into }
 }
 
 /**
