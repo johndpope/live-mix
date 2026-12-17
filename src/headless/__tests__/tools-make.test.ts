@@ -359,6 +359,15 @@ describe('a document with something wrong', () => {
     expect(await keptAs('hail@1')).toMatchObject({ from: 'rain@1' })
   })
 
+  it('is set against what was named beside it where it was a whole one of its own', async () => {
+    await done({ tune: RAIN })
+    await done({ tune: { ...RAIN, number: 5 } })
+    await refusal({ from: 'rain@1', tune: { title: 'Hail', number: 'four' } })
+    const text = await done({ from: 'hail@draft', change: { number: 4 } })
+    expect(text).toContain('since rain@1: ')
+    expect(await keptAs('hail@1')).toMatchObject({ from: 'rain@1' })
+  })
+
   it('is set against the newest of its title where what it was changed from is gone', async () => {
     await done({ tune: RAIN })
     const draft = { title: 'Rain', number: 'four' }

@@ -323,9 +323,10 @@ describe('a name with a letter wrong', () => {
   const INTIMATE = playing({ sound: 'felt-piano', preset: 'Intimat' })
   const HOT_GLUE = 'tape: Hot glue'
   const washed = (effects: JsonValue): Call => [makeSound, { from: 'owl', change: { effects } }]
+  // A layer is called what whoever writes it likes, with a point in it too.
   const layered = (its: JsonObject): Call => [
     makeSound,
-    { sound: { title: 'Hit', layers: { hit: { kind: 'played', notes: 'C4:1', ...its } } } },
+    { sound: { title: 'Hit', layers: { 'hit.low': { kind: 'played', notes: 'C4:1', ...its } } } },
   ]
   // Each of these is what something else is called too: a sound of the bank, and a recipe.
   const WIDE = playing({ sound: 'aurora', preset: 'Wide stringz' })
@@ -511,6 +512,7 @@ describe('what a sound begins from', () => {
     layers: { latch: { kind: 'struck', material: 'metal', size: 0.3 } },
   }
   const change = { title: 'Low gate' }
+  const more = (layer: JsonValue): JsonObject => ({ layers: { more: layer } })
   const DOOR = 'door-close "Door closes"'
 
   const reject = (...names: readonly string[]): Promise<string> =>
@@ -577,10 +579,10 @@ describe('what a sound begins from', () => {
     ['a recipe', { from: 'door-close', change }, DOOR, 'door-close'],
     ['one in a whole sound', { sound: { ...change, from: 'door-close' } }, DOOR, 'door-close'],
     ['what was made here', { from: 'gate@1', change }, 'gate@1', 'gate@1'],
+    ['what was made of a recipe', { from: 'door-closes@1', change }, DOOR, 'door-close'],
   ])('is told of until all that is wrong is right: %s', async (_, first, called, handle) => {
-    await made({ sound: GATE })
+    await toldEach({ sound: GATE }, { from: 'door-close' })
     await reject(handle)
-    const more = (layer: JsonValue): JsonObject => ({ layers: { more: layer } })
     const wrong = Object.entries(first).map(([field, its]) => [
       field,
       typeof its === 'string' ? its : { ...(its as JsonObject), ...more({ kind: 'sung' }) },
@@ -593,6 +595,20 @@ describe('what a sound begins from', () => {
       ),
     ).toEqual([1, 2, 3].map(() => toldOf(called, handle)))
     expect(await host.works.open('low-gate@1')).toHaveProperty('work')
+  })
+
+  it('is that recipe still where something else was made under its name since', async () => {
+    await reject('owl')
+    await toldEach(
+      { from: 'owl', change: more({ kind: 'sung' }) },
+      { from: 'owl', change: { seconds: 1 } },
+    )
+    expect(
+      await toldEach(
+        { from: 'owl@draft', change: more({ kind: 'hummed' }) },
+        { from: 'owl@draft', change: more(null) },
+      ),
+    ).toEqual([toldOf('owl'), toldOf('owl')])
   })
 
   it('is one variation where that is named, and nothing is told of the others', async () => {
@@ -611,9 +627,21 @@ describe('what a sound begins from', () => {
       toldOf('door-closes@1'),
       toldOf('gate@1', 'gate@1', 'sound'),
     ])
+    // Once, though it is what was named and what comes of it.
+    expect(await toldEach({ from: 'gate@1', sound: { title: 'Gate' } })).toEqual([toldOf('gate@1')])
     // One that is all new begins from nothing, whatever it is set beside.
     const sound = { ...GATE, ...change }
     expect(await toldEach({ from: 'gate@1', sound })).toEqual(['nothing'])
+  })
+
+  it('is told of before what plays in it', async () => {
+    await reject('door-close', 'tape: Hot glue')
+    const text = toldIn(await made({ from: 'door-close', change: { effects: [HOT] } }))
+    expect(text.split('\n').slice(0, 3)).toEqual([
+      SEVERAL,
+      `- from: ${DOOR} was rejected ("no more")`,
+      '- effects[0]: tape with the preset "Hot glue" was rejected ("no more")',
+    ])
   })
 
   it('is told of where that is a piece as well', async () => {

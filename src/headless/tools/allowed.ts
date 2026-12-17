@@ -160,6 +160,7 @@ export async function lifting(
       its: ownOf(each, library),
     })),
   ]).map((each) => ({ ...each, called: wide }))
+  // Answers write a series with its path, and the end of one means what the whole of it does.
   const inOrder: readonly (readonly Allowed[])[] = isPath(name)
     ? [together, narrow]
     : [narrow, together]
