@@ -171,7 +171,8 @@ describe('a piece that a game plays note by note', () => {
   })
 
   it('strikes each note as hard as the piece does, also where a hand goes deeper than its instrument', async () => {
-    const piece = await pieceOf(PERFORMED)
+    // It goes round, as a game has it. A piece that ends slows down there, and lies otherwise in time.
+    const piece = await pieceOf({ ...PERFORMED, loop: true })
     const { prepared } = await renderPiece(piece, RUN)
     const [{ played, work }] = prepared.parts
     /** How hard each note is struck, in the order of their pitch. */
