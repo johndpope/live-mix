@@ -625,10 +625,12 @@ rendered for it.
 What a person never wants to hear again goes to `keep_verdict` in `reject`: by
 its number in a trial, by its id, or by its whole name. A name that is only like
 one is not taken, and the near ones are told, because what is rejected is not
-seen again. Where a sign alone tells two names apart, as in `Bass C1` and
-`Bass C-1`, the one that is written as it was sent is meant. After a number can
-stand what was said of that one alone: `"3: sounds like a toy"`. The reason of
-all the others is `said`. A number that is written in another way, such as
+seen again. Case makes no difference, nor the space, `_` or `-` between two
+words. Any other sign does, the minus before a number too, in a name and in each
+folder of a path: `808 C#` is not `808 C`, and `Bass C-1` is not `Bass C1`. What
+is written just as it was sent is meant before all else. After a number can stand
+what was said of that one alone: `"3: sounds like a toy"`. The reason of all the
+others is `said`. A number that is written in another way, such as
 `"3) like a toy"`, is not taken, and the answer shows how it is.
 
 | What is sent                                                 | What is rejected                                                                                                              |
@@ -647,10 +649,11 @@ and with a version, as in `owl@1`, only what was made here. One drum of a kit
 cannot be rejected by itself, and the answer says what can. An answer writes a
 series with a sign for its number, such as `Kick #`, and it is meant by that too,
 with the path of its folder before it or with `whole`. Only a sound that is
-called just that comes first. Where `whole` can mean nothing of one of the names,
-nothing is rejected, and the answer has the two calls to send in place of the
-one. Nor is anything rejected where a sound that is in `liked` would go with it.
-Then `allow` in the same call keeps that sound.
+called just that comes first, and a folder that has just that path. Where `whole`
+can mean nothing of one of the names, nothing is rejected, and the answer has the
+two calls to send in place of the one. Nor is anything rejected where a sound
+that is in `liked` would go with it. Then `allow` in the same call keeps that
+sound.
 
 What comes into a rejected folder or series later is rejected too. `allow`
 offers again what it names, and no more. A sound that was rejected with its
@@ -706,9 +709,9 @@ or among the presets of its instrument, is still offered, after what is as good
 and lies elsewhere.
 
 What is named by its id or its whole name is played, whatever was said of it: as
-the sound of a part, in a trial, as a layer of a sound effect, as the recipe that
-one begins from, and as an effect behind any of these. The answer says so before
-all else, with the place where each stands:
+the sound of a part, in a trial, as a layer of a sound effect, as the recipe or
+the version that a new one begins from, and as an effect behind any of these. The
+answer says so before all else and each time, with the place where each stands:
 
 ```
 They asked never to hear this again, and it is played all the same:
