@@ -281,7 +281,7 @@ export const measureAudio: HeadlessTool = {
       profile: {
         type: 'string',
         description:
-          'What it is read beside, this once: recordings, by their name in make_profile, or "none" for an even mix. Unless given, a piece is read beside what it goes by, which "profile" in make_music changes.',
+          'What it is read beside, this once: recordings, by their name in make_profile, which lists them with {}, or "none" for an even mix. Unless given, a piece is read beside what it goes by, which "profile" in make_music changes.',
       },
     },
     required: ['of'],
