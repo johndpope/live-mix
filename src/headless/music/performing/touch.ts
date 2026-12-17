@@ -66,9 +66,10 @@ const FULLER = 16
 const UNDER = 14
 /**
  * What lies under the line goes with where the line is over a quarter of a bar
- * to each side, and not with one note of it. Over half a bar comes a little
- * nearer to the pianists, by a tenth of a unit. But then the fullest note of a
- * phrase stands alone: its chord has not come up with it.
+ * to each side, and not with one note of it. Over half a bar comes nearer to the
+ * pianists, by a tenth of a unit where `shape` is 0.5 and by 0.7 where it is 1.
+ * But then the fullest note of a phrase stands alone: its chord has not come up
+ * with it.
  */
 const WITH_BARS = 0.25
 /** How much less than the rest the line strays: a pianist who plays a piece again strays by 3 units in it, and by 4.5 over all notes. */
