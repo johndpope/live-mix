@@ -359,6 +359,29 @@ describe('a part that is not heard', () => {
     expect((await answered(moved)).try).toEqual(still)
   })
 
+  it('is told of with nothing to change in the part where the effects of its group take it away', async () => {
+    const filter = { device: 'filter', params: { type: 'Low pass', frequency: 1500 } }
+    const grouped = (at: number, effects: JsonValue[], more: JsonObject = {}): JsonObject =>
+      tones(
+        { lead: { sound: 'mid', group: 'both' }, pad: { sound: 'high', level: at, group: 'both' } },
+        { groups: { both: { effects } }, ...more },
+      )
+    const shut = { device: 'utility', params: { gainDb: -80 } }
+    const alone = { ...LEAD, pad: { sound: 'high', group: 'one' } }
+    for (const [asked, by] of [
+      [grouped(0, [filter, filter]), '"both"'],
+      [grouped(-40, [filter, filter]), '"both"'],
+      [tones(alone, { groups: { one: { effects: [shut] } } }), '"one"'],
+      [grouped(0, ['utility'], { mix: { effects: [filter, filter] } }), 'the whole'],
+    ] as const) {
+      const { report } = await reporter.of(asked)
+      expect(problemsIn(report)).toEqual(['silent_part pad'])
+      expect(report.problems[0]).not.toHaveProperty('try')
+      expect(report.problems[0].how).toContain(`What is done to ${by} takes it away`)
+    }
+    expect(problemsIn((await reporter.of(grouped(0, ['utility']))).report)).toEqual([])
+  })
+
   it('is told of from the level on at which the table of the parts has it so', async () => {
     // At -28 it lies 35.0 dB under the whole, which is heard. Every figure is told to a tenth.
     for (const [at, isHeard] of [
@@ -586,6 +609,73 @@ describe('a part in the way of a bass', () => {
       expect(report.problems[0].how).toMatch(/^Cut it off under \d+ Hz, or /)
     }
   })
+
+  it('is told of as what its group makes of it, and not once that cuts it off', async () => {
+    const through = (params: JsonObject): JsonObject => ({
+      parts: { lead: { group: 'both' }, pad: { group: 'both' } },
+      groups: { both: { effects: [{ device: 'parametric-eq', params }] } },
+    })
+    const crowded = beside(0)
+    const { report } = await reporter.changed(crowded, through({ lowCut: 200 }))
+    expect(problemsIn(report)).toEqual([])
+    const clear = tones({ ...LEAD, bass: { sound: 'deep' }, pad: { sound: 'as deep', level: 0 } })
+    expect(problemsIn((await reporter.of(clear)).report)).toEqual([])
+    const lifted = await reporter.changed(clear, through({ band1Freq: 80, band1Gain: 9 }))
+    expect(problemsIn(lifted.report)).toEqual(['crowded_low_end pad'])
+  })
+
+  /** Some parts, with those that are named in one group. */
+  const grouped = (names: readonly string[], parts: Record<string, JsonObject>): JsonObject =>
+    Object.fromEntries(
+      Object.entries(parts).map(([name, part]) => [
+        name,
+        names.includes(name) ? { ...part, group: 'one' } : part,
+      ]),
+    )
+
+  // A group is made as loud as its parts are. What a cut leaves of one comes up with all of the
+  // group, where its effects let less of that through, and what else is in it does as well.
+  const dull = { device: 'filter', params: { type: 'Low pass', frequency: 300 } }
+  const deep = { device: 'parametric-eq', params: { band1Freq: 80, band1Gain: 12 } }
+  it.each<[string, readonly string[], JsonObject, string, number, number]>([
+    ['takes the rest away', ['lead', 'pad'], dull, 'high in its band', -4, 300],
+    ['lifts it there', ['lead', 'pad'], deep, 'high in its band', 2, 300],
+    ['has nothing else in it', ['pad'], deep, 'low in its band', 4, 200],
+    ['has the bass in it too', ['pad', 'bass'], deep, 'high in its band', 8, 300],
+  ])(
+    'is cut off as far as it has to be where its group %s',
+    async (_, names, effect, pad, level, cut) => {
+      const each = { lead: { sound: 'mid' }, bass: { sound: 'deep' }, pad: { sound: pad, level } }
+      const groups = { one: { effects: [effect] } }
+      const problem = await answered(tones(grouped(names, each), { groups }))
+      expect(problem).toMatchObject({ code: 'crowded_low_end', parts: ['pad', 'bass'] })
+      expect(JSON.stringify(problem.try)).toContain(`"lowCut":${cut}`)
+    },
+  )
+
+  it.each(['pad', 'bass'])(
+    'is cut off no less far where "%s" is in a group that goes through no effect',
+    async (name) => {
+      // It is 20 dB further down where a cut takes far more of it. No group comes up for that.
+      const each = {
+        ...{ ...LEAD, bass: { sound: 'deep', level: -4 } },
+        pad: { sound: 'deep, and then deeper', level: 7 },
+      }
+      const play = (cut: string) => ({
+        play: { lead: 'C4:8', bass: 'C4:8', pad: { cut, at: [0] } },
+      })
+      const { try: change } = await answered(
+        tones(grouped([name], each), {
+          ...{ groups: { one: {} }, form: 'A B' },
+          sections: {
+            A: { bars: 2, ...play('0s-4s') },
+            B: { bars: 2, ...play('4s-8s'), moves: { 'pad.level': -20 } },
+          },
+        }),
+      )
+      expect(JSON.stringify(change)).toContain('"lowCut":200')
+    },
+  )
 
   it('is one where both play, and not where the bass rests', async () => {
     const parts = { ...LEAD, bass: { sound: 'deep' }, pad: { sound: 'as deep', level: 5 } }

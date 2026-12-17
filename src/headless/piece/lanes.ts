@@ -224,7 +224,8 @@ export function pathOf(courses: readonly Course[], target: MoveTarget, base: num
   return courses.find((each) => targetName(each.target) === name) ?? { base, points: [] }
 }
 
-const laneOf = ({ base, points }: Path): ParamLane =>
+/** A path as a lane, which tells where that is at any second. */
+export const laneOf = ({ base, points }: Path): ParamLane =>
   new ParamLane({ breakpoints: points, defaultValue: base })
 
 /** What a control is at each second of the piece: where its course has it, or `base` where none moves it. */

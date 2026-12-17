@@ -7,7 +7,7 @@ import { FieldReader } from '../fields'
 import { BAND_EDGES, BANDS, bandsOf } from '../piece/bands'
 import { readEffects } from '../piece/effects'
 import { groupOf } from '../piece/roles'
-import { dbOf, HOP_SEC, loudnessOf } from '../piece/series'
+import { dbOf, gainOf, HOP_SEC, loudnessOf } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { quoted } from '../say'
 import { weighed } from './ear'
@@ -50,7 +50,7 @@ export function crowdedLowEnd(heard: HeardPiece): Problem[] {
       const mine = spreadOf(rows.bands, both)
       const over = decibels(low(mine) / low(spreadOf(bass.bands, both)))
       if (low(mine) <= trace || over <= -IN_THE_WAY) return []
-      const cut = cutThatDoes(heard, rows, both, over)
+      const cut = cutThatDoes(heard, rows, bass, both)
       const { name } = bass.part.part
       const higher = 'lay it an octave higher'
       return [
@@ -99,23 +99,39 @@ function spreadOf(bands: Float32Array, places: HeardPiece['places']): Spread {
 }
 
 /**
- * The lowest cut-off that takes a part out of the way. What is cut away makes
- * it softer, and a part is brought back to its place by its loudness, so what
- * is left of it down there comes up again with all the rest.
+ * The lowest cut-off that takes a part out of the way of a bass. What is cut
+ * away makes it softer, and a part is brought back to its place by its
+ * loudness, so what is left of it down there comes up again with all the rest.
+ * A group whose effects let less of that through comes up in the same way.
  */
 function cutThatDoes(
   heard: HeardPiece,
   { part, bands }: PartRows,
+  bass: PartRows,
   both: HeardPiece['places'],
-  over: number,
 ): number | undefined {
+  const { within } = part
+  // The group that comes up. Where the bass is in it too it comes up as well, and the part is no nearer to it.
+  const group =
+    within?.bands && bass.part.within !== within
+      ? heard.masking.parts.filter((each) => each.part.within === within)
+      : []
+  /** How loud that is where the part is there with so much in each band. */
+  const loudWith = (own: Float32Array): number =>
+    loudnessIn(
+      own.map((power, at) =>
+        group.reduce((sum, each) => (each.part === part ? sum : sum + each.bands[at]), power),
+      ),
+    )
   const made = madeInBands(heard, part)
   return CUTS.find((cut) => {
     // A band is wide beside the slope of a cut, so what is left is measured where the part lies in it.
     const left = madeInBands(heard, part, (hz) => 1 / (1 + (cut / hz) ** 4))
-    const there = bands.map((power, at) => (made[at] > 0 ? (power * left[at]) / made[at] : 0))
-    const lost = decibels(low(spreadOf(there, both)) / low(spreadOf(bands, both)))
-    return over + lost + loudnessIn(made) - loudnessIn(left) <= -IN_THE_WAY - SURE
+    const up = gainOf(loudnessIn(made) - loudnessIn(left)) ** 2
+    const there = bands.map((power, at) => (made[at] > 0 ? (power * left[at] * up) / made[at] : 0))
+    const over = decibels(low(spreadOf(there, both)) / low(spreadOf(bass.bands, both)))
+    const lifted = group.length > 0 ? loudWith(bands) - loudWith(there) : 0
+    return over + lifted <= -IN_THE_WAY - SURE
   })
 }
 

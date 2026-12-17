@@ -76,20 +76,25 @@ export function trialOf(
 }
 
 /**
- * The job that hears how loud a sound comes out of some devices, and hands
- * back nothing else. What comes out in its first `before` frames is not
- * counted: in those the devices get to work.
+ * The job that hears how loud a sound comes out of some devices, in each band
+ * too where that is asked, and hands back nothing else. What comes out in its
+ * first `before` frames is not counted: in those the devices get to work.
  */
 export function heardThrough(
   devices: readonly PatchDevice[],
   audio: PlanarAudio,
-  { gain, seed, before = 0 }: { gain: number; seed: number; before?: number },
+  {
+    gain,
+    seed,
+    before = 0,
+    inBands,
+  }: { gain: number } & Pick<StretchJob, 'seed' | 'before' | 'inBands'>,
 ): StretchJob {
   const { channels, sampleRate } = audio
   const frames = channels[0].length
   return {
     ...{ sampleRate, before, frames: frames - before, tail: RINGS_SEC * sampleRate },
-    ...{ seed, moves: [], onlyHeard: true },
+    ...{ seed, moves: [], onlyHeard: true, inBands },
     patch: { id: 'trial', name: '', category: '', description: '', effects: devices },
     recordings: {
       takes: [audio],

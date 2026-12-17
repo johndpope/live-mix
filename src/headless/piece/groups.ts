@@ -7,22 +7,25 @@
 // themselves, as the piece sets those or as they stand wherever their controls
 // go. What they change of how loud it is, is taken back in the mix. Of one
 // that is slow to follow its control, as some compressors are, more or less is
-// heard until it has.
+// heard until it has. What they make of each band stays, and is told to whoever
+// asks how well a part of the group is heard.
 
 import { type PatchDevice } from '../../core/devices/patch'
 import { canonicalJson, type JsonValue } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { type JobRun } from '../jobs'
 import { bounceOnTime } from '../render'
+import { BANDS, bandsOf } from './bands'
 import { scoreOf, type SetGroup, type SetPart, type Window } from './compile'
 import { REST_SEC } from './chain'
 import { fade } from './ends'
 import { MIX, type PieceGroup } from './format'
-import { type Course, valueOver } from './lanes'
+import { type Course, type Path, valueOver } from './lanes'
 import { INTO_EFFECTS } from './levels'
 import { type PreparedPiece } from './prepare'
-import { gainOf, hear, type Heard, HOP_SEC, loudnessOf } from './series'
+import { gainOf, hear, HOP_SEC, loudnessOf } from './series'
 import { EDGE_SEC, fullest, heardThrough, MOST_DB, sumOf, TRIAL_SEC, TRIED_SEC } from './spaces'
+import { type RenderedStretch } from './stretch-job'
 import { TAIL_SEC } from './stretches'
 import { type Asked, seedFor } from './work'
 
@@ -42,6 +45,12 @@ const MOST_WAYS = 17
  * one. What shuts it further, as a gate or a filter does, is meant to be heard.
  */
 const MOST_EVENED = 6
+/**
+ * A band with less than this of all that goes into the effects does not say how
+ * much of it they let through: what comes out there can be what they add to the
+ * others.
+ */
+const A_TRACE = 1e-4
 
 /** A group with what plays in it. */
 export interface PlayingGroup {
@@ -59,8 +68,9 @@ export interface GroupTrial {
   readonly group: PieceGroup
   /** What brings its parts to its effects, in dB, before its level. */
   readonly into: number
-  /** How much of them goes in where they are tried: the sum of its power. */
+  /** How much of them goes in where they are tried: the sum of its power, and the same in each band. */
   readonly sent: number
+  readonly sentIn: Float64Array
   /** How many tenths of a second count of what comes out there. Absent: all of them, with what rings on. */
   readonly counted?: number
   /** What comes out of its effects there, for each way that they stand. */
@@ -185,11 +195,12 @@ export async function groupTrialOf(
     ...{ group, turns },
     into: up + missing,
     sent: sumOf(tried.power.subarray(lead)) * gain * gain,
+    sentIn: inEachBand(bandsOf(tried.audio).subarray(lead * BANDS)).map((sum) => sum * gain * gain),
     // As much rings on into it as out of it, but where the piece begins with it.
     counted: lap === undefined && first === 0 ? undefined : width,
     ways: ways.map((effects): Asked => {
       const how = { gain, seed: seedFor(effects, piece.seed), before: lead * hop }
-      const job = heardThrough(effects, tried.audio, how)
+      const job = heardThrough(effects, tried.audio, { ...how, inBands: true })
       const what = { group: effects, of: tried.key, ...how }
       return {
         key: JSON.stringify(canonicalJson(what as unknown as JsonValue)),
@@ -198,6 +209,15 @@ export async function groupTrialOf(
       }
     }),
   }
+}
+
+/** How much of a sound there is in each band, of rows of them. */
+function inEachBand(rows: Float32Array): Float64Array {
+  const sums = new Float64Array(BANDS)
+  rows.forEach((power, at) => {
+    sums[at % BANDS] += power
+  })
+  return sums
 }
 
 /** A number that is the same when it is worked out again from others that were. */
@@ -230,24 +250,40 @@ async function together(
  * shuts it by far more than where it is the most open is heard to do so.
  */
 export function setGroup(
-  { group, into, sent, counted, ways, turns }: GroupTrial,
-  heard: (way: Asked) => Heard,
+  { group, into, sent, sentIn, counted, ways, turns }: GroupTrial,
+  heard: (way: Asked) => RenderedStretch,
 ): SetGroup {
   const louder = ways.map(
     (way) => 10 * Math.log10(sumOf(heard(way).power.subarray(0, counted)) / sent),
   )
   const least = Math.max(Math.min(0, Math.max(...louder)) - MOST_EVENED, -MOST_DB)
-  const back = louder.map((db) => gainOf(-Math.max(least, db) - into))
+  const taken = louder.map((db) => -Math.max(least, db))
+  /** What is so much in each of the ways, over the piece. */
+  const going = (inWays: readonly number[]): Path => ({
+    base: inWays[0],
+    points: turns.map(({ timeSec, way }) => ({
+      timeSec,
+      value: inWays[way],
+      curve: 'exponential',
+    })),
+  })
+  const trace = sentIn.reduce((sum, power) => sum + power, 0) * A_TRACE
+  const telling = [...sentIn.keys()].filter((band) => sentIn[band] > trace)
+  /** The band that says how much is let through of one: itself, or else the nearest that does. */
+  const told = Array.from(sentIn.keys(), (band) =>
+    telling.reduce((near, each) => (Math.abs(each - band) < Math.abs(near - band) ? each : near)),
+  )
+  const made = ways.map((way, n) => {
+    const rows = counted === undefined ? undefined : counted * BANDS
+    const out = inEachBand(heard(way).bands.subarray(0, rows))
+    const left = (band: number): number => (gainOf(taken[n]) ** 2 * out[band]) / sentIn[band]
+    // Also of one that does not say it, no more is let through than comes out there.
+    return told.map((near, band) => Math.min(left(near), sentIn[band] > 0 ? left(band) : Infinity))
+  })
   return {
     group,
     into: gainOf(into),
-    back: {
-      base: back[0],
-      points: turns.map(({ timeSec, way }) => ({
-        timeSec,
-        value: back[way],
-        curve: 'exponential',
-      })),
-    },
+    back: going(taken.map((db) => gainOf(db - into))),
+    bands: Array.from({ length: BANDS }, (_, band) => going(made.map((each) => each[band]))),
   }
 }

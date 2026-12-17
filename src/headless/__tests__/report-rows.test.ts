@@ -54,13 +54,13 @@ const PUFF = recording(
 const LATE = { device: 'tape-echo', preset: 'Long dark trail' }
 const LOUDER = { device: 'utility', params: { gainDb: 9 } }
 
-const made = async (document: JsonObject): Promise<RenderedPiece> =>
+const made = async (document: JsonObject, sampleRate?: number): Promise<RenderedPiece> =>
   renderPiece(
     await pieceOf(
       { feel: STRICT, mix: { loudness: -30 }, ...document },
       ...[HISS, CLACK, RING, KNOCK, PUFF],
     ),
-    { sliceMs: 0 },
+    { sliceMs: 0, sampleRate },
   )
 
 const rowsIn = (rendered: RenderedPiece): PartRows[] => rowsOf(rendered, bandsOf(rendered.audio))
@@ -302,6 +302,124 @@ describe('a part in the finished piece', () => {
       expect(apart(all(rows.power), all(power)), name).toBeLessThan(1.2)
       expect(apart(spreadOf(rows.bands), spreadOf(bands)), name).toBeLessThan(1.2)
     }
+  })
+
+  it.each([
+    [
+      'lift the band that it lies in',
+      { device: 'parametric-eq', params: { band1Freq: 494, band1Gain: 12 } },
+    ],
+    ['take most of it away', { device: 'filter', params: { type: 'High pass', frequency: 1500 } }],
+  ])('is as loud as it is measured alone where the effects of its group %s', async (_, effect) => {
+    // The two bells meet in step, and come to more together than their powers do.
+    const bell = { sound: 'ring', level: -6, group: 'all' }
+    const rendered = await made({
+      parts: { wind: { sound: 'hiss', group: 'all' }, bell, twin: bell, puff: 'puff' },
+      groups: { all: { effects: [effect] } },
+      sections: {
+        A: {
+          bars: 2,
+          play: {
+            ...{ wind: { hold: true }, puff: { steps: 'x...x...' } },
+            ...{ bell: 'B4:4 | B4:4', twin: 'B4:4 | B4:4' },
+          },
+        },
+      },
+    })
+    for (const name of ['wind', 'bell', 'puff']) {
+      const { rows, power, bands } = await beside(rendered, name)
+      expect(apart(all(rows.power), all(power)), name).toBeLessThan(1.2)
+      expect(apart(spreadOf(rows.bands), spreadOf(bands), 20), name).toBeLessThan(1.2)
+    }
+  })
+
+  it('is so where the effects of its group ring on over the join of a piece that loops', async () => {
+    // What is struck in one round is heard in the next one but one.
+    const late = { device: 'delay', params: { timeSec: 3, feedback: 0, mix: 1 } }
+    const rendered = await made({
+      loop: true,
+      parts: { puff: { sound: 'puff', group: 'late' }, wind: 'hiss' },
+      groups: { late: { effects: [late] } },
+      sections: {
+        A: { bars: 1, play: { puff: { steps: '............x...' }, wind: { hold: true } } },
+      },
+    })
+    const { rows, power } = await beside(rendered, 'puff')
+    expect(apart(all(rows.power), all(power))).toBeLessThan(1.2)
+  })
+
+  it('is so behind the effects of its group in a file with nothing in its highest bands', async () => {
+    const filter = { device: 'filter', params: { type: 'Low pass', frequency: 1000 } }
+    const rendered = await made(
+      {
+        parts: { wind: { sound: 'hiss', group: 'dull' } },
+        groups: { dull: { effects: [filter] } },
+        sections: { A: { bars: 1, play: { wind: { hold: true } } } },
+      },
+      16_000,
+    )
+    const { rows, power } = await beside(rendered, 'wind')
+    expect(apart(all(rows.power), all(power))).toBeLessThan(1.2)
+  })
+
+  it('follows the effects of its group where a section moves them', async () => {
+    const rendered = await made({
+      parts: { wind: { sound: 'hiss', group: 'dull' }, bell: 'ring' },
+      groups: { dull: { effects: [{ device: 'filter', params: { type: 'Low pass' } }] } },
+      sections: {
+        A: {
+          ...{ bars: 2, play: { wind: { hold: true }, bell: 'A4:4 | A4:4' } },
+          moves: { 'dull.frequency': 400 },
+        },
+        B: { like: 'A', moves: { 'dull.frequency': [400, 12000] } },
+      },
+      form: 'A B',
+    })
+    const { rows, bands } = await beside(rendered, 'wind')
+    // Its highs, from 2.8 kHz on: next to nothing of them in the first two bars, and more and more after that.
+    const highs = (each: Float32Array): number[] =>
+      Array.from({ length: each.length / BANDS }, (_, row) =>
+        each.subarray(row * BANDS + 17, (row + 1) * BANDS).reduce((sum, power) => sum + power, 0),
+      )
+    const [said, truly] = [highs(rows.bands), highs(bands)]
+    for (const [from, to] of [
+      [0, 30],
+      [45, 55],
+      [55, 65],
+      [70, 78],
+    ]) {
+      const within = (of: number[]): number[] => all(of.slice(from, to))
+      expect(apart(within(said), within(truly)), `${from}`).toBeLessThan(3)
+    }
+  })
+
+  it('is given back by a space as it was before the effects of its group', async () => {
+    const rendered = await made({
+      parts: { puff: { sound: 'puff', send: { hall: 0 }, group: 'dull' } },
+      groups: {
+        dull: { effects: [{ device: 'filter', params: { type: 'Low pass', frequency: 300 } }] },
+      },
+      spaces: { hall: 'hall-reverb' },
+      sections: { A: { bars: 2, play: { puff: { steps: 'x.......x.......' } } } },
+    })
+    const { rows, bands } = await beside(rendered, 'puff')
+    expect(apart(spreadOf(withWet(rows)), spreadOf(bands), 20)).toBeLessThan(3)
+  })
+
+  it('is no louder for what the effects of its group add to what others play in it', async () => {
+    // Those are heard where the group is the loudest: in the bars in which the bell is alone in it.
+    const drive = { device: 'saturator', params: { driveDb: 12, mix: 0.2 } }
+    const rendered = await made({
+      parts: { bell: { sound: 'ring', group: 'hot' }, wind: { sound: 'hiss', group: 'hot' } },
+      groups: { hot: { effects: [drive] } },
+      sections: {
+        A: { bars: 8, play: { bell: Array<string>(8).fill('A4:1 A4:1 A4:1 A4:1').join(' | ') } },
+        B: { bars: 1, play: { wind: { hold: true } }, moves: { 'wind.level': -20 } },
+      },
+      form: 'A B',
+    })
+    const { rows, bands } = await beside(rendered, 'wind')
+    expect(apart(spreadOf(rows.bands), spreadOf(bands), 20)).toBeLessThan(3)
   })
 
   it('comes round over the join of a piece that loops', async () => {

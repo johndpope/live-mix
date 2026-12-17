@@ -21,9 +21,11 @@ const MEASURED_UNDER = 60
 const FAR = 15
 /** The gentlest ducking that is heard as one. */
 const GENTLE: Pick<Duck, 'down' | 'back'> = { down: 6, back: 0.5 }
-/** What answers a part that no change of its own brings back. */
+/** What answers a part that no change of its own brings back: what is done to the whole takes it away, or to its group. */
 const LOST_IN_THE_WHOLE =
   'What is done to the whole takes it away: change the effects of the mix or the moves of its level, and not the part'
+const lostIn = (group: string): string =>
+  `What is done to ${quoted(group)} takes it away: change the effects of that group, and not the part`
 /** How far from the loudness that was asked for a piece can be, in LU. */
 const NEAR = 1
 /** Silence of so many seconds is a hole, where it is more than half of a section. */
@@ -102,9 +104,12 @@ function softParts(heard: HeardPiece): Problem[] {
       const under = Math.min(MEASURED_UNDER, rendered.loudness - loudness)
       const group = rows.part.within?.group
       const levels = [part.level, group?.level ?? 0].map((level) => Math.min(0, level))
-      // How loud it would be with all that its own level, its group, its moves and its stepping back take from it.
-      const lacks = gainOf(taken - levels[0] - levels[1]) ** 2
-      const inFull = roundedOr(loudnessOf(rows.power.map((power) => power * lacks)))
+      // All that its own level, that of its group, its moves and its stepping back take from it.
+      const lacks = taken - levels[0] - levels[1]
+      /** Whether it is heard with so much more of it. That is no figure where all of it was taken away. */
+      const isBackWith = (db: number): boolean =>
+        db === Infinity ||
+        isHeard(roundedOr(loudnessOf(rows.power.map((power) => power * gainOf(db) ** 2))), whole)
       const byGroup = group !== undefined && group.level < part.level
       const back: JsonObject = byGroup
         ? { groups: { [group.name]: { level: 0 } } }
@@ -114,8 +119,13 @@ function softParts(heard: HeardPiece): Problem[] {
           ...{ code: 'silent_part', parts },
           said: `${named} is not heard: it lies ${under < MEASURED_UNDER ? '' : 'more than '}${Math.round(under)} dB under the whole`,
           ...{ measured: rounded(-under), wanted: -NOT_HEARD },
-          ...(!isHeard(inFull, whole)
-            ? { how: LOST_IN_THE_WHOLE }
+          ...(!isBackWith(lacks)
+            ? {
+                how:
+                  group && isBackWith(lacks - rows.behindGroup)
+                    ? lostIn(group.name)
+                    : LOST_IN_THE_WHOLE,
+              }
             : -Math.min(...levels) > taken
               ? { try: back }
               : nearer(heard, rows)),

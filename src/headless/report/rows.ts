@@ -2,13 +2,14 @@
 // parts were heard once, where they were rendered, and once in each space that
 // they are sent to. What was done to them since is a gain that changes over
 // time, so how loud each is in the file, and where it lies from low to high,
-// follows without rendering it again. Effects over the whole do more than
-// that. What they make of the parts is read off the file.
+// follows without rendering it again. The effects of a group do more than
+// that, and what they make of each band is known from where the group was tried
+// in them. What effects over the whole make of the parts is read off the file.
 
 import { ParamLane } from '../../core/automation/ParamLane'
 import { BANDS } from '../piece/bands'
 import { MIX } from '../piece/format'
-import { duckingOf, strokesFor, valueOver } from '../piece/lanes'
+import { duckingOf, laneOf, strokesFor, valueOver } from '../piece/lanes'
 import { levelInGroup } from '../piece/levels'
 import { type SoundingPart } from '../piece/mix'
 import { type RenderedPiece } from '../piece/render'
@@ -19,6 +20,8 @@ import { weighed } from './ear'
 const LOOKS = 4
 /** What is softer than one step of a file of 16 bits is as good as nothing, as power. */
 const NEXT_TO_NOTHING = 2 ** -30
+
+const sumOf = (power: Float64Array): number => power.reduce((sum, each) => sum + each, 0)
 
 /** One part in the finished file. */
 export interface PartRows {
@@ -34,6 +37,8 @@ export interface PartRows {
   /** What its moves and those of its group make of its loudness over the whole piece, in dB, and what is left when it steps back for another. */
   readonly moved: number
   readonly ducked: number
+  /** What the effects of its group make of that, in dB. 0 for a part that goes through none. */
+  readonly behindGroup: number
   /** What its own level is in a tenth of a second, as a factor: what the part says, or what a move of its section does. */
   readonly levelAt: (row: number) => number
   /** The same of its group. 1 for a part that is in none. */
@@ -125,14 +130,36 @@ export function rowsOf(
     }
     const left = (after: number): number => (all > 0 ? 10 * Math.log10(after / all) : 0)
     const still = levelInGroup(part.part, prepared.groups)
+    const makes = part.within?.bands?.map(laneOf)
+    const heard = makes
+      ? behind({ power, bands }, (row, band) => makes[band].valueAt((row + 0.5) * HOP_SEC))
+      : { power, bands }
     return {
-      ...{ part, power, bands, wet: givenBack(part, bands), sounds: most > NEXT_TO_NOTHING },
+      ...{ part, ...heard, sounds: most > NEXT_TO_NOTHING },
+      // What it sends to its spaces goes there past the effects of its group.
+      wet: givenBack(part, bands),
       ...{ moved: all > 0 ? left(afterMoves) - still : 0, ducked: left(afterDucking) },
+      behindGroup: all > 0 ? 10 * Math.log10(sumOf(heard.power) / sumOf(power)) : 0,
       levelAt: (row) => own((row + 0.5) * HOP_SEC),
       groupAt: (row) => ofGroup((row + 0.5) * HOP_SEC),
     }
   })
   return meeting(prepared.piece.mix.effects.length > 0 ? behindEffects(rows, file) : rows, file)
+}
+
+/** What is left of a sound behind effects that make so much of each band in each row, as a factor on its power. */
+function behind(
+  { power, bands }: Pick<PartRows, 'power' | 'bands'>,
+  made: (row: number, band: number) => number,
+): Pick<PartRows, 'power' | 'bands'> {
+  const left = bands.map((each, at) => each * made(Math.floor(at / BANDS), at % BANDS))
+  return {
+    bands: left,
+    power: power.map((was, row) => {
+      const before = weighed(bands, row)
+      return before > 0 ? (was * weighed(left, row)) / before : 0
+    }),
+  }
 }
 
 /**
@@ -142,15 +169,11 @@ export function rowsOf(
  */
 function behindEffects(rows: readonly PartRows[], file: Float32Array): PartRows[] {
   const made = madeOf(file, rows)
-  const behind = (bands: Float32Array): Float32Array => bands.map((power, at) => power * made[at])
-  return rows.map((each) => {
-    const bands = behind(each.bands)
-    const power = each.power.map((was, row) => {
-      const before = weighed(each.bands, row)
-      return before > 0 ? (was * weighed(bands, row)) / before : 0
-    })
-    return { ...each, power, bands, wet: behind(each.wet) }
-  })
+  return rows.map((each) => ({
+    ...each,
+    ...behind(each, (row, band) => made[row * BANDS + band]),
+    wet: each.wet.map((power, at) => power * made[at]),
+  }))
 }
 
 /**

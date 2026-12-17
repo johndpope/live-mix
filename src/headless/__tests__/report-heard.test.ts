@@ -124,4 +124,29 @@ describe('how well a part is heard', () => {
       expect(Math.abs((part.loudness ?? 0) - (loudness ?? 0)), name).toBeLessThan(1.5)
     }
   })
+
+  it.each<[string, string, string[], JsonObject]>([
+    [
+      'lift what it plays',
+      'four',
+      ['bass', 'chords'],
+      { device: 'parametric-eq', params: { band1Freq: 300, band1Gain: 12 } },
+    ],
+    [
+      'take most of it away',
+      'waltz',
+      ['tune', 'bass'],
+      { device: 'filter', params: { type: 'Low pass', frequency: 250 } },
+    ],
+  ])('is said as it is where the effects of its group %s', async (_, piece, names, effect) => {
+    const { document } = await reporter.of(CLEAN_PIECES[piece])
+    const { rendered, report } = await reporter.changed(document, {
+      parts: Object.fromEntries(names.map((name) => [name, { group: 'both' }])),
+      groups: { both: { effects: [effect] } },
+    })
+    for (const name of names) {
+      const off = partOf(report, name).heard - (await trulyHeard(rendered, name))
+      expect(Math.abs(off), name).toBeLessThan(0.8)
+    }
+  })
 })
