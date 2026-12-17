@@ -34,6 +34,6 @@
       }
     },
     "form": "A B",
-    "mix": { "effects": ["tape"] }
+    "mix": { "preset": "Breaks with strings" }
   }
 }

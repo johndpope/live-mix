@@ -45,7 +45,7 @@ What a cue can say, and how to read the report of a rehearsal.
       "late": { "file": "~/Sounds/Announcer/The last train is late.wav" },
       "edge": { "file": "~/Sounds/Announcer/Stand back from the edge.wav" }
     },
-    "mix": { "music": -8 }
+    "mix": { "music": -10 }
   },
   "script": [
     { "at": 0, "music": "waiting", "ambience": "platform", "room": "platform" },
@@ -83,7 +83,7 @@ What a player does to the game itself is a cue as well. `{ "at": 4, "volume": { 
 - **`never came in`**, of a layer. Its dial was not up when a section began. Leave it up longer, or lower the mark in `when`.
 - **`dropped`**, with why. A few steps are no harm. `too soon after the one before`: a `gap` that is too long, or two that share an `id`. `as many of it as may sound at once`: more `voices`, or a shorter sound. `too much sounded that matters more`: a higher `priority`, or fewer sounds.
 - **`the rest under it`**, for each line. From 10 dB on a voice is clear. If it is less, the answer has the change that mends it, or names the effects and stings to keep quiet while somebody speaks.
-- **`each group`**, in LUFS. In this one, where every line was clear, the voice was at -21, the music at -27, the effects at -28 and the ambience at -44.
+- **`each group`**, in LUFS. In this one, where every line was clear, the voice was at -21, the music at -28, the effects at -28 and the ambience at -44.
 - **`never asked for`** and **`not called by the ambience`**: nobody has heard that. Let the next script play it.
 - **`missing`**: a file or a sound that is not there. In the game it is silence.
 

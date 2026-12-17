@@ -58,7 +58,7 @@ Two whole pieces, written out: one of loops that builds up, and one of written n
 - `D2:3` is a note of three beats, `r:1` a rest. The bass has the root of each chord in the keys.
 - B is A and what it adds. Beat and bass wait for it, so it arrives: 6 dB louder, and 5 on a phone. The tune goes up with them, or it lies as deep as the drums.
 - The end is the first bar at half speed, falling in one line. There one second of a take fills two, and its hiss and clicks lie an octave lower: a filter at 5000 that hid them goes to 2500, by `"keys.filter.frequency": 2500` in the `moves` of `End`.
-- The `mix` is bare: its chain comes last, _Breaks with strings_ in [mastering](mastering.md).
+- The `mix` is bare while you write. Last comes `{"mix": {"preset": "Breaks with strings"}}`, a ready chain ([mastering](mastering.md)): it comes out at -14, and the limiter holds nothing down.
 
 ## The other way round
 

@@ -177,7 +177,8 @@ with the package, so it can be made anywhere.
             }
           }
         },
-        "form": "A B"
+        "form": "A B",
+        "mix": { "loudness": -16 }
       },
       "layers": {
         "drums": { "parts": ["drums"], "when": { "danger": 0.5 } },
@@ -1114,13 +1115,17 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   any more stay, and are named: take them away before the folder goes out.
 - **A piece** becomes a phrase for each of its sections and a file for each layer.
   The layers are added up in the game, so a compressor, a drive, a tape or a limiter
-  that parts of several layers share is left out, and named. A section that comes
-  again unchanged is one file. It is another one where the sections around it do
-  something else to it: to a note that is written on into the next one, or with strokes
-  that a part of it has a `duck` for. What only a room, an echo or a slow release has
-  left of it by then is moved as it was after the first of them. In a piece with
-  `"performing"` most of its returns are takes of their own, each with a file. What a
-  hand plays goes as deep there as it does in the piece, and in live music the
+  that parts of several layers share is left out, and named. Of a
+  [ready chain](./pieces.md#a-chain-by-name) its EQ and its width are left then, and
+  music in one layer keeps all of it. The limiter at the end of a piece is in no file,
+  and what it held down stands out again in the game. So the piece above asks for -16
+  LUFS: without that limiter it is 0.3 dB louder, where at -14 it was 2.2, which is
+  told. A section that comes again unchanged is one file. It is another one where the
+  sections around it do something else to it: to a note that is written on into the next
+  one, or with strokes that a part of it has a `duck` for. What only a room, an echo or a
+  slow release has left of it by then is moved as it was after the first of them. In a
+  piece with `"performing"` most of its returns are takes of their own, each with a file.
+  What a hand plays goes as deep there as it does in the piece, and in live music the
   `velocity` of each note has it. A phrase begins with its instruments at rest, so its
   first tenth of a second can be a little louder than when it runs on: `sub-bass` by up
   to 2.4 dB, `ladder-bass` by up to 5.0 dB. A recording of strings or of wind begins up

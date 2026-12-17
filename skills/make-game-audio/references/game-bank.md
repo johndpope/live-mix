@@ -47,7 +47,7 @@ What a bank says of sounds, places, rooms, lines and levels.
       "text": "The last train is late."
     }
   },
-  "mix": { "music": -8 }
+  "mix": { "music": -10 }
 }
 ```
 
@@ -82,9 +82,9 @@ What `music` and `stings` can say is in [game-music](game-music.md). A finished 
 
 ## How loud
 
-A `level` is in dB, over or under what the thing was made at, and `mix` moves all of `music`, `ambience`, `effects` or `voice`. With nothing in `mix` the music is only 6 to 8 dB under a voice, and with -8 it was 14.
+A `level` is in dB, over or under what the thing was made at, and `mix` moves all of `music`, `ambience`, `effects` or `voice`. With nothing in `mix` the music was only 2 to 8 dB under a voice, and with -10 it was 12 to 18.
 
-Begin with the numbers of this page: music at -8, beds from -8 to -18, what is near at -4 to -6, and steps at -8, or at -12 if people walk while somebody speaks. Then let the report of a rehearsal decide.
+Begin with the numbers of this page: music at -10, beds from -8 to -18, what is near at -4 to -6, and steps at -8, or at -12 if people walk while somebody speaks. Then let the report of a rehearsal decide.
 
 ## Names and dials
 

@@ -19,6 +19,8 @@ export {
   type StruckNote,
 } from './format'
 export { HeldRenders } from './held'
+export { MIX_PRESETS, MIX_PRESETS_SAID, type MixPreset } from './mix-presets'
+export { USUAL_MIX } from './read-mix'
 export {
   type PieceProgress,
   type RenderedPiece,

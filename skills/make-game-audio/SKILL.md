@@ -110,7 +110,7 @@ Then the bank, with half a minute of the game:
     "ambience": { "platform": { "beds": { "night": { "sound": "crickets", "level": -18 } } } },
     "rooms": { "platform": { "space": "outdoors", "wet": -6 } },
     "lines": { "late": { "file": "~/Sounds/Announcer/The last train is late.wav" } },
-    "mix": { "music": -8 }
+    "mix": { "music": -10 }
   },
   "script": [
     { "at": 0, "music": "waiting", "ambience": "platform", "room": "platform" },
@@ -123,7 +123,7 @@ Then the bank, with half a minute of the game:
 }
 ```
 
-The answer names a WAV file and tells what happened. `late` was turned at 6 s, and the drums came at 11.6, where a section begins. The music was let go at 18, and went on to the end of its section at 23. The voice was 14 dB clear of all the rest.
+The answer names a WAV file and tells what happened. `late` was turned at 6 s, and the drums came at 11.6, where a section begins. The music was let go at 18, and went on to the end of its section at 23. The voice was 14.5 dB clear of all the rest.
 
 What is different goes into the next call: `{"from": "small-station@1", "change": {"sounds": {"step": {"level": -12}}}}`. When the person likes it, bake it by its name:
 

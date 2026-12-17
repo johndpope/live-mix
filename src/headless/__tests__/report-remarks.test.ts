@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { inline, type Workers } from '../jobs'
-import { outlinePiece, type Remark, reportPiece } from '../report'
+import { MIX_PRESETS } from '../piece/mix-presets'
+import { outlinePiece, type Remark, type Report, reportPiece } from '../report'
 import { hiss, pieceOf, recording, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { Reporter } from './report-support'
@@ -322,14 +323,28 @@ describe('what a report remarks on', () => {
   })
 
   it('is that its peaks are held down hard, and not that they are touched', async () => {
-    const at = (loudness: number) => reporter.changed(CLEAN_PIECES.four, { mix: { loudness } })
+    const at = (loudness: number, mix: JsonObject = {}) =>
+      reporter.changed(CLEAN_PIECES.four, { mix: { loudness, ...mix } })
     const { report } = await at(-13)
     expect(report.problems).toEqual([])
-    expect(report.remarks.find(({ code }) => code === 'limited')).toEqual({
+    const told = (its: Report, answer: string): object => ({
       code: 'limited',
       at: expect.any(Array) as unknown,
-      said: `its peaks are held down by ${String(report.piece?.limited)} dB to make it this loud, which takes the edge off what strikes: a lower "mix.loudness" gives it back`,
+      said: `its peaks are held down by ${String(its.piece?.limited)} dB to make it this loud, which takes the edge off what strikes: ${answer}`,
     })
+    const limited = (its: Report) => its.remarks.find(({ code }) => code === 'limited')
+    const less = 'a lower "mix.loudness" gives it back'
+    const chain = `${less}, and in music with a beat a ready chain, such as "mix": {"preset": "Breaks with strings"}, leaves less to hold down`
+    expect(limited(report)).toEqual(told(report, chain))
+    // An effect that cuts no peaks is no answer to it. With one that does, nobody is sent for a chain.
+    const open = (await at(-13, { effects: ['parametric-eq'] })).report
+    expect(limited(open)).toEqual(told(open, chain))
+    const hard = { device: 'saturator', params: { curve: 'Hard', driveDb: 1, outputDb: -1 } }
+    const cut = (await at(-13, { effects: [hard] })).report
+    expect(limited(cut)).toEqual(told(cut, less))
+    // With the chain that is named less is held.
+    const ready = (await at(-13, { preset: 'Breaks with strings' })).report
+    expect(limited(ready)).toBeUndefined()
     const softer = (await at(-18)).report
     expect(softer.remarks.map(({ code }) => code)).not.toContain('limited')
     // How dense it was before is the same in both.
@@ -546,6 +561,18 @@ describe('what shows that no hand plays it', () => {
 })
 
 describe('a piece that is as clean as it was made', () => {
+  it('is told of the ready chains by their names, and is so no more with any of them', async () => {
+    const said = async (mix: JsonObject): Promise<string | undefined> => {
+      const { report } = await reporter.of(piano('C4:4 | E4:4', { mix }))
+      return report.remarks.find(({ code }) => code === 'clean')?.said
+    }
+    const clean = await said({})
+    for (const { name } of MIX_PRESETS) {
+      expect(clean).toContain(`"${name}"`)
+      expect(await said({ preset: name }), name).toBeUndefined()
+    }
+  })
+
   it('is told that a tape hisses on after its last note, and what stops that', async () => {
     const through = (effects: JsonValue): JsonObject => piano('C4:4 | E4:4', { mix: { effects } })
     const [plain, hissing, quiet] = await Promise.all(

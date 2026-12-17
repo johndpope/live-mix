@@ -50,6 +50,8 @@ export {
   HeldRenders,
   type InstrumentSound,
   LONGEST_PIECE,
+  MIX_PRESETS,
+  type MixPreset,
   type PartSound,
   type Piece,
   PIECE_FORMAT,

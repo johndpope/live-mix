@@ -64,7 +64,8 @@
             }
           }
         },
-        "form": "A B"
+        "form": "A B",
+        "mix": { "loudness": -16 }
       },
       "layers": {
         "drums": { "parts": ["drums"], "when": { "danger": 0.5 } },

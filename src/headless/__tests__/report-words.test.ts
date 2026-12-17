@@ -14,6 +14,7 @@ import {
 import { type ProfileReport } from '../report/profile'
 import { clock } from '../report/say'
 import { type SectionReport } from '../report/types'
+import { fileText } from './docs-pages'
 
 const part = (name: string, more: Partial<PartReport> = {}): PartReport => ({
   ...{ name, sound: 'chamber-strings', role: 'pad', level: 0, loudness: -22.4, heard: 5.2 },
@@ -139,6 +140,36 @@ describe('a report as text', () => {
     const balance = [null, 2.4, null, null, null, null, null]
     expect(line('balance', report({}, { whole: { ...whole, balance } }))).toBeUndefined()
     expect(line('Harbour', report({ loop: true }))).toMatch(/96 BPM, D minor, goes round$/)
+  })
+
+  it('says right under it what it goes through, where that is anything', () => {
+    const under = (through?: PieceReport['through']): string | undefined => {
+      const lines = reportText(report({ through })).split('\n')
+      return lines[lines.findIndex((each) => each.startsWith('whole: ')) + 1]
+    }
+    const effects = ['ambient-eq', 'tape', 'saturator']
+    const none = { turned: {}, inSections: [] }
+    expect(under({ chain: 'Slow and wide', effects, ...none })).toBe(
+      'mix: the chain "Slow and wide"',
+    )
+    const house = { chain: 'House and garage', effects }
+    const turned = under({ ...house, turned: { 'ambient-eq.air': 3 }, inSections: [] })
+    expect(turned).toBe('mix: the chain "House and garage", with ambient-eq.air at 3')
+    // It is the line that the docs print.
+    expect(fileText('docs/pieces.md')).toContain(`\`${turned}\``)
+    const both = { 'ambient-eq.air': 1.5, 'tape.drive': null }
+    expect(under({ effects, turned: both, inSections: [] })).toBe(
+      'mix: ambient-eq, tape and saturator, with ambient-eq.air at 1.5 and tape.drive that moves',
+    )
+    // A section that turns the same has its own word, so what was set over the whole is not heard in it.
+    expect(under({ effects, turned: both, inSections: ['ambient-eq.air', 'saturator.mix'] })).toBe(
+      'mix: ambient-eq, tape and saturator, with ambient-eq.air at 1.5 where no section turns it, tape.drive that moves and saturator.mix that sections turn',
+    )
+    expect(under({ effects, turned: {}, inSections: ['tape.drive'] })).toBe(
+      'mix: ambient-eq, tape and saturator, with tape.drive that sections turn',
+    )
+    // Nothing is, or it was made before that was kept.
+    expect(under()).toMatch(/^balance, /)
   })
 
   it('tells three problems in full and names the others', () => {
