@@ -511,14 +511,16 @@ it('reads a thousand verdicts in a moment, on as many pieces or on one', () => {
   ]
   const all = (work: (n: number) => Said): Verdict[] =>
     history(...Array.from({ length: 1000 }, (_, n) => ({ ...work(n), said: `take ${n}` })))
+  // In time of the processor, so that what else runs beside it counts for little.
   const took = (verdicts: readonly Verdict[]): number => {
-    const from = performance.now()
+    const began = process.cpuUsage()
     lessonsOf(verdicts)
     lessonCounts(verdicts)
     wrongIn('harbour', verdicts)
-    return performance.now() - from
+    const { user, system } = process.cpuUsage(began)
+    return (user + system) / 1000
   }
-  // A few tenths of a second here, and the limit leaves room for a machine that is busy.
+  // It took 0.2 s for as many pieces and 0.4 s for one.
   expect(
     took(all((n) => said(`harbour ${'abcdefghij'[n % 10]}${n}`, 1, ...words(n)))),
   ).toBeLessThan(3000)
