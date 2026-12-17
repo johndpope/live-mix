@@ -742,6 +742,14 @@ describe('the path of a folder that a sign alone tells from another', () => {
     },
   )
 
+  it.each(['', '/Kick #'])('is that of one that is gone, by the end of it too: %j', async (end) => {
+    const before = hostNow()
+    await say(before, { reject: [`${PLAIN}${end}`, `${SHARP}${end}`] })
+    const host = { ...before, library: libraryOf({ [ROOT]: [] }) }
+    await say(host, { allow: [`Loops/A#${end}`] })
+    expect(await outOf(host)).toEqual([['A']])
+  })
+
   it.each([PLAIN, SHARP])('is that of it alone with a slash at its end too: %s', async (path) => {
     const host = hostNow()
     await say(host, { reject: [`${path}/`] })

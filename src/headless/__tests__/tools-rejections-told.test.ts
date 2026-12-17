@@ -213,6 +213,25 @@ describe('what they said against a sound of a trial', () => {
     expect(text).not.toContain('What they said against')
   })
 
+  it('is told where the same call says once more that they do not', async () => {
+    await says({ of: TRIAL, wrong: ['3'], reject: ['3'] })
+    const text = await says({ of: TRIAL, wrong: ['3: still a toy'], allow: ['3'] })
+    expect(text.split('\n').slice(-2)).toEqual([`${called} is offered again.`, THIRD])
+  })
+
+  it('is told of all of one trial that a folder offers again, whatever other folder they are in', async () => {
+    const both = kicks('Kicks', ['1', '2'], 1)
+    const its = hostOf({ library: libraryOf({ [SAMPLES]: both, '/home/me/More': both }) })
+    const sounds = [[madeId(1), 'Kick 1'] as const, ['felt-piano', 'Felt Piano'] as const]
+    await its.works.keep(trialOf([...sounds, [madeId(2), 'Kick 2']]), [soundOf(1)])
+    await says({ of: TRIAL, wrong: ['1', '2', '3'] }, its)
+    const folder = `${SAMPLES}/Kicks`
+    await say(its, { reject: [folder] })
+    expect((await back(folder, its)).at(-1)).toBe(
+      stays(`numbers 1 and 3 of ${TRIAL}`, 'them and', { of: TRIAL, liked: ['1', '3'] }),
+    )
+  })
+
   it('is told of all that is offered again with a folder, in up to three trials', async () => {
     const ids = [madeId(1), madeId(2), madeId(3), 'felt-piano']
     const sounds = ids.map((id, index) => ({ number: index + 1, id, name: `Sound ${id}` }))
@@ -249,11 +268,14 @@ describe('what they said against a sound of a trial', () => {
       `${called} is offered again.`,
       `What they said against number 3 of ${TRIAL} stays.`,
     ])
-    // Another one has its name by now.
+    // Another one has its name by now, or nobody can open it.
     await its.works.keep({ ...of, document: { ...of.document, as: 'lead' } }, [soundOf(1)])
-    expect((await back(keys, its)).at(-1)).toBe(
-      `What they said against number 3 of ${TRIAL} stays.`,
-    )
+    const open = (): Promise<never> => Promise.reject(new Error('The folder is closed.'))
+    for (const works of [its.works, { ...host.works, open }]) {
+      expect((await back(keys, { ...its, works })).at(-1)).toBe(
+        `What they said against number 3 of ${TRIAL} stays.`,
+      )
+    }
   })
 })
 
