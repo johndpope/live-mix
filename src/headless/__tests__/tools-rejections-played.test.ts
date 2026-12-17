@@ -308,7 +308,11 @@ describe('a name with a letter wrong', () => {
   const through = (effect: JsonValue): Call => playing({ sound: 'organ', effects: [effect] })
   const INTIMATE = playing({ sound: 'felt-piano', preset: 'Intimat' })
   const HOT_GLUE = 'tape: Hot glue'
-  const WASHED: Call = [makeSound, { from: 'owl', change: { effects: ['tapee'] } }]
+  const washed = (effects: JsonValue): Call => [makeSound, { from: 'owl', change: { effects } }]
+  const layered = (its: JsonObject): Call => [
+    makeSound,
+    { sound: { title: 'Hit', layers: { hit: { kind: 'played', notes: 'C4:1', ...its } } } },
+  ]
   // Each of these is what something else is called too: a sound of the bank, and a recipe.
   const WIDE = playing({ sound: 'aurora', preset: 'Wide stringz' })
   const STUMBLE = 'glitch: Gentle stumble'
@@ -361,7 +365,19 @@ describe('a name with a letter wrong', () => {
     ['an effect', through('tapee'), 'tape', 'tape'],
     ['the device of an effect', through({ device: 'tapee' }), 'tape', 'tape'],
     ['the preset of one', through({ device: 'Tape', preset: 'Hot gluee' }), 'Hot glue', HOT_GLUE],
-    ['an effect of a sound', WASHED, 'tape', 'tape'],
+    ['an effect of a sound', washed(['tapee']), 'tape', 'tape'],
+    ['one that stands in no list', washed('tapee'), 'tape', 'tape'],
+    [
+      'the preset of one that stands in none',
+      washed({ device: 'tape', preset: 'Hot gluee' }),
+      ...(['Hot glue', HOT_GLUE] as const),
+    ],
+    ['what a layer plays', layered({ sound: 'felt-pianoo' }), 'felt-piano', 'felt-piano'],
+    [
+      'the preset of a layer',
+      layered({ sound: 'felt-piano', preset: 'Intimat' }),
+      ...(['Intimate', 'felt-piano: Intimate'] as const),
+    ],
     ['a preset like the name of a sound', WIDE, 'Wide strings', 'aurora: Wide strings'],
     ['an effect like a recipe', through('glitc'), 'glitch', STUMBLE],
   ])('is near to nothing that was rejected where it is %s', async (_, call, near, rejected) => {

@@ -332,9 +332,24 @@ function anywaySaid(
 /** The place of something in a document, and the field of it that a name stands in. */
 const NAMED_AT = /^(.*)\.(preset|device)$/
 
+/** Where a layer of a sound effect says what it plays. */
+const OF_LAYER = /^layers\..*\.sound$/
+
+/**
+ * What kind of thing a name stands for in a document. Not told of what a part
+ * plays: that is looked for among all there is, and what is near to it comes
+ * without what was rejected.
+ */
+function kindAt(path: string, its: PlayedAt | undefined): Meant['kind'] {
+  if (its?.isEffect) return 'effect'
+  if (OF_LAYER.test(path)) return 'sound'
+  return path === 'from' ? 'recipe' : undefined
+}
+
 /**
  * What is wrong with a document, with nothing that was rejected among what is
- * told as near: no preset of what plays there, no effect and no recipe.
+ * told as near: no preset of what plays there, no instrument of a layer, no
+ * effect and no recipe.
  */
 export async function nearLeft(
   issues: readonly Issue[],
@@ -350,7 +365,7 @@ export async function nearLeft(
     const its = at.get(over)
     // What a preset is called after its instrument, another sound can be called as well.
     if (its && field === 'preset') return bankNamed(writtenOf({ id: its.id, preset: name }))[0]
-    const kind = its?.isEffect ? 'effect' : path === 'from' ? 'recipe' : undefined
+    const kind = kindAt(path, its)
     return kind && bankNamed(name).find((each) => each.kind === kind)
   }
   return issues.map((issue) => ({
