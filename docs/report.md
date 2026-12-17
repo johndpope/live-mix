@@ -119,14 +119,16 @@ answer says in which places.
 
 A place lasts three to five seconds, and is about one thing: a yes to two at once
 says nothing of either. What it asks about begins 0.3 to 1.6 seconds into it,
-because what is wrong somewhere is heard against what came before that. Only what
-comes at the very start of a sound has less before it. Where a bar line lies so long
-before it the place begins just before that line, and else just before the beat that
-leaves the nearest to a second. Where a sound has no beats the place begins a second
-before. A section that comes again is asked about from its own first bar on, and a
-sudden end in about the last three seconds of the sound. The answer has the time and
-the bar of what was found, and the document has the seconds that were cut out for it
-as well, as `cut`.
+because what is wrong somewhere is heard against what came before that. What comes at
+the very start of a sound has less before it. What comes in its last seconds has
+more, up to three seconds, and in a blind file up to five: there a place begins
+sooner, so that it still lasts three seconds, or as long as the others of a blind
+file. Where a bar line lies so long before it the place begins just before that line,
+and else just before the beat that leaves the nearest to a second. Where a sound has
+no beats the place begins a second before. A section that comes again is asked about
+from its own first bar on, and a sudden end in about the last three seconds of the
+sound. The answer has the time and the bar of what was found, and the document has
+the seconds that were cut out for it as well, as `cut`.
 
 The worst time of each problem comes first, then that of each remark, then what
 only came near, and then their second times. The places are as long as leaves room
@@ -144,7 +146,9 @@ Nothing is made of a sound that is over in ten seconds, or of one with nothing t
 ask about: the answer says to let the person hear it whole. What they say is kept of
 what was made here, and of no file and no sound of the library. A report from before
 there were times is measured again for it, and the one that is kept stays as it
-was.
+was. A piece is made once more for that. Where it does not come out as it was, or
+cannot be made any more, the file is measured as it lies there: that says nothing of
+the parts, and the answer tells why.
 
 ### What is asked
 
