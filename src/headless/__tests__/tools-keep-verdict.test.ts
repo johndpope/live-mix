@@ -1998,8 +1998,11 @@ describe('the reports that are told afterwards', () => {
       '- and 2 more in the report: narrow and lopsided (heard 0 times in 4)',
     ]
     expect(await remarksOf(make('Five'))).toEqual(after)
-    // One that was made before is told again in the same way.
-    expect(await remarksOf(callTool(measureAudio, { of: 'one@1' }, host))).toEqual(after)
+    // One that was made before is told again in the same way, with what they said of that very one.
+    expect(await remarksOf(callTool(measureAudio, { of: 'one@1' }, host))).toEqual([
+      ...after.slice(0, -1),
+      `${String(after.at(-1))} (the person said of one@1 that this is fine)`,
+    ])
     // The report itself is as it was: what is measured does not move by it.
     const found = await host.works.open('five@1')
     expect('work' in found && found.work.report.remarks[0].code).toBe('lopsided')

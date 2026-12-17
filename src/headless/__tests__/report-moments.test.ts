@@ -20,7 +20,7 @@ import {
   reportSound,
   reportText,
 } from '../report'
-import { type Spot, strikesOn, whenSaid, worstOf } from '../report/moments'
+import { type Spot, strikesOn, timeOf, whenSaid, worstOf } from '../report/moments'
 import { click, recording, STRICT, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { type Made, problemsIn, Reporter } from './report-support'
@@ -2430,6 +2430,13 @@ describe('a time as it is said', () => {
     [[{ seconds: 125 }, { seconds: 3 }], ', worst at 2:05'],
   ])('%j is "%s"', (at, said) => {
     expect(whenSaid({ code: 'clipped', at })).toBe(said)
+  })
+
+  it.each(['cut_ending', 'sudden_end'] as const)('is the very end, for %s', (code) => {
+    // Its last seconds are what one has to hear for it, and it is wrong once they are over.
+    const at: Moment = { seconds: 43.2, lasts: 2, bar: 17 }
+    expect(timeOf(code, at)).toBe('0:45 (bar 17)')
+    expect(timeOf('dark', at)).toBe('0:43 (bar 17)')
   })
 })
 

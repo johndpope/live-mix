@@ -7,7 +7,9 @@ is heard in one place more than in another has the times of that, and `hidden_pa
 part that is covered in two bars in a row as well, with a change for those bars alone. So a piece
 can have a problem now in which none was found before. `make_reel` cuts those seconds out of a
 piece into one short file, with as many ticks before each place as its number, and with a question
-for each that is answered with yes, no or cannot tell. Every fourth such file is a blind one, in
+for each that is answered with yes, no or cannot tell. What they said no to is not asked about in a
+later version, unless it got worse, and the report says behind it that it is fine by them. Every
+fourth such file is a blind one, in
 which one place was spoilt on purpose. `keep_verdict` keeps what a person said, in their words and
 by the codes of the report, beside what the report said of that very version. It then tells how
 often they heard what a report says, what they heard that it did not say, and, once the answers are

@@ -27,6 +27,8 @@ import {
   nameBeside,
   namesOf,
 } from '../listening/reel'
+import { noToIn } from '../listening/said-no'
+import { type Verdict, verdictsOrNone } from '../listening/verdicts'
 import { listed } from '../names'
 import { checkPiece, type Piece, renderPiece } from '../piece'
 import { timelineOf } from '../piece/clock'
@@ -142,7 +144,10 @@ async function makeOne(
   if (lacks !== undefined) return refused([`The report of ${id} ${lacks}`, ...again].join('\n'))
   run.onProgress(KNOWN, 'cutting')
 
-  const choice = choose(report, { seconds, timeline }, wish)
+  // What a call names is asked about, whatever they said of it before.
+  const verdicts = isMade && !wish.only ? await verdictsOrNone(host) : []
+  const wanted = { ...wish, noTo: noToIn(id, report, verdicts) }
+  const choice = choose(report, { seconds, timeline }, wanted)
   const aside = [
     ...again,
     ...(sound.channels.length > 2
@@ -150,7 +155,7 @@ async function makeOne(
       : []),
   ]
   if (wish.blind ?? (await isDue(choice, wish, report, host))) {
-    const blind = await blindOne(named, audio, wish, known, host, run)
+    const blind = await blindOne(named, audio, wish, { ...known, verdicts }, host, run)
     if (!('wrong' in blind)) return blindAnswer(blind, wish.blind === true, aside)
     if (wish.blind) {
       return refused(
@@ -325,7 +330,7 @@ async function blindOne(
   named: NamedAudio,
   sound: PlanarAudio,
   { seconds, only }: Wish,
-  { report, remade }: Known,
+  { report, remade, verdicts }: Known & { readonly verdicts: readonly Verdict[] },
   host: ToolHost,
   run: Required<ToolRun>,
 ): Promise<BlindOne | Wrong> {
@@ -345,7 +350,8 @@ async function blindOne(
   const draw = String(Math.random())
   const reel = await blindReel(piece, {
     ...{ draw, before: before?.truth?.find(({ what }) => what === 'spoilt') },
-    ...{ seconds, only, finder: soundFinder(host), workers, held, signal },
+    ...{ seconds, only, noTo: noToIn(id, piece.report, verdicts) },
+    ...{ finder: soundFinder(host), workers, held, signal },
   })
   if ('wrong' in reel) return reel
   const { audio, truth, everywhere, noClean } = reel
@@ -506,7 +512,7 @@ export const makeReel: HeadlessTool = {
         type: 'array',
         items: { type: 'string' },
         description:
-          'What of its report to ask about: a code, or one with a part or a section after it, such as hidden_part pad. All of it unless given.',
+          'What of its report to ask about: a code, or one with a part or a section after it, such as hidden_part pad. All of it unless given, but for what they said no to before.',
       },
       seconds: {
         type: 'number',

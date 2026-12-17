@@ -190,6 +190,20 @@ but for one that is of the same part in the same section as what was asked about
 report alone: `only` takes codes, and a code with a part after it, with a section,
 or with both.
 
+What the person said no to is not asked about again, in any version of it: a place of a
+reel that they answered with no, and a code in `fine`. A no at a place is one for that
+part in that section, wherever the section is played by now, and a code in `fine` is
+one for all that the report said under it then. In another section the same thing is
+asked about once there is nothing else left to ask. It is asked about again where they
+heard it after all, where it is over 3 dB further off by now than it was then, where it
+had only come near to being a problem and is one by now, and where a wrong note is
+another one. The 3 dB are a choice that nothing was measured for.
+The answer names what it leaves out, with the version they said it of and the call that
+asks about it all the same: what `only` names is asked about whatever they said. A
+blind file leaves it out as well, and its answer says nothing of that. Of a sound in
+several variations no answer to a reel counts here, since it is not kept which of them
+that was cut from.
+
 Nothing is made of a sound that is over in ten seconds, or of one with nothing to
 ask about: the answer says to let the person hear it whole. What they say is kept of
 what was made here, and of no file and no sound of the library. A report from before
@@ -938,6 +952,13 @@ nobody to listen. Where they answered no more than a reel of it, it says that th
 heard places of it. A new version is heard by nobody yet, whatever was said of the
 one before.
 
+What they said no to is told all the same, and as long as
+[no reel asks about it](#the-seconds-in-doubt) at any of its times the report says so
+behind it: `(the person said of slow-lamp@7 that this is fine)`. That comes after all
+else of its kind. A problem that is fine by them needs no answer, so no change is told
+for it. The outline of a piece that is not made yet says nothing of it, and neither does
+the report on a stretch.
+
 With `of` and nothing else the tool tells everything that was said of that one,
 the newest first: each time by itself, with its date and their words whole, and
 then what there still is to send.
@@ -1078,7 +1099,9 @@ as well. Where all of them are on one version it depends on what is in them, sin
 each thing that was said there is held against all the others. From a disk that
 took up to 0.2 seconds with one or two things in each, 0.4 with three codes in
 each and 1.3 with two complaints beside those. The longest was 3.6 seconds, with
-ten things in each. Every answer that has a report in it does that once.
+ten things in each. Every answer that has a report in it does that once. What they
+said no to is then looked for in all that was said of that one piece, which took
+about as long again where all thousand were on one version of it.
 
 ## What is different since the version before
 

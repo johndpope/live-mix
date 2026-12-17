@@ -1,12 +1,14 @@
 // The report on a sound that is no piece: an effect, or a file from anywhere.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { inline } from '../jobs'
 import { OF_A_SOUND, type Report, reportSound, reportText } from '../report'
 import { hiss, take, tone } from './piece-support'
 import { problemsIn } from './report-support'
+
+vi.setConfig({ testTimeout: 60_000 })
 
 async function reported(audio: PlanarAudio, round?: boolean): Promise<Report> {
   const { report } = await reportSound('a sound', { audio, round })

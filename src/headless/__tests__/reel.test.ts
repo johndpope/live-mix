@@ -16,6 +16,7 @@ import { type ReelTruth } from '../listening/kept'
 import { besideSounds, excerpt, lineUp } from '../listening/line-up'
 import { type Claim, questionOf, questionOfAll } from '../listening/questions'
 import { type Choice, choose, cutOut, momentIn, type Source, type Wanted } from '../listening/reel'
+import { type NoTo } from '../listening/said-no'
 import { readPitch } from '../music'
 import { checkPiece } from '../piece/check'
 import { HeldRenders } from '../piece/held'
@@ -590,25 +591,67 @@ describe('the places of a reel', () => {
     expect(askedBy('hidden_part choir A', 'hidden', 'choir')).toEqual([])
   })
 
-  it('are of what is to come last once there is nothing else to ask, by all that is said of it', () => {
-    const when = (seconds: number, section: string, bar: number) => ({
-      ...{ seconds, lasts: 2, section, bar },
+  describe('of what they said no to before', () => {
+    const when = (seconds: number, section: string) => ({ seconds, lasts: 2, section })
+    const pad = { ...claim('hidden_part', [], 'pad', 'organ'), at: [when(40, 'A'), when(60, 'B')] }
+    const choir = { ...claim('hidden_part', [], 'choir', 'organ'), at: [when(80, 'B')] }
+    const keys = { ...claim('low_thirds', [], 'keys'), at: [when(100, 'B')] }
+    const claims: readonly Claim[] = [pad, choir, keys]
+
+    /** What they said no to: at these seconds that very place, and at those another one like it. */
+    const noAt =
+      (here: readonly number[], elsewhere: readonly number[] = []): NoTo =>
+      (_, { seconds } = { seconds: NaN }) =>
+        [here, elsewhere].some((all) => all.includes(seconds))
+          ? { of: `piece@${seconds}`, isHere: here.includes(seconds) }
+          : undefined
+
+    it('are those that are like it elsewhere, once there is nothing else to ask', () => {
+      /** The first that is asked about, of a file that has room for one, and all in their turn. */
+      const inTurn = (...elsewhere: readonly number[]): readonly number[][] =>
+        [8, 25].map((seconds) => {
+          const choice = asking(saying(claims), source, { seconds, noTo: noAt([], elsewhere) })
+          expect(choice.denied).toEqual([])
+          return timesOf(choice, claims)
+        })
+      expect(inTurn()).toEqual([[40], [40, 80, 100, 60]])
+      expect(inTurn(40, 60)).toEqual([[80], [80, 100, 40, 60]])
+      expect(inTurn(40)).toEqual([[80], [80, 100, 60, 40]])
+      expect(inTurn(60, 80)).toEqual([[40], [40, 100, 80, 60]])
+      expect(inTurn(40, 60, 80)).toEqual([[100], [100, 40, 80, 60]])
     })
-    const claims = [
-      { ...claim('hidden_part', [], 'pad', 'organ'), at: [when(40, 'A', 21), when(60, 'B', 31)] },
-      { ...claim('hidden_part', [], 'choir', 'organ'), at: [when(80, 'B', 41)] },
-      { ...claim('low_thirds', [], 'keys'), at: [when(100, 'B', 51)] },
-    ]
-    /** The first that is asked about, of a file that has room for one, and all in their turn. */
-    const inTurn = (...last: NonNullable<Wanted['last']>): readonly number[][] =>
-      [8, 25].map((seconds) => timesOf(asking(saying(claims), source, { seconds, last }), claims))
-    expect(inTurn()).toEqual([[40], [40, 80, 100, 60]])
-    expect(inTurn({ code: 'hidden_part', parts: ['pad'] })).toEqual([[80], [80, 100, 40, 60]])
-    expect(inTurn({ code: 'hidden_part', bar: 21 })).toEqual([[80], [80, 100, 60, 40]])
-    expect(inTurn({ code: 'hidden_part', section: 'B' })).toEqual([[40], [40, 100, 80, 60]])
-    expect(inTurn({ code: 'hidden_part' }, { code: 'low_thirds', bar: 50 })).toEqual([
-      ...[[100], [100, 40, 80, 60]],
-    ])
+
+    it('are none of that very place, which leaves the others their room', () => {
+      const { asked, left, denied } = asking(saying(claims), source, {
+        ...{ seconds: 8, noTo: noAt([40, 80]) },
+      })
+      expect(asked.map(({ at }) => at.seconds)).toEqual([100])
+      // The pad is asked about at its other time, once there is room for that.
+      expect(left).toEqual([{ claim: pad, at: when(60, 'B'), name: 'hidden_part pad' }])
+      expect(denied).toEqual([
+        { claim: choir, at: when(80, 'B'), of: 'piece@80', name: 'hidden_part choir' },
+      ])
+    })
+
+    it('are named by what asks about them alone, beside all that is asked and all that is left', () => {
+      const denied = (noTo: NoTo, its: readonly Claim[] = claims, seconds = 25) =>
+        asking(saying(its), source, { seconds, noTo }).denied.map((each) => each.name)
+      expect(denied(noAt([40, 60, 80, 100]))).toEqual(['hidden_part', 'hidden_part', 'low_thirds'])
+      expect(denied(noAt([80]))).toEqual(['hidden_part choir'])
+      const more = { ...pad, at: [when(120, 'A')] }
+      // Nothing asks about one of the two alone. Of what there is no room for the same is so.
+      expect(denied(noAt([120]), [pad, more])).toEqual([undefined])
+      expect(denied(noAt([120]), [keys, pad, more], 8)).toEqual([undefined])
+    })
+
+    it('are none of what is true of all of it either', () => {
+      const [dry, clean] = [claim('dry'), claim('clean')]
+      const noTo: NoTo = (its, at) =>
+        its === dry && at === undefined ? { of: 'piece@1', isHere: true } : undefined
+      const { ofAll, denied } = asking(saying([dry, keys, clean]), source, { noTo })
+      expect(ofAll).toEqual([clean])
+      expect(denied).toEqual([{ claim: dry, of: 'piece@1', name: 'dry' }])
+    })
   })
 
   describe('begin', () => {
@@ -1178,11 +1221,21 @@ describe('a blind reel', () => {
     }
   })
 
-  it('asks last about what is to come last', async () => {
-    const foundIn = async (last?: Wanted['last']): Promise<unknown> =>
-      those(await blind(piece, 'one', { seconds: 15, last }), 'found').map(({ code }) => code)
-    expect(await foundIn()).toEqual(['silent_part'])
-    expect(await foundIn([{ code: 'silent_part' }])).toEqual(['hidden_part'])
+  it('asks last about what they said no to elsewhere, and nothing about what they said no to there', async () => {
+    /** What is asked about, where they said no to these codes. */
+    const foundIn = async (seconds: number, isHere = false, ...codes: Code[]) => {
+      const noTo: NoTo = ({ code }) =>
+        codes.includes(code) ? { of: 'piece@1', isHere } : undefined
+      const reel = await blind(piece, 'one', { seconds, noTo })
+      // Nothing that is told of a blind one says what they said no to.
+      expect(Object.keys(reel)).toEqual(['audio', 'truth', 'everywhere'])
+      expect(reel.everywhere).toEqual(piece.report.remarks.map(({ said }) => said))
+      return those(reel, 'found').map(({ code }) => code)
+    }
+    expect(await foundIn(15)).toEqual(['silent_part'])
+    expect(await foundIn(15, false, 'silent_part')).toEqual(['hidden_part'])
+    expect(await foundIn(15, true, 'silent_part', 'dry')).toEqual(['hidden_part'])
+    expect((await foundIn(25, true, 'hidden_part')).sort()).toEqual(['silent_part'])
   })
 
   it('asks about some codes alone where only those are asked for', async () => {
