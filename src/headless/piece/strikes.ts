@@ -7,6 +7,7 @@
 import { applyFeel, type BeatNote, follow, momentOf, strokeOf } from '../music'
 import { performNotes, type Performing, type PieceAt, type PlayerAt } from '../music/performing'
 import { type Line, type Piece, type PiecePart, type Section } from './format'
+import { pedalIn } from './pedal'
 import { type PlayedNote } from './perform'
 import { SHORTEST_SEC } from './slurs'
 import { type PlacedSection, type Timeline } from './timeline'
@@ -53,6 +54,9 @@ export function strikesOf(piece: Piece, part: PiecePart, timeline: Timeline): St
   if (part.performing === undefined || notes.length === 0) return written
   const performed = performNotes(notes, {
     ...playerOf(part),
+    // A foot holds what the hand lets go, so a part that pedals anywhere lets
+    // its notes go as early as the measuring of players found.
+    ...{ pedals: timeline.places.some(({ section }) => pedalIn(part, section) !== undefined) },
     ...pieceAt(piece, timeline, part.performing),
   })
   if (performed.length !== notes.length) {

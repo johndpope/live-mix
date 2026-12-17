@@ -16,6 +16,8 @@ import { type JsonValue } from '../../core/json'
 import { FieldReader } from '../fields'
 import { bankFinder, checkPiece } from '../piece'
 import { perform } from '../piece/perform'
+import { strikesOf } from '../piece/strikes'
+import { timelineOf } from '../piece/clock'
 import { Timeline } from '../piece/timeline'
 
 const BPM = 120
@@ -160,6 +162,21 @@ describe('a part as it is performed', () => {
     expect(played[0].atSec + played[0].durSec).toBeGreaterThan(played[1].atSec)
     // Nothing follows the second for seven beats, so it is let go early.
     expect(played[1].durSec).toBeLessThan(BEAT)
+  })
+
+  it('lets a note go as early as the measuring found where a foot holds it', () => {
+    const last = (over: Partial<typeof piano> = {}, pedals = false): number => {
+      const at = { ...context({ ...piano, ...over }), pedals }
+      const played = performNotes([note(0, 60), note(1, 62), note(8, 65)], at)
+      return played[1].durSec / BEAT
+    }
+    // With no pedal the hand stays mild, because nothing would hold the sound.
+    expect(last()).toBeCloseTo(0.82, 2)
+    // With one, it lets go at what was measured over whole performances, and
+    // the string rings on until the dampers come back.
+    expect(last({}, true)).toBeCloseTo(0.55, 2)
+    // Either way, half as much asked for is half as far from the written length.
+    expect(last({ length: 0.5 }, true)).toBeCloseTo(0.775, 2)
   })
 
   it('leaves a note that is written to ring past the next stroke alone', () => {
@@ -334,6 +351,29 @@ describe('a piece that asks to be performed', () => {
     expect(at('flute').hand).toBe('winds')
     // Where the document says whose hand it is, the sound is not asked.
     expect(handed({ ...context({ ...fully, hand: 'piano' }), instrument: 'flute' }).spread).toBe(1)
+  })
+
+  it('lets its notes go earlier where the document gives the part a pedal', async () => {
+    const lastOf = async (pedal?: JsonValue): Promise<number> => {
+      const { piece } = await checkPiece(
+        {
+          ...{ title: 'Two hands', tempo: 60, performing: true },
+          ...{ parts: { keys: { sound: 'felt-piano', ...(pedal ? { pedal } : {}) } } },
+          ...{ sections: { A: { bars: 2, play: { keys: LINE } } }, form: 'A' },
+        },
+        { finder: bankFinder },
+      )
+      if (!piece) throw new Error('no piece')
+      // Before the foot: what the hand itself holds down, and lets go of.
+      const struck = strikesOf(piece, piece.parts[0], timelineOf(piece))
+      const notes = struck.flatMap(({ strikes }) => strikes.map(({ note }) => note))
+      const last = notes[notes.length - 1]
+      return last.durSec
+    }
+    const alone = await lastOf()
+    const footed = await lastOf({ change: 'chords', depth: 1 })
+    expect(footed).toBeLessThan(alone)
+    expect(footed / alone).toBeCloseTo(0.55 / 0.82, 2)
   })
 
   it('is left exactly as written where it is switched off for a part', async () => {

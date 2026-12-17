@@ -80,12 +80,12 @@ same chord written low, and nothing is pushed into the ceiling.
 
 ### Timing (`timing.ts`)
 
-| What                    | Figure                                            | Where from                                                                                                                 |
-| ----------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| The line comes first    | 1.12 ms per unit it stands over the rest, +1.3 ms | Vienna, fitted over the 12,301 strokes: `lead_ms = 1.12 × velocity advantage + 1.3` (r² 0.23); median lead 20.8 ms         |
-| A chord is spread       | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes           | Vienna, by the count of notes in the stroke                                                                                |
-| Held into the next note | 50 ms                                             | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                |
-| Let go early            | to 0.82 of what was written                       | Vienna measured 0.5–0.6, which is the pedal doing it. Shortening that far with no pedal leaves holes, so this is kept mild |
+| What                    | Figure                                                                         | Where from                                                                                                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The line comes first    | 1.12 ms per unit it stands over the rest, +1.3 ms                              | Vienna, fitted over the 12,301 strokes: `lead_ms = 1.12 × velocity advantage + 1.3` (r² 0.23); median lead 20.8 ms                                                                                                                  |
+| A chord is spread       | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes                                        | Vienna, by the count of notes in the stroke                                                                                                                                                                                         |
+| Held into the next note | 50 ms                                                                          | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                                                                                                                         |
+| Let go early            | to 0.55 of what was written where the part has a pedal, 0.82 where it has none | Vienna measured 0.5–0.6 over whole performances, which is the pedal doing it: the hand leaves the key and the string rings on. With nothing to hold the sound, shortening that far leaves holes, so a part with no pedal stays mild |
 
 ### The clock (`bend.ts`)
 
@@ -107,7 +107,9 @@ factor is held at 1.
 
 - It does not touch the strokes of a kit. What a drummer's hands do is already
   in `feel`.
-- It writes no pedal, no filter and no automation. Those are the piece's.
+- It writes no pedal, no filter and no automation. Those are the piece's. It
+  does ask whether the part has a pedal, because a hand that knows a foot will
+  hold the sound lets a key go sooner.
 - It does not know how anything sounds. It reads notes and answers notes.
 
 ## What has been checked, and where

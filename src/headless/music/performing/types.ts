@@ -97,4 +97,10 @@ export interface PlayerAt {
   readonly drums: boolean
   /** Whose hand plays its sound, where the document names none. */
   readonly hand?: HandName
+  /**
+   * Whether a foot holds what its hand lets go: the part uses the sustain
+   * pedal somewhere in the piece. Then it lets a note go as early as the
+   * measuring of players found, since the string rings on by itself.
+   */
+  readonly pedals?: boolean
 }

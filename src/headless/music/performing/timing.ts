@@ -44,13 +44,18 @@ const SPREAD_MS = [0, 0, 16, 29, 35, 39] as const
 const OVERLAP_MS = 50
 /**
  * How much of its written length the last note of a phrase sounds, where
- * `length` is 1. The other two thirds of abutting notes were let go a median
- * 275 ms early, and over a whole performance a note sounded about 0.5 to 0.6
- * of its written length. That is the pedal doing most of the work: the hand
- * leaves the key and the string rings on. Shortening a note by that much in an
- * engine with no pedal leaves a hole where the pianist left none, so this
- * stays mild until the pedal is there to hold what the hand lets go.
+ * `length` is 1: the first figure where a foot holds what the hand lets go,
+ * the second where there is no pedal at all.
+ *
+ * Measured: the other two thirds of abutting notes were let go a median 275 ms
+ * early, and over a whole performance a note sounded about 0.5 to 0.6 of its
+ * written length. That is the pedal doing most of the work, since the hand
+ * leaves the key and the string rings on. So a part that pedals lets go as far
+ * as the measuring found, and one that does not stays mild: shortening by that
+ * much with nothing to hold the sound leaves a hole where the pianist left
+ * none.
  */
+const PEDALLED_OF = 0.55
 const LAST_OF = 0.82
 /** No note is moved by more than this share of the way to the next stroke. */
 const ROOM = 0.4
@@ -124,11 +129,12 @@ export function struck<T extends StruckAt>(
 export function lengths<T extends StruckAt>(
   strokes: readonly Stroke<T>[],
   performing: Performing,
+  pedals = false,
 ): Stroke<T>[] {
   const length = performing.amount * performing.length
   if (length <= 0) return [...strokes]
   const over = (length * OVERLAP_MS) / 1000
-  const shorter = 1 - length * (1 - LAST_OF)
+  const shorter = 1 - length * (1 - (pedals ? PEDALLED_OF : LAST_OF))
   return strokes.map((stroke, index) => {
     const next = strokes[index + 1]
     const notes = stroke.notes.map((note) => {
