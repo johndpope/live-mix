@@ -98,6 +98,16 @@ describe('a piece that asks for a piano, where a folder of twelve was rejected',
     expect(await told(host, 'piano')).not.toContain('played all the same')
   })
 
+  it.each(['Piano', 'PIANO', ' piano '])(
+    'plays the other one however the word is written: %j',
+    async (asked) => {
+      const host = await after([FOLDER], { library: pianos() })
+      const its = await taken(host, asked)
+      expect(its.id).toBe(upright)
+      expect(its.said).toContain('"Piano", which was rejected with the folder "Old Piano"')
+    },
+  )
+
   it('plays it as well where the instrument was rejected that the twelve make', async () => {
     const { id } = await taken(hostOf({ library: pianos() }), 'piano')
     const its = await taken(await after([reject(['Piano'])], { library: pianos() }), 'piano')

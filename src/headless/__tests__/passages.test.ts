@@ -749,8 +749,11 @@ describe('a loop', () => {
     [24, 3],
     // Four of five, and not five of four.
     [20, 5],
-    // Where its file says how many a bar has, that comes first.
+    // Where its file says how many a bar has, that comes first, as long as a bar can be.
     [12, 4, 4],
+    [18, 9, 9],
+    [24, 12, 12],
+    [32, 16, 16],
     // It is wrong of a loop in which that makes no whole bars.
     [8, 4, 3],
     // So it is where a piece can have no such bar: 24/4 and 1/16, and 17/32, which is no whole sixteenths.
