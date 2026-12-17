@@ -32,7 +32,7 @@ import {
 } from './works'
 
 /** How much is said of one document. */
-const MOST_WRONG = 24
+export const MOST_WRONG = 24
 const MOST_MENDED = 12
 const MOST_FILES = 6
 
@@ -432,16 +432,18 @@ export const isWhole = ({ files, variations }: KeptWork): boolean =>
 // --- Answers -----------------------------------------------------------------------------
 
 /** Each of them once: what is said of a change is often said of the whole that it comes to as well. */
-const onceEach = (issues: readonly Issue[]): Issue[] => [
+export const onceEach = (issues: readonly Issue[]): Issue[] => [
   ...new Map(issues.map((issue) => [`${issue.kind} ${issueLine(issue)}`, issue])).values(),
 ]
 
-const listOf = (issues: readonly Issue[], most: number): string[] => [
+/** Issues as the lines of an answer, and how many more there are. */
+export const listOf = (issues: readonly Issue[], most: number): string[] => [
   ...issues.slice(0, most).map((issue) => `- ${issueLine(issue)}`),
   ...(issues.length > most ? [`- and ${issues.length - most} more`] : []),
 ]
 
-function mendedLines(issues: readonly Issue[]): string[] {
+/** What was filled in or mended, with a line before it and an empty one after it. */
+export function mendedLines(issues: readonly Issue[]): string[] {
   const mended = issues.filter((issue) => issue.kind === 'mended')
   return mended.length === 0 ? [] : ['filled in or mended:', ...listOf(mended, MOST_MENDED), '']
 }

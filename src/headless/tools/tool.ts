@@ -17,8 +17,8 @@ import { type ToolHost } from './host'
 /**
  * What a tool may touch, so that a person can allow one kind and be asked
  * about another. `read` changes nothing. `write` adds files of its own where
- * things are made, and never changes one that is there. `open` also reads a
- * place on the computer that the call names. `reach` goes to the network.
+ * things are made, and never changes one that something else made. `open` also
+ * reads a place on the computer that the call names. `reach` goes to the network.
  */
 export type ToolReach = 'read' | 'write' | 'open' | 'reach'
 
@@ -51,8 +51,9 @@ export interface HeadlessTool {
   readonly input: JsonSchema
   readonly reach: ToolReach
   /**
-   * Whether a call can delete what was kept before. None does, unless it says
-   * so. Taking back a no to a sound is none of it: that is one more word on it.
+   * Whether a call can delete what was kept before, or write over it. None does,
+   * unless it says so. Taking back a no to a sound is none of it: that is one more
+   * word on it.
    */
   readonly deletes?: boolean
   /** `args` has passed `input`. */
@@ -97,8 +98,9 @@ function argumentsOf({ input }: HeadlessTool, sent: unknown): JsonObject | strin
   return Object.fromEntries(
     Object.entries(args).map(([name, value]) => {
       const wanted = input.properties?.[name]
-      const isText = wanted?.type === 'object' && typeof value === 'string'
-      return [name, (isText ? objectIn(value) : undefined) ?? asTexts(value, wanted)]
+      const read = typeof value === 'string' ? valueIn(value) : undefined
+      if (wanted?.type === 'object' && isObject(read)) return [name, read]
+      return [name, asTexts(wanted?.type === 'array' && isList(read) ? read : value, wanted)]
     }),
   )
 }
@@ -110,13 +112,19 @@ const asTexts = (value: JsonValue, wanted: JsonSchema | undefined): JsonValue =>
     : value
 
 function objectIn(text: string): JsonObject | undefined {
+  const value = valueIn(text)
+  return isObject(value) ? value : undefined
+}
+
+function valueIn(text: string): unknown {
   try {
-    const value: unknown = JSON.parse(text)
-    return isObject(value) ? value : undefined
+    return JSON.parse(text)
   } catch {
     return undefined
   }
 }
+
+const isList = (value: unknown): value is JsonObject[string][] => Array.isArray(value)
 
 const isObject = (value: unknown): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

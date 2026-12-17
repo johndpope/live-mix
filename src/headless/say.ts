@@ -59,3 +59,7 @@ export function counted(count: number, what: string): string {
   const said = amount(count)
   return `${said} ${what}${said === '1' ? '' : 's'}`
 }
+
+/** A size as a person says it: `12 KB`, `1.4 MB`. */
+export const sizeSaid = (bytes: number): string =>
+  bytes < 2 ** 20 ? `${Math.ceil(bytes / 2 ** 10)} KB` : `${(bytes / 2 ** 20).toFixed(1)} MB`

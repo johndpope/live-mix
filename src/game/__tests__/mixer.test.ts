@@ -137,8 +137,9 @@ describe.each([
     )
 
   it('turns the music down by 9 dB and the ambience by 6, most of that before it begins', async () => {
-    const [music, ambience, effects] = [
+    const [music, stings, ambience, effects] = [
       await spoken(into('music')),
+      await spoken(into('stings')),
       await spoken(into('ambience')),
       await spoken(into('effects')),
     ]
@@ -146,6 +147,7 @@ describe.each([
     expect(levelAt(ambience, 0.89)).toBeCloseTo(0, 2)
     expect(levelAt(music, 1)).toBeLessThan(-6)
     expect(levelAt(music, 1.3)).toBeCloseTo(-9, 1)
+    expect(levelAt(stings, 1.3)).toBeCloseTo(-9, 1)
     expect(levelAt(ambience, 1.3)).toBeCloseTo(-6, 1)
     for (const time of [0.5, 1.3, 2, 3]) expect(levelAt(effects, time)).toBeCloseTo(0, 2)
   })

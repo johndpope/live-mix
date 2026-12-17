@@ -477,7 +477,9 @@ your own takes `workers: inline`, `held: new HeldRenders()`, `works: memoryWorks
 which keeps what is made in memory, and `making: new Making()`. With
 `records: memoryRecords()` it also keeps profiles, what a person said and what they
 turned down, for as long as it runs. Without it `make_profile` and `keep_verdict`
-answer that nothing can be kept there.
+answer that nothing can be kept there. `bake_game_audio` writes files, so it needs
+`games`, of the type `Games`: a folder for each game, and what packs sound. Without it
+that tool answers that nothing is written to a disk there. A rehearsal goes without.
 
 ## Three ways in, one list of tools
 
@@ -490,22 +492,24 @@ answer that nothing can be kept there.
 All three run the same tools and answer with the same words. The names have
 underscores in code and over the protocol. In a terminal dashes do as well.
 
-| Tool              | What it does                                              | What it touches                                                                                                                  |
-| ----------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `music_guide`     | Tells how it is done, page by page. The one to begin with | Reads its own pages. Changes nothing                                                                                             |
-| `find_sounds`     | Finds sounds by ordinary words                            | Reads. Changes nothing                                                                                                           |
-| `sound_folders`   | Tells what is in the person's own folders                 | Reads. Changes nothing                                                                                                           |
-| `describe_sounds` | Tells all that is known of up to six sounds               | Reads. Changes nothing                                                                                                           |
-| `try_sounds`      | Plays up to six sounds through one passage, in one file   | Reads files that the call names. Writes to the output folder                                                                     |
-| `add_sounds`      | Takes a folder of sounds into the library                 | Reads the folder that the call names. Writes the library's own files                                                             |
-| `fetch_sounds`    | Gets a sound or a library from a link                     | Goes to the network. Writes what it fetched under the output folder, and the library's own files                                 |
-| `label_sound`     | Says what a sound is, where the library has it wrong      | Writes the library's own files. Where a sound is offered again, takes its rejection out of the records                           |
-| `make_music`      | Makes a piece                                             | Reads files that the piece names. Writes to the output folder, and to the records which recordings it goes by                    |
-| `make_sound`      | Makes a sound effect                                      | Reads files that the recipe names. Writes to the output folder                                                                   |
-| `measure_audio`   | Measures a sound that is there already                    | Reads a file that the call names. Keeps nothing of it                                                                            |
-| `make_profile`    | Measures recordings, for a piece to be read beside        | Reads files that the call names, or that lie in a folder it names. Writes figures of them to the records, and deletes them there |
-| `make_reel`       | Cuts out the seconds that a report is in doubt about      | Reads a file that the call names. Writes to the output folder, and what each place of it is to the records                       |
-| `keep_verdict`    | Keeps what a person said of what they heard               | Writes to the records, and to the library's own files where a sound of it is rejected or offered again                           |
+| Tool                  | What it does                                              | What it touches                                                                                                                  |
+| --------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `music_guide`         | Tells how it is done, page by page. The one to begin with | Reads its own pages. Changes nothing                                                                                             |
+| `find_sounds`         | Finds sounds by ordinary words                            | Reads. Changes nothing                                                                                                           |
+| `sound_folders`       | Tells what is in the person's own folders                 | Reads. Changes nothing                                                                                                           |
+| `describe_sounds`     | Tells all that is known of up to six sounds               | Reads. Changes nothing                                                                                                           |
+| `try_sounds`          | Plays up to six sounds through one passage, in one file   | Reads files that the call names. Writes to the output folder                                                                     |
+| `add_sounds`          | Takes a folder of sounds into the library                 | Reads the folder that the call names. Writes the library's own files                                                             |
+| `fetch_sounds`        | Gets a sound or a library from a link                     | Goes to the network. Writes what it fetched under the output folder, and the library's own files                                 |
+| `label_sound`         | Says what a sound is, where the library has it wrong      | Writes the library's own files. Where a sound is offered again, takes its rejection out of the records                           |
+| `make_music`          | Makes a piece                                             | Reads files that the piece names. Writes to the output folder, and to the records which recordings it goes by                    |
+| `make_sound`          | Makes a sound effect                                      | Reads files that the recipe names. Writes to the output folder                                                                   |
+| `rehearse_game_audio` | Plays the sound of a game before there is a game          | Reads files that the bank names. Writes to the output folder                                                                     |
+| `bake_game_audio`     | Makes the files that a game ships                         | Reads files that the bank names. Writes to `game_audio` in the output folder, where it brings up to date what it made before     |
+| `measure_audio`       | Measures a sound that is there already                    | Reads a file that the call names. Keeps nothing of it                                                                            |
+| `make_profile`        | Measures recordings, for a piece to be read beside        | Reads files that the call names, or that lie in a folder it names. Writes figures of them to the records, and deletes them there |
+| `make_reel`           | Cuts out the seconds that a report is in doubt about      | Reads a file that the call names. Writes to the output folder, and what each place of it is to the records                       |
+| `keep_verdict`        | Keeps what a person said of what they heard               | Writes to the records, and to the library's own files where a sound of it is rejected or offered again                           |
 
 A tool says which of these it does in its `reach`: `read`, `write`, `open` (it
 also reads a place on the computer that the call names) or `reach` (it goes to
@@ -633,6 +637,12 @@ its document. Of a sound of the person's own, all that is known of it and who sa
 so, but for a word that it is not to be used. `find_sounds` says that one, and so does
 `sound_folders` of a folder with few sounds in it.
 
+### The two for a game
+
+`rehearse_game_audio` plays all the sound of a game with a script of what happens in
+it, and `bake_game_audio` makes the files that the game ships. What they take and what
+they answer is in [game-audio.md](./game-audio.md#bake-and-rehearse).
+
 ### The four for a person's ear
 
 A report is measured, and a person hears. These four go from the one to the other and
@@ -684,9 +694,6 @@ notes 92 percent were found and right, of the chords 85, of the lowest notes 90,
 kicks and snares 90 and of hats 80. In real loops it has read a bright break as a
 tune.
 
-`bake_game_audio` and `rehearse_game_audio` make the files of a game and play a
-game's sound before there is a game ([game-audio.md](./game-audio.md#bake-and-rehearse)).
-
 ## What is kept, and where
 
 A command keeps what it makes in `live-mix` in the folder it was typed in, and a
@@ -711,6 +718,13 @@ live-mix/
     …
   trial-of-chords/        sounds side by side, from try_sounds
     …
+  mountain-hut/           the sound of a game, from rehearse_game_audio
+    mountain-hut@1.wav
+    …
+  game_audio/             what a game ships, from bake_game_audio
+    mountain-hut/
+      bank.json
+      …
   .drafts/
     first-light@draft.json    the last one that was wrong, or only checked
   Fetched sounds/         what fetch_sounds got
@@ -725,7 +739,8 @@ live-mix/
   `deep-snow@1-3` one variation. There is one draft to a name.
 - **Nothing is written over.** Each version gets a number that nobody has, also
   when several programs write into one folder at once. No link is followed, and a
-  folder that came from somewhere else is left alone.
+  folder that came from somewhere else is left alone. Only what a game ships has one
+  folder for each title, in which a bake writes over the files that a bake made.
 - **The same is not made twice.** Where a document is that of the newest version,
   the answer says so and gives its report. It is made again all the same once
   live-mix is another version, or a recording in it is another.
@@ -809,6 +824,8 @@ An empty list of problems means that nothing this looks for was found. It does
 not mean that the piece is good. What nothing looked at is in `unseen` of the
 report ([what that can be](./report.md#what-was-not-looked-at)), and faults that were
 planted on purpose show [how often it stays silent](./report.md#how-often-it-stays-silent).
+
+Five more codes are [of a rehearsal](./game-audio.md#bake-and-rehearse) alone.
 
 ## How it renders
 

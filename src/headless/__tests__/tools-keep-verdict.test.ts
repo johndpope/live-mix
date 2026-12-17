@@ -16,6 +16,7 @@ import {
 import { type Label, scoreIn, type Verdict } from '../listening/verdicts'
 import { listed } from '../names'
 import {
+  canSay,
   outlinePiece,
   type PieceReport,
   type Problem,
@@ -231,7 +232,7 @@ describe('what a person said of a piece', () => {
   it('is answered with the version it is kept for, and with what follows from it', async () => {
     const said = ['hidden_part', 'narrow', 'one_bar']
     const others = [...Object.keys(PROBLEMS), ...Object.keys(REMARKS)].filter(
-      (code) => !said.includes(code),
+      (code) => canSay('piece', code) && !said.includes(code),
     )
     await harbour()
     const text = await told({

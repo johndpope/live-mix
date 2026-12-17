@@ -4,6 +4,7 @@
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { type HeardFile } from '../../library/hear-file'
+import { type Games } from '../game/games'
 import { type Workers } from '../jobs'
 import { type HeldRenders } from '../piece'
 import { type FetchSounds, type KnownSounds, type ToolLibrary } from './library'
@@ -65,4 +66,6 @@ export interface ToolHost {
   readonly knownFolders?: () => readonly KnownSounds[]
   /** Gets sounds from a link. Absent where nothing goes to the network. */
   readonly fetchSounds?: FetchSounds
+  /** Where the sound of a game is written for it to ship. Absent where nothing is written to a disk. */
+  readonly games?: Games
 }

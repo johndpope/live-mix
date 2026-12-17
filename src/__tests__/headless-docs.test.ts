@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { type JsonObject, type JsonValue } from '../core/json'
 import { readBank, SPACES } from '../game'
 import { checkPiece, HEADLESS_TOOLS, issueLine, recipeNamed } from '../headless'
+import { PROBLEMS, REMARKS } from '../headless/report'
 
 const root = new URL('../../', import.meta.url)
 const fileText = (path: string): string => readFileSync(new URL(path, root), 'utf8')
@@ -111,6 +112,14 @@ describe('the tools', () => {
       const known = new Set(of.flatMap(inputsOf))
       if (known.size > 0) expect(inputs.filter((input) => !known.has(input))).toEqual([])
     }
+  })
+})
+
+describe('the report', () => {
+  it('has each of its codes on the pages that say what they mean', () => {
+    const codes = [...Object.keys(PROBLEMS), ...Object.keys(REMARKS)]
+    const told = new Set([...codeIn(headlessPage), ...codeIn(gamePage)])
+    expect(codes.filter((code) => !told.has(code))).toEqual([])
   })
 })
 

@@ -190,7 +190,7 @@ One of the sounds that make up a whole. In a Recipe it is one thing that happens
 
 ### Version
 
-One render of a Piece or a Recipe, kept under its name and a number, as in `harbour-at-six@2`, with the document that made it.
+One render of a Piece or a Recipe, or one rehearsal of a Bank, kept under its name and a number, as in `harbour-at-six@2`, with the document that made it.
 
 A version is never written over. One that was refused has no number and is kept as the draft, which a change can be sent against as if it had sounded.
 
@@ -227,6 +227,8 @@ A bank as it is written says what each thing is made from, such as a Recipe or a
 ### Cue
 
 A game's word that something happened that has a sound. It may be dropped: one too soon after the last, one too many at once, or one that came while the game could not be heard. A dropped cue is never played later.
+
+In a rehearsal, which plays a Bank with no game, an entry of its script is a cue as well. It says when it comes, and what the game would say then.
 
 ### Dial
 

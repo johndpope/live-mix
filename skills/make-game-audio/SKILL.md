@@ -1,0 +1,138 @@
+---
+name: make-game-audio
+description: Makes all the sound of a game, which is music that changes with what happens, ambience, sound effects, stings and spoken lines. It plays that through before there is a game, and bakes it into files from which a game in a web page plays by name. Use it when someone makes a game and wants its music, its sounds or its atmosphere, wants music that follows danger, a place or the time of day, or has pieces and sounds already that are to work together in a game.
+license: MIT
+compatibility: Needs the tools of Live Mix, as an MCP server or as the command live-mix, which runs on Node 22 or newer.
+---
+
+# Make the sound of a game
+
+All the sound of a game in one document, its bank, which the game plays by name.
+
+<!-- getting the tools -->
+
+## Get the tools
+
+Look for `music_guide` among your tools. Its name can have more in front of it. If it is there, so are all the others, and you go on below.
+
+If it is not, try the command. It has every tool by its name, and prints what the tool answers:
+
+```sh
+live-mix --version
+live-mix find-sounds text="rain on a roof"
+```
+
+What is too long for a line goes into a file as JSON: `live-mix make-music piece.json`, where the file holds `{"piece": {…}}`.
+
+If neither is there, ask the person whether you may install it, and where. It runs on their computer and needs Node 22. Today it is built from its repository, which takes a minute or two and 2 GB of memory, in a folder of its own, outside of any project:
+
+```sh install
+mkdir live-mix-program && cd live-mix-program && npm init -y
+npm install --allow-git=root github:kieranklaassen/live-mix
+./node_modules/.bin/live-mix --version
+```
+
+If npm says that a script of it was blocked, leave that so: it has run by then. From then on type the command with its place, as in the last line, and not `npx live-mix`, which is another package. If they would rather not, say that you cannot make any sound without it, and stop there.
+
+<!-- /getting the tools -->
+
+## What a bank has
+
+- **Sounds** answer the player: a step, a door, a button. Nothing is heard as often, so they are soft and have variations.
+- **Music** is a piece for each state that lasts, such as waiting or danger. Layers in it come and go with what happens.
+- **Ambience** is the place: beds that go round under everything, and a sound of its own now and then.
+- **Stings** are a few seconds of music for what matters: found, won, lost.
+- **Lines** are recordings of somebody who speaks.
+- **Rooms** are heard around what stands in the world.
+- **Dials** are numbers from 0 to 1 that the game turns, such as danger or rain. Layers and beds go by them.
+
+## How to work
+
+1. **Ask** what the player does most, which states the game has, how long people play at a stretch, what it runs in, how much a player may have to fetch, and where their recordings are. A bank plays in a web page. Any other engine gets the files alone, baked with `"format": "wav"`, and its programmer builds the layers, the rooms and the rules.
+2. **Agree on the names** with whoever writes the game: one for each thing that happens, each place and each dial. The code has only these names in it, so all but a name can change later.
+3. **Make each piece of music by itself** until it is right: [game-music](references/game-music.md).
+4. **Write the bank**: [game-bank](references/game-bank.md). Begin with one piece, one place and the three sounds that are heard most.
+5. **Rehearse it** with a script of what a player really does in a minute: [game-script](references/game-script.md). Put right what the report finds, in three rounds at most.
+6. **Let the person listen** to the rehearsal, and ask about one second of it.
+7. **Bake it**, and put it into the game: [game-code](references/game-code.md).
+
+## What makes it good
+
+A report without a problem says only that nothing is broken. Beyond that:
+
+- **The music says how things stand.** When danger comes, something leaves it, and something denser and louder takes its place. A drum laid over the calm is not enough.
+- **Most of it is quiet**: steps, beds and calm music. So a horn, a sting and a voice stand out.
+- **One tune comes back** in every piece, slower, lower or in another instrument, so that all the places belong to one game. The sting for what is won can be its first notes.
+- **What is heard a hundred times has variations**, and music that has played for minutes stops.
+
+## A small game
+
+The word behind `json` says where a block goes: a `piece` to `make_music`, a `bank` and a `script` to `rehearse_game_audio`, any other to the tool of its name. The recordings stand for those that you find.
+
+Somebody waits for the last train. The music comes first, in sections of two bars, which take 5.7 seconds each:
+
+```json piece
+{
+  "title": "Platform at night",
+  "tempo": 84,
+  "loop": true,
+  "parts": {
+    "chords": { "sound": "Felt chords 84bpm Dm" },
+    "cello": { "sound": "Porch cello 84bpm Dm", "role": "lead" },
+    "drums": { "sound": "Dusty break 84bpm" }
+  },
+  "sections": {
+    "A": { "bars": 2, "play": { "chords": { "hold": true }, "drums": { "hold": true } } },
+    "B": { "like": "A", "play": { "cello": { "hold": true } } }
+  },
+  "form": "A A B B"
+}
+```
+
+Then the bank, with half a minute of the game:
+
+```json rehearse_game_audio
+{
+  "bank": {
+    "title": "Small station",
+    "dials": { "late": 0 },
+    "sounds": {
+      "step": { "sound": "footstep-gravel", "variations": 6, "level": -8, "placed": true },
+      "train": { "sound": "engine-idle", "held": true, "level": -4, "placed": true }
+    },
+    "music": {
+      "waiting": {
+        "piece": "platform-at-night",
+        "layers": { "beat": { "parts": ["drums"], "when": { "late": 0.5 } } }
+      }
+    },
+    "stings": { "arrived": { "sound": "Wine glass", "level": -6 } },
+    "ambience": { "platform": { "beds": { "night": { "sound": "crickets", "level": -18 } } } },
+    "rooms": { "platform": { "space": "outdoors", "wet": -6 } },
+    "lines": { "late": { "file": "~/Sounds/Announcer/The last train is late.wav" } },
+    "mix": { "music": -8 }
+  },
+  "script": [
+    { "at": 0, "music": "waiting", "ambience": "platform", "room": "platform" },
+    { "at": 2, "play": "step", "every": 0.5, "until": 8, "x": [-0.8, 0.2], "distance": 2 },
+    { "at": 6, "dial": { "late": 1 } },
+    { "at": 12, "say": "late" },
+    { "at": 14, "hold": "train", "until": 24, "x": [1, 0], "distance": [40, 3] },
+    { "at": 18, "sting": "arrived", "music": null }
+  ]
+}
+```
+
+The answer names a WAV file and tells what happened. `late` was turned at 6 s, and the drums came at 11.6, where a section begins. The music was let go at 18, and went on to the end of its section at 23. The voice was 14 dB clear of all the rest.
+
+What is different goes into the next call: `{"from": "small-station@1", "change": {"sounds": {"step": {"level": -12}}}}`. When the person likes it, bake it by its name:
+
+```json bake_game_audio
+{ "from": "small-station" }
+```
+
+The folder in the answer is all that the game needs. The answer also says how much of it a player fetches and what weighs most, and names the files of earlier bakes that nothing plays any more: take those away before the folder goes out.
+
+## Whose recordings they are
+
+A game hands its files to all who play it, and a sound or a layer that is one bought recording is that recording. Many licences allow it in music, as in a layer of several parts, and not by itself. The answer of the bake names each recording from elsewhere but the lines: tell the person which, and pass its words of credit on as they stand. Where nobody knows the terms of one, ask, or put a sound of Live Mix in its place.

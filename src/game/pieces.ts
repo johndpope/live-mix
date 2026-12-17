@@ -279,6 +279,7 @@ export function createPieces(options: PiecesOptions, stage: Stage): Pieces {
     piece.end = at
     leaving.push(piece)
     current = null
+    report.event('music over', piece.name, at)
     tried(piece, (player) => player.end(at))
   }
 

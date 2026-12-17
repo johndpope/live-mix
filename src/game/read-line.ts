@@ -28,24 +28,32 @@ export interface Words {
   readonly seconds: number
 }
 
-const words = new WeakMap<AudioBuffer, Words>()
-const gains = new WeakMap<AudioBuffer, number>()
+/** The samples of a recording: what a game decoded, or what a bake read of a file. */
+export interface Recorded extends Pick<
+  AudioBuffer,
+  'length' | 'sampleRate' | 'duration' | 'numberOfChannels'
+> {
+  getChannelData(channel: number): Float32Array
+}
+
+const words = new WeakMap<Recorded, Words>()
+const gains = new WeakMap<Recorded, number>()
 
 /** From the first word of a recording to the last, or all of it where there is no word. */
-export function wordsOf(recording: AudioBuffer): Words {
+export function wordsOf(recording: Recorded): Words {
   const known = words.get(recording) ?? findWords(recording)
   words.set(recording, known)
   return known
 }
 
 /** The gain that brings a recording to the level of every other line, in dB. */
-export function gainOf(recording: AudioBuffer): number {
+export function gainOf(recording: Recorded): number {
   const known = gains.get(recording) ?? findGain(recording)
   gains.set(recording, known)
   return known
 }
 
-function findWords(recording: AudioBuffer): Words {
+function findWords(recording: Recorded): Words {
   const { length, sampleRate, duration } = recording
   const frames = Math.max(1, Math.round(WORDS.window * sampleRate))
   const powers = new Float64Array(Math.ceil(length / frames))
@@ -70,7 +78,7 @@ function findWords(recording: AudioBuffer): Words {
   return { from, seconds: to - from }
 }
 
-function findGain(recording: AudioBuffer): number {
+function findGain(recording: Recorded): number {
   const { sampleRate } = recording
   const { from, seconds } = wordsOf(recording)
   const [first, end] = [Math.round(from * sampleRate), Math.round((from + seconds) * sampleRate)]

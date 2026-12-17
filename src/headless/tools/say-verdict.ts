@@ -10,7 +10,7 @@ import { isBare, type Word } from '../listening/standing'
 import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listening/verdicts'
 import { listed } from '../names'
 import { type Role } from '../piece'
-import { OF_A_SOUND, PROBLEMS, REMARKS, UNSEEN } from '../report'
+import { canSay, PROBLEMS, REMARKS, type ReportOn, UNSEEN } from '../report'
 import { clock, listedShort } from '../report/say'
 import { quoted } from '../say'
 
@@ -28,8 +28,8 @@ const once = (all: readonly string[]): string[] => [...new Set(all)]
 export interface ReportCodes {
   /** What it said, by its codes. Absent where nobody knows any more. */
   readonly codes?: readonly string[]
-  /** Whether it is on a piece, and not on any other sound. It is taken for one where that is not known either. */
-  readonly isPiece?: boolean
+  /** What it is on. That is taken for a piece where it is not known either. */
+  readonly on?: ReportOn
 }
 
 /** What is said where their words were sent and nothing of them can be counted. `codes` is what the report said. */
@@ -80,7 +80,7 @@ export function labelLines(all: readonly Label[], report: ReportCodes = {}): str
 }
 
 /** What has no code, and all codes there are: with one of those in front it counts for more. */
-function plainLines(labels: readonly Label[], { codes, isPiece = true }: ReportCodes): string[] {
+function plainLines(labels: readonly Label[], { codes, on = 'piece' }: ReportCodes): string[] {
   if (labels.length === 0) return []
   const said = codes ?? []
   const words = asSaid(labels.map((label) => label.words))
@@ -88,9 +88,7 @@ function plainLines(labels: readonly Label[], { codes, isPiece = true }: ReportC
     labels.length === 1
       ? ['has no code, so it stands', 'it']
       : ['have no code, so they stand', 'them']
-  // Of a sound that is no piece nothing is known of parts, sections and notes.
-  const can = (all: object): string[] =>
-    Object.keys(all).filter((code) => isPiece || OF_A_SOUND.some((each) => each === code))
+  const can = (all: object): string[] => Object.keys(all).filter((code) => canSay(on, code))
   const others = [...can(PROBLEMS), ...can(REMARKS)].filter((code) => !said.includes(code))
   return [
     `${words} ${stands} under what nothing looks for. Where one of these is meant, send ${it} again with that in front, as in "timing: late claps":`,

@@ -22,10 +22,13 @@ known of it (`find_sounds`, `describe_sounds`), make music and sound effects and
 made (`make_music`, `make_sound`), and measure any of it (`measure_audio`). For a person's own
 sounds they take in a folder and list what is there (`add_sounds`, `sound_folders`), fetch more
 from a link (`fetch_sounds`), and put right what the library says of a sound or mark it as not to
-be used (`label_sound`). There are three ways in. Code calls `callTool` over a host, which is
-`nodeHost({ out })` of `./node` on a person's machine. A terminal runs the package's new program,
-`live-mix <tool> <arguments>`. And a client of the Model Context Protocol starts `live-mix mcp`, or
-is answered by `serveStdio`. What is made lands in one folder as numbered versions of a WAV, its
-document, its report and a picture, and nothing that is there already is ever written over.
+be used (`label_sound`). For a game they play all of its sound with a script of what happens in it
+(`rehearse_game_audio`), and make the files that it ships (`bake_game_audio`). There are three ways
+in. Code calls `callTool` over a host, which is `nodeHost({ out })` of `./node` on a person's
+machine. A terminal runs the package's new program, `live-mix <tool> <arguments>`. And a client of
+the Model Context Protocol starts `live-mix mcp`, or is answered by `serveStdio`. What is made
+lands in one folder as numbered versions of a WAV, its document, its report and a picture, and
+nothing that is there already is ever written over. Only the files that a game ships keep their
+names, and a bake writes over those of the bake before it.
 
 See docs/headless.md, docs/pieces.md, docs/sound-recipes.md and docs/mcp.md.

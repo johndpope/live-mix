@@ -5,6 +5,7 @@
 
 import { listed } from '../names'
 import { counted, quoted } from '../say'
+import { gamesApart } from './game-words'
 import { BESIDE, besideEvenMix, figureRemarks, type ProfileReport } from './profile'
 import { listedShort, rounded, signed } from './say'
 import {
@@ -84,6 +85,7 @@ export function compareReports(before: Report, after: Report, how: Compared = 's
   return [
     ...told(Math.abs(louder) >= LOUDER, `the whole ${signed(louder)} dB`),
     ...(before.piece && after.piece ? piecesApart(before.piece, after.piece, louder, words) : []),
+    ...(before.game && after.game ? gamesApart(before.game, after.game) : []),
     ...figuresApart(before, after, louder, words),
     ...inOneAlone(problems, words.problems),
     ...remarksApart(before, after, words),

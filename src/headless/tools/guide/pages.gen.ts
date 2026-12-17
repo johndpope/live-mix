@@ -25,7 +25,7 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 
 One of four parts is written out in topic "a-piece": a loop held and cut, chords, a bass on their roots, and an end at half speed.
 
-In these pages a block \`piece\` or \`change\` goes to \`make_music\`, any other to the tool it names. Their recordings stand for those you find. A door, rain or a click has a guide of its own (topic "make-sound-effects").
+In these pages a block \`piece\` or \`change\` goes to \`make_music\`, any other to the tool it names. Their recordings stand for those you find. A door, rain or a click has a guide of its own (topic "make-sound-effects"), and so has the sound of a game (topic "make-game-audio").
 
 ## Topics
 
@@ -47,6 +47,11 @@ Each of these is a page, which \`music_guide\` answers with when it is sent, as 
 - by-ear: How the person judges what you cannot hear: music that they like, sounds side by side, and the seconds in doubt.
 - learned: What the person said of the pieces before reaches the next one by itself, as lessons the piece is held to before they hear it.
 - a-piece: A whole piece of four parts, written out: a loop held and cut, chords, a bass on their roots, and an end at half speed.
+- make-game-audio: All the sound of a game in one document, its bank, which the game plays by name.
+- game-music: Music that follows a game: calm and danger in one piece, and stings.
+- game-bank: What a bank says of sounds, places, rooms, lines and levels.
+- game-script: What a cue can say, and how to read the report of a rehearsal.
+- game-code: What the code of a game calls, and a page that tries a baked folder.
 - make-instruments-from-samples: How recordings become an instrument that you play by notes.
 - instrument-file: How to write an \`.sfz\`, which says what sounds on which key.
 - record-an-instrument: What to play, how long, and in which order.
@@ -1772,6 +1777,559 @@ A whole piece of four parts, written out: a loop held and cut, chords, a bass on
 - The end is the first bar at half speed, falling in one line. The \`mix\` is bare: its chain comes last, _Breaks with strings_ in topic "mastering".`,
   },
   {
+    topic: 'make-game-audio',
+    text: `# Make the sound of a game
+
+All the sound of a game in one document, its bank, which the game plays by name.
+
+## What a bank has
+
+- **Sounds** answer the player: a step, a door, a button. Nothing is heard as often, so they are soft and have variations.
+- **Music** is a piece for each state that lasts, such as waiting or danger. Layers in it come and go with what happens.
+- **Ambience** is the place: beds that go round under everything, and a sound of its own now and then.
+- **Stings** are a few seconds of music for what matters: found, won, lost.
+- **Lines** are recordings of somebody who speaks.
+- **Rooms** are heard around what stands in the world.
+- **Dials** are numbers from 0 to 1 that the game turns, such as danger or rain. Layers and beds go by them.
+
+## How to work
+
+1. **Ask** what the player does most, which states the game has, how long people play at a stretch, what it runs in, how much a player may have to fetch, and where their recordings are. A bank plays in a web page. Any other engine gets the files alone, baked with \`"format": "wav"\`, and its programmer builds the layers, the rooms and the rules.
+2. **Agree on the names** with whoever writes the game: one for each thing that happens, each place and each dial. The code has only these names in it, so all but a name can change later.
+3. **Make each piece of music by itself** until it is right: topic "game-music".
+4. **Write the bank**: topic "game-bank". Begin with one piece, one place and the three sounds that are heard most.
+5. **Rehearse it** with a script of what a player really does in a minute: topic "game-script". Put right what the report finds, in three rounds at most.
+6. **Let the person listen** to the rehearsal, and ask about one second of it.
+7. **Bake it**, and put it into the game: topic "game-code".
+
+## What makes it good
+
+A report without a problem says only that nothing is broken. Beyond that:
+
+- **The music says how things stand.** When danger comes, something leaves it, and something denser and louder takes its place. A drum laid over the calm is not enough.
+- **Most of it is quiet**: steps, beds and calm music. So a horn, a sting and a voice stand out.
+- **One tune comes back** in every piece, slower, lower or in another instrument, so that all the places belong to one game. The sting for what is won can be its first notes.
+- **What is heard a hundred times has variations**, and music that has played for minutes stops.
+
+## A small game
+
+The word behind \`json\` says where a block goes: a \`piece\` to \`make_music\`, a \`bank\` and a \`script\` to \`rehearse_game_audio\`, any other to the tool of its name. The recordings stand for those that you find.
+
+Somebody waits for the last train. The music comes first, in sections of two bars, which take 5.7 seconds each:
+
+\`\`\`json piece
+{
+  "title": "Platform at night",
+  "tempo": 84,
+  "loop": true,
+  "parts": {
+    "chords": { "sound": "Felt chords 84bpm Dm" },
+    "cello": { "sound": "Porch cello 84bpm Dm", "role": "lead" },
+    "drums": { "sound": "Dusty break 84bpm" }
+  },
+  "sections": {
+    "A": { "bars": 2, "play": { "chords": { "hold": true }, "drums": { "hold": true } } },
+    "B": { "like": "A", "play": { "cello": { "hold": true } } }
+  },
+  "form": "A A B B"
+}
+\`\`\`
+
+Then the bank, with half a minute of the game:
+
+\`\`\`json rehearse_game_audio
+{
+  "bank": {
+    "title": "Small station",
+    "dials": { "late": 0 },
+    "sounds": {
+      "step": { "sound": "footstep-gravel", "variations": 6, "level": -8, "placed": true },
+      "train": { "sound": "engine-idle", "held": true, "level": -4, "placed": true }
+    },
+    "music": {
+      "waiting": {
+        "piece": "platform-at-night",
+        "layers": { "beat": { "parts": ["drums"], "when": { "late": 0.5 } } }
+      }
+    },
+    "stings": { "arrived": { "sound": "Wine glass", "level": -6 } },
+    "ambience": { "platform": { "beds": { "night": { "sound": "crickets", "level": -18 } } } },
+    "rooms": { "platform": { "space": "outdoors", "wet": -6 } },
+    "lines": { "late": { "file": "~/Sounds/Announcer/The last train is late.wav" } },
+    "mix": { "music": -8 }
+  },
+  "script": [
+    { "at": 0, "music": "waiting", "ambience": "platform", "room": "platform" },
+    { "at": 2, "play": "step", "every": 0.5, "until": 8, "x": [-0.8, 0.2], "distance": 2 },
+    { "at": 6, "dial": { "late": 1 } },
+    { "at": 12, "say": "late" },
+    { "at": 14, "hold": "train", "until": 24, "x": [1, 0], "distance": [40, 3] },
+    { "at": 18, "sting": "arrived", "music": null }
+  ]
+}
+\`\`\`
+
+The answer names a WAV file and tells what happened. \`late\` was turned at 6 s, and the drums came at 11.6, where a section begins. The music was let go at 18, and went on to the end of its section at 23. The voice was 14 dB clear of all the rest.
+
+What is different goes into the next call: \`{"from": "small-station@1", "change": {"sounds": {"step": {"level": -12}}}}\`. When the person likes it, bake it by its name:
+
+\`\`\`json bake_game_audio
+{ "from": "small-station" }
+\`\`\`
+
+The folder in the answer is all that the game needs. The answer also says how much of it a player fetches and what weighs most, and names the files of earlier bakes that nothing plays any more: take those away before the folder goes out.
+
+## Whose recordings they are
+
+A game hands its files to all who play it, and a sound or a layer that is one bought recording is that recording. Many licences allow it in music, as in a layer of several parts, and not by itself. The answer of the bake names each recording from elsewhere but the lines: tell the person which, and pass its words of credit on as they stand. Where nobody knows the terms of one, ask, or put a sound of Live Mix in its place.`,
+  },
+  {
+    topic: 'game-music',
+    text: `# The music of a game
+
+Music that follows a game: calm and danger in one piece, and stings.
+
+## How fast it follows
+
+- **At once**: a sting, or a sound.
+- **As a dial glides**, in about three seconds: a bed with a \`dial\`.
+- **At the end of the section that plays**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next.
+
+So what a player has to know now is a sound or a sting. The music tells how things stand.
+
+## A calm and a danger in one piece
+
+The piece, for \`make_music\`:
+
+\`\`\`json piece
+{
+  "title": "Down the tunnel",
+  "tempo": 96,
+  "key": "D minor",
+  "loop": true,
+  "parts": {
+    "piano": { "sound": "felt-piano", "role": "lead", "send": "hall" },
+    "pulse": { "sound": "sub-bass", "preset": "Soft pulse", "role": "bass" },
+    "brass": { "sound": "horns", "preset": "Trombone", "role": "lead", "send": "hall" },
+    "bows": { "sound": "short-bow-strokes", "role": "chords", "pan": 0.3 },
+    "drums": { "sound": "drum-kit", "preset": "Pushed hard" }
+  },
+  "spaces": { "hall": { "device": "hall-reverb" } },
+  "motifs": {
+    "call": "D4:1.5 E4:.5 F4:1 A4:1 | G4:1.5 F4:.5 E4:2",
+    "home": "D4:1.5 F4:.5 A4:1 G4:1 | E4:2 C#4:2"
+  },
+  "sections": {
+    "A": {
+      "bars": 2,
+      "play": {
+        "piano": ["call", "[D3 A3]:4 | [C3 G3]:4"],
+        "pulse": "D2:.5 D2 r:1 D2:.5 D2 r:1 | C2:.5 C2 r:1 C2:.5 C2 r:1",
+        "brass": { "motif": "call", "semitones": -12 },
+        "bows": "(D5:.25 D5 A5 D5)*4 | (C5 C5 G5 C5)*4",
+        "drums": {
+          "steps": {
+            "kick": "X..x ..x. X..x ..x.",
+            "snare": ".... X... .... X..x",
+            "low tom": "..x. .x.. ..x. .xxx"
+          }
+        }
+      }
+    },
+    "B": {
+      "like": "A",
+      "play": {
+        "piano": ["home", "[Bb2 F3]:4 | [A2 E3]:4"],
+        "pulse": "Bb1:.5 Bb1 r:1 Bb1:.5 Bb1 r:1 | A1:.5 A1 r:1 A1:.5 A1 r:1",
+        "brass": { "motif": "home", "semitones": -12 },
+        "bows": "(Bb4:.25 Bb4 F5 Bb4)*4 | (A4 A4 E5 C#5)*4"
+      }
+    }
+  },
+  "form": "A B"
+}
+\`\`\`
+
+And its layers, in the bank:
+
+\`\`\`json bank
+{
+  "dials": { "danger": 0 },
+  "music": {
+    "tunnel": {
+      "piece": "down-the-tunnel",
+      "layers": {
+        "calm": { "parts": ["piano"], "when": { "danger": [0, 0.5] } },
+        "near": { "parts": ["pulse"], "when": { "danger": 0.25 } },
+        "chase": { "parts": ["brass", "bows", "drums"], "when": { "danger": 0.5 } }
+      }
+    }
+  }
+}
+\`\`\`
+
+\`[0, 0.5]\` is from 0 to 0.5, and a single number the least that the dial has to be. Of several dials all have to agree. A part that no layer names is always there. At most two layers come in at one section.
+
+## When danger comes, something leaves
+
+Two parts that stay under two that come are only 3 dB softer than all four, and what one hears is still the calm. Here the piano goes and four parts come: 7 dB louder, with 38 notes in a bar in the place of 5.
+
+- **Little is always there**, or nothing.
+- **The tune stays, in another voice**: an octave lower in the brass. It is the same place, and it has turned.
+- **The danger is denser and brighter**: sixteenths in high bows, and drums, where the calm has long notes.
+- **A step comes before it**: the pulse, alone under the calm.
+
+Rehearse it with the dial at 0, 0.3 and 1, three sections each. The report says how loud the music was with each set of layers. If the danger is less than 6 dB over the calm, take something from the calm or let more come.
+
+## A piece of its own
+
+What lasts for minutes, and any other place, is a piece of its own. It comes after a second of silence, and makes room when it is over. \`make_music\` judges it as it will be heard. In a piece with layers it hears all of them at once, which never happens. So make the danger first, with its parts alone, and then put the calm beside it.
+
+All pieces come out equally loud, each with all of its layers. This piano was at -24 LUFS as a layer, and at -16 as a piece of its own, as loud as the danger. So a calm piece gets a \`level\` in the bank: \`{ "piece": "meadow", "level": -6 }\`.
+
+## What each piece needs
+
+- **Sections of 3 to 8 seconds.** Music changes only where one ends, and after 22 seconds of waiting it is cut. One lasts \`beats * 60 / tempo\` seconds: a bar of 4/4 has four beats, and one of 6/8 three.
+- **A long round**, with \`"loop": true\`: a minute or more for what plays for ten. This one is short to fit on a page. The tune changes from section to section, and rests in one.
+- **No beginning and no end**: no intro, no last chord. \`performing\` bends the time, and sections get longer than written: \`{ "bend": 0, "close": 0 }\` keeps them even.
+- **Room for voices** in the middle: move the parts aside with \`pan\`, and leave rests in the tune.
+- **Effects on the parts.** A compressor, tape, drive or limiter on the \`mix\` is left out as soon as parts come and go.
+- **Three layers at most**: a minute of one takes 22 MB of memory, and a game holds 96.
+
+A layer with \`"chance": 0.6\` is a visitor in a long wait: it stays for two to four sections, and is away for two or more.
+
+## Stings
+
+\`\`\`json bank
+{
+  "stings": {
+    "arrived": {
+      "piece": {
+        "title": "The train is in",
+        "tempo": 84,
+        "parts": { "bells": { "sound": "tine-piano", "preset": "Soft suitcase" } },
+        "sections": { "A": { "bars": 1, "play": { "bells": "D5:.25 F5:.25 A5:.5 [D5 A5 D6]:3" } } },
+        "form": "A"
+      },
+      "under": 6
+    }
+  }
+}
+\`\`\`
+
+It begins at once and not on the beat, so it has no pulse of its own. It stays in the key of the music, which steps back \`under\` it, by 9 dB if you say nothing, until it has rung out. So keep it to three seconds. \`sound\` in the place of \`piece\` takes a sound effect.
+
+Where all is lost the music goes too, with \`null\`. It still plays to the end of its section, so give that sting \`"under": 24\`.
+
+## Quiet
+
+Nobody hears music that never stops. After a few minutes ask for none, and let the place sound.`,
+  },
+  {
+    topic: 'game-bank',
+    text: `# The bank of a game
+
+What a bank says of sounds, places, rooms, lines and levels.
+
+\`\`\`json bank
+{
+  "title": "Small station",
+  "dials": { "rain": 0 },
+  "sounds": {
+    "step": {
+      "sound": "footstep-gravel",
+      "variations": 8,
+      "gap": 0.2,
+      "priority": 3,
+      "level": -8,
+      "placed": true
+    },
+    "door": {
+      "sound": { "from": "door-open", "space": null, "layers": { "slab": { "size": 0.4 } } },
+      "variations": 4,
+      "level": -6,
+      "placed": true
+    },
+    "chime": { "sound": "Wine glass", "level": -14 },
+    "horn": { "sound": "train-horn", "voices": 1, "priority": 9, "level": -4, "placed": true },
+    "train": { "sound": "engine-idle", "held": true, "priority": 8, "level": -4, "placed": true },
+    "owl": { "sound": "owl", "variations": 3, "level": -12, "placed": true }
+  },
+  "ambience": {
+    "platform": {
+      "beds": {
+        "night": { "sound": { "from": "crickets", "seconds": 24 }, "level": -18 },
+        "rain": { "sound": { "from": "rain-steady", "seconds": 20 }, "dial": "rain", "level": -10 }
+      },
+      "now_and_then": { "owl": { "every": [15, 60], "when": { "rain": [0, 0.3] } } }
+    },
+    "waiting room": { "beds": { "clock": { "sound": "clock-tick", "level": -8 } } }
+  },
+  "rooms": {
+    "platform": { "space": "outdoors", "wet": -6 },
+    "waiting room": { "space": "small room", "muffle": 0.6 }
+  },
+  "lines": {
+    "late": {
+      "file": "~/Sounds/Announcer/The last train is late.wav",
+      "who": "announcer",
+      "text": "The last train is late."
+    }
+  },
+  "mix": { "music": -8 }
+}
+\`\`\`
+
+What \`music\` and \`stings\` can say is in topic "game-music". A finished recording is a piece of one part that has \`"hold": true\` in each section. It runs on through them, so give the piece its tempo and the sections the length of its own.
+
+## Sounds
+
+- \`sound\` is a recipe that comes with Live Mix, a sound that you made or one of the library, by the name that \`find_sounds\` tells. Or it is a recipe written out, as in topic "make-sound-effects".
+- What is heard often needs \`variations\`: 6 to 12 for a step, 4 for a door. One is drawn each time, and never one of the last two. Up to 5 seconds long they are WAV files, so 8 of these steps are 1.2 MB to fetch.
+- Every ground is a sound of its own, such as \`step gravel\` and \`step wood\`. The game knows what is under the foot.
+- \`gap\` is the least time to the next one, in seconds, and what comes sooner is dropped, never played late. \`voices\` is how many of it sound at once, and of more than that the softest makes way. Without them it is 0.05 and 4.
+- \`priority\` goes from 0 to 10, and is 5 if you say nothing. More than 32 sounds at once are too many, and then the lowest goes first. So steps are low, and what the player has to hear is high.
+- \`placed\` stands in the world, with a side, a distance and a room around it. Leave it out for a button, a message and what the player holds.
+- \`held\` goes on for as long as the game holds it, such as a fire or a tap. Nothing changes its pitch. So an engine that speeds up is two of them, slow and fast, and the game gives each its \`strength\`.
+
+## Places
+
+- One ambience is on at a time, and goes over into the next in four seconds. Places with the same weather share one, and what only one of them has, such as surf, is a bed with a dial of that place, \`sea\`. With one for each, the same rain is fetched for each.
+- A bed with a \`dial\` is silent at 0 and whole at 1. At 0.5 it is 12 dB softer.
+- \`now_and_then\` plays a sound of the bank by itself, here every 15 to 60 seconds, and each time from another side if it is \`placed\`. Keep it rare: what calls every ten seconds is soon known by heart. \`when\` asks here for a dial between 0 and 0.3. A single number is the least that the dial has to be.
+- Beds and what is \`held\` have to go round. A recipe does with \`"loop": true\` and \`"seconds"\`, and where one does not, the answer says what to write. Most that come with Live Mix last 12 seconds. Make a bed 20 or longer, and no two that sound together equally long.
+- A room is heard around what is \`placed\`. Its \`space\` has a name, such as \`corridor\`, \`hall\`, \`street\`, \`forest\` or \`tunnel\`, and \`"space": "?"\` is answered with all of them. Or it has measures, as in \`{ "decaySec": 2.5 }\`. \`wet\` is how much of it, in dB. \`muffle\`, from 0 to 1, is what its walls keep out: at 0.5 the ambience is 6 dB softer, and dull.
+- Many recipes have a place of their own, and would be heard in two. \`{ "from": "door-open", "space": null }\` takes it away.
+
+## Lines
+
+- Ask for one file for each line, spoken near and in a dry room. Its path begins with \`~/\`, or goes on from the \`folder\` that you name beside the bank.
+- One that nobody has recorded yet stands there with the file it will have. It is told as missing, and all else plays.
+- All of them are brought to one loudness, and silence at their ends is left out.
+- One is spoken at a time, and the others wait. Two of one \`who\` follow closer. \`text\` is for people only.
+- Under a voice music and stings step back by 9 dB and the ambience by 6. Effects do not.
+
+## How loud
+
+A \`level\` is in dB, over or under what the thing was made at, and \`mix\` moves all of \`music\`, \`ambience\`, \`effects\` or \`voice\`. With nothing in \`mix\` the music is only 6 to 8 dB under a voice, and with -8 it was 14.
+
+Begin with the numbers of this page: music at -8, beds from -8 to -18, what is near at -4 to -6, and steps at -8, or at -12 if people walk while somebody speaks. Then let the report of a rehearsal decide.
+
+## Names and dials
+
+A name has 48 characters at most: letters, digits, spaces and \`- _ . ' & +\`. A dial is something that the game knows, from 0 to 1, such as \`rain\`, \`danger\` or \`late\`, and never \`drums\`. Then one dial brings the drums, a bed and the wind, and that can be changed without the programmer. In \`dials\` stands where each begins. It glides, and is there after about three seconds.`,
+  },
+  {
+    topic: 'game-script',
+    text: `# A script, and how its report is read
+
+What a cue can say, and how to read the report of a rehearsal.
+
+\`\`\`json rehearse_game_audio
+{
+  "bank": {
+    "title": "Station in the rain",
+    "dials": { "rain": 0, "late": 0 },
+    "sounds": {
+      "step": { "sound": "footstep-gravel", "variations": 6, "level": -12, "placed": true },
+      "door": { "sound": "door-open", "level": -6, "placed": true },
+      "horn": { "sound": "train-horn", "priority": 9, "level": -4, "placed": true },
+      "train": { "sound": "engine-idle", "held": true, "level": -4, "placed": true }
+    },
+    "music": {
+      "waiting": {
+        "piece": {
+          "title": "Rain on the platform",
+          "tempo": 84,
+          "loop": true,
+          "parts": {
+            "chords": { "sound": "Felt chords 84bpm Dm" },
+            "drums": { "sound": "Dusty break 84bpm" }
+          },
+          "sections": {
+            "A": { "bars": 2, "play": { "chords": { "hold": true }, "drums": { "hold": true } } },
+            "B": { "like": "A" }
+          },
+          "form": "A B"
+        },
+        "layers": { "beat": { "parts": ["drums"], "when": { "late": 0.5 } } }
+      }
+    },
+    "stings": { "arrived": { "sound": "Wine glass", "level": -6 } },
+    "ambience": {
+      "platform": { "beds": { "rain": { "sound": "rain-steady", "dial": "rain", "level": -10 } } },
+      "waiting room": { "beds": { "clock": { "sound": "clock-tick", "level": -8 } } }
+    },
+    "rooms": {
+      "platform": { "space": "outdoors", "wet": -6 },
+      "waiting room": { "space": "small room", "muffle": 0.6 }
+    },
+    "lines": {
+      "late": { "file": "~/Sounds/Announcer/The last train is late.wav" },
+      "edge": { "file": "~/Sounds/Announcer/Stand back from the edge.wav" }
+    },
+    "mix": { "music": -8 }
+  },
+  "script": [
+    { "at": 0, "music": "waiting", "ambience": "platform", "room": "platform" },
+    { "at": 0, "dial": { "rain": 0.7 } },
+    { "at": 1, "play": "step", "id": "player", "every": 0.5, "until": 10, "x": [-1, 0] },
+    { "at": 3, "play": "step", "id": "guard", "every": 0.4, "until": 7, "x": 1, "strength": 0.7 },
+    { "at": 5, "dial": { "late": 1 } },
+    { "at": 10, "play": "door", "x": 0.3, "ambience": "waiting room", "room": "waiting room" },
+    { "at": 12, "say": "late" },
+    { "at": 14, "play": "horn", "x": 1, "distance": 40, "behind": true },
+    { "at": 15, "hold": "train", "id": "last", "until": 26, "x": [1, 0], "distance": [60, 4] },
+    { "at": 18, "say": "edge", "urgent": true, "x": 0.5, "distance": 6 },
+    { "at": 21, "sting": "arrived", "music": null }
+  ]
+}
+\`\`\`
+
+Play what a player really does, and the worst moment of it: somebody speaks while the music is full, it rains and two people walk. Ask for other music in the middle of a section, and leave some silence.
+
+- \`at\` is the second. A cue can ask for several things.
+- **How things are** holds until a cue says otherwise: \`music\`, \`ambience\` and \`room\` by name, or \`null\` for none, and each \`dial\` from 0 to 1.
+- **What happens** comes once: \`play\`, \`sting\` and \`say\`. With \`every\` and \`until\` a sound is played again and again.
+- **What goes on** is a \`hold\`. It ends at \`until\`.
+- **Where**: \`x\` is -1 at the left edge of the picture and 1 at the right, and more is out of sight. \`distance\` is in metres, and twice as far is 3.5 dB softer. \`behind\` is a wall between. Two numbers in a list are a move.
+- \`strength\` goes from 0 to 1. A step at 0.5 is 4 dB softer.
+- \`id\` says whose it is. Two who walk need one each, or the steps of one count for the \`gap\` of the other.
+- An \`urgent\` line goes before all that wait, and can cut the one that is spoken.
+
+What a player does to the game itself is a cue as well. \`{ "at": 4, "volume": { "music": 0.5 } }\` is 12 dB softer, for \`music\`, \`ambience\`, \`effects\`, \`voice\` or \`all\`. \`pause\`, \`resume\`, \`hush\`, \`reset\` and \`mute\` stand with \`true\`, and \`mute\` with \`false\` when it is over. In a pause a game stands still, and a rehearsal goes on unheard, as it does when it is muted. \`hush\` ends what is spoken and what waits. \`reset\` is a new game: it lets go what is held and forgets every wait.
+
+## What the report says
+
+- **\`asked at\` and \`ended\`** of the music. If they are more than eight seconds apart, write shorter sections. \`left in the middle of a phrase\`: that section is longer than 22 seconds.
+- **\`layers that were in\`**, with how long a section lasts and how loud the music was then: topic "game-music" has how far apart a calm and a danger lie.
+- **\`never came in\`**, of a layer. Its dial was not up when a section began. Leave it up longer, or lower the mark in \`when\`.
+- **\`dropped\`**, with why. A few steps are no harm. \`too soon after the one before\`: a \`gap\` that is too long, or two that share an \`id\`. \`as many of it as may sound at once\`: more \`voices\`, or a shorter sound. \`too much sounded that matters more\`: a higher \`priority\`, or fewer sounds.
+- **\`the rest under it\`**, for each line. From 10 dB on a voice is clear. If it is less, the answer has the change that mends it, or names the effects and stings to keep quiet while somebody speaks.
+- **\`each group\`**, in LUFS. In this one, where every line was clear, the voice was at -21, the music at -27, the effects at -28 and the ambience at -44.
+- **\`never asked for\`** and **\`not called by the ambience\`**: nobody has heard that. Let the next script play it.
+- **\`missing\`**: a file or a sound that is not there. In the game it is silence.
+
+## The next round
+
+Send only what is different: \`{"from": "station-in-the-rain@1", "change": {"sounds": {"step": {"level": -15}}}}\`. Another \`script\` goes beside it, whole. Each round makes again all that its script asks for, and with several pieces of music that takes minutes. So after a change to one thing send a script about that alone. The answer says what has moved \`since\` the last round. \`"check": true\` tells what is wrong and makes nothing.`,
+  },
+  {
+    topic: 'game-code',
+    text: `# The code of a game
+
+What the code of a game calls, and a page that tries a baked folder.
+
+Put the folder \`game_audio\` where the page is served from. The game needs the package too. Ask before you install it there:
+
+\`\`\`sh install
+npm install --allow-git=root github:kieranklaassen/live-mix
+\`\`\`
+
+Every name in this code is one of the bank, here of the small station in topic "make-game-audio":
+
+\`\`\`js
+import { createGameAudio } from '@kieranklaassen/live-mix/game'
+
+const base = '/game_audio/small-station/'
+const bank = await (await fetch(\`\${base}bank.json\`)).json()
+const audio = createGameAudio({ bank, base })
+// A browser lets nothing sound before a press.
+for (const press of ['pointerdown', 'keydown']) addEventListener(press, () => audio.wake())
+
+// How things are. Say it as often as you like, with null for none.
+audio.music('waiting')
+audio.ambience('platform')
+audio.room('platform')
+audio.dial('late', 0.7)
+await audio.prepare()
+
+// What goes on. Say it with every picture: 1.6 seconds after the last word of it, it ends.
+audio.hold('train', 'last train', { x: 0.9, distance: 40, strength: 0.8 })
+audio.letGo('train', 'last train')
+// What happens once.
+audio.play('step', { id: 'player', x: -0.4, distance: 2, strength: 0.7 })
+audio.sting('arrived')
+audio.say('late', { urgent: true, x: 0.5, distance: 6, behind: true })
+audio.hush()
+// What the player does to the game itself.
+audio.volume('music', 0.5)
+audio.mute(false)
+audio.pause()
+audio.resume()
+audio.reset()
+\`\`\`
+
+## What is loaded, and when
+
+- **Before the first press** the music, the ambience, the room and the dials are kept, and begin with it. A sound, a sting or a line is dropped, and mostly in that press as well.
+- \`prepare()\` takes five seconds at most. It fetches the music and the ambience that are asked for, and the first sounds and stings of the bank, up to 24 MB of them. The rest is fetched when it is asked for. Then music begins late, a line waits up to 2.5 seconds, and a sound is not heard until the next time.
+- So before a level name what it needs: \`audio.prepare({ music: ['waiting'], sounds: ['step'], lines: ['late'] })\`, and \`stings\` and \`ambience\` in the same way.
+- A game holds 96 MB of decoded sound, and lets go what it used longest ago, but never what plays. \`createGameAudio({ bank, base, budgetBytes: 200e6 })\` holds more.
+
+## When something is silent
+
+- \`audio.state().missing\` names what the bank lacks and what did not load, and \`dropped\` why a sound was not heard.
+- The files keep their names in the next bake. So serve each version of the game from an address of its own, or a browser plays those that it kept.
+- Only Chromium was tried, and no phone. If another browser cannot read the files, bake them with \`"format": "mp3"\`.
+- A page with no build step takes this code as one module, which \`esbuild --bundle --format=esm\` makes. Beside it go the folders \`wasm\` and \`worklets\` from the package's \`dist\`: without them live music is silent.
+
+## A page to try it
+
+It has a button for each name and a slider for each dial. Save it as \`try.js\` beside the folder \`game_audio\`, with an \`index.html\` that says \`<script type="module" src="try-page.js"></script>\`. Then \`npx --yes esbuild try.js --bundle --format=esm --outfile=try-page.js --servedir=.\` serves both, and says at which address. The first press only wakes the sound.
+
+\`\`\`js
+import { createGameAudio } from '@kieranklaassen/live-mix/game'
+
+const base = '/game_audio/small-station/'
+const bank = await (await fetch(\`\${base}bank.json\`)).json()
+const audio = createGameAudio({ bank, base })
+addEventListener('pointerdown', () => audio.wake())
+const add = (tag, its) => document.body.append(Object.assign(document.createElement(tag), its))
+const button = (call, name) =>
+  add('button', { textContent: \`\${call} \${name}\`, onclick: () => audio[call](name) })
+const calls = { sounds: 'play', stings: 'sting', lines: 'say', rooms: 'room' }
+for (const [kind, call] of Object.entries({ ...calls, music: 'music', ambience: 'ambience' })) {
+  for (const name of Object.keys(bank[kind] ?? {})) button(call, name)
+}
+button('music', null)
+for (const [name, value] of Object.entries(bank.dials ?? {})) {
+  const oninput = ({ target }) => audio.dial(name, target.valueAsNumber)
+  add('p', { textContent: name })
+  add('input', { type: 'range', max: 1, step: 0.01, value, oninput })
+}
+await audio.prepare()
+\`\`\`
+
+## Music that is played live
+
+\`\`\`json bank
+{
+  "dials": { "late": 0 },
+  "music": {
+    "hurry": {
+      "live": true,
+      "piece": {
+        "title": "Signal at red",
+        "tempo": 116,
+        "loop": true,
+        "parts": { "bass": { "sound": "ladder-bass" } },
+        "sections": { "A": { "bars": 1, "play": { "bass": "D2:.5 r D2 D2 r F2 D2 C2" } } },
+        "form": "A"
+      },
+      "parts": {
+        "bass": { "turns": [{ "dial": "late", "param": "cutoff", "from": 250, "to": 2500 }] }
+      }
+    }
+  }
+}
+\`\`\`
+
+The game plays the notes itself, so a dial can turn a control in the middle of a bar. Every part has to be an instrument of Live Mix. \`describe_sounds\` names its controls, and \`"device": 1\` turns one of its first effect. A part here also takes \`level\`, \`pan\`, a \`layer\`, and \`room\`: how much of it goes into the room, in dB. The page has to hand in the instruments: the answer of the bake says how.
+
+Where the game's code makes the music, \`player\` stands in the place of \`piece\`, with the name it has there. A rehearsal is silent then.`,
+  },
+  {
     topic: 'make-instruments-from-samples',
     text: `# Make instruments from samples
 
@@ -2124,7 +2682,7 @@ A voice, an animal, cloth, food, a crowd or an engine that somebody knows is mos
 
 ## Sounds that belong together
 
-For a game or a program write the list first: what happens in each, how near it is, how often it comes, and whether it goes round. Then let all of them share:
+For a game (topic "make-game-audio") or a program write the list first: what happens in each, how near it is, how often it comes, and whether it goes round. Then let all of them share:
 
 - two or three materials, such as wood, cloth and water
 - one thing that is in several of them: the creak of a hull is in the bump too, softer and shorter

@@ -1,6 +1,6 @@
 ---
 name: make-sound-effects
-description: Makes sound effects as WAV files from what a person describes, such as a heavy door in a stone hall, steps on gravel that never repeat, rain on a tin roof that goes round, an old machine, a spell or the click of a button. Use it when someone asks for a sound effect, foley, sound design, ambience, a riser or a hit for a track, interface sounds, or the sounds of a game, a film, a podcast or an app.
+description: Makes sound effects as WAV files from what a person describes, such as a heavy door in a stone hall, steps on gravel that never repeat, rain on a tin roof that goes round, an old machine, a spell or the click of a button. Use it when someone asks for a sound effect, foley, sound design, ambience, a riser or a hit for a track, interface sounds, or a sound for a game, a film, a podcast or an app.
 license: MIT
 compatibility: Needs the tools of Live Mix, as an MCP server or as the command live-mix, which runs on Node 22 or newer.
 ---
@@ -123,7 +123,7 @@ A voice, an animal, cloth, food, a crowd or an engine that somebody knows is mos
 
 ## Sounds that belong together
 
-For a game or a program write the list first: what happens in each, how near it is, how often it comes, and whether it goes round. Then let all of them share:
+For [a game](../make-game-audio/SKILL.md) or a program write the list first: what happens in each, how near it is, how often it comes, and whether it goes round. Then let all of them share:
 
 - two or three materials, such as wood, cloth and water
 - one thing that is in several of them: the creak of a hull is in the bump too, softer and shorter

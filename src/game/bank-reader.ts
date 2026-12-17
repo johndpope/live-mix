@@ -98,10 +98,20 @@ export class BankReader extends FieldReader {
     super()
   }
 
-  /** The fields of one thing, where `known` are all it can have. */
-  open(value: unknown, path: string, what: string, known: readonly string[]): Fields | undefined {
+  /**
+   * The fields of one thing, where `known` are all that can be written of it.
+   * Those that are `baked` can stand there too. A bake writes them, so nobody who
+   * mistyped another is told of them.
+   */
+  open(
+    value: unknown,
+    path: string,
+    what: string,
+    known: readonly string[],
+    baked: readonly string[] = [],
+  ): Fields | undefined {
     const map = this.map(value, path, what)
-    if (map) this.only(map, path, known)
+    if (map) this.only(unbaked(map, baked), path, known)
     return map
   }
 
@@ -237,6 +247,10 @@ export class BankReader extends FieldReader {
   }
 }
 
+/** A map without what a bake writes in it. */
+export const unbaked = (map: Fields, baked: readonly string[]): Fields =>
+  Object.fromEntries(Object.entries(map).filter(([key]) => !baked.includes(key)))
+
 /** Whether `value` is an object, and no list. */
 export function isMap(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -337,7 +351,9 @@ export function readWork(
 }
 
 /** The fields of a `SoundSource`, which several things of a bank are. */
-export const SOURCE = ['sound', 'variations', 'files'] as const
+export const SOURCE = ['sound', 'variations'] as const
+/** What a bake makes of it. */
+export const FILES = ['files'] as const
 
 /** What `map`, a sound or a bed or a sting, is made from and what a bake made of it. */
 export function readSource(map: Fields, path: string, reader: BankReader): SoundSource {

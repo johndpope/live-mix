@@ -54,7 +54,9 @@ ends.
 
 The mix loads three small files of the package by itself: two worklets and a
 WebAssembly module. A bundler that follows `new URL(…, import.meta.url)` takes them
-along ([how that is set up](./getting-started.md#2-vite)). Where a page cannot have
+along ([how that is set up](./getting-started.md#2-vite)). One that does not, as
+`esbuild` by itself, leaves them where they are: put the folders `wasm` and `worklets`
+out of `dist` in the package beside the script that it makes. Where a page cannot have
 them, plainer nodes do their work and `state()` says so ([more on
 that](#a-page-without-worklets)).
 
@@ -203,11 +205,10 @@ with the package, so it can be made anywhere.
 }
 ```
 
-The `bank.json` that the page above fetches is what a bake makes of this one. The
-tool that bakes is not in this version yet ([below](#bake-and-rehearse)). Until it
-is, a page makes all but the music of such a bank itself
-([how](#before-there-are-files)), and one file of `make_music` can be the music
-([how](#phrases)).
+The `bank.json` that the page above fetches is what a [bake](#bake-and-rehearse)
+makes of this one. While a bank is still being written, a page can also make all but
+the music of it itself ([how](#before-there-are-files)), and one file of `make_music`
+can be the music ([how](#phrases)).
 
 What comes of the bank:
 
@@ -256,11 +257,11 @@ Sounds, stings and the beds of an ambience have these three:
 
 <!-- fields: SoundSource -->
 
-| Field        | What it is                                                                                                                                                 | Unless given |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `sound`      | The id of a recipe (`"door-creak"`), the name of something that was made (`"old-door@2"`), a sound of the library, or a whole [recipe](./sound-recipes.md) | -            |
-| `variations` | How many different ones to make of it, 1 to 32                                                                                                             | 1            |
-| `files`      | What a bake made of it: one file for each variation, 32 at most                                                                                            | -            |
+| Field        | What it is                                                                                                                                                 | Unless given                                |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `sound`      | The id of a recipe (`"door-creak"`), the name of something that was made (`"old-door@2"`), a sound of the library, or a whole [recipe](./sound-recipes.md) | -                                           |
+| `variations` | How many different ones to make of it, 1 to 32                                                                                                             | 1, and in a bake as many as its recipe says |
+| `files`      | What a bake made of it: one file for each variation, 32 at most                                                                                            | -                                           |
 
 One of `sound` and `files` is needed. The engine does not look inside `sound`:
 whoever makes the files does.
@@ -360,7 +361,7 @@ falls shut two seconds late is worse than one that nobody hears.
 
 The last two that were heard are left out of each draw. With three variations the
 one that has waited longest comes, with two they take turns. What is often heard,
-such as a step, needs three to five. The draws come from the `seed` of
+such as a step, needs five or more. The draws come from the `seed` of
 `createGameAudio`: the same seed and the same calls play the same.
 
 ### Where a sound is
@@ -478,6 +479,12 @@ them, then whoever has been away longest.
 A layer with a `chance` under 1 is a visitor. It stays for two to four phrases,
 leaves by itself, and is away for two at least.
 
+What comes in over parts that are as loud as it is makes the music little louder, and
+all that was there is still heard. For another mood something has to go: a calm layer
+with `"when": { "danger": [0, 0.5] }`, and one with `"when": { "danger": 0.5 }` that
+takes its place. The [skill](#bake-and-rehearse) has such a piece. Its danger is 7 dB
+louder than its calm. With two of its parts laid over two others it was 3 dB.
+
 `main` is what everything outside the layers is called, so no layer has that name.
 
 ### Phrases
@@ -584,14 +591,14 @@ await audio.prepare()
 
 <!-- fields: BankPart -->
 
-| Field of a part | What it is                                                                                                                                               | Unless given          |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `patch`         | Needed. A [patch](./factory.md#a-patch): its `instrument`, and `effects` after it, 32 at most. `id`, `name`, `category` and `description` are for people | -                     |
-| `level`         | -60 to 24 dB                                                                                                                                             | 0                     |
-| `pan`           | -1 to 1                                                                                                                                                  | 0                     |
-| `room`          | How much of it goes into the room, -60 to 24 dB                                                                                                          | None does             |
-| `layer`         | The layer it is in. It counts before the `parts` of a layer                                                                                              | The one that names it |
-| `turns`         | What the dials turn on it, 32 at most                                                                                                                    | None                  |
+| Field of a part | What it is                                                                                                                                                                                                           | Unless given          |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `patch`         | Needed, but beside a `piece`: there a bake takes it from the piece. A [patch](./factory.md#a-patch): its `instrument`, and `effects` after it, 32 at most. `id`, `name`, `category` and `description` are for people | -                     |
+| `level`         | -60 to 24 dB                                                                                                                                                                                                         | 0                     |
+| `pan`           | -1 to 1                                                                                                                                                                                                              | 0                     |
+| `room`          | How much of it goes into the room, -60 to 24 dB                                                                                                                                                                      | None does             |
+| `layer`         | The layer it is in. It counts before the `parts` of a layer                                                                                                                                                          | The one that names it |
+| `turns`         | What the dials turn on it, 32 at most                                                                                                                                                                                | None                  |
 
 A device in a patch has `deviceId`, and `preset`, `params` and `bypass` where they
 are wanted. A note maker in the patch, `maker`, is read and not played: the notes go
@@ -645,7 +652,8 @@ and answers with a player, or with a promise of one:
 | `end(at)`                            | Nothing begins at `at` or later. What sounds then rings out                                |
 | `dispose()`                          | It is over                                                                                 |
 
-A player that throws is taken out, and the rest goes on.
+A player that throws is taken out, and the rest goes on. A [rehearsal](#bake-and-rehearse)
+has none of the game's code, so this music is missing there, and the report says why.
 
 ## Stings
 
@@ -816,19 +824,20 @@ A limiter keeps the whole under -1 dBTP, and one of its own keeps the voice unde
 
 <!-- fields: GameAudioOptions -->
 
-| Option        | What it is                                                                                                                                                                            | Unless given            |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `bank`        | Needed. The bank, as it came out of JSON                                                                                                                                              | -                       |
-| `base`        | The address of the folder its files are in, with a slash at the end                                                                                                                   | The page's own          |
-| `load`        | Fetches a file: gets an address, answers with a promise of an `ArrayBuffer`                                                                                                           | `fetch`                 |
-| `render`      | Makes a sound that has no files: gets the thing out of the bank and the number of the variation, and answers with a promise of `{ channels, sampleRate }`                             | Such a sound is missing |
-| `device`      | Finds an instrument or an effect by its id, for [music from notes](#music-from-notes)                                                                                                 | There are none          |
-| `players`     | Players of the game's own, by name                                                                                                                                                    | None                    |
-| `seed`        | What all chance is drawn from                                                                                                                                                         | 1                       |
-| `budgetBytes` | How much decoded sound is kept. What plays is kept beside it, however much that is ([more](#loading-and-memory))                                                                      | 96 MB                   |
-| `onEvent`     | Is told of each thing as it happens                                                                                                                                                   | -                       |
-| `context`     | Makes the audio context. It is called again when one will not start, and closed at the end                                                                                            | `new AudioContext()`    |
-| `clock`       | `now()` in seconds and `every(seconds, run)`, which answers with what stops it. Where nothing plays aloud a program hands in one that it moves itself ([an example](#without-a-page)) | The context's own time  |
+| Option        | What it is                                                                                                                                                                                                                          | Unless given            |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `bank`        | Needed. The bank, as it came out of JSON                                                                                                                                                                                            | -                       |
+| `base`        | The address of the folder its files are in, with a slash at the end                                                                                                                                                                 | The page's own          |
+| `load`        | Fetches a file: gets an address, answers with a promise of an `ArrayBuffer`                                                                                                                                                         | `fetch`                 |
+| `render`      | Makes a sound that has no files: gets the thing out of the bank and the number of the variation, and answers with a promise of `{ channels, sampleRate }`                                                                           | Such a sound is missing |
+| `device`      | Finds an instrument or an effect by its id, for [music from notes](#music-from-notes)                                                                                                                                               | There are none          |
+| `players`     | Players of the game's own, by name                                                                                                                                                                                                  | None                    |
+| `seed`        | What all chance is drawn from                                                                                                                                                                                                       | 1                       |
+| `budgetBytes` | How much decoded sound is kept. What plays is kept beside it, however much that is ([more](#loading-and-memory))                                                                                                                    | 96 MB                   |
+| `onEvent`     | Is told of each thing as it happens                                                                                                                                                                                                 | -                       |
+| `meters`      | Makes what measures the mix: gets the audio context, and answers with a node for any of `music`, `ambience`, `effects`, `voice` and `rooms`, which hears that group as it is heard. `rooms` is what the rooms give back of all four | Nothing measures        |
+| `context`     | Makes the audio context. It is called again when one will not start, and closed at the end                                                                                                                                          | `new AudioContext()`    |
+| `clock`       | `now()` in seconds and `every(seconds, run)`, which answers with what stops it. Where nothing plays aloud a program hands in one that it moves itself ([an example](#without-a-page))                                               | The context's own time  |
 
 Nothing is loaded or made before `prepare` or `wake`.
 
@@ -895,9 +904,10 @@ A name that the bank does not have is silence, and stands in `missing`:
 `The bank has no sound called "stpe".`
 
 `onEvent` is told `{ at, what, name, why }` for each thing: `played`, `dropped`
-(with `why`), `held`, `let go`, `music`, `layer in`, `layer out`, `sting`,
-`ambience`, `room`, `line` and `line over`. `at` is when it is heard, which can be a
-second from now. It may call the next thing at once.
+(with `why`), `held`, `let go`, `music`, `music over`, `layer in`, `layer out`,
+`sting`, `ambience`, `room`, `line` and `line over`. With `music over` a piece begins
+to fade. Its layers go with it, and are not told of. `at` is when it is heard, which
+can be a second from now. It may call the next thing at once.
 
 ### Loading and memory
 
@@ -1051,9 +1061,9 @@ run in a worklet cannot be had there.
 
 ## Bake and rehearse
 
-Two more tools make a bank into a game's files, and play it before there is a game.
-They are being joined to this version, and what follows was run with them as they
-stand in their own branch.
+Two tools make a bank into a game's files, and play it before there is a game. How an
+agent goes about it, and what makes the music of a game work, is in the skill
+[make-game-audio](https://github.com/kieranklaassen/live-mix/tree/main/skills/make-game-audio).
 
 `bake_game_audio` makes everything in a bank into one folder, which the game ships:
 
@@ -1067,9 +1077,10 @@ folder: /home/you/my-game/public/game_audio/mountain-hut
 bank: /home/you/my-game/public/game_audio/mountain-hut/bank.json
 made: sounds.step, sounds.plank, sounds.door, sounds.bell, sounds.fire, sounds.owl, music.evening, stings.found, ambience.outside.beds.wind and ambience.outside.beds.storm
 
-A player fetches 6.1 MB in 26 files, which is 55.0 MB once it is decoded. The largest: music.evening (2.0 MB, 34.4 MB decoded), sounds.fire (284 KB, 4.4 MB decoded) and ambience.outside.beds.wind (217 KB, 4.4 MB decoded).
+A player fetches 6.1 MB in 26 files: 3.7 MB of sounds, 2.0 MB of music, 429 KB of beds and 48 KB of stings. The largest: music.evening (2.0 MB), sounds.owl (1.3 MB) and sounds.step (718 KB).
+Once it is decoded that is 55.0 MB. The largest: music.evening (34.4 MB), sounds.fire (4.4 MB) and ambience.outside.beds.wind (4.4 MB).
 
-The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, where "bank" is what is in bank.json and "base" the address of its folder, with a slash at the end.
+The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, where "bank" is what is in bank.json and "base" the address of its folder, with a slash at the end. The code for it, and a page to try the folder, are in music_guide under "game-code".
 ```
 
 | Input of `bake_game_audio` | What it is                                                                                                                     |
@@ -1084,14 +1095,18 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   bake reads, and `sounds`, `ambience`, `stings`, `lines` and `music`. It is the
   same one at each bake of that title, and a file that is made anew keeps its name.
   A browser that holds on to the one before plays that with the new bank, so give
-  each version of a game an address of its own, in `base`.
+  each version of a game an address of its own, in `base`. All of it can go out with
+  the game: what a recording of yours is called, and where it lies, is not in there.
 - **A second bake makes only what changed.** A level, a dial or a room costs
-  nothing. Nothing that a bake did not make is written over, and files that are not
-  used any more stay and are named.
+  nothing. Nothing that a bake did not make is written over. Files that are not used
+  any more stay, and are named: take them away before the folder goes out.
 - **A piece** becomes a phrase for each of its sections and a file for each layer.
   The layers are added up in the game, so a compressor, a drive, a tape or a limiter
   that parts of several layers share is left out, and named. A section that comes
-  again unchanged is one file.
+  again unchanged is one file. In a piece with `"performing"` most of its returns are
+  takes of their own, each with a file. A phrase begins with its instruments at
+  rest, so its first tenth of a second can be a little louder than when it runs on:
+  `sub-bass` by up to 2.4 dB, `ladder-bass` by up to 5.0 dB.
 - **ffmpeg** writes Opus in WebM and MP3. Without it all is WAV, which is about nine
   times as much for what would have been packed.
 - **What is worth a look** is named: a held sound or a bed that does not go round,
@@ -1104,10 +1119,27 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
 
 `rehearse_game_audio` plays a bank with a script of what happens, and answers with a
 WAV file, a picture and a report: when the music changed and why then, which layers
-came and went, how many of each sound were heard and how many were dropped and why,
-how far the rest was under each line, and what is missing. A line is covered when
+came and went, how loud the music was with each set of them, how many of each sound
+were heard and how many were dropped and why, how far the rest was under each line,
+and what is missing. How loud the music was is measured from 2 s after anything in it
+changed, and not under a line or a sting. A line is covered when
 all else together is less than 10 dB under it. That is told as a problem, with the
-change to the mix that mends it.
+change to the mix that turns the music and the ambience down as far as it takes. Where
+effects or stings are less than 13 dB under it, the answer says which to keep quiet
+while somebody speaks, or to give a lower `level`: turned down in the mix, they would
+be softer all the time.
+
+Its report has the [codes](./headless.md#the-report) that any sound can have, but for
+those on how it ends, since a rehearsal stops when its time is over. Five more are of a
+rehearsal alone. The last of them is a remark, and the others are problems:
+
+| Code           | What it says                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `missing`      | Something that the script asks for could not be had, such as a line whose file is not there |
+| `never_heard`  | Something that it asks for was dropped every time                                           |
+| `covered_line` | What plays under a spoken line is too near to it                                            |
+| `cut_music`    | Music was left in the middle of a phrase, since none of its phrases ended in time           |
+| `as_made`      | Something came out otherwise than the bank has it, such as a bed that does not go round     |
 
 ```json
 {
@@ -1181,7 +1213,11 @@ music | asked at | the one before ended | began | why then
 evening | 0 | - | 0.1 | nothing else played
 none | 25 | 29.2 | - | what played went on to the end of its phrase
 layers: drums of evening from 14.7 to 29.2
-never came in: music.evening.layers.bells
+never came in: music.evening.layers.bells. Who comes in is settled shortly before a phrase begins, by where the dials have got to by then: a dial takes some seconds to glide to where it is turned. No more than 2 come in at one phrase, and one with a "chance" only now and then.
+
+music | a section lasts, in s | layers that were in | for, in s | how loud with no line or sting over it, in LUFS
+evening | 14.6 | none | 14.5 | -21.3
+evening | 14.6 | drums | 14.5 | -20.0
 
 sound | played | dropped
 step | 26 | -
@@ -1194,8 +1230,8 @@ found (sting) | 1 | -
 ```
 
 `danger` was turned to 1 at 10 s, and the drums came in with the next phrase, at
-14.7. The bells have a `chance` of 0.5, and in the two phrases that began they were
-not drawn.
+14.7. They made the music 1.3 dB louder ([why so little](#layers)). The bells have a
+`chance` of 0.5, and in the two phrases that began they were not drawn.
 
 | Input of `rehearse_game_audio` | What it is                                                        |
 | ------------------------------ | ----------------------------------------------------------------- |
@@ -1229,7 +1265,8 @@ A list of two at `x`, `distance` or `strength` is a move from the one to the oth
 on the way from `at` to `until`. It goes with `hold`, and with `play` that has
 `every`. A rehearsal lasts 600 s at most and has at most 1,000 cues, which make at
 most 100,000 calls of the game's sound, and what is held is said again ten times a
-second. Without `seconds` it ends 5 s after the last time that a cue names.
+second. So a `hold` that is not over at a `reset` begins again after it. Without
+`seconds` a rehearsal ends 5 s after the last time that a cue names.
 
 Each rehearsal is kept as a version of the bank's title, and `bake_game_audio` with
 `{"from": "mountain-hut@2"}` bakes what was rehearsed. Both need the same output
@@ -1260,12 +1297,22 @@ it:
   says: the door dropped as `silent` with the first press and played with the
   second, the drums in with the next phrase, the calm layer gone where the phrase
   ended.
-- `mountain-hut.json` was baked with the tool of the other branch in 17 s of
-  processor time, which took 24 to 39 s while the machine was busy three to five
-  times over, and the example played the folder that came of it. Baked again with
-  two levels changed it took 0.7 s, and the bank alone was written again. The
-  rehearsal of its 41 s took 19 s of processor time, which was 43 to 51 s then.
+- `mountain-hut.json` was baked in 19 s of processor time, which took 45 s while the
+  machine was busy four times over. Baked again with two levels changed it took 1.6 s,
+  and the bank alone was written again. The rehearsal of its 41 s took 19 s of
+  processor time, which was 52 s then. The example played a folder of the same things
+  and the same sizes, which the tool had baked before it was joined to this version.
 - The example for a test ran in Node 22.23, and printed what stands under it.
+- The two pieces of code in the skill `make-game-audio`, the one of a game and the page
+  that tries a folder, were made into one file each and served by esbuild with the flags
+  that stand there, without `npx`, over the folder that a bake made of the bank in that
+  skill. In Chromium 158 a program pressed every button and turned the dial. Nothing was
+  missing, and the music played with its layer. With none of the small files of the
+  package beside it, it played as well, and `missing` said so.
+- The live music of the same skill played in Chromium 158 with nothing missing, with the
+  folders `wasm` and `worklets` beside the page. An earlier page with live music was made
+  out of the built package as well. Without those folders it was silent, and `missing`
+  named each file that was not there.
 - What the tables and the lists of this page say in dB, in Hz and in seconds of a
   distance, a wall, a strength, a side, a change of music, a sting, a line, a held
   sound, a dial on a bed, a volume, the walls of a room and the ceiling was measured
@@ -1277,7 +1324,10 @@ it:
 Held by tests: the examples are checked by the compiler, every bank on this page is
 read with nothing wrong in it, and each table has the fields of its shape in the
 code and no other (`src/__tests__/headless-docs.test.ts`). The behavior is held by
-the tests in `src/game/__tests__`, most of which render in Node.
+the tests in `src/game/__tests__`, most of which render in Node, and what a bake and a
+rehearsal do by those in `src/headless/__tests__`. In a browser
+`browser-tests/specs/baked-bank.spec.ts` measures a baked bank: a phrase begins where
+its WAV begins, a bed goes round with no gap, and the music steps back for a line.
 
 Measured by whoever built the bake: 30 effects, 3 pieces of two minutes in three
 layers and 2 beds took 184 s and at most 1,855 MB, and made 82 files, 25.5 MB to

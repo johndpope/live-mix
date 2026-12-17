@@ -26,6 +26,8 @@ const WRITERS = {
   ogg: ['-c:a', 'libvorbis', '-f', 'ogg'],
   m4a: ['-c:a', 'aac', '-f', 'ipod'],
   flac: ['-c:a', 'flac', '-f', 'flac'],
+  // It has one of its own for Opus as well, which it calls an experiment.
+  webm: ['-c:a', 'libopus', '-f', 'webm'],
 } as const
 
 /** A kind of sound file that ffmpeg reads for the library. */
@@ -272,7 +274,7 @@ export async function encodeWith(
     if (!well) {
       // The range of the one for OGG depends on the sound, and it says nothing of that.
       const advice =
-        rate.length === 0
+        rate.length === 0 || format !== 'ogg'
           ? ''
           : ` It may not be able to do ${kbps} kbit/s for this sound: name another rate, or none.`
       throw new Error(
