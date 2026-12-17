@@ -32,6 +32,8 @@ export interface PlayedNote {
   readonly gain: number
   /** The beat of the piece it is written on, before a hand moved it. */
   readonly beat: number
+  /** It is a pickup: the place in the form of the section that it leads into. */
+  readonly leadsInto?: number
   /** The document says it note by note, where one that follows the chords is made of them. */
   readonly written: boolean
   /** It goes on from the notes before it, which end where it begins, on the same bow or breath. */
@@ -230,10 +232,11 @@ function notesOf(
         still: beside !== undefined || isOver || !swells,
       })
       const weight = 1 + shape * HEAVIER * weightOf(beat, section.beatsPerBar)
-      for (const { note, ring } of its) {
+      for (const { note, of, ring } of its) {
         const gain =
           byHand > 0 ? pressed(note.gain, full * weight) : struckAt(note.gain * full * weight)
-        ;(ring ? ringing : notes).push({ ...note, gain })
+        const played = of.beat < 0 ? { ...note, gain, leadsInto: place.index } : { ...note, gain }
+        ;(ring ? ringing : notes).push(played)
       }
     })
   }

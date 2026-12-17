@@ -47,17 +47,17 @@ own, and a name or a share can be set:
 or `drums`. Everything else is a share from 0 to 2, where 1 is the figure on
 this page, 0 is off and 2 is twice as far:
 
-| Share     | Of what                                                                                        |
-| --------- | ---------------------------------------------------------------------------------------------- |
-| `amount`  | all the others at once                                                                         |
-| `contour` | how much harder the line is struck as it goes up, and softer as it goes down                   |
-| `voice`   | how far it stands over what lies under it                                                      |
-| `depth`   | how much louder a harder strike is, and how even the keys are. 0 leaves both to the instrument |
-| `lead`    | how far ahead of its chord the line is struck                                                  |
-| `spread`  | how far apart the notes of one chord lie                                                       |
-| `length`  | how far a note is held over the next, or let go early                                          |
-| `bend`    | how far a phrase bends in time                                                                 |
-| `close`   | how far the piece slows at its end                                                             |
+| Share     | Of what                                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `amount`  | all the others at once                                                                                                                                  |
+| `contour` | how much harder the line is struck as it goes up, and softer as it goes down                                                                            |
+| `voice`   | how far it stands over what lies under it                                                                                                               |
+| `depth`   | how much louder a harder strike is, and how even the keys are. 0 leaves both to the instrument, and over 1 it goes as much deeper as the instrument can |
+| `lead`    | how far ahead of its chord the line is struck                                                                                                           |
+| `spread`  | how far apart the notes of one chord lie                                                                                                                |
+| `length`  | how far a note is held over the next, or let go early                                                                                                   |
+| `bend`    | how far a phrase bends in time                                                                                                                          |
+| `close`   | how far the piece slows at its end                                                                                                                      |
 
 How far a phrase grows by itself is `shape` in the [feel](./pieces.md#feel) of
 the part, as it is for a part that nobody performs.
@@ -176,47 +176,89 @@ the middle of all 561 instruments and presets that answer to a strike it was
 5.3.
 
 A part that is performed is therefore heard first, without its effects: every
-note that it plays or holds, once softly and once hard. Where they all get
-softer by the same, the one in the middle is struck eight times from soft to
-full and speaks for the others, each as much louder or softer as it was heard to
-be. Where they do not, each is struck eight times. From that follows how hard a
-note has to be struck to be as loud as its player means it, whatever its key
-gives by itself. A pianist who knows the piano does the same.
+note that it plays or holds, once softly and once hard. Each is held for as long
+as the notes of that part usually are, and for 0.8 seconds at most, since of two
+keys that are as loud in quick notes the one that rings on is the louder where
+both are held. Where they all get softer by the same, the one in the middle is
+struck ten times, from next to nothing to full, and speaks for the others, each
+as much louder or softer as it was heard to be. Where they do not, each is
+struck ten times. From that follows how hard a note has to be struck to be as
+loud as its player means it, whatever its key gives by itself. A pianist who
+knows the piano does the same.
 
-| What                                                                        | Figure                                                     | Where from                                                                                                                                        |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A unit, where the whole line goes there                                     | 0.5 dB                                                     | **Chosen**, so that one phrase goes as deep, and in steps as small, as the take of it that was liked best. The speed of a hammer alone gives 0.24 |
-| A unit from one note to the next, and between the line and what is under it | 0.3 dB                                                     | **Chosen**, with that one                                                                                                                         |
-| Where the line is                                                           | what its notes come to over half a bar to each side        | **Chosen**                                                                                                                                        |
-| A bass                                                                      | half of the way                                            | **Chosen**: everything else stands on it                                                                                                          |
-| An instrument with little between soft and full                             | is through all it has where a phrase goes down by 30 units | **Chosen**                                                                                                                                        |
-| An instrument with less than 6 dB, such as an organ                         | is left as it answers                                      | **Chosen**: it does not answer to how it is struck                                                                                                |
-| Notes that get softer by the same                                           | to within 2 dB, from 127 to 38                             | **Chosen**                                                                                                                                        |
+| What                                                                        | Figure                                                                            | Where from                                                                                                                                        |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A unit, where the whole line goes there                                     | 0.5 dB                                                                            | **Chosen**, so that one phrase goes as deep, and in steps as small, as the take of it that was liked best. The speed of a hammer alone gives 0.24 |
+| A unit from one note to the next, and between the line and what is under it | 0.3 dB                                                                            | **Chosen**, with that one                                                                                                                         |
+| Where the line is                                                           | what its notes come to over half a bar to each side                               | **Chosen**                                                                                                                                        |
+| A note that stands off the line                                             | counts in it for 12 units at most                                                 | Vienna: 98 of 100 notes of a melody lie within that of the notes around them                                                                      |
+| A section that stays where another of its part goes up and down             | is counted from as far over its middle as that one, 1.35 times its middle at most | Vienna: the fullest note of eight bars is within that in nine cases of ten                                                                        |
+| The softest strike                                                          | 12, or a third of what the note is meant at where that is less                    | **Chosen**                                                                                                                                        |
+| A bass                                                                      | half of the way                                                                   | **Chosen**: everything else stands on it                                                                                                          |
+| An instrument with little between soft and full                             | is through all it has where a phrase goes down by 30 units                        | **Chosen**                                                                                                                                        |
+| An instrument with less than 6 dB, such as an organ                         | is left as it answers                                                             | **Chosen**: it does not answer to how it is struck                                                                                                |
+| Notes that get softer by the same                                           | to within 2 dB, from 127 to 38                                                    | **Chosen**                                                                                                                                        |
 
-In each section the note that is meant loudest is as loud as the hardest strike
-there makes a usual one, and the others are as much softer as they are meant to
-be. `depth` is how far a part goes of the way there from what its instrument
-does by itself. More than 1 is all of the way, and deeper: a 2 is twice as deep.
+Each section is taken by itself. Where its line is fullest it is about as loud
+as a usual note of that instrument that is struck as hard as it is meant there,
+and the other notes are as much softer as they are meant to be. So the fullest
+note of a soft section is as soft as the instrument makes it, and the tune goes
+as deep as that leaves room for: 10.4 dB from its softest note to its fullest on
+the electric piano where nothing is marked, 9.1 at `mf`, 5.6 at `p` and 3.8 at
+`pp`. By itself that instrument gives 2.9, 2.7, 2.2 and 1.6. No note under the
+fullest is louder than a usual one that is struck as hard as it is meant, so an
+instrument that goes deeper by itself keeps what it has.
 
-This is what comes of it in the tune of that phrase, which has no strength
-written. All of it is in the middle of eight takes, each with a `seed` of its
-own:
+A line that goes up and down comes out softer, all in all, than one that stays
+where it is, though the two may be meant alike. That is why a section that stays
+is counted from as far over its middle as another of its part that goes, and the
+two are about as loud as each other. An accent is louder itself, and costs the
+rest of its section half a dB. A pickup counts with the section it leads into.
 
-|                                 | From its softest note to its fullest | Its largest step | Over the loudest note struck with it |
-| ------------------------------- | ------------------------------------ | ---------------- | ------------------------------------ |
-| An electric piano, `"depth": 0` | 2.6 dB                               | 1.1 dB           | 1.2 dB                               |
-| The same, by a hand             | 10.4 dB                              | 4.3 dB           | 2.8 dB                               |
-| "Soft thud", `"depth": 0`       | 4.2 dB                               | 2.3 dB           | 7.9 dB under                         |
-| The same, by a hand             | 9.2 dB                               | 4.1 dB           | 2.7 dB                               |
+`depth` is how far a part goes of the way there from what its instrument does by
+itself, and that is also how far its keys are made even. More than 1 goes on
+past it, as far as the instrument has it: the tune on that electric piano goes
+10.4 dB at 1, 12.7 at 1.5 and 13.5 at 2.
 
-Those sixteen notes come out up to 4.8 dB apart then, and 4.0 where they are
+This is what comes of it in the tune of a phrase of four bars for two hands,
+which has no strength written. It is the one that `piece-depth.test.ts` plays.
+Every note of it was heard by itself for 0.8 seconds, and each figure is the
+middle of eight takes, each with a `seed` of its own:
+
+|                                         | From its softest note to its fullest | Its largest step | Over the loudest note struck with it |
+| --------------------------------------- | ------------------------------------ | ---------------- | ------------------------------------ |
+| `tine-piano`, `"depth": 0`              | 2.9 dB                               | 1.1 dB           | 1.9 dB                               |
+| The same, by a hand                     | 10.4 dB                              | 3.2 dB           | 4.0 dB                               |
+| `felt-piano`, "Soft thud", `"depth": 0` | 6.5 dB                               | 3.8 dB           | 8.3 dB under                         |
+| The same, by a hand                     | 10.7 dB                              | 3.4 dB           | 3.0 dB                               |
+| `tines-over-felt`, `"depth": 0`         | 4.4 dB                               | 2.2 dB           | 0.9 dB                               |
+| The same, by a hand                     | 10.1 dB                              | 3.1 dB           | 3.6 dB                               |
+
+Those sixteen notes come out up to 5.0 dB apart then, and 4.2 where they are
 soft. What is left lies in keys that have no more to give: a high one that is
 struck as hard as it goes, and a low one that gets no softer.
 
-It does nothing for a kit, for a recording that is played as it is, for what
-grows while it is held (a pad, a bow), and for a part that nobody performs. What
-a report and a picture tell is how hard the player strikes, and not what the
-instrument is given for it.
+What it does not do:
+
+- A section that is marked `p` comes out softer than one with no mark by about
+  two thirds of what the instrument makes of it by itself: 3.7 dB on that
+  electric piano, and not 5.7. Its line goes deeper than the instrument's own,
+  and starts from as high up.
+- Where a felt piano plays both hands and dies away, little of it is heard. Its
+  low keys are 10 dB and more louder than its high ones and hardly get softer.
+  From `p` to `ppp` over eight bars, the second four were 5 to 10 dB softer than
+  the first where the tune was alone, and 1 to 3 dB with the left hand under it.
+- A note is heard within its line and not by itself: it has 0.3 dB of each unit
+  of its own, and 0.2 of each that the line has around it. So of two strokes on
+  one key, the one that is meant a little harder can come out a little softer,
+  where the line lies lower there. In a plain phrase that came to half a dB.
+- It does nothing for a kit, for a recording that is played as it is, for what
+  grows while it is held (a pad, a bow), for a part that strikes all of its
+  notes exactly alike, whatever its keys are, and for a part that nobody
+  performs.
+
+What a report and a picture tell is how hard the player strikes, and not what
+the instrument is given for it.
 
 ### Timing (`timing.ts`)
 

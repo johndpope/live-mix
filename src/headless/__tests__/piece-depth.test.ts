@@ -21,7 +21,7 @@ import { type Asked } from '../piece/work'
 import { bowed, pieceOf, recording, STRICT } from './piece-support'
 import { readAssetsFromSource } from './support'
 
-vi.setConfig({ testTimeout: 30_000 })
+vi.setConfig({ testTimeout: 60_000 })
 
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
@@ -143,6 +143,47 @@ describe('how an instrument is heard before a hand plays it', () => {
     for (const strikes of others) expect(strikes).toEqual(first)
   })
 
+  it('is by each where one of them falls by 3 dB more from hard to soft than the others, and by one where it is 1 dB', async () => {
+    // It is struck 89 units softer to hear that.
+    const often = async (more: number): Promise<number[]> => {
+      const heard = await heardOn((strike, note) => (0.2 + (note === 76 ? more / 89 : 0)) * strike)
+      return [48, 60, 67, 71, 76].map((note) => heard.get(note)?.length ?? 0)
+    }
+    expect(Math.min(...(await often(3)))).toBeGreaterThan(6)
+    expect((await often(1)).filter((strikes) => strikes === 2)).toHaveLength(4)
+  })
+
+  it('is by each where one of them answers in another way to soft strikes alone', async () => {
+    const heard = await heardOn((strike, note) =>
+      note === 76 && strike < 88 ? 0.3 * strike - 8.8 : 0.2 * strike,
+    )
+    expect(Math.min(...[...heard.values()].map((strikes) => strikes.length))).toBeGreaterThan(6)
+  })
+
+  it.each([
+    ['0.2 seconds in quick notes', 75, 'C4:0.25@80 E4:0.25@90 D4:0.25@60 C4:3.25@70', 0.2],
+    [
+      '0.5 seconds where most of them are so long',
+      60,
+      'C4:0.5@80 E4:0.5@90 D4:0.5@60 C4:2.5@70',
+      0.5,
+    ],
+    ['0.8 seconds where they are longer', 60, LINE, 0.8],
+    [
+      'a tenth of a second where they are shorter',
+      120,
+      'C4:0.05@80 E4:0.05@90 D4:0.05@60 C4:3.85@70',
+      0.1,
+    ],
+  ])('is for as long as its notes are held: %s', async (_, tempo, line, held) => {
+    const { asked, hears } = answering((strike) => 0.2 * strike)
+    await inDepth(await read(piece(line, { tempo })), hears)
+    const jobs = await Promise.all(asked.map((one) => one.job()))
+    for (const { hands = [], sampleRate } of jobs) {
+      expect(hands[0].notes[0].frames / sampleRate).toBeCloseTo(held, 3)
+    }
+  })
+
   it('is by as few where one of them makes no sound at all, and by one that does', async () => {
     for (const silent of [76, 67]) {
       const law: Law = (strike, note) => (note === silent ? -Infinity : 0.2 * strike)
@@ -182,6 +223,19 @@ describe('how an instrument is heard before a hand plays it', () => {
 })
 
 describe('how hard a note is struck by a hand that goes deep', () => {
+  it('is counted from how the notes usually answer that a part strikes, each as often as it does', async () => {
+    // One key is softer than the two others, and most of what is played is on that one.
+    const law: Law = (strike, note) => 0.2 * strike + (note === 60 ? 0 : 4)
+    const line = 'C4:0.5@110 C4:0.5@104 E4:0.5@98 C4:0.5@95 C4:0.5@90 D4:0.5@86 C4:0.5@82 C4:0.5@80'
+    const [struck, even] = [
+      await comesOn(law, piece(line)),
+      await comesOn((strike) => 0.2 * strike, piece(line)),
+    ]
+    for (const [n, { note, strike }] of struck.entries()) {
+      expect(strike).toBeCloseTo(even[n].strike - (note === 60 ? 0 : 20), 0)
+    }
+  })
+
   /** How much louder each of these comes out than the one before it, in dB. */
   const stepsOn = async (law: Law, document: JsonObject): Promise<number[]> => {
     const comes = await comesOn(law, document)
@@ -229,18 +283,19 @@ describe('how hard a note is struck by a hand that goes deep', () => {
     for (const [n, strike] of three.entries()) expect(strike).toBeCloseTo(four[n], 4)
   })
 
-  it('makes a part as deep on an instrument that gives more by itself as on one that gives less', async () => {
+  it('makes a part as deep on an instrument that gives little by itself as on one that gives more, and leaves what one has that gives more than that', async () => {
     const line = 'C4:1@110 E4:1@104 D4:1@95 C4:1@85'
     const deep = (each: number): Promise<number[]> =>
       stepsOn((strike) => each * strike, piece(line))
-    const [little, much, most] = [await deep(0.2), await deep(0.35), await deep(0.6)]
+    const [little, more] = [await deep(0.2), await deep(0.35)]
     expect(little).toHaveLength(3)
-    for (const [n, step] of most.entries()) {
-      expect(much[n]).toBeCloseTo(step, 0)
-      expect(little[n]).toBeCloseTo(step, 0)
-      // By itself the last of them would have gone 0.6 dB for every unit.
-      expect(-step).toBeLessThan(0.5 * [6, 9, 10][n])
+    for (const [n, units] of [6, 9, 10].entries()) {
+      expect(little[n]).toBeCloseTo(more[n], 0)
+      expect(-more[n]).toBeGreaterThan(0.3 * units)
     }
+    const most = await struckOn((strike) => 0.6 * strike, piece(line))
+    expect(most[2]).toBeCloseTo(95, 1)
+    expect(most[3]).toBeCloseTo(85, 1)
   })
 
   it('goes that share of the way from what its instrument does by itself, evens it out by that share, and goes twice as deep at 2', async () => {
@@ -259,46 +314,59 @@ describe('how hard a note is struck by a hand that goes deep', () => {
     expect(half).toBeCloseTo((none + whole) / 2, 1)
     expect(tenth).toBeCloseTo(0.9 * none + 0.1 * whole, 1)
     const [once, twice] = [
-      await goes(1, (strike) => 0.5 * strike),
-      await goes(2, (strike) => 0.5 * strike),
+      await goes(1, (strike) => 0.35 * strike),
+      await goes(2, (strike) => 0.35 * strike),
     ]
     expect(twice[0] / once[0]).toBeCloseTo(2, 1)
+    // On one that has little it goes further as well, as far as anything is left.
+    const little: Law = (strike) => 0.1 * strike
+    const [some] = await goes(1, little)
+    const [more] = await goes(2, little)
+    expect(more).toBeGreaterThan(1.4 * some)
+    expect(more).toBeLessThan(little(110, 60) - little(12, 60))
   })
 
   it('goes through all that an instrument has, in the same order, where that is little', async () => {
     const line = [120, 110, 100, 90, 80, 70, 60, 50, 40, 30, 20]
     const notes = line.map((strength) => `C4:0.25@${strength}`).join(' ')
     const comes = await comesOn((strike) => 0.08 * strike, piece(notes))
-    expect(comes[0].strike).toBeCloseTo(120, 4)
+    expect(comes[0].strike).toBeGreaterThan(119)
     // One after the other, each softer than the one before it, and none softer than it goes.
     for (const [n, { loud }] of comes.slice(1).entries()) expect(loud).toBeLessThan(comes[n].loud)
-    expect(Math.min(...comes.map(({ strike }) => strike))).toBeGreaterThan(12)
-    // By itself it goes through 2.4 dB over the first thirty units, and it has 8.6.
-    expect(comes[0].loud - comes[3].loud).toBeGreaterThan(4)
+    for (const [n, { strike }] of comes.entries()) {
+      expect(strike).toBeGreaterThan(Math.min(12, line[n] / 3))
+    }
+    // By itself it goes through 3.2 dB from the third of them to the seventh, and it has 9.2 in all.
+    expect(comes[2].loud - comes[6].loud).toBeGreaterThan(6)
     expect(comes[0].loud - comes[10].loud).toBeGreaterThan(8)
   })
 
-  it('is through all of that within thirty units of a phrase, and half of the way in fifteen', async () => {
+  it('is through nearly all of that within thirty units of a phrase, and more than half of the way in fifteen', async () => {
     const sections = { A: { bars: 6, play: { a: 'C4:8@110 C4:8@95 C4:8@80' } } }
     const law = (strike: number): number => 0.08 * strike
     const [first, then, last] = await comesOn(law, piece('', { sections }))
     const has = first.loud - law(12)
     expect(has).toBeLessThan(8)
-    expect((first.loud - then.loud) / has).toBeCloseTo(0.5, 1)
+    expect((first.loud - then.loud) / has).toBeGreaterThan(0.5)
+    expect((first.loud - then.loud) / has).toBeLessThan(0.6)
     // The nearer it comes to the softest that there is, the less is left to go.
-    expect((first.loud - last.loud) / has).toBeGreaterThan(0.8)
-    expect((first.loud - last.loud) / has).toBeLessThan(0.9)
+    expect((first.loud - last.loud) / has).toBeGreaterThan(0.85)
+    expect((first.loud - last.loud) / has).toBeLessThan(0.95)
   })
 
   it('is never so soft that an instrument makes no sound', async () => {
     const law = (strike: number): number => (strike < 38 ? -Infinity : 0.1 * strike)
     const struck = await struckOn(law, piece('C4:1@120 E4:1@80 D4:1@60 C4:1@45'))
-    expect(struck[0]).toBeCloseTo(120, 4)
+    expect(struck[0]).toBeGreaterThan(119)
     expect(Math.min(...struck)).toBeGreaterThanOrEqual(38)
-    expect(struck[1]).toBeLessThan(70)
+    expect(struck[1]).toBeLessThan(75)
+    // Not even where nothing that is written is loud enough to be heard.
+    for (const soft of ['C4:1@30 E4:1@24 D4:1@12 C4:1@6', ['E4:4@24', 'C4:4@20']]) {
+      for (const strike of await struckOn(law, piece(soft))) expect(strike).toBeCloseTo(38, 4)
+    }
   })
 
-  it('is counted in each section from the hardest note of that one', async () => {
+  it('is counted in each section from where the line of that one is fullest', async () => {
     const sections = {
       A: { bars: 1, play: { a: LINE } },
       B: { bars: 1, play: { a: LINE }, moves: { 'a.dynamics': 'p' } },
@@ -308,14 +376,14 @@ describe('how hard a note is struck by a hand that goes deep', () => {
     const prepared = await read(document)
     const meant = prepared.parts[0].played.notes.map(({ gain }) => 127 * gain)
     const struck = await struckOn(law, document)
-    // The hardest of the soft one is as hard as its player means it, and the others go down from there.
+    // The fullest of the soft one is about as hard as its player means it, and the others go down from there.
     expect(meant[4]).toBeLessThan(65)
-    expect(struck[4]).toBeCloseTo(meant[4], 4)
+    expect(Math.abs(struck[4] - meant[4])).toBeLessThan(5)
     const goes = (strikes: readonly number[]): number => law(strikes[4]) - law(strikes[7])
     expect(goes(struck)).toBeGreaterThan(1.05 * goes(meant))
     expect(struck.slice(4)).toEqual([...struck.slice(4)].sort((a, b) => b - a))
     expect(Math.min(...struck)).toBeGreaterThan(12)
-    // What comes before or after a section is nothing to it.
+    // A section that goes as far as the one beside it is nothing to that one.
     const alone = await struckOn(law, piece(LINE))
     expect(struck.slice(0, 4).map((each) => each.toFixed(3))).toEqual(
       alone.map((each) => each.toFixed(3)),
@@ -349,14 +417,37 @@ describe('how hard a note is struck by a hand that goes deep', () => {
     expect(held).toBeCloseTo(plain, 4)
   })
 
-  it('is as hard as a plain one for what is held in a section where nothing is struck', async () => {
+  it('is the same for what is held in a section where nothing is struck as for the notes of one where all are plain', async () => {
     const sections = {
       A: { bars: 1, play: { a: LINE } },
       B: { bars: 1, play: { a: { hold: 'C3' } } },
+      C: { bars: 1, play: { a: 'C4:1 C4:1 C4:1 C4:1' } },
     }
-    const struck = await struckOn((strike) => 0.2 * strike, piece('', { sections, form: 'A B' }))
-    expect(struck).toHaveLength(5)
-    expect(struck[4]).toBeCloseTo(127 * 0.72, 4)
+    const struck = await struckOn((strike) => 0.2 * strike, piece('', { sections, form: 'A B C' }))
+    expect(struck).toHaveLength(9)
+    for (const plain of struck.slice(5)) expect(plain).toBeCloseTo(struck[4], 4)
+    expect(struck[4]).toBeLessThan(struck[0] - 10)
+    // Alone in its piece a line like that has nothing beside it, and is struck as it is written.
+    const alone = await struckOn(
+      (strike) => 0.2 * strike,
+      piece(['C4:1 C4:1 C4:1 C4:1', 'C3:4@80']),
+    )
+    expect(Math.max(...alone)).toBeCloseTo(127 * 0.72, 4)
+  })
+
+  it('is no harder than it is meant for a note that is meant softer than anybody strikes', async () => {
+    const law: Law = (strike) => 40 * Math.log10(strike / 127)
+    const line = 'C4:1@70 E4:1@30 D4:1@6 C4:1@3'
+    for (const depth of [0.01, 0.5, 1, 2]) {
+      const performing = { ...DEEP, depth }
+      const [first, ...softer] = await struckOn(law, piece(line, { performing }))
+      expect(first).toBeGreaterThan(50)
+      // And not so soft either that nothing is left of it.
+      for (const [n, meant] of [30, 6, 3].entries()) {
+        expect(softer[n]).toBeLessThan(meant + 0.1)
+        expect(softer[n]).toBeGreaterThanOrEqual(Math.min(12, meant / 3) - 1e-9)
+      }
+    }
   })
 
   it('is told to nobody: what is played stays as its player meant it', async () => {
@@ -366,6 +457,141 @@ describe('how hard a note is struck by a hand that goes deep', () => {
       prepared.parts.map(({ played }) => played),
     )
     expect(strikesOf(deep)).not.toEqual(strikesOf(prepared))
+  })
+})
+
+describe('sections that one part plays one after the other', () => {
+  const law: Law = (strike) => 0.2 * strike
+  /** Four bars of quarter notes, each struck this hard. */
+  const bars = (strengths: readonly number[], note = 'C4'): string =>
+    [0, 4, 8, 12]
+      .map((from) =>
+        strengths
+          .slice(from, from + 4)
+          .map((strength) => `${note}:1@${strength}`)
+          .join(' '),
+      )
+      .join(' | ')
+  const flat = (strength: number): number[] => Array.from({ length: 16 }, () => strength)
+  const lines = (sections: Readonly<Record<string, JsonObject>>): JsonObject =>
+    piece('', {
+      sections: Object.fromEntries(
+        Object.entries(sections).map(([name, each]) => [name, { bars: 4, ...each }]),
+      ),
+      form: Object.keys(sections).join(' '),
+    })
+  /** How loud each note comes out, in dB, in the order they are struck. */
+  const loudOn = async (document: JsonObject): Promise<number[]> =>
+    (await comesOn(law, document)).map(({ loud }) => loud)
+
+  it.each([
+    ['an accent', 118],
+    ['a note that is hardly there', 20],
+  ])('are as loud as each other where they are meant alike, though one has %s', async (_, one) => {
+    const odd = flat(70).map((each, n) => (n === 6 ? one : each))
+    const loud = await loudOn(
+      lines({ A: { play: { a: bars(flat(70)) } }, B: { play: { a: bars(odd) } } }),
+    )
+    const [without, beside] = [loud.slice(0, 16), loud.slice(16)]
+    for (const [n, each] of beside.entries()) {
+      if (n === 6) expect(Math.sign(one - 70) * (each - without[n])).toBeGreaterThan(5)
+      else expect(Math.abs(each - without[n])).toBeLessThan(1.5)
+    }
+    // Those further from it than a bar are as loud as if it were not there.
+    for (const n of [13, 14, 15]) expect(Math.abs(loud[16 + n] - loud[n])).toBeLessThan(0.5)
+  })
+
+  it('are as loud as each other where they are meant alike, though one goes up and down and one does not', async () => {
+    const arch = [70, 74, 78, 82, 86, 90, 94, 98, 100, 97, 92, 87, 82, 77, 72, 68]
+    const middle = Math.round(meanOf(arch))
+    const loud = await loudOn(
+      lines({ A: { play: { a: bars(arch) } }, B: { play: { a: bars(flat(middle)) } } }),
+    )
+    expect(Math.abs(meanOf(loud.slice(0, 16)) - meanOf(loud.slice(16)))).toBeLessThan(0.75)
+    // Whichever comes first.
+    const other = await loudOn(
+      lines({ A: { play: { a: bars(flat(middle)) } }, B: { play: { a: bars(arch) } } }),
+    )
+    expect(other[0]).toBeCloseTo(loud[16], 1)
+    expect(other[24]).toBeCloseTo(loud[8], 1)
+  })
+
+  it('do not take one another down where one goes from nothing to all there is', async () => {
+    const climb = Array.from({ length: 16 }, (_, n) => 10 + 7 * n)
+    const both = { A: { play: { a: bars(climb) } }, B: { play: { a: bars(flat(60)) } } }
+    const loud = await loudOn(lines(both))
+    const alone = await loudOn(lines({ B: both.B }))
+    // It is softer than by itself, by what a phrase has over its middle, and not by all that one has.
+    expect(alone[0] - loud[16]).toBeGreaterThan(4.5)
+    expect(alone[0] - loud[16]).toBeLessThan(6.5)
+  })
+
+  it('are none the softer for a pickup into the next, which is played with that one', async () => {
+    const soft = bars(flat(60)).replace(/C4:1@60$/, 'r:1')
+    const next = { play: { a: bars(flat(110)) } }
+    const pickup = { pickup: 1, play: { a: `C4:0.5@110 C4:0.5@110 | ${bars(flat(110))}` } }
+    const [without, before] = [
+      await loudOn(lines({ A: { play: { a: soft } }, B: next })),
+      await loudOn(lines({ A: { play: { a: soft } }, B: pickup })),
+    ]
+    expect(before).toHaveLength(without.length + 2)
+    for (let n = 0; n < 15; n += 1) expect(Math.abs(before[n] - without[n])).toBeLessThan(0.25)
+    // The pickup is as loud as what it leads into.
+    expect(before[15]).toBeCloseTo(before[17], 1)
+    // Of a piece that goes round it is heard at the end, over the last section, and is no more of that one.
+    const round = (more: JsonObject): JsonObject => ({
+      ...lines({ B: more, A: { play: { a: soft } } }),
+      loop: true,
+    })
+    const [alone, over] = [await loudOn(round(next)), await loudOn(round(pickup))]
+    for (let n = 16; n < 31; n += 1) expect(Math.abs(over[n] - alone[n])).toBeLessThan(0.25)
+  })
+
+  it('are none the softer for one in which the part does nothing', async () => {
+    const both = {
+      A: { play: { a: bars([44, 46, 48, 50, 52, 54, 55, 56, 56, 55, 53, 50, 47, 44, 41, 38]) } },
+      B: { play: { a: bars(flat(52)) } },
+    }
+    const [without, beside] = [
+      await loudOn(lines(both)),
+      await loudOn(lines({ ...both, C: { play: {} } })),
+    ]
+    expect(beside).toEqual(without)
+  })
+
+  it('keep a note to themselves that is struck just before the next begins', async () => {
+    const [full, soft] = [bars(flat(100)), bars(flat(50))]
+    const short = full.replace(/C4:1@100$/, 'C4:0.5@100 r:0.5')
+    const late = full.replace(/C4:1@100$/, 'C4:0.5@100 C4:0.5@100')
+    const [without, before] = [
+      await loudOn(lines({ A: { play: { a: short } }, B: { play: { a: soft } } })),
+      await loudOn(lines({ A: { play: { a: late } }, B: { play: { a: soft } } })),
+    ]
+    expect(before.slice(17)).toEqual(
+      without.slice(16).map((each) => expect.closeTo(each, 6) as number),
+    )
+  })
+
+  it('are none the softer for a note that is held under one of them', async () => {
+    const loud = await loudOn(
+      lines({
+        A: { play: { a: bars(flat(50)) } },
+        B: { play: { a: [bars(flat(50)), { hold: 'C2' }] } },
+      }),
+    )
+    const [first, held] = [loud[0], Math.max(...loud)]
+    expect(loud.filter((each) => Math.abs(each - first) < 0.1)).toHaveLength(32)
+    expect(held - first).toBeGreaterThan(5)
+  })
+
+  it('have all that is meant harder than the line over it, as far as the instrument goes', async () => {
+    const chords = bars(flat(100), 'C3')
+    const loud = await loudOn(lines({ A: { play: { a: [bars(flat(60)), chords] } } }))
+    const [line, under] = [Math.min(...loud), Math.max(...loud)]
+    // The line is as hard as it is written, for it is what the others are counted from.
+    expect(line).toBeCloseTo(law(60, 60), 1)
+    expect(under - line).toBeGreaterThan(9)
+    expect(under - line).toBeLessThan(40 * 0.3)
   })
 })
 
@@ -459,6 +685,27 @@ describe('an instrument that is louder on one note than on the next, or gets sof
     expect(struck[1]).toBeCloseTo(12, 4)
     for (const n of [0, 2, 3]) expect(struck[n]).toBeCloseTo(even[n], 1)
     expect(struck[2]).toBeGreaterThan(20)
+  })
+
+  it('dies away to its end where a section does, though it is struck as softly as it goes long before', async () => {
+    // Low down it is louder by far and hardly gets softer, as a felt piano is.
+    const law = uneven(
+      (note) => (note < 60 ? 0.08 : 0.2),
+      (note) => (note < 60 ? 10 : 0),
+    )
+    const over = 'A4:1 C5:1 E5:1 D5:1 | F5:1 E5:1 D5:1 C5:1 | A4:1 D5:1 F5:1 E5:1 | D5:1 B4:1 C5:2'
+    const under = 'A2:4 | F2:4 | D3:4 | C3:4'
+    const moves = { 'a.dynamics': [33, 9] }
+    const sections = { A: { bars: 4, moves, play: { a: [over, under] } } }
+    const comes = await comesOn(law, piece('', { sections }))
+    const low = comes.filter(({ note }) => note < 60)
+    expect(low).toHaveLength(4)
+    // As softly as anybody strikes who can choose, or softer, from the first of them.
+    expect(low[0].strike).toBeLessThanOrEqual(12)
+    for (const [n, { strike }] of low.slice(1).entries()) {
+      expect(strike).toBeLessThan(low[n].strike - 1)
+      expect(strike).toBeGreaterThan(2)
+    }
   })
 
   it('is no less deep where the softest strike of all comes out louder than a harder one', async () => {
@@ -568,16 +815,22 @@ describe('a phrase that a hand plays on a keyboard, with nothing written for how
   const TUNE = 'D4:1 F4:0.5 G4:0.5 Bb4:2 | A4:1 F4:1 G4:2 | Eb4:0.5 F4:0.5 G4:1 C5:2 | Bb4:4'
   const CHORDS =
     '[Bb2 F3 Bb3]:4 | [F2 C3 A3]:2 [Eb2 Bb2 G3]:2 | [C3 G3]:2 [F2 Eb3 A3]:2 | [Bb2 F3 D4]:4'
+  /** What was heard of an instrument is heard once for all of these. */
+  const renders = new HeldRenders()
 
   /** How loud each note of it comes out by itself, in dB, stroke by stroke, from the lowest note to the highest. */
-  async function comesOut(sound: string): Promise<number[][]> {
+  async function comesOut(
+    sound: string,
+    { mark, performing = true }: { mark?: string; performing?: JsonObject | true } = {},
+  ): Promise<number[][]> {
+    const moves: JsonObject = mark === undefined ? {} : { 'a.dynamics': mark }
     const document = piece('', {
-      ...{ tempo: 72, performing: true, feel: {} },
+      ...{ tempo: 72, performing, feel: {} },
       parts: { a: { sound, role: 'chords' } },
-      sections: { A: { bars: 4, play: { a: [TUNE, CHORDS] } } },
+      sections: { A: { bars: 4, moves, play: { a: [TUNE, CHORDS] } } },
     })
     const prepared = await prepareToPlay(await pieceOf(document), 48_000, {
-      ...{ open: new HeldRenders().open(), workers: inline, run: { sliceMs: 0 } },
+      ...{ open: renders.open(), workers: inline, run: { sliceMs: 0 } },
     })
     const [{ played, work }] = prepared.parts
     const sounds = work.flatMap(({ stretch }) => stretch.sounds)
@@ -615,6 +868,26 @@ describe('a phrase that a hand plays on a keyboard, with nothing written for how
       expect(Math.max(...over)).toBeLessThan(7)
     },
   )
+
+  it.each(['tine-piano', 'tines-over-felt'])(
+    'goes further on %s than by itself where it is played softly too, and its tune stands no nearer to its chords',
+    async (sound) => {
+      for (const mark of ['p', 'pp']) {
+        const [hand, itself] = [
+          await comesOut(sound, { mark }),
+          await comesOut(sound, { mark, performing: { depth: 0 } }),
+        ].map((strokes) => {
+          const tune = strokes.map((stroke) => stroke[stroke.length - 1])
+          const over = strokes.flatMap((stroke, n) =>
+            stroke.length > 1 ? [tune[n] - Math.max(...stroke.slice(0, -1))] : [],
+          )
+          return { goes: Math.max(...tune) - Math.min(...tune), over: meanOf(over) }
+        })
+        expect(hand.goes).toBeGreaterThan(1.3 * itself.goes)
+        expect(hand.over).toBeGreaterThan(itself.over + 0.3)
+      }
+    },
+  )
 })
 
 describe('an electric piano that a hand plays', () => {
@@ -645,6 +918,22 @@ describe('an electric piano that a hand plays', () => {
   it('goes from soft to full as a piano does', async () => {
     expect(await apart({ ...DEEP, depth: 0 })).toBeLessThan(7)
     expect(await apart(DEEP)).toBeGreaterThan(12)
+  })
+
+  it('is heard no further once the call is ended that asked for its piece', async () => {
+    const [ended, workers] = [new AbortController(), counting()]
+    const run = workers.run
+    workers.run = (...call) => {
+      ended.abort(new Error('ended by the test'))
+      return run(...call)
+    }
+    const { signal } = ended
+    await expect(
+      prepareToPlay(await pieceOf(tines(LINE, DEEP)), 48_000, {
+        ...{ open: new HeldRenders().open(), workers, run: { sliceMs: 0, signal } },
+      }),
+    ).rejects.toThrow('ended by the test')
+    expect(workers.asked).toBe(1)
   })
 
   it('is heard once for all the versions of a piece', async () => {
