@@ -306,6 +306,8 @@ export interface Tally {
   readonly undecided: number
   /** For each code that a report said of them: how often they heard it, did not, and said nothing of it. */
   readonly codes: ReadonlyMap<string, Answers & { readonly open: number }>
+  /** What a report said and they said nothing of, once for each version, by the name of that. */
+  readonly open: readonly { readonly work: string; readonly code: string }[]
   /** The codes that a report had a time for, which is what a reel can ask about. */
   readonly timed: ReadonlySet<string>
   /** In how many versions they heard something that a report has a code for and did not say. */
@@ -493,6 +495,9 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
     },
     ...{ trials: chosen.length, undecided: trials.length - chosen.length },
     ...{ codes, timed: timedIn(verdicts) },
+    open: versions.flatMap(({ work, told }) =>
+      [...told].flatMap(([code, heard]) => (heard === undefined ? [{ work, code }] : [])),
+    ),
     missed: versionsByCode(versions.map(({ missed }) => missed)),
     unseen: versionsByCode(versions.map(({ unseen }) => unseen)),
     ...{ complaints: complaintsIn(versions), liked: likedIn(verdicts) },

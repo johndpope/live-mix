@@ -188,10 +188,11 @@ function waitingLine({ waiting }: Tally): string[] {
 }
 
 /** What the reports said and they never spoke of, or else what they spoke of in some versions alone, and how that gets an answer. */
-function openLines({ codes, timed }: Tally): string[] {
-  const open = [...codes].filter(([, answers]) => answers.open > 0)
-  const never = open.filter(([, { heard, not }]) => heard + not === 0)
-  const asked = (never.length > 0 ? never : open).map(([code, its]) => [code, its.open] as const)
+function openLines({ codes, open, timed }: Tally): string[] {
+  const count = (code: string): number => open.filter((each) => each.code === code).length
+  const all = [...codes].filter(([code]) => count(code) > 0)
+  const never = all.filter(([, { heard, not }]) => heard + not === 0)
+  const asked = (never.length > 0 ? never : all).map(([code]) => [code, count(code)] as const)
   const [inPlaces, ofAll] = [true, false].map(
     (is) => new Map(asked.filter(([code]) => timed.has(code) === is)),
   )

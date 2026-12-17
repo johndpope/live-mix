@@ -226,6 +226,12 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
     }),
   )
   const waiting = tally.waiting.filter((_, n) => isThere[n])
+  // Nor can what a report said of a version that was thrown away.
+  const made = await host.works.all().catch(() => undefined)
+  const here = made?.flatMap(({ name, versions }) =>
+    versions.map((each) => versionName(name, each)),
+  )
+  const open = tally.open.filter(({ work }) => here?.includes(work) ?? true)
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
@@ -234,7 +240,7 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   }
   const lessons = lessonStanding(lessonsOf(all), lessonCounts(all))
   return {
-    text: scoreText({ ...tally, waiting }, await rejectedList(host), lessons),
+    text: scoreText({ ...tally, waiting, open }, await rejectedList(host), lessons),
     data: data as unknown as JsonObject,
   }
 }
