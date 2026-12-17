@@ -600,6 +600,32 @@ describe('sections that one part plays one after the other', () => {
     expect(full[0] - soft[0]).toBeGreaterThan(law(96, 60) - law(49, 60) - 0.1)
   })
 
+  it('go on from the middle of all that is nearly as full in one, and not from its fullest note', async () => {
+    // Its first two notes are struck a little harder than the others, or its last two.
+    const isHarder = [(n: number): boolean => n < 2, (n: number): boolean => n > 13]
+    for (const isOne of isHarder) {
+      const first = flat(60).map((each, n) => (isOne(n) ? each + 3 : each))
+      const loud = await loudOn(both(first, ramp(60, 110)))
+      expect(Math.abs(loud[8] - loud[3])).toBeLessThan(0.3)
+      expect(loud[13] - loud[8]).toBeLessThan(-0.8)
+    }
+  })
+
+  it('go on in notes of a bar as they do in notes of a beat', async () => {
+    const [level, arch] = [
+      [60, 60, 60, 60],
+      [60, 90, 110, 80],
+    ]
+    const inBeats = [level, arch].map((each) => each.flatMap((one) => [one, one, one, one]))
+    const short = inBars(await loudOn(both(inBeats[0], inBeats[1])))
+    const [a, b] = [level, arch].map((each) =>
+      each.map((strength) => `C4:4@${strength}`).join(' | '),
+    )
+    const long = await loudOn(lines({ A: { play: { a } }, B: { play: { a: b } } }))
+    for (const bar of [0, 1, 2, 3]) expect(Math.abs(long[bar] - short[bar])).toBeLessThan(0.15)
+    expect(long[3] - long[1]).toBeLessThan(-1)
+  })
+
   it('go on over the end of a piece that goes round, and over none in which the part does nothing', async () => {
     const all = ramp(45, 110, 32)
     const [low, high] = [all.slice(0, 16), all.slice(16)]

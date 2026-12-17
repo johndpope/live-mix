@@ -317,13 +317,14 @@ function isOnThatToo(fine: Telling, wrong: Telling): boolean {
  * heard it in. An answer to a place of a reel and a word on one variation are
  * not, and nor is what they like: that can be wrong elsewhere. A word on what the
  * report says of that work is only where it takes back something of theirs that
- * still stood there. Else it says that the report is wrong, and no more.
+ * still stood there, and that they had said in another message. Else it says that
+ * the report is wrong, and no more.
  */
 function canBeOfMore(fine: Telling, { all }: Series): boolean {
-  const { label, variation, isLiked, turn } = fine
+  const { label, variation, isLiked, turn, message } = fine
   if (label.number !== undefined || variation !== undefined || isLiked) return false
   if (!label.told) return true
-  const before = all.filter((its) => its.turn < turn)
+  const before = all.filter((its) => its.turn < turn && its.message !== message)
   return before.some(
     (its) => its.label.heard && isTakenBackBy([fine], its, all) && !isGoneIn(before, its),
   )
@@ -451,17 +452,33 @@ function scopeOf(all: readonly Telling[], standing: number): Scope {
 }
 
 /**
+ * Whether a later word has a complaint again of a version made since, with a part
+ * or a place more or less beside it. They were not silent on it there.
+ */
+const isAgainSince = (later: Telling, told: Telling): boolean =>
+  later.turn > told.turn &&
+  later.matter === told.matter &&
+  later.version !== told.version &&
+  isAsLate(later.version, told.version) &&
+  (later.part === told.part ||
+    later.part === undefined ||
+    told.part === undefined ||
+    later.letters === told.letters)
+
+/**
  * The last version they spoke of since a matter was last said of a work, made no
  * earlier. Two works kept in two places can have one name and one number, and
  * then their documents tell them apart.
  */
-function unsaidOf({ verdict: last, turn }: Telling, { whole }: Series): string | undefined {
+function unsaidOf(told: Telling, { whole, wrong }: Series): string | undefined {
+  const since = wrong.filter(({ word }) => isAgainSince(word, told)).at(-1)
+  const { verdict: last, turn } = since?.word ?? told
   const from = inSeries(last.work)
-  const since = whole.filter(({ verdict, turn: later, its }) => {
+  const silent = whole.filter(({ verdict, turn: later, its }) => {
     const isAnother = verdict.work !== last.work || verdict.digest !== last.digest
     return later > turn && isAnother && isAsLate(its, from)
   })
-  return since.at(-1)?.verdict.work
+  return silent.at(-1)?.verdict.work
 }
 
 /** What was heard, by the name to speak of it by: for a reel that is the version it was cut from. */
@@ -508,13 +525,18 @@ export function lessonsOf(verdicts: readonly Verdict[]): Lesson[] {
  * Whether a later word says the same again and stands for both. What nothing looks
  * for is one matter in the same words alone. Under a code of a report the later
  * one has to be of whom the earlier one is, and where that is of nobody of the same
- * place: a code alone does not say of whom it was.
+ * place: a code alone does not say of whom it was. A yes at a place of a reel says
+ * again what they had said of no place.
  */
 function isSaidAgain(wrong: Telling, later: Telling): boolean {
   if (later.turn <= wrong.turn || later.matter !== wrong.matter) return false
   if (isUnseen(wrong.label)) return true
   const [where, there] = [sectionOf(wrong), sectionOf(later)]
-  const isThere = there === where || (there === undefined && wrong.part !== undefined)
+  const isYes = later.own === undefined
+  const isThere =
+    there === where ||
+    (there === undefined && wrong.part !== undefined) ||
+    (isYes && where === undefined)
   return isThere && (wrong.part === undefined || later.part === wrong.part)
 }
 

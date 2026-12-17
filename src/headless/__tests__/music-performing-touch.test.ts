@@ -138,6 +138,12 @@ describe('how hard a hand strikes what nobody wrote a strength for', () => {
     expect(Math.max(...played)).toBeGreaterThan(PLAIN)
   })
 
+  it('goes up by no more where a line goes up by more than two octaves', () => {
+    const [by24, by36] = [60, 48].map((low) => touchOf(inARow([low, low, low, 84, 84, 84], BAR)))
+    expect(spanOf(by24)).toBeGreaterThan(30)
+    expectNear(by36, by24, 1e-6)
+  })
+
   it('goes up by less for a leap that comes back at once', () => {
     const [before, , , leap] = touchOf(inARow([60, 60, 60, 72, 60, 60, 60, 60], 0.5))
     expect(leap - before).toBeGreaterThan(4)
@@ -348,6 +354,8 @@ describe('how hard a hand strikes a line that goes on from one section into the 
   ]
   const meanOf = (values: readonly number[]): number =>
     values.reduce((sum, value) => sum + value, 0) / values.length
+  /** A note to the beat for four bars, each a semitone higher than the one before it. */
+  const CLIMBS = Array.from({ length: 16 }, (_, beat) => 60 + beat)
   /** How much harder the first note of the second four bars is struck than the last one before it. */
   const over = (units: readonly number[]): number => units[16] - units[15]
 
@@ -401,6 +409,22 @@ describe('how hard a hand strikes a line that goes on from one section into the 
     )
     const alone = [LOW, HIGH].flatMap((pitches) => touchOf(inARow(pitches, 1)))
     expectNear(touchOf([...before, ...after], { bars: [4, 4, 4] }), alone, 1e-6)
+  })
+
+  it('goes over from what one is counted from to what the next is, between the middles of the two', () => {
+    const units = touchOf(inARow(CLIMBS, 1), { bars: [2, 2] })
+    const steps = units.slice(1).map((each, n) => each - units[n])
+    // As far as the middle of the first and from the middle of the second it climbs as in one
+    // section. Between them what it is counted from climbs with it, and it hardly does.
+    expectNear(steps, [1.4, 1.6, 1.7, 1.7, 1, 0.3, 0, -1.4, 0, 0.2, 0.3, 0.3, 1, 1.7, 1.4])
+  })
+
+  it('leaves what somebody wrote out where that grows as far as the line does there', () => {
+    const grows = CLIMBS.map((_, beat) => 64 + 15 * ((beat % 8) / 7 - 0.5))
+    const line = CLIMBS.map((pitch, beat) => note(beat, pitch, { said: grows[beat] }))
+    expectNear(touchOf(line, { bars: [2, 2] }), grows, 1e-6)
+    // A section that stands alone goes further by itself, so there a little is still added to it.
+    expect(spanOf(touchOf(line.slice(0, 8)))).toBeGreaterThan(15 + 1)
   })
 
   it('has the pickup of the first one in it, which comes before the piece begins', () => {
