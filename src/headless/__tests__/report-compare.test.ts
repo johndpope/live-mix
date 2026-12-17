@@ -7,8 +7,18 @@ import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { USUAL_MIX } from '../piece'
-import { compareReports, type Remark, type Report, reportSound } from '../report'
+import {
+  compareReports,
+  type ProblemCode,
+  PROBLEMS,
+  type Remark,
+  REMARKS,
+  type Report,
+  reportSound,
+} from '../report'
+import { SAID_FROM } from '../report/compare'
 import { type Past, type ProfileReport } from '../report/profile'
+import { REPORT_FORMAT } from '../report/types'
 import { hiss, recording, STRICT, take, tone } from './piece-support'
 import { Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
@@ -423,8 +433,8 @@ describe('two versions of a piece', () => {
 
   it('have nothing to tell of what the report of an older version could not say', async () => {
     const { report } = await reporter.of(THREE)
-    const { unseen, ...older } = report
-    expect(unseen).toBeDefined()
+    const { unseen, close, ...older } = report
+    expect([unseen, close]).toEqual([expect.any(Array), expect.any(Array)])
     // It had no parts on a remark, and nobody looked at how a piece ends.
     const before: Report = {
       ...older,
@@ -438,7 +448,10 @@ describe('two versions of a piece', () => {
       said: '"keys" plays Gb4 in bar 2.',
       parts: ['keys'],
     } as const
-    const since = ['sudden_end', 'too_peaky', 'struck_at_once', 'one_touch'] as const
+    const since = [
+      ...(['sudden_end', 'too_peaky', 'struck_at_once', 'one_touch'] as const),
+      ...(['muddy_pedal', 'lopsided'] as const),
+    ]
     const [end, ...others] = since.map((code) => ({ code, said: `It is ${code}.` }))
     const its = (...remarks: readonly Remark[]): Report => ({ ...report, remarks })
     expect(compareReports(before, its(slip, end, ...others))).toEqual([
@@ -448,11 +461,50 @@ describe('two versions of a piece', () => {
       'worth a look here alone: dry',
     ])
     expect(compareReports(before, its())).toEqual(['no longer worth a look: wrong_notes and dry'])
-    // Of a file nothing is known but what was measured, now as then.
+    // The same of a file, of which nothing is known but what was measured. Between two of now it is told.
     const file = (...remarks: readonly Remark[]): Report => ({
       ...{ ...older, piece: undefined, remarks },
     })
-    expect(compareReports(file(), file(end))).toEqual(['worth a look now: sudden_end'])
+    const ofNow = (...remarks: readonly Remark[]): Report => ({ ...file(...remarks), close: [] })
+    expect(compareReports(file(), ofNow(end))).toEqual([])
+    expect(compareReports(ofNow(), ofNow(end))).toEqual(['worth a look now: sudden_end'])
+  })
+
+  it('call no problem new that the report of an older version was told in fewer cases', async () => {
+    const { report } = await reporter.of(THREE)
+    const { close, ...older } = report
+    expect(close).toEqual([])
+    const withIt = (its: Report, code: ProblemCode): Report => ({
+      ...{ ...its, problems: [{ code, said: `It is ${code}.`, parts: ['low'] }] },
+    })
+    for (const code of ['hidden_part', 'silent', 'silent_part'] as const) {
+      const its = `${code} "low"`
+      expect(compareReports(older, withIt(report, code)), code).toEqual([])
+      expect(compareReports(withIt(report, code), older, 'beside'), code).toEqual([])
+      // Whatever the older one had is known of the newer one too: it is still so, or it is answered.
+      expect(compareReports(withIt(older, code), withIt(report, code)), code).toEqual([])
+      expect(compareReports(withIt(older, code), report), code).toEqual([`answered: ${its}`])
+      expect(compareReports(report, withIt(report, code)), code).toEqual([`new: ${its}`])
+      // And what is found in more cases later goes by the format that a report was made in.
+      expect(compareReports({ ...report, format: 0 }, withIt(report, code)), code).toEqual([])
+    }
+    expect(compareReports(older, withIt(report, 'far_part'))).toEqual(['new: far_part "low"'])
+  })
+
+  it('go by a format for each code but for those that every report could say as it is said now', () => {
+    const always = [
+      ...['far_part', 'crowded_low_end', 'empty_section', 'loudness_missed', 'clipped'],
+      ...['cut_ending', 'wrong_notes', 'rubbing_notes', 'low_thirds', 'limited', 'dark', 'dry'],
+      ...['clean', 'narrow', 'one_loudness', 'all_play', 'same_again', 'one_bar'],
+      ...['silence_before', 'silence_inside', 'over_full_scale'],
+      // What a game did: there was no report on a rehearsal without them.
+      ...['missing', 'never_heard', 'covered_line', 'cut_music', 'as_made'],
+    ]
+    const others = Object.keys({ ...PROBLEMS, ...REMARKS }).filter((code) => !always.includes(code))
+    expect(Object.keys(SAID_FROM).sort()).toEqual(others.sort())
+    for (const format of Object.values(SAID_FROM)) {
+      expect(format).toBeLessThanOrEqual(REPORT_FORMAT)
+    }
   })
 
   it('differ in what lies outside of the recordings that both are read beside', async () => {

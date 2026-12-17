@@ -1221,8 +1221,8 @@ changes once a bar. Of a part that came or went nothing more than that is told.
 
 Each problem and each remark that came or went is named by its code and the part
 it is of, so of two parts with wrong notes the one that was mended is told. Where
-one of the two versions was made before a report could say a thing, the line does
-not say that it came or went.
+one of the two versions was made before a report could say a thing, or when it said
+it in fewer cases, the line does not tell that thing as new.
 
 [Beside recordings](#beside-recordings) both are read beside the same ones, and
 the line names each figure that lies outside of those in one of the two alone, as

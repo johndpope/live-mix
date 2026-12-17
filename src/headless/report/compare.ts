@@ -16,6 +16,7 @@ import {
   type PartReport,
   type PieceReport,
   type Problem,
+  type ProblemCode,
   type RemarkCode,
   type Report,
   type WholeReport,
@@ -35,8 +36,29 @@ const BANDS_OF_A_PIECE = 2
 /** Values this near to each other count as one. */
 const TOGETHER = 0.25
 
-/** What a report from before `unseen` was kept in one could not say, whatever the piece was like. */
-const SAID_SINCE: readonly RemarkCode[] = ['too_peaky', 'sudden_end', 'struck_at_once', 'one_touch']
+/**
+ * What a report could not say at first, or said in fewer cases than it does now,
+ * and the format of those that say it as it is said now. Where only one of two
+ * says it, and the other was made too early to, it is no news.
+ */
+export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number>>> = {
+  // It took nothing at all for silence, and not what is next to nothing.
+  silent: 1,
+  // It did not know what the effects of a group and of the mix leave of a part.
+  silent_part: 1,
+  // It went by whole sections, and not by one bar or two and by what comes in or dies away.
+  hidden_part: 1,
+  // It went by the whole, and not by some of its bars.
+  lopsided: 1,
+  too_peaky: 1,
+  sudden_end: 1,
+  struck_at_once: 1,
+  one_touch: 1,
+  muddy_pedal: 1,
+}
+
+/** The format that a report is in. The first ones were called 1 as well, and had nothing of what came near. */
+const formatOf = ({ format, close }: Report): number => (close ? format : 0)
 
 /** Whether one of them was changed into the other, or is another sound that it is set beside. */
 export type Compared = 'since' | 'beside'
@@ -94,7 +116,9 @@ export function compareReports(
 ): string[] {
   const words = WORDS[how]
   const louder = change(loudnessIn(before), loudnessIn(after)) ?? 0
-  const problems = [before, after].map((report) => report.problems.map(problemNamed))
+  const problems = [before, after].map(
+    (report) => new Map(report.problems.map((each) => [problemNamed(each), each.code])),
+  )
   return [
     ...told(isFar(louder, LOUDER), `the whole ${signed(louder)} dB`),
     ...(before.piece && after.piece
@@ -102,7 +126,7 @@ export function compareReports(
       : []),
     ...(before.game && after.game ? gamesApart(before.game, after.game) : []),
     ...figuresApart(before, after, louder, words),
-    ...inOneAlone(problems, words.problems),
+    ...inOneAlone(knownToBoth(problems, before, after), words.problems),
     ...remarksApart(before, after, words),
   ]
 }
@@ -377,18 +401,25 @@ function remarksApart(before: Report, after: Report, words: Words): string[] {
   const unlike = [
     ...(areBeside || !(before.profile ?? after.profile) ? [] : BESIDE),
     ...(areBeside ? figureRemarks : []),
-    ...([before, after].some(isFromBefore) ? SAID_SINCE : []),
   ]
   const outside = both.map(({ profile }) => (profile?.outside ?? []).map(({ figure }) => figure))
   const remarks = both.map((report) => report.remarks.filter(({ code }) => !unlike.includes(code)))
   // A report from before has no parts on a remark, so of such a one the code alone is compared.
   const bare = remarks.flat().flatMap(({ code, parts }) => (parts ? [] : [code]))
-  const names = remarks.map((some) =>
-    some.flatMap(({ code, parts = [] }) =>
-      bare.includes(code) ? [code] : parts.map((part) => `${code} ${quoted(part)}`),
-    ),
+  const names = remarks.map(
+    (some) =>
+      new Map(
+        some.flatMap(({ code, parts = [] }) =>
+          (bare.includes(code) ? [code] : parts.map((part) => `${code} ${quoted(part)}`)).map(
+            (name) => [name, code] as const,
+          ),
+        ),
+      ),
   )
-  return [...inOneAlone(outside, words.outside), ...inOneAlone(names, words.remarks)]
+  return [
+    ...inOneAlone(outside, words.outside),
+    ...inOneAlone(knownToBoth(names, before, after), words.remarks),
+  ]
 }
 
 /** Whether both are read beside the same recordings. One that is among them is read beside the others alone. */
@@ -398,8 +429,17 @@ const isBesideOne = (was?: ProfileReport, is?: ProfileReport): boolean =>
   was.of === is.of &&
   (was.oneOf ?? is.oneOf) === undefined
 
-/** Whether a piece was reported on before `unseen` was kept in a report. */
-const isFromBefore = ({ piece, unseen }: Report): boolean => piece !== undefined && !unseen
+/** The names of what each of two says, but for what one says alone and the other was made too early to say. */
+const knownToBoth = (
+  said: readonly ReadonlyMap<string, ProblemCode | RemarkCode>[],
+  before: Report,
+  after: Report,
+): string[][] =>
+  [after, before].map((other, n) =>
+    [...said[n]].flatMap(([name, code]) =>
+      said[1 - n].has(name) || formatOf(other) >= (SAID_FROM[code] ?? 0) ? [name] : [],
+    ),
+  )
 
 /** Those that only the first of two has and those that only the second has, each under what is said of it. */
 function inOneAlone(names: readonly (readonly string[])[], [first, second]: Pair): string[] {
