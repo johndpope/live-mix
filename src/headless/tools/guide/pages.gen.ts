@@ -1139,17 +1139,17 @@ Each thing is a share of what was measured, from 0 to 2:
 { "parts": { "keys": { "performing": { "bend": 0.4, "length": 0 } } } }
 \`\`\`
 
-|           |                                                                     |
-| --------- | ------------------------------------------------------------------- |
-| \`amount\`  | all of it at once: every share below is multiplied by this          |
-| \`contour\` | how much harder the line is struck as it goes up                    |
-| \`voice\`   | how far the line stands over what is under it                       |
-| \`depth\`   | how much louder a harder strike is. 0 leaves that to the instrument |
-| \`lead\`    | how far ahead of its chord the line is struck                       |
-| \`spread\`  | how far apart the notes of one chord lie                            |
-| \`length\`  | how far a note is held over the next, or let go early               |
-| \`bend\`    | how far a phrase bends in time                                      |
-| \`close\`   | how far the piece slows at its end                                  |
+|           |                                                                                                |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| \`amount\`  | all of it at once: every share below is multiplied by this                                     |
+| \`contour\` | how much harder the line is struck as it goes up                                               |
+| \`voice\`   | how far the line stands over what is under it                                                  |
+| \`depth\`   | how much louder a harder strike is, and how even the keys are. 0 leaves both to the instrument |
+| \`lead\`    | how far ahead of its chord the line is struck                                                  |
+| \`spread\`  | how far apart the notes of one chord lie                                                       |
+| \`length\`  | how far a note is held over the next, or let go early                                          |
+| \`bend\`    | how far a phrase bends in time                                                                 |
+| \`close\`   | how far the piece slows at its end                                                             |
 
 How far a phrase grows by itself is \`"feel": { "shape": 0.5 }\`, up to 1.
 

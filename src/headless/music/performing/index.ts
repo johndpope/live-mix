@@ -15,6 +15,7 @@ import { touched } from './touch'
 import { type PieceAt, type PlayerAt, type SectionAt, type StruckAt } from './types'
 import { carrierOf, strokesOf } from './voices'
 
+export { type InLine, lasting, meanNear } from './around'
 export { type Bend, bendTempo, factorAt, type Playing } from './bend'
 export { asItRings, byHand, handed, handFor, handNamed, handOf } from './hands'
 export { readPerforming } from './read'

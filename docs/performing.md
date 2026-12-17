@@ -3,7 +3,7 @@
 A document says what notes a part plays. A player decides when each of them
 lands and how hard. `src/headless/music/performing/` is that decision, as a
 pure step between the notes a document wrote and the notes the engine strikes.
-After it `src/headless/piece/depth.ts` hears how the instrument of each part
+After it `src/headless/piece/depth.ts` hears how each key of its instrument
 answers to a harder strike, and sees to it that what the player does is heard.
 Together they are what `performing` in a piece asks for.
 
@@ -21,8 +21,9 @@ below say which.
    beat, and slows a great deal at the end of a piece.
 4. **Every note is held exactly as written.** A player holds some into the
    next note and lets most of them go early.
-5. **A harder strike is hardly louder.** That one is the instrument's, and it
-   hides the second: what a player means has to be heard.
+5. **A harder strike is hardly louder, and one key is louder than the next.**
+   Those are the instrument's, and they hide the second: what a player means has
+   to be heard.
 
 The step does something about those five and nothing else. It never writes a
 note that was not written, never drops one, never changes a pitch, and gives
@@ -46,17 +47,17 @@ own, and a name or a share can be set:
 or `drums`. Everything else is a share from 0 to 2, where 1 is the figure on
 this page, 0 is off and 2 is twice as far:
 
-| Share     | Of what                                                                      |
-| --------- | ---------------------------------------------------------------------------- |
-| `amount`  | all the others at once                                                       |
-| `contour` | how much harder the line is struck as it goes up, and softer as it goes down |
-| `voice`   | how far it stands over what lies under it                                    |
-| `depth`   | how much louder a harder strike is. 0 leaves that to the instrument          |
-| `lead`    | how far ahead of its chord the line is struck                                |
-| `spread`  | how far apart the notes of one chord lie                                     |
-| `length`  | how far a note is held over the next, or let go early                        |
-| `bend`    | how far a phrase bends in time                                               |
-| `close`   | how far the piece slows at its end                                           |
+| Share     | Of what                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| `amount`  | all the others at once                                                                         |
+| `contour` | how much harder the line is struck as it goes up, and softer as it goes down                   |
+| `voice`   | how far it stands over what lies under it                                                      |
+| `depth`   | how much louder a harder strike is, and how even the keys are. 0 leaves both to the instrument |
+| `lead`    | how far ahead of its chord the line is struck                                                  |
+| `spread`  | how far apart the notes of one chord lie                                                       |
+| `length`  | how far a note is held over the next, or let go early                                          |
+| `bend`    | how far a phrase bends in time                                                                 |
+| `close`   | how far the piece slows at its end                                                             |
 
 How far a phrase grows by itself is `shape` in the [feel](./pieces.md#feel) of
 the part, as it is for a part that nobody performs.
@@ -130,6 +131,7 @@ in. 25 of them are a doubling of the speed of a piano's hammer
 | The same for a bass                        | 0.28 units a semitone                                                          | Vienna: the notes under a melody are struck nearly as hard high up as low down                                                                 |
 | A quick leap                               | counts for 0.6 of itself, and for four semitones at most                       | Vienna: the nearest of those tried. What counts whole is where the line is over a quarter of a bar to each side                                |
 | What lies under the line                   | 14 units softer, and 0.28 more for each semitone further down                  | Vienna                                                                                                                                         |
+| It goes with the line                      | with what that is over a quarter of a bar to each side                         | **Chosen.** Half a bar comes nearer to the corpus, by a tenth of a unit, but leaves the fullest note of a phrase without its chord             |
 | A phrase grows to its fullest and falls    | 8 units each way at a `shape` of 0.5, which a part has by itself, and 16 at 1  | **Chosen.** Beside the climb the corpus asks for 3 to 5. It is more here, since a line that stays where it is has only this                    |
 | The first beat of a bar                    | nothing                                                                        | Vienna: in the melodies it was half a unit softer than the other notes                                                                         |
 | The line strays less than the rest         | 0.6 of what `touch` in the `feel` asks for                                     | Vienna: a pianist who plays a piece again differs by 3 units in the melody, and by 4.5 over all notes                                          |
@@ -148,8 +150,8 @@ pieces in the mean:
 |                                             | All notes | The melody | What lies under it |
 | ------------------------------------------- | --------- | ---------- | ------------------ |
 | Every note alike                            | 14.1      | 9.8        | 12.1               |
-| The hand, with a `shape` of 0.5 as it comes | 10.5      | 8.8        | 10.9               |
-| The hand, with a `shape` of 1               | 11.8      | 11.2       | 11.9               |
+| The hand, with a `shape` of 0.5 as it comes | 10.7      | 8.8        | 11.1               |
+| The hand, with a `shape` of 1               | 12.5      | 11.2       | 12.8               |
 | Another pianist                             | 10.1      | 7.4        | 10.7               |
 
 The figures were fitted to these same four pieces, all of them for one piano.
@@ -164,36 +166,52 @@ The hammer of a piano gives 13 dB for that by its speed alone, and its felt gets
 harder with it. So a phrase that a hand strikes from soft to full came out
 nearly level.
 
+And one key is louder than the next. Sixteen notes of the felt piano "Soft thud"
+from A2 to A5, all struck alike, came out up to 12.6 dB apart, the low ones
+loudest. Each gets softer in its own way too: struck 31 units softer, the D4
+lost 4.9 dB and the E4 beside it 11.3. There a tune stands over its chord on one
+note and sinks into it on the next. The felt piano is an uneven one: thirteen
+keys over five octaves came out 12.9 dB apart in the middle of its presets. In
+the middle of all 561 instruments and presets that answer to a strike it was
+5.3.
+
 A part that is performed is therefore heard first, without its effects: every
-note that it plays, once softly and once hard. Where they all get softer by the
-same, the one in the middle is struck eight times from soft to full and speaks
-for the others. From that follows how hard each note has to be struck to be as
-much louder than another as its player means it.
+note that it plays or holds, once softly and once hard. Where they all get
+softer by the same, the one in the middle is struck eight times from soft to
+full and speaks for the others, each as much louder or softer as it was heard to
+be. Where they do not, each is struck eight times. From that follows how hard a
+note has to be struck to be as loud as its player means it, whatever its key
+gives by itself. A pianist who knows the piano does the same.
 
-| What                                                | Figure                              | Where from                                                               |
-| --------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------ |
-| A unit                                              | 0.45 dB, by the `depth` of the hand | **Chosen**, by ear on one phrase. The speed of a hammer alone gives 0.24 |
-| A bass                                              | half of that                        | **Chosen**: everything else stands on it                                 |
-| An instrument with little between soft and full     | goes through all it has in 30 units | **Chosen**                                                               |
-| An instrument with less than 6 dB, such as an organ | is left as it answers               | **Chosen**: it does not answer to how it is struck                       |
-| Notes that get softer by the same                   | to within 2 dB, from 127 to 38      | **Chosen**                                                               |
+| What                                                                        | Figure                                                     | Where from                                                                                                                                        |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A unit, where the whole line goes there                                     | 0.5 dB                                                     | **Chosen**, so that one phrase goes as deep, and in steps as small, as the take of it that was liked best. The speed of a hammer alone gives 0.24 |
+| A unit from one note to the next, and between the line and what is under it | 0.3 dB                                                     | **Chosen**, with that one                                                                                                                         |
+| Where the line is                                                           | what its notes come to over half a bar to each side        | **Chosen**                                                                                                                                        |
+| A bass                                                                      | half of the way                                            | **Chosen**: everything else stands on it                                                                                                          |
+| An instrument with little between soft and full                             | is through all it has where a phrase goes down by 30 units | **Chosen**                                                                                                                                        |
+| An instrument with less than 6 dB, such as an organ                         | is left as it answers                                      | **Chosen**: it does not answer to how it is struck                                                                                                |
+| Notes that get softer by the same                                           | to within 2 dB, from 127 to 38                             | **Chosen**                                                                                                                                        |
 
-In each section the hardest note is struck as it is, and the others are as much
-softer than that one as they are meant to be. An instrument that answers with
-more than that by itself is left to. A phrase of six bars with no strength
-written goes 10.4 dB from its softest note to its fullest on an electric piano,
-and 2.4 with a `depth` of 0.
+In each section the note that is meant loudest is as loud as the hardest strike
+there makes a usual one, and the others are as much softer as they are meant to
+be. `depth` is how far a part goes of the way there from what its instrument
+does by itself. More than 1 is all of the way, and deeper: a 2 is twice as deep.
 
-Most instruments of the package answer alike from one key to the next. The felt
-piano does not, and neither does what is built on it: struck at 60 after 106,
-the D4 of its preset "Soft thud" got 7.7 dB softer and the E4 beside it 15.4. A
-line that is even while it is full falls to pieces there once it is soft. So
-where notes do not get softer by the same, each of them is heard from soft to
-full, and is struck so that it is as far under its own fullest as the middle one
-of all is under its own. Sixteen notes from A2 to A5, struck at 75 after 106,
-got between 3.4 and 12.7 dB softer by themselves, and between 12.6 and 15.3
-under a hand. How loud they are beside each other at a full strike stays as the
-instrument has it.
+This is what comes of it in the tune of that phrase, which has no strength
+written. All of it is in the middle of eight takes, each with a `seed` of its
+own:
+
+|                                 | From its softest note to its fullest | Its largest step | Over the loudest note struck with it |
+| ------------------------------- | ------------------------------------ | ---------------- | ------------------------------------ |
+| An electric piano, `"depth": 0` | 2.6 dB                               | 1.1 dB           | 1.2 dB                               |
+| The same, by a hand             | 10.4 dB                              | 4.3 dB           | 2.8 dB                               |
+| "Soft thud", `"depth": 0`       | 4.2 dB                               | 2.3 dB           | 7.9 dB under                         |
+| The same, by a hand             | 9.2 dB                               | 4.1 dB           | 2.7 dB                               |
+
+Those sixteen notes come out up to 4.8 dB apart then, and 4.0 where they are
+soft. What is left lies in keys that have no more to give: a high one that is
+struck as hard as it goes, and a low one that gets no softer.
 
 It does nothing for a kit, for a recording that is played as it is, for what
 grows while it is held (a pad, a bow), and for a part that nobody performs. What
@@ -280,6 +298,7 @@ much that no rule here knows.
   and so were both tables of how near it comes. The corpus is not in this
   repository and neither are the scripts: a performance recording does not
   belong in a package.
-- How deep a part goes was set by ear, on one phrase of six bars for an electric
-  piano. **Nobody has listened to the clock on this page, to the hand of any
-  instrument without keys, or to a whole piece.**
+- How deep a part goes was set beside one phrase of six bars for an electric
+  piano, in the take of it that was liked best of eight. **Nobody has listened
+  yet to what the code makes of that phrase, to the clock on this page, to the
+  hand of any instrument without keys, or to a whole piece.**
