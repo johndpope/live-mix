@@ -858,12 +858,16 @@ The names behind a code say whom and where it is of. This is an answer for each 
 the two parts, in that section and in no other:
 `hidden_part: bass and claps in the bridge`. Where more is said of the second one,
 "the bass and the claps come late", that can be something else. So the bass alone
-is counted, and the answer says so. Where the report says it of the second one and
-not of the first, as in "the claps are fine but the bass is gone", nothing is kept
-and the answer asks for the one they mean. "The claps, not the bass" is one for the
-claps. "The bass in verse 1 and 2" is one for each of those two. A section that is
-called "A" or "2" is meant by "A has no bass" and by "the bass in 2", and not by
-"A lot of it" or by "2 dB". A code alone is one for every part and every section
+is counted, and the answer says so. An entry is of whoever is named first, and in the
+same way where. Where the report says it only of somebody who is named later, as in
+"the claps are buried under the bass", nothing is kept, and the answer asks which one
+they mean, with a call for each. An entry with several parts in several sections,
+`hidden_part: the claps in the chorus and the bass in the verse`, is turned down too,
+and the answer asks for one for each. Under a code that nothing looks for, such as
+`timing`, each of the two is kept with its own section. "The claps, not the bass" is
+one for the claps. "The bass in verse 1 and 2" is one for each of those two. A section
+that is called "A" or "2" is meant by "A has no bass" and by "the bass in 2", and not
+by "A lot of it" or by "2 dB". A code alone is one for every part and every section
 that the report said it of. Where a report says that a part is covered
 `with "flute" along`, it says it of the flute too. A person can hear something in
 the verse and not in the chorus: both are kept, and the report was right, since one
@@ -878,8 +882,9 @@ second.
 
 What they say later takes the place of what they said before on the same thing,
 and of no more than that. So a bass that is fine in the chorus is still gone in
-the verse. In `fine`, the very words of an entry take it off, with its code or
-without. That is all of its words: "the chorus" is none on
+the verse. A complaint on two parts stands until both are fine, and is told in all
+of its words until then. In `fine`, the very words of an entry take it off, with its
+code or without. That is all of its words: "the chorus" is none on
 `hidden_part: the bass in the chorus`. A code alone takes off everything that was
 said under it before, what the report had missed as well. The answer says what
 was taken back. Where an entry in `fine` takes nothing back and is no answer to
@@ -891,11 +896,13 @@ counts again.
 
 What is said in one call is a file of its own, in the folder `verdicts` beside
 the library's index: in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME`
-names. Nothing that is said later changes it. It is not kept beside what was made,
-since that folder can be one that others read, and live-mix sends none of it
-anywhere. What turns a call down leaves out what a person said, and so does an
-error. It tells back only what is to be put right, such as a name that nothing
-has, or a code that is written wrong.
+names. Nothing that is said later changes it, but for what was counted of a blind
+reel: that is written again where two calls at one moment give its last answers
+between them. The file is not kept beside what was made, since that folder can be
+one that others read, and live-mix sends none of it anywhere. What turns a call
+down leaves out what a person said, and so does an error. It tells back only what
+is to be put right, such as a name that nothing has, or a code that is written
+wrong.
 
 The file has their words, what was counted of them, and a copy of what the
 report said: each problem and remark with its times, what was measured and what
@@ -951,7 +958,8 @@ No answer yet to one_bar in 1 version and all_play in 1, which no place shows by
 One version counts once for each code, however often they speak of it. Four
 versions of one piece count four times, and the first line says then that they
 are versions of one work. Where a report said something of two parts and they
-heard it of one, it was right.
+heard it of one, it was right. What was said of a version that was thrown away
+goes on counting, and nothing is asked about it any more.
 
 What they liked is a sound of a trial with what it was heard as, or anything else
 in their words. There are a dozen of them at most, and fewer where there is much
@@ -1046,9 +1054,10 @@ there.
 
 The tests keep made-up words on made-up reports and on small pieces that they
 make themselves, in memory and on a disk. The tool was also used through
-`live-mix mcp`, from an empty folder, on pieces that were made there and on
-reels and a trial that were written by hand. Of what people really said it has
-kept a few words so far, which is too little for any count to mean something.
+`live-mix mcp`, from an empty folder, on pieces, reels and a trial that the tools
+made there, the way `src/node/__tests__/by-ear.test.ts` goes. Of what people
+really said it has kept a few words so far, which is too little for any count to
+mean something.
 
 Reading and counting a thousand verdicts took 0.1 to 0.3 seconds from a disk and
 about 0.1 seconds from memory, on a computer with four cores that had other work

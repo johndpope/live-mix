@@ -737,6 +737,19 @@ describe('a reel whose piece was thrown away', () => {
     expect(await told({})).toContain(`- ${OF}: "late claps"`)
   })
 
+  it('has nothing to say there of what still stands of the piece that it was cut from', async () => {
+    const first = talk()
+    await first.made(HARBOUR.title, HARBOUR)
+    await first.told({ of: OF, wrong: ['hidden_part', 'late claps'] })
+    const { made, reel, told } = later(first)
+    await made(HARBOUR.title, report(HARBOUR.title, { remarks: [NARROW] }))
+    await reel({ ...REEL, places: REEL.places.slice(0, 1) })
+    expect(await told({ of: NAME, yes: [1], fine: ['the end'], liked: ['the groove'] })).toEqual([
+      expect.stringMatching(/^Kept for reel-of-harbour-at-six@1, /),
+      expect.stringMatching(/^What is called harbour-at-six@1 now is another piece: /),
+    ])
+  })
+
   it('says what they heard before still stands, and names a way to take it back only where that works', async () => {
     const first = talk()
     await first.made(HARBOUR.title, HARBOUR)

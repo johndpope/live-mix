@@ -60,6 +60,15 @@ const remark = (code: Remark['code']): Remark => ({ code, said: `this is ${code}
 
 const OF = 'song@1'
 
+/** What is asked where the report says a code of somebody, and not of who is named first behind it. */
+const asksWhich = (
+  code: string,
+  whom: string,
+  [first, other]: readonly [string, string],
+  list = 'wrong',
+): string =>
+  `The report says ${code} of ${whom}, and not of what is named first in "${list}". Send the one they mean, "${code}: ${first}" or "${code}: ${other}". What else was said goes in an entry of its own.`
+
 const REEL_OF_SONG = 'reel-of-song@1'
 
 /** A blind reel of it: a place that was spoilt, and then each moment of a problem. */
@@ -317,6 +326,8 @@ describe('a section that is named behind a code', () => {
     ['the bass from 1 to 2', ['1', '2'], ['bass in 1 told', 'bass in 2']],
     ['the bass in 1/2', ['1', '2'], ['bass in 1 told', 'bass in 2']],
     ['the bass in 1 and 2 sounds dull', ['1', '2'], ['bass in 1 told', 'bass in 2']],
+    // "a" says nothing in front of a name, and "A" is one.
+    ['the bass in B and A is gone', ['B', 'A'], ['bass in B told', 'bass in A']],
     ['in part 1 nothing is left of the bass', ['1', '2'], ['bass in 1 told']],
     ['part 1 of the song has no bass', ['1', '2'], ['bass in 1 told']],
     ['section 1 of the song has no bass', ['1', '2'], ['bass in 1 told']],
@@ -404,6 +415,24 @@ describe('a section that is named behind a code', () => {
     await made('Song', song({ problems: [covered('bass', ['verse 2'])] }, { sections }))
     await told({ of: OF, wrong: [`hidden_part: ${words}`] })
     expect(await labels()).toEqual(whom.map((each) => `+hidden_part ${each}`))
+  })
+
+  it('can leave out all but its last word, however many there are', async () => {
+    const { made, told, labels } = talk()
+    const parts = ['left hand low', 'left hand high'].map(part)
+    const sections = [1, 2].map((n) => ({ ...PIECE.sections[0], name: `big verse ${n}` }))
+    const problems = [covered('left hand high', ['big verse 2'])]
+    await made('Song', song({ problems }, { parts, sections }))
+    await told({ of: OF, wrong: ['hidden_part: left hand low and high'] })
+    expect(await labels()).toEqual([
+      '+hidden_part left hand low',
+      '+hidden_part left hand high told',
+    ])
+    await told({ of: OF, wrong: ['hidden_part: the left hand high in big verse 1 and 2'] })
+    expect(await labels()).toEqual([
+      '+hidden_part left hand high in big verse 1',
+      '+hidden_part left hand high in big verse 2 told',
+    ])
   })
 
   it('is not one more where nothing joins the two', async () => {
@@ -559,6 +588,24 @@ describe('an entry that names several', () => {
     ],
     ['the bass in the verse and the chorus is gone', ['bass in verse told', 'bass in chorus told']],
     ['in the verse and the chorus the bass is gone', ['bass in verse told', 'bass in chorus told']],
+    // Names alone are more of what is said in front of them, whether a sign or a word joins them.
+    ['the bass is gone in the verse and the claps', ['bass in verse told', 'claps in verse']],
+    [
+      'the bass is lost under the keys in the verse, the claps in the verse',
+      ['bass in verse told', 'claps in verse'],
+    ],
+    [
+      'in the verse the bass is lost under the keys and in the chorus',
+      ['bass in verse told', 'bass in chorus told'],
+    ],
+    ['the bass is lost behind the keys and the claps in the verse', ['bass in verse told']],
+    ['the bass gets lost in the chorus under the keys and the claps', ['bass in chorus told']],
+    ['the claps, the bass in the verse', ['claps in verse', 'bass in verse told']],
+    ['far too quiet, the bass in the verse', ['bass in verse told']],
+    [
+      'lost in the verse and in the chorus - the bass',
+      ['bass in verse told', 'bass in chorus told'],
+    ],
   ])('is whole where nothing else is joined to them: %s', async (words, whom) => {
     const { made, told, labels } = talk()
     await made('Song', song({ problems: [covered('bass', ['verse', 'chorus'])] }))
@@ -570,13 +617,18 @@ describe('an entry that names several', () => {
   it('is of none that it says it is not', async () => {
     const { made, told, labels, turnedDown } = talk()
     await made('Song', song({ problems: [covered('bass', ['verse'])] }))
-    expect(
-      await turnedDown({ of: OF, wrong: ['hidden_part: not the bass but the claps'] }),
-    ).toEqual([
-      expect.stringMatching(/^The report says hidden_part of "bass", and .* that is meant\. /),
-    ])
-    await told({ of: OF, wrong: ['dark: not the bass or the keys, the claps'] })
-    expect(await labels()).toEqual(['+dark claps'])
+    for (const words of ['not the bass but the claps', 'not in the chorus and the claps']) {
+      expect(await turnedDown({ of: OF, wrong: [`hidden_part: ${words}`] })).toEqual([
+        expect.stringMatching(/^The report says hidden_part of "bass", and .* that is meant\. /),
+      ])
+    }
+    for (const words of [
+      'not the bass or the keys, the claps',
+      'not in the verse or the keys, the claps',
+    ]) {
+      await told({ of: OF, wrong: [`dark: ${words}`] })
+      expect(await labels()).toEqual(['+dark claps'])
+    }
   })
 
   it('is of those it begins with, where nothing looks for it', async () => {
@@ -592,20 +644,293 @@ describe('an entry that names several', () => {
     ])
   })
 
+  it('is fine in the place that it begins with, where nothing looks for it', async () => {
+    const { made, told, labels, score } = talk()
+    await made('Song', song())
+    await told({ of: OF, wrong: ['timing: late in the verse and again in the chorus'] })
+    expect(await labels()).toEqual(['+timing verse', '+timing chorus'])
+    // The chorus is what the verse is held against here, and stays as late as they said.
+    const fine = ['timing: tighter in the verse than in the chorus']
+    expect(await told({ of: OF, fine })).toContain(
+      'That takes back what they said before: timing of "verse". The rest of that still stands: timing of "chorus".',
+    )
+    expect(await labels()).toEqual(['-timing verse'])
+    expect(await score()).toEqual({})
+    // It is so too where they name a part first, and the place behind that.
+    await told({ of: OF, wrong: ['timing: the claps come late in the verse and in the chorus'] })
+    expect(await told({ of: OF, fine: ['timing: the claps are fine in the verse'] })).toContain(
+      'That takes back what they said before: timing of "claps" in "verse". The rest of that still stands: timing of "claps" in "chorus".',
+    )
+    // What is said of another one between the two can be what is said of the last one as well.
+    for (const words of [
+      'late and the keys in the chorus',
+      'late in the bridge, the keys in the chorus',
+    ]) {
+      await told({
+        of: OF,
+        fine: [`timing: the claps are fine in the verse, the bass is ${words}`],
+      })
+      expect(await labels()).toEqual(['-timing claps in verse'])
+    }
+  })
+
+  it.each<[string, readonly string[]]>([
+    [
+      'the claps come late in the verse, the bass in the chorus',
+      ['claps in verse', 'bass in chorus'],
+    ],
+    [
+      'the claps come late in the verse and the bass in the chorus',
+      ['claps in verse', 'bass in chorus'],
+    ],
+    ['the claps in the verse, the bass in the chorus', ['claps in verse', 'bass in chorus']],
+    ['the claps come late, the bass in the chorus', ['claps', 'bass in chorus']],
+    ['late in the verse, the bass in the chorus', ['verse', 'bass in chorus']],
+    ['it drags, the claps in the verse', ['claps in verse']],
+    ['not the claps, the bass in the verse', ['bass in verse']],
+    [
+      'the claps come late in the verse and the chorus and the bass in the bridge',
+      ['claps in verse', 'claps in chorus', 'bass in bridge'],
+    ],
+    [
+      'the claps come late in the verse, the bass in the chorus and also the keys in the bridge',
+      ['claps in verse', 'bass in chorus', 'keys in bridge'],
+    ],
+    [
+      'in the verse the claps and the keys come late and the bass in the chorus',
+      ['claps in verse', 'keys in verse', 'bass in chorus'],
+    ],
+    // A list has its places behind the parts or in front of them.
+    ['the bass in the verse and in the bridge the keys', ['bass in verse', 'keys in bridge']],
+    [
+      'the bass in the verse and in the chorus and in the bridge the keys',
+      ['bass in verse', 'bass in chorus', 'keys in bridge'],
+    ],
+    [
+      'the claps come late in the bridge, the bass and the keys in the verse',
+      ['claps in bridge', 'bass in verse', 'keys in verse'],
+    ],
+    [
+      'the claps come late in the bridge, the bass and/or the keys in the verse',
+      ['claps in bridge', 'bass in verse', 'keys in verse'],
+    ],
+    [
+      'the claps come late in the bridge and the bass and the keys in the verse',
+      ['claps in bridge', 'bass in verse', 'keys in verse'],
+    ],
+    [
+      'the claps come late in the bridge, the bass - in the verse and the chorus',
+      ['claps in bridge', 'bass in verse', 'bass in chorus'],
+    ],
+    [
+      'the claps come late in the bridge, in the verse and the chorus the bass',
+      ['claps in bridge', 'bass in verse', 'bass in chorus'],
+    ],
+    ['the claps, the bass in the verse', ['claps in verse', 'bass in verse']],
+    [
+      'the claps, the bass in the verse, the keys in the bridge',
+      ['claps in verse', 'bass in verse', 'keys in bridge'],
+    ],
+    // A place alone is one more of what stands in front of it, and nobody is counted twice in one.
+    ['the claps come late in the verse, in the chorus', ['claps in verse', 'claps in chorus']],
+    ['the claps come late, in the verse and the bass', ['claps in verse']],
+    [
+      'the claps come late, in the verse and the bass and the keys in the chorus',
+      ['claps in verse', 'bass in chorus', 'keys in chorus'],
+    ],
+    ['the claps come behind the keys and the bass in the verse', ['claps in verse']],
+    [
+      'the claps come late in the verse, the claps in the verse and the chorus',
+      ['claps in verse', 'claps in chorus'],
+    ],
+  ])('is of each in the place they have, where nothing looks for it: %s', async (words, whom) => {
+    const { made, told, labels } = talk()
+    await made('Song', song())
+    for (const [list, sign, colon] of [
+      ['wrong', '+', ':'],
+      ['fine', '-', ':'],
+      ['wrong', '+', ','],
+    ]) {
+      await told({ of: OF, [list]: [`timing${colon} ${words}`] })
+      expect(await labels()).toEqual(whom.map((each) => `${sign}timing ${each}`))
+    }
+  })
+
+  it('stands until all are fine that it is of, each in the place they have', async () => {
+    const { made, told } = talk()
+    await made('Song', song())
+    const complaint = 'timing: the claps come late in the verse, the bass in the chorus'
+    await told({ of: OF, wrong: [complaint] })
+    expect(await told({ of: OF, fine: ['timing: the claps are fine in the verse'] })).toContain(
+      'That takes back what they said before: timing of "claps" in "verse". The rest of that still stands: timing of "bass" in "chorus".',
+    )
+    await told({ of: OF, fine: ['timing: the bass is fine in the chorus'] })
+    expect((await told({})).join()).not.toContain('timing')
+  })
+
   it('is of none that it leaves out', async () => {
     const { made, told, labels, turnedDown } = talk()
     await made('Song', song({ problems: [covered('bass', ['verse'])] }))
     const wrong = [
       'timing: everywhere except in the verse',
       'timing: all of it, except for the keys',
+      'timing: not the bass in the verse and the keys in the chorus',
     ]
     await told({ of: OF, wrong })
-    expect(await labels()).toEqual(['+timing', '+timing'])
+    expect(await labels()).toEqual(['+timing', '+timing', '+timing'])
     for (const words of ['hidden_part, except the bass', 'hidden_part: except for the bass']) {
       expect(await turnedDown({ of: OF, wrong: [words] })).toEqual([
         expect.stringMatching(/^The report says hidden_part of "bass", and .* that is meant\. /),
       ])
     }
+  })
+
+  it.each<[string, readonly [string, string], string?]>([
+    ['hidden_part: the claps are buried under the bass', ['claps', 'bass']],
+    ['hidden_part: claps under bass', ['claps', 'bass']],
+    ['hidden_part: the claps (under the bass)', ['claps', 'bass']],
+    ['hidden_part: I can not hear the claps for the bass', ['claps', 'bass']],
+    ['hidden_part: the claps are not under the bass', ['claps', 'bass']],
+    ['hidden_part: the pad is as clear as the bass', ['pad', 'bass']],
+    ['hidden_part: claps gehen neben dem bass verloren', ['claps', 'bass']],
+    ['hidden_part: I lose the claps to the bass', ['claps', 'bass']],
+    ['hidden_part: the claps are buried under the keys and the bass', ['claps', 'bass']],
+    ['hidden_part: the claps are buried under the keys, the bass', ['claps', 'bass']],
+    ['hidden_part: the claps and the pad, both buried under the bass', ['claps and pad', 'bass']],
+    // Whoever it is, they say where.
+    [
+      'hidden_part: in the chorus the claps are buried under the bass',
+      ['claps in chorus', 'bass in chorus'],
+    ],
+    [
+      'hidden_part: the claps are buried under the bass in the chorus',
+      ['claps in chorus', 'bass in chorus'],
+    ],
+    [
+      'hidden_part: in the chorus, the claps are buried under the bass',
+      ['claps in chorus', 'bass in chorus'],
+    ],
+    // What stands behind a sign can be something else, and names them in the same order.
+    ['hidden_part, the claps are buried under the bass', ['claps', 'bass']],
+    ['hidden_part: I do not like it, the claps are buried under the bass', ['claps', 'bass']],
+    ['hidden_part: in the verse, the claps are gone', ['claps in verse', 'bass in verse'], 'verse'],
+    [
+      'hidden_part: too quiet in the verse, mostly the claps',
+      ['claps in verse', 'bass in verse'],
+      'verse',
+    ],
+    [
+      'hidden_part: far too quiet, in the verse, the claps are gone',
+      ['claps in verse', 'bass in verse'],
+      'verse',
+    ],
+    ['hidden_part, in the verse the claps are gone', ['claps in verse', 'bass in verse'], 'verse'],
+    [
+      'hidden_part, in the bridge the claps are weaker than in the verse',
+      ['claps in bridge', 'bass in verse'],
+      'verse',
+    ],
+    // By the place it is of the bass, and nothing tells whether the claps are lost there or are in its way.
+    [
+      'hidden_part: in the verse it is buried under the claps',
+      ['claps in verse', 'bass in verse'],
+      'verse',
+    ],
+    [
+      'hidden_part: in the verse it is buried under the claps, the pad',
+      ['claps and pad in verse', 'bass in verse'],
+      'verse',
+    ],
+    [
+      'hidden_part: in the bridge it is under the claps, and gone in the verse',
+      ['claps in bridge', 'bass in verse'],
+      'verse',
+    ],
+    [
+      'hidden_part: the bass is louder in the bridge than in the verse',
+      ['bass in bridge', 'bass in verse'],
+      'verse',
+    ],
+    ['empty_section: the verse feels empty after the chorus', ['verse', 'chorus']],
+    ['empty_section, the verse feels empty after the chorus', ['verse', 'chorus']],
+    ['empty_section: the verse leads out of the chorus well', ['verse', 'chorus']],
+  ])(
+    'is asked about where the report says it of somebody who is not named first: %s',
+    async (words, calls, where) => {
+      const { made, told, labels, turnedDown } = talk()
+      const empty: Problem = {
+        ...{ code: 'empty_section', said: 'nothing sounds in chorus', sections: ['chorus'] },
+      }
+      await made('Song', song({ problems: [covered('bass', ['verse']), empty] }))
+      const [code] = words.split(/[:,]/)
+      const [whom] = calls[1].split(' in ')
+      const said = `${quoted(whom)}${where === undefined ? '' : ` in ${quoted(where)}`}`
+      for (const list of ['wrong', 'fine']) {
+        expect(await turnedDown({ of: OF, [list]: [words] })).toEqual([
+          asksWhich(code, said, calls, list),
+        ])
+      }
+      // Each of the two can be sent as it is written there.
+      const [first, other] = calls.map((call) => `${code}: ${call}`)
+      await told({ of: OF, wrong: [first] })
+      expect((await labels()).join()).not.toContain('told')
+      await told({ of: OF, wrong: [other] })
+      expect((await labels())[0]).toContain(`+${code} ${whom}`)
+    },
+  )
+
+  it.each<[string, readonly string[]]>([
+    ['hidden_part: the bass covers the claps', ['hidden_part bass told']],
+    ['hidden_part: the bass and the keys cover the claps', ['hidden_part bass told']],
+    [
+      'hidden_part: the bass is lost behind the keys, the claps and the pad',
+      ['hidden_part bass told'],
+    ],
+    [
+      'hidden_part: the bass is weaker in the chorus than in the verse',
+      ['hidden_part bass in chorus told'],
+    ],
+    ['empty_section: the chorus is emptier than the verse', ['empty_section chorus told']],
+    // A section is that for whoever is named there.
+    ['empty_section: only the claps are left in the chorus', ['empty_section chorus told']],
+    ['empty_section: in the chorus the claps are alone', ['empty_section chorus told']],
+    [
+      'empty_section: the chorus is empty, the claps are alone there',
+      ['empty_section chorus told'],
+    ],
+    // Behind a comma it can be something else, so of two of them it is the one that the report says it of.
+    ['hidden_part, the bass in the chorus is gone', ['hidden_part bass in chorus told']],
+    ['hidden_part, the bass and the claps are gone', ['hidden_part bass told']],
+    // Names alone behind a place are of who is meant there.
+    ['hidden_part: the chorus, the claps', ['hidden_part claps in chorus']],
+    ['hidden_part: it is gone in the chorus, the claps', ['hidden_part claps in chorus']],
+    // The report says it of nobody who is named.
+    ['hidden_part: the claps are buried under the pad', ['hidden_part claps']],
+    [
+      'hidden_part: in the verse the claps are buried under the pad',
+      ['hidden_part claps in verse'],
+    ],
+  ])('is of who is named first, and of nobody behind that: %s', async (words, whom) => {
+    const { made, told, labels } = talk()
+    const empty: Problem = {
+      ...{ code: 'empty_section', said: 'nothing sounds in chorus', sections: ['chorus'] },
+    }
+    await made('Song', song({ problems: [covered('bass', ['chorus']), empty] }))
+    for (const [list, sign] of [
+      ['wrong', '+'],
+      ['fine', '-'],
+    ]) {
+      await told({ of: OF, [list]: [words] })
+      expect(await labels()).toEqual(whom.map((each) => `${sign}${each}`))
+    }
+  })
+
+  it('is of who is named first alone, also where the report says it of one behind that', async () => {
+    const { made, told, labels } = talk()
+    const problems = [covered('bass', ['verse']), covered('keys', ['chorus'])]
+    await made('Song', song({ problems }))
+    await told({ of: OF, wrong: ['hidden_part: the bass is lost behind the claps and the keys'] })
+    expect(await labels()).toEqual(['+hidden_part bass told'])
   })
 
   it('is told of whole, and counts for the one and for the other', async () => {
@@ -632,6 +957,9 @@ describe('an entry that names several', () => {
     await made('Song', song({ problems }))
     await told({ of: OF, wrong: ['crowded_low_end: pad and bass'] })
     expect(await labels()).toEqual(['+crowded_low_end pad', '+crowded_low_end keys told'])
+    // Both of these lead to one, which is counted once.
+    await told({ of: OF, wrong: ['crowded_low_end: keys and bass'] })
+    expect(await labels()).toEqual(['+crowded_low_end keys told'])
   })
 
   it.each<[string, string, readonly string[]]>([
@@ -663,6 +991,29 @@ describe('an entry that names several', () => {
       'hidden_part in "wrong" names several parts and several sections, and which part goes with which is not said. Send an entry for each, as in "hidden_part: bass in verse".',
     ])
   })
+
+  it.each([
+    'the claps get lost under the keys in the chorus, and the bass in the verse',
+    'the claps get lost under the keys in the chorus and the bass in the verse',
+    'the claps are weaker in the chorus than in the bridge, the bass in the verse',
+    'the claps are gone in the chorus and in the verse the bass',
+    'in the chorus the claps get lost under the keys and the bass in the verse',
+    'in the chorus, the claps get lost under the keys, in the verse the bass',
+  ])('is asked for so as well where one behind has a place of its own: %s', async (words) => {
+    for (const problems of [
+      [covered('claps', ['chorus'])],
+      [covered('claps', ['chorus']), covered('bass', ['verse'])],
+      [covered('claps', ['verse'])],
+    ]) {
+      const { made, turnedDown } = talk()
+      await made('Song', song({ problems }))
+      for (const list of ['wrong', 'fine']) {
+        expect(await turnedDown({ of: OF, [list]: [`hidden_part: ${words}`] })).toEqual([
+          `hidden_part in "${list}" names several parts and several sections, and which part goes with which is not said. Send an entry for each, as in "hidden_part: claps in chorus".`,
+        ])
+      }
+    }
+  })
 })
 
 describe('a part that goes along with a hidden one', () => {
@@ -686,20 +1037,30 @@ describe('a part that goes along with a hidden one', () => {
     )
   })
 
-  it('is meant, and so is one that another is in the way of, also with someone else named first', async () => {
+  it('is meant where it is named first, and so is one that another is in the way of', async () => {
     const low: Problem = {
       ...{ code: 'crowded_low_end', parts: ['keys', 'bass'], sections: ['verse'] },
       said: '"keys" is as strong as "bass" under 120 Hz, where that one lives',
     }
-    const { made, told, labels } = talk()
+    const { made, told, labels, turnedDown } = talk()
     const problems = [covered('bass', ['verse'], ['flute']), covered('keys', ['chorus']), low]
     await made('Song', song({ problems }))
-    const wrong = ['hidden_part: claps lie over the flute', 'crowded_low_end: claps hide the bass']
+    const wrong = [
+      'hidden_part: flute lies under the claps',
+      'crowded_low_end: bass hides the claps',
+    ]
     await told({ of: OF, wrong })
     expect(await labels()).toEqual(['+hidden_part flute told', '+crowded_low_end keys told'])
-    // Who is named in one row with that one is meant as well, and who is named before them is not.
-    await told({ of: OF, wrong: ['hidden_part: pad lies over the oboe and the bass'] })
-    expect(await labels()).toEqual(['+hidden_part oboe', '+hidden_part bass told'])
+    // Behind somebody else nothing tells whether it is, and nor does it for who stands in one list with it.
+    for (const [code, words, first, other] of [
+      ['hidden_part', 'claps lie over the flute', 'claps', 'flute'],
+      ['crowded_low_end', 'claps hide the bass', 'claps', 'bass'],
+      ['hidden_part', 'pad lies over the oboe and the bass', 'pad', 'bass'],
+    ]) {
+      expect(await turnedDown({ of: OF, wrong: [`${code}: ${words}`] })).toEqual([
+        asksWhich(code, quoted(other), [first, other]),
+      ])
+    }
   })
 
   it('is one of those that the report only counts, where it has no room for their names', async () => {
@@ -812,6 +1173,9 @@ describe('a part or a section that is called like a code', () => {
     )
     await told({ of: OF, wrong: ['clean'] })
     expect(await labels()).toEqual(['+clean told'])
+    expect(await told({ of: OF, wrong: ['clean: too loud', 'hidden part: soft'] })).toContain(
+      '"clean: too loud" and "hidden part: soft" begin with names that are in the piece and are codes as well, and were taken for the names. Where a code is meant, send that alone.',
+    )
   })
 
   it('is a code all the same with an underscore in it, which no name is written with', async () => {
@@ -843,7 +1207,8 @@ describe('a part or a section that is called like a code', () => {
     const { made, told, labels } = talk()
     const parts = [name, 'bass'].map(part)
     await made('Song', song({ problems: [covered(name, ['verse'])] }, { parts }))
-    await told({ of: OF, wrong: [`hidden_part: ${words}`] })
+    const text = await told({ of: OF, wrong: [`hidden_part: ${words}`] })
+    expect(text.join()).not.toContain('only the code')
     const where = words.includes('verse') ? ' in verse' : ''
     expect(await labels()).toEqual([`+hidden_part ${name}${where} told`])
     await told({ of: OF, wrong: [`timing: ${words}`] })
@@ -901,8 +1266,13 @@ describe('a code that stands alone', () => {
     await made('Song', song({ problems: [covered('bass', ['verse'])] }))
     await told({ of: OF, wrong: ['hidden_part, the bass is gone in the verse'] })
     expect(await labels()).toEqual(['+hidden_part bass in verse told'])
-    await told({ of: OF, wrong: ['hidden_part, the bass is gone under the claps'] })
-    expect(await labels()).toEqual(['+hidden_part bass told'])
+    for (const words of [
+      'the bass is gone under the claps',
+      'the bass is gone, the claps in the verse',
+    ]) {
+      await told({ of: OF, wrong: [`hidden_part, ${words}`] })
+      expect(await labels()).toEqual(['+hidden_part bass told'])
+    }
   })
 
   it('is one where what they say of it is called like another one, and nothing looks for the first', async () => {
@@ -981,43 +1351,107 @@ describe('an entry with more in it than a code', () => {
     const { made, turnedDown } = talk()
     await made('Song', song({ problems: [covered('bass', ['verse'])] }))
     expect(await turnedDown({ of: OF, wrong: ['hidden_part, and the claps come late'] })).toEqual([
-      'The report says hidden_part of "bass", and what stands behind it in "wrong" does not say whether that is meant. Name the one they mean, "hidden_part: bass", or send "hidden_part" alone for all that the report says of it. What else was wrong goes in an entry of its own.',
+      'The report says hidden_part of "bass", and what stands behind it in "wrong" does not say whether that is meant. Name the one they mean, "hidden_part: bass", or send "hidden_part" alone for all that the report says of it. What else was said goes in an entry of its own.',
     ])
   })
 
-  it.each<[string, string, string]>([
-    ['the pad comes in and the bass disappears', '"bass"', 'bass'],
-    ['the pad comes in, the bass disappears', '"bass"', 'bass'],
-    ['the claps are fine but the bass is gone', '"bass"', 'bass'],
-    ['the claps are there, but not the bass', '"bass"', 'bass'],
-    ['the claps, they are there, but not the bass', '"bass"', 'bass'],
-    ['the claps, not the keys, the bass is gone', '"bass"', 'bass'],
-    ['the claps, the pad but not the bass', '"bass"', 'bass'],
-    ['the claps, but the bass', '"bass"', 'bass'],
-    ['the pad is loud and covers the bass', '"bass"', 'bass'],
-    ['the pad and the keys cover the bass', '"bass"', 'bass'],
-    ['claps, keys, and the bass is too loud', '"bass"', 'bass'],
-    ['it is fine in the verse, the bass is gone later', '"bass"', 'bass'],
-    ['the verse, and the bass is too loud in the chorus', '"bass"', 'bass'],
-    ['fine in the verse, gone in the chorus', '"bass" in "chorus"', 'bass in chorus'],
-    ['the verse is fine but the chorus is not', '"bass" in "chorus"', 'bass in chorus'],
+  it.each<[string, string, string, string]>([
+    ['the pad comes in and the bass disappears', '"bass"', 'pad', 'bass'],
+    ['the pad comes in, the bass disappears', '"bass"', 'pad', 'bass'],
+    ['the claps are fine but the bass is gone', '"bass"', 'claps', 'bass'],
+    ['the claps are there, but not the bass', '"bass"', 'claps', 'bass'],
+    ['the claps, they are there, but not the bass', '"bass"', 'claps', 'bass'],
+    ['the claps, not the keys, the bass is gone', '"bass"', 'claps', 'bass'],
+    ['the claps, the pad but not the bass', '"bass"', 'claps', 'bass'],
+    ['the claps, but the bass', '"bass"', 'claps', 'bass'],
+    ['the claps, the bass is gone, in the verse', '"bass"', 'claps', 'bass'],
+    ['the pad is loud and covers the bass', '"bass"', 'pad', 'bass'],
+    ['the pad and the keys cover the bass', '"bass"', 'pad', 'bass'],
+    ['claps, keys, and the bass is too loud', '"bass"', 'claps and keys', 'bass'],
+    ['it is fine in the verse, the bass is gone later', '"bass"', 'verse', 'bass'],
+    ['the verse, and the bass is too loud in the chorus', '"bass"', 'verse', 'bass'],
+    ['fine in the verse, gone in the chorus', '"bass" in "chorus"', 'verse', 'bass in chorus'],
+    ['the verse is fine but the chorus is not', '"bass" in "chorus"', 'verse', 'bass in chorus'],
     [
       'the bass is fine in the verse but gone in the chorus',
       '"bass" in "chorus"',
+      'bass in verse',
       'bass in chorus',
+    ],
+    // Whoever is named with another place can be what covers the first one there.
+    [
+      'the bass is fine in the verse but buried under the keys in the chorus',
+      '"bass" in "chorus"',
+      'bass in verse',
+      'bass in chorus',
+    ],
+    // Where the first one is, the other one is only where both are named in one breath.
+    ['the claps are fine in the verse but the bass is gone', '"bass"', 'claps in verse', 'bass'],
+    [
+      'the claps are fine in the verse but the bass is gone in the chorus',
+      '"bass"',
+      'claps in verse',
+      'bass',
+    ],
+    [
+      'in the bridge the claps are clear, in the verse the bass is gone',
+      '"bass"',
+      'claps in bridge',
+      'bass',
+    ],
+    [
+      'the claps are weaker in the verse than the bass in the chorus',
+      '"bass"',
+      'claps in verse',
+      'bass',
+    ],
+    [
+      'the claps are weaker than the bass in the verse, and the bass is gone',
+      '"bass"',
+      'claps in verse',
+      'bass',
+    ],
+    [
+      'the claps are buried under the bass in the verse, and the pad is dull in the chorus',
+      '"bass"',
+      'claps in verse',
+      'bass in verse',
     ],
   ])(
     'is turned down as well where that alone names the one it is of: %s',
-    async (words, whom, one) => {
+    async (words, whom, first, other) => {
       const { made, turnedDown } = talk()
       await made('Song', song({ problems: [covered('bass', ['chorus'])] }))
       for (const list of ['wrong', 'fine']) {
         expect(await turnedDown({ of: OF, [list]: [`hidden_part: ${words}`] })).toEqual([
-          `The report says hidden_part of ${whom}, and what stands behind it in "${list}" does not say whether that is meant. Name the one they mean, "hidden_part: ${one}", or send "hidden_part" alone for all that the report says of it. What else was wrong goes in an entry of its own.`,
+          asksWhich('hidden_part', whom, [first, other], list),
         ])
       }
     },
   )
+
+  it('is asked for by the one that the report has in that place, and not twice by one it has elsewhere', async () => {
+    const { made, turnedDown } = talk()
+    const problems = [covered('pad', ['verse']), covered('bass', ['chorus'])]
+    await made('Song', song({ problems }))
+    for (const words of [
+      'in the verse it is gone, and the bass is dull',
+      'in the verse it gets lost. The bass is better in the chorus',
+    ]) {
+      expect(await turnedDown({ of: OF, wrong: [`hidden_part: ${words}`] })).toEqual([
+        asksWhich('hidden_part', '"pad" in "verse"', ['bass in verse', 'pad in verse']),
+      ])
+    }
+  })
+
+  it('is asked for without a place where the only one goes with somebody else', async () => {
+    const { made, turnedDown } = talk()
+    await made('Song', song({ problems: [covered('bass', ['chorus'])] }))
+    const words = 'hidden_part, the claps are gone, and the bass is dull in the verse'
+    expect(await turnedDown({ of: OF, wrong: [words] })).toEqual([
+      asksWhich('hidden_part', '"bass"', ['claps', 'bass']),
+    ])
+  })
 
   it('is asked for by the name that stands in it, be that one of several or a place', async () => {
     const { made, turnedDown } = talk()
@@ -1026,19 +1460,21 @@ describe('an entry with more in it than a code', () => {
       { code: 'empty_section', said: 'nothing sounds in chorus', sections: ['chorus'] },
     ]
     await made('Song', song({ problems }))
-    for (const [words, one] of [
-      ['hidden_part: the claps are fine but the keys are gone', 'hidden_part: keys'],
-      ['empty_section: the verse is full, and the chorus is not', 'empty_section: chorus'],
-      ['empty_section: the verse, and the chorus is fine', 'empty_section: chorus'],
+    for (const [words, first, other] of [
+      ['hidden_part: the claps are fine but the keys are gone', 'claps', 'keys'],
+      ['empty_section: the verse is full, and the chorus is not', 'verse', 'chorus'],
+      ['empty_section: the verse, and the chorus is fine', 'verse', 'chorus'],
     ]) {
+      const [code] = words.split(':')
       expect(await turnedDown({ of: OF, wrong: [words] })).toEqual([
-        expect.stringContaining(`Name the one they mean, "${one}", or`),
+        asksWhich(code, quoted(other), [first, other]),
       ])
     }
   })
 
   it.each<[string, string, string]>([
     ['that is somebody else', 'the claps are gone and the flute comes late', 'claps'],
+    ['that is somebody else', 'the claps and the flute and the keys come late', 'claps'],
     ['that is a place of theirs', 'the claps are far too quiet, mostly in the chorus', 'claps'],
     ['it is in neither', 'the bass is gone in the verse and the bridge is dull', 'bass in verse'],
     ['a place stands in front', 'in the verse, the bass is gone', 'bass in verse'],
@@ -1052,6 +1488,26 @@ describe('an entry with more in it than a code', () => {
     ['the other one is left out', 'the claps; not the bass, which is fine', 'claps'],
     ['the other place is left out', 'the verse, not the chorus', 'verse'],
     ['the other place is left out', 'the bass in the verse but not in the chorus', 'bass in verse'],
+    // Of two that stand in front of a name, nothing tells which one it is more of.
+    ['one more can be of either', 'the claps get lost under the keys, the flute too', 'claps'],
+    ['one more can be of either', 'the claps get lost under the keys, the flute and pad', 'claps'],
+    [
+      'one more can be of either',
+      'the claps are weaker in the verse than in the bridge, and in the chorus',
+      'claps in verse',
+    ],
+    // Where the second one is, nobody says that the first one is.
+    ['the place is of one behind', 'the claps are gone, the flute in the verse', 'claps'],
+    ['the place is of one behind', 'the claps are gone and the flute in the verse', 'claps'],
+    [
+      'the place is of one behind',
+      'the claps get lost under the keys and in the verse the flute',
+      'claps',
+    ],
+    ['the place is of one behind', 'it is gone in the verse, the flute in the bridge', 'verse'],
+    // What stands behind something else goes on with that.
+    ['something else is between', 'the claps are gone, the keys come late, the flute too', 'claps'],
+    ['something else is between', 'the claps are gone, it comes late, in the verse too', 'claps'],
   ])('counts for whom it begins with where %s: %s', async (_, words, label) => {
     const { made, told, labels } = talk()
     await made('Song', song({ problems: [covered('bass', ['chorus'])] }))
@@ -1089,11 +1545,25 @@ describe('an entry with more in it than a code', () => {
       const words = `dry${sign} the claps come late`
       expect(await told({ of: OF, wrong: [words] })).toContain(onlyCode(words))
       expect(await labels()).toEqual(['+dry told'])
+      const more = `${words}, the bass too`
+      expect(await told({ of: OF, wrong: [more] })).toContain(onlyCode(more))
+      expect(await labels()).toEqual(['+dry told'])
     }
     // It is nothing else where they say more of the one that they name, or nothing.
     for (const words of ['dry: the claps are as dry as dust', 'dry, too']) {
       expect((await told({ of: OF, wrong: [words] })).join()).not.toContain('only the code')
     }
+  })
+
+  it('says so of several as well', async () => {
+    const { made, told, labels } = talk()
+    const its = { problems: [covered('bass', ['verse'])], remarks: [remark('dry')] }
+    await made('Song', song(its))
+    const wrong = ['hidden_part: the bass and the keys are gone', 'dry, and the claps come late']
+    expect(await told({ of: OF, wrong })).toContain(
+      `Of ${quoted(wrong[0])} and ${quoted(wrong[1])} only the codes are counted, with who is named right behind each. What else they say goes in an entry of its own.`,
+    )
+    expect(await labels()).toEqual(['+hidden_part bass told', '+dry told'])
   })
 
   it.each<[string, string]>([
@@ -1143,6 +1613,7 @@ describe('an entry with more in it than a code', () => {
     ['hidden_part: at 1:02.5 the bass is gone', 'hidden_part bass'],
     ['hidden_part: in 3/4 the bass is gone', 'hidden_part bass'],
     ['hidden_part - the bass is gone', 'hidden_part bass'],
+    ['hidden_part, the bass', 'hidden_part bass'],
   ])(
     'is all one where the sign is in a number, or right behind the code: %s',
     async (words, label) => {
@@ -1175,6 +1646,13 @@ it('an entry takes no longer to read than its length explains, a hundred thousan
     ...['in 2 and ', 'in bar 2, ', '2, 3, '],
   ]) {
     const long = `hidden_part: the bass ${words.repeat(100_000 / words.length)}`
+    expect((await told({ of: OF, wrong: [long] })).join().length).toBeLessThan(900)
+  }
+  for (const words of [
+    ' and the claps in I and the keys in A',
+    ', the claps in I, the keys in A',
+  ]) {
+    const long = `timing: the bass in A${words.repeat(100_000 / words.length)}`
     expect((await told({ of: OF, wrong: [long] })).join().length).toBeLessThan(900)
   }
   // What this process worked, whatever else the machine was doing.

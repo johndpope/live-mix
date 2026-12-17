@@ -18,7 +18,7 @@ import { memoryWorks } from '../tools/memory-works'
 import { scoreText } from '../tools/say-score'
 import { callTool, type ToolAnswer } from '../tools/tool'
 import { readAssetsFromSource } from './support'
-import { BLIND, HARBOUR, NAME, NARROW, REEL, report, talk, TRIAL } from './verdicts-support'
+import { BLIND, HARBOUR, hidden, NAME, NARROW, REEL, report, talk, TRIAL } from './verdicts-support'
 import { soundOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -173,6 +173,10 @@ describe('the last line of a report', () => {
     const signs = '"'.repeat(48)
     await told({ of: name, said: 'a b '.repeat(90), wrong: [`one ${signs}`, `two ${signs}`] })
     expect(await measured(name, host)).toMatch(/ and said ".*\.\.\."\. Wrong: 2 things\. keep_/)
+    // Where there is room for one of them alone, that says more than how many there are.
+    const next = await made('A song about the harbour at seven in the morning', HARBOUR)
+    await told({ of: next.name, said: 'a b '.repeat(90), wrong: four })
+    expect(await measured(next.name, host)).toContain(`Wrong: "${four[0]}" and 3 more. keep_`)
   })
 
   it('has less of their words where that makes room for what was wrong', async () => {
@@ -230,6 +234,27 @@ describe('the last line of a report', () => {
         expect(line.length).toBeLessThanOrEqual(320)
         const others = line.replace(/ They liked .*\.(?= keep_verdict )/, '')
         if (!line.includes(liked)) expect(others.length + liked.length).toBeGreaterThan(room)
+      }
+    }
+  })
+
+  it('is no longer where a sign in their words is written as two', async () => {
+    const { made, told, host } = talk()
+    let number = 0
+    for (const words of ['"no" ', String.raw`c:\new\two `]) {
+      // What is short is there whole here too.
+      const short = words.repeat(words.length > 5 ? 5 : 9).trim()
+      for (let n = 0; n < 24; n += 1) {
+        for (const said of [words.repeat(40), short]) {
+          number += 1
+          await made(HARBOUR.title, HARBOUR)
+          const of = `harbour-at-six@${number}`
+          const wrong = ['x'.repeat(16 + n), 'y'.repeat(40)]
+          await told({ of, said, wrong, liked: ['z'.repeat(40)], fine: ['narrow'] })
+          const line = await measured(of, host)
+          expect(line.length).toBeLessThanOrEqual(320)
+          expect(line).toContain(said === short ? ` said ${JSON.stringify(short)}.` : '...". ')
+        }
       }
     }
   })
@@ -699,6 +724,7 @@ describe('what they liked, as {} tells it', () => {
             return [code, { heard: seldom ? 10 : 0, not: seldom ? 90 : 0, open: 10 }]
           }),
         ),
+        open: codes.flatMap((code) => many({ work: of, code }).slice(0, 10)),
         timed: new Set(codes.filter((_, n) => n % 2 === 0)),
         ...{ missed: inTen(codes), unseen: inTen(Object.keys(UNSEEN)) },
         complaints: many({ work: of, words }),
@@ -799,6 +825,42 @@ describe('how much they spoke of, as {} tells it', () => {
       'No answer yet to narrow in 1 version: make_reel cuts out the seconds to ask about.',
       'No answer yet to dry in 1 version, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".',
     ])
+  })
+
+  it('asks for nothing of a version that was thrown away, and counts what they said of it', async () => {
+    const rain = report('Rain', { remarks: [{ ...NARROW, at: [{ seconds: 3 }] }] })
+    const snow = report('Snow', { problems: [hidden('bass', 12)] })
+    const { made, told, host } = talk()
+    for (const its of [rain, rain, snow, snow]) await made(its.title, its)
+    await told({ of: 'rain@1', wrong: ['narrow'] })
+    for (const of of ['rain@2', 'snow@1', 'snow@2']) await told({ of, said: 'nice' })
+    /** The first three lines, the last ones that ask for something, and what a program is told. */
+    const heardFrom = async ({ call }: ReturnType<typeof talk>) => {
+      const { text, data } = await call({})
+      const lines = text.split('\n')
+      const asks = lines.filter((line) => line.startsWith('No answer yet'))
+      return { counts: lines.slice(0, 3), data, asks }
+    }
+    const asksFor = (what: string): string =>
+      `No answer yet to ${what}: make_reel cuts out the seconds to ask about.`
+    const all = await heardFrom(talk(host))
+    expect(all.asks).toEqual([asksFor('hidden_part in 2 versions')])
+    expect(all.counts[2]).toBe('- narrow: heard 1 time, no answer 1 time')
+    const cases: readonly (readonly [there: readonly Report[], asks: readonly string[]])[] = [
+      [[rain, rain, snow], [asksFor('hidden_part in 1 version')]],
+      // What was never answered at all is of nothing that is left.
+      [[rain, rain], [asksFor('narrow in 1 version')]],
+      [[rain], []],
+      [[], []],
+    ]
+    for (const [there, asks] of cases) {
+      const later = talk({ ...host, works: memoryWorks() })
+      for (const its of there) await later.made(its.title, its)
+      expect(await heardFrom(later)).toEqual({ ...all, asks })
+    }
+    // Where nobody can say what is there, nothing is taken for thrown away.
+    const cannotRead = { ...host.works, all: () => Promise.reject(new Error('it is no folder')) }
+    expect(await heardFrom(talk({ ...host, works: cannotRead }))).toEqual(all)
   })
 })
 

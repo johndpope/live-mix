@@ -77,7 +77,22 @@ describe('what a person said, with so much room', () => {
     expect(quotedUpTo('one two three', 6)).toBe('"one..."')
   })
 
+  it('has less of it where a sign is written as two', () => {
+    expect(quotedUpTo('a "b" c', 9)).toBe(String.raw`"a \"b\" c"`)
+    expect(quotedUpTo('a "b" c', 8)).toBe(String.raw`"a \"b\"..."`)
+    expect(quotedUpTo('a "b" c', 7)).toBe(String.raw`"a \"b\"..."`)
+    expect(quotedUpTo('a "b" c', 6)).toBe('"a..."')
+    expect(quotedUpTo(String.raw`c:\a\b`, 6)).toBe(String.raw`"c:\\a..."`)
+  })
+
   it('is cut between two signs where no space stands between its words', () => {
     expect(quotedUpTo('とてもきれいな音でした', 5)).toBe('"とてもきれ..."')
+  })
+
+  it.each(SIGNS)('has as many whole signs as there is room for: %s', (sign) => {
+    for (let most = 0; most < 24; most += 1) {
+      const whole = sign.repeat(Math.floor(most / sign.length))
+      expect(quotedUpTo(sign.repeat(12), most)).toBe(`"${whole}..."`)
+    }
   })
 })
