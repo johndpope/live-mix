@@ -18,6 +18,7 @@ import { carrierOf, strokesOf } from './voices'
 export { type InLine, lasting, meanNear } from './around'
 export { type Bend, bendTempo, factorAt, type Playing } from './bend'
 export { asItRings, byHand, handed, handFor, handNamed, handOf } from './hands'
+export { type Counted, countedFrom } from './onward'
 export { readPerforming } from './read'
 export {
   HANDS,
@@ -37,6 +38,9 @@ const NEAR = 1e-6
  * the place of its own and on the same beat. Its time, its length and how hard
  * it is struck may be others. Nothing at all is done where the document asked
  * for nothing.
+ *
+ * Each section is performed on its own, so no phrase runs over the end of one.
+ * How hard its line is struck alone goes on over that, where the line does.
  */
 export function performNotes<N extends StruckAt>(
   notes: readonly N[],
@@ -44,36 +48,32 @@ export function performNotes<N extends StruckAt>(
 ): readonly N[] {
   const performing = handed(context)
   if (!performing || performing.amount <= 0 || notes.length === 0) return notes
-  const [carrier, { beatAt, shape = 0 }] = [carrierOf(context), context]
+  const [carrier, { beatAt, shape = 0, sections, loop }] = [carrierOf(context), context]
   // Each note is marked with where it was given, since every step here answers with new notes.
   const marked = notes.map((note, place) => ({ ...note, place }))
+  const all = sections.map((section, n) => {
+    const inside = marked.filter(({ beat }) => isPlayedIn(beat, n, sections))
+    return { section, strokes: strokesOf(inside, carrier) }
+  })
+  const round = loop ? sections.reduce((sum, { beats }) => sum + beats, 0) : undefined
   const played = [...notes]
-  // Each section is performed on its own: a phrase does not run over the end of one.
-  for (const section of context.sections) {
-    const inside = marked.filter((note) => inSection(note, section))
-    if (inside.length === 0) continue
-    const { beat, beatsPerBar } = section
-    const strokes = touched(strokesOf(inside, carrier), performing, {
-      ...{ beat, beatsPerBar, beatAt, shape, carrier },
-    })
-    const ends = !context.loop && section === context.sections.at(-1)
-    const done = lengths(struck(strokes, performing), performing, ends)
-    for (const stroke of done) {
+  touched(all, performing, { beatAt, shape, carrier, round }).forEach((strokes, n) => {
+    const ends = !loop && n === sections.length - 1
+    for (const stroke of lengths(struck(strokes, performing), performing, ends)) {
       for (const { place, ...note } of stroke.notes) {
         const { atSec, durSec, gain } = note
         played[place] = { ...played[place], atSec, durSec, gain }
       }
     }
-  }
+  })
   return played
 }
 
-/** Whether a note is written inside a section. */
-const inSection = ({ beat }: StruckAt, { beat: from, beats }: SectionAt): boolean =>
-  beat >= from - NEAR && beat < from + beats - NEAR
-
-/** The sections these notes lie in, for a caller that wants only those. */
-export const sectionsOver = (
-  notes: readonly StruckAt[],
-  sections: readonly SectionAt[],
-): SectionAt[] => sections.filter((section) => notes.some((note) => inSection(note, section)))
+/**
+ * Whether what is written on a beat is played in a section. In the first of
+ * them is also what comes before it: a pickup of the piece.
+ */
+function isPlayedIn(beat: number, n: number, sections: readonly SectionAt[]): boolean {
+  const { beat: from, beats } = sections[n]
+  return (n === 0 || beat >= from - NEAR) && beat < from + beats - NEAR
+}

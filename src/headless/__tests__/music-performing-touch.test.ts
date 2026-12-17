@@ -49,13 +49,18 @@ const piano = handOf('piano')
 /** How hard each of them is struck, in the order that they are given in. */
 function touchOf(
   notes: readonly StruckAt[],
-  { shape = 0, performing = piano, role = 'lead' }: Touch = {},
+  { shape = 0, performing = piano, role = 'lead', bars, from = 0, loop = false }: Touch = {},
 ): number[] {
-  const beats = BAR * Math.ceil(Math.max(...notes.map(({ beat }) => beat + 1)) / BAR)
-  const section = { name: 'a', round: 0, beat: 0, beats, beatsPerBar: BAR, steady: false }
+  const most = Math.ceil(Math.max(...notes.map(({ beat }) => beat + 1 - from)) / BAR)
+  let beat = from
+  const sections = (bars ?? [most]).map((its, round) => {
+    const section = { name: 'a', round, beat, beats: its * BAR, beatsPerBar: BAR, steady: false }
+    beat += section.beats
+    return { ...section, bpm: [120, 120] as const }
+  })
   return performNotes(notes, {
     ...{ part: 'keys', role, instrument: 'felt-piano', drums: false, shape, performing },
-    ...{ seed: 1, loop: false, sections: [{ ...section, bpm: [120, 120] as const }] },
+    ...{ seed: 1, loop, sections },
     ...{ secondsAt: (beat: number) => beat * BEAT_SEC, beatAt: (sec: number) => sec / BEAT_SEC },
   }).map(({ gain }) => gain * FULL)
 }
@@ -65,6 +70,11 @@ interface Touch {
   readonly shape?: PlayerAt['shape']
   readonly performing?: Performing
   readonly role?: string
+  /** How many bars each of its sections has. Left out, all of it is one. */
+  readonly bars?: readonly number[]
+  /** The beat that the first of them begins on. */
+  readonly from?: number
+  readonly loop?: boolean
 }
 
 /** That each of these is what it should be, as near as a hand is told apart. */
@@ -326,6 +336,78 @@ describe('how hard a hand strikes what somebody wrote a strength for', () => {
     expect(Math.max(...played)).toBeLessThanOrEqual(FULL)
     for (const n of [1, 2, 3]) expect(played[n]).toBeGreaterThan(played[n - 1])
     expect(played[3] - played[4]).toBeGreaterThan(14)
+  })
+})
+
+describe('how hard a hand strikes a line that goes on from one section into the next', () => {
+  const BARS = [4, 4]
+  /** Four bars, and four that lie a fifth higher. The first note of either is near to the last of the other. */
+  const [LOW, HIGH] = [
+    [57, 60, 64, 62, 65, 64, 62, 60, 57, 62, 65, 64, 62, 59, 60, 62],
+    [64, 67, 71, 69, 72, 71, 69, 67, 64, 69, 72, 71, 69, 65, 62, 60],
+  ]
+  const meanOf = (values: readonly number[]): number =>
+    values.reduce((sum, value) => sum + value, 0) / values.length
+  /** How much harder the first note of the second four bars is struck than the last one before it. */
+  const over = (units: readonly number[]): number => units[16] - units[15]
+
+  it('steps no further back over the bar line than the line does', () => {
+    const down = [...HIGH.slice(0, 14), 65, 64, ...LOW.map((pitch) => pitch + 2)]
+    for (const shape of [0, 0.5]) {
+      for (const pitches of [[...LOW, ...HIGH], down]) {
+        const [one, two] = [undefined, BARS].map((bars) =>
+          touchOf(inARow(pitches, 1), { shape, bars }),
+        )
+        // It goes the same way as in one section, or stays: each alone would step the other way.
+        const [least, most] = [Math.min(0, over(one)), Math.max(0, over(one))]
+        expect(over(two)).toBeGreaterThan(least - 1)
+        expect(over(two)).toBeLessThan(most + 1)
+        // And each of the two is about as loud as it is written all the same.
+        for (const half of [two.slice(0, 16), two.slice(16)]) {
+          expect(Math.abs(meanOf(half) - PLAIN)).toBeLessThan(2.5)
+        }
+      }
+    }
+  })
+
+  it('never falls back in one that climbs from its first note to its last', () => {
+    const climbs = Array.from({ length: 32 }, (_, beat) => 48 + 0.75 * beat)
+    const units = touchOf(inARow(climbs, 1), { bars: BARS })
+    const steps = units.slice(1).map((each, n) => each - units[n])
+    expect(Math.min(...steps)).toBeGreaterThan(-1.3)
+    expect(units[31] - units[0]).toBeGreaterThan(12)
+  })
+
+  it('steps to where the next one is by itself, where the line goes there at once', () => {
+    const level = [...Array<number>(16).fill(60), ...Array<number>(16).fill(72)]
+    expectNear(touchOf(inARow(level, 1), { bars: BARS }), Array(32).fill(PLAIN), 1e-6)
+    // One that comes back to where it began, and then begins there again an octave higher.
+    const arch = [...LOW.slice(0, 15), LOW[0]]
+    const both = [...arch, ...arch.map((pitch) => pitch + 12)]
+    const alone = touchOf(inARow(arch, 1), { shape: 0.5 })
+    const played = touchOf(inARow(both, 1), { shape: 0.5, bars: BARS })
+    expectNear(played, [...alone, ...alone], 1e-6)
+  })
+
+  it('goes on over the end of a piece that goes round, and over no section in which it does nothing', () => {
+    const [ends, round] = [false, true].map((loop) => {
+      const units = touchOf(inARow([...HIGH, ...LOW], 1), { bars: BARS, loop })
+      return units[0] - units[31]
+    })
+    expect(ends).toBeLessThan(-4)
+    expect(round).toBeGreaterThan(-1)
+    const [before, after] = [inARow(LOW, 1), inARow(HIGH, 1)].map((notes, n) =>
+      notes.map(({ beat, note: pitch }) => note(beat + 32 * n, pitch)),
+    )
+    const alone = [LOW, HIGH].flatMap((pitches) => touchOf(inARow(pitches, 1)))
+    expectNear(touchOf([...before, ...after], { bars: [4, 4, 4] }), alone, 1e-6)
+  })
+
+  it('has the pickup of the first one in it, which comes before the piece begins', () => {
+    const line = [note(-2, 60), note(-1, 62), ...inARow([64, 67, 71, 69, 67, 65, 64, 60], 1)]
+    const wanted = touchOf(line, { shape: 0.5, from: -BAR, bars: [3] })
+    expectNear(touchOf(line, { shape: 0.5, bars: [2] }), wanted, 1e-6)
+    expect(wanted[0]).toBeLessThan(PLAIN - 5)
   })
 })
 

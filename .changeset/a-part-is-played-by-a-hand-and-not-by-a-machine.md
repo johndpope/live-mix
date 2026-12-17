@@ -10,11 +10,12 @@ early. How hard a note is struck is heard on nearly every instrument, also on on
 hardly answers: by 0.3 dB for each of the 127 units of strength from one note to the next, and by
 0.5 where the whole line goes there. Every key comes out as loud as it is meant, also on an
 instrument whose keys are uneven, as those of the felt piano are. So a line does not jump, and a
-tune stands over its chords. A soft section goes as deep as its instrument leaves room for. So does
-the music that a game has baked from such a piece, or plays of it note by note. The tempo pulls
-forward to the fullest note of a phrase, takes longer over its last beat and slows down at the end
-of the piece. There is one clock for everybody. The tune leads it, and where a drum plays, a loop or
-a part that nobody performs, the beat stays even.
+tune stands over its chords. A soft section goes as deep as its instrument leaves room for, and a
+line that goes on over the end of one is as loud on both sides of the bar line. The music that a
+game has baked from such a piece, or plays of it note by note, goes as deep. The tempo pulls forward
+to the fullest note of a phrase, takes longer over its last beat and slows down at the end of the
+piece. There is one clock for everybody. The tune leads it, and where a drum plays, a loop or a part
+that nobody performs, the beat stays even.
 
 A part is played by the hand of its instrument, or of what a recording was heard to be. A document
 can name another one, ask for a share of each thing from 0 to 2 as in `{"bend": 0.5}`, or leave a
