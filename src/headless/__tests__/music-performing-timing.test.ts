@@ -309,6 +309,11 @@ describe('a line on an instrument that joins what is held to the next note', () 
     const [last] = joining(notes, { performing: { ...level, length: 0.1 }, beats: [4, 4] })
     expect(endOf(last)).toBeLessThan(3.98)
   })
+
+  it('lets go of its last note before a rest as soon as any other instrument does', () => {
+    const [first] = joining([note(0, 40), note(2, 43)])
+    expect(first.durSec).toBeCloseTo(0.82, 6)
+  })
 })
 
 describe('what is held under others on an instrument that joins what is held to the next note', () => {
@@ -359,5 +364,12 @@ describe('what is held under others on an instrument that joins what is held to 
       endsUnder(under),
       until.map((beat) => beat + 0.005),
     )
+  })
+})
+
+describe('a note that strays over the next one by a little', () => {
+  it('is held into that as far as any other, on an instrument that strikes each key', () => {
+    const [first] = performed([note(0, 40, 1, { durSec: 1.02 }), note(1, 43)])
+    expect(endOf(first)).toBeCloseTo(1.05, 6)
   })
 })

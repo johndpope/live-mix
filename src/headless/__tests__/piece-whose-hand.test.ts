@@ -104,6 +104,8 @@ describe('whose hand plays a sound of the engine', () => {
       flute: { sound: 'flute', performing: 'winds' },
       exact: { sound: 'organ', performing: false },
       kit: { sound: 'drum-kit' },
+      // It is played as a kit, whatever it is in the mix.
+      far: { sound: 'drum-kit', role: 'texture' },
       kick: { sound: 'ember', role: 'kick' },
       // What it is by its name alone.
       hats: { sound: 'ember' },
@@ -112,7 +114,8 @@ describe('whose hand plays a sound of the engine', () => {
     }
     const hands = {
       ...{ bass: 'piano', half: 'piano', flute: 'winds', exact: undefined },
-      ...{ kit: 'drums', kick: 'drums', hats: 'drums', handpan: 'plucked', asked: 'piano' },
+      ...{ kit: 'drums', far: 'drums', kick: 'drums', hats: 'drums' },
+      ...{ handpan: 'plucked', asked: 'piano' },
     }
     expect(await handsOf(parts, bankFinder, 'piano')).toEqual(hands)
     expect(await handsOf(parts, bankFinder, { hand: 'piano', amount: 0.5 })).toEqual(hands)
