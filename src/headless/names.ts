@@ -113,6 +113,10 @@ function apartWhereNear(a: string, b: string): number | undefined {
   return near ? apart(wrong) : undefined
 }
 
+/** How far apart two names are, from 0 for the same to 1 where the one cannot have been meant as the other. */
+export const apartFrom = (asked: string, name: string): number =>
+  apartWhereNear(comparedName(asked), comparedName(name)) ?? 1
+
 /**
  * Of `names`, the ones spelled most like `asked`, the nearest first. Names
  * with no more in common with it than a few letters are left out, unless
@@ -143,6 +147,19 @@ export function nearestNames(
     .sort((a, b) => a.apart - b.apart)
     .slice(0, count)
     .map(({ name }) => name)
+}
+
+/** Of some things those with the names that `nearestNames` finds, the nearest first, and each of those that share one. */
+export function nearestNamed<Thing extends { readonly name: string }>(
+  asked: string,
+  things: readonly Thing[],
+  count = 3,
+  always = false,
+): readonly Thing[] {
+  const names = things.map(({ name }) => name)
+  return nearestNames(asked, names, count, always).flatMap((name) =>
+    things.filter((each) => each.name === name),
+  )
 }
 
 /** `a, b and c`, for a message. */

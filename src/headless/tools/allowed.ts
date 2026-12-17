@@ -2,7 +2,7 @@
 // and no more: where something wider was rejected, that stays so, and what was
 // allowed is an exception to it until one of the two is rejected again.
 
-import { listed, nearestNames } from '../names'
+import { listed } from '../names'
 import { quoted } from '../say'
 import { type ToolLibrary } from './library'
 import { composed, JUST_SO, likenessTo } from './likeness'
@@ -16,6 +16,7 @@ import {
   type Known,
   lyingCalled,
   meantBy,
+  nearestLying,
   otherwiseNumbered,
   type Thing,
   thingOf,
@@ -136,7 +137,7 @@ export async function lifting(
       : { offered: named.map(asOffered) }
   }
 
-  const lying = lyingCalled(name, known, rejections.filter(isWide))
+  const lying = lyingCalled(name, known, things, rejections.filter(isWide))
   const wide = rejections.filter((each) => lying.some((unit) => isSame(each, unit)))
   // A sound that is called as the series beside it is comes back alone, as it is rejected alone.
   const inOthers = lying.filter(
@@ -170,7 +171,7 @@ export async function lifting(
   if (lying.length > 0) return { offered: lying.map((unit) => ({ unit })) }
   return isNumber(name) || name === ''
     ? things
-    : (otherwiseNumbered(name, known.of) ?? neverRejected(name, rejections))
+    : (otherwiseNumbered(name, known.of) ?? neverRejected(name, rejections, known))
 }
 
 const asOffered = ({ its, alone }: Thing): Allowed => ({ unit: alone, its })
@@ -181,12 +182,11 @@ function ownOf({ id }: Rejection, library: ToolLibrary | undefined): Meant | und
   return entry && { id, name: entry.name, entry }
 }
 
-function neverRejected(asked: string, rejections: readonly Rejection[]): Wrong {
+function neverRejected(asked: string, rejections: readonly Rejection[], known: Known): Wrong {
   if (rejections.length === 0) {
     return { wrong: `Nothing is rejected, and ${quoted(asked)} is the name of no sound.` }
   }
-  const handles = new Map(rejections.map((each) => [each.name, handleOf(each)]))
-  const near = nearestNames(asked, handles.keys(), 3, true).map((name) => handles.get(name) ?? '')
+  const near = nearestLying(asked, rejections, known, true).map(handleOf)
   return {
     wrong: saidWhole({ wrong: `${quoted(asked)} is the name of nothing that was rejected.`, near }),
   }

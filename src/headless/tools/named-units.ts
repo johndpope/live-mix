@@ -10,7 +10,7 @@ import { catalogueEntries, type CatalogueEntry, searchCatalogue } from '../catal
 import { entryOfPreset } from '../catalogue/entries'
 import { packedPreset } from '../catalogue/packs'
 import { readTrial, type TrialSound } from '../listening/kept'
-import { listed, nearestNames, plainName } from '../names'
+import { apartFrom, listed, nearestNamed, plainName } from '../names'
 import { drumNamed, kitDrums, kitsWith } from '../piece/drums'
 import { counted, quoted } from '../say'
 import { writtenOf } from './bank-names'
@@ -390,13 +390,9 @@ async function nowhere(name: string, known: Known): Promise<Nowhere> {
 /** What is called much like a text. Of a person's own, that is by how it is written, and else by its words. */
 async function nearTo(asked: string, { host, entries }: Known): Promise<string[]> {
   const query = { text: asked, limit: NEAREST }
-  const ids = new Map(entries.map(({ id, name }) => [name, id]))
-  const written = nearestNames(asked, ids.keys(), NEAREST)
+  const written = nearestNamed(asked, entries, NEAREST).slice(0, NEAREST)
   const hits = written.length > 0 ? [] : ((await host.library?.search(query))?.hits ?? [])
-  const own = [
-    ...written.map((name) => ({ name, id: ids.get(name) ?? '' })),
-    ...hits.filter(({ meets }) => meets >= WELL).map(({ entry }) => entry),
-  ]
+  const own = [...written, ...hits.filter(({ meets }) => meets >= WELL).map(({ entry }) => entry)]
   const { hits: shipped } = searchCatalogue(catalogueEntries(), query)
   return [
     ...own.map(nearSaid),
@@ -507,47 +503,91 @@ export const seriesCalled = (asked: string, known: Known): readonly WhatIsOut[] 
   calledThis(asked, seriesIn(asked, known))
 
 /**
+ * The names on every way to something from the top of its disk, and its own name
+ * alone. A sound can lie in several folders, and is called by its file there too.
+ */
+function waysIn({ host }: Known): (unit: WhatIsOut) => readonly (readonly string[])[] {
+  const roots = rootsOf(host.library)
+  return (unit) => {
+    if (unit.within !== undefined) return [wayTo(unit)]
+    const entry = host.library?.get(unit.id)
+    const lies = (entry ? placesIn(entry, host) : []).flatMap((place) => {
+      const folders = stepsIn(folderAt(roots, place))
+      return [unit.name, ...stepsIn(place.path).slice(-1)].map((name) => [...folders, name])
+    })
+    return [[unit.name], ...lies]
+  }
+}
+
+/** How surely one of these is meant by a text. 0 where none of them is called so. */
+const sureness = (asked: string, units: readonly WhatIsOut[], known: Known): number =>
+  Math.max(0, ...units.flatMap(waysIn(known)).map(likenessTo(stepsIn(asked), JUST_SO)))
+
+/**
  * The folders and the series that are called this, of a library and of some
- * that may not be there any more. A path that is written as both of them lie
- * means the folder.
+ * that may not be there any more. A path that is as surely that of both means
+ * the folder. Where it led to a sound that is more surely called so, it means
+ * neither: "Loops/Groove 01" is that sound, and not the folder "Groove_01".
  */
 export function lyingCalled(
   asked: string,
   known: Known,
+  found: readonly Thing[] | Wrong,
   gone: readonly WhatIsOut[] = [],
 ): readonly WhatIsOut[] {
   const there = [...foldersIn(known).values(), ...seriesIn(asked, known)]
   const all = calledThis(asked, [...there, ...gone])
-  const folders = isPath(asked) ? all.filter(({ what }) => what === 'folder') : []
+  if (!isPath(asked)) return all
+  const sounds = isWrong(found) ? [] : found.map(({ alone }) => alone)
+  if (sureness(asked, sounds, known) > sureness(asked, all, known)) return []
+  const folders = all.filter(({ what }) => what === 'folder')
   return folders.length > 0 ? folders : all
 }
 
 /**
- * Whether a text is what a series is called, and of all that was found no sound
- * has just that name: "Snare #" is "Snare 2" and "Snare 3", and not the "Snare"
- * beside them.
+ * Whether a text is what a series is called, and more surely than any sound that
+ * it led to: "Snare #" is "Snare 2" and "Snare 3", and not the "Snare" beside
+ * them.
  */
 function isSeries(
   asked: string,
   found: readonly Meant[] | Nowhere | undefined,
   known: Known,
 ): boolean {
-  const isIt = isItsName(asked)
-  const isNamed = found && !('wrong' in found) && found.some(({ name }) => isIt(name))
-  return !isNamed && seriesCalled(asked, known).length > 0
+  const sounds = found && !('wrong' in found) ? found.map(aloneOf) : []
+  return sureness(asked, seriesCalled(asked, known), known) > sureness(asked, sounds, known)
+}
+
+/**
+ * Those of some folders, series and sounds that are called most like this, the
+ * nearest first. Many can have one name, and then the folders in a path say
+ * which is meant: each counts by the one on the way that is called most like it.
+ */
+export function nearestLying<Its extends WhatIsOut>(
+  asked: string,
+  all: readonly Its[],
+  known: Known,
+  always = false,
+): readonly Its[] {
+  const names = namesIn(asked)
+  const ways = waysIn(known)
+  const apartOn = (way: readonly string[]): number =>
+    names
+      .slice(0, -1)
+      .map((name) => Math.min(1, ...way.slice(0, -1).map((folder) => apartFrom(name, folder))))
+      .reduce((sum, apart) => sum + apart, 0)
+  return nearestNamed(names.at(-1) ?? asked, all, NEAREST, always)
+    .map((its) => ({ its, apart: Math.min(...ways(its).map(apartOn)) }))
+    .sort((a, b) => a.apart - b.apart)
+    .slice(0, NEAREST)
+    .map(({ its }) => its)
 }
 
 /** The paths of the folders that are called much like this. */
-export function foldersLike(asked: string, known: Known): readonly string[] {
-  const folders = [...foldersIn(known)]
-  const names = nearestNames(namesIn(asked).at(-1) ?? '', [
-    ...new Set(folders.map(([, { name }]) => name)),
-  ])
-  return folders
-    .filter(([, { name }]) => names.includes(name))
-    .slice(0, NEAREST)
-    .map(([path]) => JSON.stringify(path))
-}
+export const foldersLike = (asked: string, known: Known): readonly string[] =>
+  nearestLying(asked, [...foldersIn(known).values()], known).map(({ id, within = '' }) =>
+    JSON.stringify(pathOf(within, id)),
+  )
 
 /** All that goes with a sound, or why nothing does. Several instruments can play one recording. */
 export function wholeOf(

@@ -311,6 +311,15 @@ describe('what is measured', () => {
     }
   })
 
+  it('is told each sound of the library that has the nearest name', async () => {
+    const files = ['One', 'Two'].map((folder, index) =>
+      listed(`${folder}/Clap!.wav`, { number: index + 1 }),
+    )
+    host = { ...host, library: libraryOf({ '/home/me/Packs': files }) }
+    const text = await refusal({ of: 'clapp' })
+    for (const { found } of files) expect(text).toContain(`${found.id} ("Clap!")`)
+  })
+
   it('is told the nearest names of what was made and of the library, where it is neither', async () => {
     await made('Kick', [hit(0.3)])
     expect(await refusal({ of: 'kik' })).toBe('of: There is nothing named "kik". Nearest: kick.')

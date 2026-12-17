@@ -311,6 +311,20 @@ describe('a path with a folder that is written in another way than it lies', () 
     },
   )
 
+  it('is that of the sound in it also where another is called what the folder is', async () => {
+    const paths = ['Packs/Kick 1/Kick_1.wav', 'Packs/Kick_1/Kick_1.wav']
+    for (const lying of [paths, [...paths].reverse()]) {
+      expect(await means('packs/Kick_1/Kick_1', lying)).toEqual([paths[1], undefined])
+    }
+  })
+
+  it('is that of the sound with each of those names just so, also where a folder between them is left out', async () => {
+    const paths = ["Pack's/Boom.wav", 'Packs/Old/Boom.wav']
+    for (const lying of [paths, [...paths].reverse()]) {
+      expect(await means('Packs/Boom', lying)).toEqual([paths[1], undefined])
+    }
+  })
+
   it('is that of all where none has its last name just so, and the others are told', async () => {
     const paths = ['Packs/kick 1.wav', 'Packs/Kick_1.wav']
     expect(await means('packs/KICK 1', paths)).toEqual([

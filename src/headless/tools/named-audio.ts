@@ -5,7 +5,7 @@
 import { type PlanarAudio } from '../../core/render/encode'
 import { isId, noteName } from '../../library/entry'
 import { readName } from '../../library/names'
-import { nearestNames } from '../names'
+import { nearestNamed, nearestNames } from '../names'
 import { type PartSound, shelfSound } from '../piece'
 import { bankSound } from '../piece/sounds'
 import { quoted } from '../say'
@@ -251,11 +251,11 @@ async function nowhere(
   rejected: Rejected,
 ): Promise<Nowhere> {
   const { hits } = await library.search({ type: 'sound', limit: Infinity })
-  const there = hits.filter(({ entry, away }) => !away && !rejected.by(entry))
-  const ids = new Map(there.map(({ entry: { name, id } }) => [name, id]))
+  const there = hits.flatMap(({ entry, away }) => (away || rejected.by(entry) ? [] : [entry]))
+  const own = nearestNamed(asked, there).slice(0, 3)
   const near = [
     ...nearestNames(asked, found.near),
-    ...nearestNames(asked, ids.keys()).map((name) => `${ids.get(name) ?? ''} (${quoted(name)})`),
+    ...own.map(({ id, name }) => `${id} (${quoted(name)})`),
   ]
   return {
     wrong: `${found.wrong} No sound of the library is called so either, and find_sounds finds one by words.`,
