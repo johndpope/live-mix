@@ -9,6 +9,7 @@
 import { type Issue } from '../issues'
 import { type Lesson, matterOfWords, type Scope } from '../listening/lessons'
 import { brokenLine } from '../listening/say-lesson'
+import { type UnseenCode } from '../report/unseen'
 import { roleNamed } from './roles'
 import { timelineOf } from './clock'
 import { type Piece } from './format'
@@ -87,11 +88,14 @@ type Found = (its: PlayedPart, timeline: Timeline) => string | undefined
  * A matter that can be measured over a written piece. It answers to the words
  * it names and to nothing else: two matters nothing looks for are the same
  * matter only where the words are the same, which is all this package can tell,
- * since nothing here reads what words mean. Where a report comes to have a code
- * for one of these, a matter can be found by that code as well.
+ * since nothing here reads what words mean. They are the same with the code in
+ * front of them that they fit: what is said of a phrase behind that of a room is
+ * said of the room. Where a report comes to have a code for one of these, a matter
+ * can be found by that code as well.
  */
 interface Matter {
   readonly words: readonly string[]
+  readonly fits: UnseenCode
   readonly found: Found
 }
 
@@ -121,13 +125,16 @@ const MATTERS: readonly Matter[] = [
       'too short',
       'chopped up',
     ],
+    fits: 'timing',
     found: isCutShort,
   },
 ]
 
 /** The matter of the table a lesson is of, where it is in it at all. */
 const matterOf = ({ matter }: Lesson): Matter | undefined =>
-  MATTERS.find((its) => its.words.some((words) => matter === matterOfWords(words)))
+  MATTERS.find(({ words, fits }) =>
+    words.flatMap((its) => [its, `${fits} ${its}`]).some((its) => matter === matterOfWords(its)),
+  )
 
 // --- Where a lesson reaches ------------------------------------------------------------------------
 

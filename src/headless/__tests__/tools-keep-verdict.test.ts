@@ -1916,6 +1916,11 @@ describe('the score', () => {
       vi.advanceTimersByTime(60_000)
     }
     expect(await wrong({ of: tide, wrong: [words] })).toHaveLength(1)
+    // So it is without the capital and the full stop that they wrote.
+    await call({ of: 'harbour-at-six@1', wrong: ['timing'], said: 'The hats are early, and dry.' })
+    vi.advanceTimersByTime(60_000)
+    await told({ of: tide, fine: ['timing: the hats are early, and dry'] })
+    expect(await lessons()).toEqual([])
   })
 
   it('says how one goes that is not in this folder: in its own, or where it was thrown away', async () => {
