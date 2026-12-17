@@ -70,6 +70,8 @@ interface Wish {
 /** What is known of the sound that one is cut out of. */
 interface Known {
   readonly report: Report
+  /** Why that is of the file alone, and of none of the parts of the piece it is of. Absent where it is not. */
+  readonly alone?: string
   /** Its bars, where it is a piece that can still be read. */
   readonly timeline?: Timeline
   /** The piece made once more, with all that is said of it, or why it cannot be made. */
@@ -135,15 +137,14 @@ async function makeOne(
   run.onProgress(READ, 'measuring')
   const known = await whatIsKnown(named, audio, host, run)
   const { report, timeline } = known
+  const again = work && !work.report.close ? [measuredAgain(id, known)] : []
   const lacks = lacking(wish.only, report)
-  if (lacks !== undefined) return refused(`The report of ${id} ${lacks}`)
+  if (lacks !== undefined) return refused([`The report of ${id} ${lacks}`, ...again].join('\n'))
   run.onProgress(KNOWN, 'cutting')
 
   const choice = choose(report, { seconds, timeline }, wish)
   const aside = [
-    ...(work && !work.report.close
-      ? [`${id} was measured again for it, because its report is from before times were kept.`]
-      : []),
+    ...again,
     ...(sound.channels.length > 2
       ? [`It has the first two of its ${sound.channels.length} channels.`]
       : []),
@@ -152,12 +153,15 @@ async function makeOne(
     const blind = await blindOne(named, audio, wish, known, host, run)
     if (!('wrong' in blind)) return blindAnswer(blind, wish.blind === true, aside)
     if (wish.blind) {
-      const why = blind.wrong.replace(/\.$/, '')
-      return refused(`There is no blind reel of ${id}: ${why}. Send it without "blind".`)
+      return refused(
+        `There is no blind reel of ${id}: ${clauseOf(blind.wrong)}. Send it without "blind".`,
+      )
     }
   }
   const { asked: places } = choice
-  if (places.length === 0) return refused(nothingToAsk(id, choice, isMade))
+  if (places.length === 0) {
+    return refused([nothingToAsk(id, choice, isMade), ...again].join('\n'))
+  }
   const document: ReelDocument = {
     ...{ title: titleOf(named), of: id },
     places: places.map((place, index) => ({
@@ -175,6 +179,18 @@ const secondsOf = ({ channels: [{ length }], sampleRate }: PlanarAudio): number 
   length / sampleRate
 
 const titleOf = ({ title }: NamedAudio): string => `Reel of ${title}`
+
+/** Why something is so, to be followed by more: what it says of a file can be a sentence of its own. */
+const clauseOf = (why: string): string => why.replace(/\.$/, '')
+
+/** Says that a sound was measured again, and where that is less than was kept with it, why. */
+const measuredAgain = (id: string, { alone }: Known): string =>
+  [
+    `${id} was measured again for it, because its report is from before times were kept.`,
+    ...(alone === undefined
+      ? []
+      : [`That is of the file alone and of none of its parts: ${clauseOf(alone)}.`]),
+  ].join(' ')
 
 /** Whether something only came near to being what it is called. */
 const isNear = (claim: Claim, { close = [] }: Report): boolean =>
@@ -214,9 +230,14 @@ async function underItsName(
   return 'wrong' in own || !isAlike(sound, await own.read()) ? undefined : own
 }
 
+/** Why the sound of a piece is not cut up by what is said of the piece as it comes out now. */
+const CHANGED =
+  'it is made once more for that, and does not come out as it was, so something that it plays has changed since'
+
 /**
  * The report of a sound, with the times of what it says. One that was kept
- * before there were any is made anew, and stays as it was where it is kept.
+ * before there were any is made anew, and stays as it was where it is kept. It
+ * is of what is cut up, and not of a piece that comes out as something else now.
  */
 async function whatIsKnown(
   { title, round, work }: NamedAudio,
@@ -225,12 +246,19 @@ async function whatIsKnown(
   { signal }: Required<ToolRun>,
 ): Promise<Known> {
   const { workers, held } = host
+  /** What is said of it as it lies there. Whose sounds are in it was kept with it. */
+  const measured = async (): Promise<Report> => {
+    const { report } = await reportSound(title, { audio, round }, { workers, signal })
+    if (!work) return report
+    const { credits } = work.report
+    return asTold({ ...work, report: { ...report, ...(credits && { credits }) } }, host)
+  }
   if (work?.kind !== 'piece') {
-    const report = work?.report.close
-      ? work.report
-      : (await reportSound(title, { audio, round }, { workers, signal })).report
     const wrong = 'one place of it would be rendered again, which is done with a piece'
-    return { report, remade: () => Promise.resolve({ wrong: `${wrong} that was made here` }) }
+    return {
+      report: work?.report.close ? work.report : await measured(),
+      remade: () => Promise.resolve({ wrong: `${wrong} that was made here` }),
+    }
   }
   const { document } = work
   // What the person was told of it, which can be beside recordings of theirs.
@@ -238,13 +266,9 @@ async function whatIsKnown(
   const { piece, issues } = await checkPiece(document, { finder: soundFinder(host) })
   if (!piece) {
     const why = issues.filter(({ kind }) => kind === 'wrong').map(issueLine)
-    return {
-      report: report.close
-        ? report
-        : (await reportSound(title, { audio, round }, { workers, signal })).report,
-      remade: () =>
-        Promise.resolve({ wrong: `it cannot be made again, because ${why.at(0) ?? ''}` }),
-    }
+    const wrong = `it cannot be made again, because ${why.at(0) ?? ''}`
+    const remade = (): Promise<Wrong> => Promise.resolve({ wrong })
+    return report.close ? { report, remade } : { report: await measured(), alone: wrong, remade }
   }
   const make = async (its: Piece): Promise<Unspoilt> => {
     const rendered = await renderPiece(its, { workers, held, signal })
@@ -253,10 +277,12 @@ async function whatIsKnown(
   }
   let made: Promise<Unspoilt> | undefined
   const remade = (): Promise<Unspoilt> => (made ??= make(piece))
-  return {
-    ...{ timeline: timelineOf(piece), remade },
-    report: report.close ? report : (await remade()).report,
-  }
+  const known = { timeline: timelineOf(piece), remade }
+  if (report.close) return { ...known, report }
+  const now = await remade()
+  return isAlike(now.rendered.audio, audio)
+    ? { ...known, report: now.report }
+    : { ...known, report: await measured(), alone: CHANGED }
 }
 
 /** What is wrong with what is asked for. Undefined where the report has all of it. */
@@ -311,12 +337,7 @@ async function blindOne(
   const piece = await remade()
   if ('wrong' in piece) return piece
   // All of its places are cut out of what is made now, and are said to be out of what was made then.
-  if (!isAlike(piece.rendered.audio, sound)) {
-    return {
-      wrong:
-        'it is made once more for that, and does not come out as it was, so something that it plays has changed since',
-    }
-  }
+  if (!isAlike(piece.rendered.audio, sound)) return { wrong: CHANGED }
   onProgress(KNOWN, 'making it')
   const { id } = named
   const before = (await inTurn(records)).filter((made) => made.blind && made.of === id).at(-1)

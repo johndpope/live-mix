@@ -9,8 +9,9 @@ import { counted, quoted } from '../say'
 import { barsAtWork, type HeardPiece, heldDown, meanOf } from './heard'
 import { hiddenParts } from './hidden'
 import { crowdedLowEnd } from './low-end'
+import { type Rows } from './masking'
 import { isSilence, isSilent, type SoundMeasures } from './measure'
-import { endAt, holding, joined, type Spot, tenthFrom, type Wrong } from './moments'
+import { endAt, holding, joined, type Spot, type Stretch, tenthFrom, type Wrong } from './moments'
 import { withoutLostMoves, withoutMoves } from './moves'
 import { type PartRows } from './rows'
 import { isHeard, NOT_HEARD, rounded, roundedOr } from './say'
@@ -112,7 +113,8 @@ function softParts(heard: HeardPiece): Wrong[] {
     const { part } = rows.part
     const parts = [part.name]
     const named = quoted(part.name)
-    const bars = barsAtWork(heard, rows).map((bar) => ({
+    const atWork = barsAtWork(heard, rows)
+    const bars = (atWork.length > 0 ? atWork : [leadIn(heard)]).map((bar) => ({
       ...bar,
       // It is missed most where it is made strongest.
       weight: meanOf(rows.made, bar.from, bar.to),
@@ -212,6 +214,12 @@ function softParts(heard: HeardPiece): Wrong[] {
     ]
   })
 }
+
+/** What comes before the first bar. A part that is at work in none leads into that one, and does nothing else. */
+const leadIn = ({ bars: [{ startSec, from }] }: HeardPiece): Stretch & Rows => ({
+  ...{ startSec: 0, endSec: startSec },
+  ...{ from: 0, to: from },
+})
 
 /** What brings back a part that is moved out of hearing, or steps back too far. */
 function nearer(
