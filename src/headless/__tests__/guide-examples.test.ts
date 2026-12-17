@@ -4,6 +4,9 @@
 // be, and which sounds it may name, is in guide-support.ts and
 // guide-sounds.ts.
 
+import { fileURLToPath } from 'node:url'
+
+import { build } from 'esbuild'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { setAssetReader } from '../../dsp/assets'
@@ -11,17 +14,56 @@ import { HEADLESS_TOOLS } from '../tools/list'
 import { problemsIn, STILL_TO_COME, writtenPages } from './guide-support'
 import { readAssetsFromSource } from './support'
 
-vi.setConfig({ testTimeout: 60_000 })
+// The first page on games makes a piece, plays half a minute of a game with it and writes its files.
+vi.setConfig({ testTimeout: 120_000 })
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
+
+const pageAt = (path: string | undefined): string =>
+  writtenPages().find(([each]) => each === path)?.[1] ?? ''
+
+/** The page with the code that a game has, and the one before it, which bakes what that code plays. */
+const CODE = 'make-game-audio/references/game-code.md'
+const GOES_ON: Readonly<Record<string, string>> = { [CODE]: 'make-game-audio/SKILL.md' }
 
 describe('the pages under skills/', () => {
   it.each(writtenPages())(
     'have examples that do what they say, and name what there is: %s',
-    async (_, text) => {
-      expect(await problemsIn(text)).toEqual([])
+    async (path, text) => {
+      expect(await problemsIn(text, pageAt(GOES_ON[path]))).toEqual([])
     },
   )
+
+  it('have code for a page of a game that the command beside it makes into one module', async () => {
+    const text = pageAt(CODE)
+    const [, code = ''] = /```js\n(.+?)```/s.exec(text) ?? []
+    const [, flags = ''] = /`esbuild (.+?)`/.exec(text) ?? []
+    const { outputFiles } = await build({
+      ...Object.fromEntries(
+        flags.split(' ').map((flag) => {
+          const [name, value = true] = flag.replace(/^--/, '').split('=')
+          return [name, value]
+        }),
+      ),
+      stdin: { contents: code },
+      // An install has the package under this name, and here are its sources.
+      alias: {
+        '@kieranklaassen/live-mix/game': fileURLToPath(
+          new URL('../../game/index.ts', import.meta.url),
+        ),
+      },
+      write: false,
+      logLevel: 'silent',
+    })
+    expect(outputFiles).toHaveLength(1)
+    const [{ text: made }] = outputFiles
+    expect(made).toContain('/game_audio/small-station/')
+    expect(made).not.toMatch(/^import /m)
+    // What it fetches beside itself is not in it, so the page has to say which folders to put there.
+    const folders = [...made.matchAll(/new URL\(\s*['"`]\.{1,2}\/(\w+)\//g)].map(([, name]) => name)
+    expect([...new Set(folders)].sort()).toEqual(['wasm', 'worklets'])
+    for (const folder of folders) expect(text).toContain(`\`${folder}\``)
+  })
 })
 
 // --- That a mistake is found ----------------------------------------------------------------
@@ -59,6 +101,23 @@ const RECORDED = {
 }
 const KNOCK = { title: 'A knock', layers: { knock: { kind: 'struck', material: 'wood' } } }
 const BANK = { title: 'A small game', sounds: { door: { sound: 'door-close' } } }
+/** A recording of the person in which somebody speaks. */
+const LATE = '~/Sounds/Announcer/The last train is late.wav'
+/** What a page does with the bank above, once it is baked. */
+const PLAYED = [
+  "import { createGameAudio } from '@kieranklaassen/live-mix/game'",
+  "const base = '/game_audio/a-small-game/'",
+  'const bank = await (await fetch(`${base}bank.json`)).json()',
+  'const audio = createGameAudio({ bank, base })',
+  'await audio.prepare()',
+  "addEventListener('pointerdown', () => audio.wake())",
+  "audio.play('door')",
+].join('\n')
+const BUTTON = [
+  "const button = document.createElement('button')",
+  "button.onclick = () => audio.play('gate')",
+  'document.body.append(button)',
+].join('\n')
 const SFZ = '<region> sample=Glass C4.wav lokey=48 hikey=72 pitch_keycenter=60'
 /** Two notes of one long recording of the person. */
 const TWO_NOTES = [
@@ -131,6 +190,32 @@ describe('an example that does what it says', () => {
       ['json change', { layers: { knock: { material: 'metal' } } }],
     ],
     ['a bank', ['json bank', BANK]],
+    [
+      'a bank with a line of the person, and with a piece that was too long to be played here',
+      ['json piece', TWENTY_BARS],
+      [
+        'json bank',
+        { ...BANK, music: { calm: { piece: 'twenty-bars' } }, lines: { late: { file: LATE } } },
+      ],
+    ],
+    [
+      'a script for the bank before it',
+      ['json bank', BANK],
+      ['json script', [{ at: 0, play: 'door' }]],
+    ],
+    [
+      'a rehearsal, a change to it, another script, what is baked of it, and the page that plays that',
+      ['json rehearse_game_audio', { bank: BANK, script: [{ at: 0, play: 'door' }], seconds: 2 }],
+      ['json change', { sounds: { door: { level: -3 } } }],
+      ['json script', [{ at: 0, play: 'door', every: 2, until: 8 }]],
+      ['json bake_game_audio', { from: 'a-small-game@2' }],
+      ['js', PLAYED],
+    ],
+    [
+      'a rehearsal that is too long to be played here, so it is only checked, as is a change to it',
+      ['json rehearse_game_audio', { bank: BANK, script: [{ at: 60, play: 'door' }] }],
+      ['json change', { sounds: { door: { level: -3 } } }],
+    ],
     ['some lines of notes', ['notes', 'D4:1 F4:.5 A4:.5 C5:2\n[F4 A4 D5]:4 | r:1 G4:1 A4:2']],
     ['a call of a tool', ['json find_sounds', { text: 'dusty break', kind: 'loop', tempo: 84 }]],
     [
@@ -152,6 +237,14 @@ describe('an example that does what it says', () => {
     ['what a person types to install something', ['sh install', 'npm install something']],
   ])('is taken: %s', async (_, ...blocks) => {
     expect(await problemsIn(page(...blocks))).toEqual([])
+  })
+
+  it('is taken where it plays what the page before it has baked', async () => {
+    const before = page(['json bake_game_audio', { bank: BANK }])
+    expect(await problemsIn(page(['js', PLAYED]), before)).toEqual([])
+    expect(await problemsIn(page(['js', PLAYED]))).toEqual([
+      expect.stringContaining('there is no file /game_audio/a-small-game/bank.json') as string,
+    ])
   })
 })
 
@@ -199,6 +292,63 @@ describe('an example that does not', () => {
       'a bank with a field that there is none of',
       'sounds.door.volume',
       ['json bank', { ...BANK, sounds: { door: { sound: 'door-close', volume: 3 } } }],
+    ],
+    [
+      'a bank with a sound that there is none of',
+      'sounds.door.sound',
+      ['json bank', { ...BANK, sounds: { door: { sound: 'door-shut-softly' } } }],
+    ],
+    [
+      'a bank with a line that nobody recorded',
+      'lines.late',
+      ['json bank', { ...BANK, lines: { late: { file: '~/Sounds/Announcer/Never said.wav' } } }],
+    ],
+    [
+      'a script that asks for what the bank has not',
+      'script[0].play',
+      ['json bank', BANK],
+      ['json script', [{ at: 0, play: 'gate' }]],
+    ],
+    ['a script with no bank before it', 'no bank', ['json script', [{ at: 0, play: 'door' }]]],
+    [
+      'a rehearsal in which a line is covered',
+      'covered_line',
+      [
+        'json rehearse_game_audio',
+        {
+          bank: {
+            title: 'A loud night',
+            ambience: { night: { beds: { crickets: { sound: 'crickets', level: 6 } } } },
+            lines: { late: { file: LATE } },
+          },
+          script: [{ at: 0, ambience: 'night', say: 'late' }],
+          seconds: 4,
+        },
+      ],
+    ],
+    [
+      'the code of a page that asks for what the bank has not',
+      'The bank has no sound called "gate".',
+      ['json bake_game_audio', { bank: BANK }],
+      ['js', PLAYED.replace("play('door')", "play('gate')")],
+    ],
+    [
+      'the code of a page with a button for what the bank has not',
+      'The bank has no sound called "gate".',
+      ['json bake_game_audio', { bank: BANK }],
+      ['js', PLAYED.replace("audio.play('door')", BUTTON)],
+    ],
+    [
+      'the code of a page that looks for its files where they are not',
+      'there is no file /sounds/a-small-game/bank.json',
+      ['json bake_game_audio', { bank: BANK }],
+      ['js', PLAYED.replace('game_audio', 'sounds')],
+    ],
+    [
+      'the code of a page that takes the engine from somewhere else',
+      'does not begin with',
+      ['json bake_game_audio', { bank: BANK }],
+      ['js', PLAYED.replace('live-mix/game', 'live-mix')],
     ],
     [
       'a line of notes with a note that there is none of',

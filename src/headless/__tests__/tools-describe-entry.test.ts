@@ -341,6 +341,25 @@ describe('an instrument', () => {
     ])
   })
 
+  it('has both of what it may be where nobody is sure, as the lists have them', async () => {
+    const kind = async (
+      family: LibraryInstrument['family'],
+      ...tags: readonly string[]
+    ): Promise<string | undefined> => (await ofInstrument({ ...PIANO, family, tags })).at(1)
+    const guessed = { value: 'bass', from: 'name', sure: 0.5 } as const
+    expect(await kind(guessed, 'upright', 'piano')).toBe('kind: perhaps bass or piano, by its name')
+    expect(await kind(guessed, 'upright')).toBe('kind: perhaps bass, by its name')
+    expect(await kind({ ...guessed, sure: 0.9 }, 'piano')).toBe('kind: bass, by its name')
+    // What somebody else says of it stays one thing.
+    const also = { value: 'pad', from: 'sound', sure: 0.7 } as const
+    expect(await kind({ ...guessed, also }, 'piano')).toBe(
+      'kind: perhaps bass or piano, by its name (pad by its sound)',
+    )
+    expect(await kind({ value: 'unknown', from: 'sound', sure: 0.2 }, 'piano')).toBe(
+      'kind: nobody knows',
+    )
+  })
+
   it('has as many layers as the key that has the most of them, however many takes there are', async () => {
     const layered = (keys: readonly [number, number], softest: readonly number[]) =>
       softest.map((lowVelocity) => ({

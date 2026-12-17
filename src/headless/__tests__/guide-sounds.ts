@@ -97,6 +97,32 @@ const eveningTake = (): Float32Array =>
 const sustained = (note: number, sec: number, partials: Partial[]): Float32Array =>
   shaped(tone(sec, hertz(note), partials), (at) => 0.25 * Math.min(1, at / 0.05, (sec - at) / 0.08))
 
+/** The two pitches at which a mouth rings, in Hz, for each of four vowels. */
+const MOUTH = [
+  [700, 1200],
+  [400, 2000],
+  [350, 900],
+  [550, 1700],
+] as const
+
+/** Somebody who speaks: a syllable at each of these notes, and a breath of silence before and behind them. */
+function spoken(notes: readonly number[], gain: number): Float32Array {
+  const [each, sec] = [0.3, 0.26]
+  const near = (hz: number, ring: number): number => 1 / (1 + ((hz - ring) / 90) ** 2)
+  const syllables = notes.map((note, i): Laid => {
+    const [first, second] = MOUTH[i % MOUTH.length]
+    const voice = harmonics(1, 30).map(([ratio]): Partial => {
+      const hz = ratio * hertz(note)
+      return [ratio, near(hz, first) + 0.5 * near(hz, second) + 0.02]
+    })
+    const syllable = shaped(tone(sec, hertz(note), voice), (at) =>
+      Math.min(1, at / 0.02, (sec - at) / 0.04),
+    )
+    return [0.8 + i * each, syllable, gain]
+  })
+  return laid(1.7 + notes.length * each, syllables)
+}
+
 /** A line in the notation of a piece as somebody plays it. `made` makes each of its notes. */
 function played(
   bpm: number,
@@ -191,6 +217,9 @@ export const SOUNDS: Readonly<Record<string, () => Float32Array>> = {
   'Attic drums/Snare 2.wav': () => snareOf(8),
   'Attic drums/Closed Hat.wav': () => tick(0.06, 0.3, 11),
   'Attic drums/Open Hat.wav': () => tick(0.5, 0.3, 12),
+  // The second is spoken much more softly than the first.
+  'Announcer/The last train is late.wav': () => spoken([48, 50, 51, 48, 43], 0.3),
+  'Announcer/Stand back from the edge.wav': () => spoken([52, 55, 50, 48, 45], 0.08),
   // Three finished recordings of the kind of music that they like, each of them mixed in its own way.
   'Quiet records/One.wav': () => together(1, 0.4, 0.5),
   'Quiet records/Two.wav': () => together(0.7, 0.6, 0.8),

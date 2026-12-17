@@ -13,15 +13,23 @@ import {
   surer,
   told,
 } from './judge-claims'
-import { offClass, type Root, rootsOf, SAME_NOTE } from './judge-tone'
-import { MOVES } from './name-family'
-import { type Named } from './names'
-import { type Fact, type FileFacts, type LibrarySound, type SoundFamily } from './types'
+import { offClass, OWN_KEY, type Root, rootsOf, SAME_NOTE } from './judge-tone'
+import { MOVES } from './name-said'
+import { type Named, type NamedFacts } from './names'
+import {
+  type Fact,
+  type FileFacts,
+  type HeardSound,
+  type LibrarySound,
+  type SoundFamily,
+} from './types'
 import { wholeBeats } from './whole-beats'
 
 // --- A length held against a tempo --------------------------------------------------------------
 
-const isBars = (beats: number, { meter }: FileFacts): boolean => beats % (meter?.[0] ?? 4) === 0
+/** The beats of a bar, which are four where a file does not say. */
+const bar = ({ meter }: FileFacts): number => meter?.[0] ?? 4
+const isBars = (beats: number, facts: FileFacts): boolean => beats % bar(facts) === 0
 
 /**
  * How many whole beats a length holds where it is not certain that the number is
@@ -98,8 +106,11 @@ function spokenTempo(evidence: Evidence, isSung: boolean): Claim<number> | null 
   const fits = (said: Named<number>): boolean => {
     if (isCalled(said)) return barBeats(seconds, said.value, facts) > 0
     const beats = isNote ? 0 : exactBeats(evidence, said.value, isSung)
-    // Of the running numbers of a folder some make three beats or six of any length.
-    return beats > 0 && (said.sure >= JOINED || isBars(beats, facts))
+    if (said.sure >= JOINED) return beats > 0
+    // Of the running numbers of a folder some make three beats or six of any length, and what is
+    // struck once is cut to a bar as often as to anything.
+    const isLoop = heard.loop.value || isAmongLoops(named)
+    return beats >= (isLoop ? 1 : 2) * bar(facts) && isBars(beats, facts)
   }
   const surest = (some: readonly Named<number>[]): Named<number> | undefined =>
     [...some].sort((a, b) => Number(isHeard(b)) - Number(isHeard(a)) || b.sure - a.sure).at(0)
@@ -144,9 +155,23 @@ function filedTempo(
   // Neither its beats nor the length bears the 120 out, and the sound has another tempo, or the name
   // has one at which its beats, with what rings on after them, have room in the length.
   const isBorneOut = counted ? isSame(counted, tempo) : barBeats(heard.seconds, tempo, facts) > 0
-  const isRivalled = spoken ? spoken.value > (counted ?? 0) : heard.tempo !== null
+  const isOther = spoken !== null && !isSame(spoken.value, tempo) && spoken.value > (counted ?? 0)
+  const isRivalled = spoken ? isOther : heard.tempo !== null
   const isGuess = tempo === UNSET && isRivalled && !isBorneOut
   return { value: tempo, from: 'file', sure: isGuess ? 0.4 : 0.9 }
+}
+
+/**
+ * A file without its count of beats where nobody counted: a program that was told no tempo writes
+ * how many the length holds at its 120, and those are no bars of the music.
+ */
+function withoutLength(evidence: Evidence): Evidence {
+  const { header, heard } = evidence
+  const { facts } = header
+  const { tempo, beats } = facts
+  const isLength = tempo === UNSET && isSame(tempoOfBeats(beats, heard.seconds), UNSET)
+  if (!isLength || beats === undefined || isBars(beats, facts) || 6 % beats === 0) return evidence
+  return { ...evidence, header: { ...header, facts: { ...facts, beats: undefined } } }
 }
 
 // --- Whether it goes round ------------------------------------------------------------------------
@@ -163,28 +188,43 @@ const ROW = 4
 const OWN_WORD = 0.9
 /** And no surer than this of what it only calls a hit, as titles do too: "one shot" is surer. */
 const HIT = 0.7
-/** It is this sure of a key in full that stands in it, and less of the one of a folder. */
-const OWN_KEY = 0.88
+/** Less sure than this it is of a loop by a folder that does not hold the file itself. */
+const HOLDS = 0.8
 /** What was heard to end this surely is seldom a loop for its length: a crash and its tail are cut to bars too. */
 const ENDS = 0.8
+/** 32 bars at 120: nobody makes a loop that is longer, in seconds, and says it nowhere. */
+const LONGEST_LOOP = 64
+/** Four bars are over within this, but for the slowest of them. */
+const FEW_BARS = 10
+/** How long a beat is where the tempo is not known. */
+const A_BEAT = 0.5
+/** Less silence than this at both of its ends is what packing left there. */
+const PACKED = 0.1
 
 /**
  * Whether its name says that a sound goes round. Hits that were cut out of a
  * break are named for it, so one stroke is a loop by its name only as a guess:
  * where it is over before a bar could be, unless it has whole beats, and where
- * it ends and the name has a drum too, which it is if it does not go round. And
- * whole beats that go round are a hit only as a guess.
+ * it ends and the name has a drum too, which it is if it does not go round. What
+ * leads somewhere and ends is none for a folder far above it, which holds all
+ * kinds of things. And whole beats that go round are a hit only as a guess.
  */
-function loopNamed({ heard, named }: Evidence, hasBeats: boolean): Claim<boolean>[] {
+function loopNamed(
+  { heard, named }: Evidence,
+  family: SoundFamily,
+  hasBeats: boolean,
+): Claim<boolean>[] {
   if (!named.loop) return []
   const { value, sure } = named.loop
   const isCalled = sure >= OWN_WORD
   const [once, round] = [named.once.family?.value, named.round.family?.value]
+  const ends = !heard.loop.value
   const isBrief = heard.seconds < SHORTEST_BAR && !hasBeats
-  const isCut = round === 'beat' && once !== undefined && once !== round && !heard.loop.value
+  const isCut = round === 'beat' && once !== undefined && once !== round && ends
   const isHit = heard.onsetsSec.length < 2 && (isBrief || (isCut && !isCalled))
   const isShort = heard.seconds < SHORTEST_LOOP && !isCalled
-  const isGuess = value ? isHit || isShort : sure <= HIT && heard.loop.value && hasBeats
+  const isMove = MOVES.includes(family) && ends && !hasBeats && sure < HOLDS
+  const isGuess = value ? isHit || isShort || isMove : sure <= HIT && !ends && hasBeats
   return [{ value, from: 'name', sure: isGuess ? Math.min(sure, 0.4) : sure }]
 }
 
@@ -203,6 +243,40 @@ function heldNote(evidence: Evidence): Claim<boolean>[] {
     Math.abs(offClass(pitch.value, pitchClass)) <= SAME_NOTE
   const note = written.find((root) => isTwice || isHeard(root))
   return note ? [{ value: false, from: note.from, sure: 0.85 }] : []
+}
+
+/** Whether its name or its folder says that a sound is one of several loops, however unsure that is of a single drum. */
+const isAmongLoops = ({ loop }: NamedFacts): boolean => loop?.value === true && loop.sure >= NEAR
+
+/** Whether a number is 1, 2, 4, 8 and so on, as the beats of nearly every loop are. */
+const isTwofold = (beats: number): boolean => beats > 0 && Number.isInteger(Math.log2(beats))
+
+/**
+ * Whether a sound among loops has the length of one at the tempo that is told, which it is then
+ * though it is one stroke that ends: a groove is cut into its layers, each as long as it is. A
+ * stroke that rings for more than two bars is a crash with its tail, and one that is named for a
+ * break was cut out of that. Whatever is no drum needs a folder of loops that is near.
+ */
+function isLayer({ header, heard, named }: Evidence, isDrum: boolean, tempo?: number): boolean {
+  const beats = tempo === undefined ? 0 : (wholeBeats(heard.seconds, tempo) ?? 0)
+  const strokes = Math.max(heard.onsetsSec.length, 1)
+  const [once, round] = [named.once.family?.value, named.round.family?.value]
+  const isCut = round === 'beat' && once !== undefined && once !== round
+  if (isCut || !isAmongLoops(named) || beats > strokes * 2 * bar(header.facts)) return false
+  return isTwofold(beats) && (isDrum || (named.loop?.sure ?? 0) >= GUESS)
+}
+
+/**
+ * Whether a sound ends as a finished piece of music does, however much it was heard to go round:
+ * it is longer than a loop is, or longer than a few bars and dies away. The last hit of a loop is
+ * over within a beat of its end, and what begins in silence as well was not cut to go round.
+ */
+function isPiece({ seconds, beginSec, attackSec, tailSec, tempo }: HeardSound): boolean {
+  if (seconds > LONGEST_LOOP) return true
+  // An older hearing did not keep where a sound begins, and says nothing of its ends.
+  if (seconds <= FEW_BARS || beginSec === undefined) return false
+  const silence = seconds - beginSec - attackSec - tailSec
+  return silence > (tempo ? 60 / tempo.value.bpm : A_BEAT) || Math.min(beginSec, silence) > PACKED
 }
 
 function loopOf(
@@ -229,7 +303,8 @@ function loopOf(
   const isOwn = (named.key?.sure ?? 0) >= OWN_KEY || named.note?.value.midi === null
   const isKeyed = isOwn || named.kit !== null
   const isRow = heard.onsetsSec.length >= ROW && heard.seconds >= SHORTEST_BAR
-  const [isLine, least] = group === 'drums' ? [isRow, 4] : [isKeyed, 8]
+  const isDrum = group === 'drums'
+  const [isLine, least] = isDrum ? [isRow, 4] : [isKeyed, 8]
   const barred = (tempo: number | undefined) =>
     group !== 'effects' &&
     !(ends && isSung) &&
@@ -250,19 +325,23 @@ function loopOf(
   } else if (barred(filed?.value) && !isCalledHit) {
     claims.push({ value: true, from: 'file', sure: 0.6 })
   }
-  claims.push(...loopNamed(evidence, beats(spoken?.value) > 0))
+  claims.push(...loopNamed(evidence, family, beats(spoken?.value) > 0))
   // A tempo that makes bars bears out a name that says loop, or that says nothing of it. A row of
   // strokes bears out a folder of drum loops: the single drums that lie in one have a stroke, or two.
-  const isAmongLoops = group === 'drums' && named.loop?.value === true && named.loop.sure >= NEAR
-  if (!isCalledHit && ((isAmongLoops && isRow) || barred(spoken?.value))) {
+  const isOfLoops =
+    (isDrum && isAmongLoops(named) && isRow) ||
+    isLayer(evidence, isDrum, spoken?.value ?? filed?.value)
+  if (!isCalledHit && (isOfLoops || barred(spoken?.value))) {
     claims.push({ value: true, from: 'name', sure: 0.65 })
   }
   if (!spoken) claims.push(...heldNote(evidence))
   const isCalled = named.loop?.value && named.loop.sure >= OWN_WORD
   const isShort = heard.seconds < SHORTEST_LOOP && !isCalled
-  // What rises, falls or strikes has an end, so it goes round only where a file or a name says so.
-  const isMove = MOVES.includes(family) && !claims.some(({ value }) => value)
-  const hasEnd = heard.loop.value && (isShort || isMove)
+  // What rises, falls or strikes has an end, and so has a piece of music. Each goes round only where
+  // its name says so, or its file, which is a habit of programs where its own tempo does not fit.
+  const isSaid = claims.some(({ value, from, sure }) => value && (from !== 'file' || sure >= GUESS))
+  const isEnd = isShort || (!isSaid && (MOVES.includes(family) || isPiece(heard)))
+  const hasEnd = heard.loop.value && isEnd
   claims.push({ ...(hasEnd ? { value: false, sure: 0.7 } : heard.loop), from: 'sound' })
   return settle(claims, (a, b) => (a === b ? 1 : -1)) ?? { value: false, from: 'sound', sure: 0 }
 }
@@ -403,9 +482,10 @@ function beatsOf(
 
 /** Whether a sound of a family goes round, its tempo, and how many beats it holds when it does. */
 export function timeOf(
-  evidence: Evidence,
+  given: Evidence,
   family: SoundFamily,
 ): Pick<LibrarySound, 'loop' | 'tempo' | 'beats'> {
+  const evidence = withoutLength(given)
   const isSung = groupOf(family) === 'voice'
   const spoken = spokenTempo(evidence, isSung)
   const filed = filedTempo(evidence, spoken)

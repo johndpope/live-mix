@@ -11,7 +11,7 @@
 // for an electric piano and an organ, as if they were the words for them. All are
 // read here as what they have become, and each is kept as a plain word if at all.
 
-import { type SoundFamily, type SoundGroup } from './types'
+import { SOUND_FAMILIES, type SoundFamily, type SoundGroup } from './types'
 
 /** What a word or a short phrase says of a sound. */
 export interface WordMeaning {
@@ -45,8 +45,11 @@ interface FamilyWords {
 const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> = {
   kick: { names: 'kick, kik, kck, kic, kick drum, bass drum, bd, kd, bdrum' },
   snare: {
-    names: 'snare, snr, snre, sn, sd, snare drum',
-    kinds: [[1, 'snare roll>roll, drum roll>roll']],
+    names: 'snare, snr, snre, snar, sn, sd, snare drum',
+    kinds: [
+      [1, 'snare roll>roll, drum roll>roll'],
+      [0.5, 'brush'],
+    ],
   },
   clap: { names: 'clap, clp, hand clap', kinds: [[0.9, 'snap, finger snap>snap, snp>snap']] },
   rim: { names: 'rim, rim shot, rim click', kinds: [[1, 'side stick, cross stick']] },
@@ -88,7 +91,8 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [1, 'tabla, djembe, talking drum, anvil, brake drum'],
       [1, 'cowbell, cow bell>cowbell, wood block>woodblock, clave, guiro, timbale, cajon'],
       [1, 'timpani, timp>timpani, kettledrum>timpani, kettle drum>timpani, taiko, surdo'],
-      [1, 'darbuka, doumbek, udu, agogo, cuica, castanet'],
+      [1, 'darbuka, darabuka>darbuka, doumbek, dumbek>doumbek, jembe>djembe, djemba>djembe'],
+      [1, 'udu, agogo, cuica, castanet, dholak, mridangam, tambora, repinique'],
       [1, 'pandeiro, bodhran, dhol, gong, vibraslap, frame drum, hand drum, log drum, bell tree'],
       [0.8, 'triangle, stick click>stick, drum stick>stick, stomp'],
       [0.7, 'stick'],
@@ -105,7 +109,9 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
         'break, brk>break, drum break>break, break beat>break, amen, top loop>top, drum fill>fill',
       ],
       [0.8, 'fill, tops>top'],
-      [0.6, 'groove'],
+      [0.6, 'groove, topper>top'],
+      // Read only where it can be the name of a part: see `isPart` in ./name-phrases.ts.
+      [0.5, 'top'],
     ],
   },
   // Not "kit" alone, which is as often a pack of anything.
@@ -136,7 +142,10 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [1, 'celesta, celeste>celesta, concertina, bandoneon'],
     ],
   },
-  organ: { names: 'organ, hammond', kinds: [[1, 'harmonium, drawbar']] },
+  organ: {
+    names: 'organ, hammond, hmond, hmnd',
+    kinds: [[1, 'harmonium, drawbar, tonewheel, tone wheel>tonewheel']],
+  },
   guitar: {
     names: 'guitar, gtr, guit, gtar',
     kinds: [
@@ -248,6 +257,10 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     names: 'riser, uplifter, up lifter, upsweep',
     kinds: [
       [1, 'sweep up>sweep, up sweep>sweep, build up>build'],
+      // Played backwards a cymbal grows until it stops.
+      [1, 'reverse cymbal>reverse, reversed cymbal>reverse, cymbal reverse>reverse'],
+      [1, 'reverse crash>reverse, reversed crash>reverse, crash reverse>reverse'],
+      [1, 'rev cymbal>reverse, rev crash>reverse, reverse cym>reverse, rev cym>reverse'],
       [0.8, 'rise'],
       [0.5, 'build, lift'],
       [0.3, 'uplift'],
@@ -272,7 +285,7 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
   impact: {
     names: 'impact',
     kinds: [
-      [0.8, 'boom, explosion, braam, stinger, cinematic hit, trailer hit, big hit'],
+      [0.8, 'boom, boomer>boom, explosion, braam, stinger, cinematic hit, trailer hit, big hit'],
       [0.6, 'slam, thud, smash, blast, thump, bang'],
       [0.3, 'hit'],
     ],
@@ -295,6 +308,7 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     names: 'ambience, ambiance, amb, field recording, field rec, room tone',
     kinds: [
       [1, 'thunder clap>thunder, thunder storm>thunder'],
+      [1, 'bird singing>bird, birds singing>bird, singing bird>bird'],
       [0.85, 'crowd, traffic, applause'],
       [0.7, 'rain, thunder, forest, bird, birdsong, cricket, insect, cafe'],
       [0.7, 'restaurant, market, airport, station, playground, water fall>waterfall, stream'],
@@ -311,7 +325,13 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [1, 'footstep, foot step>footstep, door, door slam, creak, squeak, coin, paper, cloth'],
       [1, 'fabric, zipper, typing, keyboard typing>typing, typewriter, glass break, glass smash'],
       [1, 'rustle, cutlery, drawer, latch, key jingle, keys jingle>key jingle, water drop'],
-      [1, 'water splash'],
+      [1, 'water splash, glass breaking>glass break, breaking glass>glass break'],
+      [1, 'window break, wood break, branch break, twig break, twig snap, bone break, bone snap'],
+      [1, 'bottle break, plank break, plate break, ice break, stick snap'],
+      // As the names of a catalogue begin, "GLASBrk". And what comes down, which is no cymbal.
+      [1, 'glas brk>glass break, wood brk>wood break, ice brk>ice break, cerm brk>ceramic break'],
+      [1, 'plas brk>plastic break, glas crsh>glass crash, wood crsh>wood crash'],
+      [1, 'rock crsh>rock crash, metl crsh>metal crash, destr crsh>debris'],
       [0.55, 'scrape'],
       [0.5, 'step, switch, lock, handling'],
     ],
@@ -322,9 +342,10 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     // Beside an instrument they say what it is like: "glitch perc", "laser lead".
     kinds: [
       [0.75, 'laser, lazer>laser, zap, glitch, siren, alarm, beep, bleep, blip, air horn'],
-      [0.75, 'fog horn, gun shot'],
+      [0.75, 'fog horn, boat horn, ship horn, train horn, truck horn, horn air>air horn, gun shot'],
       [0.75, 'robot, alien, tape stop, scratch, record scratch>scratch, vinyl scratch>scratch'],
-      [0.75, 'stutter, rewind, engine, car crash, car horn, dog, cat, bark, door bell, zombie'],
+      [0.75, 'stutter, rewind, engine, car crash, car horn, veh horn>car horn, door bell'],
+      [0.75, 'dog, cat, bark, zombie'],
       [0.75, 'phone, telephone>phone, gun, firework, heart beat>heartbeat, monster, creature'],
       [0.6, 'ui, button, menu, notification, car'],
       [0.4, 'click, pop, game, radio'],
@@ -348,6 +369,19 @@ const CODES: Readonly<Record<string, WordMeaning>> = {
   BS: { family: 'bass', weight: 0.6 },
   EP: { family: 'keys', weight: 0.7, tag: 'electric piano' },
   FM: { family: 'synth', weight: 0.5, tag: 'fm' },
+}
+
+// What a machine with congas, claves and maracas has besides. Letters such as these head
+// the names of many packs, so they are read only where a name or a folder says that a kit
+// or a machine of drums is what the sound is of. There the codes above count in small
+// letters too: "808 oh 01".
+const KIT_CODES: Readonly<Record<string, WordMeaning>> = {
+  LC: { family: 'percussion', weight: 0.8, tag: 'conga' },
+  MC: { family: 'percussion', weight: 0.8, tag: 'conga' },
+  HC: { family: 'percussion', weight: 0.8, tag: 'conga' },
+  CL: { family: 'percussion', weight: 0.8, tag: 'claves' },
+  MA: { family: 'shaker', weight: 0.8, tag: 'maraca' },
+  PH: { family: 'hat', weight: 0.8, tag: 'pedal' },
 }
 
 const GROUPS: readonly (readonly [group: SoundGroup, weight: number, words: string])[] = [
@@ -407,8 +441,9 @@ const NOTHING = [
   'about, near, called, named, which, have, has, get, us, we, you, can, good, nice, very, really',
   'look, looking, maybe, should, would, could, be, are, this, these, those, there, just, only, but',
   'also, so, too, more, most, much, many, lot, little, quite, as, than, if, into, use, make, one',
-  // What is sung, and no drums.
-  'break it',
+  'single',
+  // What is sung, and no drums. And what is done with a break, which is no voice for that.
+  'break it, to chop',
 ]
 
 // --- Characters, and what they mean in figures ------------------------------------------
@@ -448,6 +483,10 @@ const ALIKE = [
   'calm, gentle, peaceful, soothing',
   'eerie, haunting, haunted, creepy, spooky, scary',
   'breathy, airy',
+  // The roll of a drum leads up to something, as what is called a build-up does.
+  'build, roll',
+  // A long 808 is what plays the lowest notes.
+  '808, sub',
 ]
 
 // --- Building the table -----------------------------------------------------------------
@@ -526,32 +565,71 @@ export function meaningOf(phrase: string): WordMeaning | undefined {
  * Words that are joined to the end of others, and end no common word: a bluebell
  * is no bell. A drone and a vox begin some as well, and so does a snare.
  */
-const ENDS = /^snare|drone|vox|(?:cymbal|conga|bongo|bass|piano|guitar|synth|choir|vocal|texture)$/
+const ENDS = new RegExp(
+  '^snare|drone|vox|(?:cymbal|conga|bongo|shaker|bass|piano|guitar|synth|clarinet|flute|sax|' +
+    'trombone|trumpet|choir|vocal|chord|texture|boom)$',
+)
+/** What has only a letter or two before it is no organ. */
+const ORGAN = /...(organ)$/
 /** How much such a word counts for, beside one that stands alone. */
 const JOINED = 0.9
 
 /** What a word that is not in the table says by the one that is joined to it: "moondrone", "tallchoirs", "voxline". */
 export function meaningOfEnd(word: string): WordMeaning | undefined {
-  const [end = ''] = ENDS.exec(singular(word)) ?? []
-  const meaning = TABLE.meanings.get(end)
+  const single = singular(word)
+  const end = ENDS.exec(single)?.[0] ?? ORGAN.exec(single)?.[1]
+  const meaning = end === undefined ? undefined : TABLE.meanings.get(end)
   return meaning && { ...meaning, weight: (meaning.weight ?? 1) * JOINED }
 }
 
+/** No word for a family that is joined to another is shorter than this. */
+const SHORTEST = 3
+
+/**
+ * What plays in a word that is two of them joined, and that the table does not have: the
+ * flute and the guitar of "fluteguitar". A padlock has no pad in it, nor a tomcat a tom.
+ */
+export function meaningsIn(word: string): readonly WordMeaning[] {
+  for (let at = SHORTEST; at <= word.length - SHORTEST; at += 1) {
+    const front = TABLE.meanings.get(word.slice(0, at))
+    const both = isPlayed(front) ? [front, meaningOf(word.slice(at))] : []
+    if (both.every(isPlayed) && both.length > 0) return both
+  }
+  return []
+}
+
+/** Whether a word is for an instrument or a voice. */
+const isPlayed = (meaning: WordMeaning | undefined): meaning is WordMeaning =>
+  meaning?.family !== undefined &&
+  (SOUND_FAMILIES[meaning.family] === 'tuned' || SOUND_FAMILIES[meaning.family] === 'voice')
+
 /** What a code of two capitals says, where drum machines have one. */
 export function meaningOfCode(text: string): WordMeaning | undefined {
-  return Object.hasOwn(CODES, text) ? CODES[text] : undefined
+  return text.length === 2 && Object.hasOwn(CODES, text) ? CODES[text] : undefined
+}
+
+/** What two letters say of a sound that is known to be of a kit, large or small. No drum: nothing. */
+export function meaningOfKitCode(low: string): WordMeaning | undefined {
+  const text = low.toUpperCase()
+  const meaning = Object.hasOwn(KIT_CODES, text) ? KIT_CODES[text] : meaningOfCode(text)
+  const { family } = meaning ?? {}
+  return family !== undefined && SOUND_FAMILIES[family] === 'drums' ? meaning : undefined
 }
 
 // --- Spellings ------------------------------------------------------------------------------
+
+/** The letters, digits and signs that every keyboard has. No accent is among them, and none that cannot be seen. */
+const KEYBOARD = /^[ -~]*$/
 
 /**
  * A text of somebody else's made fit to keep and to show: no signs that cannot
  * be seen, no more than one space in a row, and cut to `longest`.
  */
 export function cleaned(text: string, longest: number): string {
+  const front = text.slice(0, longest * 4)
+  if (KEYBOARD.test(front) && !front.includes('  ')) return front.slice(0, longest).trim()
   return (
-    text
-      .slice(0, longest * 4)
+    front
       .normalize('NFC')
       .replace(/[\p{C}\s]+/gu, ' ')
       .slice(0, longest)
@@ -570,13 +648,12 @@ export const quoted = (name: string): string => `"${name.replace(/["„＂\p{Pi}
 
 /** Small letters without accents: how two spellings are compared. */
 export function plain(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{M}+/gu, '')
-    .toLowerCase()
+  const bare = KEYBOARD.test(text) ? text : text.normalize('NFD').replace(/\p{M}+/gu, '')
+  return bare.toLowerCase()
 }
 
-function singular(word: string): string {
+/** A word as it is said of one: "riff" for "riffs". Not every word that ends so is of several, so it is only for comparing. */
+export function singular(word: string): string {
   if (word.length > 4 && word.endsWith('ies')) return `${word.slice(0, -3)}y`
   if (word.length > 4 && /(?:ss|us|x|zz|tz|ch|sh)es$/.test(word)) return word.slice(0, -2)
   if (word.length > 2 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1)
@@ -585,7 +662,7 @@ function singular(word: string): string {
 
 /** Endings that make another form of a word, with how many letters must be left of it. */
 const ENDINGS: readonly (readonly [ending: string, left: number])[] = [
-  ['ness', 4],
+  ['ness', 3],
   ['ing', 4],
   ['ion', 5],
   ['ed', 4],
@@ -594,13 +671,19 @@ const ENDINGS: readonly (readonly [ending: string, left: number])[] = [
   ['e', 4],
 ]
 
+/** Words that are no form of a shorter one: cut back further a flutter is a flute, and a party a part. */
+const WHOLE = new Set('flutter party longing his was off'.split(' '))
+
 /**
  * A word cut back to what its forms share, so that "glass" finds "glassy" and
  * "distorted" finds "distortion". Not a word itself: compare it with another.
  */
 export function stem(word: string): string {
+  const one = singular(word)
+  if (WHOLE.has(word)) return word
+  if (WHOLE.has(one)) return one
   // Twice, since "buses" is cut to "bus" and "bus" to "bu".
-  let cut = singular(singular(word))
+  let cut = singular(one)
   for (;;) {
     const found = ENDINGS.find(
       ([ending, left]) => cut.length >= ending.length + left && cut.endsWith(ending),
@@ -608,8 +691,8 @@ export function stem(word: string): string {
     if (!found) break
     cut = cut.slice(0, -found[0].length)
   }
-  // "snappy" is cut to "snapp", and "glassy" to the "glass" it came from.
-  return /([a-z])\1$/.test(cut) ? cut.slice(0, -1) : cut
+  // "snappy" is cut to "snapp". But "hissy" is of a hiss, and "his" is not.
+  return /([a-rt-z])\1$/.test(cut) ? cut.slice(0, -1) : cut
 }
 
 const CHARACTERS: ReadonlyMap<string, readonly (readonly [Figure, 1 | -1])[]> = (() => {
@@ -628,6 +711,17 @@ const SAME: ReadonlyMap<string, readonly string[]> = new Map(
     return words.map((word): [string, string[]] => [stem(word), words])
   }),
 )
+
+const MEASURED: ReadonlySet<string> = new Set(
+  CHARACTER_WORDS.flatMap(([, , words]) => [...items(words)].map(({ phrase }) => phrase)),
+)
+
+/**
+ * Whether a word for what is measured of a sound is made of this one, which is a thing itself:
+ * the glass of "glassy", the grit of "gritty". A room is what a thing is in, however that is said.
+ */
+export const isMatter = (word: string): boolean =>
+  word !== 'room' && (MEASURED.has(`${word}y`) || MEASURED.has(`${word}${word.slice(-1)}y`))
 
 /** The words that say the same of how something sounds, itself among them: "atmospheric" for "ambient". */
 export function alikeTo(word: string): readonly string[] {

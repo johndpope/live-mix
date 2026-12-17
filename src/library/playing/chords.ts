@@ -8,7 +8,8 @@
 // not. What the lowest note is counts for more than any other, since that is
 // what a chord stands on.
 
-import { FRAME_SEC, FROM_NOTE, NOTES, type Several } from './several'
+import { FRAME_SEC, FROM_NOTE, NOTES, type Several, WINDOW_SEC } from './several'
+import { likely } from './sure'
 
 /** The kinds of chord that are looked for, as semitones over the root, and how much rarer each is than a triad. */
 const KINDS: readonly (readonly [kind: string, tones: readonly number[], rare: number])[] = [
@@ -31,7 +32,10 @@ const KINDS: readonly (readonly [kind: string, tones: readonly number[], rare: n
   ['aug', [0, 4, 8], 4],
 ]
 
-/** A chord over a stretch of units. */
+/** What is softer than this share of the loudest moment is a rest. */
+const QUIET = 0.02
+
+/** A chord, from the first part it sounds in to the last. */
 export interface ChordFound {
   readonly from: number
   readonly to: number
@@ -41,8 +45,8 @@ export interface ChordFound {
   readonly tones: readonly number[]
   /** The pitch class of the lowest note. */
   readonly bass: number
-  /** How much better it fits than the best chord with another root or another third, as a log of odds. */
-  readonly margin: number
+  /** How sure it is, its lowest note with it. */
+  readonly sure: number
   /** How much of what sounds it does not account for, as a log of odds: 0 at best. */
   readonly missed: number
 }
@@ -62,7 +66,7 @@ const HIGH_NOTE = 72
 const HIGHEST_NOTE = 84
 /** The lowest note has at least this share of the strongest. */
 const LOWEST_SHARE = 0.4
-/** What it counts for that a chord stands on its own root, or at least on one of its notes. */
+/** What it counts for that a chord stands on its own root. */
 const ON_ROOT = 8
 /** What a note outside a chord counts for in a part of it, and what it costs where its lowest note is not held. */
 const OUTSIDE = 2
@@ -77,6 +81,15 @@ const MIXED = 2
 /** Two notes alone have no third that is as strong as this share of the second: what is weaker is a partial. */
 const SECOND = 0.5
 
+/**
+ * How sure a chord is, its lowest note with it, as a log of odds: more for what
+ * it fits better by than any with another root or another third, and less for
+ * what sounds that it does not account for, and for what lies under its lowest
+ * note, beside how strong that is. Found by holding 1,514 chords against what
+ * was written, a third of them under drums.
+ */
+const SURE = { always: 2.04, better: 0.134, missed: 0.159, under: 4.03 } as const
+
 /** What is known of a stretch, before it is named. */
 interface Stretch {
   /** For each of the twelve notes, what speaks for its being played somewhere in the stretch. */
@@ -86,6 +99,8 @@ interface Stretch {
   /** In how much of the stretch each of them is there at all. */
   readonly held: Float64Array
   readonly lowest: number
+  /** How strong the strongest note under it is beside it: 0 to 1. */
+  readonly under: number
 }
 
 /** The amounts of the notes between two edges, for each stretch between two edges that follow one another. */
@@ -103,21 +118,49 @@ function partsOf({ frames, amount }: Several, edges: readonly number[]): Float64
   return parts
 }
 
-/** The twelve notes of some amounts, and the lowest note there is. */
-function classesOf(amounts: Float64Array): { classes: Float64Array; lowest: number } {
+/**
+ * Which of the parts between two edges something sounds in. A look sees half of
+ * its length either way, so what comes next is there before it begins, and what
+ * was before it when it has ended: only looks that see neither are asked, or
+ * where a part is too short for one, those that do not see what comes next.
+ */
+function soundIn({ frames, level }: Several, edges: readonly number[]): boolean[] {
+  let loudest = 0
+  for (const value of level) loudest = Math.max(loudest, value)
+  return edges.slice(1).map((end, part) => {
+    const last = Math.min(frames - 1, Math.floor((end - WINDOW_SEC / 2) / FRAME_SEC - 0.5))
+    const first = Math.ceil((edges[part] + WINDOW_SEC / 2) / FRAME_SEC - 0.5)
+    const from = first <= last ? first : Math.floor(edges[part] / FRAME_SEC)
+    let most = 0
+    for (let f = from; f <= Math.max(from, last); f += 1) most = Math.max(most, level[f] ?? 0)
+    return most >= QUIET * loudest
+  })
+}
+
+/** The twelve notes of some amounts, and the lowest note there is, with how strong what lies under it is beside it. */
+function classesOf(amounts: Float64Array): {
+  classes: Float64Array
+  lowest: number
+  under: number
+} {
   const classes = new Float64Array(12)
   let most = 0
-  for (let n = 0; n < Math.min(NOTES, 60); n += 1) most = Math.max(most, amounts[n])
+  for (const amount of amounts) most = Math.max(most, amount)
   let lowest = -1
+  let under = 0
   for (let n = 0; n < NOTES; n += 1) {
     const note = FROM_NOTE + n
     const beside = Math.max(amounts[n - 1] ?? 0, amounts[n + 1] ?? 0)
-    if (lowest < 0 && amounts[n] > LOWEST_SHARE * most && amounts[n] >= beside) lowest = note
+    if (lowest < 0 && amounts[n] > LOWEST_SHARE * most && amounts[n] >= beside) {
+      lowest = note
+      under /= amounts[n]
+    }
+    if (lowest < 0) under = Math.max(under, amounts[n])
     if (note > HIGHEST_NOTE) break
     const smeared = note < PARTED_FROM && beside > amounts[n] ? SMEARED * beside : 0
     classes[note % 12] += (note > HIGH_NOTE ? 0.5 : 1) * Math.max(0, amounts[n] - smeared) ** SOFTER
   }
-  return { classes, lowest }
+  return { classes, lowest, under }
 }
 
 function oddsOf(classes: Float64Array, third: number): Float64Array {
@@ -140,29 +183,27 @@ function mixedOf(held: Float64Array): number {
 
 /** The best name for a stretch. `standing` is what it costs where its lowest note is not held. */
 function named(
-  { odds, strong, held, lowest }: Stretch,
+  { odds, strong, held, lowest, under }: Stretch,
   standing: number,
 ): Omit<ChordFound, 'from' | 'to'> {
   let all = 0
-  let sure = 0
+  let speaking = 0
   for (let at = 0; at < 12; at += 1) {
     all += odds[at] + OUTSIDE * strong[at]
-    sure += Math.abs(odds[at])
+    speaking += Math.abs(odds[at])
   }
   const bass = ((lowest % 12) + 12) % 12
   const names: (Pick<ChordFound, 'root' | 'kind' | 'tones'> & { third?: number; fits: number })[] =
     []
   for (let root = 0; root < 12; root += 1) {
     for (const [kind, tones, rare] of KINDS) {
-      let inside = 0
-      let under = -ON_ROOT
+      let fits = (root === bass ? ON_ROOT : 0) - rare - all
       for (const tone of tones) {
         const at = (root + tone) % 12
-        inside += 2 * odds[at] + OUTSIDE * strong[at]
-        if (at === bass) under = tone === 0 ? ON_ROOT : 0
+        fits += 2 * odds[at] + OUTSIDE * strong[at]
       }
       const third = tones.find((tone) => tone === 3 || tone === 4)
-      names.push({ root, kind, tones, third, fits: inside - all - rare + under })
+      names.push({ root, kind, tones, third, fits })
     }
   }
   const best = names.reduce((one, other) => (other.fits > one.fits ? other : one))
@@ -171,8 +212,10 @@ function named(
     if (root !== best.root || third !== best.third) next = Math.max(next, fits)
   }
   const { root, kind, tones, fits } = best
-  const missed = sure + ON_ROOT - fits + standing * (1 - held[bass])
-  return { root, kind, tones, bass, margin: fits - next, missed }
+  const missed = speaking + ON_ROOT - fits + standing * (1 - held[bass])
+  const better = SURE.better * (fits - next)
+  const sure = likely(SURE.always + better - SURE.missed * missed - SURE.under * under)
+  return { root, kind, tones, bass, sure, missed }
 }
 
 /**
@@ -192,27 +235,36 @@ export function chordsIn(
   const count = edges.length - 1
   if (count < 1) return []
   const parts = partsOf(several, edges)
+  const sounds = soundIn(several, edges)
   const each = Array.from(
     { length: count },
     (_, i) => classesOf(parts.slice(i * NOTES, (i + 1) * NOTES)).classes,
   )
   const best = new Float64Array(count + 1).fill(Infinity)
-  const found: ChordFound[] = []
+  const found: (ChordFound | undefined)[] = []
   const pooled = new Float64Array(NOTES)
   best[0] = 0
   for (let to = 1; to <= count; to += 1) {
     pooled.fill(0)
     let length = 0
+    if (!sounds[to - 1]) {
+      // A rest is no part of a chord, and the one before it goes on as if it were not there.
+      best[to] = best[to - 1]
+      found[to] = found[to - 1]
+      continue
+    }
     for (let start = to - 1; start >= Math.max(0, to - longest); start -= 1) {
+      if (!sounds[start]) continue
       const its = edges[start + 1] - edges[start]
       length += its
       for (let n = 0; n < NOTES; n += 1) pooled[n] += its * parts[start * NOTES + n]
-      const { classes, lowest } = classesOf(pooled.map((value) => value / length))
+      const { classes, lowest, under } = classesOf(pooled.map((value) => value / length))
       const [, second, third] = [...classes].sort((a, b) => b - a)
       const beside = Math.max(third, SECOND * second)
       const strong = new Float64Array(12)
       const held = new Float64Array(12)
       for (let part = start; part < to; part += 1) {
+        if (!sounds[part]) continue
         const share = (edges[part + 1] - edges[part]) / length
         const odds = oddsOf(each[part], beside)
         for (let at = 0; at < 12; at += 1) {
@@ -220,7 +272,8 @@ export function chordsIn(
           if (odds[at] > 0) held[at] += share
         }
       }
-      const name = named({ odds: oddsOf(classes, beside), strong, held, lowest }, standing)
+      const odds = oddsOf(classes, beside)
+      const name = named({ odds, strong, held, lowest, under }, standing)
       const cost =
         best[start] +
         (start === 0 ? 0 : price(start)) +
@@ -231,6 +284,6 @@ export function chordsIn(
     }
   }
   const out: ChordFound[] = []
-  for (let to = count; to > 0; to = found[to].from) out.push(found[to])
+  for (let last = found[count]; last; last = found[last.from]) out.push(last)
   return out.reverse()
 }

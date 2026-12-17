@@ -34,6 +34,7 @@ describe('drums in a name that has a title too', () => {
     ['Copper Loops/Drums F# Keys 90.wav', 'keys'],
     ['Copper Loops/Drums FX 3.wav', 'effect'],
     ['Copper Loops/Drums Riser 3.wav', 'riser'],
+    ['Copper Loops/Drums Impact 3.wav', 'impact'],
     ['Copper Loops/Guitar No Drums 90.wav', 'guitar'],
     // Drums are made of a synth or of a guitar, and not of chords.
     ['Copper Loops/xy_Chords_Drum Meadow_96.wav', 'synth'],
@@ -46,6 +47,7 @@ describe('drums in a name that has a title too', () => {
       family: null,
       group: 'drums',
     })
+    expect(readName('Copper Loops/Bass & Drums 3.wav').once.family?.value).toBe('bass')
   })
 })
 
@@ -91,6 +93,32 @@ describe('a pack that is called after a thing', () => {
   })
 })
 
+describe('a pack that is called after somebody whose first name is a drum', () => {
+  it('says nothing of what lies in it', () => {
+    const pack = 'Tom Winter - Slow Copper 1/TW_QR_03/Loops'
+    expect(readName(`${pack}/TW_QL03_Drums_Full.wav`).round.family?.value).toBe('beat')
+    expect(readName(`${pack}/TW_QL03_Drums_HH.wav`).round.family?.value).toBe('hat')
+    expect(readName(`${pack}/TW_QL03_Lantern.wav`).round.family).toBeNull()
+    expect(family('Tom Winter/One Shots/Lantern 3.wav')).toBeNull()
+    // Any other is what the pack is of.
+    expect(family('Piano Winter/One Shots/Lantern 3.wav')).toBe('piano')
+  })
+
+  it.each([
+    'Toms/One Shots/Lantern 3.wav',
+    'Copper Tom/One Shots/Lantern 3.wav',
+    'Tom Hits/Copper/Lantern 3.wav',
+    'Tom Fills/Copper/Lantern 3.wav',
+    'Tom Samples/Copper/Lantern 3.wav',
+    'Tom Dark/Copper/Lantern 3.wav',
+    'Tom 01/Copper/Lantern 3.wav',
+    // Right in the folder it is what the folder is called.
+    'Tom Winter/Lantern 3.wav',
+  ])('is one of toms where no name follows: %s', (path) => {
+    expect(family(path)).toBe('tom')
+  })
+})
+
 describe('what a name and its folder both say', () => {
   it.each<[path: string, family: SoundFamily]>([
     ['Copper Pack/Snare Loops/xy_170_Snare_Snap_Lantern.wav', 'snare'],
@@ -100,9 +128,12 @@ describe('what a name and its folder both say', () => {
     ['Copper Pack/Impacts/Impact Snap 3.wav', 'impact'],
     ['Copper Pack/Keys/Keys Boom 3.wav', 'keys'],
     ['Copper Pack/Percussion/Perc Horn 3.wav', 'percussion'],
+    ['Live Guitars/Copper Takes/Rain 3.wav', 'guitar'],
     // A word for a whole group of them, or for what a sound does, leaves the other to say which.
     ['Copper Pack/Keys/Keys Piano 3.wav', 'piano'],
     ['Copper Pack/Percussion/Perc Shaker 3.wav', 'shaker'],
+    ['Copper Pack/Percussion/xy_percussion_one_shot_impact_low.wav', 'impact'],
+    ['Copper Pack/xy_percussion_one_shot_bell_high.wav', 'bell'],
     ['Copper Pack/FX/Vocal FX 3.wav', 'voice'],
     ['Copper Pack/Synths/Synth Bass 3.wav', 'bass'],
     ['Copper Pack/Leads/Lead Vocal 3.wav', 'voice'],
@@ -223,8 +254,13 @@ describe('a break that its name says is played on something else than drums', ()
     ['Copper Breaks/Synth Fill 3.wav', 'beat'],
     ['Copper Pack/Lantern Break 3.wav', 'beat'],
     ['Copper Pack/Snare Break 3.wav', 'beat'],
+    ['Copper Pack/Lead Lantern Beat.wav', 'beat'],
     ['Copper Pack/Horn Drum Break 3.wav', 'beat'],
   ])('%s is %s', (path, says) => {
     expect(family(path)).toBe(says)
+  })
+
+  it('is none where the title says to break it', () => {
+    expect(family('Copper Pack/Break It Down 90.wav')).toBeNull()
   })
 })

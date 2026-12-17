@@ -33,7 +33,7 @@ import {
 } from './plain'
 import { reasonOf } from './report'
 import { createRooms, createWalls } from './rooms'
-import { type GameBank, type GameBus } from './types'
+import { type GameBank, type GameBus, type GameMeters } from './types'
 
 /** How far what else sounds steps back under a spoken line, in dB. */
 const UNDER_VOICE = { music: 9, ambience: 6 } as const
@@ -108,14 +108,17 @@ export interface Mixer {
   dispose(): void
 }
 
-/** Builds the mix of `bank` on `engine`, which is shut until `open`. `say` is told what is not as it should be. */
+/**
+ * Builds the mix of `bank` on `engine`, which is shut until `open`. `say` is told
+ * what is not as it should be, and `meters` hear the groups.
+ */
 export function createMixer(
   engine: Engine,
   bank: GameBank,
   say: (sentence: string) => void,
+  meters: GameMeters = {},
 ): Mixer {
   const { context, master } = engine
-  const rooms = createRooms(context, bank.rooms ?? {}, master.input)
   const trimOf = (name: GameBus): number => dbToGain(bank.mix?.[name] ?? 0)
   const joints: GainNode[] = []
   const jointTo = (goal: AudioNode): GainNode => {
@@ -124,13 +127,21 @@ export function createMixer(
     joints.push(joint)
     return joint
   }
-  const group = (name: GameBus): { out: Bus; room: Bus } => ({
+  const fromRooms = jointTo(master.input)
+  if (meters.rooms) fromRooms.connect(meters.rooms)
+  const rooms = createRooms(context, bank.rooms ?? {}, fromRooms)
+  const group = (name: GameBus): { out: Bus; room: Bus } => {
     // What joins a bus late has it wired anew, and whatever it goes into then adds it up after all others.
     // Which worklet is there first is up to the network, and a sum in another order is another one in its
     // last bit. So each group goes in through a node that stays where it is: a render is the same each time.
-    out: engine.addBus(name, { gain: trimOf(name), destination: jointTo(master.input) }),
-    room: engine.addBus(`${name} room`, { gain: trimOf(name), destination: rooms.input }),
-  })
+    const out = engine.addBus(name, { gain: trimOf(name), destination: jointTo(master.input) })
+    const meter = meters[name]
+    if (meter) out.addTap(meter)
+    return {
+      out,
+      room: engine.addBus(`${name} room`, { gain: trimOf(name), destination: rooms.input }),
+    }
+  }
   const groups = {
     music: group('music'),
     ambience: group('ambience'),

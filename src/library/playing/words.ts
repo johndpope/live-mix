@@ -43,8 +43,9 @@ const STEP_NAMES: Readonly<Record<number, string>> = {
   4: 'sixteenths',
 }
 
-/** What something counts in, and how it is played beside that. */
-export function timing(what: string, { step, swing, lateSec, looseSec }: Count): string {
+/** What something counts in, how it is played beside that, and how much of it no step has. `more` goes on with the first sentence. */
+export function timing(what: string, count: Count, more = ''): string {
+  const { step, swing, lateSec, looseSec, between, places } = count
   const late = Math.round(1000 * lateSec)
   const loose = Math.round(1000 * looseSec)
   const words = [`${what} in ${STEP_NAMES[Math.round(1 / step)]}`]
@@ -53,7 +54,9 @@ export function timing(what: string, { step, swing, lateSec, looseSec }: Count):
     words.push(`${late > 0 ? 'late' : 'early'} by ${Math.abs(late)} ms on average`)
   }
   if (loose > 0) words.push(`give or take ${loose} ms`)
-  return words.join(', ')
+  const counts = `${words.join(', ')}${more}.`
+  if (between === 0) return counts
+  return `${counts} Between these steps, and so written on the nearest: ${between} of ${places.length}.`
 }
 
 /** Which keys its notes fit: the one and its relative, which has the same notes. */

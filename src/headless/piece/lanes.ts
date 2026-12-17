@@ -174,7 +174,7 @@ const inSteps = (points: readonly Breakpoint[]): Breakpoint[] =>
   })
 
 /** Points repeated round after round, as far as it takes to reach from `fromSec` to `toSec`. */
-function rounds(
+export function rounds(
   points: readonly Breakpoint[],
   fromSec: number,
   toSec: number,

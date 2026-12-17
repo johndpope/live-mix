@@ -278,7 +278,7 @@ describe('the list of tools', () => {
     ])
   })
 
-  it('says of the one that can delete what was kept that it can, and of no other', () => {
+  it('says of those that can take away what was kept that they can, and of no other', () => {
     const { sent, ask } = begun(...HEADLESS_TOOLS)
     ask(1, 'tools/list')
     const tools = sent[0].result.tools as {
@@ -287,7 +287,8 @@ describe('the list of tools', () => {
     }[]
     expect(tools).toHaveLength(HEADLESS_TOOLS.length)
     const deleting = tools.filter(({ annotations }) => annotations.destructiveHint)
-    expect(deleting.map(({ name }) => name)).toEqual(['make_profile'])
+    // A bake writes over what the one before it made under that title.
+    expect(deleting.map(({ name }) => name)).toEqual(['bake_game_audio', 'make_profile'])
   })
 
   it('is one page, and no other is to be had', () => {

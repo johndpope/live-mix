@@ -2,6 +2,7 @@
 // long as it is wanted, as rain does. Most do not.
 
 import { type LoopFacts } from './fit'
+import { isTold } from './judge-claims'
 import { type LibrarySound, SOUND_FAMILIES, type SoundFamily } from './types'
 
 /** A recording of a place that is shorter than this is one sound that was heard there, in seconds. */
@@ -31,11 +32,21 @@ const isStruck = (sound: LibrarySound): boolean => {
 }
 const hasBeat = ({ tempo, beats }: LibrarySound): boolean => tempo !== null || beats !== null
 
-/** What goes on, whether or not it was made to go round: what a piece wants of rain is that it rains. */
+/**
+ * What goes on, whether or not it was made to go round: what a piece wants of rain is that it
+ * rains. A finished piece of music that keeps no clear time is heard as a texture too, and its
+ * title can name the rain, which has no key. So where it was heard to end, a word has to say what
+ * it is, and what was heard may not speak against that.
+ */
 function isPlace({ family, loop, tempo, beats, heard }: LibrarySound): boolean {
   if (!['ambience', 'texture', 'noise'].includes(family.value)) return false
   if (heard.seconds < PLACE_SEC) return false
-  if (!loop.value) return loop.from !== 'person' && loop.from !== 'model'
+  if (!loop.value) {
+    if (isTold(loop.from)) return false
+    if (isTold(family.from)) return true
+    const isTitle = family.value === 'ambience' && (heard.key ?? heard.pitch) !== null
+    return family.from !== 'sound' && !isTitle
+  }
   // One that was made to a beat keeps it. A beat that was only measured in rain is none.
   return ![tempo, beats].some((fact) => fact !== null && fact.from !== 'sound')
 }

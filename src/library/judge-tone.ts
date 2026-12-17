@@ -112,6 +112,14 @@ function keyOfLetter(root: number, heard: Heard<SoundKey> | null): Omit<Claim<So
 /** What is one chord, or lasts on one: the letter in its name is its key as much as its note. */
 const CHORDAL: ReadonlySet<SoundFamily> = new Set(['pad', 'stab', 'choir', 'texture', 'ambience'])
 
+/** A name is this sure of a key in full that stands in it, and less of the one of a folder. */
+export const OWN_KEY = 0.88
+/**
+ * And no surer than this where it is of drums, which have none: it is the key of the piece
+ * that they were made for. The one of their folder is that of what else lies there.
+ */
+const OF_DRUMS = 0.6
+
 /** What was found of a sound before its key is looked for. */
 interface Found {
   readonly family: SoundFamily
@@ -164,9 +172,13 @@ export function keyOf(
   const { key } = header.facts
   const claims: Claim<SoundKey | null>[] = told(corrections, 'key')
   if (key) claims.push({ value: key, from: 'file', sure: 0.9 })
-  if (named.key) claims.push({ ...named.key, from: 'name' })
+  const isDrums = found.group === 'drums'
+  if (named.key && (!isDrums || named.key.sure >= OWN_KEY)) {
+    const { value, sure } = named.key
+    claims.push({ value, from: 'name', sure: isDrums ? Math.min(sure, OF_DRUMS) : sure })
+  }
   // A letter by drums tells two of them apart, and what is heard of a key in them is their tuning.
-  if (found.group !== 'drums') {
+  if (!isDrums) {
     claims.push(...letters(evidence, roots, found))
     if (heard.key && heard.key.sure >= GUESS) claims.push({ ...heard.key, from: 'sound' })
   }

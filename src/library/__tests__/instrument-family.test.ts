@@ -307,6 +307,103 @@ describe('what is played by its notes over many keys', () => {
   })
 })
 
+describe('an upright', () => {
+  /** Files named by note, each heard at it, that were all taken for one thing. */
+  const upright = (name: string, notes: readonly number[], taken: SoundFamily = 'bass') =>
+    only(
+      findInstruments(
+        notes.map((value, number) =>
+          madeSound(`Old/${name} ${noteName(value)}.wav`, {
+            ...{ number, heard: { ...note(value), ...like(taken) } },
+          }),
+        ),
+      ),
+    )
+  /** From here on nothing is said to be so only perhaps. */
+  const SURE = 0.6
+  const [LAST_OF_A_BASS, FIRST_OVER] = [72, 73]
+  const [LAST_UNDER, G1] = [30, 31]
+
+  it('is a piano where it has recordings of higher notes than a bass has', () => {
+    const called = upright('Copper Piano', [36, 60, 84]).family
+    for (const [name, notes] of [
+      ['Copper Upright', [36, 42, 48, 54, 60, 66, 72, 78, 84]],
+      ['Copper Upright', [28, 45, 60, FIRST_OVER]],
+      ['Copper Uprights', [36, 60, 84]],
+    ] as const) {
+      const { family, tags } = upright(name, notes)
+      expect(family).toMatchObject({ value: 'piano', from: 'name' })
+      expect(family.sure).toBeGreaterThan(SURE)
+      expect(family.sure).toBeLessThan(called.sure)
+      expect(tags).not.toContain('bass')
+    }
+  })
+
+  it('is a bass where they begin as low as those of one and go no higher', () => {
+    for (const notes of [
+      [28, 33, 38, 43, 48, 55],
+      [LAST_UNDER, 43, 60, LAST_OF_A_BASS],
+    ]) {
+      const { family, tags } = upright('Copper Upright', notes, 'piano')
+      expect(family).toMatchObject({ value: 'bass', from: 'name' })
+      expect(family.sure).toBeGreaterThan(SURE)
+      expect(tags).not.toContain('piano')
+    }
+  })
+
+  it('is perhaps what it was taken for, and is tagged as the other, where it can be both', () => {
+    const notes = [G1, 43, 60, LAST_OF_A_BASS]
+    for (const [taken, value, other] of [
+      ['bass', 'bass', 'piano'],
+      ['piano', 'piano', 'bass'],
+      ['pluck', 'piano', 'bass'],
+    ] as const) {
+      const { family, tags } = upright('Copper Upright', notes, taken)
+      expect(family, taken).toMatchObject({ value, from: 'name' })
+      expect(family.sure, taken).toBeLessThan(SURE)
+      expect(tags, taken).toContain(other)
+      expect(tags, taken).not.toContain(value)
+    }
+  })
+
+  it('is one by its folder as well', async () => {
+    const laid = [36, 48, 60, 72, 84].map((key): Laid => [`${key}.wav`, at(key, key - 5, key + 6)])
+    expect((await familyOf('Blue', laid, 'Old/Copper Upright')).value).toBe('piano')
+    const either = await made('Blue', laid.slice(0, 4), 'Old/Copper Upright')
+    expect(either.instrument.family).toMatchObject({ value: 'piano', from: 'name' })
+    expect(either.instrument.tags).toContain('bass')
+  })
+
+  it('is what another word says, however far it goes', async () => {
+    const far = [36, 48, 60, 72, 84]
+    expect(upright('Upright Bass', far, 'piano').family.value).toBe('bass')
+    const low = upright('Soft Upright Piano', [28, 33, 38])
+    expect(low.family.value).toBe('piano')
+    expect(low.tags).not.toContain('bass')
+    const drums = far.map((key): Laid => [`${key}.wav`, at(key, key - 5, key + 6), note(key)])
+    expect((await familyOf('Upright Drums', drums)).value).not.toBe('piano')
+  })
+
+  it('is perhaps the other only where nothing says which, however little sure that is', async () => {
+    const laid = [36, 48, 60, 72, 84].map((key): Laid => [`${key}.wav`, at(key, key - 5, key + 6)])
+    const [within, beyond] = [laid.slice(0, 4), laid]
+    for (const [name, folder, notes, value] of [
+      ['Soft Piano', 'Old/Copper Upright', within, 'piano'],
+      ['Blue', 'Old Piano/Soft', within, 'piano'],
+      ['Blue', 'Upright Bass/Soft', within, 'bass'],
+      ['Blue', 'Copper Upright/Flute/Soft', within, 'winds'],
+      ['Blue', 'Copper Upright/Soft', beyond, 'piano'],
+    ] as const) {
+      const { family, tags } = (await made(name, notes, folder)).instrument
+      expect(family.value, folder).toBe(value)
+      expect(
+        tags.filter((tag) => ['piano', 'bass'].includes(tag)),
+        folder,
+      ).toEqual([])
+    }
+  })
+})
+
 describe('one recording laid over the keys', () => {
   const one = (name: string, heard: Partial<HeardSound>, folder?: string, path = 'a.wav') =>
     familyOf(name, [[path, OVER_ALL, heard]], folder)

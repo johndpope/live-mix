@@ -57,7 +57,9 @@ type GivenOfStretch = 'startSec'
 /** What a problem or a remark is of, and what answers it, which `report-answers.test.ts` holds. */
 type GivenOfProblem = 'code' | 'said' | 'parts' | 'sections' | 'wanted' | 'try' | 'how'
 /** What has no row here: when a thing is heard, what came near a problem, and what a report is read beside. */
-type HasNoRow = 'at' | 'close' | 'profile' | 'unseen'
+type HasNoRow = 'at' | 'close' | 'profile' | 'unseen' | 'game'
+/** What a rehearsal says of a game, which `report-game.test.ts` holds. */
+type OfAGame = 'missing' | 'never_heard' | 'covered_line' | 'cut_music' | 'as_made'
 
 /** The fields of something but for some of them, all of which it has. */
 type FieldsBut<Of, Some extends keyof Of> = Exclude<keyof Of, Some>
@@ -111,7 +113,7 @@ interface Moved extends Twice {
 type Rows<Row> = readonly [Row, ...Row[]]
 
 /** Every claim there is, each with what shows that it goes with its cause. */
-export type Claims = Readonly<Record<ProblemCode | RemarkCode, Rows<Said>>> &
+export type Claims = Readonly<Record<Exclude<ProblemCode | RemarkCode, OfAGame>, Rows<Said>>> &
   Readonly<Record<Figure, Rows<Moved>>>
 
 // --- Pieces of plain tones ------------------------------------------------------------

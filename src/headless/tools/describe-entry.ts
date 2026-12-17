@@ -26,6 +26,7 @@ import { placesOf } from './named'
 import {
   fitSaid,
   type ForPiece,
+  orKind,
   playedOnce,
   RUN,
   secondsSaid,
@@ -86,8 +87,11 @@ function factSaid<T>(label: string, fact: Fact<T> | null, said: (value: T) => st
   return [`${label}: ${sure < SURE ? 'perhaps ' : ''}${said(value)}, ${SOURCES[from]}${other}`]
 }
 
-const kindSaid = (family: Fact<SoundFamily>): string[] =>
-  family.value === 'unknown' ? ['kind: nobody knows'] : factSaid('kind', family, (kind) => kind)
+/** What it is, with the other thing that it may be. */
+const kindSaid = (family: Fact<SoundFamily>, or = ''): string[] =>
+  family.value === 'unknown'
+    ? ['kind: nobody knows']
+    : factSaid('kind', family, (kind) => (kind === family.value ? `${kind}${or}` : kind))
 
 // --- A recording ------------------------------------------------------------------------------
 
@@ -272,7 +276,7 @@ function instrumentTold(library: ToolLibrary, instrument: LibraryInstrument): st
   const middle = Math.min(highNote, Math.max(lowNote, 60))
   const played = drums ? stepsOf(Object.keys(drums)) : `notes: "${noteName(middle)}:2"`
   return [
-    ...kindSaid(family),
+    ...kindSaid(family, orKind(instrument)),
     madeSaid(instrument),
     ...(drums
       ? [`drums: ${Object.keys(drums).join(', ')}`]

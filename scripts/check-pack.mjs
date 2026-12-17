@@ -146,6 +146,12 @@ try {
   const scripts = [...files].filter((file) => file.startsWith('dist/') && file.endsWith('.js'))
   let located = 0
   const lost = []
+  // A page with no build step has all that `./game` reaches in one module, with
+  // the folders `wasm` and `worklets` beside it (docs/game-audio.md). A path out
+  // of the script's own folder would lead from that module to nothing.
+  const ofGame = new Set()
+  importsOf('dist/game/index.js', ofGame)
+  const notBeside = []
   for (const script of scripts) {
     const source = readFileSync(script, 'utf8')
     for (const [, path] of source.matchAll(
@@ -153,6 +159,9 @@ try {
     )) {
       located += 1
       if (!files.has(join(dirname(script), path))) lost.push(`${script}: ${path}`)
+      else if (ofGame.has(script) && !/^\.\/(?:wasm|worklets)\//.test(path)) {
+        notBeside.push(`${script}: ${path}`)
+      }
     }
   }
   if (lost.length > 0) {
@@ -164,6 +173,11 @@ try {
         'must import nothing that reaches a descriptor: see "The layout of the build" in docs/factory.md.',
     )
     process.exit(1)
+  }
+  if (notBeside.length > 0) {
+    throw new Error(
+      `check-pack: a game made into one module does not find these in the folders beside it: ${notBeside.join(', ')}`,
+    )
   }
 
   const app = join(dir, 'app')

@@ -10,6 +10,7 @@ import {
   type LibraryEntry,
   type LibraryInstrument,
   type LibrarySound,
+  SOUND_FAMILIES,
   type SoundKey,
 } from '../../library/types'
 import { plainKey, readKey } from '../music'
@@ -149,6 +150,16 @@ function beatSaid({ beats, tempo }: LibrarySound): Said {
   return { said: [count, speed].filter(Boolean).join(' '), sure }
 }
 
+/**
+ * The other thing that an instrument may be, such as ` or piano`: where nobody is sure of
+ * its family, a tag can have it. Nothing where there is none.
+ */
+export function orKind({ family: { value, sure }, tags }: LibraryInstrument): string {
+  const isOther = (tag: string): boolean => tag !== value && Object.hasOwn(SOUND_FAMILIES, tag)
+  const other = value !== 'unknown' && sure < SURE ? tags.find(isOther) : undefined
+  return other === undefined ? '' : ` or ${other}`
+}
+
 function instrumentSaid(library: ToolLibrary, instrument: LibraryInstrument): string[] {
   const { zones, lowNote, highNote } = instrument
   const drums = drumsOf(library, instrument)
@@ -158,7 +169,7 @@ function instrumentSaid(library: ToolLibrary, instrument: LibraryInstrument): st
   }
   const recordings = new Set(zones.map(({ sound }) => sound)).size
   return [
-    familySaid(instrument),
+    `${familySaid(instrument)}${orKind(instrument)}`,
     `an instrument of ${counted(recordings, 'recording')}`,
     `${noteName(lowNote)} to ${noteName(highNote)}`,
   ]

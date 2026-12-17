@@ -70,8 +70,8 @@ describe('one line about a sound', () => {
   })
 
   it('says where nobody knows what it is, and the folder that was named where it lies in no other', () => {
-    expect(line('Top.wav', { seconds: 2 })).toBe(
-      '"Top": of a kind that nobody knows, one-shot, 2 s, in "My sounds"',
+    expect(line('Blue.wav', { seconds: 2 })).toBe(
+      '"Blue": of a kind that nobody knows, one-shot, 2 s, in "My sounds"',
     )
   })
 
@@ -133,6 +133,54 @@ describe('one line about a sound', () => {
     const { hits } = await library.search({ type: 'instrument' })
     expect(entryLine(library, hits[0].entry)).toMatch(
       /^lib:\w{12} "Felt Piano": piano, an instrument of 4 recordings, C2 to C5, in "Upright"$/,
+    )
+  })
+
+  it('has both of what an instrument may be, where neither its name nor its notes tell which', async () => {
+    const played = async (name: string, ...notes: readonly string[]): Promise<string> => {
+      const files = notes.map((note, i) =>
+        listed(`Old/${name} ${note}.wav`, { number: i + 1, seconds: 5 }),
+      )
+      const library = libraryOf({ '/sounds': files })
+      const { hits } = await library.search({ type: 'instrument' })
+      return entryLine(library, hits[0].entry)
+    }
+    expect(await played('Copper Upright', 'C2', 'G2', 'C3', 'C4')).toContain(
+      ': perhaps piano or bass, an instrument of 4 recordings, ',
+    )
+    expect(await played('Copper Upright', 'C2', 'C4', 'C6')).toContain(
+      ': piano, an instrument of 3 recordings, ',
+    )
+    // What else it is called is no other thing that it may be.
+    expect(await played('Copper Organ Piano', 'C2', 'C4', 'C6')).toContain(
+      ': piano, an instrument of 3 recordings, ',
+    )
+  })
+
+  it('has no other thing for what an instrument may be than a tag that is one', async () => {
+    const files = ['C2', 'C3', 'C4'].map((note, i) =>
+      listed(`Old/Copper Piano ${note}.wav`, { number: i + 1, seconds: 5 }),
+    )
+    const library = libraryOf({ '/sounds': files })
+    const { hits } = await library.search({ type: 'instrument' })
+    const said = (...tags: readonly string[]): string => {
+      const family = { value: 'piano', from: 'name', sure: 0.5 } as const
+      return entryLine(library, { ...hits[0].entry, family, tags })
+    }
+    expect(said('copper', 'soft')).toContain(': perhaps piano, an instrument')
+    expect(said('copper', 'piano')).toContain(': perhaps piano, an instrument')
+    expect(said('copper', 'piano', 'bass')).toContain(': perhaps piano or bass, an instrument')
+  })
+
+  it('has nothing beside a kind that nobody knows', async () => {
+    const files = ['C2', 'C3', 'C4'].map((note, i) =>
+      listed(`Old/Copper ${note}.wav`, { number: i + 1, seconds: 5 }),
+    )
+    const library = libraryOf({ '/sounds': files })
+    const { hits } = await library.search({ type: 'instrument' })
+    const family = { value: 'unknown', from: 'sound', sure: 0.2 } as const
+    expect(entryLine(library, { ...hits[0].entry, family, tags: ['bass'] })).toContain(
+      ': of a kind that nobody knows, an instrument',
     )
   })
 

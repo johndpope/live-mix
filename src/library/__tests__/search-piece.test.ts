@@ -52,9 +52,12 @@ describe('a loop for a piece at a tempo', () => {
     expect(there.score).toBeGreaterThan(near.score + 0.1)
   })
 
-  it('goes there at half its tempo or at double as well as at its own', () => {
-    const [first, second] = found([loop('Half', 50, 8), loop('Same', 100)], { piece: { bpm: 100 } })
-    expect(first.score).toBe(second.score)
+  it('goes there at half its tempo or at double, for half of what one at its own is worth', () => {
+    const made = [loop('Half', 50, 8), loop('Double', 200, 32), loop('Same', 100)]
+    const [first, second, third] = found(made, { piece: { bpm: 100 } })
+    expect(first.name).toBe('Same loop 100bpm')
+    expect(second.score).toBeCloseTo(first.score / 2, 3)
+    expect(third.score).toBe(second.score)
   })
 
   it('can be what has no beat, which goes on for as long as it is wanted', () => {
@@ -223,7 +226,8 @@ describe('how well a sound is the thing that was asked for', () => {
 
   it('is the share of the words where they name no thing, and 1 without any', () => {
     const made: Made[] = [['One/Frozen Morning.wav'], ['One/Frozen Evening.wav'], kick]
-    const words = all(made, { text: 'frozen morning', piece: { bpm: 100 } })
+    const piece = { bpm: 100, key: { root: 9, mode: 'minor' } } as const
+    const words = all(made, { text: 'frozen morning', piece })
     expect(words.get('Frozen Morning')?.meets).toBe(1)
     expect(words.get('Frozen Evening')?.meets).toBe(0.5)
     expect(all([far], { piece: { bpm: 100 } }).get('Cello loop 140bpm')).toMatchObject({

@@ -5,7 +5,7 @@
 // ./instrument-file.ts reads it.
 
 import { idOfText, noteName } from './entry'
-import { familyOf, isCalledSkin } from './formats/family'
+import { familyOf, isCalledSkin, perhapsAlso } from './formats/family'
 import {
   agreedOn,
   AS_A_SKIN,
@@ -263,7 +263,8 @@ function setOf(name: string, folder: string, set: readonly Recording[]): Library
   }
   const sounds = [...byNote.values()].flat().map(({ sound }) => sound)
   const family = familyOf({ name, made: 'names', zones, folder, sounds })
-  return instrumentOf({ name, made: 'names', zones, notes, sounds, family })
+  const tags = perhapsAlso({ name, zones, folder }, family)
+  return instrumentOf({ name, made: 'names', zones, notes, sounds, family, tags })
 }
 
 function saidOf({ by, to }: Moved): string {

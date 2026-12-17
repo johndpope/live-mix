@@ -38,9 +38,11 @@ export interface Subject {
   readonly claims: readonly Claim[]
   readonly parts: readonly string[]
   readonly sections: readonly string[]
+  /** Set for a rehearsal: the codes that are of a game alone are read in words on nothing else. */
+  readonly isGame?: boolean
 }
 
-export function subjectOf({ problems, remarks, close = [], piece }: Report): Subject {
+export function subjectOf({ problems, remarks, close = [], piece, game }: Report): Subject {
   return {
     claims: [
       ...problems.map((its) => problemClaim(its, piece, true)),
@@ -49,6 +51,7 @@ export function subjectOf({ problems, remarks, close = [], piece }: Report): Sub
     ],
     parts: (piece?.parts ?? []).map(({ name }) => name),
     sections: [...new Set((piece?.sections ?? []).map(({ name }) => name))],
+    ...(game && { isGame: true }),
   }
 }
 

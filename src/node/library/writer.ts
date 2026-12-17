@@ -3,10 +3,7 @@
 // folder that is forgotten meanwhile, a file that turned out to hold another
 // sound. They share one lock. The first of them takes it and the last lets go.
 
-import { hostname } from 'node:os'
-
-import { cleaned } from '../../library/words'
-import { Lock, type Holder } from './lock'
+import { holderSaid, Lock, type Holder } from './lock'
 import { type Store } from './store'
 
 /** The one place in a program through which its library is written. */
@@ -85,7 +82,5 @@ export class Writer {
   }
 }
 
-function heldBy({ pid, host, since }: Holder): string {
-  const where = host === hostname() ? '' : ` on "${cleaned(host, 60)}"`
-  return `Another program is looking through folders for this library: process ${pid}${where}, since ${cleaned(since, 30)}. Ask again once it is done. Until then the library can be searched here as well.`
-}
+const heldBy = (holder: Holder): string =>
+  `Another program is looking through folders for this library: ${holderSaid(holder)}. Ask again once it is done. Until then the library can be searched here as well.`

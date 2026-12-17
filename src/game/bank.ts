@@ -12,6 +12,7 @@ import { readMusic } from './bank-music'
 import {
   BankReader,
   canBeHeard,
+  FILES,
   given,
   isMap,
   lookOver,
@@ -22,6 +23,7 @@ import {
   readSource,
   readWork,
   SOURCE,
+  unbaked,
   unread,
 } from './bank-reader'
 import { MOST_VOICES } from './gates'
@@ -38,18 +40,7 @@ import {
 } from './types'
 
 /** What a bank can hold. */
-const FIELDS = [
-  'format',
-  'title',
-  'sounds',
-  'music',
-  'stings',
-  'ambience',
-  'rooms',
-  'lines',
-  'dials',
-  'mix',
-]
+const FIELDS = ['title', 'sounds', 'music', 'stings', 'ambience', 'rooms', 'lines', 'dials', 'mix']
 
 const MOST_SOUNDS = 500
 const MOST_MUSIC = 64
@@ -75,7 +66,8 @@ export function readBank(value: unknown): Checked<GameBank | null> {
   if (!map) return { value: null, issues: first.issues }
 
   const reader = new BankReader(namesIn(map.dials), namesIn(map.sounds))
-  reader.only(map, '', FIELDS)
+  // There is one format, which a bake writes and which is read as well where somebody writes it.
+  reader.only(unbaked(map, ['format']), '', FIELDS)
   if (map.format !== undefined && map.format !== 1 && map.format !== '1') {
     reader.wrong('format', `is ${shown(map.format)}, and banks are written in format 1`)
   }
@@ -111,7 +103,7 @@ function readMix(value: unknown, reader: BankReader): GameBank['mix'] {
 
 const readSound: Read<BankSound> = (value, path, reader) => {
   const known = [...SOURCE, 'level', 'gap', 'voices', 'priority', 'placed', 'held']
-  const map = reader.open(value, path, 'a sound', known)
+  const map = reader.open(value, path, 'a sound', known, FILES)
   if (!map) return undefined
   const at = (key: string): string => inside(path, key)
   reader.needOne(map, path, ['sound'], 'files')
@@ -140,7 +132,7 @@ const readSound: Read<BankSound> = (value, path, reader) => {
 }
 
 const readSting: Read<BankSting> = (value, path, reader) => {
-  const map = reader.open(value, path, 'a sting', [...SOURCE, 'piece', 'level', 'under'])
+  const map = reader.open(value, path, 'a sting', [...SOURCE, 'piece', 'level', 'under'], FILES)
   if (!map) return undefined
   reader.needOne(map, path, ['sound', 'piece'], 'files')
   const source = readSource(map, path, reader)
@@ -160,7 +152,7 @@ const readSting: Read<BankSting> = (value, path, reader) => {
 }
 
 const readLine: Read<BankLine> = (value, path, reader) => {
-  const map = reader.open(value, path, 'a line', ['file', 'files', 'who', 'text', 'level'])
+  const map = reader.open(value, path, 'a line', ['file', 'who', 'text', 'level'], FILES)
   if (!map) return undefined
   reader.needOne(map, path, ['file'], 'files')
   const line: BankLine = {
@@ -187,7 +179,7 @@ const readAmbience: Read<BankAmbience> = (value, path, reader) => {
 }
 
 const readBed: Read<BankBed> = (value, path, reader) => {
-  const map = reader.open(value, path, 'a bed', [...SOURCE, 'level', 'dial'])
+  const map = reader.open(value, path, 'a bed', [...SOURCE, 'level', 'dial'], FILES)
   if (!map) return undefined
   reader.needOne(map, path, ['sound'], 'files')
   const source = readSource(map, path, reader)

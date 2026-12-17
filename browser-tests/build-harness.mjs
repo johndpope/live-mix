@@ -19,6 +19,7 @@ const SUBPATHS = {
   '@kieranklaassen/live-mix/analysis': '/dist/analysis/index.js',
   '@kieranklaassen/live-mix/visuals': '/dist/visuals/index.js',
   '@kieranklaassen/live-mix/headless': '/dist/headless/index.js',
+  '@kieranklaassen/live-mix/game': '/dist/game/index.js',
 }
 
 /** @type {import('esbuild').Plugin} */

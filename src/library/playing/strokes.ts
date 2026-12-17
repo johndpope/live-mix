@@ -16,7 +16,9 @@ import {
   sumsOf,
 } from './kit'
 import { type Ground } from './ground'
+import { byRattle } from './rattles'
 import { LOOK_SEC, type Looks as Spectra, PARTS, type Strike } from './strikes'
+import { likely } from './sure'
 import { tomOdds } from './toms'
 import { type DrumHeard, type StrokeHeard } from './types'
 
@@ -40,17 +42,32 @@ function clearOf(strikes: readonly Strike[]): Strike[] {
   })
 }
 
+/**
+ * A note that begins steps up as well, but it has neither the lows of a kick nor
+ * the highs of all else that is struck: its own are this far under the most of
+ * them at least. Of 1,560 strokes over notes that had neither, 1,389 were notes
+ * and no drums.
+ */
+const NO_HIGHS_DB = 35
+const NO_LOWS_DB = 15
+
+/** Strokes over notes without those that are only a note that begins. */
+function withoutNotes(strikes: readonly Strike[]): Strike[] {
+  const sums = strikes.map(sumsOf)
+  const brightest = sums.reduce((most, { high }) => Math.max(most, high), -Infinity)
+  const heaviest = sums.reduce((most, { low }) => Math.max(most, low), -Infinity)
+  return strikes.filter(
+    (_, i) => sums[i].high > brightest - NO_HIGHS_DB || sums[i].low > heaviest - NO_LOWS_DB,
+  )
+}
+
 /** A hat on a kick is at most this far under the hats by themselves. */
 const HAT_ON_KICK_DB = 9
-/** Where no hat is struck by itself, highs this near the lows of a kick are one. */
-const HAT_UNDER_LOWS_DB = 28
 
 interface Stroke {
   readonly strike: Strike
   readonly sums: Sums
   readonly drums: Drum[]
-  /** How loud each of them is beside how loud it usually is, in dB, where it was told from what is measured. */
-  readonly gains: readonly number[]
   /** How far these drums are from what is measured, in dB, with what each of them costs. */
   readonly cost: number
   /** What speaks for its being a tom and no kick or snare, as a log of odds. */
@@ -64,35 +81,46 @@ interface Stroke {
 const FEW = 3
 const FEW_SURE = 0.6
 
-/** The strokes of some drums. Those over notes are harder to tell, and less sure. */
+/** What drums over notes are told by: by their hats, by the snares where no hat is struck, or by the kicks alone. */
+export type ToldBy = 'hats' | 'snares' | 'kicks'
+
+/**
+ * The strokes of some drums. Those over notes are harder to tell, and less sure,
+ * and where they were told by other drums than hats there are no hats among them.
+ */
 export function strokesOf(
   ground: Ground,
   spectra: Spectra,
   struck: readonly Strike[],
-  overNotes: boolean,
+  overNotesBy?: ToldBy,
 ): StrokeHeard[] {
   const { seconds } = ground
-  const strikes = clearOf(struck)
+  const overNotes = overNotesBy !== undefined
+  const withHats = !overNotes || overNotesBy === 'hats'
+  const strikes = overNotes ? withoutNotes(clearOf(struck)) : clearOf(struck)
   const less = (overNotes ? OVER_NOTES : 0) + (isThin(strikes) ? THIN : 0)
   // The tone of a tom cannot be told from a note that begins with a stroke.
   const toms = tomOdds(ground, spectra, strikes).map((odds) =>
     overNotes ? Math.min(0, odds) : odds,
   )
-  const looks = kitOf(strikes.filter((_, i) => toms[i] <= 0))
-  const named = namesOf(strikes, looks).map(({ drums, gains, cost }, i) => ({
+  const looks = kitOf(
+    strikes.filter((_, i) => toms[i] <= 0),
+    withHats,
+  )
+  const named = namesOf(strikes, looks, overNotes).map(({ drums, cost }, i) => ({
     strike: strikes[i],
     sums: sumsOf(strikes[i]),
     drums: [...drums],
-    gains,
     cost,
     tom: toms[i],
   }))
   const clear = withoutDoubtful(named, less)
-  const strokes = overNotes ? withRattles(clear) : clear
-  hatsOnKicks(strokes)
+  const strokes = overNotes ? byHighs(clear, spectra) : clear
+  kicksUnder(strokes)
+  if (withHats) hatsOnKicks(strokes, spectra)
   hatsGoingOn(strokes, spectra.round ? seconds : undefined)
   const most = strikes.length < FEW ? FEW_SURE : 1
-  return said(strokes, spectra, looks, seconds, less).map((stroke) => {
+  return said(strokes, spectra, looks, seconds, less, overNotes).map((stroke) => {
     return { ...stroke, sure: Math.min(most, stroke.sure) }
   })
 }
@@ -102,39 +130,19 @@ const has = ({ drums }: Stroke, drum: Drum): boolean => drums.includes(drum)
 /** A snare that is less sure than this is not said: two times in three there is none. */
 const LEAST_SURE = 0.35
 
-/** The strokes without such snares, and without those that are nothing else. */
-const withoutDoubtful = (strokes: readonly Stroke[], less: number): Stroke[] =>
-  strokes.flatMap((stroke) => {
+/** The strokes without such snares. What is nothing else is a hat where it has the highs of one, or is not said. */
+function withoutDoubtful(strokes: readonly Stroke[], less: number): Stroke[] {
+  const leastHigh = leastHighOf(strokes)
+  return strokes.flatMap((stroke) => {
     if (!has(stroke, 'snare') || sureOf(stroke, less) >= LEAST_SURE) return [stroke]
-    const at = stroke.drums.indexOf('snare')
-    const drums = stroke.drums.filter((_, i) => i !== at)
-    const gains = stroke.gains.filter((_, i) => i !== at)
-    return drums.length > 0 ? [{ ...stroke, drums, gains }] : []
+    const drums = stroke.drums.filter((drum) => drum !== 'snare')
+    if (drums.length > 0) return [{ ...stroke, drums }]
+    return stroke.sums.high > leastHigh ? [{ ...stroke, drums: ['hat' as const] }] : []
   })
+}
 
 /** Whether a stroke is a hat that is struck by itself. */
 const isHat = ({ drums }: Stroke): boolean => drums.length === 1 && drums[0] === 'hat'
-
-/**
- * Loud notes hide the body of a snare. What is left of it is its rattle, which
- * is taken for a hat, but has this many dB more of its highs under 8.9 kHz than
- * the hats it is among.
- */
-const RATTLE_DB = 3
-/** How far such a snare is from what is measured cannot be told. With this it is as sure as it is often right. */
-const HIDDEN_COST = 6
-
-/** Strokes over notes, with the snares among them that were taken for hats. */
-function withRattles(strokes: readonly Stroke[]): Stroke[] {
-  const lower = ({ strike: { adds } }: Stroke): number =>
-    (adds[17] + adds[18] + adds[19] - adds[20] - adds[21] - adds[22]) / 3
-  const usual = shareUnder(strokes.filter(isHat).map(lower), 0.5)
-  return strokes.map((stroke) =>
-    isHat(stroke) && lower(stroke) > usual + RATTLE_DB
-      ? { ...stroke, drums: ['snare'], cost: HIDDEN_COST }
-      : stroke,
-  )
-}
 
 /** How loud the hats are that are struck by themselves. */
 function usualHat(strokes: readonly Stroke[]): number | undefined {
@@ -142,15 +150,67 @@ function usualHat(strokes: readonly Stroke[]): number | undefined {
   return highs.length > 0 ? shareUnder(highs, 0.5) : undefined
 }
 
-/** Over 5.6 kHz a kick has next to nothing: where it is as loud as the hats are, one is on it. */
-function hatsOnKicks(strokes: readonly Stroke[]): void {
-  const usual = usualHat(strokes)
-  for (const stroke of strokes) {
-    if (!has(stroke, 'kick') || has(stroke, 'snare') || has(stroke, 'hat')) continue
-    const { high, low } = stroke.sums
-    if (high > (usual === undefined ? low - HAT_UNDER_LOWS_DB : usual - HAT_ON_KICK_DB))
-      stroke.drums.push('hat')
+/** How loud the highs of a stroke have to be for a hat to be in it. */
+const leastHighOf = (strokes: readonly Stroke[]): number =>
+  (usualHat(strokes) ?? Infinity) - HAT_ON_KICK_DB
+
+/** Strokes over notes, some of them told anew by their highs. */
+function byHighs(strokes: readonly Stroke[], spectra: Spectra): Stroke[] {
+  const drums = byRattle(strokes, spectra)
+  return strokes.map((stroke, i) => ({ ...stroke, drums: [...drums[i]] }))
+}
+
+/**
+ * A kick under another drum has the lows of the other kicks: they are softer than theirs by no
+ * more than this, and no further from their shape than this. Of 777 told by it 694 were there.
+ */
+const AS_LOUD_DB = 4
+const AS_SHAPED_DB = 6
+
+/**
+ * Where most snares or all hats are struck on a kick, they are learnt with the lows of a kick in
+ * them, and then give such a stroke by themselves. And a crash is louder than the kick under it
+ * nearly everywhere. So what has the lows of the kicks has a kick in it, whatever else it is.
+ */
+function kicksUnder(strokes: readonly Stroke[]): void {
+  const kicks = strokes.filter((stroke) => has(stroke, 'kick'))
+  if (kicks.length === 0) return
+  const usual = Array.from({ length: PLACE.kick[1] }, (_, part) =>
+    shareUnder(
+      kicks.map(({ strike }) => strike.adds[part]),
+      0.5,
+    ),
+  )
+  for (const { strike, drums } of strokes) {
+    if (drums.includes('kick')) continue
+    const off = usual.map((value, part) => strike.adds[part] - value)
+    const least = Math.min(...off)
+    if (least > -AS_LOUD_DB && Math.max(...off) < least + AS_SHAPED_DB) drums.unshift('kick')
   }
+}
+
+/** The highs of a stick are down by 10 dB in no more than this, and those of a hat are not. */
+const STICK_SEC = 0.015
+
+/**
+ * Over 5.6 kHz a kick has next to nothing: where it is as loud as the hats are, one is
+ * on it. Where no hat is struck by itself to ask, one is on a kick that has more there
+ * than from 880 Hz to 4.4 kHz, as none of 394 kicks struck alone had, and has it for
+ * longer than a stick sounds.
+ */
+function hatsOnKicks(strokes: readonly Stroke[], spectra: Spectra): void {
+  const usual = usualHat(strokes)
+  const rings = ringsOf(
+    strokes.map(({ strike }) => strike),
+    spectra,
+  )
+  strokes.forEach((stroke, i) => {
+    if (!has(stroke, 'kick') || has(stroke, 'snare') || has(stroke, 'hat')) return
+    const { edge, high } = stroke.sums
+    const isOn =
+      usual === undefined ? high > edge && rings[i].ten > STICK_SEC : high > usual - HAT_ON_KICK_DB
+    if (isOn) stroke.drums.push('hat')
+  })
 }
 
 /** Two strokes this near the same place are at it. */
@@ -217,14 +277,14 @@ const SHUT = 0.15
 const OPEN_BESIDE = 2
 
 /** How the highs of each stroke die away. */
-function ringsOf(strokes: readonly Stroke[], { hops, power, round }: Spectra): Ring[] {
+export function ringsOf(strikes: readonly Strike[], { hops, power, round }: Spectra): Ring[] {
   const highs = new Float64Array(hops)
   for (let look = 0; look < hops; look += 1) {
     for (let part = HIGH_FROM; part < PARTS; part += 1) highs[look] += power[look * PARTS + part]
   }
   const at = (look: number): number => highs[round ? (look + hops) % hops : look] ?? 0
-  return strokes.map(({ strike: { look: from } }, i) => {
-    const to = (strokes[i + 1]?.strike.look ?? hops) - 2
+  return strikes.map(({ look: from }, i) => {
+    const to = (strikes[i + 1]?.look ?? hops) - 2
     let before = 0
     for (let back = 2; back <= 6; back += 1) before = Math.max(before, at(from - back))
     let top = from
@@ -252,7 +312,7 @@ function shutTo(hats: readonly number[], snares: readonly number[]): number {
   let shut = Infinity
   let widest = OPEN_TIMES
   for (let i = Math.max(2, Math.ceil(SHUT * sorted.length)); i < sorted.length; i += 1) {
-    const before = Math.max(3 * LOOK_SEC, sorted[i - 1])
+    const before = sorted[i - 1]
     if (sorted[i] < OPEN_SEC || sorted[i] < widest * before) continue
     widest = sorted[i] / before
     shut = Math.sqrt(sorted[i] * before)
@@ -262,8 +322,18 @@ function shutTo(hats: readonly number[], snares: readonly number[]): number {
   return usual >= OPEN_SEC && usual > OPEN_BESIDE * shareUnder(snares, 0.5) ? 0 : Infinity
 }
 
+/**
+ * Over notes it may be their highs that ring on after a hat, so what rings for
+ * less than this is taken to be shut: of 245 that were not, 20 were right.
+ */
+const OPEN_OVER_NOTES_SEC = 0.12
+
 /** What each hat is by how it rings: shut, open, or a cymbal. */
-function hatsBy(strokes: readonly Stroke[], rings: readonly Ring[]): DrumHeard[] {
+function hatsBy(
+  strokes: readonly Stroke[],
+  rings: readonly Ring[],
+  overNotes: boolean,
+): DrumHeard[] {
   // Under a snare no hat is heard to ring.
   const heard = strokes.map((stroke) => has(stroke, 'hat') && !has(stroke, 'snare'))
   const tens = (which: (i: number) => boolean): number[] =>
@@ -273,28 +343,15 @@ function hatsBy(strokes: readonly Stroke[], rings: readonly Ring[]): DrumHeard[]
     tens((i) => has(strokes[i], 'snare')),
   )
   return rings.map(({ ten, own, twenty, on }, i) => {
-    if (!heard[i]) return 'hat'
+    if (!heard[i] || (overNotes && own < OPEN_OVER_NOTES_SEC)) return 'hat'
     if (on >= ON_SEC && ten >= CYMBAL_SEC && own >= OPEN_SEC) return 'cymbal'
     return own > shut || twenty > OPEN_ALONE_SEC ? 'open hat' : 'hat'
   })
 }
 
-/** Where a drum gives less than this share of what is heard in its place, how loud it is cannot be told. */
-const OWN_SHARE = 0.7
-
-/** How loud one drum of a stroke is, where others do not hide it. Over the highs of a snare no hat is measured. */
-function levelOf({ sums, drums, gains }: Stroke, drum: Drum, looks: Looks): number | undefined {
+/** How loud one drum of a stroke is, by where it is heard best. Over the highs of a snare no hat is measured. */
+function levelOf({ sums, drums }: Stroke, drum: Drum): number | undefined {
   if (drum === 'hat' && drums.includes('snare')) return undefined
-  let own = 0
-  let all = 0
-  drums.forEach((other, i) => {
-    const look = looks[other]
-    if (!look || gains[i] === undefined) return
-    const gives = powerOf(gains[i] + heightOf(look, PLACE[drum]))
-    all += gives
-    if (other === drum) own = gives
-  })
-  if (own > 0 && own < OWN_SHARE * all) return undefined
   return { kick: sums.low, snare: sums.edge, hat: sums.high }[drum]
 }
 
@@ -347,8 +404,15 @@ function sureOf({ drums, cost, tom }: Stroke, less: number): number {
   let odds = 3.9 - 0.41 * Math.min(8, cost) + 0.47 * Math.min(5, Math.abs(tom))
   if (snare) odds -= kick ? 2.8 : 1.6
   if (kick || snare || tom > 0) odds -= less
-  return 1 / (1 + Math.exp(-odds))
+  return likely(odds)
 }
+
+/** What is softer than the other kicks is less often one, so it is less sure by so much for each dB. */
+const SOFTER_KICK = 0.6
+const softer = ({ drums, sums }: Stroke, { kick }: Looks): number =>
+  kick && drums.includes('kick')
+    ? SOFTER_KICK * Math.max(0, heightOf(kick, PLACE.kick) - sums.low)
+    : 0
 
 function said(
   strokes: readonly Stroke[],
@@ -356,16 +420,16 @@ function said(
   looks: Looks,
   seconds: number,
   less: number,
+  overNotes: boolean,
 ): StrokeHeard[] {
-  const rings = hatsBy(strokes, ringsOf(strokes, spectra))
-  const heard = strokes.map((stroke, i) => {
+  const strikes = strokes.map(({ strike }) => strike)
+  const rings = hatsBy(strokes, ringsOf(strikes, spectra), overNotes)
+  const heard = strokes.map((stroke, i): { name: DrumHeard; level: number | undefined }[] => {
     const { drums, sums, tom } = stroke
-    const named = drums.map((drum): { name: DrumHeard; level: number | undefined } => {
-      return { name: drum === 'hat' ? rings[i] : drum, level: levelOf(stroke, drum, looks) }
+    if (tom > 0) return [{ name: 'tom', level: sums.body }]
+    return drums.map((drum) => {
+      return { name: drum === 'hat' ? rings[i] : drum, level: levelOf(stroke, drum) }
     })
-    if (tom <= 0) return named
-    const hats = named.filter(({ name }) => name !== 'kick' && name !== 'snare')
-    return [{ name: 'tom' as const, level: sums.body }, ...hats]
   })
   const told = new Map<DrumHeard, number[]>()
   for (const { name, level } of heard.flat()) {
@@ -390,7 +454,7 @@ function said(
       drums: heard[i].map(({ name }) => name),
       levelDb: sums.all - loudest,
       drumsDb: heard[i].map(beside),
-      sure: sureOf(stroke, less),
+      sure: sureOf(stroke, less + softer(stroke, looks)),
     }
   })
 }

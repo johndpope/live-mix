@@ -65,8 +65,9 @@ const BAKED: BankMusic = {
   ],
 }
 
-const begins = (events: readonly GameEvent[]): [string, string][] =>
-  events.filter(({ what }) => what === 'music').map(({ name, at }) => [name, at.toFixed(2)])
+const told = (what: GameEvent['what'], events: readonly GameEvent[]): [string, string][] =>
+  events.filter((each) => each.what === what).map(({ name, at }) => [name, at.toFixed(2)])
+const begins = (events: readonly GameEvent[]): [string, string][] => told('music', events)
 
 describe('music from notes', () => {
   it('changes where its phrase ends, loses a layer with its dial, and has a control turned by one', async () => {
@@ -172,6 +173,8 @@ describe('music from files', () => {
     at(5.5, () => expect(audio.state().music).toMatchObject({ playing: 'calm', wished: null }))
     const [heard] = await render()
     expect(begins(events)).toEqual([['calm', '0.05']])
+    // Nothing begins after it, so its end is told by itself: where the phrase ends that began at 4.05.
+    expect(told('music over', events)).toEqual([['calm', '6.05']])
     expect(toneDb(heard, 330, 5, 6)).toBeCloseTo(-20, 0)
     expect(peakDb(heard, 8.5, 9)).toBeLessThan(-50)
     expect(audio.state().music).toMatchObject({ playing: null, wished: null, layers: [] })

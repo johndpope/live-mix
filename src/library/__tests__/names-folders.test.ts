@@ -45,6 +45,8 @@ describe('the folders that the sounds of a pack are sorted into', () => {
   it('make a sound no less sure to be what its name says too', () => {
     const sure = (path: string) => readName(path).family?.sure
     expect(sure('Copper Pack/Sweeps/One Shots/Sweep 3.wav')).toBe(sure('Sweep 3.wav'))
+    const beats = 'Copper Pack/Drum Loops'
+    expect(sure(`${beats}/xy_drm96_tops2.wav`)).toBe(sure(`${beats}/xy_drm96_lantern.wav`))
   })
 })
 
@@ -72,5 +74,55 @@ describe('a folder that says only a tempo or a key', () => {
     expect(round('Paper Breaks/Loops/Copper Ride 3.wav')).toBe('cymbal')
     expect(round('Paper Breaks/140 BPM Hats/Copper 3.wav')).toBe('hat')
     expect(family('Paper Guitars/Takes/Lead 3.wav')).toBe('lead')
+  })
+})
+
+describe('the word for one drum in the name of a loop', () => {
+  it.each<[path: string, family: SoundFamily]>([
+    // The folder says that they are drums, and the name which.
+    ['Copper Pack/Drum Loops/xy_drm96_rattle5.wav', 'shaker'],
+    ['Copper Pack/Drum Loops/96/xy_96_stick.wav', 'percussion'],
+    ['Copper Pack/Loops/Drum Beats/xy_96_rattle.wav', 'shaker'],
+    // What is put on top of a break is no break.
+    ['Nine Old Breaks/Wide Bongo Topper.wav', 'percussion'],
+    ['Nine Old Breaks/Copper Shaker Layer.wav', 'shaker'],
+    ['Nine Old Breaks/Wide Rattle Topper.wav', 'shaker'],
+    ['Nine Old Breaks/Wide CLAPS57 Topper.wav', 'clap'],
+    ['Nine Old Breaks/Copper Hat Loops 3.wav', 'hat'],
+  ])('says that %s is the %s', (path, says) => {
+    expect(round(path)).toBe(says)
+  })
+
+  it.each([
+    // All that is named here is that they are on top, or there are several.
+    'Nine Old Breaks/Wide Lantern Topper.wav',
+    'Copper Loops/Wide Lantern Topper.wav',
+    'Copper Loops/xy_drm96_lantern_top.wav',
+    'Copper Loops/xy_96_lantern_top2.wav',
+    'Copper Loops/Drum Top Lantern 96.wav',
+    'Nine Old Breaks/Copper Hat 3.wav',
+    'Copper Pack/Drum Loops/xy_96_hat_snare.wav',
+    'Copper Pack/Drum Loops/xy_96_slow_sizzle.wav',
+  ])('leaves %s a beat', (path) => {
+    expect(round(path)).toBe('beat')
+  })
+
+  it.each([
+    // The word is of a title here, or says which side of something.
+    ['Copper Loops/Top Of The Lantern 96.wav', null],
+    // Nor where a sentence ends in it.
+    ['Copper Loops/Lantern on Top 96.wav', null],
+    ['Copper Loops/Over the Top 96.wav', null],
+    ['Copper Songs/Seen from Lantern Top.wav', null],
+    ['Copper Songs/Straight off Lantern Top.wav', null],
+    ['Copper Songs/Part of Lantern Top.wav', null],
+    ['Copper Songs/The Lantern Top.wav', null],
+    ['Copper Songs/Way over Lantern Top.wav', null],
+    ['Copper Songs/Ocean from the Cliff Top.wav', 'ambience'],
+    ['Copper Loops/Top Lantern Synth 96.wav', 'synth'],
+    ['Copper Loops/Lantern Synth Top.wav', 'synth'],
+    ['Copper Loops/Snare Top 3.wav', 'snare'],
+  ])('is not "top" in %s', (path, says) => {
+    expect(round(path)).toBe(says)
   })
 })

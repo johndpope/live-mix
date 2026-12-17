@@ -24,9 +24,18 @@ import { unseenOf } from './unseen'
 import { stretchesOf, wholeOf } from './whole'
 
 export { type Compared, compareReports } from './compare'
+export {
+  type CueReport,
+  type GameReport,
+  type LayerReport,
+  type LineReport,
+  type MusicReport,
+  type PassageReport,
+} from './game'
+export { gameProblems } from './game-problems'
 export { type MeasureJob, type SoundMeasures } from './measure'
 export { type Close } from './moments'
-export { OF_A_SOUND } from './of-sound'
+export { canSay, OF_A_SOUND, type ReportOn, reportOn } from './of-sound'
 export { type Outline, outlinePiece } from './outline'
 export { OVER_LOUDNESS, type ProfileReport } from './profile'
 export { type Answers, type Score } from './score'

@@ -1,0 +1,133 @@
+// What some words say in a request that they do not say in a name. Whoever asks for a riff
+// wants something that goes on, and a file that is called one may have been played once and be
+// over. And what is asked for may be a thing out in the world, such as a train, which the
+// table of ./words.ts has no word for: such a word is known by what it is not.
+
+import { isOfKey } from './name-pieces'
+import { type SoundFamily } from './types'
+import { alikeTo, characterOf, isMatter, meaningOf, singular } from './words'
+
+const setOf = (words: string): ReadonlySet<string> => new Set(words.split(' '))
+
+// --- Whether it goes on -----------------------------------------------------------------------
+
+const GOES_ON = setOf(
+  'groove phrase lick riff melody pattern progression bassline arp arpeggio sequence',
+)
+// Of a note, and not of notes, which are as often those of a whole line.
+const IS_STRUCK = setOf('single singles stab stabs note')
+/** What says how long a note is in a bar, and so which notes a line is played in: "eighth", "16th", "1/8". */
+const NOTE_VALUES = setOf('quarter eighth sixteenth triplet dotted th nd 4 8 16 32')
+
+/**
+ * Whether a request with this word is for something that goes on, or for something that is struck
+ * once. Undefined where it says neither. `before` is the word that it comes after.
+ */
+export function asksToGoOn(word: string, before = ''): boolean | undefined {
+  if (GOES_ON.has(singular(word))) return true
+  const isValue = word === 'note' && NOTE_VALUES.has(before)
+  return IS_STRUCK.has(word) && !isValue ? false : undefined
+}
+
+/** Words for whatever of a family goes on, and for nothing more: a bass that does plays a bassline. */
+const WHATEVER_GOES = setOf('bassline groove')
+
+/** Whether the tag of a family says no more than that it goes on, as "bassline" does. */
+export const isWhateverGoes = (tag: string): boolean => WHATEVER_GOES.has(tag)
+
+// --- Which thing it is ------------------------------------------------------------------------
+
+/**
+ * Tags that are no word of a family by themselves, and beside it name a thing of its own: an
+ * upright bass is another instrument than a bass guitar, and a closed hat is any hat, closed.
+ */
+const OWN = setOf('upright roll reverse')
+
+/**
+ * Whether the tag of a family names a kind of it that is a thing of its own, as "cello" and
+ * "snap" do, and not what one of them is like, as "closed" and "white" do.
+ */
+export const isThingOf = (family: SoundFamily, tag: string): boolean =>
+  OWN.has(tag) || (!isWhateverGoes(tag) && meaningOf(tag)?.family === family)
+
+/**
+ * What a whole family is, or much of it, and little of it says: a cello is of the strings, few
+ * bass guitars are called more than a bass, and any voice can be sung or chopped up.
+ */
+const UNSAID: ReadonlySet<string> = new Set([
+  ...['female', 'male', 'singing', 'chop', 'acapella', 'backing'],
+  ...['string', 'horn', 'grand', 'bass guitar', 'hand drum', 'strum'],
+])
+
+/**
+ * Whether what does not say that it is of a kind is most likely none, as a brass that does not
+ * say so is no trombone. A vocal that does not may be a woman's, or sung.
+ */
+export const saysSo = (kind: string): boolean => !UNSAID.has(kind)
+
+/** Words that exclude each other where they are said of one thing. */
+const PAIRS =
+  'open closed, female male, acoustic electric, dry wet, high low, long short, bright dark, soft hard'
+const OPPOSITES: ReadonlyMap<string, string> = new Map(
+  PAIRS.split(', ').flatMap((pair): [string, string][] => {
+    const [one, other] = pair.split(' ')
+    return [
+      [one, other],
+      [other, one],
+    ]
+  }),
+)
+
+/** The word that says the opposite of another: what is called "open" is not closed. */
+export const oppositeOf = (word: string): string | undefined => OPPOSITES.get(word)
+
+/** Whether a word says how something feels or measures: "warm", "sad". */
+export const isMood = (word: string): boolean =>
+  characterOf(word).length > 0 || alikeTo(word).length > 0
+
+// --- A thing in the world ---------------------------------------------------------------------
+
+const WHEN = setOf('night background ambient')
+/**
+ * Whether a word for a place says when something is there or how near, and is what was asked
+ * for only where nothing else is: crickets at night are crickets.
+ */
+export const saysWhen = (word: string): boolean => WHEN.has(word)
+
+/** Kinds of music, which nobody can record out in the world. In a name each is a word like any other. */
+const STYLES = setOf(
+  'house techno trance trap garage dubstep grime drill electro breakbeat hardcore jungle jazz funk soul ' +
+    'disco blues rock metal punk pop folk country latin reggae dub bossa samba salsa afro gospel ' +
+    'classical cinematic industrial minimal downtempo',
+)
+
+/** Whether a word for a place is that and nothing else. The night is a mood as well, and jungle a kind of music. */
+export const isPlace = (word: string): boolean => !saysWhen(word) && !STYLES.has(word)
+
+/** Words for what is heard of a thing. A bass growls as well, and what pops may be a song. */
+const HEARD = setOf(
+  'hissing scraping rattling creaking squeaking dripping crackling buzzing humming rumbling ticking ' +
+    'clicking clinking clanging jingling tapping knocking banging thudding splashing bubbling pouring ' +
+    'sizzling rustling whistling howling roaring chirping croaking screeching snapping cracking ' +
+    'crunching beeping',
+)
+/**
+ * Whether what a thing does is a sound with a name of its own: what scrapes goes for a metal
+ * that is scraping as well. What is passing may be anything.
+ */
+export const isHeard = (word: string): boolean => HEARD.has(word)
+
+/** Whether a word that says nothing of any sound may be the name of a thing in the world, as "train" and "glass" are, and is no kind of music. */
+export const canBeThing = (word: string): boolean =>
+  meaningOf(word) === undefined && !STYLES.has(word) && (!isMood(word) || isMatter(word))
+
+/**
+ * Whether a word only makes sense in what a sound is called, since it says nothing of any sound:
+ * not its key, not how it is or how it goes on. A letter and a number may be anything.
+ */
+export const isOfName = (word: string): boolean =>
+  /^\D{3,}$/.test(word) &&
+  canBeThing(word) &&
+  !isOfKey(word) &&
+  asksToGoOn(word) === undefined &&
+  oppositeOf(word) === undefined

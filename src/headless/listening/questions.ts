@@ -101,6 +101,12 @@ const QUESTIONS = {
   silence_inside: silentFrom,
   sudden_end: stopsHere,
   over_full_scale: torn,
+  // A rehearsal is one take of what a game does. What is said of it names its seconds in words, and none that a reel could cut out.
+  missing: { ofAll: () => 'Do you miss a sound in it that should be there?' },
+  never_heard: { ofAll: () => 'Do you miss a sound in it that should be there?' },
+  covered_line: { ofAll: () => 'Is anything that is said in it hard to understand?' },
+  cut_music: { ofAll: () => 'Does the music in it break off before it has come to an end?' },
+  as_made: { ofAll: () => 'Does anything in it sound otherwise than it was meant to?' },
 } satisfies Record<ProblemCode | RemarkCode, Asks | AsksOfAll>
 
 /** What is asked about every place of a blind reel. It leads to none of them. */

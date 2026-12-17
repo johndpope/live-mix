@@ -212,7 +212,8 @@ const MORE_NAMES: [path: string, says: Says][] = [
   ['Clap 909.wav', { family: 'clap' }],
   ['Snare_808.wav', { family: 'snare' }],
   ['Snare A.wav', { family: 'snare' }],
-  ['Reverse Crash.wav', { family: 'cymbal' }],
+  // Played backwards it grows until it stops.
+  ['Reverse Crash.wav', { family: 'riser' }],
   ['Cymbals/Crash 18in.wav', { family: 'cymbal' }],
   ['Cymbals/Ride20_Bow_v4_rr1.wav', { family: 'cymbal', velocity: 4, take: 1 }],
   ['Ride_Loop_Swung_93.wav', { family: 'cymbal', loop: true, tempo: 93 }],
@@ -304,7 +305,7 @@ const MORE_NAMES: [path: string, says: Says][] = [
   ['Am I Late Vox.wav', { family: 'voice' }],
   ['I Am Late Vocal 100bpm.wav', { family: 'voice', tempo: 100 }],
   // Effects and places.
-  ['FX - Reverse Cymbal 128.wav', { family: 'cymbal' }],
+  ['FX - Reverse Cymbal 128.wav', { family: 'riser' }],
   ['Impact_Sub_Long_E.wav', { family: 'impact', note: 'E' }],
   ['Sub Boom 45Hz.wav', { family: 'impact' }],
   ['Riser 8 Bars 128.wav', { family: 'riser' }],
@@ -333,7 +334,8 @@ const MORE_NAMES: [path: string, says: Says][] = [
   ['Track 07.wav', {}],
   ['REC_0012.wav', {}],
   ['Recording 2023-05-14 10.32.11.wav', {}],
-  ['Loops/120.wav', { loop: true, tempo: 120 }],
+  // Numbers alone count the files.
+  ['Loops/120.wav', { loop: true }],
   ['mixdown_124bpm.wav', { tempo: 124 }],
   ['Em.wav', { key: 'E minor' }],
 ]
@@ -402,7 +404,8 @@ const CLOSE_CALLS: [path: string, says: Says][] = [
   ['Vox Tk 3.wav', { family: 'voice', take: 3 }],
   // What a name says is not in it.
   ['Full Song No Drums.wav', { tags: ['full', 'song', 'no drums'] }],
-  ['Bass No Loop.wav', { family: 'bass', tags: ['no loop'] }],
+  // What is no loop plays once.
+  ['Bass No Loop.wav', { family: 'bass', loop: false, tags: [] }],
   ['Kick No 5.wav', { family: 'kick', tags: [] }],
   ['Drum Loop No Hi Hats.wav', { family: 'beat', loop: true, tags: ['no hi hats'] }],
   ['Drum and Bass Kit/Pad 1.wav', { family: 'pad', tags: ['drum and bass'] }],
@@ -437,7 +440,7 @@ const CLOSE_CALLS: [path: string, says: Says][] = [
   ['flute_A4_05_piano_normal.wav', { family: 'winds', note: 'A4', velocity: 3, take: 5 }],
   ['french-horn_A2_1_piano_normal.wav', { family: 'brass', note: 'A2', velocity: 3, take: 1 }],
   ['tambourine__025_piano_shaken.wav', { family: 'percussion', velocity: 3 }],
-  ['Strings and Piano C3.wav', { family: 'piano', note: 'C3' }],
+  ['Strings and Piano C3.wav', { family: 'strings', note: 'C3' }],
   ['Drum Loop 120 Piano.wav', { family: 'piano', loop: true, tempo: 120 }],
   ['02 Piano C3.wav', { family: 'piano', note: 'C3' }],
   // From 60 on the number is sooner a tempo.
@@ -567,6 +570,14 @@ describe('the odd corners of a name', () => {
     expect(named.map((family) => readName(`${family}.wav`).family?.value)).toEqual(named)
   })
 
+  it('leaves out how its file ends', () => {
+    const recorded = ['wav', 'WAVE', 'bwf', 'w64', 'rf64', 'aif', 'aiff', 'aifc', 'flac', 'caf']
+    const packed = ['mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wma']
+    for (const ending of [...recorded, ...packed, 'sfz', 'dspreset']) {
+      expect(readName(`Coast/Gulls.${ending}`).name, ending).toBe('Gulls')
+    }
+  })
+
   it('goes over the edge of an octave with a sharp or a flat', () => {
     // B sharp is the C above it, and C flat the B below.
     expect(readName('Piano B#3.wav').note?.value.midi).toBe(60)
@@ -689,8 +700,12 @@ describe('what a person asks for', () => {
       'bass one-shots in F#',
       { families: ['bass'], loop: false, note: { pitchClass: 6, midi: null } },
     ],
-    ['guitar pad', { families: ['pad', 'guitar'], words: ['guitar'] }],
+    ['guitar pad', { families: ['guitar', 'pad'], words: ['pad'] }],
     ['kick 04', { families: ['kick'], words: ['04'] }],
+    // How long it is to be, which the fourth of its kind is not.
+    ['a noisy riser, 4 seconds', { families: ['riser'], words: ['noisy', '4 seconds'] }],
+    ['uplifter 4bars', { families: ['riser'], words: ['4 bars'] }],
+    ['a 30 second pad', { families: ['pad'], words: ['30 second'] }],
     ['some drums', { families: [], group: 'drums' }],
     ['a dusty drum kit', { families: ['kit'], group: 'drums', words: ['dusty'] }],
     ['a loop of drums', { families: ['beat'], group: 'drums', loop: true }],
@@ -730,7 +745,7 @@ describe('what a person asks for', () => {
       'pad in a 120, warm',
       { families: ['pad'], note: { pitchClass: 9, midi: null }, tempo: 120, words: ['warm'] },
     ],
-    ['stab in f sharp', { families: ['stab'], note: { pitchClass: 6, midi: null } }],
+    ['stab in f sharp', { families: ['stab'], loop: false, note: { pitchClass: 6, midi: null } }],
     ['a chord in Dm7', { families: ['stab'], key: { root: 2, mode: 'minor' }, words: ['chord'] }],
     ['', { families: [] }],
   ] as const)('%s', (text, says) => {

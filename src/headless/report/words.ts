@@ -7,6 +7,7 @@
 import { listed } from '../names'
 import { counted } from '../say'
 import { type Compared, problemNamed } from './compare'
+import { gameLines } from './game-words'
 import { whenSaid } from './moments'
 import { type Outline } from './outline'
 import { besideEvenMix, otherRemarks } from './profile'
@@ -28,6 +29,8 @@ import { unseenLines } from './unseen'
 
 /** How many problems and remarks are told in full. */
 const IN_FULL = 3
+/** The same of the remarks on a rehearsal: each is of another sound of the game. */
+const OF_A_GAME = 8
 /** How much longer a report may be beside recordings than it is beside an even mix, in characters. */
 const LONGER = 250
 /** A change longer than this is told in words alone, in characters. */
@@ -76,7 +79,7 @@ function textOf(
   { since, beside, found: foundHere = false, score, heard }: WordsOptions,
   besideThem?: BesideThem,
 ): string {
-  const { title, problems, piece, credits } = report
+  const { title, problems, piece, game, credits } = report
   const found =
     problems.length === 0 ? 'no problem found' : `${counted(problems.length, 'problem')}`
   const figures = [
@@ -87,7 +90,13 @@ function textOf(
           ...levelLines(piece),
         ]
       : stretchLine(report)),
-    ...remarkLines(otherRemarks(report), ' in the report', score, besideThem?.others),
+    ...(game ? gameLines(game) : []),
+    ...remarkLines(
+      otherRemarks(report),
+      ' in the report',
+      score,
+      game ? OF_A_GAME : besideThem?.others,
+    ),
   ]
   return [
     `${title}: ${found}${besideThem?.found ?? ''}. ${aboutIt(report)}`,

@@ -2,6 +2,7 @@
 // the words, whether it goes round, the note, the key, the tempo. Letters and
 // numbers that could be anything are settled last, by what stands around them.
 
+import { kitCodeAt, phraseAt, phraseOf, refusedAt } from './name-phrases'
 import {
   DYNAMICS,
   KEY_FOLLOWS,
@@ -9,14 +10,13 @@ import {
   lastWhere,
   type Letter,
   letterAt,
-  LISTED,
   type Piece,
   piecesOf,
   SECTIONS,
   use,
 } from './name-pieces'
 import { type SoundFamily, type SoundGroup, type SoundKey } from './types'
-import { longestFrom, meaningOf, meaningOfCode, meaningOfEnd, type WordMeaning } from './words'
+import { meaningOf, meaningsIn } from './words'
 
 /** Something a name says, and how sure it is that it says that, 0 to 1. */
 export interface Named<T> {
@@ -52,6 +52,8 @@ export interface SaidFamily extends Word {
   readonly tag: string | undefined
   /** Whether it is a code of two capitals, as drum machines label their drums. */
   readonly isCode: boolean
+  /** What plays in the front of a word that it is only the end of: the flute of "fluteguitar". */
+  readonly front?: SoundFamily
 }
 
 /** A group that a word names, and not which of it. */
@@ -76,7 +78,9 @@ export interface Part {
 }
 
 /** What makes the number before it no tempo: 96k, 24 bit, 90's. */
-const UNITS = new Set('k khz hz bit bits rpm db ms s sec secs bar bars'.split(' '))
+export const UNITS = new Set(
+  'k khz hz bit bits rpm db ms s sec secs seconds minute minutes bar bars'.split(' '),
+)
 
 /** The surer of two readings, the second on a tie. */
 export function surer<T>(a: Named<T> | null, b: Named<T> | null): Named<T> | null {
@@ -105,7 +109,7 @@ export function readPart(text: string, folders: readonly Part[] = [], asked = fa
   readTempo(part)
   readLetters(part, folders)
   if (!asked) readLayers(part)
-  readPhrases(part)
+  readPhrases(part, folders)
   return part
 }
 
@@ -119,11 +123,12 @@ const isTempo = (number: number | null | undefined, least = 60, most = 200): num
  */
 const hasSpan = (all: readonly Piece[]): boolean =>
   all.some(({ number: most, gap }, i) => {
+    if (!isTempo(most)) return false
     const isWord = all[i - 1]?.low === 'to'
     const first = all[isWord ? i - 2 : i - 1]
     const least = first?.number
     const isJoined = isWord || (/^ ?[-\u2013] ?$/.test(gap) && first?.gap !== gap)
-    return isJoined && isTempo(least) && isTempo(most) && least < most && most < 2 * least
+    return isJoined && isTempo(least) && least < most && most < 2 * least
   })
 
 /** A number with `bpm` by it. With one on each side, as in `24 BPM 120`, the usual one of the two. */
@@ -209,7 +214,7 @@ function readLayers(part: Part): void {
     const { low } = piece
     const next = all[i + 1]
     const number = next?.use === null ? next.number : null
-    const two = DYNAMICS.get(`${low} ${next?.low}`)
+    const two = low === 'mezzo' ? DYNAMICS.get(`mezzo ${next?.low}`) : undefined
     const dynamic = two ?? DYNAMICS.get(isSoftly(all, i) ? 'p' : low)
     if (number !== null && (low === 'v' || low === 'vel' || low === 'velocity')) {
       part.velocity = { value: number, sure: 0.9 }
@@ -224,83 +229,52 @@ function readLayers(part: Part): void {
   })
 }
 
-interface Phrase {
-  readonly meaning: WordMeaning
-  readonly end: number
-  readonly isCode: boolean
-  /** Whether it is only a part of a longer word. */
-  readonly isPart: boolean
-}
+/** Whether something says that a sound is of a kit or a machine of drums: a folder of it, or what its name said before. */
+const isOfKit = (part: Part, folders: readonly Part[]): boolean =>
+  part.families.some(({ tag }) => tag === '808') ||
+  [part, ...folders].some(({ groups }) => groups.some(({ group }) => group === 'drums'))
 
-/** What the phrase of the table that begins at a piece says, or the piece alone. */
-function phraseAt(all: readonly Piece[], at: number): Phrase | null {
-  const { text, low } = all[at]
-  let phrase = low
-  let isListed = false
-  for (let end = at + 1; end < Math.min(all.length, at + longestFrom(low)); end += 1) {
-    phrase += ` ${all[end].low}`
-    isListed ||= LISTED.test(all[end].gap)
-    const meaning = meaningOf(phrase)
-    // "Bass & Drums" are two things, and "Drum & Bass" is one style.
-    if (meaning && !(isListed && meaning.family)) {
-      return { meaning, end: end + 1, isCode: false, isPart: false }
-    }
-  }
-  const code = meaningOfCode(text)
-  const own = code ?? meaningOf(low)
-  const meaning = own ?? meaningOfEnd(low)
-  return meaning
-    ? { meaning, end: at + 1, isCode: code !== undefined, isPart: own === undefined }
-    : null
-}
-
-const REFUSALS = new Set(['no', 'not', 'without', 'less'])
-/** What can stand between one of those and the word it refuses: "without much sub". */
-const PASSED_OVER = new Set(
-  'a an the any be have want too so very really quite that like as much many lot of'.split(' '),
-)
-
-/** Where the word is that a "no" or a "not" refuses, or -1. */
-function refusedAt(all: readonly Piece[], at: number): number {
-  if (!REFUSALS.has(all[at].low)) return -1
-  let found = at + 1
-  while (PASSED_OVER.has(all[found]?.low)) found += 1
-  // "No 5" is a number, and `Without You Vocal` is a vocal.
-  return all[found]?.number === null && !meaningOf(all[found].low)?.nothing ? found : -1
-}
-
-function readPhrases(part: Part): void {
+function readPhrases(part: Part, folders: readonly Part[]): void {
   const all = part.pieces
-  const words = (from: number, to: number) =>
-    all
-      .slice(from, to)
-      .map((piece) => piece.low)
-      .join(' ')
   all.forEach(({ low, number, use: used }, i) => {
     if (used) return
     const refused = refusedAt(all, i)
-    if (refused > 0) {
-      // "Drum Loop No Kick" is not a kick, and says so to whoever looks for one without.
-      const end = phraseAt(all, refused)?.end ?? refused + 1
-      part.tags.push({ word: `no ${words(refused, end)}`, at: i })
-      use(all, i, end, 'word')
+    if (refused) {
+      for (const word of refused.words) {
+        const { family, group, loop } = meaningOf(word) ?? {}
+        // "Not a loop" is a sound that plays once. What has no kick says so to whoever looks for one
+        // without.
+        const isLoop = loop !== undefined && (family ?? group) === undefined
+        if (isLoop) part.loop = { ...loop, value: !loop.value }
+        else part.tags.push({ word: `no ${word}`, at: i })
+      }
+      use(all, i, refused.end, 'word')
       return
     }
-    const found = phraseAt(all, i)
+    const found = phraseAt(all, i) ?? (isOfKit(part, folders) ? kitCodeAt(all, i) : null)
     if (!found) {
       // One letter is a label, but in a script where one sign is a word.
       const isWord = number === null && (low.length > 1 || /\p{Lo}/u.test(low))
       if (isWord) part.tags.push({ word: low, at: i })
+      for (const { family, tag = family } of meaningsIn(low)) {
+        if (tag) part.tags.push({ word: tag, at: i })
+      }
       return
     }
     const { meaning, end, isCode, isPart } = found
-    // A word that says nothing stays open: "a" can be the note at the end.
-    if (meaning.nothing) return
+    // A word that says nothing stays open: "a" can be the note at the end. What follows it in its
+    // phrase says nothing either: the chop of "to chop".
+    if (meaning.nothing) {
+      use(all, i + 1, end, 'word')
+      return
+    }
     const { family, group, tag, weight = 1 } = meaning
-    const word = { word: words(i, end), weight, at: i, end }
+    const word = { word: phraseOf(all, i, end), weight, at: i, end }
     // Whoever asks for the moondrone wants what is called so before any other drone.
     if (isPart) part.tags.push({ word: low, at: i })
-    if (family) part.families.push({ ...word, family, tag, isCode })
+    const [front] = isPart ? meaningsIn(low) : []
+    if (front?.family) part.tags.push({ word: front.tag ?? front.family, at: i })
+    if (family) part.families.push({ ...word, family, tag, isCode, front: front?.family })
     else if (tag) part.tags.push({ word: tag, at: i })
     if (group) part.groups.push({ ...word, group })
     if (meaning.loop) {
@@ -347,7 +321,7 @@ export function settleLetters(
   family: SoundFamily | undefined,
   folders: readonly Part[] = [],
 ): void {
-  if (family && NO_PITCH.has(family)) return
+  if (part.letters.length === 0 || (family && NO_PITCH.has(family))) return
   const isTuned = folders.some(({ pieces }) => pieces.some(({ low }) => TUNED.has(low)))
   const all = part.pieces
   const last = lastWhere(
@@ -385,12 +359,28 @@ const isKey = (all: readonly Piece[], at: number): boolean =>
 /** Thousands of samples in a second, which nobody counts beats in. */
 const RATES = new Set(['44.1', '88.2'])
 
+/**
+ * Whether a number is that of a model, with letters on both sides: the 140 of `zq140b`. A key
+ * or "bpm" after it is none of those, nor is the capital of a key behind a word in full:
+ * `Lantern120E`, `Pad120E`.
+ */
+function isModel(all: readonly Piece[], at: number): boolean {
+  const before = all[at - 1]
+  const after = all[at + 1]
+  if (before?.number !== null || after?.number !== null) return false
+  if (all[at].gap !== '' || after.gap !== '') return false
+  const isWord = before.low.length > 3 || saysKind([before])
+  const isKeyed = isWord && /^[A-G][#b]?$/.test(after.text)
+  return after.use !== 'key' && !after.low.startsWith('bpm') && !isKeyed
+}
+
 /** Whether a number can be a tempo, by itself and by what is beside it: not 01, Part 80, 90s or '98. */
 function looksLikeTempo(all: readonly Piece[], at: number, least?: number): boolean {
   const { text, number, gap } = all[at]
   const after = all[at + 1]
   return (
     isTempo(number, least ?? (after?.use === 'key' ? SLOWEST : undefined)) &&
+    !isModel(all, at) &&
     !text.startsWith('0') &&
     !RATES.has(text) &&
     !/['\u2019]$/.test(gap) &&
@@ -421,11 +411,10 @@ const REPEATED = 0.9
 /** A number alone is a tempo when it can be one and something else speaks for it. */
 export function settleTempo(part: Part, loopAround: boolean): void {
   const all = part.pieces
-  if (part.tempo || hasSpan(all)) return
   const letter = part.note !== null && part.note.value.midi === null
   const spoken = part.loop?.value === true || part.key
   const sure = spoken ? WRITTEN : loopAround ? 0.6 : letter ? 0.5 : 0
-  if (sure === 0) return
+  if (part.tempo || sure === 0 || hasSpan(all)) return
   const at = all.findIndex(
     ({ use: used }, i) => !used && !isJoined(all, i) && !isRate(all, i) && looksLikeTempo(all, i),
   )

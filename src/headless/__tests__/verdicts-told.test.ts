@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { tallyOf } from '../listening/verdicts'
-import { PROBLEMS, type Remark, REMARKS, type Report, UNSEEN } from '../report'
+import { type GameReport, PROBLEMS, type Remark, REMARKS, type Report, UNSEEN } from '../report'
 import { toldBefore } from '../tools/heard'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
@@ -787,6 +787,13 @@ describe('how much they spoke of, as {} tells it', () => {
 
 // --- What an answer has in it --------------------------------------------------------------------------------
 
+/** What a game did in a rehearsal in which nothing was asked of it. */
+const GAME: GameReport = {
+  ...{ music: [], layers: [], neverIn: [], passages: [], sounds: [], lines: [] },
+  ...{ missing: [], silent: [], unasked: [] },
+  groups: { music: null, ambience: null, effects: null, voice: null, rooms: null },
+}
+
 describe('the answer to what they said', () => {
   it('has three of their complaints in it, and how many more there are', async () => {
     const { made, told } = talk()
@@ -812,6 +819,40 @@ describe('the answer to what they said', () => {
     expect(await told({ of: 'owl@1', wrong: ['dry: harsh'] })).toContain(
       'They heard dry, which the report did not say: it missed that.',
     )
+  })
+
+  it('names what the report on a rehearsal can say, where they spoke of one', async () => {
+    const { made, told } = talk()
+    const said = 'while "hello" is spoken the rest is only 4 dB under it'
+    await made(
+      'Quay',
+      report('Quay', {
+        ...{ piece: undefined, game: GAME, problems: [{ code: 'covered_line', said }] },
+      }),
+      { kind: 'rehearsal' },
+    )
+    const [, first, ...lines] = await told({ of: 'quay@1', wrong: ['harsh'] })
+    expect(first).toMatch(/^"harsh" has no code/)
+    expect(lines).toEqual([
+      '- what the report said: covered_line',
+      '- what it did not say: silent, clipped, missing, never_heard, cut_music, lopsided, dark, narrow, silence_before, silence_inside, over_full_scale and as_made',
+      '- what no report looks at: one_speaker and material',
+      'A change that answers what is wrong goes to rehearse_game_audio: {"from": "quay@1", "change": {…}}',
+    ])
+  })
+
+  it('takes a word for the code of a game where it is said of a rehearsal, and of nothing else', async () => {
+    const { made, told, labels } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await made('Owl', report('Owl', { piece: undefined }), { kind: 'sound' })
+    await made('Quay', report('Quay', { piece: undefined, game: GAME }), { kind: 'rehearsal' })
+    const wrong = 'missing: the second half'
+    for (const of of [OF, 'owl@1']) {
+      await told({ of, wrong: [wrong] })
+      expect(await labels()).toEqual([`+"${wrong}"`])
+    }
+    await told({ of: 'quay@1', wrong: [wrong] })
+    expect(await labels()).toEqual(['+missing'])
   })
 
   it('names what the report on a piece can say, where they spoke of a reel of it', async () => {

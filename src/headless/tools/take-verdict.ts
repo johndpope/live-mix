@@ -51,7 +51,7 @@ import {
   type Verdict,
   wordsIn,
 } from '../listening/verdicts'
-import { type Report } from '../report'
+import { type Report, reportOn } from '../report'
 import { type ToolHost } from './host'
 import { changeTo } from './make'
 import { reportOnOne } from './one-variation'
@@ -237,7 +237,7 @@ async function ofPiece(heard: Heard, said: Said, around: Around): Promise<Taken>
         : []),
       ...wordLines(read, labels, backOf(heard, its, around.before), {
         ...(report && { codes: codesOf(report) }),
-        isPiece: work.report.piece !== undefined,
+        on: reportOn(work.report),
       }),
       ...unknownLines(labels),
       ...changeLines(labels, work),
@@ -262,9 +262,9 @@ const codesOf = ({ problems, remarks }: Report): string[] => [
 ]
 
 /** What the report said that a reel was cut from. */
-const saidIn = ({ piece }: Report, claims: readonly Claim[]): ReportCodes => ({
+const saidIn = (report: Report, claims: readonly Claim[]): ReportCodes => ({
   codes: [...new Set(claims.flatMap(({ code, told }) => (told ? [code] : [])))],
-  isPiece: piece !== undefined,
+  on: reportOn(report),
 })
 
 /** What is kept of the work that the labels are of: which one it is, and what its report said, where that is known. */

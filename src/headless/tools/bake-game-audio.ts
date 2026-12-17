@@ -1,0 +1,231 @@
+// The tool that makes the sound of a game into files. A bank goes in, whole or
+// by the name of a rehearsal of it, and a folder comes out that the game ships
+// as it is. It is the same folder each time, so a bake makes only what was
+// changed since the one before it.
+
+import { canonicalJson, type JsonObject } from '../../core/json'
+import { readBank } from '../../game/bank'
+import { bake, type Bake } from '../game/bake'
+import { withFolderSaid } from '../game/line'
+import { type Games } from '../game/games'
+import { type GameFormat } from '../game/pack'
+import { BANK_FILE } from '../game/record'
+import { thingsOf } from '../game/things'
+import { type Issue, stops } from '../issues'
+import { type ToolHost } from './host'
+import { listOf, mendedLines, MOST_WRONG, onceEach } from './make'
+import { type HowFar, type Order } from './making'
+import { saidWhole } from './memory-works'
+import { playedInBank } from './played'
+import { bakeData, bakeText, type Found } from './say-bake'
+import { playedAnyway } from './say-rejected'
+import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
+import { type Draft, type KeptWork, MAKERS, nameOfTitle, readWorkName } from './works'
+
+/** What a game and its rehearsals are kept as. */
+const KIND = 'rehearsal'
+
+interface Asked {
+  readonly bank?: JsonObject
+  readonly from?: string
+  readonly format?: GameFormat
+  readonly folder?: string
+  readonly stop?: boolean
+}
+
+/** What a bake comes to, with what was found before it. */
+type Baked = Found & {
+  readonly baked: Bake | { readonly wrong: string }
+  /** What is said of all in it that was rejected. */
+  readonly anyway: readonly string[]
+}
+
+async function bakeNamed(
+  { bank, from, format, folder: lines, stop = false }: Asked,
+  host: ToolHost,
+  run: ToolRun,
+): Promise<ToolAnswer> {
+  const { games, making } = host
+  if (!games) {
+    return refused(
+      'Nothing is written to a disk here, so no game could ship what is baked. It is baked where live-mix runs on a computer: from a terminal, or as a server of tools.',
+    )
+  }
+  if (bank && from !== undefined) {
+    return refused('"bank" is a whole one, and "from" is the name of one. Send one of the two.')
+  }
+  if (from === undefined) {
+    if (stop) return refused('"stop" needs "from": the name of what is being baked.')
+    if (!bank) return refused('Send "bank", or in "from" the name of a rehearsal that has one.')
+  }
+  const asked = from === undefined ? undefined : readWorkName(from, KIND)
+  if (asked && stop) {
+    return making.stop(whileBaked(asked.name))
+      ? { text: `The baking of ${asked.name} was ended. The next one goes on from there.` }
+      : refused(`Nothing is being baked under the name ${asked.name}.`)
+  }
+  // A name with no version is the newest one, and that is the one being baked.
+  if (asked && asked.version === undefined) {
+    const outcome = await making.join<Baked>(whileBaked(asked.name), run)
+    if (outcome) return answered(asked.name, outcome)
+  }
+
+  const named: Named = from === undefined ? { bank } : await bankCalled(from, host.works, games)
+  if ('wrong' in named) return refused(named.wrong)
+  // A rehearsal says where it had its lines from.
+  const folder = lines ?? named.folder
+  const { value, issues } = readBank(named.bank)
+  const found = value && (await thingsOf(value, host, { folder, signal: run.signal }))
+  const { title = '' } = value ?? {}
+  const untitled: Issue = {
+    ...{ kind: 'wrong', path: 'title' },
+    message: 'is missing, and the folder of the game is called by it, such as "Harbour town"',
+  }
+  const all = onceEach([
+    ...(value && title === '' ? [untitled] : []),
+    ...withFolderSaid(issues),
+    ...(found?.issues ?? []),
+  ])
+  if (!value || !found || stops(all)) return notBaked(all)
+
+  const anyway = await playedAnyway(playedInBank(named.bank ?? {}), host)
+  const name = nameOfTitle(title, KIND)
+  const its = { bank: named.bank ?? {}, format: format ?? null, folder: folder ?? null }
+  const order: Order<Baked> = {
+    name: whileBaked(name),
+    content: JSON.stringify(canonicalJson(its)),
+    make: async (how) => {
+      const { things, missing } = found
+      const baked = await bake(games.folder(name), { bank: value, things, format }, host, how)
+      return { baked, issues: all, missing, anyway }
+    },
+  }
+  if (making.has(order.name) && !making.hasOrder(order)) {
+    return refused(
+      `${name} is being baked. Wait for it with ${asCall({ from: name })}, and then bake again: both would write into one folder.`,
+    )
+  }
+  return answered(name, await making.order(order, run))
+}
+
+/** What a game is called while it is baked. Its rehearsal is something else. */
+const whileBaked = (name: string): string => `game ${name}`
+
+const asCall = (value: JsonObject): string => JSON.stringify(value)
+
+/** The bank that is meant, with the folder of its lines, or why there is none. */
+type Named = { readonly bank?: JsonObject; readonly folder?: string } | { readonly wrong: string }
+
+/** The bank in what was kept under a name: a rehearsal, or one that was not made yet. */
+async function bankCalled(from: string, works: ToolHost['works'], games: Games): Promise<Named> {
+  const found = await works.open(from)
+  const kept: KeptWork | Draft | undefined =
+    'work' in found ? found.work : 'draft' in found ? found.draft : undefined
+  // A piece can have the title of the game, and then the name alone is that of both.
+  const isNamed = kept?.kind === KIND || readWorkName(from, KIND).version !== undefined
+  const its = isNamed ? kept : ((await works.newest({ kind: KIND, title: from })) ?? kept)
+  if (its?.kind === KIND) {
+    const { title, document } = its
+    const { bank, folder } = document
+    return {
+      bank: { title, ...(bank as JsonObject) },
+      ...(typeof folder === 'string' && { folder }),
+    }
+  }
+  if (its) {
+    const [, what] = MAKERS[its.kind]
+    return {
+      wrong: `${its.name} is ${what}, and a bank is baked. Send "bank" with it in there, under "music", "stings" or "sounds".`,
+    }
+  }
+  if (!('wrong' in found)) return { wrong: `There is no bank under ${from}.` }
+  const { name, version } = readWorkName(from, KIND)
+  const { path, files } = games.folder(name)
+  const isBaked = version === undefined && (await files()).includes(BANK_FILE)
+  return {
+    wrong: isBaked
+      ? `${name} is baked, and what came of it is ${path}/${BANK_FILE}. The bank it was made from was sent whole, and only a rehearsal keeps one. Send "bank" again to bake it with something changed.`
+      : saidWhole(found),
+  }
+}
+
+// --- Answers ------------------------------------------------------------------------------
+
+function notBaked(issues: readonly Issue[]): ToolAnswer {
+  const wrong = issues.filter(({ kind }) => kind === 'wrong')
+  return refused(
+    [
+      `Nothing was baked: ${wrong.length === 1 ? 'one thing is' : `${wrong.length} things are`} wrong.`,
+      ...listOf(wrong, MOST_WRONG),
+      '',
+      ...mendedLines(issues),
+      'Put that right in the bank, and bake it again.',
+    ].join('\n'),
+  )
+}
+
+function answered(
+  name: string,
+  outcome: { readonly made: Baked } | { readonly howFar: HowFar },
+): ToolAnswer {
+  if ('howFar' in outcome) {
+    const { done, said } = outcome.howFar
+    return {
+      text: [
+        `${name} is being baked: ${Math.floor(done * 100)}% is done, ${said}.`,
+        `Call bake_game_audio again with ${asCall({ from: name })} and nothing else: that waits for it, and answers with what came of it. ${asCall({ from: name, stop: true })} ends it.`,
+      ].join('\n'),
+      data: { baking: name, done },
+    }
+  }
+  const { baked, anyway, ...found } = outcome.made
+  if ('wrong' in baked) return refused(`Nothing was baked. ${baked.wrong}`)
+  const text = bakeText(name, baked, found)
+  return {
+    text: anyway.length === 0 ? text : [...anyway, '', text].join('\n'),
+    data: bakeData(name, baked, found),
+  }
+}
+
+// --- The tool --------------------------------------------------------------------------------
+
+export const bakeGameAudio: HeadlessTool = {
+  name: 'bake_game_audio',
+  title: 'Bake the sound of a game',
+  description: [
+    'Makes the files that a game ships out of its bank, and writes bank.json beside them, from which the game plays by name. Bake what was rehearsed, or send a whole bank:',
+    '{"from":"harbour-town@2"}',
+    '{"bank":{"title":"Harbour town","sounds":{"step":{"sound":"footstep-gravel","variations":6}}}}',
+    'Each title has a folder. A bake makes again only what was changed, and writes over no file that it did not make. The answer says how much a player fetches, what stands out, whose recordings are in it, and how a page plays it. The way to work is in music_guide under "make-game-audio".',
+  ].join('\n'),
+  input: {
+    type: 'object',
+    properties: {
+      bank: {
+        type: 'object',
+        description: 'A whole bank. Its title names the folder.',
+      },
+      from: {
+        type: 'string',
+        description:
+          'A rehearsal by its name: harbour-town@2, or harbour-town for the newest. Or a bake that is still going on, to wait for it.',
+      },
+      format: {
+        type: 'string',
+        enum: ['opus', 'mp3', 'wav'],
+        description:
+          'What all but short effects is written as, which are always WAV. Opus unless given.',
+      },
+      folder: {
+        type: 'string',
+        description: 'Where the files of the lines are counted from, as /home/ada/voices.',
+      },
+      stop: { type: 'boolean', description: 'Ends the bake of the one in "from".' },
+    },
+    additionalProperties: false,
+  },
+  reach: 'open',
+  // What the last bake made under a title is gone once another is written over it.
+  deletes: true,
+  run: (args, host, run) => bakeNamed(args, host, run),
+}

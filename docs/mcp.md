@@ -182,7 +182,7 @@ await client.close()
 It prints this, with the report of the owl in place of the dots:
 
 ```
-music_guide, find_sounds, sound_folders, describe_sounds, try_sounds, add_sounds, fetch_sounds, label_sound, make_music, make_sound, measure_audio, make_profile, make_reel, keep_verdict
+music_guide, find_sounds, sound_folders, describe_sounds, try_sounds, add_sounds, fetch_sounds, label_sound, make_music, make_sound, rehearse_game_audio, bake_game_audio, measure_audio, make_profile, make_reel, keep_verdict
 0% 0 of 1 variations are made
 97% drawing
 owl@1 is made.
@@ -267,15 +267,16 @@ A client gets tools and nothing else: no resources and no prompts. With the firs
 answer it gets `instructions`, a few sentences on what the tools are for, which a
 client hands to its model. They send it to `music_guide` first, which has the
 pages of [skills/](https://github.com/kieranklaassen/live-mix/tree/main/skills): how a
-piece gets its idea, how it is written, mixed and checked, and what each kind of a sound
-effect takes.
+piece gets its idea, how it is written, mixed and checked, what each kind of a sound
+effect takes, and how the sound of a whole game is made.
 
 - **A tool** has a `name`, a `title`, a `description` and an `inputSchema`. Its
   annotations are `readOnlyHint`, true for `music_guide`, `find_sounds`, `sound_folders`
-  and `describe_sounds`, `destructiveHint`, true for the one that can delete what was
-  measured, `make_profile`, and `openWorldHint`, true for the one that goes to the network,
-  `fetch_sounds`. That a sound is offered again, after a no that was kept, is not counted
-  as deleting.
+  and `describe_sounds`, `destructiveHint`, true for the two that can take away what was
+  kept, and `openWorldHint`, true for the one that goes to the network, `fetch_sounds`.
+  The two are `make_profile`, which deletes what was measured, and `bake_game_audio`,
+  which writes over what a bake made before under the same title. That a sound is offered
+  again, after a no that was kept, is not counted as deleting.
 - **An answer** has a text first. With `"picture": true` a PNG picture follows it,
   as `image/png` in base64.
 - **`isError`** is true when a tool did not do what was asked. The text says why, and
@@ -319,31 +320,35 @@ aborted, and when their own time for it is up.
 
 There is one exception. A call that was already told that its work goes on, as in the
 next section, has been answered, and its work goes on whatever becomes of the call. A
-piece or a sound effect is then ended with `"stop": true`, a folder that is read or a
-profile that is measured with `"forget": true`. A trial, a reel and a download run to
-their end.
+piece, a sound effect, a rehearsal or a bake is then ended with `"stop": true`, a folder
+that is read or a profile that is measured with `"forget": true`. A trial, a reel and a
+download run to their end.
 
 ### Calls that take longer than a client waits
 
 A client gives up on a call after a while, both TypeScript libraries after 60
 seconds. A long piece takes longer, and so does a large folder or an archive. So
-`make_music`, `make_sound`, `try_sounds`, `make_reel`, `make_profile`, `add_sounds` and
-`fetch_sounds` wait 40 seconds for their work and then answer how far it is, while the
-work goes on:
+`make_music`, `make_sound`, `rehearse_game_audio`, `bake_game_audio`, `try_sounds`,
+`make_reel`, `make_profile`, `add_sounds` and `fetch_sounds` wait 40 seconds for their work
+and then answer how far it is, while the work goes on:
 
 ```
 a-long-evening is being made: 90% is done, measuring.
 Call make_music again with {"from":"a-long-evening"} and nothing else: that waits for it, and answers with its report. {"from":"a-long-evening","stop":true} ends it.
 ```
 
-| The next call                                           | What it does                                                                                                                              |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `{"from": "a-long-evening"}`                            | Waits for up to 40 seconds more, and answers with the report or with how far it is                                                        |
-| `{"from": "a-long-evening", "stop": true}`              | Ends it. What was made before under that name is as it was. A new piece that was ended before it was done is not kept: send it again      |
-| `{"from": "a-long-evening", "change": {…}}`             | Is refused until the first is done: `a-long-evening is being made. Wait for it with {"from":"a-long-evening"}, and then send the change.` |
-| Any of the other five with exactly what was sent before | Waits for the rest and answers with what came of it. Nothing is read or fetched twice, and a link that has run out since does no harm     |
-| `add_sounds` with that folder and `"forget": true`      | Ends the reading and takes the folder out of the library                                                                                  |
-| `make_profile` with that name and `"forget": true`      | Ends the measuring and deletes the profile                                                                                                |
+| The next call                                          | What it does                                                                                                                              |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `{"from": "a-long-evening"}`                           | Waits for up to 40 seconds more, and answers with the report or with how far it is                                                        |
+| `{"from": "a-long-evening", "stop": true}`             | Ends it. What was made before under that name is as it was. A new piece that was ended before it was done is not kept: send it again      |
+| `{"from": "a-long-evening", "change": {…}}`            | Is refused until the first is done: `a-long-evening is being made. Wait for it with {"from":"a-long-evening"}, and then send the change.` |
+| Any of the last five with exactly what was sent before | Waits for the rest and answers with what came of it. Nothing is read or fetched twice, and a link that has run out since does no harm     |
+| `add_sounds` with that folder and `"forget": true`     | Ends the reading and takes the folder out of the library                                                                                  |
+| `make_profile` with that name and `"forget": true`     | Ends the measuring and deletes the profile                                                                                                |
+
+A rehearsal and a bake are waited for and ended by the name of the game, as a piece is by
+its own: `{"from": "mountain-hut"}` to `bake_game_audio` waits for the bake. What a bake had
+made when it was ended stays, and the next one makes the rest.
 
 Other tools can be called meanwhile, and so can the same tool for something else.
 When the client closes the server, what is being made ends with it.
@@ -464,6 +469,12 @@ program bundled from the sources of this commit: every command, every message by
 the programs in TypeScript with both libraries and in Python, the piece that takes
 longer than 40 seconds, and the example. The two libraries and their versions are the
 ones named above, and the programs are not part of the repository.
+
+The two tools for a game came later. With them the server was asked by hand, over its
+standard streams and through neither library: for the list of tools as it is printed
+above, and for a bake that took longer than 40 seconds and was waited for by its name.
+The same bake was then begun anew, ended on its way with `"stop": true` and sent once more,
+and it found five of its ten things made already.
 
 Before that, a script outside the repository drove the server through both TypeScript
 libraries, with tools that were made for the trial. Of 300 calls at once each got its

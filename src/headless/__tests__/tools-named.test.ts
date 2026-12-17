@@ -47,7 +47,7 @@ describe('a sound of the library that a call names', () => {
     expect(await idFound('tp_break_dusty_90_Am.wav')).toBe(madeId(4))
     expect(await idFound('E.Piano')).toBe(madeId(6))
     expect(await idFound('low tide.bwf')).toBe(madeId(7))
-    expect(await idFound('Gulls.oga')).toBe(madeId(8))
+    for (const asked of ['gulls', 'Gulls.oga']) expect(await idFound(asked)).toBe(madeId(8))
   })
 
   it('is looked for in the folder that stands before its name', async () => {
