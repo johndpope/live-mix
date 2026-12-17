@@ -72,6 +72,16 @@ describe('where a piece is at each beat', () => {
     expect(line.barAt(22 + 4)).toEqual({ bar: 2, beat: 1 })
     expect(line.tempoAt(22 + 17)).toBe(60)
   })
+
+  it('begins anew in each round of something that plays it round and round, and goes on where it loops', () => {
+    const led = section('A', { pickup: 2 })
+    const round = new Timeline([led, SLOW], false).goingRound()
+    expect([round.loop, round.isAnew, round.pickup]).toEqual([true, true, 0])
+    expect([round.secondsAt(0), round.secondsAt(16), round.seconds]).toEqual([0, 8, 14])
+    const loop = new Timeline([led], true)
+    expect(loop.goingRound()).toBe(loop)
+    expect(loop.isAnew).toBe(false)
+  })
 })
 
 describe('a beat that gives and takes', () => {

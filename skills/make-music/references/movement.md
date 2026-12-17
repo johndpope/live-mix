@@ -49,7 +49,7 @@ Write a part as it stands once it is open. Then only the section that waits move
 }
 ```
 
-It gets brighter in every bar. Then it is wide and 9 LU louder, 7 in the copy for a phone ([checking](checking.md)).
+Every bar is brighter. Then it is wide and 9 LU louder, on a phone 7.
 
 - **Begin** an octave over the highest note, here F4, and never under 500 Hz. Lower down the filter is only a fader: from 200 Hz bar 1 came 18 dB softer on a phone.
 - **No `curve`.** A frequency moves in octaves. With ease-in the first four bars stood still, with ease-out the last four.
@@ -80,8 +80,8 @@ A loop, or a sound with no `cutoff`, gets an `auto-filter`. It opens only what i
 
 Open is 5 LU louder than shut, on a phone 8. Without the level it was none: what the effects of a group take comes back, up to 6 dB.
 
-- **Over a minute**, 32 bars here, it is one long move on the group, `"moves": {"auto-filter.cutoffHz": [[0, 500], [128, 18000]]}`, with the beat behind it too: beside the door its click is as bright in bar 1 as in the last.
-- What goes to a room goes past the door: move `room.level` too. The report's table of parts hears them before the door.
+- **Over a minute**, 32 bars here, it is one long move on the group, `"moves": {"auto-filter.cutoffHz": [[0, 500], [128, 18000]]}`, with the beat behind it too, or its click is as bright in bar 1 as in the last.
+- What goes to a room goes past the door: move `room.level` too. The report hears the parts before the door.
 
 ## A chord that lives
 
@@ -106,7 +106,7 @@ Open is 5 LU louder than shut, on a phone 8. Without the level it was none: what
 }
 ```
 
-It gets twice as bright, and dark again. On a part a wave runs on through all sections, in a section it begins anew.
+On a part a wave runs on through all sections, in a section it begins anew. With `"loop": true` it begins again at the seam: let `every` go into the beats of the piece, and end other moves where they began.
 
 ## A bass that wobbles
 
@@ -133,7 +133,7 @@ It gets twice as bright, and dark again. On a part a wave runs on through all se
 }
 ```
 
-The low end moves by 2 dB: the sub stands still. A wave has one speed in a section.
+The low end moves by 2 dB: the sub stands still.
 
 ## Smaller moves
 

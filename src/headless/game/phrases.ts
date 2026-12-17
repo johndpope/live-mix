@@ -7,6 +7,7 @@
 // that comes in there has it from there on.
 
 import { timelineOf } from '../piece/clock'
+import { type Course, coursesOf } from '../piece/lanes'
 import {
   HELD_GAIN,
   type HeldNote,
@@ -16,8 +17,10 @@ import {
 } from '../piece/perform'
 import { type Piece, type PiecePart, type Section } from '../piece/format'
 import { SHORTEST_SEC } from '../piece/slurs'
+import { STOCK_DEVICES } from '../piece/sounds'
 import { planLoop } from '../piece/takes'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
+import { footedRound } from './goes-on'
 
 /** Two times, and two beats, this near each other are the same one. */
 const SAME = 1e-6
@@ -67,6 +70,7 @@ export interface PlannedPhrase {
 export interface PlannedMusic {
   readonly piece: Piece
   readonly timeline: Timeline
+  readonly courses: readonly Course[]
   /** How long the phrases are together. */
   readonly seconds: number
   readonly played: readonly PlayedPart[]
@@ -79,6 +83,9 @@ export type Performs = (
   timeline: Timeline,
 ) => readonly PlayedPart[] | Promise<readonly PlayedPart[]>
 
+/** What each part plays in a round of so many seconds, for whoever plays it another way than the piece does. */
+export type PlayedOtherwise = (played: PlayedPart, roundSec: number) => PlayedPart
+
 /**
  * Cuts a piece into its phrases. `performs` says what its instruments are
  * given. Without it that is what is played, and none of them was heard.
@@ -86,12 +93,15 @@ export type Performs = (
 export async function planMusic(
   written: Piece,
   performs: Performs = perform,
+  otherwise: PlayedOtherwise = (played) => played,
 ): Promise<PlannedMusic> {
   const piece = { ...written, form: firstsOf(written.form) }
   const timeline = timelineOf(piece, true)
   const { places } = timeline
   const seconds = timeline.seconds - places[0].startSec
-  const played = await performs(piece, timeline)
+  const courses = coursesOf(piece, timeline, STOCK_DEVICES)
+  const struck = await performs(piece, timeline)
+  const played = footedRound(struck, timeline, piece).map((each) => otherwise(each, seconds))
   const split = played.map((each) => ({ part: each.part, ...splitUp(each, timeline, seconds) }))
   const phrases = places.map((place, index): PlannedPhrase => {
     const lasts = place.endSec - place.startSec
@@ -104,14 +114,20 @@ export async function planMusic(
       parts: parts.filter((each) => each.notes.length + each.held.length + each.shares.length > 0),
     }
   })
-  return { piece, timeline, seconds, played, phrases }
+  return { piece, timeline, courses, seconds, played, phrases }
 }
+
+/** All that something of a piece says, as text. What it has by name is in maps, of which JSON has nothing by itself. */
+export const inText = (it: object): string =>
+  JSON.stringify(it, (_, value: unknown) =>
+    value instanceof Map ? [...(value as Map<unknown, unknown>)] : value,
+  )
 
 /** The sections of a form, with the first one that is the same in the place of each that only has another name. */
 function firstsOf(form: readonly Section[]): Section[] {
   const known = new Map<string, Section>()
   return form.map((section) => {
-    const content = JSON.stringify({ ...section, name: '', lines: [...section.lines] })
+    const content = inText({ ...section, name: '' })
     const first = known.get(content) ?? section
     known.set(content, first)
     return first
@@ -216,9 +232,13 @@ function placedIn(
   const written = timeline.secondsAt(beat) - places[index].startSec
   const at = from + Math.round((written - from) / seconds) * seconds
   const atSec = Math.max(0, at)
+  const { durSec, ringsSec } = note
   return {
     index,
-    note: { ...note, atSec, durSec: Math.max(SHORTEST_SEC, at + note.durSec - atSec) },
+    note: {
+      ...{ ...note, atSec, durSec: Math.max(SHORTEST_SEC, at + durSec - atSec) },
+      ...(ringsSec !== undefined && { ringsSec: at + ringsSec - atSec }),
+    },
   }
 }
 
@@ -261,9 +281,10 @@ const rounded = (value: number): number => Math.round(value / SAME)
 const strikeOf = ({ gain = HELD_GAIN }: HeldNote): number => rounded(gain)
 
 /**
- * What tells the sound of some parts in a phrase from every other. Two phrases
- * in which they play the same way have the same one, wherever those lie in
- * the piece: how the music around them moves is as it is at the first of them.
+ * What tells the sound of some parts in a phrase from every other, but for
+ * where it stands in the piece, of which `isAlike` knows. Two phrases in which
+ * they play the same way have the same one. How the next section moves what a
+ * room has left of them is as it is at the first of them.
  */
 export function soundOf(
   { seconds, place }: PlannedPhrase,

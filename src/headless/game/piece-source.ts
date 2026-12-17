@@ -8,6 +8,7 @@ import { soundFinder } from '../tools/finder'
 import { type ToolHost } from '../tools/host'
 import { noSound } from '../tools/memory-works'
 import { type KeptWork, MAKERS, readWorkName } from '../tools/works'
+import { inText } from './phrases'
 import { fromElsewhere, type UsedSound } from './thing'
 import { versionOf, versionSaid } from './versions'
 
@@ -66,12 +67,8 @@ async function pieceCalled(
 }
 
 /** All that decides how a piece sounds. */
-export function contentOf(piece: Piece): JsonValue {
-  const plain = JSON.stringify({ ...piece, title: undefined }, (_, value: unknown) =>
-    value instanceof Map ? [...(value as Map<unknown, unknown>)] : value,
-  )
-  return JSON.parse(plain) as JsonValue
-}
+export const contentOf = (piece: Piece): JsonValue =>
+  JSON.parse(inText({ ...piece, title: undefined })) as JsonValue
 
 /** The recordings from elsewhere that its parts play. */
 export const usedIn = ({ parts }: Piece): readonly UsedSound[] =>

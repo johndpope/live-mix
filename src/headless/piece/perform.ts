@@ -142,7 +142,7 @@ export function semitonesFor({ plays }: PartSound, note: number): number {
 }
 
 /** How long a recording lasts when it is played for a note: higher is shorter. */
-function lengthOf(sound: PartSound, note: number): number {
+export function lengthOf(sound: PartSound, note: number): number {
   if (sound.plays.kind !== 'recording') return Infinity
   return sound.plays.seconds / 2 ** (semitonesFor(sound, note) / 12)
 }

@@ -110,12 +110,14 @@ export class Timeline {
   /**
    * @param bendOf How the beat is bent in a section, in beats of the piece.
    * @param alike A section is played each time it comes as it was the first time, down to what is left to chance.
+   * @param isAnew It goes round, and begins anew each time: what a foot has left ringing at its end is damped at its start.
    */
   constructor(
-    form: readonly Section[],
+    private readonly form: readonly Section[],
     readonly loop: boolean,
-    bendOf: (section: Section) => Bend = () => [],
-    alike = false,
+    private readonly bendOf: (section: Section) => Bend = () => [],
+    private readonly alike = false,
+    readonly isAnew = false,
   ) {
     this.pickup = loop || form.length === 0 ? 0 : form[0].pickup
     const rounds = new Map<string, number>()
@@ -144,6 +146,11 @@ export class Timeline {
     this.ramps = ramps
     this.beats = beat
     this.seconds = sec
+  }
+
+  /** The same for something that plays it round after round. One that is over at its end begins anew each time. */
+  goingRound(): Timeline {
+    return this.loop ? this : new Timeline(this.form, true, this.bendOf, this.alike, true)
   }
 
   /** The ramp a beat of the piece is in: the first for a pickup, the last for what rings past the end. */

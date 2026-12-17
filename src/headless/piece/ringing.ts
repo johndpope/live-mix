@@ -290,7 +290,7 @@ function withEnd(
 export function ringsIn(
   { part: { sound }, pedal }: PlayedPart,
   keys: readonly (Key & { readonly ringsSec?: number })[],
-  { loop, seconds }: Timeline,
+  { loop, seconds }: Pick<Timeline, 'loop' | 'seconds'>,
 ): number[] {
   if (!pedal || pedalControl(sound) === undefined) {
     return keys.map(({ durSec, ringsSec = durSec }) => ringsSec)

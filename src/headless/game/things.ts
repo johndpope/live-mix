@@ -7,7 +7,7 @@ import { type BankSting, type GameBank, type SoundSource } from '../../game/type
 import { inside } from '../fields'
 import { type Issue, stops } from '../issues'
 import { type JobRun } from '../jobs'
-import { renderPiece } from '../piece'
+import { type RenderedPiece, renderPiece } from '../piece'
 import { type ToolHost } from '../tools/host'
 import { sideBySide } from '../tools/make-sound'
 import { lineThing } from './line'
@@ -142,6 +142,18 @@ function endsSaid(kind: ThingKind, toLoop: Ending['toLoop']): string {
   return `It is ${isBed ? 'a bed' : 'held'} and does not go round: each time it is over a game begins it again, and that is heard. ${next}`
 }
 
+/** A sting under a pedal that rings on for longer than this after its last bar is told of, in seconds. */
+const RINGS_LONG_SEC = 3
+
+/** What a pedal does to a sting: the music stays back for as long as anything of it rings. */
+function ringsSaid({ audio, prepared: { timeline, parts } }: RenderedPiece): string[] {
+  const rings = audio.channels[0].length / audio.sampleRate - timeline.seconds
+  if (rings < RINGS_LONG_SEC || !parts.some(({ played }) => played.pedal)) return []
+  return [
+    `It rings on for ${rings.toFixed(1)} s after its last bar, and the music stays back for all of that. It is over sooner with a "pedal" that comes up in that bar, or with none.`,
+  ]
+}
+
 async function stingThing(name: string, sting: BankSting, host: ToolHost): Promise<FoundThing> {
   const path = inside('stings', name)
   const { piece: written, sound } = sting
@@ -163,11 +175,11 @@ async function stingThing(name: string, sting: BankSting, host: ToolHost): Promi
   const piece = { ...found.piece, loop: false }
   const make = async (run?: JobRun): Promise<MadeThing> => {
     const { workers, held } = host
-    const { audio } = await renderPiece(piece, { workers, held, ...run })
+    const rendered = await renderPiece(piece, { workers, held, ...run })
     return {
-      sounds: [{ audio, round: false, end: '' }],
+      sounds: [{ audio: rendered.audio, round: false, end: '' }],
       baked: (files) => ({ files: [...files] }),
-      said: [],
+      said: ringsSaid(rendered),
     }
   }
   const thing: Thing = {

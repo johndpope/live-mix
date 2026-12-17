@@ -22,6 +22,21 @@ export function fade(channels: readonly Float32Array[], comes: number, goes: num
   }
 }
 
+/** The frame from which on a sound stays `overDb` under the loudest it was, to within a look. */
+export function overAt(
+  channels: readonly Float32Array[],
+  sampleRate: number,
+  overDb: number,
+): number {
+  const block = Math.round(LOOK_SEC * sampleRate)
+  const still = peakOf(channels) * 10 ** (-overDb / 20)
+  let end = Math.ceil(channels[0].length / block)
+  const loud = (index: number): boolean =>
+    peakOf(channels.map((each) => each.subarray(index * block, (index + 1) * block))) > still
+  while (end > 1 && !loud(end - 1)) end -= 1
+  return end * block
+}
+
 /**
  * A copy of a sound up to where it stays `overDb` under the loudest it was. A
  * sound that has not come to that by its end goes out slowly there.
@@ -32,14 +47,8 @@ export function rungOut(
   overDb: number,
 ): Float32Array[] {
   const total = channels[0].length
-  const block = Math.round(LOOK_SEC * sampleRate)
-  const still = peakOf(channels) * 10 ** (-overDb / 20)
-  let end = Math.ceil(total / block)
-  const loud = (index: number): boolean =>
-    peakOf(channels.map((each) => each.subarray(index * block, (index + 1) * block))) > still
-  while (end > 1 && !loud(end - 1)) end -= 1
   const cut = Math.round(CUT_SEC * sampleRate)
-  const over = end * block + cut
+  const over = overAt(channels, sampleRate, overDb) + cut
   const kept = channels.map((channel) => channel.slice(0, over))
   fade(kept, 0, over <= total ? cut : Math.round(GOES_SEC * sampleRate))
   return kept
