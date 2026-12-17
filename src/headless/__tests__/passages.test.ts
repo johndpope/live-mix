@@ -16,6 +16,7 @@ import { renderPiece } from '../piece/render'
 import { groupOf, placeOf } from '../piece/roles'
 import { timelineOf } from '../piece/clock'
 import { bankSound } from '../piece/sounds'
+import { codeIn, fileText, tablesOn } from './docs-pages'
 import { click, finderOf, hiss, recording, take, tone } from './piece-support'
 import { readAssetsFromSource } from './support'
 
@@ -51,6 +52,8 @@ const TYPICAL: Readonly<Record<Role, Candidate>> = {
 
 /** The roles that a tune is written for, in which one note goes on to the next. */
 const TUNEFUL = ['lead', 'voice', 'bass', 'chords', 'pluck', 'bell', 'pad'] as const
+/** Those of them that never play two notes at once. */
+const ONE_AT_A_TIME = ['lead', 'voice', 'bass', 'pluck', 'bell'] as const
 /** The drums that are heard one at a time. */
 const ONE_DRUM = ['kick', 'snare', 'hats', 'percussion'] as const
 
@@ -58,6 +61,14 @@ const ONE_DRUM = ['kick', 'snare', 'hats', 'percussion'] as const
 const sampled = (low: number, high: number): Candidate => ({
   sound: { ...ofBank('organ').sound, id: 'lib:sampled', name: 'Sampled', range: [low, high] },
 })
+
+/** From where to where such a sound can go, from three octaves and a half to five notes. */
+const FEW = [
+  ...[24, 42].flatMap((low) => [54, 60, 66].map((high) => [low, high] as const)),
+  ...[54, 66, 72].map((low) => [low, low + 24] as const),
+  ...[20, 48, 60, 65].map((low) => [low, low + 11] as const),
+  [62, 66] as const,
+]
 
 /** A loop of `beats` at `bpm`, struck on each of them. */
 function loopOf(bpm: number, beats: number, more: { key?: null; tail?: number } = {}): Candidate {
@@ -145,6 +156,31 @@ const notesOf = ({ lines }: Section, part: string): readonly Struck[] =>
 const underIn = ({ lines }: Section): string[] =>
   [...lines].filter(([name, its]) => name !== IT && its.length > 0).map(([name]) => name)
 
+/** All of a passage from its first beat to its last: what the sound that is tried plays, and the notes under it. */
+function heardIn({ piece }: Read): { its: Struck[]; under: Struck[] } {
+  const [alone, together] = piece.form
+  const later = (each: Struck): Struck => ({
+    ...each,
+    beat: each.beat + alone.bars * alone.beatsPerBar,
+  })
+  const under = underIn(together).filter((name) => name !== 'drums')
+  return {
+    its: [...strikesIn(alone), ...strikesIn(together).map(later)],
+    under: under.flatMap((name) => notesOf(together, name).map(later)),
+  }
+}
+
+const isTogether = (one: Struck, other: Struck): boolean =>
+  one.beat < other.beat + other.beats && other.beat < one.beat + one.beats
+
+/** Each two of them that sound together a semitone from one another, or as much and some octaves. */
+const rubsIn = (notes: readonly Struck[], others: readonly Struck[]): string[] =>
+  others.flatMap((one) =>
+    notes
+      .filter((each) => isTogether(each, one) && Math.abs(each.note - one.note) % 12 === 1)
+      .map((each) => `${pitchName(each.note)} beside ${pitchName(one.note)}`),
+  )
+
 const partsOf = (document: JsonObject): Readonly<Record<string, JsonValue>> =>
   document.parts as JsonObject
 
@@ -212,11 +248,14 @@ describe('the passage of a role', () => {
     }
   })
 
-  it.each(ROLES)('%s has as much of one room as what is under it', async (role) => {
-    const { piece } = await read(TYPICAL[role], role)
+  it.each(ROLES)('%s has as much of one room as what is under it, at -14 dB', async (role) => {
+    const { document, piece } = await read(TYPICAL[role], role)
     const [first, ...others] = piece.parts.map(({ sends }) => [...sends])
     expect(first).toHaveLength(1)
     expect(others).toEqual(others.map(() => first))
+    for (const [name, part] of Object.entries(partsOf(document))) {
+      expect(part, name).toMatchObject({ send: { room: -14 } })
+    }
   })
 
   it.each(ROLES)('%s is played by a hand, at a pace that is the same for all', async (role) => {
@@ -263,23 +302,43 @@ describe('the passage of a role', () => {
   )
 
   it.each([...TUNEFUL, 'drone'] as const)('%s has nothing under it that rubs', async (role) => {
-    const { piece } = await read(TYPICAL[role], role)
-    const [alone, together] = piece.form
-    const from = alone.bars * alone.beatsPerBar
-    const later = (each: Struck): Struck => ({ ...each, beat: each.beat + from })
-    const its = [...strikesIn(alone), ...strikesIn(together).map(later)]
-    const under = underIn(together)
-      .filter((name) => name !== 'drums')
-      .flatMap((name) => notesOf(together, name).map(later))
-    // A semitone from a note, or as much and some octaves.
-    const rubs = under.flatMap((one) =>
-      its
-        .filter((each) => each.beat < one.beat + one.beats && one.beat < each.beat + each.beats)
-        .filter((each) => Math.abs(each.note - one.note) % 12 === 1)
-        .map((each) => `${pitchName(each.note)} beside ${pitchName(one.note)}`),
-    )
+    const { its, under } = heardIn(await read(TYPICAL[role], role))
     expect(under.length).toBeGreaterThan(0)
-    expect(rubs).toEqual([])
+    expect(rubsIn(its, under)).toEqual([])
+  })
+
+  it.each([...TUNEFUL, 'drone'] as const)(
+    '%s has no two notes of its own that rub, however few a sound has',
+    async (role) => {
+      for (const [low, high] of [[0, 127] as const, ...FEW]) {
+        const { its } = heardIn(await read(sampled(low, high), role))
+        expect(its.length, `${low} to ${high}`).toBeGreaterThan(1)
+        expect(rubsIn(its, its), `${low} to ${high}`).toEqual([])
+      }
+    },
+  )
+
+  it('is played an octave higher by a bell than by what is plucked, bar for bar', async () => {
+    const bars = async (role: Role): Promise<number[][]> => {
+      const { its } = heardIn(await read(TYPICAL[role], role))
+      return [0, 1, 2, 3].map((bar) => {
+        const notes = its.filter(({ beat }) => Math.floor(beat / 4) === bar).map(({ note }) => note)
+        return [Math.min(...notes), Math.max(...notes)]
+      })
+    }
+    const [plucked, bell] = await Promise.all([bars('pluck'), bars('bell')])
+    expect(bell).toEqual(plucked.map((ends) => ends.map((note) => note + 12)))
+  })
+
+  it('never lets a drone stop: what it comes home on goes on while the others come in', async () => {
+    const { its } = heardIn(await read(TYPICAL.drone, 'drone'))
+    const at = (beat: number): number[] =>
+      its
+        .filter((each) => each.beat <= beat && beat < each.beat + each.beats)
+        .map(({ note }) => note)
+    // They come in on the last beat of the second bar.
+    expect(at(7.5)).toHaveLength(2)
+    expect(at(8)).toEqual(at(7.5))
   })
 
   it('gives what rings for seconds no note that is a semitone from the one before', async () => {
@@ -317,6 +376,19 @@ describe('the passage of a role', () => {
       expect(Math.max(...steps) * 127).toBeLessThanOrEqual(13.001)
     }
   })
+
+  it.each(ONE_AT_A_TIME)(
+    '%s is struck harder as it goes up and softer as it goes down, where it is alone',
+    async (role) => {
+      const [alone] = (await read(TYPICAL[role], role)).piece.form
+      const line = strikesIn(alone)
+      const against = line.slice(1).filter(({ note, velocity }, n) => {
+        const isUp = note >= line[n].note
+        return isUp ? velocity <= line[n].velocity : velocity >= line[n].velocity
+      })
+      expect(against.map(({ beat, note }) => `${pitchName(note)} on ${beat}`)).toEqual([])
+    },
+  )
 
   it.each([...TUNEFUL, 'drone'] as const)('%s comes home with the others', async (role) => {
     const { piece } = await read(TYPICAL[role], role)
@@ -385,6 +457,46 @@ describe('what is under the sound that is tried', () => {
     return parts.filter(({ name }) => name !== IT).map((part) => part.role)
   }
 
+  const told = tablesOn(fileText('docs/report.md')).get('table: passages')?.rows ?? []
+
+  it.each(ROLES)('is what the page says of %s', async (role) => {
+    const rows = told.filter(([roles]) => codeIn(roles).includes(role))
+    expect(rows).toHaveLength(1)
+    const { document } = await read(TYPICAL[role], role)
+    const under = Object.entries(partsOf(document)).flatMap(([name, part]) => {
+      const { sound, preset } = part as { sound: string; preset?: string }
+      return name === IT ? [] : [preset === undefined ? sound : `${sound}: ${preset}`]
+    })
+    expect(under).toEqual(codeIn(rows[0][2]))
+  })
+
+  it('goes down with a tune that is over it, and is struck softer all the way', async () => {
+    for (const role of ['lead', 'voice'] as const) {
+      const { form } = (await read(TYPICAL[role], role)).piece
+      const [, together] = form
+      const piano = lineOf(notesOf(together, 'chords'))
+      const levels = piano.map(({ velocity }) => velocity)
+      expect(levels.length).toBeGreaterThan(2)
+      expect(levels.slice(1).every((level, n) => level < levels[n])).toBe(true)
+      for (const { beat, velocity } of piano) {
+        const over = strikesIn(together).find((each) => each.beat === beat)
+        expect(over?.velocity, `${role} on ${beat}`).toBeGreaterThan(velocity)
+      }
+    }
+  })
+
+  it('holds nothing that is struck over it, where only the start of that would be heard', async () => {
+    for (const role of ['pluck', 'bell'] as const) {
+      const [, together] = (await read(TYPICAL[role], role)).piece.form
+      const organ = notesOf(together, 'pad')
+      expect(organ.length).toBeGreaterThan(2)
+      const same = strikesIn(together).filter((one) =>
+        organ.some((each) => isTogether(one, each) && each.note === one.note),
+      )
+      expect(same.map(({ note }) => pitchName(note))).toEqual([])
+    }
+  })
+
   it.each(['pluck', 'bell'] as const)('is held where that is struck as %s', async (role) => {
     const under = await rolesUnder(role)
     expect(under).toContain('pad')
@@ -439,15 +551,16 @@ describe('what is under the sound that is tried', () => {
 
 describe('a sound that has not every note', () => {
   const classes = (section: Section): number[] => strikesIn(section).map(({ note }) => note % 12)
+  const NARROW = [
+    [72, 96],
+    [20, 40],
+    [60, 71],
+  ] as const
 
-  it.each(TUNEFUL)('plays all of %s, moved by whole octaves', async (role) => {
+  it.each(ONE_AT_A_TIME)('plays all of %s, moved by whole octaves', async (role) => {
     const plain = await read(sampled(0, 127), role)
     expect(plain.said).toEqual([])
-    for (const [low, high] of [
-      [72, 96],
-      [20, 40],
-      [60, 71],
-    ]) {
+    for (const [low, high] of NARROW) {
       const { piece, said } = await read(sampled(low, high), role)
       for (const [index, section] of piece.form.entries()) {
         const notes = strikesIn(section)
@@ -464,6 +577,73 @@ describe('a sound that has not every note', () => {
     }
   })
 
+  it.each(['chords', 'pad'] as const)(
+    'plays all of %s so, but for the notes of a chord that would rub there',
+    async (role) => {
+      const plain = heardIn(await read(sampled(0, 127), role)).its
+      const isSame = (one: Struck, other: Struck): boolean =>
+        one.beat === other.beat && one.note % 12 === other.note % 12
+      for (const [low, high] of NARROW) {
+        const { its, under } = heardIn(await read(sampled(low, high), role))
+        expect(its.every(({ note }) => note >= low && note <= high)).toBe(true)
+        // It strikes what it does with every note, and on each beat it does.
+        expect(its.filter((one) => !plain.some((each) => isSame(one, each)))).toEqual([])
+        const beats = (all: readonly Struck[]): Set<number> => new Set(all.map(({ beat }) => beat))
+        expect(beats(its)).toEqual(beats(plain))
+        // What is missing is a semitone from something that is heard then, up or down.
+        const missing = plain.filter((one) => !its.some((each) => isSame(one, each)))
+        const needless = missing.filter(
+          (one) =>
+            ![...its, ...under].some(
+              (each) =>
+                isTogether(one, each) && [1, 11].includes(Math.abs(each.note - one.note) % 12),
+            ),
+        )
+        expect(needless.map(({ beat, note }) => `${pitchName(note)} on ${beat}`)).toEqual([])
+      }
+    },
+  )
+
+  it.each<[role: Role, low: number, high: number, octaves: number]>([
+    ['lead', 24, 66, -1],
+    ['voice', 60, 108, 1],
+    ['chords', 24, 66, -1],
+    ['pluck', 60, 108, 1],
+    ['bell', 24, 72, -2],
+    ['bass', 60, 108, 3],
+    ['pad', 54, 108, 1],
+    ['drone', 24, 54, -1],
+  ])(
+    'plays all of %s as one, from %i to %i, where it has it in other octaves',
+    async (role, low, high, octaves) => {
+      const [plain, few] = await Promise.all([
+        read(sampled(0, 127), role),
+        read(sampled(low, high), role),
+      ])
+      // Not one phrase is higher or lower beside the next than it is written.
+      expect(few.piece.form.map(strikesIn)).toEqual(
+        plain.piece.form.map((section) =>
+          strikesIn(section).map((each) => ({ ...each, note: each.note + 12 * octaves })),
+        ),
+      )
+      expect(few.said).toHaveLength(1)
+    },
+  )
+
+  it.each<[role: Role, low: number, high: number, last: string]>([
+    // As one it would end on F4 beside the E4 of the piano, and an octave lower on A3 beside its Bb3.
+    ['bass', 48, 108, 'F3'],
+    ['lead', 24, 76, 'A4'],
+  ])(
+    'plays %s phrase by phrase, from %i to %i, where all of it as one would rub',
+    async (role, low, high, last) => {
+      const passage = await read(sampled(low, high), role)
+      const { its, under } = heardIn(passage)
+      expect(rubsIn(its, under)).toEqual([])
+      expect(pitchName(its[its.length - 1].note)).toBe(last)
+    },
+  )
+
   it('keeps the line of a phrase that fits as a whole', async () => {
     // Two octaves hold each phrase of the tune, so none of them is broken up.
     const steps = (section: Section, bar: number): number[] => {
@@ -474,6 +654,68 @@ describe('a sound that has not every note', () => {
     const [moved] = (await read(sampled(72, 96), 'lead')).piece.form
     for (const bar of [0, 1]) expect(steps(moved, bar)).toEqual(steps(plain, bar))
   })
+
+  /** What is struck at once in a passage, one stroke after another, each from its lowest note. */
+  const strokesOf = ({ piece }: Read): string[] =>
+    piece.form.flatMap((section) => {
+      const all = strikesIn(section)
+      return [...new Set(all.map(({ beat }) => beat))].map((beat) =>
+        all
+          .filter((each) => each.beat === beat)
+          .map(({ note }) => pitchName(note, true))
+          .join(' '),
+      )
+    })
+
+  it('keeps a chord together where a phrase of them does not fit', async () => {
+    // Both of the last chords fit into it, but not in the same octave.
+    expect(strokesOf(await read(sampled(58, 79), 'pad')).slice(2)).toEqual([
+      'Bb3 D4 F4 A4',
+      'A4 C5 E5 G5',
+    ])
+  })
+
+  it.each<[role: Role, low: number, high: number, played: string[], said: string]>([
+    // A seventh that lies under its root is a semitone from it. The last chord has none.
+    [
+      ...(['pad', 60, 71] as const),
+      ['C4 F4 A4', 'D4 F4 Bb4', 'D4 F4 Bb4', 'C4 E4 G4 A4'],
+      'It has C4 to B4, so E and A are left out of chords where they would clash with another note.',
+    ],
+    // The tune keeps each of its notes, and what carries it makes room.
+    [
+      ...(['chords', 60, 71] as const),
+      [
+        ...['C4 E4 A4', 'D4', 'C4 F4 A4', 'C4 E4 A4', 'D4', 'D4 F4 Bb4'],
+        ...['D4 F4 Bb4', 'C4', 'D4 E4 A4', 'G4', 'C4 E4 G4 A4'],
+      ],
+      'It has C4 to B4, so F, A and Bb are left out of chords where they would clash with another note.',
+    ],
+    // The note that lies on stays, and what comes over it makes room.
+    [
+      ...(['drone', 60, 71] as const),
+      ['F4', 'A4', 'C4', 'C4 F4'],
+      'It has C4 to B4, so E is left out of chords where it would clash with another note.',
+    ],
+    // So low it is among the notes of the bass, which are the same for every sound.
+    [
+      ...(['pad', 24, 54] as const),
+      ['F1 A1 C2 E2', 'F1 Bb1 D2', 'Bb1 D2 F2 A2', 'A1 C2 G2'],
+      'It has C1 to F#3, so E and A are left out of chords where they would clash with another note.',
+    ],
+  ])(
+    'does without a note of a chord that would rub, and says so: %s from %i to %i',
+    async (role, low, high, played, sentence) => {
+      const passage = await read(sampled(low, high), role)
+      expect(strokesOf(passage)).toEqual(played)
+      expect(passage.said).toEqual([
+        `It has ${pitchName(low)} to ${pitchName(high)}, so notes of the passage are moved by whole octaves.`,
+        sentence,
+      ])
+      const { its, under } = heardIn(passage)
+      expect(rubsIn(its, under)).toEqual([])
+    },
+  )
 
   it('takes what is known of an instrument that does not say it itself', async () => {
     const { piece, said } = await read(ofBank('felt-piano', [72, 108]), 'chords')
@@ -506,6 +748,14 @@ describe('a sound that has not every note', () => {
     expect(left).toEqual(left.map(() => true))
   })
 
+  it('is left alone with the note that lies on where nothing else has room over it', async () => {
+    const { its } = heardIn(await read(sampled(62, 66), 'drone'))
+    expect(its.map(({ beat, beats, note }) => [beat, beats, note])).toEqual([
+      [0, 8, 65],
+      [8, 8, 65],
+    ])
+  })
+
   it('says so of one of them alone', async () => {
     const { said } = await read(sampled(62, 69), 'lead')
     expect(said).toContain('It has D4 to A4, so C is left out.')
@@ -526,13 +776,36 @@ describe('a sound that has not every note', () => {
     expect(piece.form.flatMap(strikesIn).map(({ note }) => note)).toEqual([61, 61])
   })
 
+  it.each([
+    [0, 127, 'A3', 'C4'],
+    [24, 54, 'A2', 'C3'],
+    // Both go up, so that the second is still the higher one.
+    [60, 96, 'A4', 'C5'],
+    // It has no A in any octave, and what is nearest is all there is.
+    [60, 67, 'C4', 'C4'],
+  ])('holds two notes of the chords as an effect, from %i to %i', async (low, high, ...both) => {
+    for (const role of ['effect', 'texture'] as const) {
+      const { piece } = await read(sampled(low, high), role)
+      const held = piece.form.flatMap(strikesIn)
+      expect(
+        held.map(({ note }) => pitchName(note)),
+        role,
+      ).toEqual(both)
+      // The first is over where the others come in, on the last beat of its bars.
+      expect(held.map(({ beat, beats }) => [beat, beats])).toEqual([
+        [0, 7],
+        [0, 8],
+      ])
+    }
+  })
+
   it('strikes one drum of an instrument at a note it has', async () => {
     for (const role of ONE_DRUM) {
       const { piece } = await read(sampled(70, 74), role)
       const notes = piece.form.flatMap(strikesIn).map(({ note }) => note)
       expect(new Set(notes).size).toBe(1)
-      expect(notes[0]).toBeGreaterThanOrEqual(70)
-      expect(notes[0]).toBeLessThanOrEqual(74)
+      // The same as in a sound with every note, some octaves away, and not where its notes end.
+      expect(notes[0]).toBe(72)
     }
   })
 
@@ -610,7 +883,37 @@ describe('one that is struck once', () => {
     expect(new Set(beats).size).toBe(beats.length)
     const [plain] = (await read(TYPICAL.chords, 'chords')).piece.form
     expect(beats).toEqual([...new Set(strikesIn(plain).map(({ beat }) => beat))])
+    // What carries the tune is struck with it each time, so nothing is left of that line.
+    expect([alone, plain].map(({ lines }) => lines.get(IT)?.length)).toEqual([1, 2])
     expect(said.join(' ')).toMatch(/no note/)
+  })
+
+  it.each(TUNEFUL)('is struck as hard as the tune is where it has no note: %s', async (role) => {
+    const levels = async (candidate: Candidate): Promise<(readonly [number, number])[]> => {
+      const { its } = heardIn(await read(candidate, role))
+      const strokes = [...new Set(its.map(({ beat }) => beat))].sort((a, b) => a - b)
+      // The first line is the one that is followed: of what is struck at once, its note is the highest.
+      return strokes.map((beat) => {
+        const [top] = its.filter((each) => each.beat === beat).sort((a, b) => b.note - a.note)
+        return [beat, top.velocity] as const
+      })
+    }
+    expect(await levels(TYPICAL.effect)).toEqual(await levels(sampled(0, 127)))
+  })
+
+  it('is struck with each note that comes into a drone where it has none itself', async () => {
+    const { piece } = await read(TYPICAL.effect, 'drone')
+    const struck = piece.form.map((section) =>
+      strikesIn(section).map(({ beat, velocity }) => [beat, Math.round(127 * velocity)]),
+    )
+    expect(struck).toEqual([
+      [
+        [0, 62],
+        [2, 80],
+        [4, 100],
+      ],
+      [[0, 86]],
+    ])
   })
 
   it('is played once as an effect, alone and then with something under it', async () => {

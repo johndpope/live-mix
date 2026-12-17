@@ -22,7 +22,7 @@ const HANDS: Readonly<Record<HandName, Omit<Performing, 'hand'>>> = {
     ...{ amount: 1, lead: 0.6, spread: 0.5, voice: 0.7, bend: 0.5, close: 0.7 },
     ...{ length: 0.5, contour: 0.6, depth: 0.6 },
   },
-  /** Bows: they begin a note slowly, so they lie furthest apart and bend time most. */
+  /** Bows: they begin a note slowly, so they lie far apart. */
   strings: {
     ...{ amount: 1, lead: 1.2, spread: 1.6, voice: 1, bend: 1.2, close: 1.2 },
     ...{ length: 1.4, contour: 0.5, depth: 0.6 },

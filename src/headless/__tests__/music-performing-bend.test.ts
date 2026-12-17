@@ -141,6 +141,17 @@ describe('a phrase', () => {
     expect(two).toBeCloseTo(0.98 / (1 + (2 / 3) * 0.326), 2)
   })
 
+  it('takes a fifth longer over its last beat after four bars, less after fewer, and no longer after one', () => {
+    const last = (bars: number, bend = 1): number => {
+      const line = player(tune(bars, 2), { performing: { ...FULLY, bend, close: 0 } })
+      return timeOf(clockOf([line], [section(2 * bars)]), bars * BAR - 1, bars * BAR)
+    }
+    // As it is on the page, to a fiftieth of a beat: where a phrase is fullest moves it a little.
+    const isNear = (beats: number, asIs: number) => Math.abs(beats - asIs) < 0.02
+    expect([1, 1.12, 1.2, 1.22].map((asIs, n) => isNear(last(n + 1), asIs))).not.toContain(false)
+    expect([isNear(last(4, 0.5), 1.11), isNear(last(4, 2), 1.43)]).toEqual([true, true])
+  })
+
   it('goes one way in its last beat, however short it is', () => {
     const short = clockOf([plain(tune(2, 2))], [section(4)])
     const inLast = everyBeat(7, 8, 0.05).map((beat) => factorAt(short, beat))
@@ -356,6 +367,15 @@ describe('the end of a piece', () => {
       (beat) => factorAt(curve, beat) - before(curve, beat + 0.5),
     )
     expect(falls.every((fall, n) => n === 0 || fall > falls[n - 1])).toBe(true)
+  })
+
+  it('is braked at an even rate over its last six beats, as a runner comes to a stop', () => {
+    const from = 28.5 - 6
+    const left = everyBeat(0, 6, 0.5).map((beat) => factorAt(curve, from + beat))
+    left.forEach((factor, n) => {
+      // The cube of what is left of the tempo falls in a straight line, down to that of 0.43.
+      expect((factor / left[0]) ** 3, `${n}`).toBeCloseTo(1 - (n / 12) * (1 - 0.43 ** 3), 3)
+    })
   })
 
   it('has what rings after it in tempo', () => {

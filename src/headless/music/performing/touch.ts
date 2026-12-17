@@ -1,8 +1,9 @@
 // How hard each note is struck. Three things say it, and a hand does them
 // without being told: where the line that carries the part goes, where its
 // phrase goes, and what lies under the line. What a document writes for a note
-// is what a hand sets out from, and stands wherever it says more than a hand
-// would have done.
+// is what a hand sets out from. A phrase that is written to go further than a
+// hand would take it is left as it is written, and so is a note that is written
+// further under the line than a hand would put it.
 //
 // Everything here is counted in units of which a full strike has 127, because
 // that is what a document writes a note's strength in and what the
@@ -11,8 +12,8 @@
 //
 // The figures come from 88 recorded performances of four pieces by 22 pianists
 // on a measuring grand (Vienna 4x22, CC BY 4.0). Struck by these rules from
-// their notes alone, the four come as near to a pianist as another pianist
-// does: `docs/performing.md` has the table.
+// their notes alone, the four come nearly as near to a pianist as another
+// pianist does: `docs/performing.md` has the table.
 
 import { type Arc, arcsOf, liftAt } from '../arcs'
 import { VELOCITY } from '../types'
@@ -148,7 +149,8 @@ const gainOf = (written: number, units: number): number => lean(written, units) 
 /**
  * What is written with so many units on it. The nearer it comes to a full
  * strike or to none the less of them it takes, so that nothing runs into
- * either, and what is written louder stays the louder.
+ * either. Of two notes that get as many the one that is written louder stays the
+ * louder.
  */
 function lean(written: number, units: number): number {
   const room = units > 0 ? UNITS - written : written - 1
@@ -180,9 +182,10 @@ interface Goes {
 
 /**
  * How many units harder each note of a line is struck than it is written. They
- * come to nothing over the whole of it, so that a section stays as loud as it is
- * written. A phrase that somebody wrote out from soft to loud has less of it, down to
- * nothing at all.
+ * come to nothing over the whole of it, so that the line stays as loud as it is
+ * written. A phrase that somebody wrote out from soft to loud has less of them the
+ * further it goes, and none where that is `WRITTEN_OUT` further than all of them
+ * would take it.
  */
 function addedTo(line: readonly OfLine[], { climb, fuller }: Goes, beatsPerBar: number): number[] {
   const heights = heightsOf(line, beatsPerBar)

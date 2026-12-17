@@ -87,7 +87,7 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 
 ## What a hand does
 
-With `"performing": true` the program does most of this by itself, and then you leave out `late`, `roll` and the strength of each note of a chord: [performing](performing.md). By hand it goes like this:
+With `"performing": true` the program does most of this by itself, and then both hands are one part, and you leave out `roll` and how hard each note is struck: [performing](performing.md). By hand it goes like this:
 
 - **A phrase.** The program finds it by its rests and lets it grow to its highest note and fall: the call came out as 77 91 110 95 102 48. So write rests, after two bars at the latest, and few strengths. Its first note is 5 dB under the top: `@110` where a big section begins on it.
 - **Holes.** Eighths that run on are a machine, whatever `feel` says. Two or three of eight fall out, others in the next bar.

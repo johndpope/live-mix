@@ -49,8 +49,10 @@ const PULLS = 0.06
  * How far the clock slows on the last beat of a phrase, as a share of itself,
  * where `bend` is 1. Measured: the beat of a melody note that a rest of a beat
  * or more followed took 32.6% longer than the beat of a note inside the line
- * (n = 68). Others have measured 28 to 71% and found listeners prefer about
- * 14%, which this reaches at a little under half of `bend`.
+ * (n = 68). The tempo here is down by that only at the very end of the beat, so
+ * the whole of it takes about a fifth longer. Others have measured 28 to 71%
+ * and found listeners prefer about 14%, which this reaches at two thirds of
+ * `bend`.
  */
 const ENDS = 0.326
 /** The beats that are held back at the end of a phrase. */
