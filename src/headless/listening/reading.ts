@@ -88,9 +88,12 @@ export function behindCode(text: string, code: string): string | undefined {
   return all[0] === 'too' ? behindCode(all.slice(1).join(' '), code) : undefined
 }
 
+/** The names among some words, in their order. */
+export const namesOf = (items: readonly Item[]): string[] => items.flatMap(({ name }) => name ?? [])
+
 /** The names that stand in a text as whole words, in its order. */
 export const namesIn = (text: string, ...kinds: readonly (readonly string[])[]): string[] =>
-  itemsIn(text, ...kinds).flatMap(({ name }) => name ?? [])
+  namesOf(itemsIn(text, ...kinds))
 
 /** Splits a list where something begins. `begins` is told with what the list before it begins. */
 function splitAt<T>(all: readonly T[], begins: (each: T, first: T | undefined) => boolean): T[][] {
@@ -146,7 +149,7 @@ export function rowsIn(items: readonly Item[]): string[][] {
   )
   return rows
     .filter(([first]) => first === undefined || !isWord(first, ['not']))
-    .map((row) => row.flatMap(({ name }) => name ?? []))
+    .map(namesOf)
     .filter((names) => names.length > 0)
 }
 
@@ -155,11 +158,40 @@ export const leavesOut = (items: readonly Item[]): boolean =>
   items.some(({ name }) => name !== undefined) && rowsIn(items).length === 0
 
 /**
+ * How many of the things that a word joins to a first one go on with the list that
+ * this ends with. They are names and nothing else, and a list is of parts or of
+ * places. The first place can stand behind the parts: "behind the keys and the
+ * claps in the verse". In "the claps are gone in the chorus and the bass in the
+ * verse" something else is said of the second one. Behind a "not" whatever is named
+ * goes on: "not in the verse or the bass".
+ */
+function goingOn(
+  near: readonly Item[],
+  more: readonly (readonly Item[])[],
+  isSection: (name: string) => boolean,
+): number {
+  const last = near.at(-1)?.name
+  if (last === undefined || !more.every(isNames)) return 0
+  if (last !== rowsIn(near).at(-1)?.at(-1)) return more.length
+  const named = [near, ...more].flatMap((its, thing) =>
+    namesOf(its).map((name) => ({ thing, isPlace: isSection(name) })),
+  )
+  const place = named.findIndex(({ isPlace }) => isPlace)
+  const other = named.find(
+    ({ thing, isPlace }, n) => thing > 0 && n !== place && isPlace !== named[n - 1].isPlace,
+  )
+  return other === undefined ? more.length : other.thing - 1
+}
+
+/** The first of some words without the sign in front of it, and each other one as it is. */
+const withoutSign = (item: Item, n: number): Item => (n === 0 ? { ...item, gap: '' } : item)
+
+/**
  * What stands behind a code: first what is said of that, and then each thing that
  * can be something else. This is what comes behind a sign, and what a word joins
- * to it that is more than names: in "the bass and the claps come late" nothing
- * tells whether the claps are in it. The first list is empty where there is a sign
- * or such a word right behind the code.
+ * to it that does not go on with a list: in "the bass and the claps come late"
+ * nothing tells whether the claps are in it. The first list is empty where there is
+ * a sign or such a word right behind the code.
  */
 export function apartIn(
   items: readonly Item[],
@@ -167,7 +199,7 @@ export function apartIn(
 ): (readonly Item[])[] {
   const [stretch, ...others] = splitAt(items, isAfterBreak)
   // A dash right behind the code is as good as a colon.
-  const things = thingsIn(stretch.map((item, n) => (n === 0 ? { ...item, gap: '' } : item)))
+  const things = thingsIn(stretch.map(withoutSign))
   const isPlace = (item: Item | undefined): boolean =>
     item?.name !== undefined && isSection(item.name)
   // While nothing is said but names, a section that is joined to another is one place with that:
@@ -177,6 +209,51 @@ export function apartIn(
   const end = things.findIndex((its, n) => n > 0 && !goesOn(things[n - 1], its))
   const [near, more] =
     end < 0 ? [things.flat(), []] : [things.slice(0, end).flat(), things.slice(end)]
-  if (near.at(-1)?.name !== undefined && more.every(isNames)) return [things.flat(), ...others]
-  return [near, ...[more.flat(), ...others].filter((its) => its.length > 0)]
+  const count = goingOn(near, more, isSection)
+  return [
+    [...near, ...more.slice(0, count).flat()],
+    ...[more.slice(count).flat(), ...others].filter((its) => its.length > 0),
+  ]
+}
+
+/**
+ * Names that stand alone, list by list. A list is of parts with their places behind
+ * them, "the bass and the pad in the verse", or the other way round, "in the verse
+ * and the chorus the bass". "The bass in the verse and the keys in the bridge" are two.
+ */
+function listsIn(items: readonly Item[], isSection: (name: string) => boolean): Item[][] {
+  // Whether the list that is read begins with a place, and whether the last that it names is one. It
+  // begins as if one stood in front of all.
+  let [first, last] = [true, true]
+  const lists = splitAt(thingsIn(items), (its) => {
+    const kinds = namesOf(its).map(isSection)
+    const turn = kinds.findIndex((isPlace) => isPlace !== last)
+    // It turns once from the one kind to the other. A part that is joined to a place is not in it.
+    const goesOn = turn < 0 || (first === last && (turn > 0 || kinds[0]))
+    if (!goesOn) first = kinds[0]
+    last = kinds.at(-1) ?? last
+    return !goesOn
+  })
+  return lists.map((its) => its.flat())
+}
+
+/**
+ * The things that are said one after the other behind a code that all of it is of.
+ * Whoever is named in front of what is said is in that: "in the verse the claps and
+ * the keys come late". Names that stand alone are in it list by list.
+ */
+export function eachIn(
+  items: readonly Item[],
+  isSection: (name: string) => boolean,
+): (readonly Item[])[] {
+  // A sign right behind the code parts nothing.
+  const [stretch, ...others] = splitAt(items.map(withoutSign), isAfterBreak)
+  const things = thingsIn(stretch)
+  const said = things.findIndex((its) => !isNames(its)) + 1
+  const [near, more] = [things.slice(0, said).flat(), things.slice(said)]
+  const count = goingOn(near, more, isSection)
+  return [
+    [...near, ...more.slice(0, count).flat()],
+    ...[more.slice(count).flat(), ...others],
+  ].flatMap((its) => (isNames(its) ? listsIn(its, isSection) : [its]))
 }

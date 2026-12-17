@@ -10,7 +10,17 @@ import { editDistance, listed, plainName } from '../names'
 import { PROBLEMS, REMARKS, UNSEEN } from '../report'
 import { quoted } from '../say'
 import { meantOf, type Subject } from './claims'
-import { apartIn, isNames, type Item, itemsIn, leavesOut, rowsIn, thingsIn } from './reading'
+import {
+  apartIn,
+  eachIn,
+  isNames,
+  type Item,
+  itemsIn,
+  leavesOut,
+  namesOf,
+  rowsIn,
+  thingsIn,
+} from './reading'
 import { isTakenBack, isUnseen, type Word, wordOf } from './standing'
 import { type Label } from './verdicts'
 
@@ -178,7 +188,9 @@ function readOne(
   // Nothing looks for what these are, so their own words are all there is of it.
   if (isUnseen({ code })) {
     const words = items.length === 0 && said !== undefined ? `${code}: ${said}` : text
-    return { labels: unseenLabels({ words, code, heard, told: false }, items, subject) }
+    const label: Label = { words, code, heard, told: false }
+    const each = eachPlaced(items, subject).flatMap((its) => unseenLabels(label, its, subject))
+    return { labels: eachOnce(each) }
   }
   return codeLabels({ words: text, code, heard, told: false }, items, subject, list)
 }
@@ -188,6 +200,12 @@ function isNamed(text: string, written: string, { parts, sections }: Subject): b
   const [{ text: first, name }] = itemsIn(text, sections, parts)
   return name !== undefined && plainName(first).length >= plainName(written).length
 }
+
+/** Tells of a name whether it is that of a section. One that a part has as well is the part's. */
+const sectionIn =
+  ({ parts, sections }: Subject) =>
+  (name: string): boolean =>
+    sections.includes(name) && !parts.includes(name)
 
 /** The names in a list, each once, as parts and as sections. */
 function sorted(names: readonly string[], { parts }: Subject): readonly [string[], string[]] {
@@ -202,6 +220,28 @@ const eachOf = (
 ): readonly { readonly part?: string; readonly section?: string }[] => {
   const [whom, where] = [parts, sections].map((all) => (all.length > 0 ? all : [undefined]))
   return whom.flatMap((part) => where.map((section) => ({ part, section })))
+}
+
+/**
+ * What is said of a code that nothing looks for, as one text for each part that
+ * stands alone behind the first with a place of its own, and one for all else.
+ * In "the claps come late in the verse, the bass in the chorus" nobody says that
+ * the claps do in the chorus.
+ */
+function eachPlaced(items: readonly Item[], subject: Subject): (readonly Item[])[] {
+  const isSection = sectionIn(subject)
+  const things = eachIn(items, isSection)
+  // A list can have its place at the end: "the claps, the bass in the verse".
+  const first = things.findIndex((its) => !isNames(its) || namesOf(its).some(isSection))
+  // What stands behind something else can be more of that.
+  const end = things.findIndex((its, n) => n > first && !isNames(its))
+  const own = new Set(
+    things
+      .slice(first + 1, end < 0 ? undefined : end)
+      .filter((its) => sorted(namesOf(its), subject).every((all) => all.length > 0)),
+  )
+  const rest = things.filter((its) => !own.has(its)).flat()
+  return own.size > 0 && rowsIn(rest).length === 0 ? [...own] : [rest, ...own]
 }
 
 /**
@@ -230,6 +270,11 @@ const labelOn = (
   ...{ heard, told },
 })
 
+/** The labels of one entry, without those that are there twice. */
+const eachOnce = (labels: readonly Label[]): Label[] => [
+  ...new Map(labels.map((its) => [JSON.stringify([its.about, its.section]), its])).values(),
+]
+
 /** What the words behind a code of a report say of it. */
 interface Behind {
   /** The parts and the sections that it is said of: who is named first, and where. */
@@ -238,7 +283,7 @@ interface Behind {
   readonly later: readonly string[]
   /** Whether a section is named first, and a part only behind other words than names. */
   readonly isPlaceFirst: boolean
-  /** Whether there is more behind that than names, which can be something else as well. */
+  /** Whether there is more behind that, which is not counted since it can be something else. */
   readonly saysMore: boolean
 }
 
@@ -251,43 +296,52 @@ interface Behind {
  * the report says it.
  */
 function namedIn(
-  items: readonly Item[],
+  [near, ...far]: readonly (readonly Item[])[],
   isMeant: (name: string) => boolean,
   isSection: (name: string) => boolean,
 ): Behind {
-  const [near, ...far] = apartIn(items, isSection)
-  // Behind a "not" a list can go on with who is not meant: "the claps, not the keys, the bass or the pad".
-  const out = far.findIndex(leavesOut)
-  const besides = (out < 0 ? far : far.slice(0, out)).filter(isNames).flatMap(rowsIn).flat()
   // "hidden_part, the bass is gone" is of the bass where the report says it of that one, and so is "in
   // the verse, the bass is gone", which names no other place. Nothing tells that from "dry, the claps
   // come late", so there it is said as well that not all of it is counted.
   const before = rowsIn(near)
-  const [next = []] = isNames(near) && before.flat().every(isSection) ? far.map(rowsIn) : []
+  const canBe = isNames(near) && before.flat().every(isSection) && !isNames(far.at(0) ?? [])
+  const [next = []] = canBe ? far.map(rowsIn) : []
   const isOne = next.flat().some(isMeant) && (before.length === 0 || !next.flat().some(isSection))
   const known = (names: readonly string[]): readonly string[] =>
     names.some(isMeant) ? names.filter((name) => isMeant(name) || isSection(name)) : names
   const rows = [...before, ...(isOne ? next.map(known) : [])]
-  // Names that stand alone behind them go on with the last list: in "the bass is lost behind the keys,
-  // the claps" these are one more of what covers it.
-  const listsOf = (is: (name: string) => boolean): readonly (readonly string[])[] => {
-    const lists = rows.map((names) => names.filter(is)).filter((names) => names.length > 0)
-    return [...lists.slice(0, -1), [...lists.slice(-1).flat(), ...besides.filter(is)]]
+  const kinds = [(name: string) => !isSection(name), isSection]
+  const lists = kinds.map((is) =>
+    rows.map((names) => names.filter(is)).filter((names) => names.length > 0),
+  )
+  // Names that stand alone behind that are more of whom and where it begins with: "the claps are gone in
+  // the verse, the bass too". Nothing tells of which they are where two lists are named, as in "the claps
+  // are lost under the keys, the bass too". Nor does "the claps are gone, the bass in the verse" say where
+  // the claps are. What stands behind something else can be more of that.
+  const takesBoth =
+    (isNames(near) && !isOne) || rows.length === 0 || lists.every((all) => all.length > 0)
+  const goesOn = (its: readonly Item[]): boolean => {
+    const those = lists.filter((_, n) => namesOf(its).some(kinds[n]))
+    return isNames(its) && (those.length > 1 ? takesBoth : those.every((all) => all.length < 2))
   }
-  const lists = [listsOf((name) => !isSection(name)), listsOf(isSection)]
-  const names = lists.flatMap(([first]) => first)
+  const rest = far.slice(isOne ? 1 : 0)
+  const end = rest.findIndex((its) => !goesOn(its))
+  const besides = (end < 0 ? rest : rest.slice(0, end)).flatMap(namesOf)
+  const names = lists.flatMap(([first = []], n) => [...first, ...besides.filter(kinds[n])])
   // Whoever is named behind a "not" is left out where there are only names in front of it. Behind more it
   // can be the other way round: "the claps are there, but not the bass".
   const more = isNames(near) ? far.findIndex((its) => !isNames(its) && !leavesOut(its)) : 0
-  const others = (more < 0 ? [] : far.slice(more)).flat().flatMap(({ name }) => name ?? [])
-  const later = new Set([...lists.flatMap(([, ...rest]) => rest.flat()), ...others])
+  const others = (more < 0 ? [] : far.slice(more)).flatMap(namesOf)
+  const later = new Set([...lists.flatMap(([, ...behind]) => behind.flat()), ...others])
+  const [first = besides] = rows
   return {
     names,
     later: [...later].filter((name) => !names.includes(name)),
     isPlaceFirst:
-      rows.at(0)?.every(isSection) === true &&
+      first.length > 0 &&
+      first.every(isSection) &&
       (besides.every(isSection) || !rows.flat().every(isSection)),
-    saysMore: !far.every(isNames),
+    saysMore: isOne || end >= 0,
   }
 }
 
@@ -306,9 +360,9 @@ function codeLabels(
   const of = [...new Set(said.flatMap((claim) => claim.of))]
   const isMeant = (name: string): boolean =>
     said.some(({ of, beside = [], along = [] }) => [...of, ...beside, ...along].includes(name))
-  const isSection = (name: string): boolean =>
-    subject.sections.includes(name) && !subject.parts.includes(name)
-  const { names, later, isPlaceFirst, saysMore } = namedIn(items, isMeant, isSection)
+  const isSection = sectionIn(subject)
+  const things = apartIn(items, isSection)
+  const { names, later, isPlaceFirst, saysMore } = namedIn(things, isMeant, isSection)
   const [parts, sections] = sorted(names, subject)
   if (parts.length > 1 && sections.length > 1) {
     return {
@@ -340,7 +394,9 @@ function codeLabels(
   const [open] = labelsOn(whom, sections).some(({ told }) => told)
     ? []
     : [
-        ...others.flatMap((name) => labelsOn([name], []).map((its) => ({ ...its, about: name }))),
+        ...others
+          .filter((name) => !whom.includes(name))
+          .flatMap((name) => labelsOn([name], []).map((its) => ({ ...its, about: name }))),
         ...(isPlaceFirst ? labelsOn([], sections) : []),
         ...places.flatMap((name) => labelsOn(isPlaceFirst ? [] : parts, [name])),
       ].filter(({ told }) => told)
@@ -348,8 +404,19 @@ function codeLabels(
   // first: "the claps are buried under the bass", "the claps are fine but the bass is gone".
   if (open) {
     const { about, section } = open
-    const where = names.length > 0 ? sections : places.slice(0, 1)
-    const there = section !== undefined ? [section] : whom.length > 0 ? where : []
+    // Who is named in one breath, which is what is said of the code, or one of the things behind that.
+    const breaths = things.map(namesOf)
+    const isOfFirst = (its: readonly string[]): boolean => its.some((name) => whom.includes(name))
+    const itsPlaces = breaths.filter(isOfFirst).flatMap((its) => its.filter(isSection))
+    const where = names.length > 0 ? sections : itsPlaces.slice(0, 1)
+    // The other one is there too only where each breath with its name has the first in it, and no other
+    // place. In "the claps are fine in the verse but the bass is gone" nobody says where the bass is.
+    const isThere = breaths
+      .filter((its) => its.some((name) => name === about))
+      .every(
+        (its) => isOfFirst(its) && its.every((name) => !isSection(name) || where.includes(name)),
+      )
+    const there = section !== undefined ? [section] : isThere ? where : []
     const [first, other] = [
       [whom, where],
       [about === undefined || about === section ? [] : [about], there],
@@ -371,8 +438,7 @@ function codeLabels(
     }
   }
   // Two that are named can both lead to a third, which the report says it of.
-  const each = new Map(labels.map((its) => [JSON.stringify([its.about, its.section]), its]))
-  return { labels: [...each.values()], saysMore }
+  return { labels: eachOnce(labels), saysMore }
 }
 
 /**
