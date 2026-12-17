@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { searchLibrary, type SearchHit, type SoundQuery } from '../search'
+import { kindWeights } from '../search-order'
+import { WEIGHT } from '../search-wish'
 import { findInstruments } from '../sets'
 import { type SoundKey } from '../types'
 import { type Making, madeSound } from './made-sounds'
@@ -70,6 +72,24 @@ describe('a note that is asked for', () => {
     expect(order[2]).toBe('Sub Cedar')
   })
 
+  it('counts so against a loop in the key on another as well', () => {
+    const loops = libraryOf(loop('Bass Loops/Bass Alder Amin'), loop('Bass Loops/Bass Birch'))
+    expect(names(loops, { text: 'bass in F' })).toEqual(['Bass Birch', 'Bass Alder Amin'])
+  })
+
+  it('counts for less with another instrument, against it as well as for it', () => {
+    const horns = libraryOf(
+      ...[once('Brass/Trombone Alder', G1), once('Brass/Trombone Birch')],
+      ...[once('Brass/French Horn Cedar', G1), once('Brass/French Horn Dogwood')],
+    )
+    const all = found(horns, { text: 'trombone in F' })
+    const scoreOf = (name: string) => all.find(({ entry }) => entry.name === name)?.score ?? 0
+    const itself = scoreOf('Trombone Birch') - scoreOf('Trombone Alder')
+    const other = scoreOf('French Horn Dogwood') - scoreOf('French Horn Cedar')
+    expect(other).toBeGreaterThan(0)
+    expect(other).toBeLessThan(itself / 2)
+  })
+
   it('makes one that is not known to have it no more than what goes for the thing', () => {
     const meets = (name: string) => hits.find(({ entry }) => entry.name === name)?.meets ?? 0
     expect(meets('Sub Elm')).toBeGreaterThanOrEqual(0.7)
@@ -77,6 +97,163 @@ describe('a note that is asked for', () => {
       expect(meets(name), name).toBeGreaterThanOrEqual(0.5)
       expect(meets(name), name).toBeLessThan(0.7)
     }
+  })
+})
+
+describe('the right note', () => {
+  const [C2, F2, G2] = [36, 41, 43]
+  const nameOf = (path: string) => path.split('/')[1]
+
+  it.each([
+    // Another instrument, another way to play it, another voice and another drum.
+    ['trombone', 'Brass/Trombone', 'Brass/French Horn'],
+    ['808', 'Basses/808', 'Basses/Upright Bass'],
+    ['cello pizzicato', 'Cellos/Cello Pizzicato', 'Cellos/Cello Glissando'],
+    ['female vocal', 'Vocals/Female Vocal', 'Vocals/Male Vocal'],
+    ['snare', 'Drums/Snare', 'Drums/Tom'],
+    // What says that it is made in another way, or is another by its name.
+    ['acoustic guitar', 'Guitars/Acoustic Guitar', 'Guitars/Electric Guitar'],
+    ['acoustic bass', 'Basses/Acoustic Bass', 'Basses/Synth Bass'],
+    ['electric bass', 'Basses/Electric Bass', 'Basses/Synth Bass'],
+    ['synth bass', 'Basses/Synth Bass', 'Basses/Upright Bass'],
+    ['upright piano', 'Pianos/Upright Piano', 'Pianos/Grand Piano'],
+    ['grand piano', 'Pianos/Grand Piano', 'Pianos/Upright Piano'],
+    ['closed hat', 'Hats/Closed Hat', 'Hats/Open Hat'],
+    // What is a kind of it only by a word of its title, or by none at all.
+    ['bell', 'Bells/Bell', 'Keys/Bell Rhodes'],
+    ['piano', 'Pianos/Piano', 'Keys/Rhodes'],
+    ['synth note', 'Synths/Synth', 'Risers/Synth Riser'],
+  ])('makes no %s of something else that is at it', (asked, its, other) => {
+    // The other is the first of the two by its name.
+    const library = libraryOf(once(`${other} Alder`, F2), once(`${its} Zinnia`, G2))
+    const hits = found(library, { text: `${asked} in F` })
+    expect(hits.map(({ entry }) => entry.name)).toEqual([
+      `${nameOf(its)} Zinnia`,
+      `${nameOf(other)} Alder`,
+    ])
+    // Over .7 an answer tells it as the very thing.
+    expect(hits[1].meets).toBeLessThan(0.7)
+  })
+
+  it.each([
+    // Few of them say it, or it is only what one of them is like.
+    ['sub', 'Subs/Sub', 'Basses/Bass'],
+    ['grand piano', 'Pianos/Grand Piano', 'Pianos/Piano'],
+    ['acoustic guitar', 'Guitars/Acoustic Guitar', 'Guitars/Guitar'],
+    ['warm female vocal', 'Vocals/Warm Female Vocal', 'Vocals/Male Female Vocal'],
+    ['synth bass', 'Basses/Synth Bass', 'Basses/Bass'],
+    ['dark pad', 'Pads/Dark Pad', 'Pads/Bright Pad'],
+    // Percussion is whatever is struck, and a bass that a synth plays is one.
+    ['tom', 'Toms/Tom', 'Percussion/Bongo Tom'],
+    ['synth note', 'Synths/Synth', 'Basses/Synth Bass'],
+  ])('counts for more than what may go without saying of a %s', (asked, its, other) => {
+    const library = libraryOf(once(`${its} Alder`, G2), once(`${other} Zinnia`, F2))
+    expect(names(library, { text: `${asked} in F` })[0]).toBe(`${nameOf(other)} Zinnia`)
+  })
+
+  it('counts in full for what is called by a word that says the same, though that is a name too', () => {
+    const library = libraryOf(once('Basses/Bass Alder', F2), once('Lows/808 Birch', F2))
+    const [first, other] = found(library, { text: 'sub in F' })
+    expect(first.entry.name).toBe('808 Birch')
+    expect(first.meets).toBeGreaterThanOrEqual(0.7)
+    expect(other.meets).toBeLessThan(0.7)
+  })
+
+  it('lets another instrument go for the one that is not there, and another note does not', () => {
+    const library = libraryOf(
+      once('Brass/French Horn Alder', F2),
+      once('Brass/French Horn Birch', G2),
+    )
+    const [at, off] = found(library, { text: 'trombone in F' })
+    expect(at.entry.name).toBe('French Horn Alder')
+    // Under a half nothing is told.
+    expect(at.meets).toBeGreaterThanOrEqual(0.5)
+    expect(off.meets).toBeLessThan(0.5)
+  })
+
+  it('is what a loop in the key on it only comes by', () => {
+    // The note was hardly heard, and the key is in the name.
+    const faint = { value: F2, sure: 0.2 }
+    const [path, making] = once('Basses/Bass Birch')
+    const library = libraryOf(
+      loop('Basses/Bass Alder Fmin'),
+      [path, { ...making, heard: { ...making?.heard, pitch: faint } }],
+      once('Basses/Bass Cedar', C2),
+    )
+    const order = names(library, { text: 'bass in F' })
+    expect(order).toEqual(['Bass Birch', 'Bass Alder Fmin', 'Bass Cedar'])
+  })
+
+  it('makes no other instrument of a loop, by a field or in words', () => {
+    const [path, making] = loop('Strings/Cello Alder')
+    const library = libraryOf(
+      [path, { ...making, heard: { ...making?.heard, pitch: { value: G2, sure: 0.9 } } }],
+      loop('Strings/Harp Zinnia Dmin'),
+    )
+    for (const query of [{ text: 'harp in G', loop: true }, { text: 'harp loop in G' }]) {
+      expect(names(library, query), query.text).toEqual(['Harp Zinnia Dmin', 'Cello Alder'])
+    }
+  })
+
+  it('is all there is to go by where nothing else was said', () => {
+    const library = libraryOf(once('Keys/Rhodes Alder', F2), once('Keys/Rhodes Birch', G2))
+    const [at, off] = found(library, { text: 'something in F' })
+    expect(at.entry.name).toBe('Rhodes Alder')
+    expect(at.meets).toBeGreaterThan(0.9)
+    expect(off.meets).toBeLessThan(0.1)
+  })
+})
+
+describe('what is to be played at any note', () => {
+  it('is what was asked for, whatever note or key it is at, and at the right one before', () => {
+    const [F2, G2] = [41, 43]
+    const horns = libraryOf(
+      once('Brass/French Horn Alder', F2),
+      once('Brass/Trombone Birch', G2),
+      once('Brass/Trombone Cedar', F2),
+    )
+    const asked = { text: 'trombone in F', anyNote: true }
+    expect(names(horns, asked)).toEqual(['Trombone Cedar', 'Trombone Birch', 'French Horn Alder'])
+    // Another note is hardly against it, which it is without that, and makes it no less the thing.
+    const [, other, horn] = found(horns, asked)
+    expect(other.score).toBeGreaterThan(0.7)
+    expect(other.meets).toBeGreaterThan(0.9)
+    expect(horn.score).toBeLessThan(0.7)
+    const pads = libraryOf(once('Pads/Pad Alder Amin'), once('Pads/Pad Birch Fmin'))
+    const inKey = found(pads, { text: 'pad in F minor', anyNote: true })
+    expect(inKey.map(({ entry }) => entry.name)).toEqual(['Pad Birch Fmin', 'Pad Alder Amin'])
+    expect(inKey[1].score).toBeGreaterThan(0.7)
+  })
+
+  it('comes first at the right note, then at one that nobody knows, and then at another', () => {
+    const library = libraryOf(
+      once('Brass/Trombone Alder', 43),
+      once('Brass/Trombone Birch'),
+      once('Brass/Trombone Cedar', 41),
+    )
+    expect(names(library, { text: 'trombone in F', anyNote: true })).toEqual([
+      ...['Trombone Cedar', 'Trombone Birch', 'Trombone Alder'],
+    ])
+  })
+
+  it('says nothing of what is to be found', () => {
+    const library = libraryOf(once('Pads/Pad Alder'), once('Pads/Harsh Pad Birch'))
+    const refused = { text: 'not harsh' }
+    expect(found(library, { ...refused, anyNote: true })).toEqual(found(library, refused))
+  })
+})
+
+describe('a key that is asked for', () => {
+  it('counts against what is played once in another, and not against a loop, which can be moved', () => {
+    const library = libraryOf(
+      once('Pads/Pad Alder Bbmin'),
+      loop('Pads/Pad Birch Bbmin'),
+      once('Pads/Pad Cedar'),
+      once('Pads/Pad Dogwood Dmin'),
+    )
+    expect(names(library, { text: 'pad in D minor' })).toEqual([
+      ...['Pad Dogwood Dmin', 'Pad Cedar', 'Pad Birch Bbmin', 'Pad Alder Bbmin'],
+    ])
   })
 })
 
@@ -142,6 +319,29 @@ describe('what is struck once', () => {
     expect(found(kicks, { text: 'kick', loop: true })[0].score).toBeGreaterThan(0.9)
   })
 
+  it('is not meant where something else is given that goes round, which it is to be like', () => {
+    const library = libraryOf(loop('Kicks/Kick Alder 120bpm'), loop('Kicks/Kick Birch 120bpm'))
+    const [{ id }] = library.sounds()
+    const [other] = found(library, { text: 'kick', like: id })
+    expect(other.entry.name).toBe('Kick Birch 120bpm')
+    expect(other.score).toBeGreaterThan(0.95)
+  })
+
+  it('is meant however it is played', () => {
+    const library = libraryOf(
+      loop('Lows/Sub Bass Pluck Alder 120bpm'),
+      once('Lows/Sub Bass Pluck Birch'),
+    )
+    expect(names(library, { text: 'warm sub bass pluck' })[0]).toBe('Sub Bass Pluck Birch')
+  })
+
+  it('is not meant where a tempo is asked for, which only a loop has', () => {
+    const library = libraryOf(once('Kicks/Kick Alder'), loop('Drum Loops/Drum Loop Birch Kick 120'))
+    const piece = { bpm: 124 }
+    expect(names(library, { text: 'kick 124 bpm', piece })[0]).toBe('Drum Loop Birch Kick 120')
+    expect(names(library, { text: 'kick', piece })[0]).toBe('Kick Alder')
+  })
+
   it.each(['snare roll', 'rolling snare', 'building snare', 'snare fill'])(
     'is not meant by "%s", which takes many strokes',
     (text) => {
@@ -170,12 +370,36 @@ describe('a name that has every word that was asked for', () => {
     expect(names(library, { text: '808 sub in F' })[0]).toBe('xy_808_lantern_F')
   })
 
-  it('comes before one that has some of them, and its folder the others', () => {
+  it('comes before one that is more surely the thing, and has a word that says the same', () => {
+    const [path, making] = once('808 Subs/Deep Bass Alder')
+    const library = libraryOf(once('Lows/xy_808_lantern_F', 29), [
+      path,
+      { ...making, heard: { ...making?.heard, pitch: { value: 29, sure: 0.5 } } },
+    ])
+    expect(names(library, { text: '808 sub in F' })[0]).toBe('xy_808_lantern_F')
+  })
+
+  it('comes first where something is said that is not wanted as well', () => {
     const library = libraryOf(
-      once('Dusty Tape Keys/Rhodes Chord Alder'),
-      once('Copper Pack/Dusty Tape Rhodes Chord 3'),
+      once('Kicks/Dusty/Kick Warm Alder'),
+      once('Hits/Warm Dusty Kick 3 Birch'),
     )
-    expect(names(library, { text: 'dusty tape rhodes chord' })[0]).toBe('Dusty Tape Rhodes Chord 3')
+    const text = 'warm dusty kick, no hats'
+    expect(names(library, { text })[0]).toBe('Warm Dusty Kick 3 Birch')
+  })
+
+  it('comes first at the note that was asked for alone', () => {
+    const library = libraryOf(once('Lows/Warm Dusty Sub Alder', 31), once('Lows/Sub Birch', 29))
+    expect(names(library, { text: 'warm dusty sub in F' })[0]).toBe('Sub Birch')
+  })
+
+  it('comes before one that has some of them, and its folder the others', () => {
+    // The other is the first of the two by its name.
+    const library = libraryOf(
+      once('Kicks/Dusty/Kick Warm Alder'),
+      once('Copper Pack/xy Warm Dusty Kick 3'),
+    )
+    expect(names(library, { text: 'warm dusty kick' })[0]).toBe('xy Warm Dusty Kick 3')
   })
 
   it('comes after the one that is called by those words and nothing else', () => {
@@ -197,6 +421,37 @@ describe('of two words for kinds of a thing', () => {
     expect(names(library, { text: 'female vocal chop' })[0]).toBe('Female Vocal Alder')
   })
 
+  it('the rare one tells so much more that the other makes up for it with no mood', () => {
+    const warm = Array.from({ length: 20 }, (_, i) => once(`Vocals/Warm Chop ${String(i)}`))
+    const library = libraryOf(...warm, once('Vocals/Female Vocal Alder'))
+    expect(names(library, { text: 'warm female vocal chop' })[0]).toBe('Female Vocal Alder')
+  })
+
+  it('both weigh together what two words weigh', () => {
+    // One of 21 is called female.
+    const library = libraryOf(...chops, once('Vocals/Female Vocal Alder'))
+    const { female = 0, chop = 0 } = Object.fromEntries(
+      kindWeights(['female', 'chop'], 'voice', library),
+    )
+    expect(female + chop).toBeCloseTo(2 * WEIGHT.kind)
+    expect(female / chop).toBeCloseTo(Math.log2(1 + 21))
+  })
+
+  it('one that none is called by takes nothing from the other', () => {
+    const [first, last] = found(libraryOf(chops[0], once('Vocals/Vocal Alder')), {
+      text: 'female vocal chop',
+    })
+    expect(first.entry.name).toBe('Vocal Chop 0')
+    expect(first.score).toBeGreaterThan(last.score)
+  })
+
+  it('a name of its own can be the rare one, whatever other things are called so', () => {
+    const subs = Array.from({ length: 4 }, (_, i) => once(`Lows/Sub ${String(i)}`))
+    const kicks = Array.from({ length: 20 }, (_, i) => once(`Kicks/808 Kick ${String(i)}`))
+    const library = libraryOf(...subs, ...kicks, once('Lows/808 Alder'))
+    expect(names(library, { text: '808 sub' })[0]).toBe('808 Alder')
+  })
+
   it('the rare one is said by a folder nearly as well as by a name', () => {
     const library = libraryOf(
       ...chops,
@@ -209,6 +464,21 @@ describe('of two words for kinds of a thing', () => {
     ])
   })
 
+  it('the rare one tells more as well where only a folder says the other', () => {
+    const hooks = Array.from({ length: 20 }, (_, i) =>
+      once(`Copper Chops/Vocals/Hooks/xy_Vocal_Hook_${String(i)}`),
+    )
+    const library = libraryOf(...hooks, once('Slow Lantern/Male Harmony 2'))
+    expect(names(library, { text: 'male vocal chop' })[0]).toBe('Male Harmony 2')
+  })
+
+  it('one that goes without saying tells no more by being rare', () => {
+    // Any of them sings, and one of them says so.
+    const oohs = Array.from({ length: 20 }, (_, i) => once(`Vocals/Vocal Ooh ${String(i)}`))
+    const library = libraryOf(...oohs, once('Vocals/Vocal Singing Alder'))
+    expect(names(library, { text: 'ooh singing' })[0]).toMatch(/^Vocal Ooh/)
+  })
+
   it('both count the same where as many are called by the one as by the other', () => {
     const library = libraryOf(
       once('Vocals/Female Vocal Alder'),
@@ -219,6 +489,13 @@ describe('of two words for kinds of a thing', () => {
     )
     const hits = found(library, { text: 'female vocal chop' })
     expect(hits[0].entry.name).toBe('Female Vocal Chop Elm')
+  })
+})
+
+describe('a choir that is singing', () => {
+  it('is a choir, and no other voice is one for that', () => {
+    const library = libraryOf(once('Choirs/Choir Birch'), once('Vocals/Man Singing Alder'))
+    expect(names(library, { text: 'choir singing' })[0]).toBe('Choir Birch')
   })
 })
 

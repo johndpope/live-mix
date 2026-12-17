@@ -99,11 +99,16 @@ describe('a sound of more than a few bars that dies away', () => {
     expect(round('Slow Harbour.wav', 32, { before: 0.2, after: 0.2 }, cut).value).toBe(true)
     expect(round('Slow Harbour.wav', 32, { after: 1.9 }, cut).value).toBe(true)
     expect(round('Slow Harbour.wav', 32, { after: 2.1 }, cut).value).toBe(false)
+    // Not half a beat more than that.
+    expect(round('Slow Harbour.wav', 32.2, { after: 1.9 }, cut).value).toBe(false)
     // A tempo that was hardly heard is no evidence, and 21 beats are no whole bars.
     const unsure = { heard: beatOf(120, 64) }
     expect(round('Slow Harbour.wav', 32, { after: 0.9 }, unsure).value).toBe(false)
     const uneven = { heard: beatOf(90, 21, 0.75) }
     expect(round('Slow Harbour.wav', 14, { after: 0.9 }, uneven).value).toBe(false)
+    // A piece is as long as whole bars too where a program wrote it, and 24 of them are no loop.
+    const piece = { heard: beatOf(96, 96, 0.75) }
+    expect(round('Slow Harbour.wav', 60, { after: 1.2 }, piece).value).toBe(false)
   })
 
   it('ends as well where it begins in silence and ends in it, however short that is', () => {

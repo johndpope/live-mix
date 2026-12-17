@@ -310,14 +310,15 @@ say, since a loop is as long as whole bars:
   of a sound that is struck once it is the note, where that note is heard in it.
 - **A long recording** is no loop by its length alone, and nor is one note that dies away. One of
   more than 64 seconds goes round only where its name or its file says so. So does one of more than
-  ten that dies away, unless it was cut to whole bars of a tempo that was heard surely.
+  ten that dies away, unless it was cut to 4, 8, 16 or 32 bars of a tempo that was heard surely.
 - **What is only heard** takes nothing away from what is read. A mix of all that plays is heard as a
   `beat`, and so is a hook. Where it has a tone and is in a key, by its file, its folder or the ear,
   its family is `unknown` instead, and it keeps that key.
 
 A name is read as a whole, with its folders. What both of them say outweighs one word or one code
 that says something else: `Brass rise` in a folder `Brass` is `brass`, and `Clap MC 07` in a folder
-of claps is no conga.
+of claps is no conga. The title of a pack that has folders of its own does not count for that:
+`Slow Brass Kick 3` in `Slow Brass/Hits` is a kick.
 
 - **What is not in it** stands behind `no`, `without`, `minus` or `less`: `Room tops 92 no kick`
   is no kick.
@@ -325,9 +326,12 @@ of claps is no conga.
   several drums together.
 - **What it is for** counts before what it is made of, where a name has both: `String riser` is
   `riser`. In a folder of effects `rise`, `fall` or `sweep` is enough for that. Elsewhere the sound
-  has to last two seconds as well, and its folder must not name what plays it.
-- **What it is like** is not what it is: `Synth robot` is `synth`, and in a folder of synths a
-  `triangle` is a wave.
+  has to last a bar as well, which is two seconds where its name has no tempo. Where its folder names
+  what plays it, it is that, unless it is called a rise and is heard to rise.
+- **What it is like** is not what it is: `Synth robot` is `synth`. A `triangle` is a wave in a
+  folder of synths, or where it has a note such as `C3` and no drums are named beside it.
+  `Organ creek` in a folder of field recordings is `ambience`, unless a tone is heard in it or its
+  name has a key or a note.
 - **An upright** is a bass or a piano by the notes that it reaches. Where they could be of either,
   both are told.
 
@@ -374,6 +378,10 @@ of sounds that nobody had looked at:
 family was right for 2,790 of the 2,886 that say one. Of the other 96, 53 are loops of a single drum,
 which were still held to be `beat` when it was settled what is right. A tempo that was at least 0.8
 sure was right for all 1,816.
+
+**The blind checks were counted before the last mend of the rules**, which came of names that were
+made up to try them. It changed no label of the 434 sounds or of the 3,028 names, and the checks were
+not made again.
 
 **By its sound alone** a file tells much less. 247 sounds that this package renders were written
 as files with a number for a name, read as any folder is, and held to what had been played:
@@ -493,17 +501,24 @@ piece that a sound is for. What it reads in `text`:
 - **Its own name**: three words of it or more bring that very sound first. A name that has every
   word that was asked for comes before what is only more surely of that kind.
 - **A single stroke**: a kick, a snare, an 808 or a sub is meant to be struck once, and a loop of
-  one comes after that, unless `loop`, `roll`, `build` or `fill` is said.
-- **Of two words for a kind** the one that fewer are called by tells more, and so does one that has
-  an opposite. Any voice can be chopped up, so for `female vocal chop` the voice of a woman comes
-  first. A folder says it nearly as well as a name.
+  one comes after that, unless `loop`, `roll`, `build`, `fill` or a tempo is said.
+- **Of two words for a kind** the one that fewer are called by tells more, unless it is for what any
+  of that kind can do. Any voice can sing or be chopped up, so for `female vocal chop` the voice of a
+  woman comes first. A folder says it nearly as well as a name.
 - **One thing at a time**: a drum loop in one call and a bass in the next.
 
 A tempo and a key that fit the piece count for more than a mood, and the instrument for more than
-the way it is played. A note that is asked for, as in `sub in F`, counts for more than a word for the
-kind. Another note or key counts against a sound, and one that has none that is known stands between
-the two. What can be brought to the key, a loop or an instrument, comes before what is played once in
-another, and the less it has to be moved the sooner it comes.
+the way it is played. What can be brought to the key, a loop or an instrument, comes before what is
+played once in another, and the less it has to be moved the sooner it comes.
+
+A note that is asked for, as in `sub in F`, counts for more than a word that few of a kind say of
+themselves, so a bass at F comes before a sub at G. It makes no other instrument of a sound: for
+`trombone in F` a trombone at another note comes before a horn at that one, and for an acoustic guitar
+no electric one does. Another note or key counts against a sound, and one that has none that is known
+stands between the two.
+
+A part of a piece is played at any note. So a key or a note in the words of a part says only which
+comes first of two that are alike.
 
 Without `text` it is a list: what a person has of a `kind` or in a folder, or what ships of
 that kind where they have none. The answer says which.
@@ -825,7 +840,8 @@ What is known of an entry stands in it with its source, as `{ value, from, sure 
 and was not believed. A `tempo` can stand on a sound whose `loop` is `false`, so ask for both
 where you want a loop.
 
-A `query` has any of these. The first two are wished for, and all the others have to hold:
+A `query` has any of these. The first two are wished for, the last two say how to look, and all the
+others have to hold:
 
 | Field                    | What it is                                                                                                                                                     |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -838,6 +854,7 @@ A `query` has any of these. The first two are wished for, and all the others hav
 | `seconds`, `brightness`  | A list of the least and the most, in seconds and in Hz                                                                                                         |
 | `like`                   | The id of an entry                                                                                                                                             |
 | `within`                 | `{ folder, path, whole }`: a folder that was added, by its id, and words in the path. With `whole: true` they are whole names of folders, and not parts of one |
+| `anyNote`                | `true` where it is played at any note, as in a part of a piece. A key or a note in the words then only says which of two that are alike comes first            |
 | `limit`                  | 10 unless given                                                                                                                                                |
 
 Since the words are only wished for, a hit can have little to do with them. Its `meets`

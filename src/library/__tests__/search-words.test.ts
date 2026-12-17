@@ -2,7 +2,15 @@
 // it is, the opposite of another word, or the name of a thing in the world.
 
 import { describe, expect, it } from 'vitest'
-import { asksToGoOn, canBeThing, isThingOf, oppositeOf, saysSo } from '../search-words'
+import {
+  asksToGoOn,
+  canBeThing,
+  isOtherThan,
+  isThingOf,
+  oppositeOf,
+  saysSo,
+  saysWhich,
+} from '../search-words'
 import { type SoundFamily } from '../types'
 
 describe('a word for how something is played', () => {
@@ -95,6 +103,25 @@ describe('the opposite of a word', () => {
 
   it('is nothing where a word has none', () => {
     expect(oppositeOf('dusty')).toBeUndefined()
+  })
+})
+
+describe('a word for how something is made, or for one of two that exclude each other', () => {
+  it.each(['acoustic', 'electric', 'synth', 'closed', 'female'])('says which: "%s"', (word) => {
+    expect(saysWhich(word)).toBe(true)
+  })
+
+  it.each(['warm', 'dark', 'trombone', 'dusty'])('is not "%s"', (word) => {
+    expect(saysWhich(word)).toBe(false)
+  })
+
+  it('excludes the others, and not itself nor what says nothing of that', () => {
+    expect(isOtherThan('acoustic', 'electric')).toBe(true)
+    expect(isOtherThan('acoustic', 'synth')).toBe(true)
+    expect(isOtherThan('closed', 'open')).toBe(true)
+    expect(isOtherThan('acoustic', 'acoustic')).toBe(false)
+    expect(isOtherThan('acoustic', 'upright')).toBe(false)
+    expect(isOtherThan('closed', 'synth')).toBe(false)
   })
 })
 

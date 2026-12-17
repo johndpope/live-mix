@@ -326,8 +326,9 @@ async function nearestOwn(
   if (families.length === 0) return []
   const { hits } = await library.search({
     ...{ text: asked, limit: most },
-    // What goes round plays by itself, so it is taken where it was asked for.
-    ...(loop !== true && families[0].family !== 'beat' && { loop: false }),
+    // What goes round plays by itself, so it is taken where it was asked for. All else is played at
+    // the notes of the part, whichever it is at.
+    ...(loop !== true && families[0].family !== 'beat' && { loop: false, anyNote: true }),
   })
   return hits.filter(({ score }) => score >= LIKE)
 }
