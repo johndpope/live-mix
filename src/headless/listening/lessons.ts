@@ -231,13 +231,7 @@ function canBeOfMore(fine: Telling, { all }: Series): boolean {
   const { label, variation, turn } = fine
   if (label.number !== undefined || variation !== undefined) return false
   if (!label.told) return true
-  return all.some(
-    (its) =>
-      its.label.heard &&
-      its.turn < turn &&
-      its.label.code === label.code &&
-      isTakenBack(its, [fine], all),
-  )
+  return all.some((its) => its.label.heard && its.turn < turn && isTakenBack(its, [fine], all))
 }
 
 /**
@@ -338,7 +332,7 @@ function lessonOf(told: readonly Telling[], series: ReadonlyMap<string, Series>)
   const isOwn = own !== undefined
   const isInOne = isOwn && told.every((its) => its.own === own)
   // Of several that were said in one breath none is the last.
-  const isLast = times > 1 && told.every((its) => its.turn < turn || its.own === own)
+  const isLast = told.every((its) => its.turn < turn || its.own === own)
   const its = series.get(work)
   const unsaid = its && unsaidOf(newest, its)
   return {

@@ -54,11 +54,11 @@ export async function saidBefore(
   }
   const lessons = lessonsOf(verdicts)
   const own = wrongIn(inSeries(inHand.name).series, verdicts)
-  // What they said of this very piece stands, also where a word on another one took the lesson off.
-  const held = [
-    ...lessons,
-    ...own.filter((its) => !lessons.some((lesson) => isIn(its, lesson))),
-  ].filter(isHeld)
+  // What they said of this very piece stands, also where a word on another one took the lesson off,
+  // and where they said it of others in a way that nothing can be held to.
+  const ofAll = lessons.filter(isHeld)
+  const ofThis = own.filter(isHeld).filter((its) => !ofAll.some((lesson) => isIn(its, lesson)))
+  const held = [...ofAll, ...ofThis]
   const broken = holdsBroken(piece, held).map(issueLine)
   // One that can be measured is told where the piece breaks it, and has been kept where it does not.
   const isLeft = (its: Lesson): boolean => !held.some((lesson) => isIn(its, lesson))

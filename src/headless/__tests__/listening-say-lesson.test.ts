@@ -85,6 +85,11 @@ describe('what is said of one lesson', () => {
     expect(line.length).toBeLessThan(200)
     expect(line).not.toContain('keep_verdict {')
     expect(line).toContain('It is taken off by its very words in "fine", with harbour@2 in "of".')
+    // What just fits is told whole, and the call with it.
+    const whole = `cut too short ${'la '.repeat(18)}end.`
+    expect(whole).toHaveLength(72)
+    expect(lessonLine(lesson({ words: whole }))).toContain(`"fine":["${whole}"]}.`)
+    expect(lessonLine(lesson({ words: `${whole}.` }))).not.toContain('keep_verdict {')
   })
 
   it('names the newest version that is still here in the call that takes it off', () => {

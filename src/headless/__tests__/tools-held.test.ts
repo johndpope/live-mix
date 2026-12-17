@@ -69,9 +69,10 @@ const spoke = async (
     readonly wrong?: readonly Partial<Label>[]
     readonly liked?: readonly string[]
     readonly reel?: string
+    readonly message?: string
   },
 ): Promise<void> => {
-  const { wrong = [], liked, reel } = its
+  const { wrong = [], liked, reel, message } = its
   await writeVerdict(
     records,
     { name: work, document: { title: work } },
@@ -79,6 +80,7 @@ const spoke = async (
       ...{ of: reel ?? work, kind: reel === undefined ? 'piece' : 'reel' },
       ...{ title: work, work, digest: `digest-${work}` },
       ...{ when: '2026-12-16T10:00:00.000Z', turn, ...(liked && { liked }) },
+      ...(message !== undefined && { said: message }),
       labels: wrong.map((label) => ({ words: '', heard: true, told: false, ...label })),
     },
   )
@@ -111,6 +113,15 @@ describe('a piece read against what a person said before', () => {
     expect(text).toContain(`they said "${SHORT}" of keys`)
     expect(text).toContain('the longest keys sounds without a break')
     expect(text).toContain('Only their own word takes one off.')
+  })
+
+  it('is told once that it breaks one, where they said it of this very piece', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    await said(records, 'one-bar', 'keys', 1)
+    const text = await told(host, CUT)
+    expect(under(text, 'This piece does again what they called wrong:')).toHaveLength(1)
+    expect(under(text, OWN)).toEqual([])
   })
 
   it('is told nothing of lessons where they have said nothing', async () => {
@@ -212,6 +223,19 @@ describe('a piece read against what a person said before', () => {
     expect(text.indexOf(OWN)).toBeLessThan(text.indexOf(OTHERS))
   })
 
+  it('is told by the newest words of what they put in several how near that is', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    const loop = (words: string) => ({ words: `one_bar: ${words}`, code: 'one_bar' })
+    await spoke(records, 'low-tide@1', 1, { wrong: [loop('over and over')] })
+    await spoke(records, 'low-tide@2', 2, { wrong: [loop('the piano goes on and on')] })
+    await spoke(records, 'low-tide@2', 3, { wrong: [{ words: 'the end comes too soon' }] })
+    expect(under(await told(host, WHOLE), OTHERS)).toEqual([
+      '- one_bar of low-tide, last said of low-tide@2 as "one_bar: the piano goes on and on"',
+      '- "the end comes too soon" of low-tide, last said of low-tide@2',
+    ])
+  })
+
   it('is told what was not said again of a later version, after what still is', async () => {
     const records = memoryRecords()
     const host = hostOf({ records })
@@ -240,6 +264,21 @@ describe('a piece read against what a person said before', () => {
     expect(another).not.toContain('called wrong')
     await spoke(records, 'one-bar@1', 3, { wrong: [isFine(dull), isFine(short)] })
     expect(await told(host, CUT)).not.toContain('called wrong')
+  })
+
+  it('is held to what they said of its own part, though they said it of no part elsewhere', async () => {
+    const records = memoryRecords()
+    const host = hostOf({ records })
+    const message = 'the first has short phrases, and so has the second'
+    await spoke(records, 'one-bar@1', 1, { wrong: [{ words: SHORT, about: 'keys' }], message })
+    await spoke(records, 'low-tide@1', 2, { wrong: [{ words: SHORT }], message })
+    const text = await told(host, CUT)
+    expect(text).toContain(`they said "${SHORT}" of keys, last said of one-bar@1`)
+    expect(under(text, OWN)).toEqual([])
+    // What they said of the other one is told all the same.
+    expect(under(text, OTHERS)).toEqual([
+      `- "${SHORT}", said once, of 2 pieces, last said of low-tide@1`,
+    ])
   })
 
   it('is told two complaints under one code as two, each in its own words', async () => {
