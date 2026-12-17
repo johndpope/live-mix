@@ -130,6 +130,12 @@ describe('the last line of a report', () => {
       { fine: ['recorded_notes: strings'] },
       '"lead", which is a recording.',
     ],
+    // Said of all of them, and then of whom it was: the other one's are as unknown as before.
+    [
+      'whose do not',
+      { wrong: ['recorded_notes', 'recorded_notes: strings'] },
+      '"lead", which is a recording.',
+    ],
     // Those of the bass are written, so what they mean is all that is a recording.
     ['whom they clash with', { wrong: ['recorded_notes: clash with the bass'] }, undefined],
   ])(
