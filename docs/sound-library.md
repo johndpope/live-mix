@@ -306,41 +306,58 @@ say, since a loop is as long as whole bars:
   sound comes to whole bars at it: `Soft keys 92` of 10.4 s holds 16 beats at 92, and
   `Soft keys 97` of the same length is told by what is heard in it.
 - **A letter** alone is the key of a loop: `Soft keys 92 bpm A`. It is minor or major by the notes
-  that are heard, and major where that tells nothing. In a name of drums a letter is no key.
-- **A long recording** is no loop by its length alone. One of more than 64 seconds, or of more than
-  ten that dies away, goes round only where its name or its file says so.
+  that are heard, and major where that tells nothing. In a name of drums a letter is no key. In that
+  of a sound that is struck once it is the note, where that note is heard in it.
+- **A long recording** is no loop by its length alone, and nor is one note that dies away. One of
+  more than 64 seconds goes round only where its name or its file says so. So does one of more than
+  ten that dies away, unless it was cut to whole bars of a tempo that was heard surely.
+- **What is only heard** takes nothing away from what is read. A mix of all that plays is heard as a
+  `beat`, and so is a hook. Where it has a tone and is in a key, by its file, its folder or the ear,
+  its family is `unknown` instead, and it keeps that key.
 
-A name is read as a whole, with its folders:
+A name is read as a whole, with its folders. What both of them say outweighs one word or one code
+that says something else: `Brass rise` in a folder `Brass` is `brass`, and `Clap MC 07` in a folder
+of claps is no conga.
 
 - **What is not in it** stands behind `no`, `without`, `minus` or `less`: `Room tops 92 no kick`
   is no kick.
 - **One drum** that goes round stays that drum: a loop of claps is `clap`, and `beat` is for
   several drums together.
 - **What it is for** counts before what it is made of, where a name has both: `String riser` is
-  `riser`. In a folder of effects a word such as `rise` or `fall` is enough for that.
+  `riser`. In a folder of effects `rise`, `fall` or `sweep` is enough for that. Elsewhere the sound
+  has to last two seconds as well, and its folder must not name what plays it.
+- **What it is like** is not what it is: `Synth robot` is `synth`, and in a folder of synths a
+  `triangle` is a wave.
 - **An upright** is a bass or a piano by the notes that it reaches. Where they could be of either,
   both are told.
 
 ### How often it is right
 
-**A blind check** is the fairest measure of it. All 20,852 sounds of one person's library were
-labelled, and 200 of them were drawn at random. A language model that was shown nothing of these
-but their length and their path said what each one is. Nobody listened to them. The label agreed
-with the model for:
+**A blind check** is the fairest measure of it, and two were made. All 20,868 sounds of one person's
+library were labelled. 200 of them were drawn at random, and later 200 others. A language model that
+was shown nothing of these but their length and their path said what each one is. Nobody listened to
+them. The labels agreed with the model for:
 
-| Label               | Agreed        | Of  |
-| ------------------- | ------------- | --- |
-| Family              | 94.5 percent  | 200 |
-| Loop or played once | 95.5 percent  | 200 |
-| Tempo               | 100.0 percent | 177 |
-| Key                 | 89.4 percent  | 170 |
+| Label               | The first 200        | The second 200       |
+| ------------------- | -------------------- | -------------------- |
+| Family              | 96.5 percent of 200  | 87.5 percent of 200  |
+| Loop or played once | 96.0 percent of 200  | 94.5 percent of 200  |
+| Tempo               | 100.0 percent of 177 | 100.0 percent of 178 |
+| Key                 | 89.4 percent of 170  | 84.3 percent of 172  |
 
-Rules were mended after this count, and it was not made again.
+**The second is the fairer figure.** What was wrong among the first 200 had been looked at and mended
+by then, so the first column tells how well the rules fit names that they were mended with. Nobody
+had looked at the second 200. In a library that the rules have never met they can be right less often
+still: they were made with the names of some 4,300 sounds of this one, a fifth of it, so about 40 of
+each 200 can be among those.
 
-The model gave 177 of them a tempo and 170 a key. Most of the 18 keys that differ are of single
-notes, where the note is told here and no key, and of loops of drums, which have none of their own.
-The rules were made and mended with the names of some 4,300 sounds of the same library, a fifth of
-it, so about 40 of the 200 can be among those.
+Of the second 200, 25 families differ. 17 of these are fair either way, most of them tops of drum
+loops, which are `beat` here and were `hat` or `percussion` to the model. The 27 keys that differ are
+all of single notes, where the note is told here and no key.
+
+**Both were counted before the rules were mended once more**, for what the second one and a look at
+the whole library had shown. Neither was made again, so how often this version is right has not been
+counted on names that nobody had looked at.
 
 **Kept aside** while the rules were made were 434 sounds of that library. A language model settled
 what is right of each, from its name, its folders, its length and what its file says, and from what
@@ -351,14 +368,15 @@ of sounds that nobody had looked at:
 
 | Label               | Right        | Of  |
 | ------------------- | ------------ | --- |
-| Family              | 98.8 percent | 430 |
-| Loop or played once | 98.8 percent | 403 |
+| Family              | 99.1 percent | 430 |
+| Loop or played once | 99.0 percent | 403 |
 | Tempo               | 99.3 percent | 431 |
 | Key                 | 98.6 percent | 419 |
 
 **By its name and its folders alone**, among 3,028 of the names that the rules were made with, the
-family was right for 2,851 of the 2,880 that say one. A tempo that was at least 0.8 sure was right
-for all 1,813.
+family was right for 2,790 of the 2,886 that say one. Of the other 96, 53 are loops of a single drum,
+which were still held to be `beat` when it was settled what is right. A tempo that was at least 0.8
+sure was right for all 1,816.
 
 **By its sound alone** a file tells much less. 247 sounds that this package renders were written
 as files with a number for a name, read as any folder is, and held to what had been played:
@@ -370,7 +388,7 @@ as files with a number for a name, read as any folder is, and held to what had b
 | Tempo of a drum loop, within 2 percent, half and double counted as right | 100.0 percent | 53  |
 | Tempo of a loop with notes, the same way                                 | 92.3 percent  | 13  |
 | Key of a loop with several notes                                         | 72.2 percent  | 18  |
-| Family                                                                   | 46.6 percent  | 247 |
+| Family                                                                   | 44.9 percent  | 247 |
 | Family, where it is told without `perhaps`                               | 80.0 percent  | 15  |
 
 In a checkout of the repository `node scripts/measure-library.mjs` prints this table again, in
@@ -475,11 +493,20 @@ piece that a sound is for. What it reads in `text`:
   tag: `sad` brings `Melancholy keys` as well.
 - **What is not to be in it**: `drum loop, no kick` or `without vocals`. What says that it has it
   is left out, and what says that it has none comes first.
-- **Its own name**: three words of it or more bring that very sound first.
+- **Its own name**: three words of it or more bring that very sound first. A name that has every
+  word that was asked for comes before what is only more surely of that kind.
+- **A single stroke**: a kick, a snare, an 808 or a sub is meant to be struck once, and a loop of
+  one comes after that, unless `loop`, `roll`, `build` or `fill` is said.
+- **Of two words for a kind** the one that fewer are called by tells more, and so does one that has
+  an opposite. Any voice can be chopped up, so for `female vocal chop` the voice of a woman comes
+  first. A folder says it nearly as well as a name.
 - **One thing at a time**: a drum loop in one call and a bass in the next.
 
 A tempo and a key that fit the piece count for more than a mood, and the instrument for more than
-the way it is played.
+the way it is played. A note that is asked for, as in `sub in F`, counts for more than a word for the
+kind. Another note or key counts against a sound, and one that has none that is known stands between
+the two. What can be brought to the key, a loop or an instrument, comes before what is played once in
+another, and the less it has to be moved the sooner it comes.
 
 Without `text` it is a list: what a person has of a `kind` or in a folder, or what ships of
 that kind where they have none. The answer says which.
@@ -853,11 +880,11 @@ that somebody dropped on it:
   of them: 63 from `.exs`, 8 from `.adg`, 8 from `.adv` and 50 from names of notes. What was
   wrong in some was mended since, and
   [the mended readers have not run over them again](./instrument-formats.md#where-this-was-learned-and-what-has-not-been-tried).
-- **The labels.** All of that library, 20,852 sounds by then, was labelled again as this version
-  does it, in under a second, and so were the 434 sounds above. Both went by what had been kept of
-  each sound: its path, its length, what its file says and what was heard in it. The files have not
-  been read again since. Judging 20,000 sounds took 1.3 s of processor time on a Linux container,
-  once for each time that a folder is read.
+- **The labels.** All of that library, 20,868 sounds by then, was labelled again before the rules were
+  mended for the last time, and this version has not run over it. It has judged the 434 sounds above.
+  Both went by what had been kept of each sound: its path, its length, what its file says and what was
+  heard in it. The files have not been read again since. Judging 20,000 sounds took 1.3 s of processor
+  time on a Linux container, once for each time that a folder is read.
 - **Unpacking.** ffmpeg 8.1 and `afconvert` were held to each other on a Mac over ten real
   files: three `.mp3`, one `.m4a` and six `.caf`. They gave the same number of frames. The `.m4a`
   was the same in both, eight lay 62 to 137 dB apart, and one `.caf` came out a frame later and

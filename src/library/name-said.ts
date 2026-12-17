@@ -124,9 +124,10 @@ export const isDrumLoop = ({ family, word }: SaidFamily): boolean =>
 export const isNamedPercussion = ({ family, weight }: Word): boolean =>
   family === 'percussion' && weight === 1
 
-/** Whether it says of a sound that it is an effect, and is no word of a title: "FX", "Risers", "Atmos". */
+/** Whether it says of a sound that it is an effect, and is no word of a title: "FX", "Risers", "Atmos". "Hits" can be of anything. */
 export const isEffectByName = (one: SaidFamily): boolean =>
   groupOf(one) === 'effects' &&
+  !isHit(one) &&
   (!canBeTitle(one) || one.tag === 'atmosphere' || (isOf(MOVES, one) && one.word.endsWith('s')))
 
 /** What plays a sound, and is not a drum that is hit: an instrument, a voice, a synth, a cymbal that rings. */
@@ -146,6 +147,10 @@ export function arePlayedApart(families: readonly SoundFamily[]): boolean {
 /** Whether several different drums are named. */
 export const areSeveral = (said: readonly Word[]): boolean =>
   arePlayedApart(said.filter((one) => isDrum(one) && isMaker(one)).map(({ family }) => family))
+
+/** Whether a part of a path has a word for drums and not for which: "Drum Machine". */
+export const isAmongDrums = (parts: readonly Part[]): boolean =>
+  parts.some(({ groups }) => groups.some(({ group }) => group === 'drums'))
 
 // --- What one part says ----------------------------------------------------------------------------
 
@@ -167,6 +172,21 @@ export function asBlow<One extends SaidFamily>(one: One, around: readonly SaidFa
       (isAlone(one) && other.family === 'effect' && isEffectByName(other)),
   )
   return isBlow ? { ...one, family: 'impact' } : one
+}
+
+/** What is struck, and is a wave of a synth as well, as a saw and a square are. */
+const WAVE = 'triangle'
+
+/** A triangle is a wave in a folder of synths, or beside "synth" where no drums are named. */
+export function asWave(one: Said, parts: readonly Part[], said: readonly Said[]): Said {
+  if (one.tag !== WAVE || one.family !== 'percussion') return one
+  const synths = said.filter(({ family, strength }) => family === 'synth' && strength > 0)
+  if (synths.length === 0) return one
+  const folder = synths.find(({ part }) => part > 0)?.part ?? parts.length
+  const isStruck =
+    said.some((other) => other.part <= folder && other.tag !== WAVE && isDrum(other)) ||
+    isAmongDrums(parts.slice(0, folder + 1))
+  return isStruck ? one : { ...one, family: 'synth', weight: 0.5, strength: 0.5 }
 }
 
 /** The families that a part names. Words for the same one add up: one for a place can be a title, and five are a place. */
@@ -285,6 +305,48 @@ function wordsOf({ pieces, families, groups }: Part, best: Said | undefined): bo
   )
 }
 
+/** What a folder says of all that lies in it, by the word there that says most. */
+function folderAt(parts: readonly Part[], part: number, best: Said | undefined): Folder {
+  const words = wordsOf(parts[part], best)
+  return {
+    ...{ part, best, isNear: parts.slice(1, part).every(({ pieces }) => pieces.every(isFigure)) },
+    ...{ isPlain: words.every(Boolean), isCalled: words.at(-1) === true },
+  }
+}
+
+/**
+ * Whether a word is of the file, or of a folder that sounds were sorted into by it: the one that
+ * the file lies in, and one farther up that is called so and nothing else, or says that it holds
+ * loops. Any other is the title of a pack.
+ */
+function isOfWhatLiesIn(one: Said, parts: readonly Part[]): boolean {
+  if (one.part === 0 || parts[one.part].loop !== null) return true
+  const { isNear, isPlain } = folderAt(parts, one.part, one)
+  return isNear || isPlain
+}
+
+/** The same, or that a folder ends in it in the plural, which counts where the name agrees: the "Old Claps" of a clap. */
+export const isOfWhatIsCalled = (one: Said, parts: readonly Part[]): boolean =>
+  isOfWhatLiesIn(one, parts) || (one.word.endsWith('s') && folderAt(parts, one.part, one).isCalled)
+
+/**
+ * What the name of a file says and a folder of it says too, by the word of the nearest folder that
+ * does. One that says two things of its name says neither: it lists them, or has the same title.
+ */
+export function saidTwice({ parts, said, own }: Reading): Said | undefined {
+  const twice = said.filter(
+    (one) =>
+      one.part > 0 &&
+      own.some(({ family }) => family === one.family) &&
+      !isLikeness(one, said) &&
+      !isRoleOf(one, said) &&
+      isOfWhatIsCalled(one, parts),
+  )
+  const isAlone = (one: Said): boolean =>
+    twice.every(({ part, family }) => part !== one.part || family === one.family)
+  return inOrder(twice.filter(isAlone)).at(0)
+}
+
 export function readingOf(parts: readonly Part[], said: readonly Said[]): Reading {
   const of = (part: number) => said.filter((one) => one.part === part)
   const found = { parts, said, own: of(0) }
@@ -295,13 +357,7 @@ export function readingOf(parts: readonly Part[], said: readonly Said[]): Readin
   const list = listIn(parts[part], part, of(part))
   if (list) return { ...found, folder: null, list }
   const others = of(part).filter((one) => !isLikeness(one, said) && !isRoleOf(one, said))
-  const best = inOrder(others).at(0)
-  const words = wordsOf(parts[part], best)
-  const folder: Folder = {
-    ...{ part, best, isNear: parts.slice(1, part).every(({ pieces }) => pieces.every(isFigure)) },
-    ...{ isPlain: words.every(Boolean), isCalled: words.at(-1) === true },
-  }
-  return { ...found, folder, list: null }
+  return { ...found, folder: folderAt(parts, part, inOrder(others).at(0)), list: null }
 }
 
 /** How much a word counts for, by how particular it is and by where it stands. */

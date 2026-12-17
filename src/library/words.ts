@@ -152,6 +152,9 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [1, 'banjo, ukulele, uke>ukulele, mandolin, sitar, oud, lute, bouzouki, charango'],
       [1, 'balalaika, lap steel, pedal steel, steel string, nylon string>nylon'],
       [1, 'twelve string, 12 string>twelve string'],
+      [1, 'saz, baglama, setar, dutar, sarod, tanpura, tambura, pipa, biwa, domra, cavaquinho'],
+      // A lute, and what a road is made of.
+      [0.8, 'tar'],
       [0.6, 'strum, nylon'],
     ],
   },
@@ -160,6 +163,7 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
     kinds: [
       [1, 'violin, vln>violin, viola, vla>viola, cello, violoncello>cello, contrabass, fiddle'],
       [1, 'harp, erhu, hurdy gurdy, string quartet>quartet'],
+      [1, 'kemenche, kamancheh, sarangi, esraj, rebab, rebec, nyckelharpa'],
       [0.85, 'string, pizzicato, pizz>pizzicato'],
       // Not "ensemble", which is as often of drums, or of anything.
       [0.5, 'orchestra, orchestral>orchestra'],
@@ -181,7 +185,7 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [0.5, 'winds'],
       [1, 'flute, clarinet, oboe, bassoon, saxophone, sax>saxophone, piccolo, pan flute, pan pipe'],
       [1, 'ocarina, shakuhachi, duduk, bagpipe, harmonica, didgeridoo, english horn, tin whistle'],
-      [1, 'mouth organ>harmonica, blues harp>harmonica, bansuri'],
+      [1, 'mouth organ>harmonica, blues harp>harmonica, bansuri, ney, zurna, dizi, suona, quena'],
       [0.8, 'recorder'],
       [0.6, 'whistle'],
     ],
@@ -214,7 +218,13 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
   },
   // What a sound does in a piece, which a guitar or a voice can do as well.
   lead: { names: 'lead, ld', weight: 0.85 },
-  pluck: { names: 'pluck, plk', kinds: [[1, 'koto, kora, zither, dulcimer, santur, shamisen']] },
+  pluck: {
+    names: 'pluck, plk',
+    kinds: [
+      [1, 'koto, kora, zither, dulcimer, santur, santoor>santur, shamisen, guzheng, guqin'],
+      [1, 'yangqin, gayageum, qanun, cimbalom, psaltery, kantele, autoharp, lyre'],
+    ],
+  },
   stab: {
     names: 'stab',
     kinds: [
@@ -346,7 +356,10 @@ const FAMILIES: Readonly<Record<Exclude<SoundFamily, 'unknown'>, FamilyWords>> =
       [0.75, 'robot, alien, tape stop, scratch, record scratch>scratch, vinyl scratch>scratch'],
       [0.75, 'stutter, rewind, engine, car crash, car horn, veh horn>car horn, door bell'],
       [0.75, 'dog, cat, bark, zombie'],
-      [0.75, 'phone, telephone>phone, gun, firework, heart beat>heartbeat, monster, creature'],
+      [
+        0.75,
+        'phone, telephone>phone, gun, firework, heart beat>heartbeat, monster, creature, beast',
+      ],
       [0.6, 'ui, button, menu, notification, car'],
       [0.4, 'click, pop, game, radio'],
     ],
@@ -413,6 +426,8 @@ const MUSIC = [
   'break down>breakdown',
   // And what a phone recorded, whoever or whatever that was.
   'voice memo, voice note>voice memo, voice recorder>voice memo',
+  // And a slide over many notes, which most names cut short.
+  'gliss>glissando, glissandi>glissando',
 ]
 
 // Beats that are counted, which say how long a sound is and not that it is drums.

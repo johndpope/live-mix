@@ -47,6 +47,8 @@ export interface NamedFacts extends NamedKind {
   /** True for a loop, false for a one-shot. */
   readonly loop: Named<boolean> | null
   readonly note: Named<NamedNote> | null
+  /** Where it says no note: the letters that are one only where the sound has it, as the F of `Copper_F_Bass_Hit`. */
+  readonly letters: readonly NamedNote[]
   readonly key: Named<SoundKey> | null
   /** The key beside the tempo of a folder, which is that of the kit in it: in full, or as its letter alone in `Lantern_B_124`. */
   readonly kit: { readonly root: number; readonly mode: SoundKey['mode'] | null } | null
@@ -127,6 +129,13 @@ function nearest<T>(
 /** The letter of a part that has a tempo beside it, or a sign. One at its end alone may tell two of them apart. */
 const letterBeside = ({ note }: Part): number | undefined =>
   note?.value.midi === null && note.sure >= BESIDE ? note.value.pitchClass : undefined
+
+/** Whether the letter of a part stands right by its tempo, as a key does. */
+const isByTempo = ({ pieces }: Part): boolean =>
+  pieces.some(
+    ({ use }, i) =>
+      use === 'note' && [pieces[i - 1], pieces[i + 1]].some((other) => other?.use === 'tempo'),
+  )
 
 /** The letters that are written with a sign, as no label is. */
 const SIGNED = new Set<number | undefined>([1, 3, 6, 8, 10])
@@ -231,8 +240,9 @@ export function readName(path: string): NamedFacts {
   const believed = families.once.at(0)?.part ?? families.list?.part
   // The key of a kit is not the key of its hats, nor that of what has another letter by its tempo.
   const drums = (kind.family ? SOUND_FAMILIES[kind.family.value] : kind.group) === 'drums'
+  const written = isByTempo(file) ? letter : undefined
   const keyIn = (part: Part): Part['key'] =>
-    part === file || letter === undefined || part.key?.value.root === letter ? part.key : null
+    part === file || written === undefined || part.key?.value.root === written ? part.key : null
   // A folder of drum loops often holds the single drums they were made of, with no tempo to
   // their names. It only guesses then, and how the sound ends has to tell.
   const single = once.family?.value
@@ -250,7 +260,8 @@ export function readName(path: string): NamedFacts {
     round: going,
     loop: loop && guessed ? { ...loop, sure: rounded(loop.sure / 2) } : loop,
     note: nearest([file], (part) => part.note),
-    key: nearest(drums ? [file] : parts, keyIn),
+    letters: file.note ? [] : file.loose.map(({ pitchClass, midi }) => ({ pitchClass, midi })),
+    key: nearest(drums && !kind.otherwise ? [file] : parts, keyIn),
     kit: kitIn(folders),
     tempo,
     numbers: otherNumbers(parts),
@@ -308,12 +319,13 @@ function sharedOf({ pieces: all, note }: Part, bare: boolean): string {
 export function mergeNames(all: readonly [NamedFacts, ...NamedFacts[]]): NamedFacts {
   const mergeKinds = (merged: NamedKind, next: NamedKind): NamedKind => {
     const family = surer(next.family, merged.family)
-    const { mayBeBeat } = family === merged.family ? merged : next
+    const { mayBeBeat, otherwise } = family === merged.family ? merged : next
     return {
       family,
       group: merged.group ?? next.group,
       among: merged.among.length > 0 ? merged.among : next.among,
       ...(mayBeBeat && { mayBeBeat }),
+      ...(otherwise && { otherwise }),
     }
   }
   return all.reduce((merged, next) => ({
@@ -323,6 +335,7 @@ export function mergeNames(all: readonly [NamedFacts, ...NamedFacts[]]): NamedFa
     round: mergeKinds(merged.round, next.round),
     loop: surer(next.loop, merged.loop),
     note: surer(next.note, merged.note),
+    letters: [...merged.letters, ...next.letters],
     key: surer(next.key, merged.key),
     kit: merged.kit ?? next.kit,
     tempo: surer(next.tempo, merged.tempo),

@@ -4,6 +4,7 @@
 
 import { kitCodeAt, phraseAt, phraseOf, refusedAt } from './name-phrases'
 import {
+  codedNoteAt,
   DYNAMICS,
   KEY_FOLLOWS,
   LABELS,
@@ -69,6 +70,8 @@ export interface Part {
   readonly tags: { word: string; at: number }[]
   /** Letters that are a note or a key only where the rest of the name lets them be. */
   readonly letters: { letter: Letter; at: number }[]
+  /** Letters that nothing in the name speaks for, and that are its note where the sound has that. */
+  readonly loose: NamedNote[]
   loop: Named<boolean> | null
   key: Named<SoundKey> | null
   note: Named<NamedNote> | null
@@ -99,6 +102,7 @@ export function readPart(text: string, folders: readonly Part[] = [], asked = fa
     groups: [],
     tags: [],
     letters: [],
+    loose: [],
     loop: null,
     key: null,
     note: null,
@@ -174,6 +178,8 @@ function readLetters(part: Part, folders: readonly Part[]): void {
   const all = part.pieces
   for (let i = 0; i < all.length; i += 1) {
     const letter = letterAt(all, i)
+    const coded = letter ? null : codedNoteAt(all, i)
+    if (coded) part.loose.push(coded)
     if (!letter || (i === 0 && letter.midi !== null && isCode(all, folders))) continue
     if (letter.where === 'anywhere') {
       takeLetter(part, letter, i, letter.sure)
@@ -341,7 +347,10 @@ export function settleLetters(
     const beside = isBeside(at - 1, at) || isBeside(letter.next, at)
     const isLabel = LABELS.has(before?.low) || isSection(all, letter.next)
     if (all[at].use || (!asked && (letter.where === 'asked' || isLabel))) continue
-    if (!asked && !beside && !isTuned && letter.next - 1 !== last) continue
+    if (!asked && !beside && !isTuned && letter.next - 1 !== last) {
+      if (letter.mode === null) part.loose.push(letter)
+      continue
+    }
     // With a tempo and its key in the name, a note it begins with is a code too: `DS6_104_C_Slow_Bass`.
     const isNumbered = part.note?.value.midi != null && all[0].use === 'note'
     if (beside && isNumbered && saysKind(all)) part.note = null

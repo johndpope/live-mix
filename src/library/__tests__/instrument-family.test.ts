@@ -435,8 +435,12 @@ describe('one recording laid over the keys', () => {
     expect((await familyOf('Blue', layers)).value).toBe('beat')
     expect((await one('Blue', { ...note(60), ...like('riser', 0.25) })).value).toBe('synth')
     expect((await one('Blue', { ...note(60), ...like('pad', 0.45) })).value).toBe('pad')
+    // Nor does it lose its notes where nobody knows what it is.
+    const nameless = { ...note(60), ...like('unknown', 0) }
+    expect(await one('Blue', nameless)).toMatchObject({ value: 'synth', from: 'sound', sure: 0.3 })
     // With no note in it a guess is all there is.
     expect((await one('Blue', like('beat', 0.7))).value).toBe('beat')
+    expect((await one('Blue', like('unknown', 0))).value).toBe('unknown')
   })
 })
 

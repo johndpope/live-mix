@@ -163,7 +163,7 @@ describe('a key that was only heard', () => {
 
 describe('a key that was heard where a person says what the sound is', () => {
   it('stands for what that is, whatever its folder is of', () => {
-    const heard = { ...once, key: inKey(8, 'minor', 0.9) }
+    const heard = { ...once, onsetsSec: [0, 0.4, 0.8], key: inKey(8, 'minor', 0.9) }
     const { key } = madeSound('Drum Shots/07.wav', {
       ...{ heard, corrections: [{ by: 'person', family: 'bass' }] },
     })

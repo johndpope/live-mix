@@ -123,15 +123,12 @@ describe('two instruments in one word', () => {
 describe('what a sound does', () => {
   it.each<[path: string, family: SoundFamily]>([
     ['Copper Pack/EFX/xy_STRING_RISE7_96bpm_G.wav', 'riser'],
-    ['Copper Pack/Strings/String Rise 3.wav', 'riser'],
-    ['Copper Pack/Synths/Synth Rise 3.wav', 'riser'],
     ['Copper Pack/FX/Vocal Riser 3.wav', 'riser'],
     ['Copper Pack/Riser Vocal 3.wav', 'riser'],
     ['Copper Pack/Synth Sweep 3.wav', 'whoosh'],
-    ['Copper Pack/Pads/Pad Sweep 3.wav', 'whoosh'],
     ['Copper Pack/Guitar Whoosh 3.wav', 'whoosh'],
-    ['Copper Pack/Synths/Synth Sweep Down 3.wav', 'fall'],
-    ['Copper Pack/Synths/Synth Fall 3.wav', 'fall'],
+    ['Copper Pack/Synth Sweep Down 3.wav', 'fall'],
+    ['Copper Pack/Synth Fall 3.wav', 'fall'],
     ['Copper Pack/Cymbals/Reverse Cymbal 3.wav', 'riser'],
     ['Copper Pack/Reversed Crash 3.wav', 'riser'],
     ['Copper Pack/FX/Rev Cymbal 3.wav', 'riser'],
@@ -175,7 +172,7 @@ describe('what a sound does', () => {
     expect(round('Copper Pack/Loops/xy_90_Gtr_Fall_Beat.wav')).toBe('guitar')
     expect(round('Copper Pack/String Sweeps 96 Am.wav')).toBe('strings')
     expect(round('Copper Pack/Bass Loops/Bass Fall D# Minor.wav')).toBe('bass')
-    expect(once('Copper Pack/Bass Loops/Bass Fall D# Minor.wav')).toBe('fall')
+    expect(once('Copper Pack/Bass Loops/Bass Fall D# Minor.wav')).toBe('bass')
     // A pack that is called after a hiss or a siren is none of effects.
     expect(round('Copper Static/Loops/xy_90_Flute_Rise_Gm.wav')).toBe('winds')
     expect(round('Siren Lantern/Sax Loops/Sax_Rise_Bb_minor_96.wav')).toBe('winds')

@@ -272,14 +272,19 @@ describe('a beat that was only heard', () => {
     expect(is('Drums/xy 07.wav', round()).sure).toBeGreaterThanOrEqual(0.8)
   })
 
-  it('is hardly likely where a note or a key was heard in it as well', () => {
+  it('is told as well where it rings, as a bass drum does, and nothing gives it a key', () => {
+    const { seconds, heard } = round()
+    const { family } = madeSound('xy 07.wav', { seconds, heard: { ...heard, tonal: 0.9 } })
+    expect(family).toEqual(is('xy 07.wav', round()))
+  })
+
+  it('is no family where a note or a key was heard in it as well', () => {
     // Of real loops that are heard so nearly all are a bass, a synth or a guitar that keeps time.
     const { seconds, heard } = round('beat', 0.7)
     const key = { value: { root: 7, mode: 'minor' as const }, sure: 0.7 }
     for (const tuned of [{ key }, { pitch: { value: 40, sure: 0.6 } }]) {
       const making = { seconds, heard: { ...heard, ...tuned } }
-      expect(madeSound('xy 07.wav', making).family.value).toBe('beat')
-      expect(madeSound('xy 07.wav', making).family.sure).toBeLessThan(0.3)
+      expect(madeSound('xy 07.wav', making).family.value).toBe('unknown')
       // A folder of drums says what it is, and so does the ear then.
       expect(madeSound('Drums/xy 07.wav', making).family.sure).toBeGreaterThanOrEqual(0.5)
       const synth = { ...making.heard, family: { value: 'synth' as const, sure: 0.4 } }

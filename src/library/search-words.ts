@@ -52,11 +52,12 @@ export const isThingOf = (family: SoundFamily, tag: string): boolean =>
 
 /**
  * What a whole family is, or much of it, and little of it says: a cello is of the strings, few
- * bass guitars are called more than a bass, and any voice can be sung or chopped up.
+ * bass guitars are called more than a bass, any bass plays low, and any voice can be sung or
+ * chopped up.
  */
 const UNSAID: ReadonlySet<string> = new Set([
   ...['female', 'male', 'singing', 'chop', 'acapella', 'backing'],
-  ...['string', 'horn', 'grand', 'bass guitar', 'hand drum', 'strum'],
+  ...['string', 'horn', 'grand', 'bass guitar', 'sub', 'hand drum', 'strum'],
 ])
 
 /**

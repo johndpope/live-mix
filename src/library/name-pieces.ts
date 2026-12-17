@@ -151,6 +151,18 @@ function octaveAt(all: readonly Piece[], at: number): number | null {
   return digit.text === '1' && digit.gap === '-' && all[at].gap !== '-' ? -1 : null
 }
 
+/** The note with its octave that is joined to other codes at a piece, the E1 of "1E1X04", or null. Only the sound can tell that it is one. */
+export function codedNoteAt(
+  all: readonly Piece[],
+  at: number,
+): { pitchClass: number; midi: number } | null {
+  const [, name, sign] = /^([A-G])(#)?$/.exec(all[at].text) ?? []
+  const digit = all[at + 1]
+  if (!name || digit?.number == null || digit.gap !== '' || digit.text.length > 1) return null
+  const midi = (digit.number + 1) * 12 + PITCH_CLASS[name.toLowerCase()] + (sign ? 1 : 0)
+  return midi > 127 ? null : { pitchClass: midi % 12, midi }
+}
+
 /** The note or the key that begins at a piece, or null. */
 export function letterAt(all: readonly Piece[], at: number): Letter | null {
   const piece = all[at]

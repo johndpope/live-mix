@@ -101,6 +101,8 @@ export function familyOf({ name, made, zones, folder, sounds }: Unnamed): Fact<S
     ofSounds.includes(claim) ? { ...claim, from: 'sound' } : claim
   const can = claims.filter((claim) => {
     if (isTold(claim)) return true
+    // That nobody knows what a sound is takes nothing away from its notes.
+    if (claim.value === 'unknown') return !isTuned && !isFar
     if (claim.value === 'kit') return kitOf(zones, claim, soundOf) !== undefined
     if (!isOfDrums(claim) && !isEffect(claim)) return true
     return !isFar && !(isTuned && isGuessed(claim))

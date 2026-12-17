@@ -1,9 +1,10 @@
 // Finding a sound by what a person would call it. The words are read the way
 // names are, each becomes a wish, and every entry is graded by how much of the
-// wishes it meets: what it is counts most and whether it goes on, then its tempo
-// and its key, then what it is called and tagged, and last what it is like. What
-// was measured helps where a name says nothing, so "warm" also finds what is
-// darker than most of its kind.
+// wishes it meets: what it is counts most and whether it goes on, then its note,
+// its tempo and its key, then what it is called and tagged, and last what it is
+// like. Another note or key than was asked for counts against it. What was measured
+// helps where a name says nothing, so "warm" also finds what is darker than most
+// of its kind.
 //
 // A wish is never a condition: the nearest are found when nothing fits, and
 // the words that no entry meets are handed back. What is given as a field is a
@@ -11,7 +12,8 @@
 
 import { SCENES } from './name-said'
 import { type AskedFamily, readWords } from './names'
-import { type Card, cardOf, namedBy, placesOf, type Searchable } from './search-card'
+import { type Card, cardOf, namedBy, namedByAll, placesOf, type Searchable } from './search-card'
+import { isStruckOnce, kindWeights, onceWish } from './search-order'
 import {
   keyGrade,
   keyWish,
@@ -49,7 +51,7 @@ import {
   type SoundFamily,
   type SoundKey,
 } from './types'
-import { isMatter, meaningOf } from './words'
+import { alikeTo, isMatter, meaningOf } from './words'
 
 /** What to look for. `text` and `piece` are wished for, and every other field has to hold. */
 export interface SoundQuery {
@@ -86,14 +88,16 @@ export interface SearchHit {
   readonly entry: LibraryEntry
   /**
    * The share of what was wished for that it meets, 0 to 1. What is silent meets
-   * nothing, and what was asked for by its name is half as far from 1.
+   * nothing. What was asked for by its name is half as far from 1, and what has
+   * every word in its name a third nearer.
    */
   readonly score: number
   /**
    * How well it is the thing that was asked for, whatever else was said of it
    * and whatever piece it is for, 0 to 1: for "sad cello" all there is to say of
    * a cello. A door is none of "footsteps", though both are foley, and where a
-   * loop of a hat was asked for a single one is no more than two thirds of it.
+   * loop of a hat was asked for a single one is no more than two thirds of it, as
+   * is a sub that nobody knows to be at the note that was asked for.
    * Where no thing was named it is the share of the words, and 1 without any. It
    * is 1 as well where the words are the name of the entry itself.
    */
@@ -113,6 +117,11 @@ export interface SearchResult {
 }
 
 const DEFAULT_LIMIT = 10
+/** Over this an entry meets a wish by itself, and not as something else that is only called so. */
+const MET_WELL = 0.6
+/** So much nearer to 1 comes what is called by the words and nothing else, and what has all of them in its name. */
+const [ITS_NAME, EVERY_WORD] = [1 / 2, 1 / 3]
+const nearer = (score: number, part: number): number => score + (1 - score) * part
 
 // --- The search --------------------------------------------------------------------------------
 
@@ -241,8 +250,9 @@ function wishesOf(query: SoundQuery, library: Searchable, like: Card | undefined
   const said = words.words.filter((word) => !isRefusal(word))
   const things = said.filter((word) => !isLike(word) && !isHow(word) && !/^\d/.test(word))
   const isNamed = hasThing || things.length > 0
+  const rare = first && kinds.length > 1 ? kindWeights(kinds, first.family, library) : undefined
   const weightOf = (word: string): number => {
-    if (isKind(word) || ways.includes(word)) return WEIGHT.kind
+    if (isKind(word) || ways.includes(word)) return rare?.get(word) ?? WEIGHT.kind
     // The stab of an organ stab is counted with the organ. A drone is more than any pad.
     if (role?.family === word) return 0
     // What an instrument is played like says less of it than that it is one.
@@ -259,7 +269,9 @@ function wishesOf(query: SoundQuery, library: Searchable, like: Card | undefined
       isThing: isMood(word) && !isLike(word),
       ...(isNamed && isHeard(word) && { meant: WEIGHT.kind }),
     }
-    const of = isKind(word) ? ({ of: 'kind', kindOf: first?.family } as const) : {}
+    const of = isKind(word)
+      ? ({ of: 'kind', kindOf: first?.family, meant: WEIGHT.kind } as const)
+      : {}
     wishes.push(wordWish(word, library.sounds(), { ...about, ...of }))
   }
   if (!hasThing) wishes.push(...things.filter(canBeThing).map(worldWish))
@@ -289,9 +301,13 @@ function wishesOf(query: SoundQuery, library: Searchable, like: Card | undefined
   const { piece } = query
   if (piece?.bpm !== undefined) fits.push(pieceTempoWish(piece.bpm, goesOn))
   if (piece?.key) fits.push(pieceKeyWish(piece.key, goesOn))
-  if (words.note) fits.push(noteWish(words.note))
+  // A sub at another note than the one that was asked for only goes for it, as a loop of one does.
+  if (words.note) fits.push({ ...noteWish(words.note), ...(hasThing && { of: 'way' }) })
   // Where there is no loop of a trombone, one is told all the same beside the trumpets that fit.
   wishes.push(...(words.loop === null ? fits : fits.map((wish) => fitWish(wish, isOne))))
+  // Nobody says that a kick is to be struck once, and nobody who asks for one means a loop of it.
+  const isSaid = words.loop !== null || query.loop !== undefined || like !== undefined
+  if (first && isStruckOnce(first, said) && !isSaid && !role) wishes.push(onceWish(wishes[0].grade))
   if (like) {
     // Where the words name a thing, the other says which of those.
     const isThing = wishes.some(({ of }) => of === 'thing' || of === 'kind')
@@ -376,19 +392,20 @@ export function searchLibrary(library: Searchable, query: SoundQuery): SearchRes
   // What each weighs in how well an entry is the thing. Two kinds of it weigh together what one
   // does: a voice is no less one where a female one is asked for that is chopped as well.
   const kinds = wishes.filter(({ of }) => of === 'kind').length
-  const ofThing = wishes.map(({ of, weight }) =>
-    of === 'thing' ? weight : of === 'kind' ? weight / kinds : 0,
+  const ofThing = wishes.map(({ of, weight, meant = weight }) =>
+    of === 'thing' ? weight : of === 'kind' ? meant / kinds : 0,
   )
   // Where no thing is named, the words that say what it is like are all there is to go by.
   const isNamed = ofThing.some((weight) => weight > 0)
   const meant = isNamed
     ? ofThing
     : wishes.map(({ of, weight, meant: share = weight }) => (of ? 0 : share))
-  // What each counts for at least, in how high an entry comes and in how well it is the thing.
-  const [none, mayBe] = [wishes.map(() => 0), wishes.map(({ mayBe: least = 0 }) => least)]
-  const way = wishes.findIndex(({ of }) => of === 'way')
+  const mayBe = wishes.map(({ mayBe: least = 0 }) => least)
+  const ways = wishes.flatMap(({ of }, i) => (of === 'way' ? [i] : []))
   const refusals = wishes.flatMap(({ refuses }) => (refuses ? [refuses] : []))
   const isItsName = namedBy(query.text ?? '')
+  const said = readWords(query.text ?? '').words.filter((word) => !isRefusal(word))
+  const [hasAll, hasLike] = [namedByAll(said), namedByAll(said, alikeTo)]
   const best = wishes.map(() => 0)
   const sumOf = (counts: readonly number[]) => counts.reduce((sum, weight) => sum + weight, 0)
   const [allWeights, allMeant] = [sumOf(weights), sumOf(meant)]
@@ -402,21 +419,27 @@ export function searchLibrary(library: Searchable, query: SoundQuery): SearchRes
       if (grade > best[i]) best[i] = grade
       return grade
     })
-    const met = (counts: readonly number[], all: number, least = none): number => {
+    const met = (counts: readonly number[], all: number, worth = grades): number => {
       if (all === 0) return card.silent ? 0 : 1
-      const worth = (i: number) => (grades[i] > 0 ? Math.max(grades[i], least[i]) : 0)
-      return counts.reduce((sum, weight, i) => sum + worth(i) * weight, 0) / all
+      return Math.max(0, counts.reduce((sum, weight, i) => sum + worth[i] * weight, 0) / all)
     }
     const isRefused = refusals.some((refuses) => refuses(card))
     const back = card.silent || isRefused ? 2 : card.away ? 1 : 0
     const score = met(weights, allWeights)
     // What is called by its name is what was meant, whatever that is.
     if (!card.silent && isItsName(card)) {
-      return { card, back, score: (1 + score) / 2, turn, meets: 1, grades }
+      return { card, back, score: nearer(score, ITS_NAME), turn, meets: 1, grades }
     }
-    const isSo = way < 0 || grades[way] > NOT_MET
-    const meets = met(meant, allMeant, mayBe) * (isSo ? 1 : OTHERWISE)
-    return { card, back, score, turn, meets: isRefused ? 0 : meets, grades }
+    const isSo = ways.every((way) => grades[way] > NOT_MET)
+    const asThing = grades.map((each, i) => (each > 0 ? Math.max(each, mayBe[i]) : 0))
+    const meets = met(meant, allMeant, asThing) * (isSo ? 1 : OTHERWISE)
+    // And what has every word in its name comes before what is only more surely the thing. One that
+    // is told as another thing has to have the very words.
+    const isWhole =
+      hasLike(card) &&
+      wishes.every(({ of }, i) => grades[i] > MET_WELL || (of === 'thing' && hasAll(card)))
+    const raised = isWhole ? nearer(score, EVERY_WORD) : score
+    return { card, back, score: raised, turn, meets: isRefused ? 0 : meets, grades }
   }
 
   const graded: Graded[] = []

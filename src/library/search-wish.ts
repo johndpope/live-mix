@@ -2,7 +2,7 @@
 // says how well an entry meets it, what it weighs beside the others, and how an
 // entry that meets it is said to. Which wishes a request has is for ./search.ts,
 // which adds up what they find. Those for a tempo, a key and a piece are in
-// ./search-piece.ts.
+// ./search-piece.ts, and which of two words tells more is in ./search-order.ts.
 
 import { type AskedFamily } from './names'
 import {
@@ -32,7 +32,7 @@ export const NOT_MET = 0.25
 /** One thing asked for. */
 export interface Wish {
   readonly weight: number
-  /** How well an entry meets it, 0 to 1. */
+  /** How well an entry meets it, 0 to 1. Under 0 is what counts against it: a note that is another. */
   readonly grade: (card: Card) => number
   /** In words, for an entry that meets it. */
   readonly why: (card: Card) => string
@@ -45,8 +45,8 @@ export interface Wish {
   /** The least that it counts for there, unless an entry says that it is another. */
   readonly mayBe?: number
   /**
-   * Whether it says what thing is wanted, which kind of that, the way that thing is to go, or
-   * only which of those comes first. The others say what it is like.
+   * Whether it says what thing is wanted, which kind of that, the way that thing is to go or the
+   * note it is to have, or only which of those comes first. The others say what it is like.
    */
   readonly of?: 'thing' | 'kind' | 'way' | 'order'
   /** Whether an entry is the very thing that was not wanted. */
@@ -59,12 +59,16 @@ export const WEIGHT = {
   thing: 1,
   /** An instrument and the way it is played: one thing, but it takes two words to say. */
   played: 1.25,
+  /** The note that it is to have. A sub that is at another is of less use than a bass that is no sub. */
+  note: 0.8,
   /** Which of that thing it is: closed, upright, brushed. */
   kind: 0.6,
-  /** The tempo, the key and the note that a piece needs: whatever has others has to be changed. */
+  /** The tempo and the key that a piece needs: whatever has others has to be changed. */
   fit: 0.5,
   /** What it is like, and what it does. */
   mood: 0.4,
+  /** What is meant though nobody says it, which is less than any word that was said. */
+  unsaid: 0.3,
 } as const
 
 /** How far a fact is taken at its word: one that is hardly sure still counts for something. */
@@ -379,7 +383,7 @@ export const fitWish = (wish: Wish, isOne: (card: Card) => boolean): Wish => ({
   ...wish,
   grade: (card) => {
     const grade = wish.grade(card)
-    return grade === 0 || isOne(card) ? grade : FITS_ANOTHER * grade
+    return grade <= 0 || isOne(card) ? grade : FITS_ANOTHER * grade
   },
 })
 

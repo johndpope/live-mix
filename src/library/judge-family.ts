@@ -3,6 +3,7 @@
 // is that plays, so the ear chooses where the words leave something open, and
 // speaks against them only where nothing but drums can be meant.
 
+import { NOISY } from './hear/family'
 import { type Claim, type Evidence, groupOf, settle, surer, told } from './judge-claims'
 import { type NamedKind, readWords } from './names'
 import { type Fact, type FileFacts, type HeardSound, type SoundFamily } from './types'
@@ -18,13 +19,21 @@ const isOfOne = ({ family }: { readonly family: SoundFamily }): boolean => famil
 
 /** Whoever filed a loop chose its kind from a list. Only a word of its own name that can be nothing else is surer. */
 const FILED = 0.88
+/** What is sung is filed under what plays there as well, so then a word for a chant or a shout is surer. */
+const FILED_WITH_VOICE = 0.75
 
 /** The family that a music program files a loop under. Several drums together are a beat. */
-function filedFamily({ kinds = [] }: FileFacts): Claim<SoundFamily>[] {
+function filedFamily(
+  { kinds = [] }: FileFacts,
+  { family: named }: NamedKind,
+): Claim<SoundFamily>[] {
+  const isSung = named !== null && groupOf(named.value) === 'voice'
   for (const kind of kinds) {
     const { families, group } = readWords(kind)
     const family = families.find(isOfOne)?.family ?? (group === 'drums' ? 'beat' : undefined)
-    if (family) return [{ value: family, from: 'file', sure: FILED }]
+    if (!family) continue
+    const sure = isSung && groupOf(family) === 'tuned' ? FILED_WITH_VOICE : FILED
+    return [{ value: family, from: 'file', sure }]
   }
   return []
 }
@@ -37,28 +46,39 @@ function filedFamily({ kinds = [] }: FileFacts): Claim<SoundFamily>[] {
  * but a shaker, a bass or a guitar.
  */
 const BEAT = 0.55
-/** And of one with a note or a key in it. Of the loops that were heard so one in ten was a beat. */
-const TUNED_BEAT = 0.2
+/** Whether a sound has a tone: more of that than of noise, or a note or a key. Music has one, and so have drums that ring. */
+const hasTone = ({ tonal, pitch, key }: HeardSound): boolean =>
+  tonal >= NOISY || pitch !== null || key !== null
+/**
+ * Whether a sound with a tone is in a key as well, by its file, its path or the ear, as a mix of all
+ * that plays is, and a hook. Of the real loops in a key that were heard as a beat one in eight was that.
+ */
+const isMusic = ({ header: { facts }, heard, named }: Evidence): boolean =>
+  hasTone(heard) && (facts.key ?? named.key ?? named.kit ?? heard.key ?? heard.pitch) !== null
 /** What is only likely because nothing else is known. */
 const LIKELY = 0.4
 /** What a word for its group adds to the family that was heard. */
 const BORNE_OUT = 0.5
 
+/** Whether a kind is one of drums, or drums and not which. */
+const isOfDrums = ({ family, group }: NamedKind): boolean =>
+  (family ? groupOf(family.value) : group) === 'drums'
+
 /** What was heard, as far as the words leave it open: one of the things in its folder, or one of their group. */
-function heardFamily(
-  { family, pitch, key }: HeardSound,
-  { family: named, group, among, mayBeBeat }: NamedKind,
-): Claim<SoundFamily>[] {
-  const { value } = family
+function heardFamily(evidence: Evidence, kind: NamedKind): Claim<SoundFamily>[] {
+  const { heard } = evidence
+  const { family: named, group, among, mayBeBeat } = kind
+  const { value, sure: heardSure } = heard.family
   // An effect ticks in time as well, and what is called one is no beat for that.
   if (value === 'beat' && named && groupOf(named.value) === 'effects' && !mayBeBeat) return []
-  const most = value !== 'beat' ? 1 : pitch || key ? TUNED_BEAT : BEAT
-  const sure = Math.min(family.sure, most)
+  const sure = value === 'beat' ? Math.min(heardSure, BEAT) : heardSure
   const isBeatOfThem = value === 'beat' && group === 'drums'
   if (among.length > 0 && !among.includes(value) && !isBeatOfThem) {
     // The first that its own name lists is believed without that.
     return named ? [] : [{ value: among[0], from: 'name', sure: LIKELY }]
   }
+  // Whatever is played in time is heard as a beat, and music is none.
+  if (value === 'beat' && !isOfDrums(kind) && isMusic(evidence)) return []
   // "Unknown" is no word against anything.
   if (value === 'unknown' || (group && groupOf(value) !== group)) return []
   const isBorneOut = group !== null || among.length > 0
@@ -69,8 +89,11 @@ function heardFamily(
 const LOW = 0.3
 
 /** A loop is a whole beat where its name leaves that open, it is heard as one and a bass drum plays in it. */
-const wholeBeat = ({ shares, family }: HeardSound, kind: NamedKind): Claim<SoundFamily>[] =>
-  kind.mayBeBeat && family.value === 'beat' && shares[0] > LOW
+const wholeBeat = (evidence: Evidence, kind: NamedKind): Claim<SoundFamily>[] =>
+  kind.mayBeBeat &&
+  evidence.heard.family.value === 'beat' &&
+  evidence.heard.shares[0] > LOW &&
+  (isOfDrums(kind) || !isMusic(evidence))
     ? [{ value: 'beat', from: 'sound', sure: 0.7 }]
     : []
 
@@ -79,20 +102,24 @@ const wholeBeat = ({ shares, family }: HeardSound, kind: NamedKind): Claim<Sound
 /** What a name says of each of several that it lists, but for the first. */
 const LISTED = 0.5
 
-/** What its path says of a sound that goes round, or of one that does not. */
+/** What rises, falls or sweeps takes a bar for it, which lasts so many seconds at 120. A note that swells is over sooner. */
+const A_BAR = 2
+
+/** What its path says of a sound that goes round, or of one that does not, as far as the sound bears it out. */
 export function kindNamed({ named, heard }: Evidence, isRound: boolean): NamedKind {
-  if (isRound) return named.round
-  const { family } = named.once
+  const kind = isRound ? named.round : named.once
+  const isBorneOut = isOfDrums(kind) ? !hasTone(heard) : heard.seconds >= A_BAR
+  if (kind.otherwise && !isBorneOut) return kind.otherwise
+  if (isRound) return kind
+  const { family } = kind
   // One stroke out of a groove is one of its drums, and the ear says which if it can.
   const isStroke = family?.value === 'beat' && heard.onsetsSec.length < 2
-  return isStroke
-    ? { family: { value: 'beat', sure: LIKELY }, group: 'drums', among: [] }
-    : named.once
+  return isStroke ? { family: { value: 'beat', sure: LIKELY }, group: 'drums', among: [] } : kind
 }
 
 /** The family that is believed of a sound that goes round, or of one that does not. */
 export function familyOf(evidence: Evidence, isRound: boolean): Fact<SoundFamily> {
-  const { header, heard, corrections } = evidence
+  const { header, corrections } = evidence
   const kind = kindNamed(evidence, isRound)
   // A title or a comment is written once and copied along, so it is a guess. Beside a kind
   // there are other words: an ensemble can be of drums, and a style be called after them.
@@ -105,12 +132,12 @@ export function familyOf(evidence: Evidence, isRound: boolean): Fact<SoundFamily
   // Of "Snares & Claps" it is the one that it sounds like, or the first, and may be the other.
   const listed = kind.family ? kind.among : []
   const others = listed.slice(1).map((value) => ({ value, from: 'name' as const, sure: LISTED }))
-  const ear = heardFamily(heard, kind)
+  const ear = heardFamily(evidence, kind)
   const claims: Claim<SoundFamily>[] = [
     ...told(corrections, 'family'),
     ...guesses,
-    ...(isRound ? wholeBeat(heard, kind) : []),
-    ...[...filedFamily(header.facts), ...called, ...(listed.length > 0 ? ear : [])].sort(
+    ...(isRound ? wholeBeat(evidence, kind) : []),
+    ...[...filedFamily(header.facts, kind), ...called, ...(listed.length > 0 ? ear : [])].sort(
       (a, b) => b.sure - a.sure,
     ),
     ...(listed.length > 0 ? others : ear),
