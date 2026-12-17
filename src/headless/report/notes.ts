@@ -222,10 +222,10 @@ const chordAt = (chords: readonly TimedChord[], at: number): TimedChord['chord']
   chords.find(({ beat, beats }) => at >= beat - 1e-6 && at < beat + beats - 1e-6)?.chord
 
 /**
- * The bars of the piece in which a part plays a third or less where only
- * single notes are clear, each with when that is heard. A note that is still
- * let go while the next one begins is none of it: two notes are a third when
- * they sound together for half of the shorter one.
+ * The bars of the piece in which a part begins a third or less where only
+ * single notes are clear, each with when that is heard: from the second of the
+ * two on. A note that is still let go while the next one begins is none of it:
+ * two notes are a third when they sound together for half of the shorter one.
  */
 export function thirdsIn(
   { part, notes }: PlayedPart,
@@ -242,18 +242,16 @@ export function thirdsIn(
       const apart = Math.abs(one.note - other.note)
       if (apart === 0 || apart > THIRD || Math.min(one.note, other.note) >= LOW) continue
       if (together < Math.min(one.durSec, other.durSec) / 2) continue
-      const { beat } = one
+      const { atSec: startSec, beat } = other
       const { bar: number } = timeline.barAt(beat)
-      const [startSec, endSec] = [other.atSec, endsAt(other.atSec + together, timeline)]
-      const before = bars.get(number) ?? {
-        ...{ startSec, endSec, weight: 0, beat },
-        ...{ number, place: placeOf(beat, timeline) },
-      }
+      const endSec = endsAt(startSec + together, timeline)
+      const before = bars.get(number)
+      const place = placeOf(beat, timeline)
+      const first = before && before.startSec <= startSec ? before : { startSec, beat }
       bars.set(number, {
-        ...before,
-        startSec: Math.min(before.startSec, startSec),
-        endSec: Math.max(before.endSec, endSec),
-        weight: before.weight + together,
+        ...{ startSec: first.startSec, beat: first.beat, number, place },
+        endSec: Math.max(before?.endSec ?? endSec, endSec),
+        weight: (before?.weight ?? 0) + together,
       })
     }
   })

@@ -3,6 +3,7 @@
 // of them, so that a person can go there and hear it.
 
 import { HOP_SEC } from '../piece/series'
+import { LOOSEST_SEC } from '../piece/strikes'
 import { type PlacedSection, type Timeline } from '../piece/timeline'
 import { clock, rounded } from './say'
 import { type Moment, type Problem, type ProblemCode, type Remark } from './types'
@@ -132,16 +133,41 @@ export function joined(units: readonly InBar[]): Spot[] {
 const goesOnIn = ({ endSec, number }: InBar, next: InBar): boolean =>
   next.startSec <= endSec + AFTER_SEC || (number !== undefined && next.number === number + 1)
 
-/** The beat of a piece on which something is struck at a second: to a quarter of one, and in the bar that is played then. */
-export function strikesOn(sec: number, timeline: Timeline): number {
-  const beat = timeline.beatAt(sec)
-  const place = placeOf(beat, timeline)
-  if (!place) return beat
-  const { beatsPerBar } = place.section
-  const inBar = timeline.barAt(beat)
-  const quarters = Math.min(Math.round((inBar.beat - 1) * 4), Math.ceil(beatsPerBar * 4) - 1)
+/** When something is heard that is struck, and the beat of the piece that it is struck on. */
+interface Struck extends Pick<Stretch, 'startSec'> {
+  readonly beat: number
+}
+
+/**
+ * On which beat of a piece something is struck at a second: to a quarter of
+ * one, in the bar that is played then. What comes no longer before a bar than
+ * the loosest part strays was struck for that one, and is heard with it. (A
+ * hand that performs holds notes back, and is never ahead of what is written.)
+ */
+export function strikesOn(startSec: number, timeline: Timeline): Struck {
+  const beat = timeline.beatAt(startSec)
+  const [now, soon] = [beat, timeline.beatAt(startSec + LOOSEST_SEC)].map((at) =>
+    timeline.barAt(at),
+  )
+  // Where that is less far into its bar a bar line lies between the two, be it that of the next round.
+  const next = soon.beat < now.beat ? barNumbered(soon.bar, timeline) : undefined
+  if (next) return { startSec: timeline.secondsAt(next.beat), beat: next.beat }
+  const bar = barNumbered(now.bar, timeline)
+  if (!bar) return { startSec, beat }
   // From where the bar begins. A sum that starts from the second can come out a hair before the piece does.
-  return place.beat + (inBar.bar - place.bar) * beatsPerBar + quarters / 4
+  const quarters = Math.min(Math.round((now.beat - 1) * 4), Math.ceil(bar.beats * 4) - 1)
+  return { startSec, beat: bar.beat + quarters / 4 }
+}
+
+/** The beat of a piece that a bar of it begins on, and how many it has. None for a pickup, and for what rings on after the last. */
+function barNumbered(
+  number: number,
+  { places }: Timeline,
+): { readonly beat: number; readonly beats: number } | undefined {
+  const place = places.find(({ bar, section }) => number >= bar && number < bar + section.bars)
+  if (!place) return undefined
+  const { beatsPerBar } = place.section
+  return { beat: place.beat + (number - place.bar) * beatsPerBar, beats: beatsPerBar }
 }
 
 /** The worst times of a claim, the worst first, no two in one bar. Without a timeline the sound has no bars. */
@@ -212,9 +238,16 @@ export function timeSaid({ seconds, bar }: Moment): string {
 /** What is said of the end of a sound. */
 const OF_ITS_END: readonly (Problem['code'] | Remark['code'])[] = ['cut_ending', 'sudden_end']
 
-/** When something that is said of a sound is so. What is wrong with its end is so at its end, however long one listens for that. */
-export const timeOf = (code: Problem['code'] | Remark['code'], at: Moment): string =>
-  timeSaid(OF_ITS_END.includes(code) ? { ...at, seconds: at.seconds + (at.lasts ?? 0) } : at)
+/**
+ * When something that is said of a sound is so. What is wrong with its end is
+ * so at its end, however long one listens for that. A time has the bar that it
+ * begins in, which is not the one that the end is in.
+ */
+export function timeOf(code: Problem['code'] | Remark['code'], at: Moment): string {
+  if (!OF_ITS_END.includes(code)) return timeSaid(at)
+  const seconds = at.seconds + (at.lasts ?? 0)
+  return at.bar === undefined ? timeSaid({ seconds }) : clock(seconds)
+}
 
 /** When a problem is heard worst, to be said after it. Nothing where it has no time. */
 export const whenSaid = ({ code, at = [] }: Pick<Problem, 'code' | 'at'>): string =>

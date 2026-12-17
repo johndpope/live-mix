@@ -13,7 +13,7 @@ import { SHORTEST_SEC } from './slurs'
 import { type PlacedSection, type Timeline } from './timeline'
 
 /** How far the loosest part strays from its time at most, in seconds, and in how hard it plays. */
-const LOOSEST_SEC = 0.03
+export const LOOSEST_SEC = 0.03
 const LOOSEST_TOUCH = 0.4
 /**
  * The most a note strays of the way to the one nearest to it. Two of them never

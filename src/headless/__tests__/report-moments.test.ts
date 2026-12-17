@@ -20,7 +20,7 @@ import {
   reportSound,
   reportText,
 } from '../report'
-import { type Spot, strikesOn, timeOf, whenSaid, worstOf } from '../report/moments'
+import { type Close, type Spot, strikesOn, timeOf, whenSaid, worstOf } from '../report/moments'
 import { click, recording, STRICT, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { type Made, problemsIn, Reporter } from './report-support'
@@ -1613,6 +1613,90 @@ describe('a low end that two parts are in', () => {
     const { where } = await heldIn(two([8, 8, 8, 9], [0, 0, 0, 9]), 'crowded_low_end')
     expect(where).toEqual([[0, 72]])
   })
+
+  /** The two in eight bars, each in some of them, with the levels of both and of a third that is no part of it. */
+  const inTurn = (
+    mine: readonly number[],
+    its: readonly number[],
+    [level, ofBass = 0, ofThird = -60]: readonly [number, number?, number?] = [9],
+    more: JsonObject = {},
+  ): JsonObject => {
+    const [one, other] = [mine, its].map((bars) =>
+      line(8, (bar) => (bars.includes(bar) ? 'C4:4' : 'r:4')),
+    )
+    return {
+      parts: {
+        one: { sound: 'low', level },
+        other: { sound: 'deep', level: ofBass },
+        third: { sound: 'soft', level: ofThird },
+      },
+      sections: { A: { bars: 8, play: { one, other, third: line(8, () => 'C4:4') } } },
+      ...more,
+    }
+  }
+  const [ALL, LATE] = [
+    [1, 2, 3, 4, 5, 6, 7, 8],
+    [5, 6, 7, 8],
+  ]
+  /** All that is said of it, as a problem or as something that is nearly one. */
+  const saidOf = async (document: JsonObject): Promise<readonly (Problem | Close)[]> => {
+    const { report } = await reporter.of(document)
+    return [...report.problems, ...(report.close ?? [])].filter(
+      ({ code }) => code === 'crowded_low_end',
+    )
+  }
+
+  it('is where both are heard, and nowhere that the bass rests', async () => {
+    for (const [its, stretches] of [
+      [ALL, [[0, 192]]],
+      [LATE, [[96, 192]]],
+      // In two stretches.
+      ...[
+        [
+          [3, 4, 7, 8],
+          [
+            [48, 96],
+            [144, 192],
+          ],
+        ] as const,
+      ],
+    ] as const) {
+      const { where } = await heldIn(inTurn(ALL, its), 'crowded_low_end')
+      expect(where, String(its)).toEqual(stretches)
+    }
+  })
+
+  it('is as strong beside a bass that rests in half of the bars as beside one that plays in all', async () => {
+    for (const its of [ALL, LATE]) {
+      const [{ measured }] = (await saidOf(inTurn(ALL, its, [6]))) as readonly Problem[]
+      expect(Math.abs((measured ?? 0) + 2.8), String(its)).toBeLessThan(0.3)
+      // And a decibel less is too little for it, with either.
+      expect(await saidOf(inTurn(ALL, its, [5])), String(its)).toEqual([])
+    }
+  })
+
+  it('is so of a bass that is no more than a trace of the whole as well, in a bar in which it is heard', async () => {
+    const [{ said, at }] = await saidOf(inTurn(ALL, LATE, [-6, -22, 6]))
+    expect(said).toMatch(/^"one" is 7 dB stronger than "other" under 112 Hz/)
+    expect(at?.map(({ bar = 0 }) => LATE.includes(bar))).toEqual([true])
+  })
+
+  it('is none of two that take turns, however short their bars are', async () => {
+    const [EARLY, ODD, EVEN] = [
+      [1, 2, 3, 4],
+      [1, 3, 5, 7],
+      [2, 4, 6, 8],
+    ]
+    for (const tempo of [100, 160]) {
+      for (const [mine, its] of [
+        [EARLY, LATE],
+        [LATE, EARLY],
+        [ODD, EVEN],
+      ]) {
+        expect(await saidOf(inTurn(mine, its, [9], { tempo })), `${mine}`).toEqual([])
+      }
+    }
+  })
 })
 
 describe('the peaks of a sound over a level', () => {
@@ -1816,6 +1900,58 @@ describe('a note', () => {
     ])
   })
 
+  it('that is low blurs from where another comes beside it, in the bar and on the beat of that one', async () => {
+    const at = async (sections: JsonObject, form = 'A'): Promise<unknown> => {
+      const { report } = await reporter.of(piano(sections, { form }))
+      const { said } = remarked(report, 'low_thirds')
+      const times = timesOf(report, remarked(report, 'low_thirds'))
+      const where = times.map(({ seconds, section, bar, beat }) => ({
+        seconds,
+        section,
+        bar,
+        beat,
+      }))
+      return [/ in (\d+) bars?,/.exec(said)?.[1], ...where]
+    }
+    const held = (bars: number, ...others: readonly (readonly [number, number])[]): JsonObject => ({
+      bars,
+      play: { keys: { notes: [[0, bars * 4, 'C2'], ...others.map((each) => [...each, 'E2'])] } },
+    })
+    // On another beat of one bar, and in a bar after the one in which the lower of the two is struck.
+    expect(await at({ A: held(1, [2, 2]) })).toEqual([
+      '1',
+      { seconds: 1, section: 'A', bar: 1, beat: 3 },
+    ])
+    expect(await at({ A: held(4, [9, 2]) })).toEqual([
+      '1',
+      { seconds: 4.5, section: 'A', bar: 3, beat: 2 },
+    ])
+    // One that is held under several of them blurs in as many bars.
+    expect(await at({ A: held(6, [4, 4], [8, 1], [20, 4]) })).toEqual([
+      '3',
+      { seconds: 2, section: 'A', bar: 2, beat: 1 },
+      { seconds: 10, section: 'A', bar: 6, beat: 1 },
+    ])
+    // Two others are one before that does with the note that was struck first.
+    const pair = [
+      [0, 8, 'C2'],
+      [4, 2, 'F#2'],
+      [5, 1, 'G#2'],
+      [6, 1, 'E2'],
+    ]
+    expect(await at({ A: { bars: 2, play: { keys: { notes: pair } } } })).toEqual([
+      '1',
+      { seconds: 2.5, section: 'A', bar: 2, beat: 2 },
+    ])
+    // It rings on into the section after its own, and is a third only there.
+    const rings = { bars: 2, play: { keys: { notes: [[4, 8, 'C2']] } } }
+    const after = { bars: 2, play: { keys: { notes: [[0, 4, 'E2']] } } }
+    expect(await at({ A: rings, B: after }, 'A B')).toEqual([
+      '1',
+      { seconds: 4, section: 'B', bar: 3, beat: 1 },
+    ])
+  })
+
   it('on the first beat of a section is of that one, and of no bar after the end of the one before', async () => {
     const { report } = await reporter.of(
       piano(
@@ -1966,6 +2102,27 @@ describe('what is worth a look in a piece', () => {
       [0, 1],
       [40, 41],
     ])
+  })
+
+  it('has the bar that a peak is struck for, also where a hand comes a little before it', async () => {
+    const before: boolean[] = []
+    for (const seed of [2, 5, 6, 8]) {
+      const { report, rendered } = await reporter.of({
+        ...{ tempo: 120, seed, parts: { one: { sound: 'hit', level: 14 }, bed: 'soft' } },
+        sections: {
+          A: { bars: 2, play: { bed: 'C4:4 | C4:4' } },
+          B: { bars: 2, play: { bed: 'C4:4 | C4:4', one: 'C4:1@127 r:3 | C4:1@60 r:3' } },
+        },
+        form: 'A B',
+        mix: { loudness: -10 },
+      })
+      const hit = rendered.parts.find(({ part }) => part.name === 'one')
+      before.push((hit?.notes[0].atSec ?? NaN) < 4)
+      for (const said of [only(report, 'loudness_missed'), remarked(report, 'limited')]) {
+        expect(said.at?.[0]).toMatchObject({ seconds: 4, section: 'B', bar: 3, beat: 1 })
+      }
+    }
+    expect(new Set(before).size).toBe(2)
   })
 
   it('has the time of the peak that kept it from its loudness', async () => {
@@ -2439,9 +2596,37 @@ describe('the beat that something is struck on', () => {
     const three = { name: 'A', bars: 2, beatsPerBar: 3, pickup: 0, tempo: [120, 120] as const }
     const timeline = new Timeline([{ ...three, chords: [], lines: new Map(), moves: [] }], false)
     // Half a second is a beat, and a bar has three of them.
-    expect([0, 0.13, 0.26, 1.45, 1.5].map((sec) => strikesOn(sec, timeline))).toEqual([
+    expect([0, 0.13, 0.26, 1.45, 1.5].map((sec) => strikesOn(sec, timeline).beat)).toEqual([
       ...[0, 0.25, 0.5, 2.75, 3],
     ])
+  })
+
+  it('is the first of the bar that begins so soon after it that a hand has only strayed from that', () => {
+    const four = { bars: 2, beatsPerBar: 4, pickup: 0, chords: [], lines: new Map(), moves: [] }
+    for (const tempo of [60, 97, 120, 180]) {
+      const [A, B] = ['A', 'B'].map((name) => ({ ...four, name, tempo: [tempo, tempo] as const }))
+      const [once, round] = [false, true].map((loop) => new Timeline([A, B], loop))
+      const barSec = 240 / tempo
+      const before = (bar: number, ms: number, timeline = once): readonly [number, number] => {
+        const { startSec, beat } = strikesOn(bar * barSec - ms / 1000, timeline)
+        return [startSec, beat]
+      }
+      for (const bar of [1, 2, 3]) {
+        for (const ms of [1e-9, 1, 10, 29]) {
+          expect(before(bar, ms)).toEqual([expect.closeTo(bar * barSec, 9), bar * 4])
+          expect(before(bar, ms, round)).toEqual([expect.closeTo(bar * barSec, 9), bar * 4])
+        }
+        expect(before(bar, 31)).toEqual([bar * barSec - 0.031, bar * 4 - 0.25])
+      }
+      // After the last bar comes the first one again, also where it is the same, or none.
+      expect(before(4, 10, round)).toEqual([0, 0])
+      expect(before(1, 10, new Timeline([{ ...A, bars: 1 }], true))).toEqual([0, 0])
+      expect(before(4, 10)).toEqual([4 * barSec - 0.01, 15.75])
+      // Before the first comes what leads into it, which has no bar of its own.
+      const led = new Timeline([{ ...A, pickup: 4 }], false)
+      expect(before(1, 10, led)).toEqual([expect.closeTo(barSec, 9), 0])
+      expect(before(1, 31, led)[1]).toBeCloseTo((-0.031 * tempo) / 60, 9)
+    }
   })
 
   it('is the first of a piece, or of a section, where it comes a hair after that begins', () => {
@@ -2452,9 +2637,8 @@ describe('the beat that something is struck on', () => {
       // A peak that is struck there stands highest up to 30 ms later.
       for (let sample = 1; sample < 1440; sample += 47) {
         const struck = timeline.places.flatMap((place) => {
-          const startSec = place.startSec + sample / 48_000
-          const spot = { startSec, endSec: startSec + 0.1, weight: 1 }
-          return worstOf([{ ...spot, beat: strikesOn(startSec, timeline) }], timeline)
+          const struck = strikesOn(place.startSec + sample / 48_000, timeline)
+          return worstOf([{ ...struck, endSec: struck.startSec + 0.1, weight: 1 }], timeline)
         })
         const where = struck.map(({ section, bar, beat }) => [section, bar, beat])
         expect(where, `${sample} samples after it, at ${tempo} BPM`).toEqual([
@@ -2486,10 +2670,14 @@ describe('a time as it is said', () => {
   })
 
   it.each(['cut_ending', 'sudden_end'] as const)('is the very end, for %s', (code) => {
-    // Its last seconds are what one has to hear for it, and it is wrong once they are over.
+    // Its last seconds are what one has to hear for it, and it is wrong once they are over: bars after they begin.
     const at: Moment = { seconds: 43.2, lasts: 2, bar: 17 }
-    expect(timeOf(code, at)).toBe('0:45 (bar 17)')
+    expect(timeOf(code, at)).toBe('0:45')
+    expect(whenSaid({ code: 'cut_ending', at: [at] })).toBe(', at 0:45')
     expect(timeOf('dark', at)).toBe('0:43 (bar 17)')
+    // A short sound is told to the tenth, as anywhere.
+    expect(timeOf(code, { seconds: 1.4, lasts: 2 })).toBe('3.4 s')
+    expect(timeOf(code, { seconds: 1.4 })).toBe('1.4 s')
   })
 })
 

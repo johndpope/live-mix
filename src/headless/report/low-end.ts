@@ -13,7 +13,7 @@ import { STOCK_DEVICES } from '../piece/sounds'
 import { quoted } from '../say'
 import { movesUnfit, partIn } from './document'
 import { weighed } from './ear'
-import { type HeardPiece } from './heard'
+import { type HeardBar, type HeardPiece } from './heard'
 import { type Rows } from './masking'
 import { holding, joined, type Spot, type Wrong } from './moments'
 import { playsIn } from './notes'
@@ -42,6 +42,7 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
   const {
     masking: { parts },
     places,
+    bars,
     looks,
     measures,
   } = heard
@@ -50,20 +51,25 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
     parts.flatMap((rows): Wrong[] => {
       if (isLow(rows)) return []
       const { part } = rows.part
-      const playBoth = ({ place: { section } }: HeardPiece['places'][number]): boolean =>
-        playsIn(part, section) && playsIn(bass.part.part, section)
-      const both = places.filter(playBoth)
-      const mine = spreadOf(rows.bands, both)
-      const over = decibels(low(mine) / low(spreadOf(bass.bands, both)))
+      const playBoth = bars.filter(
+        ({ place: { section } }) => playsIn(part, section) && playsIn(bass.part.part, section),
+      )
+      // Where the bass rests there is nothing to be in the way of.
+      const itsBars = heardLow(bass, playBoth, trace)
+      const mine = spreadOf(rows.bands, itsBars)
+      const over = decibels(low(mine) / low(spreadOf(bass.bands, itsBars)))
       if (low(mine) <= trace || over <= -NEARLY) return []
+      const together = heardLow(rows, itsBars, trace)
+      // Two that take turns are never in each other's way.
+      if (together.length === 0) return []
       const { name } = bass.part.part
       const parts = [part.name, name]
-      const where = spotsIn(looks.filter(playBoth), rows, bass, trace)
+      const where = spotsIn(looks, together, rows, bass, trace)
       if (over <= -IN_THE_WAY) {
         const said = `${quoted(part.name)} is ${rounded(-over)} dB softer than ${quoted(name)} under ${LOW_END} Hz, and with less than ${IN_THE_WAY} between them it is in its way`
         return [{ its: { code: 'crowded_low_end', said, parts }, where, near: true }]
       }
-      const cut = cutThatDoes(heard, rows, bass, both)
+      const cut = cutThatDoes(heard, rows, bass, itsBars)
       const higher = 'lay it an octave higher'
       return [
         {
@@ -71,7 +77,7 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
             code: 'crowded_low_end',
             said: `${quoted(part.name)} is ${over > 1 ? `${Math.round(over)} dB stronger than` : 'as strong as'} ${quoted(name)} under ${LOW_END} Hz, where that one lives`,
             parts,
-            sections: [...new Set(both.map(({ place: { section } }) => section.name))],
+            sections: [...new Set(together.map(({ place: { section } }) => section.name))],
             ...{ measured: rounded(over), wanted: -IN_THE_WAY },
             ...(cut !== undefined
               ? {
@@ -89,20 +95,33 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
   )
 }
 
-/** Where a part is in the way of the bass: worst where the weaker of the two is strong, since both are heard there. */
+/**
+ * Where a part is in the way of the bass, of the bars in which both are heard:
+ * worst where the weaker of the two is strong.
+ */
 function spotsIn(
   looks: HeardPiece['looks'],
+  together: readonly HeardBar[],
   { bands }: PartRows,
   { bands: ofBass }: PartRows,
   trace: number,
 ): Spot[] {
-  const each = looks.flatMap((look) => {
-    const [mine, its] = [bands, ofBass].map((all) => low(spreadOf(all, [look])))
-    if (mine === 0) return []
-    const over = Math.min(decibels(mine / trace), decibels(mine / its) + IN_THE_WAY)
-    return [{ ...look, over, weight: Math.min(mine, its) }]
+  const each = looks.flatMap(({ from, to, place }) => {
+    const bars = together.filter((bar) => bar.from >= from && bar.to <= to)
+    if (bars.length === 0) return []
+    const [mine, its] = [bands, ofBass].map((all) => low(spreadOf(all, bars)))
+    const weight = Math.min(mine, its)
+    const over = Math.min(decibels(weight / trace), decibels(mine / its) + IN_THE_WAY)
+    const [{ startSec }, { endSec }] = [bars[0], bars[bars.length - 1]]
+    return [{ startSec, endSec, place, over, weight }]
   })
   return joined(holding(each, ({ over }) => over))
+}
+
+/** The bars in which a part is heard down there. Where it rests, or only rings out, there is no more of it than a trace. */
+function heardLow({ bands }: PartRows, bars: readonly HeardBar[], trace: number): HeardBar[] {
+  const least = Math.min(trace, low(spreadOf(bands, bars)) * 10 ** (-A_TRACE / 10))
+  return bars.filter((bar) => low(spreadOf(bands, [bar])) > least)
 }
 
 /** Whether a part carries the low end of a piece. Without one, whatever plays lowest is its bass. */
@@ -139,7 +158,7 @@ function cutThatDoes(
   heard: HeardPiece,
   { part, bands }: PartRows,
   bass: PartRows,
-  both: HeardPiece['places'],
+  bars: readonly Rows[],
 ): number | undefined {
   const { within } = part
   // The group that comes up. Where the bass is in it too it comes up as well, and the part is no nearer to it.
@@ -160,7 +179,7 @@ function cutThatDoes(
     const left = madeInBands(heard, part, (hz) => 1 / (1 + (cut / hz) ** 4))
     const up = gainOf(loudnessIn(made) - loudnessIn(left)) ** 2
     const there = bands.map((power, at) => (made[at] > 0 ? (power * left[at] * up) / made[at] : 0))
-    const over = decibels(low(spreadOf(there, both)) / low(spreadOf(bass.bands, both)))
+    const over = decibels(low(spreadOf(there, bars)) / low(spreadOf(bass.bands, bars)))
     const lifted = group.length > 0 ? loudWith(bands) - loudWith(there) : 0
     return over + lifted <= -IN_THE_WAY - SURE
   })
