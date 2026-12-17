@@ -16,8 +16,7 @@ tune leads it, and where a drum plays, a loop or a part that nobody performs, th
 
 A part is played by the hand of its instrument, or of what a recording was heard to be. A document
 can name another one, ask for a share of each thing from 0 to 2 as in `{"bend": 0.5}`, or leave a
-part as it is written with `false`. Without `performing` a piece is exactly what it was: every note
-at the instant and the level it is written at.
+part to its `feel` with `false`. Without `performing` a piece is exactly what it was.
 
 How a pianist strikes, rolls, holds and keeps time was measured over 88 recordings of 22 of them,
 or taken from a published model. How deep a part goes was set beside one phrase, in the take of it

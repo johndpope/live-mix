@@ -908,7 +908,7 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 
 ## What a hand does
 
-With \`"performing": true\` the program does most of this by itself, and then you leave out \`late\`, \`roll\` and the strength of each note of a chord: topic "performing". By hand it goes like this:
+With \`"performing": true\` the program does most of this by itself, and then both hands are one part, and you leave out \`roll\` and how hard each note is struck: topic "performing". By hand it goes like this:
 
 - **A phrase.** The program finds it by its rests and lets it grow to its highest note and fall: the call came out as 77 91 110 95 102 48. So write rests, after two bars at the latest, and few strengths. Its first note is 5 dB under the top: \`@110\` where a big section begins on it.
 - **Holes.** Eighths that run on are a machine, whatever \`feel\` says. Two or three of eight fall out, others in the next bar.
@@ -1090,46 +1090,29 @@ Write the notes alone, and set it on the piece, or on each part that a hand play
 }
 \`\`\`
 
-That sound is a clean electric piano that opens up where it is struck harder, with a
-felt piano quietly under it. Any other sound that answers to a hand will do.
+That sound is a clean electric piano that opens up where it is struck harder, with a felt piano quietly under it. Any other that answers to a hand will do.
 
-Both hands of one player are one part, as two texts of its list: so it is known which
-note is the tune. A left hand in a part of its own is another player. Give that one a
-lower \`level\` and \`"feel": { "late": 18 }\`.
+Both hands of one player are one part, as two texts of its list: so it is known which note is the tune. A left hand in a part of its own is another player. Give that one a lower \`level\` and \`"feel": { "late": 18 }\`. A sound in unison is a second part with the same text and hand, at a lower \`level\`, and with \`loose\` and \`touch\` at 0 in both.
 
-Whose hand it is comes from the sound: from its instrument, or for a recording from
-what it was heard to be, its name and its tags. \`"performing": "piano"\` names one
-(\`keys\`, \`strings\`, \`winds\`, \`guitar\`, \`plucked\`, \`drums\`), and \`false\` leaves a part
-exactly as written.
+Whose hand it is comes from the sound: its instrument, or for a recording what it was heard to be, its name and its tags. \`"performing": "piano"\` names one (\`keys\`, \`strings\`, \`winds\`, \`guitar\`, \`plucked\`, \`drums\`), and \`false\` leaves a part to its \`feel\`, which still strays and lets a phrase grow. A machine needs \`loose\`, \`touch\` and \`shape\` at 0 there as well.
 
 ## How hard it strikes
 
-- **The line** is the highest note of a stroke for as long as it is held, and in a bass
-  the lowest. It is struck harder as it climbs, by 1.7 of 127 for each semitone, and
-  fuller in the middle of its phrase. A quick leap counts for less.
+- **The line** is the highest note of a stroke for as long as it is held, and in a bass the lowest. It is struck harder as it climbs, by 1.7 of 127 for each semitone, and fuller in the middle of its phrase. A quick leap counts for less.
 - **What is under it** is struck 14 softer, and a little more the lower it lies.
-- **Each step is heard.** Most instruments here answer a harder strike with half of what
-  a piano does. Under a hand each unit is 0.4 dB on nearly all of them.
+- **Each step is heard**: one of 127 is a third of a dB on a piano and a quarter on most others, about twice what they give by themselves.
 
-So a phrase with no strength written goes about 10 dB from its softest note to its
-fullest and home again, where its tune climbs to the note it is going to. A tune that
-stays where it is goes nowhere. What you do write is where the hand sets out from, and a
-phrase that you write from soft to loud stays as it is.
+So a tune that climbs to the note it is going to, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others and 2 to 3 in a bass. One that stays where it is goes about half as far.
+
+What you do write is where the hand sets out from. A phrase that you write to grow by 50 of 127 stays as it is. One that grows by less can be levelled by what the hand adds: write more, or set \`contour\` to 0.
 
 ## When it strikes
 
-The line comes first, by 1.12 ms for each unit that it is struck harder. The rest is
-rolled from low to high: 16 ms for two notes, 29 for three, 39 for five. A note is held
-into the next one, and the last of a phrase is let go early.
+The line comes first, by 1.12 ms for each unit that it is struck harder. The rest follows it, rolled from low to high, all within 18 to 35 ms. A note is held into the next one, and the last of a phrase is let go early.
 
-One clock is bent for all parts. The tune leads, and where it rests for more than a bar
-whoever plays on. The tempo pulls forward to the fullest note, the last beat of a phrase
-takes a third longer, and the next phrase is in tempo at once. Over the last six beats
-the piece slows down to 0.43 of its tempo, unless its own \`tempo\` falls there.
+One clock is bent for all parts. The tune leads, and where it rests for more than a bar whoever plays on. The tempo pulls forward to the fullest note, the last beat of a phrase takes a fifth longer, and the next phrase is in tempo at once. Over the last six beats the piece slows down to 0.43 of its tempo, unless its own \`tempo\` falls there.
 
-Where a drum plays, a loop, or a part that nobody performs, the beat stays even for
-everybody. For an exact length, a recorded take beside it, or an end that fades out,
-write \`"bend": 0, "close": 0\`: a slow piece comes out seconds longer than written.
+A loop keeps the beat even for everybody. So does a drum, or a part that nobody performs, but for a \`drone\`, an \`effect\` and a \`texture\`. For an exact length, a recorded take beside it, or an end that fades out, write \`"bend": 0, "close": 0\`: a slow piece comes out seconds longer than written.
 
 ## Asking for less, or for more
 
@@ -1155,24 +1138,18 @@ How far a phrase grows by itself is \`"feel": { "shape": 0.5 }\`, up to 1.
 
 ## What you still write
 
-Leave out how hard each note is struck, \`late\` and \`roll\`: they come out twice. Write:
+Leave out \`roll\` and how hard each note is struck: the hand adds its own. Write:
 
 - **Rests.** Phrases are found by them.
-- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two
-  or three of eight, and not the same ones in the next bar.
-- **A note held on purpose**, past the next chord, and the last chord until it has died
-  away.
-- **An accent or an echo**, with \`@\` on that note. Keep every other step small: from note
-  to note of a tune pianists move by 4 of 127, and nine times in ten by less than 13.
-  Only a pattern may jump, in the same place of every bar.
+- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar.
+- **A note held on purpose**, past the next chord, and the last chord until it has died away.
+- **An accent or an echo**, with \`@\` on that note. Keep every other step small: from note to note of a tune pianists move by 4 of 127, and nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar.
 - **Where a section goes**: \`"keys.dynamics": ["p", "ff"]\`.
 - **What is different when a tune comes back.** The same notes are played the same way.
 
-The report says \`one_touch\` of a part whose notes are all heard about as loud, and with
-a hand on it that is a tune that goes nowhere.
+The report says \`one_touch\` of a part that strikes all of its notes about as hard. With a hand on it that is a tune that stays where it is, and never a bass.
 
-It writes no music and no pedal, and it is not chance: everything it does has a reason
-that can be named.`,
+It writes no music and no pedal, and nothing that it does is left to chance.`,
   },
   {
     topic: 'checking',
@@ -1188,9 +1165,9 @@ What the report says, and the list before the last render.
 2. **The sections, in LUFS.** This is the form as it is heard.
 3. **Each part in each section.** The highest number leads there. If that is not the part you meant, this is the round. Two parts with one tune count together.
 4. **The last column of the parts.** \`8, all alike\` only went round.
-5. **Worth a look** is taste. Answer one line of it, or none. Where somebody is meant to play, how notes are struck comes first (topic "performing").
+5. **Worth a look** is taste. Answer one line of it, or none. Where somebody is meant to play, how notes are struck comes first, but not in a bass (topic "performing").
 
-In the picture look for a lane that never rests, for a bar line where every part begins at once, and at its right end for a sound that is cut off.
+In the picture look for a lane that never rests, a bar line where every part begins at once, and at its right end a sound that is cut off.
 
 ## A round
 

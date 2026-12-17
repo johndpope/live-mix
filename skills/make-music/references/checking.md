@@ -10,9 +10,9 @@ What the report says, and the list before the last render.
 2. **The sections, in LUFS.** This is the form as it is heard.
 3. **Each part in each section.** The highest number leads there. If that is not the part you meant, this is the round. Two parts with one tune count together.
 4. **The last column of the parts.** `8, all alike` only went round.
-5. **Worth a look** is taste. Answer one line of it, or none. Where somebody is meant to play, how notes are struck comes first ([performing](performing.md)).
+5. **Worth a look** is taste. Answer one line of it, or none. Where somebody is meant to play, how notes are struck comes first, but not in a bass ([performing](performing.md)).
 
-In the picture look for a lane that never rests, for a bar line where every part begins at once, and at its right end for a sound that is cut off.
+In the picture look for a lane that never rests, a bar line where every part begins at once, and at its right end a sound that is cut off.
 
 ## A round
 

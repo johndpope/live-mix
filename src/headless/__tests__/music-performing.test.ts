@@ -3,6 +3,7 @@ import {
   handed,
   handFor,
   handOf,
+  HANDS,
   performNotes,
   type Performing,
   type PieceAt,
@@ -10,15 +11,24 @@ import {
   type SectionAt,
   type StruckAt,
 } from '../music/performing'
-import { type JsonValue } from '../../core/json'
+import { type JsonObject, type JsonValue } from '../../core/json'
 import { FieldReader } from '../fields'
 import { bankFinder, checkPiece } from '../piece'
 import { perform } from '../piece/perform'
 import { Timeline } from '../piece/timeline'
+import { codeIn, fileText, tablesOn } from './docs-pages'
 
 const BPM = 120
 /** A beat of 120 bpm, in seconds. */
 const BEAT = 0.5
+
+/** That each of these is what it should be, to a thousandth. */
+function expectNear(values: readonly number[], wanted: readonly number[]): void {
+  expect(values).toHaveLength(wanted.length)
+  values.forEach((value, n) => {
+    expect(value, `${value} is not ${wanted[n]}, ${n}`).toBeCloseTo(wanted[n], 3)
+  })
+}
 
 const section = (over: Partial<SectionAt> = {}): SectionAt => ({
   ...{ name: 'a', round: 0, beat: 0, beats: 16, beatsPerBar: 4, bpm: [BPM, BPM] },
@@ -43,6 +53,8 @@ const context = (performing: Performing, over: Partial<SectionAt> = {}) => ({
 })
 
 const piano = handOf('piano')
+/** One that strikes each note as hard as it is written, so that nothing but when it does is left. */
+const level: Performing = { ...piano, voice: 0, contour: 0 }
 /** Each note's millisecond, counted from the beat it is written on. */
 const msOf = (notes: readonly StruckAt[]): number[] =>
   notes.map(({ atSec, beat }) => Math.round((atSec - beat * BEAT) * 1000))
@@ -93,9 +105,57 @@ describe('a part as it is performed', () => {
     expect(two).toBeGreaterThan(0)
   })
 
+  it('rolls a chord over 16, 29, 35 and 39 ms, by whether it has two, three, four or more notes', () => {
+    // The lowest carries in a bass. Struck no harder than the others it is ahead of none, and they are rolled over it.
+    const bass = { ...context(level), role: 'bass' }
+    const over = [2, 3, 4, 5, 6].map((count) => {
+      const chord = Array.from({ length: count }, (_, n) => note(0, 36 + 4 * n))
+      return 1000 * Math.max(...performNotes(chord, bass).map(({ atSec }) => atSec))
+    })
+    expectNear(over, [16, 29, 35, 39, 39])
+  })
+
+  /** How late each note of a chord of these pitches is, in ms, whose highest is struck so many units harder than the rest. */
+  const lateUnder = (units: number, pitches: readonly number[] = [60, 67]): number[] => {
+    const top = pitches.length - 1
+    const chord = pitches.map((pitch, n) => note(0, pitch, (60 + (n === top ? units : 0)) / 127))
+    return performNotes(chord, context(level)).map(({ atSec }) => 1000 * atSec)
+  }
+
+  it('strikes the line 1.12 ms ahead for each unit it is struck harder, and 1.3, up to 36 of them', () => {
+    const asked = [10, 20, 36, 60].map((units) => lateUnder(units))
+    expectNear(
+      asked.map(([low]) => low),
+      [1.12 * 10 + 1.3, 1.12 * 20 + 1.3, 1.12 * 36 + 1.3, 1.12 * 36 + 1.3],
+    )
+    expect(asked.map(([, line]) => line)).toEqual([0, 0, 0, 0])
+    // One that is struck softer than what is under it comes after that.
+    expectNear(lateUnder(-20), [0, 1.12 * 20 - 1.3])
+  })
+
+  it('rolls what is under the line over what the line has left of that, all but the last of it', () => {
+    const after = 1.12 * 10 + 1.3
+    expectNear(lateUnder(10, [48, 55, 60, 72]), [
+      ...[after, after + (35 - after) / 3, after + ((35 - after) * 2) / 3, 0],
+    ])
+    // Where the line is that far ahead by itself, all of it is struck at once.
+    expectNear(lateUnder(36, [48, 55, 60, 72]), [...Array<number>(3).fill(1.12 * 36 + 1.3), 0])
+  })
+
+  it('moves no note by more than four tenths of the way to the next stroke', () => {
+    // A chord every fiftieth of a second.
+    const chords = [0, 0.04, 0.08].flatMap((beat) => [note(beat, 60, 0.4), note(beat, 72, 0.8)])
+    const played = performNotes(chords, context(level))
+    expectNear(played.map(({ atSec, beat }) => 1000 * (atSec - beat * BEAT)).slice(0, 4), [
+      0.4 * 20,
+      0,
+      0.4 * 20,
+      0,
+    ])
+  })
+
   it('does not put the line ahead of a chord it is struck no harder than', () => {
-    const flat: Performing = { ...piano, voice: 0, contour: 0 }
-    const played = performNotes([note(0, 60), note(0, 64), note(0, 67)], context(flat))
+    const played = performNotes([note(0, 60), note(0, 64), note(0, 67)], context(level))
     // Nothing stands over anything, so the stroke is only rolled, not led.
     expect(msOf(played)[2]).toBe(0)
     expect(msOf(played)[0]).toBe(0)
@@ -108,12 +168,14 @@ describe('a part as it is performed', () => {
     expect(msOf(played)[1]).toBeGreaterThan(0)
   })
 
-  it('holds a note into the next inside a line and lets the last of one go early', () => {
-    const played = performNotes([note(0, 60), note(1, 62), note(8, 65)], context(piano))
-    // The first two abut, so the first is held into the second.
-    expect(played[0].atSec + played[0].durSec).toBeGreaterThan(played[1].atSec)
-    // Nothing follows the second for seven beats, so it is let go early.
-    expect(played[1].durSec).toBeLessThan(BEAT)
+  it('holds a note 50 ms into the next inside a line, and lets the last go at 0.82 of its length', () => {
+    const lengths = (length: number): number[] =>
+      performNotes([note(0, 60), note(1, 62), note(8, 65)], context({ ...piano, length })).map(
+        ({ durSec }) => 1000 * durSec,
+      )
+    // The first two abut, so the first is held into the second. Nothing follows that for seven beats.
+    expectNear(lengths(1).slice(0, 2), [500 + 50, 500 * 0.82])
+    expectNear(lengths(0.5).slice(0, 2), [500 + 25, 500 * 0.91])
   })
 
   it('holds what comes last in a piece for as long as it is written', () => {
@@ -187,6 +249,21 @@ describe('whose hand a sound is played by', () => {
   })
 })
 
+describe('what each hand does', () => {
+  it('is what the page says of it', () => {
+    const { head, rows } = tablesOn(fileText('docs/performing.md')).get('table: hands') ?? {
+      ...{ head: [], rows: [] },
+    }
+    const shares = head.slice(1).flatMap(codeIn)
+    const said = rows.map(([hand, ...cells]) => ({
+      ...{ hand: codeIn(hand)[0], amount: 1 },
+      ...Object.fromEntries(shares.map((share, n) => [share, Number(cells[n])])),
+    }))
+    expect(said).toHaveLength(HANDS.length)
+    for (const hand of HANDS) expect(said).toContainEqual(handOf(hand))
+  })
+})
+
 describe('what a document says of performing', () => {
   const read = (value: unknown, base?: Performing): Performing | undefined =>
     readPerforming(value, 'performing', new FieldReader(), base)
@@ -196,7 +273,7 @@ describe('what a document says of performing', () => {
     expect(read('piano')?.amount).toBe(1)
   })
 
-  it('takes true, and false leaves the notes as they are written', () => {
+  it('takes true, and false for no hand at all', () => {
     expect(read(true, piano)?.amount).toBe(1)
     expect(read(false, piano)).toBeUndefined()
   })
@@ -221,10 +298,10 @@ describe('what a document says of performing', () => {
 
 describe('a piece that asks to be performed', () => {
   const LINE = '[C3 G3 E4]:2 [C3 G3 G4]:2 | [A2 E3 A4]:2 [A2 E3 G4]:1 r:1'
-  const played = async (performing?: JsonValue) => {
+  const played = async (performing?: JsonValue, part: JsonObject = {}) => {
     const { piece, issues } = await checkPiece(
       {
-        ...{ title: 'Two hands', tempo: 60, parts: { keys: { sound: 'felt-piano' } } },
+        ...{ title: 'Two hands', tempo: 60, parts: { keys: { sound: 'felt-piano', ...part } } },
         ...{ sections: { A: { bars: 2, play: { keys: LINE } } }, form: 'A' },
         ...(performing === undefined ? {} : { performing }),
       },
@@ -232,8 +309,8 @@ describe('a piece that asks to be performed', () => {
     )
     if (!piece) throw new Error(`no piece: ${JSON.stringify(issues)}`)
     expect(issues.filter(({ kind }) => kind === 'wrong')).toEqual([])
-    const [part] = perform(piece, new Timeline(piece.form, piece.loop))
-    return part.notes
+    const [its] = perform(piece, new Timeline(piece.form, piece.loop))
+    return its.notes
   }
   /** How far apart the notes of the first chord are struck, in milliseconds. */
   const apart = (notes: readonly StruckAt[]): number => {
@@ -241,7 +318,7 @@ describe('a piece that asks to be performed', () => {
     return Math.round((Math.max(...first) - Math.min(...first)) * 1000)
   }
 
-  it('is played as it is written where it says nothing', async () => {
+  it('has the notes of a chord struck in one instant where it says nothing', async () => {
     expect(apart(await played())).toBe(0)
   })
 
@@ -252,6 +329,27 @@ describe('a piece that asks to be performed', () => {
     const top = first.find(({ note: pitch }) => pitch === 64)
     expect(top?.atSec).toBeCloseTo(0, 3)
     expect(new Set(first.map(({ gain }) => gain)).size).toBe(3)
+  })
+
+  it('is as late as its feel says, and a roll that is written comes on top of what its hand does', async () => {
+    /** How long after its beat each note begins, in milliseconds, from the lowest of a chord to its highest. */
+    const after = async (performing: boolean, more: JsonObject = {}): Promise<number[]> => {
+      const notes = await played(performing, { feel: { loose: 0, touch: 0, shape: 0, ...more } })
+      return [...notes]
+        .sort((a, b) => a.beat - b.beat || a.note - b.note)
+        .map(({ atSec, beat }) => 1000 * (atSec - beat))
+    }
+    const byHand = await after(true)
+    expectNear(
+      await after(true, { late: 20 }),
+      byHand.map((ms) => ms + 20),
+    )
+    const rolled = await after(false, { roll: 60 })
+    expectNear(rolled.slice(0, 3), [0, 30, 60])
+    expectNear(
+      await after(true, { roll: 60 }),
+      byHand.map((ms, n) => ms + rolled[n]),
+    )
   })
 
   it('takes a hand from the sound a part plays, and from the document before that', () => {
@@ -268,17 +366,23 @@ describe('a piece that asks to be performed', () => {
     expect(handed({ ...context({ ...fully, hand: 'piano' }), instrument: 'flute' })?.spread).toBe(1)
   })
 
-  it('is left exactly as written where it is switched off for a part', async () => {
-    const { piece } = await checkPiece(
-      {
-        ...{ title: 'Two hands', tempo: 60, performing: true },
-        ...{ parts: { keys: { sound: 'felt-piano', performing: false } } },
-        ...{ sections: { A: { bars: 2, play: { keys: LINE } } }, form: 'A' },
-      },
-      { finder: bankFinder },
-    )
-    if (!piece) throw new Error('no piece')
-    const [part] = perform(piece, new Timeline(piece.form, piece.loop))
-    expect(apart(part.notes)).toBe(0)
+  it('is left to its feel where it is switched off for a part', async () => {
+    const off = await played(true, { performing: false })
+    // When each note begins, how long it is and how hard it is struck, as if nobody were asked to perform.
+    expect(off).toEqual(await played())
+    // That is not what is written: it strays a little, and its phrase grows.
+    expect(off.some(({ atSec, beat }) => Math.abs(atSec - beat) > 0.001)).toBe(true)
+    const units = off.map(({ gain }) => 127 * gain)
+    expect(Math.max(...units) - Math.min(...units)).toBeGreaterThan(15)
+  })
+
+  it('is played as it is written where its feel does nothing either', async () => {
+    const still = { loose: 0, touch: 0, shape: 0 }
+    const notes = await played(true, { performing: false, feel: still })
+    expect(notes).toHaveLength(12)
+    // A beat is a second here, and nobody wrote a strength.
+    expect(notes.map(({ atSec }) => atSec)).toEqual(notes.map(({ beat }) => beat))
+    expect(new Set(notes.map(({ gain }) => gain))).toEqual(new Set([0.72]))
+    expect(notes.map(({ durSec }) => durSec)).toEqual([...Array<number>(9).fill(2), 1, 1, 1])
   })
 })

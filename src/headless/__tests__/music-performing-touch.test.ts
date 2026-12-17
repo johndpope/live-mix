@@ -134,6 +134,19 @@ describe('how hard a hand strikes what nobody wrote a strength for', () => {
     expect(leap - before).toBeLessThan((12 * 1.7) / 2)
   })
 
+  it('goes up by six tenths for a quick step, which counts for four semitones at the most', () => {
+    // Sixteenths by turns, so that the line is halfway between the two.
+    const steps = (semitones: number): number => {
+      const pitches = Array.from({ length: 64 }, (_, n) => 60 + (n % 2) * semitones)
+      const played = touchOf(inARow(pitches, 0.25))
+      return played[33] - played[32]
+    }
+    expectNear(
+      [4, 8, 20].map(steps),
+      [4, 8, 8].map((counted) => 0.6 * 1.7 * counted),
+    )
+  })
+
   it('hardly goes up with a bass, which is no tune', () => {
     const played = touchOf(inARow([36, 48], BAR), { role: 'bass' })
     expectNear([played[1] - played[0]], [12 * 0.28])
@@ -256,6 +269,24 @@ describe('how hard a hand strikes what somebody wrote a strength for', () => {
     const grows = Array.from({ length: 16 }, (_, beat) => 45 + 4 * beat)
     const line = grows.map((said, beat) => note(beat, 60 + (beat % 5), { said }))
     expectNear(touchOf(line, { shape: 0.5 }), grows, 0.5)
+  })
+
+  it('goes 3 units further for a phrase that is written to grow, however far, until that is all of it', () => {
+    // A note to the bar, up by nine semitones. What is written grows with it, evenly.
+    const goes = (written: number): number =>
+      spanOf(
+        touchOf(
+          [60, 63, 66, 69].map((pitch, bar) =>
+            note(bar * BAR, pitch, { beats: BAR, said: 64 + written * (bar / 3 - 0.5) }),
+          ),
+        ),
+      )
+    const byItself = goes(0)
+    expectNear([byItself], [9 * 1.7])
+    expectNear([goes(2)], [byItself + 2])
+    // From the first bar to the last. The mean over a bar is told, which goes five sixths of that.
+    expectNear([5, 10, 15].map(goes), Array(3).fill(byItself + 3 / (5 / 6)))
+    expectNear([25, 40].map(goes), [25, 40])
   })
 
   it('takes nothing for a phrase that is written out but for an accent in it', () => {

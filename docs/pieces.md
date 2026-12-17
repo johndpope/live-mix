@@ -218,7 +218,7 @@ brought in stays there as you wrote it, so each later version tells it again.
 | `meter`      | text: `"4/4"`, `"3/4"`, `"7/8"`                                  | `"4/4"`                                          | refused      | The second number is 1, 2, 4, 8 or 16, and a bar lasts 0.5 to 16 beats                                                                                |
 | `key`        | text: `"D minor"`, `"Bb"` ([keys](#keys))                        | none                                             | refused      | What `up` and `flip` of a motif move in, which note `"hold": true` holds, and what a loop is brought to. No written note or chord is changed by it    |
 | `feel`       | fields of its own ([feel](#feel))                                | the values there                                 |              | How every part is played that does not say otherwise                                                                                                  |
-| `performing` | `true`, a hand, or fields of its own ([performing](#performing)) | nothing: every note as it is written             |              | Who plays it, and how far ([performing](./performing.md))                                                                                             |
+| `performing` | `true`, a hand, or fields of its own ([performing](#performing)) | nobody: each part keeps to its [feel](#feel)     |              | Who plays it, and how far ([performing](./performing.md))                                                                                             |
 | `parts`      | names, up to 32                                                  | needed                                           | refused      | What plays ([parts](#parts))                                                                                                                          |
 | `groups`     | names, up to 16                                                  | none                                             | refused      | What several parts go through together ([groups](#groups))                                                                                            |
 | `spaces`     | names, up to 8                                                   | none                                             | refused      | Rooms and echoes that parts are sent to ([spaces](#spaces))                                                                                           |
@@ -385,18 +385,21 @@ sound says it is:
 - **The beat.** One clock is bent for all parts. The tempo leans into a phrase of
   whoever leads, is held on its last beat and slows a long way at the end of the
   piece. Where a kit, a loop or a part that nobody performs keeps time, it is
-  even for everybody.
+  even for everybody. With the role `drone`, `effect` or `texture` a kit and
+  such a part keep none.
 
 A part can name another hand (`"strings"`, `"winds"`, `"guitar"`, `"plucked"`,
 `"keys"`, `"piano"`, `"drums"`), ask for a share of each thing, or say `false`
-and be played exactly as it is written. What each share is, whose hand plays
-which sound, and where each figure comes from, is on the page of
+and be left to its [feel](#feel). For one that plays like a machine, set
+`loose`, `touch` and `shape` to 0 there as well. What each share is, whose hand
+plays which sound, and where each figure comes from, is on the page of
 [performing](./performing.md).
 
-With `performing` on, leave the hand out of the notes themselves: a left hand's
-`late`, its `roll` and a loudness written on each note of a chord are added to
-what the performing does and come out twice. Both hands of one player are one
-part, as two texts of its list.
+With `performing` on, leave the hand out of the notes themselves: a `roll`, and
+a loudness written on each note, are added to what the performing does. Both
+hands of one player are one part, as two texts of its list. A left hand in a
+part of its own is another player. Give that one a `late`, which is as late
+under a hand as without one.
 
 A piece whose beat gives and takes comes out longer than it is written, by
 seconds where it is slow. For an exact length, or beside a recorded take that
