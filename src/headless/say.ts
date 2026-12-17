@@ -20,6 +20,9 @@ export function cutAt(text: string, most: number): string {
   return text.slice(0, end)
 }
 
+/** How long a text is between its quotes, where a quotation mark in it is written as two signs. */
+export const lengthQuoted = (text: string): number => JSON.stringify(text).length - 2
+
 /** What was read, in quotes and on one line, cut off where it is long. */
 export function quoted(text: string): string {
   const line = cutAt(text, 200).trim().replace(/\s+/g, ' ')
@@ -29,8 +32,14 @@ export function quoted(text: string): string {
 /** The same with room for this many characters, and cut off behind a whole word. */
 export function quotedUpTo(text: string, most: number): string {
   const line = text.trim().replace(/\s+/g, ' ')
-  if (line.length <= most) return JSON.stringify(line)
-  const cut = cutAt(line, most)
+  if (lengthQuoted(line) <= most) return JSON.stringify(line)
+  let [fits, room] = [0, most]
+  for (const sign of line) {
+    room -= lengthQuoted(sign)
+    if (room < 0) break
+    fits += sign.length
+  }
+  const cut = cutAt(line, fits)
   const end = line[cut.length] === ' ' ? cut.length : cut.lastIndexOf(' ')
   // There are languages that set no space between their words.
   return JSON.stringify(`${end > 0 ? cut.slice(0, end) : cut}...`)

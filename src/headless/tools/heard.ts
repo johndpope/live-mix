@@ -20,7 +20,7 @@ import {
 import { listed } from '../names'
 import { type WordsOptions } from '../report'
 import { listedShort } from '../report/say'
-import { counted, quoted, quotedUpTo } from '../say'
+import { counted, lengthQuoted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
 import { type Records } from './records'
 import { closedLines, leftLine, toldLine, UNKNOWN_PLACES } from './say-verdict'
@@ -112,7 +112,7 @@ function ownLine(name: string, own: readonly Verdict[], all: readonly Verdict[])
     ['Fine:', fine],
   ]
   const around = said === undefined ? '. ' : ' and said "...". '
-  const least = Math.min(LEAST_SAID, said?.length ?? 0)
+  const least = Math.min(LEAST_SAID, lengthQuoted(said ?? ''))
   let room = LONGEST_LINE - heard.length - around.length - rest.length
   const told: string[] = []
   for (const [what, those] of lists) {

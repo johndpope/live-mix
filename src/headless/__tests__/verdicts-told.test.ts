@@ -173,6 +173,10 @@ describe('the last line of a report', () => {
     const signs = '"'.repeat(48)
     await told({ of: name, said: 'a b '.repeat(90), wrong: [`one ${signs}`, `two ${signs}`] })
     expect(await measured(name, host)).toMatch(/ and said ".*\.\.\."\. Wrong: 2 things\. keep_/)
+    // Where there is room for one of them alone, that says more than how many there are.
+    const next = await made('A song about the harbour at seven in the morning', HARBOUR)
+    await told({ of: next.name, said: 'a b '.repeat(90), wrong: four })
+    expect(await measured(next.name, host)).toContain(`Wrong: "${four[0]}" and 3 more. keep_`)
   })
 
   it('has less of their words where that makes room for what was wrong', async () => {
@@ -230,6 +234,27 @@ describe('the last line of a report', () => {
         expect(line.length).toBeLessThanOrEqual(320)
         const others = line.replace(/ They liked .*\.(?= keep_verdict )/, '')
         if (!line.includes(liked)) expect(others.length + liked.length).toBeGreaterThan(room)
+      }
+    }
+  })
+
+  it('is no longer where a sign in their words is written as two', async () => {
+    const { made, told, host } = talk()
+    let number = 0
+    for (const words of ['"no" ', String.raw`c:\new\two `]) {
+      // What is short is there whole here too.
+      const short = words.repeat(words.length > 5 ? 5 : 9).trim()
+      for (let n = 0; n < 24; n += 1) {
+        for (const said of [words.repeat(40), short]) {
+          number += 1
+          await made(HARBOUR.title, HARBOUR)
+          const of = `harbour-at-six@${number}`
+          const wrong = ['x'.repeat(16 + n), 'y'.repeat(40)]
+          await told({ of, said, wrong, liked: ['z'.repeat(40)], fine: ['narrow'] })
+          const line = await measured(of, host)
+          expect(line.length).toBeLessThanOrEqual(320)
+          expect(line).toContain(said === short ? ` said ${JSON.stringify(short)}.` : '...". ')
+        }
       }
     }
   })
