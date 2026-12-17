@@ -426,7 +426,8 @@ bars, and one of 2 makes it 1.43.
 
 A piece does not slow at its end where somebody keeps time there, where it goes
 round, or where its own `tempo` falls there. In that case nothing is taken off
-what is written.
+what is written. In a game every piece goes round, also one without `"loop"`, so
+none of them slows down there.
 
 Set beside the same 88 performances, each half beat is this far from as long as
 a pianist makes it, in percent, in the mean of the four pieces. In the quickest

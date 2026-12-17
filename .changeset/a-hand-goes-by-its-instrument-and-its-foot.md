@@ -21,7 +21,9 @@ A pickup is played with the section it leads into each time that comes, so it le
 tune comes back as it did the first time. The last chord of a section is rolled no further than the
 next stroke allows, also where that is in the next section. A key that the tune and the chord under
 it have both goes down once. A hand that a piece names, as in `"performing": "piano"`, plays all of
-it but the drums. A piece that goes round in less than half a second is read.
+it but the drums. The music of a game goes round and round, so a hand no longer slows down at the end
+of each round where the piece does not say `"loop": true`. A piece that goes round in less than half
+a second is read.
 
 A piece that nobody performs is exactly what it was. One with `performing` is another take when it
 is rendered again.
