@@ -44,7 +44,9 @@ and the bottom one in a bass, and then:
   out under what is beneath it. That is measured too. A line raised by the same
   amount on every chord is one of the things that gives a machine away.
 - **A note is held into the next** inside a phrase, and let go early at the end
-  of one.
+  of one: to about four fifths of its written length, and to little over half
+  of it where the part has a `pedal`, since the foot then holds what the hand
+  lets go.
 
 Nothing is ever struck harder than you wrote it. The line keeps the loudness
 the document asked for and the rest stand under it.

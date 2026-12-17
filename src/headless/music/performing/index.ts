@@ -56,7 +56,8 @@ export function performNotes<N extends StruckAt>(
     if (inside.length === 0) continue
     const strokes = strokesOf(inside, carrier)
     const full = fullness(inside, section, context.beatAt)
-    const done = lengths(struck(touched(strokes, performing, full), performing), performing)
+    const hand = struck(touched(strokes, performing, full), performing)
+    const done = lengths(hand, performing, context.pedals)
     for (const stroke of done) {
       for (const { place, ...note } of stroke.notes) {
         const { atSec, durSec, gain } = note
