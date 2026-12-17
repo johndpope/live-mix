@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { timelineOf } from '../piece/clock'
 import { type PartSound } from '../piece/format'
 import { perform, type PlayedPart } from '../piece/perform'
 import { Timeline } from '../piece/timeline'
@@ -29,6 +30,13 @@ async function played(document: JsonObject, ...sounds: readonly PartSound[]) {
     return found
   }
   return { ...{ piece, timeline, parts, named } }
+}
+
+/** The same as it is performed: in the time of whoever plays it. */
+async function performed(document: JsonObject, ...sounds: readonly PartSound[]) {
+  const { piece } = await played(document, ...sounds)
+  const timeline = timelineOf(piece)
+  return { timeline, parts: perform(piece, timeline) }
 }
 
 /** One part on a piano in C, and what it plays. */
@@ -318,6 +326,57 @@ describe('notes outside the chord and the key', () => {
     expect(passing.rubbing).toEqual([])
   })
 
+  describe('that rub', () => {
+    /** A line over four chords, whose Fs rub against the C, as it is told where nobody performs it, where a hand does, and with a foot under that. */
+    const told = async (line: JsonValue, sound: string, ...sounds: readonly PartSound[]) => {
+      const [nobody, hand, foot] = await Promise.all(
+        [{}, { performing: true }, { performing: true, pedal: 'chords' }].map(async (more) => {
+          const { parts, timeline } = await performed(
+            {
+              ...{ key: 'C major', parts: { it: { sound, role: 'lead', ...more } } },
+              sections: { A: { bars: 4, chords: 'C | F | G | C', play: { it: line } } },
+            },
+            ...sounds,
+          )
+          const { rubbing } = strangeNotes(parts, timeline)
+          return rubbing.map(({ note, bar, beat }) => `${note} on ${bar}.${beat}`)
+        }),
+      )
+      return { nobody, hand, foot }
+    }
+    const alike = (...notes: readonly string[]) => ({ nobody: notes, hand: notes, foot: notes })
+
+    it.each([
+      ['F5:0.75 r:1.25', []],
+      ['F5:1 r:1', ['F5 on 1.3']],
+      ['F5:1.25 r:0.75', ['F5 on 1.3']],
+      ['F5:2', ['F5 on 1.3']],
+      // A hand holds it for some hundredths of a second into the next.
+      ['F5:0.85 A5:1.15', []],
+    ])('are held to how long they are written, whoever plays them: %s', async (end, notes) => {
+      const line = `E5:1 G5:1 ${end} | A5:2 r:2 | B5:1 A5:1 G5:2 | E5:4`
+      expect(await told(line, 'tine-piano')).toEqual(alike(...notes))
+    })
+
+    it('are over where another goes on from them on the same bow', async () => {
+      const line = { notes: 'E5:1 G5:1 F5:0.8 A5:1.2 | A5:4 | B5:4 | E5:4', hold: 1.3 }
+      const { nobody, hand } = await told(line, 'chamber-strings')
+      expect([nobody, hand]).toEqual([[], []])
+      // Each key of a piano is let go by itself.
+      expect(await told(line, 'tine-piano')).toEqual(alike('F5 on 1.3'))
+    })
+
+    it('are over with the recording that plays them, and last as long as one that is not let go', async () => {
+      const bars = 'E5:2 F5:2 | A5:4 | B5:4 | E5:4'
+      const short = recording('short', { seconds: 0.4, note: 77 })
+      expect(await told(bars, 'short', short)).toEqual(alike())
+      const long = recording('long', { seconds: 2, note: 77 })
+      expect(await told(bars, 'long', long)).toEqual(alike('F5 on 1.3'))
+      const hits = { steps: 'x... .... .... ....' }
+      expect(await told(hits, 'long', long)).toEqual(alike('F5 on 1.1', 'F5 on 4.1'))
+    })
+  })
+
   it('are the nearest note where a recording is a little off the notes it plays', async () => {
     const horn = async (note: number) => {
       const { parts, timeline } = await played(
@@ -378,6 +437,23 @@ describe('low thirds', () => {
     expect(await bars('C2:4 | r:4', 'r:3 E2:1 | r:4')).toBe(1)
     expect(await bars('C2:3 r:1 | r:4', 'r:2 E2:2 | r:4')).toBe(1)
     expect(await bars('C2:2.5 r:1.5 | r:4', 'r:2 E2:2 | r:4')).toBe(0)
+  })
+
+  it('are held to how long they are written, whoever plays them', async () => {
+    const those = async (play: JsonValue): Promise<number[]> =>
+      Promise.all(
+        [{}, { performing: true }].map(async (more) => {
+          const { parts, timeline } = await performed({
+            ...{ tempo: 130, parts: { low: { sound: 'chamber-strings', ...more } } },
+            sections: { A: { bars: 1, play: { low: play } } },
+          })
+          return lowThirds(parts[0], timeline)
+        }),
+      )
+    // A hand holds the first into the second, for half of what is left of that where it is let go early.
+    expect(await those('C2:1 E2:0.25 r:2.75')).toEqual([0, 0])
+    expect(await those('[C2 E2]:0.25 r:3.75')).toEqual([1, 1])
+    expect(await those(['C2:2 r:2', 'r:1 E2:1 r:2'])).toEqual([1, 1])
   })
 
   it('are told by the lower of the two, and are none where a note is played twice', async () => {

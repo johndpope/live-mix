@@ -182,6 +182,11 @@ Both leave out a kit, what lies behind the others by its role, an instrument tha
 into its notes, and pieces of a recording. Neither is a fault. A stab can be meant to
 be as even as that, and a line for a synthesizer as well.
 
+Which notes rub (`rubbing_notes`) and which low ones lie a third apart (`low_thirds`) is
+read off how long each is written, whoever plays them. A hand that holds a note into the
+next makes no rub that is not in the music, and one that lets go of it before its end
+takes none away.
+
 ## The seconds in doubt
 
 `make_reel` cuts the seconds that a report is in doubt about out of the finished

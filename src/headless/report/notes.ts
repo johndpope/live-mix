@@ -155,6 +155,9 @@ interface Strange {
   readonly note: PlayedNote
 }
 
+/** How long a note is meant to be: as long as it is written, whoever plays it. */
+const lasting = ({ durSec, writtenSec = durSec }: PlayedNote): number => writtenSec
+
 /** Every time a written note lies outside both the chord and the key, or rubs against the chord. */
 function* strangeIn(parts: readonly PlayedPart[], timeline: Timeline): Generator<Strange> {
   for (const { part, notes } of parts) {
@@ -170,7 +173,7 @@ function* strangeIn(parts: readonly PlayedPart[], timeline: Timeline): Generator
       const pitch = Math.round(note.note)
       if (has(pitch)) continue
       const strange = section.key !== undefined && !belongs(section.key, pitch)
-      const beats = timeline.beatAt(note.atSec + note.durSec) - timeline.beatAt(note.atSec)
+      const beats = timeline.beatAt(note.atSec + lasting(note)) - timeline.beatAt(note.atSec)
       const rubs = has(pitch - 1) && beats > RUBS_FROM - 0.1
       if (!strange && !rubs) continue
       const inBar = timeline.barAt(note.beat)
@@ -239,7 +242,7 @@ const chordAt = (chords: readonly TimedChord[], at: number): TimedChord['chord']
  * The bars of the piece in which a part begins a third or less where only
  * single notes are clear, each with when that is heard: from the second of the
  * two on. A note that is still let go while the next one begins is none of it:
- * two notes are a third when they sound together for half of the shorter one.
+ * two notes are a third when they are written together for half of the shorter one.
  */
 export function thirdsIn(
   { part, notes }: PlayedPart,
@@ -249,13 +252,13 @@ export function thirdsIn(
   if (!isPitched(part.sound)) return bars
   const low = notes.filter((each) => !isPiece(each) && each.note < LOW + THIRD)
   low.forEach((one, index) => {
-    const end = one.atSec + one.durSec
+    const end = one.atSec + lasting(one)
     for (const other of low.slice(index + 1)) {
-      const together = Math.min(end, other.atSec + other.durSec) - other.atSec
+      const together = Math.min(end, other.atSec + lasting(other)) - other.atSec
       if (together <= 0) break
       const apart = Math.abs(one.note - other.note)
       if (apart === 0 || apart > THIRD || Math.min(one.note, other.note) >= LOW) continue
-      if (together < Math.min(one.durSec, other.durSec) / 2) continue
+      if (together < Math.min(lasting(one), lasting(other)) / 2) continue
       const { atSec: startSec, beat } = other
       const { bar: number } = timeline.barAt(beat)
       const endSec = endsAt(startSec + together, timeline)

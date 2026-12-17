@@ -30,6 +30,11 @@ export interface PlayedNote {
   readonly atSec: number
   /** How long it is until it is let go, or has rung out. */
   readonly durSec: number
+  /**
+   * How long that is as it is written, where somebody performs it. A hand holds a note
+   * into the next, or lets it go before its end. The report goes by what is written.
+   */
+  readonly writtenSec?: number
   readonly note: number
   /** How hard it is struck, 0 to 1. */
   readonly gain: number
@@ -255,10 +260,17 @@ function notesOf(
         still: beside !== undefined || isOver || !swells,
       })
       const weight = 1 + shape * HEAVIER * weightOf(beat, section.beatsPerBar)
-      for (const { note, of, ring } of its) {
+      for (const { note, of, ring, writtenSec } of its) {
         const gain =
           byHand > 0 ? pressed(note.gain, full * weight) : struckAt(note.gain * full * weight)
-        const played = of.beat < 0 ? { ...note, gain, leadsInto: place.index } : { ...note, gain }
+        const played = {
+          ...{ ...note, gain },
+          ...(of.beat < 0 && { leadsInto: place.index }),
+          // What another goes on from is over there, and what rings is not let go at all.
+          ...(writtenSec !== undefined &&
+            !note.goesOn &&
+            !ring && { writtenSec: Math.min(writtenSec, lengthOf(sound, note.note)) }),
+        }
         ;(ring ? ringing : notes).push(played)
       }
     })

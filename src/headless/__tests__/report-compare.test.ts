@@ -502,7 +502,7 @@ describe('two versions of a piece', () => {
   it('go by a format for each code but for those that every report could say as it is said now', () => {
     const always = [
       ...['far_part', 'crowded_low_end', 'empty_section', 'loudness_missed', 'clipped'],
-      ...['cut_ending', 'wrong_notes', 'rubbing_notes', 'low_thirds', 'limited', 'dark', 'dry'],
+      ...['cut_ending', 'wrong_notes', 'limited', 'dark', 'dry'],
       ...['clean', 'narrow', 'one_loudness', 'all_play', 'same_again', 'one_bar'],
       ...['silence_before', 'silence_inside', 'over_full_scale'],
       // What a game did: there was no report on a rehearsal without them.

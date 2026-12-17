@@ -56,6 +56,9 @@ export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number
   struck_at_once: 1,
   one_touch: 1,
   muddy_pedal: 1,
+  // They went by how long a hand holds a note, and not by how long it is written.
+  rubbing_notes: 2,
+  low_thirds: 2,
 }
 
 /** The format that a report is in. The first ones were called 1 as well, and had nothing of what came near. */
