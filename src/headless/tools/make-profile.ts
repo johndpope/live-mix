@@ -38,8 +38,9 @@ import {
   recordings,
   whileMeasured,
 } from './profiles'
-import { type Records } from './records'
+import { type Records, type Unread } from './records'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
+import { unreadSaid } from './unread'
 
 /** How many recordings one call takes. */
 const MOST = 24
@@ -449,10 +450,11 @@ function dataOf({ title, tracks }: Profile): JsonObject {
 }
 
 async function listAll(records: Records, making: Making): Promise<ToolAnswer> {
-  const all = (await records.all('profiles')).map(({ name, record }) => ({
-    name,
-    profile: readProfile(record),
-  }))
+  const missed: Unread[] = []
+  const all = (await records.all('profiles', (each) => missed.push(each))).map(
+    ({ name, record }) => ({ name, profile: readProfile(record) }),
+  )
+  const unread = unreadSaid('profiles', missed)
   const measuredNow = notYetThere(
     making,
     all.map(({ name }) => name),
@@ -466,11 +468,15 @@ async function listAll(records: Records, making: Making): Promise<ToolAnswer> {
       ? 'No profile is kept yet.'
       : `No profile was made yet. ${example} makes one of recordings that a person names.`
   const count = all.length === 1 ? 'One profile is' : `${all.length} profiles are`
+  // The line on one that cannot be read stands in the place of saying that there is none.
+  const head =
+    all.length === 0
+      ? unread.length === 0 && none
+      : `${count} kept. "profile" in make_music and measure_audio reads a piece beside one.`
   return {
     text: [
-      all.length === 0
-        ? none
-        : `${count} kept. "profile" in make_music and measure_audio reads a piece beside one.`,
+      ...unread,
+      ...(head ? [head] : []),
       ...all.map(({ name, profile }) => `- ${profile ? lineOf(profile) : notUnderstood(name)}`),
       ...measuredNow.map((each) => `- ${each}`),
     ].join('\n'),

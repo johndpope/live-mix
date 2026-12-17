@@ -1,0 +1,561 @@
+// What a person said and turned down, where it is kept and cannot be read. No
+// tool stops for it: each answers what it answers where nothing was said, and
+// says in one line, once, that something does not count and what to do. Only a
+// call that would write over such a thing, or take it away, fails.
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { seededRandom } from '../../core/clips/chance'
+import { type JsonObject } from '../../core/json'
+import { setAssetReader } from '../../dsp/assets'
+import { noise } from '../../library/__tests__/fixtures/made-audio'
+import { HeldRenders } from '../piece'
+import { describeSoundsTool } from '../tools/describe-sounds'
+import { findSoundsTool } from '../tools/find-sounds'
+import { type ToolHost } from '../tools/host'
+import { keepVerdict } from '../tools/keep-verdict'
+import { labelSound } from '../tools/label-sound'
+import { makeMusic } from '../tools/make-music'
+import { makeReel } from '../tools/make-reel'
+import { makeSound } from '../tools/make-sound'
+import { measureAudio } from '../tools/measure-audio'
+import { memoryRecords, type RecordKind, type Records, type Unread } from '../tools/records'
+import { soundFoldersTool } from '../tools/sound-folders'
+import { callTool, type HeadlessTool } from '../tools/tool'
+import { trySounds } from '../tools/try-sounds'
+import { unreadSaid } from '../tools/unread'
+import { answerOf, DISK, pieceOf } from './rejections-support'
+import { readAssetsFromSource } from './support'
+import { hostOf, libraryOf } from './tools-support'
+import { HARBOUR, talk } from './verdicts-support'
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
+beforeAll(readAssetsFromSource)
+afterAll(() => setAssetReader(undefined))
+
+// --- What cannot be read --------------------------------------------------------------------------
+
+type Lost = Extract<RecordKind, 'verdicts' | 'rejections'>
+
+const pathOf = (kind: RecordKind, name: string): string => `/home/me/.live-mix/${kind}/${name}.json`
+
+const closed = (kind: RecordKind): Error =>
+  new Error(
+    `"/home/me/.live-mix/${kind}" cannot be read: the system says EIO. See to that, then ask again.`,
+  )
+const newer = (kind: RecordKind, name: string): Error =>
+  new Error(
+    `"${pathOf(kind, name)}" was written by a newer live-mix, and this one would not understand it. Update this one, or name another folder in LIVE_MIX_HOME.`,
+  )
+
+/** What a call says where nobody can say what there is of a kind. */
+const allOf = (kind: Lost): string =>
+  kind === 'verdicts'
+    ? `What they said before does not count here: ${closed(kind).message}`
+    : `The rejections that were kept do not count here, so what was turned down may come up again: ${closed(kind).message}`
+
+/**
+ * Has these records of a kind be there no more for whoever reads them, as a
+ * disk has it where a newer live-mix wrote them, or has none of that kind be
+ * read at all. It gives the line that says so.
+ */
+async function lose(host: ToolHost, kind: Lost, isWhole = false): Promise<string> {
+  const records = host.records ?? memoryRecords()
+  const names = (await records.all(kind)).map(({ name }) => name)
+  /** Fails for what is lost, and does what is asked with all else. */
+  const unlessLost = <T>(asked: RecordKind, name: string, does: () => Promise<T>): Promise<T> =>
+    asked === kind && names.includes(name)
+      ? Promise.reject(isWhole ? closed(kind) : newer(kind, name))
+      : does()
+  const own: Records = {
+    all: async (asked, unread) => {
+      if (asked !== kind) return records.all(asked, unread)
+      if (isWhole) throw closed(kind)
+      const all = await records.all(asked)
+      for (const name of names) unread?.({ path: pathOf(kind, name), why: 'newer' })
+      return all.filter(({ name }) => !names.includes(name))
+    },
+    get: (asked, name) => unlessLost(asked, name, () => records.get(asked, name)),
+    keep: (asked, name, record) => unlessLost(asked, name, () => records.keep(asked, name, record)),
+    drop: (asked, name) => unlessLost(asked, name, () => records.drop(asked, name)),
+  }
+  Object.assign(host, { records: own })
+  if (isWhole) return allOf(kind)
+  const [line] = unreadSaid(
+    kind,
+    names.map((name): Unread => ({ path: pathOf(kind, name), why: 'newer' })),
+  )
+  return line
+}
+
+const CANNOT = 'What this was to be read beside does not count here'
+
+/** Has nobody be able to say what a piece goes by, or only what this one does, and gives the line that says so. */
+function loseBeside(host: ToolHost, piece = ''): string {
+  const { records = memoryRecords() } = host
+  const get: Records['get'] = (kind, name) =>
+    kind === 'beside' && name.startsWith(piece)
+      ? Promise.reject(closed(kind))
+      : records.get(kind, name)
+  Object.assign(host, { records: { ...records, get } })
+  return `${CANNOT}, so it is read beside an even mix: ${closed('beside').message} "profile" in make_music names it again.`
+}
+
+/** What one recording measures, as a profile of it is kept. */
+const PIANOS: JsonObject = {
+  ...{ format: 1, title: 'late pianos' },
+  tracks: [
+    {
+      ...{ loudness: -16, range: 5, width: -14, overLoudness: 14, seconds: 200 },
+      balance: [0, 2, 0, 0, 0, -3, -6],
+    },
+  ],
+}
+
+// --- Where it is said -----------------------------------------------------------------------------
+
+type Where = (text: string, line: string) => string
+
+/** By itself, right behind what the answer says first. */
+const behindHead: Where = (text, line) => text.replace('\n\n', () => `\n\n${line}\n\n`)
+/** The last of what the answer says first. */
+const endOfHead: Where = (text, line) => text.replace('\n\n', () => `\n${line}\n\n`)
+const onTop: Where = (text, line) => `${line}\n\n${text}`
+/** Right behind the line that says under which name it is kept. */
+const behindKept: Where = (text, line) => text.replace(/^.*one-bar@draft.*$/m, `$&\n${line}`)
+/** Right behind the first line. */
+const second: Where = (text, line) => text.replace('\n', () => `\n${line}\n`)
+
+interface Case {
+  readonly what: string
+  readonly tool: HeadlessTool
+  readonly args: JsonObject
+  readonly where: Where
+}
+
+const PIECE = pieceOf({ low: { sound: 'sub-bass' } })
+
+/** What tells of a piece that was made, each time it is asked for. */
+const TOLD: readonly Case[] = [
+  {
+    what: 'a piece',
+    tool: makeMusic,
+    args: { piece: { ...PIECE, tempo: 200 } },
+    where: behindHead,
+  },
+  {
+    ...{ what: 'a piece that is only checked', tool: makeMusic, where: behindHead },
+    args: { piece: PIECE, check: true },
+  },
+  {
+    what: 'a piece as it was made',
+    tool: makeMusic,
+    args: { from: 'one-bar@1' },
+    where: behindHead,
+  },
+  { what: 'a sound', tool: makeSound, args: { from: 'footstep-wood' }, where: behindHead },
+]
+
+/** Nothing is rendered twice here: what is held to be alike is what is told. */
+const held = new HeldRenders()
+
+/** Two hosts alike in which that piece was made. Something is said to the one of them. */
+async function twoOf(
+  library: () => ReturnType<typeof libraryOf>,
+  say: (host: ToolHost) => Promise<void>,
+) {
+  const [free, own] = [1, 2].map(() => hostOf({ library: library(), held }))
+  for (const each of [free, own]) await answerOf(makeMusic, { piece: PIECE }, each)
+  await say(own)
+  return { free, own }
+}
+
+describe('what they turned down and cannot be read', () => {
+  /** Two sounds of the package, so that a library knows nothing of it. */
+  const both = () =>
+    twoOf(
+      () => libraryOf(DISK),
+      async (host) => {
+        await answerOf(keepVerdict, { reject: ['organ', 'felt-piano'], said: 'never again' }, host)
+      },
+    )
+
+  it.each<Case>([
+    ...TOLD,
+    {
+      ...{ what: 'a trial', tool: trySounds, where: behindHead },
+      args: { sounds: ['sub-bass'], as: 'bass' },
+    },
+    { what: 'a search', tool: findSoundsTool, args: { text: 'organ' }, where: onTop },
+    { what: 'a search for nothing', tool: findSoundsTool, args: { text: 'zxqv' }, where: onTop },
+    { what: 'what was made', tool: findSoundsTool, args: { from: 'made' }, where: onTop },
+    {
+      ...{ what: 'what was made and is not found', tool: findSoundsTool, where: onTop },
+      args: { from: 'made', text: 'zxqv' },
+    },
+    {
+      what: 'a sound told whole',
+      tool: describeSoundsTool,
+      args: { sounds: ['organ'] },
+      where: onTop,
+    },
+    { what: 'all folders', tool: soundFoldersTool, args: {}, where: onTop },
+    { what: 'one folder', tool: soundFoldersTool, args: { in: 'Kicks' }, where: onTop },
+  ])('stops nothing, and is said once: $what', async ({ tool, args, where }) => {
+    for (const isWhole of [false, true]) {
+      const { free, own } = await both()
+      const line = await lose(own, 'rejections', isWhole)
+      expect(await answerOf(tool, args, own)).toBe(where(await answerOf(tool, args, free), line))
+    }
+  })
+})
+
+describe('what they said and cannot be read', () => {
+  const both = () =>
+    twoOf(
+      () => libraryOf({}),
+      async (host) => {
+        const said = { said: 'it drags', wrong: ['the low one is late'], liked: ['the notes'] }
+        await answerOf(keepVerdict, { of: 'one-bar@1', ...said }, host)
+      },
+    )
+
+  it.each<Case>([
+    ...TOLD,
+    { what: 'a measure', tool: measureAudio, args: { of: 'one-bar@1' }, where: endOfHead },
+    {
+      ...{ what: 'a measure of a stretch', tool: measureAudio, where: endOfHead },
+      args: { of: 'one-bar@1', to: 0.5 },
+    },
+  ])('stops nothing, and is said once: $what', async ({ tool, args, where }) => {
+    for (const isWhole of [false, true]) {
+      const { free, own } = await both()
+      const line = await lose(own, 'verdicts', isWhole)
+      expect(await answerOf(tool, args, own)).toBe(where(await answerOf(tool, args, free), line))
+    }
+  })
+
+  it('is said beside what they turned down, where neither can be read', async () => {
+    const { free, own } = await both()
+    await answerOf(keepVerdict, { reject: ['organ'] }, own)
+    const lines = [await lose(own, 'rejections'), await lose(own, 'verdicts')].join('\n\n')
+    const calls: readonly JsonObject[] = [{ piece: PIECE, check: true }, { from: 'one-bar@1' }]
+    for (const args of calls) {
+      const text = await answerOf(makeMusic, args, own)
+      expect(text).toBe(behindHead(await answerOf(makeMusic, args, free), lines))
+    }
+  })
+})
+
+describe('what a piece is to be read beside, which cannot be read', () => {
+  /** The same piece in two hosts, one of which has it go by recordings. */
+  const both = () =>
+    twoOf(
+      () => libraryOf({}),
+      async (host) => {
+        await host.records?.keep('profiles', 'late pianos', PIANOS)
+        await answerOf(makeMusic, { from: 'one-bar@1', profile: 'late pianos' }, host)
+      },
+    )
+  /** What goes by nothing: another kind of thing that was made, and what is all new. */
+  const FREE: readonly Case[] = [
+    { what: 'a sound', tool: makeSound, args: { from: 'footstep-wood' }, where: (text) => text },
+    {
+      ...{ what: 'a new piece', tool: makeMusic, where: (text) => text },
+      args: { piece: { ...PIECE, title: 'Two bars' } },
+    },
+  ]
+  const slower: JsonObject = { change: { tempo: 200 } }
+
+  it.each<Case>([
+    { what: 'as it was made', tool: makeMusic, args: { from: 'one-bar@1' }, where: endOfHead },
+    {
+      ...{ what: 'the next version', tool: makeMusic, where: endOfHead },
+      args: { from: 'one-bar@1', ...slower },
+    },
+    {
+      ...{ what: 'one written anew under its title', tool: makeMusic, where: endOfHead },
+      args: { piece: { ...PIECE, tempo: 200 } },
+    },
+    {
+      ...{ what: 'the next version, only checked', tool: makeMusic, where: behindKept },
+      args: { from: 'one-bar@1', check: true, ...slower },
+    },
+    { what: 'a measure', tool: measureAudio, args: { of: 'one-bar@1' }, where: endOfHead },
+    {
+      ...{ what: 'told whole', tool: describeSoundsTool, args: { sounds: ['one-bar@1'] } },
+      where: (text, line) => text.replace(/^- what was measured of it: .*$/m, `$&\n- ${line}`),
+    },
+    ...FREE,
+  ])('stops nothing, and is said once: $what', async ({ tool, args, where }) => {
+    const { free, own } = await both()
+    const line = loseBeside(own)
+    expect(await answerOf(tool, args, own)).toBe(where(await answerOf(tool, args, free), line))
+  })
+
+  it('is said where a change comes to what is there already, which goes by nothing itself', async () => {
+    const { free, own } = await both()
+    for (const host of [free, own]) {
+      await answerOf(makeMusic, { piece: { ...PIECE, tempo: 200 } }, host)
+    }
+    const line = loseBeside(own)
+    const call = { from: 'one-bar@1', ...slower }
+    const text = await answerOf(makeMusic, call, own)
+    expect(text).toMatch(/^It is the same as one-bar@2, so nothing was made\.\n/)
+    expect(text).toBe(endOfHead(await answerOf(makeMusic, call, free), line))
+  })
+
+  it('is said of what a change comes to, where that which it is a change to goes by nothing', async () => {
+    const { free, own } = await twoOf(
+      () => libraryOf({}),
+      async (host) => host.records?.keep('profiles', 'late pianos', PIANOS),
+    )
+    const call = { from: 'one-bar@1', ...slower }
+    for (const host of [free, own]) await answerOf(makeMusic, call, host)
+    await answerOf(makeMusic, { from: 'one-bar@2', profile: 'late pianos' }, own)
+    const line = loseBeside(own, 'one-bar@2')
+    expect(await answerOf(makeMusic, call, own)).toBe(
+      endOfHead(await answerOf(makeMusic, call, free), line),
+    )
+  })
+
+  it('is said no more once it is named again, or where something else is asked for', async () => {
+    const { own } = await both()
+    const { records } = own
+    loseBeside(own)
+    for (const profile of ['late pianos', 'none']) {
+      for (const [tool, args] of [
+        [measureAudio, { of: 'one-bar@1', profile }],
+        [makeMusic, { from: 'one-bar@1', profile, ...slower }],
+      ] as const) {
+        expect(await answerOf(tool, args, own)).not.toContain(CANNOT)
+      }
+    }
+    Object.assign(own, { records })
+    expect(await answerOf(makeMusic, { from: 'one-bar@1' }, own)).toContain(
+      '\nbeside "late pianos", one recording alone',
+    )
+  })
+})
+
+describe('make_reel, where some of what is kept cannot be read', () => {
+  /** A host in which a minute of something was made that a report has much to say of. */
+  async function hostWithHarbour(): Promise<ToolHost> {
+    const host = hostOf()
+    const channels = [1, 2].map((number) => noise(60, 0.3, number, 24_000))
+    await talk(host).made('Harbour at six', HARBOUR, { audio: [{ channels, sampleRate: 24_000 }] })
+    return host
+  }
+  async function reelOf(host: ToolHost): Promise<string> {
+    const chance = vi.spyOn(Math, 'random').mockImplementation(seededRandom(1, 'a reel'))
+    try {
+      return await answerOf(makeReel, { of: 'harbour-at-six@1' }, host)
+    } finally {
+      chance.mockRestore()
+    }
+  }
+
+  it('asks what they may have answered, and says so', async () => {
+    for (const isWhole of [false, true]) {
+      const [free, own] = [await hostWithHarbour(), await hostWithHarbour()]
+      await answerOf(keepVerdict, { of: 'harbour-at-six@1', fine: ['narrow'] }, own)
+      const line = await lose(own, 'verdicts', isWhole)
+      expect(await reelOf(own)).toBe(second(await reelOf(free), line))
+    }
+  })
+
+  it('asks by a report beside an even mix, and says so', async () => {
+    const [free, own] = [await hostWithHarbour(), await hostWithHarbour()]
+    const line = loseBeside(own)
+    expect(await reelOf(own)).toBe(second(await reelOf(free), line))
+  })
+
+  it('makes a plain one where nobody can say which were made before', async () => {
+    const [free, own] = [await hostWithHarbour(), await hostWithHarbour()]
+    const { records = memoryRecords() } = own
+    const all: Records['all'] = (kind, unread) =>
+      kind === 'reels' ? Promise.reject(closed(kind)) : records.all(kind, unread)
+    Object.assign(own, { records: { ...records, all } })
+    expect(await reelOf(own)).toBe(await reelOf(free))
+  })
+})
+
+describe('keep_verdict, where some of what is kept cannot be read', () => {
+  let host: ToolHost
+  let own: ReturnType<typeof talk>
+  beforeEach(async () => {
+    host = hostOf({ library: libraryOf(DISK) })
+    own = talk(host)
+    await own.made('Harbour at six', HARBOUR)
+  })
+  const say = (args: JsonObject): Promise<string> => answerOf(keepVerdict, args, host)
+
+  it.each([false, true])(
+    'tells all else of what they said so far (all of it: %s)',
+    async (isWhole) => {
+      await say({ reject: ['organ'] })
+      const turnedDown = await say({})
+      await say({ of: 'harbour-at-six@1', wrong: ['narrow'] })
+      const all = await say({})
+      expect(all).toContain(`\n${turnedDown}\n`)
+      const line = await lose(host, 'rejections', isWhole)
+      expect(await say({})).toBe(all.replace(turnedDown, () => line))
+    },
+  )
+
+  it.each([false, true])(
+    'tells what they turned down all the same (all of it: %s)',
+    async (isWhole) => {
+      await say({ reject: ['organ'] })
+      const turnedDown = await say({})
+      await say({ of: 'harbour-at-six@1', wrong: ['narrow'] })
+      const line = await lose(host, 'verdicts', isWhole)
+      expect(await say({})).toBe(`${line}\n${turnedDown}`)
+    },
+  )
+
+  it('never says that nothing was answered yet where that is only not known', async () => {
+    await say({ reject: ['organ'] })
+    const line = await lose(host, 'rejections')
+    expect(await say({})).toBe(line)
+    await say({ of: 'harbour-at-six@1', wrong: ['narrow'] })
+    const lines = [await lose(host, 'verdicts'), line]
+    expect(await say({})).toBe(lines.join('\n'))
+  })
+
+  it('goes on telling what a library itself says, whatever is kept beside it', async () => {
+    const [{ entry }] = (await host.library?.search({ named: 'Kick 1' }))?.hits ?? []
+    await host.library?.correct(entry.id, { by: 'person', rejected: 'too short' })
+    const turnedDown = await say({})
+    expect(turnedDown).toContain('too short')
+    const line = await lose(host, 'rejections', true)
+    expect(await say({})).toBe(`${line}\n${turnedDown}`)
+    const found = await answerOf(findSoundsTool, { text: 'kick', in: 'Kicks' }, host)
+    expect(found).not.toContain(`- ${entry.id}`)
+  })
+
+  it('says of one thing what it knows, and that it is not all', async () => {
+    const alone = await callTool(keepVerdict, { of: 'harbour-at-six@1' }, host)
+    expect(alone.text).toContain('Nothing was said of harbour-at-six@1.')
+    await say({ of: 'harbour-at-six@1', wrong: ['narrow'] })
+    const all = (await say({ of: 'harbour-at-six@1' })).split('\n')
+    const line = await lose(host, 'verdicts')
+    expect((await say({ of: 'harbour-at-six@1' })).split('\n')).toEqual([line, all.at(-1)])
+  })
+
+  it('keeps what they say now, and says that what they said before does not count', async () => {
+    await say({ of: 'harbour-at-six@1', wrong: ['narrow'] })
+    const line = await lose(host, 'verdicts')
+    const [first, ...others] = (await say({ of: 'harbour-at-six@1', fine: ['one_bar'] })).split(
+      '\n',
+    )
+    expect(first).toBe('Kept for harbour-at-six@1.')
+    expect(others[0]).toBe(line)
+    expect(others.length).toBeGreaterThan(1)
+    expect(others.slice(1)).not.toContain(line)
+  })
+
+  it('rejects and allows, and says first what does not count of what was rejected before', async () => {
+    const calls: readonly JsonObject[] = [
+      { reject: ['felt-piano'], said: 'too soft' },
+      { allow: ['felt-piano'] },
+      // What cannot be read cannot be allowed again either: nobody knows here that it was turned down.
+      { allow: ['organ'] },
+    ]
+    const free: string[] = []
+    for (const call of calls) free.push(await say(call))
+    await say({ reject: ['organ'] })
+    const line = await lose(host, 'rejections')
+    for (const [index, call] of calls.entries()) {
+      expect(await say(call)).toBe(`${line}\n${free[index]}`)
+    }
+  })
+
+  it('says of what is offered again that what they said against it may not be known', async () => {
+    const trial = await own.trial()
+    await say({ of: trial.name, liked: ['1'], wrong: ['2'] })
+    const line = await lose(host, 'verdicts')
+    // They liked it in no trial that anybody can read, nor the other way round.
+    const free = await say({ reject: ['felt-piano'] })
+    expect(free).not.toContain(line)
+    const again = (await say({ allow: ['felt-piano'] })).split('\n')
+    expect(again.filter((each) => each === line)).toHaveLength(1)
+  })
+
+  it('fails where nothing could be kept, or where all of it is asked for', async () => {
+    await say({ of: 'harbour-at-six@1', wrong: ['narrow'] })
+    await say({ reject: ['organ'] })
+    await lose(host, 'verdicts', true)
+    const { text, failed } = await callTool(keepVerdict, { of: 'harbour-at-six@1' }, host)
+    expect([failed, text]).toEqual([true, `keep_verdict failed: ${closed('verdicts').message}`])
+    await lose(host, 'rejections', true)
+    const again = await callTool(keepVerdict, { allow: ['organ'] }, host)
+    expect([again.failed, again.text]).toEqual([
+      true,
+      expect.stringContaining(closed('verdicts').message) as string,
+    ])
+  })
+})
+
+describe('label_sound, where what was turned down cannot be read', () => {
+  /** A kick that the person turned down twice over: its label says so, and so does a record. */
+  async function kick() {
+    const host = hostOf({ library: libraryOf(DISK) })
+    const [{ entry }] = (await host.library?.search({ named: 'Kick Round' }))?.hits ?? []
+    await answerOf(keepVerdict, { reject: [entry.id], said: 'too short' }, host)
+    const back = { sound: entry.id, person: true, rejected: null }
+    const labelled = () => host.library?.get(entry.id)?.rejected
+    expect(labelled()?.value).toBe('too short')
+    return { host, id: entry.id, labelled, take: () => callTool(labelSound, back, host) }
+  }
+
+  it.each([false, true])(
+    'changes the label and says what stands beside it (all of it: %s)',
+    async (isWhole) => {
+      const free = await kick()
+      const own = await kick()
+      const line = await lose(own.host, 'rejections', isWhole)
+      const [is, wouldBe] = [await own.take(), await free.take()]
+      expect(is.failed).toBeUndefined()
+      expect(own.labelled()).toBeUndefined()
+      const lines = is.text.split('\n')
+      expect(lines.filter((each) => each === line)).toHaveLength(1)
+      // Why the record could not be taken away is in that line, and all else is as it would be.
+      expect(lines.filter((each) => each !== line)).toEqual(wouldBe.text.split('\n'))
+    },
+  )
+
+  it('says why a rejection could not be taken away that can be read', async () => {
+    const { host, id, labelled, take } = await kick()
+    const why = `"${pathOf('rejections', 'it')}" cannot be written: the system says EROFS. See to that, then ask again.`
+    Object.assign(host, {
+      records: { ...host.records, drop: () => Promise.reject(new Error(why)) },
+    })
+    const { text, failed } = await take()
+    expect([failed, labelled()]).toEqual([undefined, undefined])
+    const at = text.split('\n').indexOf(why)
+    expect(text.split('\n')[at + 1]).toMatch(/^It was rejected .*"too short".* is still left out\./)
+    expect(text).toContain(`{"allow":["${id}"]}`)
+  })
+
+  it('says so as well where the sound is gone by now', async () => {
+    const { host, id, take } = await kick()
+    const line = await lose(host, 'rejections')
+    const why = line.slice(line.indexOf('"'))
+    Object.assign(host, { library: { ...host.library, correct: () => Promise.resolve(undefined) } })
+    const { text, failed } = await take()
+    const gone = `${id} is not in the library any more. What you said of it is kept, for when it is there again.`
+    expect([failed, text]).toEqual([true, `${gone} ${why}`])
+  })
+
+  it('changes nothing where it cannot know what the person said against it', async () => {
+    const { host, id } = await kick()
+    // Another library has the sound, and none of what was said of it there.
+    const library = libraryOf(DISK)
+    await library.refresh()
+    const anew = { ...host, library }
+    await lose(anew, 'rejections', true)
+    const { text, failed } = await callTool(labelSound, { sound: id, rejected: null }, anew)
+    expect([failed, text]).toEqual([true, `label_sound failed: ${closed('rejections').message}`])
+  })
+})

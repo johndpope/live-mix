@@ -18,11 +18,11 @@ import { type ToolHost } from './host'
 import { type PlayedAt } from './played'
 import {
   isOfLibrary,
-  keptRejections,
   type LeftOut,
   pathOf,
   type Rejected,
   rejectedIn,
+  rejectionsRead,
   type Unit,
 } from './rejected'
 import { type Rejection, type WhatIsOut } from './rejections'
@@ -278,6 +278,7 @@ async function saidOfAsked(
  * What is told of all that was rejected and is played all the same, before
  * anything else is said. Whoever names a sound gets it, and the next thing to
  * do is to take another one: that they may hear it again is for them to say.
+ * What of it cannot be read stops nothing, and is told before all of that.
  */
 export async function playedAnyway(
   played: readonly PlayedAt[],
@@ -285,7 +286,7 @@ export async function playedAnyway(
 ): Promise<string[]> {
   const rejected = await rejectedIn(host)
   // With nothing rejected no file has to be heard for it.
-  if (!rejected.isAny) return []
+  if (!rejected.isAny) return [...rejected.unread]
   const said = await Promise.all(
     played.map(
       async (each) =>
@@ -296,12 +297,13 @@ export async function playedAnyway(
     const its = said[index]
     return its ? [{ ...its, path }] : []
   })
-  return [true, false].flatMap((theirs) =>
+  const anyway = [true, false].flatMap((theirs) =>
     anywaySaid(
       all.filter(({ by }) => isTheirs(by) === theirs),
       theirs,
     ),
   )
+  return [...rejected.unread, ...anyway]
 }
 
 /** What is told of all that is played though the person turned it down, or though a model did. */
@@ -480,18 +482,19 @@ function handleSaid(unit: WhatIsOut): string {
 /**
  * All that is rejected, the newest first, in a line each: what it is as `allow`
  * takes it, the whole reason, what it was heard in, and what of it is offered
- * all the same. What a model turned down comes after what the person did. None
- * where nothing is.
+ * all the same. What a model turned down comes after what the person did, and
+ * what cannot be read before both. None where nothing is.
  */
 export async function rejectedList(host: Pick<ToolHost, 'records' | 'library'>): Promise<string[]> {
   // What a model turned down is known to the library alone, and not before that was opened. One that
   // cannot be is in the way of nothing that is kept beside it.
   await host.library?.refresh().catch(() => undefined)
-  const kept = await keptRejections(host)
+  const { its: kept, unread } = await rejectionsRead(host)
   const all = kept.map(({ rejection }) => rejection)
   const theirs = all.filter(isTheirs).sort((a, b) => b.when.localeCompare(a.when))
   const others = all.filter((each) => !isTheirs(each))
   return [
+    ...unread,
     ...(theirs.length === 0
       ? []
       : [

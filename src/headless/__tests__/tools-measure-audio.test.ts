@@ -914,7 +914,11 @@ describe('a sound beside the recordings of a profile', () => {
     const texts = await Promise.all(calls.map((args) => done(args)))
     const denied = (): Promise<never> => Promise.reject(new Error('The folder is closed.'))
     host = { ...host, records: { ...records, all: denied } }
-    expect(await Promise.all(calls.map((args) => done(args)))).toEqual(texts)
+    // Nobody can say either what they said of it before, which is told.
+    const unread = 'What they said before does not count here: The folder is closed.'
+    expect(await Promise.all(calls.map((args) => done(args)))).toEqual(
+      texts.map((text) => text.replace('\n\n', `\n${unread}\n\n`)),
+    )
   })
 
   it('that is one of them is read beside the others, and beside an even mix where there is none', async () => {

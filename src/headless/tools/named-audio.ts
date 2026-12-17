@@ -15,7 +15,7 @@ import { type FileAudio, type FileRun, type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { noSound, type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
-import { openLeft, type Rejected, rejectedOrNone } from './rejected'
+import { openLeft, type Rejected, rejectedIn } from './rejected'
 import { type KeptWork, readWorkName, type WorkKind } from './works'
 
 // --- A recording -----------------------------------------------------------------------------
@@ -127,7 +127,7 @@ export async function audioNamed(
   }
   const instrument = bankSound(name)
   if (instrument) return unplayed(quoted(name), instrument, library)
-  return library ? nowhere(name, found, library, await rejectedOrNone(host)) : found
+  return library ? nowhere(name, found, library, await rejectedIn(host)) : found
 }
 
 /** One that was made. Of several variations it is the first, where nothing says which. */

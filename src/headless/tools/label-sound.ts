@@ -33,7 +33,7 @@ import {
 import { type ToolLibrary } from './library'
 import { entriesNamed, entryNamed, isFileName, isPlace } from './named'
 import { placeNamed } from './packs'
-import { isSame, keptRejections, ofWhat, rejectedIn } from './rejected'
+import { isSame, keptRejections, ofWhat, type Rejected, rejectedIn } from './rejected'
 import { entryLine } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
 import { stillOutSaid } from './say-rejected'
@@ -353,21 +353,50 @@ async function label(
     ? await library.correct(before.id, { by: person ? 'person' : 'model', ...counts })
     : before
   // What was said of it elsewhere is taken back with it.
-  if (counts.rejected === null) {
-    await host.records?.drop('rejections', ofWhat({ what: before.type, id: before.id }))
-  }
+  const inTheWay = counts.rejected === null ? await takenBack(before, host) : []
   if (!after) {
     return refused(
-      `${before.id} is not in the library any more. What you said of it is kept, for when it is there again.`,
+      [
+        `${before.id} is not in the library any more. What you said of it is kept, for when it is there again.`,
+        ...inTheWay,
+      ].join(' '),
     )
   }
   const whole = wholeSaid(was, hasNote ? await wholesOf(after, library) : [], library)
-  const still = counts.rejected === null ? stillOutSaid(after, await rejectedIn(host), person) : []
+  const still =
+    counts.rejected === null ? stillSaid(after, inTheWay, await rejectedIn(host), person) : []
   return outcomeSaid({ asked, said, notes, before, after, whole, still }, library, {
     isKept,
     whose: person ? 'the word of the person' : 'your word',
   })
 }
+
+/**
+ * Takes back what is kept against a sound beside the library, and answers with
+ * what is in the way of that. The label is changed by then, so it is only told.
+ */
+async function takenBack(
+  { type, id }: LibraryEntry,
+  { records }: ToolHost,
+): Promise<readonly string[]> {
+  try {
+    await records?.drop('rejections', ofWhat({ what: type, id }))
+    return []
+  } catch (error) {
+    return [error instanceof Error ? error.message : String(error)]
+  }
+}
+
+/** Why it can be left out all the same. What cannot be taken away since nobody can read it is told as that. */
+const stillSaid = (
+  entry: LibraryEntry,
+  inTheWay: readonly string[],
+  rejected: Rejected,
+  isPerson: boolean,
+): readonly string[] => [
+  ...(rejected.unread.length > 0 ? rejected.unread : inTheWay),
+  ...stillOutSaid(entry, rejected, isPerson),
+]
 
 /**
  * The entry as it is once the library has heard what the person said against

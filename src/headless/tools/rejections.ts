@@ -9,7 +9,7 @@ import { type Allowed, allowing, isLeftOut, type Lifting, lifting } from './allo
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { isHeardAs, isWrong, type Known, meantBy, numberIn, type Wrong } from './named-units'
-import { type Records } from './records'
+import { type Records, type Unread } from './records'
 import {
   isOfLibrary,
   isSame,
@@ -31,6 +31,7 @@ import {
   untoldSaid,
 } from './say-rejections'
 import { isKind } from './sound-names'
+import { unreadSaid } from './unread'
 import { type KeptWork } from './works'
 
 /** What a rejection can be of: a sound alone, a preset of an instrument, or all that goes together. */
@@ -225,7 +226,8 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
 
   const { records, library, works } = host
   const entries = await allOf(library)
-  const kept = await keptRejections(host)
+  const missed: Unread[] = []
+  const kept = await keptRejections(host, (each) => missed.push(each))
   const before = kept.map(({ rejection }) => rejection)
   const was = rejectedBy(before, library)
   const known: Known = { host, of, entries, isOut: (its) => was.by(its) !== undefined }
@@ -245,7 +247,11 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
     .map(({ unit }) => `${unitSaid(unit)} is in "reject" and in "allow". Leave it out of one.`)
   const read = [...wrongWith(said, named, lifts), ...inBoth]
   const wrong = read.length > 0 ? read : await wrongWithLiked(said, isFresh, outcome, known)
-  if (wrong.length > 0) return { wrong: [...new Set(wrong)] }
+  if (wrong.length > 0) {
+    // What cannot be read can be the very one that they want back.
+    const lost = allow.length > 0 ? unreadSaid('rejections', missed) : []
+    return { wrong: [...lost, ...new Set(wrong)] }
+  }
   if (!records) {
     const none = 'Nothing is kept here, so a search goes on offering all there is.'
     return { said: [none], keep: nothingToKeep }
@@ -276,8 +282,15 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
     }),
   ]
   const offered = lifts.flatMap((each) => ('offered' in each ? each.offered : []))
+  // What this call writes in its place can be read from then on.
+  const written = new Set(
+    all.flatMap((each) =>
+      before.includes(each) ? [] : [records.where?.('rejections', ofWhat(each))],
+    ),
+  )
+  const unread = missed.filter(({ path }) => !written.has(path))
   return {
-    said: [...new Set(lines)],
+    said: [...unreadSaid('rejections', unread), ...new Set(lines)],
     keep: () => inTurn(records, () => keepRejections({ said, things, allowed }, records, host)),
     again: [...allowed, ...offered].map(({ unit }) => unit),
   }

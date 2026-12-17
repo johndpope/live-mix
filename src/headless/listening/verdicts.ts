@@ -23,7 +23,8 @@ import {
   type WholeReport,
 } from '../report'
 import { type ToolHost } from '../tools/host'
-import { digestOf, recordOf, type Records } from '../tools/records'
+import { digestOf, recordOf, type Records, type Unread } from '../tools/records'
+import { type AsRead, asRead } from '../tools/unread'
 import { type KeptWork, readWorkName, type WorkKind } from '../tools/works'
 import { type ReelTruth } from './kept'
 import { blindAnswersIn, type OnBlindReel, onBlindReels } from './reel-answers'
@@ -196,20 +197,31 @@ export async function writeVerdict(
 /**
  * All verdicts there are by the names they are kept under, in the order in which
  * they were said. Each has the number after the last one, and a clock can be set
- * back between two of them.
+ * back between two of them. `unread` is told of each that cannot be read, or be
+ * counted.
  */
-export async function keptVerdicts(records: Records): Promise<ReadonlyMap<string, Verdict>> {
-  const kept = (await records.all('verdicts')).flatMap(({ name, record }) =>
-    isVerdict(record) ? [[name, record as unknown as Verdict] as const] : [],
-  )
+export async function keptVerdicts(
+  records: Records,
+  unread?: (its: Unread) => void,
+): Promise<ReadonlyMap<string, Verdict>> {
+  const kept = (await records.all('verdicts', unread)).flatMap(({ name, record }) => {
+    if (isVerdict(record)) return [[name, record as unknown as Verdict] as const]
+    const isNewer = typeof record.form === 'number' && record.form > FORM
+    unread?.({
+      path: records.where?.('verdicts', name) ?? name,
+      why: isNewer ? 'newer' : 'broken',
+    })
+    return []
+  })
   const order = ([, a]: (typeof kept)[number], [, b]: (typeof kept)[number]): number =>
     a.turn - b.turn || (a.when < b.when ? -1 : a.when > b.when ? 1 : 0)
   return new Map(kept.sort(order))
 }
 
-export const verdictsIn = async (records: Records): Promise<Verdict[]> => [
-  ...(await keptVerdicts(records)).values(),
-]
+export const verdictsIn = async (
+  records: Records,
+  unread?: (its: Unread) => void,
+): Promise<Verdict[]> => [...(await keptVerdicts(records, unread)).values()]
 
 /** Whether each of these is a text, or is not there. */
 const areTexts = (...values: readonly unknown[]): boolean =>
@@ -569,9 +581,20 @@ const timedIn = (verdicts: readonly Verdict[]): ReadonlySet<string> =>
       .flatMap(({ code, at = [] }) => (at.length > 0 ? [code] : [])),
   )
 
-/** All verdicts there are, and none where they cannot be read: a report is worth telling without them. */
-export const verdictsOrNone = async ({ records }: Pick<ToolHost, 'records'>): Promise<Verdict[]> =>
-  records ? verdictsIn(records).catch(() => []) : []
+/** All verdicts that can be read, with the line on what cannot: a report is worth telling without it. */
+export const verdictsRead = ({
+  records,
+}: Pick<ToolHost, 'records'>): Promise<AsRead<readonly Verdict[]>> =>
+  asRead(
+    'verdicts',
+    async (unread) => (records ? verdictsIn(records, unread) : []),
+    () => [],
+  )
+
+/** The same for whoever tells nobody of them. */
+export const verdictsOrNone = async (
+  host: Pick<ToolHost, 'records'>,
+): Promise<readonly Verdict[]> => (await verdictsRead(host)).its
 
 /** How often the one who listens heard what the reports here said. Undefined where nobody answered yet. */
 export const scoreIn = async (host: Pick<ToolHost, 'records'>): Promise<Score | undefined> =>

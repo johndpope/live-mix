@@ -300,7 +300,7 @@ async function describeSounds(
     }
     texts.push(...othersSaid(whole, others, call.rejected))
   }
-  const text = texts.join('\n\n')
+  const text = [...call.rejected.unread, ...texts].join('\n\n')
   return found.length === 0 ? refused(text) : { text, data: { sounds: found } }
 }
 

@@ -110,6 +110,11 @@ async function measureNamed(
   const { report, lines } = await toldOnce(plain, profile, host, piece)
   // What is worth a look in both can be compared only where they are read beside the same.
   const setBeside = set && (await toldBeside(set.report, report.profile?.title, host)).report
+  const { unread = [], ...told } = await toldBefore(
+    side.id,
+    host,
+    isWhole ? { variations: its.work?.variations ?? 1, report } : undefined,
+  )
   if (picture) tell(MEASURED, 'drawing')
   const drawn = picture ? await draw() : undefined
   return {
@@ -126,6 +131,7 @@ async function measureNamed(
             `Both are the same, so nothing can be different.${isStretch ? ' All of it is measured without "from" and "to".' : ''}`,
           ]
         : []),
+      ...unread,
       '',
       reportText(report, {
         found: side.found,
@@ -138,11 +144,7 @@ async function measureNamed(
             beside.document && side.document && [beside.document, side.document],
           ),
         },
-        ...(await toldBefore(
-          side.id,
-          host,
-          isWhole ? { variations: its.work?.variations ?? 1, report } : undefined,
-        )),
+        ...told,
       }),
     ].join('\n'),
     data: dataOf({ name: side.id, files: side.files, report }),

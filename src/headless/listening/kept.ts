@@ -194,6 +194,22 @@ const asReel = (record: JsonObject | undefined): ReelRecord | undefined =>
 export const reelRecord = async (records: Records, reel: Named): Promise<ReelRecord | undefined> =>
   asReel(await records.get('reels', recordOf(reel)))
 
+/** What is known of a reel, for whoever takes an answer to it in any case. */
+export interface ReelKnown {
+  /** What was kept of it when it was made. Absent where nothing is known of that any more. */
+  readonly record?: ReelRecord
+  /** Why that cannot be read, where it is still there. */
+  readonly unread?: string
+}
+
+export async function reelKnown(records: Records, reel: Named): Promise<ReelKnown> {
+  try {
+    return { record: await reelRecord(records, reel) }
+  } catch (error) {
+    return { unread: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 /** What was kept of every reel that was made here. */
 export const reelsMade = async (records: Records): Promise<ReelRecord[]> =>
   (await records.all('reels')).flatMap(({ record }) => asReel(record) ?? [])

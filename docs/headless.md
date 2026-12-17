@@ -477,9 +477,12 @@ your own takes `workers: inline`, `held: new HeldRenders()`, `works: memoryWorks
 which keeps what is made in memory, and `making: new Making()`. With
 `records: memoryRecords()` it also keeps profiles, what a person said and what they
 turned down, for as long as it runs. Without it `make_profile` and `keep_verdict`
-answer that nothing can be kept there. `bake_game_audio` writes files, so it needs
-`games`, of the type `Games`: a folder for each game, and what packs sound. Without it
-that tool answers that nothing is written to a disk there. A rehearsal goes without.
+answer that nothing can be kept there. What keeps them in a place of your own is of the
+type `Records`. Its `all` leaves out what it cannot read and tells the function that it may
+be handed of each, so that an answer can say what does not count. `bake_game_audio`
+writes files, so it needs `games`, of the type `Games`: a folder for each game, and what
+packs sound. Without it that tool answers that nothing is written to a disk there. A
+rehearsal goes without.
 
 ## Three ways in, one list of tools
 
@@ -769,6 +772,19 @@ not in the output folder, since that can be one that others read:
 
 Each record is a JSON file of its own, which can be read, carried to another computer or
 deleted. A folder is there from the first record in it on.
+
+A record that cannot be read does not count, and nothing stops for it. A piece is made, a
+sound is found and a report is told all the same. The answer says in one line how much of
+what was kept does not count, where the first of it lies, why it cannot be read and what to
+do, as it does where all of a folder cannot be read. Only a call that asks for that very
+record, or that would keep or take back something where nothing can be read, does not do
+what it was asked, and says why. What a newer live-mix wrote is neither written over nor
+deleted by this one. What else lies in these folders is passed over, such as what an editor
+left there or a copy under another name.
+
+That was tried on Linux, with files that were cut off, changed or of a later form, and with
+a file where a folder should be. Not tried: a file that the system does not let the program
+read, and other systems.
 
 A picture shows, from the top, the sections with their bars, the notes of every
 part (darker is harder), with a grey line under them where its pedal is down, the
