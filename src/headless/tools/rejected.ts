@@ -5,6 +5,7 @@
 
 import { isJsonObject, type JsonObject, type JsonValue } from '../../core/json'
 import { isId } from '../../library/entry'
+import { reasonKept } from '../../library/library'
 import { type LibraryEntry, type LibraryInstrument, type SoundPlace } from '../../library/types'
 import { type CatalogueEntry } from '../catalogue'
 import { type Unwanted } from '../catalogue/search'
@@ -417,6 +418,8 @@ export interface KeptRejection {
   readonly rejection: Rejection
   /** What its record is called. One that was written by hand can have any name. Absent where only the library says it. */
   readonly name?: string
+  /** The id that it was kept with, where what it is of has another one by now. */
+  readonly was?: string
 }
 
 /** The instrument that plays the most of these recordings, where that is more than half of them. */
@@ -487,7 +490,8 @@ export const labelledIn = (library: ToolLibrary | undefined): readonly Rejection
 function withLabel(kept: Rejection, label: Rejection | undefined): Rejection {
   if (!label || (label.by === 'model' && kept.by === undefined)) return kept
   const { why, by } = label
-  return { ...kept, why, by }
+  // The library has no more than the beginning of a long one, and that says nothing else.
+  return by === kept.by && why === reasonKept(kept.why) ? kept : { ...kept, why, by }
 }
 
 /**
@@ -510,8 +514,9 @@ export async function keptRejections(
     kept.map(({ rejection }) => rejection),
     library,
   )
-  const known = kept.map(({ name }, index) => ({
+  const known = kept.map(({ name, rejection: { id: was } }, index) => ({
     name,
+    ...(was !== now[index].id && { was }),
     rejection: withLabel(now[index], labelled.get(ofWhat(now[index]))),
   }))
   for (const { rejection } of known) labelled.delete(ofWhat(rejection))

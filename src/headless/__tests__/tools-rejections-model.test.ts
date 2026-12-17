@@ -54,6 +54,9 @@ beforeEach(async () => {
   keys = await instrumentIn(library, 'Bright Keys')
 })
 
+/** An answer without the days in it: what a label says of an instrument is kept with that on which it was said. */
+const undated = (text = ''): string => text.replaceAll(/, on \d{4}-\d\d-\d\d/g, ', on a day')
+
 /** What a model says of a sound, or a person where that is said. */
 const label = async (args: JsonObject): Promise<string> =>
   (await callTool(labelSound, args, host)).text
@@ -208,8 +211,8 @@ describe('all that is known of a sound that a model turned down', () => {
       `- it was rejected (a model said "it hums"), and not by the person. ${back(ONE)} takes that back.`,
     )
     await label({ sound: keys, rejected: 'it is out of tune' })
-    expect(await known(KEYS[0].found.id)).toBe(
-      `- it was rejected with ${keys} "Bright Keys" (a model said "it is out of tune"), and not by the person. ${back(keys)} takes that back.`,
+    expect(undated(await known(KEYS[0].found.id))).toBe(
+      `- it was rejected with ${keys} "Bright Keys" (a model said "it is out of tune"), on a day, and not by the person. ${back(keys)} takes that back.`,
     )
   })
 
@@ -367,8 +370,8 @@ describe('a label that says a sound can be used, where something wider was turne
 
   it('names the instrument that a model turned down', async () => {
     await label({ sound: keys, rejected: 'it is out of tune' })
-    expect(await label({ sound: KEYS[0].found.id, rejected: null })).toContain(
-      `It was rejected with ${keys} "Bright Keys" (a model said "it is out of tune"), and is still left out. ${back(keys)} takes that back.`,
+    expect(undated(await label({ sound: KEYS[0].found.id, rejected: null }))).toContain(
+      `It was rejected with ${keys} "Bright Keys" (a model said "it is out of tune"), on a day, and is still left out. ${back(keys)} takes that back.`,
     )
   })
 

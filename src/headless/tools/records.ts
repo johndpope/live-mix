@@ -71,6 +71,16 @@ export const recordOf = ({
 }: Pick<Work, 'document'> & { readonly name: string }): string =>
   `${name} ${digestOfDocument(document)}`
 
+/** The last of what is being kept in each place. */
+const keeping = new WeakMap<Records, Promise<unknown>>()
+
+/** Does this once all that was begun there before is kept. Several calls can be sent at once. */
+export function inTurn<T>(records: Records, work: () => Promise<T>): Promise<T> {
+  const its = (keeping.get(records) ?? Promise.resolve()).then(work, work)
+  keeping.set(records, its)
+  return its
+}
+
 /** Records in the order in which they are told. */
 export const inOrder = (records: readonly KeptRecord[]): KeptRecord[] =>
   [...records].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))

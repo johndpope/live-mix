@@ -4,6 +4,7 @@
 // of the two has said the other as well, so they are always kept as a pair.
 
 import { keyName, noteName } from '../../library/entry'
+import { reasonKept } from '../../library/library'
 import {
   type Correction,
   type FactSource,
@@ -42,10 +43,9 @@ const SLOWEST = 20
 const FASTEST = 400
 /** A file is easily cut a little before its last beat is over: by so much of its length. */
 const SHORT = 0.03
-/** The longest name, tag and reason that are kept, in letters. */
+/** The longest name and tag that are kept, in letters. */
 const LONGEST_NAME = 120
 const LONGEST_TAG = 40
-const LONGEST_REASON = 200
 
 // --- In words ---------------------------------------------------------------------------------------
 
@@ -121,7 +121,7 @@ export function readLabel(asked: SaidOf, entry: LibraryEntry): ReadLabel {
   const { family, loop } = asked
   const name = asked.name === undefined ? undefined : nameIn(asked.name)
   if (name === '') wrong.push('"name" is empty. Without it the sound keeps the one it has.')
-  const rejected = readWritten(asked.rejected, (text) => cleaned(text, LONGEST_REASON))
+  const rejected = readWritten(asked.rejected, reasonKept)
   // From a command line the word null arrives as a text, and would turn down what it was to bring back.
   if (rejected === '' || rejected === 'null') {
     wrong.push(

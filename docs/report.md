@@ -864,7 +864,8 @@ sounds. So `label_sound` with `rejected` is the same no, and is left out by ever
 too. `allow` takes either back. So does `label_sound` with `"rejected": null`, and with
 `"person": true` where a person had said it, as they have in all that `keep_verdict`
 was told: no word of a model stands over theirs. Where they turn down without a
-word what a model had labelled, the reason of the model does not become theirs.
+word what a model had labelled, the reason of the model does not become theirs. The
+library has the first 200 letters of a long reason, and here all of it is kept and told.
 
 Where the library cannot be written to, since a newer live-mix wrote it, what
 the person said is kept all the same and counts. The answer says then that the
@@ -900,7 +901,10 @@ folder, and what is in it is offered again.
 
 An instrument that the names of recordings make goes by those recordings. It
 stays rejected when one more comes into its folder, for as long as one
-instrument plays more than half of those it had.
+instrument plays more than half of those it had. Its id changes with them. So what
+`label_sound` says against one is kept here as well, as the word of whoever said it.
+And what takes a no back takes away all that was kept of it, also under an id that it
+had before.
 
 ### What it does not know
 

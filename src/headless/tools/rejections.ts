@@ -10,7 +10,7 @@ import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { digestHere } from './made-here'
 import { isHeardAs, isWrong, type Known, meantBy, numberIn, type Wrong } from './named-units'
-import { type Records, type Unread } from './records'
+import { inTurn, type Records, type Unread } from './records'
 import {
   countsFor,
   isOfLibrary,
@@ -237,16 +237,6 @@ async function wrongWithLiked(
   return all.flat()
 }
 
-/** The last of what is being kept in each place. */
-const keeping = new WeakMap<Records, Promise<unknown>>()
-
-/** Does this once all that was begun there before is kept. Several calls can be sent at once. */
-function inTurn<T>(records: Records, work: () => Promise<T>): Promise<T> {
-  const its = (keeping.get(records) ?? Promise.resolve()).then(work, work)
-  keeping.set(records, its)
-  return its
-}
-
 /** Reads what a person said of sounds against what there is. It keeps nothing by itself. */
 export async function readRejections(said: SaidOfSounds, host: ToolHost): Promise<ReadRejections> {
   const { reject = [], whole, allow = [], of } = said
@@ -360,8 +350,17 @@ async function keepRejections(
   const lifted = before.filter((each) => !all.some((other) => isSame(other, each)))
   return toldTo(library, {
     lifted: lifted.filter(isOfLibrary),
+    left: kept.flatMap(({ was, rejection }) => (was && !all.includes(rejection) ? [was] : [])),
     fresh: fresh.filter(isOfLibrary),
   })
+}
+
+/** What the library has to hear of its own sounds. */
+interface ToldNow {
+  readonly lifted: readonly Rejection[]
+  /** The ids that nothing is kept under any more. What had one has another by now, or is lifted. */
+  readonly left: readonly string[]
+  readonly fresh: readonly Rejection[]
 }
 
 /**
@@ -370,15 +369,12 @@ async function keepRejections(
  * else: what is kept beside the library counts by itself. Only what the library
  * goes on turning down stays out.
  */
-async function toldTo(
-  library: ToolLibrary | undefined,
-  {
-    lifted,
-    fresh,
-  }: { readonly lifted: readonly Rejection[]; readonly fresh: readonly Rejection[] },
-): Promise<readonly string[]> {
+async function toldTo(library: ToolLibrary | undefined, now: ToldNow): Promise<readonly string[]> {
+  const { lifted, left, fresh } = now
   try {
-    for (const { id } of lifted) await library?.correct(id, { by: 'person', rejected: null })
+    for (const id of [...lifted.map((each) => each.id), ...left]) {
+      await library?.correct(id, { by: 'person', rejected: null })
+    }
     for (const { id, why } of fresh) await library?.correct(id, { by: 'person', rejected: why })
     return []
   } catch (error) {
