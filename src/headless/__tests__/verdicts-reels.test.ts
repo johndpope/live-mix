@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
-import { type ReelDocument, type ReelRecord } from '../listening/kept'
+import { type ReelDocument, type ReelRecord, type ReelTruth } from '../listening/kept'
 import { type Verdict } from '../listening/verdicts'
 import { type Moment, type Problem, type Remark, type RemarkCode, type Report } from '../report'
 import { type ToolHost } from '../tools/host'
@@ -243,6 +243,19 @@ it('what a reel asks is no word of theirs, and a complaint in the same words sta
   }
 })
 
+it('words that the report on its piece leaves open are asked about in a reel that is not blind', async () => {
+  const { made, reel, turnedDown } = talk()
+  await made(HARBOUR.title, HARBOUR)
+  await reel()
+  const [asked, ...others] = await turnedDown({
+    of: NAME,
+    wrong: ['hidden_part: too much'],
+    yes: [1],
+  })
+  expect(asked).toMatch(/^The report says hidden_part of "bass" and "strings", and what stands /)
+  expect(others).toEqual([])
+})
+
 it('a no is on what was heard before, also where another reel begins that place at another moment', async () => {
   const { made, reel, told, score } = talk()
   // The bass is hidden at 12 seconds, and in a section for which the report has no room for a moment.
@@ -322,6 +335,55 @@ describe('a blind reel', () => {
     expect(all.join()).not.toContain('In blind reels')
     // A program that reads the counts is told as little.
     expect((await call({})).data).toEqual(before)
+  })
+
+  describe('with words on what a report can say', () => {
+    /** A reel of two places. The first was found in a report that says nothing that is wrong, or more than that. */
+    const begin = async (its: Report) => {
+      const all = talk()
+      await all.made(HARBOUR.title, its)
+      const found: ReelTruth = {
+        ...{ number: 1, what: 'found', code: 'narrow', said: NARROW.said, at: { seconds: 3 } },
+      }
+      const places = BLIND.places.slice(0, 2)
+      await all.blindReel({ ...TRUTH, truth: [found, SPOILT] }, { ...BLIND, places })
+      return all
+    }
+    const REPORTS = [{ ...HARBOUR, problems: [] }, HARBOUR]
+
+    it.each([
+      'hidden_part: too much',
+      'hidden_part, and the claps come late',
+      'hidden_part: the claps are fine but the bass is gone',
+      'hidden_part: everything except the strings',
+    ])('asks nothing about them, since that would tell what it says: %s', async (words) => {
+      for (const its of REPORTS) {
+        const { told, score } = await begin(its)
+        expect((await told({ of: NAME, wrong: [words] })).slice(1)).toEqual([
+          `None of its places has an answer yet: 1 and 2 are open. What each of them was is told once they all have one, in as many calls as it takes: ${WHERE}`,
+          'What they say of it in words is held against its places then as well.',
+        ])
+        const last = await told({ of: NAME, yes: [1, 2], fine: [words] })
+        expect(last.at(-1)).toContain('" does not count for harbour-at-six@1, because a place of ')
+        expect(await score()).toEqual({})
+      }
+    })
+
+    it.each<[JsonObject, readonly string[]]>([
+      [{ wrong: ['hidden_part'], fine: ['hidden_part'] }, ['hidden_part']],
+      [{ wrong: ['hidden_part: claps'], fine: ['hidden_part'] }, ['hidden_part of "claps"']],
+      // It can be there and not be the bass.
+      [{ wrong: ['hidden_part'], fine: ['hidden_part: bass'] }, []],
+    ])('turns down what is against each other by itself alone: %j', async (said, those) => {
+      for (const its of REPORTS) {
+        const { call } = await begin(its)
+        const { text, failed = false } = await call({ of: NAME, ...said })
+        expect(failed).toBe(those.length > 0)
+        expect(text.split('\n').filter((line) => line.includes('as heard and as not'))).toEqual(
+          those.map((one) => `- ${one} is in it as heard and as not heard. Send one of the two.`),
+        )
+      }
+    })
   })
 
   it('holds words that were said while it was closed against its places once it is told', async () => {

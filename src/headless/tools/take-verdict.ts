@@ -319,9 +319,15 @@ async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> 
   const subject = cutSubject(piece?.report, isOther ? [] : asked)
   const { answered, wrong } = answersIn(name, reel.places, said)
   const read = labelsOf(said, subject)
+  // A question that goes by what the report says tells what that is, and with it what a place of a
+  // blind reel can be. So words on one are turned down for what is wrong with themselves alone, and
+  // those that the report leaves open are kept as they are without it.
+  const alone = reel.blind ? labelsOf(said, { ...subject, claims: [] }) : read
+  const isRead = ({ words }: Label): boolean => read.labels.some((its) => its.words === words)
+  const labels = [...read.labels, ...alone.labels.filter((label) => !isRead(label))]
   const taken = (reel.blind ? ofBlind : ofPlain)(heard, said, {
     ...{ reel, record, piece, isOther },
-    ...{ claims: subject.claims, answered, read, before },
+    ...{ claims: subject.claims, answered, read: { ...read, labels }, before },
   })
   const { its } = taken
   return {
@@ -329,8 +335,8 @@ async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> 
     cutFrom: { name: reel.of, isHere: piece !== undefined },
     wrong: [
       ...wrong,
-      ...read.wrong,
-      ...saidBothWays(reel.blind ? read.labels : its.labels, its, asked),
+      ...alone.wrong,
+      ...saidBothWays(reel.blind ? alone.labels : its.labels, its, asked),
     ],
   }
 }

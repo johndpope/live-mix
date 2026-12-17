@@ -1350,8 +1350,7 @@ describe('the answers to a blind reel', () => {
     await blindReel()
     const all = { of: NAME, yes: [3], no: [1, 2] }
     expect(await wrong({ ...all, wrong: ['hidden_part'], fine: ['hidden part'] })).toEqual([
-      'hidden_part of "bass" is in it as heard and as not heard. Send one of the two.',
-      'hidden_part of "strings" is in it as heard and as not heard. Send one of the two.',
+      'hidden_part is in it as heard and as not heard. Send one of the two.',
     ])
     expect(await wrong({ ...all, wrong: ['hiden_part'] })).toEqual([
       '"hiden_part" in "wrong" is no code of a report. Was "hidden_part" meant? If not, say it in other words.',

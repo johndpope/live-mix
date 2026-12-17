@@ -825,14 +825,16 @@ The names behind a code say whom and where it is of. This is an answer for each 
 the two parts, in that section and in no other:
 `hidden_part: bass and claps in the bridge`. Where more is said of the second one,
 "the bass and the claps come late", that can be something else. So the bass alone
-is counted, and the answer says so. "The bass in verse 1 and 2" is one for each of
-those two. A section that is called "A" or "2" is meant by "A has no bass" and by
-"the bass in 2", and not by "A lot of it" or by "2 dB". A code alone is one for
-every part and every section that the report said it of. Where a report says that a
-part is covered `with "flute" along`, it says it of the flute too. A person can
-hear something in the verse and not in the chorus: both are kept, and the report
-was right, since one place is enough. If it spoke of the chorus alone, it missed
-the verse.
+is counted, and the answer says so. Where the report says it of the second one and
+not of the first, as in "the claps are fine but the bass is gone", nothing is kept
+and the answer asks for the one they mean. "The claps, not the bass" is one for the
+claps. "The bass in verse 1 and 2" is one for each of those two. A section that is
+called "A" or "2" is meant by "A has no bass" and by "the bass in 2", and not by
+"A lot of it" or by "2 dB". A code alone is one for every part and every section
+that the report said it of. Where a report says that a part is covered
+`with "flute" along`, it says it of the flute too. A person can hear something in
+the verse and not in the chorus: both are kept, and the report was right, since one
+place is enough. If it spoke of the chorus alone, it missed the verse.
 
 A sound can have several variations, and its report is on the first, with what
 is wrong with the others. What is said of `footstep@1-3` is held against a report
@@ -957,7 +959,8 @@ Until then an answer says which places are open and nothing else, no count has
 any of it, and a place can be answered anew. Then it is told when each place is
 in the piece, what was done to it and how strong, and whether they heard it. What
 is said after that is kept and not counted. Other words that come with the
-answers are held against the places at the end as well. They count for the piece
+answers are held against the places at the end as well. Nothing is asked about
+them, since a question would tell what the report says. They count for the piece
 in one case: where they name a code that the report has at one of the places, and
 that place was answered in the same way.
 
