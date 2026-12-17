@@ -578,6 +578,12 @@ describe('what a sound begins from', () => {
   it.each<readonly [what: string, first: JsonObject, called: string, handle: string]>([
     ['a recipe', { from: 'door-close', change }, DOOR, 'door-close'],
     ['one in a whole sound', { sound: { ...change, from: 'door-close' } }, DOOR, 'door-close'],
+    [
+      'one in a whole sound that is set beside another',
+      { from: 'gate@1', sound: { ...change, from: 'door-close' } },
+      DOOR,
+      'door-close',
+    ],
     ['what was made here', { from: 'gate@1', change }, 'gate@1', 'gate@1'],
     ['what was made of a recipe', { from: 'door-closes@1', change }, DOOR, 'door-close'],
   ])('is told of until all that is wrong is right: %s', async (_, first, called, handle) => {
@@ -595,6 +601,28 @@ describe('what a sound begins from', () => {
       ),
     ).toEqual([1, 2, 3].map(() => toldOf(called, handle)))
     expect(await host.works.open('low-gate@1')).toHaveProperty('work')
+  })
+
+  it('is nothing that was named for a recipe by mistake, once one is named', async () => {
+    await made({ sound: GATE })
+    await reject('gate@1')
+    const calls: readonly JsonObject[] = [
+      { sound: { ...change, from: 'gate@1' } },
+      { from: 'low-gate@draft', change: { from: 'door-close' } },
+    ]
+    expect(await toldEach(...calls)).toEqual(['nothing', 'nothing'])
+    expect(await host.works.open('low-gate@1')).toHaveProperty('work')
+  })
+
+  it('is the recipe that is named in the place of a name there is none under', async () => {
+    await reject('door-close')
+    const calls: readonly JsonObject[] = [
+      { sound: { ...change, from: 'dor-close', ...more({ kind: 'sung' }) } },
+      { from: 'low-gate@draft', change: { from: 'door-close' } },
+      { from: 'low-gate@draft', change: more(null) },
+    ]
+    const told = toldOf(DOOR, 'door-close')
+    expect(await toldEach(...calls)).toEqual(['nothing', told, told])
   })
 
   it('is that recipe still where something else was made under its name since', async () => {
@@ -634,6 +662,32 @@ describe('what a sound begins from', () => {
     expect(await toldEach({ from: 'gate@1', sound })).toEqual(['nothing'])
   })
 
+  const latch = { kind: 'struck', material: 'wood' }
+  const right = { ...change, layers: { latch } }
+  const wrong = { ...change, layers: { latch, more: { kind: 'sung' } } }
+  it.each<readonly [how: string, first: readonly JsonObject[], its: JsonObject]>([
+    ['beside one', [], { from: 'low-gate@1', sound: wrong }],
+    ['beside one, and only checked', [], { from: 'low-gate@1', sound: right, check: true }],
+    ['under the title of one', [], { sound: wrong }],
+    [
+      'in the place of a change to one',
+      [{ from: 'low-gate@1', change: more({ kind: 'sung' }) }],
+      { from: 'low-gate@draft', sound: wrong },
+    ],
+  ])('is nothing where it is all new, also once that is a draft: %s', async (_, first, its) => {
+    await made({ sound: { ...GATE, ...change } })
+    await reject('low-gate@1')
+    for (const args of first) await made(args)
+    expect(
+      await toldEach(
+        its,
+        { from: 'low-gate@draft', change: more({ kind: 'hummed' }) },
+        { from: 'low-gate@draft', change: more(null) },
+      ),
+    ).toEqual(['nothing', 'nothing', 'nothing'])
+    expect(await host.works.open('low-gate@2')).toHaveProperty('work')
+  })
+
   it('is told of before what plays in it', async () => {
     await reject('door-close', 'tape: Hot glue')
     const text = toldIn(await made({ from: 'door-close', change: { effects: [HOT] } }))
@@ -655,6 +709,20 @@ describe('what a sound begins from', () => {
     for (const args of calls) {
       expect(toldIn(await answerOf(makeMusic, args, host))).toBe(toldOf('one-bar@1'))
     }
+  })
+
+  it('is nothing where a piece is all new, also once that is a draft', async () => {
+    const piece = pieceOf({ low: 'sub-bass' })
+    await answerOf(makeMusic, { piece }, host)
+    await reject('one-bar@1')
+    const calls: readonly JsonObject[] = [
+      { from: 'one-bar@1', piece: { ...piece, tempo: 'fast' } },
+      { from: 'one-bar@draft', change: { tempo: 200 } },
+    ]
+    const told: string[] = []
+    for (const args of calls) told.push(toldIn((await callTool(makeMusic, args, host)).text))
+    expect(told).toEqual(['nothing', 'nothing'])
+    expect(await host.works.open('one-bar@2')).toHaveProperty('work')
   })
 })
 

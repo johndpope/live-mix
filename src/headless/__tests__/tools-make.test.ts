@@ -368,6 +368,42 @@ describe('a document with something wrong', () => {
     expect(await keptAs('hail@1')).toMatchObject({ from: 'rain@1' })
   })
 
+  it('is set against that however often it is put right, and by whatever', async () => {
+    await done({ tune: RAIN })
+    await done({ tune: { ...RAIN, number: 5 } })
+    await refusal({ from: 'rain@1', tune: { title: 'Hail', number: 'four' } })
+    await refusal({ from: 'hail@draft', change: { number: null } })
+    await refusal({ from: 'hail@draft', tune: { title: 'Hail', number: 'five' } })
+    // Its name alone asks whether it is right by now.
+    await refusal({ from: 'hail@draft' })
+    await refusal({ from: 'hail@draft', change: { number: 'six' } })
+    const text = await done({ from: 'hail@draft', change: { number: 4 } })
+    expect(text).toContain('since rain@1: ')
+    expect(await keptAs('hail@1')).toMatchObject({ from: 'rain@1' })
+  })
+
+  it('says what it is a change to, or what it is only set against where it is all new', async () => {
+    await done({ tune: RAIN })
+    const its = { kind: 'piece', name: 'rain@draft', title: 'Rain' }
+    const document = { ...RAIN, number: 'four' }
+    await refusal({ from: 'rain@1', change: { number: 'four' } })
+    expect(await host.works.open('rain@draft')).toEqual({
+      draft: { ...its, document, from: 'rain@1' },
+    })
+    await refusal({ from: 'rain@1', tune: document })
+    expect(await host.works.open('rain@draft')).toEqual({
+      draft: { ...its, document, against: 'rain@1' },
+    })
+  })
+
+  it('is set against the newest of its title once it is made, where nothing else was named', async () => {
+    await done({ tune: RAIN })
+    await refusal({ tune: { ...RAIN, number: 'four' } })
+    await refusal({ from: 'rain@draft', change: { number: null } })
+    await done({ tune: { ...RAIN, number: 5 } })
+    expect(await done({ from: 'rain@draft', change: { number: 4 } })).toContain('since rain@2: ')
+  })
+
   it('is set against the newest of its title where what it was changed from is gone', async () => {
     await done({ tune: RAIN })
     const draft = { title: 'Rain', number: 'four' }

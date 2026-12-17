@@ -77,9 +77,30 @@ const TO_ITS_END: readonly Fit[] = [isEnd, isLower]
 export const WITH_GAPS: readonly Fit[] = [...TO_ITS_END, isAmong]
 
 /**
+ * How like a way is to the names that were asked for, each by itself. The last
+ * one counts for ten in each writing in which it fits, and all of the folders
+ * before it for less than one. So where one name is written otherwise than it
+ * lies the others still say which way is meant.
+ */
+export function likeOneByOne(
+  asked: readonly string[],
+  writings: readonly Writing[],
+): (way: readonly string[]) => number {
+  const [folders, last] = [asked.slice(0, -1), asked.slice(-1)]
+  const most = writings.length * (folders.length + 1)
+  /** In how many writings these are among some others, added up. */
+  const sumOf = (names: readonly string[], others: readonly string[]): number =>
+    names.flatMap((name) =>
+      writings.filter((written) => others.some((each) => written(each) === written(name))),
+    ).length
+  return (way) => 10 * sumOf(last, way.slice(-1)) + sumOf(folders, way.slice(0, -1)) / most
+}
+
+/**
  * How surely something is meant by the names that were asked for, from those on
- * the way to it: the more, the earlier the writing in which they fit, and in
- * that the earlier the fit. 0 where they do in none.
+ * the way to it: the more, the earlier the writing in which all of them fit. Of
+ * those that fit in the same one the last name tells which is meant, then the
+ * fit, and at last the folders. 0 where they fit in none.
  */
 export function likenessTo(
   asked: readonly string[],
@@ -87,6 +108,7 @@ export function likenessTo(
   fits: readonly Fit[] = TO_ITS_END,
 ): (way: readonly string[]) => number {
   const wanted = writings.map((written) => asked.map(written))
+  const likeEach = likeOneByOne(asked, writings)
   return (way) => {
     const last = way.at(-1)
     if (last === undefined || asked.length === 0) return 0
@@ -94,7 +116,8 @@ export function likenessTo(
       if (written(last) !== wanted[index].at(-1)) continue
       const names = way.map(written)
       const fit = fits.findIndex((isFit) => isFit(names, wanted[index]))
-      if (fit >= 0) return fits.length * (writings.length - index) - fit
+      // There are fewer than ten writings, and fewer than ten fits.
+      if (fit >= 0) return 100 * (writings.length - index) + fits.length - fit + likeEach(way)
     }
     return 0
   }
