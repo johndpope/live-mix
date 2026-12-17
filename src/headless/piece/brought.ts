@@ -42,7 +42,9 @@ type Play = (
  * of a pedal that goes down or comes up. Of all that share the notes it is heard
  * from one more, which plays none.
  */
-const BY_ITSELF: Readonly<Record<string, Turned['settings']>> = { 'felt-piano': { pedalNoise: 0 } }
+export const BY_ITSELF: Readonly<Record<string, Turned['settings']>> = {
+  'felt-piano': { pedalNoise: 0 },
+}
 
 /** How long a stroke is held that is tried, in seconds. More of them on a key say hardly more than one. */
 const HELD_SEC = 0.8

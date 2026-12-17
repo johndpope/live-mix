@@ -62,7 +62,7 @@ export async function withoutShared(
   const apart: SharedDevice[] = []
   /** For each place by its name, where each of its devices is once others are gone: undefined for one that is. */
   const kept = new Map<string, readonly (number | undefined)[]>()
-  const moves = piece.form.flatMap((section) => section.moves)
+  const moves = [...piece.form, piece].flatMap((each) => each.moves)
   const look = async (
     name: string,
     devices: readonly PatchDevice[],
@@ -107,6 +107,10 @@ export async function withoutShared(
   if (leftOut.length === 0) return { piece, leftOut, apart }
 
   const gone = new Set(spaces.filter(({ devices }) => devices.length === 0).map(({ name }) => name))
+  const left = (those: readonly Move[]): Move[] =>
+    those.flatMap((move) =>
+      gone.has(move.target.of) ? [] : movedOn(move, kept.get(move.target.of)),
+    )
   return {
     ...{ leftOut, apart },
     piece: {
@@ -117,12 +121,8 @@ export async function withoutShared(
         ...part,
         sends: new Map([...part.sends].filter(([space]) => !gone.has(space))),
       })),
-      form: piece.form.map((section) => ({
-        ...section,
-        moves: section.moves.flatMap((move) =>
-          gone.has(move.target.of) ? [] : movedOn(move, kept.get(move.target.of)),
-        ),
-      })),
+      form: piece.form.map((section) => ({ ...section, moves: left(section.moves) })),
+      moves: left(piece.moves),
     },
   }
 }
@@ -143,11 +143,12 @@ function waysSet(
   moves: readonly Move[],
 ): PatchDevice[] {
   const ways = [device]
-  for (const { target, values } of moves) {
+  for (const { target, values, lfo } of moves) {
     if (target.kind !== 'control' || target.of !== of || target.device !== index) continue
+    const all = [...values, ...(lfo?.to.values ?? [])]
     for (const value of [
-      values.reduce((a, b) => Math.min(a, b)),
-      values.reduce((a, b) => Math.max(a, b)),
+      all.reduce((a, b) => Math.min(a, b)),
+      all.reduce((a, b) => Math.max(a, b)),
     ]) {
       ways.push({ ...device, params: { ...device.params, [target.control]: value } })
     }

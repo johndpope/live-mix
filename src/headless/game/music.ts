@@ -8,14 +8,15 @@
 import { type PlanarAudio } from '../../core/render/encode'
 import { inline, type JobRun, type Workers } from '../jobs'
 import { truePeakOf } from '../piece/finish'
-import { type Piece } from '../piece/format'
+import { type MoveTarget, type Piece } from '../piece/format'
 import { HeldRenders } from '../piece/held'
 import { makeAll, type MakingWith, madeOf, missingOf, prepareToPlay, struckOn } from '../piece/make'
 import { type Maker, renderPiece, type RenderedPiece, soundingParts } from '../piece/render'
 import { dbOf, gainOf, hear, loudnessOf } from '../piece/series'
+import { isAlike, jumpsOf, type Play } from './goes-on'
 import { layerOf, type Layers, MAIN } from './layers'
 import { type SharedDevice, withoutShared } from './left-out'
-import { phraseMixer } from './phrase-mix'
+import { type MixedPhrase, phraseMixer } from './phrase-mix'
 import { planMusic, type PlannedMusic, soundOf } from './phrases'
 
 const USUAL_RATE = 48_000
@@ -33,6 +34,8 @@ export interface PhraseSound {
   readonly layers: ReadonlyMap<string, PlanarAudio>
   /** How much louder it is than in the piece as it was written, once all of the music is as loud as that was, in dB. */
   readonly louderDb: number
+  /** How far it is under the strongest of them in the piece, in dB: Infinity for a silent one. */
+  readonly underDb: number
 }
 
 /** Music made into sound. */
@@ -48,6 +51,12 @@ export interface MusicSound {
   readonly apart: readonly SharedDevice[]
   /** How much louder the mix is without what was left out, in dB. `levelDb` has made up for it. */
   readonly changedDb: number
+  /** How far the limiter at the end of the piece held its peaks down, in dB: a game has none. */
+  readonly heldDb: number
+  /** What moves over the whole piece and is not where it began once that is over: it jumps with each round. */
+  readonly jumps: readonly MoveTarget[]
+  /** Those of the sounds that play what one before them does, and are another one for where they stand in the piece. */
+  readonly again: readonly PlanarAudio[]
 }
 
 export interface RenderMusicOptions extends JobRun {
@@ -81,28 +90,33 @@ export async function renderMusic(
         ? written.parts
         : await soundingParts(await prepareToPlay(bare, sampleRate, how), maker, run)
     const mixed = phraseMixer(plan, set, { ...maker, sampleRate, run })
-    const made = new Map<string, PlanarAudio>()
+    const made = new Map<string, (MixedPhrase & { readonly play: Play })[]>()
     const silence = silent(SILENCE_SEC, sampleRate)
     const sounds: ReadonlyMap<string, PlanarAudio>[] = []
     for (const phrase of plan.phrases) {
       const its = new Map<string, PlanarAudio>()
       for (const name of new Set(phrase.parts.map(({ part }) => inLayer(part.name)))) {
         const parts = phrase.parts.filter(({ part }) => inLayer(part.name) === name)
+        const play = { phrase, parts }
         const key = soundOf(phrase, parts, plan)
-        const sound = made.get(key) ?? (await mixed(phrase, parts))
-        made.set(key, sound)
-        its.set(name, sound)
+        const plays = made.get(key) ?? []
+        const same = plays.find((each) => isAlike(each.play, play, each.heard, plan))
+        const own = same ?? { play, ...(await mixed(play)) }
+        if (!same) made.set(key, [...plays, own])
+        its.set(name, own.sound)
       }
       sounds.push(its.size > 0 ? its : new Map([[MAIN, silence]]))
     }
-    return { ...levelled(sounds, plan, written, sampleRate), ...shared }
+    const again = [...made.values()].flatMap((plays) => plays.slice(1).map(({ sound }) => sound))
+    const levels = levelled(sounds, plan, written, sampleRate)
+    return { ...levels, ...shared, jumps: jumpsOf(plan), again }
   } finally {
     open.close()
   }
 }
 
 /** What makes the sounds that are asked for, and holds them for as long as `open` is. */
-function makerOf({ open, workers, run }: MakingWith): Maker {
+export function makerOf({ open, workers, run }: MakingWith): Maker {
   return {
     make: (asked) => makeAll(missingOf(asked, open), open, workers, run, () => undefined),
     made: (one) => madeOf(one, open),
@@ -115,10 +129,10 @@ function makerOf({ open, workers, run }: MakingWith): Maker {
  */
 function levelled(
   sounds: readonly ReadonlyMap<string, PlanarAudio>[],
-  { phrases, seconds, piece }: PlannedMusic,
+  { phrases, seconds, piece, played }: PlannedMusic,
   written: RenderedPiece,
   sampleRate: number,
-): Omit<MusicSound, 'leftOut' | 'apart'> {
+): Pick<MusicSound, 'phrases' | 'fileDb' | 'levelDb' | 'changedDb' | 'heldDb'> {
   const frameOf = (sec: number): number => Math.round(sec * sampleRate)
   const first = phrases[0].place.startSec
   const starts = phrases.map(({ place }) => frameOf(place.startSec - first))
@@ -127,7 +141,12 @@ function levelled(
   const peak = Math.max(truePeakOf(round, true), ...all.map((sound) => truePeakOf(sound, false)))
   const own = loudnessOf(hear(round).power)
   const isHeard = peak > 0 && own > -Infinity
-  const wanted = isHeard ? written.loudness - own : 0
+  // What a foot holds at the end of a piece rings for long after its last bar. A game goes round there.
+  const endsLate = !piece.loop && played.some(({ pedal }) => pedal !== undefined)
+  const loudness = endsLate
+    ? loudnessOf(hear(cutOf(written.audio, 0, frameOf(first + seconds))).power)
+    : written.loudness
+  const wanted = isHeard ? loudness - own : 0
   const fileDb = isHeard ? Math.min(wanted, PEAK - dbOf(peak)) : 0
   const gain = gainOf(fileDb)
   for (const { channels } of all) {
@@ -136,15 +155,20 @@ function levelled(
   // The piece had nothing before its first section, unless it looped.
   const once = piece.loop ? round : inARow(sounds, starts, silent(seconds, sampleRate), false)
   const up = piece.loop ? wanted : wanted - fileDb
+  const before = phrases.map(({ place, seconds: lasts }) =>
+    strengthOf(cutOf(written.audio, frameOf(place.startSec), frameOf(lasts))),
+  )
+  const strongest = before.reduce((a, b) => Math.max(a, b), -Infinity)
   return {
-    ...{ fileDb, levelDb: wanted - fileDb },
-    changedDb: isHeard ? own - (written.loudness - written.gainDb) : 0,
-    phrases: phrases.map(({ section, place, seconds: lasts }, index) => {
-      const before = loudnessIn(written.audio, frameOf(place.startSec), frameOf(lasts))
-      const now = loudnessIn(once, starts[index], frameOf(lasts)) + up
+    ...{ fileDb, levelDb: wanted - fileDb, heldDb: written.heldDb },
+    changedDb: isHeard ? own - (loudness - written.gainDb) : 0,
+    phrases: phrases.map(({ section, seconds: lasts }, index) => {
+      const was = before[index]
+      const now = strengthOf(cutOf(once, starts[index], frameOf(lasts))) + up
       return {
         ...{ section, seconds: lasts, layers: sounds[index] },
-        louderDb: Number.isFinite(now - before) ? now - before : 0,
+        louderDb: Number.isFinite(now - was) ? now - was : 0,
+        underDb: was > -Infinity ? strongest - was : Infinity,
       }
     }),
   }
@@ -155,11 +179,20 @@ const silent = (seconds: number, sampleRate: number): PlanarAudio => {
   return { channels: [new Float32Array(frames), new Float32Array(frames)], sampleRate }
 }
 
-const loudnessIn = ({ channels, sampleRate }: PlanarAudio, from: number, frames: number): number =>
-  loudnessOf(
-    hear({ sampleRate, channels: channels.map((each) => each.subarray(from, from + frames)) })
-      .power,
-  )
+const cutOf = (
+  { channels, sampleRate }: PlanarAudio,
+  from: number,
+  frames: number,
+): PlanarAudio => ({
+  sampleRate,
+  channels: channels.map((each) => each.subarray(from, from + frames)),
+})
+
+/** How strong all of a sound is as the ear weighs it, in dB. Its loudness is that of what is loudest in it. */
+const strengthOf = (audio: PlanarAudio): number => {
+  const { power } = hear(audio)
+  return 10 * Math.log10(power.reduce((sum, each) => sum + each, 0) / power.length)
+}
 
 /**
  * All the layers of all the phrases one after the other, in `row`. Where they

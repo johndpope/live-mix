@@ -163,6 +163,23 @@ describe('the phrases of a piece', () => {
     }
   })
 
+  it('go as hard into its effects as they did where a part comes in late, after a long rest', async () => {
+    // What a part plays between two long rests is made by itself, and meets its effects at a level of its own.
+    const squeezed = { device: 'compressor', params: { threshold: -40, ratio: 8 } }
+    const document: JsonObject = {
+      ...{ feel: STRICT, loop: true, form: 'loud rest soft pause' },
+      parts: { bell: { sound: 'bell', effects: [squeezed] } },
+      sections: {
+        loud: { bars: 1, play: { bell: 'r:2 C5:2@ff' } },
+        soft: { bars: 1, play: { bell: 'r:1 C5:1@pp r:2' } },
+        ...{ rest: { bars: 8, play: {} }, pause: { bars: 7, play: {} } },
+      },
+    }
+    const { phrases, fileDb } = await madeOf(document)
+    const round = around(phrases, 34 * RATE)
+    expect(apart(round, await mixedOf(document), gainOf(-fileDb))).toBeLessThan(-60)
+  })
+
   it('are the piece round after round, with a loop that is held all the way through it', async () => {
     const document: JsonObject = {
       ...{ feel: STRICT, loop: true, form: 'quiet busy' },
@@ -230,7 +247,7 @@ describe('the phrases of a piece', () => {
     expect(made.changedDb).toBeGreaterThan(10)
     const said = await saidOf(document, made)
     expect(said).toMatch(
-      /Beside the rest of the music, "quiet" is \d+\.\d dB softer than in the piece/,
+      /Beside the rest of the music, "quiet" is \d+\.\d dB softer than .*: nothing holds the mix any more\.$/,
     )
     expect(said).not.toContain('"loud"')
   })
@@ -280,6 +297,57 @@ describe('what is said of music in layers', () => {
     expect(await saidIn('hall-reverb')).toBe('')
   })
 
+  it('is each section that stands otherwise to most of the others than it did, and why where that is known', async () => {
+    const bar = { bars: 1, play: { bell: 'C5:4' } }
+    const document = one({ form: 'a b c', sections: { a: bar, b: bar, c: bar } })
+    const made = await madeOf(document)
+    /** The same with its sections so much louder than they were, and so far under the strongest of them. */
+    const saidAt = (louder: readonly number[], under: readonly number[], held: number) => {
+      const phrases = made.phrases.map((each, i) => {
+        return { ...each, louderDb: louder[i], underDb: under[i] }
+      })
+      return saidOf(document, { ...made, phrases, heldDb: held })
+    }
+    // Two of them are as they were beside each other, so it is the third that stands out.
+    expect(await saidAt([-1.4, 0.1, -1.4], [3, 0, 3], 2)).toBe(
+      'Beside the rest of the music, "b" is 1.5 dB louder than in the piece as it was written: nothing holds the mix any more.',
+    )
+    expect(await saidAt([-1.4, 0.1, -1.4], [3, 0, 3], 0)).toMatch(
+      / than in the piece as it was written\.$/,
+    )
+    expect(await saidAt([-0.9, 0, 0.9], [0, 0, 0], 2)).toBe('')
+    // Nobody hears how loud something is that is hardly heard.
+    expect(await saidAt([0, 9, 0], [0, 50, 0], 2)).toBe('')
+  })
+
+  it('is no other loudness of a section than what is heard of it', async () => {
+    // Of a stroke and a long rest a meter counts the stroke alone, or its last breath as well.
+    const document = one({
+      ...{ form: 'a b', loop: true, mix: { effects: ['compressor'] } },
+      sections: {
+        a: { bars: 1, play: { bell: 'C5:1 E5:1 G5:1 E5:1', thud: 'x...x...x...x...' } },
+        b: { bars: 4, play: { bell: 'C5:1@20 r:15' } },
+      },
+    })
+    const { phrases } = await madeOf(document)
+    expect(phrases[1].underDb).toBeGreaterThan(15)
+    expect(Math.max(...phrases.map(({ louderDb }) => Math.abs(louderDb)))).toBeLessThan(0.3)
+  })
+
+  it('is how much louder its mix came out, and for what where that is known', async () => {
+    const document = one({})
+    const made = { ...(await madeOf(document)), changedDb: 3 }
+    const faded = { ...document, mix: { fadeOut: 2 } }
+    const [plain, held, gone] = await Promise.all([
+      saidOf(document, { ...made, heldDb: 0 }),
+      saidOf(document, { ...made, heldDb: 2 }),
+      saidOf(faded, { ...made, heldDb: 2 }),
+    ])
+    expect(plain).toMatch(/^Its mix came out 3\.0 dB louder, which the level/)
+    expect(held).toMatch(/^Its mix came out 3\.0 dB louder without the limiter at its end, which/)
+    expect(gone).toMatch(/so that was left out\. Its mix came out 3\.0 dB louder for that, which/)
+  })
+
   it('is that a pickup before all else is heard from the second time round on', async () => {
     const bell = [
       [-1, 1, 'G4'],
@@ -296,17 +364,51 @@ describe('what is said of music in layers', () => {
   it('is that all of it at once is more than a game holds, where it is', async () => {
     const document = one({})
     const made = await madeOf(document)
-    /** The same with a sound of so many bytes, which comes in two phrases and is held once. */
-    const saidOfSize = (bytes: number): Promise<string> => {
+    /**
+     * The same with a sound of so many bytes, which comes in two phrases and is
+     * held once: how much of it `ringsOn` after its phrase, and how much of it
+     * is of sections that come `again` as another sound.
+     */
+    const saidOfSize = (
+      bytes: number,
+      { ringsOn = 0, again = 0, ...more }: { ringsOn?: number; again?: number } & JsonObject = {},
+    ): Promise<string> => {
       const side = new Float32Array(bytes / 8)
       const main = { sampleRate: RATE, channels: [side, side] }
       const [phrase] = made.phrases
-      const phrases = [1, 2].map(() => ({ ...phrase, layers: new Map([['main', main]]) }))
-      return saidOf(document, { ...made, phrases })
+      const seconds = ((1 - ringsOn) * side.length) / RATE
+      const phrases = [1, 2].map(() => ({ ...phrase, seconds, layers: new Map([['main', main]]) }))
+      const others = main.channels.map((each) => each.subarray(0, again * side.length))
+      return saidOf(
+        { ...document, ...more },
+        { ...made, phrases, again: [{ ...main, channels: others }] },
+      )
     }
     expect(await saidOfSize(BUDGET)).toBe('')
     const said = await saidOfSize(1.25 * BUDGET)
     expect(said).toMatch(/^Decoded it is 120\.0 MB, .* holds 96\.0 MB .*"budgetBytes"/)
     expect(said).toContain('It plays all the same')
+    expect(said).not.toContain('of that')
+
+    // What much of it is, where there is something to do about that.
+    expect(await saidOfSize(1.25 * BUDGET, { ringsOn: 0.2, again: 0.2 })).toBe(said)
+    expect(await saidOfSize(1.25 * BUDGET, { ringsOn: 0.5 })).toMatch(
+      / 60\.0 MB of that rings on after its phrase, over the next one\. .*"pedal" is changed/,
+    )
+    expect(await saidOfSize(1.25 * BUDGET, { again: 0.5 })).toMatch(
+      / 60\.0 MB of that is sections that come again .* since the sections around them do something/,
+    )
+    const mix = { moves: { level: [-6, 0] } }
+    expect(await saidOfSize(1.25 * BUDGET, { again: 0.5, mix })).toMatch(
+      / 60\.0 MB of that is .* since what moves over the whole piece is somewhere else by then\.$/,
+    )
+    const parts = { thud: 'thud', bell: { sound: 'bell', pedal: 'bar' } }
+    expect(await saidOfSize(1.25 * BUDGET, { again: 0.5, parts })).toMatch(
+      / 60\.0 MB of that is .* since the "pedal" comes up at another time after them, or what /,
+    )
+    expect(await saidOfSize(1.25 * BUDGET, { again: 0.5, mix, parts })).toMatch(
+      / since what moves over the whole piece .* by then, and since the "pedal" comes up at another/,
+    )
+    expect(await saidOfSize(BUDGET, { ringsOn: 0.5, again: 0.5 })).toBe('')
   })
 })

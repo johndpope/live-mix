@@ -634,6 +634,14 @@ and each device fetches its WebAssembly when it is first played.
 A part whose device cannot be had is left out and said. When none is left, the music
 is silence.
 
+A bake takes the notes from the `piece`. Under a [pedal](./pieces.md#the-sustain-pedal)
+each is as long as it rings there, or one round of the piece at most. What a game does
+not do while it runs is left out, and the answer names it: the effects of a group and of
+the mix, the spaces, `duck`, `range`, and what `moves` in a section or over the whole
+piece. How hard a note is struck is kept, so `dynamics` are heard but for how a held
+note grows and falls. Whatever is left out of a part, it is as loud as its role and its
+`level` have it in the piece.
+
 ### A player of your own
 
 `"player": "radio"` has the music played by something the game hands in under that
@@ -674,7 +682,11 @@ It does not wait for a beat of the music, so a sting that has a pulse of its own
 does not sit on it. A short one with no pulse is safest.
 
 The music comes back with a time constant of 0.6 s. Of two stings at once both are
-heard, and the music stays back for the longer one.
+heard, and the music stays back for the longer one. It does so for all of a sting,
+which goes on until it is 60 dB under its loudest. Under a
+[pedal](./pieces.md#the-sustain-pedal) that is long: a chord on a piano in a bar of
+three seconds was over after 3.1 s, and with `"pedal": "chords"` after 8.8 s. The answer
+of a bake says so then.
 
 ## Ambience
 
@@ -1103,16 +1115,39 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
 - **A piece** becomes a phrase for each of its sections and a file for each layer.
   The layers are added up in the game, so a compressor, a drive, a tape or a limiter
   that parts of several layers share is left out, and named. A section that comes
-  again unchanged is one file. In a piece with `"performing"` most of its returns are
-  takes of their own, each with a file. What a hand plays goes as deep there as it does
-  in the piece, and in live music the `velocity` of each note has it. A phrase begins
-  with its instruments at rest, so its first tenth of a second can be a little louder
-  than when it runs on: `sub-bass` by up to 2.4 dB, `ladder-bass` by up to 5.0 dB.
+  again unchanged is one file. It is another one where the sections around it do
+  something else to it: to a note that is written on into the next one, or with strokes
+  that a part of it has a `duck` for. What only a room, an echo or a slow release has
+  left of it by then is moved as it was after the first of them. In a piece with
+  `"performing"` most of its returns are takes of their own, each with a file. What a
+  hand plays goes as deep there as it does in the piece, and in live music the
+  `velocity` of each note has it. A phrase begins with its instruments at rest, so its
+  first tenth of a second can be a little louder than when it runs on: `sub-bass` by up
+  to 2.4 dB, `ladder-bass` by up to 5.0 dB. A recording of strings or of wind begins up
+  to a quarter of a second before its beat, to be heard on it, and the first notes of a
+  phrase are without that.
+- **What [moves over the whole piece](./pieces.md#over-the-whole-piece)** goes on from
+  phrase to phrase, so a section that comes again is another file in each layer that
+  it moves. It is the same one where an LFO is at the same place of its round by then.
+  The next round of the piece plays the same files, so there all of it begins again:
+  what does not end where it began jumps back at that seam, and the answer names it.
+  Let it end where it begins, and give an LFO a round that goes into the beats of the
+  piece.
+- **Under a [pedal](./pieces.md#the-sustain-pedal)** a phrase rings on over the one
+  that follows it in the form, until the pedal comes up there. What a phrase rings on
+  with is in its file, and with it what the sections after it do to that: one that
+  turns the part down turns down what still rings. So a section that comes again is
+  another file where the pedal comes up at another time after it, or where what still
+  rings is moved another way there. Two phrases of 8 s, on a piano whose recordings are
+  long, were 6.1 MB decoded with `"chords"`. With `"down"` each rang on for 13.7 s, and
+  they were 15.8 MB. A piece without `"loop"` goes round in a game too. Its pedal comes
+  up where the next round begins, so its last notes do not lie over the first.
 - **ffmpeg** writes Opus in WebM and MP3. Without it all is WAV, which is about nine
   times as much for what would have been packed.
 - **What is worth a look** is named: a held sound or a bed that does not go round,
-  one that is far louder than the others, a layer that is silent, a line that is not
-  there, and every recording that came from elsewhere with the credit it asks for.
+  one that is far louder than the others, a section that is over 1 dB louder or softer
+  beside the rest than in its piece, a layer that is silent, a line that is not there,
+  and every recording that came from elsewhere with the credit it asks for.
 - **With mistakes** in the bank nothing is written, and all of them are told at
   once.
 - `variations` that are left out come from the recipe there, and a part of live

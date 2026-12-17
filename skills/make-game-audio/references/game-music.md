@@ -8,7 +8,7 @@ Music that follows a game: calm and danger in one piece, and stings.
 - **As a dial glides**, in about three seconds: a bed with a `dial`.
 - **At the end of the section that plays**: a layer, or another piece a second later, or none. What is asked for in its last second waits for the end of the next.
 
-So what a player has to know now is a sound or a sting. The music tells how things stand.
+So what a player has to know now is a sound or a sting.
 
 ## A calm and a danger in one piece
 
@@ -85,31 +85,32 @@ And its layers, in the bank:
 
 ## When danger comes, something leaves
 
-Two parts that stay under two that come are only 3 dB softer than all four, and what one hears is still the calm. Here the piano goes and four parts come: 7 dB louder, with 38 notes in a bar in the place of 5.
+Two parts that stay under two that come are only 3 dB softer than all four: one still hears the calm. Here the piano goes and four parts come: 7 dB louder, with 38 notes in a bar and not 5.
 
 - **Little is always there**, or nothing.
-- **The tune stays, in another voice**: an octave lower in the brass. It is the same place, and it has turned.
+- **The tune stays, in another voice**: an octave lower in the brass.
 - **The danger is denser and brighter**: sixteenths in high bows, and drums, where the calm has long notes.
 - **A step comes before it**: the pulse, alone under the calm.
 
-Rehearse it with the dial at 0, 0.3 and 1, three sections each. The report says how loud the music was with each set of layers. If the danger is less than 6 dB over the calm, take something from the calm or let more come.
+Rehearse it with the dial at 0, 0.3 and 1, three sections each. If the report has the danger less than 6 dB over the calm, take something from the calm or let more come.
 
 ## A piece of its own
 
-What lasts for minutes, and any other place, is a piece of its own. It comes after a second of silence, and makes room when it is over. `make_music` judges it as it will be heard. In a piece with layers it hears all of them at once, which never happens. So make the danger first, with its parts alone, and then put the calm beside it.
+What lasts for minutes, and any other place, is a piece of its own. It makes room when it is over. `make_music` judges it as it will be heard. In a piece with layers it hears all of them at once, which never happens. So make the danger first, with its parts alone, and then put the calm beside it.
 
-All pieces come out equally loud, each with all of its layers. This piano was at -24 LUFS as a layer, and at -16 as a piece of its own, as loud as the danger. So a calm piece gets a `level` in the bank: `{ "piece": "meadow", "level": -6 }`.
+All pieces come out equally loud, each with all of its layers. This piano was at -24 LUFS as a layer, and at -16 alone, as loud as the danger. So a calm piece gets a `level` in the bank: `{ "piece": "meadow", "level": -6 }`.
 
 ## What each piece needs
 
-- **Sections of 3 to 8 seconds.** Music changes only where one ends, and after 22 seconds of waiting it is cut. One lasts `beats * 60 / tempo` seconds: a bar of 4/4 has four beats, and one of 6/8 three.
+- **Sections of 3 to 8 seconds.** Music changes only where one ends, and after 22 seconds of waiting it is cut. One lasts `beats * 60 / tempo` seconds: a bar of 4/4 has four beats, one of 6/8 three.
 - **A long round**, with `"loop": true`: a minute or more for what plays for ten. This one is short to fit on a page. The tune changes from section to section, and rests in one.
 - **No beginning and no end**: no intro, no last chord. `performing` bends the time, and sections get longer than written: `{ "bend": 0, "close": 0 }` keeps them even.
+- **What moves over the whole piece comes back** with each round: end it where it began ([movement](../../make-music/references/movement.md)).
 - **Room for voices** in the middle: move the parts aside with `pan`, and leave rests in the tune.
 - **Effects on the parts.** A compressor, tape, drive or limiter on the `mix` is left out as soon as parts come and go.
-- **Three layers at most**: a minute of one takes 22 MB of memory, and a game holds 96.
+- **Three layers at most**: a minute of one takes 22 MB of memory, and a game holds 96. What rings on counts too: with the pedal `"down"` a recorded piano took 16 MB where `"chords"` took 6.
 
-A layer with `"chance": 0.6` is a visitor in a long wait: it stays for two to four sections, and is away for two or more.
+A layer with `"chance": 0.6` is a visitor in a long wait: it stays for two to four sections, and is away for two or more. After a few minutes ask for no music, and let the place sound.
 
 ## Stings
 
@@ -130,10 +131,6 @@ A layer with `"chance": 0.6` is a visitor in a long wait: it stays for two to fo
 }
 ```
 
-It begins at once and not on the beat, so it has no pulse of its own. It stays in the key of the music, which steps back `under` it, by 9 dB if you say nothing, until it has rung out. So keep it to three seconds. `sound` in the place of `piece` takes a sound effect.
+It begins at once, not on the beat, so it has no pulse of its own. It stays in the key of the music, which steps back `under` it, by 9 dB if you say nothing, until it has rung out. So keep it to three seconds, with no pedal or `"pedal": [0, [4, 0]]`: with `"chords"` this one rang for seven. `sound` in the place of `piece` takes a sound effect.
 
 Where all is lost the music goes too, with `null`. It still plays to the end of its section, so give that sting `"under": 24`.
-
-## Quiet
-
-Nobody hears music that never stops. After a few minutes ask for none, and let the place sound.

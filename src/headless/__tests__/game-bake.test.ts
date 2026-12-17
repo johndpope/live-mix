@@ -206,6 +206,23 @@ describe('the bank that a game ships', () => {
   })
 })
 
+/** The bank with a room in its village, and this in the piece. */
+function played(bell: JsonObject, more: JsonObject = {}): JsonObject {
+  const { village } = HARBOUR.music as Record<string, JsonObject>
+  const piece = village.piece as JsonObject
+  const parts = { thud: './thud.wav', bell: { sound: './bell.wav', send: { hall: -12 }, ...bell } }
+  const its = { ...piece, parts, spaces: { hall: 'hall-reverb' }, ...more }
+  return { ...HARBOUR, music: { village: { ...village, piece: its } } }
+}
+
+/** The same with this pedal in the second of its sections. */
+function footed(pedal: JsonObject[string]): JsonObject {
+  const { village } = HARBOUR.music as Record<string, JsonObject>
+  const { a, b } = (village.piece as JsonObject).sections as Record<string, JsonObject>
+  const its = { ...b, play: { bell: 'A4:1 r:3' }, pedal: { bell: pedal } }
+  return played({}, { sections: { a, b: its } })
+}
+
 describe('a second bake', () => {
   it('makes nothing and writes nothing where nothing was changed', async () => {
     const { files, jobs, baked, bake } = baking()
@@ -230,6 +247,26 @@ describe('a second bake', () => {
     expect(jobs).toEqual(['sound', 'measure'])
     const after = shipped({ files })
     expect([after.music, after.lines]).toEqual([music, lines])
+  })
+
+  it.each<[string, JsonObject, JsonObject]>([
+    ['the pedal of a section', footed('down'), footed([0, [1, 0]])],
+    ['how much of a part a space has', played({}), played({ send: { hall: -3 } })],
+    ['how far a part goes from soft to loud', played({}), played({ range: 20 })],
+    [
+      'where a move of the whole mix ends',
+      played({}, { mix: { moves: { level: [-6, 0] } } }),
+      played({}, { mix: { moves: { level: [-6, -3] } } }),
+    ],
+  ])('makes the music anew where %s is another, and nothing else', async (_, was, is) => {
+    const { baked } = baking()
+    await baked(was)
+    const written = await baked(is)
+    expect(written.slice(0, 2)).toEqual(['harbour/bake.json', 'harbour/bank.json'])
+    const made = written.slice(2)
+    expect(made).not.toEqual([])
+    expect(made.filter((file) => !file.startsWith('harbour/music/village/'))).toEqual([])
+    expect(await baked(is)).toEqual([])
   })
 
   it('has the bank alone to write where a level, a dial or a room is another', async () => {
