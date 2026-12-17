@@ -18,6 +18,7 @@ import { carrierOf, strokesOf } from './voices'
 export { type InLine, lasting, meanNear } from './around'
 export { type Bend, bendTempo, factorAt, type Playing } from './bend'
 export { asItRings, byHand, handed, handFor, handNamed, handOf } from './hands'
+export { type Counted, countedFrom } from './onward'
 export { readPerforming } from './read'
 export {
   HANDS,

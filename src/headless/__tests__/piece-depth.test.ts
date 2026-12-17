@@ -367,24 +367,25 @@ describe('how hard a note is struck by a hand that goes deep', () => {
   })
 
   it('is counted in each section from where the line of that one is fullest', async () => {
+    const rises = 'C4:1@60 D4:1@85 E4:1@100 C4:1@110'
     const sections = {
-      A: { bars: 1, play: { a: LINE } },
-      B: { bars: 1, play: { a: LINE }, moves: { 'a.dynamics': 'p' } },
+      A: { bars: 1, play: { a: rises } },
+      B: { bars: 1, play: { a: rises }, moves: { 'a.dynamics': 'p' } },
     }
     const law = (strike: number): number => 0.2 * strike
-    const document = piece(LINE, { sections, form: 'A B' })
+    const document = piece(rises, { sections, form: 'A B' })
     const prepared = await read(document)
     const meant = prepared.parts[0].played.notes.map(({ gain }) => 127 * gain)
     const struck = await struckOn(law, document)
     // The fullest of the soft one is about as hard as its player means it, and the others go down from there.
-    expect(meant[4]).toBeLessThan(65)
-    expect(Math.abs(struck[4] - meant[4])).toBeLessThan(5)
-    const goes = (strikes: readonly number[]): number => law(strikes[4]) - law(strikes[7])
+    expect(meant[7]).toBeLessThan(65)
+    expect(Math.abs(struck[7] - meant[7])).toBeLessThan(5)
+    const goes = (strikes: readonly number[]): number => law(strikes[7]) - law(strikes[4])
     expect(goes(struck)).toBeGreaterThan(1.05 * goes(meant))
-    expect(struck.slice(4)).toEqual([...struck.slice(4)].sort((a, b) => b - a))
+    expect(struck.slice(4)).toEqual([...struck.slice(4)].sort((a, b) => a - b))
     expect(Math.min(...struck)).toBeGreaterThan(12)
     // A section that goes as far as the one beside it is nothing to that one.
-    const alone = await struckOn(law, piece(LINE))
+    const alone = await struckOn(law, piece(rises))
     expect(struck.slice(0, 4).map((each) => each.toFixed(3))).toEqual(
       alone.map((each) => each.toFixed(3)),
     )
@@ -516,11 +517,87 @@ describe('sections that one part plays one after the other', () => {
     expect(other[24]).toBeCloseTo(loud[8], 1)
   })
 
+  /** From one strength to another over sixteen quarter notes, or over this many of them. */
+  const ramp = (from: number, to: number, count = 16): number[] =>
+    Array.from({ length: count }, (_, n) => Math.round(from + ((to - from) * n) / (count - 1)))
+  /** Two phrases of eight quarter notes that go up from there and come home again. */
+  const phrases = (low: number): number[] =>
+    [0, 1].flatMap(() => [0, 5, 10, 14, 16, 12, 7, 0].map((over) => low + over))
+  const inBars = (loud: readonly number[]): number[] =>
+    Array.from({ length: loud.length / 4 }, (_, bar) => meanOf(loud.slice(4 * bar, 4 * bar + 4)))
+  const both = (first: readonly number[], then: readonly number[], more = {}): JsonObject => ({
+    ...lines({ A: { play: { a: bars(first) } }, B: { play: { a: bars(then) } } }),
+    ...more,
+  })
+
+  it('go on into each other where a line is written to grow over both of them, or to die away', async () => {
+    const all = ramp(45, 110, 32)
+    const grows = await loudOn(both(all.slice(0, 16), all.slice(16)))
+    // Nowhere does it fall back, least of all where they meet.
+    for (let n = 1; n < 32; n += 1) expect(grows[n] - grows[n - 1]).toBeGreaterThan(-0.05)
+    const [first, ...others] = inBars(grows)
+    others.reduce((before, bar) => {
+      expect(bar - before).toBeGreaterThan(0.25)
+      return bar
+    }, first)
+    expect(grows[31] - grows[0]).toBeGreaterThan(15)
+    // The fullest of each is about as loud as it is by itself.
+    const alone = await loudOn(lines({ A: { play: { a: bars(all.slice(0, 16)) } } }))
+    expect(alone[15] - grows[15]).toBeLessThan(1.5)
+    expect(law(110, 60) - grows[31]).toBeLessThan(0.5)
+
+    const down = [...all].reverse()
+    const dies = await loudOn(both(down.slice(0, 16), down.slice(16)))
+    for (let n = 1; n < 32; n += 1) expect(dies[n] - dies[n - 1]).toBeLessThan(0.05)
+    expect(law(110, 60) - dies[0]).toBeLessThan(0.5)
+  })
+
+  it('go on from the end of a verse that builds up to a chorus', async () => {
+    const verse = [...flat(64).slice(0, 8), ...ramp(66, 90, 8)]
+    const loud = await loudOn(both(verse, phrases(90)))
+    expect(loud[16] - loud[15]).toBeGreaterThan(-0.25)
+    // Its first phrase goes hardly any higher for that than its second.
+    const [first, second] = [loud.slice(16, 24), loud.slice(24)]
+    expect(Math.max(...first)).toBeLessThan(Math.max(...second) + 0.75)
+    expect(second[4] - second[7]).toBeGreaterThan(5)
+  })
+
+  it('go on where one sets in as softly as the last one came to its end', async () => {
+    const falls = [110, 106, 102, 98, 94, 90, 86, 82, 78, 74, 70, 66, 62, 60, 60, 60]
+    const loud = await loudOn(both(falls, ramp(60, 45)))
+    // Both are meant alike there. Each by itself, the second would be as loud as the middle of the first.
+    expect(Math.abs(loud[16] - loud[15])).toBeLessThan(0.5)
+    const alone = await loudOn(lines({ A: { play: { a: bars(ramp(60, 45)) } } }))
+    expect(alone[0] - loud[16]).toBeGreaterThan(1)
+  })
+
+  it('step from one to the other where their line does, and stay as they are up to there', async () => {
+    const loud = await loudOn(both(flat(49), flat(96)))
+    const [soft, full] = [loud.slice(0, 16), loud.slice(16)]
+    for (const each of soft) expect(each).toBeCloseTo(soft[0], 6)
+    for (const each of full) expect(each).toBeCloseTo(full[0], 6)
+    expect(full[0] - soft[0]).toBeGreaterThan(law(96, 60) - law(49, 60) - 0.1)
+  })
+
+  it('go on over the end of a piece that goes round, and over none in which the part does nothing', async () => {
+    const all = ramp(45, 110, 32)
+    const [low, high] = [all.slice(0, 16), all.slice(16)]
+    const stepIn = (loud: readonly number[]): number => loud[0] - (loud.at(-1) ?? 0)
+    // The upper half first, so what is written to grow does so from the end to the start.
+    expect(stepIn(await loudOn(both(high, low, { loop: true })))).toBeGreaterThan(-0.05)
+    expect(stepIn(await loudOn(both(high, low)))).toBeLessThan(-5)
+    const [A, B] = [low, high].map((each) => ({ play: { a: bars(each) } }))
+    const apart = await loudOn(lines({ A, C: { play: {} }, B }))
+    const turned = await loudOn(lines({ B, C: { play: {} }, A }))
+    expect(apart.slice(0, 16)).toEqual(turned.slice(16))
+    expect(apart.slice(16)).toEqual(turned.slice(0, 16))
+    expect(apart[16] - apart[15]).toBeLessThan(-5)
+  })
+
   it('do not take one another down where one goes from nothing to all there is', async () => {
     const climb = Array.from({ length: 16 }, (_, n) => 10 + 7 * n)
-    const both = { A: { play: { a: bars(climb) } }, B: { play: { a: bars(flat(60)) } } }
-    const loud = await loudOn(lines(both))
-    const alone = await loudOn(lines({ B: both.B }))
+    const loud = await loudOn(both(climb, flat(60)))
+    const alone = await loudOn(lines({ B: { play: { a: bars(flat(60)) } } }))
     // It is softer than by itself, by what a phrase has over its middle, and not by all that one has.
     expect(alone[0] - loud[16]).toBeGreaterThan(4.5)
     expect(alone[0] - loud[16]).toBeLessThan(6.5)
@@ -545,16 +622,21 @@ describe('sections that one part plays one after the other', () => {
     })
     const [alone, over] = [await loudOn(round(next)), await loudOn(round(pickup))]
     for (let n = 16; n < 31; n += 1) expect(Math.abs(over[n] - alone[n])).toBeLessThan(0.25)
+    // There too it is as loud as what it leads into, whatever that comes to further on.
+    const [grows, led] = [ramp(80, 110), 'C4:0.5@80 C4:0.5@80']
+    const next110 = { pickup: 1, play: { a: `${led} | ${bars(grows)}` } }
+    const led80 = await loudOn(round(next110))
+    expect(Math.abs((led80.at(-1) ?? 0) - led80[0])).toBeLessThan(0.75)
   })
 
   it('are none the softer for one in which the part does nothing', async () => {
-    const both = {
+    const two = {
       A: { play: { a: bars([44, 46, 48, 50, 52, 54, 55, 56, 56, 55, 53, 50, 47, 44, 41, 38]) } },
       B: { play: { a: bars(flat(52)) } },
     }
     const [without, beside] = [
-      await loudOn(lines(both)),
-      await loudOn(lines({ ...both, C: { play: {} } })),
+      await loudOn(lines(two)),
+      await loudOn(lines({ ...two, C: { play: {} } })),
     ]
     expect(beside).toEqual(without)
   })

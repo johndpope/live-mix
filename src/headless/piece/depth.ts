@@ -10,7 +10,17 @@
 // What the player means stays what it is. Only the instrument is given it
 // otherwise.
 
-import { carrierOf, carrying, handed, lasting, meanNear, strokesOf } from '../music/performing'
+import {
+  carrierOf,
+  carrying,
+  type Counted,
+  countedFrom,
+  handed,
+  type InLine,
+  lasting,
+  meanNear,
+  strokesOf,
+} from '../music/performing'
 import { HELD_GAIN, type PlayedNote, type PlayedPart } from './perform'
 import { type PreparedPiece, workIn } from './prepare'
 import { type Heard, HOP_SEC } from './series'
@@ -50,6 +60,12 @@ const STANDS_OUT = 12
  * pianist plays, the fullest is within that in nine cases of ten.
  */
 const OVER_ITS_MIDDLE = 1.35
+/**
+ * Where a section is fullest is where its fullest notes are. One counts for
+ * less there the further it lies under them: for a third as much where that is
+ * so many units.
+ */
+const NEAR_ITS_FULLEST = 8
 /** An instrument that has less than this between its softest and its fullest does not answer to how it is struck. */
 const ANSWERS_DB = 6
 /** One that has little of it goes through all it has within so many units of a phrase. */
@@ -364,6 +380,8 @@ interface Line {
   readonly mean: number
   /** How hard a note is struck that is as loud as its fullest. */
   readonly top: number
+  /** The beat at which it is fullest, and how hard its first note is struck and its last. Nothing is said where none is. */
+  readonly goes?: Omit<Counted, 'from'>
 }
 
 /** The line of a section where nothing is struck: what is held in it is all alike. */
@@ -388,25 +406,42 @@ function struckFor(
     const beat = timeline.beatAt(each.atSec)
     return { each, beat, place: placeAt(beat) }
   })
-  // A pickup is played before its section begins, and with that section.
-  const notes = played.notes.map((note) => ({ note, place: note.leadsInto ?? placeAt(note.beat) }))
+  const notes = played.notes.map((note) => {
+    const place = note.leadsInto ?? placeAt(note.beat)
+    // A pickup is played before its section begins, and with that section. The first
+    // one of a piece that goes round is written at the end of it.
+    const isAtTheEnd = note.leadsInto !== undefined && note.beat > places[place].beat
+    return { note, place, beat: note.beat - (isAtTheEnd ? timeline.beats : 0) }
+  })
   const struck = notes.filter(({ note }) => isStruck(note))
   const playedIn = new Set([...struck, ...held].map(({ place }) => place))
   const lines = new Map(
     [...playedIn].map((place) => {
-      const its = struck.filter((one) => one.place === place).map(({ note }) => note)
+      const its = struck
+        .filter((one) => one.place === place)
+        .map(({ note, beat }) => ({ ...note, beat }))
       return [place, lineOf(its, played, places[place].section.beatsPerBar)]
     }),
   )
   const fullest = fullestOf([...lines.values()])
+  const from = countedFrom(
+    places.map((_, place) => {
+      const line = lines.get(place)
+      return line?.goes && { ...line.goes, from: fullest(line) }
+    }),
+    timeline.loop ? timeline.beats : undefined,
+  )
   const strikes = new Map(
-    [...lines].map(([place, line]) => [place, strikeBy(line, fullest(line), instrument, depth)]),
+    [...lines].map(([place, line]) => {
+      const full = fullest(line)
+      return [place, strikeBy(line, full, line.goes ? from[place] : () => full, instrument, depth)]
+    }),
   )
   const strike = (place: number, meant: Meant): number => strikes.get(place)?.(meant) ?? meant.gain
   return {
     ...played,
-    notes: notes.map(({ note, place }) =>
-      isStruck(note) ? { ...note, gain: strike(place, note) } : note,
+    notes: notes.map(({ note, place, beat }) =>
+      isStruck(note) ? { ...note, gain: strike(place, { ...note, beat }) } : note,
     ),
     held: held.map(({ each, beat, place }) => ({
       ...each,
@@ -431,7 +466,23 @@ function lineOf(struck: readonly PlayedNote[], { part }: PlayedPart, beatsPerBar
   )
   const at = meanNear(line, near, width)
   const tops = line.map(({ beat }, n) => standing(at(beat), near[n]) / OVER_A_PHRASE)
-  return { at, mean: meanNear(line, near, Infinity)(0), top: Math.max(...tops) }
+  const top = Math.max(...tops)
+  const goes = {
+    at: middleBeatOf(
+      line,
+      tops.map((each) => Math.exp((each - top) / NEAR_ITS_FULLEST)),
+    ),
+    first: tops[0],
+    last: tops[tops.length - 1],
+  }
+  return { at, mean: meanNear(line, near, Infinity)(0), top, goes }
+}
+
+/** The beat in the middle of these notes, each counted for as long as it lasts and for so much. */
+function middleBeatOf(line: readonly InLine[], counts: readonly number[]): number {
+  const weights = line.map(({ lasts }, n) => lasts * counts[n])
+  const all = weights.reduce((sum, each) => sum + each, 0)
+  return line.reduce((sum, { beat, lasts }, n) => sum + (weights[n] * (beat + lasts / 2)) / all, 0)
 }
 
 /** How high a note stands that is meant so hard, over a line that is there, in dB from nothing at all. */
@@ -452,24 +503,35 @@ function fullestOf(lines: readonly Line[]): (line: Line) => number {
   return ({ top, mean }) => Math.max(top, Math.min(far * mean, most))
 }
 
-/** How hard a note over that line is struck, 0 to 1, for how hard it is meant. */
+/**
+ * How hard a note over that line is struck, 0 to 1, for how hard it is meant.
+ * `full` is how hard the fullest of its section is, and `from` what the line is
+ * counted from at a beat, which is another where it goes on from the section
+ * before or into the next. No note is the louder for that than it would be
+ * without, or than its instrument is for how hard it is meant.
+ */
 function strikeBy(
   { at }: Line,
   full: number,
+  from: (beat: number) => number,
   { usual, notes }: Instrument,
   depth: number,
 ): (meant: Meant) => number {
   const loudAt = (units: number): number => between(usual, 'strike', 'loud', units)
-  const fullest = loudAt(full)
   const share = Math.max(1, depth) * Math.min(1, rangeOf(usual) / (WITHIN * OVER_A_PHRASE))
   return ({ note, beat, gain }) => {
     const units = FULL * gain
     const least = Math.min(SOFTEST, units / SOFTER_THAN_MEANT)
-    const over = share * (standing(at(beat), units) - OVER_A_PHRASE * full)
-    const wanted =
-      over > 0
+    const countedBy = (most: number): number => {
+      const [fullest, over] = [
+        loudAt(most),
+        share * (standing(at(beat), units) - OVER_A_PHRASE * most),
+      ]
+      return over > 0
         ? fullest + upTo(over, loudAt(FULL) - fullest)
         : Math.min(fullest - upTo(-over, fullest - loudAt(least)), loudAt(units))
+    }
+    const wanted = Math.min(countedBy(from(beat)), Math.max(countedBy(full), loudAt(units)))
     const own = notes.get(note) ?? []
     const answers = own.length > 0 ? own : usual
     // As far as it goes from what its instrument would do by itself.
