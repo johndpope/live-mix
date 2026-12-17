@@ -333,31 +333,28 @@ of claps is no conga.
 
 ### How often it is right
 
-**A blind check** is the fairest measure of it, and two were made. All 20,868 sounds of one person's
-library were labelled. 200 of them were drawn at random, and later 200 others. A language model that
-was shown nothing of these but their length and their path said what each one is. Nobody listened to
-them. The labels agreed with the model for:
+**A blind check** is the fairest measure of it, and three were made. All 20,868 sounds of one person's
+library were labelled. 200 of them were drawn at random, later 200 others, and later 200 more. A
+language model that was shown nothing of these but their length and their path said what each one is.
+Nobody listened to them. The labels agree with the model for:
 
-| Label               | The first 200        | The second 200       |
-| ------------------- | -------------------- | -------------------- |
-| Family              | 96.5 percent of 200  | 87.5 percent of 200  |
-| Loop or played once | 96.0 percent of 200  | 94.5 percent of 200  |
-| Tempo               | 100.0 percent of 177 | 100.0 percent of 178 |
-| Key                 | 89.4 percent of 170  | 84.3 percent of 172  |
+| Label               | The first 200        | The second 200       | The third 200       |
+| ------------------- | -------------------- | -------------------- | ------------------- |
+| Family              | 96.5 percent of 200  | 88.5 percent of 200  | 96.5 percent of 200 |
+| Loop or played once | 96.0 percent of 200  | 95.0 percent of 200  | 95.5 percent of 200 |
+| Tempo               | 100.0 percent of 177 | 100.0 percent of 178 | 97.9 percent of 189 |
+| Key                 | 89.4 percent of 170  | 83.7 percent of 172  | 91.8 percent of 170 |
 
-**The second is the fairer figure.** What was wrong among the first 200 had been looked at and mended
-by then, so the first column tells how well the rules fit names that they were mended with. Nobody
-had looked at the second 200. In a library that the rules have never met they can be right less often
-still: they were made with the names of some 4,300 sounds of this one, a fifth of it, so about 40 of
-each 200 can be among those.
+**The third is the fairest figure.** What was wrong among the first 400 had been looked at and mended
+by then, so the first two columns tell how well the rules fit names that they were mended with.
+Nobody had looked at the third 200. In a library that the rules have never met they can be right less
+often still: they were made with the names of some 4,300 sounds of this one, a fifth of it, so about
+40 of each 200 can be among those.
 
-Of the second 200, 25 families differ. 17 of these are fair either way, most of them tops of drum
-loops, which are `beat` here and were `hat` or `percussion` to the model. The 27 keys that differ are
-all of single notes, where the note is told here and no key.
-
-**Both were counted before the rules were mended once more**, for what the second one and a look at
-the whole library had shown. Neither was made again, so how often this version is right has not been
-counted on names that nobody had looked at.
+Of the third 200, seven families differ. Four of these are loops of a whole band, which have no family
+here, and three are fair either way. Of the 14 keys that differ, 12 are of single notes, where the note
+is told here and no key. The four tempos are of a loop whose name says one and whose length another,
+and of three sounds played once whose names carry one.
 
 **Kept aside** while the rules were made were 434 sounds of that library. A language model settled
 what is right of each, from its name, its folders, its length and what its file says, and from what
