@@ -295,6 +295,15 @@ export function worksCases(begin: () => Works): void {
       expect(written).not.toHaveProperty('from')
     })
 
+    it('says what it is only set against, also beside what it was changed from', async () => {
+      const its = { kind: 'piece', title: 'Hail', document: documentOf('Hail', 1) } as const
+      for (const more of [{ against: 'rain@1' }, { from: 'owl', against: 'rain@1' }]) {
+        const kept = await works.draft({ ...its, ...more })
+        expect(kept).toEqual({ ...its, ...more, name: 'hail@draft' })
+        expect(await works.open('hail')).toEqual({ draft: kept })
+      }
+    })
+
     it('leaves one of another title where it is, though both titles come to one name', async () => {
       const steps = 'Footsteps on wet gravel, heavy boots, slow walk'
       for (const [name, one, other] of [

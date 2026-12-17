@@ -30,10 +30,10 @@ export interface Circumstances {
 
 /** The text of a document, with what a person looks for first at its top. */
 export function documentText(of: Version | DraftFields, where: Circumstances): string {
-  const { kind, title, document, from, ...its }: Partial<Version> & DraftFields = of
+  const { kind, title, document, from, against, ...its }: Partial<Version> & DraftFields = of
   const { liveMix = where.liveMix, variations, recordings, report } = its
   const fields = {
-    ...{ format: FORMAT, liveMix, kind, name: where.name, from },
+    ...{ format: FORMAT, liveMix, kind, name: where.name, from, against },
     ...{ made: where.made.toISOString(), title, variations, recordings, document, report },
   }
   const text = `${JSON.stringify(fields, null, 2)}\n`
@@ -74,7 +74,12 @@ export async function readDraft(path: string): Promise<DraftFields | string> {
   const fields = await fieldsIn(path)
   if (typeof fields === 'string') return fields
   const lacks = lackOf(fields)
-  return lacks === undefined ? { ...draftOf(fields), ...originOf(fields) } : `"${path}" ${lacks}`
+  if (lacks !== undefined) return `"${path}" ${lacks}`
+  const { against } = fields
+  return {
+    ...{ ...draftOf(fields), ...originOf(fields) },
+    ...(typeof against === 'string' ? { against } : {}),
+  }
 }
 
 /** What a list has of a document: what it is of, when it was kept, and how long its sound is. */
@@ -107,7 +112,7 @@ export async function isCutOff(path: string): Promise<boolean> {
 
 const draftOf = ({ kind, title, document }: Fields) => ({ kind, title, document }) as DraftFields
 
-/** What it is a change to, where it is one. */
+/** What it begins from, where it says that. */
 const originOf = ({ from }: Fields) => (typeof from === 'string' ? { from } : {})
 
 function lackOf(fields: Fields, more: Readonly<Record<string, boolean>> = {}): string | undefined {

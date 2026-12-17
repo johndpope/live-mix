@@ -737,7 +737,8 @@ live-mix/
 The JSON file holds `format` (1), `liveMix` (the version that made it), `kind`
 (`piece`, `sound`, `rehearsal`, `reel` or `trial`), `name`, `from` (what it was changed from),
 `made` (when), `title`, `variations`, `recordings` (what tells each recording in it
-from any other), `document` and `report`. It can be 64 MB at most.
+from any other), `document` and `report`. It can be 64 MB at most. A draft that is all new and
+was sent beside the name of a version has that name in `against`.
 
 What a person said and what was measured of their recordings are **records**. They are
 kept beside the library in `~/.live-mix`, or in the folder that `LIVE_MIX_HOME` names, and
