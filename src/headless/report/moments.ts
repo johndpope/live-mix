@@ -220,6 +220,18 @@ export function barAt(
   }
 }
 
+/**
+ * What is said of a sound of so many seconds, with what of its times lies in
+ * them. A piece ends with its last sound, and its last section can go on after
+ * that.
+ */
+export const heardIn = <Its>({ its, where }: Found<Its>, seconds: number): Found<Its> => ({
+  its,
+  where: where
+    .filter(({ startSec }) => startSec < seconds)
+    .map((spot) => ({ ...spot, endSec: Math.min(spot.endSec, seconds) })),
+})
+
 /** What is said, with its worst times where it has any. */
 export function withTimes<Its extends Problem | Remark | Close>(
   { its, where }: Found<Its>,

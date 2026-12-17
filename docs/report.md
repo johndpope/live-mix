@@ -35,7 +35,9 @@ A time is found by what found the problem, from the figures it had already. In a
 piece that is done bar by bar. Bars that follow on each other are told as one
 stretch, from where the first of them begins, and it counts for as much as the
 worst of them. For `crowded_low_end` and `lopsided` bars shorter than two seconds
-are taken together until they last that long.
+are taken together until they last that long. A piece that does not go round is
+over with its last sound: a time that goes on to the end of the last section ends
+where the file does, and one that begins after that is left out.
 
 | What is said                              | When that is                                                                           |
 | ----------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -48,7 +50,7 @@ are taken together until they last that long.
 | `clipped`, `over_full_scale`              | The tenth of a second in which it is flat, or goes over full scale                     |
 | `cut_ending`, `sudden_end`                | The last two seconds. In words it is the second at which the sound ends                |
 | `wrong_notes`, `rubbing_notes`            | Each of those notes, wherever it is played. The longest first                          |
-| `low_thirds`                              | The bars that have them                                                                |
+| `low_thirds`                              | The bars in which one begins                                                           |
 | `muddy_pedal`                             | Each harmony into which low notes ring on. The most, the longest and the hardest first |
 | `lopsided`                                | The bars in which the band that is furthest over an even mix is over it                |
 | `same_again`                              | Each time the section is played from the third on. The last time first                 |

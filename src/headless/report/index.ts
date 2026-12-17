@@ -12,8 +12,8 @@ import { type Timeline } from '../piece/timeline'
 import { clearnessOf } from './crowd'
 import { drawnOf } from './drawn'
 import { heardPiece, type HeardPiece } from './heard'
-import { isSilent, type MeasureJob } from './measure'
-import { type Claims, type Found, withTimes, type Wrong } from './moments'
+import { isSilent, type MeasureJob, type SoundMeasures } from './measure'
+import { type Claims, type Found, heardIn, withTimes, type Wrong } from './moments'
 import { outlineOf } from './outline'
 import { pictureOf } from './picture'
 import { problemsOf, soundProblems } from './problems'
@@ -101,6 +101,7 @@ export async function reportEverywhere(
   const whole = wholeOf(measures)
   const piece = pieceOf(heard)
   const claims = claimsOf(
+    measures,
     problemsOf(heard),
     whole.loudness === null ? [] : remarksOf(heard, whole, piece),
   )
@@ -115,10 +116,14 @@ export async function reportEverywhere(
   }
 }
 
-const claimsOf = (wrong: readonly Wrong[], remarks: readonly Found<Remark>[]): Claims => ({
-  problems: wrong.flatMap((each) => (each.near ? [] : [each])),
-  remarks,
-  close: wrong.flatMap((each) => (each.near ? [each] : [])),
+const claimsOf = (
+  { whole: { seconds } }: SoundMeasures,
+  wrong: readonly Wrong[],
+  remarks: readonly Found<Remark>[],
+): Claims => ({
+  problems: wrong.flatMap((each) => (each.near ? [] : [heardIn(each, seconds)])),
+  remarks: remarks.map((each) => heardIn(each, seconds)),
+  close: wrong.flatMap((each) => (each.near ? [heardIn(each, seconds)] : [])),
 })
 
 /** What a report says, each with its worst times. */
@@ -146,6 +151,7 @@ export async function reportSound(
   const whole = wholeOf(measures)
   const { audio } = sound
   const claims = claimsOf(
+    measures,
     soundProblems(measures),
     isSilent(measures) ? [] : soundRemarks(measures, whole, from),
   )

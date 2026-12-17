@@ -198,16 +198,30 @@ export function strangeNotes(
   return { outside: [...notes.outside.values()], rubbing: [...notes.rubbing.values()] }
 }
 
-/** When each of them is heard. The longest is the plainest. */
-export const strangeSpots = (
+/** When each of them is heard, and whose it is where somebody else has one that is not meant. The longest is the plainest. */
+export function strangeSpots(
   parts: readonly PlayedPart[],
   timeline: Timeline,
   how: Strange['how'],
-): Spot[] =>
-  [...strangeIn(parts, timeline)].flatMap(({ note: { atSec, durSec, beat }, ...each }) => {
-    const endSec = endsAt(atSec + durSec, timeline)
-    return each.how === how ? [{ startSec: atSec, endSec, weight: durSec, beat }] : []
+): Spot[] {
+  const those = [...strangeIn(parts, timeline)].filter((each) => each.how === how)
+  const placeIn = ({ beat }: PlayedNote): number => whole(beat * PLACES_IN_A_BEAT)
+  // A time is told by its beat, so it is of everybody who has one on that.
+  const on = new Map<number, Set<string>>()
+  for (const { found, note } of those) {
+    const place = placeIn(note)
+    on.set(place, (on.get(place) ?? new Set()).add(found.part))
+  }
+  const all = new Set(those.map(({ found }) => found.part))
+  return those.map(({ note }) => {
+    const { atSec, durSec, beat } = note
+    const meant = [...(on.get(placeIn(note)) ?? [])]
+    return {
+      ...{ startSec: atSec, endSec: endsAt(atSec + durSec, timeline), weight: durSec, beat },
+      ...(meant.length < all.size && { parts: meant }),
+    }
   })
+}
 
 /** When a note is over in the file. What is held over the end of a piece that goes round is heard at its start. */
 const endsAt = (sec: number, { loop, seconds }: Timeline): number =>
