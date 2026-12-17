@@ -17,6 +17,7 @@ import { type Shelf, shelfSound } from '../piece/shelf'
 import { bankFinder } from '../piece/sounds'
 import { playerOf } from '../piece/strikes'
 import { handOfInstrument, handOfRecording, PLAYED_BY } from '../piece/whose-hand'
+import { ENDED, HATS, kitOf } from './kit-support'
 import { finderOf } from './piece-support'
 
 /** The hand that each of these parts is played by in a piece that is performed. */
@@ -152,6 +153,19 @@ describe('whose hand plays a recording', () => {
     expect(by('strings', 'Viola pizz')).toBe('plucked')
     expect(by('strings', 'Low', ['harp'])).toBe('plucked')
     expect(by('strings', 'Low', ['cello'])).toBe('strings')
+  })
+
+  it('is that of drums for a kit, whatever it is called and filed under', async () => {
+    expect(by('kit', 'Felt kit', ['orchestra'])).toBe('drums')
+    const { id, instrument, shelf } = await kitOf(ENDED, HATS, 'Guitar shop kit')
+    const family = { value: 'percussion', from: 'person', sure: 1 } as const
+    for (const kit of [instrument, { ...instrument, family }]) {
+      const get = (asked: string) => (asked === id ? kit : shelf.get(asked))
+      const found = await shelfSound({ ...shelf, get }, id)
+      if (!found || 'wrong' in found) throw new Error(found?.wrong ?? 'there is no such kit')
+      // A guitarist would strum what is written for one moment.
+      expect(await handsOf({ kit: { sound: id } }, finderOf(found.sound))).toEqual({ kit: 'drums' })
+    }
   })
 
   it('goes with the sound into the part that plays it', async () => {

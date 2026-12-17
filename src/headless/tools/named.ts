@@ -4,11 +4,12 @@
 // `find_sounds`.
 
 import { isId } from '../../library/entry'
+import { versionName } from '../../library/instruments/own-file'
 import { type SoundQuery } from '../../library/search'
 import { type LibraryEntry, type SoundPlace } from '../../library/types'
 import { plainName } from '../names'
 import { counted, quoted } from '../say'
-import { type LibraryFolder, type ToolLibrary } from './library'
+import { type LibraryFolder, type OwnVersion, type ToolLibrary } from './library'
 import {
   AS_SAID,
   composed,
@@ -53,12 +54,13 @@ const wayTo = (roots: readonly Root[], { folder, path }: SoundPlace): readonly s
  * is in before it. Where something is written just as it was asked for, what is
  * written in another way is not meant. What has other signs than the name, or
  * than a folder before it, is meant where nothing has the same, and not at all
- * where the name is to be read just so.
+ * where the name is to be read just so. With a `type` it is one of those alone.
  */
 export async function entriesNamed(
   library: ToolLibrary,
   asked: string,
   writings: readonly Writing[] = AS_SAID,
+  type?: LibraryEntry['type'],
 ): Promise<readonly LibraryEntry[]> {
   const text = asked.trim()
   const [, path, name] = WRITTEN.exec(withNoEnding(text)) ?? []
@@ -68,7 +70,7 @@ export async function entriesNamed(
   // Folders are written as they lie in the one that was named, or with the way to that before them.
   const places = path ? [{ path }, ...inNamed(roots, namesIn(path))] : [undefined]
   async function lyingThere(named?: string): Promise<readonly LibraryEntry[]> {
-    const query = { text: named, named, limit: Infinity }
+    const query = { text: named, named, type, limit: Infinity }
     const found = await Promise.all(places.map((within) => library.search({ ...query, within })))
     return [...new Set(found.flatMap(({ hits }) => hits.map(({ entry }) => entry)))]
   }
@@ -95,6 +97,9 @@ export async function entriesNamed(
   return like.length > 0 ? like : called
 }
 
+/** Whether something is not to be offered. */
+type IsOut = (entry: LibraryEntry) => boolean
+
 /**
  * The entry with this id or this name. Undefined for a text that is neither. Of
  * several with one name, one that was rejected is taken only where all of them were.
@@ -102,34 +107,129 @@ export async function entriesNamed(
 export async function entryNamed(
   library: ToolLibrary,
   asked: string,
-  isOut: (entry: LibraryEntry) => boolean = () => false,
+  isOut: IsOut = () => false,
   writings: readonly Writing[] = AS_SAID,
 ): Promise<NamedEntry | undefined> {
   const text = asked.trim()
-  if (isId(text)) {
-    const entry = library.get(text)
-    return entry ? { entry } : { wrong: `the library has nothing with the id ${text}`, near: [] }
-  }
+  if (isId(text)) return withId(library, text)
+  const own = library.instruments?.named(text)
   const entries = await entriesNamed(library, text, writings)
+  if (own && 'entry' in own && isMeant(own, { text, entries, isOut, writings })) {
+    return { entry: own.entry }
+  }
+  if (entries.length > 0) return oneOf(library, text, entries, isOut)
+  return own && 'wrong' in own ? { wrong: own.wrong, near: [] } : undefined
+}
+
+/**
+ * Whether a name means the instrument that was made here under it, and nothing
+ * else that is called so: whoever made it gave it that name. One that was
+ * rejected comes after what was not, and one with another sign after what has
+ * the same.
+ */
+function isMeant(
+  { name, version, entry }: Extract<OwnVersion, { readonly entry: unknown }>,
+  its: {
+    readonly text: string
+    readonly entries: readonly LibraryEntry[]
+    readonly isOut: IsOut
+    readonly writings: readonly Writing[]
+  },
+): boolean {
+  const { text, entries, isOut, writings } = its
+  const isCalled = likenessTo([text], writings)
+  const isSo = [name, versionName(name, version)].some((each) => isCalled([each]) > 0)
+  if (!isSo && writings === JUST_SO) return false
+  return !entries.some(
+    (each) => (isOut(entry) && !isOut(each)) || (!isSo && isCalled([each.name]) > 0),
+  )
+}
+
+/**
+ * The recording with this id or this name. One can lie in a library under
+ * several names, and be given another, so what one of its files is called names
+ * it as well, and that is said.
+ */
+export async function recordingNamed(
+  library: ToolLibrary,
+  asked: string,
+  isOut: IsOut = () => false,
+): Promise<NamedEntry | undefined> {
+  const text = asked.trim()
+  if (isId(text)) {
+    const its = withId(library, text)
+    return 'entry' in its && its.entry.type !== 'sound' ? undefined : its
+  }
+  const called = await entriesNamed(library, text, AS_SAID, 'sound')
+  const entries = called.length > 0 ? called : await withFile(library, text)
   if (entries.length === 0) return undefined
+  const name = lastIn(text)
+  if (entries.some((each) => plainName(each.name) === plainName(name))) {
+    return oneOf(library, text, entries, isOut)
+  }
+  const [entry, ...others] = entries
+  return others.length > 0
+    ? oneOf(library, text, entries, isOut, 'have a file')
+    : { entry, said: `${quoted(name)} is a file of what the library calls ${quoted(entry.name)}` }
+}
+
+const withId = (library: ToolLibrary, id: string): NamedEntry => {
+  const entry = library.get(id)
+  return entry ? { entry } : { wrong: `the library has nothing with the id ${id}`, near: [] }
+}
+
+/** What is called by a text that can have folders before it. */
+const lastIn = (text: string): string => withNoEnding(text).split(/[\\/]/).at(-1) ?? ''
+
+/** The one that is taken of all that a name leads to, with what there is to say of the others. */
+function oneOf(
+  library: ToolLibrary,
+  asked: string,
+  entries: readonly LibraryEntry[],
+  isOut: IsOut,
+  are = 'are',
+): NamedEntry {
   const entry = entries.find((each) => !isOut(each)) ?? entries[0]
   const others = entries.filter((each) => each !== entry)
   if (others.length === 0) return { entry }
   const left = others.filter((each) => !isOut(each))
-  const told = left
-    .slice(0, OTHERS)
-    .map((other) => `${other.id} in ${quoted(folderOf(library, other))}`)
+  const those = left.slice(0, OTHERS)
+  /** Where one lies: its folder, and its file as well where another of those that are told lies beside it. */
+  const lies = (one: LibraryEntry): string => {
+    const folder = folderOf(library, one)
+    const isBesideAnother = [entry, ...those].some(
+      (other) => other !== one && folderOf(library, other) === folder,
+    )
+    return `${quoted(folder)}${isBesideAnother ? ` as ${quoted(fileOf(library, one))}` : ''}`
+  }
+  const told = those.map((other) => `${other.id} in ${lies(other)}`)
   const more = left.length > OTHERS ? [`${left.length - OTHERS} more`] : []
   const out = others.length - left.length
-  const [name] = withNoEnding(text).split(/[\\/]/).slice(-1)
   return {
     entry,
     said: [
-      `${counted(others.length + 1, 'sound')} are called ${quoted(name)}, and the one in ${quoted(folderOf(library, entry))} was taken`,
+      `${counted(others.length + 1, 'sound')} ${are} called ${quoted(lastIn(asked))}, and the one in ${lies(entry)} was taken`,
       ...(told.length > 0 ? [`The others: ${[...told, ...more].join(', ')}`] : []),
       ...(out > 0 ? [`${out} more ${out === 1 ? 'was' : 'were'} rejected`] : []),
     ].join('. '),
   }
+}
+
+/** The recordings that have a file which is called so, whatever the library calls them. */
+async function withFile(library: ToolLibrary, text: string): Promise<readonly LibraryEntry[]> {
+  const roots = library.folders()
+  const isCalled = likenessTo(stepsIn(withNoEnding(text)), AS_SAID, WITH_GAPS)
+  const { hits } = await library.search({ type: 'sound', limit: Infinity })
+  return surest(
+    hits.map(({ entry }) => entry),
+    ({ places }) =>
+      Math.max(
+        0,
+        ...places.map((each) =>
+          each.stretch ? 0 : isCalled(wayTo(roots, each).map(withNoEnding)),
+        ),
+      ),
+  )
 }
 
 /** Whether a text is the name of a file, by how it ends. */
@@ -188,6 +288,14 @@ export function placesOf(library: ToolLibrary, entry: LibraryEntry): readonly So
     others.every((places) => places.some((each) => isBeside(each, place))),
   )
 }
+
+/** What the file of an entry is called, or the entry where it has none. */
+const fileOf = (library: ToolLibrary, entry: LibraryEntry): string =>
+  liesIn(placesOf(library, entry)).at(0)?.path.split('/').at(-1) ?? entry.name
+
+/** What names the file of an entry and no other: the folder it lies in, and the file. */
+export const placeOf = (library: ToolLibrary, entry: LibraryEntry): string =>
+  `${folderOf(library, entry)}/${fileOf(library, entry)}`
 
 /** The folder an entry lies in, as its place says it: the folders over it, or the named one where there are none. */
 export function folderOf(library: ToolLibrary, entry: LibraryEntry): string {

@@ -175,9 +175,9 @@ On Linux none are known.
 ### Folders that are refused
 
 A whole disk, a whole home folder and whatever holds one, the folders of the system, and
-the library's own. Where programs keep their files, such as in `/Library`, `~/Library`,
-`/Applications`, `/opt`, `/tmp`, `C:\Program Files` and `AppData`, all of it is refused and
-a folder in it is taken.
+those that the library and its instruments are kept in. Where programs keep their files,
+such as in `/Library`, `~/Library`, `/Applications`, `/opt`, `/tmp`, `C:\Program Files` and
+`AppData`, all of it is refused and a folder in it is taken.
 
 ```text
 "/home/you" is a whole home folder. Name the folder your samples are in, such as ~/Music/Samples.
@@ -548,9 +548,169 @@ named, and was not counted in this way.
 
 ## Instruments out of recordings
 
-An instrument is played by notes, as those that ship are. Two things make one: names
-with notes in them, and the file of a sampler. Its `params` in a piece are those of
+An instrument is played by notes, and a kit by the names of its drums, as those that ship
+are. Three things make one: a call of `make_instrument`, names with notes in them, and the
+file of a sampler. Its `params` in a piece are those of
 [`zone-sampler`](./zone-sampler.md#parameters).
+
+### Made with one call
+
+`make_instrument` makes a kit, or an instrument with notes, out of recordings of the library,
+whatever they are called and wherever they lie. They stay there. What is made is a file that
+names each of them by its id. This is `kit.json`, with drums out of two folders:
+
+```json
+{
+  "name": "attic machine",
+  "drums": {
+    "kick": { "sound": "BD 04", "tune": 2 },
+    "snare": ["SD 1", "SD 2"],
+    "clap": "CP 1",
+    "closed hat": ["CH 1", "CH 2", "CH 3"],
+    "open hat": "OH 1",
+    "crash": "CY 1"
+  }
+}
+```
+
+```sh
+live-mix make-instrument kit.json
+```
+
+```text
+"attic machine" is made: a kit of 6 drums out of 9 recordings, which stay where they are (attic machine@1, lib:hhlstqvdqnne).
+- kick: "BD 04" (tune 2)
+- snare: "SD 1" and "SD 2" in turn
+- clap: "CP 1"
+- closed hat: "CH 1", "CH 2" and "CH 3" in turn. It stops the open hat
+- open hat: "OH 1"
+- crash: "CY 1"
+- weak: kick, clap, open hat and crash have one recording each, so every stroke of them is the same. A list of recordings is taken in turn.
+- levels: Beside the kick, as loud as the ear has them: snare -3.5 dB, clap -5.3 dB, closed hat -14.9 dB, open hat -5.3 dB, crash 0.5 dB.
+- note: The kick is heard as A1, 9 cents over it: "tune": 1.91 puts it there.
+- to play it: a part with {"sound":"attic machine"}, and in a section {"steps":{"kick":"x... x...","snare":".... x..."}}
+- its file: "/home/you/.live-mix/instruments/attic machine@1.sfz"
+- a change to it: {"from":"attic machine","change":{"drums":{"snare":{"level":-2}}}}, which makes the snare 2 dB softer
+```
+
+| Input of `make_instrument` | What it is                                                                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`                     | Needed for a new one: what a piece calls it by, 60 signs at most. The name of something that ships, or of a sound that was made here, is refused |
+| `drums`                    | A kit: each drum with a recording, or with a list of them                                                                                        |
+| `notes`                    | An instrument with notes: each key (`E2`, `F#3`, `Bb4`) with a recording or a list of them. Or a list of recordings alone, whose notes are heard |
+| `of`                       | One recording in which somebody plays single notes, by its id or its name                                                                        |
+| `stops`                    | Which drums of a kit end which: `{"ride": ["open hat"]}`. Left out, a closed hat and a pedal hat end the open one. `{}` is for none              |
+| `from`                     | One that was made like this, by its name, by that of a version (`attic machine@1`) or by its id. Alone, it is told of                            |
+| `change`                   | What is to be different from the one in `from`: `drums`, `notes` or `stops`, and in them only what changes                                       |
+| `check`                    | `true` tells what would come of it and keeps nothing                                                                                             |
+
+One of `drums`, `notes`, `of` and `from` is needed, and only one. A recording stands there with
+its id or its name, or with more that is said of it:
+
+| Of a recording | What it is                                                                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| `sound`        | Needed. Its id or its name                                                                               |
+| `from`, `to`   | The part of it that is played, in seconds                                                                |
+| `strength`     | The strokes that it is for, as a list of the softest and the hardest: `[90, 127]`. They go from 1 to 127 |
+| `tune`         | -24 to 24 half steps. `0.1` is 10 cents                                                                  |
+| `level`        | -48 to 24 dB, beside what it is put right by                                                             |
+| `pan`          | -1 to 1, from left to right                                                                              |
+
+- **The names of drums** are those of [a pattern](./pieces.md#the-drums-of-a-kit), with all the
+  other words for them. Any other name is a drum of its own, such as `door`, and a pattern has
+  it by that. One that is a letter off a drum that is known is refused, with that drum. A word that
+  stands for a drum in the names of files, such as `kik`, is taken, and a pattern writes that one.
+  A key such as `C2` or `36` is no name of a drum.
+- **Several recordings of one drum or key** are played in turn. Where some are 6 dB softer than
+  others, or more, those are for softer strokes, in as many steps as lie so far apart. Fourteen
+  recordings of one bass drum, two at each of seven strengths, came out in four steps. With
+  `"strength": [1, 127]` on each they are played in turn all the same, and brought to one level.
+- **A key** plays up to the middle between it and the next one, and the first and the last go an
+  octave further.
+
+What is put right is told. A note that is heard 1 to 60 cents off its key is tuned. Notes are
+brought to one loudness, or to a line that rises or falls by a quarter of a dB for each half step
+at most, and none is turned up by more than 24 dB. The drums of a kit stay as loud beside each
+other as they were recorded, and only what is played in turn is brought to one level. Silence
+before a stroke is cut away. An end that still sounds is faded over 20 ms. Where the left and
+the right side cancel each other, one of them is turned over.
+
+Of a kit is told how loud each drum is beside the kick, and which note the kick is heard as. A
+drum that another one ends is hardly ever heard whole. So it is told twice where that makes a
+difference. With `"stops": {"closed hat": ["open hat", "crash"]}` the kit above has
+`crash 0.5 dB (-1.5 dB where it is ended after 0.15 s)`.
+
+What only another recording mends is told as `weak`: one recording for all the strokes of a
+drum, a note that cannot be told, one that rings far shorter than those beside it, keys that lie
+more than nine half steps apart, and a recording that was turned up so far that its noise comes
+up with it. So is a note that stops dead. A piano, a guitar, a bell and whatever else is struck or
+plucked rings on from where its recording was cut, if the name of the instrument says that it is
+one, or the names of its recordings do. Where none of them does, it rings on only if it is 6 dB
+softer by then than at its loudest. If it is not, a note that is held for longer ends there at once.
+
+A finger that comes off a key or a string ends a note as well: it rang, and is 18 dB softer or more
+within a quarter of a second. That is told with the change that mends it, such as
+`{"E2":{"to":1.3}}`. The recording then ends right before that, and the note rings on from there.
+Nothing is said of what is bowed or blown, which nobody can let ring on. Of one that was held for
+less than 0.4 s nobody can tell how it would have gone on. Of 307 recordings of struck and plucked
+notes, most of which had rung out, three were taken for notes that were let go.
+
+#### Out of one recording
+
+`of` finds the strokes in a recording in which somebody plays single notes:
+
+```sh
+live-mix make-instrument name="evening piano" of="Evening take"
+```
+
+```text
+"evening piano" is made: an instrument of 3 keys out of 6 strokes of one recording, "Evening take", which stays as it is (evening piano@1, lib:dfp5ycgx43ln).
+- keys: C3 (soft and hard), Eb3 (soft and hard), F#3 (soft and hard). It is played from C2 to F#4
+- put right: On C3, Eb3 and F#3 the softer recordings are for soft strokes and the harder ones for hard strokes, 10 dB apart as they were played. With "strength":[1,127] on each they are played in turn.
+- to play it: a part with {"sound":"evening piano"}, and in a section {"notes":"C3:1 Eb3:1"}
+- a note lasts as long as its recording: 2 s. One that stops while it sounds rings on from there
+- from pp to ff: 10 dB by its recordings. A part plays it so with "range":10
+…
+```
+
+It takes the strokes that stand alone, last 0.22 s or longer and have a note that can be told,
+up to four for each key. One that is cut before it is 6 dB softer has to last 0.4 s, and is left
+out where the same key has one that rings on. One that was let go while it rang is played up to
+there, and rings on. One that a bow or a breath kept going is over where nothing but the room is
+left of it. What it leaves out it tells, with the times and the reason. Where drums are struck in
+the recording the call is refused, with one that makes a kit of them. Where no stroke is heard the
+sound is even from its start to its end, or silent.
+
+#### Versions
+
+A change makes the next version, and nothing is written over:
+
+```sh
+live-mix make-instrument from="attic machine" change='{"drums":{"clap":{"level":3.3},"crash":null}}'
+```
+
+```text
+"attic machine" is changed: a kit of 5 drums out of 8 recordings, which stay where they are (attic machine@2, lib:idn7bbbi6ytl). What was made with attic machine@1 plays that as before.
+- changed: clap has {"level":3.3}, crash is taken away
+…
+```
+
+- `null` takes away a drum, a key or something that was said of a recording. A `level` or a
+  `tune` is what it is to be from then on, and no step from what it was: a clap that has 3.3 and
+  is to be 2 dB softer gets 1.3.
+- The name means the newest version, and `attic machine@1` the first. A piece keeps the version
+  that it was made with, and gets the newest by a change that names the instrument again.
+- With another `name` beside `from`, it is a new instrument, and the old one stays.
+
+#### What it refuses, and what it needs
+
+- A loop, a recording with six strokes or more, and one that is longer than 20 s for a drum or
+  60 s for a note are refused, with a stretch of it that would do. With `from` or `to` it is
+  taken as it stands.
+- 128 drums or keys are the most, with 32 recordings on each, and 512 in a list without keys.
+- An instrument has none of its sound in it. Where a recording went away, a piece that plays the
+  instrument is refused, with the name of that recording and where it lay. It plays again once
+  that is back.
 
 ### Files that are named by note
 
@@ -581,12 +741,15 @@ Glass bowl A4 v1 1.wav   Glass bowl A4 v1 2.wav   Glass bowl A4 v2 1.wav   …
 | `.adg`, `.adv` of Live         | The recordings of its samplers and drum pads, their keys, layers, tuning and envelope               | [Racks and presets of Live](./instrument-formats.md#racks-and-presets-of-live)                           |
 | `.exs` of Logic and GarageBand | Zones and groups with their keys, velocities, tuning and level                                      | [Instruments of the sampler](./instrument-formats.md#instruments-of-the-sampler-in-logic-and-garageband) |
 
+An `.sfz`, an `.adg` and an `.exs` can say which of their drums end which, as a closed hat ends
+the open one, and [a piece](./pieces.md#the-drums-of-a-kit) does as they say.
+
 What such a file asks for beyond that is left out: filters, effects, what a wheel or a
 pedal moves, and the devices that stand beside a sampler in a rack. `describe_sounds`
 says what was left out.
 
-An `.sfz` is a text file, and the quickest way to an instrument whose files are named in
-any other way. This one, `Upright.sfz`, lies in the folder `Dusty Room`:
+An `.sfz` is a text file, which a person can write and other samplers open. This one,
+`Upright.sfz`, lies in the folder `Dusty Room`:
 
 ```text
 <control> default_path=Upright/
@@ -613,7 +776,7 @@ lib:tugonfso36zd "Upright", in the library:
 - kind: perhaps bass or piano, by its name
 - made of: 6 recordings, put together by its .sfz file, 2 layers from soft to loud
 - notes: C2 to C5
-- a note lasts as long as its recording: 3.6 s. One that stops while it sounds rings on from there
+- a note lasts as long as its recording: 3.6 s. One that stops while it sounds rings on from there, where it is 6 dB softer by then
 - from pp to ff: 28 dB by its recordings and its file. A part plays it so with "range":28
 - dies away over 0.6 s once let go
 - to play it: a part with {"sound":"lib:tugonfso36zd"}, and in a section notes: "C4:2". Its "params" are those of zone-sampler
@@ -625,6 +788,8 @@ lib:tugonfso36zd "Upright", in the library:
   which are followed where they lead into any folder that was added. Where nothing lies
   there, the recordings are looked for beside the file, in the pack that it names, and by
   their names ([in this order](./instrument-formats.md#where-its-sounds-are-looked-for)).
+- An `.sfz` can have the id of a sound in place of a path, and that sound can lie in any
+  folder ([how it is written](./instrument-formats.md#a-sound-by-its-id-and-files-that-are-made-here)).
 - What is not found is said, and with a rack of Live also which pack to add:
 
   ```text
@@ -642,8 +807,10 @@ lib:tugonfso36zd "Upright", in the library:
 
 ### What is done to the recordings
 
-An instrument is evened out as it is loaded, whatever put it together. The recordings on
-the disk stay as they are:
+An instrument is evened out as it is loaded, whether names or a file put it together. One
+that was [made with one call](#made-with-one-call) has its levels, its tuning and the starts of
+its recordings in its file, and these are taken as they stand. All else here goes for it as
+well. The recordings on the disk stay as they are:
 
 - The notes are brought to one loudness. None is turned up by more than 24 dB. Where they
   become louder or softer from low to high they stay so, up to 0.25 dB a semitone. One that
@@ -652,7 +819,8 @@ the disk stay as they are:
 - Silence before a note is cut away. One that takes a while to speak is begun earlier, so
   that it speaks on its beat.
 - Where notes are short and have fewer than four takes, those of their neighbours within five
-  semitones are played in turn with their own.
+  semitones are played in turn with their own. In one that was made with one call, a key does so
+  that has a single recording and no `level` and no `tune` of its own.
 - What is struck or plucked rings on where its recording stops while it still sounds, and a
   short hole in a recording is closed
   ([how](./instrument-formats.md#recordings-that-stop-while-they-sound)). What is bowed, blown
@@ -765,6 +933,12 @@ In `~/.live-mix/library`, or in `library` under what `LIVE_MIX_HOME` names:
 
 To throw it all away, delete the folder `library`. No sound is in it, and none is touched.
 
+Beside it is the folder `instruments`, with one file for each version of an instrument that was
+[made with one call](#made-with-one-call): `attic machine@1.sfz`. There is no sound in these
+either, and nothing can make them again. They stay when `library` is deleted, and are played
+again once the folders of their recordings are added again. A person can open one and change
+it: a copy with the next number in its name is the next version.
+
 What cannot be read of a damaged file in it counts as not there, and no answer says so.
 Before a new file is written in its place the old one is set aside, as
 `index.unread-1.json` for the first. So where corrections seem to be gone, look for
@@ -819,20 +993,21 @@ try {
 
 `DiskLibrary` of `@kieranklaassen/live-mix/node` is what the tools stand on:
 
-| Method                                 | What it takes and gives                                                                                                                                                                                                                      |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DiskLibrary.open(options?)`           | Opens the library of this computer, or begins it. `home` is where it is kept, `workers` who reads the files, `ffmpeg` its whole path, or `null` to start no other program                                                                    |
-| `add(folder, { onProgress, signal }?)` | Reads a folder. Gives a `ScanReport`: `folder`, `sounds`, `loops`, `families`, `instruments`, `away`, `known`, `read`, `passed`, `seconds`                                                                                                   |
-| `folders()`                            | Each folder with how much is in it, whether it is `there`, and how many files are `waiting` to be read                                                                                                                                       |
-| `forget(folder)`                       | Takes one out                                                                                                                                                                                                                                |
-| `refresh()`                            | Takes in what another program wrote meanwhile                                                                                                                                                                                                |
-| `search(query)`                        | `{ hits, unused, scan }`. `scan` is there while something is still to be read                                                                                                                                                                |
-| `get(id)`                              | A sound or an instrument, or `undefined`                                                                                                                                                                                                     |
-| `missing(id)`                          | Why it cannot be played now, in a sentence, with others like it. `null` when it can                                                                                                                                                          |
-| `audio(id)`                            | The samples of a sound, as they were recorded                                                                                                                                                                                                |
-| `credit(id)`                           | What its makers ask to be said                                                                                                                                                                                                               |
-| `correct(id, correction)`              | Says what it is: `by`, which is `'person'` or `'model'`, and any of `name`, `family`, `loop`, `note` (a MIDI note), `key` (`{ root, mode }`), `tempo`, `beats`, `tag` and `untag` (two lists) and `rejected`. `null` says that there is none |
-| `close()`                              | Ends what goes on and lets go of the files                                                                                                                                                                                                   |
+| Method                                 | What it takes and gives                                                                                                                                                                                                                                                       |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DiskLibrary.open(options?)`           | Opens the library of this computer, or begins it. `home` is where it is kept, `workers` who reads the files, `ffmpeg` its whole path, or `null` to start no other program                                                                                                     |
+| `add(folder, { onProgress, signal }?)` | Reads a folder. Gives a `ScanReport`: `folder`, `sounds`, `loops`, `families`, `instruments`, `away`, `known`, `read`, `passed`, `seconds`                                                                                                                                    |
+| `folders()`                            | Each folder with how much is in it, whether it is `there`, and how many files are `waiting` to be read                                                                                                                                                                        |
+| `forget(folder)`                       | Takes one out                                                                                                                                                                                                                                                                 |
+| `refresh()`                            | Takes in what another program wrote meanwhile                                                                                                                                                                                                                                 |
+| `search(query)`                        | `{ hits, unused, scan }`. `scan` is there while something is still to be read                                                                                                                                                                                                 |
+| `get(id)`                              | A sound or an instrument, or `undefined`                                                                                                                                                                                                                                      |
+| `missing(id)`                          | Why it cannot be played now, in a sentence, with others like it. `null` when it can                                                                                                                                                                                           |
+| `audio(id)`                            | The samples of a sound, as they were recorded                                                                                                                                                                                                                                 |
+| `credit(id)`                           | What its makers ask to be said                                                                                                                                                                                                                                                |
+| `correct(id, correction)`              | Says what it is: `by`, which is `'person'` or `'model'`, and any of `name`, `family`, `loop`, `note` (a MIDI note), `key` (`{ root, mode }`), `tempo`, `beats`, `tag` and `untag` (two lists) and `rejected`. `null` says that there is none                                  |
+| `instruments`                          | The instruments that were made here: `folder` is where their files are, `named(name)` is the newest version of a name or the one that it ends with, `byId(id)` the one that an entry is. `text(version)` gives the text of a file, and `keep(name, text)` writes the next one |
+| `close()`                              | Ends what goes on and lets go of the files                                                                                                                                                                                                                                    |
 
 What is known of an entry stands in it with its source, as `{ value, from, sure }`: its
 `family`, `loop`, `note`, `key`, `tempo`, `beats` and, for one that was turned down,
@@ -889,6 +1064,18 @@ that somebody dropped on it:
   empty library, and printed what is shown. The same folder was then taken away, moved,
   forgotten and added again, and files of the library were damaged, with what is told above.
   Not run: `fetch_sounds` with a link that works, and anything of Splice.
+- **Instruments made with one call.** These commands ran in the same way over a folder of nine
+  drums and one take, which were computed for this page. Beside that the tool was tried on free
+  recordings, which are not in the repository, and its notes were measured once more in another
+  way. All 838 recordings with a note in their name, out of 18 folders, came to that key: in 15
+  of the folders the one an octave over the name, for the names there count octaves another way.
+  Of 69 notes of a piano whose names did not say it, 52 were placed, all of them right, and 17
+  were left out and told. Of 312 recordings that were heard for sure, half lay within 0.9 cents
+  of the other measure, and 8 more than 10 cents off. Of 540 single notes that were damped before
+  the next one, `of` kept 407 or had four of their key already. It is not always right: an octave
+  struck at once was kept as one note in 44 of 96 tries, and beside 302 single notes 5 were kept
+  where nothing was struck. A take of ten minutes took 26 s of processor time at most on a Linux
+  container, and 1.02 GB of memory. It was not tried on a Mac.
 - **A real library.** 20,863 sounds were read on an Apple M4 with 32 GB, in about five minutes
   with three threads at low priority and 2,685 MB of memory at most. 129 instruments were made
   of them: 63 from `.exs`, 8 from `.adg`, 8 from `.adv` and 50 from names of notes. What was
@@ -906,4 +1093,4 @@ that somebody dropped on it:
 - **Not tried**: Windows, disks in FAT or exFAT, network drives, a real folder in a cloud, and
   libraries much larger than that one.
 - **Nobody has listened** to what comes out of an instrument beside the program that made its
-  file.
+  file, nor to one that was made with one call.

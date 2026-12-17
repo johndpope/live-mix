@@ -2,7 +2,7 @@
 
 What the report says, and the list before the last render.
 
-"No problem found" says that nothing broke, and is said of a piece with no tune or end.
+"No problem found" says that nothing broke, also of one with no tune or end.
 
 ## The report, in this order
 
@@ -54,10 +54,11 @@ No problem is found, and B stands 0.9 dB over A. More level in B is no help: the
 }
 ```
 
-Now it is 6 dB. A copy tells what a phone plays of it, at -24 too, and there it is 5:
+Now it is 6 dB. A copy tells what a phone plays, and there it is 5. Its own title keeps it out of the versions:
 
 ```json change
 {
+  "title": "On a phone",
   "mix": {
     "loudness": -24,
     "effects": [
@@ -74,7 +75,7 @@ The line `since second-bridge@1` tells what moved. What moved unmeant is the nex
 
 Go through it all at the final loudness. Only the copy for a phone stays at -24, its two effects in place of the chain: at -14 its limiter left 3.6 of these 5 dB. Mend all that fails in one version, and begin at 1 again.
 
-1. The biggest section stands 3 dB or more over every one before it, in the table and in the copy for a phone. An earlier one that is as loud gets less to do, not less `level`.
+1. The biggest section stands 3 dB or more over every one before it, in the table and in that copy. An earlier one that is as loud gets less to do, not less `level`.
 2. In that copy the opening lies at most 8 dB under it, or nobody hears that it began. A higher octave brings it up.
 3. It is wider, except for a piano alone. `measure_audio` with `from` and `to` says how far the sides lie under the middle: here 11 dB in B. Where a kick comes in, ask a copy with the `filter` alone.
 4. Where something opens, `highs` rise from section to section ([movement](movement.md)).
@@ -87,11 +88,11 @@ Go through it all at the final loudness. Only the copy for a phone stays at -24,
 
 ## Then somebody hears it
 
-**First one who does not know the story**, for you hear what you meant. If you can start another agent, give it the sound alone, beside a piece that the person liked and one that they did not, equally loud and without names: sing me the tune, where are you lost, where would you stop, which would you send? If it ranks those two wrongly, look up its seconds and leave its taste.
+**First one who does not know the story**, for you hear what you meant. If you can start another agent, give it the sound alone, beside a piece the person liked and one they did not, equally loud, without names: sing me the tune, where are you lost, where would you stop, which would you send? If it ranks those two wrongly, look up its seconds and leave its taste.
 
 **Then the person.** After three rounds send the path, what was measured, and one question about one place ([by-ear](by-ear.md)). If nobody answers, stop when the list asks for nothing.
 
-Send what they say to `keep_verdict`, in their own words, and keep it in `taste.md` beside the music.
+Send their own words to `keep_verdict`, and keep them in `taste.md` beside the music.
 
 ## From their words to a change
 

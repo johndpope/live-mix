@@ -12,11 +12,13 @@ import { BUDGET } from '../../game/loader'
 import { type MusicSound, renderMusic, type RenderMusicOptions } from '../game/music'
 import { saidOfMusic } from '../game/music-said'
 import { truePeakOf } from '../piece/finish'
+import { type Piece } from '../piece/format'
 import { HeldRenders } from '../piece/held'
 import { mixOf } from '../piece/mix'
 import { renderPiece } from '../piece/render'
 import { dbOf, gainOf, hear, loudnessOf } from '../piece/series'
 import { apart, around, inARow, RATE, SOUNDS, summed } from './game-support'
+import { barOf, kitOf, pieceWith } from './kit-support'
 import { pieceOf, STRICT } from './piece-support'
 import { readAssetsFromSource } from './support'
 
@@ -56,6 +58,11 @@ const EVENING: JsonObject = {
 
 const LAYERS = { tune: { parts: ['bell'] }, beat: { parts: ['thud'] } }
 
+/** A piano of which nothing goes on by itself through the piece, which a phrase would begin anew. */
+const CLEAN: JsonObject = { sound: 'tine-piano', preset: 'Clean and open' }
+/** An open hat at the end of a bar, which the closed one at its start ends in the next. */
+const HATS: JsonObject = { steps: { hat: 'x...............', 'open hat': '..............x.' } }
+
 /** What several pieces here have in common is made once. */
 const RUN = { sampleRate: RATE, sliceMs: 0, held: new HeldRenders() }
 
@@ -70,10 +77,12 @@ const saidOf = async (document: JsonObject, made: MusicSound): Promise<string> =
   saidOfMusic(await pieceOf(document, ...SOUNDS), {}, made).join(' ')
 
 /** The mix of a piece before it is finished: with no limiter over it, and as loud as it comes. */
-const mixedOf = async (document: JsonObject) => {
-  const { prepared, parts } = await renderPiece(await pieceOf(document, ...SOUNDS), RUN)
+async function mixedFrom(piece: Piece): Promise<PlanarAudio> {
+  const { prepared, parts } = await renderPiece(piece, RUN)
   return mixOf(prepared, parts, { sliceMs: 0 })
 }
+const mixedOf = async (document: JsonObject): Promise<PlanarAudio> =>
+  mixedFrom(await pieceOf(document, ...SOUNDS))
 
 /** A piece goes out in its last twentieth of a second, and a phrase of it does not. */
 const beforeItGoesOut = ({ channels, sampleRate }: PlanarAudio): PlanarAudio => ({
@@ -145,8 +154,7 @@ describe('the phrases of a piece', () => {
   )
 
   it('go as deep as the piece where a hand performs it, also once a device is out of the mix', async () => {
-    // Nothing in this preset goes on by itself through the piece, which a phrase would begin anew.
-    const keys = { sound: 'tine-piano', preset: 'Clean and open', performing: true }
+    const keys = { ...CLEAN, performing: true }
     const document: JsonObject = {
       ...{ feel: STRICT, form: 'soft full', parts: { keys, thud: 'thud' } },
       sections: {
@@ -206,6 +214,28 @@ describe('the phrases of a piece', () => {
     const { phrases, fileDb } = await madeOf(document, { beat: { parts: ['drums'] } })
     const round = around(phrases, 6 * RATE)
     expect(apart(round, await mixedOf(document), gainOf(-fileDb))).toBeLessThan(-60)
+  })
+
+  it('are the piece round after round, where one ends a drum and lets a key go in the next', async () => {
+    const kit = await kitOf()
+    const document: JsonObject = {
+      // The foot stays down, so a key rings until it is struck again in the round after.
+      ...{ loop: true, parts: { kit: { sound: kit.id }, keys: { ...CLEAN, pedal: 'down' } } },
+      sections: { a: { bars: 1, play: { kit: HATS, keys: 'C4:1 E4:1 r:2' } } },
+    }
+    const piece = await pieceWith(document, kit)
+    const { phrases, fileDb } = await renderMusic(piece, RUN)
+    const round = around(phrases, 2 * RATE)
+    expect(apart(round, await mixedFrom(piece), gainOf(-fileDb))).toBeLessThan(-60)
+  })
+
+  it('end a drum at the start of a round also where the piece itself ends before it', async () => {
+    const kit = await kitOf()
+    const roundOf = async (loop: boolean): Promise<PlanarAudio> => {
+      const { phrases } = await renderMusic(await pieceWith(barOf(kit, HATS, { loop }), kit), RUN)
+      return around(phrases, 2 * RATE)
+    }
+    expect(apart(await roundOf(false), await roundOf(true))).toBeLessThan(-60)
   })
 
   it('step back at the start of a round for a stroke at the end of the one before', async () => {

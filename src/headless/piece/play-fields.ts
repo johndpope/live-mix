@@ -3,9 +3,12 @@
 
 import { type FieldReader, type Fields, inside } from '../fields'
 import { type BarShape, type MusicKey, type Phrase, type TimedChord } from '../music'
-import { MOST_NOTES } from '../music/bars'
+import { MOST_NOTES, NEAR } from '../music/bars'
 import { amount, counted, quoted } from '../say'
 import { type PartSound } from './format'
+
+/** The most places of a motif that are written out where it is told how it comes again. */
+const MOST_PLACES = 8
 
 /** What a play is read against. */
 export interface PlayContext {
@@ -62,6 +65,30 @@ export function readPlaces(
 /** What is said of something that goes on past the end of its section. */
 export const pastItsEnd = ({ beatsPerBar, bars }: BarShape): string =>
   `goes on past the end of the section, where it is cut off after ${counted(beatsPerBar * bars, 'beat')}`
+
+/**
+ * What is said of a motif that is all a part plays, where it is over before
+ * the last bars of the section begin. Notes and steps come again there, and a
+ * motif does not. `isText` is for one that is written as its name alone.
+ */
+export function leftEmpty(
+  name: string,
+  beats: number,
+  { beatsPerBar, bars }: BarShape,
+  isText: boolean,
+): string | undefined {
+  const taken = Math.ceil(beats / beatsPerBar - NEAR)
+  if (taken === 0 || taken >= bars) return undefined
+  const isWhole = Math.abs(taken * beatsPerBar - beats) < NEAR
+  const long = isWhole ? counted(taken, 'bar') : counted(beats, 'beat')
+  const empty = taken + 1 === bars ? `bar ${bars} is` : `bars ${taken + 1} to ${bars} are`
+  const times = Math.ceil(bars / taken)
+  const all = Array.from({ length: times }, (_, time) => amount(time * taken * beatsPerBar))
+  const places = times > MOST_PLACES ? [...all.slice(0, 3), '…', all[times - 1]] : all
+  const at = `"at": [${places.join(', ')}]`
+  const again = isText ? `{"motif": ${quoted(name)}, ${at}}` : at
+  return `${quoted(name)} has ${long} and is played once, so ${empty} empty. ${again} plays it to the end`
+}
 
 /** Whether the section has the one tempo that a loop is fitted to. It is said where it has not. */
 export function keepsTempo(

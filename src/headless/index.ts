@@ -116,10 +116,14 @@ export {
   type FetchedSounds,
   type FetchOrder,
   type FetchSounds,
+  type FoundOwn,
+  type KeptVersion,
   type KnownSounds,
   type LibraryFolder,
   type LibraryFound,
   type LibraryScan,
+  type OwnInstruments,
+  type OwnVersion,
   type ToolLibrary,
 } from './tools/library'
 export { HEADLESS_TOOLS, TOOL_INSTRUCTIONS } from './tools/list'

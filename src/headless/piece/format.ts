@@ -124,11 +124,23 @@ export interface PartSound {
   readonly drums?: Readonly<Record<string, number>>
   /** Whose hand plays it, where that is known of more than its name. */
   readonly hand?: HandName
+  /** What ends those of its drums that others stop, by their notes. Absent where none does. */
+  readonly stops?: ReadonlyMap<number, Stop>
   /** What its recordings are known by: other recordings have another. Absent when it has none. */
   readonly content?: string
   /** What its licence asks to be said where it is used. */
   readonly credit?: string
   readonly plays: InstrumentSound | RecordedSound
+}
+
+/** What ends a drum of a kit, as a closed hat ends the open one. */
+export interface Stop {
+  /** The notes whose strokes do. Its own is one of them only where the kit says so. */
+  readonly by: ReadonlySet<number>
+  /** How many seconds it takes to go then. */
+  readonly fadeSec: number
+  /** How long all of it is, in seconds as it was recorded. For ever, where it goes round. */
+  readonly wholeSec: number
 }
 
 // --- Parts --------------------------------------------------------------------------

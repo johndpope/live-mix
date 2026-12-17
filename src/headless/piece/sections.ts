@@ -15,8 +15,9 @@ import {
   SCALES,
   type TimedChord,
 } from '../music'
-import { nearestNames } from '../names'
+import { listed, nearestNames } from '../names'
 import { amount, quoted, shown } from '../say'
+import { drumNamed } from './drums'
 import { type Line, type Move, type PartSound, type Section } from './format'
 import { targetName } from './lanes'
 import { meansMoves } from './long-moves'
@@ -94,6 +95,8 @@ interface Written {
 interface Whole {
   readonly fields: ReadonlyMap<string, Written>
   readonly play: ReadonlyMap<string, Written>
+  /** What each part plays in the section that this one is like. */
+  readonly before: ReadonlyMap<string, Written>
   readonly moves: ReadonlyMap<string, Written>
   readonly pedal: ReadonlyMap<string, Written>
 }
@@ -136,6 +139,7 @@ function wholes(sections: ReadonlyMap<string, Fields>, reader: FieldReader): Map
         ...fields.map(([key, value]) => [key, { value, of: name }] as const),
       ]),
       play: taken('play'),
+      before: from?.play ?? new Map<string, Written>(),
       moves: taken('moves'),
       pedal: taken('pedal'),
     }
@@ -145,6 +149,19 @@ function wholes(sections: ReadonlyMap<string, Fields>, reader: FieldReader): Map
   for (const name of sections.keys()) within(name, [])
   return done
 }
+
+/** The rows of steps in what a part plays, by their names. */
+function rowsIn(play: unknown): [name: string, signs: unknown][] {
+  if (Array.isArray(play)) return play.flatMap(rowsIn)
+  const { steps } = asFields(play)
+  return Object.entries(asFields(steps))
+}
+
+const asFields = (value: unknown): Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Fields) : {}
+
+/** A row in which something strikes. */
+const STRIKES = /[xXo1]/
 
 // --- Reading -----------------------------------------------------------------------
 
@@ -243,6 +260,7 @@ class SectionReader {
     const isRead = ({ of }: Written): boolean => of === this.name || !this.full
     for (const [part, written] of play) {
       if (!isRead(written)) continue
+      this.tellSilent(part, written)
       const line = this.at(inside('play', part), written, (value, path, found) => {
         const sound = context.sounds.get(part)
         if (sound) {
@@ -295,6 +313,27 @@ class SectionReader {
       moves: moving,
       ...this.pedals(bars * beatsPerBar),
     }
+  }
+
+  /**
+   * Says which drums of a kit fall silent here, where this section wrote rows
+   * for it: they are all that is played, and none of the ones before is added.
+   */
+  private tellSilent(part: string, { value, of }: Written): void {
+    const before = this.whole.before.get(part)
+    const drums = this.context.sounds.get(part)?.drums
+    const rows = rowsIn(value)
+    if (of !== this.name || !before || !drums || rows.length === 0) return
+    const here = new Set(rows.map(([name]) => drumNamed(name, drums)))
+    const silent = rowsIn(before.value).flatMap(([name, signs]) => {
+      const drum = drumNamed(name, drums)
+      return drum !== undefined && STRIKES.test(String(signs)) && !here.has(drum) ? [name] : []
+    })
+    if (silent.length === 0) return
+    const path = inside(inside(inside('sections', this.name), 'play'), part)
+    const are = `${listed(silent)} ${silent.length === 1 ? 'is' : 'are'} silent here`
+    const message = `takes the place of all that ${quoted(part)} does in ${before.of}, so ${are}`
+    this.told.push({ kind: 'mended', path, message })
   }
 
   /** How its parts are pedalled in its `beats`, for those it says it of. */

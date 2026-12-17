@@ -33,6 +33,7 @@ import {
   WELL,
 } from './look'
 import { entryNamed } from './named'
+import { playedAs } from './own-named'
 import { noPlace, placeNamed } from './packs'
 import { type LeftOut, leftOutOf, type Rejected, rejectedIn } from './rejected'
 import { bankLine } from './say-bank'
@@ -249,18 +250,31 @@ function bankListed(all: readonly CatalogueEntry[], { kind }: Asked, rejected: R
   )
 }
 
+/** Whether it is an instrument that was made here, whose name leads to the newest version of it. */
+const isMadeHere = ({ entry }: SearchHit): boolean =>
+  entry.type === 'instrument' && entry.own?.version !== undefined
+
 /** How what was found is used, with the first of each as the example. */
-function usage({ own, made, bank }: Told): string {
+async function usage({ own, made, bank }: Told, works: ToolHost['works']): Promise<string> {
   const written = ({ id, preset }: CatalogueEntry, field: 'sound' | 'device'): string =>
     JSON.stringify({ [field]: id, ...(preset !== undefined && { preset }) })
   const played = bank.find(({ kind }) => kind !== 'effect')
   const effect = bank.find(({ kind }) => kind === 'effect')
   const recipe = bank.find(({ kind }) => kind === 'recipe')
-  const [first] = [...own.map(({ entry }) => entry.id), ...made.map(newestOf)]
+  const [hit] = own
+  const isByName = hit !== undefined && isMadeHere(hit)
+  const first = isByName
+    ? await playedAs(hit.entry.name, hit.entry, works)
+    : [...own.map(({ entry }) => entry.id), ...made.map(newestOf)].at(0)
   const sound = first ? JSON.stringify({ sound: first }) : played && written(played, 'sound')
   const isLoop = own.some(({ entry }) => entry.type === 'sound' && entry.loop.value)
   return [
     ...(sound ? [`A part plays one with ${sound}.`] : []),
+    ...(own.some(isMadeHere)
+      ? [
+          'An instrument that was made here is its newest version by its name, and this one by its id.',
+        ]
+      : []),
     ...(isLoop ? ['A loop runs with {"hold":true}, and {"cut":"0-4 2-4"} cuts it up.'] : []),
     ...(effect ? [`An effect goes into "effects" as ${written(effect, 'device')}.`] : []),
     ...(recipe ? [`make_sound makes another of a sound effect: {"from":"${recipe.id}"}.`] : []),
@@ -398,7 +412,7 @@ async function findSounds(
     ...(without.length + made.length === 0 ? unmet(found) : []),
     ...(own?.scan ? [scanSaid(own.scan)] : []),
     ...(library && !own && look.where !== 'built-in' ? [noFolders(host)] : []),
-    ...(isAnyNamed ? [usage(told)] : []),
+    ...(isAnyNamed ? [await usage(told, host.works)] : []),
   )
   return { text: said.join('\n\n'), data: dataOf(told) }
 }

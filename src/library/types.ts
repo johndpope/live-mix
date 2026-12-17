@@ -186,6 +186,13 @@ export interface Fact<T> {
 export interface SoundStretch {
   readonly from: number
   readonly to: number
+  /** Over how many of its last frames it fades out, where it was cut while it still sounded. */
+  readonly fade?: number
+  /**
+   * Where its right side is played turned over, since it cancels the left one: all
+   * that lies above so many Hz, and 0 for all of it.
+   */
+  readonly turned?: number
 }
 
 /** Where a sound lies. */
@@ -259,6 +266,24 @@ export interface InstrumentZone {
   }
   /** Which of several takes this is, when they play in turn. */
   readonly turn?: { readonly group: number; readonly position: number; readonly of: number }
+  /** Which strokes end it, as a closed hat ends the open one: the group it is in, the groups whose strokes end it, and how long it takes to go. */
+  readonly choke?: {
+    readonly group?: number
+    readonly by?: readonly number[]
+    readonly fadeSec?: number
+  }
+}
+
+/** What is so of an instrument that was made here, and is played as its file has it: nothing is worked out anew. */
+export interface OwnFacts {
+  /** Which version of its name it is. Those before the newest are found by `name@version` and by their ids alone. */
+  readonly version?: number
+  /** The keys of its drums by their names. */
+  readonly drums?: Readonly<Record<string, number>>
+  /** The recordings it names that the library has not, by what they are called. */
+  readonly lacks?: readonly string[]
+  /** The keys that were given a level, a tuning or a place of their own, beside what puts them right. */
+  readonly asked?: readonly number[]
 }
 
 /** Several recordings that make one instrument. */
@@ -275,6 +300,8 @@ export interface LibraryInstrument {
   readonly envelope?: { readonly attackSec?: number; readonly releaseSec?: number }
   /** How much louder its own file has a hard note than a soft one, in dB, beside what is heard in its recordings: from pp to ff. */
   readonly rangeDb?: number
+  /** For one that was made here. */
+  readonly own?: OwnFacts
   readonly lowNote: number
   readonly highNote: number
   readonly tags: readonly string[]

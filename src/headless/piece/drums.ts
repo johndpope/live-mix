@@ -50,22 +50,6 @@ const KITS: Readonly<Record<string, readonly string[]>> = {
   ],
 }
 
-/**
- * The drums of the General MIDI map by their keys, from 35 up: what lies where
- * in a kit whose files say nothing of themselves.
- */
-export const GENERAL_MIDI: ReadonlyMap<number, string> = new Map(
-  [
-    ...['kick', 'kick', 'rim', 'snare', 'clap', 'snare', 'floor tom', 'closed hat', 'floor tom'],
-    ...['pedal hat', 'low tom', 'open hat', 'mid tom', 'mid tom', 'crash', 'high tom', 'ride'],
-    ...['china', 'ride bell', 'tambourine', 'splash', 'cowbell', 'crash', 'vibraslap', 'ride'],
-    ...['high bongo', 'low bongo', 'muted conga', 'high conga', 'low conga', 'high timbale'],
-    ...['low timbale', 'high agogo', 'low agogo', 'cabasa', 'shaker', 'short whistle'],
-    ...['long whistle', 'short guiro', 'long guiro', 'claves', 'high woodblock', 'low woodblock'],
-    ...['muted cuica', 'open cuica', 'muted triangle', 'open triangle'],
-  ].map((name, i) => [35 + i, name]),
-)
-
 /** Other words for a drum, and which drums can be meant, the likeliest first. */
 const ALSO: Readonly<Record<string, readonly string[]>> = {
   bd: ['kick'],
@@ -87,12 +71,30 @@ const ALSO: Readonly<Record<string, readonly string[]>> = {
   hats: ['closed hat'],
   hihat: ['closed hat'],
   hihats: ['closed hat'],
+  chh: ['closed hat'],
+  hhc: ['closed hat'],
+  closedhh: ['closed hat'],
+  closedhats: ['closed hat'],
   closedhihat: ['closed hat'],
+  closedhihats: ['closed hat'],
+  hhclosed: ['closed hat'],
+  hatclosed: ['closed hat'],
+  hatsclosed: ['closed hat'],
+  hihatclosed: ['closed hat'],
+  hihatsclosed: ['closed hat'],
   pedalhat: ['closed hat'],
   oh: ['open hat'],
-  hatopen: ['open hat'],
-  hatclosed: ['closed hat'],
+  ohh: ['open hat'],
+  hho: ['open hat'],
+  openhh: ['open hat'],
+  openhats: ['open hat'],
   openhihat: ['open hat'],
+  openhihats: ['open hat'],
+  hhopen: ['open hat'],
+  hatopen: ['open hat'],
+  hatsopen: ['open hat'],
+  hihatopen: ['open hat'],
+  hihatsopen: ['open hat'],
   tom: ['low tom', 'high tom'],
   floortom: ['low tom'],
   midtom: ['low tom', 'high tom'],
@@ -119,16 +121,22 @@ export function kitsWith(word: string): string[] {
   return Object.keys(KITS).filter((id) => drumNamed(word, kitDrums(id) ?? {}) !== undefined)
 }
 
+/** The drum a word means, among some by their names. */
+export function drumCalled(word: string, names: readonly string[]): string | undefined {
+  const asked = plainName(word)
+  const meant = [asked, ...(Object.hasOwn(ALSO, asked) ? ALSO[asked] : []).map(plainName)]
+  for (const name of meant) {
+    const drum = names.find((known) => plainName(known) === name)
+    if (drum !== undefined) return drum
+  }
+  return undefined
+}
+
 /** The note of the drum a word means, among those a kit has. */
 export function drumNamed(
   word: string,
   drums: Readonly<Record<string, number>>,
 ): number | undefined {
-  const asked = plainName(word)
-  const meant = [asked, ...(Object.hasOwn(ALSO, asked) ? ALSO[asked] : []).map(plainName)]
-  for (const name of meant) {
-    const drum = Object.keys(drums).find((known) => plainName(known) === name)
-    if (drum !== undefined) return drums[drum]
-  }
-  return undefined
+  const drum = drumCalled(word, Object.keys(drums))
+  return drum === undefined ? undefined : drums[drum]
 }

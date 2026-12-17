@@ -23,6 +23,8 @@ import { atHeardNotes } from './formats/heard-notes'
 import { type NamedZone, type ParsedFile } from './formats/parsed'
 import { parseRack } from './formats/rack'
 import { listed, namesListed, short } from './formats/sentences'
+import { stopsSaid } from './formats/stops'
+import { askedIn, isOwnMark, ownMarksIn, versionIn } from './instruments/own-file'
 import {
   type InstrumentFileKind,
   type InstrumentHost,
@@ -30,9 +32,15 @@ import {
   type NamedSound,
   type NamedStretch,
 } from './instrument-host'
+import { idOfText } from './entry'
 import { readName } from './names'
 import { instrumentOf } from './sets'
-import { type InstrumentZone, type LibrarySound, type SoundStretch } from './types'
+import {
+  type InstrumentZone,
+  type LibraryInstrument,
+  type LibrarySound,
+  type SoundStretch,
+} from './types'
 import { cleaned, quoted } from './words'
 
 /**
@@ -40,7 +48,7 @@ import { cleaned, quoted } from './words'
  * that it is read again: to another instrument, or to a better reason why it is
  * none. So it does when a kind of sound file can be read that could not.
  */
-export const INSTRUMENT_VERSION = 4
+export const INSTRUMENT_VERSION = 5
 
 /** A sentence with eight names in it is no longer than this. */
 const LONGEST_SENTENCE = 600
@@ -72,7 +80,10 @@ export async function readInstrumentFile(
   name: string,
   folder = '',
 ): Promise<MadeInstrument> {
-  const called = cleaned(name, 120) || 'Instrument'
+  const inFull = cleaned(name, 120) || 'Instrument'
+  // One that was made here says of itself what is not to be worked out anew.
+  const marks = kind === 'sfz' && typeof content === 'string' ? ownMarksIn(content) : undefined
+  const { name: called, version } = marks ? versionIn(inFull) : { name: inFull }
   // A sound is asked for once, however often it is wanted.
   const answers = new Map<string, Promise<LibrarySound | undefined>>()
   const ask: Ask = (id, named, stretch) => {
@@ -82,7 +93,7 @@ export async function readInstrumentFile(
   }
   const read = await parsed(content, kind, host, ask, called)
   if (read.without !== undefined) return { without: read.without }
-  const { zones: split, wanted, unkept } = soundsOf(read)
+  const { zones: split, wanted, unkept } = soundsOf(read, marks !== undefined && !marks.drums)
   const { zones } = normalizeZoneMap({ zones: withinReach(split) }).map
   if (zones.length === 0) {
     const why = read.warnings.find(isSentence) ?? NOTHING_TO_PLAY[kind]
@@ -110,10 +121,9 @@ export async function readInstrumentFile(
     return [made]
   })
   const family = familyOf({ name: called, made: kind, zones: laid, folder, sounds })
-  const asItsFileSays = instrumentOf({
+  const own = {
     name: called,
     made: kind,
-    zones: laid,
     ...((attackSec ?? releaseSec) !== undefined && {
       envelope: {
         ...(attackSec !== undefined && { attackSec }),
@@ -121,17 +131,42 @@ export async function readInstrumentFile(
       },
     }),
     rangeDb: read.rangeDb,
-    notes: [...notes, ...leftOut(read, zones, unkept)],
+    notes: [...notes, ...leftOut(read, zones, unkept, marks !== undefined)],
     sounds,
     family,
     tags: [
       ...readName(called.replaceAll('/', ' ')).tags,
       ...perhapsAlso({ name: called, zones: laid, folder }, family),
     ],
-  })
+  }
+  const asItsFileSays = instrumentOf({ ...own, zones: laid })
   const byId = new Map(sounds.map((sound) => [sound.id, sound]))
+  const get = (of: string): LibrarySound | undefined => byId.get(of)
+  if (marks && typeof content === 'string') {
+    const lacks = missing.map(({ called }) => called)
+    const asked = askedIn(content)
+    const its: LibraryInstrument = {
+      ...asItsFileSays,
+      // By what stands in the file, and not by what was found: a recording that is away is told, and
+      // a piece finds the instrument all the same. Two versions are two, also with the same in them.
+      id: idOfText(JSON.stringify({ called: inFull, zones, drums: marks.drums })),
+      ...(marks.drums && { family: { value: 'kit', from: 'file', sure: 1 } }),
+      own: {
+        ...{ ...marks, version },
+        ...(lacks.length > 0 && { lacks: [...new Set(lacks)] }),
+        ...(asked.length > 0 && { asked }),
+      },
+    }
+    return { ...its, notes: [...its.notes, ...stopsSaid({ get }, its)] }
+  }
+  // A piece that plays a kit, and what a person said of it, find it by its id. So a file keeps the
+  // one it had before anybody read in it who ends whom. One that names its sounds by their ids could
+  // not be read then, and each version of that is an instrument of its own.
+  const isOlder = all.every(({ named }) => named.id === undefined)
+  const { id } = isOlder ? instrumentOf({ ...own, zones: laid.map(endedByNone) }) : asItsFileSays
   const isSkin = isCalledSkin({ name: called, sounds })
-  return atHeardNotes(asItsFileSays, (id) => byId.get(id), isSkin, apart)
+  const made = atHeardNotes({ ...asItsFileSays, id }, get, isSkin, apart)
+  return { ...made, notes: [...made.notes, ...stopsSaid({ get }, made)] }
 }
 
 // --- Reading ------------------------------------------------------------------------------
@@ -168,11 +203,44 @@ async function parsed(
   }
 }
 
-/** A sound that a file names by its path alone, with the file's own `default_path` before it. */
-const beside = (path: string): NamedSound => ({
-  name: path.split(/[\\/]/).at(-1) ?? path,
-  beside: path,
-})
+/**
+ * The id of a sound of the library in place of a path, where a file's own
+ * `default_path` can stand before it, and what is to be done to it behind that:
+ * `lib:ke7lqkjdxrx3 turned 300 faded 480`.
+ */
+const BY_ID = /(lib:[a-z2-7]{12})(?: turned (\d+))?(?: faded (\d+))?$/
+
+/** A sound that a file names by its path alone, with the file's own `default_path` before it, or by its id. */
+function beside(path: string): NamedSound {
+  const id = BY_ID.exec(path)?.[1]
+  return id ? { name: id, id } : { name: path.split(/[\\/]/).at(-1) ?? path, beside: path }
+}
+
+/** What is done to the samples of a sound that is named by its id. */
+function treatmentIn(path: string): Pick<SoundStretch, 'fade' | 'turned'> {
+  const [, , turned, fade] = BY_ID.exec(path) ?? []
+  return { ...(turned && { turned: Number(turned) }), ...(fade && { fade: Number(fade) }) }
+}
+
+/**
+ * The sounds that an sfz file names by their ids and calls something: an id says
+ * nothing to a person, so the name stands in a comment at the end of its line.
+ */
+function calledBeside(zones: readonly Zone[], texts: Iterable<string>): Map<string, NamedSound> {
+  const names = new Map<string, string>()
+  for (const text of texts) {
+    for (const [, id, name] of text.matchAll(/(lib:[a-z2-7]{12})(?=\s)[^\r\n]*?\s\/\/\s*(\S.*)/g)) {
+      if (!names.has(id)) names.set(id, cleaned(name, 120))
+    }
+  }
+  return new Map(
+    zones.flatMap(({ sample }) => {
+      const { id = '' } = beside(sample)
+      const name = names.get(id)
+      return name ? [[sample, { name, id }] as const] : []
+    }),
+  )
+}
 
 /**
  * How much text one reading may include, each file counting for a thousand
@@ -191,7 +259,7 @@ async function readSfz(
   text: string,
   host: Pick<InstrumentHost, 'include'>,
   ask: Ask,
-): Promise<ParsedInstrument> {
+): Promise<ParsedFile> {
   const texts = new Map<string, string | undefined>()
   const loops = new Map<string, { start: number; end: number }>()
   for (;;) {
@@ -213,15 +281,19 @@ async function readSfz(
     })
     for (const path of missing) texts.set(path, await host.include(path))
     if (missing.size > 0) continue
-    if (loops.size > 0) return read
+    const all = [text, ...texts.values()].filter((each) => each !== undefined)
+    const sounds = calledBeside(read.map.zones, all)
+    if (loops.size > 0) return { ...read, sounds }
     const asked = [...held].filter((sample) => isOneRecording(read.map.zones, sample))
-    const sounds = await Promise.all(asked.map((sample) => ask(sample, beside(sample))))
-    sounds.forEach((sound, i) => {
+    const heard = await Promise.all(
+      asked.map((sample) => ask(sample, sounds.get(sample) ?? beside(sample))),
+    )
+    heard.forEach((sound, i) => {
       if (!sound?.sustain) return
       const { startFrame, endFrame } = sound.sustain
       loops.set(asked[i], { start: startFrame, end: endFrame })
     })
-    if (loops.size === 0) return read
+    if (loops.size === 0) return { ...read, sounds }
   }
 }
 
@@ -257,8 +329,13 @@ function stretchOf({ start = 0, end = 0 }: Zone, frames = TO_THE_END): SoundStre
  * The sounds that the zones of a file play, in the order of the file, and the
  * zones with the ids of those. Where zones play several stretches of one file,
  * each stretch is a sound of its own, whose frames count from where it begins.
+ * `areHeard` has it so of the only stretch of a file as well: what is played as a
+ * note goes by what was heard in it, and that of the whole file says little.
  */
-function soundsOf({ map: { zones }, sounds }: ParsedFile): {
+function soundsOf(
+  { map: { zones }, sounds }: ParsedFile,
+  areHeard: boolean,
+): {
   readonly zones: NamedZone[]
   readonly wanted: ReadonlyMap<string, Wanted>
   /** What its zones ask for that a sound does not have, in words. */
@@ -268,7 +345,7 @@ function soundsOf({ map: { zones }, sounds }: ParsedFile): {
   const parts = zones.map((zone) => {
     const given = sounds?.get(zone.sample)
     const named = given ?? beside(zone.sample)
-    const called = given?.name ?? zone.sample
+    const called = given?.name ?? named.id ?? zone.sample
     const { frames = TO_THE_END } = named
     const stretch = stretchOf(zone, frames)
     return { zone, called, named, frames, stretch, part: `${stretch.from}-${stretch.to}` }
@@ -283,17 +360,20 @@ function soundsOf({ map: { zones }, sounds }: ParsedFile): {
   const split = played.map(({ zone, called, named, frames, stretch, part }): NamedZone => {
     const { from, to } = stretch
     const goesToItsEnd = to === frames
+    const treatment = treatmentIn(zone.sample)
+    const isTreated = Object.keys(treatment).length > 0
     // And nobody reads all of so long a file for a part of it.
     const isFar = [from, to, frames].some((at) => at > FURTHEST && at < TO_THE_END)
-    const isAlone = partsOf.get(zone.sample)?.size === 1 && !isFar
-    if (isAlone || (from === 0 && goesToItsEnd)) {
+    const isAlone = partsOf.get(zone.sample)?.size === 1 && !isFar && !areHeard
+    if (!isTreated && (isAlone || (from === 0 && goesToItsEnd))) {
       if (!wanted.has(zone.sample)) wanted.set(zone.sample, { id: zone.sample, called, named })
       return goesToItsEnd ? { ...zone, end: 0 } : zone
     }
     const id = `${zone.sample}\n${part}`
     if (!wanted.has(id)) {
       const { name } = zone
-      wanted.set(id, { id, called, named, stretch: { ...stretch, ...(name && { name }) } })
+      const its = { ...stretch, ...treatment, ...(name && { name }) }
+      wanted.set(id, { id, called, named, stretch: its })
     }
     const loop = zone.loop && loopIn(zone.loop, stretch)
     if (zone.loop && !loop) unkept.add('loops that lie outside of what is played')
@@ -350,8 +430,11 @@ function zoneOf(zone: ResolvedZone, sound: LibrarySound): InstrumentZone {
     ...(zone.end > 0 && { endFrame: zone.end }),
     ...(points && { loop: { ...points, ...(crossfadeSec && { crossfadeSec }) } }),
     ...(robin && { turn: { group: robin.group, position: robin.position, of: robin.length } }),
+    ...(zone.choke && { choke: zone.choke }),
   }
 }
+
+const endedByNone = ({ choke: _choke, ...zone }: InstrumentZone): InstrumentZone => zone
 
 // --- What is said of it -------------------------------------------------------------------
 
@@ -404,11 +487,13 @@ function leftOut(
   { unsupported, warnings }: ParsedInstrument,
   zones: readonly ResolvedZone[],
   ofItsSounds: readonly string[],
+  isOwn: boolean,
 ): string[] {
   const notes: string[] = []
+  const isKept = (name: string): boolean => KEPT_BESIDE.test(name) || (isOwn && isOwnMark(name))
   // A reader can have said already what its sounds have shown once more.
   const unkept = new Set([
-    ...unsupported.flatMap(({ name }) => (KEPT_BESIDE.test(name) ? [] : [short(name)])),
+    ...unsupported.flatMap(({ name }) => (isKept(name) ? [] : [short(name)])),
     ...(zones.some(({ loop }) => loop?.mode === 'sustain') ? ['loops that end with the key'] : []),
     ...ofItsSounds,
   ])

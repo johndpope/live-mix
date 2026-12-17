@@ -15,6 +15,7 @@ import { type GatheredFacts } from './decode/facts'
 import { partOf, readSamples } from './decode/pcm'
 import { soundId } from './entry'
 import { hearSound } from './hear'
+import { treated } from './instruments/treated'
 import { type DecodedSound, type HeardSound, type SoundHeader, type SoundStretch } from './types'
 
 /**
@@ -32,7 +33,8 @@ export interface SoundFile {
   readonly stretch?: SoundStretch
   /**
    * How the samples are read where `bytes` are those of a stretch alone, as they
-   * lie in its file. `stretchOf` gives it, and says which bytes those are.
+   * lie in its file. `stretchOf` gives it, and says which bytes those are. Of
+   * `stretch` only what is done to it counts then.
    */
   readonly samples?: OpenFile
   /** What the file said before it was unpacked elsewhere. `bytes` are then what came of that. */
@@ -88,7 +90,10 @@ function reading<Found>(
 }
 
 function decoded({ bytes, maxSeconds, stretch, samples, packed }: SoundFile): DecodedSound {
-  if (samples) return { ...samples.header, audio: readSamples(bytes, samples) }
+  if (samples) {
+    const audio = readSamples(bytes, samples)
+    return { ...samples.header, audio: treated(audio, samples.header.sampleRate, stretch ?? {}) }
+  }
   const { channels, sampleRate } = readSoundHeader(bytes)
   const given = decodeSound(bytes, {
     maxSeconds: Math.min(maxSeconds, MOST_SAMPLES / channels / sampleRate),
@@ -98,7 +103,7 @@ function decoded({ bytes, maxSeconds, stretch, samples, packed }: SoundFile): De
   const { from, frames } = partOf(whole.frames, stretch)
   const audio = whole.audio.map((channel) => channel.slice(from, from + frames))
   // What the file says of itself it says of all that is in it.
-  return { ...whole, facts: {}, frames, audio }
+  return { ...whole, facts: {}, frames, audio: treated(audio, whole.sampleRate, stretch) }
 }
 
 /**

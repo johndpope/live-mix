@@ -30,7 +30,7 @@ const OF_INSTRUMENT: ReadonlyMap<string, HandName> = new Map(
 /**
  * The hand for each family of sound that has one. A bass can be plucked or made
  * by a synthesizer, and what has keys can be an electric piano or an accordion:
- * those say it by their names.
+ * those say it by their names. A kit is one whatever it is called.
  */
 const OF_FAMILY: Readonly<Partial<Record<SoundFamily, HandName>>> = {
   piano: 'piano',
@@ -39,6 +39,7 @@ const OF_FAMILY: Readonly<Partial<Record<SoundFamily, HandName>>> = {
   ...{ winds: 'winds', brass: 'winds', voice: 'winds' },
   guitar: 'guitar',
   ...{ pluck: 'plucked', mallet: 'plucked', bell: 'plucked' },
+  kit: 'drums',
 }
 
 /** Whose hand plays an instrument of the engine's, for one that has a hand of its own. */

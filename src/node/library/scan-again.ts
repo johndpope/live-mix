@@ -92,6 +92,7 @@ export async function isAsItWas(at: ListedFolder, file: InstrumentFile): Promise
   const mayLie = mayLieIn(names)
   const naming: Naming = { folder: { id: folder, root }, path, mayLie }
   for (const each of lacked) {
+    if (isKnownById(at, each)) return false
     if (typeof each === 'string') {
       // Most are nowhere in the folder, and then the disk need not be asked.
       const found = mayLie(each) ? await openInside(root, each, directoryOf(path)) : undefined
@@ -146,7 +147,7 @@ async function mayBeAnother(
   const isHere = ({ name }: NamedSound) => at.names.has(nameOf(name))
   const isLacked = (each: string | NamedSound) =>
     typeof each !== 'string' && (isHere(each) || isHidden(each.whole ?? ''))
-  if (lacked.some(isLacked)) return true
+  if (lacked.some(isLacked) || isNew(at, lacked)) return true
   const here = unsure.filter(isHere)
   return isNew(at, here) || hasOthers(at.finder, { ...file, unsure: here }, namingIn(folder, path))
 }
@@ -163,6 +164,7 @@ export async function isAnother(
 ): Promise<boolean> {
   const naming = namingIn(folder, file.path)
   for (const each of file.lacked) {
+    if (isKnownById(at, each)) return true
     if (typeof each !== 'string' && isHad(at, await at.finder.find(each, naming))) return true
   }
   return hasOthers(at.finder, file, naming)
@@ -173,9 +175,23 @@ const namingIn = (folder: NamedFolder, path: string): Naming => {
   return { folder, path, mayLie: () => false }
 }
 
-/** Whether one of these has a name that is new here. No place that the library knows has it yet. */
+/**
+ * Whether one of these has a name that is new here. No place that the library
+ * knows has it yet. One that is named by its id can be any that is new.
+ */
 const isNew = ({ waiting }: ListedFolder, named: readonly (string | NamedSound)[]): boolean =>
-  named.some((each) => typeof each !== 'string' && waiting.has(nameOf(each.name)))
+  named.some(
+    (each) =>
+      typeof each !== 'string' &&
+      (each.id === undefined ? waiting.has(nameOf(each.name)) : waiting.size > 0),
+  )
+
+/** Whether the library has a sound now that an instrument lacked and names by its id. */
+const isKnownById = (
+  { library }: Pick<OpenFolder, 'library'>,
+  named: string | NamedSound,
+): boolean =>
+  typeof named !== 'string' && named.id !== undefined && library.get(named.id)?.type === 'sound'
 
 /** Whether a sound that an instrument is unsure of would be another one now, or none. */
 async function hasOthers(

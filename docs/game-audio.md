@@ -531,6 +531,10 @@ beginning. So it goes round as one phrase:
 One of `files` and `notes` is needed. A phrase whose files have not come is left
 out, and the next one plays.
 
+After the last phrase comes the first, also where the piece has no `"loop"`. So where
+the closed hat of a kit ends the open one ([its drums](./pieces.md#the-drums-of-a-kit)),
+one at the start of a piece ends the open one at its end.
+
 ### Music from notes
 
 With `"live": true` nothing is fetched but instruments, and a dial can turn a
@@ -1122,9 +1126,10 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   LUFS: without that limiter it is 0.3 dB louder, where at -14 it was 2.2, which is
   told. A section that comes again unchanged is one file. It is another one where the
   sections around it do something else to it: to a note that is written on into the next
-  one, or with strokes that a part of it has a `duck` for. What only a room, an echo or a
-  slow release has left of it by then is moved as it was after the first of them. In a
-  piece with `"performing"` most of its returns are takes of their own, each with a file.
+  one, to an open hat that a closed one ends there, or with strokes that a part of it has
+  a `duck` for. What only a room, an echo or a slow release has left of it by then is moved
+  as it was after the first of them. In a piece with `"performing"` most of its returns are
+  takes of their own, each with a file.
   What a hand plays goes as deep there as it does in the piece, and in live music the
   `velocity` of each note has it. A phrase begins with its instruments at rest, so its
   first tenth of a second can be a little louder than when it runs on: `sub-bass` by up
