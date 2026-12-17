@@ -6,8 +6,10 @@
 import { type Breakpoint, segmentValue } from '../../core/automation/ParamLane'
 import { patchDeviceParams } from '../../core/devices/patch'
 import { type KnownDevices } from '../devices'
+import { listed } from '../names'
+import { quoted } from '../say'
 import { type Duck, type MoveTarget, type Piece } from './format'
-import { type PlayedNote } from './perform'
+import { type PlayedPart } from './perform'
 import { gainOf } from './series'
 import { type Timeline } from './timeline'
 import { valueIn } from './waves'
@@ -261,19 +263,27 @@ export interface DuckingStroke {
   readonly backSec: number
 }
 
-/** The strokes of `notes` that a part steps back for. */
+/** The strokes of these parts that one of them steps back for, in the order in which they fall. */
 export function strokesFor(
-  duck: Duck,
-  notes: readonly PlayedNote[],
+  { by, back }: Duck,
+  parts: readonly Pick<PlayedPart, 'part' | 'notes'>[],
   timeline: Timeline,
 ): DuckingStroke[] {
-  return notes
-    .filter(({ note }) => duck.note === undefined || note === duck.note)
-    .map(({ atSec, beat }) => ({
-      atSec,
-      backSec: timeline.secondsAt(beat + duck.back) - timeline.secondsAt(beat),
-    }))
+  const strokes = by.flatMap((leader) =>
+    (parts.find(({ part }) => part.name === leader.part)?.notes ?? [])
+      .filter(({ note }) => leader.note === undefined || note === leader.note)
+      .map(({ atSec, beat }) => ({
+        atSec,
+        backSec: timeline.secondsAt(beat + back) - timeline.secondsAt(beat),
+      })),
+  )
+  // The notes of one part come in order, and those of another begin anew.
+  return by.length > 1 ? strokes.sort((a, b) => a.atSec - b.atSec) : strokes
 }
+
+/** The parts that one steps back for, each named once, for a message: `"keys" and "drums"`. */
+export const leadersOf = ({ by }: Duck): string =>
+  listed([...new Set(by.map(({ part }) => quoted(part)))])
 
 /**
  * How far a part is turned down by those strokes from `fromSec` to `toSec`, as

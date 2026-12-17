@@ -11,7 +11,7 @@ import { nearestNames } from '../names'
 import { amount, quoted, shown } from '../say'
 import { drumNamed } from './drums'
 import { readEffects } from './effects'
-import { type Duck, type PartFeel, type PartSound, type PiecePart } from './format'
+import { type Duck, type Leader, type PartFeel, type PartSound, type PiecePart } from './format'
 import { meansMoves } from './long-moves'
 import { meansPedal, readPedal } from './pedal'
 import { rangeOn, rangeWords, readRange } from './range'
@@ -26,6 +26,8 @@ const FIELDS = [
 const LEVEL = { what: 'a level in dB', least: -40, most: 12, bring: true } as const
 /** How much goes to a space that is named with nothing said about it, in dB. */
 const USUAL_SEND = -12
+/** How many others a part makes room for at most. */
+const MOST_LEADERS = 8
 /** Enough of a hand that nothing sounds typed in, and too little to be heard as loose. */
 const USUAL_FEEL: PartFeel = {
   ...{ swing: 0.5, grid: 0.5, loose: 0.2, touch: 0.2, shape: 0.5, late: 0, roll: 0 },
@@ -299,7 +301,7 @@ function readSends(
   return sends
 }
 
-/** `"kick"`, `"drums.snare"` or `{by, voice, down, back}`: what it makes room for, and how. */
+/** `"kick"`, `["keys", "drums.snare"]` or `{by, voice, down, back}`: what it makes room for, and how. */
 function readDuck(
   value: unknown,
   path: string,
@@ -308,8 +310,10 @@ function readDuck(
   reader: FieldReader,
 ): Duck | undefined {
   if (value === undefined) return undefined
-  const map: Fields | undefined =
-    typeof value === 'string' ? { by: value } : reader.map(value, path, 'what it makes room for')
+  const isNamed = typeof value === 'string' || Array.isArray(value)
+  const map: Fields | undefined = isNamed
+    ? { by: value }
+    : reader.map(value, path, 'what it makes room for')
   if (!map) return undefined
   reader.only(map, path, ['by', 'voice', 'down', 'back'])
   const down = reader.number(map.down, inside(path, 'down'), {
@@ -324,49 +328,81 @@ function readDuck(
     most: 16,
     bring: true,
   })
-  const at = typeof value === 'string' ? path : inside(path, 'by')
-  const by = reader.text(map.by, at, 'the name of a part')
+  const at = isNamed ? path : inside(path, 'by')
+  const names = reader.list(map.by ?? [], at, 'parts to make room for', MOST_LEADERS)
   const voice = reader.text(map.voice, inside(path, 'voice'), 'the name of a drum')
-  if (by === undefined) {
-    if (map.by === undefined)
-      reader.wrong(path, 'says no part to make room for, as in {"by": "kick"}')
+  if (names?.length === 0) reader.wrong(path, 'says no part to make room for, as in {"by": "kick"}')
+  if (!names?.length) return undefined
+  if (names.length > 1 && voice !== undefined) {
+    const kit = names.find((name) =>
+      parts.some(({ part }) => part.name === name && part.sound.drums),
+    )
+    reader.wrong(
+      inside(path, 'voice'),
+      `goes with one part alone: among several a drum is named after its part, as in ${quoted(`${typeof kit === 'string' ? kit : 'drums'}.${voice}`)}`,
+    )
     return undefined
   }
-  const struck = struckBy(by, voice, parts)
-  if (!struck) {
-    const names = parts.map(({ part }) => part.name).filter((name) => name !== own)
-    const what = voice === undefined ? quoted(by) : `${quoted(voice)} in ${quoted(by)}`
-    reader.wrong(at, `there is no part and no drum ${what}`, nearestNames(by, names, 3, true))
-    return undefined
-  }
-  if (struck.by === own) {
-    reader.wrong(at, 'is the part itself, which cannot make room for itself')
-    return undefined
-  }
-  return { ...struck, down: Math.abs(down ?? 6), back: back ?? 0.5 }
+  const by = names.flatMap((name, index) => {
+    const place = Array.isArray(map.by) ? `${at}[${index}]` : at
+    return readLeader(name, voice, place, own, parts, reader) ?? []
+  })
+  if (by.length < names.length) return undefined
+  return { by: eachOnce(by), down: Math.abs(down ?? 6), back: back ?? 0.5 }
 }
+
+/** One of those that a part makes room for. */
+function readLeader(
+  value: unknown,
+  voice: string | undefined,
+  path: string,
+  own: string,
+  parts: readonly Read[],
+  reader: FieldReader,
+): Leader | undefined {
+  const name = reader.text(value, path, 'the name of a part')
+  if (name === undefined) return undefined
+  const struck = struckBy(name, voice, parts)
+  if (!struck) {
+    const names = parts.map(({ part }) => part.name).filter((each) => each !== own)
+    const what = voice === undefined ? quoted(name) : `${quoted(voice)} in ${quoted(name)}`
+    reader.wrong(path, `there is no part and no drum ${what}`, nearestNames(name, names, 3, true))
+    return undefined
+  }
+  if (struck.part === own) {
+    reader.wrong(path, 'is the part itself, which cannot make room for itself')
+    return undefined
+  }
+  return struck
+}
+
+const eachOnce = (leaders: readonly Leader[]): Leader[] =>
+  leaders.filter(
+    ({ part, note }, index) =>
+      leaders.findIndex((other) => other.part === part && other.note === note) === index,
+  )
 
 /** The part, and the drum of it, that `by` means. A kit's kick is what others make room for. */
 function struckBy(
   by: string,
   voice: string | undefined,
   parts: readonly Read[],
-): Pick<Duck, 'by' | 'note'> | undefined {
+): Leader | undefined {
   const kits = parts.filter(({ part }) => part.sound.drums)
   const whole = parts.find(({ part }) => part.name === by)
   if (whole) {
     const drums = whole.part.sound.drums ?? {}
     const note = drumNamed(voice ?? 'kick', drums)
-    return note === undefined && voice !== undefined ? undefined : { by, note }
+    return note === undefined && voice !== undefined ? undefined : { part: by, note }
   }
   const kit = kits.find(({ part }) => by.startsWith(`${part.name}.`))
   if (kit) {
     const note = drumNamed(by.slice(kit.part.name.length + 1), kit.part.sound.drums ?? {})
-    return note === undefined ? undefined : { by: kit.part.name, note }
+    return note === undefined ? undefined : { part: kit.part.name, note }
   }
   const having = kits.flatMap(({ part }) => {
     const note = drumNamed(by, part.sound.drums ?? {})
-    return note === undefined ? [] : [{ by: part.name, note }]
+    return note === undefined ? [] : [{ part: part.name, note }]
   })
   return having.length === 1 ? having[0] : undefined
 }

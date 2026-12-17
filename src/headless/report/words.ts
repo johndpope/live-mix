@@ -18,6 +18,7 @@ import { clock, isHeard, listedShort, short, signed } from './say'
 import { fineSaid, fineWhen, inTurn, isFine, type SaidBefore, seldomSaid } from './score'
 import {
   BALANCE_BANDS,
+  type FigureOutline,
   type PartOutline,
   type PartReport,
   type PieceOutline,
@@ -311,7 +312,7 @@ function partLines(piece: PieceOutline | PieceReport, whole: number | null): str
     row(
       ...[short(part.name), short(part.sound), part.role, ...measured],
       ...[strikes(part), playsFrom(part)],
-      barsOf(part.bars, part.different),
+      barsOf(part),
     ),
     ...(part.pedal ? [`  pedal: ${pedalSaid(part.pedal)}`] : []),
   ]
@@ -364,8 +365,19 @@ function playsFrom({ range, drums = [] }: PartOutline): string {
   return drums.length === 0 ? '-' : listedShort(drums, 3)
 }
 
-const barsOf = (bars: number, different: number): string =>
-  bars < 2 ? String(bars) : `${bars}, ${different === 1 ? 'all alike' : `${different} different`}`
+/** In how many bars it plays, how many of those are unlike each other, and the rhythm that goes round in them. */
+function barsOf({ bars, different, figure }: PartOutline): string {
+  if (bars < 2) return String(bars)
+  if (different === 1) return `${bars}, all alike`
+  return `${bars}, ${different} different${figure ? `, ${figureSaid(figure)}` : ''}`
+}
+
+/** A figure of so many bars, or several where each section has its own, and how often it comes back where that is not all the time. */
+function figureSaid({ bars, stretches, near, again }: FigureOutline): string {
+  const back = Math.max(near, again)
+  const said = `${bars}-bar ${again > near ? 'figures' : 'figure'}`
+  return back < stretches ? `${said} ${back} of ${stretches}` : said
+}
 
 /**
  * What may be looked at. `where` is where the rest of it is, when that can be

@@ -185,23 +185,56 @@ describe('where a part goes', () => {
     ])
   })
 
+  const duck = async (value: JsonValue) => {
+    const more = { parts: { beat: 'drum-kit', tick: 'my tape' } }
+    const { part, said } = await read(piano({ duck: value }), 'one', more)
+    return part?.duck ?? said
+  }
+
   it('makes room for another part, or for one drum of it', async () => {
-    const duck = async (value: JsonValue) => {
-      const more = { parts: { beat: 'drum-kit', tick: 'my tape' } }
-      const { part, said } = await read(piano({ duck: value }), 'one', more)
-      return part?.duck ?? said
-    }
-    const kick = { by: 'beat', note: 60, down: 6, back: 0.5 }
+    const kick = { by: [{ part: 'beat', note: 60 }], down: 6, back: 0.5 }
+    const snare = [{ part: 'beat', note: 62 }]
     expect(await duck('beat')).toEqual(kick)
     expect(await duck('kick')).toEqual(kick)
-    expect(await duck('beat.snare')).toEqual({ ...kick, note: 62 })
+    expect(await duck('beat.snare')).toEqual({ ...kick, by: snare })
     expect(await duck({ by: 'beat', voice: 'snare', down: -9, back: 1 })).toEqual({
-      ...{ by: 'beat', note: 62, down: 9, back: 1 },
+      ...{ by: snare, down: 9, back: 1 },
     })
-    expect(await duck('tick')).toEqual({ by: 'tick', note: undefined, down: 6, back: 0.5 })
+    expect(await duck('tick')).toEqual({ ...kick, by: [{ part: 'tick', note: undefined }] })
     expect(await duck('one')).toEqual([expect.stringContaining('cannot make room for itself')])
     expect(await duck('beat.gong')).toEqual([expect.stringContaining('no part and no drum')])
     expect(await duck({ down: 3 })).toEqual([expect.stringContaining('says no part')])
+  })
+
+  it('makes room for several, and for each of them once', async () => {
+    const both = [
+      { part: 'tick', note: undefined },
+      { part: 'beat', note: 62 },
+    ]
+    expect(await duck(['tick', 'beat.snare'])).toEqual({ by: both, down: 6, back: 0.5 })
+    expect(await duck({ by: ['tick', 'snare'], down: 4, back: 1 })).toEqual({
+      ...{ by: both, down: 4, back: 1 },
+    })
+    const kick = { by: [{ part: 'beat', note: 60 }], down: 6, back: 0.5 }
+    expect(await duck(['kick', 'beat', 'beat.kick'])).toEqual(kick)
+    expect(await duck({ by: ['beat'], voice: 'kick' })).toEqual(kick)
+  })
+
+  it('says which name of several is wrong, and where it stands', async () => {
+    expect(await duck(['tick', 'gong', 'one'])).toEqual([
+      expect.stringMatching(/^parts\.one\.duck\[1\]: there is no part and no drum "gong"/),
+      expect.stringMatching(/^parts\.one\.duck\[2\]: is the part itself/),
+    ])
+    expect(await duck({ by: ['tick', 3] })).toEqual([
+      expect.stringMatching(/^parts\.one\.duck\.by\[1\]: /),
+    ])
+    expect(await duck({ by: ['tick', 'beat'], voice: 'snare' })).toEqual([
+      'parts.one.duck.voice: goes with one part alone: among several a drum is named after its part, as in "beat.snare"',
+    ])
+    expect(await duck([])).toEqual([expect.stringContaining('says no part')])
+    expect(await duck(Array.from({ length: 9 }, () => 'tick'))).toEqual([
+      expect.stringContaining('holds 9 parts to make room for, and 8 is the most'),
+    ])
   })
 })
 

@@ -9,6 +9,8 @@ import { levelInGroup } from '../piece/levels'
 import { perform, type PlayedPart } from '../piece/perform'
 import { asItComes } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
+import { bareIn } from './bare'
+import { groovesIn, lockedIn, roundIn } from './groove'
 import { handsIn } from './hands'
 import { countNotes, notesPerBar, playsIn, strangeNotes } from './notes'
 import { throughOf } from './on-mix'
@@ -34,7 +36,9 @@ export function outlinePiece(piece: Piece): Outline {
     ...{ title: piece.title, seconds: rounded(timeline.seconds, 3), piece: outline },
     remarks: [
       ...slipsIn(parts, timeline, outline),
-      ...handsIn(parts),
+      ...groovesIn(parts, timeline),
+      ...bareIn(parts, timeline),
+      ...handsIn(parts, lockedIn(parts, timeline, outline)),
       ...samenessIn(parts, timeline, outline),
     ].map(({ its }) => its),
   }
@@ -67,6 +71,7 @@ export function outlineOf(
       ...presetOf(played.part.sound),
       ...{ role: played.part.role, level: levelInGroup(played.part, groups) },
       ...countNotes(played, timeline, key),
+      ...roundIn(played, timeline),
       ...whereUp(played, timeline),
     })),
     ...strangeNotes(parts, timeline),

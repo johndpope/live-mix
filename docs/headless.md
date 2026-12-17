@@ -799,6 +799,9 @@ What it rests on, how far it can be believed and how often it misses something i
 | `since`                           | What is different from the version it was changed from                                                                                                                                                                                                                                                                                                                                                                                               |
 | `to be said wherever it is heard` | The credits of the recordings in it                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
+`bars` of a part ends with `2-bar figure` where its rhythm goes round, whatever its notes
+are ([what counts as one](./report.md#whether-the-chords-go-round)).
+
 `since` tells each figure that moved by more than a little, the parts that have another
 sound or play something else, a pedal, a range and a move that came, went or is another
 one, and the problems and remarks that came or went. It leaves out what is small and ends
@@ -823,9 +826,11 @@ and where there is one a change that answers it:
 A remark is a matter of taste and no fault: `wrong_notes` (outside the chord and the
 key), `rubbing_notes`, `low_thirds`, `muddy_pedal` (notes under C3 that a pedal lets
 ring on into another harmony), `struck_at_once` and `one_touch` (what shows that [no
-hand plays it](./report.md#whether-a-hand-plays-it)), `limited` (peaks held down by
-more than 6 dB), `too_peaky` (only beside recordings: its peaks are too high to be as
-dense as they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
+hand plays it](./report.md#whether-a-hand-plays-it)), `no_figure` (over drums that go
+round [the chords never do](./report.md#whether-the-chords-go-round)), `bare` (over such
+drums [hardly anybody joins them](./report.md#whether-anybody-joins-them)), `limited` (peaks
+held down by more than 6 dB), `too_peaky` (only beside recordings: its peaks are too high
+to be as dense as they are), `lopsided`, `dark`, `dry` (no room and no delay anywhere), `clean`
 (nothing roughens it or holds it together), `narrow`, `one_loudness`, `all_play`,
 `same_again`, `one_bar`, `silence_before`, `silence_inside`, `sudden_end` (from 20 to
 40 dB under the whole takes it less than half a second, as it also does at the end of a
@@ -895,9 +900,13 @@ Measured, each on the machine that is named:
 | An install from GitHub, with the build in it         | 92 s                                | not measured                       | GitHub's own Linux machine, Node 22              |
 | An install from git, with the build in it            | 90 s from a copy on the same disk   | 1.9 GB, and 1.5 GB for the build   | A Linux container, 4 processors, Node 22, npm 12 |
 | "First light": 26 s, 4 parts                         | 3.9 s, with 4.6 s of processor time | 571 MB, and 388 MB with one thread | The same, while other work kept it busy          |
-| A piece of 3 minutes with 8 parts                    | under 30 s                          | not measured                       | The same, with nothing else running              |
+| A piece of 3 minutes with 8 parts                    | 18 s, with 36 s of processor time   | 1.5 GB                             | The same, with nothing else running              |
 | A piece of 2:24 with 14 parts out of real recordings | one to three minutes                | not measured                       | The same                                         |
 | A sound effect that goes round for 120 s             | not measured                        | 584 MB                             | The same                                         |
+
+The piece of 3 minutes is the one in `scripts/measure-headless.mjs`, played by the
+instruments that come with the package. Three runs on 17 December 2026 rendered it in 15.7
+to 16.2 s and measured it in 2.2 to 2.3 s more, on four threads.
 
 ## What it cannot do
 

@@ -151,11 +151,16 @@ export interface PartFeel {
   readonly roll: number
 }
 
-/** A part that steps back each time another one strikes. */
-export interface Duck {
-  readonly by: string
+/** What another part makes room for: a part, or one drum of a kit. */
+export interface Leader {
+  readonly part: string
   /** The note that counts, for one drum of a kit. Absent: every one. */
   readonly note?: number
+}
+
+/** A part that steps back each time one of some others strikes. */
+export interface Duck {
+  readonly by: readonly Leader[]
   /** How far, in dB under 0. */
   readonly down: number
   /** How long it takes to come back, in beats. */

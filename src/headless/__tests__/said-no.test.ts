@@ -558,6 +558,18 @@ describe('a word that something is fine', () => {
     expect(await left(its)).toEqual(['no@2'])
   })
 
+  it('is of chords that keep no figure over a machine, however seldom one comes back by now', async () => {
+    const { hears, tell, left } = person()
+    const loose = (back: string, ...parts: readonly string[]): Report =>
+      said({ remarks: [{ code: 'no_figure', said: `their best rhythm comes ${back}`, parts }] })
+    await hears(loose('in 3 of 8 bars', 'keys'))
+    await tell({ of: 'harbour-at-six@1', fine: ['no_figure'] })
+    expect(await left(loose('in 3 of 8 bars', 'keys'))).toEqual(['no@1'])
+    expect(await left(loose('once in 16 bars', 'keys'))).toEqual(['no@1'])
+    // They heard no other part stray.
+    expect(await left(loose('in 3 of 8 bars', 'keys', 'pad'))).toEqual(['ask'])
+  })
+
   it('is one to another place where it is that for one of the parts', async () => {
     const { hears, tell, left } = person()
     const its = said({

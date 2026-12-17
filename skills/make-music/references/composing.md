@@ -21,7 +21,7 @@ Take a sentence out of the story: its stresses are the long notes, and it rises 
 
 It is heard whole within the first half minute. Then it goes, and comes back at least three more times, each time told differently: [variation](variation.md). What never stops cannot come back, and just before it does, nobody plays its first notes. The best return stands on other ground: the same notes over other chords, as in [a-piece](a-piece.md).
 
-**The chords** have thirds, are struck by a hand and change by one habit: on the bar line, or half a beat behind it, as here. They lead somewhere: what one asks for comes within about eight seconds. Here home gets its own root only at the end.
+**The chords** have thirds, are struck by a hand and change by one habit: on the bar line, half a beat late, as here, or over a drum machine in one figure ([grooves](grooves.md)). They lead somewhere: what one asks for comes within eight seconds.
 
 ```json piece
 {

@@ -28,6 +28,7 @@ pnpm check            # typecheck, lint, test, build and pack:check, one after t
 bash scripts/ci-local.sh   # what the CI workflow runs, on your own machine; ends with a table of what passed
 node scripts/measure-bank.mjs      # measures what ships and has no line in facts.gen.ts yet (below, "What ships is measured")
 node scripts/measure-library.mjs   # how often a sound is labelled rightly by its sound alone; about a minute
+node scripts/measure-headless.mjs  # how long a piece of three minutes takes with no browser, and how much memory; after `pnpm build`
 ```
 
 `scripts/ci-local.sh` mirrors `.github/workflows/ci.yml`, but for the plug-in
@@ -93,7 +94,7 @@ cpp/
   devices/*/          one folder per WASM device: DSP sources (origin SHA in device.json) + the ABI shim
   faust/              *.dsp sources, generated/ C++, *.device.cpp shims
   test/               native parity harnesses
-scripts/              build.mjs, build-wasm.sh, build-faust.sh, test-native.sh, check-pack.mjs, check-install.mjs (what check-pack.mjs runs where only the tarball is installed), measure-bank.mjs, measure-library.mjs, ci-local.sh
+scripts/              build.mjs, build-wasm.sh, build-faust.sh, test-native.sh, check-pack.mjs, check-install.mjs (what check-pack.mjs runs where only the tarball is installed), measure-bank.mjs, measure-library.mjs, measure-headless.mjs, ci-local.sh
 docs/                 this documentation; docs/api is generated
 site/                 the public site (not published with the package): lessons, docs as pages, device pages; its own package.json and lockfile (docs/site.md)
 .changeset/           one entry for each change that a user of the package sees
@@ -169,6 +170,12 @@ site/                 the public site (not published with the package): lessons,
   `--misses` it lists what was wrong. Run it after a change to how a sound is
   heard or judged, and write what it prints on
   [the page](./sound-library.md#how-often-it-is-right).
+- **A piece of three minutes stays under thirty seconds.** On a machine with four cores that
+  does nothing else, `node scripts/measure-headless.mjs --within 30` renders and measures one
+  in eight parts with the build in `dist/`, and ends with 1 where it took longer. Run it after
+  a change to the render, the voices or the report, and write what it prints in
+  [the table](./headless.md#speed-and-memory). It is no test, because a busy machine takes
+  many times as long.
 - **Style.** Prettier (`semi: false`, single quotes, width 100) and
   typescript-eslint type-checked rules; `switch` over a union ends in a
   `never` check; imports stay at the top (`import()` is an ESLint error —
