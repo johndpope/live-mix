@@ -124,10 +124,12 @@ export const thingsIn = (items: readonly Item[]): Item[][] =>
 const isWord = ({ text, name }: Item, words: readonly string[]): boolean =>
   name === undefined && words.includes(text.toLowerCase())
 
+/** What stands in front of a place that is named for itself. */
+const IN = ['in', 'at', 'on']
 /** Words that say nothing between two names, or in front of one. */
 const SMALL = [
   ...['a', 'an', 'the', 'my', 'your', 'its', 'and', 'or', 'nor', 'both', 'neither', 'also', 'too'],
-  ...['plus', 'in', 'at', 'of', 'on', 'part', 'parts', 'section', 'sections'],
+  ...['plus', ...IN, 'of', 'part', 'parts', 'section', 'sections'],
 ]
 
 /** Whether there is nothing in it but names and what joins them. */
@@ -183,6 +185,52 @@ function goingOn(
   return other === undefined ? more.length : other.thing - 1
 }
 
+/** What some words name, as they turn from the one kind to the other: a place is true, a part false. */
+const kindsIn = (items: readonly Item[], isSection: (name: string) => boolean): boolean[] =>
+  namesOf(items)
+    .map(isSection)
+    .filter((isPlace, n, all) => isPlace !== all[n - 1])
+
+/**
+ * Things that are said one after the other, those of one list together. A list is of
+ * parts with their places behind them, "the bass and the pad in the verse", or the
+ * other way round, "in the verse and the chorus the bass". So it turns from the one
+ * to the other once: "the bass in the verse and the keys in the bridge" are two, and
+ * a part that a word joins to a place begins another one. A sign does not end it, and
+ * words can stand in front of it: "late behind the bass, the keys and the pad in the
+ * verse".
+ *
+ * A place with an "in" of its own can begin another one too, "it comes late in the
+ * verse, in the chorus the bass". With `asOne` it does not.
+ */
+function listsOf(
+  things: readonly (readonly Item[])[],
+  isSection: (name: string) => boolean,
+  asOne = false,
+): Item[][] {
+  const lists: Item[][] = []
+  // What the last of them names so far, and the words that it begins with while it is only those.
+  let [kinds, words]: [readonly boolean[], readonly Item[]] = [[], []]
+  for (const its of things) {
+    const own = kindsIn(its, isSection)
+    const isTurn = own[0] !== kinds.at(-1)
+    const all = [...kinds, ...own.slice(isTurn ? 0 : 1)]
+    // In "the claps are fine, the bass too, in the outro" the place is not that of the bass alone.
+    const isFirst = lists.length === 1
+    const canTurn = !isTurn || (isAfterBreak(its[0]) ? isFirst : own[0])
+    const isElse = own.length > 1 && isWord(its[0], IN) && !(asOne && isFirst)
+    // Words can begin it where they end in a name that they do not deny: "late behind the bass".
+    const isOpen =
+      words.length === 0 ||
+      (kinds.length === 1 && words.at(-1)?.name === rowsIn(words).at(-1)?.at(-1))
+    const goesOn = isOpen && isNames(its) && all.length < 3 && canTurn && !isElse
+    if (goesOn && lists.length > 0) lists[lists.length - 1].push(...its)
+    else lists.push([...its])
+    ;[kinds, words] = [goesOn ? all : own, isNames(its) ? [] : its]
+  }
+  return lists
+}
+
 /** The first of some words without the sign in front of it, and each other one as it is. */
 const withoutSign = (item: Item, n: number): Item => (n === 0 ? { ...item, gap: '' } : item)
 
@@ -197,9 +245,13 @@ export function apartIn(
   items: readonly Item[],
   isSection: (name: string) => boolean,
 ): (readonly Item[])[] {
-  const [stretch, ...others] = splitAt(items, isAfterBreak)
+  const stretches = splitAt(items, isAfterBreak)
+  // A sign ends nothing in a list that has parts and places: "I can't hear the bass, the keys and the
+  // pad in the verse".
+  const [[stretch], [list]] = [stretches, listsOf(stretches, isSection)]
+  const upTo = (kindsIn(list, isSection).length > 1 ? list : stretch).length
   // A dash right behind the code is as good as a colon.
-  const things = thingsIn(stretch.map(withoutSign))
+  const things = thingsIn(items.slice(0, upTo).map(withoutSign))
   const isPlace = (item: Item | undefined): boolean =>
     item?.name !== undefined && isSection(item.name)
   // While nothing is said but names, a section that is joined to another is one place with that:
@@ -212,48 +264,78 @@ export function apartIn(
   const count = goingOn(near, more, isSection)
   return [
     [...near, ...more.slice(0, count).flat()],
-    ...[more.slice(count).flat(), ...others].filter((its) => its.length > 0),
+    ...[more.slice(count).flat(), ...splitAt(items.slice(upTo), isAfterBreak)].filter(
+      (its) => its.length > 0,
+    ),
   ]
-}
-
-/**
- * Names that stand alone, list by list. A list is of parts with their places behind
- * them, "the bass and the pad in the verse", or the other way round, "in the verse
- * and the chorus the bass". "The bass in the verse and the keys in the bridge" are two.
- */
-function listsIn(items: readonly Item[], isSection: (name: string) => boolean): Item[][] {
-  // Whether the list that is read begins with a place, and whether the last that it names is one. It
-  // begins as if one stood in front of all.
-  let [first, last] = [true, true]
-  const lists = splitAt(thingsIn(items), (its) => {
-    const kinds = namesOf(its).map(isSection)
-    const turn = kinds.findIndex((isPlace) => isPlace !== last)
-    // It turns once from the one kind to the other. A part that is joined to a place is not in it.
-    const goesOn = turn < 0 || (first === last && (turn > 0 || kinds[0]))
-    if (!goesOn) first = kinds[0]
-    last = kinds.at(-1) ?? last
-    return !goesOn
-  })
-  return lists.map((its) => its.flat())
 }
 
 /**
  * The things that are said one after the other behind a code that all of it is of.
  * Whoever is named in front of what is said is in that: "in the verse the claps and
- * the keys come late". Names that stand alone are in it list by list.
+ * the keys come late". Names that stand alone are in it list by list, and words
+ * that name nobody are not in it. `asOne` is that of the lists.
  */
 export function eachIn(
   items: readonly Item[],
   isSection: (name: string) => boolean,
+  asOne = false,
 ): (readonly Item[])[] {
-  // A sign right behind the code parts nothing.
-  const [stretch, ...others] = splitAt(items.map(withoutSign), isAfterBreak)
-  const things = thingsIn(stretch)
-  const said = things.findIndex((its) => !isNames(its)) + 1
-  const [near, more] = [things.slice(0, said).flat(), things.slice(said)]
-  const count = goingOn(near, more, isSection)
-  return [
-    [...near, ...more.slice(0, count).flat()],
-    ...[more.slice(count).flat(), ...others],
-  ].flatMap((its) => (isNames(its) ? listsIn(its, isSection) : [its]))
+  const lists = (things: readonly (readonly Item[])[]): Item[][] =>
+    listsOf(
+      things.filter((its) => namesOf(its).length > 0),
+      isSection,
+      asOne,
+    )
+  const read = (words: readonly Item[]): Item[][] =>
+    lists(
+      // A sign right behind the code parts nothing.
+      splitAt(words.map(withoutSign), isAfterBreak).flatMap((stretch) => {
+        const things = thingsIn(stretch)
+        const said = things.findIndex((its) => !isNames(its)) + 1
+        const [near, more] = [things.slice(0, said).flat(), things.slice(said)]
+        const count = goingOn(near, more, isSection)
+        const rest = more.slice(count)
+        return [
+          [...near, ...more.slice(0, count).flat()],
+          ...(rest.every(isNames) ? lists(rest) : [rest.flat()]),
+        ]
+      }),
+    )
+  // What is said behind several lists is said of each: "the claps in the chorus and the bass in the
+  // verse are fine now".
+  const first = items.findIndex(({ name }) => name !== undefined)
+  const end = items.findIndex((item, n) => n > first && !isNames([item]))
+  const named = end < 0 ? [] : read(items.slice(0, end))
+  const areWhole = named.every((its) => kindsIn(its, isSection).length > 1)
+  return named.length > 1 && areWhole ? [...named, ...read(items.slice(end))] : read(items)
+}
+
+/**
+ * The places that `whom` has in a thing of their own, which none of `others` is named in:
+ * the chorus, in "the claps are fine in the verse and the bridge but the bass is gone in
+ * the chorus".
+ */
+export function placesOf(
+  items: readonly Item[],
+  whom: string | undefined,
+  others: readonly string[],
+  isSection: (name: string) => boolean,
+): readonly string[] {
+  // A colon parts two here as a full stop does: "it is fine in the verse and the bridge: the bass is
+  // gone in the chorus".
+  const parted = items.map((item) => ({ ...item, gap: item.gap.replace(':', '.') }))
+  // A place with no "in" of its own goes on with the one before it: "in the chorus and the bridge".
+  const things = splitAt(thingsIn(parted), (its) => {
+    const first = its.find((item) => isWord(item, IN) || item.name !== undefined)
+    return first?.name === undefined || !isSection(first.name)
+  }).map((its) => its.flat())
+  const isTheirs = (its: readonly Item[]): boolean => namesOf(its).some((name) => name === whom)
+  const at = things.findIndex(
+    (its) => isTheirs(its) && !namesOf(its).some((name) => others.includes(name)),
+  )
+  const said = at < 0 ? [] : things.slice(at).flat()
+  const [its = []] = eachIn(said.slice(said.findIndex(({ name }) => name !== undefined)), isSection)
+  const places = (isTheirs(its) ? rowsIn(its) : []).map((names) => names.filter(isSection))
+  return places.find((names) => names.length > 0) ?? []
 }
