@@ -1693,7 +1693,7 @@ describe('a low end that two parts are in', () => {
         [LATE, EARLY],
         [ODD, EVEN],
       ]) {
-        expect(await saidOf(inTurn(mine, its, [9], { tempo })), `${mine}`).toEqual([])
+        expect(await saidOf(inTurn(mine, its, [9], { tempo })), String(mine)).toEqual([])
       }
     }
   })

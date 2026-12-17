@@ -96,7 +96,7 @@ export function compareReports(
   const louder = change(loudnessIn(before), loudnessIn(after)) ?? 0
   const problems = [before, after].map((report) => report.problems.map(problemNamed))
   return [
-    ...told(Math.abs(louder) >= LOUDER, `the whole ${signed(louder)} dB`),
+    ...told(isFar(louder, LOUDER), `the whole ${signed(louder)} dB`),
     ...(before.piece && after.piece
       ? piecesApart(before.piece, after.piece, louder, words, documents)
       : []),
@@ -115,8 +115,12 @@ const loudnessIn = ({ whole }: Report): number | null => whole.loudness ?? whole
 const change = (from: number | null, to: number | null): number | null =>
   from === null || to === null ? null : to - from
 
+/**
+ * Whether a figure moved by as much as that. They have one decimal, and so has
+ * what lies between two of them: -13.8 less -14 comes out a hair under 0.2.
+ */
 const isFar = (by: number | null, enough: number): by is number =>
-  by !== null && Math.abs(by) >= enough
+  by !== null && Math.abs(rounded(by)) >= enough
 
 /** Those of some things that only the first of two has, and those that only the second has. */
 const inOne = (
@@ -133,7 +137,7 @@ const inOne = (
 /** What is different in the figures of the whole. */
 function figuresApart(before: Report, after: Report, louder: number, words: Words): string[] {
   const [was, is] = [before.whole, after.whole]
-  const seconds = is.seconds - was.seconds
+  const seconds = rounded(is.seconds - was.seconds, 3)
   const peak = (change(was.peak, is.peak) ?? louder) - louder
   const range = change(was.range, is.range)
   // One that is silent has nothing of any of it, and that is a problem which is told.
@@ -144,7 +148,7 @@ function figuresApart(before: Report, after: Report, louder: number, words: Word
       `${rounded(Math.abs(seconds))} s ${seconds > 0 ? 'longer' : 'shorter'}`,
     ),
     ...(areHeard ? balanceApart(before, after, words) : []),
-    ...told(Math.abs(peak) >= PEAKS, `its peaks ${signed(peak)} dB over its loudness`),
+    ...told(isFar(peak, PEAKS), `its peaks ${signed(peak)} dB over its loudness`),
     ...(before.piece && after.piece ? heldApart(before.piece, after.piece, words) : []),
     ...(isFar(range, OPENED) ? [`its range ${signed(range)} LU`] : []),
     ...(areHeard ? sidesApart(was, is, words) : []),
@@ -200,7 +204,7 @@ const heldApart = (
   { there, unheld }: Words,
 ): string[] =>
   told(
-    Math.abs(is - was) >= PEAKS,
+    isFar(is - was, PEAKS),
     is > 0
       ? `its peaks held down ${is.toFixed(1)} dB, ${there} ${was.toFixed(1)}`
       : `its peaks ${unheld}, ${there} ${was.toFixed(1)} dB`,

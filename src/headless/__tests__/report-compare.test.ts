@@ -512,6 +512,104 @@ describe('two versions of a piece', () => {
   })
 })
 
+describe('a figure that moved', () => {
+  type Piece = NonNullable<Report['piece']>
+  /** A report in which one figure is the one that is given. */
+  type With = (its: number, report: Report) => Report
+  const inWhole =
+    (more: (its: number) => Partial<Report['whole']>): With =>
+    (its, report) => ({ ...report, whole: { ...report.whole, ...more(its) } })
+  const inPiece =
+    (more: (its: number, piece: Piece) => Partial<Piece>): With =>
+    (its, report) => ({
+      ...report,
+      piece: report.piece && { ...report.piece, ...more(its, report.piece) },
+    })
+  /** With the decimals that a report has, and nothing of what adding leaves behind them. */
+  const exact = (value: number): number => Number(value.toFixed(3))
+
+  // The lines of the table in docs/report.md, each with what is said of one that moved by just that.
+  it.each<{
+    readonly what: string
+    readonly enough: number
+    readonly its: With
+    readonly said: (from: number, to: number) => readonly string[]
+    /** The least that two of them can lie apart. */
+    readonly step?: number
+  }>([
+    {
+      what: 'the loudness of the whole',
+      enough: 0.2,
+      its: inWhole((under) => ({ loudness: -under, peak: exact(9 - under) })),
+      said: () => ['the whole -0.2 dB'],
+    },
+    {
+      what: 'a part against the rest, and the rest against the whole',
+      enough: 0.5,
+      its: inPiece((under, { parts: [low, ...rest] }) => ({
+        parts: [
+          { ...low, loudness: exact(-2 * under) },
+          ...rest.map((part) => ({ ...part, loudness: -under })),
+        ],
+      })),
+      said: () => ['"low" -0.5 dB against the rest', 'the rest -0.5 dB against the whole'],
+    },
+    {
+      what: 'a section against the whole',
+      enough: 0.5,
+      its: inPiece((under, { sections }) => ({
+        sections: sections.map((its) => (its.name === 'B' ? { ...its, loudness: -under } : its)),
+      })),
+      said: () => ['section B -0.5 dB against the whole'],
+    },
+    {
+      what: 'the highest peak over the loudness',
+      enough: 0.5,
+      its: inWhole((under) => ({ peak: -under })),
+      said: () => ['its peaks -0.5 dB over its loudness'],
+    },
+    {
+      what: 'how far the last limiter holds the peaks down',
+      enough: 0.5,
+      its: inPiece((limited) => ({ limited })),
+      said: (from, to) => [`its peaks held down ${to.toFixed(1)} dB, before ${from.toFixed(1)}`],
+    },
+    {
+      what: 'a band of the balance',
+      enough: 1.5,
+      its: inWhole((under) => ({ balance: [0, -under, 0, 0, 0, 0, 0] })),
+      said: () => ['in its balance bass -1.5 dB'],
+    },
+    {
+      what: 'the range',
+      enough: 1,
+      its: inWhole((range) => ({ range })),
+      said: () => ['its range +1.0 LU'],
+    },
+    {
+      what: 'the sides',
+      enough: 1,
+      its: inWhole((under) => ({ width: -under })),
+      said: () => ['its sides -1.0 dB'],
+    },
+    {
+      what: 'the length',
+      enough: 0.05,
+      its: inWhole((seconds) => ({ seconds })),
+      said: () => ['0.1 s longer'],
+      step: 0.001,
+    },
+  ])('is told from just so far on, wherever it was: $what', async (line) => {
+    const { enough, its, said, step = 0.1 } = line
+    const { report } = await reporter.of(THREE)
+    for (let tenths = 20; tenths <= 300; tenths += 1) {
+      const [from, to] = [tenths / 10, exact(tenths / 10 + enough)]
+      expect(compareReports(its(from, report), its(to, report))).toEqual(said(from, to))
+      expect(compareReports(its(from, report), its(exact(to - step), report))).toEqual([])
+    }
+  })
+})
+
 describe('two sounds that are no versions of one', () => {
   it('are told apart by what is there alone and here alone, and nothing of them came or went', async () => {
     const { report } = await reporter.of(THREE)
