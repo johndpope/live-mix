@@ -307,6 +307,19 @@ say, since a loop is as long as whole bars:
   `Soft keys 97` of the same length is told by what is heard in it.
 - **A letter** alone is the key of a loop: `Soft keys 92 bpm A`. It is minor or major by the notes
   that are heard, and major where that tells nothing. In a name of drums a letter is no key.
+- **A long recording** is no loop by its length alone. One of more than 64 seconds, or of more than
+  ten that dies away, goes round only where its name or its file says so.
+
+A name is read as a whole, with its folders:
+
+- **What is not in it** stands behind `no`, `without`, `minus` or `less`: `Room tops 92 no kick`
+  is no kick.
+- **One drum** that goes round stays that drum: a loop of claps is `clap`, and `beat` is for
+  several drums together.
+- **What it is for** counts before what it is made of, where a name has both: `String riser` is
+  `riser`. In a folder of effects a word such as `rise` or `fall` is enough for that.
+- **An upright** is a bass or a piano by the notes that it reaches. Where they could be of either,
+  both are told.
 
 ### How often it is right
 
@@ -321,6 +334,8 @@ with the model for:
 | Loop or played once | 95.5 percent  | 200 |
 | Tempo               | 100.0 percent | 177 |
 | Key                 | 89.4 percent  | 170 |
+
+Rules were mended after this count, and it was not made again.
 
 The model gave 177 of them a tempo and 170 a key. Most of the 18 keys that differ are of single
 notes, where the note is told here and no key, and of loops of drums, which have none of their own.
@@ -380,7 +395,7 @@ live-mix label-sound sound=Upright family=piano name="Upright by the window" per
 
 ```text
 It is kept as the word of the person, and this is different now:
-- family: piano (before: pluck, by its sound)
+- family: piano (before: bass, by its name)
 - name: "Upright by the window" (before: "Upright"). No file is renamed
 In the library it is now lib:frhzxzkxszvk "Upright by the window": piano, an instrument of 8 recordings, C2 to G5, in "Dusty Room/Upright"
 ```
@@ -458,7 +473,16 @@ piece that a sound is for. What it reads in `text`:
   measured against others of its kind. "Slow" is what takes long to begin.
 - **A mood** is found only where somebody wrote it, or another word for it, into a name or a
   tag: `sad` brings `Melancholy keys` as well.
+- **What is not to be in it**: `drum loop, no kick` or `without vocals`. What says that it has it
+  is left out, and what says that it has none comes first.
+- **Its own name**: three words of it or more bring that very sound first.
 - **One thing at a time**: a drum loop in one call and a bass in the next.
+
+A tempo and a key that fit the piece count for more than a mood, and the instrument for more than
+the way it is played.
+
+Without `text` it is a list: what a person has of a `kind` or in a folder, or what ships of
+that kind where they have none. The answer says which.
 
 A search says when it has nothing:
 
@@ -547,7 +571,7 @@ live-mix describe-sounds sounds='["Upright"]'
 
 ```text
 lib:tugonfso36zd "Upright", in the library:
-- kind: perhaps bass, by its sound
+- kind: perhaps bass or piano, by its name
 - made of: 6 recordings, put together by its .sfz file, 2 layers from soft to loud
 - notes: C2 to C5
 - a note lasts no longer than its recording: 3.6 s

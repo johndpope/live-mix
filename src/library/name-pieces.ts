@@ -27,8 +27,10 @@ const PIECE =
 /** "Bassloop" is two words, and "bloop" is one. */
 const JOINED_LOOP = /^(.{2,})(loops?)$/i
 
-/** What stands between two things that are listed: "Snares & Claps", "Bass, Drums". */
-export const LISTED = /[&+,]|_{3}/
+/** What stands between two things that are listed: "Snares & Claps", "Bass, Drums". The slash of "Snare/Clap" is kept as a colon in the name of a file. */
+export const LISTED = /[&+,:\u2044\u2215\uFF0F]|_{3}/
+/** And the words that do. */
+export const ALSO = new Set(['and', 'n'])
 
 /** The words, numbers and letters of a text, in order. */
 export function piecesOf(text: string): Piece[] {
@@ -37,7 +39,8 @@ export function piecesOf(text: string): Piece[] {
   let from = 0
   for (const match of source.matchAll(PIECE)) {
     const [whole] = match
-    const [, front, loop] = JOINED_LOOP.exec(whole) ?? []
+    // No shorter word ends in "loop" and has another in front of it.
+    const [, front, loop] = whole.length < 6 ? [] : (JOINED_LOOP.exec(whole) ?? [])
     const cut = front ? [front, loop] : [whole]
     cut.forEach((piece, i) => {
       const digits = /^\d/.test(piece)
@@ -83,6 +86,8 @@ const MODES: ReadonlyMap<string, SoundKey['mode']> = new Map([
   ['mjr', 'major'],
 ])
 const LETTER = /^([a-g])(#|b|s|sharp|flat)?(m|min|minor|mnr|maj|major|mjr)?$/
+/** Whether a word is a key, or the mode of one: "Emin", "minor". */
+export const isOfKey = (word: string): boolean => LETTER.test(word) || MODES.has(word)
 /** Numbers written against a chord: Dm7, Gmaj9. */
 const CHORD_NUMBERS = new Set(['6', '7', '9', '11', '13'])
 /** How hard a note was played, as written in music: 1 for ppp to 8 for fff. */

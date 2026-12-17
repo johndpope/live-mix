@@ -603,7 +603,7 @@ first two are measured.
 | `in`                   | A folder of the library, by its path or its name alone                                                                                                                       |
 | `tempo`                | Of the piece it is for, 20 to 300. Each loop is told with what has to be done to it, and what needs the least comes first                                                    |
 | `key`                  | Of the piece it is for: `D minor`, `F# dorian`                                                                                                                               |
-| `seconds`              | A list of two: the least and the most it may last                                                                                                                            |
+| `seconds`              | How long it may last: a list of the least and the most, `[0.5, 4]`, or one number for about that long, from three quarters of it to four thirds                              |
 | `like`                 | A sound of the library: finds others, and those that sound most like it come first                                                                                           |
 | `limit`                | 1 to 40, 8 unless given                                                                                                                                                      |
 

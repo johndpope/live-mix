@@ -232,6 +232,56 @@ describe('a tempo in a name beside one in the file', () => {
     // Here the count bears the 120 out, and there is room for sixteen at 128.
     expect(tail('Dusty Loop 128.wav', 8, 16).tempo?.value).toBe(120)
   })
+
+  it('wins over it beside a count that is only the length at 120, and makes no bars', () => {
+    const counted = (path: string, seconds: number, beats: number, heard = round) =>
+      madeSound(path, { seconds, facts: { oneShot: false, tempo: 120, beats }, heard })
+    // Eight bars at 124 are fifteen and a half seconds, which a program counts as 31 beats.
+    expect(counted('Dusty Loop 124.wav', secondsOf(32, 124), 31)).toMatchObject({
+      tempo: { value: 124, from: 'name' },
+      beats: { value: 32 },
+      loop: { value: true },
+    })
+    expect(counted('Dusty Loop 74.wav', secondsOf(16, 74), 26).tempo?.value).toBe(74)
+    // One that was heard to make bars wins over it too.
+    const heard = { ...round, ...heardAt(124, 32, 0.75) }
+    expect(counted('Dusty Loop.wav', secondsOf(32, 124), 31, heard).tempo?.value).toBe(124)
+    // Where nothing says another it is the tempo still, and surely so where the name has it too.
+    expect(counted('Dusty Loop.wav', secondsOf(32, 124), 31).tempo?.value).toBe(120)
+    const both = counted('Dusty Loop 120.wav', secondsOf(31, 120), 31)
+    expect(both).toMatchObject({ tempo: { value: 120, from: 'file' }, beats: { value: 31 } })
+    expect(both.tempo?.sure).toBeGreaterThan(0.8)
+    // Seven beats that last as long as seven do at 100 are no length at 120.
+    expect(counted('Dusty Loop.wav', secondsOf(7, 100), 7)).toMatchObject({
+      tempo: { value: 100, from: 'file' },
+      beats: { value: 7 },
+    })
+    // Of a tempo that somebody set they are beats that somebody counted.
+    const set = { oneShot: false, tempo: 100, beats: 31 }
+    const seconds = secondsOf(31, 100)
+    expect(madeSound('Dusty Loop 103.wav', { seconds, facts: set, heard: round })).toMatchObject({
+      tempo: { value: 100, from: 'file' },
+      beats: { value: 31 },
+    })
+    // And they outweigh that tempo where they make the one in the name, if that is 120 too.
+    const [named, making] = ['Dusty Loop 120.wav', { seconds: secondsOf(31, 120), facts: set }]
+    expect(madeSound(named, { ...making, heard: round })).toMatchObject({
+      tempo: { value: 120, from: 'file' },
+      beats: { value: 31 },
+    })
+  })
+
+  it('leaves a count that makes bars at 120 to stand at the tempo that a person gives', () => {
+    // The rest of the length is then a tail.
+    const counted = (beats: number) =>
+      madeSound('Dusty Loop.wav', {
+        ...{ seconds: secondsOf(beats, 120), facts: { oneShot: false, tempo: 120, beats } },
+        ...{ heard: round, corrections: [{ by: 'person', tempo: 130 }] },
+      }).beats
+    expect(counted(8)).toMatchObject({ value: 8, from: 'file' })
+    expect(counted(2)).toMatchObject({ value: 2, from: 'file' })
+    expect(counted(31)).toBeNull()
+  })
 })
 
 describe('a number in a name with nothing that calls it a tempo', () => {
@@ -380,6 +430,23 @@ describe('a number joined to a word', () => {
     expect(tempo('xy_bass126_mellow.wav', secondsOf(16, 126))?.value).toBe(126)
   })
 
+  it('is none for one bar of what is played once, which hits are cut to as well', () => {
+    const [bar, two] = [secondsOf(4, 126), secondsOf(8, 126)]
+    expect(tempo('Copper126.wav', bar, once)).toBeNull()
+    expect(tempo('Copper126.wav', two, once)?.value).toBe(126)
+    // What goes round or lies among loops is cut to one bar for that.
+    expect(tempo('Copper126.wav', bar)?.value).toBe(126)
+    expect(tempo('Copper Loops/xy_drm126_lantern.wav', bar, once)?.value).toBe(126)
+    // Three letters more, and it is as sure as a number can be.
+    expect(tempo('Copper126bpm.wav', bar, once)?.value).toBe(126)
+  })
+
+  it('is that of a model where it has letters on both sides, whatever the length', () => {
+    for (const path of ['tine zq140b/slow/xy_tines_lantern_F#m.wav', 'zq140b chord loop.wav']) {
+      expect(tempo(path, secondsOf(8, 140))).toBeNull()
+    }
+  })
+
   it('is none where it makes beats of the length and no bars', () => {
     // Eight beats at 123 are three at 46 and six at 92, to a fiftieth of a beat.
     for (const path of ['HATLOOP46.wav', 'HATLOOP92.wav']) {
@@ -393,6 +460,16 @@ describe('a number joined to a word', () => {
     const name = '73J_Slow_Vocal_100_Moon_Gm.wav'
     expect(tempo(name, secondsOf(16, 100))?.value).toBe(100)
     expect(tempo(name, secondsOf(16.5, 100))?.value).toBe(100)
+  })
+})
+
+describe('a name of numbers alone', () => {
+  it('has the tempo of its folder where its length is whole beats of that, and none of its own', () => {
+    const tempo = (path: string, seconds: number) =>
+      madeSound(path, { seconds, heard: round }).tempo?.value ?? null
+    expect(tempo('Copper Grand/088-112.wav', secondsOf(16, 112))).toBeNull()
+    expect(tempo('Tine Loops 120bpm/01-02.wav', secondsOf(8, 120))).toBe(120)
+    expect(tempo('Tine Loops 120bpm/01-02.wav', secondsOf(8.4, 120))).toBeNull()
   })
 })
 

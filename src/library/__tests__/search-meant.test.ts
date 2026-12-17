@@ -214,8 +214,8 @@ describe('a word for a thing of the world', () => {
   })
 
   it('leaves the words beside it to be said of anything', () => {
-    // Three wishes of 1, .6 and .6, and a pad that is called dusty meets the last.
-    expect(hit(library, { text: 'dusty rain' }, 'Dusty Pad').score).toBeCloseTo(0.6 / 2.2, 3)
+    // Three wishes of 1, .6 and .4, and a pad that is called dusty meets the last.
+    expect(hit(library, { text: 'dusty rain' }, 'Dusty Pad').score).toBeCloseTo(0.4 / 2, 3)
   })
 
   it('is no word that nothing meets, where a name has it', () => {
@@ -281,13 +281,35 @@ describe('a word for music that says more than that', () => {
     expect(meets('arrangement', 'Warm Piano Loop 96 D')).toBeLessThan(0.5)
   })
 
+  it('is no drum and no effect for the title of a pack', () => {
+    const packs = libraryOf(
+      ['Copper Melodic House/Drum Loops/xy_120_Alder.wav', { seconds: 8 }],
+      ['Copper Melodic House/FX/xy_Birch.wav'],
+      ['Melody/Cedar Vocals Loop 120.wav', { seconds: 8 }],
+      ['Copper Melodic House/Music/xy_120_Dogwood.wav', { seconds: 8 }],
+      ['Drums/Elm Melodic Tom Loop 120.wav', { seconds: 8 }],
+    )
+    const meets = (name: string) => hit(packs, { text: 'melody' }, name).meets
+    expect(meets('xy_120_Alder')).toBeLessThan(0.5)
+    expect(meets('xy_Birch')).toBeLessThan(0.5)
+    // What is sung can be one, and so can what is of no family and a drum by its own name.
+    expect(meets('Cedar Vocals Loop 120')).toBeGreaterThan(0.7)
+    expect(meets('xy_120_Dogwood')).toBeGreaterThan(0.7)
+    expect(meets('Elm Melodic Tom Loop 120')).toBeGreaterThan(0.7)
+  })
+
   it('is met by no drum that only has another word of the request', () => {
     expect(hit(library, { text: 'warm melody' }, 'Warm Kick 3').meets).toBe(0)
   })
 
   it('is told once as the reason, and what plays it as another', () => {
-    expect(hit(library, { text: 'melody' }, 'Elm Melody 96 D').why).toEqual(['named melody'])
-    expect(hit(library, { text: 'melody' }, 'Warm Piano Loop 96 D').why).toEqual(['piano'])
+    // A melody goes on, which is asked for with it.
+    const goesOn = 'a loop'
+    expect(hit(library, { text: 'melody' }, 'Elm Melody 96 D').why).toEqual([
+      'named melody',
+      goesOn,
+    ])
+    expect(hit(library, { text: 'melody' }, 'Warm Piano Loop 96 D').why).toEqual(['piano', goesOn])
   })
 })
 

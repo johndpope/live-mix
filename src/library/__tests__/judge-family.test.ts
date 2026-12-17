@@ -32,6 +32,8 @@ const is = (path: string, making: ReturnType<typeof round> | ReturnType<typeof o
 describe('what goes round and what is hit once, under one name', () => {
   it('are a beat and a drum', () => {
     expect(is('Drums Kick Clap 7.wav', round())).toMatchObject({ value: 'beat', from: 'name' })
+    const low = round('beat', 0.9, [0.45, 0.3, 0.2, 0.05])
+    expect(is('Copper Groove 7.wav', low)).toMatchObject({ value: 'beat', from: 'name' })
     expect(is('Drums Kick Clap 7.wav', once()).value).toBe('clap')
     expect(is('Full Drums 7.wav', round('synth', 0.4)).value).toBe('beat')
     expect(is('Breaks/Hat 9.wav', round()).value).toBe('beat')
@@ -56,6 +58,11 @@ describe('what goes round and what is hit once, under one name', () => {
     expect(is('xy_chords_120_D.wav', round()).value).toBe('synth')
     expect(is('xy_chords_120_D.wav', round()).sure).toBeLessThan(0.5)
     expect(is('xy_chords_D.wav', once('pluck', 0.25)).value).toBe('stab')
+    // Nothing that has a key in full and is called a chord is a drum, however it sounds.
+    expect(is('xy_slow_chord_Dmin.wav', once('clap', 0.6)).value).toBe('stab')
+    expect(is('Chords/xy_slow_Dmin.wav', once('clap', 0.6)).value).toBe('stab')
+    // Without one the word can be of a title.
+    expect(is('xy_slow_chord.wav', once('clap', 0.6)).value).toBe('clap')
   })
 })
 
@@ -77,27 +84,57 @@ describe('a loop that is said to be music', () => {
   })
 })
 
-describe('a loop named for what is high', () => {
+describe('a loop named for one kind of drum', () => {
   const low: Shares = [0.45, 0.3, 0.2, 0.05]
 
-  it('is a whole beat when much of it is low', () => {
-    for (const word of ['Hat', 'Ride', 'Shaker', 'Clap']) {
-      const path = `${word} Loop 120.wav`
-      expect(is(path, round('beat', 0.9, low))).toMatchObject({
+  it.each<[name: string, family: SoundFamily]>([
+    ['Hat Loop 120', 'hat'],
+    ['Ride Loop 120', 'cymbal'],
+    ['Shaker Loop 120', 'shaker'],
+    ['Claps57_120bpm', 'clap'],
+    ['Rim Loop 120', 'rim'],
+    ['Conga Loop 120', 'percussion'],
+    ['Kick Loop 120', 'kick'],
+    // On top of a beat, and the top of one, is one drum by itself.
+    ['Copper Claps Topper 120', 'clap'],
+    ['Shaker Top Lantern 120', 'shaker'],
+  ])('is no beat, however much of %s is low: it is the %s', (name, family) => {
+    expect(is(`${name}.wav`, round('beat', 0.9, low))).toMatchObject({
+      value: family,
+      from: 'name',
+    })
+    expect(is(`Drum Loops/${name}.wav`, round('beat', 0.9, low)).value).toBe(family)
+  })
+
+  it('is a whole beat where its name says that too, and a bass drum plays in it', () => {
+    for (const name of [
+      ...['Hat Groove 120', 'Snare Fill 120', 'Shaker Beat 120', 'Top Kick 120'],
+      ...['Drums Ride 120', 'Drum Kit Ride 120', 'Kick Full 120'],
+    ]) {
+      expect(is(`${name}.wav`, round('beat', 0.9, low))).toMatchObject({
         value: 'beat',
         from: 'sound',
         also: { from: 'name' },
       })
-      expect(is(path, round()).value).not.toBe('beat')
+      // A quarter of it is what the hum of a room can be.
+      expect(is(`${name}.wav`, round('beat', 0.9, [0.25, 0.4, 0.25, 0.1])).value).not.toBe('beat')
+      expect(is(`${name}.wav`, round('synth', 0.4, low)).value).not.toBe('beat')
     }
-    expect(is('Rim Loop 120.wav', round('beat', 0.9, low)).value).toBe('beat')
-    expect(is('Kick Loop 120.wav', round('beat', 0.9, low)).value).toBe('kick')
-    expect(is('Kicks/Loops/07.wav', round('beat', 0.9, low)).value).toBe('kick')
-    // A quarter of it is what the hum of a room can be.
-    expect(is('Hat Loop 120.wav', round('beat', 0.9, [0.25, 0.4, 0.25, 0.1])).value).toBe('hat')
-    // A hat that is hit once in a room that hums is a hat.
+    // So it is where it lies among whole ones, and not for the title of a pack.
+    const full = 'Drum Loops/Full Loops/Kick Lantern 120.wav'
+    expect(is(full, round('beat', 0.9, low)).value).toBe('beat')
+    expect(is(full.replace('Full', 'Kick'), round('beat', 0.9, low)).value).toBe('kick')
+    expect(is('Drum Loops/Tops/Hat 120.wav', round('beat', 0.9, low)).value).toBe('beat')
+    for (const pack of ['Copper Fill', 'Full Bell']) {
+      expect(is(`${pack}/Loops/Kick 120.wav`, round('beat', 0.9, low)).value).toBe('kick')
+    }
+    expect(is('Kick Loops/Copper Drums 120.wav', round('beat', 0.9, low)).value).toBe('kick')
+    // Nor among breaks, where its name says that it is no more than what goes on top of one.
+    expect(is('Breaks/Copper Claps Topper 120.wav', round('beat', 0.9, low)).value).toBe('clap')
+    // One stroke of it in a room that hums is the drum.
     const hum = once('hat', 0.5)
-    expect(is('Hat 120.wav', { ...hum, heard: { ...hum.heard, shares: low } }).value).toBe('hat')
+    const heard = { ...hum.heard, shares: low }
+    expect(is('Hat Groove 120.wav', { ...hum, heard }).value).toBe('hat')
   })
 })
 
@@ -166,11 +203,62 @@ describe('a street or a storm in time', () => {
 
   it('is the title of a beat when it is heard as one', () => {
     expect(is('Old Street 120.wav', round('beat', 0.9, low)).value).toBe('beat')
+    // The word for a thing is hardly a word against that.
+    const robot = is('Loops/Robot Lantern 120.wav', round('beat', 0.9, low))
+    expect(robot).toMatchObject({ value: 'beat', from: 'sound' })
+    expect(robot.sure).toBeGreaterThan(0.6)
+    // A pack that is called after a drum says nothing against that.
+    expect(is('Kick Season/Copper/Old Street 120.wav', round('beat', 0.9, low)).value).toBe('beat')
     // Rain on a roof and footsteps fall again and again as well, and have nothing low in them.
     expect(is('Old Street 120.wav', round()).value).toBe('ambience')
     expect(is('Old Street.wav', round('ambience', 0.4)).value).toBe('ambience')
     expect(is('Old Street 120.wav', round('bass', 0.4, low)).value).toBe('ambience')
     expect(is('Street Ambience 120.wav', round('beat', 0.9, low)).value).toBe('ambience')
+    // Nobody calls a beat after a voice that sings one.
+    expect(is('Beatbox 120.wav', round('beat', 0.9, low)).value).toBe('voice')
+  })
+})
+
+describe('what was heard, beside a name that says something else', () => {
+  it('is believed after it, however sure it is', () => {
+    expect(is('Copper White Noise.wav', once('cymbal', 0.95))).toMatchObject({
+      ...{ value: 'noise', from: 'name' },
+      also: { value: 'cymbal', from: 'sound', sure: 0.95 },
+    })
+  })
+
+  it('makes it less sure, but for a beat that is only heard in an effect', () => {
+    const sureOf = (path: string, family: SoundFamily) => is(path, round(family, 0.5)).sure
+    const [guitar, effect] = ['Guitars/Copper 3.wav', 'FX/Copper 3.wav']
+    expect(sureOf(guitar, 'beat')).toBeLessThan(sureOf(guitar, 'unknown'))
+    expect(sureOf(effect, 'beat')).toBe(sureOf(effect, 'unknown'))
+    expect(sureOf(effect, 'synth')).toBeLessThan(sureOf(effect, 'unknown'))
+  })
+})
+
+describe('an effect that ticks', () => {
+  const low: Shares = [0.45, 0.3, 0.2, 0.05]
+
+  it.each<[path: string, family: SoundFamily]>([
+    ['Copper Pack/fx/120/xy_fx120_lantern.wav', 'effect'],
+    ['Copper Pack/fx/xy_120_lantern.wav', 'effect'],
+    ['Copper Pack/FX Loops/Falls/xy_fx120_lantern.wav', 'fall'],
+    ['Copper Pack/FX Loops/Robot 120.wav', 'effect'],
+    ['Copper Pack/Sweeps/xy_120_lantern.wav', 'whoosh'],
+    ['Copper Pack/Atmos/xy_120_lantern.wav', 'texture'],
+    ['Loops/Lantern EFX 120.wav', 'effect'],
+  ])('is no beat for that in %s, where a word says what it is: the %s', (path, family) => {
+    const { family: found, tempo } = madeSound(path, round('beat', 0.9, low))
+    expect(found).toMatchObject({ value: family, from: 'name' })
+    // What was heard is no word against it.
+    expect(found.sure).toBeGreaterThanOrEqual(0.5)
+    expect(tempo?.value).toBe(120)
+  })
+
+  it('can go round all the same', () => {
+    for (const path of ['FX/xy_fx120_lantern.wav', 'FX Loops/Falls/xy_fx120_lantern.wav']) {
+      expect(madeSound(path, round('beat', 0.9, low)).loop.value).toBe(true)
+    }
   })
 })
 

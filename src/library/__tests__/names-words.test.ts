@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readName } from '../names'
 import { type SoundFamily } from '../types'
+import { cleaned, plain } from '../words'
 
 const family = (path: string): SoundFamily | null => readName(path).family?.value ?? null
 const tags = (path: string): readonly string[] => readName(path).tags
@@ -65,6 +66,41 @@ describe('words of the table', () => {
     ['Heartbeat 3.wav', 'effect', 'heartbeat'],
     ['Water Fall 3.wav', 'ambience', 'waterfall'],
     ['Talking Drum 3.wav', 'percussion', 'talking drum'],
+    ['Bird Singing 3.wav', 'ambience', 'bird'],
+    ['Birds Singing 3.wav', 'ambience', 'bird'],
+    ['Slow Singing Bird 3.wav', 'ambience', 'bird'],
+    ['Slow Singing 3.wav', 'voice', 'singing'],
+    ['Glass Breaking 3.wav', 'foley', 'glass break'],
+    ['Breaking Glass 3.wav', 'foley', 'glass break'],
+    ['Window Break 3.wav', 'foley', 'window break'],
+    ['Wood Break 3.wav', 'foley', 'wood break'],
+    ['Branch Break 3.wav', 'foley', 'branch break'],
+    ['Glass Bottle Break 3.wav', 'foley', 'bottle break'],
+    ['Wooden Plank Break 3.wav', 'foley', 'plank break'],
+    ['Ceramic Plate Break 3.wav', 'foley', 'plate break'],
+    ['Slow Ice Break 3.wav', 'foley', 'ice break'],
+    ['Twig Break 3.wav', 'foley', 'twig break'],
+    ['Twig Snap 3.wav', 'foley', 'twig snap'],
+    ['Stick Snap 3.wav', 'foley', 'stick snap'],
+    ['Bone Break 3.wav', 'foley', 'bone break'],
+    ['Bone Snap 3.wav', 'foley', 'bone snap'],
+    // As catalogues of recordings begin a name: with letters for what it is of.
+    ['GLASBrk_Cedar Jar_XY.wav', 'foley', 'glass break'],
+    ['WOODBrk_Cedar Board_XY.wav', 'foley', 'wood break'],
+    ['ICEBrk_Cedar Pond_XY.wav', 'foley', 'ice break'],
+    ['CERMBrk_Cedar Cup_XY.wav', 'foley', 'ceramic break'],
+    ['PLASBrk_Cedar Box_XY.wav', 'foley', 'plastic break'],
+    ['GLASCrsh_Cedar Shelf_XY.wav', 'foley', 'glass crash'],
+    ['WOODCrsh_Cedar Shelf_XY.wav', 'foley', 'wood crash'],
+    ['ROCKCrsh_Cedar Wall_XY.wav', 'foley', 'rock crash'],
+    ['METLCrsh_Cedar Shelf_XY.wav', 'foley', 'metal crash'],
+    ['DESTRCrsh_Cedar House_XY.wav', 'foley', 'debris'],
+    ['HORNAir_Cedar Long_XY.wav', 'effect', 'air horn'],
+    ['VEHHorn_Cedar Short_XY.wav', 'effect', 'car horn'],
+    ['Boat Horn 3.wav', 'effect', 'boat horn'],
+    ['Ship Horn 3.wav', 'effect', 'ship horn'],
+    ['Train Horn 3.wav', 'effect', 'train horn'],
+    ['Truck Horn 3.wav', 'effect', 'truck horn'],
     ['Slow Triangle 3.wav', 'percussion', 'triangle'],
     ['Triangle Wave C3.wav', 'synth', 'triangle'],
     ['Slow Chant 3.wav', 'voice', 'chant'],
@@ -81,9 +117,36 @@ describe('words of the table', () => {
     ['Hurdy Gurdy C4.wav', 'strings', 'hurdy gurdy'],
     ['Bansuri C4.wav', 'winds', 'bansuri'],
     ['Theremin C4.wav', 'synth', 'theremin'],
+    ['Darabuka 3.wav', 'percussion', 'darbuka'],
+    ['Djemba 3.wav', 'percussion', 'djembe'],
+    ['Dholak 3.wav', 'percussion', 'dholak'],
+    ['Mridangam 3.wav', 'percussion', 'mridangam'],
+    ['Tambora 3.wav', 'percussion', 'tambora'],
+    ['Repinique 3.wav', 'percussion', 'repinique'],
+    ['Slow Hmond Cm.wav', 'organ'],
+    ['Slow Hmnd Cm.wav', 'organ'],
+    ['Slow Tonewheel Cm.wav', 'organ', 'tonewheel'],
+    ['Slow Tone Wheel Cm.wav', 'organ', 'tonewheel'],
+    ['Reversed Cymbal 3.wav', 'riser', 'reverse'],
+    ['Cymbal Reverse 3.wav', 'riser', 'reverse'],
+    ['Rev Crash 3.wav', 'riser', 'reverse'],
+    ['Reverse Cym 3.wav', 'riser', 'reverse'],
+    ['Rev Cym 3.wav', 'riser', 'reverse'],
+    // What is sung, and no drums.
+    ['Copper Vocals/Break It 96.wav', 'voice'],
   ])('%s is %s', (path, says, tag) => {
     expect(family(path)).toBe(says)
     if (tag) expect(tags(path)).toContain(tag)
+  })
+
+  it('are no loop of drums where it is a thing that breaks', () => {
+    for (const path of ['GLASBrk_Cedar Jar_XY.wav', 'Wood Break 3.wav', 'Slow Ice Break 3.wav']) {
+      expect(readName(path).loop, path).toBeNull()
+    }
+    expect(readName('AMENBrk_Slow.wav')).toMatchObject({
+      family: { value: 'beat' },
+      loop: { value: true },
+    })
   })
 
   it('say of a loop that it is one, however they are written', () => {
@@ -100,6 +163,32 @@ describe('words of the table', () => {
     expect(tags('Slow Tallchoir 3.wav')).toEqual(['slow', 'tallchoir'])
   })
 
+  it.each<[path: string, says: SoundFamily, tag: string]>([
+    ['xy_lantern_slowshaker.wav', 'shaker', 'slowshaker'],
+    ['Copper Loops/Stoneorgan 96 Gm.wav', 'organ', 'stoneorgan'],
+    ['Copper Loops/Tenorsax 96 Gm.wav', 'winds', 'saxophone'],
+    ['Copper Loops/Altoflute 96 Gm.wav', 'winds', 'flute'],
+    ['Copper Loops/Lowtrombone 96 Gm.wav', 'brass', 'trombone'],
+    ['Copper Loops/Poporgan 96 Gm.wav', 'organ', 'poporgan'],
+    ['Copper/xy_lanterncymbal_3.wav', 'cymbal', 'lanterncymbal'],
+    ['Copper/xy_lanternconga_3.wav', 'percussion', 'conga'],
+    ['Copper/xy_lanternbongo_3.wav', 'percussion', 'bongo'],
+    ['Copper/xy_lanternbass_3.wav', 'bass', 'lanternbass'],
+    ['Copper/xy_lanternpiano_3.wav', 'piano', 'lanternpiano'],
+    ['Copper/xy_lanternsynth_3.wav', 'synth', 'lanternsynth'],
+    ['Copper/xy_lanterntrumpet_3.wav', 'brass', 'trumpet'],
+    ['Copper/xy_lanternvocal_3.wav', 'voice', 'lanternvocal'],
+    ['Copper/xy_lanterntexture_3.wav', 'texture', 'lanterntexture'],
+  ])('say what plays at the end of a longer word: %s is the %s', (path, says, tag) => {
+    expect(family(path)).toBe(says)
+    expect(tags(path)).toContain(tag)
+  })
+
+  it('say that chords are played at the end of a longer word', () => {
+    expect(readName('Copper Loops/xy_96_slowchords_Bm.wav')).toMatchObject({ group: 'tuned' })
+    expect(tags('Copper Loops/xy_96_slowchords_Bm.wav')).toContain('chord')
+  })
+
   it('say nothing of a family where they are no more than a word', () => {
     expect(readName('Ensemble 3.wav')).toMatchObject({ family: null, tags: ['ensemble'] })
     expect(readName('String Ensemble 3.wav')).toMatchObject({ family: { value: 'strings' } })
@@ -109,6 +198,7 @@ describe('words of the table', () => {
     })
     expect(readName('Hawthorn 3.wav').family).toBeNull()
     expect(readName('Kettle 3.wav').family).toBeNull()
+    expect(readName('Zorgan 3.wav').family).toBeNull()
     expect(readName('Cellophane 3.wav').family).toBeNull()
     expect(readName('Limoncello 3.wav')).toMatchObject({ family: null, tags: ['limoncello'] })
     expect(family('Guitar Loops/Bluebell 90 Cm.wav')).toBe('guitar')
@@ -155,5 +245,25 @@ describe('words of the table', () => {
     for (const path of ['Rhodes Slow.wav', 'Wurlitzer Slow.wav', 'Hammond Slow.wav']) {
       expect(tags(path).join(' ')).not.toMatch(/rhodes|wurli|hammond/)
     }
+  })
+})
+
+describe('a text of somebody else', () => {
+  it('has no more than one space in a row, none at its ends, and no more than it may', () => {
+    expect(cleaned('Copper  Lantern   3', 40)).toBe('Copper Lantern 3')
+    expect(cleaned('Copper Lantern 3', 7)).toBe('Copper')
+    expect(cleaned('Copper Lantern 3', 9)).toBe('Copper La')
+    expect(cleaned(' Copper ', 40)).toBe('Copper')
+  })
+
+  it('has no signs that cannot be seen, and an accent is one sign with its letter', () => {
+    expect(cleaned('Copper\tLantern\n3', 40)).toBe('Copper Lantern 3')
+    expect(cleaned('Copper\u200BLantern', 40)).toBe('Copper Lantern')
+    expect(cleaned('Lante\u0301rn', 40)).toBe('Lant\u00E9rn')
+  })
+
+  it('is compared in small letters without accents', () => {
+    expect(plain('Copper LANTERN')).toBe('copper lantern')
+    expect(plain('K\u00FBpfer')).toBe('kupfer')
   })
 })

@@ -10,16 +10,7 @@
 // The number of an octave is read with C4 as middle C. Some makers count from
 // C3, and no name says which, so the pitch heard settles it (./judge.ts).
 
-import {
-  familiesAsked,
-  familiesIn,
-  groupIn,
-  kindOf,
-  type NamedKind,
-  PLACE_SURE,
-  PLACE_WEIGHT,
-  type Said,
-} from './name-family'
+import { familiesAsked, familiesIn, kindOf, type NamedKind } from './name-family'
 import {
   BESIDE,
   looseNumbers,
@@ -32,10 +23,14 @@ import {
   settleTake,
   settleTempo,
   surer,
+  UNITS,
   WRITTEN,
 } from './name-parts'
+import { phraseOf } from './name-phrases'
+import { groupIn, isOf, MOVES, PLACE_SURE, PLACE_WEIGHT, type Said } from './name-said'
+import { asksToGoOn, isThingOf, isWhateverGoes } from './search-words'
 import { SOUND_FAMILIES, type SoundFamily, type SoundGroup, type SoundKey } from './types'
-import { cleaned } from './words'
+import { cleaned, meaningOf } from './words'
 
 export { type NamedKind } from './name-family'
 export { type Named, type NamedNote } from './name-parts'
@@ -76,13 +71,24 @@ export interface NamedFacts extends NamedKind {
   readonly bare: string
 }
 
+/** A family that a request names. */
+export interface AskedFamily {
+  readonly family: SoundFamily
+  readonly weight: number
+  /** The words that named it. */
+  readonly word: string
+  /** Which of them is meant, by its tag, where that is a thing of its own: a cello, a snap, an upright bass. */
+  readonly kind?: string
+}
+
 /** What a person asks for, read as a name is. */
 export interface SearchWords {
-  /** The families asked for, the one that is meant most first, each with the words that named it. */
-  readonly families: readonly { family: SoundFamily; weight: number; word: string }[]
+  /** The families asked for, the one that is meant most first. */
+  readonly families: readonly AskedFamily[]
   readonly group: SoundGroup | null
   /** The word for that group and how particular it is, where it is one to look for as well: a melody is one, and "drums" is none. */
   readonly groupWord?: { readonly word: string; readonly weight: number }
+  /** True for something that goes on, a loop or a phrase, and false for what is struck once. */
   readonly loop: boolean | null
   readonly note: NamedNote | null
   readonly key: SoundKey | null
@@ -96,8 +102,9 @@ const LONGEST_PART = 200
 const LONGEST_TAG = 24
 const MOST_TAGS = 24
 
-const ENDING =
-  /\.(?:wav|wave|bwf|w64|rf64|aif|aiff|aifc|flac|sfz|dspreset|mp3|ogg|opus|m4a|aac|caf|wma)$/i
+/** How the name of a file ends that has a sound in it, or an instrument. */
+export const ENDING =
+  /\.(?:wav|wave|bwf|w64|rf64|aif|aiff|aifc|flac|sfz|dspreset|mp3|ogg|oga|opus|m4a|aac|caf|wma)$/i
 
 // --- The whole path -------------------------------------------------------------------------
 
@@ -141,17 +148,30 @@ const GUESSED = 0.45
 const LOOSE = 0.5
 const JOINED = 0.3
 
-/** Every number that the length may bear out, the nearest first, but for the one that was taken for the tempo. */
+/** Whether a name is of numbers alone. Those count the files or the notes, and are no tempo. */
+const isCount = ({ pieces }: Part): boolean =>
+  pieces.length > 0 && pieces.every(({ number }) => number !== null)
+
+/**
+ * Every number that the length may bear out, the nearest first, but for the one that was taken
+ * for the tempo. By a name of numbers alone the tempo of a folder is no more than one of them.
+ */
 function otherNumbers(parts: readonly Part[]): Named<number>[] {
+  const [file] = parts
   // What is named for a key of an instrument is a note of it, and its numbers are of the set.
-  if (parts[0].note?.value.midi != null) return []
-  const taken = parts.find((part) => part.tempo !== null)
-  return parts.flatMap((part, i) =>
-    [
+  if (file.note?.value.midi != null) return []
+  const isCounted = isCount(file)
+  const taken = isCounted ? undefined : parts.find((part) => part.tempo !== null)
+  return parts.flatMap((part, i) => {
+    if (isCounted && part === file) return []
+    return [
       ...(part.tempo && part !== taken ? [part.tempo] : []),
       ...looseNumbers(part).map(({ value, joined }) => ({ value, sure: joined ? JOINED : LOOSE })),
-    ].map(({ value, sure }) => ({ value, sure: rounded(sure * PLACE_SURE[i]) })),
-  )
+    ].map(({ value, sure }) => ({
+      value,
+      sure: rounded((isCounted ? Math.min(sure, LOOSE) : sure) * PLACE_SURE[i]),
+    }))
+  })
 }
 
 /**
@@ -172,8 +192,11 @@ export function readName(path: string): NamedFacts {
   const said = nearest(parts, (part) => part.loop)
   const looping = said?.value === true
   // Its tempo comes before its families: a door or a street that has one is a title.
-  settleTempo(file, looping)
-  settleRepeated(file, folders)
+  const isCounted = isCount(file)
+  if (!isCounted) {
+    settleTempo(file, looping)
+    settleRepeated(file, folders)
+  }
   const families = familiesIn(parts)
   // A "hit" in a folder of loops is a word of a title, unless it is heard to end. And a break is
   // played on drums: where none are named it is a word of a title too, or the part of a song.
@@ -192,10 +215,10 @@ export function readName(path: string): NamedFacts {
   }
   settleLetters(file, families.once.at(0)?.family, folders)
   // A letter that was taken for a key speaks for a number beside it in turn.
-  settleTempo(file, looping)
+  if (!isCounted) settleTempo(file, looping)
   settleTake(file)
 
-  const tempo = nearest(parts, (part) => part.tempo)
+  const tempo = isCounted ? null : nearest(parts, (part) => part.tempo)
   const isInKey = file.key !== null
   const about = { hasKey: isInKey || file.note !== null, hasTempo: tempo !== null }
   const once = kindOf(families, { ...about, isRound: false, isInKey })
@@ -283,11 +306,16 @@ function sharedOf({ pieces: all, note }: Part, bare: boolean): string {
  * places: each fact from the name that is surest of it, the first on a tie.
  */
 export function mergeNames(all: readonly [NamedFacts, ...NamedFacts[]]): NamedFacts {
-  const mergeKinds = (merged: NamedKind, next: NamedKind): NamedKind => ({
-    family: surer(next.family, merged.family),
-    group: merged.group ?? next.group,
-    among: merged.among.length > 0 ? merged.among : next.among,
-  })
+  const mergeKinds = (merged: NamedKind, next: NamedKind): NamedKind => {
+    const family = surer(next.family, merged.family)
+    const { mayBeBeat } = family === merged.family ? merged : next
+    return {
+      family,
+      group: merged.group ?? next.group,
+      among: merged.among.length > 0 ? merged.among : next.among,
+      ...(mayBeBeat && { mayBeBeat }),
+    }
+  }
   return all.reduce((merged, next) => ({
     ...merged,
     ...mergeKinds(merged, next),
@@ -303,30 +331,102 @@ export function mergeNames(all: readonly [NamedFacts, ...NamedFacts[]]): NamedFa
   }))
 }
 
+/** What is out in the world, and named there: rain, a door. */
+const isOutside = ({ family, tag }: Said): boolean =>
+  (family === 'ambience' || family === 'foley') && tag !== undefined
+
+/**
+ * Whether a request is for something that goes on or for something that is struck once. Where
+ * it does not say so outright, a riff and a groove go on, and a stab does not. A hit is what
+ * happens where rain hits a window, and says nothing of how long that is to be.
+ */
+function goesOnIn({ loop, pieces, families }: Part, first: Said | undefined): boolean | null {
+  if (loop && (loop.sure >= WRITTEN || !first || !isOutside(first))) return loop.value
+  const isSaid = (goesOn: boolean): boolean =>
+    pieces.some(({ low }, i) => asksToGoOn(low, pieces[i - 1]?.low) === goesOn) ||
+    families.some(({ tag }) => tag !== undefined && asksToGoOn(tag) === goesOn)
+  return isSaid(true) || (isSaid(false) ? false : null)
+}
+
 /** What a person asks for in a search, read with the same table and the same rules as a name. */
 export function readWords(text: string): SearchWords {
-  const part = readPart(text, [], true)
-  const named = familiesAsked(part)
-  settleTempo(part, false)
-  settleLetters(part, undefined)
-  settleTempo(part, false)
-  const families = named.map(({ family, weight, word }) => ({ family, weight, word }))
+  const { part, named } = askedIn(text)
+  const families = named.map(({ family, weight, word, tag }): AskedFamily => {
+    const isKind = tag !== undefined && tag !== family && isThingOf(family, tag)
+    return { family, weight, word, ...(isKind && { kind: tag }) }
+  })
   const called = groupIn(part)
   const group = called?.group ?? null
   const groupWord = part.tags.find(({ at }) => at === called?.at)?.word
   const beat = group === 'drums' && part.loop?.value === true
-  const numbers = part.pieces.flatMap(({ text: word, number, use: used }, at) =>
-    number !== null && !used ? [{ word, at }] : [],
-  )
   return {
     families:
       families.length === 0 && beat ? [{ family: 'beat', weight: 0.8, word: 'drums' }] : families,
     group,
     ...(called && groupWord && { groupWord: { word: groupWord, weight: called.weight } }),
-    loop: part.loop?.value ?? null,
+    loop: goesOnIn(part, named.at(0)),
     note: part.note?.value ?? null,
     key: part.key?.value ?? null,
     tempo: part.tempo?.value ?? null,
-    words: tagsOf([{ ...part, tags: [...part.tags, ...numbers] }], named, 0, named.at(0)?.family),
+    words: wordsAsked(part, named),
   }
+}
+
+/**
+ * What a name, a tag or a folder is found by: all of it as it was written, in plain words, and
+ * the words that a request reads in it. Whoever asks for "lo-fi" wants "lofi".
+ */
+export function foundBy(text: string): string[] {
+  const { part, named } = askedIn(text)
+  return [phraseOf(part.pieces, 0, part.pieces.length), ...wordsAsked(part, named)]
+}
+
+/**
+ * Whether a request counts something with the number before this: bars, or seconds. The "80s"
+ * are a time. In the name `128 Second Drop` it is the second one, so there it is no unit.
+ */
+const isUnit = (unit: string): boolean => unit === 'second' || (unit.length > 1 && UNITS.has(unit))
+
+/** The words that say more than the first family does. */
+function wordsAsked(part: Part, named: readonly Said[]): string[] {
+  const numbers = part.pieces.flatMap(({ text, number, use: used }, at) => {
+    if (number === null || used) return []
+    // The 4 of "4 bars" is looked for with those, and is not the fourth of its kind.
+    const unit = part.pieces.at(at + 1)?.low ?? ''
+    return [{ word: isUnit(unit) ? `${text} ${unit}` : text, at }]
+  })
+  const first = named.at(0)
+  // That a bass goes on is told by `loop`, and "bassline" asks for no more.
+  const isTold = (word: string): boolean => word === first?.tag && isWhateverGoes(word)
+  const said = tagsOf([{ ...part, tags: [...part.tags, ...numbers] }], named, 0, first?.family)
+  return [...new Set([...said, ...madeOfIn(named)])].filter((word) => !isTold(word))
+}
+
+/** A text as it is read of a request, with the families that it names. */
+function askedIn(text: string): { part: Part; named: Said[] } {
+  const part = readPart(text, [], true)
+  const named = familiesAsked(part)
+  settleTempo(part, false)
+  settleLetters(part, undefined)
+  settleTempo(part, false)
+  return { part, named }
+}
+
+/**
+ * What a request names only within the phrase for something else, and is to be looked for as
+ * well: the snare of the "snare roll" that is to build up, the cymbal of a "reverse cymbal".
+ */
+function madeOfIn(named: readonly Said[]): string[] {
+  return named.flatMap((one, i): string[] => {
+    const { family, word, tag } = one
+    // The tag of the first says which of that family is meant, and that of another has to say all of it.
+    const isHalf = i > 0 && tag !== undefined && meaningOf(tag)?.family !== family
+    if (isHalf) return [family]
+    if (!isOf(MOVES, one)) return []
+    return word.split(' ').flatMap((part) => {
+      const meaning = meaningOf(part)
+      const isMadeOf = meaning?.family !== undefined && !MOVES.includes(meaning.family)
+      return isMadeOf ? [meaning.tag ?? meaning.family] : []
+    })
+  })
 }

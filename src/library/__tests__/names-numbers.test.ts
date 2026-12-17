@@ -64,13 +64,77 @@ describe('a number in a path', () => {
   })
 
   it('is not kept when it is a version, a size, a count or the note of a key', () => {
-    for (const name of ['Part 96', 'Tines 96k', 'Tines 096', 'Tines 96 bars', 'Tines A3 96']) {
+    for (const name of ['Part 96', 'Tines 96k', 'Tines 096', 'Tines A3 96']) {
       expect(numbers(`${name}.wav`)).toEqual([])
+    }
+    const lengths = ['bar', 'bars', 'ms', 'sec', 'secs', 'seconds', 'minute', 'minutes']
+    for (const unit of [...lengths, 'bit', 'bits', 'db', 'hz', 'khz', 'rpm']) {
+      expect(numbers(`Tines 96 ${unit}.wav`), unit).toEqual([])
     }
     expect(numbers('Kit 96/Tines 250.wav')).toEqual([])
     // By a note of an instrument it is the number of the set.
     expect(numbers('Flutes 96/Flute C4.wav')).toEqual([])
     expect(numbers('Flutes 96/Flute C.wav')).toEqual([96])
+  })
+})
+
+describe('a number with letters on both sides', () => {
+  it('is that of a model and no tempo, in a name and in a folder', () => {
+    for (const path of [
+      'zq120a Slow Tines.wav',
+      'moon120x/Slow Tines.wav',
+      'Tine zq120a Loop.wav',
+    ]) {
+      expect(readName(path)).toMatchObject({ tempo: null, numbers: [] })
+    }
+    // Nor where a folder has the number too.
+    expect(readName('Copper 120/zq120a Slow Tines.wav').tempo).toBeNull()
+  })
+
+  it('is one where the letters are bpm or a key', () => {
+    expect(tempo('Tines120bpm.wav')?.value).toBe(120)
+    expect(tempo('Tines120Gm.wav')?.value).toBe(120)
+    // The letter of a key alone leaves it to the length, or to a folder that has both.
+    expect(numbers('LanternTines122E.wav')).toEqual([122])
+    expect(numbers('LanternTines122Ab.wav')).toEqual([122])
+    expect(numbers('LanternTines122BPMG#maj.wav')).toEqual([122])
+    expect(tempo('Copper Kit (122bpm - E)/LanternTines122E.wav')?.value).toBe(122)
+    // Behind two letters or three it is the capital of a model all the same, unless they are a word.
+    expect(numbers('Copper ZQ120E 3.wav')).toEqual([])
+    expect(numbers('Copper ZQX120E 3.wav')).toEqual([])
+    expect(numbers('Pad120E.wav')).toEqual([120])
+    expect(numbers('Tine120E.wav')).toEqual([120])
+    // And no other letter is a key, nor is a small one.
+    for (const name of ['Lantern120X', 'lantern120e', 'Pad120X', 'Pad120e']) {
+      expect(numbers(`${name}.wav`), name).toEqual([])
+    }
+  })
+
+  it('is any number where the letters are on one side alone', () => {
+    expect(numbers('xy_vox96_lantern.wav')).toEqual([96])
+    expect(numbers('xy_Lantern_96vox.wav')).toEqual([96])
+  })
+})
+
+describe('a name that has no letters', () => {
+  it('says no tempo, and leaves that of its folder to the length', () => {
+    expect(readName('Copper Grand/088-112.wav')).toMatchObject({ tempo: null, numbers: [] })
+    expect(readName('Tine Loops/120.wav')).toMatchObject({ tempo: null, numbers: [] })
+    expect(readName('Tine Loops 120bpm/107.wav')).toMatchObject({ tempo: null })
+    expect(numbers('Tine Loops 120bpm/107.wav')).toEqual([120])
+    expect(numbers('Tines 120/96-107.wav')).toEqual([120])
+    // Where the folder says it outright too: it is no more than a number of a folder.
+    expect(readName('Tine Loops 120bpm/107.wav').numbers[0].sure).toBeLessThan(0.5)
+  })
+
+  it('has the number of a key of a set, in a folder of loops and in one with that number too', () => {
+    for (const path of ['Tine Loops/96.wav', 'Tines 96/96.wav', 'Tine Loops 96/96.wav']) {
+      expect(readName(path).bare, path).toBe('')
+    }
+  })
+
+  it('is none where it has no numbers either', () => {
+    expect(tempo('Tine Loops/96 BPM/-.wav')?.value).toBe(96)
   })
 })
 
