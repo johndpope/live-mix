@@ -42,8 +42,8 @@ const WHAT: Readonly<Record<(typeof SHARES)[number], string>> = {
 
 /**
  * `"piano"`, or `{hand, amount, lead, spread, voice, bend, close, length,
- * contour, depth}`, each as `base` has it where it is left out. Nothing at all, or
- * `false`, leaves the notes exactly as they are written.
+ * contour, depth}`, each as `base` has it where it is left out. `false` is no hand
+ * at all: the notes are then played as the feel of their part has it.
  */
 export function readPerforming(
   value: unknown,

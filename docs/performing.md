@@ -62,8 +62,15 @@ this page, 0 is off and 2 is twice as far:
 How far a phrase grows by itself is `shape` in the [feel](./pieces.md#feel) of
 the part, as it is for a part that nobody performs.
 
-`"performing": false`, or nothing at all, leaves a part exactly as written.
-Where such a part plays, the beat is even for everybody.
+`"performing": false`, or nothing at all, leaves a part to its
+[feel](./pieces.md#feel). That moves its notes a little in time and in strength
+and lets a phrase grow, unless the document says otherwise. A part that a
+machine is to play has `loose`, `touch` and `shape` at 0 in its `feel` as well:
+then every note falls on its beat, as hard as it is written.
+
+Where a part that nobody performs plays, the beat is even for everybody, unless
+the role of that part is `drone`, `effect` or `texture`: nobody keeps time by
+those.
 
 Both hands of one player are one part, as two texts of its list. Only then is
 it known which note is the tune while the other hand moves under it. A left
@@ -85,10 +92,16 @@ The `hand` of the document comes first. Where it names none, the sound says it:
 4. What rings by itself once it is struck, by its role, is plucked. Everything
    else falls to `keys`, which does least.
 
-A part whose role is a drum is a kit whatever it is called.
+A part whose role is a drum is a kit where its sound has no hand of its own. A
+handpan has one, so as `percussion` it is plucked all the same, and the beat
+bends with it. So has a recording that was heard to be a piano or is called one.
+An instrument of the package that is not in that list has none, and is a kit
+then whatever its preset is called.
 
 What is asked for is multiplied by what that hand does, so `{"bend": 0.5}` is
 half of what it bends, and a wind spreads no chord however much is asked for:
+
+<!-- table: hands -->
 
 | Hand      | `contour` | `voice` | `depth` | `lead` | `spread` | `length` | `bend` | `close` |
 | --------- | --------- | ------- | ------- | ------ | -------- | -------- | ------ | ------- |
@@ -125,23 +138,37 @@ is what a document writes a note's strength in and what the corpus was measured
 in. 25 of them are a doubling of the speed of a piano's hammer
 ([Goebl and Bresin, 2003](https://iwk.mdw.ac.at/goebl/papers/Goebl-Bresin_JASA2003_reproAccuracy.pdf)).
 
-| What                                       | Figure                                                                         | Where from                                                                                                                                     |
-| ------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| The line is struck harder as it climbs     | 1.7 units a semitone, over two octaves at most                                 | Vienna, fitted to the melodies, each time without one of the four. The one left out was followed at a correlation of 0.79, 0.77, 0.48 and 0.42 |
-| The same for a bass                        | 0.28 units a semitone                                                          | Vienna: the notes under a melody are struck nearly as hard high up as low down                                                                 |
-| A quick leap                               | counts for 0.6 of itself, and for four semitones at most                       | Vienna: the nearest of those tried. What counts whole is where the line is over a quarter of a bar to each side                                |
-| What lies under the line                   | 14 units softer, and 0.28 more for each semitone further down                  | Vienna                                                                                                                                         |
-| It goes with the line                      | with what that is over a quarter of a bar to each side                         | **Chosen.** Half a bar comes nearer to the corpus, by a tenth of a unit, but leaves the fullest note of a phrase without its chord             |
-| A phrase grows to its fullest and falls    | 8 units each way at a `shape` of 0.5, which a part has by itself, and 16 at 1  | **Chosen.** Beside the climb the corpus asks for 3 to 5. It is more here, since a line that stays where it is has only this                    |
-| The first beat of a bar                    | nothing                                                                        | Vienna: in the melodies it was half a unit softer than the other notes                                                                         |
-| The line strays less than the rest         | 0.6 of what `touch` in the `feel` asks for                                     | Vienna: a pianist who plays a piece again differs by 3 units in the melody, and by 4.5 over all notes                                          |
-| A phrase that is written from soft to loud | has less of all this the further it goes, from 3 units on, and at last nothing | **Chosen**                                                                                                                                     |
+| What                                       | Figure                                                                                                                           | Where from                                                                                                                                     |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| The line is struck harder as it climbs     | 1.7 units a semitone, over two octaves at most                                                                                   | Vienna, fitted to the melodies, each time without one of the four. The one left out was followed at a correlation of 0.79, 0.77, 0.48 and 0.42 |
+| The same for a bass                        | 0.28 units a semitone                                                                                                            | Vienna: the notes under a melody are struck nearly as hard high up as low down                                                                 |
+| A quick leap                               | counts for 0.6 of itself, and for four semitones at most                                                                         | Vienna: the nearest of those tried. What counts whole is where the line is over a quarter of a bar to each side                                |
+| What lies under the line                   | 14 units softer, and 0.28 more for each semitone further down                                                                    | Vienna                                                                                                                                         |
+| It goes with the line                      | with what that is over a quarter of a bar to each side                                                                           | **Chosen.** Half a bar comes nearer to the corpus, by a tenth of a unit, but leaves the fullest note of a phrase without its chord             |
+| A phrase grows to its fullest and falls    | 8 units each way at a `shape` of 0.5, which a part has by itself, and 16 at 1                                                    | **Chosen.** Beside the climb the corpus asks for 3 to 5. It is more here, since a line that stays where it is has only this                    |
+| The first beat of a bar                    | nothing                                                                                                                          | Vienna: in the melodies it was half a unit softer than the other notes                                                                         |
+| The line strays less than the rest         | 0.6 of what `touch` in the `feel` asks for                                                                                       | Vienna: a pianist who plays a piece again differs by 3 units in the melody, and by 4.5 over all notes                                          |
+| A phrase that is written from soft to loud | has less of all this the further it goes, from 3 units on, and nothing where it goes 3 units further than all this would take it | **Chosen**                                                                                                                                     |
 
 What a document writes for a note is what the hand sets out from. What is added
-comes to nothing over the whole of a section, so a section is as loud as it is
-written. An accent that comes back in every bar stays as it is, since it leads
+to the line comes to nothing over the whole of a section, so the line is as loud
+as it is written. What lies under it is struck softer, and nothing makes up for
+that. An accent that comes back in every bar stays as it is, since it leads
 nowhere. Near a full strike and near none less and less is added, so nothing
-runs into either, and what is written louder stays the louder.
+runs into either.
+
+A phrase that is written to grow or to fall is played as it is written only
+where it goes further than the hand would take it, and that depends on its line.
+In four bars it was from 16 of 127 on, from its first note to its last, for a
+line that stays on one note, from 26 for one that goes over a fifth, from 36 for
+one that goes over an octave, from 50 for the tune in the
+[guide](../skills/make-music/references/performing.md) and from 60 for one that
+climbs two octaves. One that goes less far has the hand's own on top of it.
+Written to grow by 20, a line that falls by an octave has 10 between its softest
+note and its fullest, and one that climbs two octaves has 57. Who wants it
+otherwise writes more, or sets `contour` to 0. Then it was from 16 to 19 on for
+each of these, and from 35 for the tune. What a move of `dynamics` says is laid
+over what the hand does, however far it goes.
 
 Struck by these rules from their notes alone, the four pieces lie this far from
 a pianist, in units, each performance taken from its own middle and all four
@@ -265,10 +292,15 @@ the instrument is given for it.
 | What                       | Figure                                                            | Where from                                                                                                                            |
 | -------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | The line comes first       | 1.12 ms per unit it stands over the rest, +1.3 ms, up to 36 units | Vienna, fitted over the 12,301 strokes: `lead_ms = 1.12 × units + 1.3` (r² 0.23); median lead 20.8 ms. Past 35 units it grows no more |
-| A chord is spread          | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes                           | Vienna, by the count of notes in the stroke                                                                                           |
+| A chord is spread          | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes, the line among them      | Vienna, by the count of notes in the stroke. It is what a stroke aims at: what the line is ahead is taken off it                      |
 | Held into the next note    | 50 ms                                                             | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                           |
 | Let go early               | to 0.82 of what was written                                       | Vienna measured 0.5–0.6, which is the pedal doing it. Shortening that far with no pedal leaves holes, so this is kept mild            |
 | The last stroke of a piece | as long as it is written                                          | Vienna: with the pedal it sounded for 0.94 to 3.17 times what is written, in the middle of the 22 performances of each piece          |
+
+What comes of the spread, on a felt piano with nothing that strays: two, three,
+four and five notes alone lie over 18, 24, 30 and 34 ms. Under a tune that is
+struck with them they lie over 3, 9, 13 and 14 ms, and the whole stroke with its
+tune over 26, 31, 35 and 35 ms.
 
 ### The clock (`bend.ts`)
 
@@ -282,18 +314,26 @@ who go with it, then a pad, and a bass at last. A drone, an effect and a texture
 never lead. A part whose `bend` is 0 leads nobody and goes with the others.
 
 **Who keeps time.** A kit, and a part that nobody performs, from one of its
-strokes to the next wherever these lie no more than a bar apart. A loop does in
-the whole of its section. Nothing is bent there for anybody, because a band does
-not slow down over its drummer.
+strokes to the next wherever these lie no more than a bar apart. With the role
+`drone`, `effect` or `texture` neither of them does: a crackle bends with
+everybody else. A loop keeps time in the whole of its section, whatever its role
+is. Nothing is bent there for anybody, because a band does not slow down over
+its drummer.
 
-| What                                  | Figure                                                                              | Where from                                                                                                      |
-| ------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| A phrase pulls forward to its fullest | ±6%, from nothing in a phrase of one bar to all of it in one of four                | Vienna: ±12% over a fixed four-bar window, halved because listeners prefer about 40% of the measured amount     |
-| The beat a phrase ends on             | +32.6%, from nothing in a phrase of one bar to all of it in one of two and a half   | Vienna, at rests (n=68). At the end of two bars it was held two thirds as long as at the end of four            |
-| The next phrase                       | in tempo at once                                                                    | Vienna: in two of the four pieces its first half beat was already 7% quicker than usual. The other two say less |
-| The end of a piece                    | to 0.43 of the tempo over six beats, and three eighths of the piece at most         | Friberg & Sundberg's final ritardando, `v(x) = [1 + (vEnd^q − 1)x]^(1/q)`, q = 2.8–3 (r² 0.98)                  |
-| Where it stops                        | half a beat after the last note is struck. What is held after that is held in tempo | **Chosen**                                                                                                      |
-| The rails                             | never under 0.4, never over 1.45 of the written tempo                               | **Chosen**, so that a bend cannot make a piece unplayable                                                       |
+| What                                  | Figure                                                                                                                  | Where from                                                                                                                                          |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A phrase pulls forward to its fullest | ±6%, from nothing in a phrase of one bar to all of it in one of four                                                    | Vienna: ±12% over a fixed four-bar window, halved because listeners prefer about 40% of the measured amount                                         |
+| The beat a phrase ends on             | down to 1/1.326 of the tempo at its very end, from nothing in a phrase of one bar to all of it in one of two and a half | Vienna, at rests (n=68), where the whole of that beat was 32.6% longer. At the end of two bars it was held two thirds as long as at the end of four |
+| The next phrase                       | in tempo at once                                                                                                        | Vienna: in two of the four pieces its first half beat was already 7% quicker than usual. The other two say less                                     |
+| The end of a piece                    | to 0.43 of the tempo over six beats, and three eighths of the piece at most                                             | Friberg & Sundberg's final ritardando, `v(x) = [1 + (vEnd^q − 1)x]^(1/q)`, q = 2.8–3 (r² 0.98)                                                      |
+| Where it stops                        | half a beat after the last note is struck. What is held after that is held in tempo                                     | **Chosen**                                                                                                                                          |
+| The rails                             | never under 0.4, never over 1.45 of the written tempo                                                                   | **Chosen**, so that a bend cannot make a piece unplayable                                                                                           |
+
+The tempo falls in a straight line over that last beat, so the beat comes to
+less than what was measured of it. It takes about 1.22 times as long as it is
+written after a phrase of four bars, 1.20 after three and 1.12 after two, and
+after one bar it is not held at all. A `bend` of 0.5 makes it 1.11 after four
+bars, and one of 2 makes it 1.43.
 
 A piece does not slow at its end where somebody keeps time there, where it goes
 round, or where its own `tempo` falls there. In that case nothing is taken off
@@ -331,8 +371,9 @@ much that no rule here knows.
 
 ## What has been checked, and where
 
-- In Node under Vitest: `music-performing.test.ts` holds the timing, the hands
-  and what is read of a document, `music-performing-touch.test.ts` the touch,
+- In Node under Vitest: `music-performing.test.ts` holds the timing, the hands,
+  whose table on this page it compares with the code, and what is read of a
+  document, `music-performing-touch.test.ts` the touch,
   `music-performing-bend.test.ts` the clock, `piece-depth.test.ts` the depth and
   `piece-whose-hand.test.ts` whose hand plays. `piece-performing.test.ts` and
   the two beside it, `-touch` and `-clock`, hold them in whole pieces.

@@ -4,9 +4,10 @@
 // meant to be as even as that. What grows into its notes is passed over,
 // because nobody hears when one of those begins, and so is what lies behind
 // the rest. A kit is struck one drum at a time, and keeps time for the others.
-// Where a hand performs a part, how far apart it strikes a chord is said there,
-// and how hard it strikes is heard step by step, whatever its instrument is.
-// Both are habits, and true of all that a part plays, so neither has a time.
+// Where a hand performs a part, how far apart it strikes a chord is said there.
+// How hard it strikes is heard step by step, so less of that is enough, and a
+// bass is steady under it on purpose. Both are habits, and true of all that a
+// part plays, so neither has a time.
 
 import { depthOf } from '../piece/depth'
 import { type PlayedPart } from '../piece/perform'
@@ -33,10 +34,13 @@ const STRIKES = 12
 const ASIDE = 0.1
 const UNEVEN = 1.5
 /**
- * What is heard as deep as its player means it is even where in addition fewer
- * than so many of 127 lie between the two. That is as many decibels as those
- * times make of a note by the usual law. No performance of those pianists had
- * fewer than 15.
+ * What a hand performs is even where in addition fewer than so many of 127 lie
+ * between the two. No performance of those pianists had fewer than 15. On most
+ * instruments a hand makes a quarter to a third of a decibel of each, so all of
+ * them together are about as much as those times make of a note by the usual law.
+ * An organ hardly gets louder however hard it is struck, and a few others get
+ * little. Nothing that is known here tells which: that only shows once they are
+ * heard.
  */
 const APART = 13
 /** How hard a note can be struck, as a document counts it. */
@@ -57,17 +61,22 @@ interface Struck {
   readonly strikes: readonly Strike[]
   /** Whether a hand performs it, a little of the way or all of it. */
   readonly isByHand: boolean
-  /** How far each step of its strikes is heard as its player means it: 1 for a piano, 0 where its instrument answers as it does by itself. */
-  readonly depth: number
+  /** Whether each step of its strikes is heard as a hand means it, and not as its instrument answers by itself. */
+  readonly isDeep: boolean
+  /** Whether it is a bass that a hand performs, which goes less far than the rest so that they can stand on it. */
+  readonly isSteady: boolean
 }
 
 /** What shows in the notes of a piece that no hand played them. */
 export function handsIn(parts: readonly PlayedPart[]): Found<Remark>[] {
-  const struck = parts.filter(isStruck).map((played): Struck => ({
-    ...{ name: played.part.name, strikes: strikesOf(played) },
-    isByHand: (played.part.performing?.amount ?? 0) > 0,
-    depth: depthOf(played),
-  }))
+  const struck = parts.filter(isStruck).map((played): Struck => {
+    const { name, role, performing } = played.part
+    const isByHand = (performing?.amount ?? 0) > 0
+    return {
+      ...{ name, strikes: strikesOf(played), isByHand },
+      ...{ isDeep: depthOf(played) > 0, isSteady: isByHand && role === 'bass' },
+    }
+  })
   const chordsOf = ({ strikes, ...part }: Struck): Struck => ({
     ...{ ...part, strikes: strikes.filter(({ pitches }) => pitches.size > 1) },
   })
@@ -77,9 +86,9 @@ export function handsIn(parts: readonly PlayedPart[]): Found<Remark>[] {
     return spreads[spreads.length >> 1] < AN_INSTANT_SEC
   })
   const even = struck.filter((part) => {
+    if (part.isSteady || part.strikes.length < STRIKES) return false
     const [least, most] = strengthsOf(part)
-    if (part.strikes.length < STRIKES || most >= least * UNEVEN) return false
-    return (most - least) * part.depth < APART
+    return most < least * UNEVEN && (!part.isDeep || most - least < APART)
   })
   const says = (
     code: Remark['code'],

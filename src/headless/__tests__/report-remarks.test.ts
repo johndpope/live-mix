@@ -6,8 +6,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { inline, type Workers } from '../jobs'
-import { type Remark, reportPiece } from '../report'
-import { hiss, recording, take, tone } from './piece-support'
+import { outlinePiece, type Remark, reportPiece } from '../report'
+import { hiss, pieceOf, recording, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
@@ -340,6 +340,18 @@ describe('what shows that no hand plays it', () => {
       A: { bars: 8, play: { one: Array<string>(8).fill('[C4 E4]:2 [D4 F4]:2').join(' | ') } },
     },
   })
+  /** Four bars of quarter notes that a hand plays, one struck as hard as `soft` and the next as this. After so many it rests. */
+  const byTurns = (sound: JsonValue, hard: number, soft = 80, strikes = 16): JsonObject => {
+    const quarters = Array.from({ length: 16 }, (_, n) =>
+      n < strikes ? `C4:1@${n % 2 === 0 ? soft : hard}` : 'r:1',
+    )
+    return {
+      ...{ feel: { shape: 0, touch: 0 }, parts: { it: sound } },
+      // Nothing but how hard each of them is written to be struck.
+      performing: { contour: 0, voice: 0 },
+      sections: { A: { bars: 4, play: { it: quarters.join(' ') } } },
+    }
+  }
   const BOTH = [
     ['struck_at_once', 'one'],
     ['one_touch', 'one'],
@@ -389,32 +401,53 @@ describe('what shows that no hand plays it', () => {
   })
 
   it.each([
-    ['a piano', 'felt-piano', 92, 94],
-    // The hand of a keyboard that is not a piano goes six tenths as deep.
-    ['an organ', 'organ', 101, 102],
-    // What everything stands on goes half as deep as that of a piano.
-    ['a piano that plays the bass', { sound: 'felt-piano', role: 'bass' }, 105, 107],
+    ['a piano', 'felt-piano'],
+    // Their hands go less deep than that of a piano, and strike as far apart.
+    ['an organ', 'organ'],
+    ['a plucked string', 'spun-wire'],
+  ] as const)('counts how hard a hand strikes %s, and not how deep that goes', async (_, sound) => {
+    const codes = async (hard: number) =>
+      (await saidOf(byTurns({ sound, role: 'chords' }, hard))).map(([code]) => code)
+    expect(await codes(92)).toEqual(['one_touch'])
+    expect(await codes(93)).toEqual([])
+  })
+
+  it('is told of what is struck twelve times or more, and never half as hard again', async () => {
+    const isTold = async (document: JsonObject): Promise<boolean> =>
+      (await saidOf(document)).length > 0
+    const byNobody = (hard: number, strikes?: number): JsonObject => ({
+      ...byTurns('felt-piano', hard, 80, strikes),
+      performing: false,
+    })
+    expect(await isTold(byNobody(119))).toBe(true)
+    expect(await isTold(byNobody(121))).toBe(false)
+    expect(await isTold(byNobody(80, 12))).toBe(true)
+    expect(await isTold(byNobody(80, 11))).toBe(false)
+    // A few of 127 are a great deal to a soft note, whoever strikes it.
+    expect(await isTold(byTurns('felt-piano', 31, 20))).toBe(false)
+  })
+
+  it.each([
+    ['a piano', 'felt-piano'],
+    ['a string bass', 'string-bass'],
+    ['an instrument of low notes', 'sub-bass'],
   ] as const)(
-    'counts the steps that are heard of %s that a hand performs',
-    async (_, sound, even, uneven) => {
-      const codes = async (hard: number) =>
-        (
-          await saidOf({
-            ...{ feel: { shape: 0, touch: 0 }, parts: { it: sound } },
-            // Nothing but how hard each of them is written to be struck.
-            performing: { contour: 0, voice: 0 },
-            sections: {
-              A: {
-                bars: 4,
-                play: {
-                  it: Array<string>(4).fill(`C4:1@80 C4@${hard} C4@80 C4@${hard}`).join(' | '),
-                },
-              },
-            },
-          })
-        ).map(([code]) => code)
-      expect(await codes(even)).toEqual(['one_touch'])
-      expect(await codes(uneven)).toEqual([])
+    'is not told of a bass that a hand plays on %s, which is steady',
+    async (_, sound) => {
+      const bass = byTurns({ sound, role: 'bass' }, 81)
+      expect(await saidOf(bass)).toEqual([])
+      // Nobody plays this one.
+      for (const performing of [false, { amount: 0 }]) {
+        expect(await saidOf({ ...bass, performing })).toEqual([['one_touch', 'it']])
+      }
+    },
+  )
+
+  it.each(Object.entries(CLEAN_PIECES))(
+    'is told of nothing that a hand plays in %s as it plays anything',
+    async (_, document) => {
+      const { remarks } = outlinePiece(await pieceOf({ ...document, performing: true }))
+      expect(remarks.filter(({ code }) => HANDS.includes(code))).toEqual([])
     },
   )
 

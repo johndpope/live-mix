@@ -121,12 +121,18 @@ to 1.6. In two other pieces of that corpus the strengths lie on another scale, s
 were left out. Of twelve strikes in a row four in ten stretches were as even, so it
 says less of a short phrase than of a whole piece.
 
-A part that a hand performs is counted by what is heard of it. Each step of its strikes
-is heard as deep as the hand means it, whatever the instrument makes of a strike by
-itself ([performing](performing.md)). So it is even only where fewer than 13 of 127 lie
-between the two as well, taken by the `depth` of its hand. The least that any of the 88
-performances had was 15. With a hand on it `one_touch` means a tune that goes nowhere,
-and it is said of an organ, which does not answer to how it is struck.
+A part that a hand performs is counted by how far apart its strikes lie as well.
+A hand makes each step of them heard, on most instruments as a quarter or a
+third of a decibel ([performing](performing.md)). So such a part is even only
+where fewer than 13 of 127 lie between the two as well. The least that any of
+the 88 performances had was 15. With a hand on it `one_touch` means a line that
+stays where it is.
+
+It is never said of a bass that a hand plays. That goes half as deep as the
+others on purpose, and to be steady is no fault in it. It is said of an organ as
+of any other, though that is hardly louder where it is struck harder: what is
+counted is how a part is struck, and nothing there knows how its instrument
+answers.
 
 In the ten pieces that [faults are planted in](#how-often-it-stays-silent) the hardest
 notes of a part are 1.3 to 1.55 times its softest, counted in this way. That is what the
@@ -533,24 +539,26 @@ role of the first sound counts. All of them are one tune over the same chords.
 The sound is alone for two bars: it begins softly and goes up to where its
 phrase is fullest. In the last two it has two others under it, whose places in
 the mix lie 6 LU or more under its own, and it comes home with them. All of it
-goes into one small room.
+goes into one small room, at -14 dB.
 
 A hand plays every part, as in a piece that asks for one with `performing`
 ([performing.md](./performing.md)), and each sound has the hand that it is
 played by there. Only the pace is left even, so that one sound comes in at the
 same moment as another.
 
-| Heard as                              | What it plays                                                                                                                                                             | What is under it            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `chords`                              | The tune with its chords under it, as two hands play them                                                                                                                 | `string-bass`, `drum-kit`   |
-| `pad`                                 | The chords, each held for a bar                                                                                                                                           | `string-bass`, `drum-kit`   |
-| `drone`                               | A low note that lies on, and others that come over it                                                                                                                     | `string-bass`, `drum-kit`   |
-| `lead`, `voice`                       | The tune                                                                                                                                                                  | `felt-piano`, `string-bass` |
-| `pluck`, `bell`                       | The chords broken up, with the tune at their top, and an octave higher for a bell                                                                                         | `organ`, `string-bass`      |
-| `bass`                                | A line of a bass                                                                                                                                                          | `felt-piano`, `drum-kit`    |
-| `drums`                               | A beat of its low drum, its snare and its hats                                                                                                                            | `felt-piano`, `string-bass` |
-| `kick`, `snare`, `hats`, `percussion` | A figure of that one drum                                                                                                                                                 | `felt-piano`, `string-bass` |
-| `effect`, `texture`                   | A recording from its start, alone for as many bars as it takes, up to three, and once more with the others. A longer one goes on under them. An instrument two long notes | `felt-piano`, `string-bass` |
+<!-- table: passages -->
+
+| Heard as                              | What it plays                                                                                                                                                             | What is under it                   |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `chords`                              | The tune with its chords under it, as two hands play them                                                                                                                 | `string-bass`, `drum-kit: Brushed` |
+| `pad`                                 | The chords, each held for a bar                                                                                                                                           | `string-bass`, `drum-kit: Brushed` |
+| `drone`                               | A low note that lies on, and others that come over it                                                                                                                     | `string-bass`, `drum-kit: Brushed` |
+| `lead`, `voice`                       | The tune                                                                                                                                                                  | `felt-piano`, `string-bass`        |
+| `pluck`, `bell`                       | The chords broken up, with the tune at their top, and an octave higher for a bell                                                                                         | `organ`, `string-bass`             |
+| `bass`                                | A line of a bass                                                                                                                                                          | `felt-piano`, `drum-kit: Brushed`  |
+| `drums`                               | A beat of its low drum, its snare and its hats                                                                                                                            | `felt-piano`, `string-bass`        |
+| `kick`, `snare`, `hats`, `percussion` | A figure of that one drum                                                                                                                                                 | `felt-piano`, `string-bass`        |
+| `effect`, `texture`                   | A recording from its start, alone for as many bars as it takes, up to three, and once more with the others. A longer one goes on under them. An instrument two long notes | `felt-piano`, `string-bass`        |
 
 From one sound to the next nothing changes but the part that plays it. Only a
 recording that is heard as an effect or a texture is alone for as long as it
@@ -558,10 +566,15 @@ needs, and not for two bars. The others are rendered once, and they are the same
 to the sample under each sound until the whole of its passage is turned up or
 down.
 
-Not every sound has the notes of its passage. A phrase is moved by whole octaves
-to where the sound has all of it, or else each of its notes by itself, and a
-note that it has in no octave is left out. A recording whose note nobody knows
-is struck alike all the way. A kit that has no snare plays the nearest of its
+Not every sound has the notes of its passage. All of it is moved by the same
+number of octaves to where the sound has it, and is one line still. Where the
+sound has not so many notes, each phrase is moved by itself, or each chord, or
+each note, and so are the phrases where all of it together would clash with what
+is under it. A note that the sound has in no octave is left out. So is one of a
+chord that lies a semitone from another there, or that and some octaves. A tune
+of one note at a time loses none for that, so a very low or a very high sound
+can still clash with what is under it. A recording whose note nobody knows is
+struck alike all the way. A kit that has no snare plays the nearest of its
 drums. The answer says so of each sound for which that was done. A sound that
 has nothing left to play in one of the two halves is refused, with what it can
 be heard as.
