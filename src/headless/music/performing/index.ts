@@ -9,11 +9,12 @@
 // noise, and noise is heard as sloppy playing. Everything here happens for a
 // reason that can be named, and a reason is heard as playing.
 
+import { momentOf } from '../feel'
 import { handed } from './hands'
-import { lengths, struck } from './timing'
+import { lengths, type Next, struck } from './timing'
 import { touched } from './touch'
-import { type PieceAt, type PlayerAt, type SectionAt, type StruckAt } from './types'
-import { carrierOf, strokesOf } from './voices'
+import { type PieceAt, type PlayerAt, type StruckAt } from './types'
+import { carrierOf, type Stroke, strokesOf } from './voices'
 
 export { type InLine, lasting, meanNear } from './around'
 export { type Bend, bendTempo, factorAt, type Playing } from './bend'
@@ -40,7 +41,9 @@ const NEAR = 1e-6
  * for nothing.
  *
  * Each section is performed on its own, so no phrase runs over the end of one.
- * How hard its line is struck alone goes on over that, where the line does.
+ * How hard its line is struck alone goes on over that, where the line does. A
+ * pickup is performed with the section it leads into. So it is played alike each
+ * time that comes, and what it is written over is played as it is without one.
  */
 export function performNotes<N extends StruckAt>(
   notes: readonly N[],
@@ -48,32 +51,104 @@ export function performNotes<N extends StruckAt>(
 ): readonly N[] {
   const performing = handed(context)
   if (!performing || performing.amount <= 0 || notes.length === 0) return notes
-  const [carrier, { beatAt, shape = 0, sections, loop, pedals }] = [carrierOf(context), context]
+  const [carrier, { beatAt, shape = 0, sections, loop }] = [carrierOf(context), context]
+  const { chordSec, joins, pedals } = context
+  const round = loop ? roundOf(context) : undefined
   // Each note is marked with where it was given, since every step here answers with new notes.
-  const marked = notes.map((note, place) => ({ ...note, place }))
-  const all = sections.map((section, n) => {
-    const inside = marked.filter(({ beat }) => isPlayedIn(beat, n, sections))
-    return { section, strokes: strokesOf(inside, carrier) }
+  const marked = notes.map((note, place) => {
+    const held = note.held ?? note.beats ?? beatAt(note.atSec + note.durSec) - beatAt(note.atSec)
+    return { ...note, place, held, ...placeOf(note, context, round) }
   })
-  const round = loop ? sections.reduce((sum, { beats }) => sum + beats, 0) : undefined
+  const all = sections.map((section, n) => ({
+    section,
+    strokes: strokesOf(
+      marked.filter((note) => note.playedIn === n),
+      carrier,
+    ),
+  }))
+  const next = nextOf(
+    all.flatMap(({ strokes }) => strokes),
+    round,
+  )
   const played = [...notes]
-  touched(all, performing, { beatAt, shape, carrier, round }).forEach((strokes, n) => {
-    const how = { ends: !loop && n === sections.length - 1, pedalled: pedals?.[n] }
-    for (const stroke of lengths(struck(strokes, performing), performing, how)) {
-      for (const { place, ...note } of stroke.notes) {
-        const { atSec, durSec, gain } = note
-        played[place] = { ...played[place], atSec, durSec, gain }
+  touched(all, performing, { beatAt, shape, carrier, round: round?.beats }).forEach(
+    (strokes, n) => {
+      const how = { next, ends: !loop && n === sections.length - 1, joins, pedals }
+      const timed = struck(strokes, performing, { next, chordSec })
+      for (const stroke of lengths(timed, performing, how)) {
+        for (const { place, laterSec, atSec, durSec, gain } of stroke.notes) {
+          played[place] = { ...played[place], atSec: atSec - laterSec, durSec, gain }
+        }
       }
-    }
-  })
+    },
+  )
   return played
 }
 
+/** How long a piece takes that goes round. */
+interface Round {
+  readonly beats: number
+  readonly seconds: number
+}
+
+function roundOf({ sections, secondsAt }: PieceAt): Round {
+  const beats = sections.reduce((sum, section) => sum + section.beats, 0)
+  return { beats, seconds: secondsAt(beats) }
+}
+
+/** Where a note is performed: in which of the sections, on which beat and at which second. */
+interface Placed {
+  readonly playedIn: number
+  readonly beat: number
+  readonly atSec: number
+  /** How much later that second is than the one it was given. */
+  readonly laterSec: number
+}
+
 /**
- * Whether what is written on a beat is played in a section. In the first of
- * them is also what comes before it: a pickup of the piece.
+ * Where a note is performed. It is played in the section its beat lies in, and
+ * a pickup in the one after that. What comes before the first of them belongs to
+ * it. In a piece that goes round, the pickup of the first is written at the end,
+ * and is played before its start. And a hand that is late at the end is over it,
+ * where the clock begins anew: it is counted from the beat it plays.
  */
-function isPlayedIn(beat: number, n: number, sections: readonly SectionAt[]): boolean {
-  const { beat: from, beats } = sections[n]
-  return (n === 0 || beat >= from - NEAR) && beat < from + beats - NEAR
+function placeOf(
+  { beat, atSec, pickup }: StruckAt,
+  { sections, secondsAt }: PieceAt,
+  round: Round | undefined,
+): Placed {
+  const inside = sections.findIndex((section) => beat < section.beat + section.beats - NEAR)
+  const leads = pickup && inside >= 0 && beat >= sections[inside].beat - NEAR
+  const playedIn = leads ? inside + 1 : inside
+  if (!round) return { playedIn, beat, atSec, laterSec: 0 }
+  const isBefore = playedIn === sections.length
+  const laps = Math.round((secondsAt(beat) - atSec) / round.seconds) - (isBefore ? 1 : 0)
+  const laterSec = laps * round.seconds
+  return {
+    ...{ playedIn: isBefore ? 0 : playedIn, beat: isBefore ? beat - round.beats : beat },
+    ...{ atSec: atSec + laterSec, laterSec },
+  }
+}
+
+/** Nothing comes after it. */
+const NEVER: Next = { beat: Infinity, atSec: Infinity }
+
+/**
+ * What a part strikes next after a beat of the piece, in the order of time and
+ * in whichever section that is. In a piece that goes round, its first stroke
+ * comes after its last one, a round later.
+ */
+function nextOf(strokes: readonly Stroke[], round: Round | undefined): (beat: number) => Next {
+  const moments = new Map<number, Next>()
+  for (const lap of round ? [-1, 0, 1] : [0]) {
+    for (const { beat: own, notes } of strokes) {
+      const beat = own + lap * (round?.beats ?? 0)
+      const first = Math.min(...notes.map(({ atSec }) => atSec)) + lap * (round?.seconds ?? 0)
+      const { atSec } = moments.get(momentOf(beat)) ?? NEVER
+      moments.set(momentOf(beat), { beat, atSec: Math.min(atSec, first) })
+    }
+  }
+  const inOrder = [...moments].sort(([a], [b]) => a - b)
+  const after = new Map(inOrder.map(([moment], n) => [moment, inOrder[n + 1]?.[1] ?? NEVER]))
+  return (beat) => after.get(momentOf(beat)) ?? NEVER
 }

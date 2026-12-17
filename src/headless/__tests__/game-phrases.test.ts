@@ -163,6 +163,23 @@ describe('a phrase with a foot on the pedal', () => {
   })
 })
 
+describe('a piece that a hand plays', () => {
+  it('slows down at the end of no round, whether or not it says that it goes round', async () => {
+    const lasts = async (more: JsonObject): Promise<readonly number[]> => {
+      const line = 'C5:1 D5:1 E5:1 F5:1 | G5:1 F5:1 E5:1 D5:1 | E5:1 D5:1 C5:1 B4:1 | C5:4'
+      const { phrases } = await planOf({
+        ...{ parts: { keys: { sound: 'felt-piano', role: 'lead' } }, performing: true, ...more },
+        sections: { a: { bars: 4, play: { keys: line } }, b: { bars: 4, play: { keys: line } } },
+        form: 'a b',
+      })
+      return phrases.map(({ seconds }) => seconds)
+    }
+    const [first, last] = await lasts({ loop: true })
+    expect(first).toBeCloseTo(last, 9)
+    expect(await lasts({})).toEqual([first, last])
+  })
+})
+
 describe('a section that comes again', () => {
   it('is the same sound, also under another name', async () => {
     const plan = await planOf({

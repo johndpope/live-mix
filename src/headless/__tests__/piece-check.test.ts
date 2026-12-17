@@ -778,6 +778,14 @@ describe('the whole of it', () => {
     ])
   })
 
+  it('takes one that goes round in less than half a second', async () => {
+    const document: JsonObject = {
+      ...{ title: 'A tick', tempo: 100, loop: true, parts: { bell: 'mallets' } },
+      sections: { A: { bars: 1, meter: '1/8', play: { bell: { notes: [[0, 0.5, 'C5']] } } } },
+    }
+    expect(await told(document)).toEqual([])
+  })
+
   it('keeps a space that is written short as one a change can be made to', async () => {
     const { document } = await checkPiece(changed({ spaces: { hall: 'plate-reverb' } }))
     expect(document).toMatchObject({ spaces: { hall: { device: 'plate-reverb' } } })
