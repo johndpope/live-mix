@@ -237,16 +237,58 @@ describe('the last line of a report', () => {
   it('says nothing of what they said where that cannot be found any more', async () => {
     const { made, told, host } = talk()
     await made(HARBOUR.title, HARBOUR)
-    await told({ of: OF, said: 'lovely', wrong: ['narrow'] })
-    const score = { narrow: { heard: 1, not: 0 } }
+    await told({ of: OF, said: 'lovely', wrong: ['narrow'], fine: ['hidden_part: the bass'] })
+    const score = { narrow: { heard: 1, not: 0 }, hidden_part: { heard: 0, not: 1 } }
     const { works, records } = host
     expect(await toldBefore(OF, host)).toMatchObject({ score, heard: expect.any(String) as string })
     for (const open of [
       () => Promise.reject(new Error('it is no folder')),
       () => Promise.resolve({ wrong: 'it is not here', near: [] }),
     ]) {
-      expect(await toldBefore(OF, { works: { ...works, open }, records })).toEqual({ score })
+      const without = { works: { ...works, open }, records }
+      expect(await toldBefore(OF, without)).toEqual({ score })
+      // What is fine by them is known from the report alone.
+      const its = await toldBefore(OF, without, { report: HARBOUR, variations: 1 })
+      expect([its.heard, its.saidNo?.(HARBOUR.problems[0])]).toEqual([undefined, OF])
     }
+  })
+
+  it('comes with what they said is fine in another version, of the same thing in this one', async () => {
+    const { made, told, host } = talk()
+    await made(HARBOUR.title, HARBOUR)
+    await told({ of: OF, fine: ['narrow', 'hidden_part: the bass', 'one_bar: the hats'] })
+    const { name, report: its, variations } = await made(HARBOUR.title, HARBOUR)
+    const of = async (work?: Parameters<typeof toldBefore>[2]) => {
+      const { saidNo, ...more } = await toldBefore(name, host, work)
+      return { ...more, fine: [...its.problems, ...its.remarks].map((each) => saidNo?.(each)) }
+    }
+    const { score, heard, fine } = await of({ report: its, variations })
+    expect([score, heard]).toEqual([expect.any(Object), undefined])
+    // It is of the hats and of the claps, and only of one of them they said so.
+    expect(fine).toEqual([OF, undefined, OF, undefined])
+    // Where nothing of this one is told, as of a stretch of it, nothing is known of that either.
+    expect(await toldBefore(name, host)).toEqual({ score })
+    // And where nothing of it is fine there is nothing to ask for.
+    const clean = { report: report(HARBOUR.title), variations }
+    expect(Object.keys(await toldBefore(name, host, clean))).toEqual(['score'])
+    // They spoke of this very one by now, and what they said of the other is as true.
+    await told({ of: name, said: 'lovely' })
+    expect((await of({ report: its, variations })).fine).toEqual([OF, undefined, OF, undefined])
+  })
+
+  it('has what was said of all of a sound, and of no one variation, where it is of all of it', async () => {
+    const { made, told, host } = talk()
+    const its = report('Steps', { piece: undefined, remarks: [NARROW] })
+    const audio = [1, 2].map((number) => soundOf(number))
+    const document: JsonObject = { title: 'Steps', variations: 2 }
+    const make = () => made('Steps', its, { kind: 'sound', document, audio })
+    const { name, variations } = await make()
+    await told({ of: 'steps@1-2', fine: ['narrow'] })
+    expect(await toldBefore(name, host, { report: its, variations })).not.toHaveProperty('saidNo')
+    await told({ of: 'steps@1', fine: ['narrow'] })
+    const next = await make()
+    const { saidNo } = await toldBefore(next.name, host, { report: its, variations })
+    expect(saidNo?.(NARROW)).toBe('steps@1')
   })
 
   it('says that they heard places of it alone, where a reel is all they spoke of', async () => {
@@ -321,7 +363,8 @@ describe('the last line of a report', () => {
     expect(await measured(OF, { ...host, records: undefined })).toBe(NOBODY)
   })
 
-  it.each<[string, typeof makeMusic, JsonObject, JsonObject]>([
+  /** Each tool that makes something, with what it is sent for that and for a change to it. */
+  const TOOLS: [string, typeof makeMusic, JsonObject, JsonObject][] = [
     [
       'make_music',
       makeMusic,
@@ -336,10 +379,11 @@ describe('the last line of a report', () => {
     [
       'make_sound',
       makeSound,
-      { sound: { title: 'Lamp', layers: { wood: { kind: 'struck', ring: 0.1 } } } },
+      { sound: { title: 'Lamp', layers: { wood: { kind: 'struck', ring: 0.1, at: 3 } } } },
       { layers: { wood: { ring: 0.2 } } },
     ],
-  ])(
+  ]
+  it.each(TOOLS)(
     'is told by %s for what is there already, and not for what it makes',
     async (_, tool, first, change) => {
       const { told, host } = talk()
@@ -356,6 +400,78 @@ describe('the last line of a report', () => {
       expect(await make({ from: 'lamp@1', change })).toEqual(nobody)
     },
   )
+
+  const FINE = ' (the person said of lamp@1 that this is fine)'
+  /** What a report has of that, line by line. */
+  const fineIn = async (tool: typeof makeMusic, args: JsonObject, host: ToolHost) => {
+    const { text, failed } = await callTool(tool, args, host)
+    if (failed) throw new Error(text)
+    return text.split('\n').filter((line) => line.includes('that this is fine'))
+  }
+
+  it.each(TOOLS)(
+    'is told by %s with what they said is fine in the version before, behind what is as it was',
+    async (_, tool, first, change) => {
+      const { told, host } = talk()
+      await callTool(tool, first, host)
+      const found = await host.works.open('lamp@1')
+      const [{ code, said }] = 'work' in found ? found.work.report.remarks : []
+      expect(await fineIn(tool, { from: 'lamp@1' }, host)).toEqual([])
+      await told({ of: 'lamp@1', fine: [code] })
+      for (const [its, args] of [
+        [tool, { from: 'lamp@1', change }],
+        [tool, { from: 'lamp@2' }],
+        [measureAudio, { of: 'lamp@2' }],
+      ] as const) {
+        const lines = await fineIn(its, args, host)
+        // It comes last, so where there is no room for all of them it is told by its code.
+        const ends = [`- ${said}${FINE}`, ` ${code}${FINE}`]
+        expect([args, lines, ends.some((end) => lines.at(0)?.endsWith(end))]).toEqual([
+          ...[args, [expect.any(String)], true],
+        ])
+      }
+    },
+  )
+
+  /** Makes a sound that begins too late, in so many variations. */
+  const lamp = async (variations: number, host: ToolHost): Promise<void> => {
+    const layers = { wood: { kind: 'struck', ring: 0.1, at: 3 } }
+    await callTool(makeSound, { sound: { title: 'Lamp', variations, layers } }, host)
+  }
+  const LATE = `- it begins with 3 seconds of silence${FINE}`
+
+  it('is told of one variation of a sound with what they said of all of it, and of no stretch', async () => {
+    const { told, host } = talk()
+    await lamp(2, host)
+    // Nobody said of the first what they said of the second.
+    await told({ of: 'lamp@1-2', fine: ['silence_before'] })
+    expect(await fineIn(measureAudio, { of: 'lamp@1' }, host)).toEqual([])
+    await told({ of: 'lamp@1', fine: ['silence_before'] })
+    expect(await fineIn(measureAudio, { of: 'lamp@1' }, host)).toEqual([LATE])
+    expect(await fineIn(measureAudio, { of: 'lamp@1-2' }, host)).toEqual([LATE])
+    // A stretch that is all of it is none.
+    expect(await fineIn(measureAudio, { of: 'lamp@1', from: 0, to: 60 }, host)).toEqual([LATE])
+    // The times of a stretch are counted from where it begins, so nothing is known of those.
+    for (const of of ['lamp@1', 'lamp@1-2']) {
+      expect(await fineIn(measureAudio, { of, from: 0, to: 3.02 }, host)).toEqual([])
+    }
+  })
+
+  it.each([
+    [1, [LATE]],
+    // Nobody knows which of several a reel was cut from.
+    [2, []],
+  ])('is told with a no to a reel of a sound in %s variations: %s', async (variations, lines) => {
+    const { reel, told, host } = talk()
+    await lamp(variations, host)
+    const question = 'It begins with 3 seconds of silence. Is that too long?'
+    const at = { seconds: 0, lasts: 3 }
+    const places = [{ number: 1, question, at, code: 'silence_before' as const }]
+    await reel({ title: 'Reel of Lamp', of: 'lamp@1', places })
+    await told({ of: 'reel-of-lamp@1', no: [1] })
+    expect(await fineIn(measureAudio, { of: 'lamp@1' }, host)).toEqual(lines)
+    expect(await fineIn(makeSound, { from: 'lamp@1' }, host)).toEqual(lines)
+  })
 })
 
 // --- All that was said of one thing ----------------------------------------------------------------------

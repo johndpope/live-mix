@@ -132,7 +132,7 @@ const SAME_SEC = 1e-3
  */
 export async function blindReel(
   piece: Unspoilt,
-  { draw, before, seconds, only, last, finder, ...making }: BlindOptions,
+  { draw, before, seconds, only, noTo, finder, ...making }: BlindOptions,
 ): Promise<BlindReel | { readonly wrong: string }> {
   const random = seededRandom(1, 'a blind reel', draw)
   const { report, rendered } = piece
@@ -143,7 +143,7 @@ export async function blindReel(
     timeline: prepared.timeline,
   }
   const said = [...report.problems, ...report.remarks].filter(isWanted(only))
-  const asks = asksOf(said, report, last)
+  const asks = asksOf(said, report, noTo)
   const heard = hear(audio).power
   const sized = placesOf(piece, source, asks, sizesFor(asks, source, seconds, OWN), heard)
   const room = roomIn(sized, source, asks)

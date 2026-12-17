@@ -5,6 +5,7 @@
 import { readReel, reelRecord } from '../listening/kept'
 import { onWhat } from '../listening/labels'
 import { blindSoFar, onBlindReels, onReel, openIn, reelOf } from '../listening/reel-answers'
+import { deniedIn, noToIn } from '../listening/said-no'
 import { isOnSame, standingOf } from '../listening/standing'
 import {
   byWork,
@@ -69,21 +70,41 @@ const NAMED = 3
 
 /**
  * What the report on something is told with: how often the one who listens heard
- * what reports before it said, and what they said of this very thing.
+ * what reports before it said, what of `its` report they said is fine in any of
+ * its versions, and what they said of this very thing. A stretch has no `its`,
+ * since its times are counted from where it begins.
  */
 export async function toldBefore(
   name: string,
   { works, records }: Pick<ToolHost, 'works' | 'records'>,
-): Promise<Pick<WordsOptions, 'score' | 'heard'>> {
+  its?: Pick<KeptWork, 'report' | 'variations'>,
+): Promise<Pick<WordsOptions, 'score' | 'heard' | 'saidNo'>> {
   const all = await verdictsOrNone({ records })
-  const score = scoreOf(all)
+  const before = { score: scoreOf(all), ...(its && fineBefore(name, its, all)) }
   const isSpokenOf = all.some(
     ({ of, work }) => of === name || work === name || name.startsWith(`${of}-`),
   )
-  if (!records || !isSpokenOf) return { score }
+  if (!records || !isSpokenOf) return before
   const found = await works.open(name).catch(() => undefined)
-  if (!found || !('work' in found)) return { score }
-  return { score, heard: heardLine(name, found.work, await saidOf(found.work, all, records)) }
+  if (!found || !('work' in found)) return before
+  return { ...before, heard: heardLine(name, found.work, await saidOf(found.work, all, records)) }
+}
+
+/** What of a report they said is fine, with the version they said it of. Nothing where that is none of it. */
+function fineBefore(
+  name: string,
+  { report, variations }: Pick<KeptWork, 'report' | 'variations'>,
+  all: readonly Verdict[],
+): Pick<WordsOptions, 'saidNo'> {
+  // Of several variations the report is of the first.
+  const noTo = noToIn(variations > 1 ? `${name}-1` : name, report, all)
+  const said = new Map(
+    [...report.problems, ...report.remarks].flatMap((claim) => {
+      const of = deniedIn(claim, noTo)
+      return of === undefined ? [] : [[claim, of] as const]
+    }),
+  )
+  return said.size > 0 ? { saidNo: (its) => said.get(its) } : {}
 }
 
 /** What they said of something by this name, or that they heard it in part. Undefined where they heard nothing of it. */

@@ -252,9 +252,9 @@ A report gives the worst moment first. What is true of all of a piece has none.
 
 ### Reel
 
-A short file of the seconds of a sound that a report is in doubt about. Each is announced by as many ticks as its number and comes with one question that can be answered with yes or no.
+A short file of the seconds of a sound that a report is in doubt about. Each is announced by as many ticks as its number and comes with one question that is answered with yes, no or cannot tell.
 
-A reel is cut from the file that was measured, so what is heard is what was judged. In a blind reel one place was spoilt on purpose and in one nothing was found. It gives no times until every place has an answer, because those would tell the two apart.
+A reel is cut from the file that was measured, so what is heard is what was judged. What the person said no to is not asked about in a later version, for as long as it is what they heard. In a blind reel one place was spoilt on purpose and in one nothing was found. It gives no times until every place has an answer, because those would tell the two apart.
 
 ### Fault
 

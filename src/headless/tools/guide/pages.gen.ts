@@ -1632,8 +1632,8 @@ It has a question for each place. Give the person the file with the questions, a
 { "of": "reel-of-back-porch@1", "yes": [2], "no": [1], "unsure": [3] }
 \`\`\`
 
-- Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it.
-- \`only\` asks about one thing: \`"only": ["hidden_part"]\`.
+- Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, and no reel of a later version asks about it, unless it got worse.
+- \`only\` asks about one thing, also about one they said no to: \`"only": ["hidden_part"]\`.
 - Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then \`keep_verdict\` says which it was.
 
 ## What they say of a piece
@@ -1649,7 +1649,7 @@ All that they say of it goes there too. \`wrong\` takes a code of the report or 
 }
 \`\`\`
 
-Before the next piece, \`keep_verdict\` with \`{}\` tells how often each code was right. One that was wrong more often than right is no reason to change anything. It also says how what they said stands as lessons, which the next piece is held to: topic "learned".`,
+Before the next piece, \`keep_verdict\` with \`{}\` tells what came of all they said: how often each code was right, what they heard that no report said, what they liked, and what they never want to hear again. A code that was wrong more often than right is no reason to change anything. It also says how what they said stands as lessons, which the next piece is held to: topic "learned".`,
   },
   {
     topic: 'learned',

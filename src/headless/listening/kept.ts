@@ -23,7 +23,7 @@ export interface ReelPlace {
   readonly code?: ProblemCode | RemarkCode
   /** The seconds of the piece that are cut out for it. They begin a little before that. */
   readonly cut?: Pick<Moment, 'seconds' | 'lasts'>
-  /** It only came near to that, and the report does not say it. "Yes" is more than the report heard there. */
+  /** It only came near to that, and the report does not say it. A yes means that the report missed it. */
   readonly near?: true
 }
 
