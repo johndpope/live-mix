@@ -73,14 +73,20 @@ export function playedInSound(document: JsonObject): readonly PlayedAt[] {
   ]
 }
 
-/** What a document plays, with what only what was sent for it says: how each was asked for, and what all of it begins from. */
+/** What all of a document begins from: what was named for that beside it, and the recipe that it names itself. */
+export const begunFrom = (
+  names: readonly string[],
+  sent: readonly PlayedAt[] = [],
+): readonly PlayedAt[] => [
+  ...names.flatMap((name) => playedAs(name, {}, FROM)),
+  ...sent.filter(({ path }) => path === FROM),
+]
+
+/** What a document plays, with how each was asked for in what was sent for it. */
 export function playedAsSent(
   found: readonly PlayedAt[],
   sent: readonly PlayedAt[],
 ): readonly PlayedAt[] {
   const names = new Map(sent.map(({ path, name }) => [path, name]))
-  return [
-    ...sent.filter(({ path }) => path === FROM),
-    ...found.map((each) => ({ ...each, asked: names.get(each.path) })),
-  ]
+  return found.map((each) => ({ ...each, asked: names.get(each.path) }))
 }
