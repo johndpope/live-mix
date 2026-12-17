@@ -1323,13 +1323,6 @@ well, with the sounds of the package and with sounds that the tests make.
 
 What is known not to be right yet:
 
-- **An effect over the whole mix that makes it louder**, such as a gain, or a
-  compressor that makes up for what it takes, is counted as a sound of nobody
-  that lies over every part. Parts that nothing hides can be said to be hidden
-  then, and the changes that are named turn them up against each other.
-- **A slow echo** counts in the same way with what comes back of a part more than
-  about a second later. So the more of a part such an echo gives back, the less
-  of it is said to be left.
 - **A trial calls an instrument by its title** and a rejection by the preset it
   comes with: `organ "Reed Organ"` and `organ with the preset "Harmonium"` are one
   sound.
