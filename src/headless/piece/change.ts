@@ -60,6 +60,35 @@ function restsOf(
   })
 }
 
+/**
+ * The moves that `change` takes from a section which said nothing of them, and
+ * the section it has them from: they are in it as before, since no section can
+ * say that something it takes over is not in it.
+ */
+function movesKept(
+  base: JsonObject,
+  change: JsonObject,
+  changed: JsonObject,
+): [section: string, move: string, from: string][] {
+  const sections = ownMap(changed, 'sections')
+  const saidBy = (name: string, move: string, trail: readonly string[]): string | undefined => {
+    const { like } = ownMap(sections, name)
+    if (typeof like !== 'string' || trail.includes(like)) return undefined
+    const isHere = Object.hasOwn(ownMap(ownMap(sections, like), 'moves'), move)
+    return isHere ? like : saidBy(like, move, [...trail, like])
+  }
+  return Object.entries(ownMap(change, 'sections')).flatMap(([name, section]) => {
+    const own = ownMap(ownMap(base.sections, name), 'moves')
+    return Object.entries(ownMap(section, 'moves')).flatMap(
+      ([move, value]): [string, string, string][] => {
+        const isTaken = value === null && !Object.hasOwn(own, move)
+        const from = isTaken ? saidBy(name, move, [name]) : undefined
+        return from === undefined ? [] : [[name, move, from]]
+      },
+    )
+  })
+}
+
 /** `base` with `change` put into it, and what was left out of it because of that. */
 export function changePiece(
   base: JsonObject,
@@ -106,6 +135,11 @@ export function changePiece(
     }
   }
   const changed = applyChange(document, change) as JsonObject
+  for (const [name, move, from] of movesKept(document, change, changed)) {
+    const path = inside(inside(inside('sections', name), 'moves'), move)
+    const message = `null was left out, since this move stands in ${from}, which ${name} is like, and goes on here: write where it is to stand, as one value`
+    issues.push({ kind: 'mended', path, message })
+  }
   const rests = restsOf(document, change, changed)
   for (const [name, part] of rests) {
     const path = inside(inside(inside('sections', name), 'play'), part)

@@ -5,7 +5,7 @@
 import { type PlanarAudio } from '../../core/render/encode'
 import { type JobRun } from '../jobs'
 import { bounceOnTime, type HeadlessRenderOptions } from '../render'
-import { scoreOf, type SetGroup, type SetPart, type Window } from './compile'
+import { scoreOf, type SetGroup, type SetPart, tickOf, type Window } from './compile'
 import { REST_SEC } from './chain'
 import { fade, rungOut } from './ends'
 import { type GroupTrial, groupTrialOf, setGroup } from './groups'
@@ -212,6 +212,7 @@ export async function mixOf(
   const audioOf = audioIn(parts)
   const { channels } = await bounceOnTime(scoreOf(setting, courses, window), {
     ...{ ...run, sampleRate, seed: piece.seed, durationSec: window.frames / sampleRate },
+    tickSec: tickOf(setting, courses),
     sources: ({ id }) => audioOf(id),
   })
   const heard = channels.map((channel) => channel.subarray(lead))

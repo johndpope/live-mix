@@ -93,28 +93,28 @@ What one hears in front is played by the person's own recorded instruments, each
     }
   },
   "form": "fog climb top gone",
-  "mix": { "loudness": -14 }
+  "mix": { "loudness": -24 }
 }
 ```
 
 - **One tune.** In `fog` it is low and alone. `climb` has only its first bar, each time higher and never home. In `top` it is whole, in the home key.
-- **A climb** is made of players and height: a new one every two bars, the light ones first, then horns, then drums. Long notes become eighths. It grows by 5 dB and still lies 4 under what comes, and a beat of rest at its end lets the hall ring. So `top` is 5 dB louder than the bars before it, on a phone too. With the climb at its full level it was 1, and 2 on a phone.
-- **Hold back** what makes the top: the lowest note, the crash, the tune in two octaves. The second octave gave nearly 2 dB on a phone.
-- **A light low end.** With `low` and `drum` at their own level the top was 1.5 dB softer on a phone, and the limiter held twice as much.
+- **A climb** is made of players and height: a new one every two bars, the light ones first, then horns, then drums. Long notes become eighths. It grows by 5 dB and still lies 4 under what comes, and a beat of rest at its end lets the hall ring. So `top` is 5 dB louder than the bars before it, on a phone too. With the climb at its full level it was 1.
+- **Hold back** what makes the top: the lowest note, the crash, the tune in two octaves. The second octave gave 1 dB of the step on a phone.
+- **A light low end.** With `low` and `drum` at their own level the top was 1 dB softer on a phone, and at -14 the limiter held twice as much.
 - **A tune that several play has one leader.** The others take another octave and stay behind. At the same pitch and as loud they only thicken it. The report counts parts and not voices: it may call each of them hidden while the tune is clear.
 - **Bows and horns speak late**, by half a second and more as they come. A short `attack` lets them play a line, and `"late": -50` sends them ahead: the first stroke of the top came out 2 dB louder on a phone. It has a strength of its own too, `@120`.
 - **Seats** stay where they are: high strings on the left, low ones on the right, horns behind. One hall of two seconds holds them all, and who sits further back sends more into it.
-- **The end.** When all stopped at once, the hall was empty after a second and a half. So the horns hold on, which a phone plays too, and all falls together, 5 dB a second.
+- **The end.** When all stopped at once, the hall was empty after a second and a half. So the horns hold on, which a phone plays too, and all falls together.
 
 One climb that lands is what everybody writes. Let the first one break off into one soft voice and only the second land, or begin at the top.
 
 ## Writing for them
 
-- Chords lie wide below and close in the middle: under C3 an octave or a fifth, and no third.
-- Horns and trumpets breathe: a phrase of theirs ends a quarter of a beat early. Bows turn: a tone of more than two bars is struck again, all but the last one.
+- Chords lie wide below ([composing](composing.md)) and close in the middle.
+- Who blows breathes after about eight seconds: the phrase ends a quarter of a beat early. Bows turn: a tone of more than two bars is struck again. Only the last tone is held on.
 - One loud trumpet or trombone weighs as much as two horns.
 - A player who was recorded softly stays soft at any level. `analog-drive` with `"circuit": "Triode", "drive": 0.8` gave a softly blown horn as much from 2 to 5 kHz as blowing hard does.
 
-The mix is bare. Its chain is _Slow and wide_ ([mastering](mastering.md)).
+The mix is bare. Its chain, with -14, is _Slow and wide_ ([mastering](mastering.md)).
 
 Wrong: all enter at once and stay, the same tune in three parts at one pitch, a hall for each group, a climb by `mix.level` alone.

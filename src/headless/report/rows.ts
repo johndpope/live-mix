@@ -9,7 +9,7 @@
 import { ParamLane } from '../../core/automation/ParamLane'
 import { BANDS } from '../piece/bands'
 import { MIX } from '../piece/format'
-import { duckingOf, laneOf, strokesFor, valueOver } from '../piece/lanes'
+import { duckingOf, strokesFor, valueAt, valueOver } from '../piece/lanes'
 import { levelInGroup } from '../piece/levels'
 import { type SoundingPart } from '../piece/mix'
 import { type RenderedPiece } from '../piece/render'
@@ -41,10 +41,12 @@ export interface PartRows {
   readonly takenIn: (from: number, to: number) => number
   /** What the effects of its group make of that, in dB. 0 for a part that goes through none. */
   readonly behindGroup: number
-  /** What its own level is in a tenth of a second, as a factor: what the part says, or what a move of its section does. */
+  /** What its own level is in a tenth of a second, as a factor: what the part says, or what a move does there. */
   readonly levelAt: (row: number) => number
   /** The same of its group. 1 for a part that is in none. */
   readonly groupAt: (row: number) => number
+  /** The same of the mix, which every part goes through. 1 where nothing moves it. */
+  readonly mixAt: (row: number) => number
 }
 
 /** Every part of a finished piece as it is in the file, which is `file` in rows of `BANDS`. */
@@ -134,9 +136,9 @@ export function rowsOf(
     const movedIn = (from: number, to: number): number =>
       leftOf(made, afterMoves, from, to) - (sumOf(made, from, to) > 0 ? still : 0)
     const duckedIn = (from: number, to: number): number => leftOf(made, afterDucking, from, to)
-    const makes = part.within?.bands?.map(laneOf)
+    const makes = part.within?.bands
     const heard = makes
-      ? behind({ power, bands }, (row, band) => makes[band].valueAt((row + 0.5) * HOP_SEC))
+      ? behind({ power, bands }, (row, band) => valueAt(makes[band], (row + 0.5) * HOP_SEC))
       : { power, bands }
     return {
       ...{ part, ...heard, made, sounds },
@@ -147,6 +149,7 @@ export function rowsOf(
       behindGroup: leftOf(power, heard.power, 0, hops),
       levelAt: (row) => own((row + 0.5) * HOP_SEC),
       groupAt: (row) => ofGroup((row + 0.5) * HOP_SEC),
+      mixAt: (row) => ofMix((row + 0.5) * HOP_SEC),
     }
   })
   return meeting(prepared.piece.mix.effects.length > 0 ? behindEffects(rows, file) : rows, file)

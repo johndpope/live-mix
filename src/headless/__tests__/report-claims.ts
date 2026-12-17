@@ -36,6 +36,7 @@ import {
   type WholeReport,
 } from '../report'
 import { besideProfile } from '../report/profile'
+import { LOW, pianoOf } from './pedal-support'
 import { click, recording, STRICT, take, tone } from './piece-support'
 import { Reporter } from './report-support'
 
@@ -265,6 +266,10 @@ export const plays = (section: string, play: JsonObject): JsonObject => ({
 const moves = (section: string, to: JsonObject): JsonObject => ({
   sections: { [section]: { moves: to } },
 })
+/** Another pedal for the piano of `pianoOf`. */
+const pedal = (to: JsonValue): JsonObject => ({ parts: { keys: { pedal: to } } })
+/** A low chord for each of two bars, whose keys stay down for so much of what is written. */
+const heldOver = (hold: number): JsonObject => ({ notes: '[C2 G2 E3]:4 | [F2 C3 A3]:4', hold })
 /** What takes a part out of a piece, as far as section A has something of it. */
 const without = (part: string): JsonObject => ({
   parts: { [part]: null },
@@ -606,6 +611,47 @@ export const CLAIMS = {
       ...piece(tune('[A2 C#3]:8'), plays('A', { lead: '[A2 D3]:8' })),
       when: 'a third on A2, and not a fourth',
       said: /^"lead" plays thirds or less/,
+    },
+  ],
+  muddy_pedal: [
+    {
+      ...piece(pianoOf('down'), pedal('chords')),
+      when: 'a pedal that is held over a change of harmony, and not one that changes with it',
+      said: /^"keys" keeps its pedal down while the harmony changes, .*\bF2 under G \(A, bar 3, beat 1\)/,
+    },
+    {
+      ...piece(pianoOf('down'), pedal('off')),
+      when: 'low notes under a pedal that is held, and not the same ones with no pedal',
+      said: /^"keys" keeps its pedal down while the harmony changes/,
+    },
+    {
+      ...piece(pianoOf('down'), plays('A', { keys: LOW.replace(/2/g, '3') })),
+      when: 'low notes under a pedal that is held, and not the same ones from C3 up',
+      said: /^"keys" keeps its pedal down while the harmony changes/,
+    },
+    {
+      ...piece(
+        pianoOf('down', { bars: 2, chords: 'Cmaj7 | D', play: { keys: 'B2:1 E4:3 | D3:1 A3:3' } }),
+        plays('A', { keys: 'C3:1 E4:3 | D3:1 A3:3' }),
+      ),
+      when: 'a B2 that rings on under a D, and not a C3',
+      said: /: B2 under D \(A, bar 2, beat 1\)\. /,
+    },
+    {
+      ...piece(
+        pianoOf([0, 5.2], { bars: 2, chords: 'C | G', play: { keys: 'C2:1 G3:3 | G2:1 D4:3' } }),
+        pedal([0, 5]),
+      ),
+      when: 'a pedal that comes up 1.2 beats after the harmony has changed, and not one beat after',
+      said: /: C2 under G \(A, bar 2, beat 1\)\. /,
+    },
+    {
+      ...piece(
+        pianoOf('chords', { bars: 2, chords: 'C | F', play: { keys: heldOver(1.1) } }),
+        plays('A', { keys: heldOver(1) }),
+      ),
+      when: 'low keys that are still down as the pedal goes down again, and not once they are let go',
+      said: /^"keys" still holds low notes as its pedal goes down again .*: G2 under F \(A, bar 2, beat 1\)\. /,
     },
   ],
   struck_at_once: [
@@ -1210,6 +1256,14 @@ export const CLAIMS = {
       ...piece(tune('C4:4 | D4:4'), plays('A', { lead: 'C4:4 | C4:4' })),
       when: 'one of two unlike bars is made like the other',
       read: (report) => partOf(report)?.different,
+      moves: -1,
+    },
+  ],
+  'part.pedal': [
+    {
+      ...piece(pianoOf([0, 4, 8, 12]), pedal([0, 4, 12])),
+      when: 'one of the four changes of its pedal is left out',
+      read: (report) => partOf(report, 'keys')?.pedal?.[0]?.changes.length,
       moves: -1,
     },
   ],

@@ -199,12 +199,36 @@ describe('a report as text', () => {
     }
     const verse = section('verse', 1, ['keys', 'bass'], { levels: { keys: -6.5, bass: -0.4 } })
     const last = section('end', 9, ['keys'], { levels: { keys: null } })
-    const again = section('verse', 17, ['keys', 'bass'], { levels: { keys: -9, bass: -9 } })
+    // A hand, or what rings on from before, makes it a little softer the second time.
+    const again = section('verse', 17, ['keys', 'bass'], { levels: { keys: -8, bass: -1.4 } })
     const two = [part('keys'), part('bass')]
     expect(levels(report({ parts: two, sections: [verse, last, again] }))).toEqual([
       ...['part | verse | end', 'keys | -6 | silent', 'bass | 0 | .'],
     ])
     expect(levels(report({ parts: two, sections: [verse, again] }))).toEqual([])
+  })
+
+  it('says how loud a section is the two times that are furthest apart, where it is not as loud each time', () => {
+    const played = (loudness: readonly (number | null)[]): string => {
+      const text = reportText(
+        report({
+          parts: [part('keys'), part('bass')],
+          sections: loudness.flatMap((each, n) => [
+            section('verse', 16 * n + 1, ['keys'], { loudness: each, levels: { keys: each } }),
+            section('chorus', 16 * n + 9, ['bass'], { levels: { bass: -3 } }),
+          ]),
+        }),
+      )
+      const [verse, , keys] = text.split('\n').filter((line) => /^(verse|keys) \|/.test(line))
+      return [verse.split(' | ')[3], keys.split(' | ')[1]].join(', ')
+    }
+    expect(played([-20, -19.2, -18.6])).toBe('-20.0, -20')
+    // Something grows over the whole piece, falls, or comes and goes.
+    expect(played([-24, -19, -14.6])).toBe('-24.0 to -14.6, -24 to -15')
+    expect(played([-14.6, -19, -24])).toBe('-14.6 to -24.0, -15 to -24')
+    expect(played([-19, -24, -14.6])).toBe('-24.0 to -14.6, -24 to -15')
+    expect(played([null, -30, -14.6])).toBe('silent to -14.6, silent to -15')
+    expect(played([null, null, null])).toBe('silent, silent')
   })
 
   it('says what a part plays: notes, drums, pieces of a recording, or none of them', () => {

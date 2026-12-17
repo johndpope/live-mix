@@ -70,9 +70,14 @@ export function stretchesOf(
   lap?: number,
 ): Stretch[] {
   const frames = (seconds: number): number => Math.round(seconds * sampleRate)
-  const placed = ({ atSec, durSec }: { atSec: number; durSec: number }) => ({
+  // Under a pedal a note sounds for longer than its key is held.
+  const placed = ({
+    atSec,
+    durSec,
+    ringsSec = durSec,
+  }: Pick<HeldNote, 'atSec' | 'durSec' | 'ringsSec'>) => ({
     at: frames(atSec),
-    frames: Math.max(1, frames(durSec)),
+    frames: Math.max(1, frames(ringsSec)),
   })
   const sounds: Sounding[] = [
     ...notes

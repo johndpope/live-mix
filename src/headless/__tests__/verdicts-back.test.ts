@@ -8,9 +8,10 @@ import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { type Problem, reportSound } from '../report'
 import { memoryWorks } from '../tools/memory-works'
+import { outlineOf } from './pedal-support'
 import { hiss, take } from './piece-support'
 import { hostOf } from './tools-support'
-import { HARBOUR, NAME, NARROW, PIECE, REEL, report, talk } from './verdicts-support'
+import { HARBOUR, NAME, NARROW, part, PIECE, REEL, report, talk } from './verdicts-support'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -379,6 +380,42 @@ describe('what they like after all', () => {
     await blindReel()
     await told({ of: NAME, liked: ['the groove'] })
     expect((await told({})).join()).not.toContain('They spoke of')
+  })
+})
+
+describe('words on a remark that has more in quotes than its part', () => {
+  /** A piece in which the keys keep their pedal down in A, and a part called `chords` in B. */
+  const muddy = async ({ made }: Pick<ReturnType<typeof talk>, 'made'>): Promise<void> => {
+    const [mud] = (await outlineOf('down')).remarks.filter(({ code }) => code === 'muddy_pedal')
+    expect(mud.said).toMatch(/^"keys" .* "pedal": "chords", or a mark there$/)
+    const { title } = HARBOUR
+    const parts = ['keys', 'chords']
+    const sections = ['A', 'B'].map((name) => ({ ...PIECE.sections[0], name }))
+    const remarks = parts.map((name, n) => ({
+      ...{ ...mud, said: mud.said.replace('"keys"', `"${name}"`), parts: [name] },
+      sections: [sections[n].name],
+      at: [{ seconds: 4 + 20 * n, lasts: 2, section: sections[n].name, bar: 3 + 8 * n, beat: 1 }],
+    }))
+    const piece = { ...PIECE, sections, parts: parts.map(part) }
+    await made(title, report(title, { piece, remarks }))
+  }
+
+  it('are taken back once each of the parts it is said of is fine', async () => {
+    const its = talk()
+    await muddy(its)
+    await its.told({ of: OF, wrong: ['muddy_pedal'] })
+    await its.told({ of: OF, fine: ['muddy_pedal: keys'] })
+    expect(await its.score()).toEqual({ muddy_pedal: { heard: 1, not: 0 } })
+    await its.told({ of: OF, fine: ['muddy_pedal: chords'] })
+    expect(await its.score()).toEqual({ muddy_pedal: { heard: 0, not: 1 } })
+  })
+
+  it('are on the part that has such a name alone, and not on each remark that says that word', async () => {
+    const its = talk()
+    await muddy(its)
+    await its.told({ of: OF, wrong: ['muddy_pedal: chords'] })
+    await its.told({ of: OF, fine: ['muddy_pedal: chords in B'] })
+    expect(await its.score()).toEqual({ muddy_pedal: { heard: 0, not: 1 } })
   })
 })
 

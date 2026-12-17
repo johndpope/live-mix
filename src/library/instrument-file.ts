@@ -40,7 +40,7 @@ import { cleaned, quoted } from './words'
  * that it is read again: to another instrument, or to a better reason why it is
  * none. So it does when a kind of sound file can be read that could not.
  */
-export const INSTRUMENT_VERSION = 3
+export const INSTRUMENT_VERSION = 4
 
 /** A sentence with eight names in it is no longer than this. */
 const LONGEST_SENTENCE = 600
@@ -120,6 +120,7 @@ export async function readInstrumentFile(
         ...(releaseSec !== undefined && { releaseSec }),
       },
     }),
+    rangeDb: read.rangeDb,
     notes: [...notes, ...leftOut(read, zones, unkept)],
     sounds,
     family,
@@ -354,6 +355,9 @@ function zoneOf(zone: ResolvedZone, sound: LibrarySound): InstrumentZone {
 
 // --- What is said of it -------------------------------------------------------------------
 
+/** What zones have no place for and an instrument has: how much louder a hard note is than a soft one. */
+const KEPT_BESIDE = /^amp_vel(?:track|curve_\d+)$|@ampVelTrack$/
+
 /** Whether a reader says something in a whole sentence, as of what plays only under some condition. */
 const isSentence = (warning: string): boolean => /^[A-Z\d].*\.$/.test(warning)
 
@@ -404,7 +408,7 @@ function leftOut(
   const notes: string[] = []
   // A reader can have said already what its sounds have shown once more.
   const unkept = new Set([
-    ...unsupported.map(({ name }) => short(name)),
+    ...unsupported.flatMap(({ name }) => (KEPT_BESIDE.test(name) ? [] : [short(name)])),
     ...(zones.some(({ loop }) => loop?.mode === 'sustain') ? ['loops that end with the key'] : []),
     ...ofItsSounds,
   ])

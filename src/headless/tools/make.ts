@@ -570,6 +570,8 @@ async function madeAnswer<T>(
     changes: compareReports(
       (await toldBeside(before.report, report.profile?.title, host)).report,
       report,
+      'since',
+      [before.document, work.document],
     ),
   }
   return {

@@ -9,6 +9,7 @@ import { type BarShape, type MusicKey, readChords, readKey, type TimedChord } fr
 import { MIX } from '../piece/format'
 import { OFF } from '../piece/plays'
 import { readMeter } from '../piece/sections'
+import { likeOf, moversIn, partIn, sectionIn } from '../report/document'
 import { mapIn } from '../report/heard'
 import { type FinishedPiece } from './types'
 
@@ -35,10 +36,6 @@ export function numberIn(map: JsonObject, key: string): number | undefined {
   return typeof read === 'number' && Number.isFinite(read) ? read : undefined
 }
 
-/** What the document says of a part. */
-export const partIn = (document: JsonObject, name: string): JsonObject =>
-  mapIn(mapIn(document, 'parts'), name)
-
 /** Whether a hand plays anything of the piece. */
 export const isPerformed = (document: JsonObject): boolean =>
   [document, ...Object.keys(mapIn(document, 'parts')).map((name) => partIn(document, name))].some(
@@ -49,7 +46,7 @@ export const isPerformed = (document: JsonObject): boolean =>
 export function sectionsOf({ document, report: { piece } }: FinishedPiece): WrittenSection[] {
   const bars = new Map((piece?.sections ?? []).map((section) => [section.name, section.bars]))
   return [...bars].map(([name, count]) => {
-    const { play, moves, ...fields } = wholeOf(document, name)
+    const { play, moves, ...fields } = sectionIn(document, name)
     const said = (field: string): JsonValue | undefined => fields[field] ?? document[field]
     const key = said('key')
     const shape = {
@@ -66,22 +63,6 @@ export function sectionsOf({ document, report: { piece } }: FinishedPiece): Writ
       after: likeOf(document, name).slice(1),
     }
   })
-}
-
-/** A section, the one it is like, the one that is like, and so on. */
-function likeOf(document: JsonObject, name: string, after: readonly string[] = []): string[] {
-  const { like } = mapIn(mapIn(document, 'sections'), name)
-  const trail = [...after, name]
-  return typeof like === 'string' && !trail.includes(like) ? likeOf(document, like, trail) : trail
-}
-
-/** A section with everything it has from the one it is like. */
-function wholeOf(document: JsonObject, name: string): JsonObject {
-  return likeOf(document, name).reduceRight<JsonObject>((from, each) => {
-    const own = mapIn(mapIn(document, 'sections'), each)
-    const both = (field: string): JsonObject => ({ ...mapIn(from, field), ...mapIn(own, field) })
-    return { ...from, ...own, play: both('play'), moves: both('moves') }
-  }, {})
 }
 
 /**
@@ -111,22 +92,15 @@ export const isPlayed = ({ play }: WrittenSection, part: string): boolean =>
   Object.hasOwn(play, part) &&
   !(typeof play[part] === 'string' && play[part].trim().toLowerCase() === OFF)
 
-/** The names of all that can move: the parts, the groups, the spaces and the mix. */
-const namesIn = (document: JsonObject): string[] => [
-  MIX,
-  ...['parts', 'groups', 'spaces'].flatMap((field) => Object.keys(mapIn(document, field))),
-]
-
-/** What a move is of. A name can hold dots, so it is the longest of those that the move begins with. */
-export const movedBy = (document: JsonObject, move: string): string | undefined =>
-  namesIn(document)
-    .filter((name) => move.startsWith(`${name}.`))
-    .sort((a, b) => b.length - a.length)
-    .at(0)
+/** What moves of the whole from its first beat to its last, each by the name of the control alone: `level`. */
+export const movedAllThrough = (document: JsonObject): string[] =>
+  Object.keys(mapIn(mapIn(document, MIX), 'moves')).map((move) =>
+    move.startsWith(`${MIX}.`) ? move.slice(MIX.length + 1) : move,
+  )
 
 /** `name`, with a number after it where the document has something of that name. */
 export function freeName(document: JsonObject, name: string): string {
-  const taken = new Set(namesIn(document))
+  const taken = new Set(moversIn(document))
   let free = name
   for (let n = 2; taken.has(free); n += 1) free = `${name} ${n}`
   return free

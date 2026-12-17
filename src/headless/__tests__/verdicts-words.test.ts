@@ -470,6 +470,27 @@ describe('a section that is named behind a code', () => {
     expect(await score()).toEqual({ hidden_part: { heard: 0, not: 1 } })
   })
 
+  it('is one that a remark names, also where it has no moment for it', async () => {
+    const mud: Remark = {
+      ...{ code: 'muddy_pedal', said: '"keys" keeps its pedal down', parts: ['keys'] },
+      ...{ sections: ['verse', 'bridge'], at: [{ seconds: 4, section: 'verse', bar: 3, beat: 1 }] },
+    }
+    const { made, told, labels, score } = talk()
+    await made('Song', song({ remarks: [mud] }))
+    // It is said of both, so one that is fine leaves the other.
+    await told({ of: OF, wrong: ['muddy pedal'] })
+    expect(await labels()).toEqual(['+muddy_pedal keys told'])
+    await told({ of: OF, fine: ['muddy pedal: keys in verse'] })
+    expect(await score()).toEqual({ muddy_pedal: { heard: 1, not: 0 } })
+    await told({ of: OF, fine: ['muddy pedal: keys in bridge'] })
+    expect(await score()).toEqual({ muddy_pedal: { heard: 0, not: 1 } })
+    await told({ of: OF, wrong: ['muddy pedal: keys in bridge', 'muddy pedal: keys in chorus'] })
+    expect(await labels()).toEqual([
+      '+muddy_pedal keys in bridge told',
+      '+muddy_pedal keys in chorus',
+    ])
+  })
+
   it('is what a problem is of that names no part', async () => {
     const { made, told, labels } = talk()
     const empty: Problem = {

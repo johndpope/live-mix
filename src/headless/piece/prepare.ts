@@ -5,6 +5,7 @@ import { timelineOf } from './clock'
 import { type Piece, type PieceGroup, type PieceSpace } from './format'
 import { type Course, coursesOf } from './lanes'
 import { perform, type PlayedPart } from './perform'
+import { underFoot } from './ringing'
 import { STOCK_DEVICES } from './sounds'
 import { type Timeline } from './timeline'
 import { type Work, workOf } from './work'
@@ -44,7 +45,7 @@ export function prepare(
 }
 
 /** What has to be rendered of a part in a piece, from what it plays there. */
-export const workIn = (
+export function workIn(
   {
     piece: { seed },
     sampleRate,
@@ -52,7 +53,7 @@ export const workIn = (
     courses,
   }: Pick<PreparedPiece, 'piece' | 'sampleRate' | 'lap' | 'courses'>,
   played: PlayedPart,
-): Work[] =>
-  workOf(played, courses, {
-    ...{ sampleRate, seed, lapSec: lap === undefined ? undefined : lap / sampleRate },
-  })
+): Work[] {
+  const lapSec = lap === undefined ? undefined : lap / sampleRate
+  return workOf(...underFoot(played, courses, lapSec), { sampleRate, seed, lapSec })
+}

@@ -352,13 +352,27 @@ describe('one folder', () => {
       entry: { ...hits[0].entry, name: `Kick ${(i * 7919) % 30_000}` },
     }))
     const search = () => Promise.resolve({ hits: numbered, unused })
-    const began = process.cpuUsage()
-    const text = await textOf({ in: 'Big' }, { library: { ...library, search } })
-    const { user, system } = process.cpuUsage(began)
-    expect(text).toContain('- kick (30000): "Kick 0", "Kick 1", "Kick 2", "Kick 3", "Kick 4"')
-    // To put them in order took a second and more.
-    expect((user + system) / 1e6).toBeLessThan(0.6)
-  })
+    const spent = async (work: () => unknown): Promise<number> => {
+      const began = process.cpuUsage()
+      await work()
+      const { user, system } = process.cpuUsage(began)
+      return (user + system) / 1e6
+    }
+    const tell = () => textOf({ in: 'Big' }, { library: { ...library, search } })
+    expect(await tell()).toContain(
+      '- kick (30000): "Kick 0", "Kick 1", "Kick 2", "Kick 3", "Kick 4"',
+    )
+    const told = Math.min(await spent(tell), await spent(tell))
+    // It once put the names in order by a rule that was read anew for each two of them. That
+    // alone took a second and more, about eight times as long as the whole answer takes now,
+    // and both are slow together on a slow machine.
+    const byEachTwo = await spent(() =>
+      numbered
+        .map(({ entry }) => entry.name)
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+    )
+    expect(told).toBeLessThan(byEachTwo / 2)
+  }, 30_000)
 })
 
 describe('how far it is with a folder', () => {

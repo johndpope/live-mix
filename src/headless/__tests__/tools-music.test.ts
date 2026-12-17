@@ -124,6 +124,17 @@ describe('make_music', () => {
     expect(jobs).toEqual([])
   })
 
+  it('says what no figure does of the version before: a pedal, a range and what moves', async () => {
+    await call({ piece: SHORT })
+    const wave = { lfo: 'sine', every: 1, from: -6, to: 0 }
+    const parts = { keys: { pedal: 'chords', range: 24 }, bass: { moves: { level: wave } } }
+    const { text } = await call({ from: 'short', change: { parts } })
+    expect(text).toContain(
+      '\nsince short@1: a pedal now for "keys"; from pp to ff: "keys" 24 dB (before as it comes); ' +
+        'moves now: "bass.level" (in waves, over the whole piece); ',
+    )
+  })
+
   it('knows a change by what it lacks, wherever it is sent', async () => {
     await call({ piece: SHORT })
     const { text } = await call({ from: 'short', piece: { parts: { bass: { level: -3 } } } })

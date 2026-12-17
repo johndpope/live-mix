@@ -37,7 +37,7 @@ Whose hand it is comes from the sound: its instrument, or for a recording what i
 - **What is under it** is struck 14 softer, and a little more the lower it lies.
 - **Each step is heard**: one of 127 is a third of a dB on a piano and a quarter on most others, about twice what they give by themselves.
 
-So a tune that climbs to the note it is going to, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others and 2 to 3 in a bass. One that stays where it is goes about half as far.
+So a tune that climbs to the note it is going to, with no strength written, goes about 10 dB from its softest note to its fullest on a piano, 6 to 8 on most others and 2 to 3 in a bass. One that stays where it is goes about two thirds as far.
 
 What you do write is where the hand sets out from. A phrase that you write to grow by 50 of 127 stays as it is. One that grows by less can be levelled by what the hand adds: write more, or set `contour` to 0.
 
@@ -57,26 +57,26 @@ Each thing is a share of what was measured, from 0 to 2:
 { "parts": { "keys": { "performing": { "bend": 0.4, "length": 0 } } } }
 ```
 
-|           |                                                                                                |
-| --------- | ---------------------------------------------------------------------------------------------- |
-| `amount`  | all of it at once: every share below is multiplied by this                                     |
-| `contour` | how much harder the line is struck as it goes up                                               |
-| `voice`   | how far the line stands over what is under it                                                  |
-| `depth`   | how much louder a harder strike is, and how even the keys are. 0 leaves both to the instrument |
-| `lead`    | how far ahead of its chord the line is struck                                                  |
-| `spread`  | how far apart the notes of one chord lie                                                       |
-| `length`  | how far a note is held over the next, or let go early                                          |
-| `bend`    | how far a phrase bends in time                                                                 |
-| `close`   | how far the piece slows at its end                                                             |
+|           |                                                               |
+| --------- | ------------------------------------------------------------- |
+| `amount`  | all of it at once: every share below is multiplied by this    |
+| `contour` | how much harder the line is struck as it goes up              |
+| `voice`   | how far the line stands over what is under it                 |
+| `depth`   | how much louder a harder strike is, and how even the keys are |
+| `lead`    | how far ahead of its chord the line is struck                 |
+| `spread`  | how far apart the notes of one chord lie                      |
+| `length`  | how far a note is held over the next, or let go early         |
+| `bend`    | how far a phrase bends in time                                |
+| `close`   | how far the piece slows at its end                            |
 
-How far a phrase grows by itself is `"feel": { "shape": 0.5 }`, up to 1.
+With `depth` at 0 both are as the instrument has them, and so they are where a part has a `range`. How far a phrase grows by itself is `"feel": { "shape": 0.5 }`, up to 1.
 
 ## What you still write
 
 Leave out `roll` and how hard each note is struck: the hand adds its own. Write:
 
 - **Rests.** Phrases are found by them.
-- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar.
+- **Holes.** Eighths that run on evenly are a machine whoever plays them. Leave out two or three of eight, and not the same ones in the next bar. Over a drum machine it is the other way round: one figure of one or two bars repeats to the end, and what changes is the layers, the filter and the hook.
 - **A note held on purpose**, past the next chord, and the last chord until it has died away.
 - **An accent or an echo**, with `@` on that note. Keep every other step small: from note to note of a tune pianists move by 4 of 127, and nine times in ten by less than 13. Only a pattern may jump, in the same place of every bar.
 - **Where a section goes**: `"keys.dynamics": ["p", "ff"]`.
@@ -84,4 +84,4 @@ Leave out `roll` and how hard each note is struck: the hand adds its own. Write:
 
 The report says `one_touch` of a part that strikes all of its notes about as hard. With a hand on it that is a tune that stays where it is, and never a bass.
 
-It writes no music and no pedal, and nothing that it does is left to chance.
+It writes no music and no [pedal](pedal.md), and nothing that it does is left to chance.

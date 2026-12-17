@@ -81,10 +81,10 @@ model in it gets the same tools, so that you can ask for music in your own words
 ### Let an agent make it
 
 The pages in [skills/](./skills) tell an agent how music is made with this program: how
-a piece gets its idea, how it is written, mixed and checked. Others are on sound effects,
-on your own recordings and on the sound of a whole game. With the program installed as
-above, any client of the Model Context Protocol can start it. For Claude Code, in the
-same folder:
+a piece gets its idea and its tune comes back, how recordings become one record, how it is
+written, mixed and checked. Others are on a piece that tells a story, on sound effects, on
+your own recordings and on the sound of a whole game. With the program installed as above,
+any client of the Model Context Protocol can start it. For Claude Code, in the same folder:
 
 ```sh
 claude mcp add --scope user live-mix -- "$PWD/node_modules/.bin/live-mix" mcp

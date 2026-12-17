@@ -2,17 +2,18 @@
 
 What the report says, and the list before the last render.
 
-"No problem found" says that nothing broke. It is said of a piece with no arrival, no tune and no end.
+"No problem found" says that nothing broke, and is said of a piece with no tune or end.
 
 ## The report, in this order
 
-1. **Problems.** Mend them all first. Each says what helps. A `hidden_part` is not too soft: something else fills its range ([mixing](mixing.md)).
-2. **The sections, in LUFS.** This is the form as it is heard.
-3. **Each part in each section.** The highest number leads there. If that is not the part you meant, this is the round. Two parts with one tune count together.
-4. **The last column of the parts.** `8, all alike` only went round.
-5. **Worth a look** is taste. Answer one line of it, or none. Where somebody is meant to play, how notes are struck comes first, but not in a bass ([performing](performing.md)).
+1. **Problems.** Mend them all first, and read "filled in or mended": a value past its range is changed. A `hidden_part` is not too soft: something else fills its range ([mixing](mixing.md)).
+2. **The sections, in LUFS**: the form as it is heard. But one loud chord carries the number of its scene: measure the bars before it alone.
+3. **Each part in each section.** The highest number leads there, by 2 at least. If that is not the part you meant, this is the round. `behind` under `heard` says that the others cover most of a part. The table is taken before the effects of the `mix`, and tells nothing of a phone.
+4. **The last column of the parts.** `8, all alike` only went round. Where all have `20, 4 different`, the piece did ([variation](variation.md)).
+5. **`pedal:` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings into the next chord ([pedal](pedal.md)).
+6. **Worth a look.** Low thirds, notes beside the chord and how a hand strikes ([performing](performing.md)) are more than taste: look at each. Of the rest answer one line, or none.
 
-In the picture look for a lane that never rests, a bar line where every part begins at once, and at its right end a sound that is cut off.
+In the picture look for a lane that never rests, and a straight right edge: a sound cut off.
 
 ## A round
 
@@ -22,13 +23,10 @@ In the picture look for a lane that never rests, a bar line where every part beg
   "tempo": 84,
   "key": "D minor",
   "parts": {
-    "bow": { "sound": "Porch cello 84bpm Dm", "role": "lead", "send": "room" },
-    "keys": { "sound": "Felt chords 84bpm Dm", "send": "room" },
+    "bow": { "sound": "Porch cello 84bpm Dm", "role": "lead" },
+    "keys": { "sound": "Felt chords 84bpm Dm" },
     "drums": { "sound": "Dusty break 84bpm" },
     "bass": { "sound": "Porch bass 84bpm Dm" }
-  },
-  "spaces": {
-    "room": { "device": "expanse", "params": { "size": 0.15, "decay": 0.8, "lowCut": 280 } }
   },
   "sections": {
     "A": {
@@ -38,33 +36,30 @@ In the picture look for a lane that never rests, a bar line where every part beg
     "B": { "like": "A", "play": { "bass": { "hold": true } } }
   },
   "form": "A B",
-  "mix": { "loudness": -14 }
+  "mix": { "loudness": -24 }
 }
 ```
 
-No problem is found, and B stands 0.3 dB over A. More level in B is no help, since the whole is brought to one loudness. So A gives something away, and B opens to the sides:
+No problem is found, and B stands 0.9 dB over A. More level in B is no help: the whole is brought to one loudness. So A gives something away, and B opens to the sides:
 
 ```json change
 {
   "sections": {
-    "A": {
-      "play": { "drums": null, "keys": { "cut": "0-4 | r:4 | 8-12 | r:4" } },
-      "moves": { "bow.level": -4 }
-    },
+    "A": { "play": { "drums": null, "keys": { "cut": "0-4 | r:4 | 8-12 | r:4" } } },
     "B": {
       "play": { "drums": { "hold": true }, "keys": { "cut": "0-16" } },
-      "moves": { "bow.level": 0, "keys.pan": -0.8, "bow.pan": 0.4 }
+      "moves": { "bow.level": 2, "keys.pan": -0.8, "bow.pan": 0.4 }
     }
   }
 }
 ```
 
-Now it is 5 dB. A copy tells what a phone plays of it, at -20, so that no limiter evens it out. There it is 7.5:
+Now it is 6 dB. A copy tells what a phone plays of it, at -24 too, and there it is 5:
 
 ```json change
 {
   "mix": {
-    "loudness": -20,
+    "loudness": -24,
     "effects": [
       { "device": "filter", "params": { "type": "High pass", "frequency": 250 } },
       { "device": "utility", "preset": "Mono" }
@@ -73,44 +68,38 @@ Now it is 5 dB. A copy tells what a phone plays of it, at -20, so that no limite
 }
 ```
 
-The line `since second-bridge@1` tells what moved. What was meant to move and did not is no mend. What moved and was not meant to is the next round.
+The line `since second-bridge@1` tells what moved. What moved unmeant is the next round.
 
 ## Before the last render
 
-Go through all of it at the final loudness. Mend every line that fails in one new version, and begin at 1 again.
+Go through it all at the final loudness. The copy for a phone keeps the chain, with the two effects behind it, and stays at -24: at -14 its limiter left 1 of 2.4 dB. Mend all that fails in one version, and begin at 1 again.
 
-1. The biggest section stands 3 dB or more over the one before it, in the table and in the copy for a phone.
-2. In that copy the opening lies at most 8 dB under it, or nobody hears that it began.
-3. It is wider. `measure_audio` with `from` and `to` says how far the sides lie under the middle: here 14.6 dB in A and 10.4 in B.
-4. It does not enter small. `over time` of it: the first second is no softer than the next one. After a stop the first note needs a strength of its own ([notation](notation.md)).
-5. `over time` over the longest stretch between two changes: it moves by 3 dB, or nothing happens there. But for dance music, the loudest scene is less than a third of the piece.
-6. "peaks held down" is 1 dB at most, in quiet music 3, and with a `profile` what its line says. Here it is 9, since the chain is missing. With _Breaks with strings_ in two takes it is 0, and the step grows ([mastering](mastering.md)).
-7. A knock, a click or a switch: one second around it peaks at -12 dB or lower.
-8. A rest: once the room is quiet, one second of it lies 30 dB under the whole. If not, a noise goes on under everything.
-9. The last ten seconds fall evenly, 5 to 6 dB in each, in the copy for a phone too. Where one of them falls by 10, the piece ends for the ear. With only a deep note left the report showed an even end, and the phone fell by 40 dB in a second: somebody has to hold a tone there ([composing](composing.md)).
-10. The notes once more, in the finished file: [lining-up](lining-up.md).
+1. The biggest section stands 3 dB or more over every one before it, in the table and in the copy for a phone. An earlier one that is as loud gets less to do, not less `level`.
+2. In that copy the opening lies at most 8 dB under it, or nobody hears that it began. A higher octave brings it up.
+3. It is wider, except for a piano alone. `measure_audio` with `from` and `to` says how far the sides lie under the middle: here 11 dB in B. Where a kick comes in, ask a copy with the `filter` alone.
+4. Where something opens, `highs` rise from section to section ([movement](movement.md)).
+5. It does not enter small: in its first ten seconds `over time` begins no softer than it goes on, nor than another scene begins, or its first note gets a strength ([notation](notation.md)).
+6. Nobody waits over eight seconds for the tune or a person. Single notes that look for something are neither. Where nobody comes or goes, `over time` moves by 3 dB, or nothing happens there.
+7. For a dance floor the kick lies 6 dB or more over the bass ([mixing](mixing.md)).
+8. In its longest rest something rings on, no half second under -60, yet one second lies 30 dB under the whole, or noise runs under all of it.
+9. A player ends it, and the last ten seconds fall evenly, on a phone too ([composing](composing.md)). One last piano chord loses 10 dB in its first second: leave it so.
+10. The notes once more: [lining-up](lining-up.md).
 
-## Then the person
+## Then somebody hears it
 
-After three rounds send the path of the file, one sentence on what it is, what was measured, and one question about one place. If nobody answers, stop when the list names nothing more.
+**First one who does not know the story**, for you hear what you meant. If you can start another agent, give it the sound alone, beside a piece that the person liked and one that they did not, equally loud and without names: sing me the tune, where are you lost, where would you stop, which would you send? If it ranks those two wrongly, look up its seconds and leave its taste.
 
-> Second bridge, 0:23, is in …/second-bridge@4.wav. Your cello carries it, and the beat comes in at 0:11. It measures -14 LUFS. I cannot hear it. Is the cello still far enough forward when the bass comes in?
+**Then the person.** After three rounds send the path, what was measured, and one question about one place ([by-ear](by-ear.md)). If nobody answers, stop when the list asks for nothing more.
 
-What you doubt can be cut out for them, with a question for each place: [by-ear](by-ear.md).
+Send what they say to `keep_verdict`, in their own words, and keep it in `taste.md` beside the music.
 
-Send what they say to `keep_verdict`. Keep it in `taste.md` beside the music too, in their own words, with what changed because of it and what they liked. Read it before the next piece.
+## From their words to a change
 
-> second-bridge@4: "a bit too much reverb". Decay from 1.6 to 0.8 s. Liked: the empty bars before the beat.
-
-## From their words to the first change
-
-- **Mechanical, stiff, no dynamics**: a recording of somebody playing in the place of written notes, or a hand that plays them ([performing](performing.md)).
-- **Boring, says nothing**: the story ([composing](composing.md)), then the last column.
-- **Cheap**: the sound that has the tune. **Too clean**: dirt on the drums ([mixing](mixing.md)), and no rain or crackle.
-- **Too much noise**: what lies under everything goes, or sinks 30 dB under it.
-- **Not big enough**: the bars before it. **The end is too abrupt**: [composing](composing.md).
+- **The same part again, after a mend**: the idea is wrong and not the detail. Hear the piece without it, and write another.
+- **Like a machine**: a hand and its strengths ([performing](performing.md)), a foot ([pedal](pedal.md)), or a recording in place of written notes.
+- **Boring**: the story ([composing](composing.md)), what opens and what stops ([movement](movement.md)), then the last column.
+- **Heard that already**: what is new in each hearing ([variation](variation.md)).
+- **It sits apart, it is sharp, it is late**: stroke by stroke ([glue](glue.md)).
+- **Fake**: the sound that has the tune, key by key ([notation](notation.md)). **Too clean**: dirt on the drums, and no rain or crackle. **Noisy**: what lies under everything ([mixing](mixing.md)).
+- **Not big enough**: the bars before it.
 - **The tune is lost, muddy, too busy**: who leads, and what lies in its place ([mixing](mixing.md)).
-- **Too much reverb**: a shorter decay before a smaller send.
-- **Dull, harsh, too soft**: the chain ([mastering](mastering.md)).
-- **Another style than they meant**: its tempo, strokes and form ([styles](styles.md)).
-- **Out of tune, or just wrong**: [lining-up](lining-up.md).

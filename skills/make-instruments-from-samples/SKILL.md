@@ -69,7 +69,7 @@ The files are called `Upright piano C3 p 1.wav`, `Upright piano C3 f 1.wav` and 
 - All else is the same in every name, and all lie in one folder. It takes three different notes or more.
 - The name says what it is. "Upright piano" is a piano, and "Upright" is only guessed at. This decides how a note ends when it is let go, so where the answer says "perhaps", put it right with `label_sound` and its `family`.
 
-Never rename files that somebody bought or uses in another program, for its projects look for the old names. Write an `.sfz` instead.
+Never rename files that somebody bought or uses in another program: it looks for the old names. Write an `.sfz` instead.
 
 ## Look before you play
 
@@ -122,8 +122,10 @@ Further away it is a new sound, which may be what you want. More than two octave
 
 ## When you write with it
 
-- Stay where it was recorded. A note outside of its range is refused, and at the edges of it each recording is moved the furthest.
-- A note ends with its recording. Play a long one again, or have it recorded longer.
-- A note with no number is struck at 91 of 127, which plays the loudest of two or three layers. Write some as `C3:1@60` and some as `C3:1@30`, or nobody ever hears the others.
+- Stay where it was recorded. A note outside of it is refused, and at its edges each recording is moved the furthest.
+- What is struck or plucked rings on where its recording stops. A bow, a breath or a voice ends there: play it again, or have it recorded longer.
+- A piano, a harp or a guitar gets a foot, `"pedal": "chords"` on its part, or each note stops as its key goes up: [pedal](../make-music/references/pedal.md).
+- A note with no number is struck at 91 of 127: the loudest of two or three layers. Write some as `C3:1@60` and some as `C3:1@30`, or nobody hears the others.
+- Where keys die too soon, another piano lies under them: a part with the same row and `role`, `felt-piano` with its preset "Bare", `"level": -6`, and `"loose": 0` in the `feel` of both. One had up to 7 dB more of a note after a second. But two strings of one note can eat each other: D5 of a grand began 8 dB softer, and 3 dB louder with a `late` of 1 ms, which another key did not want. So play each key alone again, and give the second only those that need it.
 - `"params": {"attack": 0.4, "release": 3}` on the part makes a pad of a piano. `describe_sounds` with `zone-sampler` has the rest.
-- Finish the instrument first. Each change of its file, or of the `note` of a recording in it, gives it another id, and a piece that has the old one no longer finds it. `find_sounds` with `"kind": "instrument"` tells the new one.
+- Finish the instrument first. Each change of its file, or of the `note` of a recording in it, gives it another id, and a piece with the old one no longer finds it. `find_sounds` with `"kind": "instrument"` tells the new one.

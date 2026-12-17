@@ -695,10 +695,14 @@ describe('an effect over the whole', () => {
     { name: 'tilt', effects: 1, device: 'filter', control: 'frequency', ends: [2000, 12_000] },
     { name: 'to_the_middle', effects: 1, device: 'utility', control: 'width', ends: [0.2, 1] },
   ]
-  /** The harbour with these effects over the whole of it, and what moves in one of its sections. */
-  const mixed = (effects: readonly string[], moves: JsonObject = {}): JsonObject =>
+  /** The harbour with these effects over the whole of it, what moves in one of its sections, and what moves of the whole all through. */
+  const mixed = (
+    effects: readonly string[],
+    moves: JsonObject = {},
+    long: JsonObject = {},
+  ): JsonObject =>
     changePiece(pieceNamed('harbour').document, {
-      mix: { effects: [...effects] },
+      mix: { effects: [...effects], moves: long },
       sections: { B: { moves } },
     }).document
 
@@ -727,6 +731,18 @@ describe('an effect over the whole', () => {
       // It is the only one that has such a control, and with another it would not be.
       expect(plantIn(mixed(['tape', device]))).toBeDefined()
       expect(plantIn(mixed(['tape', device], { [`mix.${control}`]: ends }))).toBeUndefined()
+      // The same goes for what moves over the whole piece, which stands on the whole itself.
+      const long = async (effects: readonly string[], move: string): Promise<unknown[]> => {
+        const document = mixed(effects, {}, { [move]: ends })
+        const { moves } = await read(document, plant(fault, { document, report }, 6))
+        return moves.map(({ target }) => target)
+      }
+      expect(await long([device, 'tape'], control)).toEqual([{ ...target, device: 0 }])
+      expect(await long(['tape', device], `${device}.${control}`)).toEqual([
+        { ...target, device: 1 },
+      ])
+      expect(plantIn(mixed(['tape', device], {}, { [control]: ends }))).toBeUndefined()
+      expect(plantIn(mixed(['tape', device], {}, { [`mix.${control}`]: ends }))).toBeUndefined()
       // What moves is no effect of the whole where a part has the name of one.
       const part = changePiece(mixed(['tape', device]), {
         parts: { [`mix.${control}`]: { sound: 'organ' } },
@@ -812,7 +828,7 @@ describe('no rooms', () => {
   const moved = (): JsonObject =>
     changePiece(pieceNamed('station').document, {
       parts: { air: { pan: 0.4 } },
-      spaces: { room: { level: -3 }, echo: { level: -50 } },
+      spaces: { room: { level: -3, moves: { level: [-3, 0] } }, echo: { level: -50 } },
       sections: {
         A: { moves: { 'room.level': [-6, 0], 'echo.tape-echo.mix': [0.5, 1], 'lead.level': 0 } },
         B: { moves: { 'room.level': 0, 'stabs.pan': 0.2 } },
@@ -843,6 +859,7 @@ describe('no rooms', () => {
       plant(fault, { document: moved(), report }, fault.strengths[3]),
     )
     expect(piece.spaces).toEqual([])
+    expect([before?.moves.length, piece.moves]).toEqual([1, []])
     expect(piece.parts).toEqual(before?.parts.map((part) => ({ ...part, sends: new Map() })))
     const targets = piece.form.map(({ moves }) => moves.map(({ target }) => target))
     expect(targets).toEqual([
@@ -1029,6 +1046,18 @@ describe('a section that falls silent, and everything at rest', () => {
         name === 'rest' ? / A$/ : /^A /,
       )
     }
+  })
+
+  it.each(['emptied', 'rest'])('%s fits no piece whose whole moves all through', (name) => {
+    const { document, report } = pieceNamed('bedroom')
+    const fault = faultNamed(name)
+    const fits = (moves: JsonObject): boolean => {
+      const fades = changePiece(document, { mix: { moves } }).document
+      return fault.plant({ document: fades, report }, fault.strengths[0], 0) !== undefined
+    }
+    // What a section says of a level stands in place of what the whole does all through.
+    expect([fits({ level: [-20, 0] }), fits({ 'mix.level': [-20, 0] })]).toEqual([false, false])
+    expect(fits({})).toBe(true)
   })
 })
 

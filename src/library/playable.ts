@@ -5,6 +5,7 @@
 // put right before any of them is read.
 
 import { noteFrequency } from '../dsp/note-frequency'
+import { levelled, velocitiesOf } from './strength'
 import {
   type HeardSound,
   type InstrumentZone,
@@ -41,6 +42,18 @@ export interface Playable {
   readonly swells?: 'struck' | 'whole'
   /** How it plays a note that goes on from the one before it. Set where `swells` is. */
   readonly slurs?: Slurs
+  /**
+   * How its notes end: `held` ones when they are let go, and those that are
+   * struck once they have died away, each by itself or with others that sound
+   * together with it. Undefined where every recording is as it was meant, as in
+   * a kit.
+   */
+  readonly ends?: 'held' | 'alone' | 'together'
+  /**
+   * How a note of it dies away, where it is surely known for something that is
+   * struck or plucked: a string ever `slower`, a bar and a reed `evenly`.
+   */
+  readonly dies?: 'slower' | 'evenly'
   /** How hard it is struck for a note that is written so hard, both 0 to 1. */
   readonly strike: (gain: number) => number
   /** Its recordings, each started at most `lead` seconds before it speaks, for notes from `lowest` on. */
@@ -62,7 +75,7 @@ export interface Slurs {
 /** What a sound of the instrument was heard to be. */
 export type HeardIn = (sound: string) => HeardSound | undefined
 
-/** Louder goes with harder by this power: twice as hard is 9 dB. */
+/** Louder goes with harder by this power, where nothing else is asked: twice as hard is 9 dB. */
 const TOUCH = 1.5
 /** The loudest a recording is turned up, in dB, and how loud all of them are then, unless one would need more. */
 const MOST_GAIN = 24
@@ -102,6 +115,12 @@ const LEFT_ALONE = new Set<SoundFamily>([
   ...(['piano', 'keys', 'organ', 'guitar', 'mallet', 'bell', 'pluck', 'stab'] as const),
 ])
 
+/** How the notes die away of what is struck or plucked. What has keys and is no piano has reeds or bars more often than strings. */
+const DIES: Partial<Record<SoundFamily, Playable['dies']>> = {
+  ...{ piano: 'slower', guitar: 'slower', pluck: 'slower', bell: 'slower' },
+  ...{ keys: 'evenly', mallet: 'evenly' },
+}
+
 /** One note goes over into another around its beat, at about the same loudness all the way. In seconds. */
 const GOES_OVER = { attack: 0.07, early: 0.035, release: 0.25, sooner: 0.02 } as const
 /** A recording is under way this many seconds after it began to sound at least, and after a third of it at most. */
@@ -114,21 +133,33 @@ interface Recording {
   readonly heard: HeardSound
 }
 
-/** An instrument as it is best played. */
+/**
+ * An instrument as it is best played. `touch` asks for louder to go with harder
+ * by that power, whatever its recordings are and however they are played.
+ */
 export function playable(
   { zones, family }: Pick<LibraryInstrument, 'zones' | 'family'>,
   heardIn: HeardIn,
+  touch?: number,
 ): Playable {
-  const known = zones.flatMap((zone): Recording[] => {
-    const heard = heardIn(zone.sound)
-    return heard && !heard.silent ? [{ zone, heard }] : []
-  })
+  const recorded = (those: readonly InstrumentZone[]): Recording[] =>
+    those.flatMap((zone) => {
+      const heard = heardIn(zone.sound)
+      return heard && !heard.silent ? [{ zone, heard }] : []
+    })
+  const known = recorded(zones)
+  const answering = touch === undefined ? zones : levelled(zones, heardIn).flatMap(touched(touch))
   const group = SOUND_FAMILIES[family.value]
   // Each key of these has a sound of its own, and it is as loud as that was.
   const isKit =
     group === 'effects' || (group === 'drums' && !havePitch(zones)) || !zones.some(followsKeys)
+  // An accordion has keys as well, and is not at its loudest at once.
+  const diesOf = (kind: SoundFamily, atOnce = false): Playable['dies'] =>
+    family.from === 'sound' || (kind === 'keys' && !atOnce) ? undefined : DIES[kind]
   if (isKit || known.length === 0 || known.some((one) => isPart(one, zones))) {
-    return asRecorded(zones, isKit)
+    const isHeld = HELD_ON.has(family.value) || family.value === 'organ'
+    const ends = isKit ? undefined : endsOf(isHeld, soundTogether(zones))
+    return { ...asRecorded(answering, isKit, touch), ends, dies: diesOf(family.value) }
   }
 
   const short = isShort(known)
@@ -138,29 +169,43 @@ export function playable(
   // A drum with a pitch is struck as a bar is.
   const kind = group === 'drums' ? 'mallet' : isPlucked ? 'pluck' : family.value
   const swells = !short && !LEFT_ALONE.has(kind) && (HELD_ON.has(kind) || !atOnce)
-  if (soundTogether(known.map(({ zone }) => zone))) {
+  const goesOn = swells || kind === 'organ'
+  const together = soundTogether(known.map(({ zone }) => zone))
+  const [ends, dies] = [endsOf(goesOn, together), diesOf(kind, atOnce)]
+  if (together) {
+    const those = recorded(answering)
     return {
-      ...asRecorded(zones, isKit),
-      ...(swells && { swells: 'whole' as const, slurs: goneOnTo(known) }),
-      zones: (lead, lowest) => begun(known, lead, lowest),
+      ...{ ...asRecorded(answering, isKit, touch), ends, dies },
+      ...(swells && { swells: 'whole' as const, slurs: goneOnTo(those) }),
+      zones: (lead, lowest) => begun(those, lead, lowest),
     }
   }
-  const even = inTune(evened(known, swells || kind === 'organ')).flatMap(touched)
+  const even = inTune(evened(known, goesOn)).flatMap(({ zone, heard }) =>
+    touched(touch ?? TOUCH)(zone).map((each) => ({ heard, zone: each })),
+  )
   const takes = short && goesByNote(known) ? withMoreTakes(even) : even
   // What was only guessed from its sound could be anything.
   const usual = family.from === 'sound' ? RINGS : (RINGS_ON[kind] ?? RINGS)
   return {
     settings: { release: short ? RINGS_OUT : usual, velocity: 1 },
     ...(swells && { swells: 'struck' as const, slurs: goneOnTo(even) }),
-    strike: (gain) => gain ** TOUCH,
+    ...{ ends, dies },
+    strike: (gain) => gain ** (touch ?? TOUCH),
     zones: (lead, lowest) => begun(takes, lead, lowest),
   }
 }
 
-/** Nothing about it is changed. */
-const asRecorded = (zones: readonly InstrumentZone[], isKit: boolean): Playable => ({
-  settings: { release: isKit ? RINGS_OUT : RINGS, velocity: isKit ? 0.35 : 0.7 },
-  strike: (gain) => gain,
+/** Nothing about it is changed but how much louder harder is, where that is asked. */
+const asRecorded = (
+  zones: readonly InstrumentZone[],
+  isKit: boolean,
+  touch?: number,
+): Playable => ({
+  settings: {
+    release: isKit ? RINGS_OUT : RINGS,
+    velocity: touch !== undefined ? 1 : isKit ? 0.35 : 0.7,
+  },
+  strike: (gain) => (touch === undefined ? gain : gain ** touch),
   zones: () => zones.map((zone) => ({ ...zone, leadSec: 0, climbSec: 0, loudDb: 0 })),
 })
 
@@ -199,10 +244,6 @@ const isPart = (
   endFrame <= ((heard.beginSec ?? 0) + heard.attackSec) * heard.sampleRate ||
   zones.some(({ sound: other, startFrame = 0 }) => startFrame >= endFrame && other === sound)
 
-const velocitiesOf = ({
-  lowVelocity = 0,
-  highVelocity = 127,
-}: InstrumentZone): [number, number] => [lowVelocity, highVelocity]
 const layerOf = ({ zone }: Recording): string => velocitiesOf(zone).join('-')
 
 /** Some recordings, by what `of` says of each. */
@@ -240,6 +281,9 @@ function soundTogether(zones: readonly InstrumentZone[]): boolean {
     return false
   })
 }
+
+const endsOf = (isHeld: boolean, together: boolean): Playable['ends'] =>
+  isHeld ? 'held' : together ? 'together' : 'alone'
 
 const median = (values: readonly number[]): number =>
   [...values].sort((a, b) => a - b)[values.length >> 1]
@@ -505,10 +549,12 @@ function goneOnTo(recordings: readonly Recording[]): Slurs {
  * hard a note is written. A layer of so few velocities that no stroke comes to
  * it is none.
  */
-function touched({ zone, heard }: Recording): Recording[] {
-  const [low, high] = velocitiesOf(zone)
-  const at = (velocity: number): number => Math.round(127 * (velocity / 127) ** TOUCH)
-  const lowVelocity = low <= 0 ? 0 : at(low - 1) + 1
-  const highVelocity = at(high)
-  return highVelocity < lowVelocity ? [] : [{ heard, zone: { ...zone, lowVelocity, highVelocity } }]
-}
+const touched =
+  (touch: number) =>
+  (zone: InstrumentZone): InstrumentZone[] => {
+    const [low, high] = velocitiesOf(zone)
+    const at = (velocity: number): number => Math.round(127 * (velocity / 127) ** touch)
+    const lowVelocity = low <= 0 ? 0 : at(low - 1) + 1
+    const highVelocity = at(high)
+    return highVelocity < lowVelocity ? [] : [{ ...zone, lowVelocity, highVelocity }]
+  }

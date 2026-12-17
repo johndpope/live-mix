@@ -13,6 +13,7 @@ import {
 } from '../../dsp/patch-render'
 import { type JobRun } from '../jobs'
 import { bandsOf } from './bands'
+import { type AskedOf, broughtTo, type Turned } from './brought'
 import { livesInContext, throughDevices } from './chain'
 import { rungOut } from './ends'
 import { joined } from './join'
@@ -66,10 +67,14 @@ export interface StretchJob {
   readonly into?: number
   /** What the instrument plays. */
   readonly hands?: readonly Hand[]
+  /** How far it goes from pp to ff. Absent: as far as it does. */
+  readonly range?: AskedOf
   readonly recordings?: Recordings
   readonly moves: readonly PatchMove[]
   /** How the instrument grows and falls while its notes are held, as gains. Absent or empty where it does not. */
   readonly swell?: readonly Breakpoint[]
+  /** How often the compiled ones among its effects are told where they are, that stand behind a node of the browser. Absent: as often as usual. */
+  readonly tickSec?: number
   /** What the devices take from chance is drawn from this. */
   readonly seed: number
   /** Set for one that is made only to hear how loud it is: its sound is not handed back. */
@@ -160,7 +165,7 @@ function intoEffects({ channels, sampleRate }: PlanarAudio, ring?: Ring): number
 
 /** What plays, before any effect hears it. */
 async function playing(
-  { sampleRate, patch, recordings, moves, hands = [], swell: points = [] }: StretchJob,
+  { sampleRate, patch, recordings, moves, hands = [], range, swell: points = [] }: StretchJob,
   total: number,
   run: JobRun,
 ): Promise<PlanarAudio> {
@@ -168,18 +173,32 @@ async function playing(
   const { instrument } = patch
   if (instrument) {
     const own = moves.filter(({ device }) => device === 'instrument')
-    for (const { notes, zones, settings } of hands) {
-      const params = { ...instrument.params, ...settings }
-      const made = await renderPatch(
-        { ...patch, effects: [], instrument: { ...instrument, params } },
-        {
-          ...{ sampleRate, ...run, durationSec: total / sampleRate, alignLatency: true },
-          ...{ zones, moves: own },
-          phrase: { notes: notes.map((each) => inSeconds(each, sampleRate)) },
-        },
-      )
-      if (audio) add(audio, made)
-      else audio = made
+    for (const { notes: all, zones, settings } of hands) {
+      const play = (
+        notes: readonly JobNote[],
+        frames: number,
+        how: Pick<RenderPatchOptions, 'moves'> & Pick<Hand, 'settings'> = {},
+      ): Promise<PlanarAudio> => {
+        const params = { ...instrument.params, ...settings, ...how.settings }
+        return renderPatch(
+          { ...patch, effects: [], instrument: { ...instrument, params } },
+          {
+            ...{ sampleRate, ...run, durationSec: frames / sampleRate, alignLatency: true },
+            ...{ zones, moves: how.moves },
+            phrase: { notes: notes.map((each) => inSeconds(each, sampleRate)) },
+          },
+        )
+      }
+      const { deviceId } = instrument
+      const turned: Turned[] = range
+        ? await broughtTo(range, all, { deviceId, sampleRate }, play)
+        : [{ notes: all, gains: [] }]
+      for (const { notes, gains, settings } of turned) {
+        const made = await play(notes, total, { moves: own, settings })
+        swell(made, gains, 0)
+        if (audio) add(audio, made)
+        else audio = made
+      }
     }
   }
   if (!audio) throw new Error(`live-mix: "${patch.id}" has nothing that plays`)
@@ -189,7 +208,7 @@ async function playing(
 
 /** A sound through some of the effects of a job, from one of them up to another. */
 async function through(
-  { sampleRate, patch, moves, seed }: StretchJob,
+  { sampleRate, patch, moves, seed, tickSec }: StretchJob,
   audio: PlanarAudio,
   [from, to]: readonly [number, number],
   run: JobRun,
@@ -215,7 +234,8 @@ async function through(
           },
         )
   if (before === effects.length) return made
-  return throughDevices(made, effects.slice(before), movesOf(from + before, to), { ...run, seed })
+  const how = { ...run, seed, tickSec }
+  return throughDevices(made, effects.slice(before), movesOf(from + before, to), how)
 }
 
 /** Turns a sound up or down, where it lies. */

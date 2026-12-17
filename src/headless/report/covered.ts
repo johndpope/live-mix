@@ -141,6 +141,10 @@ const levelsIn = (rows: PartRows, { from, to }: Rows): readonly [number, number]
 const goesIn = ([first, last]: readonly [number, number]): number =>
   2 * Math.abs(last - first) > ON_ITS_WAY ? Math.sign(last - first) : 0
 
+/** Whether the level of a part is the same in two bars, but for less than it goes in one where it is on its way. */
+const areNear = (one: readonly number[], other: readonly number[]): boolean =>
+  one.every((level, end) => Math.abs(level - other[end]) <= ON_ITS_WAY)
+
 /**
  * Whether the level of a part goes back between two bars, as far as it goes
  * where one comes in or dies away. What comes then is another way, or none.
@@ -280,9 +284,13 @@ export function fadesThrough(
   const own = barsOf(heard, index)
   const [plays, loud] = [own, loudIn(own)].map((its) => new Set(inIt(its).map(nth)))
   const meant = some === undefined ? plays : new Set(bars.map(nth))
-  // Its level goes the same way wherever the section is played.
-  const once = inIt(heard.bars).filter(({ place }) => place.round === 0)
   const rows = heard.masking.parts[index]
+  const once = inIt(heard.bars).filter(({ place }) => place.round === 0)
+  // It is brought up in all of them alike. What goes over the whole piece can make one of them another.
+  const isAlike = inIt(heard.bars).every((bar) =>
+    areNear(levelsIn(rows, bar), levelsIn(rows, once[nth(bar)])),
+  )
+  if (!isAlike) return []
   const ways = waysIn(rows, once)
   const along = new Set(ways.flatMap((way) => way.bars.map(nth)))
   const stops = once.filter((bar) => loud.has(nth(bar)) || along.has(nth(bar)))
@@ -300,12 +308,12 @@ export function fadesThrough(
 }
 
 /** Bars as they follow on each other, up to where two are apart. In a piece that goes round the first one follows on the last. */
-function inRows(
-  bars: readonly OwnBar[],
+function inRows<Its extends HeardBar>(
+  bars: readonly Its[],
   { bars: all, rendered: { prepared } }: HeardPiece,
-  areApart: (one: OwnBar, next: OwnBar) => boolean = () => false,
-): OwnBar[][] {
-  const runs: OwnBar[][] = []
+  areApart: (one: Its, next: Its) => boolean = () => false,
+): Its[][] {
+  const runs: Its[][] = []
   for (const bar of bars) {
     const last = runs.at(-1)?.at(-1)
     if (last?.number === bar.number - 1 && !areApart(last, bar)) runs[runs.length - 1].push(bar)
@@ -320,12 +328,12 @@ function inRows(
 }
 
 /** Whether a part is missed when it is covered for so many bars in a row. */
-const isLong = (run: readonly OwnBar[]): boolean =>
+const isLong = (run: readonly HeardBar[]): boolean =>
   run.length >= IN_A_ROW &&
   run.reduce((sum, { startSec, endSec }) => sum + endSec - startSec, 0) > LOOK_SEC - 1e-3
 
 /** Whether a part that is covered in some bars is missed there: some of them follow on each other for long enough. */
-export const isMissedIn = (bars: readonly OwnBar[], heard: HeardPiece): boolean =>
+export const isMissedIn = (bars: readonly HeardBar[], heard: HeardPiece): boolean =>
   inRows(
     [...bars].sort((a, b) => a.number - b.number),
     heard,

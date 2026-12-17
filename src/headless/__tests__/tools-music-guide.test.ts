@@ -23,8 +23,12 @@ describe('music_guide', () => {
     const first = await asked({})
     expect(first).toEqual(await asked({ topic: 'make-music' }))
     expect(first.failed).toBeUndefined()
-    const listed = [...first.text.matchAll(/^- ([a-z-]+): \S.*[.!?]$/gm)].map(([, topic]) => topic)
-    expect(listed.sort()).toEqual(topics.filter((topic) => topic !== 'make-music').sort())
+    const [text, list = ''] = first.text.split('## More topics')
+    const listed = [...list.matchAll(/^- ([a-z-]+): \S.*[.!?]$/gm)].map(([, topic]) => topic)
+    const named = [...text.matchAll(/topic "([^"]*)"/g)].map(([, topic]) => topic)
+    // Each of them once: a page that a step of the work names is in no list as well.
+    const all = [...listed, ...new Set(named)]
+    expect(all.sort()).toEqual(topics.filter((topic) => topic !== 'make-music').sort())
   })
 
   it.each(topics)(

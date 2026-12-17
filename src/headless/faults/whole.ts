@@ -5,11 +5,12 @@ import { type JsonObject, type JsonValue } from '../../core/json'
 import { FieldReader } from '../fields'
 import { readEffects } from '../piece/effects'
 import { MIX } from '../piece/format'
-import { readMove } from '../piece/moves'
+import { readTargetIn } from '../piece/moves'
 import { STOCK_DEVICES } from '../piece/sounds'
+import { movedBy } from '../report/document'
 import { mapIn } from '../report/heard'
 import { amount, counted, quoted } from '../say'
-import { movedBy, numberIn } from './document'
+import { movedAllThrough, numberIn } from './document'
 import { type Fault, type FinishedPiece } from './types'
 
 export const tooLoud: Fault = {
@@ -30,28 +31,22 @@ export const tooLoud: Fault = {
 
 /**
  * The whole through more effects, after those that it has. Nothing where it
- * can have no more of them, and where a section moves an effect of it by a
- * control alone that one of these has too: nobody could tell which was meant.
+ * can have no more of them, and where an effect of it is moved, in a section or
+ * all through, by a control alone that one of these has too: nobody could tell
+ * which was meant.
  */
 function through(document: JsonObject, ...effects: readonly JsonObject[]): JsonObject | undefined {
   const written = mapIn(document, MIX).effects ?? []
   const all = [...(Array.isArray(written) ? written : [written]), ...effects]
   const reader = new FieldReader()
-  const devices = readEffects(all, '', STOCK_DEVICES, reader)
+  const mix = { name: MIX, pans: false, devices: readEffects(all, '', STOCK_DEVICES, reader) }
   const sections = mapIn(document, 'sections')
-  for (const name of Object.keys(sections)) {
-    for (const [move, value] of Object.entries(mapIn(mapIn(sections, name), 'moves'))) {
-      if (movedBy(document, move) !== MIX) continue
-      readMove(
-        move,
-        value,
-        '',
-        [{ name: MIX, pans: false, devices }],
-        STOCK_DEVICES,
-        Infinity,
-        reader,
-      )
-    }
+  const inSections = Object.keys(sections)
+    .flatMap((name) => Object.keys(mapIn(mapIn(sections, name), 'moves')))
+    .filter((move) => movedBy(document, move) === MIX)
+    .map((move) => move.slice(MIX.length + 1))
+  for (const move of [...inSections, ...movedAllThrough(document)]) {
+    readTargetIn(mix, move, '', STOCK_DEVICES, reader)
   }
   return reader.stopped ? undefined : { [MIX]: { effects: all } }
 }

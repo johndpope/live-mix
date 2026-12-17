@@ -22,6 +22,7 @@ import {
 } from '../music'
 import { changePiece, ROLES } from '../piece'
 import { drumNamed, kitDrums } from '../piece/drums'
+import { CURVES, WAVES } from '../piece/format'
 import { insideOf, placeOf, roleNamed } from '../piece/roles'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { KIND_NAMES, KINDS, readRecipe, RECIPES, SOUND_EFFECT_FAMILIES } from '../sound'
@@ -196,6 +197,8 @@ export const WORDS_OF_A_PIECE: Readonly<Record<string, Check>> = {
   'try: effects': inPiece(PIECE, ['parts', 'keys', 'effects']),
   'try: forms': inPiece(kettle, ['form']),
   'try: moves': inPiece(kettle, ['sections', 'B', 'moves', 'tune.level']),
+  'table: curves': ({ rows }) => expect(rows.map(([curve]) => code(curve))).toEqual([...CURVES]),
+  'table: waves': ({ rows }) => expect(rows.map(([wave]) => code(wave))).toEqual([...WAVES]),
   'try: plays': async ({ rows }) => {
     const parts: Record<string, string> = {
       ...{ instrument: 'keys', kit: 'drums', recording: 'door', loop: 'break', anything: 'bass' },

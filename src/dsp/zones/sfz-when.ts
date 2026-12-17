@@ -109,7 +109,7 @@ export function atRest(events: readonly SfzEvent[]): Rest {
 }
 
 /** A curve straight from each of its points to the next, and from 0 to 1 where it names no ends. */
-function drawnThrough(points: ReadonlyMap<number, number>): Float64Array {
+export function drawnThrough(points: ReadonlyMap<number, number>): Float64Array {
   const curve = new Float64Array(128)
   curve[0] = points.get(0) ?? 0
   let from = 0

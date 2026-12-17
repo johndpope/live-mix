@@ -11,6 +11,7 @@ import { asItComes } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { handsIn } from './hands'
 import { countNotes, notesPerBar, playsIn, strangeNotes } from './notes'
+import { whereUp } from './pedals'
 import { samenessIn, slipsIn } from './remarks'
 import { rounded } from './say'
 import { type PartOutline, type PieceOutline, type Remark } from './types'
@@ -62,6 +63,7 @@ export function outlineOf(
       ...presetOf(played.part.sound),
       ...{ role: played.part.role, level: levelInGroup(played.part, groups) },
       ...countNotes(played, timeline, key),
+      ...whereUp(played, timeline),
     })),
     ...strangeNotes(parts, timeline),
   }

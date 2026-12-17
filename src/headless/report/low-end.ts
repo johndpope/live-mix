@@ -6,15 +6,16 @@ import { type JsonObject } from '../../core/json'
 import { FieldReader } from '../fields'
 import { BAND_EDGES, BANDS, bandsOf } from '../piece/bands'
 import { readEffects } from '../piece/effects'
+import { type PiecePart } from '../piece/format'
 import { groupOf } from '../piece/roles'
 import { dbOf, gainOf, HOP_SEC, loudnessOf } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { quoted } from '../say'
+import { movesUnfit, partIn } from './document'
 import { weighed } from './ear'
-import { type HeardPiece, mapIn } from './heard'
+import { type HeardPiece } from './heard'
 import { type Rows } from './masking'
 import { holding, joined, type Spot, type Wrong } from './moments'
-import { withoutLostMoves } from './moves'
 import { playsIn } from './notes'
 import { type PartRows } from './rows'
 import { rounded } from './say'
@@ -74,7 +75,7 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
             ...{ measured: rounded(over), wanted: -IN_THE_WAY },
             ...(cut !== undefined
               ? {
-                  ...withLowCut(heard, part.name, cut),
+                  ...withLowCut(heard.document, rows.part.part, cut),
                   how: `Cut it off under ${cut} Hz, or ${higher}`,
                 }
               : {
@@ -198,19 +199,19 @@ const cuttersAt = (hz: number): readonly JsonObject[] => [
 
 /**
  * The change that cuts the low end of a part away, after the effects that its
- * document has. Where a section moves one of those by a name that the first
+ * document has. Where one of its moves names a control alone that the first
  * cutter has as well, nobody could tell which is meant, and the other does it.
  * Nothing where neither can stand there.
  */
-function withLowCut(heard: HeardPiece, part: string, cut: number): Pick<Problem, 'try'> {
-  const written = mapIn(mapIn(heard.document, 'parts'), part).effects ?? []
+function withLowCut(document: JsonObject, part: PiecePart, cut: number): Pick<Problem, 'try'> {
+  const written = partIn(document, part.name).effects ?? []
   const before = Array.isArray(written) ? written : [written]
   const effects = cuttersAt(cut)
     .map((cutter) => [...before, cutter])
     .find((all) => {
       const reader = new FieldReader()
       const devices = readEffects(all, '', STOCK_DEVICES, reader)
-      return !reader.stopped && Object.keys(withoutLostMoves(heard, part, devices)).length === 0
+      return !reader.stopped && movesUnfit(document, part, devices).length === 0
     })
-  return effects ? { try: { parts: { [part]: { effects } } } } : {}
+  return effects ? { try: { parts: { [part.name]: { effects } } } } : {}
 }

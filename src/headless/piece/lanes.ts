@@ -3,14 +3,15 @@
 // the start to the end: the way it goes where a section moves it, and what
 // the part says it is everywhere else.
 
-import { type Breakpoint, ParamLane, segmentValue } from '../../core/automation/ParamLane'
+import { type Breakpoint, segmentValue } from '../../core/automation/ParamLane'
 import { patchDeviceParams } from '../../core/devices/patch'
 import { type KnownDevices } from '../devices'
-import { VELOCITY } from '../music'
-import { type Duck, type Move, type MoveTarget, type Piece } from './format'
+import { type Duck, type MoveTarget, type Piece } from './format'
 import { type PlayedNote } from './perform'
 import { gainOf } from './series'
 import { type Timeline } from './timeline'
+import { valueIn } from './waves'
+import { goesThrough, type Moved, shortestRound } from './ways'
 
 /**
  * How long a control takes from one value to another that is to be there at
@@ -34,6 +35,8 @@ export interface Path {
 /** Where a control goes over the whole piece. */
 export interface Course extends Path {
   readonly target: MoveTarget
+  /** Seconds that the shortest round of an LFO takes which moves it. Absent where none does. */
+  readonly roundSec?: number
 }
 
 /** What tells one target from another. */
@@ -42,16 +45,16 @@ export function targetName(target: MoveTarget): string {
   return [target.of, target.kind, ...which].join('\n')
 }
 
-/** Every control that some section moves, with where it goes. How hard a part plays is in what it plays. */
+/** Every control that moves, with where it goes. How hard a part plays is in what it plays. */
 export function coursesOf(piece: Piece, timeline: Timeline, known: KnownDevices): Course[] {
   const moved = new Map(
-    piece.form.flatMap(({ moves }) =>
+    [...piece.form, piece].flatMap(({ moves }) =>
       moves.map(({ target }) => [targetName(target), target] as const),
     ),
   )
   return [...moved.values()].flatMap((target) => {
     if (target.kind === 'dynamics') return []
-    const course = courseOf(target, atRest(target, piece, known), timeline)
+    const course = courseOf(target, atRest(target, piece, known), timeline, piece)
     // How loud the effects of a group are is heard at each of its points, and it is not at the
     // middle of a long way what it is between its ends.
     const isOfGroup =
@@ -62,67 +65,33 @@ export function coursesOf(piece: Piece, timeline: Timeline, known: KnownDevices)
 
 /**
  * Where it goes how hard a part plays, as a share of how hard its notes say:
- * 1 where no section moves it. Nothing where none ever does.
+ * 1 where nothing moves it. Nothing where that never does.
  */
-export function dynamicsOf(of: string, timeline: Timeline): readonly Breakpoint[] {
-  const { points } = courseOf({ kind: 'dynamics', of }, { base: 1, exponential: true }, timeline)
+export function dynamicsOf(of: string, timeline: Timeline, piece: Piece): readonly Breakpoint[] {
+  const rest = { base: 1, exponential: true }
+  const { points } = courseOf({ kind: 'dynamics', of }, rest, timeline, piece)
   return points.some(({ value }) => value !== 1) ? points : []
 }
 
-/** The course of one target, which is at `base` where no section moves it. */
+/** The course of one target, which is at `base` where nothing moves it. */
 function courseOf(
   target: MoveTarget,
   { base, exponential }: { base: number; exponential: boolean },
   timeline: Timeline,
+  piece: Piece,
 ): Course {
   const name = targetName(target)
-  const curve = exponential ? 'exponential' : 'linear'
-  const points = timeline.places.flatMap(({ section, beat, beats, startSec, endSec }) => {
-    const move = section.moves.find((each) => targetName(each.target) === name)
-    const stands = [0, beats].map((at) => ({ at, value: base }))
-    const placed: Breakpoint[] = []
-    // From the last to the first, since the last value of a beat is the one that stands on it.
-    let after = { at: Infinity, timeSec: Infinity }
-    for (const { at, value } of (move ? pointsOf(move, beats, base) : stands).reverse()) {
-      const own = at === beats ? endSec - JUMP_SEC : timeline.secondsAt(beat + at)
-      const latest = at === after.at ? after.timeSec - JUMP_SEC : after.timeSec
-      const timeSec = Math.max(startSec, Math.min(own, latest))
-      if (timeSec === after.timeSec) continue
-      placed.unshift({ timeSec, value, curve })
-      after = { at, timeSec }
-    }
-    return placed
-  })
-  return { target, base, points: withoutRests(points) }
+  const moved: Moved = {
+    ...{ name, base, curve: exponential ? 'exponential' : 'linear', edgeSec: JUMP_SEC },
+    isGain: target.kind === 'level' || target.kind === 'dynamics',
+    moveIn: (moves) => moves.find((each) => targetName(each.target) === name),
+  }
+  const points = withoutRests(goesThrough(moved, timeline, piece))
+  const roundSec = shortestRound(moved, piece)
+  return { target, base, points, ...(roundSec < Infinity && { roundSec }) }
 }
 
-/**
- * The values of a move on the beats of its section, of which it has `beats`.
- * It waits at its first value for its first beat, and stays at its last.
- */
-function pointsOf(
-  { target, values, beats: stands }: Move,
-  beats: number,
-  base: number,
-): { at: number; value: number }[] {
-  const ends = stands || values.length > 1 ? values : [values[0], values[0]]
-  const points = ends.map((value, index) => ({
-    at: stands?.[index] ?? (index / (ends.length - 1)) * beats,
-    value: heardAs(target, value, base),
-  }))
-  const last = points[points.length - 1]
-  if (points[0].at > 0) points.unshift({ ...points[0], at: 0 })
-  if (last.at < beats) points.push({ ...last, at: beats })
-  return points
-}
-
-/** A value of a move as a course has it. A level counts from where that of what it moves stands, at `base`. */
-function heardAs({ kind }: MoveTarget, value: number, base: number): number {
-  if (kind === 'level') return base * gainOf(value)
-  return kind === 'dynamics' ? value / 127 / VELOCITY.plain : value
-}
-
-/** What a control is where no section moves it, and whether it is heard in steps of its size. */
+/** What a control is where nothing moves it, and whether it is heard in steps of its size. */
 function atRest(
   target: MoveTarget,
   { parts, groups, spaces, mix }: Piece,
@@ -218,15 +187,15 @@ export function between(
   return cut.map((each) => ({ ...each, timeSec: each.timeSec - fromSec }))
 }
 
-/** Where a control goes: its course, or the one place it has where no section moves it. */
+/** Where a control goes: its course, or the one place it has where nothing moves it. */
 export function pathOf(courses: readonly Course[], target: MoveTarget, base: number): Path {
   const name = targetName(target)
   return courses.find((each) => targetName(each.target) === name) ?? { base, points: [] }
 }
 
-/** A path as a lane, which tells where that is at any second. */
-export const laneOf = ({ base, points }: Path): ParamLane =>
-  new ParamLane({ breakpoints: points, defaultValue: base })
+/** Where a path is at a second. */
+export const valueAt = ({ base, points }: Path, sec: number): number =>
+  points.length > 0 ? valueIn(points, sec) : base
 
 /** What a control is at each second of the piece: where its course has it, or `base` where none moves it. */
 export function valueOver(
@@ -235,13 +204,12 @@ export function valueOver(
   base: number,
   lapSec?: number,
 ): (sec: number) => number {
-  const lane = laneOf(pathOf(courses, target, base))
-  return (sec) => lane.valueAt(lapSec === undefined ? sec : sec % lapSec)
+  const path = pathOf(courses, target, base)
+  return (sec) => valueAt(path, lapSec === undefined ? sec : sec % lapSec)
 }
 
 /** Levels that are heard one behind the other, as the one gain they come to, `by` times over. */
 export function inAll(by: number, ...levels: readonly Path[]): Path {
-  const lanes = levels.map(laneOf)
   const moments = levels.flatMap(({ points }) => points.map(({ timeSec }) => timeSec))
   return {
     base: levels.reduce((gain, { base }) => gain * base, by),
@@ -249,7 +217,7 @@ export function inAll(by: number, ...levels: readonly Path[]): Path {
       .sort((a, b) => a - b)
       .map((timeSec) => ({
         timeSec,
-        value: lanes.reduce((gain, lane) => gain * lane.valueAt(timeSec), by),
+        value: levels.reduce((gain, level) => gain * valueAt(level, timeSec), by),
         curve: 'exponential',
       })),
   }
@@ -273,7 +241,6 @@ export const later = ({ base, points }: Path, sec: number): Path => ({
  * start.
  */
 export function downSooner(path: Path, sec: number, lapSec?: number): Path {
-  const lane = laneOf(path)
   const round = (time: number): number => (lapSec === undefined ? time : (time + lapSec) % lapSec)
   const moments = path.points.flatMap(({ timeSec }) => [round(timeSec - sec), timeSec])
   return {
@@ -282,7 +249,7 @@ export function downSooner(path: Path, sec: number, lapSec?: number): Path {
       .sort((a, b) => a - b)
       .map((timeSec) => ({
         timeSec,
-        value: Math.min(lane.valueAt(timeSec), lane.valueAt(round(timeSec + sec))),
+        value: Math.min(valueAt(path, timeSec), valueAt(path, round(timeSec + sec))),
         curve: 'exponential',
       })),
   }

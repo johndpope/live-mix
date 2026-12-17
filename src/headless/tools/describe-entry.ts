@@ -5,11 +5,12 @@
 import { keyName, noteName } from '../../library/entry'
 import { beatsTake, type LoopFacts, planFit } from '../../library/fit'
 import { isDrum, isHeld, loopOf } from '../../library/loop'
+import { type HeardIn, playable } from '../../library/playable'
+import { recordedRange } from '../../library/strength'
 import {
   type Fact,
   type FactSource,
   type HeardSound,
-  type InstrumentZone,
   type LibraryEntry,
   type LibraryInstrument,
   type LibrarySound,
@@ -17,6 +18,7 @@ import {
 } from '../../library/types'
 import { readKey } from '../music'
 import { speedFor } from '../piece/cut-plan'
+import { LEAST_RANGE, MOST_RANGE } from '../piece/range'
 import { entriesSaid, noteOf } from '../piece/shelf'
 import { drumsOf } from '../piece/shelf-kit'
 import { listedShort, percent } from '../report/say'
@@ -270,7 +272,11 @@ function loopPlayed({ beats = 4, goesRound, speed }: Placed): string {
 // --- An instrument ----------------------------------------------------------------------------------
 
 function instrumentTold(library: ToolLibrary, instrument: LibraryInstrument): string[] {
-  const { id, family, zones, lowNote, highNote, notes, envelope } = instrument
+  const { id, family, lowNote, highNote, notes, envelope } = instrument
+  const heardIn: HeardIn = (sound) => {
+    const entry = library.get(sound)
+    return entry?.type === 'sound' ? entry.heard : undefined
+  }
   const drums = drumsOf(library, instrument)
   const { releaseSec } = envelope ?? {}
   const middle = Math.min(highNote, Math.max(lowNote, 60))
@@ -280,7 +286,11 @@ function instrumentTold(library: ToolLibrary, instrument: LibraryInstrument): st
     madeSaid(instrument),
     ...(drums
       ? [`drums: ${Object.keys(drums).join(', ')}`]
-      : [`notes: ${noteName(lowNote)} to ${noteName(highNote)}`, ...lastsSaid(library, zones)]),
+      : [
+          `notes: ${noteName(lowNote)} to ${noteName(highNote)}`,
+          ...lastsSaid(instrument, heardIn),
+          ...rangeSaid(instrument, heardIn),
+        ]),
     ...(releaseSec === undefined ? [] : [`dies away over ${secondsSaid(releaseSec)} once let go`]),
     ...(notes.length === 0 ? [] : [`put right or left out: ${notes.join('; ')}`]),
     `to play it: a part with ${written({ sound: id })}, and in a section ${played}. Its "params" are those of zone-sampler`,
@@ -304,18 +314,30 @@ function madeSaid({ made, zones }: LibraryInstrument): string {
   ].join(', ')
 }
 
-/** How long a note can be. One that is written longer than its recording stops short. */
-function lastsSaid(library: ToolLibrary, zones: readonly InstrumentZone[]): string[] {
+/** How long a note can be. What is bowed or blown stops short where it is written longer than its recording. */
+function lastsSaid(instrument: LibraryInstrument, heardIn: HeardIn): string[] {
+  const { zones } = instrument
   if (zones.every(({ loop }) => loop)) return ['a note lasts for as long as it is held']
-  const seconds = zones.flatMap(({ sound }) => {
-    const entry = library.get(sound)
-    return entry?.type === 'sound' ? [entry.heard.seconds] : []
-  })
+  const seconds = zones.flatMap(({ sound }) => heardIn(sound)?.seconds ?? [])
   if (seconds.length === 0) return []
   const [least, most] = [Math.min(...seconds), Math.max(...seconds)].map(secondsSaid)
-  return [
-    `a note lasts no longer than its recording: ${least === most ? least : `${least} to ${most}`}`,
-  ]
+  const long = least === most ? least : `${least} to ${most}`
+  const { ends } = playable(instrument, heardIn)
+  return ends === 'alone' || ends === 'together'
+    ? [
+        `a note lasts as long as its recording: ${long}. One that stops while it sounds rings on from there`,
+      ]
+    : [`a note lasts no longer than its recording: ${long}`]
+}
+
+/** How far it goes from soft to hard as it was made, which a part has only where it asks for that. */
+function rangeSaid(instrument: LibraryInstrument, heardIn: HeardIn): string[] {
+  const { zones, rangeDb = 0 } = instrument
+  const db = Math.round(recordedRange(zones, heardIn) + rangeDb)
+  if (db < LEAST_RANGE) return []
+  const by = `by its recordings${rangeDb === 0 ? '' : ' and its file'}`
+  const range = Math.min(MOST_RANGE, db)
+  return [`from pp to ff: ${db} dB ${by}. A part plays it so with "range":${range}`]
 }
 
 // --- Where it lies -----------------------------------------------------------------------------------

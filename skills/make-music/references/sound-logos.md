@@ -18,7 +18,12 @@ One and a half to four seconds:
   "tempo": 120,
   "key": "D major",
   "parts": {
-    "piano": { "sound": "Upright piano", "role": "lead", "send": { "room": -10 } },
+    "piano": {
+      "sound": "Upright piano",
+      "role": "lead",
+      "pedal": "down",
+      "send": { "room": -10 }
+    },
     "glass": { "sound": "Wine glass", "role": "lead", "level": -3, "send": { "room": -10 } },
     "low": { "sound": "sub-bass", "level": -8, "params": { "decay": 3 } }
   },
@@ -59,7 +64,7 @@ One and a half to four seconds:
 
 - It begins at once and is known by its rhythm, then by one leap, then by its colour: here something that bites and something that rings, struck as one.
 - Its body lies between 400 Hz and 3 kHz. The low note is only an extra, and at the same loudness it takes from the rest: with `low` at -4 the stroke was 1 dB softer on a phone, without it 1 dB louder.
-- Write the last note two beats long or more: a single beat was gone after half a second. Without its `decay` the low note hums on and then breaks off.
+- Write the last note two beats long or more: a single beat was gone after half a second. With the pedal down ([pedal](pedal.md)) the notes before it ring along, and its second half came 2 to 4 dB louder. Without its `decay` the low note hums on and then breaks off.
 - A knock or a hit has a pitch too. Give it a note of the chord: one that `make_sound` makes takes a `pitch` in its layer, a recorded one is moved with `semitones` ([lining-up](lining-up.md)).
 
 Wrong: a whole tune, a bell that never dies away and so becomes an organ, a whoosh whose top comes before the hit.

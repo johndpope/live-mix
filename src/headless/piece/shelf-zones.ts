@@ -5,6 +5,7 @@
 // never strikes the same take twice, they are shared out among several.
 
 import { type PatchDevice, patchDeviceParams } from '../../core/devices/patch'
+import { type PlanarAudio } from '../../core/render/encode'
 import { ZONE_SAMPLER_DESCRIPTOR, ZONE_SAMPLER_DEVICE } from '../../dsp/devices/zone-sampler.gen'
 import {
   compactZone,
@@ -47,6 +48,11 @@ const SLOWEST = 192000 / 64
 /** What is kept after the last that is heard, in seconds: the sampler fades the end of what it has. */
 const SPARE_SEC = 0.01
 
+/** Where recordings are read. What is made on the way need be no longer than so many `frames`. */
+export interface ZoneShelf extends Pick<Shelf, 'get'> {
+  audio(id: string, frames: number): Promise<PlanarAudio>
+}
+
 /** The zones that some notes need, and how much of each of their recordings. */
 interface Needs {
   readonly map: ZoneMap
@@ -60,7 +66,7 @@ interface Needs {
  * would be too many of them, it is as much as there is room for.
  */
 export async function loadZones(
-  shelf: Pick<Shelf, 'get' | 'audio'>,
+  shelf: ZoneShelf,
   name: string,
   zones: readonly InstrumentZone[],
   notes: readonly StruckNote[],
@@ -168,7 +174,7 @@ function recordingOf(shelf: Pick<Shelf, 'get'>, id: string): LibrarySound {
 const ratioOf = (semitones: number): number => 2 ** (semitones / 12)
 
 /** How far into its recording a note plays a zone, in frames. */
-function framesHeard(
+export function framesHeard(
   { rootKey, tuneCents, pitchTrack, start, end, loop }: ResolvedZone,
   { note, seconds }: StruckNote,
   sampleRate: number,
@@ -291,7 +297,7 @@ function withoutLayer(
 
 /** Reads as much of each recording as its size says. */
 async function read(
-  shelf: Pick<Shelf, 'audio'>,
+  shelf: Pick<ZoneShelf, 'audio'>,
   sizes: Needs['sizes'],
 ): Promise<Record<string, ZoneSample>> {
   const samples: Record<string, ZoneSample> = {}
@@ -301,7 +307,7 @@ async function read(
       const [id, { frames, sampleRate }] = next
       // One that is there only to take its turn is never heard, and silence will do for it.
       const silence = { channels: [new Float32Array(FEWEST)], sampleRate }
-      const audio = frames > FEWEST ? await shelf.audio(id) : silence
+      const audio = frames > FEWEST ? await shelf.audio(id, frames) : silence
       // Copies, so that the rest of it can be let go.
       const channels = audio.channels.map((channel) => channel.slice(0, frames))
       samples[id] = { channels, sampleRate: audio.sampleRate }

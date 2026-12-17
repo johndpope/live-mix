@@ -18,10 +18,12 @@ import {
 import { wholeWaves } from './join'
 import { between, type Course } from './lanes'
 import { type PlayedPart, semitonesFor } from './perform'
+import { powerOf } from './range'
 import { type RecordedHold, type Recordings } from './recordings'
 import { type Hand, type JobNote, type StretchJob } from './stretch-job'
 import { isPiece, type Sounding, type Stretch, stretchesOf, TAIL_SEC } from './stretches'
 import { type FittedLoop, planLoop } from './takes'
+import { TICK_SEC, tickFor } from './ticks'
 
 /** Something that has to be made into sound. */
 export interface Asked {
@@ -29,8 +31,8 @@ export interface Asked {
   readonly key: string
   /** How many frames are rendered for it. */
   readonly frames: number
-  /** The job that makes it, once what it plays has been read. */
-  readonly job: () => Promise<StretchJob>
+  /** The job that makes it, once what it plays has been read. The signal ends the reading. */
+  readonly job: (signal?: AbortSignal) => Promise<StretchJob>
 }
 
 /** A stretch of a part that has to be made into sound. */
@@ -51,7 +53,8 @@ export function workOf(
   courses: readonly Course[],
   { sampleRate, seed, lapSec }: { sampleRate: number; seed: number; lapSec?: number },
 ): Work[] {
-  const { id, plays, content } = part.sound
+  const { rangeDb } = part
+  const { id, plays, content, role } = part.sound
   const ofSound = plays.kind === 'instrument' ? plays.patch : undefined
   const effects = [...(ofSound?.effects ?? []), ...part.effects]
   const patch: Patch = {
@@ -62,6 +65,10 @@ export function workOf(
     ({ target: { kind, of } }) => kind === 'control' && of === part.name,
   )
   const lap = lapSec === undefined ? undefined : Math.round(lapSec * sampleRate)
+  const node = effects.findIndex(livesInContext)
+  const behind = effects.map((each, index) => (node >= 0 && index > node ? each : undefined))
+  // Its first device is what plays.
+  const tickSec = tickFor([undefined, ...behind], moving)
 
   const { release: usual = 0 } = ofSound?.instrument.params ?? {}
   const isSaid = moving.some(
@@ -70,23 +77,42 @@ export function workOf(
   )
 
   const own = plays.kind === 'instrument' ? plays.zones?.bind(plays) : undefined
+  /** Louder goes with harder by this power, where that is asked. What plays recordings as they are does as it is told. */
+  const touch = powerOf(rangeDb)
+  const isTold = touch !== undefined && (own !== undefined || plays.kind === 'recording')
+  /** How far an instrument of the engine goes of itself is found out where it is played. */
+  const range =
+    rangeDb === undefined || plays.kind === 'recording' || own
+      ? undefined
+      : {
+          db: rangeDb,
+          asOne: plays.swells !== undefined || role === 'bass' || plays.patch.maker !== undefined,
+        }
 
   const goesRound = lap !== undefined
 
   return stretchesOf({ part, notes, held }, sampleRate, lap).map((written): Work => {
     const ready =
-      plays.kind === 'instrument' ? plays.ready?.(writtenIn(written, sampleRate)) : undefined
+      plays.kind === 'instrument' ? plays.ready?.(writtenIn(written, sampleRate), touch) : undefined
     const stretch = ready
       ? handedOver(written, ready.handed, sampleRate, goesRound)
       : withRoom(written, part.sound, sampleRate, goesRound)
-    const { at, frames, before = 0, ring, sounds } = stretch
+    const { at, frames, before = 0, ring } = stretch
+    const sounds =
+      isTold && !ready
+        ? stretch.sounds.map((each) => ({ ...each, gain: each.gain ** touch }))
+        : stretch.sounds
     const played = (those: readonly Sounding[]): JobNote[] =>
       those.map((each) => noteOf(each, frames / sampleRate, patch))
     const slurs = ready?.slurs
     // An instrument that cannot go on from one note to the next strikes them all.
     const isStruck = ({ slurred }: Sounding): boolean => !slurs || !slurred
     const ways: Way[] = [
-      { notes: played(sounds.filter(isStruck)), reads: ready?.zones ?? own },
+      {
+        notes: played(sounds.filter(isStruck)),
+        reads: ready?.zones ?? own,
+        settings: isTold && !ready ? { velocity: 1 } : undefined,
+      },
       {
         notes: played(sounds.filter((each) => !isStruck(each))),
         reads: slurs?.zones,
@@ -102,6 +128,7 @@ export function workOf(
       // Where it has none of its own they all belong to what plays, and nothing has to be told.
       ...(part.effects.length > 0 && { ofSound: ofSound?.effects.length ?? 0 }),
       tail: ring ? 0 : TAIL_SEC * sampleRate,
+      ...(tickSec < TICK_SEC && { tickSec }),
       seed: seedFor(effects, seed),
       moves: [
         ...moving.flatMap((course) =>
@@ -113,6 +140,7 @@ export function workOf(
           : []),
       ],
       hands: ofSound && ways.map(({ notes, settings }): Hand => ({ notes, settings })),
+      range,
       swell: between(
         { base: 1, points: swell },
         begins / sampleRate,
@@ -124,13 +152,15 @@ export function workOf(
       plays.kind === 'recording' ? recordingsOf(plays, sounds, part, ring) : undefined
     return {
       key: JSON.stringify(
-        canonicalJson({ ...job, recordings, content: content ?? null } as unknown as JsonValue),
+        canonicalJson({
+          ...{ ...job, recordings, content: content ?? null, rangeDb },
+        } as unknown as JsonValue),
       ),
       frames: ends - begins,
       stretch,
-      job: async () => ({
+      job: async (signal) => ({
         ...job,
-        hands: ofSound && (await Promise.all(ways.map((way) => inHands(job, way)))).flat(),
+        hands: ofSound && (await Promise.all(ways.map((way) => inHands(job, way, signal)))).flat(),
         recordings:
           plays.kind === 'recording' && recordings
             ? { ...recordings, takes: await plays.takes() }
@@ -272,9 +302,13 @@ interface Way extends Omit<Hand, 'zones'> {
 }
 
 /** The same in as many hands as it takes to hold those recordings. */
-async function inHands(job: StretchJob, { reads, ...way }: Way): Promise<Hand[]> {
+async function inHands(
+  job: StretchJob,
+  { reads, ...way }: Way,
+  signal?: AbortSignal,
+): Promise<Hand[]> {
   if (!reads) return [way]
-  const loaded = await reads(struckIn(job, way.notes))
+  const loaded = await reads(struckIn(job, way.notes), signal)
   return loaded.map(({ notes, zones }) => ({
     ...{ ...way, zones },
     notes: notes.map((i) => way.notes[i]),

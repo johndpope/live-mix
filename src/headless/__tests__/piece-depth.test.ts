@@ -222,6 +222,27 @@ describe('how an instrument is heard before a hand plays it', () => {
   })
 })
 
+describe('how long a note is held to hear how loud it is', () => {
+  /** That of every note that is heard, in seconds. */
+  async function heldOn(a: string, part: JsonObject = {}): Promise<number[]> {
+    const { asked, hears } = answering((strike) => strike / 4)
+    const parts = { a: { sound: 'my-bow', role: 'lead', ...part } }
+    await inDepth(await read(piece(a, { parts, tempo: 100 })), hears)
+    const jobs = await Promise.all(asked.map((one) => one.job()))
+    return [...new Set(jobs.map(({ hands = [] }) => hands[0].notes[0].frames / 48_000))]
+  }
+
+  it('is as long as the notes of its part usually are, and no longer than 0.8 s', async () => {
+    expect(await heldOn('C4:.5@110 E4:.5@60 D4:1@85 C4:.5@60')).toEqual([expect.closeTo(0.3, 6)])
+    expect(await heldOn('C4:2@110 E4:2@60')).toEqual([expect.closeTo(0.8, 6)])
+  })
+
+  it('is as long as they ring where the pedal is down, and not as long as their keys are', async () => {
+    const quick = 'C4:.5@110 E4:.5@60 D4:.5@85 C4:.5@60'
+    expect(await heldOn(quick, { pedal: 'down' })).toEqual([expect.closeTo(0.8, 6)])
+  })
+})
+
 describe('how hard a note is struck by a hand that goes deep', () => {
   it('is counted from how the notes usually answer that a part strikes, each as often as it does', async () => {
     // One key is softer than the two others, and most of what is played is on that one.
@@ -822,6 +843,11 @@ describe('a part that goes no deeper than its instrument', () => {
     ['nobody performs', piece(LINE, { performing: false }), bowed()],
     ['says so', piece(LINE, { performing: { ...DEEP, depth: 0 } }), bowed()],
     ['is performed by none of it', piece(LINE, { performing: { ...DEEP, amount: 0 } }), bowed()],
+    [
+      'has a range that says how much louder harder is',
+      piece(LINE, { parts: { a: { sound: 'my-bow', role: 'lead', range: 24 } } }),
+      bowed(),
+    ],
     ['strikes all of its notes alike', piece('C4:1 E4:1 D4:1 C4:1'), bowed()],
     ['only holds', piece({ hold: 'C3' }), bowed()],
     ['grows while it is held', piece(LINE), bowed('struck')],

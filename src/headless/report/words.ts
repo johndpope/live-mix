@@ -10,6 +10,7 @@ import { type Compared, problemNamed } from './compare'
 import { gameLines } from './game-words'
 import { whenSaid } from './moments'
 import { type Outline } from './outline'
+import { pedalSaid } from './pedals'
 import { besideEvenMix, otherRemarks } from './profile'
 import { type BesideThem, besideWhat, profileTold } from './profile-words'
 import { clock, isHeard, listedShort, short, signed } from './say'
@@ -24,6 +25,7 @@ import {
   type Remark,
   type Report,
   type SectionOutline,
+  type SectionReport,
 } from './types'
 import { unseenLines } from './unseen'
 
@@ -38,6 +40,8 @@ const LONGEST_TRY = 400
 /** From how often the least that is heard of it on a part is clear, and from where on it stands behind the others. */
 const CLEAR = 3.5
 const BEHIND = 1.4
+/** What is no further apart than this is as loud each time it is played, in dB: a hand and what rings on from before make so much. */
+const AS_LOUD = 1.5
 
 /**
  * What is said last of a sound that was not made here. A finished mix in which
@@ -240,14 +244,40 @@ const row = (...cells: readonly string[]): string => cells.join(' | ')
 
 const lufs = (loudness: number | null): string => loudness?.toFixed(1) ?? 'silent'
 
+/**
+ * How loud a section is, or a part in it: one figure where that is about as loud
+ * each time it is played. Where something moves over the whole piece it is not.
+ * Then it is the two times that are furthest apart, the first of them first.
+ */
+function eachTime(
+  times: readonly (number | null)[],
+  said: (loudness: number | null) => string,
+): string {
+  const levels = times.map((each) => each ?? -Infinity)
+  const [least, most] = [Math.min(...levels), Math.max(...levels)]
+  // All of them can be silent.
+  if (least === most || most - least <= AS_LOUD) return said(times[0])
+  return [least, most]
+    .map((each) => levels.indexOf(each))
+    .sort((a, b) => a - b)
+    .map((time) => said(times[time]))
+    .join(' to ')
+}
+
 /** One line for each section, wherever it is played. */
 function sectionLines(piece: PieceOutline | PieceReport): string[] {
   const { sections, parts } = piece
   const names = [...new Set(sections.map(({ name }) => name))]
-  const loudness = (name: string): string[] =>
-    isMeasured(piece)
-      ? [lufs(piece.sections.find((each) => each.name === name)?.loudness ?? null)]
-      : []
+  const loudness = (name: string): string[] => {
+    if (!isMeasured(piece)) return []
+    const times = piece.sections.filter((each) => each.name === name)
+    return [
+      eachTime(
+        times.map((each) => each.loudness),
+        lufs,
+      ),
+    ]
+  }
   return [
     row(
       ...['section', 'bars', 'starts', ...(isMeasured(piece) ? ['LUFS'] : [])],
@@ -275,22 +305,24 @@ function whoPlays(plays: SectionOutline['parts'], parts: readonly PartOutline[])
     : listedShort(plays, 6)
 }
 
-/** One line for each part: how it measures beside the `whole`, or the level it has where nothing is measured. */
+/** One line for each part: how it measures beside the `whole`, or the level it has where nothing is measured. Its pedal is a line under it. */
 function partLines(piece: PieceOutline | PieceReport, whole: number | null): string[] {
-  const line = (part: PartOutline, ...measured: readonly string[]): string =>
+  const line = (part: PartOutline, ...measured: readonly string[]): string[] => [
     row(
       ...[short(part.name), short(part.sound), part.role, ...measured],
       ...[strikes(part), playsFrom(part)],
       barsOf(part.bars, part.different),
-    )
+    ),
+    ...(part.pedal ? [`  pedal: ${pedalSaid(part.pedal)}`] : []),
+  ]
   const head = (...measured: readonly string[]): string =>
     row('part', 'sound', 'role', ...measured, 'notes', 'what', 'bars')
   return isMeasured(piece)
     ? [
         head('LUFS', 'heard'),
-        ...piece.parts.map((part) => line(part, lufs(part.loudness), heardAs(part, whole))),
+        ...piece.parts.flatMap((part) => line(part, lufs(part.loudness), heardAs(part, whole))),
       ]
-    : [head('level'), ...piece.parts.map((part) => line(part, signed(part.level)))]
+    : [head('level'), ...piece.parts.flatMap((part) => line(part, signed(part.level)))]
 }
 
 /** How clear a part is beside the others. */
@@ -306,17 +338,19 @@ function heardAs({ loudness, heard }: PartReport, whole: number | null): string 
 function levelLines({ sections, parts }: PieceReport): string[] {
   const names = [...new Set(sections.map(({ name }) => name))]
   if (names.length < 2) return []
-  const levels = names.map((name) => sections.find((each) => each.name === name)?.levels ?? {})
-  const level = (name: string, at: Readonly<Record<string, number | null>>): string => {
-    if (!Object.hasOwn(at, name)) return '.'
-    const db = at[name]
-    return db === null ? 'silent' : String(Math.round(db))
+  const levels = names.map((name) =>
+    sections.filter((each) => each.name === name).map((each) => each.levels),
+  )
+  const level = (name: string, times: readonly SectionReport['levels'][]): string => {
+    const its = times.flatMap((at) => (Object.hasOwn(at, name) ? [at[name]] : []))
+    if (its.length === 0) return '.'
+    return eachTime(its, (db) => (db === null ? 'silent' : String(Math.round(db))))
   }
   return [
     '',
     'each part in each section, in dB beside the whole of it:',
     row('part', ...names.map(short)),
-    ...parts.map(({ name }) => row(short(name), ...levels.map((at) => level(name, at)))),
+    ...parts.map(({ name }) => row(short(name), ...levels.map((times) => level(name, times)))),
   ]
 }
 

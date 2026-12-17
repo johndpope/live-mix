@@ -26,6 +26,7 @@ import { quoted, shown } from '../say'
 import { cutInstead } from './cut-plan'
 import { drumNamed, kitsWith } from './drums'
 import { type Line, type PartSound } from './format'
+import { meansPedal } from './pedal'
 import { keepsTempo, pastItsEnd, type PlayContext, readPlaces, readVelocity } from './play-fields'
 import { readCut } from './read-cut'
 import { holdsSpan, isOnePiece, namesNote } from './spans'
@@ -215,7 +216,7 @@ class PlayReader {
 
   private notes(map: Fields, path: string, at = inside(path, 'notes')): Line[] {
     const { reader } = this
-    reader.only(map, path, ['notes', 'hold', 'velocity'])
+    reader.only(map, path, ['notes', 'hold', 'velocity'], (field) => meansPedal(field, 'play'))
     const velocity = readVelocity(map, path, reader)
     const share = this.share(map, path)
     const written = map.notes
@@ -328,10 +329,11 @@ class PlayReader {
   private follow(map: Fields, path: string): Line[] {
     const { reader } = this
     const { chords, shape } = this.context
-    reader.only(map, path, [
+    const fields = [
       ...['follow', 'range', 'voices', 'rhythm', 'step', 'every', 'hold', 'order', 'spread'],
       ...['line', 'velocity'],
-    ])
+    ]
+    reader.only(map, path, fields, (field) => meansPedal(field, 'play'))
     const style = this.style(map.follow, inside(path, 'follow'))
     if (style === undefined) {
       if (map.follow === undefined) reader.wrong(path, 'says no way to follow the chords')

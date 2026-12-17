@@ -28,10 +28,13 @@ import {
   type Section,
 } from './format'
 import { readForm } from './form'
+import { meansMoves, readLongMoves, standsOnParts } from './long-moves'
 import { type Movable } from './moves'
 import { readFeel, readParts } from './parts'
+import { meansPedal, tellPedals } from './pedal'
 import { perform, type PlayedPart } from './perform'
 import { OFF } from './plays'
+import { tooManyPoints } from './points'
 import { readKeyAt, readMeter, readSections, readTempo } from './sections'
 import { bankFinder, type SoundFinder, STOCK_DEVICES } from './sounds'
 import { stretchesOf, TAIL_SEC } from './stretches'
@@ -85,7 +88,10 @@ export async function checkPiece(
       return isMap(named) && Object.hasOwn(named, name)
     })
     const example = `{"${field}": {${JSON.stringify(name)}: {…}}}`
-    return field && `is one of the ${field}, which stand in "${field}", as in ${example}`
+    if (field) return `is one of the ${field}, which stand in "${field}", as in ${example}`
+    if (name === 'moves') return standsOnParts(document)
+    const [part] = isMap(document.parts) ? Object.keys(document.parts) : []
+    return meansPedal(name, 'piece', part)
   })
   const format = document.format ?? PIECE_FORMAT
   if (Number(format) !== PIECE_FORMAT) {
@@ -123,12 +129,13 @@ export async function checkPiece(
 
   const motifs = readMotifs(document.motifs, beatsPerBar, reader)
   const playedMotifs = new Set<string>()
+  const { unread } = parts
+  const movables = movablesOf(parts.read, groups, spaces, mix)
   const sections = readSections(
     document.sections,
     {
       sounds: new Map(parts.read.map((part) => [part.name, part.sound])),
-      unread: parts.unread,
-      movables: movablesOf(parts.read, groups, spaces, mix),
+      ...{ unread, movables },
       ...{ motifs, playedMotifs },
       known: devices,
       ...{ tempo, beatsPerBar, key },
@@ -136,9 +143,11 @@ export async function checkPiece(
     reader,
   )
   const form = formOf(document.form, sections, reader)
+  const over = { movables, unread, known: devices, form, beatsPerBar }
+  const moves = readLongMoves(document, over, reader)
   const piece: Piece = {
     title: title === '' ? 'Untitled' : title,
-    ...{ seed, key, loop, groups, spaces, form },
+    ...{ seed, key, loop, groups, spaces, form, moves },
     parts: parts.read,
     mix: loop ? { ...mix, fadeIn: 0, fadeOut: 0 } : mix,
   }
@@ -220,7 +229,7 @@ function readGroups(
     // One that cannot be read is there all the same: its parts and its moves have named no other.
     const { parts, ...fields } =
       reader.map(written, path, 'a group, as in {"effects": ["tape"]},') ?? {}
-    reader.only(fields, path, ['effects', 'level'])
+    reader.only(fields, path, ['effects', 'level', 'moves'], (field) => meansMoves(field, 'level'))
     if (parts !== undefined) {
       const [first] = Array.isArray(parts) ? (parts as unknown[]) : []
       const part = typeof first === 'string' ? first : 'kick'
@@ -250,7 +259,12 @@ function readSpaces(
       ? { device: written }
       : reader.map(written, path, 'a space')
     if (!fields) return []
-    const { level, effects, ...device } = fields
+    reader.only(fields, path, [...OF_A_DEVICE, 'effects', 'level', 'moves'], (field) =>
+      meansMoves(field, 'level'),
+    )
+    const { level, effects } = fields
+    const own = Object.entries(fields).filter(([field]) => OF_A_DEVICE.includes(field))
+    const device = Object.fromEntries(own)
     const held = [
       ...readEffectOrChain(short ? written : device, path, devices, reader),
       ...readEffects(effects, inside(path, 'effects'), devices, reader),
@@ -264,6 +278,8 @@ function readSpaces(
   })
 }
 
+/** What a space says of its device. The rest is its own. */
+const OF_A_DEVICE = ['device', 'preset', 'params']
 const LEVEL = { what: 'a level in dB', least: -60, most: 12, bring: true } as const
 
 function readMotifs(
@@ -290,7 +306,9 @@ function readMix(
   reader: FieldReader,
 ): PieceMix {
   const map = reader.map(value, MIX, 'what is said of the whole') ?? {}
-  reader.only(map, MIX, ['loudness', 'peak', 'effects', 'fadeIn', 'fadeOut'])
+  reader.only(map, MIX, ['loudness', 'peak', 'effects', 'fadeIn', 'fadeOut', 'moves'], (field) =>
+    meansMoves(field, 'level'),
+  )
   const number = (
     field: 'loudness' | 'peak' | 'fadeIn' | 'fadeOut',
     what: string,
@@ -334,7 +352,7 @@ function checkNames(
 }
 
 /** Everything that can move: the parts with what plays them, the groups, the spaces and the mix. */
-export function movablesOf(
+function movablesOf(
   parts: readonly PiecePart[],
   groups: readonly PieceGroup[],
   spaces: readonly PieceSpace[],
@@ -407,6 +425,8 @@ function checkWhole(
       `comes to ${amount(Math.round(timeline.seconds))} seconds, and ${LONGEST_PIECE} is the longest a piece can be`,
     )
   }
+  const many = tooManyPoints(piece, timeline)
+  if (many) reader.wrong(many.path, many.message)
   // What is wrong may be why a part or a section seems to be left out.
   if (reader.stopped) return
   const names = [...sections.keys()]
@@ -423,7 +443,11 @@ function checkWhole(
   const asked = partsIn(form)
   const written = partsIn([...sections.values()])
   if (asked.size === 0) reader.wrong('sections', 'have nothing to play in any of them')
-  else checkPlayed(piece, perform(piece, timeline), { asked, written }, timeline, reader)
+  else {
+    const played = perform(piece, timeline)
+    checkPlayed(piece, played, { asked, written }, timeline, reader)
+    tellPedals(piece, played, reader)
+  }
 }
 
 /** What is only known once every part has been played. `asked` are the parts that the form plays, and `written` those that any section does. */

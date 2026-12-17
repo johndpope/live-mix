@@ -89,7 +89,7 @@ const TRIED = [38, 127] as const
 const ALIKE_DB = 2
 /**
  * How long each of them is held, in seconds: as long as the notes of its part
- * usually are, and no longer than this. Of two keys that are as loud in quick
+ * usually sound, and no longer than this. Of two keys that are as loud in quick
  * notes, one that rings on is the louder where both are held.
  */
 const HELD_SEC = 0.8
@@ -130,7 +130,8 @@ interface Instrument {
  * and a tune stands over what is struck with it.
  *
  * Nothing changes for a part that nobody performs, for drums, for a recording,
- * and for what grows while it is held.
+ * and for what grows while it is held. Nor does it for a part that has a range:
+ * how much louder harder is, is said by that.
  */
 export async function inDepth(prepared: PreparedPiece, hears: Hears): Promise<PreparedPiece> {
   const struck = await struckInDepth(prepared, hears)
@@ -178,9 +179,10 @@ export async function struckInDepth(
  * which only shows once it is heard.
  */
 export function depthOf({ part, notes }: PlayedPart): number {
-  const { sound, role } = part
+  const { sound, role, rangeDb } = part
   const performing = handed(playerOf(part))
-  if (!performing || sound.drums || sound.plays.kind !== 'instrument') return 0
+  if (!performing || rangeDb !== undefined) return 0
+  if (sound.drums || sound.plays.kind !== 'instrument') return 0
   // What grows while it is held says by that how loud it is.
   if (sound.plays.swells !== undefined) return 0
   const struck = notes.filter(isStruck)
@@ -307,9 +309,9 @@ function probesOf(prepared: PreparedPiece, { played, notes, strikes }: Probes): 
     })
 }
 
-/** How long a note of this part is held to be heard, in whole rows of how loud it is. */
+/** How long a note of this part is held to be heard, in whole rows of how loud it is: as long as they ring under a pedal. */
 function heldFor({ notes }: PlayedPart): number {
-  const usual = middleOf(notes.filter(isStruck).map(({ durSec }) => durSec))
+  const usual = middleOf(notes.filter(isStruck).map(({ durSec, ringsSec = durSec }) => ringsSec))
   return Math.min(HELD_SEC, Math.max(1, Math.round(usual / HOP_SEC)) * HOP_SEC)
 }
 

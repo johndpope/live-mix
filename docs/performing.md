@@ -60,7 +60,9 @@ this page, 0 is off and 2 is twice as far:
 | `close`   | how far the piece slows at its end                                                                                                                      |
 
 How far a phrase grows by itself is `shape` in the [feel](./pieces.md#feel) of
-the part, as it is for a part that nobody performs.
+the part, as it is for a part that nobody performs. A part with a
+[`range`](./pieces.md#range) says with that how much louder harder is, and its
+`depth` is not used.
 
 `"performing": false`, or nothing at all, leaves a part to its
 [feel](./pieces.md#feel). That moves its notes a little in time and in strength
@@ -205,14 +207,15 @@ the middle of all 561 instruments and presets that answer to a strike it was
 
 A part that is performed is therefore heard first, without its effects: every
 note that it plays or holds, once softly and once hard. Each is held for as long
-as the notes of that part usually are, and for 0.8 seconds at most, since of two
-keys that are as loud in quick notes the one that rings on is the louder where
-both are held. Where they all get softer by the same, the one in the middle is
-struck ten times, from next to nothing to full, and speaks for the others, each
-as much louder or softer as it was heard to be. Where they do not, each is
-struck ten times. From that follows how hard a note has to be struck to be as
-loud as its player means it, whatever its key gives by itself. A pianist who
-knows the piano does the same.
+as the notes of that part usually sound, which under a
+[pedal](./pieces.md#the-sustain-pedal) is longer than their keys are held, and
+for 0.8 seconds at most, since of two keys that are as loud in quick notes the
+one that rings on is the louder where both are held. Where they all get softer
+by the same, the one in the middle is struck ten times, from next to nothing to
+full, and speaks for the others, each as much louder or softer as it was heard
+to be. Where they do not, each is struck ten times. From that follows how hard a
+note has to be struck to be as loud as its player means it, whatever its key
+gives by itself. A pianist who knows the piano does the same.
 
 | What                                                                        | Figure                                                                                                               | Where from                                                                                                                                        |
 | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -408,8 +411,8 @@ much that no rule here knows.
 
 ## What it does not do
 
-- It does not touch a kit. A kit keeps time for everything else, and what a
-  drummer's hands do is already in `feel`.
+- It does not touch the strokes of a kit. What a drummer's hands do is already
+  in `feel`.
 - It writes no pedal, no filter and no automation. Those are the piece's.
 - It plays the same notes in the same way each time they come, but for what the
   `feel` lets them stray. What is different when a tune returns is for whoever

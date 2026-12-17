@@ -4,6 +4,7 @@
 // since then, which knows more of it than its samples do, so that is told again
 // and not measured.
 
+import { type JsonObject } from '../../core/json'
 import { eased } from '../listening/line-up'
 import { compareReports, type Report, reportSound, reportText, withoutItsEnd } from '../report'
 import { amount, quoted } from '../say'
@@ -41,6 +42,8 @@ interface Asked extends Stretch {
 interface Side {
   readonly id: string
   readonly files?: WorkFiles
+  /** What it was made from, where it was made here and all of it is measured. */
+  readonly document?: JsonObject
   /** Its id, with what it is called. */
   readonly name: string
   /** The same with what it is, and which stretch of it. */
@@ -128,7 +131,12 @@ async function measureNamed(
         found: side.found,
         beside: setBeside && {
           name: beside.name,
-          changes: compareReports(setBeside, report, 'beside'),
+          changes: compareReports(
+            setBeside,
+            report,
+            'beside',
+            beside.document && side.document && [beside.document, side.document],
+          ),
         },
         ...(await toldBefore(
           side.id,
@@ -170,10 +178,11 @@ const called = (id: string, title: string): string => `${id} (${quoted(title)})`
 
 /** Something that was made, with the report and the picture it has since then. */
 function kept(work: KeptWork, { title, what }: NamedAudio, { works }: ToolHost): Side {
-  const { name: id, files, report } = work
+  const { name: id, files, document, report } = work
   const name = called(id, title)
   return {
-    ...{ id, files, name, about: `${name}, ${what}`, lines: variationLines(work), found: false },
+    ...{ id, files, document, name, about: `${name}, ${what}` },
+    ...{ lines: variationLines(work), found: false },
     measure: () => Promise.resolve({ report, picture: () => works.picture(id) }),
   }
 }
