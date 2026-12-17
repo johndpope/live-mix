@@ -319,9 +319,9 @@ describe('a path with a folder that is written in another way than it lies', () 
   })
 
   it('is that of the sound with each of those names just so, also where a folder between them is left out', async () => {
-    const paths = ["Pack's/Boom.wav", 'Packs/Old/Boom.wav']
+    const paths = ['One-Shots/Boom.wav', 'One Shots/Old/Boom.wav']
     for (const lying of [paths, [...paths].reverse()]) {
-      expect(await means('Packs/Boom', lying)).toEqual([paths[1], undefined])
+      expect(await means('One Shots/Boom', lying)).toEqual([paths[1], undefined])
     }
   })
 
