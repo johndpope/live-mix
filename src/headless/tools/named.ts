@@ -87,8 +87,8 @@ export async function entriesNamed(
   }
   const isCalled = likenessTo(stepsIn(withNoEnding(text)), writings, WITH_GAPS)
   const found = surest(called, (entry) => {
-    const folders = placesOf(library, entry).map((each) => wayTo(roots, each).slice(0, -1))
-    return Math.max(...[[], ...folders].map((way) => isCalled([...way, entry.name])))
+    const lies = path ? placesOf(library, entry).map((each) => wayTo(roots, each)) : [[]]
+    return Math.max(...lies.map((way) => isCalled([...way.slice(0, -1), entry.name])))
   })
   return found.length > 0 || writings === JUST_SO ? found : called
 }

@@ -44,27 +44,37 @@ export const AS_SAID: readonly Writing[] = [composed, spelled]
 /** Where a name with a sign too many or too few is that of nothing. */
 export const JUST_SO: readonly Writing[] = [composed, worded, signed]
 
+/** The top of a disk, as it stands before the names of a path that begins there. */
+const TOP = '/'
+
+/** The names of a path. What says in another way where it begins is none. */
+export const stepsIn = (path: string): readonly string[] => [
+  ...(/^[\\/]/.test(path) ? [TOP] : []),
+  ...path.split(/[\\/]/).filter((name) => !/^(?:~|\.{0,2})$/.test(name)),
+]
+
+const withoutTop = (names: readonly string[]): readonly string[] =>
+  names[0] === TOP ? names.slice(1) : names
+
 /** Whether the names on the way to something are those that were asked for. */
 type Fit = (way: readonly string[], asked: readonly string[]) => boolean
 
+/** What was asked for is the end of the way, and all of it where that begins at the top of a disk. */
 const isEnd: Fit = (way, asked) =>
   asked.every((name, index) => name === way[way.length - asked.length + index])
-const isWhole: Fit = (way, asked) => way.length === asked.length && isEnd(way, asked)
+/** The same for what begins there and lies further down. */
+const isLower: Fit = (way, asked) => isEnd(way, withoutTop(asked))
 /** The last name is the same, and each folder is on the way by some words of what it is called. */
 const isAmong: Fit = (way, asked) =>
   way.at(-1) === asked.at(-1) &&
-  asked
+  withoutTop(asked)
     .slice(0, -1)
     .every((words) => way.slice(0, -1).some((folder) => ` ${folder} `.includes(` ${words} `)))
 
 /** By the whole path, or by the end of that, as an answer writes it. */
-const TO_ITS_END: readonly Fit[] = [isWhole, isEnd]
+const TO_ITS_END: readonly Fit[] = [isEnd, isLower]
 /** Also with folders left out before the last name. */
 export const WITH_GAPS: readonly Fit[] = [...TO_ITS_END, isAmong]
-
-/** The names of a path. What only says where it begins is none. */
-export const stepsIn = (path: string): readonly string[] =>
-  path.split(/[\\/]/).filter((name) => !/^(?:~|\.{0,2})$/.test(name))
 
 /**
  * How surely something is meant by the names that were asked for, from those on

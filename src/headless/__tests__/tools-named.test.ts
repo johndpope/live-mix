@@ -153,7 +153,8 @@ describe('a path where a sign alone tells two folders apart', () => {
       ...['Cm', 'C#m', 'Fm', '_', '-'].map((key, index) =>
         file(`${key}/Slow Bass.wav`, 50 + index),
       ),
-      ...['Cm', 'C#m'].map((key, index) => file(`${key}/Old/Low Pad.wav`, 60 + index)),
+      ...['Cm', 'C#m', 'Fm'].map((key, index) => file(`${key}/Old/Low Pad.wav`, 60 + index)),
+      file('Fm/Low Pad.wav', 63),
       ...['Loops Cm', 'Loops C#m'].map((key, index) => file(`${key}/Break.wav`, 70 + index)),
     ],
     // A folder in this one is called as the one above, and has one of the two keys.
@@ -181,6 +182,11 @@ describe('a path where a sign alone tells two folders apart', () => {
     ['C#m/Low Pad', madeId(61)],
     ['By Key/Cm/Low Pad', madeId(60)],
     ['by key/c#m/low pad', madeId(61)],
+    // Also where it lies further down on its disk than it says.
+    ['/Cm/Slow Bass', CM],
+    ['/Cm/Slow Bass.wav', CM],
+    // It is no other's where it is the end of a path.
+    ['Fm/Low Pad', madeId(63)],
     // By a part of what the folder is called.
     ['c#m/Break', madeId(71)],
     [`${ROOT}/Cm/Break`, madeId(70)],
@@ -200,16 +206,35 @@ describe('a path where a sign alone tells two folders apart', () => {
     }
   })
 
+  it('is that of the one at the top of its disk where it begins there, and else of both', async () => {
+    const disk = libraryOf({
+      '/Kits': [file('Kicks/Boom.wav', 1)],
+      '/home/me/Kits': [file('Kicks/Boom.wav', 2)],
+    })
+    const both = [expect.any(String), expect.stringMatching(/^2 sounds are called /)]
+    for (const end of ['', '.wav']) {
+      expect(await means(`/Kits/Kicks/Boom${end}`, disk)).toEqual([madeId(1), undefined])
+      expect(await means(`/home/me/Kits/Kicks/Boom${end}`, disk)).toEqual([madeId(2), undefined])
+      expect(await means(`Kits/Kicks/Boom${end}`, disk)).toEqual(both)
+      expect(await means(`~/Kits/Kicks/Boom${end}`, disk)).toEqual(both)
+    }
+  })
+
   it('leads to the other one where that is all there is, as a name does', async () => {
     expect(await means(`${ROOT}/F#m/Slow Bass.wav`)).toEqual([madeId(52), undefined])
     expect(await means('By Key/Cm/Slow Lead')).toEqual([madeId(81), undefined])
   })
 
   it('is that of a file as it lies, whatever its sound is called', async () => {
+    const { found } = file('A/Take.wav', 5)
     const twice = libraryOf({
       '/music/Hits': [
         file('A/Kick.wav', 1),
         file('A/Kick.aif', 2),
+        // A take, and a part of it that is a file of its own as well.
+        file('A/Take.wav', 4),
+        file('B/Take.wav', 5),
+        { found: { ...found, place: { ...found.place, stretch: { from: 0, to: 100 } } } },
         // The same sound once more, and beside it one that a sign alone tells from that.
         file('B/Boom.wav', 1),
         file('B/Boom!.wav', 3),
@@ -217,6 +242,8 @@ describe('a path where a sign alone tells two folders apart', () => {
     })
     expect(await means('/music/Hits/A/Kick.wav', twice)).toEqual([madeId(1), undefined])
     expect(await means('/music/Hits/A/Kick.aif', twice)).toEqual([madeId(2), undefined])
+    expect(await means('/music/Hits/A/Take.wav', twice)).toEqual([madeId(4), undefined])
+    expect(await means('/music/Hits/B/Take.wav', twice)).toEqual([madeId(5), undefined])
     expect(await means('Hits/B/Boom.wav', twice)).toEqual([madeId(1), undefined])
     expect(await means('Hits/B/Boom!.wav', twice)).toEqual([madeId(3), undefined])
     // Each of the two is one of that name where nothing says which.

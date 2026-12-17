@@ -30,7 +30,7 @@ import {
   upFrom,
 } from './named'
 import { inSentences } from './named-audio'
-import { folderAt, isSame, nameOfFolder, pathOf, playedBy, rootsOf, seriesOf } from './rejected'
+import { folderAt, nameOfFolder, pathOf, playedBy, rootsOf, seriesOf } from './rejected'
 import { type SaidOfSounds, type WhatIsOut } from './rejections'
 import { calledBy } from './say-bank'
 import {
@@ -468,8 +468,7 @@ export function lyingCalled(
   const there = [...foldersIn(known).values(), ...seriesIn(asked, known)]
   const all = calledThis(asked, [...there, ...gone])
   const folders = isPath(asked) ? all.filter(({ what }) => what === 'folder') : []
-  const meant = folders.length > 0 ? folders : all
-  return meant.filter((each, index) => index === meant.findIndex((other) => isSame(each, other)))
+  return folders.length > 0 ? folders : all
 }
 
 /**

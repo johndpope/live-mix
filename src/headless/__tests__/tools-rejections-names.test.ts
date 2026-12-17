@@ -242,23 +242,45 @@ describe('the path of a sound that a sign in a folder tells from another', () =>
     }
   })
 
+  it('means it where the disk goes by a letter, and the path says nothing of that', async () => {
+    const own = filed('C#m/Old/Slow Bass.wav', beep(49))
+    const host = hostOf({ library: libraryOf({ 'D:\\By Key': [own] }) })
+    for (const path of ['D:\\By Key\\C#m\\Old\\Slow Bass.wav', '\\By Key\\C#m\\Slow Bass']) {
+      await say(host, { reject: [path] })
+      expect(await idsIn(host), path).toEqual([own.found.id])
+      await say(host, { allow: [path] })
+      expect(await idsIn(host), path).toEqual([])
+    }
+  })
+
   it('is two sounds of a trial for the two of them', async () => {
     const paths = both.map(({ key }) => `By Key/${key}/Slow Bass`)
     const { heard } = await tried(hostNow(), paths)
     expect(heard).toEqual(both.map(({ its }) => its))
   })
 
-  it('is that of nothing where the folder is not there, and the near one is told', async () => {
-    const host = hostNow([plain])
-    for (const path of PATHS.map((each) => each.replace('KEY', 'C#m'))) {
-      const [wrong] = await wrongIn(host, { reject: [path] })
-      expect(wrong).toContain(` Nearest: ${plain.found.id} ("Slow Bass")`)
-      await say(host, { reject: [ROOT] })
-      await wrongIn(host, { allow: [path] })
-      expect((await keptIn(host))[0]).not.toHaveProperty('except')
-      await say(host, { allow: [ROOT] })
-    }
-  })
+  it.each([
+    ['C#m', 'Cm', 'Slow Bass'],
+    // The name of the one that is there is the beginning of its own.
+    ['A', 'A#', 'Slow Bass'],
+    // The sound has that sign in its name, and its folder has not.
+    ['C#m', 'Cm', 'Pad C#m'],
+  ])(
+    'is that of nothing where the folder is not there, and the near one is told: %s and %s, %s',
+    async (asked, key, name) => {
+      const own = filed(`${key}/${name}.wav`, beep(48))
+      const host = hostNow([own])
+      for (const path of PATHS.map((each) => each.replace('KEY', asked))) {
+        const its = path.replace(/slow bass/i, name)
+        const [wrong] = await wrongIn(host, { reject: [its] })
+        expect(wrong, its).toContain(` Nearest: ${own.found.id} ("${name}")`)
+        await say(host, { reject: [ROOT] })
+        await wrongIn(host, { allow: [its] })
+        expect((await keptIn(host))[0]).not.toHaveProperty('except')
+        await say(host, { allow: [ROOT] })
+      }
+    },
+  )
 })
 
 describe('a number that something in the library is called by as well', () => {
@@ -459,6 +481,8 @@ describe('the path of a folder', () => {
     [`${PACKS}/Bright Keys`, 'Bright Keys'],
     ['~/Packs/Bright Keys', 'Bright Keys'],
     ['Packs/Dusty Drums/', 'Dusty Drums'],
+    // It lies further down on its disk than this says.
+    ['/Packs/Dusty Drums', 'Dusty Drums'],
     [PACKS, ''],
   ])('means the folder with nothing said of how much is meant: %s', async (asked, id) => {
     const host = hostNow()
@@ -691,6 +715,23 @@ describe('the path of a folder that a sign alone tells from another', () => {
     expect(await outOf(host)).toEqual([])
   })
 
+  it('is that of the one at the top of its disk where it begins there, and else of both', async () => {
+    const roots = ['/Kits', '/home/me/Kits']
+    const all = roots.map((root, index) => [root, kicks('Kicks', ['1'], index + 1)] as const)
+    const host = hostOf({ library: libraryOf(Object.fromEntries(all)) })
+    for (const asked of ['Kits/Kicks', '~/Kits/Kicks']) {
+      const [wrong] = await wrongIn(host, { reject: [asked] })
+      expect(wrong).toContain('is the name of 2 folders')
+    }
+    await say(host, { reject: ['/Kits/Kicks'] })
+    expect(await keptIn(host)).toMatchObject([{ what: 'folder', within: '/Kits', id: 'Kicks' }])
+    await say(host, { reject: ['/home/me/Kits/Kicks'] })
+    const [wrong] = await wrongIn(host, { allow: ['Kits/Kicks'] })
+    expect(wrong).toContain('is the name of 2 things that were rejected')
+    await say(host, { allow: ['/Kits/Kicks'] })
+    expect(await keptIn(host)).toMatchObject([{ within: '/home/me/Kits', id: 'Kicks' }])
+  })
+
   it('is told by its name as well, and never by that of the other', async () => {
     const host = hostNow()
     await say(host, { reject: ['A'], whole: 'folder' })
@@ -708,7 +749,7 @@ describe('the path of a folder that a sign alone tells from another', () => {
     await say(host, { reject: [pack] })
     await say(host, { allow: [`${pack}/_`] })
     expect(await outOf(host)).toEqual([['', '_']])
-    for (const asked of [`${pack}/-`, 'Pack/_', '_']) {
+    for (const asked of [`${pack}/-`, `${pack}/__`, 'Pack/_', '_']) {
       await wrongIn(host, { allow: [asked] })
       await wrongIn(host, { reject: [asked], whole: 'folder' })
     }
@@ -729,6 +770,8 @@ describe('what every answer calls a series', () => {
     // A sound that is called so but for the sign, and one of the package that is.
     listed('Drums/Kick.wav', { number: 22 }),
     listed('Fx/Swell 1.wav', { number: 23 }),
+    // Two that are called by a number alone.
+    ...['1', '2'].map((name, index) => listed(`Takes/${name}.wav`, { number: 24 + index })),
   ]
   const hostNow = (): ToolHost => hostOf({ library: libraryOf({ [PACKS]: files }) })
   const KICK = { what: 'series', within: PACKS, id: 'Drums', series: 'Kick #' }
@@ -738,6 +781,7 @@ describe('what every answer calls a series', () => {
     [{ reject: [`${DRUMS}/Kick #`], whole: 'series' }, KICK],
     [{ reject: ['Packs/Drums/Kick #'] }, KICK],
     [{ reject: ['Packs\\Drums\\Kick #'] }, KICK],
+    [{ reject: ['packs/drums/KICK_#'] }, KICK],
     [
       { reject: ['Tom G##'], whole: 'series' },
       { what: 'series', id: 'Tuned', series: 'Tom G##' },
@@ -745,6 +789,10 @@ describe('what every answer calls a series', () => {
     [
       { reject: ['Swell #'], whole: 'series' },
       { what: 'series', id: 'Fx', series: 'Swell #' },
+    ],
+    [
+      { reject: ['Takes/#'], whole: 'series' },
+      { what: 'series', id: 'Takes', series: '#' },
     ],
   ])('rejects it and brings it back, also out of a folder: %j', async (said, kept) => {
     const host = hostNow()
@@ -755,6 +803,17 @@ describe('what every answer calls a series', () => {
     await say(host, { reject: [PACKS], said: 'none of it' })
     await say(host, { allow: said.reject })
     expect(await keptIn(host)).toMatchObject([{ what: 'folder', except: [kept] }])
+  })
+
+  it('is not that of one with a minus before its number', async () => {
+    const low = ['1', '2'].map((octave) =>
+      listed(`Low/Bass C-${octave}.wav`, { number: 30 + Number(octave) }),
+    )
+    const host = hostOf({ library: libraryOf({ [PACKS]: low }) })
+    await wrongIn(host, { reject: ['Bass C#'], whole: 'series' })
+    await say(host, { reject: ['Bass C-#'], whole: 'series' })
+    await wrongIn(host, { allow: [`${PACKS}/Low/Bass C#`] })
+    expect(await keptIn(host)).toMatchObject([{ what: 'series', id: 'Low', series: 'Bass C-#' }])
   })
 
   it('is that of an instrument too, which lies where its recordings do', async () => {
@@ -921,14 +980,14 @@ describe('what a list calls a sound', () => {
     expect(await playedBy(host, 'tower-bell')).toBe(own.found.id)
   })
 
-  it.each<readonly [asked: string, id: string, kept: object]>([
+  it.each<readonly [asked: string, told: string, kept: object]>([
     // In quotes stands what the instrument is called, or one of its presets.
-    ['felt-piano "Felt Piano"', 'felt-piano', { what: 'instrument', id: 'felt-piano' }],
+    ['felt-piano "Felt Piano"', 'felt-piano: Felt', { what: 'instrument', id: 'felt-piano' }],
     ['felt-piano "Bare"', 'felt-piano: Bare', { what: 'preset', preset: 'Bare' }],
     ['felt-piano: "Bare"', 'felt-piano: Bare', { what: 'preset', preset: 'Bare' }],
-  ])('means one thing wherever it is sent: %s', async (asked, id, kept) => {
+  ])('means one thing wherever it is sent: %s', async (asked, told, kept) => {
     const host = hostOf()
-    expect((await tried(host, [asked])).heard).toEqual([id])
+    expect((await tried(host, [asked])).heard).toEqual([told])
     await say(host, { reject: [asked] })
     expect(await keptIn(host)).toMatchObject([kept])
     const piece = await toldOfPiece(host, pieceOf({ keys: { sound: asked } }))
