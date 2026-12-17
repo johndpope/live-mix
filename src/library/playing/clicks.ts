@@ -160,10 +160,6 @@ function likeIt(
     ask(-lag)
     ask(lag)
   }
-  if (best === undefined) return undefined
-  // Roughly at first, and then to the sample.
-  const roughly = best
-  for (let k = 1 - every; k < every; k += 1) ask(roughly + k)
   return best
 }
 

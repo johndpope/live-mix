@@ -28,23 +28,18 @@ export interface Found {
 
 /** A run longer than this is a note, however it moves. */
 const PASSING_MOST = 11
-/** What is on the way moves by this much at least, in semitones, and has so much of the way left at most. */
-const PASSING_MOVES = 0.45
-const PASSING_LEFT = 3
-/** A quick slide goes by too fast to be told for a while: so many moments, and it moves by more before that. */
-const LOST_MOST = 12
-const LOST_MOVES = 0.8
-const LOST_LEFT = 12
+/**
+ * What is on the way is near its own pitch, in semitones, for less than this share
+ * of its time. A note may leave it at its end, where a look sees the next one.
+ */
+const NEAR = 0.25
+const STANDS = 0.6
 /** A note has begun where its partials are this near their loudest. */
 const BEGUN_DB = 13
 /** From one moment to the next it comes up by this at least, before it has begun. */
 const RISING_DB = 0.5
 /** How many moments into the note before it a note can have begun. */
 const REACH = 4
-/** A note this far off its pitch has left it, in semitones. */
-const LEFT = 0.4
-/** How many moments a slide takes at most. */
-const SLIDE_MOST = 40
 /** Moments after a start in which a note gets as loud as it will, for telling where it began. */
 const SWELL = 16
 /** A slow start is looked for this many moments back, and has come up by this much since. */
@@ -52,8 +47,6 @@ const SLOW_MOST = 40
 const SLOW_DB = 6
 /** What comes up by more than this in four moments is not slow. */
 const STEEP_DB = 6
-/** What is this far under the note is not yet the note. */
-const FAINT_DB = 20
 /** How much a level may go back on its way up. */
 const DIP_DB = 0.7
 /** A look sees a note this many moments before it is there. */
@@ -87,18 +80,12 @@ export function trackOf(map: PitchMap, { from, to, pitch }: Run, tuning: number)
   return track
 }
 
-/** How far a track goes from its start to its end, by the line laid through it. */
-function moved(track: Float32Array): number {
-  const n = track.length
-  if (n < 3) return 0
-  const middle = (n - 1) / 2
-  let up = 0
-  let across = 0
-  for (let i = 0; i < n; i += 1) {
-    up += (i - middle) * track[i]
-    across += (i - middle) ** 2
-  }
-  return (up / across) * (n - 1)
+/** Whether a run stands on its own semitone for the most part, and does not only go by there. */
+function stands(map: PitchMap, run: Run, tuning: number): boolean {
+  const near = trackOf(map, run, tuning).filter(
+    (note) => Math.abs(note - tuning - LOWEST - run.pitch) < NEAR,
+  )
+  return near.length >= STANDS * (run.to - run.from)
 }
 
 /** How far a track goes from its middle, in semitones, where no look sees the notes beside it. */
@@ -138,16 +125,13 @@ export function withoutSlides(map: PitchMap, runs: readonly Played[], tuning: nu
     const next = runs[i + 1]
     const last = runs[i - 1]
     const way = next ? Math.sign(next.pitch - run.pitch) : 0
-    const gap = next ? next.from - run.to : 0
-    const [moves, left] = gap > 1 ? [LOST_MOVES, LOST_LEFT] : [PASSING_MOVES, PASSING_LEFT]
     const passing =
       next !== undefined &&
       way !== 0 &&
-      gap <= LOST_MOST &&
+      !map.silent.subarray(run.to, next.from).includes(1) &&
       run.to - run.from <= PASSING_MOST &&
-      Math.abs(next.pitch - run.pitch) <= left &&
       (last === undefined || run.from - last.to > 1 || Math.sign(run.pitch - last.pitch) === way) &&
-      way * moved(trackOf(map, run, tuning)) > moves
+      !stands(map, run, tuning)
     if (passing) {
       begun ??= run.from
       return
@@ -158,35 +142,18 @@ export function withoutSlides(map: PitchMap, runs: readonly Played[], tuning: nu
   return out
 }
 
-/** The last moment at which the note before still stands on its own pitch, before it leaves for the next. */
-function left(map: PitchMap, last: Found, until: number, tuning: number): number {
-  const pitch = Math.round(last.note - tuning) - LOWEST
-  const from = Math.max(last.steady + 5, until - SLIDE_MOST)
-  if (from >= until || pitch < 0 || pitch >= PITCHES) return until
-  const track = trackOf(map, { from, to: until, pitch }, tuning)
-  let hop = until
-  while (hop > from && Math.abs(track[hop - 1 - from] - last.note) > LEFT) hop -= 1
-  return hop
-}
-
 /**
  * Where a note that swells up slowly began: the pitch is told only once it is
  * louder than what went before, and by then it may have sounded for a while.
  * Where it comes up all at once somewhere on the way, it began there, and what
  * is before that is the note before it.
  */
-function slowly(
-  at: (hop: number) => number,
-  from: number,
-  least: number,
-  most: number,
-  joined: boolean,
-): number {
+function slowly(at: (hop: number) => number, from: number, least: number, joined: boolean): number {
   let lowest = at(from)
   let place = from
   for (let hop = from - 1; hop >= Math.max(least, from - SLOW_MOST); hop -= 1) {
     const level = at(hop)
-    if (level > lowest + DIP_DB || level < most - FAINT_DB) break
+    if (level > lowest + DIP_DB) break
     if (level < lowest) {
       lowest = level
       place = hop
@@ -229,31 +196,25 @@ export function foundIn(
     const last = found[i - 1]
     const joined = last !== undefined && note.from - last.to <= 1
     if (joined && same(last.note, note.note)) return
-    const at = (hop: number): number => 10 * Math.log10(level[hop * PITCHES + row] + 1e-12)
+    const at = (hop: number): number =>
+      map.silent[hop] ? -120 : 10 * Math.log10(level[hop * PITCHES + row] + 1e-12)
     let most = -Infinity
     for (let hop = note.steady; hop < Math.min(hops, note.to, note.steady + SWELL); hop += 1) {
       most = Math.max(most, at(hop))
     }
     const least = last ? (joined ? Math.max(last.steady + 5, note.from - REACH) : last.to) : 0
     let start = note.from
-    if (!joined && note.steady === note.from) {
-      while (start < note.to - 5 && at(start) < most - BEGUN_DB) start += 1
+    while (
+      start > least &&
+      at(start - 1) < at(start) - RISING_DB &&
+      at(start - 1) > most - BEGUN_DB
+    ) {
+      start -= 1
     }
-    if (start === note.from) {
-      while (
-        start > least &&
-        at(start - 1) < at(start) - RISING_DB &&
-        at(start - 1) > most - BEGUN_DB
-      ) {
-        start -= 1
-      }
-    }
-    if (joined) start = Math.min(start, left(map, last, note.from, tuning))
     start = Math.min(
       start,
-      slowly(at, note.from, last ? (joined ? last.steady + 5 : last.to) : 0, most, joined),
+      slowly(at, note.from, last ? (joined ? last.steady + 5 : last.to) : 0, joined),
     )
-    if (last && last.to > start) last.to = start
     note.from = start
   })
   return found

@@ -2,11 +2,13 @@
 //
 // A note is a row of partials at whole multiples of it, with nothing halfway
 // between them. So a pitch is as strong as what lies at its multiples, less
-// what lies halfway, and only the first multiple and the primes are asked:
-// the note an octave under has all its even multiples where this note has its
-// own, and would be as strong if those were counted. The roots of the
-// magnitudes are taken, as the ear does about, so that one loud partial does
-// not make a note by itself. This is the measure of Camacho and Harris (2008).
+// half of what lies between each and the next, and only the first multiple and
+// the primes are asked in full: the note an octave under has all its even
+// multiples where this note has its own, and would be as strong if those were
+// counted. The roots of the magnitudes are taken, as the ear does about, so
+// that one loud partial does not make a note by itself. This is the measure of
+// Camacho and Harris (2008), but that what lies under a note does not speak
+// against it: in a recording that is often another note.
 //
 // Low notes need a longer look than high ones, to part their partials, and a
 // longer look says less of when. So there are two.
@@ -14,8 +16,8 @@
 import { Fft } from '../../core/devices/native/cleanup/fft'
 import { type Ground, lengthsOf, lookAt, sampleAt, windowOf } from './ground'
 
-/** The lowest and the highest note looked for. */
-export const LOWEST = 24
+/** The lowest and the highest note looked for: from the lowest key of a piano, since an electronic bass goes there. */
+export const LOWEST = 21
 export const HIGHEST = 103
 export const PITCHES = HIGHEST - LOWEST + 1
 /** Steps to a semitone. */
@@ -37,6 +39,8 @@ export const hzOf = (note: number): number => 440 * 2 ** ((note - 69) / 12)
 /** What is known of every pitch at every moment. */
 export interface PitchMap {
   readonly hops: number
+  /** 1 where the wave itself is as good as silent. A look is longer than a rest may be, and sees over it. */
+  readonly silent: Uint8Array
   /** How strong each step of pitch is: rows of `PITCHES * FINE`, 1 at best, under 0 for what is not there. */
   readonly strength: Float32Array
   /** How loud the partials of each pitch are together: rows of `PITCHES`. */
@@ -93,7 +97,6 @@ function strengthReading(hzPerBin: number, bins: number, share: (note: number) =
       const each = SHARES[multiple - 1] / Math.sqrt(multiple)
       if (multiple * hz >= (bins - 2) * hzPerBin) break
       read(multiple * hz, each)
-      read((multiple - 0.5) * hz, -each / 2)
       read((multiple + 0.5) * hz, -each / 2)
     }
     for (let i = first; i < bin.length; i += 1) weight[i] *= own / Math.sqrt(squares)
@@ -177,6 +180,21 @@ class Look {
   }
 }
 
+/** A moment this far under the loudest one is silent. */
+export const SILENT_DB = 48
+
+function silentIn(ground: Ground): Uint8Array {
+  const { samples, hops } = ground
+  const power = new Float64Array(hops)
+  for (let hop = 0; hop < hops; hop += 1) {
+    const to = Math.min(samples.length, sampleAt(ground, hop + 1))
+    for (let i = Math.max(0, sampleAt(ground, hop - 1)); i < to; i += 1)
+      power[hop] += samples[i] ** 2
+  }
+  const floor = 10 ** (-SILENT_DB / 10) * power.reduce((most, value) => Math.max(most, value), 0)
+  return Uint8Array.from(power, (value) => (value > floor ? 0 : 1))
+}
+
 export function pitchMapOf(ground: Ground): PitchMap {
   const { hops } = ground
   const steps = PITCHES * FINE
@@ -204,7 +222,7 @@ export function pitchMapOf(ground: Ground): PitchMap {
       }
     }
   }
-  return { hops, strength, level }
+  return { hops, silent: silentIn(ground), strength, level }
 }
 
 function addStrength(roots: Float32Array, reading: Reading, into: Float32Array, at: number): void {

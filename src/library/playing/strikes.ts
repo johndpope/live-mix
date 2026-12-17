@@ -13,7 +13,7 @@ import { lookAt, windowOf } from './ground'
 export const LOOK_SEC = 0.005
 const WINDOW_SEC = 0.02322
 /** Edges of the parts of the spectrum: a third of an octave each, but for the lows, which a short look cannot part. */
-const EDGES_HZ = [
+export const EDGES_HZ = [
   20, 70, 117, 164, 211, 280, 350, 440, 560, 700, 880, 1100, 1400, 1760, 2200, 2800, 3500, 4400,
   5600, 7000, 8800, 11000, 14000, 18000,
 ] as const
@@ -30,6 +30,15 @@ const LEAST_STROKE = 0.07
 const APART_SEC = 0.045
 /** How long a stroke takes to get as loud as it will. */
 const RISE_LOOKS = 8
+/**
+ * Where a recording is cut off at some height, every part over it stays this far
+ * under it, as a share: no sound falls so fast by itself. Nobody cuts under the
+ * first of these parts.
+ */
+const CUT = 0.01
+const CUT_FROM = 15
+/** The part that is cut through is as good as gone where it has less than this share of the one under it. */
+const CUT_THROUGH = 0.1
 
 /** The parts of the spectrum at every look, as powers. */
 export interface Looks {
@@ -37,6 +46,8 @@ export interface Looks {
   readonly power: Float32Array
   readonly loudest: number
   readonly round: boolean
+  /** How many of the parts the recording has: those over them are taken from the last of these. */
+  readonly there: number
 }
 
 /** One moment at which something is struck. */
@@ -90,30 +101,31 @@ export function looksOf(samples: Float32Array, rate: number, round: boolean): Lo
       }
     }
   }
-  fillOver(power, loudest)
-  return { hops, power, loudest, round }
+  const there = fillOver(power, loudest)
+  return { hops, power, loudest, round, there }
 }
 
 /**
- * An old recording, or one that was made small, has nothing left over some
- * height. There the last part that has anything is taken to go on, since a drum
- * that is loud just under it was loud over it.
+ * An old recording, or one that was made small, is cut off at some height. There
+ * the last part that it has is taken to go on, since a drum that is loud just
+ * under it was loud over it. It answers how many parts there are.
  */
-function fillOver(power: Float32Array, loudest: number): void {
+function fillOver(power: Float32Array, loudest: number): number {
+  const tops = new Float32Array(PARTS)
+  for (let i = 0; i < power.length; i += 1) tops[i % PARTS] = Math.max(tops[i % PARTS], power[i])
   const nothing = loudest * 10 ** (-DEEPEST_DB / 10)
-  const has = (part: number): boolean => {
-    for (let at = part; at < power.length; at += PARTS) if (power[at] > nothing) return true
-    return false
-  }
-  let last = PARTS - 1
-  while (last > 0 && !has(last)) last -= 1
+  let last = CUT_FROM
+  while (tops.subarray(last + 1).some((top) => top > nothing && top > CUT * tops[last])) last += 1
+  if (last === PARTS - 1) return PARTS
+  if (tops[last] < CUT_THROUGH * tops[last - 1]) last -= 1
   for (let at = 0; at < power.length; at += PARTS) {
     power.fill(power[at + last], at + last + 1, at + PARTS)
   }
+  return last + 1
 }
 
-/** How much of the spectrum steps up at every look, 0 to 1. */
-function stepsOf({ hops, power, loudest, round }: Looks): Float32Array {
+/** How much of the spectrum steps up at every look, 0 to 1. What was taken to go on says nothing of its own. */
+function stepsOf({ hops, power, loudest, round, there }: Looks): Float32Array {
   const floor = loudest * 10 ** (-DEEPEST_DB / 10) + 1e-30
   const level = Float32Array.from(power, (value) => 10 * Math.log10(value + floor))
   const at = (hop: number, part: number): number =>
@@ -124,7 +136,7 @@ function stepsOf({ hops, power, loudest, round }: Looks): Float32Array {
   const steps = new Float32Array(hops)
   for (let hop = 0; hop < hops; hop += 1) {
     let sum = 0
-    for (let part = 0; part < PARTS; part += 1) {
+    for (let part = 0; part < there; part += 1) {
       const before = hop < 3 && !round ? quiet : Math.max(at(hop - 2, part), at(hop - 3, part))
       const step = Math.min(at(hop + 1, part), at(hop + 2, part)) - before
       if (step > LEAST_STEP_DB) sum += Math.min(STEP_DB, step) / STEP_DB
@@ -164,6 +176,8 @@ export function strikesOf(looks: Looks): Strike[] {
       const added = after > 2 * before ? after - before : 0
       adds[part] = Math.max(NOTHING_DB, 10 * Math.log10(added / (loudest + 1e-30) + 1e-9))
     }
+    // What steps up just after something louder was cut off adds nothing to it.
+    if (adds.every((value) => value < -DEEPEST_DB)) continue
     // The first stroke of a loop is seen coming at its end.
     const look = round && hop > hops - 5 ? 0 : hop
     strikes.push({ look, atSec: look * LOOK_SEC, step: steps[hop], adds })

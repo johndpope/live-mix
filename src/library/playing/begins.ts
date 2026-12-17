@@ -68,19 +68,10 @@ const ON = 2
  * most is seen of a start near there. The pitch is told from looks so long that
  * they see a note before it is there, by 20 to 40 ms.
  */
-export function startNear(
-  begins: Float32Array,
-  hop: number,
-  most: number,
-  round: boolean,
-  grid?: PlayingGrid,
-): number {
+export function startNear(begins: Float32Array, hop: number, most: number, round: boolean): number {
   const { length } = begins
-  // What the beats say is left out, or every note would be put on them.
-  const seen = (h: number): number => {
-    const at = round ? (h + length) % length : Math.min(length - 1, Math.max(0, h))
-    return begins[at] - nearBeats(at, grid).odds
-  }
+  const seen = (h: number): number =>
+    begins[round ? (h + length) % length : Math.min(length - 1, Math.max(0, h))]
   let best = hop
   for (let h = hop - BACK; h <= hop + Math.min(ON, most); h += 1) if (seen(h) > seen(best)) best = h
   return Math.max(0, best + topBetween(seen(best - 1), seen(best), seen(best + 1)))
