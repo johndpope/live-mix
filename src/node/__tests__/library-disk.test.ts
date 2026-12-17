@@ -544,6 +544,36 @@ describe('the folders', () => {
     )
   })
 
+  it('are known by what no other was before, also one that was taken out', async () => {
+    const [others, third] = [join(base, 'Others'), join(base, 'Third')]
+    await put('Kick.wav', wav(KICK))
+    await put('Snare.wav', wav(SNARE), others)
+    await put('Bass.wav', wav(BASS), third)
+    const mine = await opening()
+    const ids = (library: DiskLibrary) => library.folders().map(({ id }) => id)
+    await mine.add(samples)
+    await mine.add(others)
+    const [first, second] = ids(mine)
+    await mine.forget(others)
+    // Another program knows it too, and so does this one of what the other did.
+    const theirs = await opening()
+    await theirs.add(third)
+    const [, next] = ids(theirs)
+    await theirs.forget(third)
+    await theirs.forget(samples)
+    await mine.add(others)
+    expect(new Set([first, second, next, ...ids(mine)]).size).toBe(4)
+
+    // What an older live-mix kept has no number, and goes by the ids that are there.
+    const file = join(home, 'library/folders.json')
+    const kept = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>
+    const [folder] = kept.folders as readonly object[]
+    await writeFile(file, JSON.stringify({ version: 1, folders: [{ ...folder, id: 'f7' }] }))
+    const later = await opening()
+    await later.add(third)
+    expect(ids(later)).toEqual(['f7', 'f8'])
+  })
+
   it.each(['index.json', 'folders.json'])(
     'stay when they cannot be taken out of %s, and the next one is another',
     async (name) => {

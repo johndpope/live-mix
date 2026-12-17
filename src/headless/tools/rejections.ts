@@ -46,7 +46,7 @@ export interface WhatIsOut {
   readonly within?: string
   /** The same folder as the library has it, which knows it again where it was moved to. */
   readonly folder?: string
-  /** Some of what lies there. Once a folder is taken out of the library, the next one can be known by the same `folder`. */
+  /** Some of what lies there. A folder is known again by it that was moved, or taken out of the library and named again. */
   readonly holds?: readonly string[]
   /** The preset, for one of an instrument: its name, or its id where it has one. Absent for an instrument as it comes that is none of its presets. */
   readonly preset?: string

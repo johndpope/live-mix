@@ -30,8 +30,9 @@ import {
   upFrom,
 } from './named'
 import { inSentences } from './named-audio'
-import { folderAt, nameOfFolder, pathOf, playedBy, rootsOf, seriesOf } from './rejected'
+import { playedBy, seriesOf } from './rejected'
 import { type SaidOfSounds, type WhatIsOut } from './rejections'
+import { folderAt, nameOfFolder, pathOf, rootsOf } from './roots'
 import { calledBy } from './say-bank'
 import {
   bankNamed,

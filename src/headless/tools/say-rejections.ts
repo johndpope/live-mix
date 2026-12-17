@@ -17,20 +17,18 @@ import { liesIn } from './named'
 import { isHeardAs, numberIn } from './named-units'
 import {
   countOf,
-  folderAt,
   isPartOf,
   isSame,
   type LeftOut,
   leftOutOf,
   ofWhat,
-  pathOf,
   playedBy,
   type Rejected,
   rejectedBy,
-  rootsOf,
 } from './rejected'
 import { type Rejecting } from './rejecting'
 import { type Rejection, type SaidOfSounds, type WhatIsOut } from './rejections'
+import { folderAt, pathOf, rootsOf } from './roots'
 import { calledBy } from './say-bank'
 import {
   asStart,

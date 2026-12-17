@@ -122,7 +122,7 @@ commands beside it. The paths are shortened, and `…` stands for lines that are
 - **A folder that was moved** is recognized when it is named at its new place, where 90
   percent of its files are the same and its old place is gone. A copy is another folder.
 - **`forget` keeps what was said.** Names, corrections and rejections stand again when
-  the folder is added again.
+  the folder is added again, or the folder over it or one in it in its place.
 
 `sound_folders` tells what there is. With `in`, a folder or a pack by its path or its
 name alone, it lists the loops by tempo and key, the single sounds by kind and the

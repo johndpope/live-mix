@@ -19,13 +19,13 @@ import { type PlayedAt } from './played'
 import {
   isOfLibrary,
   type LeftOut,
-  pathOf,
   type Rejected,
   rejectedIn,
   rejectionsRead,
   type Unit,
 } from './rejected'
 import { type Rejection, type WhatIsOut } from './rejections'
+import { pathOf } from './roots'
 import { bankName, calledBy } from './say-bank'
 import { bankNamed, type Meant, type Played, soundOf } from './sound-names'
 

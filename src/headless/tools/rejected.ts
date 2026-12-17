@@ -15,6 +15,7 @@ import { composed } from './likeness'
 import { liesIn, placesOf, upFrom } from './named'
 import { type Unread } from './records'
 import { type RejectedUnit, type Rejection, type WhatIsOut } from './rejections'
+import { folderAt, movedTo, nameOfFolder, pathOf, type Roots, rootsOf } from './roots'
 import { type Offered } from './sound-names'
 import { type AsRead, asRead } from './unread'
 import { type FoundWork, type Works } from './works'
@@ -57,13 +58,6 @@ export type Unit = Pick<WhatIsOut, 'what' | 'id' | 'within' | 'preset' | 'series
 /** A name without its numbers, which all of a series have in common. */
 export const seriesOf = (name: string): string => name.replace(/\d+/g, '#')
 
-/** The whole path of a folder: of the one that was named to the library, and the way from there. */
-export const pathOf = (within: string, way: string): string =>
-  way === '' ? within : `${within}/${way}`
-
-/** What a folder is called: the end of its path. */
-export const nameOfFolder = (path: string): string => path.split(/[\\/]/).at(-1) ?? path
-
 /**
  * What a rejection is of as one text, which nothing else has. Its record is
  * kept under this, so the same thing is rejected once, whatever it was called.
@@ -78,15 +72,6 @@ export function ofWhat({ what, id, within, preset, series }: Unit): string {
 
 /** Whether two are of the same thing. */
 export const isSame = (a: Unit, b: Unit): boolean => ofWhat(a) === ofWhat(b)
-
-/** The folders that were named to a library, by what a place has them by. */
-export type Roots = ReadonlyMap<string, string>
-export const rootsOf = (library: ToolLibrary | undefined): Roots =>
-  new Map((library?.folders() ?? []).map(({ id, path }) => [id, path] as const))
-
-/** The whole path of the folder that a sound lies in. */
-export const folderAt = (roots: Roots, { folder, path }: SoundPlace): string =>
-  pathOf(roots.get(folder) ?? folder, upFrom(path))
 
 /** The texts that a record needs beside its id, its name and what was said. */
 const NEEDS: Readonly<Record<RejectedUnit, readonly ('within' | 'series')[]>> = {
@@ -423,13 +408,6 @@ async function asItIsNow(
   const roots: Roots = units.some(({ folder }) => folder !== undefined)
     ? rootsOf(library)
     : new Map()
-  /** Where a folder that was named lies now, where that is not where it lay. One that has nothing of what was in it is another. */
-  function movedTo({ folder = '', within, holds = [] }: WhatIsOut): string | undefined {
-    const now = roots.get(folder)
-    const isIn = (id: string): boolean =>
-      library?.get(id)?.places.some((place) => place.folder === folder) === true
-    return now === within || !holds.some(isIn) ? undefined : now
-  }
   const isGone = ({ id, plays }: WhatIsOut): boolean => plays !== undefined && !library.get(id)
   const hits = units.some(isGone)
     ? // What cannot be opened is said where it is looked through.
@@ -444,7 +422,7 @@ async function asItIsNow(
   )
   function renewed<T extends WhatIsOut>(unit: T): T {
     const { what, id, plays = [] } = unit
-    const within = movedTo(unit)
+    const within = library && movedTo(unit, library, roots)
     return {
       ...unit,
       ...(within !== undefined && { within }),

@@ -14,7 +14,8 @@ import { type ToolHost } from './host'
 import { type LibraryFolder, type ToolLibrary } from './library'
 import { type Within } from './named'
 import { lyingIn, type LyingIn, noPlace, placeNamed } from './packs'
-import { leftOutOf, pathOf, type Rejected, rejectedIn, soundsAmong } from './rejected'
+import { leftOutOf, type Rejected, rejectedIn, soundsAmong } from './rejected'
+import { pathOf } from './roots'
 import { entryLine } from './say-entry'
 import {
   beatAndKey,
