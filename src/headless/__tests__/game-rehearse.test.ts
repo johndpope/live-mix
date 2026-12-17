@@ -26,6 +26,7 @@ import {
   VOICE,
   WIND,
 } from './rehearse-support'
+import { type OfAGame } from './report-claims'
 import { readAssetsFromSource } from './support'
 import { filed, libraryOf } from './tools-support'
 
@@ -487,6 +488,79 @@ describe('what is asked for in a rehearsal', () => {
     const script: JsonObject[] = [{ at: 0, play: 'door' }]
     const { report } = await rehearsed(bank, { script, seconds: 1 }, { library })
     expect(report.credits).toEqual(['Doors by Ada, CC BY 4.0'])
+  })
+})
+
+// All other problems and remarks have their rows in report-claims.ts.
+describe('what is only said of a rehearsal', () => {
+  type Played = Cues & { readonly bank: JsonObject }
+  /** A rehearsal in which it is so, and what is another in it once that was put right. */
+  type Row = readonly [its: Played, right: Partial<Played>]
+
+  const step = { step: { sound: toned(STEP) } }
+  const hello = (file: string): JsonObject => ({ sounds: step, lines: { hello: { file } } })
+  const names = ['ada', 'bea', 'cleo', 'dora', 'elsa', 'fay', 'gus']
+  const lines = Object.fromEntries(names.map((name) => [name, { file: './welcome.wav' }]))
+  /** Music of one phrase of so many seconds, and music that it can go over to. */
+  const music = (bars: number): JsonObject => {
+    const sections = { a: { bars, play: { low: 'x...............' } } }
+    return {
+      village: { piece: { ...pieceOf({ low: './low.wav' }), sections } },
+      chase: { piece: pieceOf({ chase: './chase.wav' }) },
+    }
+  }
+  const drill = (more: JsonObject): JsonObject => ({
+    sounds: { drill: { sound: toned(600, more), held: true } },
+  })
+  const village = { at: 0, music: 'village' }
+
+  const ROWS: Readonly<Record<OfAGame, Row>> = {
+    missing: [
+      {
+        ...{ bank: hello('./hello.wav'), seconds: 4 },
+        script: [
+          { at: 0, say: 'hello' },
+          { at: 3, play: 'step' },
+        ],
+      },
+      { bank: hello('./welcome.wav') },
+    ],
+    // No more than six wait for their turn.
+    never_heard: [
+      { bank: { lines }, script: names.map((say) => ({ at: 0, say })), seconds: 3 },
+      { script: names.slice(1).map((say) => ({ at: 0, say })) },
+    ],
+    covered_line: [
+      { bank: { music: music(1), lines }, script: [village, { at: 1, say: 'ada' }], seconds: 4 },
+      { bank: { music: music(1), lines, mix: { music: -12 } } },
+    ],
+    // What is asked for after 3 s waits for 22 s.
+    cut_music: [
+      { bank: { music: music(30) }, script: [village, { at: 3, music: 'chase' }], seconds: 28 },
+      { bank: { music: music(2) } },
+    ],
+    as_made: [
+      { bank: drill({}), script: [{ at: 0, hold: 'drill', until: 1 }], seconds: 2 },
+      { bank: drill({ loop: true }) },
+    ],
+  }
+
+  it.each(Object.entries(ROWS))('is %s, and is not once that was put right', async (code, row) => {
+    const [its, right] = row
+    const saidOf = async ({
+      bank,
+      ...cues
+    }: Played): Promise<Record<'wrong' | 'more', string[]>> => {
+      const { problems, remarks } = (await rehearsed(bank, cues, FILES)).report
+      return { wrong: problems.map((each) => each.code), more: remarks.map((each) => each.code) }
+    }
+    const [before, after] = [await saidOf(its), await saidOf({ ...its, ...right })]
+    if (code === 'as_made') {
+      expect(before.more).toContain(code)
+      expect(after.more).not.toContain(code)
+    }
+    expect(before.wrong).toEqual(code === 'as_made' ? [] : [code])
+    expect(after.wrong).toEqual([])
   })
 })
 

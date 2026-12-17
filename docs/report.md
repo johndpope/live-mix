@@ -1447,8 +1447,11 @@ For every problem and every remark, and for every figure that a report has of th
 whole, of a section, a part, a stretch, a note or a problem,
 `src/headless/__tests__/report-claims.ts` has a piece or a sound in which it
 holds, and a change that takes away what it measures. A test then requires that
-the claim is gone, or that the figure has moved as far as it has to. A code or a
-figure without such a row does not compile. What is only given back, such as a
+the claim is gone, or that the figure has moved as far as it has to. `missing`,
+`never_heard`, `covered_line`, `cut_music` and `as_made` are only said of the
+rehearsal of a game. Each of them has a bank and a script in
+`game-rehearse.test.ts`, as they are and once more with that put right. A code or
+a figure without such a row does not compile. What is only given back, such as a
 name, a tempo or the level of a part, is measured of nothing and has no row.
 `at`, `close`, `profile` and `unseen` have none either.
 
