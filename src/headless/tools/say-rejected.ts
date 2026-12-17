@@ -12,7 +12,7 @@ import { type Issue } from '../issues'
 import { listed } from '../names'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { listedShort } from '../report/say'
-import { amount, quoted } from '../say'
+import { amount, cutAt, quoted } from '../say'
 import { writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { type PlayedAt } from './played'
@@ -62,7 +62,7 @@ export function whySaid(rejection: Pick<Rejection, 'why' | 'by'>): string {
 }
 
 function shortened(line: string): string {
-  const start = [...line].slice(0, LETTERS).join('')
+  const start = cutAt(line, LETTERS)
   const end = start.lastIndexOf(' ')
   // Not all that is written has a space after each word.
   const words = end > LETTERS / 2 ? start.slice(0, end) : start

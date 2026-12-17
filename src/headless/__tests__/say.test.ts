@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { listedShort, short } from '../report/say'
 import { cutAt, quoted, quotedUpTo } from '../say'
+import { whySaid } from '../tools/say-rejected'
 
 /** One sign each, and all of them several characters: two halves, an accent of its own, a flag, and four people joined to one. */
 const SIGNS = ['👏', 'é', '🇳🇱', '👩‍👩‍👧‍👦']
@@ -24,6 +25,14 @@ describe('a text that is cut', () => {
       expect(isWhole(cut, all)).toBe(true)
       expect(cut.length).toBeLessThanOrEqual(14)
       expect(cut.length + sign.length).toBeGreaterThan(14)
+    }
+  })
+
+  it.each(SIGNS)('has whole signs where it is why a sound was rejected: %s', (sign) => {
+    for (let before = 1; before < 12; before += 1) {
+      const all = ['x'.repeat(before), ...Array<string>(200).fill(sign)]
+      const [, told = ''] = /^\("(.*) …"\)$/.exec(whySaid({ why: all.join('') })) ?? []
+      expect(isWhole(told, all)).toBe(true)
     }
   })
 
