@@ -2,36 +2,26 @@
 // and no more: where something wider was rejected, that stays so, and what was
 // allowed is an exception to it until one of the two is rejected again.
 
-import { listed, nearestNames, plainName } from '../names'
+import { listed, nearestNames } from '../names'
 import { quoted } from '../say'
 import { type ToolLibrary } from './library'
+import { composed, JUST_SO, likenessTo } from './likeness'
 import { saidWhole } from './memory-works'
-import { compared, entriesNamed, likeness, namesIn } from './named'
+import { entriesNamed } from './named'
 import {
-  foldersCalled,
   isHeardAs,
   isNumber,
   isPath,
   isWrong,
   type Known,
+  lyingCalled,
   meantBy,
   otherwiseNumbered,
-  seriesCalled,
-  seriesIn,
   type Thing,
   thingOf,
   type Wrong,
 } from './named-units'
-import {
-  composed,
-  isOfLibrary,
-  isSame,
-  ofWhat,
-  pathOf,
-  type Rejected,
-  rejectedBy,
-  type Unit,
-} from './rejected'
+import { isOfLibrary, isSame, ofWhat, type Rejected, rejectedBy, type Unit } from './rejected'
 import { type Rejection, type WhatIsOut } from './rejections'
 import { handleOf } from './say-rejected'
 import { type IsOut, type Meant, withoutItsName } from './sound-names'
@@ -67,37 +57,21 @@ function unitOf(rejection: WhatIsOut): WhatIsOut {
   }
 }
 
-/** The signs of a name. The sharp of a note is one, and what only divides its words is none. */
-const signsIn = (name: string): string => name.replace(/[\p{L}\p{N}\s_.,'"()[\]\\/-]+/gu, '')
+/** Whether a rejection is of all that lies together somewhere, and not of one thing alone. */
+const isWide = ({ within }: Rejection): boolean => within !== undefined
 
-/** Whether a rejection is called this. A folder is meant by its whole path, and by the end of that. A series can stand by itself or after its folder. */
-function isCalled(rejection: Rejection, asked: string): boolean {
-  const { what, name, within = '', id } = rejection
-  if (what === 'folder') {
-    const end = compared(namesIn(asked))
-    return end !== '' && compared(namesIn(handleOf(rejection))).endsWith(end)
-  }
-  if (what === 'series') {
-    const { path, series } = seriesIn(asked)
-    const lies = compared(namesIn(pathOf(within, id)))
-    return name === series && lies.endsWith(compared(namesIn(path)))
-  }
-  const plain = plainName(asked)
-  return plain === ''
-    ? name === asked
-    : plainName(name) === plain && signsIn(name) === signsIn(asked)
-}
-
-/** The rejections that are called this. Of the sounds in a library one that is written just so is meant, also where that was not rejected. */
+/** The rejections of one thing that is called this. Of the sounds in a library one that is written just so is meant, also where that was not rejected. */
 function calledSo(
   name: string,
   rejections: readonly Rejection[],
   named: readonly Thing[],
 ): readonly Rejection[] {
-  const all = rejections.filter((each) => isCalled(each, name))
+  const isCalled = likenessTo([name], JUST_SO)
+  const sureOf = (each: { readonly name: string }): number => isCalled([each.name])
+  const all = rejections.filter((each) => !isWide(each) && sureOf(each) > 0)
   const own = [...named.flatMap(({ its }) => its.entry ?? []), ...all.filter(isOfLibrary)]
-  const most = Math.max(...own.map((each) => likeness(each.name, name)))
-  return all.filter((each) => !isOfLibrary(each) || likeness(each.name, name) === most)
+  const most = Math.max(...own.map(sureOf))
+  return all.filter((each) => !isOfLibrary(each) || sureOf(each) === most)
 }
 
 /** What of a sound is allowed: itself, or the preset that an instrument is as it comes, where that was rejected and not the instrument. */
@@ -109,6 +83,15 @@ function allowedOf({ its, alone }: Thing, rejected: Rejected): Allowed {
     found?.what === 'preset' &&
     !all.some((each) => isSame(each, alone))
   return { unit: isAsItComes ? unitOf(found) : alone, its }
+}
+
+/** What a name brings back, where that is one thing. */
+function theOne(name: string, found: readonly Allowed[]): Lifting | Wrong {
+  if (found.length === 1) return { allowed: found }
+  const handles = [...new Set(found.map(({ unit }) => handleOf(unit)))]
+  return {
+    wrong: `${quoted(name)} is the name of ${found.length} things that were rejected. Send the one that is meant: ${listed(handles, 'or')}.`,
+  }
 }
 
 /** Reads a name in `allow` against all that is rejected. */
@@ -127,7 +110,7 @@ export async function lifting(
   const isHeard = isHeardAs(name, known.of)
   // Of two sounds with one name the one that was rejected is meant. A number is of one sound.
   const alike =
-    library && isOwn && !isHeard ? (await entriesNamed(library, name)).filter(isOut) : []
+    library && isOwn && !isHeard ? (await entriesNamed(library, name, JUST_SO)).filter(isOut) : []
   const out = (
     alike.length > 0
       ? alike.map((entry) => thingOf({ id: entry.id, name: entry.name, entry }))
@@ -136,7 +119,7 @@ export async function lifting(
 
   // Whatever tells of a rejection says how it is lifted, and that is taken as it stands.
   const exact = rejections.filter((each) => composed(handleOf(each)) === composed(name))
-  if (exact.length > 0) {
+  if (exact.some((each) => !isWide(each))) {
     const also = out.filter(
       ({ its, alone }) => !its.entry && !exact.some((each) => isSame(each, alone)),
     )
@@ -153,33 +136,35 @@ export async function lifting(
       : { offered: named.map(asOffered) }
   }
 
-  const all = calledSo(name, rejections, named)
-  const wide = all.filter(({ within }) => within !== undefined)
+  const lying = lyingCalled(name, known, rejections.filter(isWide))
+  const wide = rejections.filter((each) => lying.some((unit) => isSame(each, unit)))
+  // A sound that is called as the series beside it is comes back alone, as it is rejected alone.
+  const inOthers = lying.filter(
+    (unit) => (unit.what === 'folder' || !isOwn) && rejected.over(unit).length > 0,
+  )
+  const together = (wide.length > 0 ? wide.map(unitOf) : inOthers).map((unit) => ({ unit }))
+  // The path of a folder means the folder, whatever else is written like it. A series that is goes
+  // by the same path, so that is lifted where nothing keeps the folder out.
+  const isFolder = isPath(name) && lying[0]?.what === 'folder'
+  if (isFolder && together.length > 0) return theOne(name, together)
+  if (exact.length > 0) return { allowed: exact.map((each) => ({ unit: unitOf(each) })) }
+  if (isFolder) return { offered: lying.map((unit) => ({ unit })) }
+
   // Something that was made here and what comes with the package are both meant by a name they share.
   const isShipped = out.length > 0 && !isOwn
   const narrow = onceEach([
     ...out.map((each) => allowedOf(each, rejected)),
     // The name can be that of something else as well, or a number.
-    ...(isShipped ? [] : all.filter((each) => !wide.includes(each))).map((each) => ({
+    ...(isShipped ? [] : calledSo(name, rejections, named)).map((each) => ({
       unit: unitOf(each),
       its: ownOf(each, library),
     })),
   ]).map((each) => ({ ...each, called: wide }))
-  // A sound that is called as the series beside it is comes back alone, as it is rejected alone.
-  const series = isOwn ? [] : seriesCalled(name, known)
-  const lying = series.length > 0 ? series : foldersCalled(name, known)
-  const inOthers = lying.filter((unit) => rejected.over(unit).length > 0)
-  const folders = [wide.map((each) => ({ unit: unitOf(each) })), inOthers.map((unit) => ({ unit }))]
-  // The path of a folder means the folder, whatever in it is called the same.
-  const inOrder = isPath(name) ? [...folders, narrow] : [narrow, ...folders]
+  const inOrder: readonly (readonly Allowed[])[] = isPath(name)
+    ? [together, narrow]
+    : [narrow, together]
   const found = inOrder.find((each) => each.length > 0)
-  if (found && found.length > 1 && !isShipped) {
-    const handles = found.map(({ unit }) => handleOf(unit))
-    return {
-      wrong: `${quoted(name)} is the name of ${handles.length} things that were rejected. Send the one that is meant: ${listed(handles, 'or')}.`,
-    }
-  }
-  if (found) return { allowed: found }
+  if (found) return isShipped ? { allowed: found } : theOne(name, found)
   if (!isWrong(things)) return { offered: things.map(asOffered) }
   if (lying.length > 0) return { offered: lying.map((unit) => ({ unit })) }
   return isNumber(name) || name === ''

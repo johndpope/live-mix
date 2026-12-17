@@ -145,6 +145,88 @@ describe('a name that a search takes for that of several', () => {
   })
 })
 
+describe('a path where a sign alone tells two folders apart', () => {
+  const ROOT = '/music/By Key'
+  const file = (path: string, number: number) => listed(path, { number })
+  const keyed = libraryOf({
+    [ROOT]: [
+      ...['Cm', 'C#m', 'Fm', '_', '-'].map((key, index) =>
+        file(`${key}/Slow Bass.wav`, 50 + index),
+      ),
+      ...['Cm', 'C#m'].map((key, index) => file(`${key}/Old/Low Pad.wav`, 60 + index)),
+      ...['Loops Cm', 'Loops C#m'].map((key, index) => file(`${key}/Break.wav`, 70 + index)),
+    ],
+    // A folder in this one is called as the one above, and has one of the two keys.
+    '/music/More': [file('By Key/C#m/Slow Bass.wav', 80), file('By Key/C#m/Slow Lead.wav', 81)],
+  })
+  const [CM, SHARP] = [50, 51].map(madeId)
+
+  /** What a path leads to, with what is said of others that it could lead to as well. */
+  const means = async (asked: string, of = keyed): Promise<unknown> => {
+    const found = await entryNamed(of, asked)
+    return found && 'entry' in found ? [found.entry.id, found.said] : found
+  }
+
+  it.each([
+    [`${ROOT}/Cm/Slow Bass.wav`, CM],
+    [`${ROOT}/C#m/Slow Bass.wav`, SHARP],
+    [`${ROOT}/C#m/Slow Bass`, SHARP],
+    ['/MUSIC/by_key/c#M/slow-bass.WAV', SHARP],
+    // The end of a path, as an answer writes it.
+    ['By Key/Cm/Slow Bass', CM],
+    ['By Key\\Cm\\Slow Bass', CM],
+    ['by-key/cm/slow bass', CM],
+    ['Cm/Slow Bass', CM],
+    // With a folder between left out.
+    ['C#m/Low Pad', madeId(61)],
+    ['By Key/Cm/Low Pad', madeId(60)],
+    ['by key/c#m/low pad', madeId(61)],
+    // By a part of what the folder is called.
+    ['c#m/Break', madeId(71)],
+    [`${ROOT}/Cm/Break`, madeId(70)],
+    // Two that are nothing but signs.
+    [`${ROOT}/_/Slow Bass.wav`, madeId(53)],
+    [`${ROOT}/-/Slow Bass.wav`, madeId(54)],
+  ])('is that of the one that is written so, and of no other: %s', async (asked, id) => {
+    expect(await means(asked)).toEqual([id, undefined])
+  })
+
+  it('is that of both where it is the end of both, and the other one is told', async () => {
+    for (const asked of ['By Key/C#m/Slow Bass', 'C#m/Slow Bass']) {
+      expect(await means(asked)).toEqual([
+        expect.any(String),
+        expect.stringMatching(/^2 sounds are called "Slow Bass", and the one in ".+" was taken\. /),
+      ])
+    }
+  })
+
+  it('leads to the other one where that is all there is, as a name does', async () => {
+    expect(await means(`${ROOT}/F#m/Slow Bass.wav`)).toEqual([madeId(52), undefined])
+    expect(await means('By Key/Cm/Slow Lead')).toEqual([madeId(81), undefined])
+  })
+
+  it('is that of a file as it lies, whatever its sound is called', async () => {
+    const twice = libraryOf({
+      '/music/Hits': [
+        file('A/Kick.wav', 1),
+        file('A/Kick.aif', 2),
+        // The same sound once more, and beside it one that a sign alone tells from that.
+        file('B/Boom.wav', 1),
+        file('B/Boom!.wav', 3),
+      ],
+    })
+    expect(await means('/music/Hits/A/Kick.wav', twice)).toEqual([madeId(1), undefined])
+    expect(await means('/music/Hits/A/Kick.aif', twice)).toEqual([madeId(2), undefined])
+    expect(await means('Hits/B/Boom.wav', twice)).toEqual([madeId(1), undefined])
+    expect(await means('Hits/B/Boom!.wav', twice)).toEqual([madeId(3), undefined])
+    // Each of the two is one of that name where nothing says which.
+    expect(await means('Hits/A/Kick', twice)).toEqual([
+      expect.any(String),
+      expect.stringMatching(/^2 sounds are called "Kick"/),
+    ])
+  })
+})
+
 describe('a text', () => {
   it('is the name of a file by how it ends', () => {
     const read = ['a.wav', 'a.WAVE', 'a.bwf', 'a.aif', 'a.aiff', 'a.aifc', 'a.flac', 'a.caf']

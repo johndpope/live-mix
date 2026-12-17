@@ -556,6 +556,19 @@ describe('the sound that is meant', () => {
     textOf(await say({ sound: 'Hits/Torn Snare.wav', family: 'rim' }))
   })
 
+  it('is one of those that are called so there, and of no others', async () => {
+    const files = ['Low/808 C.wav', 'Low/808 C.aif', 'High/808 C.wav', 'High/808 C#.wav']
+    const { say } = its({
+      library: libraryOf({
+        [PACK]: files.map((path, index) => listed(path, { number: index + 1 })),
+      }),
+    })
+    const told = async (sound: string): Promise<string> =>
+      textOf(await say({ sound, family: 'bass' }), true)
+    expect(await told('808 C')).toContain('3 of the sounds are called "808 C"')
+    expect(await told('Low/808 C')).toContain('2 of the sounds are called "Low/808 C"')
+  })
+
   it('is one of their own, and nothing that comes with the package or was made', async () => {
     const { say, host } = its()
     const report = { problems: [] } as never
@@ -603,12 +616,14 @@ describe('the sound that is meant', () => {
   })
 
   it('is not said to be missing where only its name is another by now', async () => {
-    const { say } = its()
+    const { say, line } = its()
     textOf(await say({ sound: KICK, name: 'Small Tom' }))
-    const text = textOf(await say({ sound: 'Hits/Crumb Kick.wav', family: 'tom' }), true)
+    const text = textOf(await say({ sound: 'Crumb Kick.wav', family: 'tom' }), true)
     expect(text).toBe(
-      'The library has nothing that is called "Hits/Crumb Kick.wav". One that was given another name is found by that. add_sounds with the folder it lies in takes it in, or tells why it was passed over.',
+      'The library has nothing that is called "Crumb Kick.wav". One that was given another name is found by that. add_sounds with the folder it lies in takes it in, or tells why it was passed over.',
     )
+    // With its folder before it, it is where the file lies.
+    expect(textOf(await say({ sound: 'Hits/Crumb Kick.wav', family: 'tom' }))).toContain(line(KICK))
   })
 
   it('can be among those that were not read yet, and then that is told', async () => {

@@ -14,7 +14,7 @@ export type FoundPlace = { readonly within: Within } | { readonly near: readonly
 /** Finds the folder a call means. One that is called just this comes before all that have it in their names. */
 export async function placeNamed(library: ToolLibrary, asked: string): Promise<FoundPlace> {
   const names = namesIn(asked)
-  const place = inNamed(library, names) ?? { path: names.join('/') }
+  const [place = { path: names.join('/') }]: readonly Within[] = inNamed(library.folders(), names)
   // A folder that was named is there also before anything in it was read.
   if (place.folder !== undefined && place.path === '') return { within: place }
   for (const within of [{ ...place, whole: true }, place]) {

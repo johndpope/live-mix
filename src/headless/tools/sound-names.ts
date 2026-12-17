@@ -17,6 +17,7 @@ import { plainName } from '../names'
 import { asItComes, STOCK_DEVICES } from '../piece/sounds'
 import { type BankNames, bankNames, BETWEEN, writtenOf } from './bank-names'
 import { type ToolHost } from './host'
+import { type Writing } from './likeness'
 import { type Nowhere } from './memory-works'
 import { entryNamed, isFileName, isPlace } from './named'
 import { type KeptWork, readWorkName } from './works'
@@ -90,12 +91,14 @@ export type IsOut = (its: Offered | LibraryEntry) => boolean
  * a person has. After those comes what a part does not know by this name: the
  * title of a sound effect, and all that others go through. Undefined for a text
  * that is nobody's name, which a part takes for words. Of a person's own sounds
- * one that is out is taken only where all that are called so are.
+ * one that is out is taken only where all that are called so are. How surely one
+ * has to be called so is told by the writings.
  */
 export async function soundCalled(
   name: string,
   { works, library }: Pick<ToolHost, 'works' | 'library'>,
   isOut: IsOut = () => false,
+  writings?: readonly Writing[],
 ): Promise<Meant | Nowhere | undefined> {
   const [named] = bankNamed(name)
   if (named?.kind === 'sound') return named
@@ -103,7 +106,7 @@ export async function soundCalled(
   if ('work' in made && made.work.kind === 'sound') return ofWork(made.work, name)
   // A sound effect that is asked for by its id comes before what a person has under that name.
   const isEffect = named?.kind === 'recipe' && named.id === name
-  const own = library && !isEffect ? await entryNamed(library, name, isOut) : undefined
+  const own = library && !isEffect ? await entryNamed(library, name, isOut, writings) : undefined
   if (!own) return named ?? lacksPreset(name, isOut)
   if ('wrong' in own) return own
   const { entry, said } = own

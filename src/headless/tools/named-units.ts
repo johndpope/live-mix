@@ -10,16 +10,17 @@ import { catalogueEntries, type CatalogueEntry, searchCatalogue } from '../catal
 import { entryOfPreset } from '../catalogue/entries'
 import { packedPreset } from '../catalogue/packs'
 import { readTrial, type TrialSound } from '../listening/kept'
-import { listed, nearestNames } from '../names'
+import { listed, nearestNames, plainName } from '../names'
 import { drumNamed, kitDrums, kitsWith } from '../piece/drums'
 import { counted, quoted } from '../say'
 import { writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
+import { JUST_SO, likenessTo, stepsIn, surest } from './likeness'
 import { WELL } from './look'
 import { noSound, type Nowhere, saidWhole } from './memory-works'
 import {
-  compared,
+  entriesNamed,
   entryNamed,
   isFileName,
   isPlace,
@@ -29,7 +30,7 @@ import {
   upFrom,
 } from './named'
 import { inSentences } from './named-audio'
-import { composed, folderAt, nameOfFolder, pathOf, playedBy, rootsOf, seriesOf } from './rejected'
+import { folderAt, isSame, nameOfFolder, pathOf, playedBy, rootsOf, seriesOf } from './rejected'
 import { type SaidOfSounds, type WhatIsOut } from './rejections'
 import { calledBy } from './say-bank'
 import {
@@ -201,7 +202,7 @@ async function calledSo(
   const only = (its: Meant | Nowhere): readonly Meant[] | Nowhere => ('wrong' in its ? its : [its])
   if (isId(name)) return only(await ownNamed(name, host.library))
   if (readWorkName(name).version !== undefined) return only(await madeNamed(name, host.works))
-  const meant = await soundCalled(name, host, isOut)
+  const meant = await soundCalled(name, host, isOut, JUST_SO)
   if (meant) return 'wrong' in meant ? meant : [meant, ...(await alsoCalled(name, meant, host))]
   // A preset is known without its instrument where no other has one of that name.
   const presets = presetsCalled(name)
@@ -293,16 +294,26 @@ async function madeNamed(asked: string, works: Works): Promise<Meant | Nowhere> 
   return ofWork(found.work, asked)
 }
 
+/** A sound of the library, as it is told where another name was sent. */
+const nearSaid = ({ id, name }: Pick<LibraryEntry, 'id' | 'name'>): string =>
+  `${id} (${quoted(name)})`
+
+/** What a piece takes for a sound of the library by this name. */
+async function ownLike(name: string, { host: { library } }: Known): Promise<readonly string[]> {
+  const all = library ? await entriesNamed(library, name) : []
+  return all.slice(0, NEAREST).map(nearSaid)
+}
+
 /** Why a text is the name of no sound, with what is called much like it. */
 async function nowhere(name: string, known: Known): Promise<Nowhere> {
   if (isFileName(name)) {
     return {
       wrong: `The library has no sound ${JSON.stringify(name)}. A file from elsewhere goes by its number in a trial, with the trial in "of".`,
-      near: [],
+      near: await ownLike(name, known),
     }
   }
   if (isPath(name)) {
-    const near = foldersLike(name, known)
+    const near = [...(await ownLike(name, known)), ...foldersLike(name, known)]
     const wrong = `${JSON.stringify(name)} is no folder of the library, and no sound in one.`
     return { wrong: near.length > 0 ? wrong : `${wrong} sound_folders lists its folders.`, near }
   }
@@ -337,7 +348,7 @@ async function nearTo(asked: string, { host, entries }: Known): Promise<string[]
   ]
   const { hits: shipped } = searchCatalogue(catalogueEntries(), query)
   return [
-    ...own.map(({ id, name }) => `${id} (${quoted(name)})`),
+    ...own.map(nearSaid),
     ...shipped.filter(({ meets }) => meets >= WELL).map(({ entry }) => writtenOf(entry)),
   ]
 }
@@ -380,22 +391,28 @@ function foldersIn({ host: { library }, entries }: Known): ReadonlyMap<string, W
   return folders
 }
 
-/** The folders of a library that are called this. One is meant by its whole path, and by the end of that. */
-export function foldersCalled(asked: string, known: Known): readonly WhatIsOut[] {
-  const folders = [...foldersIn(known)]
-  const whole = composed(asked.trim().replace(/[\\/]+$/, ''))
-  const found = folders.find(([path]) => composed(path) === whole)
-  if (found) return [found[1]]
-  const end = compared(namesIn(asked))
-  const isMeant = (path: string): boolean => compared(namesIn(path)).endsWith(end)
-  return end === '' ? [] : folders.flatMap(([path, its]) => (isMeant(path) ? [its] : []))
+/** The names on the way to a folder or a series, from the top of its disk. */
+const wayTo = ({ id, within = '', series = '' }: WhatIsOut): readonly string[] =>
+  stepsIn(`${pathOf(within, id)}/${series}`)
+
+/**
+ * Those of some folders and series that are called this. One is meant by its
+ * whole path, and by the end of that where there is a letter in its name.
+ */
+function calledThis(asked: string, all: readonly WhatIsOut[]): readonly WhatIsOut[] {
+  const steps = stepsIn(asked)
+  const sureOf = likenessTo(steps, JUST_SO)
+  const hasLetters = plainName(steps.at(-1) ?? '') !== ''
+  return surest(all, (each) => {
+    const way = wayTo(each)
+    const isMeant = hasLetters || each.what === 'series' || way.length === steps.length
+    return isMeant ? sureOf(way) : 0
+  })
 }
 
-/** The name of a series, with what stands before it: the path of its folder, or nothing. */
-export function seriesIn(asked: string): { readonly path: string; readonly series: string } {
-  const start = 1 + Math.max(asked.lastIndexOf('/'), asked.lastIndexOf('\\'))
-  return { path: asked.slice(0, start), series: composed(asked.slice(start)) }
-}
+/** The folders of a library that are called this. */
+export const foldersCalled = (asked: string, known: Known): readonly WhatIsOut[] =>
+  calledThis(asked, [...foldersIn(known).values()])
 
 /** Where an entry of the library lies. */
 const placesIn = (entry: LibraryEntry, { library }: ToolHost): readonly SoundPlace[] =>
@@ -407,21 +424,52 @@ const seriesAt = (lies: WhatIsOut, series: string): WhatIsOut => ({
   ...{ what: 'series', series, name: series },
 })
 
-/** The series of a library that are called this, as every answer calls them: with the path of the folder before the name, or by that alone. */
-export function seriesCalled(asked: string, known: Known): readonly WhatIsOut[] {
-  const { path, series } = seriesIn(asked)
-  if (!series.includes('#')) return []
+/** Whether something is called what a path ends with, whatever stands before that. */
+function isItsName(asked: string): (name: string) => boolean {
+  const sureOf = likenessTo(stepsIn(asked).slice(-1), JUST_SO)
+  return (name) => sureOf([name]) > 0
+}
+
+/** The series of a library, in whatever folder, with the name that a path ends with. */
+function seriesIn(asked: string, known: Known): readonly WhatIsOut[] {
+  // Most names are of none, and all that the library has is gone through for one.
+  if (!stepsIn(asked).at(-1)?.includes('#')) return []
   const { host, entries } = known
   const roots = rootsOf(host.library)
-  const lie = new Set(
-    entries
-      .filter(({ name }) => seriesOf(name) === series)
-      .flatMap((entry) => placesIn(entry, host).map((place) => folderAt(roots, place))),
+  const isIt = isItsName(asked)
+  const lying = new Map<string, Set<string>>()
+  for (const entry of entries) {
+    const series = seriesOf(entry.name)
+    if (!isIt(series)) continue
+    for (const place of placesIn(entry, host)) {
+      const path = folderAt(roots, place)
+      lying.set(path, new Set([...(lying.get(path) ?? []), series]))
+    }
+  }
+  return [...foldersIn(known)].flatMap(([path, lies]) =>
+    [...(lying.get(path) ?? [])].map((series) => seriesAt(lies, series)),
   )
-  const folders = path === '' ? [...foldersIn(known).values()] : foldersCalled(path, known)
-  return folders
-    .filter(({ within = '', id }) => lie.has(pathOf(within, id)))
-    .map((lies) => seriesAt(lies, series))
+}
+
+/** The series of a library that are called this, as every answer calls them: with the path of the folder before the name, or by that alone. */
+export const seriesCalled = (asked: string, known: Known): readonly WhatIsOut[] =>
+  calledThis(asked, seriesIn(asked, known))
+
+/**
+ * The folders and the series that are called this, of a library and of some
+ * that may not be there any more. A path that is written as both of them lie
+ * means the folder.
+ */
+export function lyingCalled(
+  asked: string,
+  known: Known,
+  gone: readonly WhatIsOut[] = [],
+): readonly WhatIsOut[] {
+  const there = [...foldersIn(known).values(), ...seriesIn(asked, known)]
+  const all = calledThis(asked, [...there, ...gone])
+  const folders = isPath(asked) ? all.filter(({ what }) => what === 'folder') : []
+  const meant = folders.length > 0 ? folders : all
+  return meant.filter((each, index) => index === meant.findIndex((other) => isSame(each, other)))
 }
 
 /**
@@ -434,8 +482,8 @@ function isSeries(
   found: readonly Meant[] | Nowhere | undefined,
   known: Known,
 ): boolean {
-  const { series } = seriesIn(asked)
-  const isNamed = found && !('wrong' in found) && found.some(({ name }) => name === series)
+  const isIt = isItsName(asked)
+  const isNamed = found && !('wrong' in found) && found.some(({ name }) => isIt(name))
   return !isNamed && seriesCalled(asked, known).length > 0
 }
 

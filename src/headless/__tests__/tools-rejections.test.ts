@@ -216,16 +216,17 @@ describe('all that goes with a sound', () => {
     expect(await keptIn(its)).toMatchObject([{ what: 'folder', ...kept }])
   })
 
-  it('is a folder that is named by its whole path, where another differs from it in a sign alone', async () => {
-    const library = libraryOf({
-      [PACKS]: [...kicks('Kicks', ['1'], 1), ...kicks('Kicks!', ['2'], 2)],
-    })
-    const its = hostWith({ library })
-    const [wrong] = await wrongIn(its, { reject: ['Kicks'], whole: 'folder' })
-    expect(wrong).toContain('"Kicks" is the name of 2 folders')
-    await say(its, { reject: [`${PACKS}/Kicks`], whole: 'folder' })
-    expect(await keptIn(its)).toMatchObject([{ what: 'folder', within: PACKS, id: 'Kicks' }])
-  })
+  it.each(['Kicks', `${PACKS}/Kicks`])(
+    'is a folder that is written just so, where another differs from it in a sign alone: %s',
+    async (asked) => {
+      const library = libraryOf({
+        [PACKS]: [...kicks('Kicks!', ['2'], 2), ...kicks('Kicks', ['1'], 1)],
+      })
+      const its = hostWith({ library })
+      await say(its, { reject: [asked], whole: 'folder' })
+      expect(await keptIn(its)).toMatchObject([{ what: 'folder', within: PACKS, id: 'Kicks' }])
+    },
+  )
 
   it('is one of two folders of a name only where it is said which', async () => {
     const [wrong] = await wrongIn(host, { reject: ['Kicks'], whole: 'folder' })
