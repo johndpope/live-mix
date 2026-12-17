@@ -1570,6 +1570,95 @@ describe('one bar over and over', () => {
   })
 })
 
+describe('a thrown rhythm', () => {
+  const fault = faultNamed('thrown_rhythm')
+
+  /** Where in each bar of a piece a part strikes its chords, in beats, and how hard. */
+  const struckIn = (piece: Piece, part: string): (readonly [beat: number, velocity: number])[][] =>
+    piece.form.flatMap(({ lines, bars, beatsPerBar }) => {
+      const hits = (lines.get(part) ?? []).flatMap((line) =>
+        line.kind === 'follow' ? (line.options.rhythm ?? []) : [],
+      )
+      return Array.from({ length: bars }, (_, bar) =>
+        hits
+          .filter(({ beat }) => Math.floor(beat / beatsPerBar) === bar)
+          .map(({ beat, velocity }) => [beat - bar * beatsPerBar, velocity] as const),
+      )
+    })
+
+  it.each(
+    atEach(fault, [
+      { name: 'station', part: 'stabs' },
+      { name: 'bedroom', part: 'keys' },
+    ]),
+  )(
+    'in $name: "$part" strikes somewhere else in the first $strength of every four bars, and as often',
+    async ({ name, part, strength }) => {
+      const { document } = pieceNamed(name)
+      const planted = plant(fault, pieceNamed(name), strength)
+      const bars = strength === 1 ? '1 bar' : `${strength} bars`
+      expect(planted.said).toBe(`"${part}" strikes its chords somewhere else in ${bars} of every 4`)
+      const before = await read(document, { change: {}, said: '' })
+      const after = await read(document, planted)
+      const [were, are] = [before, after].map((piece) => struckIn(piece, part))
+      expect(are.map((bar) => bar.length)).toEqual(were.map((bar) => bar.length))
+      const isMoved = are.map((bar, n) => JSON.stringify(bar) !== JSON.stringify(were[n]))
+      expect(isMoved).toEqual(were.map((_, n) => n % 4 < strength))
+      const others = (of: Piece) =>
+        of.form.map(({ lines }) => [...lines].filter(([p]) => p !== part))
+      expect(others(after)).toEqual(others(before))
+    },
+  )
+
+  it('is thrown anew for each section, also for one that is like another', async () => {
+    const { document } = pieceNamed('station')
+    const piece = await read(document, plant(fault, pieceNamed('station'), 4))
+    const bars = struckIn(piece, 'stabs')
+    expect(bars.slice(0, 8)).not.toEqual(bars.slice(8))
+  })
+
+  /** Four bars of chords that a piano plays in this way. */
+  const played = (keys: JsonObject['x'], more: JsonObject = {}): JsonObject => ({
+    ...{ tempo: 240, parts: { keys: { sound: 'felt-piano' } } },
+    sections: { A: { bars: 4, chords: 'C | F | Am | G', play: { keys }, ...more } },
+  })
+  const often = { follow: 'chords', rhythm: 'X..o..x.' }
+
+  it.each([
+    ['sixteenths', { follow: 'chords', rhythm: 'X..o..x....o....' }, 0.25],
+    ['thirds of a beat', { follow: 'chords', rhythm: 'X.o.x.x.o.x.', step: 1 / 3 }, 1 / 3],
+  ])('keeps how hard its strokes are, and stays on the steps: %s', async (_, keys, step) => {
+    const { report } = await reporter.of(played(often))
+    const document = played(keys)
+    const [were, are] = [{ change: {}, said: '' }, plant(fault, { document, report }, 4)].map(
+      (planted) => read(document, planted),
+    )
+    const [[before], after] = [struckIn(await were, 'keys'), struckIn(await are, 'keys')]
+    const hard = (bar: typeof before): number[] => bar.map(([, velocity]) => velocity).sort()
+    for (const bar of after) {
+      expect(hard(bar)).toEqual(hard(before))
+      for (const [beat] of bar) expect(beat / step).toBeCloseTo(Math.round(beat / step), 6)
+    }
+  })
+
+  it('fits no part that has no rhythm over the chords, or no other one with as many strokes', async () => {
+    const { report } = await reporter.of(played(often))
+    const { piece } = report
+    if (!piece) throw new Error('no piece')
+    const fits = (keys: JsonObject['x'], more: JsonObject = {}, of = report): boolean =>
+      fault.plant({ document: played(keys, more), report: of }, 4, 0) !== undefined
+    expect(fits(often)).toBe(true)
+    expect(fits('C4:4 | F4:4 | A4:4 | G4:4')).toBe(false)
+    expect(fits('chords')).toBe(false)
+    expect(fits({ follow: 'chords', every: 2 })).toBe(false)
+    expect(fits({ ...often, follow: 'bass' })).toBe(false)
+    expect(fits({ ...often, rhythm: 'xxxx' })).toBe(false)
+    expect(fits(often, { pickup: 1 })).toBe(false)
+    const parts = piece.parts.map((part) => ({ ...part, loudness: null }))
+    expect(fits(often, {}, { ...report, piece: { ...piece, parts } })).toBe(false)
+  })
+})
+
 describe('at its strongest', () => {
   // Which of them a report finds at which strength is what the survey is for. This is one that it does.
   it.each(FAULTS)('$name is found by the report, where something looks for it', async (fault) => {

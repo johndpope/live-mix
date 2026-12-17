@@ -5,6 +5,7 @@
  */
 
 import { oneBar } from './bars'
+import { thrownRhythm } from './figure'
 import { lowThirds, wrongNote } from './notes'
 import { late, secondBass, silenced, turnedDown, turnedUp } from './parts'
 import { emptied, rest } from './silences'
@@ -16,5 +17,6 @@ export { type Fault, type FinishedPiece, type Planted } from './types'
 /** All of them: those done to a part or a place in it, and then those done to the whole. */
 export const FAULTS: readonly Fault[] = [
   ...[turnedDown, turnedUp, wrongNote, secondBass, late, lowThirds, rest],
-  ...[silenced, oneBar, emptied, tooLoud, filtered, tilt, toTheMiddle, noRooms, shortFade],
+  ...[silenced, oneBar, thrownRhythm, emptied],
+  ...[tooLoud, filtered, tilt, toTheMiddle, noRooms, shortFade],
 ]

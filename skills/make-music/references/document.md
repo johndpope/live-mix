@@ -113,6 +113,6 @@ The effects of the part, then its level and its pan. There a share leaves for th
 
 - `play` takes a row of notes or a list of rows, `steps` for drums, `hold` or `cut` for a loop or a long recording, and `follow` for chords.
 - `chords` on a section: [notation](notation.md). `pedal` on one, in place of the part's: [pedal](pedal.md). `performing` plays as a hand does: [performing](performing.md). `range` on a part says how many dB `ff` lies over `pp`.
-- `"duck": "kick"` on a part that gives way to each written stroke of the kick: 6 dB down, and back in half a beat.
+- `"duck": "kick"`, or a list of parts, on one that gives way to their written strokes by 6 dB, back in half a beat.
 
 Where nothing is said it is 100 BPM, 4/4, -14 LUFS with peaks at -1 dB, and a send of -12 dB. Without a `key` no loop is moved to another. The most are 32 parts, 8 rows at once in one, ten minutes, 64 values in a move, and 7 `semitones` for a cut.

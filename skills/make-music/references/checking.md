@@ -7,9 +7,9 @@ What the report says, and the list before the last render.
 ## The report, in this order
 
 1. **Problems.** Mend them all first, and read "filled in or mended": a value past its range is changed. A `hidden_part` is not too soft: something else fills its range ([mixing](mixing.md)).
-2. **The sections, in LUFS**: the form as it is heard. But one loud chord carries the number of its scene: measure the bars before it alone.
-3. **Each part in each section.** The highest number leads there, by 2 at least. If that is not the part you meant, this is the round. `behind` under `heard` says that the others cover most of a part. The table tells nothing of a phone.
-4. **The last column of the parts.** `8, all alike` only went round. Where all have `20, 4 different`, the piece did ([variation](variation.md)).
+2. **The sections, in LUFS**: the form as it is heard. One loud chord carries the number of its scene: measure the bars before it.
+3. **Each part in each section.** The highest number leads there, by 2 at least. If you meant another, this is the round. `behind` under `heard` says that the others cover most of a part. The table tells nothing of a phone.
+4. **The last column of the parts.** If all have `20, 4 different`, the piece only went round ([variation](variation.md)). Over a drum machine chords want `figure` there ([grooves](grooves.md)).
 5. **`pedal:` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings into the next chord ([pedal](pedal.md)).
 6. **Worth a look.** Low thirds, notes beside the chord and how a hand strikes ([performing](performing.md)) are more than taste: look at each. Of the rest answer one line, or none.
 
@@ -83,23 +83,23 @@ Go through it all at the final loudness. Only the copy for a phone stays at -24,
 7. For a dance floor the kick lies 6 dB or more over the bass ([mixing](mixing.md)).
 8. In its longest rest something rings on, no half second under -60, yet one second lies 30 dB under the whole, or noise runs under all of it.
 9. A player ends it, and the last ten seconds fall evenly, on a phone too ([composing](composing.md)). One last piano chord loses 10 dB in its first second: leave it so.
-10. The notes once more: [lining-up](lining-up.md).
+10. The notes again: [lining-up](lining-up.md).
 
 ## Then somebody hears it
 
 **First one who does not know the story**, for you hear what you meant. If you can start another agent, give it the sound alone, beside a piece that the person liked and one that they did not, equally loud and without names: sing me the tune, where are you lost, where would you stop, which would you send? If it ranks those two wrongly, look up its seconds and leave its taste.
 
-**Then the person.** After three rounds send the path, what was measured, and one question about one place ([by-ear](by-ear.md)). If nobody answers, stop when the list asks for nothing more.
+**Then the person.** After three rounds send the path, what was measured, and one question about one place ([by-ear](by-ear.md)). If nobody answers, stop when the list asks for nothing.
 
 Send what they say to `keep_verdict`, in their own words, and keep it in `taste.md` beside the music.
 
 ## From their words to a change
 
-- **The same part again, after a mend**: the idea is wrong and not the detail. Hear the piece without it, and write another.
-- **Like a machine**: a hand and its strengths ([performing](performing.md)), a foot ([pedal](pedal.md)), or a recording in place of written notes.
+- **The same part again, after a mend**: the idea is wrong, not the detail. Hear the piece without it, and write another.
+- **Like a machine**: a hand and its strengths ([performing](performing.md)), a foot ([pedal](pedal.md)), or a recording in place of notes.
 - **Boring**: the story ([composing](composing.md)), what opens and what stops ([movement](movement.md)), then the last column.
 - **Heard that already**: what is new in each hearing ([variation](variation.md)).
-- **It sits apart, it is sharp, it is late**: stroke by stroke ([glue](glue.md)).
+- **It sits apart, is sharp, is late**: stroke by stroke ([glue](glue.md)).
 - **Fake**: the sound that has the tune, key by key ([notation](notation.md)). **Too clean**: dirt on the drums, and no rain or crackle. **Noisy**: what lies under everything ([mixing](mixing.md)).
-- **Not big enough**: the bars before it.
+- **Not big enough**: the bars before it. **Empty, thin**: who fills a groove ([layers](layers.md)).
 - **The tune is lost, muddy, too busy**: who leads, and what lies in its place ([mixing](mixing.md)).

@@ -10,6 +10,7 @@ import { type BankNote, type BankPart, type BankPhrase } from '../../game/types'
 import { inline, type JobRun, type Workers } from '../jobs'
 import { type Move, type MoveTarget, type Piece, type PiecePart } from '../piece/format'
 import { HeldRenders } from '../piece/held'
+import { leadersOf } from '../piece/lanes'
 import { levelInGroup } from '../piece/levels'
 import { type MakingWith, struckOn } from '../piece/make'
 import { type MadePart, madeInto } from '../piece/mix'
@@ -261,7 +262,7 @@ function lostOf(
         : `the space ${quoted(name)}`,
     ),
     ...parts.flatMap(({ name, duck }) =>
-      duck ? [`how ${quoted(name)} steps back for ${quoted(duck.by)}`] : [],
+      duck ? [`how ${quoted(name)} steps back for ${leadersOf(duck)}`] : [],
     ),
     ...parts.flatMap(({ name, rangeDb }) =>
       rangeDb === undefined ? [] : [`the "range" of ${quoted(name)}`],

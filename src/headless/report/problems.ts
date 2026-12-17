@@ -4,6 +4,7 @@
 
 import { type JsonObject } from '../../core/json'
 import { type Duck, MIX, type Way } from '../piece/format'
+import { leadersOf } from '../piece/lanes'
 import { dbOf, gainOf, HOP_SEC, loudnessOf } from '../piece/series'
 import { type PlacedSection } from '../piece/timeline'
 import { amount, counted, quoted } from '../say'
@@ -170,7 +171,7 @@ function softParts(heard: HeardPiece): Wrong[] {
     const by =
       rows.moved < rows.ducked
         ? 'its moves take'
-        : `stepping back for ${quoted(part.duck?.by ?? '')} takes`
+        : `stepping back for ${part.duck ? leadersOf(part.duck) : ''} takes`
     const far = (limit: number): Spot[] => {
       const all = bars.map((bar) => ({ ...bar, weight: rows.takenIn(bar.from, bar.to) }))
       return joined(holding(all, ({ weight }) => weight - limit))
@@ -280,12 +281,16 @@ function nearer(
     const names = part.group === undefined ? [part.name] : [part.name, part.group]
     return { try: stilled(document, names, ['level']) }
   }
-  const { by, note } = part.duck ?? { by: '' }
-  const drums = rendered.prepared.piece.parts.find(({ name }) => name === by)?.sound.drums ?? {}
-  const voice = Object.keys(drums).find((name) => drums[name] === note)
-  return {
-    try: { parts: { [part.name]: { duck: { by, ...(voice && { voice }), ...GENTLE } } } },
-  }
+  const { parts } = rendered.prepared.piece
+  const leaders = (part.duck?.by ?? []).map((leader) => {
+    const drums = parts.find(({ name }) => name === leader.part)?.sound.drums ?? {}
+    const voice = Object.keys(drums).find((name) => drums[name] === leader.note)
+    return { by: leader.part, ...(voice && { voice }) }
+  })
+  // Among several a drum is named after its part.
+  const names = leaders.map(({ by, voice }) => (voice ? `${by}.${voice}` : by))
+  const led = leaders.length > 1 ? { by: names } : leaders[0]
+  return { try: { parts: { [part.name]: { duck: { ...led, ...GENTLE } } } } }
 }
 
 /** Where moves are taken out: of these sections, and of what goes over the whole piece. */

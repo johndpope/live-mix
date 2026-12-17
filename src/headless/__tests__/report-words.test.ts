@@ -296,6 +296,29 @@ describe('a report as text', () => {
     expect(text).toContain('| 4 and 1 piece | D3 to A4 |')
   })
 
+  it('says that a rhythm goes round, and how often where that is not all the time', () => {
+    const figure = { bars: 2, row: 'x..x..x.........|..x...x...x.....', stretches: 16 }
+    const said = (counts: { same: number; near: number; again: number }, different = 8) => {
+      const text = reportText(
+        report({ parts: [part('keys', { different, figure: { ...figure, ...counts } })] }),
+      )
+      return text
+        .split('\n')
+        .find((line) => line.startsWith('keys |'))
+        ?.split(' | ')
+        .at(-1)
+    }
+    expect(said({ same: 16, near: 16, again: 16 })).toBe('32, 8 different, 2-bar figure')
+    // One stroke more or less is still the figure.
+    expect(said({ same: 12, near: 15, again: 14 })).toBe('32, 8 different, 2-bar figure 15 of 16')
+    // Each section has one of its own.
+    expect(said({ same: 8, near: 8, again: 16 })).toBe('32, 8 different, 2-bar figures')
+    expect(said({ same: 6, near: 7, again: 13 })).toBe('32, 8 different, 2-bar figures 13 of 16')
+    // Two bars can come in any order, and one can not.
+    expect(said({ same: 16, near: 16, again: 16 }, 2)).toBe('32, 2 different, 2-bar figure')
+    expect(said({ same: 16, near: 16, again: 16 }, 1)).toBe('32, all alike')
+  })
+
   it('cuts a long name short in a table', () => {
     const name = 'a name that is as long as a name can be in here'
     const text = reportText(report({ parts: [part(name)], sections: [section(name, 1, [name])] }))

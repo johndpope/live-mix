@@ -363,9 +363,38 @@ describe('a part that steps back', () => {
     const [drums] = perform(piece, timeline)
     const { duck } = piece.parts[1]
     if (!duck) throw new Error('it steps back for nothing')
-    const strokes = strokesFor(duck, drums.notes, timeline)
+    const strokes = strokesFor(duck, [drums], timeline)
     expect(drums.notes.length).toBeGreaterThan(strokes.length)
     expect(strokes.every(({ backSec }) => Math.abs(backSec - 0.5) < 1e-9)).toBe(true)
     expect(strokes[0].atSec).toBe(0)
+  })
+
+  it('counts the strokes of several in the order in which they fall', async () => {
+    const piece = await pieceOf({
+      feel: STRICT,
+      parts: {
+        drums: { sound: 'drum-kit' },
+        keys: { sound: 'felt-piano' },
+        pad: { sound: 'felt-piano', duck: { by: ['keys', 'kick'], down: 6, back: 0.25 } },
+      },
+      sections: {
+        A: {
+          bars: 1,
+          play: {
+            drums: { steps: { kick: 'x.......x.......', snare: '....x.......x...' } },
+            keys: 'r:1.5 [C4 E4]:0.5 r:1.5 G4:0.5',
+          },
+        },
+      },
+    })
+    const timeline = new Timeline(piece.form, piece.loop)
+    const { duck } = piece.parts[2]
+    if (!duck) throw new Error('it steps back for nothing')
+    const strokes = strokesFor(duck, perform(piece, timeline), timeline)
+    // The kick on one and three, and between them the hand, whose chord is two notes.
+    expect(strokes.map(({ atSec }) => atSec)).toEqual([0, 0.75, 0.75, 1, 1.75])
+    const points = duckingOf(duck.down, strokes, 0, 2)
+    for (const at of [0, 0.75, 1, 1.75]) expect(down(points, at + 0.005)).toBeCloseTo(-6)
+    for (const at of [0.5, 0.99, 1.5]) expect(down(points, at)).toBeCloseTo(0)
   })
 })

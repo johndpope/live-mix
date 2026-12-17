@@ -28,6 +28,13 @@ const TUNE: JsonObject = {
   form: 'A B A',
 }
 
+/** The cells of what is said of each part of a piece, one line for each. */
+async function linesOf(document: JsonObject): Promise<readonly (readonly string[])[]> {
+  const lines = outlineText(outlinePiece(await pieceOf(document))).split('\n')
+  const from = lines.findIndex((line) => line.startsWith('part |')) + 1
+  return lines.slice(from, lines.indexOf('', from)).map((line) => line.split(' | '))
+}
+
 describe('the outline of a piece', () => {
   it('is what its report says that nothing has to be heard for', async () => {
     const { report, rendered } = await new Reporter().of(TUNE)
@@ -209,6 +216,77 @@ describe('the outline of a piece', () => {
     expect(await said({})).toEqual(['struck_at_once keys', 'one_touch keys'])
     // A hand rolls the chords. How hard they are struck is for whoever writes it.
     expect(await said({ performing: true })).toEqual(['one_touch keys'])
+  })
+
+  it('says of a part that its rhythm goes round, however many of its bars are different', async () => {
+    const follow = (rhythm: string, chords = 'chords'): JsonObject => ({ follow: chords, rhythm })
+    const song = {
+      parts: {
+        ...{ drums: 'club-kit', keys: 'tine-piano', bass: 'sub-bass', pad: 'organ' },
+        ...{ pulse: 'felt-piano', tune: { sound: 'tine-piano', role: 'lead' } },
+      },
+      sections: {
+        A: {
+          ...{ bars: 16, chords: 'Am7 | Fmaj7 | Cmaj7 | G6' },
+          play: {
+            drums: { steps: { kick: 'x...', 'closed hat': '..x.' } },
+            keys: follow('x..x..x......... ..x...x...x.....'),
+            bass: follow('x.....x...x.....', 'bass'),
+            // One that lies behind, one on every beat, and a tune, which is told another way each time.
+            pad: { follow: 'chords' },
+            pulse: follow('x...'),
+            tune: 'A4:1 C5:.5 E5:2.5 | D5:1 C5:.5 A4:2.5 | F4:1 A4:.5 C5:2.5',
+          },
+        },
+      },
+    }
+    const said = (await linesOf(song)).map((cells) => [cells[0], cells.at(-1)])
+    expect(said).toEqual([
+      ['drums', '16, all alike'],
+      ['keys', '16, 4 different, 2-bar figure'],
+      ['bass', '16, 4 different, 1-bar figure'],
+      ['pad', '16, 4 different'],
+      ['pulse', '16, 4 different'],
+      ['tune', '16, 3 different'],
+    ])
+  })
+
+  it('says so of a figure from the third time on that it comes', async () => {
+    const said = async (bars: number): Promise<string | undefined> => {
+      const keys = { follow: 'chords', rhythm: 'x..x..x......... ..x...x...x.....' }
+      const chords = ['Am7', 'Fmaj7', 'Cmaj7', 'G6', 'Em7'].slice(0, bars).join(' | ')
+      const [cells] = await linesOf({
+        parts: { keys: 'tine-piano' },
+        sections: { A: { bars, chords, play: { keys } } },
+      })
+      return cells.at(-1)
+    }
+    expect(await said(4)).toBe('4, 4 different')
+    expect(await said(5)).toBe('5, 5 different, 2-bar figure')
+  })
+
+  it('says that chords never settle over drums that go round, before any of it is made into sound', async () => {
+    const free = [
+      ...['x.....x...x.....', '...x....x....x..', '..x..x.......x..', 'x......x.....x..'],
+      ...['....x..x...x....', 'x..x.......x....', '..x......x..x...', '.x....x...x.....'],
+    ]
+    const said = async (rhythm: string): Promise<readonly string[]> => {
+      const song = {
+        parts: { drums: 'club-kit', keys: 'tine-piano' },
+        sections: {
+          A: {
+            ...{ bars: 8, chords: 'Am7 | Fmaj7' },
+            play: {
+              drums: { steps: { kick: 'x...', 'closed hat': '..x.' } },
+              keys: { follow: 'chords', rhythm },
+            },
+          },
+        },
+      }
+      return outlinePiece(await pieceOf(song)).remarks.map(({ code }) => code)
+    }
+    expect(await said(free.join(' '))).toContain('no_figure')
+    expect(await said(free.slice(0, 2).join(' '))).not.toContain('no_figure')
   })
 
   it('is short for every piece', async () => {

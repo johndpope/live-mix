@@ -210,13 +210,7 @@ function setParts(
   return parts.map(({ part, gain, wet = new Map<string, number>(), sounds }) => ({
     ...{ part, gain, wet },
     sounds: sounds.map(({ at, key, made }) => ({ at, source: key, frames: lengthOf(made) })),
-    strokes: part.duck
-      ? strokesFor(
-          part.duck,
-          parts.find((other) => other.part.name === part.duck?.by)?.notes ?? [],
-          timeline,
-        )
-      : [],
+    strokes: part.duck ? strokesFor(part.duck, parts, timeline) : [],
   }))
 }
 
