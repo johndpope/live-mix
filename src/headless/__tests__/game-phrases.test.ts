@@ -185,7 +185,7 @@ describe('a section that comes again', () => {
         rest: { bars: 1, play: {} },
         b: { bars: 1, play: { keys: { hold: ['C3', 'G3'] } } },
       },
-      form: 'a rest a rest b a rest b a',
+      form: 'a rest a rest a rest b a rest b a',
     })
     const plan = await planMusic(piece, (its, timeline) =>
       perform(its, timeline).map((each) => ({
@@ -193,10 +193,15 @@ describe('a section that comes again', () => {
         held: each.held.map((one, n) => ({ ...one, gain: n < 2 ? 0.5 : (n + 1) / 10 })),
       })),
     )
-    // By itself, and where it goes on from the section before it.
-    expect(isSame(plan, 0, 2)).toBe(true)
     const alike = await planMusic(piece)
-    expect(isSame(alike, 5, 8)).toBe(true)
-    expect(isSame(plan, 5, 8)).toBe(false)
+    expect(isSame(plan, 0, 2)).toBe(true)
+    // By itself, and where it goes on from the section before it.
+    for (const [first, second] of [
+      [0, 4],
+      [7, 10],
+    ]) {
+      expect(isSame(alike, first, second)).toBe(true)
+      expect(isSame(plan, first, second)).toBe(false)
+    }
   })
 })
