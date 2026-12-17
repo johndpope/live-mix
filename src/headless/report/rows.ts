@@ -94,9 +94,8 @@ export function rowsOf(
       ? valueOver(courses, { kind: 'level', of: group.name }, gainOf(group.level), lapSec)
       : () => 1
     const panned = valueOver(courses, { kind: 'pan', of: name }, pan, lapSec)
-    const by = parts.find((other) => other.part.name === duck?.by)?.notes ?? []
     const steps = duck
-      ? duckingOf(duck.down, strokesFor(duck, by, timeline), 0, seconds, lapSec)
+      ? duckingOf(duck.down, strokesFor(duck, parts, timeline), 0, seconds, lapSec)
       : []
     const ducked = new ParamLane({ breakpoints: steps })
     const power = new Float64Array(hops)

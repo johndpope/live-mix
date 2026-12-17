@@ -248,7 +248,7 @@ export function jumpsOf(plan: PlannedMusic): MoveTarget[] {
 
 /** The strokes that a part steps back for in one round of a piece. */
 const strokesOf = (duck: Duck, { timeline, played }: PlannedMusic): DuckingStroke[] =>
-  strokesFor(duck, played.find(({ part }) => part.name === duck.by)?.notes ?? [], timeline)
+  strokesFor(duck, played, timeline)
 
 /** The same until a second of it. They come again with each round of one that loops, from the round before it on. */
 export function strokesUntil(duck: Duck, untilSec: number, plan: PlannedMusic): DuckingStroke[] {

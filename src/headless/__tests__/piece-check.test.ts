@@ -716,6 +716,10 @@ describe('the whole of it', () => {
       'mended: parts.drums: is played by no section that the form names, so it is not heard',
       'mended: spaces.hall: no part is sent to it, so it is not heard. A part is with "send": {"hall": -12}',
     ])
+    // Of several that a part makes room for, the one that never strikes.
+    expect(await told(changed({ parts: { keys: { duck: ['bass', 'clap'] } } }))).toEqual([
+      'mended: parts.keys.duck: clap in "drums" never strikes, so there is nothing to make room for',
+    ])
     const silent = changed({
       sections: {
         A: { play: { bass: { follow: 'bass', range: ['C#2', 'D2'] } }, chords: 'F | Bb | F | C' },

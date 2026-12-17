@@ -15,7 +15,7 @@ import { amount, quoted, shown } from '../say'
 import { BY_NAME } from './change'
 import { allWet, readEffectOrChain, readEffects } from './effects'
 import {
-  type Duck,
+  type Leader,
   LONGEST_PIECE,
   MIX,
   type PartSound,
@@ -444,11 +444,13 @@ function checkPlayed(
       reader.mended(path, `is played by ${none}, so it is not heard`)
     } else if (!heard.includes(each)) {
       reader.mended(path, 'comes to no note at all in what it plays, so it is not heard')
-    } else if (duck && !strikes(duck, played)) {
-      reader.mended(
-        inside(path, 'duck'),
-        `${struckName(duck, played)} never strikes, so there is nothing to make room for`,
-      )
+    } else if (duck) {
+      for (const leader of duck.by.filter((each) => !strikes(each, played))) {
+        reader.mended(
+          inside(path, 'duck'),
+          `${struckName(leader, played)} never strikes, so there is nothing to make room for`,
+        )
+      }
     }
   }
   for (const { name } of groups) {
@@ -479,15 +481,15 @@ function checkPlayed(
   )
 }
 
-const strikes = ({ by, note }: Duck, played: readonly PlayedPart[]): boolean =>
+const strikes = ({ part: name, note }: Leader, played: readonly PlayedPart[]): boolean =>
   played.some(
     ({ part, notes }) =>
-      part.name === by && notes.some((each) => note === undefined || each.note === note),
+      part.name === name && notes.some((each) => note === undefined || each.note === note),
   )
 
 /** What a part makes room for, as its document would say it: `kick in "drums"`. */
-function struckName({ by, note }: Duck, played: readonly PlayedPart[]): string {
-  const drums = played.find(({ part }) => part.name === by)?.part.sound.drums ?? {}
-  const drum = Object.keys(drums).find((name) => drums[name] === note)
-  return drum === undefined ? quoted(by) : `${drum} in ${quoted(by)}`
+function struckName({ part: name, note }: Leader, played: readonly PlayedPart[]): string {
+  const drums = played.find(({ part }) => part.name === name)?.part.sound.drums ?? {}
+  const drum = Object.keys(drums).find((each) => drums[each] === note)
+  return drum === undefined ? quoted(name) : `${drum} in ${quoted(name)}`
 }
