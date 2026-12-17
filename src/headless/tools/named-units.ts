@@ -30,7 +30,7 @@ import {
   upFrom,
 } from './named'
 import { inSentences } from './named-audio'
-import { folderAt, nameOfFolder, pathOf, playedBy, rootsOf, seriesOf } from './rejected'
+import { folderAt, lazily, nameOfFolder, pathOf, playedBy, rootsOf, seriesOf } from './rejected'
 import { type SaidOfSounds, type WhatIsOut } from './rejections'
 import { calledBy } from './say-bank'
 import {
@@ -507,12 +507,13 @@ export const seriesCalled = (asked: string, known: Known): readonly WhatIsOut[] 
  * alone. A sound can lie in several folders, and is called by its file there too.
  */
 function waysIn({ host }: Known): (unit: WhatIsOut) => readonly (readonly string[])[] {
-  const roots = rootsOf(host.library)
+  // Each folder is looked for on its disk, and all in it is counted, whenever it is asked which there are.
+  const roots = lazily(() => rootsOf(host.library))
   return (unit) => {
     if (unit.within !== undefined) return [wayTo(unit)]
     const entry = host.library?.get(unit.id)
     const lies = (entry ? placesIn(entry, host) : []).flatMap((place) => {
-      const folders = stepsIn(folderAt(roots, place))
+      const folders = stepsIn(folderAt(roots(), place))
       return [unit.name, ...stepsIn(place.path).slice(-1)].map((name) => [...folders, name])
     })
     return [[unit.name], ...lies]
@@ -537,7 +538,7 @@ export function lyingCalled(
 ): readonly WhatIsOut[] {
   const there = [...foldersIn(known).values(), ...seriesIn(asked, known)]
   const all = calledThis(asked, [...there, ...gone])
-  if (!isPath(asked)) return all
+  if (!isPath(asked) || all.length === 0) return all
   const sounds = isWrong(found) ? [] : found.map(({ alone }) => alone)
   if (sureness(asked, sounds, known) > sureness(asked, all, known)) return []
   const folders = all.filter(({ what }) => what === 'folder')
@@ -554,8 +555,10 @@ function isSeries(
   found: readonly Meant[] | Nowhere | undefined,
   known: Known,
 ): boolean {
+  const series = seriesCalled(asked, known)
+  if (series.length === 0) return false
   const sounds = found && !('wrong' in found) ? found.map(aloneOf) : []
-  return sureness(asked, seriesCalled(asked, known), known) > sureness(asked, sounds, known)
+  return sureness(asked, series, known) > sureness(asked, sounds, known)
 }
 
 /**

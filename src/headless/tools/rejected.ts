@@ -149,7 +149,7 @@ interface InFolder {
 }
 
 /** What takes a while to find out and is not always asked for: it is made once, when it is. */
-const lazily = <T>(make: () => T): (() => T) => {
+export const lazily = <T>(make: () => T): (() => T) => {
   let made: { readonly its: T } | undefined
   return () => (made ??= { its: make() }).its
 }
