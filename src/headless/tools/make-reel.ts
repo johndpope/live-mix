@@ -37,6 +37,7 @@ import { type Report, reportEverywhere, reportSound, withoutItsEnd } from '../re
 import { rounded } from '../report/say'
 import { amount } from '../say'
 import { soundFinder } from './finder'
+import { saidOfVersions } from './heard'
 import { type ToolHost } from './host'
 import { type HowFar } from './making'
 import { saidWhole } from './memory-works'
@@ -144,8 +145,7 @@ async function makeOne(
   if (lacks !== undefined) return refused([`The report of ${id} ${lacks}`, ...again].join('\n'))
   run.onProgress(KNOWN, 'cutting')
 
-  // What a call names is asked about, whatever they said of it before.
-  const verdicts = isMade && !wish.only ? await verdictsOrNone(host) : []
+  const verdicts = isMade ? await saidOfVersions(id, await verdictsOrNone(host), host.works) : []
   const wanted = { ...wish, noTo: noToIn(id, report, verdicts) }
   const choice = choose(report, { seconds, timeline }, wanted)
   const aside = [

@@ -17,8 +17,20 @@ import { measureAudio } from '../tools/measure-audio'
 import { memoryWorks } from '../tools/memory-works'
 import { scoreText } from '../tools/say-score'
 import { callTool, type ToolAnswer } from '../tools/tool'
+import { type KeptWork } from '../tools/works'
 import { readAssetsFromSource } from './support'
-import { BLIND, HARBOUR, hidden, NAME, NARROW, REEL, report, talk, TRIAL } from './verdicts-support'
+import {
+  BLIND,
+  HARBOUR,
+  hidden,
+  NAME,
+  NARROW,
+  PIECE,
+  REEL,
+  report,
+  talk,
+  TRIAL,
+} from './verdicts-support'
 import { soundOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
@@ -299,6 +311,85 @@ describe('the last line of a report', () => {
     // They spoke of this very one by now, and what they said of the other is as true.
     await told({ of: name, said: 'lovely' })
     expect((await of({ report: its, variations })).fine).toEqual([OF, undefined, OF, undefined])
+  })
+
+  it('comes with each time of something by itself where they said it of one of them alone', async () => {
+    const { made, told, host } = talk()
+    const [bridge] = PIECE.sections
+    const sections = [bridge, { ...bridge, name: 'chorus', bar: 17, startSec: 40, endSec: 80 }]
+    const at = [
+      { seconds: 12, section: 'bridge', bar: 5 },
+      { seconds: 52, section: 'chorus', bar: 21 },
+    ]
+    const its = report(HARBOUR.title, {
+      piece: { ...PIECE, bars: 32, sections },
+      problems: [{ ...hidden('bass', 12), at }],
+    })
+    await made(HARBOUR.title, its)
+    await told({ of: OF, fine: ['hidden_part: the bass in the chorus'] })
+    const { name, report: next, variations } = await made(HARBOUR.title, its)
+    const { saidNo } = await toldBefore(name, host, { report: next, variations })
+    const [bass] = next.problems
+    expect([undefined, ...(bass.at ?? [])].map((each) => saidNo?.(bass, each))).toEqual([
+      ...[undefined, undefined, OF],
+    ])
+    const { text } = await callTool(measureAudio, { of: name }, host)
+    expect(text).toContain(
+      `worst at 0:12 (bar 5) (the person said of ${OF} that this is fine at 0:52 (bar 21))\n`,
+    )
+  })
+
+  it('goes by what they said last of something, whichever version that is of', async () => {
+    const { made, told, host } = talk()
+    const its = report(HARBOUR.title, { remarks: [NARROW] })
+    const [one, two, last] = [
+      await made(HARBOUR.title, its),
+      await made(HARBOUR.title, its),
+      await made(HARBOUR.title, its),
+    ]
+    const fine = async (): Promise<string | undefined> => {
+      const { saidNo } = await toldBefore(last.name, host, { report: last.report, variations: 1 })
+      return saidNo?.(NARROW)
+    }
+    await told({ of: one.name, fine: ['narrow'] })
+    expect(await fine()).toBe(one.name)
+    await told({ of: two.name, wrong: ['narrow'] })
+    expect(await fine()).toBeUndefined()
+    await told({ of: one.name, fine: ['narrow'] })
+    expect(await fine()).toBe(one.name)
+  })
+
+  it('is of no other piece that has its title, such as one that was made in another folder', async () => {
+    const { made, told, host } = talk()
+    const fineIn = async ({ name, report: its }: KeptWork, there: ToolHost) => {
+      const { saidNo } = await toldBefore(name, there, { report: its, variations: 1 })
+      return [...its.problems, NARROW].map((each) => saidNo?.(each))
+    }
+    const its = report(HARBOUR.title, { problems: HARBOUR.problems, remarks: [NARROW] })
+    for (const fine of ['narrow', 'hidden_part: bass', 'hidden_part: strings']) {
+      const { name } = await made(HARBOUR.title, its)
+      await told({ of: name, fine: [fine] })
+    }
+    const last = await made(HARBOUR.title, its)
+    const all = ['harbour-at-six@2', 'harbour-at-six@3', OF]
+    expect(await fineIn(last, host)).toEqual(all)
+    // One that was thrown away since was one of its versions all the same.
+    const { works } = host
+    const open = (name: string) =>
+      name === OF ? Promise.resolve({ wrong: 'it is not here', near: [] }) : works.open(name)
+    expect(await fineIn(last, { ...host, works: { ...works, open } })).toEqual(all)
+
+    // What they say is kept by the person, and what is made by the folder that they are in.
+    const other = talk({ ...host, works: memoryWorks() })
+    const makes = (count: number) =>
+      other.made(HARBOUR.title, its, { document: { title: 'another one', count } })
+    // It has no second and no third version yet, so those that they spoke of are not its own.
+    const first = await makes(1)
+    expect(await fineIn(first, other.host)).toEqual([undefined, undefined, undefined])
+    await other.told({ of: first.name, fine: ['hidden_part: strings'] })
+    for (const count of [2, 3]) {
+      expect(await fineIn(await makes(count), other.host)).toEqual([undefined, OF, undefined])
+    }
   })
 
   it('has what was said of all of a sound, and of no one variation, where it is of all of it', async () => {
