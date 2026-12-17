@@ -35,6 +35,7 @@ import {
   heardFrom,
   isWanted,
   momentIn,
+  noToThat,
   ofAllIn,
   overlaps,
   placesFor,
@@ -143,7 +144,7 @@ export async function blindReel(
     timeline: prepared.timeline,
   }
   const said = [...report.problems, ...report.remarks].filter(isWanted(only))
-  const asks = asksOf(said, report, noTo)
+  const asks = asksOf(said, report, noToThat(report, { only, noTo }))
   const heard = hear(audio).power
   const sized = placesOf(piece, source, asks, sizesFor(asks, source, seconds, OWN), heard)
   const room = roomIn(sized, source, asks)

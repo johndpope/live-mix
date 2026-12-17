@@ -8,9 +8,9 @@ part that is covered in two bars in a row as well, with a change for those bars 
 can have a problem now in which none was found before. `make_reel` cuts those seconds out of a
 piece into one short file, with as many ticks before each place as its number, and with a question
 for each that is answered with yes, no or cannot tell. What they said no to is not asked about in a
-later version, unless it got worse, and the report says behind it that it is fine by them. Every
-fourth such file is a blind one, in
-which one place was spoilt on purpose. `keep_verdict` keeps what a person said, in their words and
+later version, unless a figure of the report says that it got worse by over 3 dB, and the report
+says behind it that it is fine by them. Every fourth such file is a blind one, in which one place
+was spoilt on purpose. `keep_verdict` keeps what a person said, in their words and
 by the codes of the report, beside what the report said of that very version. It then tells how
 often they heard what a report says, what they heard that it did not say, and, once the answers are
 in, which place was spoilt. `close` in a report has what came near to being a problem, and `unseen`

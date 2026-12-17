@@ -17,6 +17,7 @@ import {
   type Remark,
   type Report,
   type Score,
+  type SectionOutline,
   type Unseen,
   type WholeReport,
 } from '../report'
@@ -98,6 +99,11 @@ export interface ReportSaid {
   /** The notes that its remarks are of, where there are any: of which part, and in which section. */
   readonly outside?: readonly NoteReport[]
   readonly rubbing?: readonly NoteReport[]
+  /**
+   * The sections of a piece as they are played, by their bars: what is in one is
+   * found there again wherever that is played later on. Absent where nobody knows.
+   */
+  readonly sections?: readonly Pick<SectionOutline, 'name' | 'bar' | 'bars'>[]
   /** How far the peaks were held down, and how far the highest lay over the loudness before that. */
   readonly limited?: number
   readonly overLoudness?: number | null
@@ -138,6 +144,8 @@ export interface Verdict {
     readonly digest: string
     readonly places: readonly number[]
     readonly isTold?: true
+    /** What it was cut from. Of a sound in several variations that is one of them: `footstep@1-3`. */
+    readonly of?: string
   }
   /** What they chose in a trial, and what the sounds were heard as. */
   readonly chosen?: { readonly as: Role; readonly sounds: readonly Choice[] }
@@ -159,6 +167,7 @@ export function reportSaid(
     ...(unseen && { unseen }),
     ...(piece && piece.outside.length > 0 && { outside: piece.outside }),
     ...(piece && piece.rubbing.length > 0 && { rubbing: piece.rubbing }),
+    ...(piece && { sections: piece.sections.map(({ name, bar, bars }) => ({ name, bar, bars })) }),
     ...(piece && { limited: piece.limited }),
     ...(piece?.overLoudness !== undefined && { overLoudness: piece.overLoudness }),
     whole,
@@ -221,7 +230,8 @@ const isListOfTexts = (list: unknown): boolean =>
 const areNumbers = (list: unknown): boolean =>
   Array.isArray(list) && list.every((each) => typeof each === 'number')
 
-const isTimed = ({ seconds }: JsonObject): boolean => typeof seconds === 'number'
+const isTimed = ({ seconds, parts }: JsonObject): boolean =>
+  typeof seconds === 'number' && isListOfTexts(parts)
 
 const isLabel = ({ words, heard, told, code, about, section, number, at }: JsonObject): boolean =>
   typeof words === 'string' &&
@@ -231,8 +241,10 @@ const isLabel = ({ words, heard, told, code, about, section, number, at }: JsonO
   (number === undefined || typeof number === 'number') &&
   (at === undefined || (isJsonObject(at) && isTimed(at)))
 
-const isAnswer = ({ number, heard }: JsonObject): boolean =>
-  typeof number === 'number' && typeof heard === 'boolean'
+const isAnswer = ({ number, heard, truth }: JsonObject): boolean =>
+  typeof number === 'number' &&
+  typeof heard === 'boolean' &&
+  (truth === undefined || (isJsonObject(truth) && isJsonObject(truth.at) && isTimed(truth.at)))
 
 /** Whether something is what a report says, with whom it is of and when that is. */
 const isSaid = ({ code, said, parts, sections, at }: JsonObject): boolean =>
@@ -244,10 +256,14 @@ const isSaid = ({ code, said, parts, sections, at }: JsonObject): boolean =>
 const isNote = ({ part, section }: JsonObject): boolean =>
   typeof part === 'string' && typeof section === 'string'
 
+const isSection = ({ name, bar, bars }: JsonObject): boolean =>
+  typeof name === 'string' && [bar, bars].every((each) => typeof each === 'number')
+
 const isReport = (its: unknown): boolean =>
   isJsonObject(its) &&
   [its.problems, its.remarks].every((list) => isListOf(list, isSaid)) &&
-  [its.outside, its.rubbing].every((list) => canBeListOf(list, isNote))
+  [its.outside, its.rubbing].every((list) => canBeListOf(list, isNote)) &&
+  canBeListOf(its.sections, isSection)
 
 const isChoice = ({ number, id, name, preset, words, liked }: JsonObject): boolean =>
   typeof number === 'number' &&
@@ -269,7 +285,7 @@ function isVerdict(record: JsonObject): boolean {
     isListOfTexts(liked) &&
     canBeListOf(blind, isAnswer) &&
     (unsure === undefined || areNumbers(unsure)) &&
-    (reel === undefined || (isJsonObject(reel) && areNumbers(reel.places))) &&
+    (reel === undefined || (isJsonObject(reel) && areNumbers(reel.places) && areTexts(reel.of))) &&
     (chosen === undefined ||
       (isJsonObject(chosen) &&
         typeof chosen.as === 'string' &&

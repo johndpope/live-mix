@@ -10,7 +10,7 @@ import { barAt, barsOf, type Stretch } from '../report/moments'
 import { rounded } from '../report/say'
 import { besideSounds, excerpt, lineUp } from './line-up'
 import { type Claim, questionOf } from './questions'
-import { deniedIn, type NoTo } from './said-no'
+import { deniedAt, deniedIn, type NoTo } from './said-no'
 
 /** A sound that a reel is cut from: how long it is, and its bars where it has any. */
 export interface Source {
@@ -43,9 +43,13 @@ export interface LeftOut {
   readonly name?: string
 }
 
-/** Something that is not asked about because the person said no to it before. */
+/**
+ * Something that is not asked about because the person said no to it before: all
+ * that a claim is of, or one of its times. That has no name, since it is only
+ * asked for with the others.
+ */
 export interface Denied extends Pick<LeftOut, 'claim' | 'name'> {
-  /** When it is heard worst. Absent for what is true of all of the sound. */
+  /** That time, or when all of it is heard worst. Absent for what is true of all of the sound. */
   readonly at?: Moment
   /** The version they said it of. */
   readonly of: string
@@ -57,7 +61,7 @@ export interface Choice {
   readonly left: readonly LeftOut[]
   /** What is true of all of the sound, or of all that a part of it plays. */
   readonly ofAll: readonly Claim[]
-  /** What they said no to, at each of its times or as a whole. It is in none of the others. */
+  /** What they said no to. Where that is all of a claim, it is in none of the others. */
   readonly denied: readonly Denied[]
 }
 
@@ -207,35 +211,51 @@ export const isWanted =
   (claim: Claim): boolean =>
     only === undefined || namesOf(claim).some((name) => only.includes(name))
 
+/** All that a report says, and what came near to that. */
+const claimsIn = ({ problems, remarks, close = [] }: Report): readonly Claim[] => [
+  ...problems,
+  ...remarks,
+  ...close,
+]
+
+/**
+ * What they said no to, as far as it counts. Where a call names something and
+ * they said no to all that has the name, it is asked about all the same.
+ */
+export function noToThat(
+  report: Report,
+  { only, noTo }: Pick<Wanted, 'only' | 'noTo'>,
+): NoTo | undefined {
+  if (!only || !noTo) return noTo
+  const open = claimsIn(report).filter((claim) => deniedIn(claim, noTo) === undefined)
+  const theirs = new Set(open.flatMap(namesOf))
+  const isAgain = isWanted(only.filter((name) => !theirs.has(name)))
+  return (claim, at) => (isAgain(claim) ? undefined : noTo(claim, at))
+}
+
 /**
  * What to ask a person about a sound, by what its report says: the worst time
  * of each problem, then of each remark, then of what came near, and then their
  * second times, for as long as the seconds last. Where there is less to ask
  * about the places are longer.
  */
-export function choose(report: Report, source: Source, { seconds, only, noTo }: Wanted): Choice {
-  const said: readonly Claim[] = [
-    ...report.problems,
-    ...report.remarks,
-    ...(report.close ?? []),
-  ].filter(isWanted(only))
+export function choose(report: Report, source: Source, wanted: Wanted): Choice {
+  const { seconds, only } = wanted
+  const noTo = noToThat(report, wanted)
+  const all = claimsIn(report)
+  const open = all.filter((claim) => !noTo || deniedIn(claim, noTo) === undefined)
+  const said = all.filter(isWanted(only))
+  const closed = said.filter((claim) => !open.includes(claim))
   const asks = asksOf(said, report, noTo)
   const [size] = sizesFor(asks, source, seconds)
   const asked = placesFor(asks, source, size)
-  const denied = said.flatMap((claim): Denied[] => {
-    const of = noTo && deniedIn(claim, noTo)
-    return of === undefined ? [] : [{ claim, at: claim.at?.[0], of }]
-  })
   const cutsOf = cutsIn(source, size)
   const isFree = (cut: Stretch): boolean => !asked.some((place) => overlaps(cut, place))
   const left = said.flatMap((claim): LeftOut[] => {
     const its = asks.filter((ask) => ask.claim === claim)
     if (its.length === 0 || asked.some((place) => place.claim === claim)) return []
     const [worst] = its
-    const name = nameBeside(
-      claim,
-      [...asked, ...denied].map((each) => each.claim),
-    )
+    const name = nameBeside(claim, [...asked.map((place) => place.claim), ...closed])
     const out = { claim, at: worst.at, ...(name !== undefined && { name }) }
     const heardIn = asked.findIndex((place) => isHeardIn(worst.at, place))
     if (heardIn >= 0) return [{ ...out, number: heardIn + 1, isHeard: true }]
@@ -244,11 +264,15 @@ export function choose(report: Report, source: Source, { seconds, only, noTo }: 
     const [first] = cutsOf(worst)
     return [{ ...out, number: asked.findIndex((place) => overlaps(first, place)) + 1 }]
   })
-  const others = [...asked, ...left].map((each) => each.claim)
+  const denied = said.flatMap((claim): Denied[] => {
+    if (!noTo) return []
+    const of = deniedIn(claim, noTo)
+    if (of === undefined) return deniedAt(claim, noTo).map((no) => ({ claim, ...no }))
+    return [{ claim, at: claim.at?.[0], of, name: nameBeside(claim, open) }]
+  })
   return {
-    ...{ asked, left },
-    ofAll: ofAllIn(said, report).filter((claim) => !denied.some((each) => each.claim === claim)),
-    denied: denied.map((each) => ({ ...each, name: nameBeside(each.claim, others) })),
+    ...{ asked, left, denied },
+    ofAll: ofAllIn(said, report).filter((claim) => open.includes(claim)),
   }
 }
 

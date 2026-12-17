@@ -367,7 +367,8 @@ function ofPlain(
   { reel: { of, places }, piece, isOther, claims, answered, read, before }: OfReel,
 ): Pick<Taken, 'its' | 'lines'> {
   const { unsure } = said
-  const reel = reelOf(places)
+  // Of a sound in several variations the work alone does not say which of them they heard.
+  const reel = { ...reelOf(places), of }
   // Whether a report that is gone said something no place asks about is not known.
   const spoken = piece ? read.labels : asKnown(read.labels)
   const all = [...spoken, ...placeLabels(places, answered, claims)]

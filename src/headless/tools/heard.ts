@@ -5,7 +5,7 @@
 import { readReel, reelRecord } from '../listening/kept'
 import { onWhat } from '../listening/labels'
 import { blindSoFar, onBlindReels, onReel, openIn, reelOf } from '../listening/reel-answers'
-import { deniedIn, noToIn } from '../listening/said-no'
+import { deniedAt, deniedIn, noToIn } from '../listening/said-no'
 import { isOnSame, standingOf } from '../listening/standing'
 import {
   byWork,
@@ -26,7 +26,7 @@ import { type ToolHost } from './host'
 import { type Records } from './records'
 import { closedLines, leftLine, toldLine, UNKNOWN_PLACES } from './say-verdict'
 import { type Heard } from './take-verdict'
-import { type KeptWork } from './works'
+import { type KeptWork, readWorkName, type Works } from './works'
 
 const once = <T>(all: readonly T[]): T[] => [...new Set(all)]
 
@@ -54,6 +54,42 @@ export async function saidOf(
   return onReel(work.name, truth && reelOf(truth), verdicts)
 }
 
+/**
+ * Of all verdicts those that are on a version of something. What they say is kept
+ * by the person and what is made by a folder, so another piece in another folder
+ * can have its title. What is here by the name that they spoke of tells the two
+ * apart. One that is not here was thrown away, but for a number that nothing has
+ * come to here: that is of a piece which has gone on further elsewhere.
+ */
+export async function saidOfVersions(
+  name: string,
+  verdicts: readonly Verdict[],
+  works: Pick<Works, 'open'>,
+): Promise<readonly Verdict[]> {
+  const title = readWorkName(name).name
+  const own = verdicts.filter(({ work }) => readWorkName(work).name === title)
+  if (own.length === 0) return own
+  const open = async (its: string): Promise<KeptWork | undefined> => {
+    const found = await works.open(its).catch(() => undefined)
+    return found && 'work' in found ? found.work : undefined
+  }
+  const newest = await open(title)
+  const last = newest ? numberOf(newest.name) : Infinity
+  const left = await Promise.all(
+    byWork(own).map(async (turns) => {
+      const those = turns.map(({ verdict }) => verdict)
+      const [{ work, digest }] = those
+      const here = await open(work)
+      return (here ? digestIn(here) === digest : numberOf(work) <= last) ? those : []
+    }),
+  )
+  const those = new Set(left.flat())
+  return own.filter((each) => those.has(each))
+}
+
+/** Which version of its title something is. */
+const numberOf = (name: string): number => Number(readWorkName(name).version)
+
 /** What the places of a blind reel are. Undefined where nobody knows any more. */
 const truthOf = async (work: KeptWork, records: Records) =>
   (await reelRecord(records, work).catch(() => undefined))?.truth
@@ -80,7 +116,10 @@ export async function toldBefore(
   its?: Pick<KeptWork, 'report' | 'variations'>,
 ): Promise<Pick<WordsOptions, 'score' | 'heard' | 'saidNo'>> {
   const all = await verdictsOrNone({ records })
-  const before = { score: scoreOf(all), ...(its && fineBefore(name, its, all)) }
+  const before = {
+    score: scoreOf(all),
+    ...(its && fineBefore(name, its, await saidOfVersions(name, all, works))),
+  }
   const isSpokenOf = all.some(
     ({ of, work }) => of === name || work === name || name.startsWith(`${of}-`),
   )
@@ -90,7 +129,7 @@ export async function toldBefore(
   return { ...before, heard: heardLine(name, found.work, await saidOf(found.work, all, records)) }
 }
 
-/** What of a report they said is fine, with the version they said it of. Nothing where that is none of it. */
+/** What of a report they said is fine, with the version they said it of: all of it, or some of its times. Nothing where that is none of it. */
 function fineBefore(
   name: string,
   { report, variations }: Pick<KeptWork, 'report' | 'variations'>,
@@ -98,13 +137,15 @@ function fineBefore(
 ): Pick<WordsOptions, 'saidNo'> {
   // Of several variations the report is of the first.
   const noTo = noToIn(variations > 1 ? `${name}-1` : name, report, all)
-  const said = new Map(
+  const noes = new Map(
     [...report.problems, ...report.remarks].flatMap((claim) => {
+      const at = new Map(deniedAt(claim, noTo).map((no) => [no.at, no.of] as const))
       const of = deniedIn(claim, noTo)
-      return of === undefined ? [] : [[claim, of] as const]
+      return of === undefined && at.size === 0 ? [] : [[claim, { of, at }] as const]
     }),
   )
-  return said.size > 0 ? { saidNo: (its) => said.get(its) } : {}
+  if (noes.size === 0) return {}
+  return { saidNo: (its, at) => (at ? noes.get(its)?.at.get(at) : noes.get(its)?.of) }
 }
 
 /** What they said of something by this name, or that they heard it in part. Undefined where they heard nothing of it. */

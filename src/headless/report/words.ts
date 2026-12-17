@@ -10,9 +10,9 @@ import { type Compared, problemNamed } from './compare'
 import { whenSaid } from './moments'
 import { type Outline } from './outline'
 import { besideEvenMix, otherRemarks } from './profile'
-import { type BesideThem, besideWhat, profileTold } from './profile-words'
+import { type BesideThem, besideWhat, leftBeside, profileTold } from './profile-words'
 import { clock, isHeard, listedShort, short, signed } from './say'
-import { inTurn, type Score, seldomSaid } from './score'
+import { fineSaid, fineWhen, inTurn, isFine, type SaidBefore, seldomSaid } from './score'
 import {
   BALANCE_BANDS,
   type PartOutline,
@@ -50,29 +50,27 @@ export interface Against {
   readonly changes: readonly string[]
 }
 
-export interface WordsOptions {
+export interface WordsOptions extends SaidBefore {
   /** The one it was changed from. */
   readonly since?: Against
   /** Any other one. */
   readonly beside?: Against
   /** It was not made here, so nobody is asked to change it. */
   readonly found?: boolean
-  /** How often the one who listens heard what reports before it said. */
-  readonly score?: Score
   /** What they said of this very sound, where they heard it. It is told last, and nobody is asked to listen then. */
   readonly heard?: string
-  /** Of which version they said that something is fine which is as it was then. Undefined for all else. */
-  readonly saidNo?: (its: Problem | Remark) => string | undefined
 }
-
-/** What they said before that a report goes by. */
-type Before = Pick<WordsOptions, 'score' | 'saidNo'>
 
 /** A report as text. Of the recordings it is read beside it says as much as there is room for. */
 export function reportText(report: Report, options: WordsOptions = {}): string {
-  const texts = profileTold(report, options.score).map((each) => textOf(report, options, each))
+  const texts = profileTold(report, options).map((each) => textOf(report, options, each))
   if (texts.length === 0) return textOf(report, options)
-  const most = textOf(besideEvenMix(report), options).length + LONGER
+  // What is fine by them is said behind that in any case, and takes none of the room for the rest.
+  const besides = otherRemarks(report)
+  const fine = report.remarks
+    .filter((its) => !besides.includes(its))
+    .map((its) => fineWhen(its, options))
+  const most = textOf(besideEvenMix(report), options).length + LONGER + fine.join('').length
   return texts.find((text) => text.length <= most) ?? texts[texts.length - 1]
 }
 
@@ -121,10 +119,11 @@ export function outlineText({ title, seconds, piece, remarks }: Outline): string
 }
 
 /** What is asked last. Nobody listens before what is wrong is put right, but for what is fine by them, and before it is nearer to recordings that it lies outside of. */
-function askedOf({ problems, profile }: Report, { saidNo }: Before): string {
-  const isOutside = (profile?.outside.length ?? 0) > 0
+function askedOf(report: Report, before: SaidBefore): string {
+  const { problems } = report
+  const isOutside = (leftBeside(report, before)?.outside.length ?? 0) > 0
   const measured = 'This was measured, and nobody has heard it.'
-  const left = problems.filter((its) => fineSaid(its, saidNo) === '')
+  const left = problems.filter((its) => !isFine(its, before))
   if (left.length === 0 && !isOutside) {
     return `${measured} Ask the person to listen before you change more.`
   }
@@ -136,19 +135,13 @@ function askedOf({ problems, profile }: Report, { saidNo }: Before): string {
   return `${measured} ${first}, in three rounds at most, then ask the person to listen.`
 }
 
-/** What is said behind something that is fine by them, and nothing behind any other. */
-function fineSaid(its: Problem | Remark, saidNo: WordsOptions['saidNo']): string {
-  const of = saidNo?.(its)
-  return of === undefined ? '' : ` (the person said of ${of} that this is fine)`
-}
-
 /** What is fine by them comes after all else, so that what is told in full is what is left. */
 const fineLast = <T extends Problem | Remark>(
   all: readonly T[],
-  saidNo: WordsOptions['saidNo'],
+  before: SaidBefore,
 ): readonly T[] => [
-  ...all.filter((its) => fineSaid(its, saidNo) === ''),
-  ...all.filter((its) => fineSaid(its, saidNo) !== ''),
+  ...all.filter((its) => !isFine(its, before)),
+  ...all.filter((its) => isFine(its, before)),
 ]
 
 function lengthOf(seconds: number): string {
@@ -167,14 +160,13 @@ function aboutPiece({ bars, tempo: [from, to], key, loop }: PieceOutline): strin
   ].join(', ')
 }
 
-function problemLines(problems: readonly Problem[], { saidNo }: Before): string[] {
-  const all = fineLast(problems, saidNo)
+function problemLines(problems: readonly Problem[], before: SaidBefore): string[] {
+  const all = fineLast(problems, before)
   const lines = all.slice(0, IN_FULL).flatMap((problem, index) => {
     const { code, said, try: change, how } = problem
-    const fine = fineSaid(problem, saidNo)
-    const line = `${index + 1}. ${code}: ${said}${whenSaid(problem)}${fine}`
+    const line = `${index + 1}. ${code}: ${said}${whenSaid(problem)}${fineWhen(problem, before)}`
     // What is fine by them stays as it is, so no change to it is told.
-    if (fine !== '') return [line]
+    if (isFine(problem, before)) return [line]
     const written = change ? JSON.stringify(change) : ''
     const short = written !== '' && written.length <= LONGEST_TRY
     return [
@@ -183,7 +175,7 @@ function problemLines(problems: readonly Problem[], { saidNo }: Before): string[
       ...(how === undefined ? [] : [`   ${how}`]),
     ]
   })
-  const rest = all.slice(IN_FULL).map((its) => `${problemNamed(its)}${fineSaid(its, saidNo)}`)
+  const rest = all.slice(IN_FULL).map((its) => `${problemNamed(its)}${fineSaid(its, before)}`)
   return rest.length > 0 ? [...lines, `and: ${listedShort(rest, 8)}`] : lines
 }
 
@@ -332,18 +324,22 @@ const barsOf = (bars: number, different: number): string =>
 function remarkLines(
   remarks: readonly Remark[],
   where: string,
-  { score, saidNo }: Before = {},
+  before: SaidBefore = {},
   most = IN_FULL,
 ): string[] {
   if (remarks.length === 0) return []
-  const told = fineLast(inTurn(remarks, score), saidNo)
-  const behind = (its: Remark): string => `${seldomSaid(its.code, score)}${fineSaid(its, saidNo)}`
-  const more = told.slice(most).map((its) => `${its.code}${behind(its)}`)
+  const { score } = before
+  const told = fineLast(inTurn(remarks, score), before)
+  const more = told
+    .slice(most)
+    .map((its) => `${its.code}${seldomSaid(its.code, score)}${fineSaid(its, before)}`)
   const codes = listed([...new Set(told.slice(0, most).map(({ code }) => code))])
   const rest = most > 0 ? `and ${more.length} more` : String(more.length)
   return [
     ...['', `worth a look, by taste${where === '' || most === 0 ? '' : ` (${codes})`}:`],
-    ...told.slice(0, most).map((its) => `- ${its.said}${behind(its)}`),
+    ...told
+      .slice(0, most)
+      .map((its) => `- ${its.said}${seldomSaid(its.code, score)}${fineWhen(its, before)}`),
     ...(more.length > 0 ? [`- ${rest}${where}: ${listedShort([...new Set(more)], 6)}`] : []),
   ]
 }

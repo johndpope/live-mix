@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  type Moment,
   type PartReport,
   type PieceReport,
   type Problem,
@@ -88,9 +89,21 @@ describe('a report as text', () => {
     }
     const since = { name: '@3', changes: ['"keys" -2.0 dB against the rest', '2.4 s longer'] }
     expect(reportText(most, { since }).length).toBeLessThan(3800)
-    // Also where they said of all of it that it is fine.
+    // Also where they said of all of it that it is fine, or of all but the worst time of each.
     const saidNo = (): string => 'harbour-at-six@12'
     expect(reportText(most, { since, saidNo }).length).toBeLessThan(3800)
+    const at = [83, 43, 123].map((seconds) => ({ seconds, bar: 40, section: 'chorus' }))
+    const timed = {
+      ...{ ...most, problems: most.problems.map((each) => ({ ...each, at })) },
+      remarks: most.remarks.map((each) => ({ ...each, at })),
+    }
+    const saidThere = (_: unknown, moment?: Moment): string | undefined =>
+      moment && moment !== at[0] ? 'harbour-at-six@12' : undefined
+    const text = reportText(timed, { since, saidNo: saidThere })
+    expect(
+      text.match(/ that this is fine at 0:43 \(bar 40\) and 2:03 \(bar 40\)\)$/gm),
+    ).toHaveLength(6)
+    expect(text.length).toBeLessThan(3800)
   })
 
   it('begins with what was found, and with the change that answers it', () => {
@@ -310,6 +323,49 @@ describe('what the person said is fine', () => {
     expect(linesOf({ remarks }, { score, saidNo: fine() })).toEqual(linesOf({ remarks }, { score }))
   })
 
+  it('is said of its times alone where it is not fine at each of them, and moves nothing', () => {
+    const at = [43.2, 83.1, 122.8].map((seconds, n): Moment => ({ seconds, bar: 17 + n * 16 }))
+    const [keys, bass] = [{ ...problem(0), at }, problem(1)]
+    const thirds: Remark = { code: 'low_thirds', said: 'it is low', at }
+    /** What they said no to: the version for each of the times that they said it of. */
+    const fineAt =
+      (its: Problem | Remark, ...of: readonly (string | undefined)[]) =>
+      (each: Problem | Remark, moment?: Moment): string | undefined =>
+        each === its && moment ? of[at.indexOf(moment)] : undefined
+    const said = (time: string, of = 'slow-lamp@7'): string =>
+      ` (the person said of ${of} that this is fine at ${time})`
+    const first = `1. hidden_part: ${keys.said}, worst at 0:43 (bar 17)`
+    const change = `   change: ${JSON.stringify(keys.try)}`
+    const problems = [keys, bass]
+    const told = linesOf({ problems }, { saidNo: fineAt(keys, undefined, 'slow-lamp@7') })
+    expect(told.slice(1, 4)).toEqual([
+      `${first}${said('1:23 (bar 33)')}`,
+      change,
+      `2. hidden_part: ${bass.said}`,
+    ])
+    // It is left to answer, and what is left comes before what is fine at each of its times.
+    expect(told.at(-1)).toContain(' Answer the problems, in three rounds at most, ')
+    expect(
+      linesOf({ problems }, { saidNo: fineAt(keys, 'slow-lamp@7', undefined, 'slow-lamp@7') })[1],
+    ).toBe(`${first}${said('0:43 (bar 17) and 2:03 (bar 49)')}`)
+    expect(linesOf({ problems }, { saidNo: fineAt(keys, 'slow-lamp@7', 'slow-lamp@6') })[1]).toBe(
+      `${first}${said('0:43 (bar 17)')}${said('1:23 (bar 33)', 'slow-lamp@6')}`,
+    )
+
+    const saidNo = fineAt(thirds, 'slow-lamp@7')
+    const its = [thirds, ...remarks]
+    expect(linesOf({ remarks: its }, { saidNo })).toContain(`- it is low${said('0:43 (bar 17)')}`)
+    // What is only named has no times, so nothing is said of one of them.
+    const more = [...remarks.slice(0, 3), thirds, remarks[3]]
+    expect(linesOf({ remarks: more }, { saidNo })).toContain(
+      '- and 2 more in the report: low_thirds and lopsided',
+    )
+    const five = [0, 1, 2].map(problem)
+    expect(
+      linesOf({ problems: [...five, keys] }, { saidNo: fineAt(keys, 'slow-lamp@7') }),
+    ).toContain('and: hidden_part "keys"')
+  })
+
   it('is no problem that is left to answer', () => {
     const measured = 'This was measured, and nobody has heard it. '
     const lastOf = (more: Partial<Report>, ...those: readonly string[]): string | undefined =>
@@ -334,11 +390,22 @@ describe('what the person said is fine', () => {
     )
   })
 
-  it('is said of nothing that is told in the line on recordings', () => {
+  it('is said behind the code of what is told in the line on recordings', () => {
     const [NARROW, LIMITED] = [remarks[1], remarks[2]]
-    const its = { profile: BESIDE, remarks: [NARROW, LIMITED] }
+    const profile = { ...BESIDE, outside: [{ figure: 'sides', by: -9 }] }
+    const its = { profile, remarks: [NARROW, LIMITED] }
+    const lineOf = (...those: readonly string[]): string | undefined =>
+      linesOf(its, { saidNo: fine(...those) }).find((line) => line.startsWith('beside '))
+    const outside = 'outside in sides -9.0 dB from it'
+    expect(lineOf('limited')).toBe(
+      `beside "ours", one recording alone (narrow): ${outside}; "pan" moves parts aside, and a space opens it`,
+    )
+    // There is nothing to do about what is fine by them, and nothing to come nearer in.
+    expect(lineOf('narrow', 'limited')).toBe(
+      `beside "ours", one recording alone (narrow${FINE}): ${outside}`,
+    )
     const told = linesOf(its, { saidNo: fine('narrow', 'limited') })
-    expect(told.find((line) => line.startsWith('beside '))).not.toContain(FINE)
     expect(told).toContain(`- this is limited${FINE}`)
+    expect(told.at(-1)).toMatch(/\. Ask the person to listen before you change more\.$/)
   })
 })
