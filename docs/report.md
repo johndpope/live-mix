@@ -617,12 +617,12 @@ down.
 Not every sound has the notes of its passage. All of it is moved by the same
 number of octaves to where the sound has it, and is one line still. Where the
 sound has not so many notes, each phrase is moved by itself, or each chord, or
-each note, and so are the phrases where all of it together would clash with what
-is under it. A note that the sound has in no octave is left out. So is one of a
-chord that lies a semitone from another there, or that and some octaves. A tune
-of one note at a time loses none for that, so a very low or a very high sound
-can still clash with what is under it. A recording whose note nobody knows is
-struck alike all the way. A kit that has no snare plays the nearest of its
+each note, and so are the phrases where all of it together would clash more with
+what is under it. A note that the sound has in no octave is left out. So is one
+of a chord that lies a semitone from another there, or that and some octaves. A
+tune of one note at a time loses none for that, so a very low or a very high
+sound can still clash with what is under it. A recording whose note nobody knows
+is struck alike all the way. A kit that has no snare plays the nearest of its
 drums. The answer says so of each sound for which that was done. A sound that
 has nothing left to play in one of the two halves is refused, with what it can
 be heard as.

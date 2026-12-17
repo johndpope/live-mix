@@ -587,8 +587,8 @@ function reached(as: Tuneful, range: Range, whole?: number): Reached {
 
 /**
  * What a sound with some notes plays of a tune. It is moved as one where the
- * sound has all of it so, and is one line still, unless it would rub there with
- * what is under it and its phrases by themselves would not.
+ * sound has all of it so, and is one line still, unless it would rub more there
+ * with what is under it than its phrases by themselves.
  */
 function inReach(as: Tuneful, name: string, range: Range = [0, 127]): Heard | Wrong {
   const { alone, together } = TUNES[as]

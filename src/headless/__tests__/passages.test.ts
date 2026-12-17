@@ -876,15 +876,15 @@ describe('one that is struck once', () => {
   })
 
   it('plays the rhythm of a tune where it has no note, and says so', async () => {
-    const { piece, said } = await read(TYPICAL.effect, 'chords')
-    const [alone] = piece.form
-    const beats = strikesIn(alone).map(({ beat }) => beat)
+    const { document, piece, said } = await read(TYPICAL.effect, 'chords')
+    const beats = strikesIn(piece.form[0]).map(({ beat }) => beat)
     // One stroke for each chord, and not one for each of its notes.
     expect(new Set(beats).size).toBe(beats.length)
     const [plain] = (await read(TYPICAL.chords, 'chords')).piece.form
     expect(beats).toEqual([...new Set(strikesIn(plain).map(({ beat }) => beat))])
-    // What carries the tune is struck with it each time, so nothing is left of that line.
-    expect([alone, plain].map(({ lines }) => lines.get(IT)?.length)).toEqual([1, 2])
+    // What carries the tune is struck with it each time. Nothing is left of that line, so it is not written.
+    const { alone } = document.sections as Record<string, { play: JsonObject }>
+    expect(alone.play[IT]).toBeTypeOf('string')
     expect(said.join(' ')).toMatch(/no note/)
   })
 
