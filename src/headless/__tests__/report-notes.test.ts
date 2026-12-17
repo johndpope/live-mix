@@ -440,20 +440,25 @@ describe('low thirds', () => {
   })
 
   it('are held to how long they are written, whoever plays them', async () => {
+    const strings = { sound: 'chamber-strings' }
+    // Under a foot this hand lets go of a key after a quarter of its length, unless it is the last of all.
+    const soonest = { sound: 'tine-piano', pedal: 'bars', performing: { hand: 'piano', length: 2 } }
     const those = async (play: JsonValue): Promise<number[]> =>
       Promise.all(
-        [{}, { performing: true }].map(async (more) => {
+        [strings, { ...strings, performing: true }, soonest].map(async (low) => {
           const { parts, timeline } = await performed({
-            ...{ tempo: 130, parts: { low: { sound: 'chamber-strings', ...more } } },
+            ...{ tempo: 130, parts: { low } },
             sections: { A: { bars: 1, play: { low: play } } },
           })
           return lowThirds(parts[0], timeline)
         }),
       )
     // A hand holds the first into the second, for half of what is left of that where it is let go early.
-    expect(await those('C2:1 E2:0.25 r:2.75')).toEqual([0, 0])
-    expect(await those('[C2 E2]:0.25 r:3.75')).toEqual([1, 1])
-    expect(await those(['C2:2 r:2', 'r:1 E2:1 r:2'])).toEqual([1, 1])
+    expect(await those('C2:1 E2:0.25 r:2.75')).toEqual([0, 0, 0])
+    expect(await those('[C2 E2]:0.25 r:3.75')).toEqual([1, 1, 1])
+    // The first lies over all of the second as that is written, and then over less than half of it.
+    expect(await those(['C2:2 r:2', 'r:1 E2:1 r:1 C5:1'])).toEqual([1, 1, 1])
+    expect(await those(['C2:1 r:3', 'r:0.6 E2:1 r:1.4 C5:1'])).toEqual([0, 0, 0])
   })
 
   it('are told by the lower of the two, and are none where a note is played twice', async () => {
