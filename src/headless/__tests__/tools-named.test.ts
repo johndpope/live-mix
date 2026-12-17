@@ -450,7 +450,9 @@ describe('a path with a folder that is written in another way than it lies', () 
     const paths = ['Packs/kick 1.wav', 'Packs/Kick_1.wav']
     expect(await means('packs/KICK 1', paths)).toEqual([
       expect.any(String),
-      expect.stringMatching(/^2 sounds are called "KICK 1", and the one in "Packs" was taken\. /),
+      expect.stringMatching(
+        /^2 sounds are called "KICK 1", and the one in "Packs" as "(?:kick 1|Kick_1)\.wav" was taken\. /,
+      ),
     ])
   })
 })
