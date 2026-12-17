@@ -165,6 +165,7 @@ describe('what a person said of a piece', () => {
         ],
         remarks: HARBOUR.remarks,
         ...{ close: HARBOUR.close, unseen: [{ code: 'timing' }], limited: 2.4, overLoudness: 14.2 },
+        sections: [{ name: 'bridge', bar: 1, bars: 16 }],
         whole: HARBOUR.whole,
       },
     })

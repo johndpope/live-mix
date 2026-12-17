@@ -222,18 +222,32 @@ report alone: `only` takes codes, and a code with a part after it, with a sectio
 or with both.
 
 What the person said no to is not asked about again, in any version of it: a place of a
-reel that they answered with no, and a code in `fine`. A no at a place is one for that
-part in that section, wherever the section is played by now, and a code in `fine` is
-one for all that the report said under it then. In another section the same thing is
-asked about once there is nothing else left to ask. It is asked about again where they
-heard it after all, where it is over 3 dB further off by now than it was then, where it
-had only come near to being a problem and is one by now, and where a wrong note is
-another one. The 3 dB are a choice that nothing was measured for.
-The answer names what it leaves out, with the version they said it of and the call that
-asks about it all the same: what `only` names is asked about whatever they said. A
-blind file leaves it out as well, and its answer says nothing of that. Of a sound in
-several variations no answer to a reel counts here, since it is not kept which of them
-that was cut from.
+reel that they answered with no, and a code in `fine`. A no at a place is one for each
+part that they were asked about there, in that section, wherever the section is played
+by now. Of a wrong or a rubbing note it is one for that bar of the section alone. A code
+in `fine` is one for all that the report said under it then. In another section the same
+thing is asked about once there is nothing else left to ask.
+
+It is asked about again where they heard it after all, where it had only come near to
+being a problem and is one by now, where a wrong note is another one, and where it is
+over 3 dB further off by now than it was then. A silence that lasts twice as long is
+that, and so is a section that is played twice as often. The 3 dB are a choice that
+nothing was measured for. A report has no figure for how far off `low_thirds`, `one_bar`,
+`all_play`, `one_loudness`, `struck_at_once`, `one_touch`, `dry`, `clean` and
+`sudden_end` are, so a no to one of these holds however much of it there is by now.
+
+The versions of a piece are those with its title, so "Etude 1" and "Etude 2" are two
+pieces. What a person says is kept for them, and what is made is kept in a folder, so a
+piece in another folder can have the same title. A no counts while the version they said
+it of is still what is here by that name, or was thrown away. One of a later version
+than the last that is here is taken for one of another folder. Of a sound in several
+variations a reel is cut from one, and a no at a place of it is on that one alone.
+
+The answer names what it leaves out, with the version they said it of. Of a thing that
+is asked about at another time it names the time. For a thing that is left out
+altogether it has the call that asks about it all the same: what `only` names is asked
+about without the times that they said no to, and where that is each of them, at all of
+them again. A blind file leaves the same out, and its answer says nothing of that.
 
 Nothing is made of a sound that is over in ten seconds, or of one with nothing to
 ask about: the answer says to let the person hear it whole. What they say is kept of
@@ -402,7 +416,8 @@ sides or its highs. A file is what it is, and is told nothing of that. The line
 under it has each of the seven bands beside the middle one of the recordings.
 
 A report is to get no more than 250 characters longer than it is beside an even
-mix. Where there is no room for all of it, what is near enough goes first where
+mix, not counting what [the person said is fine](#what-is-told-of-it-afterwards). Where
+there is no room for all of it, what is near enough goes first where
 something else lies outside, and then the words get fewer. What lies least far
 outside is counted then and not named. Of what else is worth a look one thing is
 told in full, and then no more than the codes. The last of what to do goes after
@@ -411,7 +426,10 @@ that, and the codes of the line itself at the very end.
 Three things that are said beside an even mix are said beside the recordings
 alone: `lopsided` is a band over what they span, `dark` is highs under it, and
 `narrow` is sides under it. In the text they are part of the line above, and are
-not told again among what is worth a look. Some other advice would lead away from
+not told again among what is worth a look. Where the person said that one of them is
+fine, or that `too_peaky` is, the line says so behind its code. It still tells how far
+off that lies, but nothing to do about it, and a piece that is outside in nothing else
+is not asked to come nearer. Some other advice would lead away from
 the recordings, so it is changed or left out. A piece that has to stay as loud is
 not told to come down because its peaks are held hard, but what leaves its last
 limiter less to do. One that did not come to the loudness it was asked for, and
@@ -617,15 +635,17 @@ down.
 Not every sound has the notes of its passage. All of it is moved by the same
 number of octaves to where the sound has it, and is one line still. Where the
 sound has not so many notes, each phrase is moved by itself, or each chord, or
-each note, and so are the phrases where all of it together would clash more with
-what is under it. A note that the sound has in no octave is left out. So is one
-of a chord that lies a semitone from another there, or that and some octaves. A
-tune of one note at a time loses none for that, so a very low or a very high
-sound can still clash with what is under it. A recording whose note nobody knows
-is struck alike all the way. A kit that has no snare plays the nearest of its
-drums. The answer says so of each sound for which that was done. A sound that
-has nothing left to play in one of the two halves is refused, with what it can
-be heard as.
+each note, and so are the phrases where all of it together would lie too low to
+be heard, under E0, or clash more with what is under it. A note that the sound
+has in no octave is left out. So is one of a chord that lies a semitone from
+another there, or that and some octaves. A tune of one note at a time loses none
+for that, so a very low or a very high sound can still clash with what is under
+it. An instrument that is heard as an effect, a texture or a drum loses none at
+all: in place of a note that it has in no octave it plays the nearest one. A
+recording whose note nobody knows is struck alike all the way. A kit that has no
+snare plays the nearest of its drums. The answer says so of each sound for which
+that was done. A sound that has nothing left to play in one of the two halves is
+refused, with what it can be heard as.
 
 A loop with a beat is played as it is: at its own tempo and pitch, with nothing
 under it, for as many bars, of 1, 2, 4 and so on, as come nearest to eight
@@ -677,8 +697,8 @@ loudness.
 
 ### What is said of each
 
-- What was done so that it could be played: notes that were moved or left out, a
-  loop that was fitted, how much of a long one is heard.
+- What was done so that it could be played: notes that were moved, replaced or
+  left out, a loop that was fitted, how much of a long one is heard.
 - What the report on its own passage found of it, such as that it makes no
   sound, or is hard to hear when the others play.
 - How it is spread from low to high for as long as it is alone: the bands that
@@ -967,8 +987,9 @@ wrong.
 
 The file has their words, what was counted of them, and a copy of what the
 report said: each problem and remark with its times, what was measured and what
-was wanted, the figures of the whole, the profile it was read beside and the
-version of live-mix that made it. So it still counts when the piece was thrown
+was wanted, the figures of the whole, where each section begins, the profile it was
+read beside and the version of live-mix that made it. An answer to a reel of a sound in
+several variations has the one that it was cut from. So it still counts when the piece was thrown
 away, and a limit can be looked at again with the figures that were held against
 it. What a report said is what was told of the piece, which can be something else
 beside recordings than beside an even mix. A host without a disk keeps them in
@@ -987,10 +1008,12 @@ heard places of it. A new version is heard by nobody yet, whatever was said of t
 one before.
 
 What they said no to is told all the same, and as long as
-[no reel asks about it](#the-seconds-in-doubt) at any of its times the report says so
-behind it: `(the person said of slow-lamp@7 that this is fine)`. That comes after all
-else of its kind. A problem that is fine by them needs no answer, so no change is told
-for it. The outline of a piece that is not made yet says nothing of it, and neither does
+[no reel asks about it](#the-seconds-in-doubt) the report says so behind it:
+`(the person said of slow-lamp@7 that this is fine)`. That comes after all else of its
+kind. A problem that is fine by them needs no answer, so no change is told for it.
+Where they said it of one time of a thing and another is still to be asked about, it
+says `that this is fine at 0:43 (bar 17)`, and the thing keeps its place and what to do
+about it. The outline of a piece that is not made yet says nothing of it, and neither does
 the report on a stretch.
 
 With `of` and nothing else the tool tells everything that was said of that one,
@@ -1072,6 +1095,11 @@ answers are held against the places at the end as well. Nothing is asked about
 them, since a question would tell what the report says. They count for the piece
 in one case: where they name a code that the report has at one of the places, and
 that place was answered in the same way.
+
+One thing is remembered of the answers themselves, once every place has one. They were
+asked whether anything sounds wrong there, so a no at a place that the report speaks of
+is one to what it says there, and [no later version asks about that](#the-seconds-in-doubt).
+A yes there takes such a no back.
 
 A reel names the piece that it was cut from. A yes and a no are on what the
 report said then. So they count also where the piece goes by other recordings by

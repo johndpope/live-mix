@@ -77,6 +77,13 @@ const line = (its: Report | string, start: string): string | undefined =>
     .split('\n')
     .find((each) => each.startsWith(start))
 
+/** That the person said of all that a report has for worth a look that it is fine, and what is told behind that. */
+const fineIn =
+  ({ remarks }: Report) =>
+  (its: Problem | Remark): string | undefined =>
+    remarks.some((each) => each === its) ? 'slow-lamp@7' : undefined
+const FINE = ' (the person said of slow-lamp@7 that this is fine)'
+
 describe('what is kept of a recording', () => {
   it('is what it measures as a whole, with how far its peak lies over its loudness', () => {
     expect(trackOf({ ...WHOLE, loudness: -9.2, peak: -0.9 })).toEqual({
@@ -976,6 +983,54 @@ describe('the text of a report beside recordings', () => {
     expect(short(held(30, 8), 23, 60)).toContain(after('that'))
   })
 
+  /** One that is like the others but for what a code is said of, how dense those are, and what there is to do about it. */
+  const ODD: readonly (readonly [code: string, its: Report, over: number, toDo: string])[] = [
+    ['too_peaky', piece({ overLoudness: 21, limited: 8 }, -14, { balance: EVEN }), 9, 'drive'],
+    ['lopsided', piece({}, -14, { balance: [0, 0, 0, 0, 0, 20, 20] }), 13, 'an EQ that lowers'],
+    ['dark', piece({}, -14, { balance: [0, 0, 0, 0, 0, -20, 0] }), 13, 'brighter sounds'],
+    ['narrow', piece({}, -14, { balance: EVEN, width: -40 }), 13, '"pan" moves parts aside'],
+  ]
+  it.each(ODD)('has nothing to do about %s where they said that it is fine', (...row) => {
+    const [code, its, over, toDo] = row
+    const lastOf = (text: string): string | undefined => text.split('\n').at(-1)
+    const beside = besideProfile(its, profile(dense(over, EVEN)))
+    const [told, said] = [reportText(beside), reportText(beside, { saidNo: fineIn(beside) })]
+    const [lies, then] = line(told, 'beside ')?.split('; ') ?? []
+    expect([codes(beside), then.slice(0, toDo.length)]).toEqual([[code], toDo])
+    expect(lastOf(told)).toContain(' Bring it nearer, in three rounds at most, ')
+    // Where it lies is told all the same, with what they said behind the code.
+    expect(line(said, 'beside ')).toBe(
+      `beside "quiet piano records", one recording alone (${code}${FINE}): ${lies.split('): ')[1]}`,
+    )
+    expect(said.split('\n')[0]).toBe(told.split('\n')[0])
+    expect(lastOf(said)).toMatch(/\. Ask the person to listen before you change more\.$/)
+    // What lies outside besides is still to come nearer, and what is fine by them no more than before.
+    const wide = besideProfile(
+      { ...its, whole: { ...its.whole, range: 20 } },
+      profile(dense(over, EVEN)),
+    )
+    const rest = reportText(wide, { saidNo: fineIn(wide) })
+    expect(lastOf(rest)).toBe(lastOf(told))
+    expect(line(rest, 'beside ')).not.toContain(toDo)
+  })
+
+  it('has as much to do about something where they said it of one of its times alone', () => {
+    const [first, second] = [
+      { seconds: 43.2, bar: 17 },
+      { seconds: 83.1, bar: 33 },
+    ]
+    const its = piece({}, -14, { balance: [0, 0, 0, 0, 0, 20, 20] })
+    const beside = besideProfile(its, profile(dense(13, EVEN)))
+    const [remark] = beside.remarks
+    const timed = { ...beside, remarks: [{ ...remark, at: [first, second] }] }
+    const text = reportText(timed, {
+      saidNo: (_, moment) => (moment === second ? 'slow-lamp@7' : undefined),
+    })
+    const there = ' (the person said of slow-lamp@7 that this is fine at 1:23 (bar 33))'
+    expect(text).toContain(`(lopsided${there})`)
+    expect(text.replace(there, '')).toBe(reportText(timed))
+  })
+
   it('has nothing to do about a file, which is what it is', () => {
     const file = report({ loudness: -24, peak: -9, width: -40, balance: [0, 0, 0, 0, 0, -20, 0] })
     const figures = outside(file, dense(9, EVEN))?.map(({ figure }) => figure)
@@ -1153,6 +1208,20 @@ describe('how much longer a report is beside recordings', () => {
     // What is told of an earlier version takes none of that room.
     const since = { name: 'harbour-at-six@1', changes: ['the whole +5.5 dB'] }
     expect(reportText(crowded(LONG), { since })).toContain(`\n${beside(LONG)}\n`)
+  })
+
+  it('is told besides what the person said is fine, which takes none of that room', () => {
+    const figuresIn = (text: string): number =>
+      line(text, 'beside ')?.match(/ [+-]\d+\.\d/g)?.length ?? 0
+    for (const room of [0, 40, 80, 120, 160, 200]) {
+      // What is worth a look besides is in the report in any case, and so is what they said of that.
+      const its = crowded(LONG, far, room, [DRY])
+      const text = reportText(its, { saidNo: fineIn(its) })
+      expect(text.split(FINE)).toHaveLength(6)
+      const grown = text.replaceAll(FINE, '').length - reportText(besideEvenMix(its)).length
+      expect(grown).toBeLessThanOrEqual(250)
+      expect(figuresIn(text)).toBeGreaterThanOrEqual(figuresIn(reportText(its)))
+    }
   })
 
   it('says more with more room, and what to do before how far everything lies', () => {

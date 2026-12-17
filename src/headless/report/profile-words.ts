@@ -19,9 +19,10 @@ import {
   type Remedy,
   SIDES,
   spansOf,
+  withoutCodes,
 } from './profile'
 import { listedShort, signed } from './say'
-import { type Score, seldomSaid } from './score'
+import { fineWhen, isFine, type SaidBefore, seldomSaid } from './score'
 import { type Report } from './types'
 
 /** What the balance of a sound is told beside. */
@@ -68,26 +69,38 @@ interface Extent {
   readonly coded: boolean
 }
 
+/** The recordings that a report is read beside, with what it still has to come nearer in: what lies outside, but for what they said is fine. */
+export const leftBeside = (
+  { profile, remarks }: Report,
+  before: SaidBefore,
+): ProfileReport | undefined =>
+  profile &&
+  withoutCodes(
+    profile,
+    remarks.flatMap((its) => (isFine(its, before) ? [its.code] : [])),
+  )
+
 /**
  * What there is to say of the recordings a report is read beside: how many they
  * are, the codes that an answer names this by, with how often one was heard that
- * mostly is not, what lies outside and how far, and what brings the piece
- * nearer. The first has all of it, and each of the others less than the one
- * before it, for a text that has no room for that.
+ * mostly is not and what is fine by them, what lies outside and how far, and what
+ * brings the piece nearer. The first has all of it, and each of the others less
+ * than the one before it, for a text that has no room for that.
  */
-export function profileTold(report: Report, score?: Score): readonly BesideThem[] {
+export function profileTold(report: Report, before: SaidBefore = {}): readonly BesideThem[] {
   const { profile, whole, remarks } = report
-  if (!profile) return []
+  const left = leftBeside(report, before)
+  if (!profile || !left) return []
   const { title, outside } = profile
   if (whole.loudest === null) {
     const line = `${besideSaid(profile, title)}: nothing is heard in it, so there is nothing to compare`
     return [{ found: '', line, others: OTHERS }]
   }
-  const peaks = peaksOf(report.piece, profile, profile.of === 1 ? 'that one is' : 'they are')
-  const remedies = remediesFor(report, profile)
+  const peaks = peaksOf(report.piece, left, profile.of === 1 ? 'that one is' : 'they are')
+  const remedies = remediesFor(report, left)
   const codes = listed(
-    BESIDE.filter((each) => remarks.some(({ code }) => code === each)).map(
-      (code) => `${code}${seldomSaid(code, score)}`,
+    BESIDE.flatMap((each) => remarks.filter(({ code }) => code === each)).map(
+      (its) => `${its.code}${seldomSaid(its.code, before.score)}${fineWhen(its, before)}`,
     ),
   )
   const all: Extent = {

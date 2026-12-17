@@ -1,9 +1,11 @@
-// How often the one who listens heard what a report says, and what that
-// changes in how the next one is told. It moves an order and nothing else: a
-// problem keeps its place, and what is measured is held to the same limits.
+// What the one who listens said of reports before, and what that changes in how
+// the next one is told: how often they heard what a report says, and what of
+// this one they said is fine. What is measured is held to the same limits.
 
+import { listed } from '../names'
 import { counted } from '../say'
-import { type ProblemCode, type Remark, type RemarkCode } from './types'
+import { timeOf } from './moments'
+import { type Moment, type Problem, type ProblemCode, type Remark, type RemarkCode } from './types'
 
 /** How often they heard it where a report said it, and how often they did not. Who said nothing of it is not counted. */
 export interface Answers {
@@ -26,7 +28,18 @@ export const isSeldom = (answers: Answers | undefined): answers is Answers => {
   return all >= ENOUGH && answers.heard <= SELDOM * all
 }
 
-/** Remarks in the order in which they are told: those that are mostly not heard come after the others. */
+/** What they said before that a report goes by. */
+export interface SaidBefore {
+  /** How often the one who listens heard what reports before it said. */
+  readonly score?: Score
+  /**
+   * Of which version they said that something is fine which is as it was then: at
+   * one of its times, or without one at all of them. Undefined for all else.
+   */
+  readonly saidNo?: (its: Problem | Remark, at?: Moment) => string | undefined
+}
+
+/** Remarks in the order in which they are told: those that are mostly not heard come after the others. A problem keeps its place. */
 export const inTurn = (remarks: readonly Remark[], score: Score = {}): readonly Remark[] => [
   ...remarks.filter(({ code }) => !isSeldom(score[code])),
   ...remarks.filter(({ code }) => isSeldom(score[code])),
@@ -38,4 +51,32 @@ export function seldomSaid(code: RemarkCode, score: Score = {}): string {
   if (!isSeldom(answers)) return ''
   const { heard, not } = answers
   return ` (heard ${counted(heard, 'time')} in ${heard + not})`
+}
+
+/** Whether all of something is fine by them. */
+export const isFine = (its: Problem | Remark, { saidNo }: SaidBefore): boolean =>
+  saidNo?.(its) !== undefined
+
+const fineIn = (of: string, where = ''): string =>
+  ` (the person said of ${of} that this is fine${where})`
+
+/** What is said behind the name of something that is fine by them, and nothing behind any other. */
+export function fineSaid(its: Problem | Remark, { saidNo }: SaidBefore): string {
+  const of = saidNo?.(its)
+  return of === undefined ? '' : fineIn(of)
+}
+
+/** What is said behind something that is told in full: the same, or at which of its times it is fine by them. */
+export function fineWhen(its: Problem | Remark, before: SaidBefore): string {
+  if (isFine(its, before)) return fineSaid(its, before)
+  const noes = (its.at ?? []).flatMap((at) => {
+    const of = before.saidNo?.(its, at)
+    return of === undefined ? [] : [{ of, time: timeOf(its.code, at) }]
+  })
+  return [...new Set(noes.map(({ of }) => of))]
+    .map((version) => {
+      const times = noes.flatMap(({ of, time }) => (of === version ? [time] : []))
+      return fineIn(version, ` at ${listed(times)}`)
+    })
+    .join('')
 }

@@ -11,6 +11,7 @@ import {
   BALANCE_BANDS,
   type PieceReport,
   type Problem,
+  type ProblemCode,
   type Remark,
   type RemarkCode,
   type Report,
@@ -372,13 +373,29 @@ const othersBeside = (
     return [{ ...remark, said: heldSaid(piece.limited, how) }]
   })
 
+/** The code of the remark that tells what lies outside. The rest of it has none. */
+function codeOf({ figure, by }: Past): RemarkCode | undefined {
+  if ((by ?? -1) < 0) return figure === HIGHS ? 'dark' : figure === SIDES ? 'narrow' : undefined
+  return BANDS.includes(figure) ? 'lopsided' : figure === PEAKS.name ? 'too_peaky' : undefined
+}
+
+/** The same without what remarks by some codes tell, and without what there is to do about that. */
+export const withoutCodes = (
+  { tooHigh, outside, ...profile }: ProfileReport,
+  codes: readonly (ProblemCode | RemarkCode)[],
+): ProfileReport => ({
+  ...profile,
+  outside: outside.filter((past) => !codes.some((code) => code === codeOf(past))),
+  ...(tooHigh && !codes.includes('too_peaky') && { tooHigh }),
+})
+
 function remarksBeside({ remarks, whole, piece }: Report, profile: ProfileReport): Remark[] {
   const { title, of, outside } = profile
   const name = quoted(title)
   const isOne = of === 1
-  const over = outside.filter(({ figure, by }) => BANDS.includes(figure) && (by ?? 0) > 0)
-  const [highs, sides] = [HIGHS, SIDES].map((figure) =>
-    outside.find((each) => each.figure === figure && wayOf(profile, figure) < 0),
+  const over = outside.filter((past) => codeOf(past) === 'lopsided')
+  const [highs, sides] = (['dark', 'narrow'] as const).map((code) =>
+    outside.find((past) => codeOf(past) === code),
   )
   const isBright = !highs && over.some(({ figure }) => figure === HIGHS || figure === AIR)
   const lies = (by: number): string => `${-by} dB under ${isOne ? 'that' : 'the lowest'} of ${name}`

@@ -1463,6 +1463,35 @@ describe('what they said no to', () => {
     )
   })
 
+  it('is told by the time that they said it of, where another one is still to be asked about', async () => {
+    const hidden = { ...HIDDEN, at: [from(40), { ...from(100), section: 'B' }] }
+    const its = { problems: [hidden, CROWDED], remarks: [THIRDS] }
+    await harbour(its)
+    await done({ of: 'harbour-at-six' })
+    await says({ of: 'reel-of-harbour-at-six@1', no: [1, 3] })
+    await harbour(its)
+    const answer = await done({ of: 'harbour-at-six', seconds: 8 })
+    const pad = 'hidden_part of "pad" at 0:40 (bar 21)'
+    expect(asksIn(answer)).toEqual([
+      '1. at 1:00 (bar 31): Is it muddy down low here, where the pad and the bass play?',
+    ])
+    expect(linesOf(answer).slice(3)).toEqual([
+      'There was no room for hidden_part of "pad" at 1:40 (bar 51).',
+      'make_reel with {"of":"harbour-at-six@2","only":["hidden_part"]} asks about what was left out.',
+      `${AGAIN} them in harbour-at-six@1: ${pad} and low_thirds of "pad" at 2:20 (bar 71).`,
+      'make_reel with {"of":"harbour-at-six@2","only":["low_thirds"]} asks about those that can be asked for alone all the same.',
+    ])
+    // The call for what was left out asks about that, and not about the time that they said no to.
+    const next = await done({ of: 'harbour-at-six@2', only: ['hidden_part'] })
+    expect(asksIn(next)).toEqual(['1. at 1:40 (bar 51): Do you find the pad hard to hear here?'])
+    expect(linesOf(next).slice(3)).toEqual([`${AGAIN} it in harbour-at-six@1: ${pad}.`])
+    // Once they said no to that as well there is nothing else by its name.
+    await says({ of: 'reel-of-harbour-at-six@3', no: [1] })
+    const last = await done({ of: 'harbour-at-six@2', only: ['hidden_part'], blind: false })
+    expect(asksIn(last)).toHaveLength(2)
+    expect(last.text).not.toContain(AGAIN)
+  })
+
   it('is asked about last where it is in another section now', async () => {
     const elsewhere = { ...from(20), section: 'B' }
     await harbour({ problems: [HIDDEN], remarks: [ONE_BAR] })
@@ -1488,6 +1517,22 @@ describe('what they said no to', () => {
     const other = { kind: 'piece' as const, title: 'Harbour at seven', document: its, report }
     await host.works.keep(other, [SOUND])
     expect(asksIn(await done({ of: 'harbour-at-seven' }))).toHaveLength(1)
+  })
+
+  it('is asked about in another piece by the same title, such as one that was made in another folder', async () => {
+    await harbour({ problems: [CROWDED], remarks: [THIRDS] })
+    await done({ of: 'harbour-at-six' })
+    await says({ of: 'reel-of-harbour-at-six@1', no: [1, 2] })
+    const { document: its, report } = await kept('harbour-at-six')
+    // What they say is kept by the person, and what is made by the folder that they are in.
+    host = hostOf({ records: records() })
+    const other = { ...its, tempo: 121 }
+    await host.works.keep({ kind: 'piece', title: 'Harbour at six', document: other, report }, [
+      SOUND,
+    ])
+    const answer = await done({ of: 'harbour-at-six', blind: false })
+    expect(asksIn(answer)).toHaveLength(2)
+    expect(answer.text).not.toContain(AGAIN)
   })
 
   it('leaves no reel where that is all there is, which is said with the call that makes one', async () => {

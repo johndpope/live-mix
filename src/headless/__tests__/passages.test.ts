@@ -66,7 +66,7 @@ const sampled = (low: number, high: number): Candidate => ({
 const FEW = [
   ...[24, 42].flatMap((low) => [54, 60, 66].map((high) => [low, high] as const)),
   ...[54, 66, 72].map((low) => [low, low + 24] as const),
-  ...[20, 48, 60, 65].map((low) => [low, low + 11] as const),
+  ...[0, 20, 48, 60, 65].map((low) => [low, low + 11] as const),
   [62, 66] as const,
 ]
 
@@ -551,10 +551,15 @@ describe('what is under the sound that is tried', () => {
 
 describe('a sound that has not every note', () => {
   const classes = (section: Section): number[] => strikesIn(section).map(({ note }) => note % 12)
+  /** What is said of one with these where notes of its passage are moved. */
+  const movedIn = (ends: string): string =>
+    `It has ${ends}, so notes of the passage are moved by whole octaves.`
   const NARROW = [
     [72, 96],
     [20, 40],
     [60, 71],
+    // As low as notes go, where the name of one has a minus in it: A-1.
+    [0, 13],
   ] as const
 
   it.each(ONE_AT_A_TIME)('plays all of %s, moved by whole octaves', async (role) => {
@@ -613,6 +618,8 @@ describe('a sound that has not every note', () => {
     ['bass', 60, 108, 3],
     ['pad', 54, 108, 1],
     ['drone', 24, 54, -1],
+    // Down to an F0, which is still heard as a note.
+    ['drone', 0, 35, -3],
   ])(
     'plays all of %s as one, from %i to %i, where it has it in other octaves',
     async (role, low, high, octaves) => {
@@ -703,17 +710,81 @@ describe('a sound that has not every note', () => {
       ['F1 A1 C2 E2', 'F1 Bb1 D2', 'Bb1 D2 F2 A2', 'A1 C2 G2'],
       'It has C1 to F#3, so E and A are left out of chords where they would clash with another note.',
     ],
+    // There is no lower octave than this one, and it is an octave like any other.
+    [
+      ...(['pad', 0, 11] as const),
+      ['C-1 F-1 A-1', 'D-1 F-1 Bb-1', 'D-1 F-1 Bb-1', 'C-1 G-1 A-1'],
+      'It has C-1 to B-1, so E and A are left out of chords where they would clash with another note.',
+    ],
+    [
+      ...(['drone', 0, 11] as const),
+      ['F-1', 'A-1', 'C-1', 'C-1 F-1'],
+      'It has C-1 to B-1, so E is left out of chords where it would clash with another note.',
+    ],
   ])(
     'does without a note of a chord that would rub, and says so: %s from %i to %i',
     async (role, low, high, played, sentence) => {
       const passage = await read(sampled(low, high), role)
       expect(strokesOf(passage)).toEqual(played)
-      expect(passage.said).toEqual([
-        `It has ${pitchName(low)} to ${pitchName(high)}, so notes of the passage are moved by whole octaves.`,
-        sentence,
-      ])
+      expect(passage.said).toEqual([movedIn(`${pitchName(low)} to ${pitchName(high)}`), sentence])
       const { its, under } = heardIn(passage)
       expect(rubsIn(its, under)).toEqual([])
+    },
+  )
+
+  it.each<[role: Role, low: number, high: number, moved: string[], told: string[]]>([
+    // It has no F5, which is heard once, and by itself.
+    ['lead', 57, 76, ['F4 on 6'], [movedIn('A3 to E5')]],
+    // Here the F4 that is played for it is one of the tune's own notes, on other beats.
+    ['pluck', 46, 76, ['F4 on 6'], [movedIn('A#2 to E5')]],
+    // It has no G4 for the last chord of all. An A4 would be a semitone under a Bb3.
+    [
+      ...(['pad', 48, 66] as const),
+      ['G3 on 12'],
+      [
+        movedIn('C3 to F#4'),
+        'It has C3 to F#4, so A is left out of chords where it would clash with another note.',
+      ],
+    ],
+    // With a G4 that A4 is all that would be moved, and it is left out.
+    [
+      ...(['pad', 48, 67] as const),
+      [],
+      ['It has C3 to G4, so A is left out of chords where it would clash with another note.'],
+    ],
+    // So is an E4 here, which would be a semitone under the F3 that lies on.
+    [
+      ...(['drone', 42, 60] as const),
+      [],
+      ['It has F#2 to C4, so E is left out of chords where it would clash with another note.'],
+    ],
+  ])(
+    'is said to be moved where a note that is played was, and only there: %s from %i to %i',
+    async (role, low, high, moved, told) => {
+      const plain = heardIn(await read(sampled(0, 127), role)).its
+      const passage = await read(sampled(low, high), role)
+      const elsewhere = heardIn(passage).its.filter(
+        (one) => !plain.some((each) => each.beat === one.beat && each.note === one.note),
+      )
+      expect(elsewhere.map(({ note, beat }) => `${pitchName(note)} on ${beat}`)).toEqual(moved)
+      expect(passage.said).toEqual(told)
+    },
+  )
+
+  it.each<[role: Role, low: number, high: number, played: string[]]>([
+    // As one it would lie on F-1, which swings eleven times a second.
+    ['drone', 0, 27, ['F0', 'A0', 'C1', 'F0 C1']],
+    [
+      ...(['lead', 0, 29] as const),
+      [
+        ...['E1', 'D1', 'C1', 'A0', 'E0', 'G0', 'A0', 'C1', 'F1'],
+        ...['D1', 'C1', 'A0', 'G0', 'A0'],
+      ],
+    ],
+  ])(
+    'plays %s from %i to %i phrase by phrase, where all of it as one is too low to be heard',
+    async (role, low, high, played) => {
+      expect(strokesOf(await read(sampled(low, high), role))).toEqual(played)
     },
   )
 
@@ -725,6 +796,18 @@ describe('a sound that has not every note', () => {
     // One that says it itself is believed.
     const own = await read({ ...sampled(60, 71), range: [0, 127] }, 'chords')
     expect(own.said.join(' ')).toContain('C4 to B4')
+  })
+
+  it.each<[role: Role, played: string[]]>([
+    ['effect', ['A5', 'C6']],
+    ['texture', ['A5', 'C6']],
+    ['kick', ['C5']],
+    ['drums', ['C5']],
+  ])('takes what is known of one that is heard as %s', async (role, played) => {
+    const { piece, said } = await read(ofBank('felt-piano', [72, 108]), role)
+    const names = piece.form.flatMap(strikesIn).map(({ note }) => pitchName(note))
+    expect([...new Set(names)]).toEqual(played)
+    expect(said).toEqual([movedIn('C5 to C8')])
   })
 
   it('says which notes it does without, and plays the others', async () => {
@@ -771,21 +854,38 @@ describe('a sound that has not every note', () => {
     )
   })
 
+  it('is refused with the lowest and the highest note that it has', () => {
+    expect(wrongOf(sampled(58, 59), 'drone')).toContain(
+      '"Sampled" has A#3 to B3, which is too little',
+    )
+  })
+
   it('is heard as an effect all the same', async () => {
     const { piece } = await read(sampled(61, 61), 'effect')
     expect(piece.form.flatMap(strikesIn).map(({ note }) => note)).toEqual([61, 61])
   })
 
-  it.each([
-    [0, 127, 'A3', 'C4'],
-    [24, 54, 'A2', 'C3'],
+  it.each<[low: number, high: number, both: string[], told: string[]]>([
+    [0, 127, ['A3', 'C4'], []],
+    [24, 54, ['A2', 'C3'], [movedIn('C1 to F#3')]],
     // Both go up, so that the second is still the higher one.
-    [60, 96, 'A4', 'C5'],
+    [60, 96, ['A4', 'C5'], [movedIn('C4 to C7')]],
+    // Together they would be A-1 and C0, and nobody hears either.
+    [0, 22, ['A0', 'C0'], [movedIn('C-1 to A#0')]],
     // It has no A in any octave, and what is nearest is all there is.
-    [60, 67, 'C4', 'C4'],
-  ])('holds two notes of the chords as an effect, from %i to %i', async (low, high, ...both) => {
+    [60, 67, ['C4', 'C4'], ['It has C4 to G4, so C4 is played in place of A.']],
+    [
+      48,
+      55,
+      ['G3', 'C3'],
+      [movedIn('C3 to G3'), 'It has C3 to G3, so G3 is played in place of A.'],
+    ],
+    [58, 59, ['A#3', 'B3'], ['It has A#3 to B3, so A#3 and B3 are played in place of A and C.']],
+    [61, 61, ['C#4', 'C#4'], ['It has C#4, so C#4 is played in place of A and C.']],
+  ])('holds two notes of the chords as an effect, from %i to %i', async (low, high, both, told) => {
     for (const role of ['effect', 'texture'] as const) {
-      const { piece } = await read(sampled(low, high), role)
+      const { piece, said } = await read(sampled(low, high), role)
+      expect(said, role).toEqual(told)
       const held = piece.form.flatMap(strikesIn)
       expect(
         held.map(({ note }) => pitchName(note)),
@@ -799,15 +899,23 @@ describe('a sound that has not every note', () => {
     }
   })
 
-  it('strikes one drum of an instrument at a note it has', async () => {
-    for (const role of ONE_DRUM) {
-      const { piece } = await read(sampled(70, 74), role)
-      const notes = piece.form.flatMap(strikesIn).map(({ note }) => note)
-      expect(new Set(notes).size).toBe(1)
-      // The same as in a sound with every note, some octaves away, and not where its notes end.
-      expect(notes[0]).toBe(72)
-    }
-  })
+  it.each<[low: number, high: number, kick: string, other: string, told: string[]]>([
+    [36, 60, 'C2', 'C4', []],
+    // The same as in a sound with every note, some octaves away, and not where its notes end.
+    [70, 74, 'C5', 'C5', [movedIn('A#4 to D5')]],
+    // It has no C at all.
+    [61, 68, 'C#4', 'C#4', ['It has C#4 to G#4, so C#4 is played in place of C.']],
+  ])(
+    'strikes one drum of an instrument at a note it has, from %i to %i',
+    async (low, high, kick, other, told) => {
+      for (const role of [...ONE_DRUM, 'drums'] as const) {
+        const { piece, said } = await read(sampled(low, high), role)
+        const notes = piece.form.flatMap(strikesIn).map(({ note }) => pitchName(note))
+        expect(new Set(notes), role).toEqual(new Set([role === 'kick' ? kick : other]))
+        expect(said, role).toEqual(told)
+      }
+    },
+  )
 
   it('strikes a low note of an instrument for a kick', async () => {
     const [kick, snare] = await Promise.all(
@@ -867,11 +975,15 @@ describe('one that is struck once', () => {
   })
 
   it('sounds at the note it was recorded at, whatever drum it is heard as', async () => {
-    const tom = { sound: recording('a-tom', { seconds: 0.5, note: 45 }, { role: 'percussion' }) }
-    for (const role of ONE_DRUM) {
-      const { piece } = await read(tom, role)
-      const notes = piece.form.flatMap(strikesIn).map(({ note }) => note)
-      expect(new Set(notes), role).toEqual(new Set([45]))
+    const tom = recording('a-tom', { seconds: 0.5, note: 45 }, { role: 'percussion' })
+    // Whatever notes it could be played at: none of them is moved.
+    for (const range of [undefined, [40, 50]] as const) {
+      for (const role of ONE_DRUM) {
+        const { piece, said } = await read({ sound: { ...tom, range } }, role)
+        const notes = piece.form.flatMap(strikesIn).map(({ note }) => note)
+        expect(new Set(notes), role).toEqual(new Set([45]))
+        expect(said, role).toEqual([])
+      }
     }
   })
 
