@@ -138,24 +138,25 @@ is what a document writes a note's strength in and what the corpus was measured
 in. 25 of them are a doubling of the speed of a piano's hammer
 ([Goebl and Bresin, 2003](https://iwk.mdw.ac.at/goebl/papers/Goebl-Bresin_JASA2003_reproAccuracy.pdf)).
 
-| What                                       | Figure                                                                                                                           | Where from                                                                                                                                     |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| The line is struck harder as it climbs     | 1.7 units a semitone, over two octaves at most                                                                                   | Vienna, fitted to the melodies, each time without one of the four. The one left out was followed at a correlation of 0.79, 0.77, 0.48 and 0.42 |
-| The same for a bass                        | 0.28 units a semitone                                                                                                            | Vienna: the notes under a melody are struck nearly as hard high up as low down                                                                 |
-| A quick leap                               | counts for 0.6 of itself, and for four semitones at most                                                                         | Vienna: the nearest of those tried. What counts whole is where the line is over a quarter of a bar to each side                                |
-| What lies under the line                   | 14 units softer, and 0.28 more for each semitone further down                                                                    | Vienna                                                                                                                                         |
-| It goes with the line                      | with what that is over a quarter of a bar to each side                                                                           | **Chosen.** Half a bar comes nearer to the corpus, by a tenth of a unit, but leaves the fullest note of a phrase without its chord             |
-| A phrase grows to its fullest and falls    | 8 units each way at a `shape` of 0.5, which a part has by itself, and 16 at 1                                                    | **Chosen.** Beside the climb the corpus asks for 3 to 5. It is more here, since a line that stays where it is has only this                    |
-| The first beat of a bar                    | nothing                                                                                                                          | Vienna: in the melodies it was half a unit softer than the other notes                                                                         |
-| The line strays less than the rest         | 0.6 of what `touch` in the `feel` asks for                                                                                       | Vienna: a pianist who plays a piece again differs by 3 units in the melody, and by 4.5 over all notes                                          |
-| A phrase that is written from soft to loud | has less of all this the further it goes, from 3 units on, and nothing where it goes 3 units further than all this would take it | **Chosen**                                                                                                                                     |
+| What                                       | Figure                                                                                                                           | Where from                                                                                                                                                             |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The line is struck harder as it climbs     | 1.7 units a semitone, over two octaves at most                                                                                   | Vienna, fitted to the melodies, each time without one of the four. The one left out was followed at a correlation of 0.79, 0.77, 0.48 and 0.42                         |
+| The same for a bass                        | 0.28 units a semitone                                                                                                            | Vienna: the notes under a melody are struck nearly as hard high up as low down                                                                                         |
+| A quick leap                               | counts for 0.6 of itself, and for four semitones at most                                                                         | Vienna: the nearest of those tried. What counts whole is where the line is over a quarter of a bar to each side                                                        |
+| What lies under the line                   | 14 units softer, and 0.28 more for each semitone further down                                                                    | Vienna                                                                                                                                                                 |
+| It goes with the line                      | with what that is over a quarter of a bar to each side                                                                           | **Chosen.** Half a bar comes nearer to the corpus, by a tenth of a unit at a `shape` of 0.5 and by 0.7 at 1, but leaves the fullest note of a phrase without its chord |
+| A phrase grows to its fullest and falls    | 8 units each way at a `shape` of 0.5, which a part has by itself, and 16 at 1                                                    | **Chosen.** Beside the climb the corpus asks for 3 to 5. It is more here, since a line that stays where it is has only this                                            |
+| The first beat of a bar                    | nothing                                                                                                                          | Vienna: in the melodies it was half a unit softer than the other notes                                                                                                 |
+| The line strays less than the rest         | 0.6 of what `touch` in the `feel` asks for                                                                                       | Vienna: a pianist who plays a piece again differs by 3 units in the melody, and by 4.5 over all notes                                                                  |
+| A phrase that is written from soft to loud | has less of all this the further it goes, from 3 units on, and nothing where it goes 3 units further than all this would take it | **Chosen**                                                                                                                                                             |
 
 What a document writes for a note is what the hand sets out from. What is added
 to the line comes to nothing over the whole of a section, so the line is as loud
-as it is written. What lies under it is struck softer, and nothing makes up for
-that. An accent that comes back in every bar stays as it is, since it leads
-nowhere. Near a full strike and near none less and less is added, so nothing
-runs into either.
+as it is written, but for what it takes to go on
+[over the end of one](#over-the-end-of-a-section-onwardts). What lies under it
+is struck softer, and nothing makes up for that. An accent that comes back in
+every bar stays as it is, since it leads nowhere. Near a full strike and near
+none less and less is added, so nothing runs into either.
 
 A phrase that is written to grow or to fall is played as it is written only
 where it goes further than the hand would take it, and that depends on its line.
@@ -213,21 +214,22 @@ struck ten times. From that follows how hard a note has to be struck to be as
 loud as its player means it, whatever its key gives by itself. A pianist who
 knows the piano does the same.
 
-| What                                                                        | Figure                                                                            | Where from                                                                                                                                        |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A unit, where the whole line goes there                                     | 0.5 dB                                                                            | **Chosen**, so that one phrase goes as deep, and in steps as small, as the take of it that was liked best. The speed of a hammer alone gives 0.24 |
-| A unit from one note to the next, and between the line and what is under it | 0.3 dB                                                                            | **Chosen**, with that one                                                                                                                         |
-| Where the line is                                                           | what its notes come to over half a bar to each side                               | **Chosen**                                                                                                                                        |
-| A note that stands off the line                                             | counts in it for 12 units at most                                                 | Vienna: 98 of 100 notes of a melody lie within that of the notes around them                                                                      |
-| A section that stays where another of its part goes up and down             | is counted from as far over its middle as that one, 1.35 times its middle at most | Vienna: the fullest note of eight bars is within that in nine cases of ten                                                                        |
-| The softest strike                                                          | 12, or a third of what the note is meant at where that is less                    | **Chosen**                                                                                                                                        |
-| A bass                                                                      | half of the way                                                                   | **Chosen**: everything else stands on it                                                                                                          |
-| An instrument with little between soft and full                             | is through all it has where a phrase goes down by 30 units                        | **Chosen**                                                                                                                                        |
-| An instrument with less than 6 dB, such as an organ                         | is left as it answers                                                             | **Chosen**: it does not answer to how it is struck                                                                                                |
-| Notes that get softer by the same                                           | to within 2 dB, from 127 to 38                                                    | **Chosen**                                                                                                                                        |
+| What                                                                        | Figure                                                                                                               | Where from                                                                                                                                        |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A unit, where the whole line goes there                                     | 0.5 dB                                                                                                               | **Chosen**, so that one phrase goes as deep, and in steps as small, as the take of it that was liked best. The speed of a hammer alone gives 0.24 |
+| A unit from one note to the next, and between the line and what is under it | 0.3 dB                                                                                                               | **Chosen**, with that one                                                                                                                         |
+| Where the line is                                                           | what its notes come to over half a bar to each side                                                                  | **Chosen**                                                                                                                                        |
+| A note that stands off the line                                             | counts in it for 12 units at most                                                                                    | Vienna: 98 of 100 notes of a melody lie within that of the notes around them                                                                      |
+| The place where a line is fullest                                           | the middle of its notes, each counted for less the further it lies under the fullest, for a third as much at 8 units | **Chosen**                                                                                                                                        |
+| A section that stays where another of its part goes up and down             | is counted from as far over its middle as that one, 1.35 times its middle at most                                    | Vienna: the fullest note of eight bars is within that in nine cases of ten                                                                        |
+| The softest strike                                                          | 12, or a third of what the note is meant at where that is less                                                       | **Chosen**                                                                                                                                        |
+| A bass                                                                      | half of the way                                                                                                      | **Chosen**: everything else stands on it                                                                                                          |
+| An instrument with little between soft and full                             | is through all it has where a phrase goes down by 30 units                                                           | **Chosen**                                                                                                                                        |
+| An instrument with less than 6 dB, such as an organ                         | is left as it answers                                                                                                | **Chosen**: it does not answer to how it is struck                                                                                                |
+| Notes that get softer by the same                                           | to within 2 dB, from 127 to 38                                                                                       | **Chosen**                                                                                                                                        |
 
-Each section is taken by itself. Where its line is fullest it is about as loud
-as a usual note of that instrument that is struck as hard as it is meant there,
+Each section is counted from where its line is fullest. There it is about as
+loud as a usual note of that instrument that is struck as hard as it is meant,
 and the other notes are as much softer as they are meant to be. So the fullest
 note of a soft section is as soft as the instrument makes it, and the tune goes
 as deep as that leaves room for: 10.4 dB from its softest note to its fullest on
@@ -287,6 +289,53 @@ What it does not do:
 What a report and a picture tell is how hard the player strikes, and not what
 the instrument is given for it.
 
+### Over the end of a section (`onward.ts`)
+
+A phrase ends with its section. Its line may go on, and then so does how hard it
+is struck and how loud that is to be.
+
+Each section has a place of its own that both are counted from: how hard a note
+is struck, from what is asked of the line in the middle of the section, and how
+loud it is to be, from where the line is fullest. Two sections that follow each
+other have two such places. With nothing else, a line that goes on from the one
+into the other would jump where they meet, though nothing in it does, and a part
+that is written to grow through both would fall back and grow again.
+
+So what a line is counted from steps over that bar line by no more than the line
+itself does there, and never the other way. The rest of what lies between the
+two places goes evenly, from the one to the other. Where the line itself steps
+as far as that, each section is as if it stood alone. Nothing goes on over a
+section in which the part does nothing. Where a piece goes round, its last
+section meets its first. What a piece has before its first section, a pickup, is
+struck as a part of that. All of this is **chosen**.
+
+This is how much louder the first bar of a section came out than the last bar
+before it, for a tune in quarters that stays about where it is and is written to
+grow from 45 to 110, or to fall as far. Every note was heard by itself:
+
+| Sections of           | `tine-piano`, each alone | As it is                  | `felt-piano`, each alone | As it is            |
+| --------------------- | ------------------------ | ------------------------- | ------------------------ | ------------------- |
+| 4 and 4 bars          | 6.6 dB under             | 0.5 dB over               | 3.4 dB under             | 3.0 dB over         |
+| 4 and 12 bars         | 4.5 dB under             | 0.3 dB under              | 4.7 dB under             | 1.2 dB over         |
+| 12 and 4 bars         | 4.6 dB under             | 0.5 dB under              | 3.1 dB under             | 0.1 dB over         |
+| 4, 4 and 4 bars       | 5.7 and 3.7 dB under     | 0.3 dB under, 0.4 dB over | 0.9 and 2.3 dB under     | 2.1 and 1.2 dB over |
+| 4 and 4 bars, falling | 6.6 dB over              | 0.3 dB under              | 3.3 dB over              | 2.8 dB under        |
+
+And this is how far the hand lies from a pianist where the same four pieces are
+cut into sections of four bars, in units, with a `shape` of 0.5. A cut is a bar
+line between two of them:
+
+|                         | All notes | The melody | Its step over a cut | From the bar before a cut to the bar after it |
+| ----------------------- | --------- | ---------- | ------------------- | --------------------------------------------- |
+| Not cut                 | 10.7      | 8.8        |                     |                                               |
+| Cut, each section alone | 11.0      | 9.0        | 8.0                 | 7.8                                           |
+| Cut, as it is           | 10.9      | 8.9        | 7.1                 | 6.8                                           |
+
+What it costs is that a section is not quite as loud any more as it is written.
+In those pieces, cut every two, four or eight bars, that came to 1.5 units at
+most. No note is made louder by it than its instrument makes it for how hard it
+is meant.
+
 ### Timing (`timing.ts`)
 
 | What                       | Figure                                                            | Where from                                                                                                                            |
@@ -296,6 +345,10 @@ the instrument is given for it.
 | Held into the next note    | 50 ms                                                             | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                           |
 | Let go early               | to 0.82 of what was written                                       | Vienna measured 0.5–0.6, which is the pedal doing it. Shortening that far with no pedal leaves holes, so this is kept mild            |
 | The last stroke of a piece | as long as it is written                                          | Vienna: with the pedal it sounded for 0.94 to 3.17 times what is written, in the middle of the 22 performances of each piece          |
+
+How early the last note of a phrase is let go goes with the `length` of the
+hand. A bow, at 1.4, keeps three quarters of what is written. `"length": 0`
+holds it to its end, and every other note as long as it is written.
 
 What comes of the spread, on a felt piano with nothing that strays: two, three,
 four and five notes alone lie over 18, 24, 30 and 34 ms. Under a tune that is
@@ -374,6 +427,7 @@ much that no rule here knows.
 - In Node under Vitest: `music-performing.test.ts` holds the timing, the hands,
   whose table on this page it compares with the code, and what is read of a
   document, `music-performing-touch.test.ts` the touch,
+  `music-performing-onward.test.ts` what goes on over the end of a section,
   `music-performing-bend.test.ts` the clock, `piece-depth.test.ts` the depth and
   `piece-whose-hand.test.ts` whose hand plays. `piece-performing.test.ts` and
   the two beside it, `-touch` and `-clock`, hold them in whole pieces.

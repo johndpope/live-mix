@@ -18,7 +18,8 @@
 import { type Arc, arcsOf, liftAt } from '../arcs'
 import { VELOCITY } from '../types'
 import { type InLine, lasting, meanNear } from './around'
-import { type Performing, type StruckAt } from './types'
+import { type Counted, countedFrom } from './onward'
+import { type Performing, type SectionAt, type StruckAt } from './types'
 import { type Carrier, carrying, type Stroke } from './voices'
 
 /** Units to a full strike. */
@@ -77,15 +78,20 @@ const WRITTEN_OUT = 3
 
 const NEAR = 1e-6
 
-/** Where strokes are played, and how far a phrase goes there. */
+/** What a part strikes in one section. */
+export interface InSection<T extends StruckAt = StruckAt> {
+  readonly section: SectionAt
+  readonly strokes: readonly Stroke<T>[]
+}
+
+/** How a part is played in all of its sections. */
 export interface Played {
-  /** The beat of the piece that the section begins on. */
-  readonly beat: number
-  readonly beatsPerBar: number
   readonly beatAt: (sec: number) => number
-  /** From 0 to 1. */
+  /** How far a phrase goes, from 0 to 1. */
   readonly shape: number
   readonly carrier: Carrier
+  /** How many beats the piece has, where it goes round. */
+  readonly round?: number
 }
 
 /** A note of the line, its beat counted from the start of the section. */
@@ -96,23 +102,50 @@ interface OfLine extends InLine {
   readonly said: number
 }
 
-/** The strokes with each note struck as a hand strikes it. */
+/**
+ * The strokes of each section with each note struck as a hand strikes it. The
+ * sections are all of the piece in the order they are played, those in which
+ * the part strikes nothing among them.
+ */
 export function touched<T extends StruckAt>(
-  strokes: readonly Stroke<T>[],
+  all: readonly InSection<T>[],
   performing: Performing,
-  played: Played,
-): Stroke<T>[] {
+  { beatAt, shape, carrier, round }: Played,
+): Stroke<T>[][] {
   const { amount } = performing
   const goes: Goes = {
-    climb: amount * performing.contour * (played.carrier === 'bottom' ? DEEPER : HIGHER),
-    fuller: amount * played.shape * FULLER,
+    climb: amount * performing.contour * (carrier === 'bottom' ? DEEPER : HIGHER),
+    fuller: amount * shape * FULLER,
   }
   const voice = amount * performing.voice
-  const line = lineOf(strokes, played)
-  if (line.length === 0 || (goes.climb <= 0 && goes.fuller <= 0 && voice <= 0)) return [...strokes]
+  if (goes.climb <= 0 && goes.fuller <= 0 && voice <= 0) {
+    return all.map(({ strokes }) => [...strokes])
+  }
+  const lines = all.map((one) => askedOf(lineOf(one, beatAt), goes, one.section.beatsPerBar))
+  const from = countedFrom(
+    lines.map(({ line, asked }, n) => countedIn(line, asked, all[n].section.beat)),
+    round,
+  )
+  return all.map((one, n) => leantOn(one, voice, amount, lines[n], from[n]))
+}
+
+/**
+ * The strokes of a section with its line struck as the hand asks for, and what
+ * lies under it by that. `from` answers what the line is counted from at a
+ * beat of the piece.
+ */
+function leantOn<T extends StruckAt>(
+  { section, strokes }: InSection<T>,
+  voice: number,
+  amount: number,
+  asks: Asks,
+  from: (beat: number) => number,
+): Stroke<T>[] {
+  const { line } = asks
+  if (line.length === 0) return [...strokes]
   const said = line.map((each) => each.said)
-  const added = addedTo(line, goes, played.beatsPerBar)
-  const width = WITH_BARS * played.beatsPerBar
+  const added = addedTo(asks, (beat) => from(section.beat + beat), section.beatsPerBar)
+  const width = WITH_BARS * section.beatsPerBar
   // A line that is already as hard as can be goes nowhere, and what is under it does not either.
   const leant = said.map((units, n) => lean(units, added[n]) - units)
   const [saidNear, leantNear] = [said, leant].map((values) => meanNear(line, values, width))
@@ -120,7 +153,7 @@ export function touched<T extends StruckAt>(
   /** The note of the line that is struck in the stroke, or was last. */
   let last = 0
   return strokes.map((stroke) => {
-    const beat = stroke.beat - played.beat
+    const beat = stroke.beat - section.beat
     while (last + 1 < line.length && line[last + 1].beat <= beat + NEAR) last++
     const own = line[last]
     const over = stroke.carries < 0 ? saidNear(beat) : own.said
@@ -159,17 +192,14 @@ function lean(written: number, units: number): number {
 }
 
 /** The notes that carry these strokes, one after another. */
-function lineOf(
-  strokes: readonly Stroke<StruckAt>[],
-  { beat: from, beatsPerBar, beatAt }: Played,
-): OfLine[] {
+function lineOf({ section, strokes }: InSection, beatAt: Played['beatAt']): OfLine[] {
   const notes = strokes.flatMap((stroke) => {
     const note = carrying(stroke)
     if (!note) return []
     const beats = note.beats ?? beatAt(note.atSec + note.durSec) - beatAt(note.atSec)
-    return [{ beat: note.beat - from, beats, note: note.note, said: saidOf(note) }]
+    return [{ beat: note.beat - section.beat, beats, note: note.note, said: saidOf(note) }]
   })
-  return lasting(notes, beatsPerBar)
+  return lasting(notes, section.beatsPerBar)
 }
 
 /** How far a line goes up and down by itself. */
@@ -180,25 +210,60 @@ interface Goes {
   readonly fuller: number
 }
 
-/**
- * How many units harder each note of a line is struck than it is written. They
- * come to nothing over the whole of it, so that the line stays as loud as it is
- * written. A phrase that somebody wrote out from soft to loud has less of them the
- * further it goes, and none where that is `WRITTEN_OUT` further than all of them
- * would take it.
- */
-function addedTo(line: readonly OfLine[], { climb, fuller }: Goes, beatsPerBar: number): number[] {
+/** The line of a section with its phrases, and what a hand asks of each of its notes. */
+interface Asks {
+  readonly line: readonly OfLine[]
+  readonly arcs: readonly Arc[]
+  /** How hard, in units, all of them counted from one place, which is the same in every section. */
+  readonly asked: readonly number[]
+}
+
+function askedOf(line: readonly OfLine[], { climb, fuller }: Goes, beatsPerBar: number): Asks {
   const heights = heightsOf(line, beatsPerBar)
-  const top = Math.max(...heights)
+  const lowest = Math.max(...heights) - REACHES
   const arcs = arcsOf(
     line.map(({ beat, beats, note, said }) => ({ beat, beats, note, velocity: said / UNITS })),
     beatsPerBar,
     beatsPerBar,
   )
   const asked = line.map(
-    ({ beat }, n) => fuller * liftIn(arcs, beat) - climb * Math.min(REACHES, top - heights[n]),
+    ({ beat }, n) => fuller * liftIn(arcs, beat) + climb * Math.max(lowest, heights[n]),
   )
-  const middle = meanOf(line, asked)
+  return { line, arcs, asked }
+}
+
+/**
+ * What the line of a section is counted from by itself, and where it comes in
+ * and goes out: from what is asked of it in the middle, so that all that is
+ * added to it comes to nothing. `start` is the beat that the section begins on.
+ */
+function countedIn(
+  line: readonly OfLine[],
+  asked: readonly number[],
+  start: number,
+): Counted | undefined {
+  if (line.length === 0) return undefined
+  const middles = line.map(({ beat, lasts }) => beat + lasts / 2)
+  return {
+    ...{ from: meanOf(line, asked), at: start + meanOf(line, middles) },
+    ...{ first: asked[0], last: asked[asked.length - 1] },
+  }
+}
+
+/**
+ * How many units harder each note of a line is struck than it is written: by
+ * what is asked of it over what the line is counted from there. They come to
+ * nothing over the whole of a section that stands alone, so that its line stays
+ * as loud as it is written. A phrase that somebody wrote out from soft to loud
+ * has less of them the further it goes, and none where that is `WRITTEN_OUT`
+ * further than all of them would take it.
+ */
+function addedTo(
+  { line, arcs, asked: all }: Asks,
+  countedAt: (beat: number) => number,
+  beatsPerBar: number,
+): number[] {
+  const asked = line.map(({ beat }, n) => all[n] - countedAt(beat))
   return arcs.flatMap(({ from, to }) => {
     const its = line.flatMap(({ beat }, n) => (beat >= from && beat < to ? [n] : []))
     const phrase = its.map((n) => line[n])
@@ -211,7 +276,7 @@ function addedTo(line: readonly OfLine[], { climb, fuller }: Goes, beatsPerBar: 
       )
     const written = Math.max(0, over(line.map(({ said }) => said)) - WRITTEN_OUT)
     const left = written > 0 ? Math.max(0, 1 - written / Math.max(1, over(asked))) : 1
-    return its.map((n) => left * (asked[n] - middle))
+    return its.map((n) => left * asked[n])
   })
 }
 

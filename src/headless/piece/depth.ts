@@ -114,13 +114,16 @@ interface Instrument {
 
 /**
  * A piece with each part struck so that it goes as deep as its player does.
- * Each section is taken by itself: where its line is fullest it is as loud as
- * a usual note of its instrument that is struck so hard, and the others are as
- * much softer than that as they are meant to be. So the fullest note of a
+ * Each section is counted from where its line is fullest: there it is as loud
+ * as a usual note of its instrument that is struck so hard, and the others are
+ * as much softer than that as they are meant to be. So the fullest note of a
  * section that is played softly is as loud as its instrument makes it, and its
  * line goes as deep under that as there is room for. No note of it is louder
  * than a usual one that is struck as hard as it is meant, so an instrument that
  * goes deeper by itself keeps what it has.
+ *
+ * A line that goes on from one section into the next is as loud on both sides
+ * of the bar line as it is meant to be there (`countedFrom`).
  *
  * Every note is struck for how loud it is to be, whatever its key gives by
  * itself. A line is then even where its player means it to be, soft or full,
