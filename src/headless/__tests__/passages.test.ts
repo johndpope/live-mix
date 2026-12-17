@@ -798,6 +798,18 @@ describe('a sound that has not every note', () => {
     expect(own.said.join(' ')).toContain('C4 to B4')
   })
 
+  it.each<[role: Role, played: string[]]>([
+    ['effect', ['A5', 'C6']],
+    ['texture', ['A5', 'C6']],
+    ['kick', ['C5']],
+    ['drums', ['C5']],
+  ])('takes what is known of one that is heard as %s', async (role, played) => {
+    const { piece, said } = await read(ofBank('felt-piano', [72, 108]), role)
+    const names = piece.form.flatMap(strikesIn).map(({ note }) => pitchName(note))
+    expect([...new Set(names)]).toEqual(played)
+    expect(said).toEqual([movedIn('C5 to C8')])
+  })
+
   it('says which notes it does without, and plays the others', async () => {
     const { piece, said } = await read(sampled(60, 65), 'lead')
     const notes = piece.form.flatMap(strikesIn).map(({ note }) => note)
@@ -839,6 +851,12 @@ describe('a sound that has not every note', () => {
   ])('is refused where it has too few of them, with what it can be heard as: %i', (note, name) => {
     expect(wrongOf(sampled(note, note), 'lead')).toBe(
       `"Sampled" has ${name}, which is too little for this passage. Hear it as "effect", which asks for one note that it has.`,
+    )
+  })
+
+  it('is refused with the lowest and the highest note that it has', () => {
+    expect(wrongOf(sampled(58, 59), 'drone')).toContain(
+      '"Sampled" has A#3 to B3, which is too little',
     )
   })
 
