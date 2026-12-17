@@ -21,7 +21,7 @@ import {
   rowsIn,
   thingsIn,
 } from './reading'
-import { isTakenBack, isUnseen, type Word, wordOf } from './standing'
+import { compared, isTakenBack, isUnseen, type Word, wordOf } from './standing'
 import { type Label } from './verdicts'
 
 export { type Claim, claimAt, type Subject, subjectOf } from './claims'
@@ -121,11 +121,22 @@ interface ReadText extends Partial<Pick<ReadWords, 'wrong'>> {
 /** Whether a text is a number and nothing else: `2`, `#2`, `2.`. */
 export const isNumber = (text: string): boolean => /^#?\d+\.?$/.test(text)
 
-/** Reads a person's words against what a report says. */
-export function labelsOf({ said, wrong, fine }: Words, subject: Subject): ReadWords {
+/**
+ * Reads a person's words against what a report says. `before` is all that they
+ * said before of anything, each thing in the words that it was kept in.
+ */
+export function labelsOf(
+  { said, wrong, fine }: Words,
+  subject: Subject,
+  before: readonly string[] = [],
+): ReadWords {
+  const kept = new Set(before.map(compared))
+  const isKept = (text: string): boolean => kept.has(compared(text))
   const read = [
     ...wrong.map((text) => ({ text, ...readOne(text, { heard: true, said }, subject) })),
-    ...fine.map((text) => ({ text, ...readOne(text, { heard: false }, subject) })),
+    ...fine.map((text) => ({
+      ...{ text, ...readOne(text, { heard: false, isKept: isKept(text) }, subject) },
+    })),
   ]
   const numbers = [...wrong, ...fine].some(isNumber)
     ? [
@@ -145,11 +156,16 @@ export function labelsOf({ said, wrong, fine }: Words, subject: Subject): ReadWo
 /**
  * The labels of one text, or a sentence on what is wrong with it, without the
  * words of whoever said it. `said` is all they said in that call, and is there
- * for what was wrong alone.
+ * for what was wrong alone. `isKept` says that something was kept in these very
+ * words before, and is there for what is fine.
  */
 function readOne(
   text: string,
-  { heard, said }: { readonly heard: boolean; readonly said?: string },
+  {
+    heard,
+    said,
+    isKept = false,
+  }: { readonly heard: boolean; readonly said?: string; readonly isKept?: boolean },
   subject: Subject,
 ): ReadText {
   const { claims, parts, sections, isGame = false } = subject
@@ -179,7 +195,8 @@ function readOne(
   const besides = things.slice(isUnseen({ code }) ? 1 : 0)
   const others = isAlone || things[0].length === 0 ? codesAmong(besides, codes) : []
   const all = [...new Set([code, ...others])]
-  if (all.length > 1) {
+  // All they said can be kept behind one code, and that is one thing whatever codes are in it.
+  if (all.length > 1 && !isKept) {
     return {
       wrong: [
         `An entry of ${list} has several codes in it: ${listed(all)}. Send each of them as an entry of its own.`,

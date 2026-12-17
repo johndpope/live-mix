@@ -1,23 +1,38 @@
 // What a person's words still hold, read out of their verdicts as lessons: where
 // each one holds, what a later word of theirs does to it, and what two tellings
-// of one matter widen it to.
+// of one matter widen it to. And apart from that, what they called wrong in one
+// piece and stand by there, whatever they said of others since.
 
 import { describe, expect, it } from 'vitest'
 
-import { lessonCounts, lessonsOf } from '../listening/lessons'
+import { type Lesson, lessonCounts, lessonsOf, matterOfWords, wrongIn } from '../listening/lessons'
 import { type Label, type Verdict } from '../listening/verdicts'
 
-/** A complaint, with the part it is of. */
-const wrong = (words: string, about?: string, code?: string): Label => ({
-  ...{ words, heard: true, told: code !== undefined },
+/** A complaint, with the part it is of, and whether the report said it too. */
+const wrong = (words: string, about?: string, code?: string, told = false): Label => ({
+  ...{ words, heard: true, told },
   ...(code === undefined ? {} : { code }),
   ...(about === undefined ? {} : { about }),
 })
 
 /** The same said to be fine. */
-const fine = (words: string, about?: string, code?: string): Label => ({
-  ...wrong(words, about, code),
-  heard: false,
+const fine = (...its: Parameters<typeof wrong>): Label => ({ ...wrong(...its), heard: false })
+
+/** What a report can say of a part, and they in the same words: `hidden_part: the pad`. */
+const HIDDEN = 'hidden_part'
+const gone = (part: string, told = false): Label =>
+  wrong(`${HIDDEN}: the ${part}`, part, HIDDEN, told)
+const there = (part: string, told = false): Label => ({ ...gone(part, told), heard: false })
+
+/** What nothing looks for, in their words behind a code for that, or the code alone. */
+const under = (code: string, words = '', heard = true): Label => ({
+  ...{ words: words === '' ? code : `${code}: ${words}`, code, heard, told: false },
+})
+
+/** An answer to a place of a reel, which asks for what the report says there. */
+const answer = (heard: boolean, part: string, seconds = 4): Label => ({
+  ...{ words: `Is the ${part} gone here?`, code: HIDDEN, about: part, number: 1 },
+  ...{ at: { seconds }, heard, told: true },
 })
 
 /** What was said of one version, in the order in which it was said. */
@@ -25,10 +40,13 @@ interface Said {
   readonly work: string
   readonly version: number
   readonly labels: readonly Label[]
+  /** What they heard, where that is not the version itself. */
+  readonly of?: string
   readonly kind?: Verdict['kind']
   readonly said?: string
   readonly when?: string
   readonly digest?: string
+  readonly liked?: readonly string[]
 }
 
 const said = (work: string, version: number, ...labels: readonly Label[]): Said => ({
@@ -37,24 +55,64 @@ const said = (work: string, version: number, ...labels: readonly Label[]): Said 
   labels,
 })
 
+/** What was said of a reel that was cut from a version. */
+const inReel = (work: string, version: number, ...labels: readonly Label[]): Said => ({
+  ...said(work, version, ...labels),
+  ...{ kind: 'reel', of: `reel-of-${work}@1` },
+})
+
+/** When the first word of all is said. Each of the others comes an hour after the one before it. */
+const BEGINS = Date.parse('2026-12-16T10:00:00.000Z')
+const HOUR_MS = 60 * 60 * 1000
+
 const history = (...all: readonly Said[]): Verdict[] =>
   all.map(({ work, version, labels, kind = 'piece', ...its }, index) => ({
     ...{ form: 1 as const, of: `${work}@${version}`, kind, title: work },
     // A verdict names the version it is of, and a work is all of its versions.
     work: `${work}@${version}`,
-    ...{ digest: `digest-${version}`, when: '2026-12-16T10:00:00.000Z', turn: index, ...its },
+    ...{ digest: `digest-${version}`, when: new Date(BEGINS + index * HOUR_MS).toISOString() },
+    ...{ turn: index, ...its },
     labels,
   }))
 
 const SHORT = 'the phrases are cut too short'
+const DAY_LATER = '2026-12-19T10:00:00.000Z'
+
+/** Each lesson in short: what it is, and where it holds. */
+const inShort = (lessons: readonly Lesson[]): string[] =>
+  lessons.map(({ words, code, scope }) => {
+    const { of, ...where } = scope
+    return [words ?? code, of, ...Object.values(where).flat()].join(' | ')
+  })
 
 describe('the lessons a person has left', () => {
   it('holds one telling at the part it was said of', () => {
     const [lesson, ...rest] = lessonsOf(history(said('harbour', 1, wrong(SHORT, 'pad'))))
     expect(rest).toEqual([])
     expect(lesson.words).toBe(SHORT)
-    expect(lesson.scope).toEqual({ of: 'part', part: 'pad' })
+    expect(lesson.scope).toEqual({ of: 'parts', parts: ['pad'] })
     expect(lesson.standing).toBe(0)
+  })
+
+  it('holds what was said of several parts in one breath at each of them', () => {
+    const both = [wrong(HIDDEN, 'bass', HIDDEN, true), wrong(HIDDEN, 'keys', HIDDEN, true)]
+    expect(inShort(lessonsOf(history(said('harbour', 1, ...both))))).toEqual([
+      'hidden_part | parts | bass | keys',
+    ])
+  })
+
+  it('holds what was said of a section there, and what was said of nobody at the piece', () => {
+    // A place alone stands for whom it is of as well.
+    const inVerse = { ...wrong(SHORT, 'verse'), section: 'verse' }
+    const inChorus = { ...wrong(SHORT, 'chorus'), section: 'chorus' }
+    const all = (...labels: readonly Label[]) =>
+      inShort(lessonsOf(history(said('harbour', 1, ...labels))))
+    expect(all(inVerse, inChorus)).toEqual([`${SHORT} | sections | verse | chorus`])
+    expect(all({ ...inVerse, about: 'pad' })).toEqual([`${SHORT} | parts | pad`])
+    expect(all(inVerse, wrong(SHORT, 'pad'))).toEqual([`${SHORT} | work | harbour`])
+    expect(all(wrong(SHORT))).toEqual([`${SHORT} | work | harbour`])
+    const [{ parts }] = lessonsOf(history(said('harbour', 1, inVerse, wrong(SHORT, 'pad'))))
+    expect(parts).toEqual(['pad'])
   })
 
   it('widens to the role of the part when another work says the same', () => {
@@ -68,12 +126,27 @@ describe('the lessons a person has left', () => {
     expect(lesson.standing).toBe(1)
   })
 
+  it('is of both parts where another work says it of one of another kind, and of all where of nobody', () => {
+    const pad = said('harbour', 1, wrong(SHORT, 'pad'))
+    const of = (...labels: readonly Label[]) =>
+      lessonsOf(history(pad, said('low tide', 1, ...labels)))[0].scope
+    expect(of(wrong(SHORT, 'bass'))).toEqual({ of: 'parts', parts: ['pad', 'bass'] })
+    expect(of(wrong(SHORT))).toEqual({ of: 'piece' })
+  })
+
   it('does not widen when the same work says it again', () => {
     const [lesson] = lessonsOf(
       history(said('harbour', 1, wrong(SHORT, 'pad')), said('harbour', 2, wrong(SHORT, 'pad'))),
     )
-    expect(lesson.scope).toEqual({ of: 'part', part: 'pad' })
-    expect(lesson.standing).toBe(0)
+    expect(lesson.scope).toEqual({ of: 'parts', parts: ['pad'] })
+    expect(lesson).toMatchObject({ standing: 0, times: 2, versions: ['harbour@1', 'harbour@2'] })
+  })
+
+  it('names the version last that it was last said of, also where that is not a new one', () => {
+    const late = (work: string, version: number) =>
+      said(work, version, under('timing', 'late claps'))
+    const [again] = lessonsOf(history(late('low tide', 1), late('harbour', 2), late('low tide', 1)))
+    expect(again.versions).toEqual(['harbour@2', 'low tide@1'])
   })
 
   it('says which later version of the same work they were silent on', () => {
@@ -84,7 +157,7 @@ describe('the lessons a person has left', () => {
     expect(of(said('harbour', 2))).toBeUndefined()
     expect(of(said('low tide', 4))).toBeUndefined()
     // A reel asks about its own places, and nothing of the rest.
-    expect(of({ ...said('harbour', 4), kind: 'reel' })).toBeUndefined()
+    expect(of(inReel('harbour', 4))).toBeUndefined()
     expect(of(said('harbour', 4), said('harbour', 5, wrong(SHORT, 'pad')))).toBeUndefined()
   })
 
@@ -123,9 +196,70 @@ describe('the lessons a person has left', () => {
     expect(once.works).toEqual(['harbour', 'low-tide', 'night-ferry'])
     expect(lessonCounts(history(...all)).unspoken).toBe(1)
     const later = { ...said('slow glass', 1, wrong(SHORT)), ...message }
-    const [again] = lessonsOf(history(...all, { ...later, when: '2026-12-19T10:00:00.000Z' }))
-    expect(again.standing).toBe(1)
-    expect(again.scope).toEqual({ of: 'piece' })
+    // The same few words in the evening and the next morning are said twice as well,
+    // and so they are where the clock was set back by days in between.
+    for (const when of [DAY_LATER, '2026-12-17T00:00:00.000Z', '2026-12-14T10:00:00.000Z']) {
+      const [again] = lessonsOf(history(...all, { ...later, when }))
+      expect(again.standing).toBe(1)
+      expect(again.scope).toEqual({ of: 'piece' })
+    }
+    // A sitting is told from the first of them on, however many come in between.
+    const often = all.map((its, n) => ({
+      ...{ ...its, when: new Date(BEGINS + n * 7 * HOUR_MS).toISOString() },
+    }))
+    expect(lessonsOf(history(...often))[0].standing).toBe(1)
+  })
+
+  it('takes a call without their words for one on the same message where it follows another at once', () => {
+    const at = (seconds: number, its: Said): Said => ({
+      ...{ ...its, when: `2026-12-16T10:00:${String(seconds).padStart(2, '0')}.000Z` },
+    })
+    const narrow = (work: string) => said(work, 1, wrong('narrow', undefined, 'narrow', true))
+    const all = ['harbour', 'low tide', 'night ferry'].map(narrow)
+    const of = (...its: readonly Said[]) => lessonsOf(history(...its)).map((its) => its.standing)
+    expect(of(...all.map((its, n) => at(n * 9, its)))).toEqual([0])
+    expect(of(...all.map((its, n) => at(n * 25, its)))).toEqual([2])
+    // With their words in one of them, before the others or behind them.
+    const message = { said: 'all three are narrow' }
+    expect(of(at(0, { ...all[0], ...message }), at(9, all[1]), at(18, all[2]))).toEqual([0])
+    expect(of(at(0, all[0]), at(9, { ...all[1], ...message }), at(18, all[2]))).toEqual([0])
+    // Two that have their words are two messages, and what follows is of the second.
+    const [one, other] = [{ said: 'narrow' }, { said: 'and this one too' }]
+    expect(of(at(0, { ...all[0], ...one }), at(9, { ...all[1], ...other }))).toEqual([1])
+    // So they are with a call in between that is on the first one, and has none of its words.
+    const third = at(18, { ...all[2], ...other })
+    expect(of(at(0, { ...all[0], ...one }), at(9, all[1]), third)).toEqual([1])
+    // The same words count for more than what came right before them.
+    const odd = at(30, said('low tide', 1, wrong(SHORT)))
+    const same = at(39, { ...all[2], ...one })
+    expect(of(at(0, { ...all[0], ...one }), odd, same)).toEqual([0, 0])
+    const enough = { ...narrow('low tide'), labels: [fine('narrow', undefined, 'narrow')] }
+    expect(of(at(0, all[0]), at(9, enough))).toEqual([0])
+    expect(of(at(0, all[0]), at(50, enough))).toEqual([])
+  })
+
+  it('reaches as far in whichever order the calls of one message are kept', () => {
+    const on = (work: string, message: string) => ({
+      ...said(work, 1, gone('bass')),
+      ...{ said: message },
+    })
+    const scope = (...all: readonly Said[]) => {
+      const [its, ...rest] = lessonsOf(history(...all))
+      expect(rest).toEqual([])
+      return its.scope
+    }
+    const [one, both] = ['the bass is gone', 'it is gone in both']
+    const any = { of: 'role', role: 'bass' }
+    // One word on each, and one on both: whichever of the two came with the other one.
+    const [harbour, tide] = [on('harbour', both), on('low tide', both)]
+    expect(scope(on('harbour', one), harbour, tide)).toEqual(any)
+    expect(scope(on('harbour', one), tide, harbour)).toEqual(any)
+    expect(scope(harbour, tide, on('harbour', one))).toEqual(any)
+    expect(scope(tide, harbour, on('harbour', one))).toEqual(any)
+    expect(scope(tide, harbour)).toEqual({ of: 'parts', parts: ['bass'] })
+    // Four pieces in two messages are two tellings, however many of them are in each.
+    const [again, fourth] = ['and gone again', 'night ferry'].map((its) => on('slow glass', its))
+    expect(scope(harbour, tide, on('night ferry', both), again, fourth)).toEqual(any)
   })
 
   it('widens to the whole piece on a third work', () => {
@@ -140,59 +274,151 @@ describe('the lessons a person has left', () => {
     expect(lesson.standing).toBe(2)
   })
 
-  it('keeps a part whose name names no role at that part, then widens it whole', () => {
+  it('keeps parts whose names name no role at those parts, then widens it whole', () => {
     const twice = [
       said('harbour', 1, wrong(SHORT, 'thing one')),
       said('low tide', 1, wrong(SHORT, 'thing two')),
     ]
-    expect(lessonsOf(history(...twice))[0].scope).toEqual({ of: 'part', part: 'thing one' })
+    const parts = ['thing one', 'thing two']
+    expect(lessonsOf(history(...twice))[0].scope).toEqual({ of: 'parts', parts })
     const thrice = [...twice, said('night ferry', 1, wrong(SHORT, 'thing three'))]
     expect(lessonsOf(history(...thrice))[0].scope).toEqual({ of: 'piece' })
-  })
-
-  it('takes a lesson off on one later word that the matter is fine', () => {
-    const all = history(
-      said('harbour', 1, wrong(SHORT, 'pad')),
-      said('low tide', 1, wrong(SHORT, 'strings')),
-      said('night ferry', 1, fine(SHORT, 'pad')),
-    )
-    expect(lessonsOf(all)).toEqual([])
-  })
-
-  it('holds it again when the matter is said after that', () => {
-    const all = history(
-      said('harbour', 1, wrong(SHORT, 'pad')),
-      said('low tide', 1, fine(SHORT, 'pad')),
-      said('night ferry', 1, wrong(SHORT, 'bass')),
-    )
-    const [lesson, ...rest] = lessonsOf(all)
-    expect(rest).toEqual([])
-    expect(lesson.scope).toEqual({ of: 'part', part: 'bass' })
-    expect(lesson.standing).toBe(0)
   })
 
   it('counts a coded matter by its code and the words by themselves', () => {
     const all = lessonsOf(
       history(
-        said('harbour', 1, wrong('one bar over and over', 'pad', 'one_bar')),
-        said('low tide', 1, wrong('plays one bar again', 'strings', 'one_bar')),
+        said('harbour', 1, wrong('one_bar: over and over', 'pad', 'one_bar')),
+        said('low tide', 1, wrong('one_bar: once more', 'strings', 'one_bar')),
         said('night ferry', 1, wrong(SHORT, 'pad')),
       ),
     )
     const coded = all.find(({ code }) => code === 'one_bar')
-    expect(coded?.standing).toBe(1)
-    expect(coded?.words).toBe('plays one bar again')
+    expect(coded).toMatchObject({ standing: 1, lately: 'one_bar: once more' })
+    expect(coded?.words).toBeUndefined()
     expect(all.find(({ code }) => code === undefined)?.standing).toBe(0)
   })
 
-  it('counts two words for one complaint as two matters', () => {
-    const all = lessonsOf(
+  it('counts two words for one complaint as two matters, under one code that nothing looks for as well', () => {
+    const all = (one: string, other: string, code?: string) =>
+      lessonsOf(
+        history(
+          said('harbour', 1, wrong(one, 'pad', code)),
+          said('low tide', 1, wrong(other, 'pad', code)),
+        ),
+      ).map(({ words, standing }) => [words, standing])
+    const [chopped, late, drags] = [
+      'the phrases are chopped',
+      'timing: late claps',
+      'timing: the bass drags',
+    ]
+    expect(all(SHORT, chopped)).toEqual([
+      [SHORT, 0],
+      [chopped, 0],
+    ])
+    expect(all(late, drags, 'timing')).toEqual([
+      [late, 0],
+      [drags, 0],
+    ])
+  })
+
+  it('counts the same words as one matter, with a code that nothing looks for or without', () => {
+    const [lesson, ...rest] = lessonsOf(
       history(
-        said('harbour', 1, wrong(SHORT, 'pad')),
-        said('low tide', 1, wrong('the phrases are chopped', 'pad')),
+        said('harbour', 1, wrong('timing: Late claps!', 'claps', 'timing')),
+        said('low tide', 1, wrong('late claps', 'claps')),
       ),
     )
-    expect(all.map(({ standing }) => standing)).toEqual([0, 0])
+    expect(rest).toEqual([])
+    expect(lesson).toMatchObject({ words: 'late claps', standing: 1 })
+    expect(lesson.lately).toBeUndefined()
+    // Their code is one that they called wrong, and none of what a report looks for.
+    const plain = said('night ferry', 1, wrong('late claps'))
+    const matters = (...all: readonly Said[]) =>
+      lessonsOf(history(...all, plain)).map(({ matter }) => matter)
+    const late = said('harbour', 1, under('timing', 'late claps'))
+    const enough = said('low tide', 1, under('one_speaker', 'late claps', false))
+    expect(matters(late, enough)).toEqual([matterOfWords('timing late claps')])
+    const lost = said('low tide', 1, wrong('hidden_part: late claps', 'claps', HIDDEN))
+    expect(matters(lost)).toEqual([`code ${HIDDEN}`, matterOfWords('late claps')])
+  })
+
+  it('tells two codes that nothing looks for apart, alone and with the same words behind each', () => {
+    const words = (...all: readonly Said[]) => lessonsOf(history(...all)).map((its) => its.words)
+    const alone = said('harbour', 1, under('timing'), under('material'))
+    expect(words(alone)).toEqual(['timing', 'material'])
+    const [rooms, material] = [
+      said('harbour', 1, under('rooms', 'too harsh')),
+      said('low tide', 1, under('material', 'too harsh')),
+    ]
+    expect(words(rooms, material)).toEqual(['rooms: too harsh', 'material: too harsh'])
+    // Each goes by its own words, and both by those that they have in one.
+    const now = (label: Label) => words(rooms, material, said('low tide', 1, label))
+    expect(now(under('material', 'too harsh', false))).toEqual(['rooms: too harsh'])
+    expect(now(fine('too harsh'))).toEqual([])
+    // Without a code they are neither of the two.
+    const plain = said('night ferry', 1, wrong('too harsh'))
+    expect(words(rooms, plain)).toEqual(['too harsh'])
+    expect(words(rooms, material, plain)).toHaveLength(3)
+  })
+
+  it('is one with the code where they gave it one later on, and two where they left it out again', () => {
+    const plain = wrong('the pad is gone', 'pad')
+    const coded = wrong('hidden_part: the pad is gone', 'pad', HIDDEN)
+    const [first, second] = [said('harbour', 1, plain), said('harbour', 2, coded)]
+    expect(inShort(lessonsOf(history(first, second)))).toEqual([
+      'hidden_part: the pad is gone | parts | pad',
+    ])
+    // Else it would be said of the first version alone, and they were not silent on the second.
+    const other = history(said('harbour', 1, coded), said('harbour', 2, plain))
+    expect(lessonsOf(other).map(({ words, versions }) => [words, ...versions])).toEqual([
+      ['hidden_part: the pad is gone', 'harbour@1'],
+      ['the pad is gone', 'harbour@2'],
+    ])
+  })
+
+  it('is what they put behind a code that they had sent alone, and goes with that', () => {
+    const alone = said('harbour', 1, under('timing'))
+    const all = (...its: readonly Said[]) => {
+      const verdicts = history(...its)
+      return [lessonsOf(verdicts).map(({ words }) => words), lessonCounts(verdicts).stopped]
+    }
+    for (const version of [1, 2]) {
+      const late = (heard: boolean) =>
+        said('harbour', version, under('timing', 'late claps', heard))
+      expect(all(alone, late(true))).toEqual([['timing: late claps'], 0])
+      expect(all(alone, late(true), late(false))).toEqual([[], 1])
+      expect(all(late(true), said('harbour', version, under('timing')), late(false))).toEqual([
+        ...[[], 1],
+      ])
+    }
+    const plain = said('harbour', 1, wrong('the pad is gone'))
+    const coded = (heard: boolean) =>
+      said('harbour', 1, { ...wrong('hidden_part: the pad is gone', 'pad', HIDDEN), heard })
+    expect(all(plain, coded(true), coded(false))).toEqual([[], 1])
+  })
+
+  it('is the same again where they say less of it of the same version, with the last word on it', () => {
+    const [coded, plain] = [wrong('hidden_part: the pad is gone', 'pad', HIDDEN), 'the pad is gone']
+    const of = (...its: readonly Said[]) =>
+      lessonsOf(history(...its)).map(({ words, times, versions, unsaidOf }) => [
+        ...[words, times, versions, unsaidOf],
+      ])
+    const first = said('harbour', 1, coded)
+    const again = said('harbour', 1, wrong(plain))
+    // It was fine in the next version, and is not in the first one after all.
+    const enough = said('harbour', 2, { ...coded, heard: false })
+    expect(of(first, enough, again)).toEqual([[coded.words, 1, ['harbour@1'], undefined]])
+    // They were silent on it in the next version, and said it again after that.
+    expect(of(first, said('harbour', 2), again)).toEqual([
+      ...[[coded.words, 2, ['harbour@1'], undefined]],
+    ])
+    // A code alone is every thing again that they had said under it.
+    const two = said('harbour', 1, under('timing', 'late claps'), under('timing', 'it drags'))
+    expect(of(two, said('harbour', 2), said('harbour', 1, under('timing')))).toEqual([
+      ...[['timing: late claps', 2, ['harbour@1'], undefined]],
+      ...[['timing: it drags', 2, ['harbour@1'], undefined]],
+    ])
   })
 
   it('reads nothing from a trial, where the words are about sounds', () => {
@@ -205,6 +431,338 @@ describe('the lessons a person has left', () => {
   })
 })
 
+describe('the words that a lesson is told in', () => {
+  const of = (...all: readonly Said[]) => {
+    const [{ words, lately, isAsked }] = lessonsOf(history(...all))
+    return { words, lately, isAsked }
+  }
+
+  it('are their own where all of it was said in the same ones, and else the newest beside the code', () => {
+    const [one, other] = [said('harbour', 1, gone('pad')), said('low tide', 1, gone('strings'))]
+    expect(of(one, said('harbour', 2, gone('pad')))).toEqual({ words: gone('pad').words })
+    expect(of(one, other)).toEqual({ lately: gone('strings').words })
+    // A code alone says no more than the code that is told already.
+    expect(of(one, said('low tide', 1, wrong(HIDDEN, 'bass', HIDDEN)))).toEqual({})
+  })
+
+  it('are the code alone where it was said in several in one breath, since none of them is the last', () => {
+    const both = said('harbour', 2, gone('pad'), gone('bass'))
+    expect(of(both)).toEqual({})
+    expect(of(said('harbour', 1, gone('strings')), both)).toEqual({})
+  })
+
+  it('are never the question of a reel that they answered with yes', () => {
+    const [lesson] = lessonsOf(history(inReel('harbour', 1, answer(true, 'pad'))))
+    expect(lesson).toMatchObject({ code: HIDDEN, isAsked: true, scope: { parts: ['pad'] } })
+    expect(lesson.words).toBeUndefined()
+    // It is of the piece, and not of the reel that asked.
+    expect(lesson.versions).toEqual(['harbour@1'])
+    const own = said('harbour', 2, gone('pad'))
+    expect(of(inReel('harbour', 1, answer(true, 'pad')), own)).toEqual({
+      lately: gone('pad').words,
+    })
+    expect(of(own, inReel('harbour', 2, answer(true, 'pad')))).toEqual({ isAsked: true })
+  })
+})
+
+describe('a later word that something is fine', () => {
+  const [harbour, tide] = [said('harbour', 1, gone('pad')), said('low tide', 1, gone('strings'))]
+  /** What is left of both once something was said of another piece. */
+  const left = (...since: readonly Said[]) => inShort(lessonsOf(history(harbour, tide, ...since)))
+  const both = ['hidden_part | role | pad']
+
+  it('takes a lesson off in its very words, whatever piece it is said of', () => {
+    const all = history(
+      said('harbour', 1, wrong(SHORT, 'pad')),
+      said('low tide', 1, wrong(SHORT, 'strings')),
+      said('night ferry', 1, fine(SHORT, 'pad')),
+    )
+    expect(lessonsOf(all)).toEqual([])
+  })
+
+  it('lets it begin anew when the matter is said after that', () => {
+    const all = history(
+      said('harbour', 1, wrong(SHORT, 'pad')),
+      said('low tide', 1, fine(SHORT, 'pad')),
+      said('night ferry', 1, wrong(SHORT, 'bass')),
+    )
+    const [lesson, ...rest] = lessonsOf(all)
+    expect(rest).toEqual([])
+    expect(lesson.scope).toEqual({ of: 'parts', parts: ['bass'] })
+    expect(lesson.standing).toBe(0)
+  })
+
+  it('takes off all of a code that is given alone, and of one with a part what is of such a part', () => {
+    expect(left(said('night ferry', 1, fine(HIDDEN, undefined, HIDDEN)))).toEqual([])
+    // A choir is of the kind of a pad and of strings, and a bass is of another.
+    expect(left(said('night ferry', 1, there('choir')))).toEqual([])
+    expect(left(said('night ferry', 1, there('bass')))).toEqual(both)
+    const inVerse = { words: 'hidden_part: the pad in the verse', section: 'verse' }
+    expect(left(said('night ferry', 1, { ...there('pad'), ...inVerse }))).toEqual(both)
+  })
+
+  it('takes off what is of nobody in the very same words, and of no part whose name tells nothing', () => {
+    const loud = (heard: boolean): Label => ({
+      ...{ words: 'loudness_missed: far too loud', code: 'loudness_missed', heard, told: false },
+    })
+    const since = (one: Label, other: Label) =>
+      inShort(lessonsOf(history(said('harbour', 1, one), said('low tide', 1, other))))
+    expect(since(loud(true), loud(false))).toEqual([])
+    const enough = { ...there('blob'), words: 'hidden_part: loud enough now' }
+    expect(since(gone('blob'), enough)).toEqual([])
+    // Neither is known for a role, which makes them no one kind.
+    expect(since(gone('blob'), there('swirl'))).toEqual([`${gone('blob').words} | parts | blob`])
+  })
+
+  it('leaves it where the same words are what they like in another piece', () => {
+    const dry = said('harbour', 1, wrong('dry', undefined, 'dry'))
+    const all = (its: Partial<Said>) => lessonsOf(history(dry, { ...said('low tide', 1), ...its }))
+    // What a report says of a piece can be there and be liked.
+    expect(all({ liked: ['dry'] })).toHaveLength(1)
+    expect(all({ labels: [fine('dry', undefined, 'dry')] })).toEqual([])
+    // The hats that they like in one are not those of the other.
+    const odd = said('harbour', 1, wrong('the odd hats'))
+    const liked = (work: string) => ({ ...said(work, 2), liked: ['the odd hats'] })
+    expect(lessonsOf(history(odd, liked('low tide')))).toHaveLength(1)
+    expect(lessonsOf(history(odd, liked('harbour')))).toEqual([])
+  })
+
+  it('leaves what is said of another part of the same piece, though it is of the same kind', () => {
+    const two = said('harbour', 1, gone('pad'), gone('strings'))
+    const its = lessonsOf(history(two, said('harbour', 2, there('strings'))))
+    expect(inShort(its)).toEqual([`${gone('pad').words} | parts | pad`])
+  })
+
+  it('leaves the other parts of a complaint that it does not name', () => {
+    const all = ['bass', 'keys', 'pad'].map((part) => wrong(HIDDEN, part, HIDDEN, true))
+    const once = said('harbour', 1, ...all)
+    const its = lessonsOf(history(once, said('harbour', 2, there('pad', true))))
+    expect(inShort(its)).toEqual(['hidden_part | parts | bass | keys'])
+  })
+
+  it('goes by the later version where one message is on two, in whichever order they are kept', () => {
+    const message = { said: 'the pad is gone in one of them, and fine in the other' }
+    const all = (...its: readonly Said[]) =>
+      lessonsOf(history(...its.map((each) => ({ ...each, ...message })))).map(
+        ({ versions }) => versions,
+      )
+    const on = (version: number, label: Label) => said('harbour', version, label)
+    expect(all(on(3, gone('pad')), on(1, there('pad')))).toEqual([['harbour@3']])
+    expect(all(on(1, there('pad')), on(3, gone('pad')))).toEqual([['harbour@3']])
+    expect(all(on(1, gone('pad')), on(3, there('pad')))).toEqual([])
+    expect(all(on(3, there('pad')), on(1, gone('pad')))).toEqual([])
+    // Of one version the later word counts, and of two with one number neither is the later one.
+    expect(all(on(3, gone('pad')), on(3, there('pad')))).toEqual([])
+    const another = { ...on(3, there('pad')), digest: 'another' }
+    expect(all(on(3, gone('pad')), another)).toEqual([['harbour@3']])
+    // In another message a word on an older version is their later word on the piece.
+    const [now, then] = [on(3, gone('pad')), on(1, there('pad'))]
+    expect(lessonsOf(history(now, then))).toEqual([])
+  })
+
+  it('leaves what it is no word on, though it has the same code', () => {
+    const late = said('harbour', 1, wrong('timing: late claps', 'claps', 'timing'))
+    const drags = said('low tide', 1, wrong('timing: the bass drags', 'bass', 'timing'))
+    const other = said('night ferry', 1, fine('timing: the bass, and it drags', 'bass', 'timing'))
+    expect(inShort(lessonsOf(history(late, drags, other)))).toEqual([
+      'timing: late claps | parts | claps',
+      'timing: the bass drags | parts | bass',
+    ])
+  })
+
+  it('leaves it where they only say that the report is wrong of another piece', () => {
+    expect(left(said('night ferry', 1, there('pad', true)))).toEqual(both)
+    expect(left(said('night ferry', 1, fine(HIDDEN, 'pad', HIDDEN, true)))).toEqual(both)
+    // Where they had said it of that one too, they have changed their mind.
+    const before = said('night ferry', 1, gone('pad'))
+    expect(left(before, said('night ferry', 2, there('pad', true)))).toEqual([])
+    // And not where it was somebody else that they had said it of.
+    const another = said('night ferry', 1, gone('bass'))
+    expect(left(another, said('night ferry', 2, there('pad', true)))).toHaveLength(1)
+    // Nor by what they say of it after that.
+    expect(left(said('night ferry', 1, there('pad', true)), before)).toEqual([
+      'hidden_part | piece',
+    ])
+    // They had said it with no code in front, which is the same.
+    const plain = said('night ferry', 1, wrong('the pad', 'pad'))
+    expect(left(plain, said('night ferry', 2, there('pad', true)))).toEqual([])
+    // What they had said of it was taken back before, so this one takes nothing back.
+    const [long, since] = [said('night ferry', 2, there('pad')), said('night ferry', 3)]
+    const no = { ...since, labels: [there('pad', true)] }
+    expect(lessonsOf(history(before, long, harbour, no))).toHaveLength(1)
+  })
+
+  it('leaves it where it is in a reel of another piece, on one variation, or in the same message', () => {
+    const no = inReel('night ferry', 1, answer(false, 'pad'))
+    expect(left(no)).toEqual(both)
+    // It takes back what they had said of that very place, and that alone.
+    expect(left(inReel('night ferry', 1, answer(true, 'pad')), no)).toEqual(both)
+    const ofOne = { ...said('night ferry', 1, there('pad')), of: 'night ferry@1-2' }
+    expect(left(ofOne)).toEqual(both)
+    const message = { said: 'the pad is gone in the first, and the second is fine' }
+    const [first, second] = [harbour, said('low tide', 1, there('pad'))]
+    const told = (more: Partial<Said>) =>
+      inShort(lessonsOf(history({ ...first, ...message }, { ...second, ...message, ...more })))
+    expect(told({})).toEqual([`${gone('pad').words} | parts | pad`])
+    expect(told({ when: '2026-12-16T17:30:00.000Z' })).toHaveLength(1)
+    expect(told({ when: DAY_LATER })).toEqual([])
+  })
+
+  it('takes off the very same words in another version, whoever a report has them read of there', () => {
+    const inVerse = { ...wrong(`${HIDDEN}: the verse`, 'bass', HIDDEN, true), section: 'verse' }
+    const [first, second] = [
+      said('harbour', 1, inVerse),
+      said('harbour', 2, { ...inVerse, about: 'keys' }),
+    ]
+    const enough = { ...inVerse, about: 'keys', heard: false }
+    expect(lessonsOf(history(first, second))).toHaveLength(1)
+    expect(lessonsOf(history(first, second, said('harbour', 2, enough)))).toEqual([])
+    // What they like there is another thing: it can be there and be liked.
+    const liked = { ...said('harbour', 2), liked: [inVerse.words] }
+    expect(lessonsOf(history(first, liked))).toHaveLength(1)
+  })
+
+  it('takes it off where a reel of the same piece asks again, and they do not hear it there', () => {
+    const yes = inReel('harbour', 1, answer(true, 'pad'))
+    const no = (seconds: number) => inReel('harbour', 2, answer(false, 'pad', seconds))
+    expect(lessonsOf(history(yes, no(4)))).toEqual([])
+    expect(lessonsOf(history(yes, no(40)))).toHaveLength(1)
+  })
+})
+
+describe('what they called wrong in one piece', () => {
+  const its = (...all: readonly Said[]) => wrongIn('harbour', history(...all))
+  const lines = (...all: readonly Said[]) =>
+    its(...all).map(({ words, code, parts, versions }) =>
+      [words ?? code, ...parts, ...versions].join(' | '),
+    )
+
+  it('stays until they say so of that piece, whatever they say of others', () => {
+    const bad = said('harbour', 1, wrong(SHORT, 'pad'))
+    const elsewhere = said('low tide', 1, fine(SHORT, 'pad'))
+    expect(lines(bad, elsewhere)).toEqual([`${SHORT} | pad | harbour@1`])
+    expect(lines(bad, said('harbour', 2, fine(SHORT, 'pad')))).toEqual([])
+    expect(lines(elsewhere)).toEqual([])
+    expect(lines(said('low tide', 1, wrong(SHORT, 'pad')))).toEqual([])
+  })
+
+  it('is each thing by itself in their own words, with all the parts that an entry is of', () => {
+    const [bass, keys] = ['bass', 'keys'].map((part) => wrong(HIDDEN, part, HIDDEN, true))
+    expect(
+      lines(
+        said('harbour', 1, gone('pad'), wrong('timing: late claps', 'claps', 'timing')),
+        said('harbour', 2, bass, keys, wrong('timing: the bass drags', 'bass', 'timing')),
+      ),
+    ).toEqual([
+      ...['hidden_part | bass | keys | harbour@2', 'timing: the bass drags | bass | harbour@2'],
+      ...[`${gone('pad').words} | pad | harbour@1`, 'timing: late claps | claps | harbour@1'],
+    ])
+    // Two that have one code and came in one message have their own words each.
+    expect(lines(said('harbour', 1, gone('pad'), gone('bass')))).toEqual([
+      `${gone('pad').words} | pad | harbour@1`,
+      `${gone('bass').words} | bass | harbour@1`,
+    ])
+  })
+
+  it('is told once where they said it again, as they said it last', () => {
+    const verse = { ...gone('pad'), section: 'verse' }
+    expect(lines(said('harbour', 1, wrong(SHORT)), said('harbour', 2, wrong(SHORT)))).toEqual([
+      `${SHORT} | harbour@2`,
+    ])
+    const late = 'timing: late claps'
+    expect(
+      lines(
+        said('harbour', 1, wrong('late claps')),
+        said('harbour', 2, wrong(late, 'claps', 'timing')),
+      ),
+    ).toEqual([`${late} | claps | harbour@2`])
+    // Where the next version has no such part, the same words are the same all the same.
+    const [first, second] = ['claps', undefined].map((part) => wrong(late, part, 'timing'))
+    expect(lines(said('harbour', 1, first), said('harbour', 2, second))).toEqual([
+      `${late} | harbour@2`,
+    ])
+    // Two places are two things.
+    const chorus = { ...gone('pad'), section: 'chorus' }
+    expect(lines(said('harbour', 1, verse), said('harbour', 2, chorus))).toHaveLength(2)
+    expect(lines(said('harbour', 1, verse), said('harbour', 2, gone('pad')))).toHaveLength(1)
+    expect(lines(said('harbour', 1, gone('bass')), said('harbour', 2, gone('pad')))).toHaveLength(2)
+  })
+
+  it('is told with whom it is of, until they say it of that one again or that it is fine', () => {
+    const alone = wrong(HIDDEN, undefined, HIDDEN)
+    const inVerse = { ...wrong(`${HIDDEN}: the verse`, 'verse', HIDDEN), section: 'verse' }
+    const inPlace = { ...gone('bass'), words: 'hidden_part: bass in the verse', section: 'verse' }
+    const bass = said('harbour', 1, gone('bass'))
+    const [told, both] = [`${gone('bass').words} | bass | harbour@1`, `${HIDDEN} | harbour@2`]
+    expect(lines(bass, said('harbour', 2, alone))).toEqual([both, told])
+    expect(lines(bass, said('harbour', 2, inVerse))).toEqual([
+      ...[`${HIDDEN}: the verse | harbour@2`, told],
+    ])
+    expect(lines(bass, said('harbour', 2, inPlace))).toHaveLength(2)
+    // A word on somebody else stands for one on nobody, and for that alone.
+    expect(lines(bass, said('harbour', 2, alone), said('harbour', 3, gone('pad')))).toEqual([
+      ...[`${gone('pad').words} | pad | harbour@3`, told],
+    ])
+    expect(lines(said('harbour', 1, inVerse), said('harbour', 2, alone))).toHaveLength(2)
+    // The others are told of whom it is as well, and no less far does it reach.
+    for (const later of [alone, inVerse]) {
+      const all = [bass, said('harbour', 2, later)]
+      const scopes = (...its: readonly Said[]) =>
+        lessonsOf(history(...its)).map(({ scope }) => scope)
+      expect(scopes(...all)).toEqual([{ of: 'parts', parts: ['bass'] }])
+      expect(scopes(...[...all].reverse())).toEqual([{ of: 'parts', parts: ['bass'] }])
+      expect(scopes(...all, said('low tide', 1, gone('bass')))).toEqual([
+        { of: 'role', role: 'bass' },
+      ])
+    }
+  })
+
+  it('is told once, in their words, where they say it with a yes at a place of a reel', () => {
+    const yes = answer(true, 'pad')
+    const [words] = [`${gone('pad').words} | pad | harbour@1`]
+    expect(lines(inReel('harbour', 1, gone('pad'), yes))).toEqual([words])
+    // Another part, and another place than that of the reel, are another thing.
+    expect(lines(inReel('harbour', 1, gone('bass'), yes))).toHaveLength(2)
+    const inVerse = { ...yes, at: { seconds: 4, section: 'verse' } }
+    const chorus = { ...gone('pad'), section: 'chorus' }
+    expect(lines(inReel('harbour', 1, chorus, inVerse))).toHaveLength(2)
+    expect(lines(inReel('harbour', 1, { ...chorus, section: 'verse' }, inVerse))).toHaveLength(1)
+    expect(lines(inReel('harbour', 1, gone('pad'), inVerse))).toEqual([words])
+    // So is something else about that part, and what they say is fine in the rest of the reel.
+    expect(lines(inReel('harbour', 1, wrong('it drags', 'pad'), yes))).toHaveLength(2)
+    expect(lines(inReel('harbour', 1, there('pad'), yes))).toHaveLength(1)
+    // And so is a yes at one place, after what they had said of another one.
+    expect(lines(said('harbour', 1, chorus), inReel('harbour', 1, inVerse))).toHaveLength(2)
+  })
+
+  it('says of each which later version they were silent on', () => {
+    const all = its(
+      said('harbour', 1, wrong(SHORT)),
+      said('harbour', 2, gone('pad')),
+      said('low tide', 3),
+    )
+    expect(all.map(({ versions, unsaidOf }) => [...versions, unsaidOf])).toEqual([
+      ['harbour@2', undefined],
+      ['harbour@1', 'harbour@2'],
+    ])
+  })
+
+  it('goes by the variation that they heard, in whichever version', () => {
+    const heard = (version: number, variation: number, label: Label): Said => ({
+      ...{ ...said('harbour', version, label), of: `harbour@${version}-${variation}` },
+    })
+    const dull = heard(1, 3, wrong('dull'))
+    expect(lines(dull, heard(2, 2, fine('dull')))).toEqual(['dull | harbour@1-3'])
+    expect(lines(dull, heard(2, 3, fine('dull')))).toEqual([])
+    expect(lines(dull, said('harbour', 2, fine('dull')))).toEqual([])
+  })
+
+  it('is read with a number at the end of the title, and from no trial', () => {
+    expect(lines(said('harbour 2', 1, wrong(SHORT)))).toEqual([`${SHORT} | harbour 2@1`])
+    expect(lines({ ...said('harbour', 1, wrong(SHORT)), kind: 'trial' })).toEqual([])
+  })
+})
+
 describe('how the lessons stand', () => {
   it('counts a matter they spoke of again and no longer call wrong', () => {
     const all = history(
@@ -212,6 +770,22 @@ describe('how the lessons stand', () => {
       said('low tide', 1, fine(SHORT, 'pad')),
     )
     expect(lessonCounts(all)).toEqual({ stopped: 1, unspoken: 0 })
+    const own = history(
+      said('harbour', 1, wrong(SHORT, 'pad')),
+      said('harbour', 2, fine(SHORT, 'pad')),
+    )
+    expect(lessonCounts(own)).toEqual({ stopped: 1, unspoken: 0 })
+  })
+
+  it('counts what was taken back of one version, though the words are those for another one', () => {
+    const timing = (words: string) => wrong(`timing: ${words}`, 'keys', 'timing')
+    const all = history(
+      said('harbour', 1, timing('the keys')),
+      said('harbour', 2, timing('the keys drag')),
+      said('harbour', 2, { ...timing('the keys'), heard: false }),
+    )
+    expect(lessonsOf(all)).toEqual([])
+    expect(lessonCounts(all)).toEqual({ stopped: 2, unspoken: 0 })
   })
 
   it('counts a matter nobody has spoken of since apart, and never as repair', () => {
@@ -235,4 +809,42 @@ describe('how the lessons stand', () => {
       unspoken: 0,
     })
   })
+
+  it('counts nothing as stopped that was only given a code, or that is fine of one part alone', () => {
+    const plain = wrong('the pad is gone')
+    const coded = wrong('hidden_part: the pad is gone', 'pad', HIDDEN)
+    const again = history(said('harbour', 1, plain), said('harbour', 1, coded))
+    expect(lessonCounts(again)).toEqual({ stopped: 0, unspoken: 1 })
+    const apart = history(said('harbour', 1, gone('pad'), gone('bass')))
+    expect(lessonCounts(apart)).toEqual({ stopped: 0, unspoken: 1 })
+    const one = history(
+      said('harbour', 1, gone('pad'), gone('bass')),
+      said('harbour', 2, there('pad')),
+    )
+    expect(lessonCounts(one)).toEqual({ stopped: 0, unspoken: 1 })
+  })
 })
+
+it('reads a thousand verdicts in a moment, on as many pieces or on one', () => {
+  const words = (n: number): Label[] => [
+    wrong(`timing: the bass is late ${n % 40}`, 'bass', 'timing'),
+    { ...gone(['pad', 'bass', 'keys'][n % 3]), told: n % 2 === 0 },
+    fine(HIDDEN, 'keys', HIDDEN, true),
+  ]
+  const all = (work: (n: number) => Said): Verdict[] =>
+    history(...Array.from({ length: 1000 }, (_, n) => ({ ...work(n), said: `take ${n}` })))
+  // In time of the processor, so that what else runs beside it counts for little.
+  const took = (verdicts: readonly Verdict[]): number => {
+    const began = process.cpuUsage()
+    lessonsOf(verdicts)
+    lessonCounts(verdicts)
+    wrongIn('harbour', verdicts)
+    const { user, system } = process.cpuUsage(began)
+    return (user + system) / 1000
+  }
+  // It took 0.2 s for as many pieces and 0.4 s for one.
+  expect(
+    took(all((n) => said(`harbour ${'abcdefghij'[n % 10]}${n}`, 1, ...words(n)))),
+  ).toBeLessThan(3000)
+  expect(took(all((n) => said('harbour', n + 1, ...words(n))))).toBeLessThan(3000)
+}, 20_000)

@@ -138,7 +138,7 @@ const matterOf = ({ matter }: Lesson): Matter | undefined =>
  * instead, so that a matter this package can measure is never quietly dropped
  * for want of somewhere to measure it.
  */
-const reaches = (scope: Scope): boolean => scope.of !== 'section' && scope.of !== 'work'
+const reaches = (scope: Scope): boolean => scope.of !== 'sections' && scope.of !== 'work'
 
 /**
  * Whether a piece being written can be measured against a lesson at all. The
@@ -151,15 +151,15 @@ export const isHeld = (lesson: Lesson): boolean =>
 /** Whether a lesson of this scope is on a part of the piece being made. */
 function covers(scope: Scope, its: PlayedPart): boolean {
   switch (scope.of) {
-    case 'part':
-      return its.part.name === scope.part
+    case 'parts':
+      return scope.parts.includes(its.part.name)
     case 'role':
       return roleNamed(its.part.name) === scope.role || its.part.role === scope.role
     case 'piece':
       return true
     // A lesson said of a section or of one piece by name reaches no piece that
     // is being written: neither has a name here yet.
-    case 'section':
+    case 'sections':
     case 'work':
       return false
   }

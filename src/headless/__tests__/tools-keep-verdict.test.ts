@@ -27,6 +27,7 @@ import {
   type Report,
   UNSEEN,
 } from '../report'
+import { quotedUpTo } from '../say'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { makeMusic } from '../tools/make-music'
@@ -1808,7 +1809,8 @@ describe('the score', () => {
     for (const [title, its, ...all] of works) {
       const { name } = await made(title, its)
       for (const said of all) {
-        vi.advanceTimersByTime(1000)
+        // Each is a message of its own: what comes within seconds is more of the same one.
+        vi.advanceTimersByTime(60_000)
         await call({ of: name, ...said })
       }
     }
@@ -1827,14 +1829,17 @@ describe('the score', () => {
       '- b@1: "timing: late claps"',
       'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.',
       'Of what a report does not look at they spoke of timing in 2 versions and hit_pitch in 1: a look at timing would have caught most.',
-      '5 lessons from what they said and stand by:',
-      '"timing: the bass drags" of claps, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"d@1","fine":["timing: the bass drags"]}.',
+      '7 lessons from what they said and stand by:',
+      // That the report of F is wrong is no word on A and B.
+      '"hidden_part" of bass and strings, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"b@1","fine":["hidden_part"]}.',
       '"dark" anywhere in a piece, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"e@1","fine":["dark"]}.',
+      // Two complaints under one code that nothing looks for are two.
+      '"timing: late claps" of claps, said once. If they say it is fine now: keep_verdict {"of":"b@1","fine":["timing: late claps"]}.',
+      '"timing: the bass drags" of bass, said once. If they say it is fine now: keep_verdict {"of":"d@1","fine":["timing: the bass drags"]}.',
       '"narrow" of e, said once. If they say it is fine now: keep_verdict {"of":"e@1","fine":["narrow"]}.',
       '"the end is odd" of e, said once. If they say it is fine now: keep_verdict {"of":"e@1","fine":["the end is odd"]}.',
-      '"hit_pitch: the kick is off" of f, said once. If they say it is fine now: keep_verdict {"of":"f@1","fine":["hit_pitch: the kick is off"]}.',
-      '1 matter they spoke of again and no longer call wrong.',
-      '2 lessons with no later word at all.',
+      'and 1 more',
+      '5 lessons with no later word at all.',
       'What they liked, the newest first:',
       '- "Slow glass", as chords, in trial-of-chords@1',
       'No answer yet to one_bar in 3 versions and dry in 3, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".',
@@ -1846,11 +1851,105 @@ describe('the score', () => {
     const { name } = await made('Low tide')
     await call({ of: 'harbour-at-six@1', wrong: ['the end is odd'] })
     expect(await told({})).toContain('"the end is odd" of harbour-at-six, said once')
-    vi.advanceTimersByTime(1000)
+    vi.advanceTimersByTime(60_000)
     await call({ of: name, fine: ['the end is odd'] })
     const score = await told({})
     expect(score).not.toContain('from what they said and stand by')
     expect(score).toContain('1 matter they spoke of again and no longer call wrong.')
+  })
+
+  /** The lessons as they are told, each with the call that stands in it. */
+  const lessons = async (): Promise<{ readonly line: string; readonly sent?: JsonObject }[]> => {
+    const lines = (await told({})).split('\n')
+    const from = lines.findIndex((line) => line.endsWith('from what they said and stand by:'))
+    return from < 0
+      ? []
+      : lines.slice(from + 1, from + 1 + Number.parseInt(lines[from], 10)).map((line) => {
+          const [, sent] = /keep_verdict (\{.*\})\.$/.exec(line) ?? []
+          return { line, ...(sent !== undefined && { sent: JSON.parse(sent) as JsonObject }) }
+        })
+  }
+
+  it('has in each lesson the call that takes it off, and takes off no other one', async () => {
+    await harbour()
+    await reel()
+    await made('Steps', undefined, 'sound', undefined, 4)
+    const { name } = await made('Low tide')
+    const said: JsonObject[] = [
+      { of: NAME, yes: [1] },
+      { of: name, wrong: ['timing: late claps', 'timing: the bass drags'] },
+      { of: 'steps@1-2', wrong: ['it rings'] },
+      { of: 'steps@1-3', wrong: ['too sharp'] },
+      { of: 'steps@1-4', wrong: ['too sharp'] },
+    ]
+    for (const all of said) await told(all)
+    const before = await lessons()
+    expect(before.map(({ line }) => line)).toEqual([
+      'hidden_part of bass, said once in a reel. If they say it is fine now: keep_verdict {"of":"harbour-at-six@1","fine":["hidden_part"]}.',
+      '"timing: late claps" of claps, said once. If they say it is fine now: keep_verdict {"of":"low-tide@1","fine":["timing: late claps"]}.',
+      '"timing: the bass drags" of bass, said once. If they say it is fine now: keep_verdict {"of":"low-tide@1","fine":["timing: the bass drags"]}.',
+      '"it rings" of steps, said once. If they say it is fine now: keep_verdict {"of":"steps@1-2","fine":["it rings"]}.',
+      '"too sharp" of steps, said 2 times. If they say it is fine now: keep_verdict {"of":"steps@1","fine":["too sharp"]}.',
+    ])
+    const left = before.map(({ line }) => line)
+    for (const { line, sent } of before) {
+      await told(sent ?? {})
+      left.splice(left.indexOf(line), 1)
+      expect((await lessons()).map((its) => its.line)).toEqual(left)
+    }
+  })
+
+  it('has a call that is taken as it stands also where all they said is kept behind a code', async () => {
+    await harbour()
+    await reel()
+    const { name: tide } = await made('Low tide')
+    const [said, words] = ['the claps are late, and dark', 'timing: the claps are late, and dark']
+    // Of nothing that was kept it is an entry with two codes in it.
+    expect(await wrong({ of: tide, fine: [words] })).toHaveLength(1)
+    for (const of of ['harbour-at-six@1', NAME, tide]) {
+      await call({ of: 'harbour-at-six@1', wrong: ['timing'], said })
+      const [{ sent }] = await lessons()
+      expect(sent).toEqual({ of: 'harbour-at-six@1', fine: [words] })
+      vi.advanceTimersByTime(60_000)
+      await told({ ...sent, of })
+      expect(await lessons()).toEqual([])
+      vi.advanceTimersByTime(60_000)
+    }
+    expect(await wrong({ of: tide, wrong: [words] })).toHaveLength(1)
+  })
+
+  it('says how one goes that is not in this folder: in its own, or where it was thrown away', async () => {
+    await harbour()
+    const long = `the end is odd ${'and odd '.repeat(9)}still`
+    const wrongs = ['hidden_part: bass', long]
+    await call({ of: 'harbour-at-six@1', wrong: wrongs })
+    const itsOwn = host
+    const another: ToolHost = { ...host, works: memoryWorks() }
+    host = another
+    const lines = (await lessons()).map(({ line }) => line)
+    const inIts = (fine: string): string =>
+      `said once. harbour-at-six@1 is not in this folder. If they say it is fine now: keep_verdict {"of":"harbour-at-six@1","fine":["${fine}"]} in the folder it is in. If it was thrown away,`
+    expect(lines).toEqual([
+      `"hidden_part: bass" of bass, ${inIts('hidden_part: bass')} hidden_part in "fine" of another piece whose report does not say it takes it off.`,
+      `${quotedUpTo(long, 72)} of harbour-at-six, ${inIts(long)} the same words in "fine" of another piece take it off.`,
+    ])
+    const calls = lines.map(
+      (line) => JSON.parse(/keep_verdict (\{.*\})/.exec(line)?.[1] ?? '{}') as JsonObject,
+    )
+    // It is turned down in this one, and what they say of a piece that is here does the same.
+    expect(await wrong(calls[1])).toHaveLength(1)
+    const { name } = await made('Low tide')
+    vi.advanceTimersByTime(60_000)
+    await call({ of: name, fine: ['hidden_part', long] })
+    expect(await lessons()).toEqual([])
+    vi.advanceTimersByTime(60_000)
+    host = itsOwn
+    await call({ of: 'harbour-at-six@1', wrong: wrongs })
+    host = another
+    expect(await lessons()).toHaveLength(2)
+    host = itsOwn
+    for (const sent of calls) await told(sent)
+    expect(await lessons()).toEqual([])
   })
 
   it('says of a remark that it is told last now, and of no problem', async () => {

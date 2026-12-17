@@ -153,7 +153,7 @@ async function keep(
   const { works, workers } = host
   const taken =
     heard && isOfWork(asked)
-      ? await takenOf(heard, asked, { works, workers, signal, records, before })
+      ? await takenOf(heard, asked, { works, workers, signal, records, before, when })
       : undefined
   // A number is that of a sound in a trial, and means nothing where that was not found.
   const [never, again] = [reject, allow].map((names) =>
@@ -273,19 +273,23 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
     }),
   )
   const waiting = tally.waiting.filter((_, n) => isThere[n])
-  // Nor can what a report said of a version that was thrown away.
+  // Nor can what a report said of a version that was thrown away, and nothing is taken back of one.
   const made = await host.works.all().catch(() => undefined)
   const here = made?.flatMap(({ name, versions }) =>
     versions.map((each) => versionName(name, each)),
   )
-  const open = tally.open.filter(({ work }) => here?.includes(work) ?? true)
+  const isHere = (of: string): boolean => {
+    const { name, version } = readWorkName(of)
+    return version === undefined || (here?.includes(versionName(name, version)) ?? true)
+  }
+  const open = tally.open.filter(({ work }) => isHere(work))
   const { versions, works, trials, codes, missed, unseen, blind } = tally
   // Their words are for them alone, and a program gets the counts.
   const data = {
     ...{ versions, works, trials, codes: Object.fromEntries(codes) },
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
-  const lessons = lessonStanding(lessonsOf(all), lessonCounts(all))
+  const lessons = lessonStanding(lessonsOf(all), lessonCounts(all), isHere)
   return {
     text: scoreText({ ...tally, waiting, open }, await rejectedList(host), lessons),
     data: data as unknown as JsonObject,

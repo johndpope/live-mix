@@ -12,8 +12,8 @@ const SHORT = 'the phrases are cut too short'
 
 const lesson = (its: Partial<Lesson> = {}): Lesson => ({
   ...{ matter: matterOfWords(SHORT), words: SHORT, scope: { of: 'piece' } },
-  ...{ standing: 2, works: ['harbour', 'low-tide', 'night-ferry'] },
-  ...{ versions: ['harbour@2', 'low-tide@1', 'night-ferry@1'], parts: ['pad'], turn: 3, last: [] },
+  ...{ standing: 2, times: 3, works: ['harbour', 'low-tide', 'night-ferry'] },
+  ...{ versions: ['harbour@2', 'low-tide@1', 'night-ferry@1'], parts: ['pad'], turn: 3 },
   ...its,
 })
 
@@ -42,7 +42,7 @@ const cutUp = (): Promise<Piece> =>
 describe('a piece held to a lesson that can be measured', () => {
   it('says which part is cut too short, in their own words', async () => {
     const [issue, ...rest] = holdsBroken(await cutUp(), [
-      lesson({ scope: { of: 'part', part: 'pad' } }),
+      lesson({ scope: { of: 'parts', parts: ['pad'] } }),
     ])
     expect(rest).toEqual([])
     expect(issue.path).toBe('parts.pad')
@@ -60,9 +60,8 @@ describe('a piece held to a lesson that can be measured', () => {
         sections: { A: { bars: 2, play: { pad: `${strokes} | ${strokes}`, keys: strokes } } },
         form: 'A',
       })
-      const parts = [{ part: 'pad' }, { part: 'keys' }]
-      return parts.map(
-        ({ part }) => holdsBroken(piece, [lesson({ scope: { of: 'part', part } })])[0]?.path,
+      return ['pad', 'keys'].map(
+        (part) => holdsBroken(piece, [lesson({ scope: { of: 'parts', parts: [part] } })])[0]?.path,
       )
     }
     expect(await saidOf('off')).toEqual(['parts.pad', 'parts.keys'])
@@ -70,7 +69,18 @@ describe('a piece held to a lesson that can be measured', () => {
   })
 
   it('leaves the piece alone where the lesson is of another part', async () => {
-    expect(holdsBroken(await cutUp(), [lesson({ scope: { of: 'part', part: 'low' } })])).toEqual([])
+    expect(
+      holdsBroken(await cutUp(), [lesson({ scope: { of: 'parts', parts: ['low'] } })]),
+    ).toEqual([])
+  })
+
+  it('looks at every part that it was said of, and at no other', async () => {
+    const [issue] = holdsBroken(await cutUp(), [
+      lesson({ scope: { of: 'parts', parts: ['low', 'keys'] } }),
+    ])
+    expect(issue.path).toBe('parts.keys')
+    expect(issue.message).toContain(`they said "${SHORT}" of low and keys`)
+    expect(issue.message).not.toContain('the longest pad')
   })
 
   it('leaves a part that sounds through a bar alone', async () => {
@@ -118,7 +128,7 @@ describe('a piece held to a lesson that can be measured', () => {
     'chopped up',
   ])('answers to the same matter said as "%s"', async (words) => {
     const issues = holdsBroken(await cutUp(), [
-      lesson({ matter: matterOfWords(words), words, scope: { of: 'part', part: 'pad' } }),
+      lesson({ matter: matterOfWords(words), words, scope: { of: 'parts', parts: ['pad'] } }),
     ])
     expect(issues).toHaveLength(1)
     expect(issues[0].message).toContain('the longest pad sounds without a break')
@@ -153,13 +163,13 @@ describe('a piece held to a lesson that can be measured', () => {
 
   it('measures nothing for a lesson said of a section or of one finished piece', async () => {
     const piece = await cutUp()
-    expect(holdsBroken(piece, [lesson({ scope: { of: 'section', section: 'A' } })])).toEqual([])
+    expect(holdsBroken(piece, [lesson({ scope: { of: 'sections', sections: ['A'] } })])).toEqual([])
     expect(holdsBroken(piece, [lesson({ scope: { of: 'work', work: 'harbour' } })])).toEqual([])
   })
 
   it('answers for no more lessons than it holds, and counts the rest', async () => {
     const many = Array.from({ length: 6 }, (_, at) =>
-      lesson({ scope: { of: 'part', part: at % 2 === 0 ? 'pad' : 'keys' }, words: SHORT }),
+      lesson({ scope: { of: 'parts', parts: [at % 2 === 0 ? 'pad' : 'keys'] }, words: SHORT }),
     )
     const issues = holdsBroken(await cutUp(), many, 2)
     expect(issues).toHaveLength(3)

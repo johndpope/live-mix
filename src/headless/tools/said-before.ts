@@ -5,14 +5,14 @@
 
 import { issueLine } from '../issues'
 import { type InHand, lessonsFor, likedFor, madeSince } from '../listening/for-piece'
-import { type Lesson, lessonsOf } from '../listening/lessons'
+import { type Lesson, lessonsOf, wrongIn } from '../listening/lessons'
 import { makerLine } from '../listening/say-lesson'
 import { type Liked, verdictsOrNone } from '../listening/verdicts'
 import { type Piece } from '../piece'
 import { holdsBroken, isHeld } from '../piece/holds'
 import { counted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
-import { nameOfTitle } from './works'
+import { inSeries, nameOfTitle } from './works'
 
 /** How many are told of what they said of this very piece, and how many of what they said of others. */
 const MOST_OWN = 8
@@ -35,6 +35,10 @@ const likedLine = ({ of, sound, as, words }: Liked): string => {
   return `${what}${words === undefined ? '' : `: ${quotedUpTo(words, LETTERS_LIKED)}`}`
 }
 
+/** Whether a lesson has all in it that another one is of: the same matter, in the same versions. */
+const isIn = ({ matter, versions }: Lesson, lesson: Lesson): boolean =>
+  matter === lesson.matter && versions.every((version) => lesson.versions.includes(version))
+
 /** All of it in lines, and none where they said nothing yet. */
 export async function saidBefore(
   piece: Piece,
@@ -42,19 +46,22 @@ export async function saidBefore(
 ): Promise<string[]> {
   const verdicts = await verdictsOrNone(host)
   if (verdicts.length === 0) return []
-  const lessons = lessonsOf(verdicts)
   const inHand: InHand = {
     name: nameOfTitle(piece.title, 'piece'),
     roles: piece.parts.map(({ role }) => role),
     // A folder that cannot be read says so where something is kept in it.
     made: await host.works.all().catch(() => []),
   }
-  const broken = holdsBroken(piece, lessons).map(issueLine)
+  const lessons = lessonsOf(verdicts)
+  const own = wrongIn(inSeries(inHand.name).series, verdicts)
+  // What they said of this very piece stands by itself, whatever they said of others since. A lesson
+  // that is of nothing else is that same one.
+  const ofThis = own.filter(isHeld)
+  const ofOthers = lessons.filter(isHeld).filter((its) => !ofThis.some((one) => isIn(its, one)))
+  const broken = holdsBroken(piece, [...ofThis, ...ofOthers]).map(issueLine)
   // One that can be measured is told where the piece breaks it, and has been kept where it does not.
-  const said = lessonsFor(
-    lessons.filter((lesson) => !isHeld(lesson)),
-    inHand,
-  )
+  const isLeft = (its: Lesson): boolean => !isHeld(its)
+  const said = lessonsFor({ own: own.filter(isLeft), others: lessons.filter(isLeft) }, inHand)
   const ownLine = (lesson: Lesson): string => {
     const since = madeSince(lesson.versions.at(-1) ?? '', inHand)
     const made = since > 0 ? `, ${counted(since, 'render')} since` : ''

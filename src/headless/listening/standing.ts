@@ -167,7 +167,7 @@ const areAlike = (a: Word, b: Word): boolean =>
  * what it says as a whole: hats that they like can still come late, and what a
  * report says of a piece can be there and be liked.
  */
-const areItsWords = (its: Word, word: Word): boolean =>
+export const areItsWords = (its: Word, word: Word): boolean =>
   its.isLiked ? isUnseen(word.label) && its.letters === word.letters : areAlike(its, word)
 
 /** Whether a later word can be on the same: what is said of one variation is on no other. */
@@ -241,8 +241,12 @@ export function isTakenBack(
 const after = (word: Word, words: readonly Word[]): Word[] =>
   words.filter(({ label, turn }) => !label.heard && turn > word.turn)
 
+/** Whether a word still stands: it says that something is fine, or none of the later ones takes it back. */
+export const isStill = (word: Word, words: readonly Word[]): boolean =>
+  !word.label.heard || !isTakenBack(word, after(word, words), words)
+
 /** Whether one says the other better: with a code in front, or with words behind the same one. */
-const isBetter = (one: Word, other: Word): boolean =>
+export const isBetter = (one: Word, other: Word): boolean =>
   one.label.heard === other.label.heard &&
   one.variation === other.variation &&
   (hasCodeFor(one, other) ||
@@ -251,13 +255,29 @@ const isBetter = (one: Word, other: Word): boolean =>
       other.behind === '' &&
       one.behind !== ''))
 
-/** The words that still stand: those that nobody took back later, and that nobody said better. */
-export function standingOf(words: readonly Word[]): Word[] {
-  const left = words.filter(
-    (word) => !word.label.heard || !isTakenBack(word, after(word, words), words),
-  )
-  return left.filter((word) => !left.some((other) => isBetter(other, word)))
+/** Whether it was put better in the same breath or since. Then it is no more than that, also once that is taken back. */
+export const isPutBetter = (word: Word, words: readonly Word[]): boolean =>
+  // With a code and words behind it, it is said as well as it can be.
+  (word.label.code === undefined || word.behind === '') &&
+  words.some((other) => other.turn >= word.turn && isBetter(other, word))
+
+/**
+ * The words on one version, with the better ones in the place of a later word
+ * that says less of what stood by then: a code alone, or words without the code
+ * they had in front. Those are said again with it, and no other thing.
+ */
+export function inFull(words: readonly Word[]): Word[] {
+  return words.flatMap((word) => {
+    const before = words.filter(({ turn }) => turn < word.turn)
+    const better = before.filter((its) => isBetter(its, word) && isStill(its, before))
+    const again = better.map((its) => ({ ...its, turn: word.turn }))
+    return word.label.heard && again.length > 0 ? again : [word]
+  })
 }
+
+/** The words that still stand: those that nobody took back later, and that nobody put better. */
+export const standingOf = <W extends Word>(words: readonly W[]): W[] =>
+  words.filter((word) => isStill(word, words) && !isPutBetter(word, words))
 
 /** Of what stood before, all that some words take back. */
 export function takenBackBy(words: readonly Word[], before: readonly Word[]): Word[] {
