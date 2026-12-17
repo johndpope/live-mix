@@ -6,11 +6,14 @@
 import { type Part } from './name-parts'
 import { ALSO, LISTED, type Piece } from './name-pieces'
 import {
+  arePlayedApart,
   canBeTitle,
   canHappen,
   EFFECTS,
   groupIn,
   groupOf,
+  inOrder,
+  isAmongDrums,
   isBreak,
   isChord,
   isDrum,
@@ -24,6 +27,7 @@ import {
   isMoveByName,
   isNamedPercussion,
   isOf,
+  isOfWhatIsCalled,
   isPlayer,
   isRecorded,
   isRoleOf,
@@ -36,6 +40,7 @@ import {
   type Reading,
   ROLES,
   type Said,
+  saidTwice,
   SCENES,
   sortedAs,
 } from './name-said'
@@ -100,18 +105,47 @@ const isRole: Rule = (one, reading) => {
   return isOf(ROLES, one) && best !== undefined && isMaker(best)
 }
 
+/** Words for what a sound does that a title has as well: a rise, a fall. "Drop" and "lift" are more often of a title. */
+const DOES = new Set<string | undefined>(['rise', 'fall', 'sweep'])
+
+/** Whether it is kept under a wider word: hand drums with the toms, `Toms/Tom_Conga`, rims with the snares, a glockenspiel with the percussion. */
+const isKeptUnder = (one: Said, { family }: Said): boolean =>
+  (family === 'tom' && isNamedPercussion(one)) ||
+  (family === 'snare' && one.family === 'rim') ||
+  (family === 'percussion' && one.family === 'mallet' && one.weight === 1)
+
 /**
- * A drum, an instrument or an impact that a name says and its folder says too is what
- * the sound is, and any other word is of its title. But a riser that a guitar plays is
- * a riser, and "keys" and "percussion" leave open which of them it is.
+ * What a name says and a folder of it says too is what the sound is, and any other word is of
+ * its title: a drum, an instrument, an impact. Somebody sings of a guitar or like one, and a
+ * synth can rise. But a riser that a guitar plays is a riser, and "keys" and "percussion"
+ * leave open which of them it is.
  */
 const isBesides: Rule = (one, reading) => {
-  const best = sortedAs(reading)
-  const isSaid = best && isKind(best) && reading.own.some(({ family }) => family === best.family)
-  if (!isSaid || isMoveByName(one)) return false
-  // Hand drums are kept with the toms, and called one: `Toms/Tom_Conga`.
-  if (best.family === 'tom' && isNamedPercussion(one)) return false
+  const best = saidTwice(reading)
+  if (!best || isMoveByName(one) || isKeptUnder(one, best)) return false
+  const isSungBy = (other: Said) => isVoice(other) && isMaker(other)
+  if (isSungBy(best) && reading.own.some(isSungBy) && groupOf(one) === 'tuned') return true
+  if (isPlayer(best) && DOES.has(one.tag)) return true
+  if (!isKind(best)) return false
   return best.weight < 0.85 ? groupOf(one) !== groupOf(best) : one.family !== best.family
+}
+
+const CREATURES = new Set<string | undefined>(
+  'robot alien zombie monster creature beast'.split(' '),
+)
+
+/**
+ * A monster is what an instrument is like, wherever one is named and nothing says that it is an
+ * effect, and so is a laser that has a note with its octave. A growl names no instrument.
+ */
+const isCreature: Rule = (one, { parts, said }) => {
+  const isNamed = (other: Said) =>
+    isPlayer(other) && (other.tag === undefined || other.weight >= 0.85)
+  return (
+    (CREATURES.has(one.tag) || (canBeTitle(one) && parts[0].note?.value.midi != null)) &&
+    !said.some(isEffectByName) &&
+    said.some((other) => isNamed(other) && isOfWhatIsCalled(other, parts))
+  )
 }
 
 /**
@@ -250,12 +284,9 @@ const isFirstName: Rule = (one, { parts }) => {
 const RULES: readonly Rule[] = [
   isBesideDrums,
   (one, { said }) => isLikeness(one, said),
-  ...[isBesides, isTitle, isOfAnother, isSung, isBreakOfOther, isOfPlace, isRole],
+  ...[isBesides, isCreature, isTitle, isOfAnother, isSung, isBreakOfOther, isOfPlace, isRole],
   ...[isOfFolderOfLoops, isOnDrum, isStruck, isHandDrum, isLikeBoth, isPartOfSong, isFirstName],
 ]
-
-/** Words for what a sound does that a title has as well: a rise, a fall. "Drop" and "lift" are more often of a title. */
-const DOES = new Set(['rise', 'fall', 'sweep'])
 
 /** Whether a piece of a name can go on with a title: no figure, and not how long or how dark a sound is, nor that it is an effect. */
 function isOfTitle(piece: Piece): boolean {
@@ -264,16 +295,19 @@ function isOfTitle(piece: Piece): boolean {
   return !nothing && !loop && family !== 'effect'
 }
 
+const isAmongEffects = (one: Said, { said }: Reading): boolean =>
+  said.some((other) => other !== one && isOf(['effect', ...MOVES], other) && isEffectByName(other))
+
 /**
  * Whether the name of a file says of a sound what it does: by a word for nothing else, as in
  * "Vocal Riser" and "Reverse Cymbal", or by one that stands right after what plays it, as in
  * "String Rise". What a trumpet calls a fall is the end of a note, and an 808 falls by itself.
  * Where neither its folder nor another word says that it is an effect, such a word is of the
- * title where more words follow, where the name has a note with its octave, and on what goes
- * round at a tempo or in a key.
+ * title in a folder of what plays it, where more words follow, where the name has a note with
+ * its octave, and on what goes round at a tempo or in a key.
  */
 function isDone(one: Said, reading: Reading, isRound: boolean): boolean {
-  const { own, said } = reading
+  const { own } = reading
   if (one.part > 0 || one.family === 'impact' || !isOf(MOVES, one)) return false
   const { tag, at, end } = one
   if (tag === undefined || tag === 'reverse') return true
@@ -286,13 +320,22 @@ function isDone(one: Said, reading: Reading, isRound: boolean): boolean {
       !(tag === 'fall' && falls(other)),
   )
   if (!DOES.has(tag) || !isPlayed) return false
-  const isAmongEffects = said.some(
-    (other) => other !== one && isOf(['effect', ...MOVES], other) && isEffectByName(other),
-  )
-  if (isAmongEffects) return true
+  if (isAmongEffects(one, reading)) return true
+  const best = saidTwice(reading)
+  if (best && isPlayer(best)) return false
   const [{ key, tempo, note, pieces }] = reading.parts
   const isTune = isRound && (key !== null || tempo !== null)
   return !isTune && note?.value.midi == null && !pieces.slice(end).some(isOfTitle)
+}
+
+/**
+ * What plays a rise, a fall or a sweep where nothing but the name of a file says that it is one.
+ * A sound that is over too soon to lead anywhere is a note of that.
+ */
+export function playerOf(one: Said, reading: Reading): Said | undefined {
+  if (one.part > 0 || !DOES.has(one.tag) || isAmongEffects(one, reading)) return undefined
+  if (saidTwice(reading)?.family === one.family) return undefined
+  return inOrder(reading.own.filter(isPlayer)).at(0)
 }
 
 /**
@@ -326,9 +369,6 @@ function areInitials(letters: string, { pieces }: Part): boolean {
   const initials = words.map(({ low }) => low[0]).join('')
   return initials.startsWith(letters)
 }
-
-const isAmongDrums = (parts: readonly Part[]): boolean =>
-  parts.some(({ groups }) => groups.some(({ group }) => group === 'drums'))
 
 /** Whether letters are written as a word is: "Gtr" is short for one, where those of a pack are all in capitals or all small. */
 const isWord = ({ part, at }: Said, parts: readonly Part[]): boolean =>
@@ -391,6 +431,22 @@ export const isOfPack = (
   one.word === letters?.word &&
   (isFirst(one, parts) || (one.part > 0 && areInitials(one.word, parts[one.part])))
 
+/** Whether a name has the two letters of a drum before those of another: the first say what it is, and the rest which of them. */
+const isLaterCode = (one: Said, { own }: Reading): boolean =>
+  own.some((other) => other.isCode && isDrum(other) && other.at < one.at)
+
+/** Whether a folder of a sound names an instrument, or a drum that the two letters of a drum in its name are not. */
+function isAgainstFolder(one: Said, reading: Reading): boolean {
+  const { parts, said } = reading
+  const best = sortedAs(reading)
+  if (best && isMaker(best) && !isDrum(best)) return true
+  const drums = said.filter(
+    (other) => other.part > 0 && isDrum(other) && isMaker(other) && isOfWhatIsCalled(other, parts),
+  )
+  const nearest = drums.filter(({ part }) => part === drums[0].part)
+  return nearest.length > 0 && nearest.every(({ family }) => arePlayedApart([family, one.family]))
+}
+
 /**
  * Whether two letters in the name of a file are a code of its pack, though no folder begins
  * with them, and not the word that they are short for elsewhere. In front of a name they are
@@ -409,7 +465,9 @@ export function isCodeOfPack(one: Said, reading: Reading): boolean {
   const isNamed = said.some((other) => other.part > 0 && other.family === one.family)
   if (isDrum(one)) {
     // The machines that are labelled so have these two for a clap or a rim, and any drummer the others.
-    if (isCode) return file.key !== null || (best !== undefined && isMaker(best) && !isDrum(best))
+    if (isCode) {
+      return file.key !== null || isLaterCode(one, reading) || isAgainstFolder(one, reading)
+    }
     const isInKey = file.key !== null && file.tempo !== null && !isNamed && !isAmongDrums(folders)
     return isInKey && /^\p{Lu}+$/u.test(file.pieces[at].text)
   }

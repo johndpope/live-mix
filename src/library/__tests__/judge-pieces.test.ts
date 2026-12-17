@@ -24,8 +24,9 @@ function round(
   return madeSound(path, { seconds, heard: { loop, ...shape, ...heard }, ...making }).loop
 }
 
-const beatOf = (bpm: number, beats: number): Partial<HeardSound> => ({
-  tempo: { value: { bpm, beats }, sure: 0.75 },
+/** A tempo that was heard, more surely where every hit falls on its beats. */
+const beatOf = (bpm: number, beats: number, sure = 0.5): Partial<HeardSound> => ({
+  tempo: { value: { bpm, beats }, sure },
 })
 
 describe('a sound that is longer than about a minute', () => {
@@ -87,6 +88,24 @@ describe('a sound of more than a few bars that dies away', () => {
     expect(round('Slow Harbour Loop.wav', 30, { after: 0.7 }).value).toBe(true)
   })
 
+  it('goes round where it was cut to whole bars of a tempo that was surely heard', () => {
+    // Sixteen beats of .68 s, and its last hit dies away before the last of them begins.
+    const sixteen = { heard: beatOf((16 * 60) / 10.87, 16, 0.75) }
+    expect(round('Slow Harbour.wav', 10.87, { after: 0.9 }, sixteen)).toMatchObject({
+      ...{ value: true, from: 'sound' },
+    })
+    // It can begin in silence as well, and a bar of that is two seconds here.
+    const cut = { heard: beatOf(120, 64, 0.75) }
+    expect(round('Slow Harbour.wav', 32, { before: 0.2, after: 0.2 }, cut).value).toBe(true)
+    expect(round('Slow Harbour.wav', 32, { after: 1.9 }, cut).value).toBe(true)
+    expect(round('Slow Harbour.wav', 32, { after: 2.1 }, cut).value).toBe(false)
+    // A tempo that was hardly heard is no evidence, and 21 beats are no whole bars.
+    const unsure = { heard: beatOf(120, 64) }
+    expect(round('Slow Harbour.wav', 32, { after: 0.9 }, unsure).value).toBe(false)
+    const uneven = { heard: beatOf(90, 21, 0.75) }
+    expect(round('Slow Harbour.wav', 14, { after: 0.9 }, uneven).value).toBe(false)
+  })
+
   it('ends as well where it begins in silence and ends in it, however short that is', () => {
     expect(round('Slow Harbour.wav', 30, { before: 0.2, after: 0.2 }).value).toBe(false)
     expect(round('Slow Harbour.wav', 30, { before: 0.2 }).value).toBe(true)
@@ -98,11 +117,11 @@ describe('a sound of more than a few bars that dies away', () => {
     const making = (after: number): Making => ({
       seconds: 32,
       heard: {
-        ...{ loop: { value: true, sure: 0.9 }, ...beatOf(120, 64) },
+        ...{ loop: { value: true, sure: 0.9 }, ...beatOf(120, 64, 0.75) },
         ...{ beginSec: 0, attackSec: 0, tailSec: 32 - after },
       },
     })
     expect(madeSound('Slow Harbour.wav', making(0)).tempo?.value).toBe(120)
-    expect(madeSound('Slow Harbour.wav', making(2)).tempo).toBeNull()
+    expect(madeSound('Slow Harbour.wav', making(3)).tempo).toBeNull()
   })
 })

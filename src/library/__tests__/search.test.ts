@@ -48,11 +48,12 @@ describe('a search in words', () => {
 
   it('finds dusty snares first, then other snares, then other dusty drums', () => {
     const found = names({ text: 'Dusty snare', limit: 60 })
-    expect(found.slice(0, 3).sort()).toEqual([
-      'Dusty Snare 01',
-      'Dusty Snare 02',
-      'Dusty Snare Loop 90bpm',
-    ])
+    expect(found.slice(0, 2).sort()).toEqual(['Dusty Snare 01', 'Dusty Snare 02'])
+    // A snare is struck once where nobody asks for a loop of it.
+    const loops = found.filter((name) => name.includes('Snare Loop'))
+    expect(loops[0]).toBe('Dusty Snare Loop 90bpm')
+    expect(found.indexOf('Snare Tape Room')).toBeLessThan(found.indexOf(loops[0]))
+    expect(names('Dusty snare loop')[0]).toBe('Dusty Snare Loop 90bpm')
     const snares = library.sounds().filter(({ family }) => family.value === 'snare').length
     expect(found.slice(0, snares).every((name) => name.includes('Snare'))).toBe(true)
     // Of those not named for it, the one with the least air comes before the one with the most.
@@ -412,9 +413,14 @@ describe('why a sound was found', () => {
     expect(why('warm pad in D minor', 'Warm Pad F major')?.[2]).toBe(
       'in F major, which has the notes of D minor',
     )
+    // A pad that is played once stays in D minor, and a loop can leave it.
     expect(why('dark pad in A minor', 'Warm Pad Dm')).toEqual([
       'pad',
       'dark: darker than most of its kind',
+    ])
+    expect(why('bass loop in A minor', 'Bass Loop Dm 90bpm')).toEqual([
+      'bass',
+      'a loop',
       'in D minor, which is next to A minor',
     ])
     expect(why('bright pad', 'Pad Bright Bbm')).toEqual(['pad', 'named bright'])

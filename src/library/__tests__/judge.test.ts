@@ -244,11 +244,16 @@ describe('the note of a sound', () => {
   })
 
   it('gives what is hit once the note it is named for, though several were heard', () => {
-    // The tones of a bell are many, and a chord is played from the note in its name.
+    // A chord is played from the note in its name, and has a key. The tones of a bell are many
+    // as well, and are heard as one, but they are its one note.
     const heard = { key: { value: { root: 5, mode: 'major' as const }, sure: 0.9 } }
-    expect(madeSound('Bell F4.wav', { heard })).toMatchObject({
+    expect(madeSound('Organ Chord F4.wav', { heard })).toMatchObject({
       note: { value: 65, from: 'name' },
       key: { value: { root: 5, mode: 'major' } },
+    })
+    expect(madeSound('Bell F4.wav', { heard })).toMatchObject({
+      note: { value: 65, from: 'name' },
+      key: null,
     })
     const facts = { rootNote: 41 }
     expect(madeSound('07.wav', { heard, facts }).note).toMatchObject({ value: 41, from: 'file' })
@@ -283,7 +288,7 @@ describe('the key of a sound', () => {
   })
 
   it('is not made of the note that something hit once is named for', () => {
-    const heard = heardIn(8, 'minor', 0.8)
+    const heard = { ...heardIn(8, 'minor', 0.8), onsetsSec: [0, 0.3, 0.6] }
     expect(madeSound('Bell E5.wav', { heard })).toMatchObject({
       note: { value: 76, from: 'name' },
       key: { value: { root: 8, mode: 'minor' }, from: 'sound' },

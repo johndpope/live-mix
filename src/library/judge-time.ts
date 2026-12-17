@@ -13,7 +13,7 @@ import {
   surer,
   told,
 } from './judge-claims'
-import { offClass, OWN_KEY, type Root, rootsOf, SAME_NOTE } from './judge-tone'
+import { OWN_KEY, rootsOf, wasHeard } from './judge-tone'
 import { MOVES } from './name-said'
 import { type Named, type NamedFacts } from './names'
 import {
@@ -42,6 +42,9 @@ function barBeats(seconds: number, bpm: number, facts: FileFacts): number {
   return isBars(beats, facts) || 6 % beats === 0 || beats === facts.beats ? beats : 0
 }
 
+/** How exactly loops are cut, in beats. */
+const EXACT = 0.03
+
 /**
  * The same to a thirtieth of a beat, which is how exactly loops are cut. A number
  * that is no tempo seldom meets that, so the length alone can bear one out. A line
@@ -54,7 +57,7 @@ function exactBeats(
 ): number {
   const off = (beats: number) => Math.abs((seconds * bpm) / 60 - beats)
   const beats = barBeats(seconds, bpm, facts)
-  if (off(beats) <= 0.03) return beats
+  if (off(beats) <= EXACT) return beats
   const whole = wholeBeats(seconds, bpm) ?? 0
   return isSung && off(whole) <= 0.01 ? whole : 0
 }
@@ -234,14 +237,9 @@ function loopNamed(
  * note is written with the octave, and was heard or is in the file and the name.
  */
 function heldNote(evidence: Evidence): Claim<boolean>[] {
-  const { pitch } = evidence.heard
   const written = rootsOf(evidence).filter(({ midi }) => midi !== null)
   const isTwice = written.length > 1 && written[0].pitchClass === written[1].pitchClass
-  const isHeard = ({ pitchClass }: Root): boolean =>
-    pitch !== null &&
-    pitch.sure >= GUESS &&
-    Math.abs(offClass(pitch.value, pitchClass)) <= SAME_NOTE
-  const note = written.find((root) => isTwice || isHeard(root))
+  const note = written.find((root) => isTwice || wasHeard(root, evidence.heard))
   return note ? [{ value: false, from: note.from, sure: 0.85 }] : []
 }
 
@@ -269,15 +267,25 @@ function isLayer({ header, heard, named }: Evidence, isDrum: boolean, tempo?: nu
 /**
  * Whether a sound ends as a finished piece of music does, however much it was heard to go round:
  * it is longer than a loop is, or longer than a few bars and dies away. The last hit of a loop is
- * over within a beat of its end, and what begins in silence as well was not cut to go round.
+ * over within a beat of its end, and what begins in silence as well was not cut to go round. What
+ * was cut to whole bars of a tempo that is surely its own was, and can be silent for one of them.
  */
-function isPiece({ seconds, beginSec, attackSec, tailSec, tempo }: HeardSound): boolean {
+function isPiece({ header: { facts }, heard }: Evidence): boolean {
+  const { seconds, beginSec, attackSec, tailSec, tempo } = heard
   if (seconds > LONGEST_LOOP) return true
   // An older hearing did not keep where a sound begins, and says nothing of its ends.
   if (seconds <= FEW_BARS || beginSec === undefined) return false
   const silence = seconds - beginSec - attackSec - tailSec
-  return silence > (tempo ? 60 / tempo.value.bpm : A_BEAT) || Math.min(beginSec, silence) > PACKED
+  const beat = tempo ? 60 / tempo.value.bpm : A_BEAT
+  const beats = seconds / beat
+  const isCut = Math.abs(beats - Math.round(beats)) <= EXACT && isBars(Math.round(beats), facts)
+  if (tempo && tempo.sure >= CLEARLY && isCut) return silence > bar(facts) * beat
+  return silence > beat || Math.min(beginSec, silence) > PACKED
 }
+
+/** Whether one note was hardly heard to go round: it dies away, and nobody makes a loop of one and says it nowhere. */
+const isStroke = ({ onsetsSec, pitch, loop }: HeardSound): boolean =>
+  onsetsSec.length < 2 && pitch !== null && loop.sure < CLEARLY
 
 function loopOf(
   evidence: Evidence,
@@ -340,7 +348,8 @@ function loopOf(
   // What rises, falls or strikes has an end, and so has a piece of music. Each goes round only where
   // its name says so, or its file, which is a habit of programs where its own tempo does not fit.
   const isSaid = claims.some(({ value, from, sure }) => value && (from !== 'file' || sure >= GUESS))
-  const isEnd = isShort || (!isSaid && (MOVES.includes(family) || isPiece(heard)))
+  const isPlayedOnce = MOVES.includes(family) || isPiece(evidence) || isStroke(heard)
+  const isEnd = isShort || (!isSaid && isPlayedOnce)
   const hasEnd = heard.loop.value && isEnd
   claims.push({ ...(hasEnd ? { value: false, sure: 0.7 } : heard.loop), from: 'sound' })
   return settle(claims, (a, b) => (a === b ? 1 : -1)) ?? { value: false, from: 'sound', sure: 0 }

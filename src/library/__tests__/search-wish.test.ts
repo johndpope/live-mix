@@ -349,22 +349,35 @@ describe('the key of a piece', () => {
     return pieceKeyWish(A_MINOR, false).grade(card)
   }
 
-  it('is met by a chord on one of its notes, and less by one that is a semitone or two away', () => {
-    const [own, on, up, down, twoUp, twoDown] = [
+  it('is met by a chord that has its notes, and counts against one that has others', () => {
+    const [own, relative, next, far] = [
       chord(9, 'minor'),
       chord(0, 'major'),
-      chord(4, 'major'), // E, up to F.
-      chord(1, 'major'), // C sharp, down to C.
-      chord(10, 'major'), // B flat, up to C.
-      chord(2, 'major'), // D, down to C.
+      chord(4, 'minor'), // All of its notes but one.
+      chord(4, 'major'),
     ]
-    expect(own).toBeGreaterThan(on)
-    expect(on).toBeGreaterThan(up)
-    expect(up).toBe(down)
-    expect(up).toBeGreaterThan(twoUp)
-    expect(twoUp).toBe(twoDown)
+    expect(own).toBeGreaterThan(relative)
+    expect(relative).toBeGreaterThan(0.8)
+    expect(next).toBeLessThan(0)
+    expect(far).toBeLessThan(next)
+    // Nobody can say that against what has no key that is known.
+    const [unknown] = read(['One/Piano Chord Birch.wav', {}, { loop: ENDS, note: null, key: null }])
+    const grade = pieceKeyWish(A_MINOR, false).grade(unknown)
+    expect(grade).toBeGreaterThan(0)
+    expect(grade).toBeLessThan(relative)
+  })
+
+  it('is met by what can be moved there the less the farther that is, and so by a chord that has a note', () => {
+    const key = named({ root: 11, mode: 'minor' } as const, 0.9) // Down two semitones.
+    const [round, played, stays] = read(
+      ['One/Piano Loop Alder.wav', { heard: { onsetsSec: [0, 0.5] } }, { loop: ROUND, key }],
+      ['One/Piano Chord Birch.wav', {}, { loop: ENDS, note: named(59), key }],
+      ['One/Piano Chord Cedar.wav', {}, { loop: ENDS, note: null, key }],
+    ).map(pieceKeyWish(A_MINOR, false).grade)
     // Two semitones are a third of what a sound can be moved by.
-    expect(twoUp).toBeGreaterThan(0.6)
+    expect(round).toBeGreaterThan(0.6)
+    expect(played).toBe(round)
+    expect(stays).toBeLessThan(0)
   })
 
   it('is met by either chord that a letter can stand for, and by the one that a name says', () => {

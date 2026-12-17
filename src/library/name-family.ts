@@ -7,11 +7,12 @@
 // so it is read both ways and whoever knows more takes one.
 
 import { type Named, type Part } from './name-parts'
-import { isCodeOfPack, isOfPack, lettersOfPack, meantIn } from './name-rules'
+import { isCodeOfPack, isOfPack, lettersOfPack, meantIn, playerOf } from './name-rules'
 import {
   arePlayedApart,
   areSeveral,
   asBlow,
+  asWave,
   canBeTitle,
   groupIn,
   groupOf,
@@ -47,6 +48,11 @@ export interface NamedKind {
   readonly among: readonly SoundFamily[]
   /** True where it can be a whole beat all the same: a street is the title of one too, and more than the kick may play in a "Kick Groove". */
   readonly mayBeBeat?: true
+  /**
+   * What it is where the sound does not bear that out: a "top" that has a tone is no drums where
+   * nothing else says so, and the "Horn Rise" that is over in a moment is a horn.
+   */
+  readonly otherwise?: NamedKind
 }
 
 /** The families of a path, with those that can be meant of what is played once and of what goes round. */
@@ -69,7 +75,9 @@ export function familiesIn(parts: readonly Part[]): Families {
   const read = readingOf(parts, named)
   const best = sortedAs(read)
   const around = best ? [best] : (read.list?.said ?? [])
-  const said = read.said.filter((one) => !isCodeOfPack(one, read)).map((one) => asBlow(one, around))
+  const said = read.said
+    .filter((one) => !isCodeOfPack(one, read))
+    .map((one, _, all) => asWave(asBlow(one, around), parts, all))
   const reading = { ...read, said, own: said.filter(({ part }) => part === 0) }
   // What goes round and has a key is no drum where something in its name plays notes: the ride
   // of `Ride_Home_Lead_Cm` is of its title, and so is the hat of the folder it lies in. Nor is
@@ -127,8 +135,31 @@ const kind = (value: SoundFamily, sure: number): NamedKind => ({
   ...{ family: { value, sure }, group: null, among: [] },
 })
 
-/** What the families of a path say that the sound is. */
+/** What the families of a path say that the sound is, and what it is where the sound does not bear that out. */
 export function kindOf(families: Families, about: About): NamedKind {
+  const found = kindBy(families, about)
+  const best = (about.isRound ? families.round : families.once).at(0)
+  const player = best && playerOf(best, families)
+  if (player) return { ...found, otherwise: kind(player.family, sureOf(player)) }
+  if (best?.word !== 'top' || areDrumsNear(best, families)) return found
+  const without = (some: readonly Said[]) => some.filter((one) => one !== best)
+  const { once, round } = families
+  const others = { ...families, once: without(once), round: without(round) }
+  return { ...found, otherwise: kindBy(others, about) }
+}
+
+/** Whether what is said nearest to a word, in the name or in a folder, is that the sound is of drums. */
+function areDrumsNear(word: Said, { parts, said }: Families): boolean {
+  const near = parts
+    .map(({ groups }, part) => [
+      ...groups.map(({ group }) => group),
+      ...said.filter((one) => one.part === part && one !== word).map(groupOf),
+    ])
+    .find((groups) => groups.length > 0)
+  return near?.includes('drums') ?? false
+}
+
+function kindBy(families: Families, about: About): NamedKind {
   const { isRound, hasKey, isInKey, hasTempo } = about
   const { parts, list } = families
   const meant = isRound ? families.round : families.once
@@ -182,9 +213,9 @@ function beatOf(families: Families): number | null {
   return areSeveral(own.filter((one) => round.includes(one))) ? BEAT : null
 }
 
-/** Words that speak of several drums where one is named beside them. */
-const WHOLE = new Set(['drums', 'kit', 'full'])
-/** And the one that does so of all that lies in a folder, as in "Full Loops". */
+/** Words for drums that speak of several where one is named beside them. "Kit" alone is as often the title of a set. */
+const WHOLE = new Set(['drums', 'drum kit'])
+/** And the one that says so of a loop, and of all that lies in a folder, as in "Full Loops". */
 const FULL = 'full'
 
 /**
@@ -204,9 +235,13 @@ function mayBeBeat(best: Said, families: Families): boolean {
     (one.word !== 'top' || one.at < best.at)
   const isAmong = folder?.isNear && folder.best && !isBreak(folder.best)
   const around = isAmong ? [...own, folder.best] : own
-  const isOfFull =
-    folder?.isNear === true && parts[folder.part].pieces.some(({ low }) => low === FULL)
-  return around.some(isWhole) || isOfFull || parts[0].pieces.some(({ low }) => WHOLE.has(low))
+  const isFull = ({ pieces }: Part): boolean => pieces.some(({ low }) => low === FULL)
+  return (
+    around.some(isWhole) ||
+    parts[0].groups.some(({ word }) => WHOLE.has(word)) ||
+    isFull(parts[0]) ||
+    (folder?.isNear === true && isFull(parts[folder.part]))
+  )
 }
 
 /** Which of the things in a folder a file is by the first letters of one of them: `CL 4` among snares and claps. */

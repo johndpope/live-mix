@@ -60,11 +60,12 @@ describe('the key of drums', () => {
 
   it('is none that their folder has', () => {
     const kit = 'Copper Loops/lantern_120_Cm'
+    const noisy = loop('beat', { tonal: 0.2 })
     for (const name of ['xy_120_lantern_top', 'Drums', 'Hats', 'Perc Loop', 'xy_120_drums']) {
-      expect(told(`${kit}/${name}.wav`, loop('beat'))).toBeNull()
+      expect(told(`${kit}/${name}.wav`, noisy)).toBeNull()
     }
     // Nor of a loop that is heard to be a beat and that nothing says more of.
-    expect(told(`${kit}/xy_120_lantern.wav`, loop('beat'))).toBeNull()
+    expect(told(`${kit}/xy_120_lantern.wav`, noisy)).toBeNull()
     expect(told(`${kit}/Bass.wav`, loop())?.key).toBe('C minor')
   })
 

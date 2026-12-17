@@ -321,9 +321,10 @@ describe('the kind of it that is asked for', () => {
     },
   )
 
-  it('counts for more than the note', () => {
-    const library = libraryOf(once('One/Bass Alder F1'), once('One/Sub Birch C1'))
-    expect(names(library, { text: 'sub bass in F' })[0]).toBe('Sub Birch C1')
+  it('counts for less than the note, which what is struck once does not leave', () => {
+    const library = libraryOf(once('One/Bass Birch F1'), once('One/Sub Alder C1'))
+    expect(names(library, { text: 'sub bass in F' })).toEqual(['Bass Birch F1', 'Sub Alder C1'])
+    expect(names(library, { text: 'sub bass' })).toEqual(['Sub Alder C1', 'Bass Birch F1'])
   })
 
   it('is what is called so, and not what only measures as its name says', () => {

@@ -13,7 +13,7 @@ import { type Heard, type HeardSound, type SoundFamily } from '../types'
 export type Figures = Omit<HeardSound, 'family'>
 
 /** With less tone in it than this, what is struck is a drum or noise. */
-const NOISY = 0.5
+export const NOISY = 0.5
 /** What is struck is at its full level this soon, in seconds. */
 const STRUCK_SEC = 0.04
 /** A bass plays under this note, the C under the middle one. */

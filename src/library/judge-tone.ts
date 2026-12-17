@@ -6,6 +6,7 @@ import {
   type Fact,
   type FactSource,
   type Heard,
+  type HeardSound,
   type SoundFamily,
   type SoundGroup,
   type SoundKey,
@@ -28,6 +29,24 @@ export interface Root {
   readonly sure: number
 }
 
+/**
+ * Whether a note that is written was heard, in whatever octave: as the one of a sound, or in the
+ * major chord on it that the overtones of one stroke are, where its octave says that it is a note.
+ */
+export function wasHeard(
+  { pitchClass, midi }: Pick<Root, 'pitchClass' | 'midi'>,
+  { pitch, key, onsetsSec }: HeardSound,
+): boolean {
+  if (pitch) {
+    return pitch.sure >= GUESS && Math.abs(offClass(pitch.value, pitchClass)) <= SAME_NOTE
+  }
+  const isChord = key?.value.mode === 'major' && key.value.root === pitchClass
+  return isChord && midi !== null && onsetsSec.length < 2
+}
+
+/** How sure a letter is that only the sound speaks for. */
+const LOOSE = 0.45
+
 /** The notes that a file and a name give, but for a 60 that nobody chose. */
 export function rootsOf({ header: { facts }, heard, named }: Evidence): Root[] {
   const roots: Root[] = []
@@ -42,6 +61,9 @@ export function rootsOf({ header: { facts }, heard, named }: Evidence): Root[] {
     roots.push({ pitchClass: midi % 12, midi, from: 'file', sure: 0.9 })
   }
   if (named.note) roots.push({ ...named.note.value, from: 'name', sure: named.note.sure })
+  // A letter that could be anything is the note of one stroke that has it.
+  const loose = heard.onsetsSec.length < 2 && named.letters.find((each) => wasHeard(each, heard))
+  if (loose) roots.push({ ...loose, from: 'name', sure: LOOSE })
   return roots
 }
 
@@ -111,6 +133,8 @@ function keyOfLetter(root: number, heard: Heard<SoundKey> | null): Omit<Claim<So
 
 /** What is one chord, or lasts on one: the letter in its name is its key as much as its note. */
 const CHORDAL: ReadonlySet<SoundFamily> = new Set(['pad', 'stab', 'choir', 'texture', 'ambience'])
+/** What plays one note each time that it is struck. */
+const SINGLE: ReadonlySet<SoundFamily> = new Set(['bass', 'mallet', 'bell'])
 
 /** A name is this sure of a key in full that stands in it, and less of the one of a folder. */
 export const OWN_KEY = 0.88
@@ -162,6 +186,13 @@ function letters(
   }))
 }
 
+/** Whether a sound is one note, whose overtones are what was heard of a key in it. */
+function isOneNote({ heard, named }: Evidence, roots: readonly Root[], found: Found): boolean {
+  if (found.loop || heard.onsetsSec.length > 1 || named.tags.includes('chord')) return false
+  const isWritten = roots.some(({ midi }) => midi !== null) && !CHORDAL.has(found.family)
+  return isWritten || SINGLE.has(found.family)
+}
+
 /** The key of a sound of several notes. */
 export function keyOf(
   evidence: Evidence,
@@ -180,7 +211,8 @@ export function keyOf(
   // A letter by drums tells two of them apart, and what is heard of a key in them is their tuning.
   if (!isDrums) {
     claims.push(...letters(evidence, roots, found))
-    if (heard.key && heard.key.sure >= GUESS) claims.push({ ...heard.key, from: 'sound' })
+    const isKey = heard.key && heard.key.sure >= GUESS && !isOneNote(evidence, roots, found)
+    if (isKey) claims.push({ ...heard.key, from: 'sound' })
   }
   return settle(claims, (a, b) => {
     if (a.root === b.root && a.mode === b.mode) return 1

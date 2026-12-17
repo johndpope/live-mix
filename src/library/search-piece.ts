@@ -1,6 +1,7 @@
 // The wishes for a tempo, a key and a note, and what is asked of a sound that is to
 // go into a piece: how little of it has to be changed for that. They are wishes as
-// those in ./search-wish.ts are.
+// those in ./search-wish.ts are. A sound of another key or note counts against
+// itself: what has none that anybody knows comes before it.
 
 import { camelotDistance } from '../core/music/camelot'
 import { keyName, noteName, pitchClassName } from './entry'
@@ -12,6 +13,20 @@ import { trust, WEIGHT, type Wish } from './search-wish'
 import { type LibraryEntry, type LibrarySound, SOUND_FAMILIES, type SoundKey } from './types'
 
 // --- A tempo, a key and a note ------------------------------------------------------------------
+
+/**
+ * What a sound is worth where nobody knows its key: it may be out of tune with the rest. That is
+ * less than one is worth that has the right one, and more than one that stays in another.
+ */
+const NO_KEY_KNOWN = 0.3
+/** And where nobody knows its note, which is one of twelve. */
+const NO_NOTE_KNOWN = 0.1
+/** What counts against a sound that has another key or another note than was asked for. */
+const ANOTHER = -0.3
+/** What has the notes of the key that was asked for, and is called after another, is worth so much. */
+const OF_ITS_NOTES = 0.95
+/** From here on a name has said more of a key than its letter, which leaves open whether it is minor. */
+const WITH_MODE = 0.6
 
 /** Two tempos this far apart are still near: a loop follows that much without harm. */
 const NEAR_TEMPO = 0.06
@@ -58,19 +73,31 @@ export function keyGrade(key: SoundKey, asked: SoundKey): number {
   return steps === 0 ? (same ? 1 : 0.9) : same ? 0.5 : 0.45
 }
 
+/**
+ * How well something goes into a key that is played once, and so stays in its own: the less
+ * the farther that is, and against it where it is another. A letter alone may be of either mode.
+ */
+function staying({ value: { root, mode }, sure }: Named<SoundKey>, asked: SoundKey): number {
+  const modes: readonly SoundKey['mode'][] = sure < WITH_MODE ? ['major', 'minor'] : [mode]
+  const near = Math.max(...modes.map((each) => keyGrade({ root, mode: each }, asked)))
+  return near === 1 ? 1 : near > 0.5 ? OF_ITS_NOTES : ANOTHER * (1 - near)
+}
+
 export function keyWish(asked: SoundKey): Wish {
   const keyOf = ({ entry }: Card) => (entry.type === 'sound' ? entry.key : null)
   return {
     weight: WEIGHT.fit,
     grade: (card) => {
       const key = keyOf(card)
-      return key ? keyGrade(key.value, asked) * trust(key.sure) : 0
+      if (!key) return NO_KEY_KNOWN
+      return (card.goes ? keyGrade(key.value, asked) : staying(key, asked)) * trust(key.sure)
     },
     why: (card) => {
-      const key = keyOf(card)?.value ?? asked
-      const grade = keyGrade(key, asked)
-      const said = `in ${keyName(key)}`
-      if (grade === 1) return said
+      const key = keyOf(card)
+      if (!key) return ''
+      const grade = keyGrade(key.value, asked)
+      const said = `in ${grade > 0 ? keyName(key.value) : pitchClassName(key.value.root)}`
+      if (grade === 1 || grade === 0) return said
       return grade > 0.5
         ? `${said}, which has the notes of ${keyName(asked)}`
         : `${said}, which is next to ${keyName(asked)}`
@@ -81,17 +108,18 @@ export function keyWish(asked: SoundKey): Wish {
 export function noteWish({ pitchClass, midi }: NamedNote): Wish {
   const asked = midi === null ? pitchClassName(pitchClass) : noteName(midi)
   return {
-    weight: WEIGHT.fit,
+    weight: WEIGHT.note,
     grade: ({ entry }) => {
       if (entry.type === 'instrument') {
         return midi === null || (entry.lowNote <= midi && entry.highNote >= midi) ? 1 : 0
       }
       if (entry.note) {
         const { value, sure } = entry.note
-        if (value % 12 !== pitchClass) return 0
+        if (value % 12 !== pitchClass) return ANOTHER
         return (midi === null || midi === value ? 1 : 0.6) * trust(sure)
       }
-      return entry.key?.value.root === pitchClass ? 0.9 * trust(entry.key.sure) : 0
+      if (!entry.key) return NO_NOTE_KNOWN
+      return entry.key.value.root === pitchClass ? 0.9 * trust(entry.key.sure) : ANOTHER
     },
     why: ({ entry }) => {
       if (entry.type === 'instrument') return `plays ${asked}`
@@ -110,12 +138,8 @@ export function noteWish({ pitchClass, midi }: NamedNote): Wish {
 const CHANGED = 0.8
 /** What one is worth whose beats have to be counted at half or at double to go in. */
 const RECOUNTED = 0.5
-/** What one is worth that nobody knows the key of: it is left where it is, and may be out of tune with the rest. */
-const NO_KEY_KNOWN = 0.3
 /** What a single note is worth where something that goes on is asked for: it is in no tempo and in no key. */
 const SINGLE = 0.5
-/** From here on a name has said more of a key than its letter, which leaves open whether it is minor. */
-const WITH_MODE = 0.6
 /** As much as the length of a loop can be changed, as a part of it, and its pitch, in semitones. */
 const MOST = { length: 0.25, pitch: 6 }
 
@@ -150,30 +174,14 @@ export function pieceTempoWish(bpm: number, goesOn: boolean): Wish {
   }
 }
 
-/** How much less a chord of a key is worth than the one the key is called after. */
-const OF_THE_KEY = 0.05
-
-/**
- * How far a chord has to be moved to be one of those on the seven notes of a key, as a part
- * of the most that a sound can be: not at all, or by a semitone or two.
- */
-function chordChange({ value: { root, mode }, sure }: Named<SoundKey>, asked: SoundKey): number {
-  const modes: readonly SoundKey['mode'][] = sure < WITH_MODE ? ['major', 'minor'] : [mode]
-  const graded = (steps: number): number =>
-    Math.max(
-      ...modes.map((each) => keyGrade({ root: (root + steps + 12) % 12, mode: each }, asked)),
-    )
-  if (graded(0) === 1) return 0
-  const steps = [0, 1, 2].find((each) => Math.max(graded(each), graded(-each)) > 0) ?? MOST.pitch
-  return steps === 0 ? OF_THE_KEY : steps / MOST.pitch
-}
-
 export function pieceKeyWish(asked: SoundKey, goesOn: boolean): Wish {
   /** The key it has to leave, null for what goes into any, and undefined where nobody knows which it is in. */
   const keyOf = ({ entry }: Card): LibrarySound['key'] | undefined => {
-    if (entry.type === 'instrument' || (entry.note && !entry.loop.value)) return null
+    if (entry.type === 'instrument') return null
     const group = SOUND_FAMILIES[entry.family.value]
-    return group === 'drums' || group === 'effects' ? null : (entry.key ?? undefined)
+    if (group === 'drums' || group === 'effects') return null
+    // One note is in no key, and can be played as any other.
+    return entry.key ?? (entry.note && !entry.loop.value ? null : undefined)
   }
   return {
     ...{ weight: WEIGHT.fit, of: 'order' },
@@ -182,11 +190,13 @@ export function pieceKeyWish(asked: SoundKey, goesOn: boolean): Wish {
       const most = goesOn && !card.goes ? SINGLE : 1
       if (key === null) return most
       if (key === undefined) return NO_KEY_KNOWN
-      // What is struck once is a chord, and no music in the key that its name says.
-      const changed = card.goes
-        ? Math.abs(semitonesBetween(key.value, asked)) / MOST.pitch
-        : chordChange(key, asked)
-      return (1 - CHANGED * changed) * trust(key.sure) * most
+      const known = trust(key.sure) * most
+      // What goes on is moved there, and so is what can be played as another note.
+      if (card.goes || (card.entry.type === 'sound' && card.entry.note)) {
+        const steps = Math.abs(semitonesBetween(key.value, asked))
+        return (1 - (CHANGED * steps) / MOST.pitch) * known
+      }
+      return staying(key, asked) * known
     },
     why: (card) => (keyOf(card) ? `can be in ${keyName(asked)}` : ''),
   }
