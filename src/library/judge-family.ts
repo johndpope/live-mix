@@ -19,20 +19,26 @@ const isOfOne = ({ family }: { readonly family: SoundFamily }): boolean => famil
 
 /** Whoever filed a loop chose its kind from a list. Only a word of its own name that can be nothing else is surer. */
 const FILED = 0.88
-/** What is sung is filed under what plays there as well, so then a word for a chant or a shout is surer. */
+/**
+ * What is sung is filed under what plays there as well, so then a word for a chant or a shout is
+ * surer, but for a name that says both: `Lantern Shout Synth`.
+ */
 const FILED_WITH_VOICE = 0.75
 
 /** The family that a music program files a loop under. Several drums together are a beat. */
 function filedFamily(
   { kinds = [] }: FileFacts,
   { family: named }: NamedKind,
+  name: string,
 ): Claim<SoundFamily>[] {
   const isSung = named !== null && groupOf(named.value) === 'voice'
+  const said = readWords(name).families
   for (const kind of kinds) {
     const { families, group } = readWords(kind)
     const family = families.find(isOfOne)?.family ?? (group === 'drums' ? 'beat' : undefined)
     if (!family) continue
-    const sure = isSung && groupOf(family) === 'tuned' ? FILED_WITH_VOICE : FILED
+    const isSaid = said.some((one) => one.family === family)
+    const sure = isSung && !isSaid && groupOf(family) === 'tuned' ? FILED_WITH_VOICE : FILED
     return [{ value: family, from: 'file', sure }]
   }
   return []
@@ -46,9 +52,17 @@ function filedFamily(
  * but a shaker, a bass or a guitar.
  */
 const BEAT = 0.55
-/** Whether a sound has a tone: more of that than of noise, or a note or a key. Music has one, and so have drums that ring. */
-const hasTone = ({ tonal, pitch, key }: HeardSound): boolean =>
-  tonal >= NOISY || pitch !== null || key !== null
+/**
+ * The share of a sound over 5 kHz from which it is metal, such as a cymbal, where neither a note nor
+ * a key was heard in it: that rings and has no tone.
+ */
+const METAL = 0.6
+/**
+ * Whether a sound has a tone: more of that than of noise, or a note or a key. Music has one, and so
+ * have drums that ring.
+ */
+const hasTone = ({ tonal, pitch, key, shares }: HeardSound): boolean =>
+  (tonal >= NOISY && shares[3] < METAL) || pitch !== null || key !== null
 /**
  * Whether a sound with a tone is in a key as well, by its file, its path or the ear, as a mix of all
  * that plays is, and a hook. Of the real loops in a key that were heard as a beat one in eight was that.
@@ -137,9 +151,11 @@ export function familyOf(evidence: Evidence, isRound: boolean): Fact<SoundFamily
     ...told(corrections, 'family'),
     ...guesses,
     ...(isRound ? wholeBeat(evidence, kind) : []),
-    ...[...filedFamily(header.facts, kind), ...called, ...(listed.length > 0 ? ear : [])].sort(
-      (a, b) => b.sure - a.sure,
-    ),
+    ...[
+      ...filedFamily(header.facts, kind, evidence.name),
+      ...called,
+      ...(listed.length > 0 ? ear : []),
+    ].sort((a, b) => b.sure - a.sure),
     ...(listed.length > 0 ? others : ear),
   ]
   return settle(claims, sameFamily) ?? { value: 'unknown', from: 'sound', sure: 0 }

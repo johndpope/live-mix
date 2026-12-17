@@ -151,6 +151,9 @@ function octaveAt(all: readonly Piece[], at: number): number | null {
   return digit.text === '1' && digit.gap === '-' && all[at].gap !== '-' ? -1 : null
 }
 
+/** What is written right behind the number of a chord, as in `G9sus4`. */
+const CHORD_WORDS = new Set(['sus', 'add', 'dim', 'aug', ...MODES.keys()])
+
 /** The note with its octave that is joined to other codes at a piece, the E1 of "1E1X04", or null. Only the sound can tell that it is one. */
 export function codedNoteAt(
   all: readonly Piece[],
@@ -159,6 +162,8 @@ export function codedNoteAt(
   const [, name, sign] = /^([A-G])(#)?$/.exec(all[at].text) ?? []
   const digit = all[at + 1]
   if (!name || digit?.number == null || digit.gap !== '' || digit.text.length > 1) return null
+  const after = all[at + 2]
+  if (after?.gap === '' && CHORD_WORDS.has(after.low)) return null
   const midi = (digit.number + 1) * 12 + PITCH_CLASS[name.toLowerCase()] + (sign ? 1 : 0)
   return midi > 127 ? null : { pitchClass: midi % 12, midi }
 }

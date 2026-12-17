@@ -400,6 +400,9 @@ const KIT_CODES: Readonly<Record<string, WordMeaning>> = {
 const GROUPS: readonly (readonly [group: SoundGroup, weight: number, words: string])[] = [
   ['drums', 1, 'drum>, drums>, drm>, drum kit>, 909, drum machine, drum hit>, drum shot>'],
   ['drums', 1, 'drum one shot>'],
+  // The numbers of machines that everybody knows, with the letters before them. By itself such a
+  // number is any other one.
+  ['drums', 1, 'tr 505>505, tr 606>606, tr 626>626, tr 707>707, tr 727>727'],
   ['tuned', 1, 'melody, melo>melody, riff, motif, instrument>'],
   // Congas play licks as well.
   ['tuned', 0.8, 'lick'],
@@ -502,6 +505,8 @@ const ALIKE = [
   'build, roll',
   // A long 808 is what plays the lowest notes.
   '808, sub',
+  // Where waves are recorded.
+  'ocean, sea, seaside, seashore, beach, shore, surf',
 ]
 
 // --- Building the table -----------------------------------------------------------------

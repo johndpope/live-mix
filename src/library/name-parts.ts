@@ -321,6 +321,13 @@ export const BESIDE = 0.6
 /** Words of a folder by which every sound in it has a note. */
 const TUNED = new Set(['tuned', 'keyed'])
 
+/**
+ * Whether a longer name of a folder begins as the name of the sound does, with what its maker marks
+ * everything with: `DS3_LOOPS/DS3_104_C_Slow`.
+ */
+const isMarkedAs = ({ pieces }: Part, all: readonly Piece[]): boolean =>
+  pieces.length > 2 && pieces.slice(0, 2).every(({ low }, i) => low === all[i]?.low)
+
 /** Takes the letters that stand where a note or a key would: anywhere, in a folder that says that its sounds are tuned. */
 export function settleLetters(
   part: Part,
@@ -353,7 +360,8 @@ export function settleLetters(
     }
     // With a tempo and its key in the name, a note it begins with is a code too: `DS6_104_C_Slow_Bass`.
     const isNumbered = part.note?.value.midi != null && all[0].use === 'note'
-    if (beside && isNumbered && saysKind(all)) part.note = null
+    const isCode = saysKind(all) || folders.some((folder) => isMarkedAs(folder, all))
+    if (beside && isNumbered && isCode) part.note = null
     takeLetter(part, letter, at, asked || beside || isTuned ? BESIDE : letter.sure)
   }
 }
