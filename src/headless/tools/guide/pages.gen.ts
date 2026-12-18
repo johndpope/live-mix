@@ -76,7 +76,7 @@ What they gave for an earlier piece is kept, and \`make_profile\` with \`{}\` li
 
 ## Which sound it is to be
 
-Do not describe sounds to them, let them hear them. Take two to six that would do. An instrument and a single sound play one and the same passage, as a hand plays it and from soft to full. A loop plays itself, fitted to \`tempo\` and \`key\`. They come one after another in one file, all equally loud, each after as many ticks as its number:
+Let them hear sounds, and describe none. Take two to six that would do. An instrument and a single sound play the same passage, from soft to full, alone and then with a few others. A loop plays itself, fitted to \`tempo\` and \`key\`. They come one after another in one file, equally loud, each after as many ticks as its number:
 
 \`\`\`json try_sounds
 {
@@ -87,7 +87,7 @@ Do not describe sounds to them, let them hear them. Take two to six that would d
 }
 \`\`\`
 
-Give them the file and the names by number. Ask which they like, and which they never want to hear again:
+Give them the file, the names by number and who plays along. Ask which they like, and which they never want to hear again:
 
 \`\`\`json keep_verdict
 {

@@ -7,7 +7,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { issueLine } from '../issues'
-import { type Candidate, type FitTo, inPlainWords, passageFor } from '../listening/passages'
+import {
+  alongSaid,
+  type Candidate,
+  type FitTo,
+  inPlainWords,
+  passageFor,
+} from '../listening/passages'
 import { pitchName } from '../music'
 import { type Role, ROLES } from '../piece'
 import { checkPiece } from '../piece/check'
@@ -1489,6 +1495,94 @@ describe('a loop', () => {
       /does not go round: read as 8 beats at 60 BPM.*from 68 to 112 BPM would fit/,
     )
     expect(wrong).toMatch(/Leave out "tempo"/)
+  })
+})
+
+describe('who plays along with the sounds that are tried', () => {
+  const pieceOf = async (its: Candidate, as: Role, fit?: FitTo): Promise<Piece> =>
+    (await read(its, as, fit)).piece
+  const ofNotes = (id: string, tempo: number, root?: number): Candidate => {
+    const loop = { seconds: 480 / tempo, tempo, beats: 8, hits: false }
+    const key = root === undefined ? {} : ({ key: { root, mode: 'minor' } } as const)
+    return { sound: recording(id, { seconds: loop.seconds, loop: { ...loop, ...key } }) }
+  }
+
+  it.each<[who: string, roles: readonly Role[]]>([
+    ['the bass and the drums', ['chords', 'pad', 'drone']],
+    ['the bass and the organ', ['pluck', 'bell']],
+    ['the piano and the drums', ['bass']],
+    [
+      'the bass and the piano',
+      ['lead', 'voice', 'drums', 'kick', 'snare', 'hats', 'percussion', 'texture'],
+    ],
+  ])(
+    'is %s, from the middle on, for each that is heard as one of these: %s',
+    async (who, roles) => {
+      for (const role of roles) {
+        const piece = await pieceOf(TYPICAL[role], role)
+        expect(alongSaid([piece, piece]), role).toEqual([
+          `From the middle of each place ${who} play along, the same each time.`,
+        ])
+      }
+    },
+  )
+
+  it('comes later in what is over sooner than the two bars it is heard with them', async () => {
+    const [short, long] = await Promise.all(
+      [0.8, 4.7].map((seconds) =>
+        pieceOf({ sound: recording(`lib:${seconds}`, { seconds }) }, 'effect'),
+      ),
+    )
+    const later = 'Later in each place the bass and the piano play along, the same each time.'
+    expect(alongSaid([short, short])).toEqual([later])
+    // What is alone for two bars has them from its middle on, and what is said has to be true of both.
+    expect(alongSaid([long, long])[0]).toMatch(/^From the middle of each place /)
+    expect(alongSaid([short, long])).toEqual([later])
+  })
+
+  it('is said of one sound as of one', async () => {
+    const piece = await pieceOf(TYPICAL.pad, 'pad')
+    expect(alongSaid([piece])).toEqual([
+      'From the middle of its place the bass and the drums play along.',
+    ])
+  })
+
+  it('is nobody where a loop is heard as it is, which is said of no other', async () => {
+    const beat = loopOf(120, 8, { key: null })
+    const asItIs = await pieceOf(beat, 'percussion')
+    const struck = await pieceOf(TYPICAL.percussion, 'percussion')
+    expect(alongSaid([asItIs, asItIs])).toEqual([])
+    expect(alongSaid([struck, asItIs, struck])).toEqual([
+      'From the middle of numbers 1 and 3 the bass and the piano play along, the same each time.',
+    ])
+  })
+
+  it('is told apart for loops that are fitted and have others under them', async () => {
+    const fit = { tempo: 120, key: 'A minor' }
+    const beat = await pieceOf(loopOf(120, 8, { key: null }), 'chords', fit)
+    const notes = await pieceOf(ofNotes('lib:notes', 120), 'chords', { tempo: 120 })
+    const low = await pieceOf(loopOf(120, 8, { key: null }), 'bass', fit)
+    expect(alongSaid([notes, beat, notes])).toEqual([
+      'From the middle of numbers 1 and 3 the drums play along, the same each time.',
+      'From the middle of number 2 the bass plays along.',
+    ])
+    expect(alongSaid([low])).toEqual(['From the middle of its place the piano plays along.'])
+  })
+
+  it('is not the same each time where each loop has its own key or its own pace', async () => {
+    const [inA, inD] = [9, 2].map((root) => ofNotes(`lib:${root}`, 120, root))
+    const slow = ofNotes('lib:slow', 96, 9)
+    const said = 'From the middle of each place the bass and the drums play along'
+    const toTempo = await Promise.all([inA, inD].map((its) => pieceOf(its, 'pad', { tempo: 120 })))
+    expect(alongSaid(toTempo)).toEqual([`${said}.`])
+    const toKey = await Promise.all(
+      [inA, slow].map((its) => pieceOf(its, 'pad', { key: 'A minor' })),
+    )
+    expect(alongSaid(toKey)).toEqual([`${said}.`])
+    const toBoth = await Promise.all(
+      [inA, inD, slow].map((its) => pieceOf(its, 'pad', { tempo: 110, key: 'B minor' })),
+    )
+    expect(alongSaid(toBoth)).toEqual([`${said}, the same each time.`])
   })
 })
 

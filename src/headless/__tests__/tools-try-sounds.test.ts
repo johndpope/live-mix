@@ -164,6 +164,10 @@ const rejectedIn = (text: string): string[] =>
 const lineOf = (text: string, number: number): string =>
   text.split('\n').find((line) => line.startsWith(`${number}. `)) ?? ''
 
+/** What an answer says of who plays along with the sounds that are tried. */
+const alongIn = (text: string): string[] =>
+  text.split('\n').filter((line) => / plays? along/.test(line))
+
 const between = ({ channels, sampleRate }: PlanarAudio, from: number, to: number): PlanarAudio => ({
   channels: channels.map((channel) =>
     channel.subarray(Math.round(from * sampleRate), Math.round(to * sampleRate)),
@@ -293,6 +297,12 @@ describe('a trial of a snare, a hat and rain', () => {
         text,
       ) ?? []
     for (const each of loud) expect(each).toBeCloseTo(Number(told), 0)
+  })
+
+  it('says once who plays along with all of them, since a person hears those too', async () => {
+    expect(alongIn((await made).text)).toEqual([
+      'From the middle of each place the bass and the piano play along, the same each time.',
+    ])
   })
 
   it('is as loud as it can be with no peak held down', async () => {
@@ -458,6 +468,7 @@ describe('loops in one trial', () => {
       }
     }
     expect(text).not.toContain('BPM is')
+    expect(alongIn(text)).toEqual([])
   })
 
   /** So many beats at 120 BPM, whose file says how many of them a bar has. */
@@ -525,6 +536,9 @@ describe('loops in one trial', () => {
     expect(lineOf(text, 2)).toContain('at 140 BPM')
     // Its name is said once, and what was given is of use.
     expect(text).not.toMatch(/is a loop|changed nothing/)
+    expect(alongIn(text)).toEqual([
+      'From the middle of each place the bass and the piano play along, the same each time.',
+    ])
     // In the second half others play under it, so it is never as silent between the hits as it is alone.
     for (const { from, to } of sounds) {
       const middle = (from + to) / 2
@@ -581,9 +595,17 @@ describe('loops in one trial', () => {
   })
 
   it('are fitted beside a sound that is none as well', async () => {
-    const { text } = await trialOf({ sounds: ['Hat Thin', idOf(FAST)], tempo: 120, as: 'hats' })
+    const args = { sounds: ['Hat Thin', idOf(FAST)], as: 'hats' }
+    const { text } = await trialOf({ ...args, tempo: 120 })
     expect(text).not.toContain('changed nothing')
     expect(lineOf(text, 2)).toMatch(/at 140 BPM.*to play at 120/)
+    // The hat has them at the pace of its own passage, and a loop as it is has nobody.
+    expect(alongIn(text)).toEqual([
+      'From the middle of each place the bass and the piano play along.',
+    ])
+    expect(alongIn((await trialOf(args)).text)).toEqual([
+      'From the middle of number 1 the bass and the piano play along.',
+    ])
   })
 
   it('are the only ones that a tempo and a key say anything of', async () => {
@@ -920,6 +942,8 @@ describe('a trial that is asked for again', () => {
     expect(again.text).toContain('the same as trial-of-snares@1, so nothing was made')
     expect(again.sounds).toEqual(first.sounds)
     for (const number of [1, 2]) expect(lineOf(again.text, number)).toBe(lineOf(first.text, number))
+    expect(alongIn(again.text)).toHaveLength(1)
+    expect(alongIn(again.text)).toEqual(alongIn(first.text))
     expect(await keptIn(host)).toEqual(['trial-of-snares@1'])
   })
 
@@ -1343,6 +1367,9 @@ describe('one sound alone', () => {
     const { text, sounds } = await trialOf({ sounds: ['Hat Thin'] })
     expect(sounds).toHaveLength(1)
     expect(text).toContain('1 sound heard as hats')
+    expect(alongIn(text)).toEqual([
+      'From the middle of its place the bass and the piano play along.',
+    ])
     expect(text).not.toContain('equally')
     expect(text).not.toContain('which they like')
   })

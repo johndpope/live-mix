@@ -796,18 +796,19 @@ to any of it.
 ## Sounds side by side
 
 Several sounds would do for a part, and which one is right is for an ear to say.
-`try_sounds` plays up to six of them through one and the same passage, one after
-another in one file:
+`try_sounds` plays up to six of them through one and the same passage, alone and
+then with a few others, one after another in one file:
 
 ```json
 { "sounds": ["felt-piano", "organ: Harmonium", "lib:abcdefghijkl"], "as": "chords" }
 ```
 
 Before each come as many ticks as its number. The answer has a line for each
-number, with what it is and what was measured of it, and it chooses none. What
-the person says of them goes to [`keep_verdict`](#what-a-person-said) with the
-numbers: those they like in `liked`, and in `reject` those they [never want to
-hear again](#left-out-of-every-search).
+number, with what it is and what was measured of it, and it chooses none. Before
+those it says [who plays along](#who-plays-along). What the person says of them
+goes to [`keep_verdict`](#what-a-person-said) with the numbers: those they like
+in `liked`, and in `reject` those they [never want to hear
+again](#left-out-of-every-search).
 
 A sound is named as a part of a piece names it, with its preset after it. An
 instrument that is named by itself is told with the preset that it comes with.
@@ -876,6 +877,23 @@ fits it. Then it is alone for the first half and has others under it for the
 second: notes under a beat, and a beat under notes. What rings on in its file
 after its last beat is not heard. A loop without a beat, such as rain, goes on
 through all four bars.
+
+### Who plays along
+
+A person hears the others too. What they say of a bass can be of the one that
+plays under every number, and is then no word on the sound. So the answer names
+the others, for whoever passes on the names by number:
+
+```
+From the middle of each place the bass and the drums play along, the same each time.
+```
+
+It says `Later in each place` where a sound is alone for fewer or for more bars
+than the two that the others play in, as an effect can be. Where only some of
+the sounds have others under them, or not all have the same ones, a sentence
+names them by their numbers. Nobody plays along with a loop that is played as it
+is. Loops that keep a tempo or a key of their own can have the same others under
+them that do not play the same. Then it is not said that they do.
 
 ### As loud as each other
 
