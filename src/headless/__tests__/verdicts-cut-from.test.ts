@@ -169,7 +169,9 @@ describe('a reel that says what it was cut from', () => {
       await its.hears({ of: NAME, no: [1], said: 'still there' })
       expect(await its.told({ of: NAME })).toEqual([
         `What they said of ${NAME} so far, the newest first:`,
-        expect.stringMatching(/^- \S+: "still there" No at: 1 \(hidden_part of "bass"\)\.$/),
+        expect.stringMatching(
+          /^- \S+: "still there" No at: 1 \(hidden_part of "bass" at 0:12, bridge, bar 5\)\.$/,
+        ),
         'Open are 2, 3 and 4: a yes goes to "yes", a no to "no", and one they cannot tell to "unsure".',
       ])
     }

@@ -16,6 +16,7 @@
 // that was said of a piece, and takes nothing of it back.
 
 import { type Role, roleNamed } from '../piece/roles'
+import { type Moment } from '../report'
 import { inSeries, isAsLate, readWorkName } from '../tools/works'
 import { isOfBand } from './claims'
 import {
@@ -70,6 +71,8 @@ export interface Lesson {
   readonly lately?: string
   /** It was said last as a yes to a place of a reel, whose words are the question and not theirs. */
   readonly isAsked?: true
+  /** All places of the version it was last said of at which they said yes to it like that, as they come in it. */
+  readonly places?: readonly Moment[]
   /** Where it holds, widened by what it stands on and no further. */
   readonly scope: Scope
   /** It holds for the one work that it was said of and for no other: they called it fine in another one since. */
@@ -791,6 +794,14 @@ function fineIn(told: readonly Telling[], { all }: Series): string | undefined {
   return right && heardOf(right).of
 }
 
+/** The places of a reel that some yeses are to, each once and as they come in what they heard. */
+function placesIn(told: readonly Telling[]): Moment[] {
+  const all = told.flatMap(({ own, label: { at } }) => (own === undefined && at ? [at] : []))
+  return [...new Map(all.map((at) => [at.seconds, at])).values()].sort(
+    (one, other) => one.seconds - other.seconds,
+  )
+}
+
 /** What some tellings of one matter come to, which are in the order in which they were said. */
 function lessonOf(said: readonly Telling[], series: ReadonlyMap<string, Series>): Lesson {
   const told = inOrder(said)
@@ -805,6 +816,7 @@ function lessonOf(said: readonly Telling[], series: ReadonlyMap<string, Series>)
   const its = series.get(work)
   const unsaid = its && unsaidOf(newest, its)
   const right = its && fineIn(told, its)
+  const places = isOwn ? [] : placesIn(told.filter(({ version }) => version === newest.version))
   const works = new Map(told.map((each) => [each.work, each.version.series]))
   const heard = versionsIn(told)
   return {
@@ -814,6 +826,7 @@ function lessonOf(said: readonly Telling[], series: ReadonlyMap<string, Series>)
     ...(isInOne && { words: label.words }),
     ...(isOwn && !isInOne && isLast && !isBare(label) && { lately: label.words }),
     ...(!isOwn && { isAsked: true as const }),
+    ...(places.length > 0 && { places }),
     ...{ scope: scopeOf(told, standing), standing, times },
     ...{ works: [...works.values()], known: [...works.keys()] },
     ...{ versions: heard.map(({ of }) => of), heard },
@@ -873,15 +886,26 @@ function isSaidAgain(wrong: Telling, later: Telling): boolean {
   return isThere && (wrong.part === undefined || later.part === wrong.part)
 }
 
+/**
+ * What tells a thing that they said of a work from the others. One entry can be of
+ * several parts, and what they said yes to can be at several places of one version.
+ */
+const thingOf = (word: Telling): string => {
+  const { own, turn, matter, letters, work, part } = word
+  return JSON.stringify(
+    own === undefined ? [work, heardOf(word), matter, part] : [turn, matter, letters],
+  )
+}
+
 /** What still stands as lessons of their own, the newest first: each thing as they said it last. */
 function eachAsLast(all: readonly Wrong[], series: ReadonlyMap<string, Series>): Lesson[] {
   const standing = standingIn(all)
   const said = new Map<string, Telling[]>()
   for (const wrong of standing) {
-    if (standing.some((later) => later.work === wrong.work && isSaidAgain(wrong, later))) continue
-    // One entry can be of several parts.
-    const key = JSON.stringify([wrong.turn, wrong.matter, wrong.letters])
-    said.set(key, [...(said.get(key) ?? []), wrong])
+    const thing = thingOf(wrong)
+    const isAgain = (later: Telling): boolean =>
+      later.work === wrong.work && isSaidAgain(wrong, later) && thingOf(later) !== thing
+    if (!standing.some(isAgain)) said.set(thing, [...(said.get(thing) ?? []), wrong])
   }
   return [...said.values()]
     .map((told) => lessonOf(told, series))

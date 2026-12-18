@@ -281,11 +281,20 @@ export function timeSaid({ seconds, bar }: Moment): string {
   return rounded(seconds) < 60 ? `${seconds.toFixed(1)} s` : clock(seconds)
 }
 
+/** The section and the bar that a time is in, as far as it has them. */
+const whereIn = ({ section, bar }: Moment): string[] => [
+  ...(section === undefined ? [] : [section]),
+  ...(bar === undefined ? [] : [`bar ${bar}`]),
+]
+
 /** The same with the section it is in: `0:43 (B, bar 17)`. On another day that is found sooner than a second is. */
-export function placeAt(at: Moment): string {
-  const { seconds, section, bar } = at
-  if (section === undefined) return timeSaid(at)
-  return `${clock(seconds)} (${section}${bar === undefined ? '' : `, bar ${bar}`})`
+export const placeAt = (at: Moment): string =>
+  at.section === undefined ? timeSaid(at) : `${clock(at.seconds)} (${whereIn(at).join(', ')})`
+
+/** The same as it stands within brackets: `0:43, B, bar 17`. */
+export function placeWithin(at: Moment): string {
+  const where = whereIn(at)
+  return where.length === 0 ? timeSaid(at) : [clock(at.seconds), ...where].join(', ')
 }
 
 /** What is said of the end of a sound. */

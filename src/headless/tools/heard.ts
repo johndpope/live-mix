@@ -6,6 +6,7 @@ import { cutFromIn, readReel, reelKnown, type ReelRecord } from '../listening/ke
 import { onWhat } from '../listening/labels'
 import {
   blindSoFar,
+  isToldIn,
   onBlindReels,
   onReel,
   openIn,
@@ -17,6 +18,7 @@ import { deniedAt, deniedIn, fineBandsIn, noToIn } from '../listening/said-no'
 import { isElsewhere, kindSaid, nameHeard, spokenOf } from '../listening/spoken-of'
 import { isOnSame, once, standingOf } from '../listening/standing'
 import {
+  type BlindAnswer,
   byWork,
   digestIn,
   isUnseen,
@@ -37,6 +39,7 @@ import {
 } from '../listening/whose'
 import { listed } from '../names'
 import { type WordsOptions } from '../report'
+import { placeWithin } from '../report/moments'
 import { listedShort } from '../report/say'
 import { counted, lengthQuoted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
@@ -285,9 +288,12 @@ export function soFarLines(
 ): string[] {
   const its = name === work.name ? all : all.filter(({ of, reel }) => [of, reel?.of].includes(name))
   if (its.length === 0) return []
+  const isTold = isToldIn(all)
   const lines = its.map((each, n) => {
-    const on = each.of === name ? '' : `, of ${each.of}`
-    return `- ${dayOf(each)}${on}: ${wholeOf(asSpoken(each, its.slice(0, n)))}`
+    // Of a reel itself each of its places is told below that.
+    const isItself = each.of === name
+    const said = wholeOf(asSpoken(each, its.slice(0, n)), { isTold: !isItself && isTold(each) })
+    return `- ${dayOf(each)}${isItself ? '' : `, of ${each.of}`}: ${said}`
   })
   return [`What they said of ${name} so far, the newest first:`, ...lines.reverse()]
 }
@@ -323,16 +329,18 @@ export function soFarOfAll(
   { before, unsaid }: { readonly before: readonly string[]; readonly unsaid: readonly string[] },
 ): string[] {
   const head = `What they said of ${name} so far, the newest first:`
+  const isTold = isToldIn(all)
   const lines = all
     .map((each, n) => {
       const isOfFile = spokenOf(each).kind === 'file'
       const version = orGone(nameHeard(each), isOfFile || isHere(each.work, each))
       const its = asSpoken(each, all.slice(0, n))
-      const said = wholeOf(its, LETTERS_OF_ALL)
+      const how = { isTold: isTold(each) }
+      const said = wholeOf(its, { ...how, letters: LETTERS_OF_ALL })
       const reel = orGone(each.of, !unsaid.includes(each.of))
       const on = each.kind === 'reel' ? `${reel}, cut from ${version}` : version
       return {
-        ...{ of: isOfFile ? each.of : version, isCut: said !== wholeOf(its) },
+        ...{ of: isOfFile ? each.of : version, isCut: said !== wholeOf(its, how) },
         line: `- ${dayOf(each)}, of ${on}: ${said}`,
       }
     })
@@ -408,13 +416,18 @@ export function toSendAgain(
     : [sendAgainSaid(name, answers)]
 }
 
-/**
- * What they said in one breath, with nothing of what is not told yet, and with
- * nothing of it cut short unless there is only room for so many `letters` of each.
- */
+/** How something that they said is told again. */
+interface Telling {
+  /** How much there is room for of each of their words. All of it unless given. */
+  readonly letters?: number
+  /** Whether the places of a blind reel are told with what each of them was. */
+  readonly isTold: boolean
+}
+
+/** What they said in one breath, with nothing of what is not told yet. */
 function wholeOf(
   { said, liked = [], labels, blind, unsure = [], chosen }: Verdict,
-  letters?: number,
+  { letters, isTold }: Telling,
 ): string {
   const written = (words: string): string =>
     letters === undefined ? JSON.stringify(words) : quotedUpTo(words, letters)
@@ -428,7 +441,9 @@ function wholeOf(
     )
   const places = (heard: boolean): string[] =>
     blind
-      ? blind.flatMap((its) => (its.heard === heard ? [String(its.number)] : []))
+      ? blind.flatMap((its) =>
+          its.heard === heard ? [isTold ? blindSaid(its) : String(its.number)] : [],
+        )
       : labels.flatMap((label) =>
           label.heard === heard && isAnswer(label) ? [placeSaid(label)] : [],
         )
@@ -459,6 +474,17 @@ function wholeOf(
   ].join(' ')
 }
 
-/** A place of a reel with what it asked about. */
-const placeSaid = ({ number, code, about }: Label): string =>
-  code === undefined ? String(number) : `${number} (${onWhat({ code, about })})`
+/** A place of a reel with what it asked about, and when that is in what it was cut from. */
+const placeSaid = ({ number, code, about, at }: Label): string =>
+  code === undefined
+    ? String(number)
+    : `${number} (${onWhat({ code, about })}${at ? ` at ${placeWithin(at)}` : ''})`
+
+/** A place of a blind reel with what it was. Its number alone where nobody knows that any more. */
+function blindSaid({ number, truth }: BlindAnswer): string {
+  if (!truth) return String(number)
+  const { what, code = 'something', at } = truth
+  return what === 'spoilt'
+    ? `${number} (spoilt on purpose)`
+    : `${number} (${what === 'clean' ? what : code} at ${placeWithin(at)})`
+}

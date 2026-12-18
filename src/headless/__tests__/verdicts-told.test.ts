@@ -737,7 +737,7 @@ describe('"of" and nothing else', () => {
     nextDay()
     await told({ of: NAME, yes: [1], no: [2], unsure: [3] })
     const onReel =
-      'Yes at: 1 (hidden_part of "bass"). No at: 2 (narrow). They could not tell at: 3.'
+      'Yes at: 1 (hidden_part of "bass" at 0:12, bridge, bar 5). No at: 2 (narrow at 3.0 s). They could not tell at: 3.'
     expect(await told({ of: OF })).toEqual([
       `What they said of ${OF} so far, the newest first:`,
       `- 2026-12-15, of ${NAME}: ${onReel}`,
@@ -837,7 +837,7 @@ describe('"of" and nothing else', () => {
     await told({ of: NAME, no: [2], wrong: ['too loud'] })
     expect((await told({ of: NAME })).slice(1, -1)).toEqual([
       ...[
-        '- 2026-12-14: Wrong: "too loud". No at: 2 (narrow).',
+        '- 2026-12-14: Wrong: "too loud". No at: 2 (narrow at 3.0 s).',
         '- 2026-12-14: Wrong: "too loud".',
       ],
     ])
@@ -872,7 +872,7 @@ describe('"of" and nothing else', () => {
     await later.made(title, changed, { kind: 'reel', document: { title, of: OF } })
     expect(await later.told({ of: NAME })).toEqual([
       `What they said of ${NAME} so far, the newest first:`,
-      '- 2026-12-14: Yes at: 1 (hidden_part of "bass").',
+      '- 2026-12-14: Yes at: 1 (hidden_part of "bass" at 0:12, bridge, bar 5).',
     ])
   })
 

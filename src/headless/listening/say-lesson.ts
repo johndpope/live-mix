@@ -4,6 +4,7 @@
 // word alone does that: the maker never sends the call for them.
 
 import { listed } from '../names'
+import { placeAt } from '../report/moments'
 import { listedShort } from '../report/say'
 import { counted, quotedUpTo } from '../say'
 import { readWorkName, versionName } from '../tools/works'
@@ -13,6 +14,9 @@ import { type IsHere } from './whose'
 
 /** How many lessons are named at once, before the rest are counted in a tail. */
 export const MOST_SAID = 6
+
+/** How many places are named at which they said yes to one thing in reels. */
+const MOST_PLACES = 2
 
 /** How many are named of what they no longer call wrong, and how much of their words each has. */
 const MOST_SETTLED = 3
@@ -58,9 +62,17 @@ export function whereOf(scope: Scope, kind: HeardKind = 'piece'): string {
 const saidOf = ({ words, code = '' }: Lesson, letters = MOST_LETTERS): string =>
   words === undefined ? code : quotedUpTo(words, letters)
 
-/** In what they said it last, where it is told by its code: that alone does not say it. */
-const lastIn = ({ isAsked, lately }: Lesson, letters = MOST_LETTERS): string =>
-  isAsked ? ' in a reel' : lately === undefined ? '' : ` as ${quotedUpTo(lately, letters)}`
+/** The first of some things, and how many others there are. */
+const firstOf = (all: readonly string[], most: number, count = all.length): string =>
+  listed([...all.slice(0, most), ...(count > most ? [`${count - most} more`] : [])])
+
+/** In what they said it last, where it is told by its code: that alone does not say it, nor where it was. */
+function lastIn({ isAsked, lately, places = [] }: Lesson, letters = MOST_LETTERS): string {
+  if (!isAsked) return lately === undefined ? '' : ` as ${quotedUpTo(lately, letters)}`
+  return places.length === 0
+    ? ' in a reel'
+    : ` in a reel, at ${firstOf(places.map(placeAt), MOST_PLACES)}`
+}
 
 /** A version with no number of a variation behind it. */
 const wholeOf = (version: string): string => {
@@ -221,10 +233,10 @@ export interface Standing extends LessonCounts {
 
 /** How much they no longer call wrong, and what of it they had said last. */
 function settledLine({ stopped, settled = [] }: Standing): string {
-  const told = settled.slice(0, MOST_SETTLED).map(settledSaid)
-  const more = stopped > told.length ? [`${stopped - told.length} more`] : []
   const all = `${counted(stopped, 'matter')} they spoke of again and no longer call wrong`
-  return told.length > 0 ? `${all}: ${listed([...told, ...more])}.` : `${all}.`
+  return settled.length === 0
+    ? `${all}.`
+    : `${all}: ${firstOf(settled.map(settledSaid), MOST_SETTLED, stopped)}.`
 }
 
 /** The lines on how the lessons stand, for what `keep_verdict` answers to a call of nothing. */

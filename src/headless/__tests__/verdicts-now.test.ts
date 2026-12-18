@@ -118,7 +118,7 @@ describe('the call that is offered for what they say is fine now', () => {
     await reel()
     await hears({ of: NAME, yes: [1] })
     expect(await linesIn(host)).toEqual([
-      `hidden_part of bass, said once of ${FIRST} in a reel. ${call('harbour-at-six@3', 'hidden_part')}`,
+      `hidden_part of bass, said once of ${FIRST} in a reel, at 0:12 (bridge, bar 5). ${call('harbour-at-six@3', 'hidden_part')}`,
     ])
   })
 

@@ -5,7 +5,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
-import { type ReelRecord, type ReelTruth } from '../listening/kept'
+import { type ReelDocument, type ReelRecord, type ReelTruth } from '../listening/kept'
+import { type Label } from '../listening/verdicts'
+import { type Moment, type Remark } from '../report'
 import { makeMusic } from '../tools/make-music'
 import { measureAudio } from '../tools/measure-audio'
 import { callTool } from '../tools/tool'
@@ -16,6 +18,7 @@ import {
   HARBOUR,
   NAME,
   NARROW,
+  PIECE,
   REEL,
   report,
   studio,
@@ -211,7 +214,9 @@ describe('what they heard in a blind reel where nothing was spoilt', () => {
       no: [1],
       wrong: ['hidden_part: the strings are gone'],
     })
-    expect(await own(its)).toEqual([`- hidden_part of strings, last said of ${OF} in a reel`])
+    expect(await own(its)).toEqual([
+      `- hidden_part of strings, last said of ${OF} in a reel, at 0:30 (bridge, bar 12)`,
+    ])
   })
 
   it('names two places at most, the newest first, and counts the others', async () => {
@@ -242,6 +247,144 @@ describe('what they heard in a blind reel where nothing was spoilt', () => {
   })
 })
 
+// --- Where in the piece it was --------------------------------------------------------------------------
+
+describe('what they answered at a place of a reel', () => {
+  const [VERSE, CHORUS, LATER]: readonly Moment[] = [
+    { seconds: 12, section: 'verse', bar: 5 },
+    { seconds: 22, section: 'chorus', bar: 9 },
+    { seconds: 27, section: 'chorus', bar: 11 },
+  ]
+  const LOW: Remark = {
+    ...{ code: 'low_thirds', said: '"strings" plays thirds or less', parts: ['strings'] },
+    at: [VERSE, CHORUS, LATER],
+  }
+  const [bridge] = PIECE.sections
+  const sections = ['intro', 'verse', 'chorus'].map((name, n) => ({
+    ...{ ...bridge, name, bar: 1 + 4 * n, bars: 4 },
+    ...{ startSec: 10 * n, endSec: 10 * (n + 1) },
+  }))
+  const SONG = report(HARBOUR.title, { remarks: [LOW], piece: { ...PIECE, sections } })
+  const question = 'Do the low notes of the strings sound muddy here?'
+  const reelOf = (of: string, places: readonly Moment[]): ReelDocument => ({
+    ...{ title: REEL.title, of },
+    places: places.map((at, n) => ({ number: n + 1, question, code: 'low_thirds', at })),
+  })
+
+  /** A piece in which one thing is said of three places, and a reel that asks about each. */
+  async function song() {
+    const its = studio()
+    await its.made(HARBOUR.title, SONG)
+    await its.reel(reelOf(OF, [VERSE, CHORUS, LATER]))
+    const own = async (): Promise<string[]> =>
+      (await its.before(HARBOUR.title))
+        .split('\n')
+        .filter((line) => line.startsWith('- low_thirds'))
+    return { ...its, own }
+  }
+
+  const said = (where: string, of = OF): string =>
+    `- low_thirds of strings, last said of ${of} in a reel, at ${where}`
+
+  it('is told with that place, to whoever makes the piece again and to whoever asks', async () => {
+    const { hears, told, own, lessons, made } = await song()
+    await hears({ of: NAME, yes: [1], no: [2] })
+    expect(await own()).toEqual([said('0:12 (verse, bar 5)')])
+    expect(await lessons()).toEqual([
+      'low_thirds of strings, said once in a reel, at 0:12 (verse, bar 5).',
+    ])
+    const answers =
+      'Yes at: 1 (low_thirds of "strings" at 0:12, verse, bar 5). No at: 2 (low_thirds of "strings" at 0:22, chorus, bar 9).'
+    expect(await told({ of: OF })).toContain(`- 2026-12-15, of ${NAME}: ${answers}`)
+    expect(await told({ of: NAME })).toContain(`- 2026-12-15: ${answers}`)
+    await made(HARBOUR.title, SONG)
+    expect(await told({ of: 'harbour-at-six' })).toEqual(
+      expect.arrayContaining([
+        `${said('0:12 (verse, bar 5)')}, 1 render since`,
+        `- 2026-12-15, of ${NAME}, cut from ${OF}: ${answers}`,
+      ]),
+    )
+  })
+
+  it('is one line with two of the places where it was several, and counts the others', async () => {
+    const { hears, own, lessons } = await song()
+    await hears({ of: NAME, yes: [3], no: [1, 2] })
+    await hears({ of: NAME, yes: [1] })
+    expect(await own()).toEqual([said('0:12 (verse, bar 5) and 0:27 (chorus, bar 11)')])
+    await hears({ of: NAME, yes: [2] })
+    const all = '0:12 (verse, bar 5), 0:22 (chorus, bar 9) and 1 more'
+    expect(await own()).toEqual([said(all)])
+    expect(await lessons()).toEqual([
+      `low_thirds of strings, said 3 times, last in a reel, at ${all}.`,
+    ])
+    await hears({ of: NAME, no: [1] })
+    expect(await own()).toEqual([said('0:22 (chorus, bar 9) and 0:27 (chorus, bar 11)')])
+  })
+
+  it('has the places of the version it was last said of, and none where they said it in words', async () => {
+    const { hears, own, lessons, made, reel } = await song()
+    await hears({ of: NAME, yes: [1, 3] })
+    await made(HARBOUR.title, SONG)
+    await reel(reelOf('harbour-at-six@2', [CHORUS]))
+    await hears({ of: 'reel-of-harbour-at-six@2', yes: [1] })
+    expect(await own()).toContain(said('0:22 (chorus, bar 9)', 'harbour-at-six@2'))
+    expect(await lessons()).toEqual([
+      'low_thirds of strings, said of 2 versions, last in a reel, at 0:22 (chorus, bar 9).',
+    ])
+    await hears({ of: 'harbour-at-six@2', wrong: ['low_thirds: the strings growl'] })
+    expect((await own()).join()).not.toContain('0:22')
+  })
+
+  it('is told as before where the record kept no place', async () => {
+    const { host, hears, told, own, lessons } = await song()
+    await hears({ of: NAME, yes: [1], no: [2] })
+    const [{ name, record }] = (await host.records?.all('verdicts')) ?? []
+    const labels = (record.labels as unknown as Label[]).map((its) => ({ ...its, at: undefined }))
+    await host.records?.keep('verdicts', name, { ...record, labels } as unknown as JsonObject)
+    expect(await own()).toEqual([`- low_thirds of strings, last said of ${OF} in a reel`])
+    expect(await lessons()).toEqual(['low_thirds of strings, said once in a reel.'])
+    expect(await told({ of: OF })).toContain(
+      `- 2026-12-15, of ${NAME}: Yes at: 1 (low_thirds of "strings"). No at: 2 (low_thirds of "strings").`,
+    )
+  })
+
+  it('is a time alone in a sound, which has no bars', async () => {
+    const { made, reel, hears, told, lessons } = studio()
+    const at = [{ seconds: 1.3 }]
+    const door = report('Door', { piece: undefined, remarks: [{ ...NARROW, at }] })
+    await made('Door', door, { kind: 'sound' })
+    await reel({
+      ...{ title: 'Reel of Door', of: 'door@1' },
+      places: [{ number: 1, question: 'Is it narrow here?', code: 'narrow', at: at[0] }],
+    })
+    await hears({ of: 'reel-of-door@1', yes: [1] })
+    expect(await lessons()).toEqual(['narrow of door, said once in a reel, at 1.3 s.'])
+    expect((await told({ of: 'door@1' }))[1]).toMatch(/: Yes at: 1 \(narrow at 1\.3 s\)\.$/)
+  })
+
+  it('is told of a blind reel as well once that is settled, and of none before', async () => {
+    const { hears, told, made } = await evening()
+    const linesOf = async (of: string): Promise<string[]> =>
+      (await told({ of })).filter((line) => /^- 2026-12-1[56], /.test(line))
+    await hears({ of: NAME, yes: [2] })
+    expect(await linesOf(OF)).toEqual([`- 2026-12-15, of ${NAME}: Yes at: 2.`])
+    await hears({ of: NAME, yes: [3], no: [1] })
+    const answers = [
+      'Yes at: 3 (hidden_part at 30.0 s). No at: 1 (clean at 0:08, bridge, bar 3).',
+      'Yes at: 2 (spoilt on purpose).',
+    ]
+    expect(await linesOf(OF)).toEqual([
+      `- 2026-12-16, of ${NAME}: ${answers[0]}`,
+      `- 2026-12-15, of ${NAME}: ${answers[1]}`,
+    ])
+    await made(HARBOUR.title, HARBOUR)
+    expect(await linesOf('harbour-at-six')).toEqual([
+      `- 2026-12-16, of ${NAME}, cut from ${OF}: ${answers[0]}`,
+      `- 2026-12-15, of ${NAME}, cut from ${OF}: ${answers[1]}`,
+    ])
+  })
+})
+
 // --- All they said of a piece ---------------------------------------------------------------------------------
 
 const HARBOURS = 'harbour-at-six'
@@ -267,12 +410,12 @@ describe('the name of a piece with nothing else', () => {
       'Nothing was said of harbour-at-six@3 yet.',
       OWN,
       '- "the lead is dull" of harbour-at-six, last said of harbour-at-six@2, 1 render since',
-      '- narrow of harbour-at-six, last said of harbour-at-six@1 in a reel, not said again of harbour-at-six@2, 2 renders since',
+      '- narrow of harbour-at-six, last said of harbour-at-six@1 in a reel, at 3.0 s, not said again of harbour-at-six@2, 2 renders since',
       'Not said again means they were silent on it, and not that it is mended. A render since may not have it any more: look at what is different there before you change anything for it. Only their own word takes one off.',
       SO_FAR,
       '- 2026-12-18, of harbour-at-six@2: Fine: "the claps are late".',
       '- 2026-12-17, of harbour-at-six@2: "Too dull now." Wrong: "the lead is dull".',
-      `- 2026-12-16, of ${NAME}, cut from ${OF}: Yes at: 2 (narrow).`,
+      `- 2026-12-16, of ${NAME}, cut from ${OF}: Yes at: 2 (narrow at 3.0 s).`,
       `- 2026-12-15, of ${OF}: "Nice, but late." They liked: "it". Wrong: "the claps are late".`,
     ]
     expect(await told({ of: HARBOURS })).toEqual(all)
@@ -367,7 +510,7 @@ describe('the name of a piece with nothing else', () => {
     await first.hears({ of: NAME, no: [2] })
     const all = [
       ...[`${later} is not here any more.`, `What they said of ${later} so far, the newest first:`],
-      `- 2026-12-16, of ${NAME}: No at: 2 (narrow).`,
+      `- 2026-12-16, of ${NAME}: No at: 2 (narrow at 3.0 s).`,
       '- 2026-12-15: Wrong: "the lead is dull".',
     ]
     // The same folder with nothing in it any more, and then with one version of something of that title.
@@ -424,8 +567,8 @@ describe('the name of what is no piece with nothing else', () => {
     ])
     expect(await told({ of: 'reel-of-harbour-at-six' })).toEqual([
       'What they said of reel-of-harbour-at-six so far, the newest first:',
-      `- 2026-12-18, of reel-of-harbour-at-six@2, cut from ${OF}: No at: 2 (narrow).`,
-      `- 2026-12-17, of ${NAME}, cut from ${OF}: No at: 1 (hidden_part of "bass").`,
+      `- 2026-12-18, of reel-of-harbour-at-six@2, cut from ${OF}: No at: 2 (narrow at 3.0 s).`,
+      `- 2026-12-17, of ${NAME}, cut from ${OF}: No at: 1 (hidden_part of "bass" at 0:12, bridge, bar 5).`,
     ])
   })
 
@@ -530,7 +673,9 @@ describe('a version of a piece that is only looked at', () => {
     await reel({ ...REEL, places: [REEL.places[1]] })
     await hears({ of: NAME, yes: [2] })
     const lines = await look()
-    expect(above(lines)[1]).toBe(`- narrow of harbour-at-six, last said of ${OF} in a reel`)
+    expect(above(lines)[1]).toBe(
+      `- narrow of harbour-at-six, last said of ${OF} in a reel, at 3.0 s`,
+    )
     expect(lines.at(-1)).toMatch(
       /^The person heard places of this, last in reel-of-harbour-at-six@1 /,
     )

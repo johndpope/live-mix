@@ -476,7 +476,7 @@ describe('a piece read against what a person said before', () => {
     }
     await spoke(records, 'one-bar@1', 1, { wrong: [yes], reel: 'reel-of-one-bar@1' })
     expect(under(await told(host, WHOLE), OWN)).toEqual([
-      '- hidden_part of keys, last said of one-bar@1 in a reel',
+      '- hidden_part of keys, last said of one-bar@1 in a reel, at 0.5 s',
     ])
   })
 

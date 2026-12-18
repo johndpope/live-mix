@@ -140,6 +140,18 @@ export function settledReels(verdicts: readonly Verdict[]): (readonly BlindAnswe
   )
 }
 
+/**
+ * Whether it was told what the places of the blind reel were that a verdict is on.
+ * One that does not say which reel it was is from when the first call told all of it.
+ */
+export function isToldIn(
+  verdicts: readonly Verdict[],
+): (verdict: Pick<Verdict, 'of' | 'reel'>) => boolean {
+  const settled = onBlindReels(verdicts).filter(({ open }) => open.length === 0)
+  return ({ of, reel }) =>
+    !reel || settled.some((its) => its.of === of && its.digest === reel.digest)
+}
+
 /** The answers to those that count for what the reports say. */
 export const countedReels = (verdicts: readonly Verdict[]): CountedReel[] =>
   settledReels(verdicts).map((answers) => ({

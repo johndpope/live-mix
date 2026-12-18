@@ -90,6 +90,23 @@ describe('what is said of one lesson', () => {
     )
   })
 
+  it('has the place that a yes was to, and of more than two of them how many others there are', () => {
+    const places = [12, 23, 41, 60].map((seconds, n) => ({ seconds, section: 'B', bar: 5 + n }))
+    const said = (count: number): string =>
+      makerLine(coded({ isAsked: true, places: places.slice(0, count) }))
+    const of = 'hidden_part of pad, last said of harbour@2 in a reel'
+    expect([0, 1, 2, 3, 4].map(said)).toEqual([
+      of,
+      `${of}, at 0:12 (B, bar 5)`,
+      `${of}, at 0:12 (B, bar 5) and 0:23 (B, bar 6)`,
+      `${of}, at 0:12 (B, bar 5), 0:23 (B, bar 6) and 1 more`,
+      `${of}, at 0:12 (B, bar 5), 0:23 (B, bar 6) and 2 more`,
+    ])
+    // A sound has no sections, and one without bars has its seconds alone.
+    const at = [{ seconds: 0.5 }]
+    expect(makerLine(coded({ isAsked: true, places: at }))).toBe(`${of}, at 0.5 s`)
+  })
+
   it('cuts words too long for a line, and writes no call that would take nothing off', () => {
     const long = lesson({ words: `cut too short ${'la '.repeat(40)}end` })
     const line = lessonLine(long)

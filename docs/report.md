@@ -1804,13 +1804,18 @@ stretch.
 
 With `of` and nothing else the tool tells everything that was said of that one,
 the newest first: each time by itself, with its date and their words whole, and
-then what there still is to send. A version that was thrown away has what they said
-of it told by its name as well.
+then what there still is to send. An answer by number has what the place asked about and
+when that is in the piece: `Yes at: 1 (low_thirds of "keys" at 0:22, B, bar 7)`. A place
+of a blind reel has what it was, once each of them has an answer. A version that was
+thrown away has what they said of it told by its name as well.
 
 With the name of a piece and no version, `{"of":"rainy-window"}`, it tells what they
 said of every version, each time with the one it is of, and what they answered to a
 reel in its place among that. What they called wrong in the piece and stand by comes
-first, as whoever makes its next version is told it. All of it has some 4,000
+first, as whoever makes its next version is told it. What they said yes to in a reel has
+its place there, since the same can be fine in another bar: `low_thirds of keys, last
+said of rainy-window@8 in a reel, at 0:22 (B, bar 7)`. Of several places in that version
+two are named and the others are counted. All of it has some 4,000
 characters. Words longer than 200 are cut there, and what has no room is counted with
 the versions it is of, each of which tells its own whole. A version of which they said
 nothing yet says so and leads to the same. So do the names of a sound, of a trial and
