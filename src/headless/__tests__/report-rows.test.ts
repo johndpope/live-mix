@@ -625,6 +625,46 @@ describe('a part in the finished piece', () => {
     expect(Math.max(...rowsIn(rendered)[0].power)).toBeGreaterThan(0)
   })
 
+  it('is told what is made of most of it at once, and not of what is lifted in one narrow place', async () => {
+    const lift = {
+      device: 'parametric-eq',
+      params: Object.fromEntries(
+        [1, 2, 3, 4].flatMap((band) => [
+          [`band${band}Freq`, 8400],
+          [`band${band}Gain`, 12],
+          [`band${band}Q`, 10],
+        ]),
+      ),
+    }
+    /** In dB beside its level and that of the piece: of most of it and of all of it where it begins, and of most of it three seconds later. */
+    const madeOf = async (effects: JsonValue[], group: JsonValue[] = []): Promise<number[]> => {
+      const rendered = await made({
+        parts: { puff: { sound: 'puff', group: 'all' } },
+        groups: { all: { effects: group } },
+        sections: { A: { bars: 3, play: { puff: { steps: 'x...............' } } } },
+        mix: { loudness: -30, effects },
+      })
+      const [{ gainAt, power, made: before, part }] = rowsIn(rendered)
+      const levels = rendered.gainDb + 20 * Math.log10(rendered.up * part.gain) + part.part.level
+      return [gainAt(0), power[0] / before[0], gainAt(33)].map((by) => 10 * Math.log10(by) - levels)
+    }
+    const [plain, loud] = await madeOf([])
+    expect(plain).toBeCloseTo(0, 1)
+    expect(loud).toBeCloseTo(plain, 5)
+    const [lifted, whole] = await madeOf([lift])
+    expect(Math.abs(lifted)).toBeLessThan(1)
+    expect(whole).toBeGreaterThan(20)
+    const [louder] = await madeOf([LOUDER, lift])
+    expect(louder - lifted).toBeCloseTo(9, 1)
+    // A group is brought back to its loudness behind its effects, and most of it is that much softer.
+    const [most, all] = await madeOf([], [lift])
+    expect(all - most).toBeCloseTo(whole - lifted, -1)
+    // The half of it goes through at once, and what comes back in the third second is of the first one.
+    const [half, , later] = await madeOf([SLOW])
+    expect(half).toBeCloseTo(-6, 0)
+    expect(later).toBeLessThan(1)
+  })
+
   it('follows an effect over the whole that moves', async () => {
     const play = { wind: { hold: true }, bell: 'A4:4 | A4:4' }
     const rendered = await made({

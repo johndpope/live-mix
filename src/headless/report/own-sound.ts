@@ -45,8 +45,10 @@ export function ownSound(
   return room
 }
 
-/** What makes of the power of a part as it was made what it is in the finished piece, at a second of it. */
-export function powerGainAt({ power, made }: PartRows, sec: number): number {
-  const row = Math.min(made.length - 1, Math.max(0, Math.floor(sec / HOP_SEC)))
-  return made[row] > 0 ? power[row] / made[row] : 0
-}
+/**
+ * What makes of the power of a part as it was made what most of it is in the
+ * finished piece, at a second of it. Where an equaliser over the whole lifts one
+ * narrow place of a stroke, that is a tick in the piece and none in the part.
+ */
+export const powerGainAt = ({ made, gainAt }: PartRows, sec: number): number =>
+  gainAt(Math.min(made.length - 1, Math.max(0, Math.floor(sec / HOP_SEC))))

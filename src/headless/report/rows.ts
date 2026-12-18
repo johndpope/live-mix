@@ -64,6 +64,12 @@ export interface PartRows {
   readonly groupAt: (row: number) => number
   /** The same of the mix, which every part goes through, for as long as this one sounds in that. 1 where nothing moves it, and 0 where no row is. */
   readonly mixAt: (row: number) => number
+  /**
+   * What all that is behind it makes of most of what it plays in a tenth of a
+   * second, as a factor on power: its level, its group and the mix. What an
+   * equaliser lifts in one narrow place is in its loudness and not in this.
+   */
+  readonly gainAt: (row: number) => number
 }
 
 /** What there is of a part behind some effects: what was given back at once, and what came later. */
@@ -159,24 +165,24 @@ function rowsIn(
     }
     const sounds = Math.max(...power) > NEXT_TO_NOTHING
     const made = power.slice()
+    const gains = new Float64Array(length)
     // What its moves and its stepping back each leave of what it has by itself.
     const [afterMoves, afterDucking] = [new Float64Array(length), new Float64Array(length)]
     const byMix = new Float64Array(length)
     for (let row = 0; row < length; row += 1) {
-      let gain = 0
       for (let look = 0; look < LOOKS; look += 1) {
         const sec = (row + Math.max(into[row], (look + 0.5) / LOOKS)) * HOP_SEC
         // With nothing in it a lane is at 0, and a part that never steps back is at 1.
         const back = steps.length > 0 ? ducked.valueAt(sec) : 1
         const set = own(sec) * ofGroup(sec)
         const inMix = ofMix(sec)
-        gain += (set * inMix * turnedUp * back * part.gain) ** 2 / LOOKS
+        gains[row] += (set * inMix * turnedUp * back * part.gain) ** 2 / LOOKS
         byMix[row] += inMix ** 2 / LOOKS
         afterMoves[row] += (made[row] * set ** 2) / LOOKS
         afterDucking[row] += (made[row] * back ** 2) / LOOKS
       }
-      power[row] *= gain
-      for (let band = 0; band < BANDS; band += 1) bands[row * BANDS + band] *= gain
+      power[row] *= gains[row]
+      for (let band = 0; band < BANDS; band += 1) bands[row * BANDS + band] *= gains[row]
     }
     const still = levelInGroup(part.part, prepared.groups)
     const movedIn = (from: number, to: number): number =>
@@ -196,6 +202,7 @@ function rowsIn(
       levelAt: (row) => own((row + 0.5) * HOP_SEC),
       groupAt: (row) => ofGroup((row + 0.5) * HOP_SEC),
       mixAt: (row) => Math.sqrt(byMix[row] ?? 0),
+      gainAt: (row) => gains[row] * ofMost(bands, heard.bands, row),
     }
   })
   const most = heldBack(rendered) + OVER_WHOLE
@@ -219,6 +226,22 @@ function behind(
       return before > 0 ? (was * weighed(left, row)) / before : 0
     }),
   }
+}
+
+/** What effects make of most of a sound in a row: of half of it they make no more, and of the other half no less. */
+function ofMost(before: Float32Array, after: Float32Array, row: number): number {
+  const half = weighed(before, row) / 2
+  const its = BAND_WEIGHTS.flatMap((weight, band) => {
+    const was = before[row * BANDS + band]
+    return was > 0 ? [{ power: weight * was, by: after[row * BANDS + band] / was }] : []
+  }).sort((one, other) => one.by - other.by)
+  let under = 0
+  for (const { power, by } of its) {
+    under += power
+    if (under >= half) return by
+  }
+  // Nothing is there that they could make anything of.
+  return 1
 }
 
 /**
@@ -260,6 +283,7 @@ function behindWhole(
     ...each,
     ...laid[n],
     power: laid[n].power.map((power) => power * down),
+    gainAt: (row) => each.gainAt(row) * ofMost(each.bands, laid[n].bands, row) * down,
   }))
 }
 

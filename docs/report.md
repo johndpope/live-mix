@@ -1867,8 +1867,8 @@ What is known to be missed, or said for nothing:
   itself strays is not looked at.
 - A very short hat that is nearly one tone is a tick to this, and so is a click that is
   meant and has not the role of an effect. Of ticks at two pitches one is told, and the
-  other once that is gone. One that is in no part, and comes out of a room alone, is not
-  told.
+  other once that is gone. One that is in no part is not told: a room can make it alone,
+  and so can an equaliser over the whole that lifts one narrow place of a stroke.
 - A hiss that lies between 18 and 27 dB under the whole is there and is not told, and
   one under hats that are louder than it is and strike eight times a second or more can
   go unheard.
