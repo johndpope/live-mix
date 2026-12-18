@@ -120,6 +120,8 @@ describe('what a person calls a piece, where that is not its name', () => {
     expect(await nearest('drizzel rain', host)).toEqual(['rain-on-tin', 'drizzle'])
     // With no word of it anywhere, that is all there is.
     expect(await nearest('drizzel', host)).toEqual(['drizzle'])
+    // Where nothing is like it in any way, what was made is told of all the same.
+    expect((await nearest('that waltz', host)).sort()).toEqual(['drizzle', 'rain-on-tin'])
   })
 
   it('is read by its letters alone where it asks for a version, as only a name does', async () => {
