@@ -1,8 +1,10 @@
 // The names of all that comes with the package: what each thing is written as,
 // and what else it is called.
 
+import { hasPreset } from '../../core/devices/presets'
 import { catalogueEntries, type CatalogueEntry } from '../catalogue'
 import { plainName } from '../names'
+import { STOCK_DEVICES } from '../piece/sounds'
 
 export interface BankNames {
   /** By what each is written as, and by what an instrument is called, as a piece takes it. */
@@ -19,6 +21,12 @@ export const BETWEEN = /\s(?:with the )?preset\s/i
 /** A device with its preset as a person writes it: `felt-piano: Felt`. */
 export const writtenOf = ({ id, preset }: Pick<CatalogueEntry, 'id' | 'preset'>): string =>
   preset === undefined ? id : `${id}: ${preset}`
+
+/** Whether a preset is one of its device by its name. The others have an id of their own. */
+export function isByName(device: string, preset: string): boolean {
+  const its = STOCK_DEVICES.describe(device)
+  return its !== undefined && hasPreset(its, preset)
+}
 
 let all: BankNames | undefined
 

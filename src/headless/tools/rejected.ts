@@ -48,6 +48,8 @@ export interface Rejected {
   all(its: Offered | LibraryEntry): readonly Rejection[]
   /** What rejected it whatever plays in it, also in one of its folders alone. It may be offered from another. */
   anywhere(its: Offered | LibraryEntry): readonly Rejection[]
+  /** The presets of an instrument that were rejected by themselves, with the sounds that have an id of their own. */
+  ofPresets(instrument: string): readonly Rejection[]
   /** What rejected a folder that this folder or this series lies in. */
   over(its: Unit): readonly Rejection[]
   /** What plays in it and is out there: recordings of an instrument, instruments in a sound effect. */
@@ -454,6 +456,7 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
         : ofIt(thing),
     partsOut,
     through: (thing) => (ofIt(thing).length > 0 ? [] : throughAll(thing)),
+    ofPresets: (instrument) => presets.get(instrument) ?? [],
     over(unit) {
       const { what, id, within = '' } = unit
       const path = pathOf(within, id)

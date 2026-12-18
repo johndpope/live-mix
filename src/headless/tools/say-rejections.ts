@@ -12,8 +12,10 @@ import { asItComes } from '../piece/sounds'
 import { amount, counted, messageOf, quoted } from '../say'
 import { readRecipe, RECIPES } from '../sound'
 import { type Allowed, type Offering } from './allowed'
+import { writtenOf } from './bank-names'
 import { type ToolLibrary } from './library'
 import { asCalledHere, isOfOne } from './made-here'
+import { madeOfRejected } from './made-of'
 import { liesIn } from './named'
 import { isHeardAs, numberIn } from './named-units'
 import { digestOfDocument } from './records'
@@ -32,7 +34,7 @@ import {
 import { type Rejecting } from './rejecting'
 import { type Rejection, type SaidOfSounds, type WhatIsOut } from './rejections'
 import { folderAt, pathOf, rootsOf } from './roots'
-import { calledBy } from './say-bank'
+import { bankName, calledBy } from './say-bank'
 import {
   asStart,
   becauseRejected,
@@ -111,7 +113,7 @@ export async function rejectedSaid(
     ...(part === undefined || isPart ? [] : [`${part}.`]),
     `${no} ${whySaid(rejection)}${butFor(rejection, outcome.rejected)}.`,
     ...(isWide ? wideSaid(rejection, its, outcome) : []),
-    ...(what === 'preset' ? presetSaid(rejection, outcome) : []),
+    ...(what === 'preset' ? await presetSaid(rejection, outcome) : []),
     ...(what === 'sound' ? await madeSaid(rejection, outcome) : []),
     ...(ended.length === 0 ? [] : [endedSaid(ended)]),
     ...(wasOfAny
@@ -146,8 +148,16 @@ async function withItSaid({ what, id }: Rejection, { library }: Outcome): Promis
   ].join('')
 }
 
-/** What goes with a preset, and whether the others of its instrument are still offered. */
-function presetSaid({ id, preset }: Rejection, { rejected }: Outcome): string[] {
+/** What goes with a preset, what it is made of, and whether the others of its instrument are still offered. */
+async function presetSaid(rejection: Rejection, { rejected }: Outcome): Promise<string[]> {
+  const { id, preset } = rejection
+  const made = await madeOfRejected(rejection)
+  if (made?.preset !== undefined && !rejected.by({ id, preset: made.preset, kind: 'sound' })) {
+    const its = { id, preset: made.preset }
+    return [
+      `It is ${made.isSame ? '' : 'nearly '}${bankName(its)} and effects behind it, and that is still offered: "reject":${JSON.stringify([writtenOf(its)])} turns it down too.`,
+    ]
+  }
   const bank = catalogueEntries()
   const same = bank.flatMap(({ id: its, instrument, plays }) =>
     instrument === id && plays && (plays.preset ?? asItComes(id)) === preset ? [its] : [],

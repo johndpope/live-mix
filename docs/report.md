@@ -1029,6 +1029,21 @@ What only lies beside something that was rejected, in its folder, in its series
 or among the presets of its instrument, is still offered, after what is as good
 and lies elsewhere.
 
+So is the preset that a rejected sound is made of, since they did not hear that
+by itself. `drum-felt-small-room` is the preset `Felt kit` of `drum-kit` with a
+little room behind it, and no more. The answer to `reject` says that this is
+still offered and what turns it down too. Whoever finds, describes, hears or
+plays the preset later is told what they said of it with those effects:
+
+```
+They turned down the same as parts.drums.sound with effects behind it: drum-felt-small-room "Felt kit small room" ("too dull").
+```
+
+Where the sound has one or two settings of its own, which mostly are its level
+or its width, it is called nearly the same. One with more of them, with notes of
+its own or with a second instrument is another sound, and nothing is said of its
+preset.
+
 An instrument of a person's own is left out as well where every recording in it
 is, whatever those went with: another instrument that plays them, a folder, or
 each by itself. The answer counts it by its own name, and `allow` brings it back

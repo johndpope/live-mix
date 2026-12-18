@@ -3,19 +3,18 @@
 // tells it of all that it left out, and whoever plays one all the same is told
 // before anything else is said.
 
-import { hasPreset } from '../../core/devices/presets'
 import { factoryPreset } from '../../dsp/factory'
 import { type LibraryEntry } from '../../library/types'
 import { catalogueEntries } from '../catalogue'
 import { packedPreset } from '../catalogue/packs'
 import { type Issue } from '../issues'
 import { listed } from '../names'
-import { STOCK_DEVICES } from '../piece/sounds'
 import { listedShort } from '../report/say'
 import { amount, cutAt, quoted } from '../say'
-import { writtenOf } from './bank-names'
+import { isByName, writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { asCalledHere, asHere, digestHere, isOfOne } from './made-here'
+import { type MadeOfIt, madeOfIt } from './made-of'
 import { type PlayedAt } from './played'
 import {
   byAll,
@@ -75,12 +74,6 @@ function shortened(line: string): string {
   // Not all that is written has a space after each word.
   const words = end > LETTERS / 2 ? start.slice(0, end) : start
   return `${words.replace(/[\s,;:.–-]+$/, '')} …`
-}
-
-/** Whether a preset is one of its device by its name. The others have an id of their own. */
-function isByName(device: string, preset: string): boolean {
-  const its = STOCK_DEVICES.describe(device)
-  return its !== undefined && hasPreset(its, preset)
 }
 
 /** What a rejection is of, as `allow` takes it. A folder and a series are named by the whole path. */
@@ -347,7 +340,7 @@ async function saidOfAsked(
 }
 
 /** What there is to say of something in which nothing was rejected. */
-const NOT_TOLD = { anyway: [], inside: [] }
+const NOT_TOLD = { anyway: [], inside: [], behind: [] }
 
 /**
  * What is told of all that was rejected and is played all the same, before
@@ -369,9 +362,11 @@ export async function playedAnyway(
       const isPlayed = each.takes !== 0
       if (!isPlayed && rejected.anywhere(its.entry ?? its).length === 0) return NOT_TOLD
       const said = saidOf(its, each, rejected) ?? (await saidOfAsked(each, rejected))
-      if (said) return { anyway: [{ ...said, path: each.path }], inside: [] }
+      if (said) return { ...NOT_TOLD, anyway: [{ ...said, path: each.path }] }
       const parts = await partsOut(its, rejected, host.works, each.takes)
-      return { anyway: [], inside: [{ ...each, ...parts }] }
+      const made = await madeOfIt(its, rejected)
+      const behind = made ? [{ ...made, path: each.path }] : []
+      return { anyway: [], inside: [{ ...each, ...parts }], behind }
     }),
   )
   return [
@@ -381,8 +376,28 @@ export async function playedAnyway(
       all.flatMap(({ inside }) => inside),
       host,
     ),
+    ...behindSaid(all.flatMap(({ behind }) => behind)),
   ]
 }
+
+/** That they turned down one of these with effects behind it. What is played in several places is told of once. */
+function behindSaid(all: readonly (MadeOfIt & Pick<PlayedAt, 'path'>)[]): string[] {
+  const played = new Map<string, MadeOfIt & { readonly paths: readonly string[] }>()
+  for (const { path, ...its } of all) {
+    const what = JSON.stringify(its.by.map(handleOf))
+    played.set(what, { ...its, paths: [...(played.get(what)?.paths ?? []), path] })
+  }
+  return [...played.values()].map(
+    ({ paths, ...its }) => `They ${turnedDownSaid(its, ` as ${listedShort(paths, PLACES)}`)}.`,
+  )
+}
+
+/** `turned down the same with effects behind it: drum-felt-small-room "Felt kit small room" ("too dull")` */
+export const turnedDownSaid = ({ by, isSame }: MadeOfIt, as = ''): string =>
+  `turned down ${isSame ? '' : 'nearly '}the same${as} with effects behind it: ${listedShort(
+    by.map((each) => `${unitSaid(each)} ${whySaid(each)}`),
+    NAMED,
+  )}`
 
 /**
  * The same of what an instrument is made of. That can be a recording for each
@@ -573,9 +588,11 @@ export async function toldOfRejected(
     : own.length === 0
       ? eachPart((await partsOut(its, rejected, host.works)).out)
       : []
+  const made = await madeOfIt(its, rejected)
   return [
     ...(own.length === 0 ? [] : [told()]),
     ...(ofIt.length === 0 ? [] : [`rejected of it: ${listedShort(ofIt, NAMED)}`]),
+    ...(made ? [`they ${turnedDownSaid(made)}`] : []),
   ]
 }
 

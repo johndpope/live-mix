@@ -39,7 +39,7 @@ import { type LeftOut, leftOutOf, type Rejected, rejectedIn } from './rejected'
 import { bankLine } from './say-bank'
 import { entryLine, pieceNamed } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
-import { insideMark, recordingsMark } from './say-inside'
+import { behindMark, insideMark, recordingsMark } from './say-inside'
 import { leftOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { type ListedWork } from './works'
@@ -396,8 +396,13 @@ async function findSounds(
     library
       ? `${entryLine(library, entry, { piece: named.piece, why })}${recordingsMark(entry, rejected)}`
       : ''
-  const shippedLine = (entry: CatalogueEntry): string =>
-    `${bankLine(entry)}${insideMark(entry, rejected)}`
+  const shippedLines = (entries: readonly CatalogueEntry[] = []): Promise<readonly string[]> =>
+    Promise.all(
+      entries.map(
+        async (entry) =>
+          `${bankLine(entry)}${insideMark(entry, rejected)}${await behindMark(entry, rejected)}`,
+      ),
+    )
   // Without words all of a kind is to be listed, and nothing is only near to that.
   const isList = look.text === undefined && look.like === undefined
   const lacks = lacking(found, look)
@@ -415,7 +420,7 @@ async function findSounds(
   }
   if (made.length > 0) said.push(headed('Made here before:', told.made.map(listedLine)))
   if (told.bank.length > 0) {
-    said.push(headed('What comes with Live Mix:', told.bank.map(shippedLine)))
+    said.push(headed('What comes with Live Mix:', await shippedLines(told.bank)))
   }
   let without: readonly string[] = []
   if (isList) {
@@ -431,7 +436,7 @@ async function findSounds(
       lines.length === 0 ? [] : [headed(heading, lines)]
     const nearest = [
       ...near('The nearest in the library:', own?.nearest.map(ownLine)),
-      ...near('The nearest of what comes with Live Mix:', bank?.nearest.map(shippedLine)),
+      ...near('The nearest of what comes with Live Mix:', await shippedLines(bank?.nearest)),
     ]
     without = await inTheWay(asked, named, host, run, rejected)
     const next = without.length + nearest.length === 0 ? [askNext(found)] : []

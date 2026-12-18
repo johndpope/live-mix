@@ -46,18 +46,38 @@ function ofDevice(device: DeviceDescriptor): CatalogueEntry[] {
 const DEVICES = [...STOCK_WASM_DEVICES, ...NODE_DEVICES]
 const DEVICE = new Map(DEVICES.map((device) => [device.id, device]))
 
-/** Which preset of its instrument something plays as it is. Nothing where it changes a setting of that. */
-function playsAsItIs({
-  deviceId,
-  preset,
-  params = {},
-}: FactoryPreset['instrument']): Pick<CatalogueEntry, 'plays'> {
+/** Which preset of its instrument something names, and how many settings it changes of that. */
+function namedIn({ deviceId, preset, params = {} }: FactoryPreset['instrument']) {
   const device = DEVICE.get(deviceId)
-  if (!device) return {}
+  if (!device) return undefined
   const its = preset === undefined ? defaultPreset(device) : resolvePreset(device, preset)
   const settings: Readonly<Record<string, number>> = presetParams(device, its)
-  const isAsItIs = Object.entries(params).every(([name, value]) => settings[name] === value)
-  return isAsItIs ? { plays: preset === undefined ? {} : { preset: its.name } } : {}
+  const changed = Object.entries(params).filter(([name, value]) => settings[name] !== value)
+  return { plays: preset === undefined ? {} : { preset: its.name }, changed: changed.length }
+}
+
+/** Which preset of its instrument something plays as it is. Nothing where it changes a setting of that. */
+function playsAsItIs(instrument: FactoryPreset['instrument']): Pick<CatalogueEntry, 'plays'> {
+  const its = namedIn(instrument)
+  return its?.changed === 0 ? { plays: its.plays } : {}
+}
+
+/** With so few settings of its own a sound is still the preset that it names. Mostly that is its level, or its width. */
+const A_FEW = 2
+
+/** The preset that a sound is with effects behind it: it has no more to it than that, and next to nothing is changed. */
+export interface MadeOf {
+  /** Undefined where it is the instrument as it comes. */
+  readonly preset?: string
+  /** Whether nothing at all is changed. */
+  readonly isSame: boolean
+}
+
+/** What a sound of the bank or of a pack is made of. Undefined where it is a sound of its own. */
+export function madeOf({ instrument, maker }: FactoryPreset): MadeOf | undefined {
+  const { plays, changed } = namedIn(instrument) ?? { changed: Infinity }
+  // With notes of its own, or a second instrument, it was heard as more than that.
+  return maker || changed > A_FEW ? undefined : { ...plays, isSame: changed === 0 }
 }
 
 /** What plays beside the instrument of a preset. Nothing where that has all the voices. */
