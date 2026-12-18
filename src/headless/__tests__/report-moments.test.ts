@@ -20,7 +20,7 @@ import {
   reportSound,
   reportText,
 } from '../report'
-import { type Spot, strikesOn, timeOf, whenSaid, worstOf } from '../report/moments'
+import { type Spot, strikesOn, timeOf, whenSaid, withSections, worstOf } from '../report/moments'
 import { FREE } from './groove-support'
 import { click, recording, STRICT, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
@@ -2108,6 +2108,33 @@ describe('what is worth a look in a piece', () => {
     ])
   })
 
+  it('names every section that it is heard in, also one that it has no time in', async () => {
+    const low = 'F#4:2 C4:2 | r:1 [C2 E2]:2 r:1'
+    const { report } = await reporter.of(
+      piano(
+        {
+          A: { bars: 2, play: { keys: low } },
+          B: { bars: 3, play: { keys: `${low} | C4:4` } },
+          C: { bars: 2, play: { keys: 'C4:4 | C4:4' } },
+          D: { bars: 4, play: { keys: `C4:4 | ${low} | C4:4` } },
+          E: { bars: 5, play: { keys: `${low} | C4:4 | C4:4 | C4:4` } },
+        },
+        { form: 'C A B D A E A' },
+      ),
+    )
+    for (const code of ['wrong_notes', 'low_thirds'] as const) {
+      const its = remarked(report, code)
+      expect(timesOf(report, its)).toHaveLength(3)
+      expect(its.sections).toEqual(['A', 'B', 'D', 'E'])
+    }
+    // Its times are all in the one that comes too often.
+    expect(remarked(report, 'same_again')).not.toHaveProperty('sections')
+    expect(remarked(await sound(12, within(2, 12, tone(330, 0.1))), 'sudden_end')).toEqual({
+      ...{ code: 'sudden_end', said: expect.any(String) as string },
+      at: [{ seconds: 10, lasts: 2 }],
+    })
+  })
+
   it('has the silence it begins with', async () => {
     const { report } = await reporter.of(piano({ A: { bars: 2, play: { keys: 'r:4 | C4:4' } } }))
     expect(remarked(report, 'silence_before').at).toEqual([
@@ -2394,6 +2421,37 @@ describe('the worst times', () => {
     const where = [spot(4, 5), spot(5, 4), spot(5.9, 3), spot(6, 2), spot(9, 1)]
     expect(worstOf(where, timeline).map(({ bar }) => bar)).toEqual([3, 4, 5])
     expect(worstOf(where).map(({ seconds }) => seconds)).toEqual([4, 6, 9])
+  })
+
+  it('are the worst of all, then the worst of each other section, and then what is left', () => {
+    // Four sections of 16 seconds each, the first of which comes again.
+    const form = ['A', 'B', 'A', 'C'].map((name) => ({ ...FOUR, name }))
+    const four = new Timeline(form, false)
+    const times = (...where: readonly Spot[]): number[] =>
+      worstOf(where, four).map(({ seconds }) => seconds)
+    const inA = [spot(2, 9), spot(6, 8), spot(34, 7)]
+    expect(times(...inA, spot(20, 3), spot(52, 5))).toEqual([2, 52, 20])
+    expect(times(...inA, spot(20, 3), spot(24, 4))).toEqual([2, 24, 6])
+    expect(times(...inA)).toEqual([2, 6, 34])
+    // Before the first section and after the last it is in none, and comes by how bad it is.
+    const led = new Timeline(
+      form.map((each, n) => (n === 0 ? { ...each, pickup: 2 } : each)),
+      false,
+    )
+    const where = [spot(0.2, 9), spot(3, 8), spot(66, 7), spot(21, 1)]
+    expect(worstOf(where, led).map(({ section }) => section)).toEqual([undefined, 'A', 'B'])
+    expect(worstOf(where.slice(1), led).map(({ section }) => section)).toEqual([
+      ...['A', 'B', undefined],
+    ])
+  })
+
+  it('come with every section that they are of, in the order in which those are played', () => {
+    const form = ['A', 'B', 'C', 'D', 'A'].map((name) => ({ ...FOUR, name }))
+    const its = { code: 'low_thirds', said: 'it blurs' } as const
+    const where = [spot(52, 9), spot(20, 7), spot(66, 5), spot(36, 3), spot(37, 2)]
+    const { at = [], sections } = withSections({ its, where }, new Timeline(form, false))
+    expect(at.map(({ section }) => section)).toEqual(['D', 'B', 'A'])
+    expect(sections).toEqual(['B', 'C', 'D', 'A'])
   })
 
   it('are in tenths of a second that lie inside what they are of', () => {

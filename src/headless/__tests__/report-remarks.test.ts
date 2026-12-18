@@ -330,6 +330,7 @@ describe('what a report remarks on', () => {
     const told = (its: Report, answer: string): object => ({
       code: 'limited',
       at: expect.any(Array) as unknown,
+      sections: ['A'],
       said: `its peaks are held down by ${String(its.piece?.limited)} dB to make it this loud, which takes the edge off what strikes: ${answer}`,
     })
     const limited = (its: Report) => its.remarks.find(({ code }) => code === 'limited')

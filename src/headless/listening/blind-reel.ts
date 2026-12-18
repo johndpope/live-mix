@@ -19,13 +19,16 @@ import {
   type SoundFinder,
 } from '../piece'
 import { bandsOf } from '../piece/bands'
+import { timelineOf } from '../piece/clock'
 import { type PlayedNote } from '../piece/perform'
 import { gainOf, hear, HOP_SEC } from '../piece/series'
+import { type Timeline } from '../piece/timeline'
 import { mapIn, meanOf } from '../report/heard'
-import { type Claims, type Stretch } from '../report/moments'
+import { barsOf, type Claims, type Stretch } from '../report/moments'
 import { rowsOf } from '../report/rows'
 import { type ReelTruth } from './kept'
 import { excerpt, lineUp } from './line-up'
+import { isHeardUntold } from './questions'
 import {
   type Ask,
   asksOf,
@@ -145,7 +148,7 @@ export async function blindReel(
     seconds: downToATenth(audio.channels[0].length / audio.sampleRate),
     timeline: prepared.timeline,
   }
-  const said = [...report.problems, ...report.remarks].filter(isWanted(only))
+  const said = [...report.problems, ...report.remarks].filter(isWanted(only)).filter(isHeardUntold)
   const asks = asksOf(said, report, noToThat(report, { only, noTo }))
   const heard = hear(audio).power
   const sized = placesOf(piece, source, asks, sizesFor(asks, source, seconds, OWN), heard)
@@ -392,7 +395,7 @@ const namesOf = ({ name, unit }: Fault): Pick<ReelTruth, 'fault' | 'unit'> => ({
   unit,
 })
 
-/** The piece of a document once this change was made to it. Undefined where none can be made of it. */
+/** The piece of a document once this change was made to it. Undefined where none can be made of it, or none that keeps its time. */
 async function changed(
   { document, rendered }: Unspoilt,
   change: JsonObject,
@@ -402,8 +405,20 @@ async function changed(
   const { document: spoilt, issues } = changePiece(document, change)
   if (stops(issues)) return undefined
   const { piece } = await checkPiece(spoilt, { finder })
-  const { sampleRate } = rendered.audio
-  return piece ? renderPiece(piece, { ...making, sampleRate }) : undefined
+  if (!piece || !isInTime(timelineOf(piece), rendered.prepared.timeline)) return undefined
+  return renderPiece(piece, { ...making, sampleRate: rendered.audio.sampleRate })
+}
+
+/**
+ * Whether every bar of a piece begins when it did. A hand gives and takes by
+ * what it plays, so with another note all of a piece can come at other times.
+ * Then the two are apart everywhere, and that note is heard no better for it.
+ */
+function isInTime(now: Timeline, was: Timeline): boolean {
+  const before = barsOf(was)
+  return barsOf(now).every(
+    ({ startSec }, index) => Math.abs(startSec - before[index].startSec) < SAME_SEC,
+  )
 }
 
 /** How strong something is in a place, by its strength in each tenth of a second. */

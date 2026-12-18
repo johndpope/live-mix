@@ -182,6 +182,20 @@ describe('what a person said of a piece', () => {
     expect((await kept())[0].report).toMatchObject({ liveMix: '9.8.7', profile: 'late nights' })
   })
 
+  it('is kept with the bands that the report named, where it says that some are far over', async () => {
+    const lopsided: Remark = { code: 'lopsided', said: 'some bands are far over' }
+    const bandsOf = async (balance: readonly number[], ...remarks: readonly Remark[]) => {
+      const its = report('Rain', { remarks })
+      const { name } = await made('Rain', { ...its, whole: { ...its.whole, balance } })
+      await call({ of: name, said: 'nice' })
+      return (await kept()).at(-1)?.report?.bands
+    }
+    expect(await bandsOf([14, 0, 0, 0, 0, 0, 12], lopsided)).toEqual(['sub', 'air'])
+    expect(await bandsOf([14, 0, 0, 0, 0, 0, 12], NARROW)).toBeUndefined()
+    // It was told by another limit than the one of now. The strongest is the one that a reel asks about.
+    expect(await bandsOf([0, 5, 0, 0, 0, 0, 4], lopsided)).toEqual(['bass'])
+  })
+
   it('is held against the report as it was told, which is another one beside recordings', async () => {
     await harbour()
     await reel()
@@ -1181,6 +1195,55 @@ describe('the answers to a blind reel', () => {
     )
   })
 
+  it('say of a no elsewhere that it is no word on the piece where they did not hear what was spoilt', async () => {
+    const idle = (at: string): string =>
+      `They did not hear what was spoilt, so their no at ${at} is no word on what the report says there. A reel that is not blind asks about that by its name.`
+    const [clean, spoilt, strings] = TRUTH.truth ?? []
+    const bass = { ...strings, number: 4, at: { seconds: 12 }, said: '"bass" is covered in bridge' }
+    const places = [...BLIND.places, { ...BLIND.places[0], number: 4 }]
+    /** What is told of each place that the report speaks of, and after all of them. */
+    const toldOf = async (said: JsonObject): Promise<readonly string[]> => {
+      host = hostOf()
+      await made('Harbour at six', HARBOUR)
+      const work = await reel({ ...BLIND, places })
+      if (host.records)
+        await keepReel(host.records, work, { ...TRUTH, truth: [clean, spoilt, strings, bass] })
+      const lines = (await told({ of: NAME, ...said })).split('\n')
+      return [
+        ...lines.slice(4, 6).map((line) => line.replace(/^.*bridge\. /, '')),
+        ...lines.slice(6),
+      ]
+    }
+    const [everywhere, last] = [
+      'The report says this of all of the piece, so a yes at any place can be about it: the sides lie 20 dB under the middle.',
+      'Tell the person which place was spoilt on purpose.',
+    ]
+    const no = 'They said no, so they did not hear it.'
+    expect(await toldOf({ yes: [2], no: [1, 3, 4] })).toEqual([no, no, everywhere, last])
+    const others = ['They said no.', 'They said no.', everywhere]
+    expect(await toldOf({ no: [1, 2, 3, 4] })).toEqual([...others, idle('3 and 4'), last])
+    expect(await toldOf({ unsure: [2], no: [1, 3, 4] })).toEqual([...others, idle('3 and 4'), last])
+    const heard = 'They said yes, so they heard something there.'
+    expect(await toldOf({ yes: [1, 3], no: [2, 4] })).toEqual([
+      ...[heard, 'They said no.', everywhere, idle('4'), last],
+    ])
+    expect(await toldOf({ yes: [3, 4], no: [1, 2] })).toEqual([heard, heard, everywhere, last])
+  })
+
+  it('say of what nobody hears in a few seconds that these cannot show it, and leave it uncounted', async () => {
+    const [clean, spoilt, found] = TRUTH.truth ?? []
+    const ends = { ...found, code: 'sudden_end', said: 'it stops' } as const
+    await blindReel({ ...TRUTH, truth: [clean, spoilt, ends] })
+    const text = await told({ of: NAME, no: [1, 2, 3] })
+    expect(text).toContain(
+      ': the report says sudden_end there: it stops. They said no, and a few seconds cannot show that.\n',
+    )
+    expect(text).not.toContain('is no word on what')
+    expect(await told({})).toBe(
+      'In blind reels they said yes to what was spoilt 0 times in 1 and to what was clean 0 times in 1.',
+    )
+  })
+
   it('are counted by themselves, and are no word on the piece', async () => {
     await blindReel()
     await call({ of: NAME, yes: [1, 2, 3] })
@@ -1245,6 +1308,8 @@ describe('the answers to a blind reel', () => {
     const score = await told({})
     expect(score).toContain('to what was spoilt 1 time in 1')
     expect(score).not.toContain('late claps')
+    // They knew by then what was spoilt, so nothing follows from what they did not hear.
+    expect(await told({ of: NAME, no: [2, 3] })).not.toContain('is no word on what')
   })
 
   it('count once for each place, by the last before it is told, also where two calls come at one moment', async () => {

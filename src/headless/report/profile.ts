@@ -5,7 +5,7 @@
 import { type JsonValue, sameJson } from '../../core/json'
 import { quoted } from '../say'
 import { HELD_HARD } from './heard'
-import { heldSaid } from './remarks'
+import { heldSaid, LOPSIDED } from './remarks'
 import { listedShort, rounded } from './say'
 import {
   BALANCE_BANDS,
@@ -379,17 +379,36 @@ function codeOf({ figure, by }: Past): RemarkCode | undefined {
   return BANDS.includes(figure) ? 'lopsided' : figure === PEAKS.name ? 'too_peaky' : undefined
 }
 
-/** The same without what remarks by some codes tell, and without what there is to do about that. */
+/** The same without what remarks by some codes tell, without some bands, and without what there is to do about those. */
 export const withoutCodes = (
   { tooHigh, outside, ...profile }: ProfileReport,
   codes: readonly (ProblemCode | RemarkCode)[],
+  bands: readonly string[],
 ): ProfileReport => ({
   ...profile,
-  outside: outside.filter((past) => !codes.some((code) => code === codeOf(past))),
+  outside: outside.filter(
+    (past) => !codes.some((code) => code === codeOf(past)) && !bands.includes(past.figure),
+  ),
   ...(tooHigh && !codes.includes('too_peaky') && { tooHigh }),
 })
 
-function remarksBeside({ remarks, whole, piece }: Report, profile: ProfileReport): Remark[] {
+/** Which of `BALANCE_BANDS` stands out most beside an even mix. A person is asked about that one alone. */
+export function strongestIn(balance: WholeReport['balance']): number {
+  const over = balance.map((each) => each ?? -Infinity)
+  return over.indexOf(Math.max(...over))
+}
+
+/** The bands that `lopsided` tells of: those that lie past the recordings, or far over an even mix. */
+export function bandsTold({ whole: { balance }, profile }: Report): readonly string[] {
+  const told = profile
+    ? profile.outside.filter((past) => codeOf(past) === 'lopsided').map(({ figure }) => figure)
+    : BANDS.filter((_, band) => (balance[band] ?? -Infinity) > LOPSIDED)
+  // A report that was made by another limit can say it where none is past the one of now.
+  return told.length > 0 ? told : BANDS.filter((_, band) => band === strongestIn(balance))
+}
+
+function remarksBeside(report: Report, profile: ProfileReport): Remark[] {
+  const { remarks, whole } = report
   const { title, of, outside } = profile
   const name = quoted(title)
   const isOne = of === 1
@@ -399,9 +418,11 @@ function remarksBeside({ remarks, whole, piece }: Report, profile: ProfileReport
   )
   const isBright = !highs && over.some(({ figure }) => figure === HIGHS || figure === AIR)
   const lies = (by: number): string => `${-by} dB under ${isOne ? 'that' : 'the lowest'} of ${name}`
-  const [tone, space] = [toneOf(profile), sidesOf(profile)].map((remedy) => remedy?.said ?? '')
+  const [tone, space] = [toneOf(profile, profile), sidesOf(profile)].map(
+    (remedy) => remedy?.said ?? '',
+  )
   const words: readonly (readonly [RemarkCode, string | undefined])[] = [
-    ['too_peaky', peaksOf(piece, profile, `${isOne ? 'that' : 'those'} of ${name}`)?.said],
+    ['too_peaky', peaksOf(report, profile, `${isOne ? 'that' : 'those'} of ${name}`)?.said],
     [
       'lopsided',
       over.length > 0
@@ -420,14 +441,14 @@ function remarksBeside({ remarks, whole, piece }: Report, profile: ProfileReport
     ],
   ]
   // A time that was found for another band says nothing of the one that is told of here.
-  const most = whole.balance.indexOf(Math.max(...whole.balance.map((each) => each ?? -Infinity)))
-  const isOther = BANDS[most] !== over[0]?.figure
+  const isOther = BANDS[strongestIn(whole.balance)] !== over[0]?.figure
   return words.flatMap(([code, said]) => {
     // Peaks that are too high are heard where they are held down.
     const timed = code === 'too_peaky' ? 'limited' : code
-    const at = remarks.find((each) => each.code === timed)?.at
+    const { at, sections } = remarks.find((each) => each.code === timed) ?? {}
     const isTimed = at !== undefined && !(code === 'lopsided' && isOther)
-    return said === undefined ? [] : [{ code, said, ...(isTimed ? { at } : {}) }]
+    const where = isTimed ? { at, ...(sections && { sections }) } : {}
+    return said === undefined ? [] : [{ code, said, ...where }]
   })
 }
 
@@ -462,13 +483,17 @@ const lessToHold = (profile: ProfileReport, several: string, one: string): strin
     ? `a higher "mix.peak" ${one}`
     : `drive on what strikes, or softer hits, ${several}`
 
-/** What there is to do about a piece, the shortest first. A file is what it is. */
-export const remediesFor = (report: Report, profile: ProfileReport): readonly Remedy[] =>
-  report.piece
-    ? [levelOf(report, report.piece, profile), sidesOf(profile), toneOf(profile)].flatMap(
-        (remedy) => remedy ?? [],
-      )
-    : []
+/**
+ * What there is to do about a piece, the shortest first. `left` is what it still has
+ * to come nearer in, without what a person said is fine. A file is what it is.
+ */
+export function remediesFor(report: Report, left: ProfileReport): readonly Remedy[] {
+  const { piece, profile: all = left } = report
+  if (!piece) return []
+  return [levelOf(report, piece, left, all), sidesOf(left), toneOf(left, all)].flatMap(
+    (remedy) => remedy ?? [],
+  )
+}
 
 /** That the last limiter cannot make a piece as dense as the recordings by itself, with less of that each time. */
 export interface PeaksSaid {
@@ -480,21 +505,28 @@ export interface PeaksSaid {
   readonly named?: string
 }
 
+/** Whether a piece did not come to the loudness that was asked. */
+const hasMissed = ({ problems }: Report): boolean =>
+  problems.some(({ code }) => code === 'loudness_missed')
+
 /**
- * That the loudness that was asked and the density of the recordings, who are
+ * That the loudness that a piece has and the density of the recordings, who are
  * `whom`, are not both to be had by the last limiter alone, and how much is
- * missing.
+ * missing. All of that is measured at the loudness that it came to, so one that
+ * was asked and missed is not named.
  */
 export function peaksOf(
-  piece: PieceReport | undefined,
+  report: Report,
   profile: ProfileReport,
   whom: string,
 ): PeaksSaid | undefined {
+  const { piece, whole } = report
   const { near, tooHigh } = profile
   if (!piece || !tooHigh) return undefined
   const { by, limiter } = tooHigh
   const rest = `${rounded(by - limiter)} dB`
-  const at = `at ${rounded(piece.asked.loudness)} LUFS`
+  const came = hasMissed(report) ? whole.loudness : null
+  const at = `at ${rounded(came ?? piece.asked.loudness)} LUFS`
   const split = `leave ${limiter} dB of that to the limiter, and ${rest} to drive`
   const where = 'on parts, groups or the mix'
   if (wayOf(profile, PEAKS.name) > 0) {
@@ -516,14 +548,15 @@ export function peaksOf(
 
 /** What brings it to their loudness, and to their density by the way. */
 function levelOf(
-  { whole: { peak }, problems }: Report,
+  report: Report,
   { limited, asked }: PieceReport,
   profile: ProfileReport,
+  all: ProfileReport,
 ): Remedy | undefined {
   const [loudness, peaks] = [LOUDNESS, PEAKS.name].map((figure) => wayOf(profile, figure))
   if (loudness > 0) {
-    // One that has to stay as dense keeps what the last limiter holds.
-    return peaks > 0 || profile.tooHigh
+    // One that has to stay as dense keeps what the last limiter holds, and so does one whose peaks are fine as they are.
+    return peaks > 0 || all.tooHigh
       ? {
           said: 'a lower "mix.loudness" and "mix.peak" make it quieter',
           named: 'a lower "mix.loudness" and "mix.peak"',
@@ -535,7 +568,7 @@ function levelOf(
     // By asking for more it gets no louder where its peaks are held hard, and denser where they are held at all.
     if (limited > HELD_HARD || (limited > 0 && peaks < 0)) {
       // What was asked is told where it was missed, with what brings it there.
-      if (problems.some(({ code }) => code === 'loudness_missed')) return undefined
+      if (hasMissed(report)) return undefined
       const first = profile.tooHigh ? 'that makes' : lessToHold(profile, 'make', 'makes')
       return {
         said: `${first} room for ${louder}`,
@@ -546,7 +579,7 @@ function levelOf(
     return { said: `${louder} makes it louder${denser}`, named: louder }
   }
   // Until it is under the peaks that the piece has, nothing changes.
-  const highest = Math.min(peak ?? -Infinity, asked.peak)
+  const highest = Math.min(report.whole.peak ?? -Infinity, asked.peak)
   if (peaks <= 0 || limited > HELD_HARD || highest <= LOWEST_PEAK) return undefined
   const lower = `a "mix.peak" under ${highest.toFixed(1)} dBTP`
   return { said: `${lower} makes it denser`, named: lower }
@@ -573,23 +606,30 @@ function sidesOf(profile: ProfileReport): Remedy | undefined {
  * What gives a piece as much of its highs and its air as the recordings have,
  * or takes as much from them. Of an EQ, 6 dB of "presence" moved the highs of
  * six pieces by 1.8 to 3.9 dB and their upper mids by 4.8 to 5.5. 6 dB of "air"
- * moved their highs by 0.3 to 1.6 dB and their air by 4.7 to 5.6.
+ * moved their highs by 0.3 to 1.6 dB and their air by 4.7 to 5.6. What `left` has
+ * not and `all` has is fine by a person: nothing is done about it, and what is
+ * done about its neighbours takes it no further out.
  */
-function toneOf(profile: ProfileReport): Remedy | undefined {
-  const [mids, highs, air] = [UPPER_MIDS, HIGHS, AIR].map((band) => wayOf(profile, band))
+function toneOf(left: ProfileReport, all: ProfileReport): Remedy | undefined {
+  const [mids, highs, air] = [UPPER_MIDS, HIGHS, AIR].map((band) => wayOf(left, band))
   if (highs === 0 && air === 0) return undefined
+  const isInItsWay = (band: string): boolean =>
+    wayOf(left, band) === 0 && wayOf(all, band) === -highs
   const lifts = (way: number): string => (way < 0 ? 'lifts' : 'lowers')
-  const over = air === 0 ? highs : air
+  const over = air !== 0 ? air : isInItsWay(AIR) ? 0 : highs
   // It takes the upper mids along, which is no way where those lie outside on the other side.
-  const presence = mids === -highs && over === highs ? 0 : highs
+  const presence = isInItsWay(UPPER_MIDS) || (mids === -highs && over === highs) ? 0 : highs
+  if (presence === 0 && over === 0) return undefined
   const moves =
     presence === over
       ? `${lifts(over)} "presence" and "air"`
-      : [...(presence === 0 ? [] : [`${lifts(presence)} "presence"`]), `${lifts(over)} "air"`].join(
-          ' and ',
-        )
+      : [
+          ...(presence === 0 ? [] : [`${lifts(presence)} "presence"`]),
+          ...(over === 0 ? [] : [`${lifts(over)} "air"`]),
+        ].join(' and ')
   const named = `an EQ that ${moves}`
-  if (highs !== over) return { said: `${named} brings it nearer`, named }
+  // Other sounds would take all of that along.
+  if (highs !== over || isInItsWay(UPPER_MIDS)) return { said: `${named} brings it nearer`, named }
   return highs < 0
     ? { said: `brighter sounds, a filter that opens, or ${named} bring out its highs`, named }
     : { said: `duller sounds, a filter that closes, or ${named} take back its highs`, named }

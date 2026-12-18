@@ -13,7 +13,7 @@ import { clearnessOf } from './crowd'
 import { drawnOf } from './drawn'
 import { heardPiece, type HeardPiece } from './heard'
 import { isSilent, type MeasureJob } from './measure'
-import { type Claims, type Found, withTimes, type Wrong } from './moments'
+import { type Claims, type Found, withSections, withTimes, type Wrong } from './moments'
 import { outlineOf } from './outline'
 import { pictureOf } from './picture'
 import { problemsOf, soundProblems } from './problems'
@@ -73,7 +73,7 @@ export interface Reported {
   readonly picture: () => Promise<Uint8Array>
 }
 
-/** A report, and every stretch in which something it says holds, where the report itself keeps the worst three. */
+/** A report, and every stretch in which something it says holds, where the report itself keeps three at the most. */
 export interface Everywhere extends Reported {
   readonly claims: Claims
 }
@@ -127,7 +127,7 @@ const saidOf = (
   timeline?: Timeline,
 ): Pick<Report, 'problems' | 'remarks' | 'close'> => ({
   problems: problems.map((each) => withTimes(each, timeline)),
-  remarks: remarks.map((each) => withTimes(each, timeline)),
+  remarks: remarks.map((each) => withSections(each, timeline)),
   close: close.map((each) => withTimes(each, timeline)),
 })
 

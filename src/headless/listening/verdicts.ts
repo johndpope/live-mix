@@ -22,12 +22,13 @@ import {
   type Unseen,
   type WholeReport,
 } from '../report'
+import { bandsTold } from '../report/profile'
 import { type ToolHost } from '../tools/host'
 import { digestOf, recordOf, type Records, type Unread } from '../tools/records'
 import { type AsRead, asRead } from '../tools/unread'
 import { type KeptWork, readWorkName, type WorkKind } from '../tools/works'
 import { type ReelTruth } from './kept'
-import { blindAnswersIn, type OnBlindReel, onBlindReels } from './reel-answers'
+import { countedReels, type OnBlindReel, onBlindReels } from './reel-answers'
 import { compared, inFull, isUnseen, standingOf, type Word, wordOf } from './standing'
 
 export { isUnseen } from './standing'
@@ -109,6 +110,8 @@ export interface ReportSaid {
   /** How far the peaks were held down, and how far the highest lay over the loudness before that. */
   readonly limited?: number
   readonly overLoudness?: number | null
+  /** The bands that `lopsided` told of, where it says that. A place of a reel asks about the strongest of `whole` alone. */
+  readonly bands?: readonly string[]
   readonly whole: WholeReport
 }
 
@@ -156,10 +159,9 @@ export interface Verdict {
 }
 
 /** What a report said, for a verdict on it. */
-export function reportSaid(
-  { problems, remarks, close, unseen, whole, piece, profile }: Report,
-  liveMix: string | undefined,
-): ReportSaid {
+export function reportSaid(report: Report, liveMix: string | undefined): ReportSaid {
+  const { problems, remarks, close, unseen, whole, piece, profile } = report
+  const bands = remarks.some(({ code }) => code === 'lopsided') ? bandsTold(report) : []
   return {
     ...(liveMix !== undefined && { liveMix }),
     ...(profile && { profile: profile.title }),
@@ -172,6 +174,7 @@ export function reportSaid(
     ...(piece && { sections: piece.sections.map(({ name, bar, bars }) => ({ name, bar, bars })) }),
     ...(piece && { limited: piece.limited }),
     ...(piece?.overLoudness !== undefined && { overLoudness: piece.overLoudness }),
+    ...(bands.length > 0 && { bands }),
     whole,
   }
 }
@@ -275,8 +278,10 @@ const isSection = ({ name, bar, bars }: JsonObject): boolean =>
 const isReport = (its: unknown): boolean =>
   isJsonObject(its) &&
   [its.problems, its.remarks].every((list) => isListOf(list, isSaid)) &&
+  canBeListOf(its.close, isSaid) &&
   [its.outside, its.rubbing].every((list) => canBeListOf(list, isNote)) &&
-  canBeListOf(its.sections, isSection)
+  canBeListOf(its.sections, isSection) &&
+  isListOfTexts(its.bands)
 
 const isChoice = ({ number, id, name, preset, words, liked }: JsonObject): boolean =>
   typeof number === 'number' &&
@@ -547,7 +552,7 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
     count[heard === undefined ? 'open' : heard ? 'heard' : 'not'] += 1
     codes.set(code, count)
   }
-  const answers = blindAnswersIn(verdicts)
+  const answers = countedReels(verdicts).flatMap((each) => each.answers)
   const answersTo = (what: ReelTruth['what']): Answers => {
     const its = answers.filter(({ truth }) => truth?.what === what)
     const heard = its.filter((answer) => answer.heard).length

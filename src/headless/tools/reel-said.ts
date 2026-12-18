@@ -185,7 +185,7 @@ export function nothingToAsk(of: string, { ofAll, denied }: Choice, isKept: bool
     const why =
       denied.length === 0
         ? `The report of ${of} has no problem and no remark, so there is nothing to ask about.`
-        : `The person said no to all that the report of ${of} says, so there is nothing left to ask about.`
+        : `The person said no to all that a reel of ${of} can ask about, so there is nothing left for one.`
     return [`${why} ${WHOLE}.`, ...deniedLines(of, denied)].join('\n')
   }
   const lines = isKept ? ofAllLines(of, ofAll) : []

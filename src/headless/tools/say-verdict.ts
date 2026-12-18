@@ -6,7 +6,8 @@ import { numbersSaid } from '../listening/answers'
 import { type ReelRecord, type ReelTruth } from '../listening/kept'
 import { onWhat, type ReadWords } from '../listening/labels'
 import { type TakenBack } from '../listening/lessons'
-import { type OnBlindReel } from '../listening/reel-answers'
+import { isHeardUntold } from '../listening/questions'
+import { isSpoiltHeard, type OnBlindReel } from '../listening/reel-answers'
 import { isBare, type Word } from '../listening/standing'
 import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listening/verdicts'
 import { listed } from '../names'
@@ -337,11 +338,21 @@ export function truthLines(
   answers: OnBlindReel['answers'],
   { of, isLate }: { readonly of?: string; readonly isLate: boolean },
 ): string[] {
+  const given = [...answers.values()].flatMap((answer) => answer ?? [])
+  // What the report says at these places is as open as it was before.
+  const idle = truth.filter(
+    (its) =>
+      its.what === 'found' &&
+      isHeardUntold(its) &&
+      !isSpoiltHeard(given) &&
+      answers.get(its.number)?.heard === false,
+  )
   const said = (its: ReelTruth): string[] => {
     if (!answers.has(its.number)) return []
     const answer = answers.get(its.number)
     if (!answer) return ['They could not tell.']
-    return [isLate ? `They said ${answer.heard ? 'yes' : 'no'}.` : answerSaid(its, answer, of)]
+    const isIdle = isLate || idle.includes(its)
+    return [isIdle ? `They said ${answer.heard ? 'yes' : 'no'}.` : answerSaid(its, answer, of)]
   }
   return [
     isLate
@@ -354,10 +365,18 @@ export function truthLines(
           `The report says this of all of the piece, so a yes at any place can be about it: ${everywhere.join('; ')}.`,
         ]),
     ...(truth.some(({ what }) => what === 'spoilt')
-      ? ['Tell the person which place was spoilt on purpose.']
+      ? [...(isLate ? [] : idleLines(idle)), 'Tell the person which place was spoilt on purpose.']
       : []),
   ]
 }
+
+/** What there is to say of a no at what the report speaks of, where they did not hear what was spoilt. */
+const idleLines = (idle: readonly ReelTruth[]): string[] =>
+  idle.length === 0
+    ? []
+    : [
+        `They did not hear what was spoilt, so their no at ${placesSaid(idle.map(({ number }) => number))} is no word on what the report says there. A reel that is not blind asks about that by its name.`,
+      ]
 
 const whereSaid = ({ number, at: { seconds, section, bar } }: ReelTruth): string =>
   [
@@ -377,11 +396,15 @@ function wasSaid({ what, said, code, strength, unit }: ReelTruth): string {
 }
 
 /** What they said of a place, and what that shows. */
-function answerSaid({ what }: ReelTruth, { heard }: BlindAnswer, of?: string): string {
+function answerSaid(its: ReelTruth, { heard }: BlindAnswer, of?: string): string {
+  const { what } = its
   if (what !== 'clean') {
-    if (!heard) return 'They said no, so they did not hear it.'
     // They were not asked what it was. Where nothing was spoilt it can be something else.
-    return `They said yes, so they heard ${what === 'spoilt' ? 'it' : 'something there'}.`
+    if (heard)
+      return `They said yes, so they heard ${what === 'spoilt' ? 'it' : 'something there'}.`
+    return what === 'found' && !isHeardUntold(its)
+      ? 'They said no, and a few seconds cannot show that.'
+      : 'They said no, so they did not hear it.'
   }
   if (!heard) return 'They said no.'
   return of === undefined

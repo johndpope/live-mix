@@ -10,7 +10,7 @@ import { barAt, barsOf, type Stretch } from '../report/moments'
 import { rounded } from '../report/say'
 import { besideSounds, excerpt, lineUp } from './line-up'
 import { type Claim, questionOf } from './questions'
-import { deniedAt, deniedIn, type NoTo } from './said-no'
+import { answeredIn, deniedAt, type NoTo, timesOf } from './said-no'
 
 /** A sound that a reel is cut from: how long it is, and its bars where it has any. */
 export interface Source {
@@ -44,9 +44,9 @@ export interface LeftOut {
 }
 
 /**
- * Something that is not asked about because the person said no to it before: all
- * that a claim is of, or one of its times. That has no name, since it is only
- * asked for with the others.
+ * Something that is not asked about because the person said no to it before: a
+ * claim at each of its times, or at one of them. That has no name, since a call
+ * by any that it goes by asks about others as well.
  */
 export interface Denied extends Pick<LeftOut, 'claim' | 'name'> {
   /** That time, or when all of it is heard worst. Absent for what is true of all of the sound. */
@@ -61,7 +61,7 @@ export interface Choice {
   readonly left: readonly LeftOut[]
   /** What is true of all of the sound, or of all that a part of it plays. */
   readonly ofAll: readonly Claim[]
-  /** What they said no to. Where that is all of a claim, it is in none of the others. */
+  /** What they said no to. Where that is each time of a claim, it is in none of the others. */
   readonly denied: readonly Denied[]
 }
 
@@ -184,20 +184,30 @@ export function meantBy(claim: Claim): {
   }
 }
 
+/** A name of a claim, with the section that is in it. */
+interface Name {
+  readonly name: string
+  readonly section?: string
+}
+
 /**
  * What a claim can be asked for by, the shortest first: its code alone, and
  * that with a part after it, with a section, or with both.
  */
-export function namesOf(claim: Claim): string[] {
+function namedBy(claim: Claim): readonly Name[] {
   const { code } = claim
   const { parts, sections } = meantBy(claim)
   return [
-    code,
-    ...parts.map((part) => `${code} ${part}`),
-    ...sections.map((section) => `${code} ${section}`),
-    ...parts.flatMap((part) => sections.map((section) => `${code} ${part} ${section}`)),
+    { name: code },
+    ...parts.map((part) => ({ name: `${code} ${part}` })),
+    ...sections.map((section) => ({ name: `${code} ${section}`, section })),
+    ...parts.flatMap((part) =>
+      sections.map((section) => ({ name: `${code} ${part} ${section}`, section })),
+    ),
   ]
 }
+
+export const namesOf = (claim: Claim): string[] => namedBy(claim).map(({ name }) => name)
 
 /** The shortest name of a claim that none of some others has. Undefined where they have all of its names. */
 export function nameBeside(claim: Claim, others: readonly Claim[]): string | undefined {
@@ -220,17 +230,29 @@ const claimsIn = ({ problems, remarks, close = [] }: Report): readonly Claim[] =
 
 /**
  * What they said no to, as far as it counts. Where a call names something and
- * they said no to all that has the name, it is asked about all the same.
+ * they said no to all that has the name, it is asked about all the same. The
+ * name of a section is that of what is in there alone, for as long as something
+ * is left to ask about the same thing elsewhere.
  */
 export function noToThat(
   report: Report,
   { only, noTo }: Pick<Wanted, 'only' | 'noTo'>,
 ): NoTo | undefined {
   if (!only || !noTo) return noTo
-  const open = claimsIn(report).filter((claim) => deniedIn(claim, noTo) === undefined)
-  const theirs = new Set(open.flatMap(namesOf))
-  const isAgain = isWanted(only.filter((name) => !theirs.has(name)))
-  return (claim, at) => (isAgain(claim) ? undefined : noTo(claim, at))
+  const isLeft = (claim: Claim, section?: string): boolean =>
+    timesOf(claim).some(
+      (at) => (section === undefined || at?.section === section) && !noTo(claim, at)?.isHere,
+    )
+  const left = claimsIn(report).flatMap((claim) =>
+    namedBy(claim).flatMap(({ name, section }) => (isLeft(claim, section) ? [name] : [])),
+  )
+  const again = only.filter((name) => !left.includes(name))
+  return (claim, at) => {
+    const isAgain = namedBy(claim).some(
+      ({ name, section }) => again.includes(name) && (section === at?.section || !isLeft(claim)),
+    )
+    return isAgain ? undefined : noTo(claim, at)
+  }
 }
 
 /**
@@ -243,7 +265,7 @@ export function choose(report: Report, source: Source, wanted: Wanted): Choice {
   const { seconds, only } = wanted
   const noTo = noToThat(report, wanted)
   const all = claimsIn(report)
-  const open = all.filter((claim) => !noTo || deniedIn(claim, noTo) === undefined)
+  const open = all.filter((claim) => !noTo || answeredIn(claim, noTo) === undefined)
   const said = all.filter(isWanted(only))
   const closed = said.filter((claim) => !open.includes(claim))
   const asks = asksOf(said, report, noTo)
@@ -266,7 +288,7 @@ export function choose(report: Report, source: Source, wanted: Wanted): Choice {
   })
   const denied = said.flatMap((claim): Denied[] => {
     if (!noTo) return []
-    const of = deniedIn(claim, noTo)
+    const of = answeredIn(claim, noTo)
     if (of === undefined) return deniedAt(claim, noTo).map((no) => ({ claim, ...no }))
     return [{ claim, at: claim.at?.[0], of, name: nameBeside(claim, open) }]
   })

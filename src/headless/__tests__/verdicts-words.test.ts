@@ -515,22 +515,26 @@ describe('a section that is named behind a code', () => {
   ] as const)(
     'is one with a note of that part in it, and none where the note is of another part: %s',
     async (code, list) => {
-      const { made, told, score } = talk()
-      const [first, , third] = covered('keys', ['verse', 'bridge', 'chorus']).at ?? []
+      const all = ['verse', 'bridge', 'chorus']
+      const [first, , third] = covered('keys', all).at ?? []
       const notes = [note('keys', 'verse'), note('keys', 'bridge'), note('flute', 'chorus')]
-      const remarks = [{ ...remark(code), at: [first, third] }]
-      await made('Song', song({ remarks }, { [list]: notes }))
       const [heard, not] = [{ [code]: { heard: 1, not: 0 } }, { [code]: { heard: 0, not: 1 } }]
-      await told({ of: OF, wrong: [`${code}: keys`] })
-      await told({ of: OF, fine: [`${code}: keys in verse`] })
-      expect(await score()).toEqual(heard)
-      await told({ of: OF, fine: [`${code}: keys in bridge`] })
-      expect(await score()).toEqual(not)
-      // The flute has them in one section alone.
-      await told({ of: OF, wrong: [`${code}: flute`] })
-      expect(await score()).toEqual(heard)
-      await told({ of: OF, fine: [`${code}: flute in chorus`] })
-      expect(await score()).toEqual(not)
+      // The remark names the sections of them all, and one that was kept before that names none.
+      for (const named of [{}, { sections: all }]) {
+        const { made, told, score } = talk()
+        const remarks = [{ ...remark(code), at: [first, third], ...named }]
+        await made('Song', song({ remarks }, { [list]: notes }))
+        await told({ of: OF, wrong: [`${code}: keys`] })
+        await told({ of: OF, fine: [`${code}: keys in verse`] })
+        expect(await score()).toEqual(heard)
+        await told({ of: OF, fine: [`${code}: keys in bridge`] })
+        expect(await score()).toEqual(not)
+        // The flute has them in one section alone.
+        await told({ of: OF, wrong: [`${code}: flute`] })
+        expect(await score()).toEqual(heard)
+        await told({ of: OF, fine: [`${code}: flute in chorus`] })
+        expect(await score()).toEqual(not)
+      }
     },
   )
 
