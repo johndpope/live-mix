@@ -63,6 +63,7 @@ export interface Problem {
   /** Where it is heard, the worst place first. */
   readonly at?: readonly Moment[]
   readonly parts?: readonly string[]
+  /** Every section it is heard in. Of no part, it is of these, and with neither it is of all of the piece. */
   readonly sections?: readonly string[]
   readonly measured?: number
   readonly wanted?: number

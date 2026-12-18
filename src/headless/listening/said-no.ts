@@ -100,14 +100,15 @@ export function noToIn(name: string, report: Report, verdicts: readonly Verdict[
   const now = reportSaid(report, undefined)
   const { close = [] } = report
 
-  /** Whether a no is one to what is there now. */
+  /** Whether a no is one to what is there now, of this one alone: another part can have a note there that it had not. */
   const counts = ({ label, turn }: Word, asked: Asked): boolean => {
-    const { claim, at } = asked
+    const { claim, at, who } = asked
     const then = own[turn].report
     const isAsItWas =
       close.some((near) => near === claim) ||
       (label.told && !(then && isFurther(label, asked, then, now)))
-    return isAsItWas && notesIn(claim, at, now).every((note) => wasThere(claim, note, then))
+    const theirs = notesIn(claim, at, now).filter(({ part }) => isOf(part, who))
+    return isAsItWas && theirs.every((note) => wasThere(claim, note, then))
   }
 
   /** The last word on one of those that a claim is of, where that is a no. */

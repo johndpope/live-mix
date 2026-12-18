@@ -259,7 +259,8 @@ describe('a problem of a piece', () => {
     const at = timesOf(report, problem)
     expect(at.length).toBeGreaterThan(0)
     for (const { section } of at) expect(sections).toContain(section)
-    if (problem.sections) expect(problem.sections).toEqual(sections)
+    // What is wrong with all of it is of no section.
+    expect(problem.sections).toEqual(code === 'loudness_missed' ? undefined : sections)
   })
 })
 
@@ -1659,6 +1660,24 @@ describe('a part that is too soft', () => {
     expect(only(report, 'far_part').at?.map(({ bar }) => bar)).toEqual([3, 1])
   })
 
+  it('names every section that it is so in, also one that it has no time in', async () => {
+    for (const [code, level, moved] of [
+      ['far_part', 0, [-20, -21, -14, -20, -22]],
+      ['silent_part', -32, [-6, -6, 0, -6, -6]],
+    ] as const) {
+      const document = beside({ level }, ['C4:4'])
+      const { A } = document.sections as { A: JsonObject }
+      // It is moved by so much in each of five sections, and is heard well enough in the third.
+      const sections = Object.fromEntries(
+        moved.map((by, n) => ['ABCDE'[n], { ...A, moves: { 'one.level': by } }]),
+      )
+      const { report } = await reporter.of({ ...document, sections, form: 'A B C D E' })
+      const problem = only(report, code)
+      expect(timesOf(report, problem)).toHaveLength(3)
+      expect(problem.sections).toEqual(['A', 'B', 'D', 'E'])
+    }
+  })
+
   it('is far away where it steps back for most of a bar', async () => {
     const { report, where } = await heldIn(
       {
@@ -2911,7 +2930,7 @@ describe('the worst times', () => {
 
   it('come with every section that they are of, in the order in which those are played', () => {
     const form = ['A', 'B', 'C', 'D', 'A'].map((name) => ({ ...FOUR, name }))
-    const its = { code: 'low_thirds', said: 'it blurs' } as const
+    const its: Remark = { code: 'low_thirds', said: 'it blurs' }
     const where = [spot(52, 9), spot(20, 7), spot(66, 5), spot(36, 3), spot(37, 2)]
     const { at = [], sections } = withSections({ its, where }, new Timeline(form, false))
     expect(at.map(({ section }) => section)).toEqual(['D', 'B', 'A'])

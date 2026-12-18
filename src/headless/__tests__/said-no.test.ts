@@ -78,14 +78,18 @@ const wrongAt = (bar: number, more: Partial<NoteReport> = {}): NoteReport => {
     ...{ over: 'Dm7', times: 1, ...more },
   }
 }
-/** A report on such notes, of which it keeps some times. */
-const wrong = (outside: readonly NoteReport[], bars: readonly number[]): Partial<Report> => ({
+/** A report on such notes, of which it keeps some times, each on this beat. */
+const wrong = (
+  outside: readonly NoteReport[],
+  bars: readonly number[],
+  beat = 2,
+): Partial<Report> => ({
   piece: { ...PIECE, sections: SECTIONS, parts: PARTS.map(part), outside },
   remarks: [
     {
       ...{ code: 'wrong_notes', said: 'some notes are outside both the chord and the key' },
       parts: [...new Set(outside.map((note) => note.part))],
-      at: bars.map((bar) => inBar(bar, { beat: 2, lasts: 1 })),
+      at: bars.map((bar) => inBar(bar, { beat, lasts: 1 })),
     },
   ],
 })
@@ -918,13 +922,7 @@ describe('what a no is not to', () => {
     const stays = [wrongAt(3), wrongAt(3, { beat: 4 }), wrongAt(11)]
     await hears(said(wrong(stays, [3, 11])), { no: [1, 2] })
     expect(await left(said(wrong(stays, [3, 11])))).toEqual(['no@1', 'no@1'])
-    const others: readonly Partial<NoteReport>[] = [
-      { note: 'G#4' },
-      { beat: 3 },
-      { over: 'C6' },
-      { part: 'keys', beat: 4 },
-    ]
-    for (const other of others) {
+    for (const other of [{ note: 'G#4' }, { beat: 3 }, { over: 'C6' }]) {
       // A report keeps one time of each bar, which is that of its longest.
       const now = said(wrong([...stays, wrongAt(3, other)], [3, 11]))
       expect([other, await left(now)]).toEqual([other, ['ask', 'no@1']])
@@ -944,6 +942,20 @@ describe('what a no is not to', () => {
     await hears(its)
     await tell({ of: 'harbour-at-six@1', fine: ['wrong_notes: the lead'] })
     expect(await left(its)).toEqual(['no@1', 'ask'])
+  })
+
+  it('is a note of another part that came beside theirs, and it stays one to theirs', async () => {
+    const both = [wrongAt(3), wrongAt(3, { part: 'keys', beat: 4 })]
+    // The time of a bar is that of its longest note. Where that is theirs they would be asked the same word for word.
+    const [atTheirs, atOther] = [2, 4].map((beat) => said(wrong(both, [3], beat)))
+    const { hears, left, denied } = person()
+    await hears(said(wrong([wrongAt(3)], [3])), { no: [1] })
+    expect([await left(atTheirs), await denied(atTheirs)]).toEqual([['no@1'], [undefined]])
+    expect([await left(atOther), await denied(atOther)]).toEqual([['ask'], [undefined]])
+    // With a no to that as well it is all of it.
+    await hears(atOther, { no: [1] })
+    expect([await left(atOther), await denied(atOther)]).toEqual([['no@2'], ['harbour-at-six@2']])
+    expect([await left(atTheirs), await denied(atTheirs)]).toEqual([['no@1'], ['harbour-at-six@1']])
   })
 
   it('is one more note where a report has no time of any', async () => {
@@ -1270,6 +1282,25 @@ describe('what a no is not to', () => {
     await tell({ of, fine: ['lopsided: in the chorus'] })
     const inChorus = { band: 'air', of, at: { ...at[1], parts: ['air'] } }
     expect(await fineBands(its(12))).toEqual([{ band: 'sub', of }, inChorus])
+  })
+
+  it('is a section in which a band stands out since, though it is the same one', async () => {
+    const its = (...bars: readonly number[]): Report => {
+      const { remarks, ...rest } = remark('lopsided', balance(1, 9))
+      const at = bars.map((bar) => inBar(bar))
+      const sections = at.flatMap(({ section }) => section ?? [])
+      return { ...rest, remarks: remarks.map((each) => ({ ...each, at, sections })) }
+    }
+    const { hears, tell, left, denied } = person()
+    await hears(its(3, 11))
+    await tell({ of: 'harbour-at-six@1', fine: ['lopsided'] })
+    expect([await left(its(3, 11)), await denied(its(3, 11))]).toEqual([
+      ...[['no@1', 'no@1'], ['harbour-at-six@1']],
+    ])
+    const now = its(3, 11, 27)
+    expect([await left(now), await denied(now)]).toEqual([
+      ...[['no@1', 'no@1', 'else@1'], [undefined]],
+    ])
   })
 
   it('is each band that lies further out than it did, by its own figure of then', async () => {
