@@ -442,17 +442,20 @@ describe('what was said of a file in a trial', () => {
     // It can have been thrown away as well, and then it is in none.
     ['nobody knows that', undefined, ''],
   ])(
-    'is told of what is offered again with the folder of the trial where %s',
+    'is told of what is offered again, and of what they liked, with the folder of the trial where %s',
     async (_, mark, where) => {
       const { host, trial, hears, told } = studio()
       const { name } = await trial()
-      await hears({ of: name, wrong: ['1'], reject: ['1'] })
+      await hears({ of: name, wrong: ['1'], liked: ['4'], reject: ['1'] })
       for (const { name: kept, record } of (await host.records?.all('verdicts')) ?? []) {
         // What is undefined is not written.
         const its = JSON.parse(JSON.stringify({ ...record, folder: mark })) as JsonObject
         await host.records?.keep('verdicts', kept, its)
       }
       const there = studio({ ...host, works: markedWorks() })
+      expect((await there.told({})).at(-1)).toBe(
+        `- "Upright soft", as chords, in trial-of-chords@1${where}`,
+      )
       expect((await there.told({ allow: ['felt-piano'] })).at(-1)).toBe(
         `What they said against number 1 of trial-of-chords@1${where} stays.`,
       )

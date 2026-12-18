@@ -44,9 +44,16 @@ export const spokenOf = (verdict: Verdict): SpokenOf =>
 
 export const isElsewhere = (verdict: Verdict): boolean => spokenOf(verdict).elsewhere !== undefined
 
-/** The same as a field of what is worked out of a verdict, which has none for what is of this folder. */
-export const elsewhereIn = (verdict: Verdict): { readonly isElsewhere?: true } =>
-  isElsewhere(verdict) ? { isElsewhere: true } : {}
+/**
+ * The same as a field of what is worked out of a verdict, which has none for what
+ * is of this folder. A trial of which nobody knows the folder can have been thrown
+ * away, and then it is in none.
+ */
+export function elsewhereIn(verdict: Verdict): { readonly isElsewhere?: true } {
+  const { kind, elsewhere } = spokenOf(verdict)
+  const isThere = kind === 'trial' ? Boolean(elsewhere) : elsewhere !== undefined
+  return isThere ? { isElsewhere: true } : {}
+}
 
 /**
  * What everything of one title is known by, in all its versions: a piece of this
