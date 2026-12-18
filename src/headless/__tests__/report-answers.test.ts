@@ -363,6 +363,12 @@ describe('a part that is not heard', () => {
     expect((await answered(down(-5, -8, -40))).try).toEqual(still)
   })
 
+  it('comes back from its own level and then from that of its group where neither is enough', async () => {
+    const pad = { sound: 'high', group: 'air', level: -40 }
+    const both = tones({ ...LEAD, pad }, { groups: { air: { level: -40 } } })
+    expect(await answers(both)).toEqual([level('pad', 0), { groups: { air: { level: 0 } } }])
+  })
+
   it('is told of with nothing to change in the part where that would not bring it back', async () => {
     // The pad lies two octaves over a filter that all of it goes through.
     const through = (frequency: number): JsonObject => {
@@ -496,6 +502,27 @@ describe('a part that is played only where the whole mix is down', () => {
       })
     },
   )
+
+  it('is heard once it is at its place where its own level takes more from it than the mix does', async () => {
+    // The mix takes 25 dB from the pad, and 10 of them from the rest as well.
+    const pad = { sound: 'high', level: -20 }
+    const down = {
+      A: { ...sections.A, moves: { 'mix.level': -25 } },
+      B: { ...sections.B, moves: { 'mix.level': -10 } },
+    }
+    const asked = tones({ ...LEAD, pad }, { sections: down, form: 'A B B' })
+    expect(await answers(asked)).toEqual([level('pad', 0)])
+  })
+
+  it('is brought to its place first where the mix takes the most, and it would not be heard without that alone', async () => {
+    // Without the move of the mix it lies 39 dB under the whole.
+    const pad = { sound: 'high', level: -16, group: 'air' }
+    const down = { A: { ...sections.A, moves: { 'mix.level': -25 } }, B: sections.B }
+    const groups = { air: { level: -16 } }
+    const asked = tones({ ...LEAD, pad }, { groups, sections: down, form: 'A B B' })
+    const still = { sections: { A: { moves: { 'mix.level': null } } } }
+    expect(await answers(asked)).toEqual([level('pad', 0), still])
+  })
 })
 
 describe('a part that begins once the file has ended', () => {
