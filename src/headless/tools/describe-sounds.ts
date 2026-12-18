@@ -324,7 +324,7 @@ export const describeSoundsTool: HeadlessTool = {
   description: [
     "Tells all that is known of up to six things a piece is made with. Of an instrument or an effect: how it is written, its presets, and every setting with its range. Of a sound of the person's own: its tempo, key and note with who says so, on which beats its hits are, what a piece has to do to it, and where it lies. Of a sound effect: its recipe, to change it. Of something that was made here: its versions and its whole document, to go on from it.",
     '{"sounds":["felt-piano","tape: Hot glue"]}',
-    'With the tempo and the key of the piece it tells how a loop comes to them:',
+    'With the tempo and the key of the piece it tells how a loop comes to them, and how its hits lie against the beat:',
     '{"sounds":["lib:cmvz2k5dq7xa"],"tempo":100,"key":"E minor"}',
   ].join('\n'),
   input: {

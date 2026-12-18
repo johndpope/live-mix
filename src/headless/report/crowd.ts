@@ -20,6 +20,7 @@ const FOLLOWED: ReadonlySet<Role> = new Set(['lead', 'voice'])
 /** What only colours the air, or goes by, is there with less than half of that. */
 const COLOURS: ReadonlySet<Role> = new Set(['texture', 'effect'])
 const COLOUR = 0.4
+export const isColour = (role: Role): boolean => COLOURS.has(role)
 
 /** How a part stands in a section. */
 export interface Standing {
@@ -75,7 +76,7 @@ export function crowdsIn(
 function leastOf(role: Role, voices: number): number {
   const equal = Math.max(1, voices) ** GROWS - Math.max(0, voices - 1) ** GROWS
   const least = FOLLOWED.has(role) ? HIDDEN : Math.min(HIDDEN, OF_EQUALS * equal)
-  return COLOURS.has(role) ? least * COLOUR : least
+  return isColour(role) ? least * COLOUR : least
 }
 
 /**

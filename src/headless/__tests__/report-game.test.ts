@@ -344,6 +344,25 @@ describe('two rehearsals of one script', () => {
     ])
   })
 
+  it('are as far apart as their figures read, however a number is kept', () => {
+    const [village, ...others] = GOOD.music
+    const began = (beganSec: number) =>
+      reportOf(game({ music: [{ ...village, beganSec }, ...others] }))
+    // A tenth of a second lies between the two, and taken from each other they come out a hair short of it.
+    for (const [was, is] of [
+      [0.05, 0.15],
+      [0.11, 0.21],
+      [17.6, 17.7],
+    ] as const) {
+      expect(is - was).toBeLessThan(0.1)
+      expect(compareReports(began(was), began(is))).toEqual(['the music "village" 0.1 s later'])
+    }
+    const under = (underDb: number) => reportOf(game({ lines: [line('welcome', { underDb })] }))
+    expect(compareReports(under(3.1), under(4.1))).toEqual([
+      'the rest under "welcome" 1 dB further down',
+    ])
+  })
+
   it('say of a sound that was heard once, or never, that it was', () => {
     const heard = (...played: number[]) =>
       reportOf(

@@ -11,9 +11,8 @@ import { HOP_SEC, loudnessOf } from '../piece/series'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { type Timeline } from '../piece/timeline'
 import { counted, quoted } from '../say'
-import { bareIn } from './bare'
 import { BAND_MIDDLES } from './ear'
-import { groovesIn, lockedIn } from './groove'
+import { lockedIn } from './groove'
 import { handsIn } from './hands'
 import { HELD_HARD, type HeardPiece, heldDown, meanOf } from './heard'
 import { isSilence, type SoundMeasures } from './measure'
@@ -85,8 +84,6 @@ export function remarksOf(
   const several = new Set(piece.sections.map(({ name }) => name)).size > 1 && loudness.length > 2
   return [
     ...slipsIn(parts, prepared.timeline, piece),
-    ...groovesIn(parts, prepared.timeline),
-    ...bareIn(parts, prepared.timeline),
     ...handsIn(parts, lockedIn(parts, prepared.timeline, piece)),
     ...remark(
       heldDb > HELD_HARD,

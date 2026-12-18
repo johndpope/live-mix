@@ -256,22 +256,40 @@ lib:vcd4gxtzuroc "Dusty break 92 bpm", in the library:
 ```
 
 One call describes one to six sounds. With the `tempo` and the `key` of a piece it
-tells what has to be done to each.
+tells what has to be done to each. With a `tempo` one more line says how the hits of a
+recording lie against the beat, as this one of a take that somebody played:
 
-| Fact         | What it is                                                                                                                                                                                   |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| kind         | Its family, one of those below                                                                                                                                                               |
-| plays        | Once, as a loop, or as a note that can be held, where its file has a loop in it. An ambience, a texture or a noise of 4 s or more goes on for as long as it is wanted, with no beat          |
-| beats, tempo | How many beats a loop holds, and how many of them go into a minute. What is played once, such as a line that is sung, has a tempo too where its name or somebody says one, and then no beats |
-| key          | A root, and major or minor: of a sound with several notes, and of a loop that is named for one. Drums have a key only where their file or their name writes it in full                       |
-| note         | Of a sound with one pitch. C4 is the middle C, the MIDI note 60                                                                                                                              |
-| length       | In seconds, with the channels, the rate, the bits and the format. Of a single sound also when it is loudest, and when it is gone (40 dB down)                                                |
-| level        | Loudness in LUFS, the loudest 50 ms and the highest peak                                                                                                                                     |
-| spectrum     | Where the middle of its energy lies, in Hz, which is how bright it is, and how the energy is shared out                                                                                      |
-| hits         | Where something is struck in it, counted in its beats                                                                                                                                        |
-| words        | From its name, its folders and its file, with the tags that somebody put on                                                                                                                  |
-| in doubt     | What can hardly be true of it as it is labelled, such as a kick of nine seconds                                                                                                              |
-| lies in      | Every place that it lies in. A copy under another name is the same sound                                                                                                                     |
+```text
+- beside the beat at 100 BPM: its 31 hits are 31 ms behind the sixteenths on the whole, with 64 ms between the early ones and the late ones, which stumbles beside a drum unless some of them are an echo
+```
+
+What a take has in common at one place of the beat is taken off before the second of the
+two figures, so a hand that swings has a small one. From more than 40 ms on, and with
+twelve hits or more, the line says that it stumbles, and a report says of a take beside
+a drum that it [strays](./report.md#a-take-that-strays-from-the-beat). An echo that was
+recorded with a take counts as one of its hits here, and a report lets it be. A take
+that has another tempo than it is taken for goes further from the beat with each bar,
+and of that the line says how far:
+
+```text
+- beside the beat at 100 BPM: its 16 hits go from 0 ms behind the beat at its start to 90 ms behind it at its end, so it is 2% slower than it is taken for
+```
+
+| Fact            | What it is                                                                                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| kind            | Its family, one of those below                                                                                                                                                                                      |
+| plays           | Once, as a loop, or as a note that can be held, where its file has a loop in it. An ambience, a texture or a noise of 4 s or more goes on for as long as it is wanted, with no beat                                 |
+| beats, tempo    | How many beats a loop holds, and how many of them go into a minute. What is played once, such as a line that is sung, has a tempo too where its name or somebody says one, and then no beats                        |
+| key             | A root, and major or minor: of a sound with several notes, and of a loop that is named for one. Drums have a key only where their file or their name writes it in full                                              |
+| note            | Of a sound with one pitch. C4 is the middle C, the MIDI note 60                                                                                                                                                     |
+| length          | In seconds, with the channels, the rate, the bits and the format. Of a single sound also when it is loudest, and when it is gone (40 dB down)                                                                       |
+| level           | Loudness in LUFS, the loudest 50 ms and the highest peak                                                                                                                                                            |
+| spectrum        | Where the middle of its energy lies, in Hz, which is how bright it is, and how the energy is shared out                                                                                                             |
+| hits            | Where something is struck in it, counted in its beats                                                                                                                                                               |
+| beside the beat | With a `tempo`, of what is struck eight times or more: how far its hits lie behind the sixteenths or the triplets on the whole, and how far the late ones lie behind the early ones, or from where to where they go |
+| words           | From its name, its folders and its file, with the tags that somebody put on                                                                                                                                         |
+| in doubt        | What can hardly be true of it as it is labelled, such as a kick of nine seconds                                                                                                                                     |
+| lies in         | Every place that it lies in. A copy under another name is the same sound                                                                                                                                            |
 
 The families are:
 

@@ -8,10 +8,10 @@ What the report says, and the list before the last render.
 
 1. **Problems.** Mend them all first, and read "filled in or mended": a value past its range is changed. A `hidden_part` is not too soft: something else fills its range ([mixing](mixing.md)).
 2. **The sections, in LUFS**: the form as it is heard. One loud chord carries the number of its scene: measure the bars before it.
-3. **Each part in each section.** The highest number leads there, by 2 at least. If you meant another, this is the round. `behind` under `heard` says that the others cover most of a part. The table tells nothing of a phone.
+3. **Each part in each section.** The highest number leads there, by 2 at least. If you meant another, this is the round. `behind` under `heard` says that the others cover most of a part.
 4. **The last column of the parts.** If all have `20, 4 different`, the piece only went round ([variation](variation.md)). Over a drum machine chords want `figure` there ([grooves](grooves.md)).
 5. **`pedal:` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings into the next chord ([pedal](pedal.md)).
-6. **Worth a look.** Low thirds, notes beside the chord and how a hand strikes ([performing](performing.md)) are more than taste: look at each. Of the rest answer one line, or none.
+6. **Worth a look.** What the first line names, a listener minds at once: mend it like a problem, unless you meant it. Low thirds, notes beside the chord and how a hand strikes ([performing](performing.md)) are more than taste: look at each. Of the rest answer one line, or none.
 
 In the picture look for a lane that never rests, and a straight right edge: a sound cut off.
 
@@ -54,7 +54,7 @@ No problem is found, and B stands 0.9 dB over A. More level in B is no help: the
 }
 ```
 
-Now it is 6 dB. A copy tells what a phone plays, and there it is 5. Its own title keeps it out of the versions:
+Now it is 6 dB. What a phone plays tells a copy with a title of its own, and there it is 5:
 
 ```json change
 {
@@ -73,7 +73,7 @@ The line `since second-bridge@1` tells what moved. What moved unmeant is the nex
 
 ## Before the last render
 
-Go through it all at the final loudness. Only the copy for a phone stays at -24, its two effects in place of the chain: at -14 its limiter left 3.6 of these 5 dB. Mend all that fails in one version, and begin at 1 again.
+Go through it all at the final loudness. Only the copy for a phone stays at -24, its two effects in place of the chain. Mend all that fails in one version, and begin at 1 again.
 
 1. The biggest section stands 3 dB or more over every one before it, in the table and in that copy. An earlier one that is as loud gets less to do, not less `level`.
 2. In that copy the opening lies at most 8 dB under it, or nobody hears that it began. A higher octave brings it up.

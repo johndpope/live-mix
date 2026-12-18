@@ -1302,11 +1302,11 @@ How to find recordings that belong together, and cut them.
 
 The tune, the chords and the beat are people who play. \`measure_audio\` tells by \`over time\` whether somebody does. It has twelve values, so ask for ten seconds: a hand moves by several dB, a machine by 1. A name is no proof: \`strings, by its name (noise by its sound)\` is noise. Where they want a piece out of their own recordings, those have the tune: ask which they made themselves.
 
-**A phrase is played whole**, from the breath before it to the breath after it, with its ring. Cut only where the recording rests or where its own phrase ends. Never build a tune of your own out of single strokes of a recording, and never put half a phrase of one take behind half a phrase of another. Drums and chords can be cut by the beat. When one comes back, tell it differently: topic "variation". Whether a take fits a machine or a loop, and how it is laid on it: topic "glue".
+**A phrase is played whole**, from breath to breath, with its ring. Cut only where the recording rests or its own phrase ends. Never build a tune out of single strokes of a recording, nor out of half a phrase of one take and half of another. Drums and chords can be cut by the beat. When one comes back, tell it differently: topic "variation". Whether one fits a machine, and how it is laid on it: topic "glue".
 
 ## Look one pack through
 
-Choose the recording that the piece is about, with a figure that comes back and can be hummed. \`read_notes\`, where your version has it, shows a tune as one line, over 80 percent sure. Then look beside it.
+Choose the recording that the piece is about, with a figure that comes back and can be hummed. \`read_notes\`, where your version has it, shows a tune as one line. Then look beside it.
 
 \`\`\`json sound_folders
 { "in": "Porch session" }
@@ -1314,7 +1314,7 @@ Choose the recording that the piece is about, with a figure that comes back and 
 
 - Names that share a word or a number, at one tempo, are one session. Take the bass, the chords and the tune from there.
 - \`describe_sounds\` takes six at once. Its \`spectrum\` says how much lies under 150 Hz, up to 2 kHz, up to 8 kHz and over. Without a line \`hits\` a break has no strokes.
-- A kick or a clap whose hits are \`0s 0.3s\` has a second stroke, and stammers on every beat. Keep the first: \`{"cut": "0s-0.25s", "at": [0, 4]}\`. Look at a cut in a picture before you use it often: a hum can swell in it.
+- A kick or a clap whose hits are \`0s 0.3s\` has a second stroke, and stammers on every beat. Keep the first: \`{"cut": "0s-0.25s", "at": [0, 4]}\`. A hum can swell in a cut: look at its picture.
 
 ## What goes over what
 
@@ -1325,7 +1325,8 @@ The main recording gives the tempo and is not stretched. The others follow:
 - A loop of 100 BPM fits a piece from 80 to 133, a bow, a voice or a horn from 85 to 125: they blur sooner.
 - A move in pitch is a tape that runs faster. A voice or a piano bears two half steps, a bow four.
 - One break has the kick and the snare. Of a second one keep the top, from 2.5 kHz on (topic "glue").
-- They count alike: triplets, with hits on 0.33 and 0.67 of a beat, stumble over straight sixteenths.
+- They count alike: triplets, hits on 0.33 and 0.67 of a beat, stumble over sixteenths.
+- They keep the beat: with your \`tempo\` \`describe_sounds\` says how hits lie \`beside the beat\`. Over 40 ms between early and late ones stumbles.
 - Two that strike together lie within 12 ms. \`"feel": {"late": 13}\` moves what is cut, and so does a swing. What is held does not move. A bow speaks 15 to 55 ms late: -25 puts it in time.
 
 ## A piece out of them
@@ -1409,7 +1410,7 @@ A loop under a tune gives way to it: these chords lose 5 dB at 400 Hz, where it 
 
 ## Behind them
 
-- An instrument gives itself away beside somebody who plays. Give it little, softly, in the middle of its range.
+- An instrument gives itself away beside somebody who plays. Give it little, softly, in its middle range.
 - A sub, a riser, a room may be computed, a drum too by \`make_sound\`, its \`pitch\` in the key. One call makes a kit of strokes: topic "kits".
 - A piece of your own is a recording too: \`"sound": "porch-in-the-rain@1"\` in the next one. With \`"loop": true\` beside its \`tempo\` it is cut by beats, without it in seconds.`,
   },
@@ -2192,10 +2193,10 @@ What the report says, and the list before the last render.
 
 1. **Problems.** Mend them all first, and read "filled in or mended": a value past its range is changed. A \`hidden_part\` is not too soft: something else fills its range (topic "mixing").
 2. **The sections, in LUFS**: the form as it is heard. One loud chord carries the number of its scene: measure the bars before it.
-3. **Each part in each section.** The highest number leads there, by 2 at least. If you meant another, this is the round. \`behind\` under \`heard\` says that the others cover most of a part. The table tells nothing of a phone.
+3. **Each part in each section.** The highest number leads there, by 2 at least. If you meant another, this is the round. \`behind\` under \`heard\` says that the others cover most of a part.
 4. **The last column of the parts.** If all have \`20, 4 different\`, the piece only went round (topic "variation"). Over a drum machine chords want \`figure\` there (topic "grooves").
 5. **\`pedal:\` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings into the next chord (topic "pedal").
-6. **Worth a look.** Low thirds, notes beside the chord and how a hand strikes (topic "performing") are more than taste: look at each. Of the rest answer one line, or none.
+6. **Worth a look.** What the first line names, a listener minds at once: mend it like a problem, unless you meant it. Low thirds, notes beside the chord and how a hand strikes (topic "performing") are more than taste: look at each. Of the rest answer one line, or none.
 
 In the picture look for a lane that never rests, and a straight right edge: a sound cut off.
 
@@ -2238,7 +2239,7 @@ No problem is found, and B stands 0.9 dB over A. More level in B is no help: the
 }
 \`\`\`
 
-Now it is 6 dB. A copy tells what a phone plays, and there it is 5. Its own title keeps it out of the versions:
+Now it is 6 dB. What a phone plays tells a copy with a title of its own, and there it is 5:
 
 \`\`\`json change
 {
@@ -2257,7 +2258,7 @@ The line \`since second-bridge@1\` tells what moved. What moved unmeant is the n
 
 ## Before the last render
 
-Go through it all at the final loudness. Only the copy for a phone stays at -24, its two effects in place of the chain: at -14 its limiter left 3.6 of these 5 dB. Mend all that fails in one version, and begin at 1 again.
+Go through it all at the final loudness. Only the copy for a phone stays at -24, its two effects in place of the chain. Mend all that fails in one version, and begin at 1 again.
 
 1. The biggest section stands 3 dB or more over every one before it, in the table and in that copy. An earlier one that is as loud gets less to do, not less \`level\`.
 2. In that copy the opening lies at most 8 dB under it, or nobody hears that it began. A higher octave brings it up.
