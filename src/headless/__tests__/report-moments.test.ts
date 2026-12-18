@@ -1343,6 +1343,18 @@ describe('a part that is covered for a while', () => {
     }
   })
 
+  it('is answered by the same level however loud it was up to where it begins to come in', async () => {
+    // At that tempo the end of A lies in the first tenth of a second of B.
+    const named = async (inA: number): Promise<JsonObject | undefined> => {
+      const written = changePiece(under(0, 0, [1, 2]), moves('A', { 'pad.level': inA })).document
+      const made = await moved(goes(0, -56, 8, -16, 32, -16), { ...written, tempo: 109 })
+      const problem = only(made.report, 'hidden_part')
+      expect(problemsIn(await reporter.answered(made, problem)), `${inA} dB in A`).toEqual([])
+      return problem.try
+    }
+    expect(await named(-6)).toEqual(await named(-10))
+  })
+
   /**
    * The hum by itself in C, and under the other in A and in B. It has a level
    * of its own in each of them, which goes on from the one into the next.
@@ -1488,6 +1500,14 @@ describe('a part that is covered for a while', () => {
       expect(problem.try).toEqual({ ...level('cover', some), ...named })
       expect(problemsIn(await reporter.answered(made, problem))).toEqual([])
     }
+  })
+
+  it('is answered by no more than it takes where all of a section is meant and it is heard in some of its bars', async () => {
+    const louder = moves('B', { 'cover.level': goes(0, 6, 20, 6, 20, -6, 32, -6) })
+    const made = await reporter.changed(under(0, -12), louder)
+    expect(only(made.report, 'hidden_part').said).toMatch(/^"pad" is covered in B: /)
+    // Its own level does it, since it gets louder in those bars as well.
+    expect(await answer(made)).toEqual(moves('B', { 'pad.level': some }))
   })
 
   it('is answered with enough over all of a section where it was next to nothing there before', async () => {
