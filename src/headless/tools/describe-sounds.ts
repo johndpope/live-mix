@@ -21,6 +21,7 @@ import { type ToolHost } from './host'
 import { WELL } from './look'
 import { saidWhole } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
+import { namesMeant } from './names-meant'
 import { sentenceOf } from './own-named'
 import { placeNamed } from './packs'
 import { goesBySaid } from './profiles'
@@ -214,10 +215,13 @@ async function whyNothing(
       return left ? [[name, writtenOf(left)]] : []
     }),
   )
+  const misspelled = nearestNames(asked, [...spelled.keys(), ...nowhere.near]).filter((name) =>
+    isMisspelled(asked, name),
+  )
+  const meant = await namesMeant(asked, [], works, rejected)
   const near = [
-    ...nearestNames(asked, [...spelled.keys(), ...nowhere.near])
-      .filter((name) => isMisspelled(asked, name))
-      .map((name) => spelled.get(name) ?? name),
+    ...misspelled.map((name) => spelled.get(name) ?? name),
+    ...meant.filter((name) => !misspelled.includes(readWorkName(name).name)),
     ...own.flatMap(({ entry, meets }) => (meets < WELL ? [] : [idAndName(entry)])),
     ...searchCatalogue(catalogueEntries(), query, rejected.ofBank).hits.flatMap(
       ({ entry, meets }) => (meets < WELL ? [] : [writtenOf(entry)]),

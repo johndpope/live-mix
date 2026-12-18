@@ -546,6 +546,13 @@ the network). No tool changes or deletes a file that it did not make. The record
 Arguments that a tool does not have are refused, with the nearest one it does
 have. `live-mix help make-music` prints what a tool does and takes.
 
+What a person calls something that was made for them is often not its name: they
+speak of "the rainy one". No tool takes that for the thing itself. The answer says that
+there is nothing of that name, and names three things at most that were made here and
+have a word of it in their title, a piece before its reels and trials, and each with its
+newest version where it has several: `rainy-window@12`, `reel-of-rainy-window`. What is
+only spelled like it comes behind them.
+
 ### `music_guide`
 
 | Input of `music_guide` | What it is                                                                        |
@@ -654,6 +661,10 @@ for the person's own sounds, so they do not go with `effect`, `recipe` or
 `built-in`. With `from=made` only `text` and `limit` go, and anything else beside it
 is refused. How a search reads words is on
 [sound-library.md](./sound-library.md#search-in-plain-words).
+
+A search lists the sounds that were made here before, and no piece: that is nothing for
+another one to play. Where a call has words alone, and what was made here that is no
+sound has all of them in its title, one line names it and says that `from=made` finds it.
 
 With a `tempo` a loop that goes in only when it is counted at half or at double comes
 behind those whose tempo changes by up to 15 percent, and before those that need more.

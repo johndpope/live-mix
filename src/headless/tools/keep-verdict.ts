@@ -27,6 +27,7 @@ import { type ToolHost } from './host'
 import { KINDS, saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
 import { isNumber } from './named-units'
+import { withMeant } from './names-meant'
 import { type Records, type Unread } from './records'
 import { rejectedBy, type Unit } from './rejected'
 import { readRejections, type SaidOfSounds, type WhatIsOut } from './rejections'
@@ -101,7 +102,9 @@ async function heardAs(
     return `${found.draft.name} is a draft, which nobody has heard. Make it, and keep what they say of the version it becomes.`
   }
   if ('wrong' in found) {
-    return isPlace(asked) || isFileName(asked) || isId(asked) ? NOT_MADE : saidWhole(found)
+    if (isPlace(asked) || isFileName(asked) || isId(asked)) return NOT_MADE
+    // What they turned down is told of as well: they heard it, and can have more to say of it.
+    return saidWhole(await withMeant(asked, found, works))
   }
   const { work } = found
   const { version, variation } = readWorkName(asked, work.kind)

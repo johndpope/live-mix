@@ -8,7 +8,6 @@ import { canonicalJson, type JsonObject, sameJson } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { refusedKeys } from '../change'
 import { issueLine, type Issue, stops } from '../issues'
-import { nearestNames } from '../names'
 import { compareReports, type Report, reportText } from '../report'
 import { counted, quoted } from '../say'
 import { changeNotMade, hasOtherDraft, keepAsDraft } from './drafts'
@@ -16,6 +15,7 @@ import { toldBefore } from './heard'
 import { type ToolHost } from './host'
 import { type Order, type Outcome, type Unmade } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
+import { namesMeant, withMeant } from './names-meant'
 import { begunFrom, type PlayedAt, playedAsSent } from './played'
 import { besideFor, type GoesBy, keepBeside, notBeside, toldBeside, toldNow } from './profiles'
 import { namesLeft, openLeft, rejectedIn } from './rejected'
@@ -469,13 +469,14 @@ async function baseOf<T>(
         : `${other.name} is ${what}. A change to it goes to ${tool}.`,
     )
   }
-  if (!starting) return refused(saidWhole(found))
+  const rejected = await rejectedIn(host)
+  if (!starting) return refused(saidWhole(await withMeant(from, found, works, rejected)))
   if ('wrong' in starting) {
     // A version that is asked for is one of something that was made.
     if (version !== undefined) return refused(saidWhole(found))
     // What was made is told of in any case, where nothing is like the name.
-    const recipes = await namesLeft(starting.near, works, await rejectedIn(host))
-    const near = [...nearestNames(name, found.near), ...recipes]
+    const recipes = await namesLeft(starting.near, works, rejected)
+    const near = [...(await namesMeant(from, found.near, works, rejected)), ...recipes]
     const wrong = `${found.wrong} ${starting.wrong}`
     return refused(saidWhole({ wrong, near: near.length > 0 ? near : found.near }))
   }
