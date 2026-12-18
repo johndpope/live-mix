@@ -11,7 +11,7 @@ What the report says, and the list before the last render.
 3. **Each part in each section.** The highest number leads there, by 2 at least. If you meant another, this is the round. `behind` under `heard` says that the others cover most of a part.
 4. **The last column of the parts.** If all have `20, 4 different`, the piece only went round ([variation](variation.md)). Over a drum machine chords want `figure` there ([grooves](grooves.md)).
 5. **`pedal:` under a piano.** No such line, no pedal. "Muddy pedal" names the beats where a low note rings into the next chord ([pedal](pedal.md)).
-6. **Worth a look.** What the first line names, a listener minds at once: mend it like a problem, unless you meant it. Low thirds, notes beside the chord and how a hand strikes ([performing](performing.md)) are more than taste: look at each. Of the rest answer one line, or none.
+6. **Worth a look.** What the first line names, a listener minds at once: mend it too, unless you meant it. Low thirds, notes beside the chord and how a hand strikes ([performing](performing.md)) are more than taste: look at each. Of the rest answer one line, or none.
 
 In the picture look for a lane that never rests, and a straight right edge: a sound cut off.
 
@@ -81,18 +81,18 @@ Go through it all at the final loudness. Only the copy for a phone stays at -24,
 4. Where something opens, `highs` rise from section to section ([movement](movement.md)).
 5. It does not enter small: in its first ten seconds `over time` begins no softer than it goes on, nor than another scene begins, or its first note gets a strength ([notation](notation.md)).
 6. Nobody waits over eight seconds for the tune or a person. Single notes that look for something are neither. Where nobody comes or goes, `over time` moves by 3 dB, or nothing happens there.
-7. For a dance floor the kick lies 6 dB or more over the bass ([mixing](mixing.md)).
+7. For a dance floor the kick lies 6 dB over the bass, without the ready chain ([mixing](mixing.md)).
 8. In its longest rest something rings on, no half second under -60, yet one second lies 30 dB under the whole, or noise runs under all of it.
 9. A player ends it, and the last ten seconds fall evenly, on a phone too ([composing](composing.md)). One last piano chord loses 10 dB in its first second: leave it so.
-10. The notes again: [lining-up](lining-up.md).
+10. The notes again, row beside row: [lining-up](lining-up.md).
 
 ## Then somebody hears it
 
 **First one who does not know the story**, for you hear what you meant. If you can start another agent, give it the sound alone, beside a piece the person liked and one they did not, equally loud, without names: sing me the tune, where are you lost, where would you stop, which would you send? If it ranks those two wrongly, look up its seconds and leave its taste.
 
-**Then the person.** After three rounds send the path, what was measured, and one question about one place ([by-ear](by-ear.md)). If nobody answers, stop when the list asks for nothing.
+**Then the person.** After three rounds send the path, what was measured, and one question about one place ([by-ear](by-ear.md)). If nobody answers, stop when the list is done.
 
-Send their own words to `keep_verdict`, and keep them in `taste.md` beside the music.
+Send their own words to `keep_verdict` and to `taste.md` beside the music.
 
 ## From their words to a change
 
