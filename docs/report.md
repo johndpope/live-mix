@@ -1382,23 +1382,27 @@ them than what is kept.
   two short noises that go through them by themselves, a soft one and a loud one.
   Where the effects move, that is done in each place where they turn, and in three
   more between two that are far apart. What comes back is not always the same: a
-  compressor lets less of the loud one through, and a filter less in the one
-  place than in the next. Then the file says where between the two each band lies,
-  and what it has over both is of no part. All of that is near the truth and no
-  more. In 114 pieces each part was also mixed by itself, to know what of it is
-  in the file. Of 485 parts 13 were called by another word than the true one,
-  such as "clear" for "behind", and one was called hidden that is not. How loud a
-  part is said to be behind an effect over the whole was 0.3 dB off on average,
-  and 2.1 dB at the most.
+  compressor lets less of the loud one through, and a filter less in the one place
+  than in the next. Then the file says where between the two each band lies, and
+  what it has over both is of no part. Nor are all parts together said to be more
+  than 1 dB louder than the file was before its limiter. All of that is near the
+  truth and no more. In 114 pieces each part was also mixed by itself, to know
+  what of it is in the file. Of 485 parts 13 were called by another word than the
+  true one, such as "clear" for "behind", and one was called hidden that is not.
+  How loud a part is said to be behind an effect over the whole was 0.3 dB off on
+  average, and 2.1 dB at the most.
 - **What an effect over the whole makes of a sound that is no noise.** A tone that
   is held can come out of a reverb 3 dB louder or softer than a noise does. What
   an effect brings to another pitch is told of where it was, and behind one that
-  plays all of it at half speed each part is told as 8 to 10 dB louder than it
-  is. Behind filters that are shut below the lowest notes it can be as far off,
-  and a part that nobody hears there can be told as heard. In 67 mixes with a
+  plays all of it at half speed a part can be told as 4 dB louder than it is.
+  Behind filters that are shut below the lowest notes it can be more than 10 dB
+  off, and a part that nobody hears there can be told as heard. In 67 mixes with a
   part turned down behind a reverb or an echo, and in 30 in which an effect over
   the whole moves, 11 of 421 parts were called by another word than the true one.
   How loud they are said to be was 0.5 dB off on average, and 3.7 dB at the most.
+  In 52 behind effects that shift a sound in time or in pitch it was 11 of 234
+  parts, 1 dB on average and 4.6 dB at the most. In 28 behind effects that put out
+  a noise of their own it was 20 of 112 parts, 1.2 dB and 10 dB.
 - **How a piece ends.** Its file ends with its last sound, so nothing is said of
   a last section that falls silent early, or is silent all through. A piece that
   goes round and one with a `fadeOut` last to the end of their last bar, and
