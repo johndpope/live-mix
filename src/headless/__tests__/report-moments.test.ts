@@ -1466,6 +1466,46 @@ describe('a part that is covered for a while', () => {
     }
   })
 
+  it('is answered where it comes in or dies away, and stays as far down as it is in the bars beside that', async () => {
+    const away = goes(0, 0, 16, 0, 32, -40)
+    const into = (level: number): JsonValue => goes(0, -40, 16, -40, 24, level, 32, level)
+    const out = (level: number): JsonValue => goes(0, level, 8, level, 16, -40, 32, -40)
+    for (const [form, loop, A, B, named] of [
+      // It has died away in the section before, in which nothing covers it, and is gone for four bars yet.
+      ['A B', false, away, into(-16), into(some)],
+      // The same over the end of a piece that goes round.
+      ['B A', true, away, into(-16), into(some)],
+      // It is gone in the last bars of the one, and comes in again in the next one.
+      ['B A', false, goes(0, -40, 16, 0, 32, 0), out(-16), out(some)],
+    ] as const) {
+      const made = await reporter.changed({ ...under(0), form, loop }, inBoth(A, B))
+      const problem = only(made.report, 'hidden_part')
+      expect(problem.try, form).toEqual(moves('B', { 'pad.level': named }))
+      expectPassed(await reporter.answered(made, problem), form)
+    }
+  })
+
+  it('is answered and goes on so over a bar in which it rests, or up to one', async () => {
+    for (const [rests, written, named] of [
+      [6, goes(0, 0, 8, 0, 32, -40), goes(0, some, 8, some, 32, -40)],
+      // What comes after that bar is as soft as where it has died away, and stands by itself.
+      [
+        7,
+        goes(0, 0, 8, 0, 24, -20, 32, -20),
+        goes(0, some, 8, some, 24, -20, 28, -20, 28, some, 32, some),
+      ],
+    ] as const) {
+      const { document } = changePiece(
+        { ...under(0, -8), form: 'B' },
+        { sections: { B: { play: { pad: line(8, (bar) => (bar === rests ? 'r:4' : 'C4:4')) } } } },
+      )
+      const made = await moved(written, document)
+      const problem = only(made.report, 'hidden_part')
+      expect(problem.try, `bar ${rests}`).toEqual(moves('B', { 'pad.level': named }))
+      expectPassed(await reporter.answered(made, problem), `bar ${rests}`)
+    }
+  })
+
   it('is answered so that it is heard where a section begins that it dies away in, where that is played once more by itself', async () => {
     const away = [goes(0, -16, 16, -16, 32, -36), goes(0, -36, 16, -56, 32, -56)] as const
     const made = await onInto(away, 'C A B B')
@@ -1519,6 +1559,22 @@ describe('a part that is covered for a while', () => {
     expect(problemsIn(await reporter.answered(made, problem))).toEqual([])
   })
 
+  it('is answered with enough over all of each of two sections that it is covered in, however far it dies away from the one into the other', async () => {
+    for (const [its, A, B] of [
+      // More than a move turns it up by, and the rest of that is put on the part.
+      [-16, goes(0, 0, 16, 0, 32, -8), goes(0, -8, 16, -40, 32, -40)],
+      [-24, goes(0, 0, 16, 0, 32, -8), goes(0, -8, 16, -40, 32, -40)],
+      // It is next to nothing in the second one, beside the first as loud as that gets.
+      [-10, goes(0, 0, 16, 0, 32, -4), goes(0, -4, 8, -36, 32, -36)],
+    ] as const) {
+      const made = await onInto([A, B], 'C A B', level('pad', its))
+      const problem = only(made.report, 'hidden_part')
+      expect(problem.said).toMatch(/^"pad" is covered in A and B: /)
+      // Some bars of the second one are passed over then, and not all of it.
+      expectPassed(await reporter.answered(made, problem), `${its} dB`)
+    }
+  })
+
   it('is answered by its own level where its group comes in or dies away at one of the times it is played', async () => {
     const choir = await reporter.changed({ ...under(0, -14), form: 'B B' }, CHOIR)
     for (const [group, why] of [
@@ -1545,6 +1601,35 @@ describe('a part that is covered for a while', () => {
     })
     const report = await reporter.answered(made, only(made.report, 'hidden_part'))
     expect(problemsIn(report)).toEqual([])
+  })
+
+  it('is answered by its own level where its group is gone at one of the times it is played, or for some bars of it', async () => {
+    const choir = await reporter.changed({ ...under(0, -14), form: 'B B' }, CHOIR)
+    for (const [group, why] of [
+      [goes(0, -60, 32, -60, 32, 0, 64, 0), 'is there the second time'],
+      [goes(0, -60, 32, -60, 40, 0, 64, 0), 'comes in the second time'],
+      [goes(0, 0, 44, 0, 60, -40, 64, -40), 'dies away and is gone the second time'],
+      [goes(0, 0, 32, 0, 32, -60, 48, -60, 48, 0, 64, 0), 'waits for four bars the second time'],
+    ] as const) {
+      const made = await reporter.changed(choir.document, {
+        groups: { choir: { moves: { level: group } } },
+      })
+      const problem = only(made.report, 'hidden_part')
+      expect(problem.try, why).toEqual(level('pad', some))
+      const [[, to]] = Object.entries(problem.try?.parts as Record<string, { level: number }>)
+      expect(to.level, why).toBeLessThan(0)
+      expect(problemsIn(await reporter.answered(made, problem)), why).toEqual([])
+    }
+  })
+
+  it('is answered by its own level with what its group turns it down by on top of that', async () => {
+    const named = async (its: number, more: JsonObject): Promise<number> => {
+      const made = await reporter.changed({ ...under(0, its), form: 'B' }, more)
+      const { parts } = (await answer(made)) as { parts: { pad: { level: number } } }
+      return parts.pad.level
+    }
+    const group = { ...CHOIR, groups: { choir: { level: -9 } } }
+    expect(await named(0, group)).toBe((await named(-9, {})) + 9)
   })
 
   it('is answered by its own level, as high as a change can write it, where what covers it goes by a wave', async () => {
@@ -1696,6 +1781,9 @@ describe('a part that is covered for a while', () => {
     // It is put down over two bars, and is a third as loud there as before.
     const lower = await moved(goes(0, -14, 8, -14, 16, -30, 32, -30), under(0))
     expect(await answer(lower)).toEqual(moves('B', { 'pad.level': some }))
+    // It drops further down once it has died away, and is as loud there as in the other bars after that.
+    const drops = await moved(goes(0, 0, 16, 0, 24, -16, 24, -32, 32, -32), under(0, -14))
+    expect(await answer(drops)).toEqual(moves('B', { 'pad.level': some }))
     // Or it is so where one section ends and the next begins.
     for (const [A, B] of [
       [goes(0, -14, 16, -14, 32, -30), -30],

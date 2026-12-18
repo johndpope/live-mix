@@ -100,7 +100,10 @@ it takes to come to that by itself. Where the part comes in or dies away among t
 it goes on doing that, also from one of those sections into the next, and only its
 highest level on that way is brought up. Where that leaves too little of it, it does so
 in each of them by itself. It has one level all along where that is too little as well,
-or where it stays about as far down beside those bars and has to be heard in these too.
+or where it is as far down beside those bars, or further, and has to be heard in these
+too. A section that is not told of stays as it was written, also where the part begins to
+die away in it: the bars of it that were passed over for that can be told of in the next
+report, with a change of their own.
 
 What the change leaves of the part was worked out from what was measured: half as
 much again as has to be left. A fifth more does where no level leaves that, for some
@@ -123,7 +126,8 @@ moves it goes along.
 
 What is written in a section is done each time it is played. One time differs from another
 where something moves over the whole piece, or where chance draws a wave in the section:
-then enough is left each time by itself. A part that comes in at one of those times alone,
+then enough is left each time by itself, but for a time at which next to nothing of the part
+is there, as where its group is gone. A part that comes in at one of those times alone,
 because its group does, is asked about at its highest level that time and all along at the
 others. A bar can be covered at one of those times and heard well at another, a tenth or more
 over the limit. A single bar like that is left as it is, and from then on it is among what

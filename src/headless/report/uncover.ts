@@ -15,7 +15,16 @@ import { type Timeline } from '../piece/timeline'
 import { isDrawn } from '../piece/waves'
 import { listed } from '../names'
 import { quoted } from '../say'
-import { comesUpIn, exactly, type Fade, fadesThrough, type HiddenIn, isMissedIn } from './covered'
+import {
+  comesUpIn,
+  exactly,
+  type Fade,
+  fadesThrough,
+  type HiddenIn,
+  isMissedIn,
+  loudIn,
+  loudOver,
+} from './covered'
 import {
   broughtUp,
   type Curve,
@@ -224,9 +233,16 @@ function standingOf(
     const isUpIn = (name: string): boolean =>
       (comesUp ??= comesUpIn(heard, index, gains.get(index))).has(name)
     const isLeft = (each: HiddenIn): boolean => {
-      const isAll = each.some === undefined && (fades.length === 0 || isUpIn(each.section.name))
+      const { name } = each.section
+      const isAll =
+        each.some === undefined && (fades.length === 0 || before.has(name) || isUpIn(name))
       const louder = isAll ? gains : asked
-      return timesOf(heard, each).every((there) => leaves(each, there, louder) >= enough)
+      // It is not asked for at a time at which next to nothing of it is there, as where its group is gone then.
+      const times = timesOf(heard, each).map((there) => ({
+        there,
+        loud: loudOver(masking.heard([index], there, gains), there),
+      }))
+      return loudIn(times).every(({ there }) => leaves(each, there, louder) >= enough)
     }
     if (!meant.every((line) => isLeft(line.its))) return false
     // A section in which it is more than that only once it is changed is asked about from then on, and has to be fine as well.

@@ -6,7 +6,7 @@ import { type Section } from '../piece/format'
 import { dbOf, gainOf, HOP_SEC } from '../piece/series'
 import { type Standing } from './crowd'
 import { barsAtWork, type HeardBar, type HeardPiece, LOOK_SEC } from './heard'
-import { type GainAt, type Rows } from './masking'
+import { type GainAt, type HeardShare, type Rows } from './masking'
 import { inItsSection } from './moments'
 import { type PartRows } from './rows'
 
@@ -157,12 +157,10 @@ export function comesUpIn(
   const loud = crowds.flatMap(({ section: { name }, stretches, standing }) => {
     const found = standing.get(index)
     if (!found) return []
-    const { alone } = gains ? masking.heard([index], stretches, gains) : found
-    const rows = stretches.reduce((sum, { from, to }) => sum + to - from, 0)
-    return [{ name, loud: alone / Math.max(1, rows) }]
+    const there = gains ? masking.heard([index], stretches, gains) : found
+    return [{ name, loud: loudOver(there, stretches) }]
   })
-  const least = Math.max(...loud.map((each) => each.loud)) * PASSED_OVER
-  return new Set(loud.filter((each) => each.loud > 0 && each.loud >= least).map(({ name }) => name))
+  return new Set(loudIn(loud).flatMap((each) => (each.loud > 0 ? [each.name] : [])))
 }
 
 /** The bars in which a part does something, in the sections it plays in, with what is left of it in each. */
@@ -172,7 +170,7 @@ function barsOf(heard: HeardPiece, index: number): OwnBar[] {
     const crowd = crowds.find(({ section }) => section.name === bar.place.section.name)
     const found = crowd?.standing.get(index)
     if (!found) return []
-    const loud = masking.heard([index], [bar]).alone / Math.max(1, bar.to - bar.from)
+    const loud = loudOver(masking.heard([index], [bar]), [bar])
     return [{ ...bar, loud, left: masking.heard(found.voice, [bar]).share / found.least }]
   })
   const levels = all.map((bar) => Math.max(...levelsIn(masking.parts[index], bar)))
@@ -282,8 +280,14 @@ function highestOn(rows: PartRows, { up, bars }: Way): number {
   return highest
 }
 
-/** The bars in which a part is more than next to nothing, beside the one in which it is loudest. */
-function loudIn(own: readonly OwnBar[]): OwnBar[] {
+/** How loud a part is by itself over some stretches, in no unit: the same however long they are. */
+export function loudOver({ alone }: Pick<HeardShare, 'alone'>, stretches: readonly Rows[]): number {
+  const rows = stretches.reduce((sum, { from, to }) => sum + to - from, 0)
+  return alone / Math.max(1, rows)
+}
+
+/** Where a part is more than next to nothing, beside where it is loudest of all. */
+export function loudIn<Its extends Pick<OwnBar, 'loud'>>(own: readonly Its[]): Its[] {
   const loudest = Math.max(0, ...own.map(({ loud }) => loud))
   return own.filter(({ loud }) => loud >= loudest * PASSED_OVER)
 }
@@ -356,8 +360,9 @@ export interface Fade {
  * Where a part comes in or dies away in the sections that it is hidden in, and
  * can go on doing so, together with the bars beside those in which it is next to
  * nothing. It cannot where some of those bars stay as they are, nor where it is
- * more than that in the bar that comes there, about as far down, and has to be
- * heard in it as well. With `isCut` such a way is over where a section is.
+ * more than that in the bar that comes there, about as far down or further, and
+ * has to be heard in it as well. With `isCut` such a way is over where a section
+ * is.
  */
 export function fadesThrough(
   heard: HeardPiece,
@@ -374,7 +379,7 @@ export function fadesThrough(
   const own = barsOf(heard, index)
   /** A bar of a section, whichever time that is played: what is written for it is done each time. */
   const nth = (bar: HeardBar): string => `${bar.place.section.name} ${inItsSection(bar)}`
-  const [plays, loud] = [own, loudIn(own)].map((its) => new Set(its.map(nth)))
+  const plays = new Set(own.map(nth))
   const isIn = ({ section }: HiddenIn, { place }: HeardBar): boolean =>
     place.section.name === section.name
   const isChanged = (bar: HeardBar): boolean => hidden.some((its) => isIn(its, bar))
@@ -384,15 +389,18 @@ export function fadesThrough(
       .map(nth),
   )
   const along = new Set(ways.flatMap(({ way }) => way.bars.map(({ number }) => number)))
-  const stops = heard.bars.filter((bar) => along.has(bar.number) || loud.has(nth(bar)))
-  const stopsAt = new Set(stops.map(({ number }) => number))
-  /** Whether its level is about the same from one bar to the next. */
-  const isNear = (one: HeardBar, next: HeardBar): boolean =>
-    Math.abs(levelsIn(rows, next)[0] - levelsIn(rows, one)[1]) < FADES
+  const stops = new Set([...along, ...loudIn(own).map(({ number }) => number)])
+  /** How much further up its level is in the bar at which such a way stops than at the soft end of it, in dB. */
+  const upAt = (stop: HeardBar, end: HeardBar, up: number): number =>
+    up > 0
+      ? levelsIn(rows, stop)[1] - levelsIn(rows, end)[0]
+      : levelsIn(rows, stop)[0] - levelsIn(rows, end)[1]
   const rowsOf = (from: number, to: number): Rows =>
     exactly({ startSec: heard.bars[from - 1].startSec, endSec: heard.bars[to - 1].endSec })
   return ways.flatMap(({ way, bars }): Fade[] => {
-    const { beside, stop } = besideOf(way, bars, stopsAt, loop && !isCut)
+    // Where all of it lies in what stays as it is, nothing goes on there: the bars beside it wait for another one.
+    if (!way.bars.some(isChanged)) return []
+    const { beside, stop } = besideOf(way, bars, stops, loop && !isCut)
     const isLeft = way.bars.some(
       (bar) => isChanged(bar) && plays.has(nth(bar)) && !meant.has(nth(bar)),
     )
@@ -400,8 +408,7 @@ export function fadesThrough(
     const end = beside.at(-1) ?? way.bars[way.up > 0 ? 0 : way.bars.length - 1]
     const isBeside =
       stop !== undefined && plays.has(nth(end)) && meant.has(nth(stop)) && !along.has(stop.number)
-    const isHeld = isBeside && (way.up > 0 ? isNear(stop, end) : isNear(end, stop))
-    if (isLeft || isHeld) return []
+    if (isLeft || (isBeside && upAt(stop, end, way.up) < FADES)) return []
     const its = new Set([...way.bars, ...beside].map(({ number }) => number))
     const runs = inRows(
       heard.bars.filter((bar) => its.has(bar.number) && isChanged(bar)),
