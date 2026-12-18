@@ -1786,6 +1786,20 @@ describe('what a report said of a version and nobody answered there', () => {
     expect((await left()).slice(1)).toEqual(['too_peaky of harbour-at-six@5'])
   })
 
+  it('is left also under a code that a later version of this package kept, and that has no question here', async () => {
+    const { host, likes, tell, left } = asked()
+    const its = said({ remarks: [thirds([inBar(3)]), DARK] })
+    await likes(its)
+    await likes(its)
+    await tell({ of: 'harbour-at-six@2', fine: ['dark'] })
+    for (const { name, record } of (await host.records?.all('verdicts')) ?? []) {
+      const later = JSON.stringify(record).replaceAll('low_thirds', 'new_low')
+      const kept = JSON.parse(later.replaceAll('"dark"', '"new_dark"')) as JsonObject
+      await host.records?.keep('verdicts', name, kept)
+    }
+    expect(await left()).toEqual([1, 2].map((version) => `new_low of harbour-at-six@${version}`))
+  })
+
   it('is left where the next word on that version was held against a report that says it no more', async () => {
     const { host, likes, tell, left } = asked()
     await likes(said({ remarks: [DARK] }))

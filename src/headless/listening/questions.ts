@@ -147,10 +147,14 @@ export function questionOf(claim: Claim, at: Moment, report: AskedOf): string | 
   return typeof asks === 'function' ? asks(claim, at, report) : undefined
 }
 
-/** What to ask about all of a sound, for what is true of all of it. Undefined for what is heard somewhere. */
+/**
+ * What to ask about all of a sound, for what is true of all of it. Undefined for
+ * what is heard somewhere, and for a code of a later version of this package: a
+ * report that was kept can have one.
+ */
 export function questionOfAll(claim: Claim): string | undefined {
   const asks: Asks | AsksOfAll = QUESTIONS[claim.code]
-  return typeof asks === 'function' ? undefined : asks.ofAll(claim)
+  return typeof asks === 'object' ? asks.ofAll(claim) : undefined
 }
 
 const the = (part: string): string => `the ${part}`
