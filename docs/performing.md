@@ -80,7 +80,10 @@ hand in a part of its own is another player with a line of its own.
 
 ## Whose hand plays
 
-The `hand` of the document comes first. Where it names none, the sound says it:
+The `hand` of the document comes first: the one a part names, and else the one
+the piece does. What a piece names plays all of it but the drums, so a kit, and a
+part whose role is a drum, are played as if it named none. Where the document
+names no hand, the sound says it:
 
 1. **An instrument of the package**, by what it is, whatever its preset calls
    itself. The flutes of an organ are played from its keys. The list is
@@ -309,8 +312,10 @@ itself does there, and never the other way. The rest of what lies between the
 two places goes evenly, from the one to the other. Where the line itself steps
 as far as that, each section is as if it stood alone. Nothing goes on over a
 section in which the part does nothing. Where a piece goes round, its last
-section meets its first. What a piece has before its first section, a pickup, is
-struck as a part of that. All of this is **chosen**.
+section meets its first. A pickup is played with the section it leads into, each
+time that comes: how hard it is struck, how far its line is ahead and how long it
+is held. What it is written over is played as it is without one. All of this is
+**chosen**.
 
 This is how much louder the first bar of a section came out than the last bar
 before it, for a tune in quarters that stays about where it is and is written to
@@ -341,18 +346,45 @@ is meant.
 
 ### Timing (`timing.ts`)
 
-| What                       | Figure                                                                                         | Where from                                                                                                                                                                                                  |
-| -------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The line comes first       | 1.12 ms per unit it stands over the rest, +1.3 ms, up to 36 units                              | Vienna, fitted over the 12,301 strokes: `lead_ms = 1.12 × units + 1.3` (r² 0.23); median lead 20.8 ms. Past 35 units it grows no more                                                                       |
-| A chord is spread          | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes, the line among them                                   | Vienna, by the count of notes in the stroke. It is what a stroke aims at: what the line is ahead is taken off it                                                                                            |
-| Held into the next note    | 50 ms                                                                                          | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                                                                                                 |
-| Let go early               | to 0.55 of what was written in a section where the part has a pedal, to 0.82 where it has none | Vienna measured 0.5–0.6 over whole performances, which is the pedal doing it: the hand leaves the key and the string rings on. With nothing to hold the sound that leaves holes, so there this is kept mild |
-| The last stroke of a piece | as long as it is written                                                                       | Vienna: with the pedal it sounded for 0.94 to 3.17 times what is written, in the middle of the 22 performances of each piece                                                                                |
+| What                       | Figure                                                                                                                                        | Where from                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The line comes first       | 1.12 ms per unit it stands over the rest, +1.3 ms, up to 36 units                                                                             | Vienna, fitted over the 12,301 strokes: `lead_ms = 1.12 × units + 1.3` (r² 0.23); median lead 20.8 ms. Past 35 units it grows no more                                                                                                                                                                                                                                                                                                                                     |
+| A chord is spread          | 16, 29, 35, 39 ms for 2, 3, 4, 5+ notes, the line among them                                                                                  | Vienna, by the count of notes in the stroke. It is what a stroke aims at: what the line is ahead is taken off it                                                                                                                                                                                                                                                                                                                                                          |
+| No note is moved further   | than four tenths of the way to the next stroke of its part, in whichever section that is                                                      | **Chosen**, so that no stroke reaches into the next one                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| A chord is struck          | within six tenths of what its instrument takes for one, where that has an end: 60 ms on `bent-blade`, 50 on `pedal-steel`, 30 on `chord-harp` | The time is the instrument's own. Six tenths of it is **chosen**                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Held into the next note    | 50 ms, and nothing where the instrument joins a key that is still held to the next one                                                        | Vienna: 35% of abutting melody notes held on, median +53 ms                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Let go early               | to 0.55 of what was written where a foot holds the note, to 0.82 where none does                                                              | Vienna measured 0.5–0.6 over whole performances, which is the pedal doing it: the hand leaves the key and the string rings on. So 0.55 is that figure. The 0.82 where no foot holds the note is **chosen**: the releases that were counted are of notes played with a pedal in use, and were not told apart by whether the dampers were down, so nothing is measured of this one. Shortening as far with nothing to hold the sound leaves holes, so there it is kept mild |
+| And no sooner              | than half a second before the end that is written                                                                                             | Vienna: the key went up a median 0.42 s before the end of a note written to sound 0.7 to 1.2 s, and 0.46 s before that of one of 1.2 to 2 s and of one of 2 to 3 s alike. In three quarters of them it was 0.53, 0.65 and 0.65 s at most. Longer notes were too few to go by, 236 of 43,083                                                                                                                                                                               |
+| A foot holds a note        | where the pedal is nine tenths of the way down or more, from when the key goes up until 30 ms before the end that is written                  | **Chosen**                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| The last stroke of a piece | as long as it is written                                                                                                                      | Vienna: with the pedal it sounded for 0.94 to 3.17 times what is written, in the middle of the 22 performances of each piece                                                                                                                                                                                                                                                                                                                                              |
 
 How early the last note of a phrase is let go goes with the `length` of the
-hand. A bow, at 1.4, keeps three quarters of what is written. `"length": 0`
-holds it to its end, and every other note as long as it is written. A quarter of
-it is left however much is asked for.
+hand, and so does the half second. A bow, at 1.4, keeps three quarters of what is
+written, and of a chord of sixteen seconds all but 0.7. `"length": 0` holds the
+note to its end, and every other one as long as it is written. A quarter of it is
+left however much is asked for.
+
+A few instruments make something else of their keys than one strike for each.
+`src/headless/piece/voices.ts` says which. On three of them a key that comes too
+late for a chord is no part of it: `pedal-steel` picks no string for it and bends
+one that is held, `bent-blade` slides to it from another note of the chord, and
+`chord-harp` sweeps the whole chord again.
+
+Some take a key that is still held together with the next one. The basses of one
+voice, `acid-bass`, `fm-bass`, `ladder-bass` and `sub-bass`, slide from the one
+to the other. So do `pedal-steel` where its `range` is over 0, `hand-horn` where
+its `play` is Solo and `ember` where its `voiceMode` is Legato, and not all of
+them strike anything then. `chord-harp` plucks the strings of both. On these a
+hand ends each note as the next one begins, so that each is struck by itself.
+What the document holds over others, such as a chord under a tune or a string of
+a strum, goes on over them as it is written. It ends just before what is struck
+where it is written to end, so no key of a chord is still down as the next chord
+begins. A `hold` is not struck by a hand. It ends with its section, and what
+comes next can be struck a few milliseconds before that.
+
+A key that is written twice in one stroke, for the tune and for the chord under
+it, goes down once: with the line where that is its note, and else with the first
+of the two.
 
 What comes of the spread, on a felt piano with nothing that strays: two, three,
 four and five notes alone lie over 18, 24, 30 and 34 ms. Under a tune that is
@@ -394,7 +426,8 @@ bars, and one of 2 makes it 1.43.
 
 A piece does not slow at its end where somebody keeps time there, where it goes
 round, or where its own `tempo` falls there. In that case nothing is taken off
-what is written.
+what is written. In a game every piece goes round, also one without `"loop"`, so
+none of them slows down there.
 
 Set beside the same 88 performances, each half beat is this far from as long as
 a pianist makes it, in percent, in the mean of the four pieces. In the quickest
@@ -415,8 +448,8 @@ much that no rule here knows.
 - It does not touch the strokes of a kit. What a drummer's hands do is already
   in `feel`.
 - It writes no pedal, no filter and no automation. Those are the piece's. It
-  does ask whether the part has a pedal, because a hand that knows a foot will
-  hold the sound lets a key go sooner.
+  does ask where the foot is, because a hand that knows a foot will hold the
+  sound lets a key go sooner.
 - It plays the same notes in the same way each time they come, but for what the
   `feel` lets them stray and for how a line goes on from the section before them
   and into the one after. What is different when a tune returns is for whoever
@@ -433,11 +466,19 @@ much that no rule here knows.
 
 - In Node under Vitest: `music-performing.test.ts` holds the timing, the hands,
   whose table on this page it compares with the code, and what is read of a
-  document, `music-performing-touch.test.ts` the touch,
+  document, `music-performing-timing.test.ts` the timing over the end of a
+  section and on an instrument with ways of its own,
+  `music-performing-touch.test.ts` the touch,
   `music-performing-onward.test.ts` what goes on over the end of a section,
   `music-performing-bend.test.ts` the clock, `piece-depth.test.ts` the depth and
   `piece-whose-hand.test.ts` whose hand plays. `piece-performing.test.ts` and
-  the two beside it, `-touch` and `-clock`, hold them in whole pieces.
+  the three beside it, `-timing`, `-touch` and `-clock`, hold them in whole
+  pieces.
+- `piece-performing-heard.test.ts` renders a chord by the hand of each instrument
+  of the package that has one, as it comes and with a `spread` of 2, and finds
+  every note of it, none more than 12 dB softer than where all are struck at one
+  instant. On each instrument that joins what is held it finds every note of a
+  line struck as it is where no two of them touch.
 - The figures were measured with scripts over the Vienna corpus on one machine,
   and so were both tables of how near it comes. The corpus is not in this
   repository and neither are the scripts: a performance recording does not

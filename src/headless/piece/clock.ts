@@ -10,7 +10,8 @@ import { Timeline } from './timeline'
 /**
  * Where a piece lies in time: as it is written, and with the give and take of
  * whoever performs it. Where it is `alike`, a section is played each time it
- * comes as it was the first time.
+ * comes as it was the first time. That is how a game has it, round and round,
+ * so nobody slows down there for an end, whatever the piece says of a loop.
  */
 export function timelineOf(piece: Piece, alike = false): Timeline {
   const { form, loop, parts } = piece
@@ -22,7 +23,7 @@ export function timelineOf(piece: Piece, alike = false): Timeline {
   }))
   const bend = bendTempo(
     players.filter(({ notes }) => notes.length > 0),
-    pieceAt(piece, written),
+    { ...pieceAt(piece, written), loop: loop || alike },
   )
   if (bend.length === 0) return written
   return new Timeline(form, loop, (section) => (isSteady(piece, section) ? [] : bend), alike)
