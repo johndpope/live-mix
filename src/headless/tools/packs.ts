@@ -38,23 +38,30 @@ export interface LyingIn extends Lying {
   readonly place: SoundPlace
 }
 
-/** All that lies in a place, each with the folders it is in from there on. What is there twice is told of twice. */
+/**
+ * All that lies in a place, each with the folders it is in from there on. What is there twice is
+ * told of twice. What has gone from a folder is no longer in it, but where that is not there
+ * itself: its disk can come back with all of it.
+ */
 export async function lyingIn(library: ToolLibrary, within: Within): Promise<LyingIn[]> {
   const { hits } = await library.search({ within, limit: Infinity })
-  const roots = new Map(library.folders().map(({ id, path }) => [id, path]))
+  const folders = library.folders()
+  const roots = new Map(folders.map(({ id, path }) => [id, path]))
+  const there = new Set(folders.flatMap(({ id, there: isThere }) => (isThere ? [id] : [])))
   // It is looked for as a search does, which takes a part of a name for the whole of it.
   const names = compared(namesIn(within.path ?? ''))
   const asked = within.whole ? `${names}/` : names.slice(1)
   const inPlace = (entry: LibraryEntry): LyingIn[] =>
     placesOf(library, entry).flatMap((place) => {
-      const { folder, path } = place
+      const { folder, path, away = false } = place
       if (within.folder !== undefined && folder !== within.folder) return []
-      const folders = path.split('/').slice(0, -1)
-      for (let count = 0; count <= folders.length; count += 1) {
-        const over = folders.slice(0, count)
+      if (away && there.has(folder)) return []
+      const way = path.split('/').slice(0, -1)
+      for (let count = 0; count <= way.length; count += 1) {
+        const over = way.slice(0, count)
         if (!`${compared(over)}/`.includes(asked)) continue
         const at = [roots.get(folder) ?? '', ...over].join('/')
-        return [{ entry, folders: folders.slice(count), at, place }]
+        return [{ entry, folders: way.slice(count), at, place }]
       }
       return []
     })

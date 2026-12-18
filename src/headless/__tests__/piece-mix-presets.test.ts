@@ -116,7 +116,7 @@ describe('a chain for the mix by its name', () => {
     const first = await mixed({ preset: 'House and garage', fadeOut: 8 })
     expect(first.document?.mix).toEqual({ ...HOUSE, fadeOut: 8 })
     expect(lines(first)).toEqual([
-      `mended: mix.preset: the chain "House and garage" is on, and is kept as what it stands for: ${JSON.stringify(HOUSE)}. A change turns one of its knobs by its name: {"mix": {"moves": {"ambient-eq.air": …}}}`,
+      `mended: mix.preset: the chain "House and garage" is on, and is kept as what it stands for: ${JSON.stringify(HOUSE)}. A change sets one of its knobs to another value by its name: {"mix": {"moves": {"ambient-eq.air": …}}}`,
     ])
     const again = await checkPiece(first.document)
     expect(lines(again)).toEqual([])
@@ -186,8 +186,12 @@ describe('a chain for the mix that a change names', () => {
   })
 
   it('has beside it what the change says beside it', () => {
-    const { document } = changed({ preset: 'Slow and wide', peak: -2 })
+    const { document, issues } = changed({ preset: 'Slow and wide', peak: -2 })
     expect(document.mix).toEqual({ preset: 'Slow and wide', peak: -2 })
+    // The peak that was sent is there, so nobody is told that one went.
+    expect(issues.map(issueLine)).toEqual([
+      'mix.preset: is all of a mix, so "loudness", "into" and "effects" of the one before went',
+    ])
   })
 
   it('leaves a mix alone where it takes one away, and says how that is done', async () => {

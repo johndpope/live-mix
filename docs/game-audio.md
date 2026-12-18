@@ -289,7 +289,12 @@ from a stranger fetches nothing from elsewhere.
 `createGameAudio` takes a bank as it came out of JSON and reads it with `readBank`,
 which a program can call by itself:
 
+<!-- example: examples/headless/read-a-bank.ts -->
+
 ```ts
+// What is wrong with a bank, all of it at once, and what a game can play of it
+// all the same.
+
 import { readBank } from '@kieranklaassen/live-mix/game'
 import { issueLine } from '@kieranklaassen/live-mix/headless'
 
@@ -297,6 +302,7 @@ const { value, issues } = readBank({
   sounds: { step: { sond: 'footstep-snow' }, door: { sound: 'door-creak', level: 40 } },
 })
 for (const issue of issues) console.log(issueLine(issue))
+console.log(`left to play: ${Object.keys(value?.sounds ?? {}).join(', ')}`)
 ```
 
 Every mistake is told at once. An issue has `path`, which is its place, `message`,
@@ -306,6 +312,7 @@ Every mistake is told at once. An issue has `path`, which is its place, `message
 sounds.step.sond: there is no "sond" here. Nearest: sound.
 sounds.step: has nothing to play: it needs a "sound", or "files" once it is baked
 sounds.door.level: a level in dB goes from -60 to 24: 40 was brought to 24
+left to play: door
 ```
 
 `value` holds what could be read all the same: one mistyped name is no reason for
@@ -1102,6 +1109,8 @@ made: sounds.step, sounds.plank, sounds.door, sounds.bell, sounds.fire, sounds.o
 A player fetches 6.1 MB in 26 files: 3.7 MB of sounds, 2.0 MB of music, 429 KB of beds and 48 KB of stings. The largest: music.evening (2.0 MB), sounds.owl (1.3 MB) and sounds.step (718 KB).
 Once it is decoded that is 55.0 MB. The largest: music.evening (34.4 MB), sounds.fire (4.4 MB) and ambience.outside.beds.wind (4.4 MB).
 
+dials: "storm" turns ambience.outside.beds.storm and ambience.outside.now_and_then.owl. "danger" turns music.evening.layers.drums.
+
 The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-mix/game, where "bank" is what is in bank.json and "base" the address of its folder, with a slash at the end. The code for it, and a page to try the folder, are in music_guide under "game-code".
 ```
 
@@ -1154,6 +1163,10 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   what does not end where it began jumps back at that seam, and the answer names it.
   Let it end where it begins, and give an LFO a round that goes into the beats of the
   piece.
+- **What rings on after a phrase** is in its file, once for each layer, so many short
+  sections take more memory than a few long ones. Sixteen bars at 84 beats a minute, as
+  three layers with a hall, were 66.1 MB decoded as eight sections of two bars, and
+  54.2 MB as two of eight with the same notes.
 - **Under a [pedal](./pieces.md#the-sustain-pedal)** a phrase rings on over the one
   that follows it in the form, until the pedal comes up there. What a phrase rings on
   with is in its file, and with it what the sections after it do to that: one that
@@ -1170,7 +1183,8 @@ The game plays it with createGameAudio({ bank, base }) of @kieranklaassen/live-m
   one that is far louder than the others, a section that is over 1 dB louder or softer
   beside the rest than in its piece, a part that its instrument plays over 1 dB louder or
   softer where a phrase begins with it at rest, a layer that is silent, a line that is
-  not there, and every recording that came from elsewhere with the credit it asks for.
+  not there, and every recording that did not come with the package, with the credit it
+  asks for.
 - **With mistakes** in the bank nothing is written, and all of them are told at
   once.
 - `variations` that are left out come from the recipe there, and a part of live
@@ -1203,7 +1217,11 @@ rehearsal alone. The last of them is a remark, and the others are problems:
 | `never_heard`  | Something that it asks for was dropped every time, since too much else was heard or it had waited too long |
 | `covered_line` | What plays under a spoken line is too near to it                                                           |
 | `cut_music`    | Music was left in the middle of a phrase, since none of its phrases ended in time                          |
-| `as_made`      | Something came out otherwise than the bank has it, such as a bed that does not go round                    |
+| `as_made`      | Something came out otherwise than the bank or the script has it, such as a bed that does not go round      |
+
+Where a rehearsal is over before music that was asked for has come, or before a layer that a
+dial let go has left, such a remark says with how many `seconds` that is heard. Where that
+would be more than 600, the most there are, it says to do that earlier in the script.
 
 ```json
 {

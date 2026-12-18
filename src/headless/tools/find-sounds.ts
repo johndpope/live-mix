@@ -257,18 +257,25 @@ function bankListed(all: readonly CatalogueEntry[], { kind }: Asked, rejected: R
 const isMadeHere = ({ entry }: SearchHit): boolean =>
   entry.type === 'instrument' && entry.own?.version !== undefined
 
-/** How what was found is used, with the first of each as the example. */
-async function usage({ own, made, bank }: Told, works: ToolHost['works']): Promise<string> {
+/**
+ * How what was found is used, with the first of each as the example. A
+ * person's own is none where it is only `near` to what something else is.
+ */
+async function usage(
+  { own, made, bank }: Told,
+  works: ToolHost['works'],
+  near: boolean,
+): Promise<string> {
   const written = ({ id, preset }: CatalogueEntry, field: 'sound' | 'device'): string =>
     JSON.stringify({ [field]: id, ...(preset !== undefined && { preset }) })
   const played = bank.find(({ kind }) => kind !== 'effect')
   const effect = bank.find(({ kind }) => kind === 'effect')
   const recipe = bank.find(({ kind }) => kind === 'recipe')
-  const [hit] = own
+  const [hit] = near && (made.length > 0 || played) ? [] : own
   const isByName = hit !== undefined && isMadeHere(hit)
   const first = isByName
     ? await playedAs(hit.entry.name, hit.entry, works)
-    : [...own.map(({ entry }) => entry.id), ...made.map(newestOf)].at(0)
+    : (hit?.entry.id ?? made.map(newestOf).at(0))
   const sound = first ? JSON.stringify({ sound: first }) : played && written(played, 'sound')
   const isLoop = own.some(({ entry }) => entry.type === 'sound' && entry.loop.value)
   return [
@@ -340,6 +347,12 @@ function ownHeading({ length }: Told['own'], { count }: NonNullable<Found['own']
   return `In the library${many}${like ? `, the most like ${quoted(like.name)} first` : ''}:`
 }
 
+/** The word for what is asked for, where a person has others of its kind and nothing that is called so: keys, and no harpsichord. */
+function lacking({ own }: Found, { text = '' }: Look): string | undefined {
+  const word = readWords(text).families.at(0)?.word
+  return word !== undefined && own?.unused.includes(word) ? word : undefined
+}
+
 async function findSounds(
   { text: words, in: folder, seconds: sent, ...others }: Sent,
   host: ToolHost,
@@ -378,9 +391,14 @@ async function findSounds(
     library ? entryLine(library, entry, { piece: named.piece, why }) : ''
   // Without words all of a kind is to be listed, and nothing is only near to that.
   const isList = look.text === undefined && look.like === undefined
+  const lacks = lacking(found, look)
   const said: string[] = []
   if (own && told.own.length > 0) {
-    said.push(headed(ownHeading(told.own, own, look), told.own.map(ownLine)))
+    const heading =
+      lacks === undefined
+        ? ownHeading(told.own, own, look)
+        : `Nothing in the library is called ${quoted(lacks)}. The nearest in it:`
+    said.push(headed(heading, told.own.map(ownLine)))
   } else if (own && isList) {
     said.push(await noneSaid(asked, named, host, run, rejected, own.out.size > 0))
   } else if (own && made.length + told.bank.length > 0) {
@@ -417,7 +435,7 @@ async function findSounds(
     ...(without.length + made.length === 0 ? unmet(found) : []),
     ...(own?.scan ? [scanSaid(own.scan)] : []),
     ...(library && !own && look.where !== 'built-in' ? [noFolders(host)] : []),
-    ...(isAnyNamed ? [await usage(told, host.works)] : []),
+    ...(isAnyNamed ? [await usage(told, host.works, lacks !== undefined)] : []),
   )
   return { text: [...rejected.unread, ...said].join('\n\n'), data: dataOf(told) }
 }

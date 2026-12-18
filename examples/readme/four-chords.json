@@ -1,0 +1,10 @@
+{
+  "piece": {
+    "title": "Four chords",
+    "tempo": 72,
+    "parts": { "keys": "felt-piano", "bass": "string-bass" },
+    "sections": {
+      "A": { "chords": "Dm9 | G13 | Cmaj9 | A7b9", "play": { "keys": "chords", "bass": "bass" } }
+    }
+  }
+}

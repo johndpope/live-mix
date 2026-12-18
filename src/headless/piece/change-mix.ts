@@ -55,7 +55,11 @@ export function mixGivesWay(document: JsonObject, change: JsonObject): GivenWay[
   const isOther = typeof preset !== 'string' && effects !== undefined
   if (!chain && !isTaken && !isOther) return []
 
-  const all = { from: mix, keys: CHAIN_FIELDS, path: inside(MIX, 'preset'), why: 'is all of a mix' }
+  const all: GivenWay = {
+    ...{ from: mix, path: inside(MIX, 'preset'), why: 'is all of a mix' },
+    // What is sent beside the chain takes the place of what was there by itself.
+    keys: CHAIN_FIELDS.filter((key) => !says(change, [MIX, key])),
+  }
   const given = chain ? [all] : []
   const [before, after] = [mix, isOther ? { ...mix, ...changes } : changes].map(throughEffects)
   if (!before || !after) return given

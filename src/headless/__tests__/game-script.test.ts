@@ -200,7 +200,10 @@ describe('what is wrong in a script', () => {
       { at: 1, hold: 'door' },
       { at: 2, play: 'engine' },
     ])
-    // A bake sees to it that what is held goes round, so it has to be told.
+    // Most of what is meant to be held is struck once. A bake sees to it that the rest goes round, so it has to be told.
+    expect(held).toMatch(
+      /^script\[0\]\.hold: "door" is not held in the bank\. "play" plays it once/,
+    )
     expect(held).toContain('{"sounds":{"door":{"held":true}}}')
     expect(kept).toContain('"hold"')
   })

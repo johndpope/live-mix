@@ -49,6 +49,8 @@ The third line builds the package on the spot, which takes a minute or two and
 to, as `--allow-git=root` does. It may warn at the end that a script of the package
 was blocked: that script has run by then. Then this makes four bars of piano and bass:
 
+<!-- example: examples/readme/four-chords.json -->
+
 ```sh
 live-mix make-music '{"piece": {
   "title": "Four chords",
@@ -84,11 +86,17 @@ The pages in [skills/](./skills) tell an agent how music is made with this progr
 a piece gets its idea and its tune comes back, how recordings become one record, how it is
 written, mixed and checked. Others are on a piece that tells a story, on sound effects, on
 your own recordings and on the sound of a whole game. With the program installed as above,
-any client of the Model Context Protocol can start it. For Claude Code, in the same folder:
+a client of the Model Context Protocol starts it as a server. For Claude Code, in the same
+folder:
 
 ```sh
 claude mcp add --scope user live-mix -- "$PWD/node_modules/.bin/live-mix" mcp
 ```
+
+Claude Code 2.1.352 takes this line, and both official client libraries of the protocol use
+the server. Nobody has tried yet whether Claude Code then starts it, nor any other client,
+nor the lines below for the skills and the plug-in
+([what was checked](./docs/mcp.md#what-was-checked-and-what-was-not)).
 
 The skills are folders that you copy to where your agent looks for them, or that
 `npx skills add kieranklaassen/live-mix` and `gh skill install kieranklaassen/live-mix`

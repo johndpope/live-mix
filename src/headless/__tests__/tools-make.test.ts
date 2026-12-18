@@ -781,19 +781,26 @@ describe('a making that outlasts the call', () => {
   it('goes on, and the next call waits for the same', async () => {
     const { text, data } = await call({ tune: RAIN })
     expect(text).toContain('rain is being made: 25% is done, a quarter of it is made.')
-    expect(text).toContain('Call make_music again with {"from":"rain"} and nothing else')
+    const next = 'Call make_music again with {"from":"rain@draft"} and nothing else'
+    expect(text).toContain(next)
     expect(data).toEqual({ making: 'rain', done: 0.256 })
-    expect(await done({ from: 'rain' })).toContain('is being made')
+    // By that name or by its title it is waited for, and each answer asks for the same call.
+    for (const from of ['rain@draft', 'rain']) expect(await done({ from })).toContain(next)
     open()
-    expect(await done({ from: 'rain' })).toMatch(/^rain@1 is made/)
+    expect(await done({ from: 'rain@draft' })).toMatch(/^rain@1 is made/)
     expect(made).toEqual([3])
     expect(await done({ from: 'rain' })).toMatch(/^This is rain@1/)
   })
 
-  it('has a whole one of its name made beside it', async () => {
+  it('has a whole one of its name made beside it, which its draft is of from then on', async () => {
     await call({ tune: RAIN })
-    await call({ from: 'rain', tune: { ...RAIN, number: 5 } })
+    const { text } = await call({ from: 'rain', tune: { ...RAIN, number: 5 } })
+    expect(text).toContain('again with {"from":"rain@draft"} and')
+    // The first is still waited for by what was sent, and no longer by a name that is not its own.
+    expect(await done({ tune: RAIN })).toContain('again with {"from":"rain"} and')
     open()
+    expect(await done({ from: 'rain@draft' })).toMatch(/^rain@\d is made/)
+    expect((await keptAs('rain')).document).toMatchObject({ number: 5 })
     expect(made).toEqual([3, 5])
   })
 
@@ -824,7 +831,7 @@ describe('a making that outlasts the call', () => {
     })
     await call({ from: 'rain@1', change: { number: 4 } })
     expect(await refusal({ from: 'rain', change: { number: 5 } })).toBe(
-      'rain is being made. Wait for it with {"from":"rain"}, and then send the change. One to the version before it can be sent now: {"from": "rain@1", "change": {…}}.',
+      'rain is being made. Wait for it with {"from":"rain@draft"}, and then send the change. One to the version before it can be sent now: {"from": "rain@1", "change": {…}}.',
     )
     await call({ from: 'rain@1', change: { number: 6 } })
     open()
@@ -834,17 +841,20 @@ describe('a making that outlasts the call', () => {
   it('has no version before it to change, where it is the first', async () => {
     await call({ tune: RAIN })
     expect(await refusal({ from: 'rain', change: { number: 5 } })).toBe(
-      'rain is being made. Wait for it with {"from":"rain"}, and then send the change.',
+      'rain is being made. Wait for it with {"from":"rain@draft"}, and then send the change.',
     )
     open()
   })
 
-  it('is ended by "stop", and nothing of it is kept', async () => {
+  it('is ended by "stop", and is nothing but the draft that it was begun from', async () => {
     await call({ tune: RAIN })
-    expect(await done({ from: 'rain', stop: true })).toContain('The making of rain was ended.')
+    expect(await done({ from: 'rain', stop: true })).toBe(
+      'The making of rain was ended. What was made of it before is as it was, and rain@draft is there to go on from.',
+    )
     open()
     await gate
-    expect(await refusal({ from: 'rain' })).toContain('nothing has been made yet')
+    expect(await host.works.newest({ kind: 'piece', title: 'Rain' })).toBeUndefined()
+    expect(await host.works.open('rain')).toMatchObject({ draft: { document: RAIN } })
   })
 
   it('tells the next call why it failed, and is begun anew after that', async () => {
@@ -859,5 +869,150 @@ describe('a making that outlasts the call', () => {
     open()
     await expect(makeWith(failing, { from: 'rain' }, host, {})).rejects.toThrow('the disk is full')
     expect(await done({ tune: RAIN })).toMatch(/^rain@1 is made/)
+  })
+})
+
+// --- One whose program ends first -------------------------------------------------------------------
+
+describe('what was written', () => {
+  let told: string[]
+
+  /** Calls for something that is still being made when its program ends. Another one goes on over the same works. */
+  async function cutOff(args: JsonObject): Promise<string> {
+    const { works } = host
+    host = hostOf(works, 1)
+    gate = new Promise(() => undefined)
+    told = []
+    const { text } = await call(args, { onKept: (name) => told.push(name) })
+    expect(text).toContain('rain is being made')
+    gate = undefined
+    host = hostOf(works)
+    return text
+  }
+
+  it('is kept before anything is made of it, and is made by its name where the program ended first', async () => {
+    const text = await cutOff({ tune: RAIN })
+    expect(text).toMatch(
+      /\nWhat was sent is kept as rain@draft, so that call makes it where the server was ended in between\.$/,
+    )
+    // Whoever is not there for the answer has heard of it.
+    expect(told).toEqual(['rain@draft'])
+    expect(await done({ from: 'rain' })).toMatch(/^rain@1 is made\./)
+    expect((await keptAs('rain@1')).document).toEqual(RAIN)
+
+    await cutOff({ from: 'rain', change: { number: 4 } })
+    expect(await done({ from: 'rain@draft', change: { about: 'sky' } })).toMatch(
+      /^rain@2 is made\.[^]*since rain@1: /,
+    )
+    expect((await keptAs('rain@2')).document).toEqual({ ...RAIN, number: 4, about: 'sky' })
+    // A whole one of its title takes the place of the last one, as one with a mistake does.
+    await cutOff({ tune: { ...RAIN, number: 5 } })
+    expect(await done({ from: 'rain@draft' })).toMatch(/^rain@3 is made\./)
+  })
+
+  it('is named where its title alone leads to the version that it was a change to', async () => {
+    await done({ tune: RAIN })
+    await cutOff({ from: 'rain', change: { number: 4 } })
+    expect(await done({ from: 'rain' })).toMatch(
+      /^This is rain@1\. A change to it that is not made yet is kept as rain@draft\.\n/,
+    )
+    expect(await done({ from: 'rain@1' })).toMatch(/^This is rain@1\.\n/)
+    await done({ from: 'rain@draft' })
+    expect(await done({ from: 'rain' })).toMatch(/^This is rain@2\.\n/)
+  })
+
+  it('is named there also where a title that comes to the same name had its draft first', async () => {
+    await done({ tune: { ...RAIN, title: 'Rain!' }, check: true })
+    await done({ tune: RAIN })
+    await cutOff({ from: 'rain', change: { number: 4 } })
+    expect(await done({ from: 'rain' })).toMatch(
+      /^This is rain@1\. A change to it that is not made yet is kept as rain-2@draft\.\n/,
+    )
+    expect(await done({ from: 'rain-2@draft' })).toMatch(/^rain@2 is made\./)
+    expect(await done({ from: 'rain' })).toMatch(/^This is rain@2\.\n/)
+  })
+
+  it('is what the call that the answer asks for leads to, whatever its title has already', async () => {
+    await done({ tune: RAIN })
+    await done({ from: 'rain', change: { number: 4 } })
+    const sent: JsonObject[] = [
+      { tune: { ...RAIN, number: 5 } },
+      { from: 'rain@1', change: { number: 6 } },
+      { from: 'rain', tune: { ...RAIN, number: 7 } },
+    ]
+    for (const args of sent) {
+      const next = / again with (.*) and nothing else/.exec(await cutOff(args))?.at(1) ?? ''
+      expect(await done(JSON.parse(next) as JsonObject)).toMatch(/^rain@\d is made\./)
+    }
+    expect(made.slice(-6)).toEqual([5, 5, 6, 6, 7, 7])
+  })
+
+  it('is told of and kept as its own, where another kind of thing has a draft of its title', async () => {
+    const noises: Craft<number> = { ...tunes, kind: 'sound', field: 'noise' }
+    const noise = (args: JsonObject) => makeWith(noises, args, host, {})
+    await done({ tune: RAIN, check: true })
+    host = hostOf(host.works, 1)
+    gate = new Promise(() => undefined)
+    const { text } = await noise({ noise: { ...RAIN, number: 1 } })
+    expect(text).toContain('Call make_sound again with {"from":"rain-2@draft"} and nothing else')
+    expect((await noise({ from: 'rain', stop: true })).text).toMatch(
+      / as it was, and rain-2@draft is there to go on from\.$/,
+    )
+    gate = undefined
+    host = hostOf(host.works)
+    await noise({ from: 'rain-2@draft' })
+    // What was only checked waits for its making, whatever is made of the version meanwhile.
+    await noise({ from: 'rain-2@1', change: { number: 2 }, check: true })
+    await noise({ from: 'rain-2@1', change: { number: 3 } })
+    expect((await noise({ from: 'rain-2@draft' })).text).toMatch(/^rain-2@3 is made\./)
+    expect(made.slice(-1)).toEqual([2])
+    expect(await done({ from: 'rain@draft' })).toMatch(/^rain@1 is made\./)
+  })
+
+  it('takes the place of no draft that was never made, where it is a change to something else', async () => {
+    await done({ tune: RAIN })
+    await done({ from: 'rain@1', change: { number: 6 }, check: true })
+    expect(await cutOff({ from: 'rain@1', change: { number: 4 } })).not.toContain('kept')
+    expect(told).toEqual([])
+    expect(await done({ from: 'rain@draft' })).toMatch(/^rain@2 is made\./)
+    expect((await keptAs('rain@2')).document).toEqual({ ...RAIN, number: 6 })
+  })
+
+  it('is kept again once all that was sent at one time is made, whichever of it has the draft', async () => {
+    await done({ tune: RAIN })
+    host = hostOf(host.works, 1)
+    let open = (): void => undefined
+    gate = new Promise((resolve) => {
+      open = resolve
+    })
+    const changes = [4, 6].map((number) => ({ from: 'rain@1', change: { number } }))
+    // The second leaves the draft to the first one, which is not made yet.
+    for (const sent of changes) await done(sent)
+    open()
+    for (const sent of changes) expect(await done(sent)).toMatch(/^rain@\d is made\./)
+    expect(made).toEqual([3, 4, 6])
+    expect((await keptAs('rain@3')).document).toEqual({ ...RAIN, number: 6 })
+
+    const text = await cutOff({ from: 'rain', change: { number: 5 } })
+    expect(text).toContain('\nWhat was sent is kept as rain@draft, ')
+    expect(await done({ from: 'rain@draft' })).toMatch(/^rain@4 is made\./)
+    expect((await keptAs('rain@4')).document).toEqual({ ...RAIN, number: 5 })
+  })
+
+  it('is all that is kept: a call that only names what is there has written nothing', async () => {
+    await done({ tune: RAIN, check: true })
+    const drafts: unknown[] = []
+    const { works } = host
+    const watched: Works = { ...works, draft: (its) => (drafts.push(its), works.draft(its)) }
+    host = { ...host, works: watched }
+    expect(await done({ from: 'rain@draft' })).toMatch(/^rain@1 is made\./)
+    expect(drafts).toEqual([])
+  })
+
+  it('is made all the same where no draft can be kept', async () => {
+    const draft = (): Promise<never> => Promise.reject(new Error('no room'))
+    host = { ...host, works: { ...memoryWorks(), draft } }
+    expect(await cutOff({ tune: RAIN })).not.toContain('is kept')
+    expect(await done({ tune: RAIN })).toMatch(/^rain@1 is made\./)
   })
 })

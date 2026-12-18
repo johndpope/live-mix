@@ -12,7 +12,7 @@ What a layer takes that is struck, rubbed, scattered, burst, blown or poured.
 - `fade`: the seconds it takes to come in and to go out, as in `[0.2, 1]`.
 - `lowCut` and `highCut`: in Hz. Nothing under the one is heard, and nothing over the other.
 - `reverse`: `true` plays it backwards.
-- `effects`: six at most, each its id, or `{"device": "tape", "preset": "Seasick"}`.
+- `effects`: six at most, each its id, or `{"device": "tape", "preset": "Seasick"}`. The EQ here is `ambient-eq`: `parametric-eq`, `compressor`, `filter`, `delay` and `utility` are for pieces alone.
 - `repeat`: again and again, `every` so many seconds. A ball that comes to rest, each bounce sooner and softer:
 
 ```json sound

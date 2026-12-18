@@ -77,12 +77,76 @@ describe('what is sent to a tool', () => {
     expect(text).toContain(`- "color" ${all}`)
   })
 
+  it('with a word that one argument alone takes is told of that one, whatever it was sent as', async () => {
+    const labels: HeadlessTool = {
+      ...echo(),
+      input: {
+        type: 'object',
+        properties: {
+          sound: { type: 'string' },
+          family: { type: 'string', enum: ['bass', 'lead', 'pad'] },
+          part: { type: 'string', enum: ['lead', 'pad'] },
+        },
+        additionalProperties: false,
+      },
+    }
+    const said = async (args: JsonObject) =>
+      (await callTool(labels, args, HOST)).text.split('\n').slice(1)
+    const isNone = '- "kind" is not a known property.'
+    expect(await said({ sound: 'take 7', kind: 'bass' })).toEqual([`${isNone} Was "family" meant?`])
+    // Two take this one, nothing takes those, and what was sent already is not meant again.
+    const others: JsonObject[] = [{ kind: 'lead' }, { kind: 'harp' }, { kind: 3 }]
+    for (const args of [...others, { family: 'pad', kind: 'bass' }]) {
+      expect(await said(args)).toEqual([`${isNone} It takes sound, family, part`])
+    }
+  })
+
   it('is read where a client sent JSON as a text, all of it or one argument', async () => {
     const args = { piece: { tempo: 84 }, from: 'rain' }
     expect(await call(JSON.stringify(args))).toEqual(ran(args))
     expect(await call({ ...args, piece: '{"tempo": 84}' })).toEqual(ran(args))
     // A text that is wanted as a text stays one.
     expect(await call({ from: '{"tempo": 84}' })).toEqual(ran({ from: '{"tempo": 84}' }))
+  })
+
+  it('is read where a number, or a yes or no, was sent in quotes', async () => {
+    const plain: HeadlessTool = {
+      ...echo(),
+      input: {
+        type: 'object',
+        properties: {
+          ...{ limit: { type: 'integer', minimum: 1 }, seconds: { type: 'number' } },
+          ...{ check: { type: 'boolean' }, stop: { type: 'boolean' }, from: { type: 'string' } },
+        },
+      },
+    }
+    const sent = { limit: '3', seconds: '2.5', check: 'true', stop: 'false', from: '7' }
+    expect(await callTool(plain, sent, HOST)).toEqual(
+      ran({ limit: 3, seconds: 2.5, check: true, stop: false, from: '7' }),
+    )
+    // What the quotes hold is held to the same, and a word is no number.
+    const { text } = await callTool(plain, { limit: '0', seconds: 'two', check: '1' }, HOST)
+    expect(text.split('\n').slice(1)).toEqual([
+      '- "limit": expected ≥ 1, got 0',
+      '- "seconds": expected number, got string',
+      '- "check": expected boolean, got string',
+    ])
+  })
+
+  it('is read in quotes also where null can be said instead, and is a text where that will do', async () => {
+    const labels: HeadlessTool = {
+      ...echo(),
+      input: {
+        type: 'object',
+        properties: { tempo: { type: ['number', 'null'] }, note: { type: ['string', 'null'] } },
+      },
+    }
+    expect(await callTool(labels, { tempo: '120', note: '120' }, HOST)).toEqual(
+      ran({ tempo: 120, note: '120' }),
+    )
+    expect(await callTool(labels, { tempo: 'null', note: 'null' }, HOST)).toEqual(
+      ran({ tempo: null, note: 'null' }),
+    )
   })
 
   it('has the numbers in a list of texts read as the texts they stand for, and no others', async () => {
@@ -166,6 +230,19 @@ describe('what goes wrong in a tool', () => {
       failed: true,
     })
     expect((await said('no disk' as unknown as Error)).text).toBe('echo failed: no disk')
+  })
+
+  it('is told with the name of what was kept before it, which the next call goes on from', async () => {
+    const heard: string[] = []
+    const late = echo((_, __, { onKept }) => {
+      onKept?.('rain@draft')
+      return Promise.reject(new Error('the disk is full'))
+    })
+    const { text } = await callTool(late, { from: 'rain' }, HOST, {
+      onKept: (name) => heard.push(name),
+    })
+    expect(text).toBe('echo failed: the disk is full\nWhat was sent is kept as rain@draft.')
+    expect(heard).toEqual(['rain@draft'])
   })
 
   it('is no answer where the call was ended, since nobody waits for one', async () => {

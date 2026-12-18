@@ -259,6 +259,31 @@ describe('a rehearsal with mistakes', () => {
     expect(firstLine(right)).toBe('harbour@1 is made.')
   })
 
+  it('is told to send anew what no change reaches, where the mistake is in that', async () => {
+    const { call } = rehearsing()
+    const next = async (args: JsonObject) =>
+      (await call(args)).text.split('Send only what puts ').at(-1)
+    const script = [{ at: 0, play: 'knok' }]
+    expect(await next({ bank: BANK, script })).toBe(
+      'it right: {"from": "harbour@draft", "script": […]}',
+    )
+    expect(await next({ from: 'harbour@draft', script: SCRIPT, seconds: 0 })).toBe(
+      'it right: {"from": "harbour@draft", "seconds": …}',
+    )
+    const orNull = 'it right, and null for a field that should not be there: '
+    const change = { sounds: { knock: { levl: -3 } } }
+    expect(await next({ from: 'harbour@draft', change, script, seconds: 1 })).toBe(
+      `${orNull}{"from": "harbour@draft", "change": {…}, "script": […]}`,
+    )
+    expect(await next({ from: 'harbour@draft', script: SCRIPT })).toBe(
+      `${orNull}{"from": "harbour@draft", "change": {…}}`,
+    )
+    // One that stands in the bank goes from there with a change alone.
+    expect(await next({ bank: { ...BANK, script: SCRIPT } })).toBe(
+      `${orNull}{"from": "harbour@draft", "change": {…}, "script": […]}`,
+    )
+  })
+
   it('is told how a line is sent whose file is somewhere else on the disk', async () => {
     const { call, said } = rehearsing(withFiles({ '/voices/hello.wav': toneOf(0.5, 0.1) }))
     const bank = { title: 'Harbour', lines: { hello: { file: '/voices/hello.wav' } } }
@@ -394,7 +419,7 @@ describe('a call of the tool', () => {
     const { text, failed } = await call(asked)
     expect(failed).toBeUndefined()
     expect(text).toContain('harbour is being made')
-    expect(text).toContain('rehearse_game_audio again with {"from":"harbour"}')
+    expect(text).toContain('rehearse_game_audio again with {"from":"harbour@draft"}')
     expect((await call({ from: 'harbour', stop: true })).text).toContain('was ended')
     expect((await call({ from: 'harbour', stop: true })).failed).toBe(true)
     await call(asked)

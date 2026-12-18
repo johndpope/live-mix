@@ -348,7 +348,7 @@ export const fetchSounds: HeadlessTool = {
     "Gets what a link leads to into the person's library: one sound, or an archive with a whole library in it. It is for a link that you hold, such as the download link of a service that the person is signed in to, or the archive of a library that its makers give away.",
     '{"link":"https://files.example/download/rain.wav","name":"Umbrella Rain"}',
     '{"link":"https://makers.example/kettle-choir.zip","name":"Kettle Choir","library":true,"page":"https://makers.example/kettle-choir","credit":"Kettle Choir by its makers, CC BY 4.0"}',
-    'Ask the person first where it costs money or credits, where the download is large, and where it is not clear that the sounds may be used in what is made here. What is fetched stays on this computer, and the link is kept nowhere and told to nobody.',
+    'Ask the person first where it costs money or credits, where the download is large, and where it is not clear that the sounds may be used in what is made here. This computer asks the host of the link for it, and tells nobody else of the link, which is kept nowhere. What is fetched stays on this computer.',
     'A sound is answered with its id and what was heard of it, and a library as add_sounds answers a folder. What takes longer than a call waits goes on by itself, and the same call again waits for the rest.',
   ].join('\n'),
   input: {

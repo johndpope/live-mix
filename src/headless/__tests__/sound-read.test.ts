@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
+import { deviceNamed, idsOf } from '../devices'
 import { type Fields } from '../fields'
-import { type Issue } from '../issues'
+import { type Issue, issueLine } from '../issues'
+import { STOCK_DEVICES } from '../piece/sounds'
 import { KINDS, readRecipe } from '../sound'
+import { RENDERED_DEVICES } from '../sound/devices'
 
 /** What is said of `value`, as `place: message`, and what it was read as. */
 function said(value: unknown) {
@@ -38,6 +41,27 @@ describe('every mistake at once, and each of them once', () => {
     }
   })
 
+  it('tells what stands wrong beside a kind with a slip in it, as of the kind it is like', () => {
+    const wrongIn = (fields: object) =>
+      said({ title: 'A knock', layers: { hit: fields } }).issues.map(({ kind, path }) => [
+        kind,
+        path,
+      ])
+    expect(wrongIn({ kind: 'strukk', materail: 'wood', hardness: 'very' })).toEqual([
+      ['wrong', 'layers.hit.kind'],
+      ['wrong', 'layers.hit.materail'],
+      ['wrong', 'layers.hit.hardness'],
+    ])
+    // What only the kind itself can tell is told as well: which instruments and which notes there are.
+    expect(wrongIn({ kind: 'playd', sound: 'no-such-organ', notes: 'C4:1 H4:1' })).toEqual([
+      ['wrong', 'layers.hit.kind'],
+      ['wrong', 'layers.hit.sound'],
+      ['wrong', 'layers.hit.notes'],
+    ])
+    // Of a word that is like none it is not known what can stand beside it.
+    expect(wrongIn({ kind: 'noise', materail: 'wood' })).toEqual([['wrong', 'layers.hit.kind']])
+  })
+
   it.each<[string, unknown]>([
     ['a list for a recipe', Array.from({ length: 100 }, () => 1)],
     ['a key no document may use', JSON.parse('{"title":"x","layers":{"__proto__":{}}}')],
@@ -53,6 +77,44 @@ describe('every mistake at once, and each of them once', () => {
 })
 
 const entry = (_: unknown, index: number): [string, number] => [`k${index}`, index]
+
+describe('an effect that only a piece can have', () => {
+  const toldOf = (effect: unknown, more: Record<string, unknown> = {}) =>
+    said(layer({ effects: [effect] }, more)).issues.map(issueLine)
+
+  it('is not said to be none, and is told with what is near to it in a sound effect', () => {
+    const place = 'layers.one.effects[0].device'
+    expect(toldOf('compressor')).toEqual([
+      `${place}: compressor is an effect that a piece can have and a sound effect cannot. Nearest: ambient-comp, fet-limiter.`,
+    ])
+    expect(toldOf({ device: 'Parametric EQ', params: { lowCut: 80 } })).toEqual([
+      `${place}: parametric-eq is an effect that a piece can have and a sound effect cannot. Nearest: ambient-eq, "lowCut" and "highCut" of a layer.`,
+    ])
+    expect(toldOf('tape-ecko')[0]).toContain('there is no effect "tape-ecko"')
+  })
+
+  it('is told so of each there is, and what is near to it can stand there', () => {
+    const others = idsOf('effect', STOCK_DEVICES).filter((id) => !deviceNamed(id, RENDERED_DEVICES))
+    expect(others).toContain('de-hum')
+    for (const id of others) {
+      expect(toldOf(id), id).toEqual([expect.stringContaining(`${id} is an effect that a piece`)])
+      const { near = [] } = RENDERED_DEVICES.otherEffect?.(id) ?? {}
+      const effects = near.filter((name) => !name.startsWith('"'))
+      expect(said(layer({ effects })).issues, id).toEqual([])
+    }
+  })
+
+  it('is each one of a ready chain, which names them', () => {
+    expect(toldOf('Long plate')).toEqual([
+      'layers.one.effects[0].device: "Long plate" is a chain of effects, which a sound effect names one by one: plate-reverb',
+    ])
+  })
+
+  it('is no word of what a layer plays, where an instrument belongs', () => {
+    const { at } = said(layer({ kind: 'played', sound: 'compressor', notes: 'C4:1' }))
+    expect(at('layers.one.sound')[0].message).toContain('there is no instrument "compressor"')
+  })
+})
 
 describe('a number past the end of its range', () => {
   const repeated = (fields: object) => ({ repeat: { every: 0.5, times: 2, ...fields } })

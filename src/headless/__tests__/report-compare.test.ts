@@ -314,6 +314,25 @@ describe('two versions of a piece', () => {
     expect(compareReports(once, more)).toEqual(['its form A, B and C, before A and B'])
   })
 
+  it('differ in no loop that is held as before, whatever note the key of the piece brings it to', async () => {
+    const { report } = await reporter.of(THREE)
+    const { piece } = report
+    if (!piece) throw new Error('there is no piece in the report')
+    const [low, ...others] = piece.parts
+    expect(low).toMatchObject({ notes: 0, bars: 3 })
+    const played = (note: string, more: Partial<typeof low> = {}): Report => ({
+      ...report,
+      piece: { ...piece, parts: [{ ...low, range: [note, note], ...more }, ...others] },
+    })
+    const isOther = ['"low" plays something else']
+    // A report from before 3 has the note of its file, and one of now that which is heard.
+    expect(compareReports(played('F4'), played('D4', { different: 2 }))).toEqual([])
+    expect(compareReports(played('F4'), played('F4', { bars: 2 }))).toEqual(isOther)
+    for (const struck of [{ notes: 4 }, { pieces: 4 }]) {
+      expect(compareReports(played('F4', struck), played('D4', struck))).toEqual(isOther)
+    }
+  })
+
   it('differ in the parts that were given another preset', async () => {
     const { report } = await reporter.of(THREE)
     const { piece } = report
@@ -499,6 +518,20 @@ describe('two versions of a piece', () => {
     expect(compareReports(older, withIt(report, 'far_part'))).toEqual(['new: far_part "low"'])
   })
 
+  it('call it nothing new that a rehearsal was over too soon, which an older version did not say', async () => {
+    const { report } = await reporter.of(THREE)
+    const rehearsed = (format: number, ...remarks: readonly Remark[]): Report => ({
+      ...{ ...report, piece: undefined, format, remarks },
+    })
+    const late: Remark = { code: 'as_made', said: 'music.high: It never came.' }
+    expect(compareReports(rehearsed(2), rehearsed(3, late))).toEqual([])
+    expect(compareReports(rehearsed(3), rehearsed(3, late))).toEqual(['worth a look now: as_made'])
+    // Whatever the older one said is answered by now, or it is still so.
+    expect(compareReports(rehearsed(2, late), rehearsed(3))).toEqual([
+      'no longer worth a look: as_made',
+    ])
+  })
+
   it('go by a format for each code but for those that every report could say as it is said now', () => {
     const always = [
       ...['far_part', 'crowded_low_end', 'empty_section', 'loudness_missed', 'clipped'],
@@ -506,7 +539,7 @@ describe('two versions of a piece', () => {
       ...['clean', 'narrow', 'one_loudness', 'all_play', 'same_again', 'one_bar'],
       ...['silence_before', 'silence_inside', 'over_full_scale'],
       // What a game did: there was no report on a rehearsal without them.
-      ...['missing', 'never_heard', 'covered_line', 'cut_music', 'as_made'],
+      ...['missing', 'never_heard', 'covered_line', 'cut_music'],
     ]
     const others = Object.keys({ ...PROBLEMS, ...REMARKS }).filter((code) => !always.includes(code))
     expect(Object.keys(SAID_FROM).sort()).toEqual(others.sort())

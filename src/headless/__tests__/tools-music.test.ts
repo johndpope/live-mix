@@ -302,7 +302,9 @@ describe('make_music', () => {
     const ended = new Error('the person stopped it')
     const asked = call({ piece: SHORT }, { signal: end.signal, onProgress: () => end.abort(ended) })
     await expect(asked).rejects.toBe(ended)
-    expect((await call({ from: 'short' })).text).toContain('nothing has been made yet')
+    // What was sent is all that there is of it.
+    expect(await host.works.newest({ kind: 'piece', title: 'Short' })).toBeUndefined()
+    expect(await host.works.open('short')).toMatchObject({ draft: { document: SHORT } })
   })
 })
 
@@ -459,7 +461,9 @@ describe('a piece that is read beside recordings', () => {
 
   it('goes by them whatever the capitals and signs of the name that asks for them', async () => {
     expect(besideIn(await done({ piece: SHORT, profile: ' LATE-pianos' }))).toBe(PIANOS)
-    expect((await records.all('beside')).map(({ record }) => record)).toEqual([{ profile: PIANOS }])
+    // It is kept for what was sent, and for what was made of that.
+    const kept = [{ profile: PIANOS }, { profile: PIANOS }]
+    expect((await records.all('beside')).map(({ record }) => record)).toEqual(kept)
     expect(besideIn(await done({ from: 'short', ...softer(1) }))).toBe(PIANOS)
   })
 
@@ -590,9 +594,11 @@ describe('a piece that is read beside recordings', () => {
     const gate = new Promise<void>((resolve) => (open = resolve))
     const run = ((...its) => gate.then(() => counting.run(...its) as unknown)) as Workers['run']
     host = { ...host, making: new Making(5), workers: { width: 1, run } }
-    const [plainly, besides] = [{ from: 'short' }, { from: 'short', profile: GUITARS }]
+    const [plainly, besides] = [{ from: 'short@draft' }, { from: 'short@draft', profile: GUITARS }]
     const { text } = await call({ piece: SHORT, profile: PIANOS })
-    expect(text).toContain(`${JSON.stringify({ from: 'short', profile: PIANOS })} and nothing else`)
+    const first = JSON.stringify({ from: 'short@draft', profile: PIANOS })
+    expect(text).toContain(`${first} and nothing else`)
+    expect(makeMusic.description).toContain('{"from":"harbour-at-six@draft"} waits for the rest')
     expect((await call(plainly)).text).toContain(`${JSON.stringify(plainly)} and nothing else`)
     expect((await call(besides)).text).toContain(`${JSON.stringify(besides)} and nothing else`)
     open()

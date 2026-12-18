@@ -49,6 +49,8 @@ name. This one plays two sounds of the folder above. In the place of `Upright` p
 instrument of your own, or any sound of yours with a pitch, and in that of `Dusty break 92
 bpm` a loop with a beat. Then save it as `window.json`:
 
+<!-- example: examples/library/window.json -->
+
 ```json
 {
   "piece": {
@@ -297,7 +299,7 @@ and of that the line says how far:
 | beside the beat | With a `tempo`, of what is struck eight times or more: how far its hits lie behind the sixteenths or the triplets on the whole, and how far the late ones lie behind the early ones, or from where to where they go |
 | words           | From its name, its folders and its file, with the tags that somebody put on                                                                                                                                         |
 | in doubt        | What can hardly be true of it as it is labelled, such as a kick of nine seconds                                                                                                                                     |
-| lies in         | Every place that it lies in. A copy under another name is the same sound                                                                                                                                            |
+| lies in         | Every place that it lies in. A copy under another name is the same sound, and each of its names finds it                                                                                                            |
 
 The families are:
 
@@ -430,6 +432,9 @@ about a minute.
 - whatever is told with `perhaps`;
 - whether a key is minor or major where its name has the letter alone;
 - a loop in five or in seven whose name has a number without `bpm`. Meters in names are not read;
+- a loop of five, seven, ten or fourteen beats whose name says nothing of it. By its sound alone it
+  is held for something that is played once. `label_sound` with `"loop": true` and its `beats`
+  puts that right;
 - which of texture, noise, ambience, foley and effect a recorded sound is;
 - whether a sung verse in a folder of loops goes round.
 
@@ -465,6 +470,8 @@ In the library it is now lib:frhzxzkxszvk "Upright by the window": piano, an ins
 What is left out stays as it is. `tempo`, `key`, `note` and `rejected` can be `null`,
 which says that there is none, or that the sound can be used again. In a terminal `null`
 has to stand in JSON ([arguments](./mcp.md#arguments)). This is `no-note.json`:
+
+<!-- example: examples/library/no-note.json -->
 
 ```json
 { "sound": "Soft kick", "note": null }
@@ -569,8 +576,8 @@ Nothing has to do with "organ" and "church".
 
 How well words find something was counted over what ships with the package. For 81 requests that
 nobody had tuned it for, something of the kind that was meant came first in 79 percent and stood
-among the first three in 93. How well they find a person's own sounds hangs on how those are
-named, and was not counted in this way.
+among the first three in 93. A test keeps it among the first eight in 90 percent of them. How well
+they find a person's own sounds hangs on how those are named, and was not counted in this way.
 
 ## Instruments out of recordings
 
@@ -584,6 +591,8 @@ file of a sampler. Its `params` in a piece are those of
 `make_instrument` makes a kit, or an instrument with notes, out of recordings of the library,
 whatever they are called and wherever they lie. They stay there. What is made is a file that
 names each of them by its id. This is `kit.json`, with drums out of two folders:
+
+<!-- example: examples/library/kit.json -->
 
 ```json
 {
@@ -889,8 +898,9 @@ tempo of the piece either way:
 Hits land within 0.02 ms of where they belong between 0.8 and 1.25 of a loop's own tempo,
 measured on made loops. A hit that is not heard as one can be cut in two.
 
-What cannot go round is refused with what would fit, and with a way to play it all the
-same. This is the loop of 92 beats a minute in a piece at 140:
+What cannot go round is refused with the tempos that would fit, and with a way to play it
+all the same. No other loop is named: `find_sounds` with the `tempo` of the piece has
+those that fit before the others. This is the loop of 92 beats a minute in a piece at 140:
 
 ```text
 - sections.A.play.break: "Dusty break 92 bpm" does not fit: read as 8 beats at 92 BPM; even as 16 beats it is at 184 BPM and would have to slow by 24 percent for 140; one from 105 to 175 BPM would fit. {"cut": "0-16", "speed": 0.76} plays it

@@ -4,7 +4,7 @@
 // words there are. The shortest piece is made into sound. The links of these and
 // of the other pages are followed.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
@@ -24,11 +24,13 @@ import { type Check, WORDS_OF_A_PIECE, WORDS_OF_A_RECIPE } from './docs-words'
 import { readAssetsFromSource } from './support'
 import { hostOf } from './tools-support'
 
+// A table is tried field by field, and much else can be going on at the machine.
+vi.setConfig({ testTimeout: 30_000 })
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
 
 const pages = filesIn('docs', '.md').map((page) => ({ page, ...examplesOn(fileText(page)) }))
-const files = ['pieces', 'sounds', 'banks', 'scripts', 'headless'].flatMap((folder) =>
+const files = ['pieces', 'sounds', 'banks', 'scripts', 'library', 'headless'].flatMap((folder) =>
   filesIn(`examples/${folder}`, '.json', '.ts'),
 )
 
@@ -72,9 +74,10 @@ describe('the examples on the pages', () => {
 describe('the documents of the examples', () => {
   const host = hostOf()
   const finder = soundFinder(host)
-  // The script of a rehearsal is read by the tool that plays it, and is only held to its page here.
+  // The script of a rehearsal is read by the tool that plays it, and what names a person's own sounds
+  // where there are some (docs-library.test.ts). Both are only held to their pages here.
   const documents = files.filter((path) => {
-    return path.endsWith('.json') && !path.startsWith('examples/scripts/')
+    return path.endsWith('.json') && !/^examples\/(scripts|library)\//.test(path)
   })
 
   // What another example plays has to be there first.
@@ -130,7 +133,7 @@ describe('the documents of the examples', () => {
   }
 
   // A sound that is named by words is looked for in all that ships, and made.
-  it.each(documents)('%s has nothing wrong in it', { timeout: 30_000 }, async (path) => {
+  it.each(documents)('%s has nothing wrong in it', async (path) => {
     expect(await wrongWith(exampleJson(path))).toEqual([])
   })
 })

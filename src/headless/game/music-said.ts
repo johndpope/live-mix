@@ -36,6 +36,7 @@ export function saidOfMusic(piece: Piece, layers: Layers, made: MusicSound): str
     ...apartSaid(apart),
     ...phrasesSaid(made),
     ...partsSaid(made),
+    ...cutSaid(made),
     ...pickupSaid(piece),
     ...jumpsSaid(piece, made),
     ...silentSaid(layers, made),
@@ -105,6 +106,16 @@ function partsSaid({ partsDb }: MusicSound): string[] {
   const each = apart.map(([part, db]) => `${quoted(part)} is up to ${byDb(db)}`)
   return [
     `Each phrase begins with its instruments at rest, and in the piece they still have in them what they played before. So ${listed(each)} than there.`,
+  ]
+}
+
+/** Recordings that sound past the end of their sections in the piece, and not where the music of a game stops. */
+function cutSaid({ cutOver }: MusicSound): string[] {
+  if (cutOver.length === 0) return []
+  const isOne = cutOver.length === 1
+  const [they, are] = isOne ? ['it', 'is'] : ['they', 'are']
+  return [
+    `${listed(cutOver.map(quoted))} ${are} cut out of ${isOne ? 'a recording' : 'recordings'} past the end of a section, and each section has ${isOne ? 'it' : 'them'} up to its own end: where the music stops or a layer leaves, ${they} ${are} gone at once. A note that an instrument plays rings on.`,
   ]
 }
 

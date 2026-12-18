@@ -61,7 +61,7 @@ describe('a sound of the library that a call names', () => {
     for (const asked of ['gulls', 'Gulls.oga']) expect(await idFound(asked)).toBe(madeId(8))
   })
 
-  it('is known by what each of its files is called where a sound is asked for, though the library calls it one thing', async () => {
+  it('is known by what each of its files is called, though the library calls it one thing', async () => {
     const copies = libraryOf({
       '/music/Old': [
         listed('Disk 1/BD 12.wav', { number: 1 }),
@@ -98,9 +98,41 @@ describe('a sound of the library that a call names', () => {
     expect(await recordingNamed(copies, 'BD 12')).toEqual({ entry: copies.get(madeId(1)) })
     expect(await recordingNamed(copies, 'Disk 3/Round kick')).toBeUndefined()
     expect(await recordingNamed(copies, 'Round')).toBeUndefined()
-    // Whoever asks for anything of that name can mean something else.
-    expect(await entryNamed(copies, 'Round kick')).toBeUndefined()
+    // So it is where something is asked for that may be no recording.
+    for (const asked of ['Round kick', 'round-kick.wav', 'Disk 2/Round kick', 'Hard kick']) {
+      expect(await entryNamed(copies, asked), asked).toEqual(await recordingNamed(copies, asked))
+    }
     expect(await entriesNamed(copies, 'Round kick', AS_SAID, 'instrument')).toEqual([])
+    // A name that is read just so is what the library calls it.
+    expect(await entriesNamed(copies, 'Round kick', JUST_SO)).toEqual([])
+  })
+
+  it('is not meant by the name of its file where something else is called so, or where that file is gone', async () => {
+    const { found } = listed('Disk 4/Far kick.wav', { number: 1 })
+    const copies = libraryOf({
+      '/music/Old': [
+        listed('Disk 1/BD 12.wav', { number: 1 }),
+        listed('Disk 2/Round kick.wav', { number: 1 }),
+        listed('Disk 3/Round kick.wav', { number: 2 }),
+        { found: { ...found, place: { ...found.place, away: true } } },
+        ...[
+          listed('Disk 1/Deep kick +.wav', { number: 3 }),
+          listed('Disk 1/BD 16.wav', { number: 4 }),
+          listed('Disk 2/Deep kick.wav', { number: 4 }),
+        ],
+      ],
+    })
+    for (const asked of ['Round kick', 'round_kick']) {
+      expect(await entryNamed(copies, asked), asked).toEqual({ entry: copies.get(madeId(2)) })
+    }
+    const inDisk = await entryNamed(copies, 'Disk 2/Round kick')
+    expect(inDisk).toMatchObject({ entry: { id: madeId(1) } })
+    expect(await entryNamed(copies, 'Far kick')).toBeUndefined()
+    // What is called so but for a sign comes after it.
+    expect(await entryNamed(copies, 'Deep kick')).toEqual({
+      entry: copies.get(madeId(4)),
+      said: '"Deep kick" is a file of what the library calls "BD 16"',
+    })
   })
 
   it('is looked for in the folder that stands before its name', async () => {

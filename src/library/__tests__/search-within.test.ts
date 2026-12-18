@@ -17,6 +17,8 @@ function libraryOf(paths: readonly string[], folder?: (path: string) => string) 
   return { sounds: () => sounds, instruments: () => instruments, get: (id: string) => all.get(id) }
 }
 
+const madeSounds = (...paths: string[]) => paths.map((path, number) => madeSound(path, { number }))
+
 type Library = ReturnType<typeof libraryOf>
 
 const found = (library: Library, query: SoundQuery): string[] =>
@@ -131,6 +133,21 @@ describe('a search by a name', () => {
     expect(found(library, { named: 'cafe' })).toEqual(['Café'])
     expect(found(library, { named: 'Dusty Kick' })).toEqual([])
     expect(found(library, { named: 'Dusty Kick 01', within: { path: 'two' } })).toHaveLength(1)
+  })
+
+  it('gives what has a file of that name as well, whatever it is called itself', () => {
+    const [kick, other] = madeSounds('Pack One/BD 12.wav', 'Pack One/Round Felt Kick.wav')
+    const copy = madePlace('Pack Two/Big Round Kick.wav')
+    const gone = madePlace('Old/Far Round Kick.wav', { away: true })
+    const twice = { ...kick, places: [...kick.places, copy, gone] }
+    const own = { ...library, sounds: () => [other, twice], instruments: () => [] }
+    expect(found(own, { named: 'big_round_kick' })).toEqual(['BD 12'])
+    expect(found(own, { named: 'BD-12' })).toEqual(['BD 12'])
+    expect(found(own, { named: 'Far Round Kick' })).toEqual([])
+    expect(found(own, { named: 'Big Round' })).toEqual([])
+    // So it is where the words of a search are all of that name.
+    const { hits } = searchLibrary(own, { text: 'Big Round Kick' })
+    expect(hits.find(({ entry }) => entry.name === 'BD 12')?.meets).toBe(1)
   })
 })
 

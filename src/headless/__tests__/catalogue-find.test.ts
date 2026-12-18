@@ -310,6 +310,35 @@ describe('the sound of a part', () => {
     if (found.preset !== undefined) expect(found.said).toContain(`"${found.preset}"`)
   })
 
+  it.each([
+    ['fat analog', 'ember'],
+    ['analog synth', 'ember'],
+    ['poly synth', 'dusk'],
+    ['mono synth', 'ladder-bass'],
+    ['hoover', 'ember', 'Super Saw'],
+    ['fm electric', 'fm-glass', 'Tine keys'],
+  ])('is a synthesizer for what people call one: %s', async (asked, id, preset?: string) => {
+    expect(await finder.find(asked)).toMatchObject({ sound: { id }, ...(preset && { preset }) })
+    // A search that asks for no kind of thing has it first too, before any effect.
+    const { hits } = await findInBank({ text: asked, limit: 1 })
+    expect(hits[0].entry).toMatchObject({ kind: 'sound', id })
+  })
+
+  it('is the one that a name with a slip in it is of, which is said', async () => {
+    expect(await finder.find('ladder-bas')).toMatchObject({
+      sound: { id: 'ladder-bass' },
+      said: '"ladder-bas" is the name of no sound, and the nearest to it was taken: ladder-bass',
+    })
+    // A short one is refused, and what it may have been meant for is named first.
+    for (const [asked, id] of [
+      ['dusc', 'dusk'],
+      ['embe', 'ember'],
+    ]) {
+      const found = await finder.find(asked)
+      expect('near' in found && found.near?.[0], asked).toBe(id)
+    }
+  })
+
   it.each(['door slam', 'huge reverb', 'an old zorblatt'])(
     'is refused where nothing that a part plays is it, with the nearest: %s',
     async (asked) => {

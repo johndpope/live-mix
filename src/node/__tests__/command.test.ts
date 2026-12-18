@@ -468,6 +468,34 @@ describe('how far a call is', () => {
     expect(stderr.text()).toBe('0%  0 s\n25%  5 s\n50%  10 s\n')
   })
 
+  it('is said of what came sooner once it is time, and of nothing more when the call is over', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] })
+    const { tool, going } = slow()
+    const { ended, stderr } = start(['do-it'], { tools: [tool] })
+    const { onProgress, finish } = await going
+    onProgress?.(0, '0 of 2 made')
+    onProgress?.(0.02, '1 of 2 made')
+    onProgress?.(0.02, '1 of 2 made, now the long one')
+    vi.advanceTimersByTime(60_000)
+    const said = '0%  0 of 2 made\n2%  1 of 2 made, now the long one\n'
+    expect(stderr.text()).toBe(said)
+    onProgress?.(1, 'both are made')
+    onProgress?.(1, 'measuring')
+    finish('done')
+    await ended
+    vi.advanceTimersByTime(60_000)
+    expect(stderr.text()).toBe(`${said}100%  both are made\n`)
+  })
+
+  it('begins with what was sent, where that is kept before it is made', async () => {
+    const tool = doing((_args, _host, { onKept }) => {
+      onKept?.('rain@draft')
+      return Promise.resolve({ text: 'done' })
+    })
+    const { out, err } = await run(['do-it'], { tools: [tool] })
+    expect([out, err]).toEqual(['done\n', '0%  what was sent is kept as rain@draft\n'])
+  })
+
   it('is not said any more once the call is over', async () => {
     const { tool, going } = slow()
     const stderr = kept({ isTTY: true })

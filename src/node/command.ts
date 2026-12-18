@@ -129,7 +129,11 @@ async function call(
   stderr.on('error', () => undefined)
   try {
     // What a tool has running without a thought for its signal ends with the host.
-    const answering = callTool(tool, sent, host, { signal, onProgress: progress.tell })
+    const answering = callTool(tool, sent, host, {
+      ...{ signal, onProgress: progress.tell },
+      // A shell gives a command only so long, and what it was sent is still there after that.
+      onKept: (name) => progress.tell(0, `what was sent is kept as ${name}`),
+    })
     const answer = await Promise.race([ended, answering])
     progress.end()
     if (typeof answer === 'number') return answer

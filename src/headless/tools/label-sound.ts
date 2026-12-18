@@ -72,7 +72,11 @@ async function entryMeant(
       ? `The library has nothing with the id ${asked}. find_sounds gives the ids of those it has.`
       : sentenceOf(own.wrong)
   }
-  if (own) return own.said === undefined ? own.entry : severalSaid(asked, library)
+  if (own) {
+    // Something is said of one as well, where only a file of it is called so.
+    const all = own.said === undefined ? [] : await entriesNamed(library, asked)
+    return all.length > 1 ? severalSaid(asked, all, library) : own.entry
+  }
 
   const made = await works.open(asked)
   if (!('wrong' in made)) {
@@ -91,7 +95,7 @@ async function entryMeant(
   const { hits, scan } = await library.search({ text: asked, limit: Infinity })
   const later = scan ? ` ${scanSaid(scan)}` : ''
   if (isPlace(asked) || isFileName(asked)) {
-    return `The library has nothing that is called ${quoted(asked)}. One that was given another name is found by that. add_sounds with the folder it lies in takes it in, or tells why it was passed over.${later}`
+    return `The library has nothing that is called ${quoted(asked)}. add_sounds with the folder it lies in takes it in, or tells why it was passed over.${later}`
   }
   const near = hits
     .filter(({ meets }) => meets >= WELL)
@@ -101,8 +105,7 @@ async function entryMeant(
   return `None of the person's sounds is called ${quoted(asked)}.${nearest} find_sounds looks for one by what it is.${later}`
 }
 
-async function severalSaid(asked: string, library: ToolLibrary): Promise<string> {
-  const all = await entriesNamed(library, asked)
+function severalSaid(asked: string, all: readonly LibraryEntry[], library: ToolLibrary): string {
   const told = all.slice(0, ALIKE).map((entry) => `- ${entryLine(library, entry)}`)
   const more = all.length - told.length
   return [

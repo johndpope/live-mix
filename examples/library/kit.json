@@ -1,0 +1,11 @@
+{
+  "name": "attic machine",
+  "drums": {
+    "kick": { "sound": "BD 04", "tune": 2 },
+    "snare": ["SD 1", "SD 2"],
+    "clap": "CP 1",
+    "closed hat": ["CH 1", "CH 2", "CH 3"],
+    "open hat": "OH 1",
+    "crash": "CY 1"
+  }
+}

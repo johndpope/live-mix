@@ -139,7 +139,8 @@ const ROUND = { bed: 20, held: 4 }
 function endsSaid(kind: ThingKind, toLoop: Ending['toLoop']): string {
   const isBed = kind === 'bed'
   const next = toLoop(isBed ? ROUND.bed : ROUND.held)
-  return `It is ${isBed ? 'a bed' : 'held'} and does not go round: each time it is over a game begins it again, and that is heard. ${next}`
+  const once = isBed ? '' : ' Where it is to sound once, take "held" away and "play" it.'
+  return `It is ${isBed ? 'a bed' : 'held'} and does not go round: each time it is over a game begins it again, and that is heard. ${next}${once}`
 }
 
 /** A sting under a pedal that rings on for longer than this after its last bar is told of, in seconds. */

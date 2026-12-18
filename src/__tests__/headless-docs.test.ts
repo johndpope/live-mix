@@ -3,7 +3,11 @@
 // checks, and what a page shows of one is the file. A field that is added to a
 // tool, to a bank or to a game's audio has to be told of before this passes.
 
+import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+import { build } from 'esbuild'
 import { describe, expect, it } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../core/json'
@@ -169,6 +173,24 @@ describe('the page on the sound of a game', () => {
     const banks = shown.flatMap((each) => (Array.isArray(each) ? [] : [each.bank ?? each]))
     expect(banks.length).toBeGreaterThan(1)
     for (const bank of banks) expect(readBank(bank).issues.map(issueLine)).toEqual([])
+  })
+
+  // Much else can be going on at the machine.
+  it('shows what its code prints of a bank with mistakes', { timeout: 60_000 }, async () => {
+    const path = 'examples/headless/read-a-bank.ts'
+    const [, below = ''] = gamePage.split(`<!-- example: ${path} -->`)
+    // Of the blocks below its mark the first is the code, and the second what comes of it.
+    const [, [, shown]] = [...below.matchAll(/^```\w*\n([\s\S]*?)^```$/gm)]
+    // What the package gives out is the sources here, by the paths of `examples/tsconfig.json`.
+    const { outputFiles } = await build({
+      ...{ entryPoints: [fileURLToPath(new URL(path, root))], bundle: true, write: false },
+      ...{ format: 'esm', platform: 'node', logLevel: 'silent' },
+    })
+    const { stdout, stderr } = spawnSync(process.execPath, ['--input-type=module', '-'], {
+      ...{ input: outputFiles[0].text, encoding: 'utf8' },
+    })
+    expect(stderr).toBe('')
+    expect(stdout).toBe(shown)
   })
 
   it('names everything that is told while it plays', () => {

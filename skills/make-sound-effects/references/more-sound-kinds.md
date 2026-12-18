@@ -4,6 +4,8 @@ What a layer takes that hums, walks, speaks, holds a tone or plays a recording.
 
 What every layer takes besides, and how these lines are read, is in [sound-kinds](sound-kinds.md).
 
+In a loop a recording is best a quarter of a second longer than the loop, or a loop of exactly that length. A shorter one is heard once in each round, with a gap before the next, and the answer tells you so.
+
 <!-- kinds: humming, walking, voiced, tone, played, recorded -->
 
 ## humming

@@ -132,7 +132,9 @@ describe('what is said of a bake', () => {
     }
     expect(credited[0]).not.toContain('sounds.knock')
     expect(lineOf(text, '"Rain"')).toContain('sounds.rain')
+    // A file that was made here and then added is a file like any other.
     expect(lineOf(text, '"Rain"')).toContain('nothing is known')
+    expect(lineOf(text, '"Rain"')).toContain('nor whether it was made here')
     expect(text).toContain('allowed')
     const own = await said({ sounds: { knock: { sound: KNOCK } } })
     expect(own).not.toContain('allowed')
@@ -164,6 +166,35 @@ describe('what is said of a bake', () => {
     // What a game can do about it, and what it need not fear.
     expect(more).toContain('"budgetBytes"')
     expect(more).toContain('never of what plays')
+  })
+
+  it('is what each dial turns, and that none of them changes the piece of music', () => {
+    /** What is said of the dials of a bank that has all of this in it. */
+    const saidOf = (its: JsonObject): string | undefined => {
+      const { value, issues } = readBank({ title: 'Harbour', ...its })
+      expect(issues).toEqual([])
+      if (!value) throw new Error('It is a bank.')
+      const made: Bake = {
+        ...{ folder: '/games/harbour', bank: value, isNewBank: true, unused: [] },
+        ...{ packing: WAV, things: [] },
+      }
+      return lineOf(bakeText('harbour', made, { issues: [], missing: new Map() }), 'dials: ')
+    }
+    const calm = { piece: 'calm', layers: { drums: { parts: ['kick'], when: { danger: 0.5 } } } }
+    const chase = { piece: 'chase' }
+    const beds = { shower: { sound: 'rain-steady', dial: 'rain' } }
+    const gull = { every: [15, 60], when: { rain: [0, 0.3] } }
+    const its = {
+      dials: { danger: 0, rain: 0, late: 0 },
+      sounds: { gull: { sound: 'gulls' } },
+      ambience: { quay: { beds, now_and_then: { gull } } },
+    }
+    expect(saidOf({ ...its, music: { calm, chase } })).toBe(
+      'dials: "danger" turns music.calm.layers.drums. "rain" turns ambience.quay.beds.shower and ambience.quay.now_and_then.gull. "late" turns nothing. No dial changes which piece of music plays: the game asks for each by its name, as in audio.music("calm").',
+    )
+    // With one piece nobody thinks so, and with no dial there is nothing to say.
+    expect(saidOf({ ...its, music: { calm } })).toMatch(/"late" turns nothing\.$/)
+    expect(saidOf({ music: { chase } })).toBeUndefined()
   })
 
   it('has every file that is not used any more by its name, for whoever takes them away', async () => {
@@ -468,7 +499,8 @@ describe('a bank by its name', () => {
     const { text, failed } = await call({ bank: whole })
     expect(failed).toBeUndefined()
     expect(text).toContain('harbour is being baked')
-    expect(text).toContain('{"from":"harbour"}')
+    expect(text).toContain('Send the same call again')
+    expect(text).toContain('{"from":"harbour","stop":true} ends it')
     const other = { ...whole, sounds: { knock: { sound: { ...KNOCK, seed: 2 } } } }
     const twice = await call({ bank: other })
     expect([twice.failed, twice.text]).toEqual([
@@ -530,6 +562,71 @@ describe('a bank by its name', () => {
     await call({ bank: { ...bank, title: 'Harbour town' } })
     const again = await call({ bank: { ...bank, title: 'Harbour Town!' } })
     expect((again.data as { name: string }).name).toBe('harbour-town')
+  })
+
+  it('is waited for by the call it was sent with, which leads there also once the server was ended', async () => {
+    const never: ToolHost['workers'] = {
+      width: 1,
+      run: () => new Promise(() => undefined) as never,
+    }
+    const sent = { bank: { ...bank, title: 'Harbour' }, format: 'wav' }
+    /** A server that was just begun, and what it says to one call after the other. */
+    const saidBy = async (...calls: JsonObject[]): Promise<string[]> => {
+      const { call } = baking({ workers: never, making: new Making(0) })
+      const said: string[] = []
+      for (const each of calls) said.push((await call(each)).text)
+      return said
+    }
+    const goesOn = expect.stringMatching(
+      /^harbour is being baked: 0% is done.*\nSend the same call again/,
+    ) as string
+    expect(await saidBy(sent, sent)).toEqual([goesOn, goesOn])
+    // Another server knows nothing of what the first one was at, and its name leads nowhere.
+    expect(await saidBy({ from: 'harbour' }, sent)).toEqual([
+      expect.stringContaining('There is nothing named "harbour"'),
+      goesOn,
+    ])
+  })
+
+  it('is said to have been ended too soon where no bake of it was done, and is gone on with', async () => {
+    const { games, files } = heldGames(UNPACKED)
+    const { workers } = watched()
+    /** They never come to the end of the gate. */
+    const stuck: ToolHost['workers'] = {
+      width: 1,
+      run: (name, input, run) =>
+        name === 'sound' && JSON.stringify(input).includes('"seed":2')
+          ? (new Promise(() => undefined) as ReturnType<Jobs[typeof name]>)
+          : workers.run(name, input, run),
+    }
+    const gate = { sound: { ...KNOCK, seed: 2 } }
+    const sent = { bank: { title: 'Harbour', sounds: { ...bank.sounds, gate } } }
+    const first = baking({ games, workers: stuck, making: new Making(0) })
+    await first.call(sent)
+    // What was made is written down a little after it was.
+    const isKept = () => expect(files.get('harbour/bake.json')).toContain('"sounds.knock"')
+    await vi.waitFor(isKept, { timeout: 20_000 })
+    await first.call({ from: 'harbour', stop: true })
+    // Another server knows nothing of what the first one was at, and finds what is there.
+    const { call } = baking({ games })
+    const { text, failed } = await call({ from: 'harbour' })
+    expect(failed).toBe(true)
+    expect(text).toContain('The bake of harbour was ended before it was done')
+    expect(text).toContain('/games/harbour')
+    expect(text).toContain('Send "bank" again')
+    expect((await call({ from: 'harbour@1' })).text).toContain('There is nothing named')
+    // Where another program is still at it, it was not ended.
+    const busy = { wrong: 'Another program is baking into it just now.' }
+    const folder: typeof games.folder = (name) => ({
+      ...games.folder(name),
+      hold: () => Promise.resolve(busy),
+    })
+    const meanwhile = await baking({ games: { ...games, folder } }).call({ from: 'harbour' })
+    expect([meanwhile.failed, meanwhile.text]).toEqual([true, busy.wrong])
+    expect((await call(sent)).text).toContain(
+      'harbour is baked: 1 thing was made, and 1 stood there already.',
+    )
+    expect((await call({ from: 'harbour' })).text).toContain('harbour is baked')
   })
 
   it('is said to have been ended to a call that waits for it, and no sound of it to be wrong', async () => {

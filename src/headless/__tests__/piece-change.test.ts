@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { issueLine } from '../issues'
 import { changePiece } from '../piece/change'
+import { checkPiece } from '../piece/check'
 
 const BASE: JsonObject = {
   parts: {
@@ -44,6 +45,56 @@ describe('a change put into a piece', () => {
       'parts.keys.sound: has another sound now, so "preset" and "params" of the one before went',
       'spaces.hall.device: has another device now, so "preset" of the one before went',
     ])
+  })
+
+  it('keeps them where it puts a name right that is of nothing, since they were meant for what is', async () => {
+    const written = {
+      ...BASE,
+      parts: { bass: { sound: 'laddr-bss', preset: 'Felt bass', params: { cutoff: 500 } } },
+      spaces: { hall: { device: 'hal-reverb', preset: 'Dak hall', params: { lowDecay: 3 } } },
+      sections: { A: { bars: 1, play: { bass: 'D2:4' } } },
+    }
+    // Refused by the bank's own finder, which takes no name for another.
+    const refused = await checkPiece(written)
+    expect(refused.issues.filter(({ kind }) => kind === 'wrong').map(({ path }) => path)).toEqual([
+      ...['spaces.hall.device', 'parts.bass.sound'],
+    ])
+    const { document, issues } = changePiece(refused.document ?? {}, {
+      parts: { bass: { sound: 'ladder-bass' } },
+      spaces: { hall: { device: 'hall-reverb' } },
+    })
+    expect(issues).toEqual([])
+    expect(document).toMatchObject({
+      parts: { bass: { sound: 'ladder-bass', preset: 'Felt bass', params: { cutoff: 500 } } },
+      spaces: { hall: { device: 'hall-reverb', preset: 'Dak hall', params: { lowDecay: 3 } } },
+    })
+    // A preset that was misspelt beside it is told as well, and goes nowhere.
+    const again = await checkPiece(document)
+    expect(again.issues.filter(({ kind }) => kind === 'wrong').map(issueLine)).toEqual([
+      'spaces.hall.preset: hall-reverb has no preset "Dak hall". Nearest: Dark hall, Hall, Bright hall.',
+    ])
+  })
+
+  it('keeps what the one before cannot have had, and no more', () => {
+    const own = { preset: 'Felt bass', params: { cutoff: 500 } }
+    const left = (sound?: string): [JsonObject, string[]] => {
+      const base = { ...BASE, parts: { bass: { ...(sound && { sound }), ...own } } }
+      const { document, issues } = changePiece(base, { parts: { bass: { sound: 'ladder-bass' } } })
+      return [(document.parts as Record<string, JsonObject>).bass, issues.map(issueLine)]
+    }
+    const said = (what: string) => [
+      `parts.bass.sound: has another sound now, so ${what} of the one before went`,
+    ]
+    const sound = 'ladder-bass'
+    // A recording has neither, and no name at all is no sound.
+    for (const before of ['footstep-gravel', 'takes/bass.wav', undefined]) {
+      expect(left(before), before).toEqual([{ sound, ...own }, []])
+    }
+    // A preset of the bank or of a pack and what a person has can be set, and have no presets.
+    for (const before of ['warm-chorus-pad', 'soft-pedal-first-snow', 'lib:frhxzxkxszvk']) {
+      expect(left(before), before).toEqual([{ sound, preset: own.preset }, said('"params"')])
+    }
+    expect(left('felt-piano')).toEqual([{ sound }, said('"preset" and "params"')])
   })
 
   it('keeps them when the sound is named again', () => {

@@ -9,6 +9,7 @@ import { nearestNames } from '../names'
 import { type Listing, listingOf, type Measured, placeOf } from './listing'
 import { readRequest, type Request, type Wish } from './request'
 import { isChangingFamily, isPlayedFamily, type Way } from './sentence'
+import { namesMeant } from './spelling'
 import { plainWords, stemsOf } from './stems'
 import { type Called, type Sense } from './thesaurus'
 import {
@@ -381,6 +382,32 @@ function scoreOf(index: number, entry: CatalogueEntry, request: Request, met: re
   return (all === 0 ? sum : sum / all) * worth
 }
 
+/**
+ * What a text is the whole name of, and how well that is what it asks for.
+ * Whoever says one means what is called so, whatever else its words could mean,
+ * and who makes a slip in one still does. A short one may be another word.
+ */
+function calledSo(
+  text: string,
+  listing: Listing,
+  calledBy: (name: string) => readonly number[],
+): {
+  readonly indexes: readonly number[]
+  readonly meets: number
+  readonly whyOf: (entry: CatalogueEntry) => string
+} {
+  const exact = calledBy(text)
+  if (exact.length > 0) return { indexes: exact, meets: 1, whyOf: () => `named ${text}` }
+  const meant = namesMeant(text, listing).filter(({ name }) => calledBy(name).length > 0)
+  const isSure = meant.at(0)?.isDoubted === false
+  const all = (isSure ? meant.slice(0, 1) : meant).flatMap(({ name }) => calledBy(name))
+  return {
+    indexes: [...new Set(all)],
+    meets: isSure ? 1 : all.length > 0 ? WORTH.doubted : 0,
+    whyOf: ({ name }) => `named ${name}, the nearest to ${text}`,
+  }
+}
+
 const NOTHING_UNWANTED: Unwanted = { isOut: () => false, beside: () => 0 }
 
 /**
@@ -411,19 +438,26 @@ export function searchCatalogue(
   const unmet = wishes.flatMap(({ ways, against }, n) =>
     against || isMet(met[n]) ? [] : ways.map(({ said }) => said),
   )
-  // Whoever says the whole of a name means what is called so, whatever else its words could mean.
-  const named = listing
-    .calledBy(text)
-    .filter((index) => holds(entries[index]))
-    .sort((a, b) => unwanted.beside(entries[a]) - unwanted.beside(entries[b]))
+  const {
+    indexes,
+    meets: worth,
+    whyOf,
+  } = calledSo(text, listing, (name) =>
+    listing
+      .calledBy(name)
+      .filter((index) => holds(entries[index]))
+      .sort((a, b) => unwanted.beside(entries[a]) - unwanted.beside(entries[b])),
+  )
+  // What may be another word is only the nearest where nothing else is nearer.
+  const named = (ranked.at(0)?.score ?? 0) <= worth ? indexes : []
   // "Could you do that?" asks for nothing, and a sound effect is a kind of thing.
-  const unused =
-    named.length > 0 ? [] : wishes.length > 0 || request.kind ? unmet : plainWords(text)
+  const unused = worth === 1 ? [] : wishes.length > 0 || request.kind ? unmet : plainWords(text)
   // Nothing has any of it, so what is spelt most like it is the nearest there is.
   if (unused.length > 0 && ranked.at(0)?.score === 0) spell(ranked, entries, text, limit)
   const others = ranked.filter(({ index }) => !named.includes(index))
   const first = named.slice(0, limit).map((index): CatalogueHit => {
-    return { entry: entries[index], score: 1, meets: 1, why: [`named ${text}`] }
+    const entry = entries[index]
+    return { entry, score: worth, meets: worth, why: [whyOf(entry)] }
   })
   const isOpen = wishes.every(({ against }) => against)
   const chosen = mixed(others, entries, limit - first.length, isOpen, unwanted)

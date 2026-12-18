@@ -24,6 +24,8 @@ live-mix find-sounds text="rain on a roof"
 
 What is too long for a line goes into a file as JSON: `live-mix make-music piece.json`, where the file holds `{"piece": {…}}`.
 
+A long piece or a whole game takes minutes to make, so give such a command ten of them, or let it run in the background. Where it is ended before it is done, nothing that you wrote is lost: `live-mix make-music from=first-light@draft` goes on from a piece called "First light", and the same bake sent again makes only the rest.
+
 If neither is there, ask the person whether you may install it, and where. It runs on their computer and needs Node 22. Today it is built from its repository, which takes a minute or two and 2 GB of memory, in a folder of its own, outside of any project:
 
 ```sh install
@@ -39,7 +41,7 @@ If npm says that a script of it was blocked, leave that so: it has run by then. 
 ## What a bank has
 
 - **Sounds** answer the player: a step, a door, a button. Nothing is heard as often, so they are soft and have variations.
-- **Music** is a piece for each state that lasts, such as waiting or danger. Layers in it come and go with what happens.
+- **Music** is a piece for each state that lasts, such as waiting or danger, and the game asks for each by its name. A dial never changes the piece: it brings layers of one in and out.
 - **Ambience** is the place: beds that go round under everything, and a sound of its own now and then.
 - **Stings** are a few seconds of music for what matters: found, won, lost.
 - **Lines** are recordings of somebody who speaks.

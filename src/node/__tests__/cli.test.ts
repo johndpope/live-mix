@@ -31,6 +31,7 @@ import {
   vi,
 } from 'vitest'
 
+import { type JsonObject } from '../../core/json'
 import { decodeSound } from '../../library/decode'
 
 // A computer that is busy takes its time to start a program.
@@ -101,22 +102,35 @@ const pieceOf = (bars: number) => ({
   mix: { effects: ['analog-drive'] },
 })
 
+/** Holds that nothing is there but what was written, which the next call goes on from. */
+async function onlyDraftIn(folder: string): Promise<void> {
+  const drafts = join('live-mix', '.drafts')
+  const draft = join(drafts, 'first-light@draft.json')
+  expect((await readdir(folder, { recursive: true })).sort()).toEqual(['live-mix', drafts, draft])
+  const { document } = JSON.parse(await readFile(join(folder, draft), 'utf8')) as JsonObject
+  expect(document).toMatchObject(pieceOf(16))
+}
+
 it('makes a piece, says where it is and ends by itself', async () => {
   await writeFile(join(base, 'light.json'), JSON.stringify(pieceOf(1)))
   const { code, out, err } = await endOf(start('make-music', 'piece=light.json'))
   const file = join(base, 'live-mix/first-light/first-light@1.wav')
   expect({ code, out }).toEqual({ code: 0, out: expect.stringContaining(`file: ${file}\n`) })
-  expect(err).toMatch(/^\d+% {2}.+\n$/)
+  expect(err).toMatch(/^0% {2}what was sent is kept as first-light@draft\n(?:\d+% {2}.+\n)*$/)
   const { audio, frames, sampleRate } = decodeSound(await readFile(file))
   expect(frames / sampleRate).toBeGreaterThanOrEqual(4)
   expect(Math.max(...audio[0].subarray(0, sampleRate))).toBeGreaterThan(0.01)
 })
 
-it('ends at Ctrl-C in the middle of a piece, with nothing half made', async () => {
+it.each([
+  ['at Ctrl-C', 'SIGINT', 130],
+  ['when it is told to', 'SIGTERM', 143],
+  ['when it is not even asked', 'SIGKILL', 'SIGKILL'],
+] as const)('ends %s in the middle of a piece, with nothing half made', async (_, signal, code) => {
   const program = start('make-music', JSON.stringify({ piece: pieceOf(16) }))
-  program.stderr.once('data', () => program.kill('SIGINT'))
-  expect(await endOf(program)).toMatchObject({ code: 130, out: '' })
-  expect(await readdir(base)).toEqual([])
+  program.stderr.once('data', () => program.kill(signal))
+  expect(await endOf(program)).toMatchObject({ code, out: '' })
+  await onlyDraftIn(base)
 })
 
 it('does not mind a reader that has had enough', async () => {
@@ -146,6 +160,6 @@ describe('the server', () => {
     const { code, out } = await endOf(program)
     expect(code).toBe(0)
     expect(out).not.toContain('"id":2')
-    expect(await readdir(base)).toEqual([])
+    await onlyDraftIn(base)
   })
 })

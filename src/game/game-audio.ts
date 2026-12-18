@@ -158,6 +158,8 @@ const KINDS = {
 
 /** Makes the sound of a game from its bank. Nothing is loaded or made before `prepare` or `wake`. */
 export function createGameAudio(options: GameAudioOptions): GameAudio {
+  // Where no types are checked it can be called with nothing. It has no bank then, and says so.
+  if (!options) return createGameAudio({} as GameAudioOptions)
   const { base = '', load = fetched, render, players = {}, device = () => undefined } = options
   const { seed = 1, budgetBytes = BUDGET, context: make = contextHere() } = options
   const read = readBank(options.bank)

@@ -85,20 +85,20 @@ Its layers, in the bank:
 
 ## When danger comes, something leaves
 
-Two parts that stay under two that come are only 3 dB softer than all four: one still hears the calm. Here the piano goes and four parts come: 7 dB louder, with 38 notes in a bar and not 5.
+Two parts that stay under two that come are only 3 dB softer than all four: one still hears the calm. Here the piano goes and four parts come: 7 dB louder, with 38 notes in a bar, not 5.
 
 - **Little is always there**, or nothing.
 - **The tune stays, in another voice**: an octave lower in the brass.
 - **The danger is denser and brighter**: sixteenths in high bows, and drums, where the calm has long notes.
 - **A step comes before it**: the pulse, alone under the calm.
 
-Rehearse it with the dial at 0, 0.3 and 1, three sections each. If the report has the danger less than 6 dB over the calm, take something from the calm or let more come.
+Rehearse it with the dial at 0, 0.3 and 1, three sections each. Where the danger is less than 6 dB over the calm, take something from the calm or let more come.
 
 ## A piece of its own
 
-What lasts for minutes, and any other place, is a piece of its own. It makes room when it is over. `make_music` judges it as it will be heard. In a piece with layers it hears all of them at once, which never happens. So make the danger first, with its parts alone, and then put the calm beside it.
+What lasts for minutes, and any other place, is a piece of its own. `make_music` judges it as it will be heard. In a piece with layers it hears all of them at once, which never happens. So make the danger first, with its parts alone, and then put the calm beside it.
 
-All pieces come out equally loud, each with all of its layers. This piano was at -22 LUFS as a layer, and at -14 alone, as loud as the danger. So a calm piece gets a `level` in the bank: `{ "piece": "meadow", "level": -6 }`.
+All pieces come out equally loud, each with all of its layers. This piano was at -22 LUFS as a layer, and -14 alone, as loud as the danger. So a calm piece gets a `level` in the bank: `{ "piece": "meadow", "level": -6 }`.
 
 ## What each piece needs
 
@@ -108,7 +108,7 @@ All pieces come out equally loud, each with all of its layers. This piano was at
 - **What moves over the whole piece comes back** with each round: end it where it began ([movement](../../make-music/references/movement.md)).
 - **Room for voices** in the middle: move the parts aside with `pan`, and leave rests in the tune.
 - **Effects on the parts.** A compressor, tape, drive or limiter on the `mix` is left out once parts come and go. Of a ready chain its tone and width stay.
-- **Three layers at most**: a minute of one takes 22 MB of memory, and a game holds 96. What rings on counts too: with the pedal `"down"` a recorded piano took 16 MB where `"chords"` took 6.
+- **Three layers at most**: a minute of one takes 22 MB of memory, and a game holds 96. What rings on after each section counts, so many short ones take more. With the pedal `"down"` a recorded piano took 16 MB where `"chords"` took 6.
 
 A layer with `"chance": 0.6` is a visitor in a long wait: it stays for two to four sections, and is away for two or more. After a few minutes ask for no music, and let the place sound.
 

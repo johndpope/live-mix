@@ -5,16 +5,21 @@
 // packs it, and all of it is there from the beginning, which in a game it is not.
 
 import { type PlanarAudio } from '../../core/render/encode'
+import { GLIDE, wanted } from '../../game/dials'
+import { MUSIC } from '../../game/director'
+import { type GameAudio } from '../../game/game-audio'
 import { type BankFile, type GameBank } from '../../game/types'
 import { inside } from '../fields'
 import {
   creditsOf,
   gameProblems,
+  type GameReport,
   type Remark,
   type Report,
   reportSound,
   withoutItsEnd,
 } from '../report'
+import { amount, quoted } from '../say'
 import { type ToolHost } from '../tools/host'
 import { type ToolRun } from '../tools/tool'
 import { askedIn, isAsked } from './asked'
@@ -22,13 +27,17 @@ import { bankOf } from './baked'
 import { happened } from './happened'
 import { makeThings } from './make-things'
 import { type Loaded, playScript } from './play-script'
-import { type Script } from './script'
+import { type Call, MOST_SECONDS, type Script } from './script'
 import { type FoundThings } from './things'
 import { type Baked, GAME_RATE } from './thing'
 
 /** How much of the way it is when everything is made, and when the script was played. */
 const MADE = 0.7
 const PLAYED = 0.95
+/** How much a longer rehearsal has in it of what comes after a change of the music, in seconds: enough to tell how loud it is. */
+const TO_HEAR = 10
+/** After this long a dial that glides is where it was set. */
+const GLIDED = 5 * GLIDE
 
 /** What is to be rehearsed. */
 export interface RehearsalOrder extends Pick<FoundThings, 'things' | 'missing'> {
@@ -112,10 +121,61 @@ export async function rehearse(
     report: {
       ...report,
       problems: [...gameProblems(game, bank.mix), ...report.problems],
-      remarks: [...remarks, ...report.remarks],
+      remarks: [
+        ...neverCame(game),
+        ...neverLeft(game, script, bank),
+        ...remarks,
+        ...report.remarks,
+      ],
       game,
       ...creditsOf(heard.flatMap(({ uses }) => uses)),
     },
     picture,
   }
+}
+
+/** Music that was asked for too late to come. Where no problem is found, whoever reads that thinks that all of it was played. */
+function neverCame({ music, passages }: Pick<GameReport, 'music' | 'passages'>): Remark[] {
+  const takes = MUSIC.dwell + Math.min(longestIn(passages), MUSIC.wait) + MUSIC.gap
+  return music.flatMap(({ askedSec, to, why }): Remark[] => {
+    if (to === null || why !== 'over') return []
+    const said = `${inside('music', to)}: It was asked for at ${amount(askedSec)} s and never came, since the rehearsal was over first. ${inTime(askedSec + takes)} it is heard.`
+    return [{ code: 'as_made', said }]
+  })
+}
+
+/** Layers that a dial let go too late to leave. The times alone have them in to the end, as if nothing was to come. */
+function neverLeft(
+  { layers, passages }: Pick<GameReport, 'layers' | 'passages'>,
+  { calls, seconds }: Script,
+  { dials, music = {} }: GameBank,
+): Remark[] {
+  return layers.flatMap(({ music: name, layer, toSec }): Remark[] => {
+    // The times of a report are to the hundredth.
+    if (toSec < seconds - 0.01) return []
+    const set = { ...dials }
+    let lets: Call | undefined
+    for (const call of calls) {
+      if (call.what !== 'dial') continue
+      // What it is set to is known to the call alone, which tells it to a game.
+      call.run({ dial: (dial, to) => void (set[dial] = to) } as GameAudio)
+      lets = wanted(music[name]?.layers?.[layer].when, set, true) ? undefined : (lets ?? call)
+    }
+    if (!lets) return []
+    const { name: dial, at } = lets
+    const said = `${inside(inside(inside('music', name), 'layers'), layer)}: The dial ${quoted(dial ?? '')} let it go at ${amount(at)} s, and it was still in when the rehearsal was over. ${inTime(at + GLIDED + longestIn(passages))} it is heard to leave.`
+    return [{ code: 'as_made', said }]
+  })
+}
+
+/** How long the longest section of the music that played lasts. */
+const longestIn = (passages: GameReport['passages']): number =>
+  Math.max(0, ...passages.map(({ sectionSec }) => sectionSec?.[1] ?? 0))
+
+/** What to send to hear something that comes about at a time: a longer rehearsal, or the same earlier where none is as long. */
+export const inTime = (at: number): string => {
+  const seconds = Math.ceil(at + TO_HEAR)
+  return seconds > MOST_SECONDS
+    ? `Earlier in the script, which lasts ${MOST_SECONDS} s at the most,`
+    : `With "seconds": ${seconds} beside the script`
 }

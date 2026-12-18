@@ -55,9 +55,9 @@ Two whole pieces, written out: one of loops that builds up, and one of written n
 ```
 
 - `"hold": true` lets a loop run, fitted to tempo and key. `"cut"` plays pieces of it by their beats, in any order: `0-4` is its first bar.
-- `D2:3` is a note of three beats, `r:1` a rest. The bass has the root of each chord in the keys.
+- `D2:3` is a note of three beats, `r:1` a rest. The bass has the root of each chord in the keys, under the beat. A piece with no beat, such as one for piano and strings, needs none. What has the tune gets `"role": "lead"`. A part called `keys` is chords without it, and 4 dB softer.
 - B is A and what it adds. Beat and bass wait for it, so it arrives: 6 dB louder, and 5 on a phone. The tune goes up with them, or it lies as deep as the drums.
-- The end is the first bar at half speed, falling in one line. There one second of a take fills two, and its hiss and clicks lie an octave lower: a filter at 5000 that hid them goes to 2500, by `"keys.filter.frequency": 2500` in the `moves` of `End`.
+- The end is the first bar at half speed, falling in one line over its two bars. There one second of a take fills two, and its hiss and clicks lie an octave lower: a filter at 5000 that hid them goes to 2500, by `"keys.filter.frequency": 2500` in the `moves` of `End`. A longer end stands first, and falls in its last two bars alone: `"mix.level": [[0, 0], [16, 0], [24, -36]]` in one of six bars.
 - The `mix` is bare while you write. Last comes `{"mix": {"preset": "Breaks with strings"}}`, a ready chain ([mastering](mastering.md)): it comes out at -14, and the limiter holds nothing down.
 
 ## The other way round

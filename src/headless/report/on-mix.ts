@@ -5,8 +5,10 @@
 // twenty numbers side by side.
 
 import { type PatchDevice } from '../../core/devices/patch'
+import { type JsonObject } from '../../core/json'
 import { chainThatIs } from '../piece/effects'
 import { MIX, type Move, type Piece } from '../piece/format'
+import { MIX_PRESETS } from '../piece/mix-presets'
 import { STOCK_DEVICES } from '../piece/sounds'
 import { amount, quoted } from '../say'
 import { listedShort } from './say'
@@ -44,11 +46,20 @@ function turnedBy(
   return [[`${name}.${target.control}`, lfo || values.length > 1 ? null : values[0]]]
 }
 
+/** What a ready chain has on one of its knobs by itself: what is written there is a value too, and no step from this. */
+function ownOf(chain: string | undefined, name: string): string {
+  const [device, control] = name.split('.')
+  const { effects = [] } = MIX_PRESETS.find((each) => each.name === chain)?.mix ?? {}
+  const { params } = effects.find((each) => each.device === device) ?? {}
+  const own = (params as JsonObject | undefined)?.[control]
+  return typeof own === 'number' ? ` (${amount(own)} in the chain)` : ''
+}
+
 /** What is on the mix, in words: the ready chain by its name, or its own effects by theirs. */
 export function throughSaid({ chain, effects, into, turned, inSections }: MixOutline): string {
   const on = chain === undefined ? listedShort(effects, MOST) : `the chain ${quoted(chain)}`
   const its = Object.entries(turned).map(([name, to]) => {
-    const all = to === null ? `${name} that moves` : `${name} at ${amount(to)}`
+    const all = to === null ? `${name} that moves` : `${name} at ${amount(to)}${ownOf(chain, name)}`
     return inSections.includes(name) ? `${all} where no section turns it` : all
   })
   if (into !== undefined) its.unshift(into === null ? 'no "into"' : `"into" at ${amount(into)}`)

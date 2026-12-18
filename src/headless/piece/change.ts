@@ -3,9 +3,13 @@
 // said of the one before goes with it. A preset of a piano is none of a
 // harp's, and steps beside the chords that were followed would be two things
 // at once, so a plain merge would only ever end in a piece that is refused.
+// A name that was misspelt is no thing, so what was said beside it stays.
 
 import { type JsonObject, type JsonValue } from '../../core/json'
+import { FACTORY_PACKS } from '../../dsp/factory'
+import { isId } from '../../library/entry'
 import { applyChange } from '../change'
+import { deviceNamed } from '../devices'
 import { inside } from '../fields'
 import { type Issue } from '../issues'
 import { listed } from '../names'
@@ -14,6 +18,7 @@ import { chainStays, mixGivesWay, peakStays } from './change-mix'
 import { MIX } from './format'
 import { mixPresetNamed, placeOfChain } from './mix-presets'
 import { OFF, waysIn } from './plays'
+import { bankSound, STOCK_DEVICES } from './sounds'
 
 /** What a piece has several of, each by a name of its own. */
 export const BY_NAME = ['parts', 'groups', 'spaces', 'motifs', 'sections']
@@ -38,6 +43,24 @@ function pairs(
 const ownMap = (map: JsonValue | undefined, key: string): JsonObject => {
   const value = isMap(map) && Object.hasOwn(map, key) ? map[key] : undefined
   return isMap(value) ? value : {}
+}
+
+/**
+ * What can have been said of the sound or the device that a name is of. One
+ * that was misspelt is of nothing, a preset has no presets, and a recording has
+ * no settings either. What stands beside such a name was meant for the thing
+ * that a change puts in its place, and stays for it.
+ */
+function itsOwn(names: string, name: JsonValue | undefined): readonly string[] {
+  if (typeof name !== 'string') return []
+  const both = ['preset', 'params']
+  if (names === 'device') return deviceNamed(name, STOCK_DEVICES) ? both : []
+  const { id, plays } = bankSound(name) ?? {}
+  if (plays?.kind === 'instrument') {
+    return plays.patch.instrument.deviceId === id ? both : ['params']
+  }
+  const isPacked = FACTORY_PACKS.some((pack) => name.startsWith(`${pack.id}-`))
+  return isPacked || isId(name) ? ['params'] : []
 }
 
 /** What a change is told that has something else in the place of a map, which would take all of it away. */
@@ -128,12 +151,8 @@ export function changePiece(
   for (const [field, names] of Object.entries({ parts: 'sound', spaces: 'device' })) {
     for (const [name, was, becomes] of pairs(document, change, field)) {
       if (becomes[names] === undefined || becomes[names] === was[names]) continue
-      drop(
-        was,
-        ['preset', 'params'],
-        inside(inside(field, name), names),
-        `has another ${names} now`,
-      )
+      const path = inside(inside(field, name), names)
+      drop(was, itsOwn(names, was[names]), path, `has another ${names} now`)
     }
   }
   for (const { from, keys, path, why } of mixGivesWay(document, change)) {

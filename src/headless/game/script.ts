@@ -385,7 +385,7 @@ class CueReader {
     const inBank = (field: string): string =>
       JSON.stringify({ sounds: { [name]: { [field]: true } } })
     if (word === 'hold' && !held) {
-      const said = `${quoted(name)} is not held in the bank, so a bake would not see to it that it goes round: ${inBank('held')} says it is. "play" plays it once`
+      const said = `${quoted(name)} is not held in the bank. "play" plays it once, which is all that a bell or a door needs. What goes on, such as a fire, has ${inBank('held')} in the bank, and a bake sees to it that it goes round`
       this.reader.wrong(path, said)
     }
     if (word === 'play' && held) {

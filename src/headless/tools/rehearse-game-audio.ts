@@ -91,6 +91,7 @@ const REHEARSALS: Craft<RehearsalOrder> = {
     const cues = Array.isArray(script) ? counted(script.length, 'cue') : 'none'
     return `script: ${cues}. To change it, send all of it in "script" beside "from".`
   },
+  beside: { script: '[…]', seconds: '…', folder: '"…"' },
   outline({ bank, script, missing, things }) {
     const asked = askedIn(script.calls, bank)
     const places = placesIn(asked)

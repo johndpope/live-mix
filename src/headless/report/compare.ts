@@ -66,6 +66,8 @@ export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number
   // They went by how long a hand holds a note, and not by how long it is written.
   rubbing_notes: 2,
   low_thirds: 2,
+  // Music and layers that a rehearsal was over too soon for stood in its times alone.
+  as_made: 3,
 }
 
 /** The format that a report is in. The first ones were called 1 as well, and had nothing of what came near. */
@@ -342,7 +344,9 @@ const isReset = ({ preset: was }: PartReport, { preset: is }: PartReport): boole
 /**
  * What is counted of all that a part plays, as far as two pieces can be told
  * apart by it. In another form of the same sections it plays more of it or less,
- * in the same range. In one with another section it plays what stands there.
+ * in the same range. In one with another section it plays what stands there. A
+ * loop that is only held is heard at the note that the key brings it to, and the
+ * key is told by itself.
  */
 function playedAlike(was: PieceReport, is: PieceReport): (part: PartReport) => string {
   const isSame = isSameForm(was, is)
@@ -351,7 +355,7 @@ function playedAlike(was: PieceReport, is: PieceReport): (part: PartReport) => s
   return ({ notes, bars, different, pieces, range, drums }) =>
     JSON.stringify([
       ...(isSame ? [notes, bars, pieces] : []),
-      ...(isOfTheSame ? [different, range, drums] : []),
+      ...(isOfTheSame && (notes > 0 || pieces) ? [different, range, drums] : []),
     ])
 }
 
