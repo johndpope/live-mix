@@ -609,6 +609,11 @@ describe('a part in the finished piece', () => {
       for (const name of ['low', 'bell']) {
         const { rows, power } = await beside(rendered, name)
         expect(Math.abs(loudnessOf(rows.power) - loudnessOf(power)), name).toBeLessThan(3.5)
+        // What comes through at once is a share of all that is heard of it, and is held to no more.
+        for (const [row, heard] of rows.power.entries()) {
+          const atOnce = rows.gainAt(row) * rows.made[row]
+          expect(atOnce, `${name} at ${row}`).toBeLessThanOrEqual(1.15 * heard)
+        }
       }
     },
   )
