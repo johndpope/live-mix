@@ -116,6 +116,7 @@ async function overview(library: ToolLibrary, host: ToolHost): Promise<ToolAnswe
   const said = await Promise.all(told.map((folder) => folderSaid(library, folder, most, rejected)))
   return {
     text: [
+      ...rejected.unread,
       ...said,
       ...emptySaid(empty),
       ...knownSaid(host),
@@ -264,6 +265,7 @@ async function onePlace(
     `A part plays one with ${JSON.stringify({ sound: first ? first[1][0] : one.id })}. find_sounds with ${JSON.stringify({ in: asked })} looks for a sound among these, and says what has to be changed of a loop for a piece. describe_sounds has all that is known of any.`
   return {
     text: [
+      ...rejected.unread,
       [heading, ...state].join(' '),
       ...(left.length === 0 ? [] : [told]),
       ...leftOutSaid(out),

@@ -18,10 +18,10 @@ import {
 import {
   type ReelDocument,
   type ReelPlace,
-  type ReelRecord,
   readReel,
   readTrial,
-  reelRecord,
+  type ReelKnown,
+  reelKnown,
 } from '../listening/kept'
 import {
   type Claim,
@@ -72,8 +72,8 @@ import {
   takenBackLines,
   truthLines,
   unansweredLine,
-  UNKNOWN_PLACES,
   unknownLines,
+  unknownPlaces,
   unlabelledLine,
   unsureLines,
 } from './say-verdict'
@@ -305,10 +305,8 @@ const changeLines = (labels: readonly Label[], { kind, name }: KeptWork): string
 // --- A reel ----------------------------------------------------------------------------------------
 
 /** What was said of a reel, held against what it asks and what the piece's report says. */
-interface OfReel extends Pick<Around, 'before' | 'when'> {
+interface OfReel extends Pick<Around, 'before' | 'when'>, ReelKnown {
   readonly reel: ReelDocument
-  /** What was kept of it when it was made. Absent for one that is not blind, and where nothing is known of it any more. */
-  readonly record?: ReelRecord
   /** What it was cut from. Absent where that is not here any more. */
   readonly piece?: KeptWork
   /** Whether something else has the name of the piece now. */
@@ -329,7 +327,8 @@ async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> 
     )
   }
   const { works, records, before, when } = around
-  const record = reel.blind ? await reelRecord(records, work).catch(() => undefined) : undefined
+  // Of one that is not blind there is nothing to know but what it asks.
+  const { record, unread }: ReelKnown = reel.blind ? await reelKnown(records, work) : {}
   const asked = reel.blind ? (record?.truth ?? []) : reel.places
   const found = await works.open(reel.of)
   const kept = 'work' in found ? await withTold(found.work, records) : undefined
@@ -346,7 +345,7 @@ async function ofReel(heard: Heard, said: Said, around: Around): Promise<Taken> 
   const isRead = ({ words }: Label): boolean => read.labels.some((its) => its.words === words)
   const labels = [...read.labels, ...alone.labels.filter((label) => !isRead(label))]
   const taken = (reel.blind ? ofBlind : ofPlain)(heard, said, {
-    ...{ reel, record, piece, isOther },
+    ...{ reel, record, unread, piece, isOther },
     ...{ claims: subject.claims, answered, read: { ...read, labels }, before, when },
   })
   const { its } = taken
@@ -424,7 +423,7 @@ const unsureIn = (unsure: readonly number[]): Pick<Verdict, 'unsure'> =>
 function ofBlind(
   heard: Heard,
   said: Said,
-  { reel: { of }, record, piece, claims, answered, read, before }: OfReel,
+  { reel: { of }, record, unread, piece, claims, answered, read, before }: OfReel,
 ): Pick<Taken, 'its' | 'lines' | 'whenKept'> {
   const { name } = heard
   const { unsure } = said
@@ -448,7 +447,7 @@ function ofBlind(
       ? isLate && !hasNumbers(said)
         ? []
         : truthLines({ ...record, truth }, answers, { isLate, of: piece?.name })
-      : [UNKNOWN_PLACES]),
+      : [unknownPlaces(unread)]),
     ...labelLines(labels, piece && saidIn(piece.report, claims)),
     ...asideLines(labels, piece?.name),
     ...(piece ? changeLines(labels, piece) : []),

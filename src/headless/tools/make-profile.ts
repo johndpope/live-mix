@@ -38,8 +38,9 @@ import {
   recordings,
   whileMeasured,
 } from './profiles'
-import { type Records } from './records'
+import { type Records, type Unread } from './records'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
+import { unreadSaid } from './unread'
 
 /** How many recordings one call takes. */
 const MOST = 24
@@ -65,6 +66,13 @@ interface Row {
   readonly track: ProfileTrack
   /** What nobody could know of how it was found and measured, in sentences. */
   readonly about: readonly string[]
+}
+
+/** What came of a call for some recordings. */
+interface Done {
+  readonly answer: ToolAnswer
+  /** What was put into the profile, or taken out of it, where the answer does not say that it failed. */
+  readonly tracks: readonly ProfileTrack[]
 }
 
 const asCall = (args: JsonObject): string => JSON.stringify(args)
@@ -104,19 +112,20 @@ async function profiles(
   if (!of) {
     if (forget) return forgotten(title, records, making)
     if (add) return refused('"add" needs "of": the recordings to add.')
-    const outcome = await making.join<ToolAnswer>(whileMeasured(title), run)
+    const outcome = await making.join<Done>(whileMeasured(title), run)
     return outcome ? answered(title, outcome, records, making) : asItIs(title, records, making)
   }
 
   const named = await outOfFolders(of, host)
   if ('wrong' in named) return refused(named.wrong)
   const what: What = { ...named, title, add, forget }
-  const order: Order<ToolAnswer> = {
+  const order: Order<Done> = {
     name: whileMeasured(title),
     content: JSON.stringify(forget ? { forget: what.of } : what.of),
     make: (call) => measured(what, host, records, call),
   }
   const isBegun = making.hasOrder(order)
+  const wasMade = making.isMade(order)
   if (!isBegun) {
     const before = await profileCalled(title, records)
     if (before && !add && !forget) return refused(isTaken(before))
@@ -136,7 +145,27 @@ async function profiles(
     }
   }
   const outcome = await making.order(order, run)
-  return 'made' in outcome && !isBegun ? outcome.made : answered(title, outcome, records, making)
+  if ('made' in outcome) {
+    if (!isBegun) return outcome.made.answer
+    // It was done before this call came, and undone since: this one asks for it once more. That is held no longer.
+    if (wasMade && !(await isStillSo(outcome.made, what, records))) {
+      return profiles({ name, of, add, forget }, host, run)
+    }
+  }
+  return answered(title, outcome, records, making)
+}
+
+/** Whether what a call did is still so: what it put in is there, and what it took out is not. That something failed is told in any case. */
+async function isStillSo(
+  { answer, tracks }: Done,
+  { title, forget }: What,
+  records: Records,
+): Promise<boolean> {
+  if (answer.failed) return true
+  const now = (await profileCalled(title, records))?.tracks ?? []
+  return forget
+    ? !tracks.some((track) => isAmong(now, track))
+    : tracks.every((track) => isAmong(now, track))
 }
 
 /** What a name stands for now. */
@@ -154,7 +183,7 @@ async function asItIs(title: string, records: Records, making: Making): Promise<
  */
 async function answered(
   title: string,
-  outcome: Outcome<ToolAnswer>,
+  outcome: Outcome<Done>,
   records: Records,
   making: Making,
 ): Promise<ToolAnswer> {
@@ -162,10 +191,10 @@ async function answered(
     const isThere = (await records.get('profiles', title)) !== undefined
     return stillMeasuring(title, outcome.howFar, isThere)
   }
-  const { made } = outcome
-  if (made.failed) return made
+  const { answer } = outcome.made
+  if (answer.failed) return answer
   const now = await asItIs(title, records, making)
-  return sameJson(made.data, now.data) ? made : now
+  return sameJson(answer.data, now.data) ? answer : now
 }
 
 // --- What lies in a folder -------------------------------------------------------------------------
@@ -208,11 +237,25 @@ async function outOfFolders(
   return { wrong: [wrong, ...lines].join('\n') }
 }
 
-/** What is said of a folder that has no sound file, with the folders in it that may have some. */
-const noneIn = ({ name, folders }: InFolder & { readonly name: string }): string =>
-  folders.length === 0
-    ? `There is no sound file in ${name}, and no folder. Name another one, or the files.`
-    : `There is no sound file in ${name} itself. ${folders.length === 1 ? 'The folder' : 'The folders'} in it: ${namesSaid(folders)}. Name one of them by its place, or the files.`
+/** What is said of a folder that has no sound file, with the folders in it that may have some. How many have none is told, and not what they are called. */
+function noneIn({ name, folders, others = 0 }: InFolder & { readonly name: string }): string {
+  if (folders.length === 0) {
+    const none =
+      others === 0
+        ? 'no folder'
+        : `none was found in ${others === 1 ? 'the folder' : `the ${others} folders`} in it`
+    return `There is no sound file in ${name}, and ${none}. Name another one, or the files.`
+  }
+  const [its, have] = folders.length === 1 ? ['The folder', 'has'] : ['The folders', 'have']
+  return [
+    `There is no sound file in ${name} itself.`,
+    `${its} in it${others === 0 ? '' : ` that ${have} some`}: ${namesSaid(folders)}.`,
+    'Name one of them by its place, or the files.',
+    ...(others === 0
+      ? []
+      : [`In the ${others === 1 ? 'other one' : `${others} others`} none was found.`]),
+  ].join(' ')
+}
 
 /** As many of some names as there is room for, and how many more there are. Each is told whole, since it is sent again. */
 function namesSaid(names: readonly string[], room = NAMES_ROOM): string {
@@ -242,8 +285,10 @@ async function measured(
   host: ToolHost,
   records: Records,
   { signal, onProgress }: Required<ToolRun>,
-): Promise<ToolAnswer> {
+): Promise<Done> {
   const { of, forget } = what
+  const rows: Row[] = []
+  const done = (answer: ToolAnswer): Done => ({ answer, tracks: rows.map(({ track }) => track) })
   onProgress(0, 'looking for the recordings')
   const found = await Promise.all(of.map((each) => audioNamed(each, host)))
   const lost = await Promise.all(
@@ -253,9 +298,8 @@ async function measured(
       return instead ? `${instead.said} Name its recordings themselves.` : saidWhole(each)
     }),
   )
-  if (lost.some((each) => each !== undefined)) return notKept(lost, what, records)
+  if (lost.some((each) => each !== undefined)) return done(await notKept(lost, what, records))
 
-  const rows: Row[] = []
   const wrong: (string | undefined)[] = []
   // One after another: a long one takes some hundred megabytes while it is measured.
   for (const [index, named] of found.entries()) {
@@ -269,10 +313,10 @@ async function measured(
     if ('track' in its) rows.push({ named, about, ...its })
     wrong.push('wrong' in its ? withAbout(`${called(named)}: ${its.wrong}`, about) : undefined)
   }
-  if (wrong.some((each) => each !== undefined)) return notKept(wrong, what, records)
-  return inTurn(records, () => {
+  if (wrong.some((each) => each !== undefined)) return done(await notKept(wrong, what, records))
+  return inTurn(records, async () => {
     signal.throwIfAborted()
-    return forget ? takenOut(what, rows, records) : kept(what, rows, records)
+    return done(await (forget ? takenOut : kept)(what, rows, records))
   })
 }
 
@@ -312,6 +356,9 @@ async function trackIn(
   }
 }
 
+const isAmong = (tracks: readonly ProfileTrack[], track: ProfileTrack): boolean =>
+  tracks.some((each) => isSameTrack(each, track))
+
 /** Keeps what was measured with what is there already. A recording that was counted before is not counted again. */
 async function kept(
   { title, add }: What,
@@ -323,7 +370,7 @@ async function kept(
   if (before && !add) return refused(isTaken(before))
   const tracks = [...(before?.tracks ?? [])]
   const lines = rows.map(({ named, track, about }) => {
-    const isKnown = tracks.some((each) => isSameTrack(each, track))
+    const isKnown = isAmong(tracks, track)
     if (!isKnown) tracks.push(track)
     const lacks = lackedBy(track)
     const said = [
@@ -347,8 +394,6 @@ async function takenOut(
   const before = await profileCalled(title, records)
   // Another call can have deleted it while these were measured.
   if (!before) return refused(`There is no profile ${quoted(title)} any more.`)
-  const isAmong = (tracks: readonly ProfileTrack[], track: ProfileTrack): boolean =>
-    tracks.some((each) => isSameTrack(each, track))
   const others = rows.filter(({ track }) => !isAmong(before.tracks, track))
   if (others.length > 0) {
     return notTakenOut(
@@ -449,10 +494,11 @@ function dataOf({ title, tracks }: Profile): JsonObject {
 }
 
 async function listAll(records: Records, making: Making): Promise<ToolAnswer> {
-  const all = (await records.all('profiles')).map(({ name, record }) => ({
-    name,
-    profile: readProfile(record),
-  }))
+  const missed: Unread[] = []
+  const all = (await records.all('profiles', (each) => missed.push(each))).map(
+    ({ name, record }) => ({ name, profile: readProfile(record) }),
+  )
+  const unread = unreadSaid('profiles', missed)
   const measuredNow = notYetThere(
     making,
     all.map(({ name }) => name),
@@ -466,11 +512,15 @@ async function listAll(records: Records, making: Making): Promise<ToolAnswer> {
       ? 'No profile is kept yet.'
       : `No profile was made yet. ${example} makes one of recordings that a person names.`
   const count = all.length === 1 ? 'One profile is' : `${all.length} profiles are`
+  // The line on one that cannot be read stands in the place of saying that there is none.
+  const head =
+    all.length === 0
+      ? unread.length === 0 && none
+      : `${count} kept. "profile" in make_music and measure_audio reads a piece beside one.`
   return {
     text: [
-      all.length === 0
-        ? none
-        : `${count} kept. "profile" in make_music and measure_audio reads a piece beside one.`,
+      ...unread,
+      ...(head ? [head] : []),
       ...all.map(({ name, profile }) => `- ${profile ? lineOf(profile) : notUnderstood(name)}`),
       ...measuredNow.map((each) => `- ${each}`),
     ].join('\n'),

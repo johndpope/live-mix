@@ -2,7 +2,7 @@
 // in a line, so that nobody asks them to listen to what they have heard, and
 // whoever asks for it alone is told all of it.
 
-import { readReel, reelRecord } from '../listening/kept'
+import { readReel, reelKnown } from '../listening/kept'
 import { onWhat } from '../listening/labels'
 import { blindSoFar, onBlindReels, onReel, openIn, reelOf } from '../listening/reel-answers'
 import { deniedAt, deniedIn, noToIn } from '../listening/said-no'
@@ -15,7 +15,7 @@ import {
   likedIn,
   scoreOf,
   type Verdict,
-  verdictsOrNone,
+  verdictsRead,
   wordsIn,
 } from '../listening/verdicts'
 import { listed } from '../names'
@@ -24,7 +24,7 @@ import { listedShort } from '../report/say'
 import { counted, lengthQuoted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
 import { type Records } from './records'
-import { closedLines, leftLine, toldLine, UNKNOWN_PLACES } from './say-verdict'
+import { closedLines, leftLine, toldLine, unknownPlaces } from './say-verdict'
 import { type Heard } from './take-verdict'
 import { type KeptWork, readWorkName, type Works } from './works'
 
@@ -92,7 +92,7 @@ const numberOf = (name: string): number => Number(readWorkName(name).version)
 
 /** What the places of a blind reel are. Undefined where nobody knows any more. */
 const truthOf = async (work: KeptWork, records: Records) =>
-  (await reelRecord(records, work).catch(() => undefined))?.truth
+  (await reelKnown(records, work)).record?.truth
 
 // --- In one line -----------------------------------------------------------------------------------
 
@@ -108,15 +108,19 @@ const NAMED = 3
  * What the report on something is told with: how often the one who listens heard
  * what reports before it said, what of `its` report they said is fine in any of
  * its versions, and what they said of this very thing. A stretch has no `its`,
- * since its times are counted from where it begins.
+ * since its times are counted from where it begins. `unread` is there where not
+ * all that they said can be read: the line on it, for whoever answers.
  */
 export async function toldBefore(
   name: string,
   { works, records }: Pick<ToolHost, 'works' | 'records'>,
   its?: Pick<KeptWork, 'report' | 'variations'>,
-): Promise<Pick<WordsOptions, 'score' | 'heard' | 'saidNo'>> {
-  const all = await verdictsOrNone({ records })
+): Promise<
+  Pick<WordsOptions, 'score' | 'heard' | 'saidNo'> & { readonly unread?: readonly string[] }
+> {
+  const { its: all, unread } = await verdictsRead({ records })
   const before = {
+    ...(unread.length > 0 && { unread }),
     score: scoreOf(all),
     ...(its && fineBefore(name, its, await saidOfVersions(name, all, works))),
   }
@@ -271,9 +275,9 @@ export async function leftLines(
   const { of, blind, places } = readReel(work) ?? { places: [] }
   if (of === undefined) return []
   if (!blind) return [leftLine(openIn(places, before))]
-  const truth = await truthOf(work, records)
-  if (!truth) return [UNKNOWN_PLACES]
-  const { reel, earlier, isTold } = blindSoFar(work.name, truth, before)
+  const { record, unread } = await reelKnown(records, work)
+  if (!record?.truth) return [unknownPlaces(unread)]
+  const { reel, earlier, isTold } = blindSoFar(work.name, record.truth, before)
   if (isTold) return [toldLine(of)]
   const [its] = onBlindReels([...earlier, { of: work.name, reel, blind: [] }])
   return closedLines(its, false)

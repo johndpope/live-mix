@@ -467,6 +467,35 @@ describe('a piece that is read beside recordings', () => {
     )
   })
 
+  it('is kept as well where the recordings it names cannot be read, and says why', async () => {
+    const [later, cut] = [
+      'The profile "late pianos" cannot be read here: a later live-mix wrote it, or it was changed by hand. Update this one, or forget the profile and make it again.',
+      '"/home/me/.live-mix/profiles/late.json" cannot be understood.',
+    ]
+    const { get } = records
+    for (const why of [later, cut]) {
+      await records.keep('profiles', PIANOS, { format: 2 })
+      records.get = (kind, name) =>
+        why === cut && name === PIANOS ? Promise.reject(new Error(cut)) : get(kind, name)
+      const { text, failed } = await call({ piece: SHORT, profile: PIANOS })
+      expect(failed).toBe(true)
+      expect(text.split('\n').slice(0, 2)).toEqual([
+        'Nothing was made: one thing is wrong.',
+        `- profile: ${why}`,
+      ])
+      expect(text).toContain('\nIt is kept as short@draft. ')
+      expect(besideIn(await done({ from: 'short@draft', profile: GUITARS }))).toBe(GUITARS)
+      // Where nothing new is sent, that alone is said, and it is the same wherever a profile is named.
+      for (const [tool, args] of [
+        [makeMusic, { from: 'short', profile: PIANOS }],
+        [measureAudio, { of: 'short', profile: PIANOS }],
+      ] as const) {
+        const refused = await callTool(tool, args, host)
+        expect([refused.failed, refused.text]).toEqual([true, `profile: ${why}`])
+      }
+    }
+  })
+
   it('is told where that is said, where it was written inside of the piece or of a change to it', async () => {
     const [inPiece, inChange] = [
       await call({ piece: { ...SHORT, profile: PIANOS } }),
@@ -624,11 +653,15 @@ describe('a piece that is read beside recordings', () => {
   it('is made and told also where nothing can be read or written beside it', async () => {
     const denied = (): Promise<never> => Promise.reject(new Error('The folder is closed.'))
     host = { ...host, records: { ...records, get: denied, keep: denied } }
-    const calls: JsonObject[] = [{ piece: SHORT }, { from: 'short' }]
-    for (const args of [...calls, { from: 'short', ...softer(1) }]) {
+    // What is all new goes by nothing. Of what is there nobody can say that, and it is told.
+    for (const [args, count] of [
+      [{ piece: SHORT }, 0],
+      [{ from: 'short' }, 1],
+      [{ from: 'short', ...softer(1) }, 1],
+    ] as const) {
       const text = await done(args)
       expect(besideIn(text)).toBe(EVEN)
-      expect(text).not.toContain('closed')
+      expect(text.split('The folder is closed.')).toHaveLength(count + 1)
     }
     host = { ...host, records: { ...records, keep: denied } }
     const text = await done({ from: 'short', ...softer(2), profile: PIANOS })

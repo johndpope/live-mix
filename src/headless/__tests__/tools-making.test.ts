@@ -88,6 +88,24 @@ describe('a call for something to be made', () => {
     expect(making.names()).toEqual(['snow'])
   })
 
+  it('can know that it was made before the call came, until somebody has had it', async () => {
+    const making = new Making(1000)
+    const [rain, snow] = [new Work('rain'), new Work('snow')]
+    const calls = [making.order(rain), making.order(snow)]
+    await vi.advanceTimersByTimeAsync(1000)
+    await Promise.all(calls)
+    const areMade = () => [rain, snow, new Work('rain', 'five')].map((each) => making.isMade(each))
+    expect(areMade()).toEqual([false, false, false])
+    rain.finish('rain')
+    await settled()
+    expect(areMade()).toEqual([true, false, false])
+    await making.order(rain)
+    // What failed is there for the next one too, and was not made.
+    snow.fail(new Error('the disk is full'))
+    await settled()
+    expect(areMade()).toEqual([false, false, false])
+  })
+
   it('waits for what is already being made of the same, and not of anything else', async () => {
     const making = new Making()
     const [one, two] = [new Work('rain', 'three'), new Work('rain', 'four')]

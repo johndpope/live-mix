@@ -13,8 +13,10 @@ import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { composed } from './likeness'
 import { liesIn, placesOf, upFrom } from './named'
+import { type Unread } from './records'
 import { type RejectedUnit, type Rejection, type WhatIsOut } from './rejections'
 import { type Offered } from './sound-names'
+import { type AsRead, asRead } from './unread'
 import { type FoundWork, type Works } from './works'
 
 /** How many rejections are of something in the folder of a sound, and how many of those are of its series. */
@@ -43,6 +45,8 @@ export interface Rejected {
   beside(entry: LibraryEntry): Beside
   /** What a search through all that comes with the package has to know. Absent where only something of a library was rejected. */
   readonly ofBank?: Unwanted
+  /** The line on what was rejected and does not count here, since it cannot be read. Empty where all of it counts. */
+  readonly unread: readonly string[]
 }
 
 // --- What a rejection is of --------------------------------------------------------------------
@@ -314,6 +318,7 @@ export function rejectedBy(rejections: readonly Rejection[], library?: ToolLibra
 
   return {
     isAny: rejections.length > 0,
+    unread: [],
     all: allOf,
     by: (thing) => allOf(thing).at(0),
     anywhere: (thing) =>
@@ -364,7 +369,7 @@ export async function openLeft(
   const { works } = host
   const found = await works.open(name)
   if (!('wrong' in found)) return found
-  return { ...found, near: await namesLeft(found.near, works, await rejectedOrNone(host)) }
+  return { ...found, near: await namesLeft(found.near, works, await rejectedIn(host)) }
 }
 
 /** Those of some names that lead to nothing that was rejected: of what was made here, and of recipes. */
@@ -471,15 +476,18 @@ function withLabel(kept: Rejection, label: Rejection | undefined): Rejection {
 /**
  * All rejections there are. One of a sound in the library stands beside that
  * sound as well, and whoever labels it can have given another reason since.
+ * `unread` is told of each that cannot be read, or says none any more.
  */
-export async function keptRejections({
-  records,
-  library,
-}: Pick<ToolHost, 'records' | 'library'>): Promise<readonly KeptRejection[]> {
+export async function keptRejections(
+  { records, library }: Pick<ToolHost, 'records' | 'library'>,
+  unread?: (its: Unread) => void,
+): Promise<readonly KeptRejection[]> {
   const labelled = new Map(labelledIn(library).map((each) => [ofWhat(each), each]))
-  const kept = ((await records?.all('rejections')) ?? []).flatMap(({ name, record }) => {
+  const kept = ((await records?.all('rejections', unread)) ?? []).flatMap(({ name, record }) => {
     const rejection = asRejection(record)
-    return rejection ? [{ name, rejection }] : []
+    if (rejection) return [{ name, rejection }]
+    unread?.({ path: records?.where?.('rejections', name) ?? name, why: 'broken' })
+    return []
   })
   const now = await asItIsNow(
     kept.map(({ rejection }) => rejection),
@@ -493,22 +501,26 @@ export async function keptRejections({
   return [...known, ...[...labelled.values()].map((rejection) => ({ rejection }))]
 }
 
-/** Answers for all that was rejected so far. It is read once for each question that is asked of all sounds. */
-export async function rejectedIn(host: Pick<ToolHost, 'records' | 'library'>): Promise<Rejected> {
-  const kept = await keptRejections(host)
-  return rejectedBy(
-    kept.map(({ rejection }) => rejection),
-    host.library,
+/** All rejections that can be read, with the line on what cannot. What the library itself says is among them in any case. */
+export const rejectionsRead = (
+  host: Pick<ToolHost, 'records' | 'library'>,
+): Promise<AsRead<readonly KeptRejection[]>> =>
+  asRead<readonly KeptRejection[]>(
+    'rejections',
+    (unread) => keptRejections(host, unread),
+    () => labelledIn(host.library).map((rejection) => ({ rejection })),
   )
-}
 
 /**
- * The same for whoever only tells what is near to a name that leads nowhere.
- * That it leads nowhere is to be told in any case, so where nobody can read what
- * was rejected, nothing is held back.
+ * Answers for all that was rejected so far. It is read once for each question
+ * that is asked of all sounds. What cannot be read is in the way of nobody who
+ * makes, plays or looks for something, and `unread` says that it does not count.
  */
-export const rejectedOrNone = (host: Pick<ToolHost, 'records' | 'library'>): Promise<Rejected> =>
-  rejectedIn(host).catch(() => rejectedBy([], host.library))
+export async function rejectedIn(host: Pick<ToolHost, 'records' | 'library'>): Promise<Rejected> {
+  const { its, unread } = await rejectionsRead(host)
+  const all = its.map(({ rejection }) => rejection)
+  return { ...rejectedBy(all, host.library), unread }
+}
 
 // --- How many were left out -----------------------------------------------------------------------
 

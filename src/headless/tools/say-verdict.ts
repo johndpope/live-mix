@@ -320,8 +320,12 @@ export function closedLines(
   ]
 }
 
-export const UNKNOWN_PLACES =
-  'What each place was is not known here any more, so no answer to it counts.'
+/** What is said of a blind reel where nobody knows what its places were. `unread` is why that cannot be read, where it is still there. */
+export const unknownPlaces = (unread?: string): string =>
+  [
+    'What each place was is not known here any more, so no answer to it counts.',
+    ...(unread === undefined ? [] : [unread]),
+  ].join(' ')
 
 /** What there is to send once it was told what the places of a blind reel were. */
 export const toldLine = (of: string): string =>

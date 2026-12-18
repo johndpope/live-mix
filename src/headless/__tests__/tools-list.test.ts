@@ -75,6 +75,15 @@ describe('the list of tools', () => {
     },
   )
 
+  it('says wherever recordings go by their name how those are found that are kept', () => {
+    const named = HEADLESS_TOOLS.flatMap(({ name, input }) => {
+      const { profile } = input.properties as Record<string, { description: string }>
+      return profile ? [[name, profile.description] as const] : []
+    })
+    expect(named.map(([name]) => name)).toEqual(['make_music', 'measure_audio'])
+    for (const [, said] of named) expect(said).toContain('make_profile, which lists them with {}')
+  })
+
   it('leaves a model room: all of them are short together', () => {
     const sent = HEADLESS_TOOLS.flatMap((tool) => given(tool)[0].sent)
     // Two of them are for games alone. What is left over is for two more that are on their way.

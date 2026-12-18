@@ -6,7 +6,7 @@ The report measures, and a person hears. Where the two do not agree, the person 
 
 ## Music that they like
 
-Ask for three to ten recordings of the kind of music that they want. `make_profile` keeps twelve numbers of each, and nothing of its sound:
+What they gave for an earlier piece is kept, and `make_profile` with `{}` lists it by name. If one is of the kind of music that they want, send that name as `profile`, as below, and ask for nothing. Otherwise ask for three to ten recordings of that kind. `make_profile` keeps twelve numbers of each, and nothing of its sound:
 
 ```json make_profile
 {

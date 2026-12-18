@@ -47,6 +47,15 @@ describe('music_guide', () => {
     for (const field of LAYER_FIELDS) expect(text).toContain(`\`${field}\``)
   })
 
+  it('asks for recordings of a kind of music only where none are kept', async () => {
+    for (const args of [{}, { topic: 'by-ear' }]) {
+      const { text } = await asked(args)
+      const [looks, asks] = [text.indexOf('`make_profile` with `{}`'), text.search(/ask for three/)]
+      expect(looks).toBeGreaterThan(0)
+      expect(asks).toBeGreaterThan(looks)
+    }
+  })
+
   it('says what it has where it is asked for anything else', async () => {
     const { text, failed } = await asked({ topic: 'how to make a piece' })
     expect(failed).toBe(true)

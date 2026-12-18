@@ -435,19 +435,25 @@ What each place is, nobody is told before every place has an answer. The tool
 answers a model, and one that knew would lead the person. So the answer and the document
 of a blind file have numbers and that one question, and no time, section, bar or
 code: beside the report a time would say as much as a name. All places are as
-long as each other, and their order is drawn. Neither `measure_audio` nor
-`make_reel` takes such a file, by its name or by its place, because a report of
-it would say at which second something is wrong, and `describe_sounds` tells what
-it asks and nothing of what was measured.
+long as each other, and their order is drawn. Nothing measures such a file, and
+nothing that is measured plays it: `measure_audio`, `make_reel`, `make_sound`,
+`make_music`, `try_sounds` and the sound of a game do not take it, by its name or
+by its place, because a report would say at which second something is wrong.
+`describe_sounds` tells what it asks and nothing of what was measured. A profile
+takes it, as twelve numbers of all of it, which say nothing of a place.
 
 What each was is kept with the records, where `keep_verdict` finds it by the
 name and the document of the file. Another file can have that name, in another
 folder or once the first was thrown away, so the document has a `digest` of its
-own, which says nothing of what was spoilt. What was spoilt is written down before
-there is a file, and where that cannot be done no blind one is made. A file that is
-not blind is handed over all the same, and the answer says that it is not counted.
-All this guards against a slip and not against intent, because the record lies on
-the disk for whoever goes looking.
+own, which says nothing of what was spoilt. What was spoilt is written down
+before there is a file, and where that cannot be done no blind one is made.
+Where it is gone since or cannot be read, what they answer is kept and counts
+for nothing. `keep_verdict` says so, and of one that cannot be read why and what
+to do. A file that is not blind is handed over all the same, and the answer says
+that it is not counted. All this guards against a slip and not against intent,
+because the record lies on the disk for whoever goes looking. The file is known
+by its name, so a copy under another one is a file like any other, and so is one
+in a folder of the library.
 
 - **How a place is spoilt.** One of the faults that are done to a place
   ([below](#how-often-it-stays-silent)) is planted in the document and the piece
@@ -506,12 +512,14 @@ they measure under what the person calls that music:
 ```
 
 `of` takes files, sounds of the library, what was made here, and a folder for
-the sound files that lie in it. `"add": true` adds to a profile. `"forget": true`
-takes out what `of` names, and without `of` it deletes the profile and ends what
-is still being measured for it. A call with nothing in it lists them all, with
-what the recordings reached and how much room there is past that. `make_music`
-and `measure_audio` take the name as `profile`. The report then says where the
-piece lies, in its first line and in one of its own:
+the sound files that lie in it. With none in a folder itself, the answer names
+those folders in it that lead to one, and says how many others there are.
+`"add": true` adds to a profile. `"forget": true` takes out what `of` names, and
+without `of` it deletes the profile and ends what is still being measured for it.
+A call with nothing in it lists them all, with what the recordings reached and
+how much room there is past that. `make_music` and `measure_audio` take the name
+as `profile`. The report then says where the piece lies, in its first line and in
+one of its own:
 
 ```
 Harbour at six: 1 problem, and outside "quiet piano records" in air, sub and highs. 11.8 s, 4 bars, 84 BPM, D minor
@@ -611,7 +619,8 @@ recordings from then on, and so is each version after it, whether it is changed
 from that piece, written anew under its title, or put right from a draft.
 `profile` names another one, and `"none"` goes back to an even mix.
 `describe_sounds` says which one a piece goes by. Where it cannot be kept, as on
-a full disk, the answer says so.
+a full disk, the answer says so. Where it cannot be read, the piece is read beside
+an even mix, and the answer says that and what to do.
 
 `measure_audio` reads a piece beside what it goes by, all of it or a stretch.
 With `profile` it reads it beside that once and keeps nothing, and the answer
@@ -619,10 +628,10 @@ says what the piece goes by and how to change it. A file and a sound effect go
 by nothing, and can be read beside recordings in the same way.
 
 A profile is meant by its name whatever its capitals, accents and signs are.
-With a name that no profile has nothing is made, and the piece is kept as a
-draft, so that only the name has to be sent again. Where a profile was deleted
-since, a piece that goes by it is read beside an even mix, and its report says
-so, until there is one of that name again.
+With a name that no profile has, or that of one that cannot be read, nothing is
+made, and the piece is kept as a draft, so that only the name has to be sent
+again. Where a profile was deleted since, a piece that goes by it is read beside
+an even mix, and its report says so, until there is one of that name again.
 
 ### As loud, and as dense
 
@@ -685,10 +694,11 @@ same moment, what one of them added is lost.
 
 Ten recordings of five minutes took a minute, and up to 1.9 GB of memory, on a
 computer with four cores that had other work as well. A call waits 40 seconds
-and then says how far it is, and the next one waits for the rest. The tests make
-their recordings themselves, in memory and on a disk, and the tools were also
-used on the command line and through `live-mix mcp`. Nobody has listened to any
-of it.
+and then says how far it is, and the next one waits for the rest. A recording that
+such a call added, and that was taken out since, is added again by the same call.
+The tests make their recordings themselves, in memory and on a disk, and the tools
+were also used on the command line and through `live-mix mcp`. Nobody has listened
+to any of it.
 
 ## Sounds side by side
 
@@ -958,6 +968,11 @@ rejection, and says so. Calls that are sent at once are kept one after another,
 so none of them undoes another. Two programs that keep at the same moment are not
 held apart: of two exceptions to one folder, one can be lost.
 
+One whose file cannot be read does not count, and nothing stops for that. Whatever
+searches, makes, tries or describes a sound says before all it tells of sounds that
+what was turned down may come up again, which file it is and what to do
+([more](./headless.md#what-is-kept-and-where)).
+
 That of a sound or an instrument of a library stands beside it in the library as
 well, where `find_sounds` tells of it, and `sound_folders` in a folder with few
 sounds. So `label_sound` with `rejected` is the same no, and is left out by every search
@@ -1113,7 +1128,9 @@ away, and a limit can be looked at again with the figures that were held against
 it. What a report said is what was told of the piece, which can be something else
 beside recordings than beside an even mix. A host without a disk keeps them in
 memory, for as long as it runs. One that keeps no records says that nothing was
-kept.
+kept. What cannot be read of what they said does not count, and a report, a reel
+and `keep_verdict` say so in a line, with the file and what to do
+([more](./headless.md#what-is-kept-and-where)).
 
 ### What is told of it afterwards
 
