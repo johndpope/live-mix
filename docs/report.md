@@ -752,7 +752,7 @@ answer shows how it is.
 | An instrument of the package, by its id or its name          | It, with all of its presets                                                                                                   |
 | The path of a folder                                         | All that lies in it and in the folders in it                                                                                  |
 | With `"whole": "folder"`                                     | The same of the folder that a sound lies in, or of one that is named without its path                                         |
-| With `"whole": "series"`                                     | All in that folder whose names are the same but for their numbers                                                             |
+| With `"whole": "series"`                                     | All in that folder whose files have the same name but for their numbers                                                       |
 | With `"whole": "instrument"`                                 | The instrument that the preset or the recording belongs to                                                                    |
 
 A name that something made here shares with something of the package means both,
@@ -820,9 +820,10 @@ or among the presets of its instrument, is still offered, after what is as good
 and lies elsewhere.
 
 What is named by its id or its whole name is played, whatever was said of it: as
-the sound of a part, in a trial, as a layer of a sound effect, as the recipe or
-the version that a new one begins from, and as an effect behind any of these. The
-answer says so before all else and each time, with the place where each stands:
+the sound of a part, in a trial, as a layer of a sound effect, in the bank of a
+game, as the recipe or the version that a new one begins from, and as an effect
+behind any of these. The answer says so before all else and each time, with the
+place where each stands:
 
 ```
 They asked never to hear this again, and it is played all the same:
@@ -832,13 +833,28 @@ Take another in its place. Only if they say that it may come back does keep_verd
 
 Of what a model turned down it says that the person did not.
 
+A sound that nobody turned down can have something in it that they did: one of
+several takes of what was made here, or a recording that an instrument of their
+own plays. It is played in its turn, and told of after all that was rejected
+itself, with the takes that are left:
+
+```
+Something that was rejected is in what is played here:
+- parts.hit.sound: door@1 plays door@1-2 too, which was rejected ("that one squeaks"); door@1-1 and door@1-3 are left
+Take one that is left by its name, such as "door@1-1", or another sound.
+```
+
+Where there are many, a few are named and the others counted. A recording that is
+out only with an instrument that plays it is not told of where another one does.
+
 A few presets are written just as the id of a sound that begins from them, and a
 piece that asks for `aurora: Wide strings` plays `aurora-wide-strings`. Where
 that preset was rejected, the answer says that what plays begins from it.
 
 `sound_folders` and `describe_sounds` go on telling all there is. They say of a
-folder and of a sound that it was rejected and why, and of a folder how many of
-its sounds were. With nothing rejected every search answers as it did before.
+folder and of a sound that it was rejected and why, of a folder how many of its
+sounds were, and of a sound which of its takes, its recordings or its presets.
+With nothing rejected every search answers as it did before.
 
 ### Where a rejection is kept
 
@@ -875,6 +891,13 @@ A recording goes by what is in it and not by where it lies, whether a library
 has it or not. So a file that was rejected in a trial stays rejected under
 another path, and once its folder is added to the library. Another recording that
 is put in its place was not rejected.
+
+A series goes by the names of its files, and not by what a label calls a sound.
+So one of `Kick #` stays out under any other name that it is given, and nothing
+goes with the series for a name that a label gave it. An instrument, and a sound
+that is a stretch of a longer file, have no name of a file and go by what they are
+called. So does all of a series that an earlier live-mix kept, where no file in
+the folder has its name.
 
 What was made here goes by what it was made from, and not by its name alone. Each
 folder numbers for itself what is made in it, and the next sound of a title gets the

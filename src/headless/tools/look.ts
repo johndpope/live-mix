@@ -15,14 +15,8 @@ import { recipeNamed } from '../sound'
 import { type ToolHost } from './host'
 import { type LibraryScan, type ToolLibrary } from './library'
 import { folderOf } from './named'
-import {
-  type Beside,
-  type LeftOut,
-  leftOutOf,
-  NONE_LEFT_OUT,
-  type Rejected,
-  seriesOf,
-} from './rejected'
+import { type Beside, type LeftOut, leftOutOf, NONE_LEFT_OUT, type Rejected } from './rejected'
+import { seriesOf } from './series'
 import { type ToolRun } from './tool'
 
 /** What can be asked for. A sound effect that comes with the package is a `recipe`, and an `effect` is what others go through. */

@@ -11,6 +11,8 @@ export interface PlayedAt extends Played {
   readonly path: string
   /** What it was asked for by, where that is known. It is kept by what finds it again. */
   readonly asked?: string
+  /** How many of its takes are heard at most, where that need not be all of them. */
+  readonly takes?: number
 }
 
 /** Where a sound effect says which recipe it begins from. A document that is kept has all of that in it. */
@@ -64,12 +66,19 @@ export function playedInPiece(document: JsonObject): readonly PlayedAt[] {
   ]
 }
 
+/** What all of a document begins from. It is changed, and none of it is heard as it is. */
+const fromIn = (name: JsonValue | undefined): readonly PlayedAt[] =>
+  playedAs(name, {}, FROM).map((each) => ({ ...each, takes: 0 }))
+
 /** All that a sound effect plays of what was there before it, and the effects of its layers and of the whole. */
 export function playedInSound(document: JsonObject): readonly PlayedAt[] {
   const layers = namedIn(document, 'layers')
+  // Each variation plays the next take of what a layer names.
+  const takes = typeof document.variations === 'number' ? document.variations : 1
   return [
-    ...playedAs(document[FROM], {}, FROM),
-    ...[...layers.flatMap(soundOf), ...layers.flatMap(effectsOf), ...effectsOf(['', document])],
+    ...fromIn(document[FROM]),
+    ...layers.flatMap(soundOf).map((each) => ({ ...each, takes })),
+    ...[...layers.flatMap(effectsOf), ...effectsOf(['', document])],
   ]
 }
 
@@ -103,10 +112,7 @@ export function playedInBank(bank: JsonObject): readonly PlayedAt[] {
 export const begunFrom = (
   names: readonly string[],
   sent: readonly PlayedAt[] = [],
-): readonly PlayedAt[] => [
-  ...names.flatMap((name) => playedAs(name, {}, FROM)),
-  ...sent.filter(({ path }) => path === FROM),
-]
+): readonly PlayedAt[] => [...names.flatMap(fromIn), ...sent.filter(({ path }) => path === FROM)]
 
 /** What a document plays, with how each was asked for in what was sent for it. */
 export function playedAsSent(

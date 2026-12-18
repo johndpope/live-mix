@@ -56,6 +56,8 @@ export interface WhatIsOut {
   readonly preset?: string
   /** The name without its numbers, for a series. */
   readonly series?: string
+  /** Whether that is the name of its files. A series that was kept before goes by what its sounds are called, where no file in the folder has its name. */
+  readonly files?: true
   /** The recordings of an instrument that names make. Its id changes with them, and it is known again by these. */
   readonly plays?: readonly string[]
   /** What it is called, for a person. */

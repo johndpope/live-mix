@@ -62,7 +62,7 @@ const onceEach = (all: readonly Allowed[]): readonly Allowed[] =>
 
 /** What a rejection is of by its name, without what was said of it. */
 function unitOf(rejection: WhatIsOut): WhatIsOut {
-  const { what, id, name, within, folder, holds, preset, series, plays } = rejection
+  const { what, id, name, within, folder, holds, preset, series, files, plays } = rejection
   return {
     ...{ what, id, name },
     ...(within !== undefined && { within }),
@@ -70,6 +70,7 @@ function unitOf(rejection: WhatIsOut): WhatIsOut {
     ...(holds !== undefined && { holds }),
     ...(preset !== undefined && { preset }),
     ...(series !== undefined && { series }),
+    ...(files !== undefined && { files }),
     ...(plays !== undefined && { plays }),
   }
 }

@@ -27,7 +27,7 @@ import { callTool } from '../tools/tool'
 import { heldGames, KNOCK, soundIn, toneOf, UNPACKED, watched, withFiles } from './game-support'
 import { untoldIn } from './guide-game'
 import { STRICT } from './piece-support'
-import { say } from './rejections-support'
+import { pieceOf, say } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { filed, hostOf, libraryOf } from './tools-support'
 import { workOf } from './works-cases'
@@ -286,6 +286,38 @@ describe('what was rejected and is in the bank all the same', () => {
       /^- sounds\.step\.sound: footstep-gravel .*was rejected \("not again"\)$/,
     )
     expect(lines.slice(3, 5)).toEqual(['', expect.stringMatching(/^harbour is baked/)])
+  })
+
+  const CLANG = filed('Dusty/Clang One.wav', toneOf(0.3, 0.2))
+  const inPiece = (sound: string): JsonObject => ({
+    music: { town: { piece: { ...pieceOf({ hit: { sound } }), loop: true } } },
+  })
+  it.each<readonly [how: string, bank: JsonObject, line: string]>([
+    ['the title of what was made', { sounds: { gate: { sound: 'Gate' } } }, 'sounds.gate.sound: '],
+    ['its bare name', { sounds: { gate: { sound: 'gate' } } }, 'sounds.gate.sound: gate@1 '],
+    [
+      'its name in the library',
+      { ambience: { yard: { beds: { clang: { sound: 'Clang One' } } } } },
+      `ambience.yard.beds.clang.sound: ${CLANG.found.id} `,
+    ],
+    [
+      'its name in a piece that is written out',
+      inPiece('clang one'),
+      `music.town.piece.parts.hit.sound: ${CLANG.found.id} `,
+    ],
+    [
+      'its name in a sound that is written out',
+      { sounds: { hit: { sound: { layers: { a: { kind: 'recorded', sound: 'Clang One' } } } } } },
+      `sounds.hit.sound.layers.a.sound: ${CLANG.found.id} `,
+    ],
+  ])('is told where the bank calls it by %s', async (_, bank, line) => {
+    const { host, said } = baking({ library: libraryOf({ '/home/me/Samples': [CLANG] }) })
+    await host.works.keep(workOf('Gate'), [toneOf(0.2, 0.2)])
+    await say(host, { reject: ['gate@1', CLANG.found.id], said: 'not again' })
+    const lines = (await said(bank)).split('\n')
+    expect(lines[0]).toContain('They asked never to hear this again')
+    expect(lines[1]).toMatch(`- ${line}`)
+    expect(lines[1]).toMatch(/was rejected \("not again"\)$/)
   })
 })
 

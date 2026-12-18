@@ -94,6 +94,35 @@ describe('a patch that sets something of the preset that it begins from', () => 
   })
 })
 
+describe('the list of all of a kind', () => {
+  /** What is named in it, and what is said to be left out of it. */
+  async function listOf(kind: string) {
+    const { text } = await searched(host, { kind, from: 'built-in' })
+    const named = [...text.matchAll(/^- [^:]+: (.*)$/gm)].flatMap(([, ids]) => ids.split(', '))
+    return { named: named.sort(), out: /^.*left out, because.*$/m.exec(text)?.[0] }
+  }
+
+  it.each([
+    ['instrument', 'felt-piano', 'Felt'],
+    ['effect', 'tape', 'Quarter inch'],
+  ])('has the %s %s for as long as only %s of it was rejected', async (kind, id, preset) => {
+    const before = await listOf(kind)
+    expect(before.named).toContain(id)
+
+    const said = await say(host, { reject: [`${id}: ${preset}`], said: 'no' })
+    expect(said).toContain(`${id} is still offered with its other presets`)
+    const after = await listOf(kind)
+    expect(after.named).toEqual(before.named)
+    expect(after.out).toContain(`${id} with the preset "${preset}" ("no")`)
+
+    await say(host, { allow: [`${id}: ${preset}`] })
+    await say(host, { reject: [`${id}: ${preset}`], whole: 'instrument', said: 'not at all' })
+    const none = await listOf(kind)
+    expect(none.named).toEqual(before.named.filter((each) => each !== id))
+    expect(none.out).toContain(`because it was rejected: ${id} ("not at all")`)
+  })
+})
+
 describe('an instrument that is rejected whole', () => {
   it.each(['drum-kit', 'felt-piano', 'tape'])('says how much goes with %s', async (id) => {
     const presets = catalogueEntries().filter((each) => each.id === id && each.preset).length

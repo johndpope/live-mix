@@ -240,9 +240,9 @@ function parted(meant: readonly Meant[]): { whole: Meant[]; others: Meant[] } {
 }
 
 /** All that is known of something. That it was rejected comes right after what it is. */
-async function wholeSaid(meant: Meant, rejected: Rejected): Promise<string> {
+async function wholeSaid(meant: Meant, { rejected, host }: Call): Promise<string> {
   const [head, ...lines] = (await meant.tell()).split('\n')
-  const out = meant.its ? toldOfRejected(meant.its, rejected) : []
+  const out = meant.its ? await toldOfRejected(meant.its, rejected, host) : []
   return [head, ...out.map((each) => `- ${each}`), ...lines].join('\n')
 }
 
@@ -295,7 +295,7 @@ async function describeSounds(
     }
     const { whole, others } = parted(meant)
     for (const each of whole) {
-      texts.push(await wholeSaid(each, call.rejected))
+      texts.push(await wholeSaid(each, call))
       found.push(dataOf(asked, each))
     }
     texts.push(...othersSaid(whole, others, call.rejected))
