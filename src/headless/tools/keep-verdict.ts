@@ -80,7 +80,11 @@ async function heardAs(
   asked: string,
   works: Works,
 ): Promise<(Heard & { readonly isOnly: boolean }) | string> {
-  const found = await works.open(asked)
+  const opened = await works.open(asked)
+  // Nobody has heard a draft, so a title that leads to one is that of what was made under it.
+  const isTitle = 'draft' in opened && readWorkName(asked).version === undefined
+  const [made] = isTitle ? await madeAs(asked, works) : []
+  const found = made ? { work: made } : opened
   if ('draft' in found) {
     return `${found.draft.name} is a draft, which nobody has heard. Make it, and keep what they say of the version it becomes.`
   }
@@ -97,6 +101,12 @@ async function heardAs(
     : { work, name: work.name, isOnly }
 }
 
+/** What was made under a title, the newest of each kind. Where two kinds have it, one has a number behind it in its name. */
+const madeAs = async (title: string, works: Works): Promise<KeptWork[]> =>
+  (await Promise.all(KINDS.map((kind) => works.newest({ kind, title })))).filter(
+    (each) => each !== undefined,
+  )
+
 /** What a name with no version can mean, where that is more than the one thing it leads to. Undefined where it is not. */
 async function severalOf(asked: string, work: KeptWork, works: Works): Promise<string | undefined> {
   const all = await works.all()
@@ -105,11 +115,7 @@ async function severalOf(asked: string, work: KeptWork, works: Works): Promise<s
     const { versions = [] } = all.find((each) => each.name === name) ?? {}
     return [...versions].reverse().map((each) => versionName(name, each))
   }
-  // Something of another kind can have the title too. That has a number behind it in its name.
-  const others = await Promise.all(
-    KINDS.filter((kind) => kind !== work.kind).map((kind) => works.newest({ kind, title: asked })),
-  )
-  const kinds = [work, ...others.filter((each) => each !== undefined)]
+  const kinds = [work, ...(await madeAs(asked, works)).filter(({ kind }) => kind !== work.kind)]
   if (kinds.length > 1) {
     const each = kinds.map((its) => `a ${its.kind}, ${listedShort(versionsOf(its))}`)
     return `${quoted(asked)} can be ${each.slice(0, -1).join(', ')}, or ${each.at(-1)}`
