@@ -38,7 +38,7 @@ import {
   recordings,
   whileMeasured,
 } from './profiles'
-import { type Records, type Unread } from './records'
+import { inTurn, type Records, type Unread } from './records'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { unreadSaid } from './unread'
 
@@ -445,19 +445,6 @@ function headOf({ title, tracks }: Profile, before: Profile | undefined): string
   const what =
     tracks.length === 1 ? 'measures, and not whose it is' : 'measure, and not whose they are'
   return `${quoted(title)} is kept: what ${count} ${what}.`
-}
-
-/** What is being kept in each place, so that of two calls that add to one profile neither loses what the other has added. */
-const turns = new WeakMap<Records, Promise<unknown>>()
-
-/** Does something after all that was begun before it. */
-function inTurn<T>(records: Records, work: () => Promise<T>): Promise<T> {
-  const done = (turns.get(records) ?? Promise.resolve()).then(work)
-  turns.set(
-    records,
-    done.catch(() => undefined),
-  )
-  return done
 }
 
 /** Deletes one, and ends what is being measured for it: that would be kept after it was to be forgotten. */

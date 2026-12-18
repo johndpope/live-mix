@@ -7,17 +7,26 @@
 import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout as after } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
-import { answerOf, beep, pieceOf } from '../../headless/__tests__/rejections-support'
+import {
+  answerOf,
+  beep,
+  instrumentIn,
+  pianoNotes,
+  pieceOf,
+  say,
+} from '../../headless/__tests__/rejections-support'
 import { readAssetsFromSource } from '../../headless/__tests__/support'
-import { hostOf } from '../../headless/__tests__/tools-support'
+import { hostOf, libraryOf } from '../../headless/__tests__/tools-support'
 import { upTo, workOf } from '../../headless/__tests__/works-cases'
 import { describeSoundsTool } from '../../headless/tools/describe-sounds'
 import { findSoundsTool } from '../../headless/tools/find-sounds'
 import { type ToolHost } from '../../headless/tools/host'
 import { keepVerdict } from '../../headless/tools/keep-verdict'
+import { labelSound } from '../../headless/tools/label-sound'
 import { makeMusic } from '../../headless/tools/make-music'
 import { makeSound } from '../../headless/tools/make-sound'
 import { callTool } from '../../headless/tools/tool'
@@ -429,5 +438,46 @@ describe('a trial of a sound that was made here', () => {
     expect(await recordAt()).not.toHaveProperty('digest')
     expect(await here.saidBy('door@1')).toEqual(ASKING)
     expect(await film.saidBy('door@1')).toEqual(ASKING)
+  })
+})
+
+describe('two programs that keep something of one rejection at the same moment', () => {
+  // A disk has the time of day of its own, by which it is seen how old a file is.
+  beforeEach(() => void vi.useRealTimers())
+
+  it('lose nothing of what either of them was told', async () => {
+    const programs = [at('game'), at('game'), at('film')]
+    await programs[0].says({ reject: ['felt-piano'], whole: 'instrument', said: 'no piano' })
+    const presets = ['Bare', 'Hall', 'Intimate']
+    await Promise.all(
+      programs.map(({ says }, index) => says({ allow: [`felt-piano: ${presets[index]}`] })),
+    )
+    expect(await kept()).toHaveLength(1)
+    const { except } = (await recordAt()) as { except: { preset: string }[] }
+    expect(except.map(({ preset }) => preset).sort()).toEqual(presets)
+  })
+
+  it('lose nothing where one of them is told by a label', async () => {
+    const notes = pianoNotes('Old Piano', 'Piano', 100)
+    const library = libraryOf({ [join(base, 'Packs')]: notes })
+    const one = hostOf({ library, records: diskRecords(home) })
+    const sound = await instrumentIn(library, 'Piano')
+    await answerOf(labelSound, { sound, rejected: 'it hums' }, one)
+
+    let isKeeping = (): void => undefined
+    const begun = new Promise<void>((resolve) => (isKeeping = resolve))
+    const records = diskRecords(home)
+    const keep: typeof records.keep = async (...its) => {
+      isKeeping()
+      await after(150)
+      await records.keep(...its)
+    }
+    const other = hostOf({ library, records: { ...records, keep } })
+    const labelled = answerOf(labelSound, { sound, rejected: 'it clicks' }, other)
+    await begun
+    const { id } = notes[3].found
+    await say(one, { allow: [id] })
+    await labelled
+    expect(await recordAt()).toMatchObject({ why: 'it clicks', except: [{ what: 'sound', id }] })
   })
 })

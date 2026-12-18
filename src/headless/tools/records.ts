@@ -48,6 +48,12 @@ export interface Records {
   drop(kind: RecordKind, name: string): Promise<boolean>
   /** Where the one of that name lies, for whoever has to look at it. Absent where nobody can. */
   where?(kind: RecordKind, name: string): string
+  /**
+   * Does something while nobody else does anything alone here, in this program
+   * or in another. So nothing is lost of what is read, changed and kept again.
+   * Absent where no other program can have them open.
+   */
+  alone?<T>(work: () => Promise<T>): Promise<T>
 }
 
 /** A name in the one spelling it is kept in: a letter with its accent can be written in two ways. */
@@ -74,9 +80,13 @@ export const recordOf = ({
 /** The last of what is being kept in each place. */
 const keeping = new WeakMap<Records, Promise<unknown>>()
 
-/** Does this once all that was begun there before is kept. Several calls can be sent at once. */
+/**
+ * Does this once all that was begun there before is kept, also by another
+ * program that has them open. Several calls can be sent at once.
+ */
 export function inTurn<T>(records: Records, work: () => Promise<T>): Promise<T> {
-  const its = (keeping.get(records) ?? Promise.resolve()).then(work, work)
+  const alone = (): Promise<T> => (records.alone ? records.alone(work) : work())
+  const its = (keeping.get(records) ?? Promise.resolve()).then(alone, alone)
   keeping.set(records, its)
   return its
 }

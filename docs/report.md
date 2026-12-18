@@ -573,8 +573,7 @@ made has none either. Nothing is said of these.
 The rooms rest on pieces that this engine made, and on no recording. A profile
 of recordings that have little in common spans nearly everything, and nothing
 warns of that. A recording is known again by its figures alone, so a copy that
-was changed counts as another one. Where two programs add to one profile at the
-same moment, what one of them added is lost.
+was changed counts as another one.
 
 Ten recordings of five minutes took a minute, and up to 1.9 GB of memory, on a
 computer with four cores that had other work as well. A call waits 40 seconds
@@ -866,8 +865,7 @@ later reason. live-mix sends none of it anywhere. A host of your own keeps them 
 memory for as long as it runs, once it is given
 [`records`](./headless.md#the-tools-as-functions). Without that it keeps no
 rejection, and says so. Calls that are sent at once are kept one after another,
-so none of them undoes another. Two programs that keep at the same moment are not
-held apart: of two exceptions to one folder, one can be lost.
+also by two programs, so none of them undoes another.
 
 One whose file cannot be read does not count, and nothing stops for that. Whatever
 searches, makes, tries or describes a sound says before all it tells of sounds that

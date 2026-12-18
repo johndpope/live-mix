@@ -479,10 +479,12 @@ which keeps what is made in memory, and `making: new Making()`. With
 turned down, for as long as it runs. Without it `make_profile` and `keep_verdict`
 answer that nothing can be kept there. What keeps them in a place of your own is of the
 type `Records`. Its `all` leaves out what it cannot read and tells the function that it may
-be handed of each, so that an answer can say what does not count. `bake_game_audio`
-writes files, so it needs `games`, of the type `Games`: a folder for each game, and what
-packs sound. Without it that tool answers that nothing is written to a disk there. A
-rehearsal goes without.
+be handed of each, so that an answer can say what does not count. Where other programs keep
+theirs there too, give it `alone`: it does what it is handed while no other program is at
+the same, so that nothing is lost of a record that is read, changed and kept again.
+`bake_game_audio` writes files, so it needs `games`, of the type `Games`: a folder for each
+game, and what packs sound. Without it that tool answers that nothing is written to a disk
+there. A rehearsal goes without.
 
 ## Three ways in, one list of tools
 
@@ -771,7 +773,10 @@ not in the output folder, since that can be one that others read:
 | `reels`      | What each place of a reel is, which a blind one does not tell                                                       |
 
 Each record is a JSON file of its own, which can be read, carried to another computer or
-deleted. A folder is there from the first record in it on.
+deleted. A folder is there from the first record in it on. Several programs can keep
+something there at once. While one of them changes a profile or a rejection it holds the
+file `records.lock` beside these folders, and the others wait. One that was ended meanwhile
+keeps nobody waiting.
 
 A record that cannot be read does not count, and nothing stops for it. A piece is made, a
 sound is found and a report is told all the same. The answer says in one line how much of
