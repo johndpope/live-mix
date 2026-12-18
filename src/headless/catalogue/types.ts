@@ -88,7 +88,8 @@ export interface CatalogueFacts {
    * Of a sound, the lowest and the highest note it is good for, as MIDI notes:
    * from one to the other each comes out in its own octave, and at least half
    * as loud as in the middle. A kit has none, since its keys are drums, and
-   * neither has a sound of which no two notes in a row come out alike.
+   * neither has a sound of which no two notes in a row come out alike. Of a
+   * recipe that is played once and has a note, those that a part can ask it for.
    */
   readonly lowest?: number
   readonly highest?: number

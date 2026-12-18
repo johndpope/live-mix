@@ -111,6 +111,10 @@ describe('in a piece', () => {
   const sound = (seconds: number, loop?: boolean): Made => ({
     ...{ kind: 'sound', seconds, document: { layers: {}, ...(loop !== undefined && { loop }) } },
   })
+  const cymbal = (more?: JsonObject): Made => ({
+    ...{ kind: 'sound', seconds: 12 },
+    document: { title: 'My ride', layers: { plate: { kind: 'cymbal', ...more } } },
+  })
 
   it.each<[string, string, Made]>([
     ['a sound that is short is struck', '"x... x..."', sound(3.9)],
@@ -118,6 +122,8 @@ describe('in a piece', () => {
     ['one that does not go round as well', ONCE, sound(12, false)],
     ['one that goes round is held', HELD, sound(12, true)],
     ['a short one too', HELD, sound(2, true)],
+    ['a cymbal is struck, however long it rings', '"x... x..."', cymbal()],
+    ['one that mallets roll on is played once', ONCE, cymbal({ roll: 3 })],
     ['a piece that goes round is held', HELD, { loop: true }],
     ['a short piece is played once', ONCE, { seconds: 2 }],
   ])('%s', (_, expected, made) => {

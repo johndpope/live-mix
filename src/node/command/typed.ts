@@ -2,16 +2,24 @@
 // meant, the options of the program itself, and the words that are for the
 // tool. What those come to is read in `arguments.ts`.
 
-import { nearestNames } from '../../headless/names'
+import { listed, nearestNames } from '../../headless/names'
 import { quoted } from '../../headless/say'
 import { type HeadlessTool } from '../../headless/tools/tool'
 
 /** A command that cannot be read. What is wrong with it is its message, in whole sentences. */
 export class NotRead extends Error {}
 
+/** The options of the program. */
+const OPTIONS = ['--out', '--threads', '--help', '--version']
+/**
+ * What says nothing where the name of a tool belongs: the word for a tool, and
+ * the empty object of a program that calls this one and always sends some.
+ */
+const SAYS_NOTHING = /^\s*(?:tools?|\{\s*\})\s*$/i
+
 /** What was typed. */
 export interface Typed {
-  /** All but the options: what to do, and then what to do it with. */
+  /** What to do, and then what to do it with. */
   readonly words: readonly string[]
   /** The folder of `--out`, as it is written. */
   readonly out?: string
@@ -48,12 +56,20 @@ export function readTyped(args: readonly string[]): Typed {
       }
       threads = Number(count)
     } else if (word.startsWith('-') && word !== '-') {
+      const near = wasMeant(word.replace(/=.*$/s, ''), OPTIONS)
       throw new NotRead(
-        `There is no option ${quoted(word)}. The arguments of a tool are written without dashes, as name=value.`,
+        `There is no option ${quoted(word)}.${near || ` The options are ${listed(OPTIONS)}.`} The arguments of a tool are written without dashes, as name=value.`,
       )
     } else words.push(word)
   }
+  while (SAYS_NOTHING.test(words[0] ?? '')) words.shift()
   return { words, out, threads, help, version }
+}
+
+/** The tool that help was asked for, in front of its name or behind it. Nothing where the whole program was meant. */
+export function helpAskedOf(words: readonly string[]): string | undefined {
+  const about = words.find((word) => word !== 'help' && !SAYS_NOTHING.test(word))
+  return about === 'mcp' ? undefined : about
 }
 
 /** The name of a tool as it is typed. */
@@ -63,10 +79,27 @@ export const dashed = (name: string): string => name.replaceAll('_', '-')
 export function toolNamed(tools: readonly HeadlessTool[], word: string): HeadlessTool {
   const tool = tools.find(({ name }) => name === word.replaceAll('-', '_'))
   if (tool) return tool
-  const names = ['help', 'mcp', ...tools.map(({ name }) => dashed(name))]
+  const near = wasMeant(word, [
+    'help',
+    'mcp',
+    '--version',
+    ...tools.map(({ name }) => dashed(name)),
+  ])
+  const none = `There is no tool ${quoted(word)}.`
+  if (near) throw new NotRead(`${none}${near} "live-mix help" names all there are.`)
   throw new NotRead(
-    `There is no tool ${quoted(word)}.${wasMeant(word, names)} "live-mix help" names all there are.`,
+    [
+      `${none} A command is live-mix <tool> <arguments>, and these are the tools:`,
+      ...toolLines(tools),
+      '"live-mix help" says how a tool is called, and "live-mix help <tool>" what it takes.',
+    ].join('\n'),
   )
+}
+
+/** All the tools, each in a line with what it is for. */
+export function toolLines(tools: readonly HeadlessTool[]): string[] {
+  const width = Math.max(...tools.map(({ name }) => name.length))
+  return tools.map(({ name, title }) => `  ${dashed(name).padEnd(width)}   ${title}`)
 }
 
 /** Asks for the name that is nearest to a word, where one is near. */

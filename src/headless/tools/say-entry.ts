@@ -21,7 +21,7 @@ import {
 } from '../../library/types'
 import { plainKey, readKey } from '../music'
 import { listed } from '../names'
-import { entriesSaid } from '../piece/shelf'
+import { entriesSaid, tuneOf } from '../piece/shelf'
 import { drumsOf } from '../piece/shelf-kit'
 import { listedShort } from '../report/say'
 import { amount, counted, cutAt, quoted } from '../say'
@@ -101,6 +101,14 @@ function inARow(facts: readonly Said[]): string {
 export const secondsSaid = (seconds: number): string =>
   `${Number(seconds.toFixed(seconds < 1 ? 2 : seconds < 60 ? 1 : 0))} s`
 
+/** From one note to another: `C2 to C6`. */
+export const notesSaid = ([low, high]: readonly [low: number, high: number]): string =>
+  `${noteName(low)} to ${noteName(high)}`
+
+/** Which notes a recording can be asked for. A tune that goes past them is refused, so it is told before one is written. */
+export const tuneSaid = (notes: Parameters<typeof notesSaid>[0] | undefined): string[] =>
+  notes ? [`plays ${notesSaid(notes)}`] : []
+
 /** From this length on a recording is played once from its start, and is not struck again and again, in seconds. */
 const LONG_SEC = 4
 /** What a section has to let a recording run, and to strike it. */
@@ -109,6 +117,10 @@ export const STRUCK = '"x... x..."'
 
 /** What a section has for a recording of this length that does not go round. */
 export const playedOnce = (seconds: number): string => (seconds < LONG_SEC ? STRUCK : RUN)
+
+/** What it can have in the place of that, for something that was made and has a note. */
+export const tunePlayed = (notes: Parameters<typeof notesSaid>[0] | undefined): string =>
+  notes ? `, or notes from ${notesSaid(notes)} to play it higher and lower` : ''
 
 /** How a section strikes a kit: its kick with a snare against it, or else the first two drums it has. */
 export function stepsOf(drums: readonly string[]): string {
@@ -146,7 +158,12 @@ const familySaid = ({ family: { value, sure } }: LibraryEntry): string =>
   value === 'unknown' ? 'of a kind that nobody knows' : inARow([{ said: value, sure }])
 
 function soundSaid(sound: LibrarySound): string[] {
-  return [familySaid(sound), playedSaid(sound), secondsSaid(sound.heard.seconds)]
+  return [
+    familySaid(sound),
+    playedSaid(sound),
+    secondsSaid(sound.heard.seconds),
+    ...tuneSaid(tuneOf(sound)),
+  ]
 }
 
 /** How it is played: once, for as long as it is wanted, or round. */
@@ -196,7 +213,7 @@ function instrumentSaid(library: ToolLibrary, instrument: LibraryInstrument): st
   return [
     `${familySaid(instrument)}${orKind(instrument)}`,
     `an instrument of ${counted(recordings, 'recording')}`,
-    `${noteName(lowNote)} to ${noteName(highNote)}`,
+    notesSaid([lowNote, highNote]),
   ]
 }
 

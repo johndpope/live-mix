@@ -16,7 +16,7 @@ import { meansMoves } from './long-moves'
 import { meansPedal, readPedal } from './pedal'
 import { rangeOn, rangeWords, readRange } from './range'
 import { DRUM_ROLES, groupOf, insideOf, type Role, roleNamed, ROLES } from './roles'
-import { type AskingPart, bankPreset, bankSound, type SoundFinder } from './sounds'
+import { type AskingPart, bankPreset, bankSound, recordingSaid, type SoundFinder } from './sounds'
 
 export const MOST_PARTS = 32
 const FIELDS = [
@@ -224,7 +224,8 @@ function withSettings(
   if (plays.kind !== 'instrument' || !device) {
     for (const [field, value] of Object.entries({ preset, params })) {
       if (value === undefined) continue
-      reader.wrong(inside(path, field), `${quoted(sound.name)} is a recording, and has no ${field}`)
+      const what = `is a ${recordingSaid(sound)}, and has no ${field}`
+      reader.wrong(inside(path, field), `${quoted(sound.name)} ${what}`)
     }
     return { sound, kept: { sound: sound.id } }
   }

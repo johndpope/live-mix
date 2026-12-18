@@ -73,6 +73,9 @@ where the file does, and one that begins after that is left out.
 | `ringing_stroke`                          | Each of those ticks, the one that stands out most first                                |
 | `held_noise`                              | From where to where it stands so near to the mix that it is noticed                    |
 | `off_the_beat`                            | The strokes that are far from their places, each on the beat it belongs to             |
+| `hollow`                                  | The bars that have the hole. The deepest first                                         |
+| `bare_tone`                               | Each phrase of such notes. The one that has most of them first                         |
+| `low_note_stops`                          | The moment at which that note is let go                                                |
 
 `silent`, `dark`, `dry`, `clean`, `narrow`, `one_loudness` and `all_play` are
 true of all of a piece, so they have no time. `struck_at_once`, `one_touch`,
@@ -108,6 +111,15 @@ it takes to come to that by itself. Where the part comes in or dies away among t
 it goes on doing that, and only its highest level there is brought up. Where that
 leaves too little of it, or it stays about as far down beside those bars and has to be
 heard in these as well, it has one level all along.
+
+Which of the two levels changes depends on what covers the part. What leads the piece, and what
+keeps one [figure](#whether-the-chords-go-round) in it, as its chords may, stays as loud as it
+is, and the hidden part comes up beside it, to a `level` of 6 at the most. Where that is not
+enough the change is in words: move the hidden part an octave away, or let it rest while the
+other one plays. What leads or keeps the figure goes down only where its own `level` is over 6.
+Beside anything else, and where the hidden part is itself the tune, a part that was turned down
+goes back up first, then one that was turned up goes back down, and only then does either of
+them leave the `level` of 0 that its role gives it.
 
 What the change leaves of the part was worked out from what was measured: half as
 much again as has to be left. A fifth more does where no level leaves that, for some
@@ -186,6 +198,28 @@ where fewer than 13 of 127 lie between the two as well. The least that any of
 the 88 performances had was 15. With a hand on it `one_touch` means a line that
 stays where it is.
 
+Of a part whose [figure](#whether-the-chords-go-round) goes round with the drums, in half
+or more of the bars that it plays in, it asks something else. Each round of a figure is to
+be as strong as the one before it, so nothing is said of a part because it keeps that up
+for a whole piece. What is asked is whether the strokes inside of the figure differ. Each
+of them counts as hard as it is struck in the middle one of all its rounds, so what the
+`feel` adds to one of them, or a section that is louder, makes no accent. All of them are
+alike where the softest and the hardest lie less than 1.5 dB apart. Where a hand performs
+the part, a third of a decibel is reckoned for each of 127, as above, and it has to be as even
+by the rule above as well, for a hand strikes a figure another way each time. The figure has to
+have three strokes or more in a bar, and to be played in eight bars or more. The remark has its
+own words then:
+
+```
+"keys" strikes all 5 strokes of its figure about as hard: "@" behind a note, or X, x and o in a "rhythm", say how hard it is struck
+```
+
+Where others are told of beside it, `"keys" (in its figure)` stands among them.
+
+A figure of four strokes a bar for which nothing is written comes out 1.4 dB apart by its
+`feel`, and 3.3 dB with one `X` in it. In the ten pieces that faults are planted in there are
+four such figures, with nothing written for any of them, and they lie 0.3 to 1.5 dB apart.
+
 It is never said of a bass that a hand plays. That goes half as deep as the
 others on purpose, and to be steady is no fault in it. It is said of an organ as
 of any other, though that is hardly louder where it is struck harder: what is
@@ -194,7 +228,7 @@ answers.
 
 In the ten pieces that [faults are planted in](#how-often-it-stays-silent) the hardest
 notes of a part are 1.3 to 1.55 times its softest, counted in this way. That is what the
-`feel` makes of notes for which nothing is written, and it is said of 13 of the 15
+`feel` makes of notes for which nothing is written, and it is said of 14 of the 15
 parts that are looked at. So expect it wherever nobody wrote how hard a note is struck
 and no hand performs it.
 
@@ -307,10 +341,22 @@ What is known to be told for nothing, or to be missed:
 
 Drums that go round, a bass and one figure in the chords are what a groove stands on.
 Where nobody else plays, little lies between their strokes. `bare` says so. It is counted
-from the notes alone, so `"check": true` says it before anything is made.
+from the notes alone, so `"check": true` says it before anything is made. Once the piece is
+made, its sound is measured as well, and that decides:
 
-It looks at the bars in which chords are struck over drums that go round, both as they are
-told above, and counts in each of them who joins in:
+- **Where the middle of it falls away** between the strokes for sixteen bars or more, the same
+  sentence says [how deep that hole is](#how-much-is-left-between-the-strokes), where in every
+  two bars, and what fills it.
+- **Where it does so for fewer bars, or for none**, since a room or the long tail of a sound
+  fills it, nothing is said, however few of them play.
+- **Where the chords have no figure** there is nothing to measure it by, and what the notes show
+  is said.
+
+It looks at the bars in four-four time in which chords are struck over drums that go round,
+both as they are told above. The chords have to have a rhythm there: more than three strokes
+in two bars, and no even pulse. The chords of a waltz leave the first beat to the bass, those
+of a march come on two and four, and some come only now and then. There a gap belongs to the
+rhythm, and nothing is said of it. In each of the bars that are left it counts who joins in:
 
 - **Whoever has a rhythm of its own.** Two with one rhythm are one. Whoever strikes with the
   chords makes them thicker and joins nobody.
@@ -339,7 +385,261 @@ What it does not know:
 - Whether it is meant. A groove can be bare on purpose, and then this is no fault.
 - How loud anybody is. A part that is too soft to hear has joined in as well, and is told of
   as a `hidden_part` once the piece is made.
-- In which octave they play. Three that join in down in the lows can leave the highs empty.
+- In which octave they play. Three that join in down in the lows can leave the middle empty.
+  That is measured in the finished sound, and is what the next part tells of.
+
+## How much is left between the strokes
+
+Who joins a groove can be counted. Whether that fills it cannot. A pad that is too soft or
+lies too low has joined in, and between the strokes of the chords everything from the bass to
+the hats can still fall away, in every round. So this is measured in the finished sound, with
+all that a room and an echo add to it.
+
+What is measured is how strong 250 to 2,500 Hz are in each sixteenth, two bars at a time, where
+chords that have a figure lie over drums that go round. Four such rounds in a row are laid over
+each other, and at each sixteenth the middle of the four counts, so that a fill, or a voice
+that comes in once, moves it by little. A round is as strong as its sixth strongest sixteenth.
+How far the emptiest two sixteenths in a row lie under that is the depth. From 10 dB on it is
+a hole.
+
+A cymbal fills none. A ride that rings on from one stroke to the next lies there too, but it is a
+crowd of tones and holds no chord. So as long as a cymbal rings, what counts is all that the
+others come to there, with what their rooms give back, and the remark says `from 250 to 2500 Hz
+beside the cymbals`. A kit is made as one sound. While a ride or a crash of it rings, for four
+seconds at the most, only the first 0.12 seconds of each stroke of its other drums count. Its
+hats hardly reach down there and are left in.
+
+Sixteen bars of a groove had a hole of 37 dB by themselves, and of 39 with a ride over them, with a
+ride twice as dense and louder, with a crash and with a swell. Those 2 dB are what the last limiter
+takes off the strokes and not off what lies between them: at a `loudness` of -26, where it holds
+nothing down, there were 39 without a cymbal as well. With the ride of its own kit on every
+sixteenth the groove had 36, and with the open hat of that kit between all beats it had 33. With
+its chords in a hall the hole was 22 dB deep, with a ride and without one.
+
+Each section has its depth as `hole`, with the bar of the two and the beat on which it begins,
+also where it is no hole. A line under the balance has them all:
+
+```
+between the strokes of the chords 250 to 2500 Hz falls, in dB: a 8, b 35, c 8
+```
+
+That is a figure, and it is there for good music too. The remark is `hollow`:
+
+```
+between the strokes of "keys" what lies from 250 to 2500 Hz falls by 14 dB for two sixteenths or longer, in every two bars from beat 3.25 of the first, and so in 24 bars: unless that is the point, turn up "pad", which holds there and is too soft, to a "level" of 2
+```
+
+It is made where 16 bars or more have such a hole, in a row or not, since eight that are open are
+how many a piece begins. And it is made only for the bars that `bare` looks at too, in four-four
+time and with a rhythm in the chords. A waltz whose chords leave the first beat to the bass has
+30 dB in its line and no remark.
+
+What fills it is said so that it can be written. Where a part that is no bass, no drum, no
+texture and no effect holds in the holes, it is that one, with the level at which the middle
+falls by no more than 8 dB. Of several it is the one that has to be turned up least. Where
+nobody holds, or where it would take a level over 12, two others are named: a left hand that
+holds the chords until the next stroke, and a part of its own that holds two tones of each,
+with its sound, its level and its range:
+
+```
+fill that with a left hand on a sound that does not die away, which holds the two lowest notes of each chord until the next stroke, 4 dB under the chords and with a "duck" under the kick, or with a part like {"sound":"choir","preset":"Humming","level":3} that plays {"follow":"chords","range":"G3-Eb4","voices":2}
+```
+
+Where hardly anybody joins the groove as well, `bare` tells all of this in its own sentence,
+and `hollow` is not said a second time.
+
+What was measured. In a groove of tones that a test makes, a part that holds one tone was
+turned up step by step. The middle fell by 31 dB with the `level` of that part at -40, by 10
+dB at -4 and by 5 dB at 2. Six grooves were planted by somebody who had not built this. Three
+of them have the hole for 16 bars or more, and they are told. In one a long room fills it, one
+is open for eight bars and in a break, and one is a piano alone, with no drums. Nothing of a
+hole is said of these.
+
+In sixteen bars with short chords of an organ at 138 BPM the middle fell by 27 dB in the first
+half and by 23 in the second. Beside a left hand as it is named, on the same organ, it fell by 9.6
+and 8.5 dB, and beside the hum by 5.1 and 4.8. On a tine piano, which dies away, a left hand 5.5
+dB under the chords left 17 to 18 dB in a longer version of the same piece.
+
+What it does not know:
+
+- Whether it is meant. Holes can be what a groove is made of. Then this is no fault.
+- What another tempo or another metre asks for. The limits were found on grooves in four-four
+  time that are neither slow nor fast. In a slow one two sixteenths are longer. In any other
+  metre only the line of figures says how deep it is. A groove in three beats, with a hole of 10
+  dB that was put there, is one of those, and it gets no remark.
+- What lies between 9 and 11 dB. No answer on the grooves that it was set by hangs on where
+  in there the limit is, so a depth close to it says little.
+- What an effect of a group or of the whole mix adds as long as a cymbal rings, for the others are
+  added up as they go into it. With a hall at the end of the mix the middle of the groove above
+  fell by 18 dB, and by 37 with the ride.
+- A groove over a beat that somebody recorded is measured as any other, with a ride that is in
+  that recording, and chords that were played freely over it are not looked at.
+
+## Whether a tune has overtones
+
+`bare_tone` says that the notes of a tune are nearly plain sines: one tone each, as that of a
+test is, with next to nothing over it. A sound that is full around middle C can come to that two
+octaves further up, since what it has over its lowest partial goes away there. The remark names
+what gives it more:
+
+```
+"lead" plays 46 notes from C5 up that are nearly plain sines, with all their overtones together 38 dB under the note itself: unless that is the point, {"device":"saturator","params":{"curve":"Tube","driveDb":18}} at the end of its "effects" gives them more, and "preset": "Barking stage" has more of its own
+```
+
+It looks at each part with the role `lead` or `voice`, and at its notes from C5 up. Of each it
+adds up what lies at the partials over the first one, and sets that beside the first. Whoever
+strikes the same key at the same moment is one tone with it, so a tune that is doubled is
+measured with who doubles it. A note is plain where its overtones together lie more than 28 dB
+under the first partial. A phrase ends where 4 seconds pass before the next note, and where a
+section does, since a filter can close there or somebody who doubled the tune can rest. One of
+three notes or more is plain where seven tenths of it are, and the remark is made where such
+phrases have eight notes or more. They must not lie far under the others: in the middle of them
+no more than 14 dB under everything else from 200 to 5,000 Hz.
+
+A bell and a bar that is struck are left out, for their partials do not lie where those of
+a string do. So are a cymbal, a recording that nobody told the note of, and what lies under C5,
+where a plain tone is common and mostly meant, as in a sub bass.
+
+What was measured, at C5, G5, C6 and G6. The tine piano as it comes has its overtones 29, 32,
+34 and 38 dB down, and with its preset "Barking stage" 15, 17, 19 and 22. Fifty other
+instruments were tried as they come. None of them is that plain at all four keys, and five are
+at one or two of them. The clarinet has its overtones 11 to 13 dB down all the way. A plain
+sine has them 20 dB down behind the drive that is named, and 41 behind one of 6 dB. Out of two
+tones at once a drive makes others that belong to neither. In a tune in thirds on a soft recorder
+the second partials came from 31 to 27 dB under the louder tone, and the tones at the sums and the
+differences of the two from 33 to 53 dB under it to 19 to 25. So of a tune with two notes at once
+only the other sound is named.
+
+A filter can take away what a sound has. A move closed the one of a soft piano to 450 Hz, and its
+overtones lay 45 dB down. With the drive behind that filter they still lay 39 dB down, and those
+of a clarinet in its place 44. So where a low-pass filter in the effects of the part ends
+under the second partial of most of the notes, no other sound is named, but that filter and the
+setting that opens it up to their fourth partial: `open its "auto-filter", which takes them away,
+to a "cutoffHz" of 3200 or more`. At that setting nothing was said of the piano any more.
+
+Seven tunes were planted. One is plain all through, one where it goes up an octave, and in one it
+is the second of two leads that take turns. These are told, each in its bars. Of a soft piano, a
+tune that is doubled, a music box that answers and a tune on struck bars nothing is said.
+
+What it does not know:
+
+- Whether it is meant. A whistle, a test tone or an old toy can be the point.
+- What lies near the limit. Nobody has said of a tune there whether it is plain to them, so the
+  28 dB are a first guess.
+- How a tone is played. One that swells, shakes or slides is measured as any other.
+- A tune in a part of another role, such as `keys`.
+
+## Whether the last chord keeps its low note
+
+A chord that rings out stands on its lowest note. Where that one is let go first, or was
+written shorter, all that lies over it goes on with nothing under it. `low_note_stops` says
+that of the last chord of a piece:
+
+```
+"bass" lets go of C2 under the last chord, the rest of which rings on for 5.9 s, and what lies from 30 to 120 Hz falls by 25 dB more than that rest: write that note 11 beats longer, or end the others with it
+```
+
+The last chord is the last time that three keys or more sound together, and a cymbal has no key.
+In it, it looks at each note under C3 that is held for a second or longer, at the moment where
+that is let go. The note stops where 30 to 120 Hz falls by 10 dB more in four tenths of a second
+than 200 to 5,000 Hz does, and stays as far down for a second more, while the rest goes on for a
+second and a half or longer before it is 25 dB softer. It is measured in the finished sound, so
+another part that takes the note over, or a room that carries it, counts as well.
+A note that a pedal holds is over once the pedal lets it go. How much longer it is to be written
+is counted from its key.
+
+Nothing is said where the low note dies away while it is held, as those of most instruments do,
+where all of the chord is let go at once, however long its room rings on, where a low note is
+only struck, where the piece goes round, or while anybody still strikes something: a bass that
+rests in the middle of a piece is no end. So an end is missed where one more stroke comes after
+the low note is gone, such as a bell over the last chord. Nor is it said of a note that is told
+[to be another one, or to end sooner](#whether-the-notes-go-together): that comes first.
+`sudden_end` is of the end of the whole file.
+
+It is a small thing, so it stands last, and the first line of a report does not name it. Seven
+endings were planted. It is said of the three in which the low note is let go, by a part of its
+own and by the left hand of an organ, and of none of the other four.
+
+## The kick over the bass, and what a small speaker leaves
+
+These are figures and no remarks, since a piece can be meant to be either way. They stand in
+the lines under the balance:
+
+```
+kick over what plays between its strokes, from 30 to 120 Hz and before the finish: +6.3 dB
+on a small speaker: a loses 11 dB more than the others and 99% of "bass" is lost, with nobody who plays its line higher
+```
+
+- **`kickOver`** of the piece is how far the kick stands over what the others play between its
+  strokes, from 30 to 120 Hz: the loudest moment in the 0.12 s from each stroke on, beside the
+  loudest from 0.18 s after it to the next one. Of all strokes the middle one counts. It is
+  measured as the parts go into the effects of their groups and of the mix. A ready chain over
+  the whole presses the two together, so in the finished file the kick stands less far over. It
+  is left out where the kick strikes no more than eight times, and where nothing else plays down
+  there between its strokes.
+- **`small`** of a section is how strong it is over 200 Hz beside the loudest tenth of the piece
+  there. A speaker as small as that of a phone leaves about that much of it. What is soft is soft
+  on any speaker, so the line goes by what is lost: it names a section whose `small` lies 8 dB or
+  more further under its loudness than that of the section that loses least, and by how much.
+  Here little but the bass and the kick plays in "a".
+- **`low`** of a part is how much of its power lies under 250 Hz, in per cent, where the middle
+  one of its notes lies under C3. `higher` names whoever strikes half of those notes with it, an
+  octave or two higher. The line names a bass that has 95 of 100 parts of its power down there
+  and nobody who does.
+
+Where the kick is to lead, whoever made the piece has to know for which place it is made. The
+report does not, so it names no limit.
+
+## What a tick is told by
+
+How loud a part is says how much of it there is over time. A hat, a shaker or a rim is over in
+a few hundredths of a second and silent up to its next stroke, so it can be soft by that figure
+and stand high over all the rest at each stroke. A closed hat of `club-kit` that lies 8 dB
+under a section of held strings peaks 5.6 dB over it. Its line then says so behind its
+loudness: `-33.0, peaks 5.6 dB over the rest in B`. In the report the part has `peaks`, with
+the `section` in which that is most and by how much it is `over`.
+
+- It is told from 3 dB on, and of a part whose strongest stroke is over within six hundredths
+  of a second, as that of a hat, a shaker, a rim or a short snare is. A clap and a kick last
+  longer, and their loudness says how strong they are.
+- What the strokes are held against is the finished piece between them, second by second. The
+  second in the middle counts, so one crash beside them changes little. In a long section five
+  of its seconds are looked at, and one that is played more than once is looked at where the
+  part is strongest beside the whole.
+- Where they are alone in a section nothing is told of that section.
+- Where a limiter holds the strokes down, what counts is how high the finished piece goes at
+  them, with all that sounds there.
+
+`clear` in that line says that enough of a part is left beside the others. It says nothing of
+how far its strokes stand out.
+
+## What the kick rings on
+
+The kick of a computed kit rings on a note, and the key and the bass of a piece are often laid
+out by it. A move of the character of the kit, `"kick.kit"`, or of its `tune` can take the
+kick to another note, and nothing in what is written shows to which. So where a piece has such
+a move the note is measured, from a tenth of a second after a stroke on, when its fall is
+over. It is the lowest strong tone that is there, since no drum of a kit lies under the kick,
+and the line under the part says it section by section:
+
+```
+  kick rings on: F1 in A and C, G1 in B, F1 and then G1 in D
+```
+
+`G1 all along` says that the character was moved and the kick stayed where it was. In the
+report the part has `kick`, a list with each `section` and the notes it is `on`, one after
+another. A section that is not the same each time it is played is in it more than once.
+
+The first stroke after a move can still ring as it was before, or half way to what the move
+does. Then its section has both notes, as D above. Where a move only sets a value as its section
+begins, all the strokes behind the second ring as that one does, so only the first two are
+measured there, and each that is written on another key than the one before it. Where a move goes
+on through a section every stroke is.
+
+A stroke is measured up to the next kick, snare, tom or hand drum of the same part, whose blow
+lies down there too. Where that comes within 0.22 seconds it is passed over, and a section in
+which this is so of every kick is left out. `"check": true` makes no sound, so it says nothing of
+this, and of a piece without such a move nothing is told.
 
 ## Whether the notes go together
 
@@ -750,9 +1050,9 @@ choice that nothing was measured for. A report has no figure for how far off
 `low_thirds`, `drum_off_key`, `muddy_pedal`, `close_tones`, `one_bar`, `all_play`,
 `one_loudness`, `struck_at_once`, `one_touch`, `no_figure`, `bare`, `dry`, `clean` and
 `sudden_end` are, so a no to one of these holds however much of it there is by now. Of
-`ringing_stroke`, `held_noise` and `off_the_beat` it has one in words alone, and a no to
-those holds in the same way. So does one to `unwritten_notes`, whose figure says which
-other note sounds and not how often.
+`ringing_stroke`, `held_noise`, `off_the_beat`, `bare_tone` and `low_note_stops` it has one in
+words alone, and a no to those holds in the same way. So does one to `unwritten_notes`, whose
+figure says which other note sounds and not how often.
 
 The versions of a piece are those with its title, so "Etude 1" and "Etude 2" are two
 pieces. What a person says is kept for them, and what is made is kept in a folder, so a
@@ -816,6 +1116,9 @@ only a report uses. Where something only came near, the answer and the document
 | `ringing_stroke`                              | Do you hear a short tick in the drums that sticks out here?                                                                                                                                                                         |
 | `held_noise`                                  | Is there a noise under it here that you would rather not hear?                                                                                                                                                                      |
 | `off_the_beat`                                | Does the guitar come too early or too late here?                                                                                                                                                                                    |
+| `hollow`                                      | Is it empty here each time between the chords of the keys?                                                                                                                                                                          |
+| `bare_tone`                                   | Is the lead as plain as a whistle to you here?                                                                                                                                                                                      |
+| `low_note_stops`                              | Does the bass stop too early here, before the rest?                                                                                                                                                                                 |
 
 What is true of all of a sound, or of all that a part plays, is heard as much in one
 place as in the next. The answer names it, and has a question about the whole. A yes to
@@ -1736,7 +2039,7 @@ in the report names what nothing looked at, as far as this piece has it:
 
 | Code             | What was not looked at                                                                                                                                                                                                     |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `recorded_notes` | The notes of a recording that could not be made out                                                                                                                                                                        |
+| `recorded_notes` | The notes of a recording that could not be made out. A sound effect or a piece that was made here counts as well, and is called what it is. A cymbal has none                                                              |
 | `timing`         | Whether what is struck comes in time, but for a recording that plays beside a drum ([below](#a-take-that-strays-from-the-beat))                                                                                            |
 | `one_speaker`    | What is left of it on one speaker, but for the notes of its parts                                                                                                                                                          |
 | `rooms`          | Whether the rooms its recordings were made in go with each other and with the rest                                                                                                                                         |
@@ -1871,22 +2174,25 @@ was turned a little, are not seen in a report.
 
 ## What is heard at once
 
-Five remarks are of what a person says when they hear a piece for the first time, and of
+Seven remarks are of what can strike a person the first time that they hear a piece, and of
 what no figure of loudness or of balance shows. Two of them are counted from the notes:
 [chords that never settle on a rhythm](#whether-the-chords-go-round) over drums that go
-round, and [a groove that nobody joins](#whether-anybody-joins-them). Three are heard in
-the sound, and are what the rest of this part is about: a short tone that ticks, a noise
-that never stops, and a take that stumbles over the beat. Each of the five is said once,
-however often it happens, and before all other remarks. What is heard in the sound is
-looked for in what each part plays by itself and never guessed from the mix. The remark
-names the part, and says what to do in words that can be copied into the document:
+round, and [a groove that nobody joins](#whether-anybody-joins-them). Five are found in
+the sound. Two of these have a part of their own, [the hole between the strokes of a
+groove](#how-much-is-left-between-the-strokes) and [a tune that is nearly a plain
+sine](#whether-a-tune-has-overtones). The rest of this part is about the other three: a short
+tone that ticks, a noise that never stops, and a take that stumbles over the beat. Each of the
+seven is said once, however often it happens, and before all other remarks. What is in the
+sound is looked for in what each part plays by itself and never guessed from the mix. Only
+the hole is one of the whole mix. The remark names the part, and says what to do in words that
+can be copied into the document:
 
 ```
 "drums" strikes one short tone of 8500 Hz 16 times, up to 4.1 dB over the whole mix around it, which is heard as a tick: {"device":"parametric-eq","params":{"band4Freq":8500,"band4Gain":-10,"band4Q":8}} at the end of its "effects" takes it out
 ```
 
 They are said of a piece alone. A sound effect can be nothing but a tick or a noise, and
-of a file from elsewhere nobody knows the parts. None of the five is a problem, since
+of a file from elsewhere nobody knows the parts. None of the seven is a problem, since
 each can be meant, and what follows tells how a document says that it is. But a report
 that has one does not end as if nothing were left to do. Its first line reads
 `no problem found, but look at ringing_stroke first`, and its last one asks for an
@@ -2244,11 +2550,11 @@ them than what is kept.
   held too.
 - **What nobody spoilt.** Not every code has a fault that should raise it. Among
   those with none are `far_part`, `cut_ending`, `rubbing_notes`, `drum_off_key`,
-  `muddy_pedal`, `same_again` and `gone_in_mono`, so how often they stay silent is
-  not known. That each is said and goes again is held
-  ([below](#what-holds-it-to-its-claims)). How often a wrong note that sounds is
-  told of was counted [in other pieces](#how-far-it-can-be-believed) than these
-  ten.
+  `muddy_pedal`, `same_again`, `gone_in_mono`, `hollow`, `bare_tone` and
+  `low_note_stops`, so how often they stay silent is not known. That each is said and
+  goes again is held ([below](#what-holds-it-to-its-claims)). How often a wrong note
+  that sounds is told of was counted [in other pieces](#how-far-it-can-be-believed)
+  than these ten.
 - **How much there is of a room.** `dry` and `clean` read what the sounds go
   through, and not how much of it is heard. A room that is turned down 24 dB is
   still a room.
@@ -2344,6 +2650,19 @@ well, with the sounds of the package and with sounds that the tests make.
   call as an answer had given it went the same ways through `live-mix mcp`.
 - `measure_audio`, `make_profile` and `make_reel` ran on finished pieces of music
   as well, that were read from MP3 files and are not in this repository.
+- Somebody who had built neither `hollow` nor `bare_tone` nor `low_note_stops` made
+  twenty pieces for them and for `bare` and `one_touch`, and wrote down what is
+  wrong with each before the first was measured. Ten had one fault. Ten were fine
+  and hard, such as a waltz, a slow groove with long rests, a plate that fills short
+  chords, a tune that is whistled, and an end at which all stop in a hall. At first
+  eight of the ten faults were told, and the waltz and the slow groove were called
+  bare. Limits were changed with these pieces at hand, so what comes of them now is
+  no proof for the next one: eight of the ten faults are told, and of the ten fine
+  ones none is told as bare, hollow, a plain tone or a low note that stops. The two
+  that are missed are a hole in a groove in three beats, which has its depth in the
+  line of figures alone, and a last low note over which a bell is still struck.
+  `one_touch` is said of seven of the fine ones, for nobody had written there how
+  hard a note is struck. Nobody has listened to any of the twenty.
 - Others than those who wrote them used each of these parts by this page and by
   what the tools answer, and changed them one line at a time to see whether a
   test notices. What they found is mended, or stands on this page as a limit.

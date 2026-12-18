@@ -15,7 +15,7 @@ import {
   type Section,
 } from './format'
 import { type PlayedPart } from './perform'
-import { STOCK_DEVICES } from './sounds'
+import { recordingSaid, STOCK_DEVICES } from './sounds'
 
 /** What a foot does on one beat of a section, set by hand. */
 export interface PedalMark {
@@ -296,7 +296,7 @@ export function tellPedals(
       continue
     }
     if (sound.plays.kind === 'recording' && notes.every(({ cut }) => cut)) {
-      reader.mended(at, 'does nothing: a recording that is held or cut has no pedal')
+      reader.mended(at, `does nothing: a ${recordingSaid(sound)} that is held or cut has no pedal`)
       continue
     }
     const longest = Math.max(...own.map(({ bars, beatsPerBar }) => bars * beatsPerBar))

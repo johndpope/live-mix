@@ -49,7 +49,9 @@ The places of files are shortened on this page. All else is as it was printed.
 | `live-mix mcp`                | Serves the tools to a client over the standard input and output      |
 | `live-mix --version`          | Prints the version                                                   |
 
-`live-mix` alone prints the help as well.
+`live-mix` alone prints the help as well. So does `live-mix tool help`: the word `tool`
+in front of a command says nothing and is passed over, and `help` can stand behind the
+name of a tool as well as in front of it.
 
 ### Arguments
 
@@ -133,10 +135,11 @@ make_sound was not run:
 - "form" is not a known property. Was "from" meant?
 live-mix: There is no tool "make-musik". Was "make-music" meant? "live-mix help" names all there are.
 live-mix: What was given is no JSON: Expected ',' or '}' after property value in JSON at position 13 (line 1 column 14). In a shell JSON stands between single quotes. With an apostrophe in it, it is best put in a file.
-live-mix: There is no option "--outt". The arguments of a tool are written without dashes, as name=value.
+live-mix: There is no option "--outt". Was "--out" meant? The arguments of a tool are written without dashes, as name=value.
 ```
 
-The first exits with 1 and the others with 2.
+The first exits with 1 and the others with 2. A word that is near the name of no tool, as
+in `live-mix sing`, is answered with all the tools, each with what it is for.
 
 ## The server
 
@@ -260,7 +263,7 @@ The second line that comes back is:
     "content": [
       {
         "type": "text",
-        "text": "What comes with Live Mix:\n- owl: sound effect (creatures), 1.9 s. An owl hoots twice in a forest at night.\n\nA part plays one with {\"sound\":\"owl\"}. make_sound makes another of a sound effect: {\"from\":\"owl\"}. describe_sounds has all that is known of any."
+        "text": "What comes with Live Mix:\n- owl: sound effect (creatures), 1.9 s, plays D2 to D6. An owl hoots twice in a forest at night.\n\nA part plays one with {\"sound\":\"owl\"}. make_sound makes another of a sound effect: {\"from\":\"owl\"}. describe_sounds has all that is known of any."
       }
     ],
     "isError": false

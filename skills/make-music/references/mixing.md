@@ -91,7 +91,7 @@ Under 120 Hz one thing sounds at a time, in the middle. Under 150 Hz the strokes
 
 A `duck` in their place changed neither number: it is for what is held, a pad, a loop.
 
-Of kick against bass the report says nothing. Make a copy at `"loudness": -30`, without the ready chain ("House and garage" made 4 dB of 9), with a `filter` on the `mix`, `"type": "Low pass", "frequency": 150`. `measure_audio` gives the `peak` of 0.2 s of a stroke and of the bass behind it. Here the stroke lies 4 to 10 dB over. Under 4, or 6 for a dance floor, turn up the kick.
+The report has the kick against the bass in one line, where the kick strikes more than eight times: `kick over what plays between its strokes`. It is measured before the ready chain, which presses the two together: "House and garage" made 4 dB of 9. Twice through, with `"form": "A A"`, this piece has 5.2 dB there, and 9.2 with the kick 4 dB up. Under 4, turn up the kick.
 
 ## One room
 

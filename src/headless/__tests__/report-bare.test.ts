@@ -144,11 +144,31 @@ const NOT_TOLD: readonly [what: string, document: JsonObject][] = [
   ],
   ['there are no drums', groove({ drums: ['club-kit', 'off'] })],
   ['nobody strikes a chord', groove({ keys: ['tine-piano', 'off'] })],
+  [
+    'it is a dance in three, with a chord on the second beat and on the third',
+    groove(
+      {
+        drums: ['club-kit', { steps: { kick: 'x...........', clap: '....x...x...' } }],
+        ...{ bass: [BASS[0], 'A1:3 | F1:3'], keys: ['tine-piano', following('....x...x...')] },
+      },
+      {},
+      { meter: '3/4' },
+    ),
+  ],
+  [
+    'the chords are a pulse, as in a march',
+    groove({ keys: ['tine-piano', following('....x.......x...')] }),
+  ],
 ]
 
 /** What is told, and the same with a little more. */
 const LIMITS: readonly [what: string, told: JsonObject, other: JsonObject][] = [
   ['sixteen bars, and not of fifteen', groove(), groove({}, { bars: 15 })],
+  [
+    'four chords in two bars, and not of three',
+    groove({ keys: ['tine-piano', following('x..x............ ..x.......x.....')] }),
+    groove({ keys: ['tine-piano', following('x..x............ ..x.............')] }),
+  ],
   ['more than half of its bars, and not of half of them', filledFor(7), filledFor(8)],
   [
     'two others, and not of three',

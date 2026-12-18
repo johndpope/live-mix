@@ -129,12 +129,16 @@ describe('a report as text', () => {
       'whole: -16.1 LUFS (asked -16), peak -1.0 dBTP, peaks held down 2.4 dB, range 4.2 LU, sides 14.6 dB under the middle',
     )
     const wide = report({ limited: 0 }, { whole: { ...whole, width: 3, range: null } })
+    // That nothing was held down is a figure as well, and a line without it says that nobody looked.
     expect(line('whole', wide)).toBe(
-      'whole: -16.1 LUFS (asked -16), peak -1.0 dBTP, sides 3.0 dB over the middle',
+      'whole: -16.1 LUFS (asked -16), peak -1.0 dBTP, peaks held down: none, sides 3.0 dB over the middle',
     )
     expect(line('whole', { ...wide, piece: undefined })).toBe(
       'whole: -16.1 LUFS, loudest moment -11.0 LUFS, peak -1.0 dBTP, sides 3.0 dB over the middle',
     )
+    // One that is silent has no peak that could be held.
+    const silent = { ...whole, loudness: null, peak: null, range: null, width: null }
+    expect(line('whole', report({ limited: 0 }, { whole: silent }))).toBeUndefined()
     expect(line('balance', FULL)).toBe(
       'balance, in dB beside an even mix that is as loud: sub -3.9, bass +2.4, low mids +3.5, mids -2.1, upper mids -12.4, highs -16.6, air -24.0',
     )

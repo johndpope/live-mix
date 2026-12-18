@@ -17,6 +17,7 @@ import { type BankNames, bankNames, BETWEEN, writtenOf } from './bank-names'
 import { bankTold } from './describe-bank'
 import { entryTold } from './describe-entry'
 import { draftTold, madeLine, madeTold } from './describe-made'
+import { notesOfMade } from './finder'
 import { type ToolHost } from './host'
 import { saidWhole } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
@@ -148,7 +149,10 @@ function madeMeant(asked: string, found: FoundWork, { count, made, host }: Call)
       its: ofWork(work, asked),
       line: madeLine(work, work.report.whole.seconds),
       tell: async () =>
-        madeTold(work, { all: await made(), isAlone, goesBy: await goesBySaid(work, host) }),
+        madeTold(work, {
+          ...{ all: await made(), isAlone, goesBy: await goesBySaid(work, host) },
+          notes: await notesOfMade(work, host),
+        }),
     },
   ]
 }

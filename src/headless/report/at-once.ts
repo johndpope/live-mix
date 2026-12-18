@@ -12,6 +12,8 @@ export const AT_ONCE: readonly RemarkCode[] = [
   'off_the_beat',
   'no_figure',
   'bare',
+  'hollow',
+  'bare_tone',
 ]
 
 /**

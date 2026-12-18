@@ -17,7 +17,7 @@ In the picture look for a lane that never rests, and a straight right edge: a so
 
 ## Where notes rub
 
-`"check": true` tells most of it before a sound is made ([lining-up](lining-up.md)): send it before every render. These are faults and not taste: mend each, by its change or its words:
+`"check": true` tells most of it before a sound is made ([lining-up](lining-up.md)): send it before each render. These are faults and not taste: mend each, by its change or its words:
 
 - `clash`, `clash_in_part`: notes a half step apart, in whichever octave, of two parts or, low down, of one.
 - `chord_rings_on`: a low note of the chord before lies over the new one. `overtone_clash`: an overtone rubs.
@@ -51,7 +51,7 @@ Two can be meant: a colour of a chord, not told once `chords` has it, unless it 
 }
 ```
 
-No problem is found, and B stands 0.9 dB over A. More level in B is no help: the whole is brought to one loudness. So A gives something away, and B opens to the sides:
+B stands 0.9 dB over A. More level in B is no help: all is brought to one loudness. So A gives something away, and B opens to the sides:
 
 ```json change
 {
@@ -65,7 +65,7 @@ No problem is found, and B stands 0.9 dB over A. More level in B is no help: the
 }
 ```
 
-Now it is 6 dB. What a phone plays tells a copy with a title of its own, and there it is 5:
+Now it is 6 dB. `on a small speaker` names a section or a bass that a phone loses. A copy with a title of its own tells what it plays: there it is 5:
 
 ```json change
 {
@@ -80,7 +80,7 @@ Now it is 6 dB. What a phone plays tells a copy with a title of its own, and the
 }
 ```
 
-The line `since second-bridge@1` tells what moved. What moved unmeant is the next round.
+`since second-bridge@1` tells what moved. What moved unmeant is the next round.
 
 ## Before the last render
 
@@ -92,7 +92,7 @@ Go through it all at the final loudness. Only the copy for a phone stays at -24,
 4. Where something opens, `highs` rise from section to section ([movement](movement.md)).
 5. It does not enter small: in its first ten seconds `over time` begins no softer than it goes on, nor than another scene begins, or its first note gets a strength ([notation](notation.md)).
 6. Nobody waits over eight seconds for the tune or a person. Single notes that look for something are neither. Where nobody comes or goes, `over time` moves by 3 dB, or nothing happens there.
-7. For a dance floor the kick lies 6 dB over the bass, without the ready chain ([mixing](mixing.md)).
+7. For a dance floor `kick over` in the report is 4 dB or more ([mixing](mixing.md)).
 8. In its longest rest something rings on, no half second under -60, yet one second lies 30 dB under the whole, or noise runs under all of it.
 9. A player ends it, and the last ten seconds fall evenly, on a phone too ([composing](composing.md)). One last piano chord loses 10 dB in its first second: leave it so.
 10. The notes once more: nothing rubs, and what `notes heard` names outside the key is meant.

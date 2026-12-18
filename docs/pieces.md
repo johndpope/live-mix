@@ -1439,8 +1439,9 @@ And these are texts for one bar of 4/4:
 | `Dm9:2`     | `bar 1: the chords take 2 beats where the bar has 4, so "Dm9" lasts 2 longer`                                                                                  |
 | `Dm9 \| G7` | `2 bars of chords stand where the section has 1`                                                                                                               |
 
-In a tool's answer the wrong ones come first, and the others under "filled in or mended". Last
-of those come the texts that are repeated to fill their section, since nearly every piece has some.
+In a tool's answer the wrong ones come first, and the others under "filled in or mended". What is
+the same of several parts or bars is one line there, and so are the texts that are repeated to
+fill their section, which stand last since nearly every piece has some.
 `checkPiece` gives both as `issues`, and `issueLine` prints one as above.
 
 The two answer differently to a `sound` that has no such name. `checkPiece`, which knows

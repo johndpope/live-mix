@@ -216,6 +216,17 @@ describe('a document read field by field', () => {
     expect(counted).toEqual(['the only one', 'and 40 more'])
   })
 
+  it('is told all that was mended in it, however much there is that is as usual', () => {
+    const { said } = read((reader) => {
+      for (let i = 0; i < 70; i += 1) {
+        reader.add({ kind: 'mended', path: `a${i}`, message: `usual ${i}`, usual: true })
+      }
+      reader.mended('b', 'was left out')
+    })
+    expect(said).toHaveLength(62)
+    expect(said.slice(59)).toEqual(['usual 59', 'was left out', 'and 10 more that repeat'])
+  })
+
   it('can be used however much was mended in it, and is told how much', () => {
     const reader = new FieldReader()
     for (let i = 0; i < 70; i += 1) reader.mended(`a${i}`, 'was mended')

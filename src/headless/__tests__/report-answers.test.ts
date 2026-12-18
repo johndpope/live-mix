@@ -151,29 +151,29 @@ describe('a part that is covered', () => {
   })
 
   it('goes back to its place, and what covers it to its own, where neither is enough by itself', async () => {
-    // Chords lie 4 dB under a lead, which is enough. These were turned down, and the lead was turned up.
-    const parts = crowd({ lead: ['lead', 6], chords: ['chords', -8] })
-    const { try: change } = await answered(tones(parts, {}, { play: allPlay('lead', 'chords') }))
-    expect(change).toEqual({ parts: { chords: { level: 0 }, lead: { level: 0 } } })
+    // A pad lies 3 dB under chords, which is enough. This one was turned down, and the chords were turned up.
+    const parts = crowd({ chords: ['chords', 8], pad: ['pad', -8] })
+    const { try: change } = await answered(tones(parts, {}, { play: allPlay('chords', 'pad') }))
+    expect(change).toEqual({ parts: { pad: { level: 0 }, chords: { level: 0 } } })
   })
 
   it('goes 6 dB over its place at the most, and what covers it most comes down by 6 at the most', async () => {
     // A texture has to be 12 dB under what is in its place, since it only colours the air. This one
-    // lies 14 dB under the whole then, and the others come to 0.9 under it, a third of it the voice.
-    const others = { voice: ['voice', 0], lead: ['lead', 0], chords: ['chords', 4] } as const
+    // lies 14 dB under the whole then, and the others come to 0.9 under it, a third of it the drums.
+    const others = { drums: ['drums', 1], chords: ['chords', 4], pluck: ['pluck', 5] } as const
     const under = (more: Parameters<typeof crowd>[0]): JsonObject => {
       const parts = crowd({ ...others, ...more, air: ['texture', 0] })
       return tones(parts, {}, { play: allPlay(...Object.keys(parts)) })
     }
     const { try: change } = await answered(under({}))
     expect(change).toEqual({
-      parts: { air: { level: 6 }, voice: { level: expect.any(Number) as number } },
+      parts: { air: { level: 6 }, drums: { level: expect.any(Number) as number } },
     })
-    const { voice } = (change as { parts: Record<string, { level: number }> }).parts
-    expect(voice.level).toBeGreaterThanOrEqual(-6)
-    expect(voice.level).toBeLessThanOrEqual(-3)
+    const { drums } = (change as { parts: Record<string, { level: number }> }).parts
+    expect(drums.level).toBeGreaterThanOrEqual(-6)
+    expect(drums.level).toBeLessThanOrEqual(-2)
 
-    // With a fourth beside them they come to more than that without the voice.
+    // With a fourth beside them they come to more than that without the drums.
     const { report } = await reporter.of(under({ bell: ['bell', 6] }))
     expect(problemsIn(report)).toEqual(['hidden_part air'])
     expect(report.problems[0]).not.toHaveProperty('try')

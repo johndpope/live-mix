@@ -144,22 +144,24 @@ afterAll(() => rm(folder, { recursive: true }))
 // --- Help -----------------------------------------------------------------------------------------
 
 describe('help', () => {
-  it.each([[[]], [['help']], [['--help']], [['-h']], [['help', 'mcp']], [['mcp', '--help']]])(
-    'says what the program is, which tools it has and how to call one: %j',
-    async (args) => {
-      const { code, out, err, hosts } = await run(args)
-      expect(code).toBe(0)
-      expect(out).toContain('Makes things that can be heard.')
-      expect(out).toMatch(/^ +say-back +Say it back$/m)
-      expect(out).toMatch(/^ +say-no +Say no$/m)
-      expect(out).toContain('name=value')
-      expect(out).toContain('live-mix mcp')
-      expect(out).toMatch(/^--out .* \.\/live-mix .* ~\/live-mix for mcp/m)
-      expect(out).toMatch(/^--threads .* at once at most: one for each core/m)
-      expect(err).toBe('')
-      expect(hosts).toEqual([])
-    },
-  )
+  it.each([
+    ...[[[]], [['help']], [['--help']], [['-h']], [['help', 'mcp']], [['mcp', '--help']]],
+    // As whoever looks for the tools types it, and as a program that always sends an object.
+    ...[[['tool']], [['tools']], [['tool', 'help']], [['help', 'tools']], [['mcp', 'help']]],
+    ...[[['help', '{}']], [['tool', 'help', '{ }']], [['tools', '{}']], [['tool', '--help']]],
+  ])('says what the program is, which tools it has and how to call one: %j', async (args) => {
+    const { code, out, err, hosts } = await run(args)
+    expect(code).toBe(0)
+    expect(out).toContain('Makes things that can be heard.')
+    expect(out).toMatch(/^ +say-back +Say it back$/m)
+    expect(out).toMatch(/^ +say-no +Say no$/m)
+    expect(out).toContain('name=value')
+    expect(out).toContain('live-mix mcp')
+    expect(out).toMatch(/^--out .* \.\/live-mix .* ~\/live-mix for mcp/m)
+    expect(out).toMatch(/^--threads .* at once at most: one for each core/m)
+    expect(err).toBe('')
+    expect(hosts).toEqual([])
+  })
 
   it.each([
     [['help', 'say-back']],
@@ -167,6 +169,9 @@ describe('help', () => {
     [['say-back', '--help']],
     [['--help', 'say-back']],
     [['say_back', 'tempo=84', '-h']],
+    [['say-back', 'help']],
+    [['say_back', 'help', '{}']],
+    [['tool', 'help', 'say-back']],
   ])('says what one tool does and what each of its arguments is: %j', async (args) => {
     const { code, out, hosts } = await run(args)
     expect(code).toBe(0)
@@ -218,6 +223,11 @@ describe('a call', () => {
 
   it('needs no arguments', async () => {
     expect(await sent([])).toEqual({})
+  })
+
+  it('takes the word "tool" in front of the name, which says nothing more', async () => {
+    const { code, out, err } = await run(['tool', 'say-back', 'tempo=84'])
+    expect({ code, out, err }).toEqual({ code: 0, out: '{"tempo":84}\n', err: '' })
   })
 
   it('takes them from a file, wherever it is started', async () => {
@@ -334,6 +344,33 @@ describe('a command that cannot be read', () => {
     expect(err.replaceAll('\n', ' ')).toMatch(said)
     expect(err).toMatch(/^live-mix: .*[.?]\n$/s)
     expect({ code, out, hosts }).toEqual({ code: 2, out: '', hosts: [] })
+  })
+
+  it.each(['list', 'commands', '?', 'serve', 'call', '[]', ''])(
+    'is told with all the tools where no tool has a name like it: %j',
+    async (word) => {
+      const { code, out, err } = await run([word, 'say-back'])
+      const [said, ...more] = err.split('\n')
+      expect(said).toBe(
+        `live-mix: There is no tool ${JSON.stringify(word)}. A command is live-mix <tool> <arguments>, and these are the tools:`,
+      )
+      expect(more).toEqual([
+        '  say-back   Say it back',
+        '  say-no     Say no',
+        '"live-mix help" says how a tool is called, and "live-mix help <tool>" what it takes.',
+        '',
+      ])
+      expect({ code, out }).toEqual({ code: 2, out: '' })
+    },
+  )
+
+  it('names the option that is nearest to one there is not', async () => {
+    const said = async (word: string) => (await run(['say-back', word])).err
+    expect(await said('--outt')).toMatch(/no option "--outt"\. Was "--out" meant\?/)
+    expect(await said('--thread=2')).toMatch(/no option "--thread=2"\. Was "--threads" meant\?/)
+    expect(await said('-help')).toMatch(/no option "-help"\. Was "--help" meant\?/)
+    expect(await said('--list')).toMatch(/no option "--list"\. The options are --out, --threads/)
+    expect((await run(['version'])).err).toMatch(/no tool "version"\. Was "--version" meant\?/)
   })
 
   it.each([

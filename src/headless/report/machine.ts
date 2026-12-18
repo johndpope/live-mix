@@ -36,8 +36,16 @@ interface Drum {
   readonly isRound: boolean
 }
 
-/** The bars in which drums go round, by their numbers. None where they are no machine. */
+const KEPT = new WeakMap<readonly PlayedPart[], ReadonlySet<number>>()
+
+/** The bars in which drums go round, by their numbers. None where they are no machine. They are asked for by several, and found once. */
 export function machineIn(parts: readonly PlayedPart[], timeline: Timeline): ReadonlySet<number> {
+  const bars = KEPT.get(parts) ?? foundIn(parts, timeline)
+  KEPT.set(parts, bars)
+  return bars
+}
+
+function foundIn(parts: readonly PlayedPart[], timeline: Timeline): ReadonlySet<number> {
   const beat = parts.flatMap((part) => beatIn(part, timeline))
   const round = beat.filter(({ isRound }) => isRound)
   const [all, theirs] = [beat, round].map((drums) => drums.flatMap(({ bars }) => bars))

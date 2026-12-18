@@ -76,11 +76,27 @@ export const entriesSaid = (shelf: Pick<Shelf, 'get'>, ids: readonly string[]): 
 /** What an entry is played by, and what that says of the rest. */
 type Played = Pick<PartSound, 'plays'> & Partial<PartSound>
 
+/** The lowest and the highest note a part can ask for of a recording that is at `root`. */
+const around = (root: number): readonly [low: number, high: number] => [
+  Math.max(0, root - REACH),
+  Math.min(127, root + REACH),
+]
+
+/**
+ * The same of a sound that a tune can be played on. Nothing for one that has no
+ * note, for a drum, which is struck, and for what goes round, which runs.
+ */
+export function tuneOf(sound: LibrarySound): readonly [low: number, high: number] | undefined {
+  if (isDrum(sound) || loopOf(sound) !== undefined) return undefined
+  const note = noteOf(sound)
+  return note === null ? undefined : around(Math.round(note))
+}
+
 function ofSound(shelf: Shelf, sound: LibrarySound): Played {
   const note = noteOf(sound)
   if (note === null) return { plays: recordingOf(shelf, sound, note) }
   const root = Math.round(note)
-  const range = [Math.max(0, root - REACH), Math.min(127, root + REACH)] as const
+  const range = around(root)
   if (!isHeld(sound)) return { range, plays: recordingOf(shelf, sound, note) }
   const zone: InstrumentZone = {
     ...{ sound: sound.id, rootNote: root, tuneCents: 100 * (root - note) },

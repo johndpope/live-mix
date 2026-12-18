@@ -6,6 +6,7 @@ import { type PatchMaker } from '../../core/devices/patch'
 import { makePhrase } from '../../core/makers'
 import {
   type CatalogueDescription,
+  type CatalogueFacts,
   type DescribedChain,
   type DescribedDevice,
   type DescribedPreset,
@@ -16,8 +17,8 @@ import { listed } from '../names'
 import { pingsOf } from '../piece/drums'
 import { amount } from '../say'
 import { ringsOn, type SoundRecipe, strokesOf } from '../sound'
-import { bankHead, bankName } from './say-bank'
-import { playedOnce, RUN, stepsOf, STRUCK } from './say-entry'
+import { bankHead, bankName, rangeOf } from './say-bank'
+import { playedOnce, RUN, stepsOf, STRUCK, tunePlayed } from './say-entry'
 import { controlSaid, handleSaid } from './say-settings'
 
 /**
@@ -130,7 +131,7 @@ const ofChain = ({ entry, effects }: DescribedChain): string[] => [
 function ofRecipe({ entry: { id, facts }, recipe, kinds }: DescribedRecipe): string[] {
   const [layer] = Object.keys(recipe.layers)
   const change = { layers: { [layer]: { level: -6 } } }
-  const { steps, more } = playedSaid(id, recipe, facts?.seconds ?? 0)
+  const { steps, more } = playedSaid(id, recipe, facts)
   return [
     `to make it: make_sound with ${written({ from: id })}, or with what is to be different, as in ${written({ from: id, change })}`,
     `to play it as it is: a part with ${written({ sound: id })}, and in a section ${steps}`,
@@ -152,7 +153,7 @@ const TEMPO = 120
 function playedSaid(
   id: string,
   recipe: SoundRecipe,
-  seconds: number,
+  facts: CatalogueFacts | undefined,
 ): { readonly steps: string; readonly more: readonly string[] } {
   if (recipe.loop) return { steps: RUN, more: [] }
   if (strokesOf(recipe).length > 0) {
@@ -161,7 +162,12 @@ function playedSaid(
     return { steps: STRUCK, more: [said] }
   }
   const rolled = Object.entries(recipe.layers).find(([, { roll }]) => typeof roll === 'number')
-  if (!ringsOn(recipe) || !rolled) return { steps: playedOnce(seconds), more: [] }
+  if (!ringsOn(recipe) || !rolled) {
+    return {
+      steps: `${playedOnce(facts?.seconds ?? 0)}${tunePlayed(facts && rangeOf(facts))}`,
+      more: [],
+    }
+  }
   const [layer, { roll }] = rolled
   const shorter = { from: id, change: { layers: { [layer]: { roll: 2 } } } }
   const said = `it is full ${amount(Number(roll))} s after it begins, so begin it that long before what it leads to: ${amount((Number(roll) * TEMPO) / 60)} beats at ${TEMPO}. To have another length, make it with ${written(shorter)} and play what comes of that`

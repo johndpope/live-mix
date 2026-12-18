@@ -118,6 +118,9 @@ describe('a question', () => {
     ['ringing_stroke', ['drums'], 'Do you hear a short tick in the drums that sticks out here?'],
     ['held_noise', ['rain'], 'Is there a noise under it here that you would rather not hear?'],
     ['off_the_beat', ['guitar'], 'Does the guitar come too early or too late here?'],
+    ['hollow', ['keys'], 'Is it empty here each time between the chords of the keys?'],
+    ['bare_tone', ['lead'], 'Is the lead as plain as a whistle to you here?'],
+    ['low_note_stops', ['bass'], 'Does the bass stop too early here, before the rest?'],
   ]
   const report = reportOf({ whole: { ...reportOf().whole, balance: [2, 7.5, 1, 0, -3, -9, null] } })
 

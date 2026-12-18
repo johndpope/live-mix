@@ -15,6 +15,7 @@ import { BAND_MIDDLES } from './ear'
 import { lockedIn } from './groove'
 import { handsIn } from './hands'
 import { HELD_HARD, type HeardPiece, heldDown, meanOf } from './heard'
+import { lowNoteStops } from './low-note'
 import { isSilence, type SoundMeasures } from './measure'
 import { barsOf, endAt, type Found, holding, joined, type Spot, tenthFrom } from './moments'
 import { mudSaid } from './mud'
@@ -114,6 +115,7 @@ export function remarksOf(
       `every section is as loud as the others, within ${rounded(spread(loudness))} LU: a part left out of one lets the next one lift`,
     ),
     ...samenessIn(parts, prepared.timeline, piece),
+    ...lowNoteStops(heard, told),
   ]
 }
 

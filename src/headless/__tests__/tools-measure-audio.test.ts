@@ -437,6 +437,18 @@ describe('what was made, and is named whole', () => {
     expect(jobs).toEqual([])
   })
 
+  it('says whose report that is, where another live-mix has measured it', async () => {
+    const older =
+      /\nIts report is that of live-mix 1\.2\.0, and this is 1\.3\.0: \{"from":"footstep@1","change":\{\}\} makes it anew, with what is known today\.\n/
+    await host.works.keep({ ...workOf('Footstep', 1, 'sound'), liveMix: '1.2.0' }, [hit(0.3)])
+    host = { ...host, liveMix: '1.2.0' }
+    expect(await done({ of: 'footstep' })).not.toMatch(older)
+    host = { ...host, liveMix: '1.3.0' }
+    expect(await done({ of: 'footstep' })).toMatch(older)
+    // A stretch is measured now, by this one.
+    expect(await done({ of: 'footstep', from: 0.1 })).not.toMatch(older)
+  })
+
   it('is told of by its files, and a sound that it is set beside is not', async () => {
     const { works } = host
     const open: Works['open'] = async (text) => {

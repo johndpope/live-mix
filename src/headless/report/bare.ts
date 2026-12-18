@@ -12,8 +12,9 @@ import { type Timeline } from '../piece/timeline'
 import { listed } from '../names'
 import { quoted } from '../say'
 import { type Notes, strokesIn, struckIn } from './figure'
-import { chordsIn } from './groove'
+import { chordsIn, rhythmIn } from './groove'
 import { BESIDE, machineIn, roleOfDrum } from './machine'
+import { type Hole } from './hollow'
 import { barsOf, type Found } from './moments'
 import { barsPlayed, isPiece, lasting } from './notes'
 import { listedShort } from './say'
@@ -52,13 +53,16 @@ interface Kind {
   readonly isBehind: boolean
 }
 
-/** What is worth a look in how much lies over the drums and the chords of a piece. */
-export function bareIn(parts: readonly PlayedPart[], timeline: Timeline): Found<Remark>[] {
+/** What is worth a look in how much lies over the drums and the chords of a piece, and with it the `hole` that was measured between their strokes. */
+export function bareIn(
+  parts: readonly PlayedPart[],
+  timeline: Timeline,
+  hole?: Hole,
+): Found<Remark>[] {
   const chords = chordsIn(parts, timeline)
-  const machine = machineIn(parts, timeline)
-  const strokes = chords.flatMap((part) => struckBy([part], timeline))
-  const bars = new Set(strokes.flatMap(([bar]) => (machine.has(bar) ? [bar] : [])))
+  const bars = rhythmIn(chords, machineIn(parts, timeline), timeline)
   if (bars.size < BARS) return []
+  const strokes = chords.flatMap((part) => struckBy([part], timeline))
   const others = parts.filter((played) => !chords.includes(played))
   const doings = new Map<number, Set<string>>()
   for (const [bar, what] of [...strokes, ...others.flatMap((each) => doneBy(each, timeline))]) {
@@ -76,17 +80,22 @@ export function bareIn(parts: readonly PlayedPart[], timeline: Timeline): Found<
   if (bare.length <= MOST * bars.size) return []
   const isMissing = (isThere: (bar: number) => boolean): boolean =>
     bare.filter(isThere).length <= MOST * bare.length
-  const who = [
-    ...(isMissing(isHeld) ? ['a chord that is held'] : []),
+  const who = listed([
+    ...(!hole && isMissing(isHeld) ? ['a chord that is held'] : []),
     ...(isMissing(isMoved) ? ['a shaker in sixteenths'] : []),
     'a voice that answers where they rest',
-  ]
+  ])
+  const cure = hole ? `${hole.fill}, and add ${who}` : `${who} fill it`
   const names = chords.map(({ part }) => part.name)
   const basses = others.filter(({ part }) => groupOf(part.role) === 'bass')
   const low = new Set(basses.flatMap((each) => barsWith(each, timeline)))
   const rest = isMissing((bar) => low.has(bar)) ? ' and the beat' : ', the bass and the beat'
   const theirs = `the chords of ${listedShort(names.map(quoted))}${rest}`
-  const said = `over drums that go round, no more than two others join ${theirs} in ${bare.length} of ${bars.size} bars, and little lies between their strokes: unless it is meant to be bare, ${listed(who)} fill it, and "duck" keeps what is added under the chords`
+  const some = hole && hole.bars < bars.size ? `, and so in ${hole.bars} of those bars` : ''
+  const lies = hole
+    ? `between their strokes ${hole.falls}${some}`
+    : 'little lies between their strokes'
+  const said = `over drums that go round, no more than two others join ${theirs} in ${bare.length} of ${bars.size} bars, and ${lies}: unless it is meant to be bare, ${cure}, and "duck" keeps what is added under the chords`
   return [{ its: { code: 'bare', said, parts: names }, where: [] }]
 }
 

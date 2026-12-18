@@ -488,7 +488,8 @@ describe('two versions of a piece', () => {
     } as const
     const hands = ['struck_at_once', 'one_touch', 'no_figure', 'bare'] as const
     const atOnce = ['ringing_stroke', 'held_noise', 'off_the_beat'] as const
-    const since = ['sudden_end', 'too_peaky', ...hands, ...atOnce, 'clean'] as const
+    const left = ['hollow', 'bare_tone', 'low_note_stops'] as const
+    const since = ['sudden_end', 'too_peaky', ...hands, ...atOnce, ...left, 'clean'] as const
     const [end, ...others] = since.map((code) => ({ code, said: `It is ${code}.` }))
     const its = (...remarks: readonly Remark[]): Report => ({ ...report, remarks })
     expect(compareReports(before, its(slip, end, ...others))).toEqual([
@@ -505,6 +506,15 @@ describe('two versions of a piece', () => {
     const ofNow = (...remarks: readonly Remark[]): Report => ({ ...file(...remarks), close: [] })
     expect(compareReports(file(), ofNow(end))).toEqual([])
     expect(compareReports(ofNow(), ofNow(end))).toEqual(['worth a look now: sudden_end'])
+  })
+
+  it('tell that a piece is bare now where the rule before this one, which found more of them so, did not say it', async () => {
+    const { report } = await reporter.of(THREE)
+    const [was, is] = [REPORT_FORMAT - 1, REPORT_FORMAT].map(
+      (format) => (code?: 'bare') => inFormat(report, format, code),
+    )
+    expect(compareReports(was(), is('bare'))).toEqual(isNew('bare'))
+    expect(compareReports(was('bare'), is())).toEqual(['no longer worth a look: bare "low"'])
   })
 
   it('call no problem new that the report of an older version was told in fewer cases', async () => {
@@ -544,10 +554,11 @@ describe('two versions of a piece', () => {
   it.each<[format: number, codes: readonly (ProblemCode | RemarkCode)[]]>([
     [1, ['silent', 'silent_part', 'too_peaky', 'sudden_end', 'dry', 'clean']],
     [2, ['hidden_part', 'crowded_low_end', 'rubbing_notes', 'low_thirds']],
-    [2, ['struck_at_once', 'one_touch', 'no_figure', 'bare']],
+    [2, ['struck_at_once', 'no_figure', 'bare']],
     [2, ['ringing_stroke', 'held_noise', 'off_the_beat']],
     [3, ['as_made']],
     [5, ['drum_off_key']],
+    [6, ['one_touch', 'hollow', 'bare_tone', 'low_note_stops']],
   ])(
     'call new beside a report of format %d, and of none before, that it is %j',
     async (from, codes) => {

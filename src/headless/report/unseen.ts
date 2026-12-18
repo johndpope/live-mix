@@ -1,9 +1,12 @@
 // What a report did not look at. It says nothing of that by itself, and to say
 // nothing reads like a yes.
 
+import { type Made } from '../piece/format'
 import { type PlayedPart } from '../piece/perform'
 import { groupOf } from '../piece/roles'
+import { recordingsSaid } from '../piece/sounds'
 import { quoted } from '../say'
+import { playsCymbal } from '../sheet/cymbals'
 import { isPiece } from './notes'
 import { listedShort, short } from './say'
 import { type Report, type WholeReport } from './types'
@@ -16,7 +19,7 @@ import { type Report, type WholeReport } from './types'
  */
 export const UNSEEN = {
   recorded_notes:
-    'What is played in a recording could not be made out, so its notes were held against nothing.',
+    'What is played in a recording or in a sound that was made could not be made out, so its notes were held against nothing.',
   timing: 'Whether what is struck comes in time was measured only of a recording beside a drum.',
   one_speaker:
     'What is left of it where both sides come out of one speaker was not measured, but for the tones of its parts.',
@@ -35,14 +38,18 @@ export interface Unseen {
   readonly code: UnseenCode
   /** The parts it is true of, where it is not true of all. */
   readonly parts?: readonly string[]
+  /** What those of them are that no recording is: a sound effect was computed here. */
+  readonly made?: Readonly<Record<string, Made['as']>>
 }
 
 /** How many parts the text names, and one more where that is all of them. */
 const NAMED = 3
 
-/** Whether a recording sounds in a part: by itself, or on the keys of an instrument. */
+/** Whether something recorded sounds in a part: by itself, in what was made of it, or on the keys of an instrument. */
 const isRecorded = ({ part: { sound } }: PlayedPart): boolean =>
-  sound.plays.kind === 'recording' || sound.plays.zones !== undefined
+  sound.plays.kind === 'recording'
+    ? (sound.made?.ofRecordings ?? true)
+    : sound.plays.zones !== undefined
 
 const isDrum = ({ part: { role } }: PlayedPart): boolean => groupOf(role) === 'drums'
 
@@ -56,14 +63,22 @@ const isStruck = ({ notes, part: { sound } }: PlayedPart): boolean =>
 /**
  * Whether notes can sound in a part that the document does not have. They do in
  * a loop, in a piece that is cut out of a recording, and in a recording whose
- * note nobody knows. A drum that is struck is as it is written.
+ * note nobody knows. A drum that is struck is as it is written, and a cymbal has
+ * no note, whatever it is in the mix.
  */
 function hasUnread(its: PlayedPart): boolean {
   const { plays } = its.part.sound
   if (plays.kind !== 'recording') return false
-  return (
-    plays.loop !== undefined || its.notes.some(isPiece) || (plays.note === null && !isDrum(its))
+  if (plays.loop !== undefined || its.notes.some(isPiece)) return true
+  return plays.note === null && !isDrum(its) && !playsCymbal(its.part)
+}
+
+/** What those parts are that play something that was made here, by their names. */
+function madeOf(parts: readonly PlayedPart[]): Pick<Unseen, 'made'> {
+  const made = parts.flatMap(({ part: { name, sound } }) =>
+    sound.made ? [[name, sound.made.as] as const] : [],
   )
+  return made.length > 0 ? { made: Object.fromEntries(made) } : {}
 }
 
 /** What was not looked at in a piece, of the parts that play in it. Those that are `read` are the ones in which tones were heard. */
@@ -80,7 +95,10 @@ export function unseenOf(
   const recorded = parts.filter(isRecorded)
   const hits = parts.filter((its) => isDrum(its) || its.part.role === 'effect')
   return [
-    ...where('recorded_notes', unread.length > 0, unread),
+    ...where('recorded_notes', unread.length > 0, unread).map((its) => ({
+      ...its,
+      ...madeOf(unread),
+    })),
     ...where('timing', parts.some(isStruck)),
     ...where('one_speaker', width !== null),
     ...where('rooms', recorded.length > 0 && parts.length > 1, recorded),
@@ -113,7 +131,8 @@ export function unseenLines(
   { heard, saidOfNotes = [] }: HeardOf = {},
 ): readonly string[] {
   const silent = problems.flatMap((its) => (its.code === 'silent_part' ? (its.parts ?? []) : []))
-  const unread = unseen.find(({ code }) => code === 'recorded_notes')?.parts ?? []
+  const { parts: unread = [], made = {} } =
+    unseen.find(({ code }) => code === 'recorded_notes') ?? {}
   const isAnswered = (name: string): boolean =>
     saidOfNotes.some((of) => of === name || of === undefined || !unread.includes(of))
   const parts = unread.filter((name) => !silent.includes(name) && !isAnswered(name))
@@ -122,7 +141,10 @@ export function unseenLines(
     parts.map((name) => quoted(short(name))),
     NAMED,
   )
-  const are = parts.length === 1 ? 'is a recording' : 'are recordings'
+  const kindOf = (name: string): string => (Object.hasOwn(made, name) ? made[name] : 'recording')
+  const are = parts.length === 1 ? 'is' : 'are'
   const ask = heard === undefined ? ' Ask the person whether they fit.' : ''
-  return [`not made out: the notes in ${named}, which ${are}.${ask}`]
+  return [
+    `not made out: the notes in ${named}, which ${are} ${recordingsSaid(parts.map(kindOf))}.${ask}`,
+  ]
 }

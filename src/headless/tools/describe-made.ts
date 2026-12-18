@@ -6,9 +6,10 @@ import { type JsonObject, type JsonValue } from '../../core/json'
 import { readReel } from '../listening/kept'
 import { clock } from '../report/say'
 import { cutAt } from '../say'
+import { readRecipe, strokesOf } from '../sound'
 import { changeTo, fileLines } from './make'
 import { versionsSaid } from './memory-works'
-import { playedOnce, RUN, secondsSaid } from './say-entry'
+import { playedOnce, RUN, secondsSaid, STRUCK, tunePlayed, tuneSaid } from './say-entry'
 import {
   type Draft,
   isAnswered,
@@ -27,12 +28,20 @@ const written = (value: JsonObject): string => JSON.stringify(value)
 /** How long something lasts: in seconds where it is short, and as a clock has it from a minute on. */
 const lasts = (seconds: number): string => (seconds < 60 ? secondsSaid(seconds) : clock(seconds))
 
-/** Something that was made in one line. Without `seconds` it is a draft. */
-export const madeLine = (
+/** The lowest and the highest note a part can ask for of something that was made. */
+export type Notes = readonly [low: number, high: number]
+
+/** Something that was made in one line, with the notes it plays where it has any. Without `seconds` it is a draft. */
+export function madeLine(
   { name, kind, title }: Pick<KeptWork, 'name' | 'kind' | 'title'>,
   seconds: number | undefined,
-): string =>
-  `${name} ${JSON.stringify(title)}: ${MAKERS[kind][1]} that ${seconds === undefined ? 'was not made yet' : `was made here, ${lasts(seconds)}`}`
+  notes?: Notes,
+): string {
+  const what = `${name} ${JSON.stringify(title)}: ${MAKERS[kind][1]}`
+  return seconds === undefined
+    ? `${what} that was not made yet`
+    : [`${what} that was made here`, lasts(seconds), ...tuneSaid(notes)].join(', ')
+}
 
 /** How what a name means is told. */
 export interface Telling {
@@ -42,10 +51,12 @@ export interface Telling {
   readonly isAlone: boolean
   /** Which recordings a piece goes by, where it does. */
   readonly goesBy?: string
+  /** Which notes a sound plays, where it has one of its own. */
+  readonly notes?: Notes
 }
 
 /** Something that was made, with all that is known of it. */
-export function madeTold(work: KeptWork, { all, isAlone, goesBy }: Telling): string {
+export function madeTold(work: KeptWork, { all, isAlone, goesBy, notes }: Telling): string {
   const { name, kind, from, report, files, variations } = work
   const measured = isAnswered(kind)
     ? `measure_audio with ${written({ of: name })}`
@@ -64,7 +75,7 @@ export function madeTold(work: KeptWork, { all, isAlone, goesBy }: Telling): str
     ...(readReel(work)?.blind ? [] : [`what was measured of it: ${measured}`]),
     ...(goesBy === undefined ? [] : [goesBy]),
     ...(isAnswered(kind) ? [] : [changeSaid(work)]),
-    ...inPiece(work),
+    ...inPiece(work, notes),
     documentSaid(work.document, isAlone, files?.document),
   ].join('\n- ')
 }
@@ -92,15 +103,23 @@ function changeSaid({ name, kind, document }: Pick<Draft, 'name' | 'kind' | 'doc
   return `a change to it: ${MAKERS[kind][0]} with ${change ? written({ from: name, change }) : changeTo(name)}`
 }
 
+/** Whether it is a cymbal that is struck. That rings on under its next stroke, so it is struck again however long it is. */
+function isStruck(document: JsonObject): boolean {
+  const { value: recipe } = readRecipe(document)
+  return recipe !== null && strokesOf(recipe).length > 0
+}
+
 /** How it is played as a recording. A rehearsal, a reel and a trial are listened to, and nothing is made of them. */
-function inPiece({ name, kind, document, report }: KeptWork): string[] {
+function inPiece({ name, kind, document, report }: KeptWork, notes?: Notes): string[] {
   if (kind === 'rehearsal' || isAnswered(kind)) return []
   const isSound = kind === 'sound'
   const goesRound = isSound ? document.loop === true : report.piece?.loop === true
-  const played = isSound && !goesRound ? playedOnce(report.whole.seconds) : RUN
-  const once = !goesRound && played === RUN ? ', which plays it once from its start' : ''
+  const isOver = isSound && !goesRound
+  const once = isOver && isStruck(document) ? STRUCK : playedOnce(report.whole.seconds)
+  const played = isOver ? once : RUN
+  const why = !goesRound && played === RUN ? ', which plays it once from its start' : ''
   return [
-    `to play it in a piece: a part with ${written({ sound: name })}, and in a section ${played}${once}`,
+    `to play it in a piece: a part with ${written({ sound: name })}, and in a section ${played}${why}${tunePlayed(notes)}`,
   ]
 }
 

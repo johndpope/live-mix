@@ -90,7 +90,7 @@ midi: /home/you/songs/live-mix/by-the-window/by-the-window@1.mid
 picture: /home/you/songs/live-mix/by-the-window/by-the-window@1.png
 
 filled in or mended:
-- sections.A.play.break: "Dusty break 92 bpm" is a loop: it holds 8 beats at 92 BPM and is cut at its hits to play at 88
+- sections.A.play.break and sections.B.play.break: "Dusty break 92 bpm" is a loop: it holds 8 beats at 92 BPM and is cut at its hits to play at 88
 …
 ```
 
@@ -582,7 +582,7 @@ Nothing is really that.
 The nearest in the library:
 - lib:frhzxzkxszvk "Upright by the window": piano, an instrument of 8 recordings, C2 to G5, in "Dusty Room/Upright"
 - lib:5zvuemg43n66 "Soft keys 92 bpm Am": keys, loop of 16 beats at 92 BPM in A minor, 10.4 s, in "Dusty Room/Loops"
-- lib:tytojabmjgre "Upright C3 f": bass, one-shot at C3, 3.6 s, a recording of the instrument Upright by the window, in "Dusty Room/Upright"
+- lib:tytojabmjgre "Upright C3 f": bass, one-shot at C3, 3.6 s, plays C1 to C5, a recording of the instrument Upright by the window, in "Dusty Room/Upright"
 
 Nothing has to do with "organ" and "church".
 …
@@ -652,7 +652,7 @@ live-mix make-instrument kit.json
 | `loop`                     | `false` has no held note go round. Left out, what is bowed, blown or sung by its name does, and with `true` whatever was held as well            |
 | `from`                     | One that was made like this, by its name, by that of a version (`attic machine@1`) or by its id. Alone, it is told of                            |
 | `change`                   | What is to be different from the one in `from`: `drums`, `notes`, `stops` or `loop`, and in them only what changes                               |
-| `check`                    | `true` tells what would come of it and keeps nothing                                                                                             |
+| `check`                    | `true` tells what would come of it and keeps nothing. Beside `from` alone, what it names is checked anew by what the program knows today         |
 
 One of `drums`, `notes`, `of` and `from` is needed, and only one. A recording stands there with
 its id or its name, or with more that is said of it:

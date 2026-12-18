@@ -38,7 +38,7 @@ export {
   searchCatalogue,
 } from './catalogue'
 export { type Encode, type GameFolder, type Games, type PackedFormat } from './game/games'
-export { issueLine, type Issue, type IssueKind } from './issues'
+export { issueLine, type Issue, type IssueKind, type Repeats } from './issues'
 export { inline, type JobAsked, type JobRun, type Jobs, type PatchJob, type Workers } from './jobs'
 export {
   type AskingPart,
@@ -51,6 +51,7 @@ export {
   type FoundSound,
   HeldRenders,
   type InstrumentSound,
+  type Made,
   LONGEST_PIECE,
   MIX_PRESETS,
   type MixPreset,

@@ -14,7 +14,7 @@ import { thingsOf } from '../game/things'
 import { type Issue, stops } from '../issues'
 import { plainName } from '../names'
 import { type ToolHost } from './host'
-import { listOf, mendedLines, MOST_WRONG, onceEach } from './make'
+import { mendedLines, onceEach, wrongLines } from './issue-lines'
 import { type HowFar, type Order } from './making'
 import { nameInTurn, saidWhole } from './memory-works'
 import { playedInBank } from './played'
@@ -192,7 +192,7 @@ function notBaked(issues: readonly Issue[]): ToolAnswer {
   return refused(
     [
       `Nothing was baked: ${wrong.length === 1 ? 'one thing is' : `${wrong.length} things are`} wrong.`,
-      ...listOf(wrong, MOST_WRONG),
+      ...wrongLines(issues),
       '',
       ...mendedLines(issues),
       'Put that right in the bank, and bake it again.',

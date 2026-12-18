@@ -285,6 +285,23 @@ describe('something that was made', () => {
     expect(second.content).not.toBe(third.content)
   })
 
+  it('is known for what it is, and for whether something that was recorded is in it', async () => {
+    const own = memoryWorks()
+    const taped = [filed('Door.wav', hit(0.3)).found.id]
+    await own.keep(made('Gate', 1), [hit(0.2)])
+    await own.keep({ ...made('Door', 1), recordings: taped }, [hit(0.3)])
+    const [plain, played] = [workOf('Tide', 1), workOf('Reel', 1)]
+    const material = [{ code: 'material', parts: ['keys'] }] as const
+    await own.keep({ ...plain, recordings: taped }, [steady(4)])
+    await own.keep({ ...played, report: { ...played.report, unseen: material } }, [steady(4)])
+    const madeAs = async (name: string) => (await taken({ works: own }, name)).made
+    expect(await madeAs('gate@1')).toEqual({ as: 'sound effect', ofRecordings: false })
+    expect(await madeAs('door@1')).toEqual({ as: 'sound effect', ofRecordings: true })
+    // What tells the sounds of a piece from others is kept of what was computed too, and its report says what was recorded.
+    expect(await madeAs('tide@1')).toEqual({ as: 'piece', ofRecordings: false })
+    expect(await madeAs('reel@1')).toEqual({ as: 'piece', ofRecordings: true })
+  })
+
   it('goes round as it was made to', async () => {
     for (const name of ['drizzle@1', 'motor@1']) {
       const sound = await taken({ works }, name)
@@ -388,6 +405,16 @@ describe('a sound effect of the bank', () => {
     expect(await recordingOf(again).takes()).toEqual(takes)
     // It was asked for by its own name.
     expect(await found({ workers }, 'footstep-wood')).not.toHaveProperty('said')
+  })
+
+  it('is no recording, as a file or a sound of the library is', async () => {
+    const effect = { as: 'sound effect', ofRecordings: false }
+    for (const id of ['switch-flick', 'cat-purr'])
+      expect((await taken({}, id)).made, id).toEqual(effect)
+    const { host } = withFiles({ './door.wav': hit(0.3) })
+    expect((await taken(host, './door.wav')).made).toBeUndefined()
+    const library = libraryOf({ '/music': [filed('Kick 01.wav', hit(0.4))] })
+    expect((await taken({ library }, 'Kick 01')).made).toBeUndefined()
   })
 
   it('that goes round is one take, for as long as it is wanted', async () => {

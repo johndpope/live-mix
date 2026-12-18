@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { type LoopFacts } from '../../library/fit'
-import { type PartSound } from '../piece/format'
+import { type Made, type PartSound } from '../piece/format'
 import {
   type Report,
   reportSound,
@@ -102,6 +102,59 @@ describe('what was not looked at in a piece', () => {
     expect(reportText(report)).toContain(
       '\nnot made out: the notes in "beat", "roof", "breath" and "sand", which are recordings. Ask the person whether they fit.\n',
     )
+  })
+
+  it('calls what was made here what it is, and counts as recorded only what has a recording in it', async () => {
+    const effect = { as: 'sound effect', ofRecordings: false } as const
+    const made = (id: string, as: Made): PartSound => ({
+      ...recorded(id, 'effect', 1, hiss(0.3)),
+      made: as,
+    })
+    const its = new Reporter(
+      BREATH,
+      ...[made('switch', effect), made('step', { ...effect, ofRecordings: true })],
+      ...[made('gate', effect), made('tide', { as: 'piece', ofRecordings: false })],
+    )
+    const unseenBeside = async (...sounds: readonly string[]) => {
+      const lines = sounds.map((id) => [id, [id, 'C4:4 | C4:4']] as const)
+      const { report } = await its.of(
+        piece({ keys: ['felt-piano', 'C4:4'], ...Object.fromEntries(lines) }),
+      )
+      const line = /^not made out: the notes in (.*)$/m.exec(reportText(report))?.[1]
+      return { line, unseen: report.unseen ?? [] }
+    }
+    const alone = await unseenBeside('switch')
+    expect(alone.line).toBe('"switch", which is a sound effect. Ask the person whether they fit.')
+    // No microphone stood in a room for it, and nobody cut it out of anything.
+    for (const code of ['rooms', 'material'] as const)
+      expect(partsOf(code, alone.unseen)).toBeUndefined()
+    const [two, all] = [
+      await unseenBeside('switch', 'gate'),
+      await unseenBeside('breath', 'switch', 'gate', 'step', 'tide'),
+    ]
+    expect(two.line).toBe(
+      '"switch" and "gate", which are sound effects. Ask the person whether they fit.',
+    )
+    expect(all.line).toBe(
+      '"breath", "switch", "gate" and 2 more, which are a recording, sound effects and a piece. Ask the person whether they fit.',
+    )
+    for (const code of ['rooms', 'material'] as const)
+      expect(partsOf(code, all.unseen)).toEqual(['breath', 'step'])
+  })
+
+  it('is no note of a cymbal, which has none, whatever it is in the mix', async () => {
+    const swell = recording(
+      'swell',
+      { seconds: 2, isCymbal: true, takes: () => Promise.resolve([take(2, hiss(0.2))]) },
+      { made: { as: 'sound effect', ofRecordings: false } },
+    )
+    for (const role of ['effect', 'texture'] as const) {
+      const its = new Reporter({ ...swell, role })
+      const { report } = await its.of(
+        piece({ keys: ['felt-piano', 'C4:4'], swell: ['swell', 'C4:4 | C4:4'] }),
+      )
+      expect(partsOf('recorded_notes', report.unseen ?? []), role).toBeUndefined()
+    }
   })
 
   it('has no notes and no recordings in it where all of it is written for instruments', async () => {
