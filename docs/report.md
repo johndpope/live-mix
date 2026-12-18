@@ -931,13 +931,14 @@ in an entry of its own. One word behind its section is enough for that: "the cla
 late in the chorus and the bass in the verse again". Sent as one, either of these is of
 the claps alone: a complaint is on both sections, and `fine` on the first. What is said
 behind both, "the claps in the chorus and the bass in the verse come late", is of each.
-"The claps, not the bass" is one for the claps. "The bass in verse 1 and 2" is one for
-each of those two. A section that is called "A" or "2" is meant by "A has no bass" and
-by "the bass in 2", and not by "A lot of it" or by "2 dB". A code alone is one for
-every part and every section that the report said it of. Where a report says that a
-part is covered `with "flute" along`, it says it of the flute too. A person can hear
-something in the verse and not in the chorus: both are kept, and the report was right,
-since one place is enough. If it spoke of the chorus alone, it missed the verse.
+A section that stands alone in front, "the verse and the claps in the chorus", is all of
+that section. "The claps, not the bass" is one for the claps. "The bass in verse 1 and
+2" is one for each of those two. A section that is called "A" or "2" is meant by "A has
+no bass" and by "the bass in 2", and not by "A lot of it" or by "2 dB". A code alone is
+one for every part and every section that the report said it of. Where a report says
+that a part is covered `with "flute" along`, it says it of the flute too. A person can
+hear something in the verse and not in the chorus: both are kept, and the report was
+right, since one place is enough. If it spoke of the chorus alone, it missed the verse.
 
 A sound can have several variations, and its report is on the first, with what
 is wrong with the others. What is said of `footstep@1-3` is held against a report

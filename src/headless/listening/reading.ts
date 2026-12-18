@@ -302,6 +302,13 @@ export function eachIn(
     const [first, ...others] = splitAt(all.slice(who), isOfNobody)
     return [...eachIn(first.flat(), isSection, asOne), ...others.map((its) => its.flat())]
   }
+  // What is said behind everybody is of each of them and parts nothing: "the verse, and the claps in the
+  // chorus, are too slow".
+  let upTo = all.length
+  while (upTo > 0 && isOfNobody(all[upTo - 1])) upTo -= 1
+  if (upTo < all.length && all.slice(0, upTo).every(isNames)) {
+    return eachIn(all.slice(0, upTo).flat(), isSection, asOne)
+  }
   const isBehind = isOfNobody(all.find((its) => !isNames(its)) ?? [])
   // What is left of an "and/or" is nothing by itself.
   const lists = (things: readonly (readonly Item[])[]): Item[][] =>
@@ -330,7 +337,14 @@ export function eachIn(
   const first = items.findIndex(({ name }) => name !== undefined)
   const end = items.findIndex((item, n) => n > first && !isNames([item]))
   const named = end < 0 ? [] : read(items.slice(0, end))
-  const areWhole = named.every((its) => kindsIn(its, isSection).length > 1)
+  // Whoever stands alone in front is somebody by themselves: "the verse and the claps in the chorus". So
+  // is a place that a complaint names besides: "the claps in the bridge, the chorus, the bass in the
+  // bridge". In a "fine" it can be of the next one: "they are fine in the verse, the bass in the chorus
+  // still drag".
+  const areWhole = named.every((its, n) => {
+    const [isPlace, ...kinds] = kindsIn(its, isSection)
+    return kinds.length > 0 || (n === 0 && isNames(its)) || (!asOne && isPlace)
+  })
   if (named.length < 2 || !areWhole) return read(items)
   // What is said behind several lists is said of each, as if it stood behind the first: "the claps in the
   // chorus and the bass in the verse are fine now".
@@ -353,10 +367,11 @@ export function placesOf(
   // gone in the chorus".
   const parted = items.map((item) => ({ ...item, gap: item.gap.replace(':', '.') }))
   const isPlace = ({ name }: Item): boolean => name !== undefined && isSection(name)
-  // A place with no "in" of its own goes on with the one before it: "in the chorus and the bridge".
+  // A place with no "in" of its own goes on with the one before it, "in the chorus and the bridge", where
+  // nothing is said of it: "the chorus has no bass".
   const things = splitAt(thingsIn(parted), (its) => {
     const first = its.find((item) => isWord(item, IN) || item.name !== undefined)
-    return !first || !isPlace(first)
+    return !first || !isPlace(first) || !isNames(its)
   }).map((its) => its.flat())
   const isTheirs = (its: readonly Item[]): boolean => namesOf(its).some((name) => name === whom)
   const at = things.findIndex(
@@ -380,12 +395,11 @@ export function placesOf(
   const places = (isTheirs(its) ? rowsIn(its) : []).map((names) => names.filter(isSection))
   const there = places.find((names) => names.length > 0) ?? []
   // Nothing tells which place is meant in "the bass comes through in the verse but gets lost in the
-  // chorus". What is said of a place itself is not of them, "the bridge is fine", and nor is what stands
-  // behind another part.
+  // chorus", or whether the bridge is one in "gone in the chorus and the bridge every time". What stands
+  // behind another part is not of them.
   const [behind] = splitAt(more, (its) =>
     namesOf(its).some((name) => !isSection(name) && name !== whom),
   )
-  const theirs = behind.filter((its) => isNames(its) || its.some((item) => isWord(item, IN)))
-  const each = [its, ...theirs].flatMap(namesOf).filter(isSection)
+  const each = [its, ...behind].flatMap(namesOf).filter(isSection)
   return each.every((name) => there.includes(name)) ? there : []
 }

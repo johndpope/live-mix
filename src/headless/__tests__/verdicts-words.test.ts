@@ -846,6 +846,26 @@ describe('an entry that names several', () => {
       'the claps in the verse and the bass come late with the keys, the pad in the chorus',
       ['claps in verse', 'bass in verse', 'pad in chorus'],
     ],
+    // A place that stands alone in front is somebody by itself, and what is said of everybody at the end
+    // parts nothing, whether a sign stands in front of it or not.
+    ['the verse and the claps in the chorus are fine now', ['verse', 'claps in chorus']],
+    ['the verse, and the claps in the chorus, are too slow', ['verse', 'claps in chorus']],
+    [
+      'the verse and the bridge and the claps in the chorus drag',
+      ['verse', 'bridge', 'claps in chorus'],
+    ],
+    [
+      'the bridge, the bass in the verse, the keys in the chorus, all too slow',
+      ['bridge', 'bass in verse', 'keys in chorus'],
+    ],
+    [
+      'the claps in the chorus, the bass in the verse and the keys, all too slow',
+      ['claps in chorus', 'keys in chorus', 'bass in verse'],
+    ],
+    [
+      'the claps, in the verse the bass drag, the keys in the chorus',
+      ['claps', 'bass in verse', 'keys in chorus'],
+    ],
     // A full stop ends what words stand in front of, and a semicolon does not.
     ['the claps drag behind the keys. The bass in the chorus too', ['claps', 'bass in chorus']],
     [
@@ -921,6 +941,34 @@ describe('an entry that names several', () => {
       'all good now, in the verse, in the chorus the bass',
       ['verse', 'bass in chorus'],
       ['bass in verse', 'bass in chorus'],
+    ],
+    [
+      'in the verse, in the chorus the bass, all good now',
+      ['verse', 'bass in chorus'],
+      ['bass in verse', 'bass in chorus'],
+    ],
+    [
+      'it drags in the chorus and the bass in the verse now',
+      ['chorus', 'bass in verse'],
+      ['bass in chorus'],
+    ],
+    // Behind words that name nobody a complaint can go on, and so can what is said against a "fine".
+    [
+      'the claps come late in the verse, I think, the bass in the chorus too',
+      ['claps in verse', 'bass in chorus'],
+      ['claps in verse'],
+    ],
+    [
+      'the claps come late in the verse, I think, the bass in the chorus, the keys drag',
+      ['claps in verse', 'bass in chorus'],
+      ['claps in verse'],
+    ],
+    // A complaint can name more places of the one in front, and a "fine" with a word behind them does not
+    // tell whether the last one is in it.
+    [
+      'I think the claps in the bridge, the chorus, the verse, the bass in the bridge a bit',
+      ['claps in bridge', 'claps in chorus', 'claps in verse', 'bass in bridge'],
+      ['claps in bridge', 'claps in chorus', 'claps in verse'],
     ],
     // The second place can be as much of it as the first, or what that is held against.
     ['the verse, all good, the chorus still drags', ['verse', 'chorus'], ['verse']],
@@ -1019,7 +1067,17 @@ describe('an entry that names several', () => {
       'the claps drag in the verse',
       ['the claps are fine in the chorus, the bass in the verse again'],
     ],
+    // A place alone in front is no part's behind it.
+    [
+      'the verse, and the claps in the chorus, are too slow',
+      ['the claps are fine now'],
+      'timing of "verse"',
+    ],
     // What they say in the same breath still stands.
+    [
+      'the bass drags in the chorus',
+      ['they are fine in the verse, the bass in the chorus still drag'],
+    ],
     [
       'the keys drag in the chorus',
       ['the claps in the chorus and the bass in the verse are fine now, the keys still drag'],
@@ -1723,7 +1781,13 @@ describe('an entry with more in it than a code', () => {
       'bass in chorus and bridge',
     ],
     [
-      'the claps are fine but the bass and the pad are gone in the chorus, the bridge is fine',
+      'the claps are fine but the bass in the chorus is covered by the pad',
+      '"bass"',
+      'claps',
+      'bass in chorus',
+    ],
+    [
+      'the claps are fine but the bass, in the chorus, is gone, I think',
       '"bass"',
       'claps',
       'bass in chorus',
@@ -1814,6 +1878,24 @@ describe('an entry with more in it than a code', () => {
     ],
     [
       'the claps are fine but in the chorus, and in the bridge the bass is gone',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    [
+      'the claps are fine but the bass is gone in the chorus and the bridge every time',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    [
+      'the claps are fine but the bass and the pad are gone in the chorus, the bridge is fine',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    [
+      'the claps are fine, the chorus has no bass, the bass is back in the bridge',
       '"bass"',
       'claps',
       'bass',

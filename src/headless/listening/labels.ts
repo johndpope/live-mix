@@ -258,8 +258,11 @@ function eachPlaced(items: readonly Item[], subject: Subject, heard: boolean): (
   const things = eachIn(items, isSection, !heard)
   // A list can have its place at the end: "the claps, the bass in the verse".
   const first = things.findIndex((its) => !isNames(its) || namesOf(its).some(isSection))
-  // What stands behind something else can be more of that.
-  const end = things.findIndex((its, n) => n > first && !isNames(its))
+  // What stands behind something else can be more of that. In a complaint, words that name nobody end
+  // nothing: "the claps come late, I think, the bass in the chorus too".
+  const end = things.findIndex(
+    (its, n) => n > first && !isNames(its) && (!heard || namesOf(its).length > 0),
+  )
   const own = new Set(
     things
       .slice(first + 1, end < 0 ? undefined : end)
