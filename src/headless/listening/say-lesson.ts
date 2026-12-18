@@ -27,6 +27,12 @@ const MOST_LETTERS = 72
  */
 const allAreHere: IsHere = () => true
 
+/** What takes something off once they say that it is fine by now: what a call has in "of", and what in "fine". */
+export interface NowFine {
+  readonly of: string
+  readonly fine: string
+}
+
 /** Where a lesson holds, said plainly. It holds for things of one kind. */
 export function whereOf(scope: Scope, kind: HeardKind = 'piece'): string {
   switch (scope.of) {
@@ -104,18 +110,21 @@ const wasFine = (lesson: Lesson): string =>
 
 /**
  * How a lesson goes, said at the end of every sentence about one: the call that
- * takes it off, which is theirs to make and nobody else's.
+ * takes it off, which is theirs to make and nobody else's. Without `now` nothing
+ * of the title is here, and it is said of the version that they heard.
  */
-function offWith(lesson: Lesson, isHere: IsHere): string {
+function offWith(lesson: Lesson, isHere: IsHere, now?: NowFine): string {
   const { words, code, kind = 'piece' } = lesson
   const heard = heardIn(lesson)
   const newest = heard.filter((its) => isHere(its.of, its)).at(-1)
   const { of: named } = newest ?? heard.at(-1) ?? { of: '' }
-  // What was said of several is taken off of none of them alone.
-  const of = heard.length > 1 ? wholeOf(named) : named
-  const what = words ?? code ?? ''
+  const { of, fine: what } = now ?? {
+    // What was said of several is taken off of none of them alone.
+    of: heard.length > 1 ? wholeOf(named) : named,
+    fine: words ?? code ?? '',
+  }
   const call = `If they say it is fine now: keep_verdict {"of":${JSON.stringify(of)},"fine":[${JSON.stringify(what)}]}`
-  if (newest === undefined) {
+  if (now === undefined && newest === undefined) {
     // Beside a report that says it, a word that it is fine is on that report.
     const other =
       code === undefined
@@ -126,17 +135,28 @@ function offWith(lesson: Lesson, isHere: IsHere): string {
       ? `What is called ${of} here is not the one they heard. ${call} in the folder of that one. ${gone}`
       : `${of} is not in this folder. ${call} in the folder it is in. ${gone}`
   }
-  return what.length > MOST_LETTERS
-    ? `It is taken off by its very words in "fine", with ${of} in "of".`
-    : `${call}.`
+  if (what.length <= MOST_LETTERS) return `${call}.`
+  const whole = of === named ? '' : ` ${named} in "of" and nothing else tells them whole.`
+  return `It is taken off by its very words in "fine", with ${of} in "of".${whole}`
+}
+
+/**
+ * What a lesson was last said of, where the call that takes it off is of a newer
+ * version of that very title: with one of the same version it is in the call.
+ */
+function olderThan(now: NowFine | undefined, lesson: Lesson): string {
+  const last = heardIn(lesson).at(-1)
+  if (!now || !last || last.isElsewhere) return ''
+  const [one, other] = [last, now].map(({ of }) => readWorkName(of))
+  return one.name === other.name && one.version !== other.version ? ` of ${last.of}` : ''
 }
 
 /** One lesson, as a person is told it who asks how their lessons stand. */
-export function lessonLine(lesson: Lesson, isHere: IsHere = allAreHere): string {
+export function lessonLine(lesson: Lesson, isHere: IsHere = allAreHere, now?: NowFine): string {
   const often = oftenSaid(lesson) ?? oftenInOne(lesson)
-  const last = lastIn(lesson)
+  const last = `${olderThan(now, lesson)}${lastIn(lesson)}`
   const said = `${often}${last === '' || lesson.times < 2 ? last : `, last${last}`}`
-  return `${saidOf(lesson)}${placed(lesson)}, ${said}${unsaid(lesson)}. ${offWith(lesson, isHere)}`
+  return `${saidOf(lesson)}${placed(lesson)}, ${said}${unsaid(lesson)}. ${offWith(lesson, isHere, now)}`
 }
 
 /** What a lesson was last said of and in which words, and whether it was said again after that. */
@@ -157,9 +177,17 @@ export const makerLine = (lesson: Lesson, letters?: number): string => {
 export const brokenLine = (lesson: Lesson, found: string): string =>
   `they said ${saidOf(lesson)}${placed(lesson)}, ${lastSaid(lesson)}, and ${found}`
 
+/** How each of some lessons is taken off, as far as anything of its title is here. */
+export type HowOff = ReadonlyMap<Lesson, NowFine>
+
 /** The lessons named up to `most`, with a tail that counts the rest. */
-const named = (lessons: readonly Lesson[], isHere: IsHere, most: number): string[] => {
-  const said = lessons.slice(0, most).map((lesson) => lessonLine(lesson, isHere))
+const named = (
+  lessons: readonly Lesson[],
+  isHere: IsHere,
+  now: HowOff | undefined,
+  most: number,
+): string[] => {
+  const said = lessons.slice(0, most).map((lesson) => lessonLine(lesson, isHere, now?.get(lesson)))
   const left = lessons.length - said.length
   return left > 0 ? [...said, `and ${left} more`] : said
 }
@@ -169,6 +197,7 @@ export function lessonStanding(
   lessons: readonly Lesson[],
   counts: LessonCounts,
   isHere: IsHere = allAreHere,
+  now?: HowOff,
   most = MOST_SAID,
 ): string[] {
   const { stopped, unspoken } = counts
@@ -182,5 +211,5 @@ export function lessonStanding(
       : `${counted(stopped, 'matter')} they spoke of again and no longer call wrong.`,
     unspoken === 0 ? undefined : `${counted(unspoken, 'lesson')} with no later word at all.`,
   ].filter((line) => line !== undefined)
-  return [...head, ...named(lessons, isHere, most), ...after]
+  return [...head, ...named(lessons, isHere, now, most), ...after]
 }

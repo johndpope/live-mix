@@ -1971,7 +1971,7 @@ describe('the score', () => {
       '- e@1: "the end is odd"',
       '- d@1: "timing: the bass drags"',
       '- b@1: "timing: late claps"',
-      'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.',
+      'One is taken off by its very words in "fine", with the newest version of that title in "of". The name in front of it in "of" alone tells them whole. One with no version here stays.',
       'Of what a report does not look at they spoke of timing in 2 versions and hit_pitch in 1: a look at timing would have caught most.',
       '7 lessons from what they said and stand by:',
       // That the report of F is wrong is no word on A and B.

@@ -368,6 +368,8 @@ export interface Complaint {
   /** That is in another folder, and has the name of something else here, or of nothing. */
   readonly isElsewhere?: true
   readonly words: string
+  /** The label that they are of, which says whether they took it back since in another version. */
+  readonly label?: Label
 }
 
 /** Something they liked, or did not: a sound of a trial for what it was heard as, or anything in their words. */
@@ -536,11 +538,12 @@ function versionsByCode(versions: readonly (readonly Word[])[]): ReadonlyMap<str
 function complaintsIn(versions: readonly Counted[], verdicts: readonly Verdict[]): Complaint[] {
   const all = versions.flatMap(({ unseen }) => [
     ...new Map(
-      unseen.map(({ label: { words }, variation, turn }) => {
+      unseen.map(({ label, variation, turn }) => {
+        const { words } = label
         const verdict = verdicts[turn]
         // Nothing takes a file by its place, and that is theirs alone. The reel of it was made here.
         const work = isOnFile(verdict) ? verdict.of : (variation ?? verdict.work)
-        const its = { work, ...elsewhereIn(verdict), words }
+        const its = { work, ...elsewhereIn(verdict), words, label }
         return [JSON.stringify([work, compared(words)]), { turn, its }] as const
       }),
     ).values(),

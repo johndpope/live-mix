@@ -19,7 +19,6 @@ import { clock, listedShort } from '../report/say'
 import { quoted } from '../say'
 import { type SaidRejected, stillOut } from './say-rejected'
 import { type Played } from './sound-names'
-import { readWorkName, wholeOf } from './works'
 
 /** How many of their words an answer has. */
 const MOST_WORDS = 3
@@ -191,6 +190,45 @@ export function takenBackLines(
   ]
 }
 
+/** What they say is fine in a version that is not the newest, and had called wrong in that very one. */
+export interface Turned {
+  /** The version that this is said of. */
+  readonly of: string
+  /** What they had called wrong in it. */
+  readonly words: readonly Word[]
+  /** The calls in which they had said so, with nothing else in them. */
+  readonly first: readonly {
+    readonly of: string
+    readonly yes?: readonly number[]
+    readonly wrong?: readonly string[]
+  }[]
+  /** The same said of the newest version that is here. */
+  readonly now: { readonly of: string; readonly fine: readonly string[] }
+}
+
+/**
+ * That a word on an older version is one on what they heard there, and turns
+ * round what they had said of that. It is kept: it is theirs. But "it is fine
+ * now" is a word on the newest one.
+ */
+export function turnedLines({ of, words, first, now }: Turned): string[] {
+  const what = once(words.map(wordSaid))
+  const [it, is, word] = what.length === 1 ? ['it', 'is', 'word'] : ['them', 'are', 'words']
+  const where = listedShort(
+    first.map((its) => its.of),
+    MOST_WORDS,
+  )
+  const named = listedShort(what, MOST_WORDS)
+  const had = first.every(({ wrong }) => wrong === undefined)
+    ? `said yes to ${named} in ${where}`
+    : `called ${named} wrong in ${where}`
+  const there = first.every((its) => its.of === of) ? 'there' : `in ${of}`
+  const calls = first.slice(0, MOST_WORDS).map((its) => JSON.stringify(its))
+  return [
+    `They had ${had}, and by this they did not hear ${it} ${there}. If they mean that ${it === 'it' ? it : 'they'} ${is} gone by now, send ${JSON.stringify(now)}, and ${listed(calls)} to put their first ${word} right again.`,
+  ]
+}
+
 /**
  * The lessons that a call takes off of what they said of other versions and of
  * other pieces. Their words on another piece still hold for whoever makes that
@@ -214,24 +252,25 @@ const madeLater = (all: readonly HeardVersion[]): string => {
 /**
  * What they said of versions that were made after the one in hand, which is the
  * word that counts. Where they mean the piece as a whole and not the older one
- * alone, that is said of the last of them, and takes it off all of them. Whoever
- * makes a piece from an older one is told what they called wrong in that, and
- * whoever makes a sound or a rehearsal is told nothing of it.
+ * alone, that is said of the newest version, `now`, and takes it off all of them.
+ * Whoever makes a piece from an older one is told what they called wrong in that,
+ * and whoever makes a sound or a rehearsal is told nothing of it.
  */
-export function laterLines({ wrong, fine }: Later, { on = 'piece' }: ReportCodes = {}): string[] {
+export function laterLines(
+  { wrong, fine }: Later,
+  { on = 'piece' }: ReportCodes = {},
+  now: string | undefined,
+): string[] {
   const said = (all: readonly SaidLater[]): { readonly what: string; readonly it: string } => {
     const each = once(all.map(({ word }) => wordSaid(word)))
     return { what: listedShort(each, MOST_WORDS), it: each.length === 1 ? 'it' : 'them' }
   }
-  const newest = wrong.at(-1)?.of
-  // A word on one variation of a sound takes nothing off of another one.
-  const variations = new Set(wrong.map(({ of }) => readWorkName(of).variation))
   const [stands, right] = [said(wrong), said(fine)]
   return [
-    ...(newest === undefined
+    ...(now === undefined
       ? []
       : [
-          `What they called wrong in ${madeLater(wrong)}, still stands: ${stands.what}. If they mean the piece as a whole, send ${stands.it} in "fine" with "of": "${variations.size > 1 ? wholeOf(newest) : newest}" as well.`,
+          `What they called wrong in ${madeLater(wrong)}, still stands: ${stands.what}. If they mean the piece as a whole, send ${stands.it} in "fine" with "of": "${now}" as well.`,
         ]),
     ...(fine.length === 0
       ? []
@@ -245,14 +284,14 @@ export function laterLines({ wrong, fine }: Later, { on = 'piece' }: ReportCodes
   ]
 }
 
-/** What still stands of all variations of a sound where they say of one that it is fine there. */
-export function onAllLines({ of, words }: OnAll, { on }: ReportCodes): string[] {
+/** What still stands of all variations of a sound where they say of one that it is fine there. `now` is the newest version of all of them. */
+export function onAllLines({ words }: OnAll, { on }: ReportCodes, now: string): string[] {
   const what = once(words.map(wordSaid))
   // Once the sound is not here any more its name is that of nothing, or of another one.
   const how =
     on === undefined
       ? ''
-      : ` If they mean all of them by now, send ${what.length === 1 ? 'it' : 'them'} in "fine" with "of": "${of}" as well.`
+      : ` If they mean all of them by now, send ${what.length === 1 ? 'it' : 'them'} in "fine" with "of": "${now}" as well.`
   return what.length === 0
     ? []
     : [

@@ -579,13 +579,13 @@ it('the line under what nothing looks for says how one is taken off, and that wa
   await told({ of: OF, wrong: ['the hi-hat is awful', 'a bit boring at first'] })
   const score = await told({})
   expect(score[score.indexOf(`- ${OF}: "a bit boring at first"`) + 1]).toBe(
-    'One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.',
+    'One is taken off by its very words in "fine", with the newest version of that title in "of". The name in front of it in "of" alone tells them whole. One with no version here stays.',
   )
   await told({ of: OF, fine: ['the hi-hat is awful'] })
   expect(complaintsIn(await told({}))).toEqual([`- ${OF}: "a bit boring at first"`])
 })
 
-it('one on what was thrown away stays, as that line says', async () => {
+it('one of which no version is here stays, as that line says', async () => {
   const { made, told, host } = talk(hostOf({ works: markedWorks() }))
   await made(HARBOUR.title, HARBOUR)
   await told({ of: OF, wrong: ['late claps'] })
@@ -595,7 +595,7 @@ it('one on what was thrown away stays, as that line says', async () => {
   ])
   const score = await later.told({})
   expect(complaintsIn(score)).toEqual([`- ${OF}: "late claps"`])
-  expect(score.join()).toContain('One on what was thrown away stays.')
+  expect(score.join()).toContain('One with no version here stays.')
 })
 
 // --- Said again ------------------------------------------------------------------------------------------
@@ -862,5 +862,6 @@ it('what they said of one version is on no other', async () => {
   await told({ of: OF, wrong: ['narrow', 'it drags'] })
   await told({ of: 'harbour-at-six@2', fine: ['narrow', 'it drags'] })
   expect(await score()).toEqual({ narrow: { heard: 1, not: 1 } })
-  expect(complaintsIn(await told({}))).toEqual([`- ${OF}: "it drags"`])
+  // What nothing looks for is no answer to a report, and they call it wrong no more.
+  expect(complaintsIn(await told({}))).toEqual([])
 })

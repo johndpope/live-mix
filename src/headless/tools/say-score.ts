@@ -42,6 +42,12 @@ const inVersions = (counts: ReadonlyMap<string, number>): string =>
     MOST_NAMED,
   )
 
+/** What there is to say of it all. */
+interface Score extends Tally {
+  /** How many matters that nothing looks for they called fine since. The complaints have none of them. */
+  readonly fineSince?: number
+}
+
 /**
  * All a person said so far: in counts, and in their words what has no code.
  * `turnedDown` are lines on what they never want again, and `lessons` how what
@@ -49,18 +55,18 @@ const inVersions = (counts: ReadonlyMap<string, number>): string =>
  * `unread` are the lines on what is in none of the counts, since it cannot be read.
  */
 export function scoreText(
-  tally: Tally,
+  tally: Score,
   turnedDown: readonly string[] = [],
   lessons: readonly string[] = [],
   unread: readonly string[] = [],
 ): string {
-  const { codes, missed, unseen, complaints, liked, disliked, blind } = tally
+  const { codes, missed, unseen, liked, disliked, blind } = tally
   const before = [
     ...unread,
     ...spokenLine(tally),
     ...codeLines(codes),
     ...(missed.size > 0 ? [`They heard what the report did not say: ${inVersions(missed)}.`] : []),
-    ...complaintLines(complaints),
+    ...complaintLines(tally),
     ...unseenLine(unseen),
     ...turnedDown,
     ...lessons,
@@ -136,10 +142,11 @@ function codeLine([code, answers]: readonly [string, Answers & { readonly open: 
 
 /**
  * What nothing looks for, and how one of them is taken off again: by its very
- * words, which "of" alone tells whole. Two works in two other folders can have
- * one line, and that is told once.
+ * words, which "of" alone tells whole, of the newest version, which is what they
+ * hear now. Two works in two other folders can have one line, and that is told
+ * once.
  */
-function complaintLines(complaints: readonly Complaint[]): string[] {
+function complaintLines({ complaints, fineSince = 0 }: Score): string[] {
   if (complaints.length === 0) return []
   const lineOf = (its: Complaint) => `- ${its.work}${whereItIs(its)}: ${quoted(its.words)}`
   const all = [...new Map(complaints.map((its) => [lineOf(its), its]))]
@@ -152,7 +159,8 @@ function complaintLines(complaints: readonly Complaint[]): string[] {
     'What nothing looks for, in their words, the newest first:',
     ...told.map(([line]) => line),
     ...(more > 0 ? [`- and ${more} more`] : []),
-    `One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.${there}`,
+    ...(fineSince > 0 ? [`${counted(fineSince, 'other')} they called fine since.`] : []),
+    `One is taken off by its very words in "fine", with the newest version of that title in "of". The name in front of it in "of" alone tells them whole. One with no version here stays.${there}`,
   ]
 }
 

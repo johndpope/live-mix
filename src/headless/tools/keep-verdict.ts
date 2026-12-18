@@ -5,10 +5,10 @@
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
 import { readTrial, reelKnown } from '../listening/kept'
-import { heardIn, lessonCounts, lessonsOf } from '../listening/lessons'
+import { heardIn, type Lesson, lessonCounts, lessonsOf, unseenFine } from '../listening/lessons'
 import { unheldIn } from '../listening/reel-answers'
 import { isLeftToAsk } from '../listening/said-no'
-import { lessonStanding } from '../listening/say-lesson'
+import { type HowOff, lessonStanding, MOST_SAID } from '../listening/say-lesson'
 import {
   digestIn,
   keptVerdicts,
@@ -19,7 +19,7 @@ import {
   verdictsRead,
   writeVerdict,
 } from '../listening/verdicts'
-import { areHere, hereIn, whose } from '../listening/whose'
+import { areHere, type Here, hereIn, whose } from '../listening/whose'
 import { listedShort } from '../report/say'
 import { quoted } from '../say'
 import { leftLines, saidOf, soFarLines, toSendAgain } from './heard'
@@ -27,6 +27,7 @@ import { type ToolHost } from './host'
 import { KINDS, saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
 import { isNumber } from './named-units'
+import { nowFine } from './now-fine'
 import { type Records, type Unread } from './records'
 import { rejectedBy, type Unit } from './rejected'
 import { readRejections, type SaidOfSounds, type WhatIsOut } from './rejections'
@@ -351,6 +352,17 @@ async function whyNotCounted(
   return whys.flat()
 }
 
+/** How each of the lessons that are told is taken off, once they say that it is fine by now. */
+async function howOff(lessons: readonly Lesson[], host: ToolHost, here: Here): Promise<HowOff> {
+  const all = await Promise.all(
+    lessons.slice(0, MOST_SAID).map(async (lesson) => {
+      const now = await nowFine({ ...lesson, heard: heardIn(lesson) }, host, here)
+      return now ? [[lesson, now] as const] : []
+    }),
+  )
+  return new Map(all.flat())
+}
+
 async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   const { its, unread } = await verdictsRead(host)
   const here = hereIn(host.works)
@@ -377,7 +389,10 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
     ...{ versions, works, trials, codes: Object.fromEntries(codes) },
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
-  const standing = lessonStanding(lessons, lessonCounts(all), isHere)
+  const now = await howOff(lessons, host, here)
+  const fine = unseenFine(all)
+  const complaints = tally.complaints.filter(({ label }) => !label || !fine.labels.has(label))
+  const standing = lessonStanding(lessons, lessonCounts(all), isHere, now)
   const lost = [...unread, ...reelsUnread(await whyNotCounted(all, host, records))]
   const turnedDown = await allRejected(host)
   const never = await rejectedList(host, turnedDown)
@@ -388,7 +403,12 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   )
   const [liked, disliked] = await stillOffered([tally.liked, tally.disliked], rejected, host)
   return {
-    text: scoreText({ ...tally, waiting, open, liked, disliked }, never, standing, lost),
+    text: scoreText(
+      { ...tally, waiting, open, liked, disliked, complaints, fineSince: fine.matters },
+      never,
+      standing,
+      lost,
+    ),
     data: data as unknown as JsonObject,
   }
 }

@@ -44,7 +44,7 @@ import {
   once,
   type Word,
 } from './standing'
-import { byWork, type Turn, type Verdict, wordsIn } from './verdicts'
+import { byWork, type Label, type Turn, type Verdict, wordsIn } from './verdicts'
 
 /** Where a lesson holds. */
 export type Scope =
@@ -850,6 +850,27 @@ function wrongFrom(from: MadeVersion, { all, wrong }: Pick<Series, 'all' | 'wron
     wrong.some((its) => !its.isGone && isBetter(its.word, word))
   const there = wrongAmong(wordsBehind(from, all)).filter((its) => !its.isGone && !isTold(its))
   return [...wrong.filter(({ word }) => there.every((its) => its.word !== word)), ...there]
+}
+
+/** What nothing looks for that they called wrong in a work and fine since, in whichever version of it. */
+export interface UnseenFine {
+  /** Each time that they said it. */
+  readonly labels: ReadonlySet<Label>
+  /** How many matters those are, of which nothing stands. */
+  readonly matters: number
+}
+
+export function unseenFine(verdicts: readonly Verdict[]): UnseenFine {
+  const said = [...seriesIn(verdicts).values()].flatMap(({ all }) =>
+    all
+      .filter(({ label }) => label.heard && isUnseen(label))
+      .map((word) => ({ word, isGone: isGoneIn(all, word) })),
+  )
+  const matterIn = ({ work, matter }: Telling): string => JSON.stringify([work, matter])
+  const [gone, left] = [true, false].map((is) => said.filter(({ isGone }) => isGone === is))
+  const standing = new Set(left.map(({ word }) => matterIn(word)))
+  const matters = once(gone.map(({ word }) => matterIn(word))).filter((its) => !standing.has(its))
+  return { labels: new Set(gone.map(({ word }) => word.label)), matters: matters.length }
 }
 
 /**

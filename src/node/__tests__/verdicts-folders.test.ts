@@ -289,11 +289,17 @@ describe('what is asked of them, and how a word is taken back', () => {
     expect((await a.make(3)).name).toBe('main-theme@2')
     const score = await a.hears({})
     expect(score).not.toContain('No answer yet')
-    expect(score).toContain('What is called main-theme@2 here is not the one they heard.')
-    // It is what was made since they said it, as whatever comes after it is.
+    // It is what was made since they said it, as whatever comes after it is, so a word on it counts by now.
+    const isFineNow = { of: 'main-theme@2', fine: [LONG] }
+    expect(score).toContain(
+      `said once. If they say it is fine now: keep_verdict ${JSON.stringify(isFineNow)}.\n`,
+    )
     expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 1 render since`] })
     await a.make(4)
     expect(await a.before()).toEqual({ [OWN]: [`${said(LONG, 2)}, 2 renders since`] })
+    await a.throwAway(3)
+    expect(await a.hears(isFineNow)).toContain('That takes off')
+    expect(await a.before()).toEqual({})
   })
 })
 

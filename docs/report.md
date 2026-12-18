@@ -1646,10 +1646,16 @@ made later counts, whichever of them was said first. `fine` takes off what was s
 that version and of those before it, and leaves what stands on a later one. So "in the
 first one the bass was fine" is no word on the second, and a yes to an old reel of the
 first brings back nothing that they called fine in the second. The answer says so, with
-the name of the later one, so that whoever means the piece as a whole can send it of
-that. It does not where the same message speaks of that later one too, or of one made
-after it, since that tells them apart. Whoever makes the next version is told what
-stands, and with it in which older one they called it fine.
+the name of the newest version that is here, so that whoever means the piece as a whole
+can send it of that. It does not where the same message speaks of that later one too, or
+of one made after it, since that tells them apart. Whoever makes the next version is told
+what stands, and with it in which older one they called it fine.
+
+That something is fine by now is a word on what they hear now. So every call that is
+offered for it has the newest version in `of`. Sent of the one that they called wrong,
+it is an answer to the report on that one, and says that they never heard it there. It
+is kept all the same, since it is their word. The answer says then what it turned round,
+with the call for the newest version and the one that puts their first word right again.
 
 What is made `from` an older version begins with all that this one has. So whoever makes
 that is told what they called wrong in it and in those before it, also where they called
@@ -1803,7 +1809,7 @@ What nothing looks for, in their words, the newest first:
 - waltz@1: "it goes nowhere for a minute"
 - station@1: "timing: the clap drags"
 - harbour-at-six@1: "timing: late claps"
-One is taken off by its very words in "fine", with the name in front of it in "of". That name in "of" and nothing else tells them whole. One on what was thrown away stays.
+One is taken off by its very words in "fine", with the newest version of that title in "of". The name in front of it in "of" alone tells them whole. One with no version here stays.
 Of what a report does not look at they spoke of timing in 2 versions and hit_pitch in 1: a look at timing would have caught most.
 What they liked, the newest first:
 - mill@1: "the wheel"
@@ -1818,6 +1824,9 @@ goes on counting, and nothing is asked about it any more. The same goes for one 
 in another folder, whatever has its name here. Nor is anything asked about what they
 said no to in another version, for as long as [that no holds](#the-seconds-in-doubt): it
 is counted as without an answer, and no reel would ask about it.
+
+What nothing looks for is listed as long as they stand by it. How much of that they
+called fine since, in whichever version, is told by its number alone.
 
 What they liked is a sound of a trial with what it was heard as, or anything else in
 their words. There are a dozen of them at most, and fewer where there is much else to
