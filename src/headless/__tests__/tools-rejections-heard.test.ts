@@ -395,7 +395,7 @@ describe('a sound that is not in what they heard', () => {
   let of: KeptWork
   beforeEach(async () => {
     const plays = { layers: { hit: { kind: 'recorded', sound: STEP } } }
-    const takes = [1, 2, 3].map(soundOf)
+    const takes = [1, 2, 3].map((number) => soundOf(number))
     await host.works.keep({ ...workOf('Slow drip', 1, 'sound'), document: plays }, takes)
     const keys = await instrumentIn(library, 'Piano')
     of = await made('Night walk', {

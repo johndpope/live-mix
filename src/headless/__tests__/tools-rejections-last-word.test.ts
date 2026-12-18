@@ -109,7 +109,8 @@ describe('what was allowed of something, once that goes with something else', ()
 
   it('is no other one that has its name in another folder', async () => {
     const door = workOf('Door', 1, 'sound')
-    await host.works.keep(door, [1, 2, 3].map(soundOf))
+    const takes = [1, 2, 3].map((number) => soundOf(number))
+    await host.works.keep(door, takes)
     await say(host, { reject: ['door@1'], said: 'dull' })
     await say(host, { allow: ['door@1-2'] })
     const { records } = host
