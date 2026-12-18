@@ -188,7 +188,10 @@ export async function lifting(
   const instruments = there.length > 0 ? instrumentsOf(name, out, rejected, known) : []
   const isExact = (each: Rejection): boolean =>
     composed(handleOf(each)) === composed(name) || instruments.includes(each)
-  const exact = isPart ? [] : rejections.filter(isExact)
+  // The very one that they heard is known as well, also where another one has its name by now.
+  const isHeardOne = (each: Rejection): boolean =>
+    there.length > 0 && out.some(({ alone }) => isSame(each, alone))
+  const exact = isPart ? [] : rejections.filter((each) => isExact(each) && !isHeardOne(each))
   if (exact.some((each) => !isWide(each))) {
     const { units, others } = await lifted(exact, works)
     const also = (there.length > 0 ? [] : out).filter(

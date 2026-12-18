@@ -153,12 +153,10 @@ function asHeard({ its, at }: HeardThere): Thing {
 
 /**
  * What is called so in what they heard, each once. What is of one thing
- * whatever they heard is looked for elsewhere: a path, a file, an id and a name
- * with its version.
+ * whatever they heard is looked for elsewhere: a path, a file and an id.
  */
 export async function thingsThere(name: string, known: Known): Promise<readonly Thing[]> {
-  const isOfOne = isPath(name) || isFileName(name) || isId(name)
-  if (isOfOne || readWorkName(name).version !== undefined) return []
+  if (isPath(name) || isFileName(name) || isId(name)) return []
   const called = calledThere(name, await heardIn(known))
   const [drum, kits] = await drumIn(name, known)
   const all = called.length > 0 ? called : drumsThere(drum, kits, known.host.library)

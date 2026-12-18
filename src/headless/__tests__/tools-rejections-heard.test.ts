@@ -48,6 +48,8 @@ beforeEach(() => {
       listed('Steps/Piano F4.wav', { number: 20, seconds: 2 }),
       listed('Steps/Piano F#4.wav', { number: 21, seconds: 2 }),
       listed('Loose/Crash.wav', { number: 30, seconds: 2 }),
+      listed('Loose/Drift @90.wav', { number: 31, seconds: 5 }),
+      listed('Steps/Drift @90.wav', { number: 32, seconds: 5 }),
       listed('Drums/Kick Dark.wav', { number: 40, seconds: 0.3 }),
       listed('Drums/Crash Dark.wav', { number: 41, seconds: 0.3 }),
       kitOf('Drums/Found Kit.sfz', [
@@ -113,6 +115,20 @@ describe('a name beside a trial', () => {
     expect(await say(host, { of, allow: [asked] })).toContain('is offered again.')
     expect(await out()).toEqual([])
   })
+
+  it.each(['1', 'slow-drip@1', 'Slow drip'])(
+    'means that one also where another one has its name by now: %s',
+    async (asked) => {
+      const heard = { number: 1, id: 'slow-drip@1', name: 'Slow drip', digest: 'as it was then' }
+      of = { ...of, document: { ...of.document, sounds: [heard] } }
+      await say(host, { of, reject: [asked], said: 'no' })
+      expect(await keptIn(host)).toMatchObject([
+        { id: 'slow-drip@1', digest: 'as it was then', of: TRIAL },
+      ])
+      await say(host, { of, allow: [asked] })
+      expect(await keptIn(host)).toEqual([])
+    },
+  )
 
   it('is answered as the number of it is, and leaves the rest of the instrument', async () => {
     const said = 'horns with the preset "Open fifths pad" is not offered again ("too brassy"). '
@@ -315,6 +331,14 @@ describe('a name beside a piece', () => {
     expect(await out()).toEqual([['tape', undefined]])
   })
 
+  it('means a sound that plays there before what that goes through', async () => {
+    const effects = [{ device: 'hall-reverb', preset: 'Hall' }]
+    const keys = { sound: 'felt-piano', preset: 'Hall', effects }
+    of = await made('Night walk', pieceOf({ keys }))
+    await say(host, { of, reject: ['Hall'], said: 'no' })
+    expect(await out()).toEqual([['felt-piano: Hall', 'night-walk@2']])
+  })
+
   it('means the preset that it comes with, of an instrument that it plays as it comes', async () => {
     await say(host, { of, reject: ['fm-glass'], said: 'no glass' })
     expect(await out()).toEqual([['fm-glass: Glass bell', PIECE]])
@@ -347,6 +371,21 @@ describe('a name beside a piece', () => {
       ['slow-drip@2', undefined],
     ])
   })
+
+  it('means what is called so there also where the name is read like one with a version', async () => {
+    for (const number of [32, 31]) {
+      of = await made('Night walk', pieceOf({ hum: { sound: madeId(number) } }))
+      await say(host, { of, reject: ['Drift @90'], said: 'no' })
+      expect(await out()).toEqual([[madeId(number), of.name]])
+      await say(host, { of, allow: ['Drift @90'] })
+      expect(await out()).toEqual([])
+    }
+    // A sign tells what was made here from a recording.
+    await host.works.keep(workOf('Kick', 1, 'sound'), [soundOf(1)])
+    of = await made('Night walk', NIGHT)
+    await say(host, { of, reject: ['kick@1'], said: 'no' })
+    expect(await out()).toEqual([['kick@1', undefined]])
+  })
 })
 
 // --- What is not in there ---------------------------------------------------------------------------
@@ -356,7 +395,8 @@ describe('a sound that is not in what they heard', () => {
   let of: KeptWork
   beforeEach(async () => {
     const plays = { layers: { hit: { kind: 'recorded', sound: STEP } } }
-    await host.works.keep({ ...workOf('Slow drip', 1, 'sound'), document: plays }, [soundOf(1)])
+    const takes = [1, 2, 3].map(soundOf)
+    await host.works.keep({ ...workOf('Slow drip', 1, 'sound'), document: plays }, takes)
     const keys = await instrumentIn(library, 'Piano')
     of = await made('Night walk', {
       ...NIGHT,
@@ -396,7 +436,7 @@ describe('a sound that is not in what they heard', () => {
     ['by its own id', 'club-soft-touch'],
     ['a recording of an instrument', madeId(100)],
     ['in a sound that was made here', STEP],
-    ['one variation of a sound', 'slow-drip@1-1'],
+    ['one variation of a sound', 'slow-drip@1-2'],
     ['in a sound effect of the package', 'fm-glass: Chime bars'],
     ['beside the instrument that a preset is of', 'felt-piano: Felt'],
   ])('is not said of what is in there: %s', async (_, asked) => {
@@ -512,6 +552,27 @@ describe('one drum of a kit beside what they heard', () => {
     ])
     expect(await wrongIn(host, { of: trial, reject: ['ride'], said })).toEqual([
       '"ride" is one drum of a kit, and a kit is rejected whole. Keep their words with what they heard, in "wrong", and leave "ride" out of "steps". Or reject the kit. In trial-of-keys@1 that is "club-kit: Late night" or "club-soft-touch".',
+    ])
+  })
+
+  it('is told with the kit that is written before it, where two in there have one', async () => {
+    const of = await pieceWith({
+      kit: { sound: 'club-soft-touch' },
+      felt: { sound: 'drum-kit', preset: 'Felt kit' },
+    })
+    const kitOfIt = async (asked: string): Promise<string | undefined> => {
+      const [wrong = ''] = await wrongIn(host, { of, reject: [asked], said })
+      return / In night-walk@1 that is (.*)\.$/.exec(wrong)?.[1]
+    }
+    expect(await kitOfIt('snare')).toBe('"club-soft-touch" or "drum-kit: Felt kit"')
+    expect(await kitOfIt('felt: snare')).toBe('"drum-kit: Felt kit"')
+    expect(await kitOfIt('club-kit: snare')).toBe('"club-soft-touch"')
+  })
+
+  it('is not meant by "Kick #", which is what a series is called', async () => {
+    const of = await pieceWith({ kit: { sound: 'club-soft-touch' } })
+    expect(await wrongIn(host, { of, reject: ['Kick #'], said })).toEqual([
+      '"Kick #" is the name of no sound, and that of a series: "whole":"series" rejects all of it.',
     ])
   })
 
