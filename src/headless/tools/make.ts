@@ -581,7 +581,11 @@ function notMade<T>(
   amiss: Issue | undefined,
 ): ToolAnswer {
   const wrong = issues.filter((issue) => issue.kind === 'wrong')
-  const its = wrong.filter((issue) => issue !== amiss).map(({ path }) => stepIn(path))
+  // Which copy of an issue this is says nothing: it can have been read again on the way here.
+  const others = wrong.filter(
+    ({ path, message }) => path !== amiss?.path || message !== amiss.message,
+  )
+  const its = others.map(({ path }) => stepIn(path))
   const beside = Object.entries(craft.beside ?? {}).filter(([field]) => its.includes(field))
   // What belongs beside it can stand in it as well, and only a change takes it out there.
   const held = draft?.document[craft.field]
@@ -788,11 +792,21 @@ const goesToAll = ({ name, variations }: KeptWork, variation: number): string =>
 /** What a work is called while it is made. A piece and a sound of one title are two. */
 const whileMade = (name: string, kind: WorkKind): string => `${kind} ${name}`
 
-function stopped(name: string, kind: WorkKind, { making }: ToolHost): ToolAnswer {
-  const kept = making.keptOf(whileMade(name, kind))
-  if (!making.stop(whileMade(name, kind))) {
-    return refused(`Nothing is being made under the name ${name}.`)
+async function stopped(
+  name: string,
+  kind: WorkKind,
+  { making }: Pick<ToolHost, 'making'>,
+): Promise<ToolAnswer> {
+  const its = whileMade(name, kind)
+  // It can have come to its end since the last call waited for it, and then it is there.
+  const made = await making.madeAs<Made>(its)
+  if (made) {
+    return {
+      text: `${made.work.name} is made already, so there is nothing to stop. ${asCall({ from: name })} answers with its report.`,
+    }
   }
+  const kept = making.keptOf(its)
+  if (!making.stop(its)) return refused(`Nothing is being made under the name ${name}.`)
   const left = kept === undefined ? '' : `, and ${kept} is there to go on from`
   return {
     text: `The making of ${name} was ended. What was made of it before is as it was${left}.`,

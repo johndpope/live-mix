@@ -47,8 +47,9 @@ export function crowdedLowEnd(heard: HeardPiece): Wrong[] {
     measures,
   } = heard
   const trace = low(spreadOf(measures.bands, places), BANDS) * 10 ** (-A_TRACE / 10)
-  return parts.filter(holdsTheLowEnd).flatMap((bass) =>
-    parts.flatMap((rows): Wrong[] => {
+  const all = parts.map(withAll)
+  return all.filter(holdsTheLowEnd).flatMap((bass) =>
+    all.flatMap((rows): Wrong[] => {
       if (isLow(rows)) return []
       const { part } = rows.part
       const playBoth = bars.filter(
@@ -131,6 +132,9 @@ const holdsTheLowEnd = ({ part }: PartRows): boolean =>
 const isLow = (rows: PartRows): boolean =>
   holdsTheLowEnd(rows) || groupOf(rows.part.part.role) === 'drums'
 
+/** A part with all that comes back of it in its bands: what an effect over the whole gives back later is in the way too. */
+const withAll = (rows: PartRows): PartRows => ({ ...rows, bands: rows.inAll ?? rows.bands })
+
 const decibels = (power: number): number => dbOf(Math.sqrt(power))
 
 const low = (spread: Spread, count = LOW_BANDS): number =>
@@ -163,7 +167,7 @@ function cutThatDoes(
   // The group that comes up. Where the bass is in it too it comes up as well, and the part is no nearer to it.
   const group =
     within?.bands && bass.part.within !== within
-      ? heard.masking.parts.filter((each) => each.part.within === within)
+      ? heard.masking.parts.filter((each) => each.part.within === within).map(withAll)
       : []
   /** How loud that is where the part is there with so much in each band. */
   const loudWith = (own: Float32Array): number =>

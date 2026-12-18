@@ -10,6 +10,7 @@ import {
   type ListedWork,
   readWorkName,
   versionName,
+  wholeOf,
   type WorkKind,
   type Works,
 } from '../tools/works'
@@ -154,12 +155,6 @@ export async function whose(verdicts: readonly Verdict[], here: Here): Promise<r
     return isOfHere ? { kind } : { kind, elsewhere: folderOf(its) ?? '' }
   }
   return verdicts.map((its) => ({ ...its, on: onWhat(its) }))
-}
-
-/** The version that one variation of a sound is in: all of them are in one document. */
-export const wholeOf = (of: string): string => {
-  const { name, version } = readWorkName(of)
-  return version === undefined ? of : versionName(name, version)
 }
 
 /** Whether a version is in this folder. With its name alone it is asked whether anything has that here. */

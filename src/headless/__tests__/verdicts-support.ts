@@ -216,12 +216,13 @@ export function studio(host: ToolHost = hostOf({ works: markedWorks() })) {
       vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000)
       return its.told(args)
     },
-    /** What whoever makes a piece of this title is told of all that they said. */
-    before: async (title = 'Rain'): Promise<string> => {
-      const piece = {
-        ...{ title, tempo: 240, parts: { keys: { sound: 'felt-piano' } } },
-        sections: { A: { bars: 1, play: { keys: 'C4:4' } } },
-      }
+    /** What whoever makes a piece of this title is told of all that they said. Each of its parts plays one note. */
+    before: async (
+      title = 'Rain',
+      parts: JsonObject = { keys: { sound: 'felt-piano' } },
+    ): Promise<string> => {
+      const play = Object.fromEntries(Object.keys(parts).map((name) => [name, 'C4:4']))
+      const piece = { ...{ title, tempo: 240, parts }, sections: { A: { bars: 1, play } } }
       const { text } = await callTool(makeMusic, { piece, check: true }, its.host)
       return text
     },

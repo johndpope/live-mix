@@ -372,8 +372,10 @@ A rehearsal and a bake are waited for and ended by the name of the game, as a pi
 its own: `{"from": "mountain-hut"}` to `bake_game_audio` waits for the bake. Its answer still
 asks for the same call again: where the server was ended in between, the call as it was sent
 makes the rest. Of a bank that was sent whole the name alone only tells then that its bake was
-ended before it was done. What a bake had made when it was ended stays. What `make_profile`
-did for a call, and what was undone since, it does once more when that call is sent again.
+ended before it was done. What a bake had made when it was ended stays. What is done by the
+time that `"stop"` comes is not ended: the answer says so, and `from` alone has what came of
+it. What `make_profile` did for a call, and what was undone since, it does once more when that
+call is sent again.
 
 Other tools can be called meanwhile, and so can the same tool for something else.
 When the client closes the server, what is being made ends with it. The draft of a

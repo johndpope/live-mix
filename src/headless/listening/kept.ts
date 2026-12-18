@@ -68,6 +68,12 @@ export interface ReelTruth {
   readonly fault?: string
   readonly strength?: number
   readonly unit?: string
+  /**
+   * What the report says of the very seconds that were spoilt, by its codes, so
+   * that a yes can be about that. Absent where that is nothing, and for a reel
+   * from before this was kept.
+   */
+  readonly saidThere?: readonly (ProblemCode | RemarkCode)[]
 }
 
 /** What is kept of every reel, by which the blind ones are counted, and the truth of a blind one. */

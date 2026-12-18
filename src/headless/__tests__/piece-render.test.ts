@@ -200,6 +200,18 @@ describe('what is said of a render on the way', () => {
     expect(told.at(-1)).toBeCloseTo(1, 6)
   })
 
+  it('comes to all of it as well where the effects over the whole are tried in all that they come to', async () => {
+    const told: number[] = []
+    const onProgress = ({ done }: PieceProgress): number => told.push(done)
+    const opening = changed({
+      mix: { effects: ['filter'] },
+      sections: { A: { moves: { 'mix.frequency': [400, 8000] } } },
+    })
+    await renderPiece(await pieceOf(opening), { sliceMs: 1, onProgress })
+    expect(told).toEqual([...told].sort((a, b) => a - b))
+    expect(told.at(-1)).toBeCloseTo(1, 6)
+  })
+
   it('is why it ended, when it was ended, and what was made is kept', async () => {
     const [held, workers] = [new HeldRenders(), counting()]
     const ending = new AbortController()

@@ -470,6 +470,25 @@ describe('how loud a group is', () => {
     }
   })
 
+  it('is heard on the way too where a control goes far, and once in each place', async () => {
+    const there = windy([clean], { 'air.saturator.driveDb': [0, 24, 12] }, { form: 'B' })
+    const { groups, courses } = prepare(await pieceOf(there, ...SOUNDS), RATE)
+    const { ways } = waysOf(groups[0], courses)
+    const tried = ways.map(([{ params }]) => Number(params?.driveDb))
+    expect(tried.sort((a, b) => a - b)).toEqual([0, 6, 12, 15, 18, 21, 24])
+  })
+
+  it('is the same before it moves, however much more is let through on the way', async () => {
+    const effects = [{ device: 'utility', params: { gainDb: -24 } }, loose]
+    // Together the two take 24 dB off it where they turn, and 11 halfway between.
+    const moves = {
+      'air.utility.gainDb': [-24, -48, -48],
+      'air.compressor.makeupDb': [0, 24, 24],
+    }
+    const louder = await windLouder(windy(effects, moves))
+    for (const db of louder.slice(0, 190)) expect(Math.abs(db)).toBeLessThan(0.5)
+  })
+
   it('is the same where the same control of another group moves', async () => {
     const air = {
       parts: { wind: { sound: 'hiss', group: 'air' } },

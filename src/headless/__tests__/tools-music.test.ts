@@ -19,6 +19,7 @@ import { type InstrumentZone } from '../../library/types'
 import { inline, type Workers } from '../jobs'
 import { type Report } from '../report'
 import { type ToolHost } from '../tools/host'
+import { keepVerdict } from '../tools/keep-verdict'
 import { makeMusic } from '../tools/make-music'
 import { makeSound } from '../tools/make-sound'
 import { Making } from '../tools/making'
@@ -496,6 +497,27 @@ describe('a piece that is read beside recordings', () => {
     expect((await call({ from: 'short', profile: 'loud guitar' })).text).toMatch(
       /^profile: There is no profile "loud guitar"\. .* stands for an even mix\.$/,
     )
+  })
+
+  it('asks for their name alone where nothing else is wrong, also once a sound was rejected', async () => {
+    const right = 'Send only what puts it right: {"from": "short@draft", "profile": "…"}'
+    const calls: readonly JsonObject[] = [
+      { piece: SHORT, profile: 'loud guitar' },
+      { piece: { ...SHORT, profile: PIANOS } },
+    ]
+    const lasts = async () => {
+      const all: string[] = []
+      for (const args of calls) all.push((await call(args)).text.split('\n').at(-1) ?? '')
+      return all
+    }
+    const before = await lasts()
+    expect(before).toEqual(calls.map(() => `It is kept as short@draft. ${right}`))
+    // It plays none of these.
+    await callTool(keepVerdict, { reject: ['string-bass'] }, host)
+    expect(await lasts()).toEqual(before)
+    // What else is wrong is asked for as before.
+    const { text } = await call({ piece: wrong, profile: 'loud guitar' })
+    expect(text).toContain('{"from": "short@draft", "change": {…}, "profile": "…"}')
   })
 
   it('is kept as well where the recordings it names cannot be read, and says why', async () => {

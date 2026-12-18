@@ -10,6 +10,7 @@
 // heard until it has. What they make of each band stays, and is told to whoever
 // asks how well a part of the group is heard.
 
+import { type Breakpoint } from '../../core/automation/ParamLane'
 import { type PatchDevice } from '../../core/devices/patch'
 import { canonicalJson, type JsonValue } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
@@ -20,13 +21,14 @@ import { scoreOf, type SetGroup, type SetPart, type Window } from './compile'
 import { REST_SEC } from './chain'
 import { fade } from './ends'
 import { MIX, type PieceGroup } from './format'
-import { type Course, type Path, valueOver } from './lanes'
+import { type Course, type Path, valueAt, valueOver } from './lanes'
 import { INTO_EFFECTS } from './levels'
 import { type PreparedPiece } from './prepare'
-import { gainOf, hear, HOP_SEC, loudnessOf } from './series'
+import { dbOf, gainOf, hear, HOP_SEC, loudnessOf } from './series'
 import { EDGE_SEC, fullest, heardThrough, MOST_DB, sumOf, TRIAL_SEC, TRIED_SEC } from './spaces'
 import { type RenderedStretch } from './stretch-job'
 import { TAIL_SEC } from './stretches'
+import { valueIn } from './waves'
 import { type Asked, seedFor } from './work'
 
 /** How long a group plays before what counts of it, so that its effects are at work by then. A piece that loops is taken up as long before its start. */
@@ -39,6 +41,20 @@ export const GROUP_TRIAL_SEC = LEAD_SEC + TRIAL_SEC
  * and this many leave gaps of one size.
  */
 const MOST_WAYS = 17
+/**
+ * Where a control goes further than this from one of its turns to the next, as
+ * a share of all the way that it goes, the effects are tried on the way there
+ * too, which is cut into so many steps for that. A filter that opens lets most
+ * of a tone through at once, and not little by little.
+ */
+const FAR = 0.3
+const STEPS = 4
+/**
+ * These are written in dB, and the effects that have them hold a gain. Halfway
+ * from one value to another it is halfway between two gains, which is nearer to
+ * the louder one than the middle of the two in dB is.
+ */
+const HELD_AS_GAINS = ['gainDb', 'makeupDb']
 /**
  * How much more is made up where the effects hold a group back than where they
  * let the most of it through, in dB. That is about what a compressor takes off
@@ -76,6 +92,7 @@ export interface GroupTrial {
   /** What comes out of its effects there, for each way that they stand. */
   readonly ways: readonly Asked[]
   readonly turns: readonly Turn[]
+  readonly moments: readonly Turn[]
 }
 
 /** From when on the effects of a group stand in one of their ways. They go there from the one before. */
@@ -84,15 +101,20 @@ export interface Turn {
   readonly way: number
 }
 
+/** Where each control of a group that moves is at some moment. */
+type Place = readonly number[]
+
 /**
  * The ways that the effects of a group stand in while the piece plays, and from
  * when on in which: where their controls are at each moment at which one of
- * those that move turns, or the one way that the piece sets them.
+ * those that move turns, or the one way that the piece sets them. Those come
+ * first, and how loud the group is set goes by them alone. In `moments` are the
+ * turns with where they are on their way between two of them.
  */
 export function waysOf(
-  { name, effects }: PieceGroup,
+  { name, effects }: Pick<PieceGroup, 'name' | 'effects'>,
   courses: readonly Course[],
-): { ways: (readonly PatchDevice[])[]; turns: Turn[] } {
+): { ways: (readonly PatchDevice[])[]; turns: Turn[]; moments: Turn[] } {
   const moved = courses.flatMap(({ target, base, points }) =>
     target.kind === 'control' && target.of === name
       ? [{ ...target, points, at: valueOver(courses, target, base) }]
@@ -100,51 +122,88 @@ export function waysOf(
   )
   const times = new Set(moved.flatMap(({ points }) => points.map(({ timeSec }) => timeSec)))
   const moments = [...times].sort((a, b) => a - b)
-  const places = (moments.length > 0 ? moments : [0]).map((sec) =>
-    moved.map(({ at }) => steady(at(sec))),
-  )
-  // Two places of a control that goes in steps of its size are as far apart as their sizes are.
+  const placeAt = (sec: number): Place => moved.map(({ at }) => steady(at(sec)))
+  const passingAt = (sec: number): Place =>
+    moved.map(({ control, points, at }) =>
+      steady(HELD_AS_GAINS.includes(control) ? dbOf(valueIn(inGains(points), sec)) : at(sec)),
+    )
+  const places = (moments.length > 0 ? moments : [0]).map(placeAt)
   const isSized = moved.map(({ points: [first] }) => first.curve === 'exponential')
-  const tried = triedFor(
-    places.map((place) => place.map((value, n) => (isSized[n] ? Math.log(value) : value))),
-  )
-  const ways = [...new Set(tried)]
+  const apart = apartAmong(places, isSized)
+  const between = moments.flatMap((from, n) => {
+    const sec = moments[n + 1] - from
+    return sec > HOP_SEC && apart(places[n], places[n + 1]) > FAR
+      ? Array.from({ length: STEPS - 1 }, (_, step) => from + ((step + 1) * sec) / STEPS)
+      : []
+  })
+  const turning = triedFor(places, apart, places.slice(0, 1))
+  const passing = triedFor(between.map(passingAt), apart, [...new Set(turning)])
+  const ways = [...new Set([...turning, ...passing])]
+  const turnsAt = (secs: readonly number[], tried: readonly Place[]): Turn[] =>
+    secs.map((timeSec, n) => ({ timeSec, way: ways.indexOf(tried[n]) }))
+  const turns = turnsAt(moments, turning)
   return {
-    ways: ways.map((way) =>
+    ways: ways.map((place) =>
       effects.map((device, index) => {
         const params = moved.flatMap((each, n) =>
-          each.device === index ? [[each.control, places[way][n]] as const] : [],
+          each.device === index ? [[each.control, place[n]] as const] : [],
         )
         return { ...device, params: { ...device.params, ...Object.fromEntries(params) } }
       }),
     ),
-    turns: moments.map((timeSec, n) => ({ timeSec, way: ways.indexOf(tried[n]) })),
+    turns,
+    moments: [...turns, ...turnsAt(between, passing)].sort((a, b) => a.timeSec - b.timeSec),
   }
 }
 
+/** The points of a control that is written in dB, as gains. */
+const inGains = (points: readonly Breakpoint[]): Breakpoint[] =>
+  points.map((point) => ({ ...point, value: gainOf(point.value) }))
+
+/** How far one place is from another. */
+type Apart = (one: Place, other: Place) => number
+
 /**
- * Which of some places is tried for each of them: itself, or where they are
- * too many the one that is the most like it. The first of them always is.
+ * How far places are from each other, as a share of the way that a control goes
+ * in all of `places`, by the control in which they differ the most. Two places
+ * of one that goes in steps of its size are as far apart as their sizes are.
  */
-function triedFor(places: readonly (readonly number[])[]): number[] {
+function apartAmong(places: readonly Place[], isSized: readonly boolean[]): Apart {
+  const inSteps = (value: number, n: number): number => (isSized[n] ? Math.log(value) : value)
   const spans = places[0].map((_, n) => {
-    const values = places.map((place) => place[n])
+    const values = places.map((place) => inSteps(place[n], n))
     const [least, most] = values.reduce(
       ([low, high], value) => [Math.min(low, value), Math.max(high, value)],
       [Infinity, -Infinity],
     )
     return most - least || 1
   })
-  /** How far one is from another, as a share of the way that the control goes in which they differ the most. */
-  const apart = (a: number, b: number): number =>
-    places[a].reduce((most, x, n) => Math.max(most, Math.abs(x - places[b][n]) / spans[n]), 0)
-  const nearest = places.map((_, index) => ({ place: 0, by: apart(index, 0) }))
-  for (let tried = 1; tried < MOST_WAYS; tried += 1) {
+  return (one, other) =>
+    one.reduce((most, value, n) => {
+      const by = Math.abs(inSteps(value, n) - inSteps(other[n], n)) / spans[n]
+      return Math.max(most, by)
+    }, 0)
+}
+
+/**
+ * Which place is tried for each of `places`: itself, or where those are too
+ * many the one that is the most like it. The ones in `first` always are.
+ */
+function triedFor(places: readonly Place[], apart: Apart, first: readonly Place[]): Place[] {
+  const tried = [...first]
+  const nearest = places.map((place) =>
+    tried
+      .map((other) => ({ place: other, by: apart(place, other) }))
+      .reduce((near, each) => (each.by < near.by ? each : near)),
+  )
+  while (places.length > 0 && tried.length < MOST_WAYS) {
     const next = nearest.reduce((far, { by }, index) => (by > nearest[far].by ? index : far), 0)
     if (nearest[next].by === 0) break
+    const place = places[next]
+    tried.push(place)
     for (const [index, each] of nearest.entries()) {
-      const by = apart(index, next)
-      if (by < each.by) nearest[index] = { place: next, by }
+      const by = apart(places[index], place)
+      if (by < each.by) nearest[index] = { place, by }
     }
   }
   return nearest.map(({ place }) => place)
@@ -190,9 +249,9 @@ export async function groupTrialOf(
   const expected = loudnessOf(Float64Array.from({ length: width }, (_, n) => powerAt(from + n)))
   const missing = steady(expected + up) - loudnessOf(tried.power, lead)
   const gain = gainOf(missing)
-  const { ways, turns } = waysOf(group, courses)
+  const { ways, ...when } = waysOf(group, courses)
   return {
-    ...{ group, turns },
+    ...{ group, ...when },
     into: up + missing,
     sent: sumOf(tried.power.subarray(lead)) * gain * gain,
     sentIn: inEachBand(bandsOf(tried.audio).subarray(lead * BANDS)).map((sum) => sum * gain * gain),
@@ -212,7 +271,7 @@ export async function groupTrialOf(
 }
 
 /** How much of a sound there is in each band, of rows of them. */
-function inEachBand(rows: Float32Array): Float64Array {
+export function inEachBand(rows: Float32Array): Float64Array {
   const sums = new Float64Array(BANDS)
   rows.forEach((power, at) => {
     sums[at % BANDS] += power
@@ -250,40 +309,46 @@ async function together(
  * shuts it by far more than where it is the most open is heard to do so.
  */
 export function setGroup(
-  { group, into, sent, sentIn, counted, ways, turns }: GroupTrial,
+  { group, into, sent, sentIn, counted, ways, turns, moments }: GroupTrial,
   heard: (way: Asked) => RenderedStretch,
 ): SetGroup {
-  const louder = ways.map(
-    (way) => 10 * Math.log10(sumOf(heard(way).power.subarray(0, counted)) / sent),
-  )
+  const louder = ways
+    .slice(0, 1 + Math.max(0, ...turns.map(({ way }) => way)))
+    .map((way) => 10 * Math.log10(sumOf(heard(way).power.subarray(0, counted)) / sent))
   const least = Math.max(Math.min(0, Math.max(...louder)) - MOST_EVENED, -MOST_DB)
   const taken = louder.map((db) => -Math.max(least, db))
-  /** What is so much in each of the ways, over the piece. */
-  const going = (inWays: readonly number[]): Path => ({
-    base: inWays[0],
+  const back: Path = {
+    base: gainOf(taken[0] - into),
     points: turns.map(({ timeSec, way }) => ({
       timeSec,
-      value: inWays[way],
+      value: gainOf(taken[way] - into),
       curve: 'exponential',
     })),
-  })
+  }
   const trace = sentIn.reduce((sum, power) => sum + power, 0) * A_TRACE
   const telling = [...sentIn.keys()].filter((band) => sentIn[band] > trace)
   /** The band that says how much is let through of one: itself, or else the nearest that does. */
   const told = Array.from(sentIn.keys(), (band) =>
     telling.reduce((near, each) => (Math.abs(each - band) < Math.abs(near - band) ? each : near)),
   )
-  const made = ways.map((way, n) => {
+  const made = ways.map((way) => {
     const rows = counted === undefined ? undefined : counted * BANDS
     const out = inEachBand(heard(way).bands.subarray(0, rows))
-    const left = (band: number): number => (gainOf(taken[n]) ** 2 * out[band]) / sentIn[band]
+    const left = (band: number): number => out[band] / sentIn[band]
     // Also of one that does not say it, no more is let through than comes out there.
     return told.map((near, band) => Math.min(left(near), sentIn[band] > 0 ? left(band) : Infinity))
   })
+  /** What is taken back at a moment of how loud its effects make it, as a factor on power. */
+  const evened = (sec: number): number => (gainOf(into) * valueAt(back, sec)) ** 2
   return {
-    group,
-    into: gainOf(into),
-    back: going(taken.map((db) => gainOf(db - into))),
-    bands: Array.from({ length: BANDS }, (_, band) => going(made.map((each) => each[band]))),
+    ...{ group, into: gainOf(into), back },
+    bands: Array.from({ length: BANDS }, (_, band) => ({
+      base: made[0][band] * evened(0),
+      points: moments.map(({ timeSec, way }) => ({
+        timeSec,
+        value: made[way][band] * evened(timeSec),
+        curve: 'exponential',
+      })),
+    })),
   }
 }

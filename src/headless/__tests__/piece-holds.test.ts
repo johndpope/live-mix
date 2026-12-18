@@ -124,7 +124,7 @@ describe('a piece held to a lesson that can be measured', () => {
     'the phrases are too short',
     'phrases cut too short',
     'cut too short',
-    'too short',
+    'timing: too short',
     'chopped up',
   ])('answers to the same matter said as "%s"', async (words) => {
     const issues = holdsBroken(await cutUp(), [

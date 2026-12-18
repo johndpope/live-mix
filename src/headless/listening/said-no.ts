@@ -23,6 +23,7 @@ import { CLEAR_BAND } from '../report/remarks'
 import { type FineBand } from '../report/score'
 import { readWorkName } from '../tools/works'
 import {
+  type AskedOf,
   bandIn,
   barInSection,
   type Claim,
@@ -33,11 +34,13 @@ import {
   questionOfAll,
 } from './questions'
 import { countedReels } from './reel-answers'
+import { knownBy, nameHeard } from './spoken-of'
 import { isBare, notesOf, standingOf, type Word, wordOf } from './standing'
 import {
   type BlindAnswer,
   byWork,
   type Label,
+  type OpenCode,
   reportSaid,
   type ReportSaid,
   type Turn,
@@ -79,7 +82,16 @@ const isProblem = ({ code }: Claim): boolean => Object.hasOwn(PROBLEMS, code)
  * it. Of several words on a place the newest counts, and where there is none,
  * the newest on another place.
  */
-export function noToIn(name: string, report: Report, verdicts: readonly Verdict[]): NoTo {
+export const noToIn = (name: string, report: Report, verdicts: readonly Verdict[]): NoTo =>
+  noToThis(name, report, reportSaid(report, undefined), verdicts)
+
+/** The same by what is `now` said of it, and by what a question goes by. */
+function noToThis(
+  name: string,
+  report: AskedOf,
+  now: ReportSaid,
+  verdicts: readonly Verdict[],
+): NoTo {
   const its = readWorkName(name)
   const own = verdicts.filter(
     (each) =>
@@ -97,8 +109,7 @@ export function noToIn(name: string, report: Report, verdicts: readonly Verdict[
       .filter(({ variation }) => variation === undefined || isOneOf(variation, its.variation))
       .map((word) => ({ word, version })),
   )
-  const now = reportSaid(report, undefined)
-  const { close = [] } = report
+  const { close = [] } = now
 
   /** Whether a no is one to what is there now, of this one alone: another part can have a note there that it had not. */
   const counts = ({ label, turn }: Word, asked: Asked): boolean => {
@@ -198,6 +209,38 @@ export function fineBandsIn(claim: Claim, noTo: NoTo, report: Report): readonly 
       : noes.filter(({ at }) => !Number.isNaN(at.seconds))
   })
 }
+
+/**
+ * Whether something that a report said of a version, and that nobody answered
+ * there, is left to ask: not where they said no to all of it in another version,
+ * since no reel asks about that again. It goes by the report that was kept with
+ * what they said, for each of several variations by its own.
+ */
+export function isLeftToAsk(
+  { work, digest, code }: OpenCode,
+  verdicts: readonly Verdict[],
+): boolean {
+  const own = verdicts.flatMap((its) =>
+    its.report && its.work === work && its.digest === digest
+      ? [[nameHeard(its), { its, report: its.report }] as const]
+      : [],
+  )
+  const asked = [...new Map(own)].flatMap(([name, { its, report }]) => {
+    const known = knownBy(its)
+    const theirs = verdicts.filter((each) => knownBy(each) === known)
+    const noTo = noToThis(name, { whole: report.whole, piece: report }, report, theirs)
+    return [...report.problems, ...report.remarks]
+      .filter((claim) => claim.code === code)
+      .map((claim) => !isAskedBy(claim, report) || answeredIn(claim, noTo) === undefined)
+  })
+  return asked.length === 0 || asked.includes(true)
+}
+
+/** Whether a report that was kept still says what is asked about a claim. Of the recordings it has no more than their name, and somebody can have changed it. */
+const isAskedBy = ({ code }: Claim, { profile, whole }: ReportSaid): boolean =>
+  code === 'too_peaky'
+    ? profile === undefined
+    : code !== OF_BANDS || strongestIn(whole?.balance ?? []) >= 0
 
 /** Each band that a claim tells of, at each of its times and in each section that has none. */
 function bandsOf(
@@ -332,7 +375,7 @@ function isOn(
   { label }: Word,
   asked: Asked,
   verdict: Verdict,
-  report: Report,
+  report: AskedOf,
 ): boolean | undefined {
   const { claim, at, who } = asked
   const { code, section, heard } = label
@@ -375,7 +418,7 @@ function isAnswerTo(
   label: Label,
   asked: Asked,
   { report: then, blind }: Verdict,
-  report: Report,
+  report: AskedOf,
 ): boolean {
   const { claim, at, who } = asked
   if (!at) return false
@@ -398,7 +441,7 @@ const problemsAsked = (
   { words, told }: Label,
   { claim, at }: Asked,
   then: ReportSaid | undefined,
-  report: Report,
+  report: AskedOf,
 ): readonly Claim[] =>
   isProblem(claim) && at
     ? ((told ? then?.problems : then?.close) ?? []).filter((its) =>

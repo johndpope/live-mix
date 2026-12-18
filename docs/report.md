@@ -79,7 +79,8 @@ the bars in which it is lost. Two things are passed over:
 - **A part that comes in or dies away.** Its level goes one way over 15 dB or more,
   and at the highest level of that way it would be heard. What it jumps is no part
   of the way, and where it goes back by 15 dB or more between two bars the way is
-  over. Where it stays down for two bars beside those it is told of for these,
+  over. It can go on from one section into the next, and over the end of a piece that
+  goes round. Where it stays down for two bars beside those it is told of for these,
   unless it is less than a tenth as loud there as where it is loudest: then it waits
   to come in, or is gone. A deep and slow wave on a level counts as coming in and
   dying away too: from about 12 dB on, where one round of it takes four bars.
@@ -91,22 +92,23 @@ are told of together: `"pad", with "flute" along`. In the bars in which one of t
 nothing, the other is told of by itself.
 
 The change that a report names for a part that is covered is for those bars, and
-leaves the others as they were written, with one exception. A move turns a part up
+leaves the others as they were written wherever it can. A move turns a part up
 by 12 dB at the most: where all of a section is meant and that is not enough, the
 rest is put on the part itself, and is heard in its other sections as well. The
 level is held in those bars to one that uncovers the part, and for as much longer as
 it takes to come to that by itself. Where the part comes in or dies away among them
-it goes on doing that, and only its highest level there is brought up. Where that
-leaves too little of it, or it stays about as far down beside those bars and has to be
-heard in these as well, it has one level all along.
+it goes on doing that, also from one of those sections into the next, and only its
+highest level on that way is brought up. Where that leaves too little of it, it does so
+in each of them by itself. It has one level all along where that is too little as well,
+or where it stays about as far down beside those bars and has to be heard in these too.
 
 What the change leaves of the part was worked out from what was measured: half as
 much again as has to be left. A fifth more does where no level leaves that, for some
-bars of a section or where only one of the two levels can be changed. It is never less
-than a tenth more in two bars in a row. In bars in which the part comes in or dies away
-it is its highest level there that leaves so much, and over all of a section it is the
-part as it comes and goes. Where no level does that the report says so, and what to do
-instead.
+bars of a section or where only one of the two levels can be changed, and there also
+before anything is put on the part itself. It is never less than a tenth more in two
+bars in a row. In bars in which the part comes in or dies away it is its highest level
+on that way that leaves so much, and over all of a section it is the part as it comes
+and goes. Where no level does that the report says so, and what to do instead.
 
 A level that [moves over the whole piece](./pieces.md#over-the-whole-piece) is answered in
 the section as well. What it does there is written out with the stretch in which it has to
@@ -115,13 +117,17 @@ section that is `like` that one gets what it had. A move that bends or goes by a
 be written out so, and neither can a long one that comes to something else each time the
 section is played. Then it is the other of the two parts whose level is changed. Where a
 section is covered from end to end, one level for all of it can stand in for a long one, and
-for no move that is written in the section itself.
+for no move that is written in the section itself. Where no level in such a section makes room
+for the part, neither its own nor that of the other one, all of the part is turned up, and what
+moves it goes along.
 
 What is written in a section is done each time it is played. One time differs from another
 where something moves over the whole piece, or where chance draws a wave in the section:
-then enough is left each time by itself. A bar can be covered at one of those times and heard
-well at another, a tenth or more over the limit. A single bar like that is left as it is, and
-from then on it is among what came near.
+then enough is left each time by itself. A part that comes in at one of those times alone,
+because its group does, is asked about at its highest level that time and all along at the
+others. A bar can be covered at one of those times and heard well at another, a tenth or more
+over the limit. A single bar like that is left as it is, and from then on it is among what
+came near.
 
 The answer is in words where two such bars lie in a row, where no two in a row are covered
 each time, and where none of the above can be written. It says which level goes up or down in
@@ -523,7 +529,9 @@ and so is one in a folder of the library.
   is not blind would ask about, so that those are in it too. Where there is room for
   one of the two alone, or something is said of nearly every bar, there is no place
   in which nothing was found. The answer says so and why, and where nothing is free
-  the one that is spoilt lies anywhere.
+  the one that is spoilt lies anywhere. Then the report can have something to say of
+  the very seconds that were spoilt. That is kept with what was done to them, since [a
+  yes there can be about it](#answers-by-number).
 - **What is left to chance.** The fault, its strength, the places and their order
   are drawn anew each time. What was done in the last blind file of the piece is not
   done in the same place again, unless nothing else can be.
@@ -1055,12 +1063,13 @@ memory for as long as it runs, once it is given
 rejection, and says so. Calls that are sent at once are kept one after another,
 also by two programs, so none of them undoes another.
 
-One whose file cannot be read does not count, and nothing stops for that. Whatever
-searches, makes, tries or describes a sound says before all it tells of sounds that
-what was turned down may come up again, which file it is and what to do
-([more](./headless.md#what-is-kept-and-where)). What is offered again meanwhile can
-be left out once more as soon as its file can be read. Where that is so the answer
-says it, with that file and with what to send then.
+One whose file cannot be read does not count, and nothing stops for that.
+Whatever searches, makes, tries or describes a sound says before all it tells of
+sounds that what was turned down may come up again, which file it is and what to
+do ([more](./headless.md#what-is-kept-and-where)). The answer to what they chose
+in a trial does as well. What is offered again meanwhile can be left out once
+more as soon as its file can be read. Where that is so the answer says it, with
+that file and with what to send then.
 
 That of a sound or an instrument of a library stands beside it in the library as
 well, where `find_sounds` tells of it, and `sound_folders` in a folder with few
@@ -1157,13 +1166,17 @@ said of that very version. `keep_verdict` takes all of it in one call:
 ```
 
 `said` has their own words, whole and in their language, and the lists have
-what can be counted of them. `of` is the version they heard. A name without its
-number will do where there is only one version. Where there are more, where a
-sound and a piece both have that title, or where the one that is named is not
-there, the answer names those that are, and nothing is
-kept: words beside another version than the one they were said of are worse than
-none. The same goes for the rest of a call. It is read whole, and where a part
-of it is wrong nothing of it is kept and all that is wrong is told at once.
+what can be counted of them. `of` is the version they heard, by its name or by
+the place of its file, as an answer gives both. A name without its number will do
+where there is only one version. Where there are more, where a sound and a piece
+both have that title, or where the one that is named is not there, the answer
+names those that are, and nothing is kept: words beside another version than the
+one they were said of are worse than none. So nothing is kept of any other file
+either, a copy of one that was made here among them. The same goes for the rest
+of a call. It is read whole, and where a part of it is wrong nothing of it is kept
+and all that is wrong is told at once. An entry of `liked` or `wrong` with no
+letter and no digit in it, such as `"?!"`, says nothing of anything and is wrong
+in that way.
 
 What each thing in the lists comes to depends on what the report said:
 
@@ -1215,7 +1228,15 @@ right, since one place is enough. If it spoke of the chorus alone, it missed the
 A sound can have several variations, and its report is on the first, with what
 is wrong with the others. What is said of `footstep@1-3` is held against a report
 on the third, which is measured for that, and leaves what was said of the
-second.
+second. The answers to a reel that was cut from the third are on the third in the
+same way, and so are the words that come with them.
+
+What a report says of the balance is said of bands, and an entry can name one:
+`lopsided: too much bass`. Where the report tells of other bands it did not say
+that. It counts as missed then, and the answer says of which bands the report
+speaks. Where an entry names none, it is on all that the report tells of. A part
+that is called like a band is the band there, since the balance is that of the
+whole.
 
 ### What takes a word back
 
@@ -1230,6 +1251,18 @@ was taken back. Where an entry in `fine` takes nothing back and is no answer to
 the report either, it says what still stands. A complaint that nothing looks for
 is also taken back by its very words in `liked`. What is said again after that
 counts again.
+
+Of two words on one matter in two versions of a piece the one on the version that was
+made later counts, whichever of them was said first. `fine` takes off what was said of
+that version and of those before it, and leaves what stands on a later one. So "in the
+first one the bass was fine" is no word on the second, and a yes to an old reel of the
+first brings back nothing that they called fine in the second. The answer says so, with
+the name of the later one, so that whoever means the piece as a whole can send it of
+that. It does not where the same message speaks of that later one too, or of one made
+after it, since that tells them apart. Whoever makes the next version is told what
+stands, and with it in which older one they called it fine. Where one number was given
+twice, because the first was thrown away, the names do not tell which was made later.
+Then the word that was said later counts.
 
 ### Which one it is of
 
@@ -1283,19 +1316,20 @@ that one call, since a program sends one again where its answer was lost. It is
 kept once, and has the answer of the first. Where more was said of any version of
 that in between, it is said again and counts again.
 
-The file has their words, what was counted of them, the mark of
-[the folder](#which-one-it-is-of) and a copy of what the report said: each problem and
-remark with its times, what was measured and what was wanted, the figures of the whole,
-the bands that `lopsided` named, where each section begins, the profile it was read
-beside and the version of live-mix that made it. An answer to a reel of a sound in
-several variations has the one that it was cut from. One to a reel of a file has the
-place that the file had, as the reel has it, and what tells it from another file at that
-place. So it still counts when the piece was thrown away, and a limit can be looked at
-again with the figures that were held against it. What a report said is what was told of
-the piece, which can be something else beside recordings than beside an even mix. A host
-without a disk keeps them in memory, for as long as it runs. One that keeps no records
-says that nothing was kept. What cannot be read of what they said does not count, and a
-report, a reel and `keep_verdict` say so in a line, with the file and what to do
+The file has their words, what was counted of them, the mark of [the
+folder](#which-one-it-is-of) and a copy of what the report said: each problem and remark
+with its times, what was measured and what was wanted, the figures of the whole, the
+bands that `lopsided` named, where each section begins, the profile it was read beside
+and the version of live-mix that made it. An answer to a reel of a sound in several
+variations has the one that it was cut from, and is of the sound that this is one of.
+One to a reel of a file has the place that the file had, as the reel has it, and what
+tells it from another file at that place. So it still counts when the piece or the sound
+was thrown away, and a limit can be looked at again with the figures that were held
+against it. What a report said is what was told of the piece, which can be something
+else beside recordings than beside an even mix. A host without a disk keeps them in
+memory, for as long as it runs. One that keeps no records says that nothing was kept.
+What cannot be read of what they said does not count, and a report, a reel and
+`keep_verdict` say so in a line, with the file and what to do
 ([more](./headless.md#what-is-kept-and-where)). What they say meanwhile comes after all
 of it, also once that can be read again.
 
@@ -1307,8 +1341,9 @@ fine. That has 320 characters at most, so what is long is cut there. Of a list
 that has no room it names the first few and counts the others, and what was wrong
 goes before the rest. It does not say then that nobody has heard it, and asks
 nobody to listen. Where they answered no more than a reel of it, it says that they
-heard places of it. A new version is heard by nobody yet, whatever was said of the
-one before.
+heard places of it, and of a sound in several variations a report on the one that the
+reel was cut from says so. A new version is heard by nobody yet, whatever was said of
+the one before.
 
 What they said no to is told all the same, and as long as [that no
 holds](#the-seconds-in-doubt) the report says so behind it:
@@ -1362,20 +1397,27 @@ versions of one piece count four times, and the first line says then that they
 are versions of one work. Where a report said something of two parts and they
 heard it of one, it was right. What was said of a version that was thrown away
 goes on counting, and nothing is asked about it any more. The same goes for one that is
-in another folder, whatever has its name here.
+in another folder, whatever has its name here. Nor is anything asked about what they
+said no to in another version, for as long as [that no holds](#the-seconds-in-doubt): it
+is counted as without an answer, and no reel would ask about it.
 
-What they liked is a sound of a trial with what it was heard as, or anything else
-in their words. There are a dozen of them at most, and fewer where there is much
-else to tell, since all of it is to stay about a page. For the same reason eight
-codes at most have a line of their own, those with the most answers, and any other
-line names nine at most and counts the rest.
+What they liked is a sound of a trial with what it was heard as, or anything else in
+their words. There are a dozen of them at most, and fewer where there is much else to
+tell, since all of it is to stay about a page. For the same reason eight codes at most
+have a line of their own, those with the most answers, and any other line names nine at
+most and counts the rest. What they did not like in trials comes before what they liked,
+the newest three of it: a sound, or in their words all of a trial. That is no rejection,
+and such a sound is still offered.
 
 Before that come the sounds they [never want to hear
 again](#left-out-of-every-search), the newest first: each as `allow` takes it,
 with all they said against it, what they heard it in and when, and what of it is
 offered all the same. Something that was made says so too where another one has
 its name here, or nothing has. A dozen are told like that, and the others are counted.
-What a model turned down comes after them, under a heading of its own.
+What a model turned down comes after them, under a heading of its own. A sound that they
+turned down stands there and in neither of the other two lists, whatever they said of it
+before. That is kept, the name of the trial in `of` tells it, and it stands in its list
+again once the sound may be offered again.
 
 The score moves one thing in a report. A remark that has an answer in four
 versions or more, and was heard in a quarter of them at most, is told after the
@@ -1426,6 +1468,12 @@ answer says so where it was like that. Of what a blind reel [does not ask
 about](#one-place-that-was-spoilt-on-purpose) an answer that was given before is counted
 nowhere, neither a yes nor a no.
 
+Where the report says something of the very seconds that were spoilt, a yes there can be
+about that, and shows as little of their ear. The answer says what the report says there.
+Such a yes is not counted among what they heard of what was spoilt, and the noes of that
+reel count as if they had not heard it. A no there counts as at every spoilt place. What a
+blind reel does not ask about changes nothing in this, since a few seconds do not show it.
+
 A reel says which piece it was cut from: by its name, and by what tells that
 very one from another that gets the name later. That tells the reel itself from
 another one of its name as well, also where both ask the same. A yes and a no
@@ -1448,10 +1496,18 @@ after the other, are two, and one that was moved is still the same. An answer
 calls it by its name, without the folder that it lies in. What nothing looks for
 is listed under the name of the reel, and that name in `of` takes it off.
 
-In a trial, `liked` and `wrong` take the numbers of its sounds. What they chose
-is kept by the sound and its preset, with what it was heard as, and a file goes
-by what is in it there as well. A sound they did not like is still offered, and
-`reject` is for what they never want again.
+In a trial, `liked` and `wrong` take the numbers of its sounds. What they chose is kept
+by the sound and its preset, with what it was heard as. A file goes by what is in it
+there as well, and what was made here by what it was made from. A sound they did not
+like is still offered, and `reject` is for what they never want again. Whoever makes a
+piece in which a part plays one of these, as what it was heard as, is told so with their
+words, and can take another. Of what they liked nobody who makes a piece is told a sound
+that was rejected since. Where they like one that is, the answer says that it is still
+left out, and why, with the `allow` that offers it again: a liking takes no rejection
+back.
+
+What they liked in a blind reel is told to nobody who makes a piece, since it can be
+what was spoilt there. With nothing in it the tool tells it, under the name of the reel.
 
 ### What was not looked at
 
@@ -1953,15 +2009,33 @@ them than what is kept.
   drums of `harbour`, 32 dB down, are called hidden with 5% of their loudness
   left, and have 9%. What the effects of a group make of each band is read off
   the group by itself, where it is loudest, and taken to be so wherever it plays.
-  An effect over the whole is taken to do to each part what it does to all that
-  sounds in the same band at that moment. All of that is near the truth and no
-  more. In 114 pieces each part was also mixed by itself, to know what of it is
-  in the file. Of 485 parts 12 were called by another word than the true one,
-  such as "clear" for "behind", and one was called hidden that is not. How loud a
-  part is said to be behind an effect over the whole was 0.2 dB off on average,
-  and 1.6 dB at the most. With each of the five
+  What the effects over the whole give back of each band, and when, is read off
+  two short noises that go through them by themselves, a soft one and a loud one.
+  Where the effects move, that is done in each place where they turn, and in three
+  more between two that are far apart. What comes back is not always the same: a
+  compressor lets less of the loud one through, and a filter less in the one place
+  than in the next. Then the file says where between the two each band lies, and
+  what it has over both is of no part. Nor are all parts together said to be more
+  than 1 dB louder than the file was before its limiter. All of that is near the
+  truth and no more. In 114 pieces each part was also mixed by itself, to know
+  what of it is in the file. Of 485 parts 13 were called by another word than the
+  true one, such as "clear" for "behind", and one was called hidden that is not.
+  How loud a part is said to be behind an effect over the whole was 0.3 dB off on
+  average, and 2.1 dB at the most. With each of the five
   [ready chains](pieces.md#a-chain-by-name) on each of the ten pieces with nothing
   wrong the report found no problem.
+- **What an effect over the whole makes of a sound that is no noise.** A tone that
+  is held can come out of a reverb 3 dB louder or softer than a noise does. What
+  an effect brings to another pitch is told of where it was, and behind one that
+  plays all of it at half speed a part can be told as 4 dB louder than it is.
+  Behind filters that are shut below the lowest notes it can be more than 10 dB
+  off, and a part that nobody hears there can be told as heard. In 67 mixes with a
+  part turned down behind a reverb or an echo, and in 30 in which an effect over
+  the whole moves, 11 of 421 parts were called by another word than the true one.
+  How loud they are said to be was 0.5 dB off on average, and 3.7 dB at the most.
+  In 52 behind effects that shift a sound in time or in pitch it was 11 of 234
+  parts, 1 dB on average and 4.6 dB at the most. In 28 behind effects that put out
+  a noise of their own it was 20 of 112 parts, 1.2 dB and 10 dB.
 - **How a piece ends.** Its file ends with its last sound, so nothing is said of
   a last section that falls silent early, or is silent all through. A piece that
   goes round and one with a `fadeOut` last to the end of their last bar, and
