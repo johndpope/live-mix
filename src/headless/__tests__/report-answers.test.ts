@@ -561,11 +561,14 @@ describe('a part that begins once the file has ended', () => {
       },
     )
   const without = (move: string): JsonObject => ({ sections: { B: { moves: { [move]: null } } } })
-  /** Where the pad plays the lead is struck on, and nobody hears it. */
+  /**
+   * Where the pad plays the lead is struck on, and nobody hears it. What steps back for its first note is back once
+   * the file ends. It is struck a beat before the pad as well, or the first of that would still be in the file.
+   */
   const STRUCK = {
-    A: { bars: 2, play: { lead: 'C4:8' } },
+    A: { bars: 4, play: { lead: 'C4:16' } },
     B: {
-      ...{ bars: 2, play: { lead: 'r:4 | C4:1 C4:1 C4:1 C4:1', pad: 'r:4 C4:4' } },
+      ...{ bars: 2, play: { lead: 'r:3 C4:1 | C4:1 C4:1 C4:1 C4:1', pad: 'r:4 C4:4' } },
       moves: { 'lead.level': -60, 'mix.level': -25 },
     },
   }
