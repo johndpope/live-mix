@@ -14,7 +14,7 @@ import {
   type LibrarySound,
 } from '../../library/types'
 import { inline, type Workers } from '../jobs'
-import { quoted } from '../say'
+import { idAndName } from '../say'
 import { type InstrumentSound, type PartSound } from './format'
 import { FAMILY_ROLES } from './roles'
 import { drumsOf } from './shelf-kit'
@@ -70,7 +70,7 @@ export async function shelfSound(
 export const entriesSaid = (shelf: Pick<Shelf, 'get'>, ids: readonly string[]): string[] =>
   ids.flatMap((id) => {
     const entry = shelf.get(id)
-    return entry ? [`${id} (${quoted(entry.name)})`] : []
+    return entry ? [idAndName({ id, name: entry.name })] : []
   })
 
 /** What an entry is played by, and what that says of the rest. */

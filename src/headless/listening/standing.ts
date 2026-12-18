@@ -48,7 +48,8 @@ function areOnePlace(a: Moment, b: Moment): boolean {
   return next.seconds === first.seconds || next.seconds < first.seconds + (first.lasts ?? 0)
 }
 
-const once = <T>(all: Iterable<T>): T[] => [...new Set(all)]
+/** Each of them once, in the order in which they first come. */
+export const once = <T>(all: Iterable<T>): T[] => [...new Set(all)]
 
 /** The notes that a remark by this code is of, in a report or in a copy of one. */
 export const notesOf = (

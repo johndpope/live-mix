@@ -8,6 +8,7 @@ import { isJsonObject, type JsonObject } from '../../core/json'
 import { type Role } from '../piece'
 import { soundAsItComes } from '../piece/sounds'
 import { type Moment, type ProblemCode, type RemarkCode } from '../report'
+import { messageOf } from '../say'
 import { recordOf, type Records } from '../tools/records'
 import { type KeptWork } from '../tools/works'
 import { type HeardKind, kindNamed } from './spoken-of'
@@ -240,7 +241,7 @@ export async function reelKnown(records: Records, reel: Named): Promise<ReelKnow
   try {
     return { record: await reelRecord(records, reel) }
   } catch (error) {
-    return { unread: error instanceof Error ? error.message : String(error) }
+    return { unread: messageOf(error) }
   }
 }
 

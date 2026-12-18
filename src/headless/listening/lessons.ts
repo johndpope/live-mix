@@ -33,6 +33,7 @@ import {
   isStill,
   isTakenBack,
   isUnseen,
+  once,
   type Word,
 } from './standing'
 import { byWork, type Turn, type Verdict, wordsIn } from './verdicts'
@@ -564,8 +565,6 @@ export function stillLiked(verdicts: readonly Verdict[]): readonly Verdict[] {
 }
 
 // --- What they come to -----------------------------------------------------------------------------
-
-const once = <T>(all: readonly T[]): T[] => [...new Set(all)]
 
 /**
  * How many tellings are on a work of their own and in a message of their own: to

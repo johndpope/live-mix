@@ -28,13 +28,13 @@ import {
   type SoundFinder,
 } from '../piece'
 import { bankSound } from '../piece/sounds'
-import { messageOf, quoted } from '../say'
+import { idAndName, messageOf, quoted } from '../say'
 import { recipeNamed, type StartingRecipe } from '../sound'
 import { writtenOf } from './bank-names'
 import { heardOnce, heardSound, type HeardTakes, heardTakes, type KnownFacts } from './heard-sound'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
-import { setBack } from './look'
+import { setBack, WELL } from './look'
 import { noSound } from './memory-works'
 import { entryNamed, isFileName, isPlace } from './named'
 import { drumOfOwn, newestOf, readAs } from './own-played'
@@ -60,7 +60,6 @@ const OWN = 0.7
 /** Under this, what the library has is not even of that kind, and is not told of. */
 const LIKE = 0.4
 /** How well a recipe has to be what they say. */
-const WELL = 0.5
 /** How many of the nearest are looked at, and told of. */
 const NEAREST = 3
 /** How much of the path of a file says what it is: its name and the folders right over it. */
@@ -298,7 +297,7 @@ type Refused = Extract<FoundSound, { readonly wrong: string }>
 
 /** What is written to have it, with what it is called where its id does not tell. */
 const written = ({ id, name, preset }: Played): string =>
-  isId(id) ? `${id} (${quoted(name)})` : bankName({ id, preset })
+  isId(id) ? idAndName({ id, name }) : bankName({ id, preset })
 
 async function byWords(asked: string, host: FinderHost, rejected: Rejected): Promise<FoundSound> {
   const { library, works } = host

@@ -63,7 +63,9 @@ export function subjectOf(report: Report): Subject {
   }
 }
 
-const sectionsAt = (at: readonly Moment[]): string[] => at.flatMap(({ section }) => section ?? [])
+/** The sections that some times of a claim are in, one for each that is in any. */
+export const sectionsAt = (at: readonly Moment[]): string[] =>
+  at.flatMap(({ section }) => section ?? [])
 
 /** Names in a row, each in quotes, and how many more there are: `"hats", "claps" and 2 more`. */
 const NAMES = '((?:"[^"]+"(?:, | and )?)+)(\\d+ more)?'

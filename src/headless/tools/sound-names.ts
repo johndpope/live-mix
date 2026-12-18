@@ -15,7 +15,7 @@ import { FieldReader } from '../fields'
 import { type TrialSound } from '../listening/kept'
 import { plainName } from '../names'
 import { soundAsItComes, STOCK_DEVICES } from '../piece/sounds'
-import { type BankNames, bankNames, BETWEEN, writtenOf } from './bank-names'
+import { bankNames, BETWEEN, writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { type Writing } from './likeness'
 import { type Nowhere } from './memory-works'
@@ -52,11 +52,6 @@ const LISTED = /^(\S+)\s+"((?:[^"\\]|\\.)*)"$/
 /** What can be heard comes before what others go through, where both have a name. */
 const HEARD_FIRST: Readonly<Record<CatalogueKind, number>> = { sound: 0, recipe: 1, effect: 2 }
 
-let all: BankNames | undefined
-
-/** The names of everything that comes with the package, which never change. */
-const names = (): BankNames => (all ??= bankNames())
-
 /**
  * All that has a name in what comes with the package but for its packs, what is
  * meant by it first: its id, what it is called, or a device with its preset. A
@@ -64,7 +59,7 @@ const names = (): BankNames => (all ??= bankNames())
  */
 export function bankNamed(asked: string): readonly CatalogueEntry[] {
   const name = plainName(asked.replace(BETWEEN, ' '))
-  const { written, called } = names()
+  const { written, called } = bankNames()
   const titled = (called.get(name) ?? []).filter(({ preset }) => preset === undefined)
   // One that is played by an instrument can be called what a preset of that is called after its name.
   const saysPreset = withPreset(asked) !== undefined
@@ -163,7 +158,7 @@ async function ofPackage(id: string, preset: string | undefined): Promise<Meant 
 
 /** The devices that have a preset of this name. */
 export const presetsCalled = (asked: string): readonly CatalogueEntry[] =>
-  (names().called.get(plainName(asked)) ?? []).filter(({ preset }) => preset !== undefined)
+  (bankNames().called.get(plainName(asked)) ?? []).filter(({ preset }) => preset !== undefined)
 
 /** A device, and what is written after it as one of its presets. */
 interface WithPreset {
@@ -186,7 +181,7 @@ function playedBy(asked: string): readonly CatalogueEntry[] {
   const { device, preset } = withPreset(asked) ?? {}
   if (device === undefined || preset === undefined) return []
   const id = STOCK_DEVICES.ids.find((each) => plainName(each) === plainName(device))
-  const its = names().written.get(plainName(preset)) ?? []
+  const its = bankNames().written.get(plainName(preset)) ?? []
   return its.filter(({ instrument }) => id !== undefined && instrument === id)
 }
 
