@@ -79,10 +79,10 @@ export function ringingStrokes(heard: HeardPiece): Found<Remark>[] {
   return [
     {
       its: { code: 'ringing_stroke', said: said.join(', '), parts: names },
-      where: where.map((tick) => ({
-        ...tenthFrom(tick.atSec, measures.whole.seconds, tick.over),
-        beat: strikesOn(tick.atSec, timeline),
-      })),
+      where: where.map((tick) => {
+        const { startSec, beat } = strikesOn(tick.atSec, timeline)
+        return { ...tenthFrom(startSec, measures.whole.seconds, tick.over), beat }
+      }),
     },
   ]
 }

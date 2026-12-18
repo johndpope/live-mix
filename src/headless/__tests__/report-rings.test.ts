@@ -252,6 +252,16 @@ describe('a piece with a tick in it', () => {
     expect((await reporter.of(made.document)).report).toEqual(made.report)
   })
 
+  it('is in the bar that it was struck for, also where the part plays a little ahead of it', async () => {
+    const ahead = { sound: 'tick', level: -8, feel: { ...STRICT, late: -20 } }
+    const said = tickIn(await reporter.of(bars(8, { ticks: ahead }, { ticks: ONCE })))
+    expect(said?.at).toHaveLength(3)
+    for (const { bar = 0, beat, seconds } of said?.at ?? []) {
+      expect(beat).toBe(1)
+      expect(seconds).toBeCloseTo((bar - 1) * 2, 5)
+    }
+  })
+
   it('is told how often it is heard and how far the loudest stands over the rest, as in the finished sound', async () => {
     const made = await reporter.of(bars(4, { ticks: { sound: 'tick', level: -8 } }))
     const rings = ringsOf(made.rendered.audio)
