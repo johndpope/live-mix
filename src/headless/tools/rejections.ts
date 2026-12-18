@@ -26,6 +26,7 @@ import {
   uncounted,
   type Unit,
 } from './rejected'
+import { keptOutAgain, leftIn } from './rejected-parts'
 import { type Rejecting, rejecting } from './rejecting'
 import { rootsOf } from './roots'
 import { unitSaid } from './say-rejected'
@@ -296,12 +297,13 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
     return { said: [none], keep: nothingToKeep }
   }
 
-  /** What was allowed of something until now, and is not any more. */
-  const endedBy = (rejection: Rejection): readonly WhatIsOut[] => {
-    const { except = [] } = before.find((each) => isBefore(each, rejection)) ?? {}
-    const left = rejection.except ?? []
-    return except.filter((unit) => !isFresh(unit) && !left.some((each) => isSame(each, unit)))
-  }
+  // What was allowed by itself, of whatever that is, and was offered until now, by what it goes with.
+  const allowedBefore = before.flatMap((each) => leftIn(each, was)).filter((unit) => !isFresh(unit))
+  const ended = [...new Map(allowedBefore.map((unit) => [ofWhat(unit), unit])).values()].map(
+    (unit) => ({ unit, by: keptOutAgain(unit, outcome.rejected).find(isFresh) }),
+  )
+  const endedBy = (rejection: Rejection): readonly WhatIsOut[] =>
+    ended.flatMap(({ unit, by }) => (by === rejection ? [unit] : []))
   const wasOfAny = (rejection: Rejection): boolean =>
     rejection.digest !== undefined &&
     before.some((each) => each.digest === undefined && isBefore(each, rejection))

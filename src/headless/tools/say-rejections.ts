@@ -37,6 +37,7 @@ import {
   asStart,
   becauseRejected,
   butFor,
+  handleOf,
   inARow,
   liftCall,
   sumOf,
@@ -108,11 +109,11 @@ export async function rejectedSaid(
     : `${isPart ? `${part}, and that` : unitSaid(rejection)} is not offered again${await withItSaid(rejection, outcome)}`
   return [
     ...(part === undefined || isPart ? [] : [`${part}.`]),
-    `${no} ${whySaid(rejection)}${butFor(rejection)}.`,
+    `${no} ${whySaid(rejection)}${butFor(rejection, outcome.rejected)}.`,
     ...(isWide ? wideSaid(rejection, its, outcome) : []),
     ...(what === 'preset' ? presetSaid(rejection, outcome) : []),
     ...(what === 'sound' ? await madeSaid(rejection, outcome) : []),
-    ...(ended.length === 0 ? [] : [`That ends what was allowed of it: ${inARow(ended)}.`]),
+    ...(ended.length === 0 ? [] : [endedSaid(ended)]),
     ...(wasOfAny
       ? [
           `What an earlier live-mix kept against ${id} is of this one alone now: another ${id}, in another folder, is offered again until it is rejected there.`,
@@ -122,6 +123,10 @@ export async function rejectedSaid(
     ...(notIn === undefined ? [] : [`${isWide ? 'Nothing of it is' : 'It is not'} in ${notIn}.`]),
   ].join(' ')
 }
+
+/** What they had asked for by itself, and what to send where they still want it. */
+const endedSaid = (ended: readonly WhatIsOut[]): string =>
+  `That ends what was allowed of it: ${inARow(ended)}. To keep ${ended.length === 1 ? 'that one' : 'those'}: "allow":${JSON.stringify(ended.map(handleOf))} in the same call.`
 
 /** What an instrument takes along: all that it plays, unless it was made here of what was there before it. */
 async function withItSaid({ what, id }: Rejection, { library }: Outcome): Promise<string> {

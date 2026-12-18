@@ -983,11 +983,14 @@ is named itself. So one call can reject a folder but for one sound in it:
 ```
 
 That sound is an exception until the folder itself is offered again, until the
-sound is rejected by itself, or until the folder is rejected once more by a call
-that does not allow it. The answer says what is offered again, and what still
-keeps some of it out where more than one rejection is of it. Where a name in
-`allow` is that of nothing that was rejected, it tells the nearest that are, and
-`keep_verdict` with nothing in it [lists them all](#what-comes-of-it).
+sound is rejected by itself, or until something that it goes with is rejected by
+a call that does not allow it: the folder once more, one over it, or an
+instrument that plays the sound. The answer says then what that ends and what to
+send to keep it, and no answer goes on telling it as offered. The answer to
+`allow` says what is offered again, and what still keeps some of it out where
+more than one rejection is of it. Where a name in `allow` is that of nothing
+that was rejected, it tells the nearest that are, and `keep_verdict` with
+nothing in it [lists them all](#what-comes-of-it).
 
 What they said against a sound in a trial, with its number in `wrong`, is no
 rejection and is not lifted with one. Where it stands, the answer to `allow` says

@@ -22,11 +22,12 @@ import {
   type KeptRejection,
   type LeftOut,
   type Rejected,
+  rejectedBy,
   rejectedIn,
   rejectionsRead,
   type Unit,
 } from './rejected'
-import { type PartOut, type PartsOut, partsOut } from './rejected-parts'
+import { leftIn, type PartOut, type PartsOut, partsOut } from './rejected-parts'
 import { type Rejection, type WhatIsOut } from './rejections'
 import { pathOf } from './roots'
 import { bankName, calledBy } from './say-bank'
@@ -118,8 +119,10 @@ export const inARow = (units: readonly WhatIsOut[]): string =>
   ])
 
 /** What of it is offered all the same. */
-export const butFor = ({ except = [] }: Pick<Rejection, 'except'>): string =>
-  except.length === 0 ? '' : `, but for ${inARow(except)}`
+export function butFor(rejection: Rejection, rejected: Rejected): string {
+  const left = leftIn(rejection, rejected)
+  return left.length === 0 ? '' : `, but for ${inARow(left)}`
+}
 
 /** The first of a sentence. */
 export const asStart = (text: string): string => text.replace(/^t/, 'T')
@@ -481,7 +484,7 @@ export function folderMark(path: string, rejected: Rejected): string {
   if (!rejection) return ''
   const isIts = handleOf(rejection) === path
   const over = isIts ? '' : ` with ${unitSaid(rejection)}`
-  return ` It was rejected${over} ${whySaid(rejection)}${butFor(rejection)}.`
+  return ` It was rejected${over} ${whySaid(rejection)}${butFor(rejection, rejected)}.`
 }
 
 /** That something was rejected, or some of it, for whoever asks for all that is known of it. */
@@ -495,7 +498,7 @@ export async function toldOfRejected(
   // As it comes, an instrument is one of its presets, and those are told of by themselves.
   const isDevice = (kind === 'sound' || kind === 'effect') && (preset ?? instrument) === undefined
   const own = isDevice ? all.filter(({ what }) => what !== 'preset') : all
-  const was = wasSaid(own, its)
+  const was = wasSaid(own, its, rejected)
   const told = own.some(isTheirs)
     ? `they asked never to hear it again: ${was}. ${onlyIfSaid([handleFor(its, its)])}`
     : `${was}, and not by the person. ${labelCall(own)} takes that back.`
@@ -511,11 +514,11 @@ export async function toldOfRejected(
 }
 
 /** `it was rejected ("thin"), on 2031-04-05, and with the folder "Hits" ("boomy")` */
-function wasSaid(all: readonly Rejection[], its: Meant): string {
+function wasSaid(all: readonly Rejection[], its: Meant, rejected: Rejected): string {
   const said = theirsFirst(all.map((each) => asCalledHere(each, its))).map((each, index) => {
     const over = withSaid(each, its, its)
     const alone = index === 0 ? '' : ' by itself'
-    return `${over === '' ? alone : over} ${whySaid(each)}${whenSaid(each)}${over === '' ? butFor(each) : ''}`
+    return `${over === '' ? alone : over} ${whySaid(each)}${whenSaid(each)}${over === '' ? butFor(each, rejected) : ''}`
   })
   return `it was rejected${said.join(', and')}`
 }
@@ -535,7 +538,7 @@ export function stillOutSaid(
   if (all.length === 0) return []
   const again = isPerson ? `${allowCall([id])} offers it again.` : onlyIfSaid([id])
   const back = all.some(isTheirs) ? again : `${labelCall(all)} takes that back.`
-  const was = wasSaid(all, { id, name, entry }).replace(/^i/, 'I')
+  const was = wasSaid(all, { id, name, entry }, rejected).replace(/^i/, 'I')
   return [`${was}, and is still left out. ${back}`]
 }
 
@@ -598,19 +601,21 @@ export async function rejectedList(
   const all = kept.map(({ rejection }) => rejection)
   const theirs = all.filter(isTheirs).sort((a, b) => b.when.localeCompare(a.when))
   const others = all.filter((each) => !isTheirs(each))
+  const { works, library } = host
+  const around = { works, rejected: rejectedBy(all, library) }
   return [
     ...unread,
     ...(theirs.length === 0
       ? []
       : [
           'What they never want to hear again, the newest first:',
-          ...(await linesOf(theirs, ', from before that', host)),
+          ...(await linesOf(theirs, ', from before that', around)),
         ]),
     ...(others.length === 0
       ? []
       : [
           'What a model turned down, and they did not:',
-          ...(await linesOf(others, '', host)),
+          ...(await linesOf(others, '', around)),
           'label_sound with "rejected":null takes one of these back.',
         ]),
   ]
@@ -620,15 +625,15 @@ export async function rejectedList(
 async function linesOf(
   all: readonly Rejection[],
   since: string,
-  { works }: Partial<Pick<ToolHost, 'works'>>,
+  { works, rejected }: Partial<Pick<ToolHost, 'works'>> & { readonly rejected: Rejected },
 ): Promise<string[]> {
   const lines = await Promise.all(
     all.slice(0, TOLD).map(async (each) => {
-      const { what, except = [] } = each
       const why = reasonIn(each)
-      const left = except.length === 0 ? '' : `, but for ${listed(except.map(handleSaid))}`
-      const about = `${ABOUT[what]}${await elsewhereSaid(each, works)}`
-      return `- ${handleSaid(each)}${about}: ${why === '' ? NO_REASON : JSON.stringify(why)}${whenSaid(each)}${left}`
+      const left = leftIn(each, rejected).map(handleSaid)
+      const but = left.length === 0 ? '' : `, but for ${listed(left)}`
+      const about = `${ABOUT[each.what]}${await elsewhereSaid(each, works)}`
+      return `- ${handleSaid(each)}${about}: ${why === '' ? NO_REASON : JSON.stringify(why)}${whenSaid(each)}${but}`
     }),
   )
   return [...lines, ...(all.length > TOLD ? [`- and ${all.length - TOLD} more${since}`] : [])]
