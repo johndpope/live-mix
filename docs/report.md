@@ -853,7 +853,9 @@ that preset was rejected, the answer says that what plays begins from it.
 `sound_folders` and `describe_sounds` go on telling all there is. They say of a
 folder and of a sound that it was rejected and why, of a folder how many of its
 sounds were, and of a sound which of its takes, its recordings or its presets.
-With nothing rejected every search answers as it did before.
+`fetch_sounds` says it of a sound that it has just brought, which is out with the
+folder that it was put into. With nothing rejected every search answers as it did
+before.
 
 ### Where a rejection is kept
 
