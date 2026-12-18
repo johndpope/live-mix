@@ -1,13 +1,16 @@
 // Packs the library and verifies that every `exports` entry, and the program in
 // `bin`, resolves to a file that is actually inside the tarball. Catches
 // `files`/`exports` mistakes that `npm link` hides. Then installs the tarball in
-// an empty folder and makes sound with it there, from a script and with the program.
+// an empty folder and makes sound with it there, from a script and with the program,
+// which also reads a folder of sounds into a library and answers a call as a server.
 
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { isBuiltin } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { createInterface } from 'node:readline'
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
 const dir = mkdtempSync(join(tmpdir(), 'live-mix-pack-'))
@@ -192,9 +195,12 @@ try {
     timeout: 60_000,
   })
   // As a shell starts it, so it has to be a script that may be run and says what runs it.
+  // Its library is one of its own, not that of whoever runs this.
+  const command = join(installed, pkg.bin['live-mix'])
+  const place = { cwd: app, env: { ...process.env, LIVE_MIX_HOME: join(dir, 'home') } }
   const program = (...args) =>
-    execFileSync(join(installed, pkg.bin['live-mix']), args, {
-      ...{ cwd: app, encoding: 'utf8', timeout: 60_000 },
+    execFileSync(command, args, {
+      ...{ ...place, encoding: 'utf8', timeout: 60_000 },
       stdio: ['ignore', 'pipe', 'inherit'],
     }).trim()
   const said = program('--version')
@@ -205,6 +211,12 @@ try {
   }
   const made = program('make-music', JSON.stringify({ piece }))
   if (!made.startsWith('try@1 is made.')) throw new Error(`check-pack: live-mix says ${made}`)
+  // The folder of that piece is a small one of sounds, and the server finds what was read there.
+  const read = program('add-sounds', 'folder=live-mix/try')
+  if (!read.includes(', with 1 sound.')) throw new Error(`check-pack: live-mix says ${read}`)
+  const asked = { name: 'find_sounds', arguments: { text: 'try', from: 'library' } }
+  const found = await answerOf(command, place, asked)
+  if (!found.includes('"try@1"')) throw new Error(`check-pack: live-mix mcp says ${found}`)
 
   console.log(
     `check-pack: ${files.size} files, ${targets.length} targets of exports and bin resolve, ` +
@@ -216,6 +228,32 @@ try {
   )
 } finally {
   rmSync(dir, { recursive: true, force: true })
+}
+
+/** What the server answers to a call of a tool. It ends with its input, which is held open until then. */
+async function answerOf(command, place, call) {
+  const stdio = ['pipe', 'pipe', 'inherit']
+  const server = spawn(command, ['mcp'], { ...place, stdio, timeout: 60_000 })
+  const ended = once(server, 'close')
+  const clientInfo = { name: 'check-pack', version: '1' }
+  const begins = { protocolVersion: '2025-11-25', capabilities: {}, clientInfo }
+  for (const message of [
+    { id: 1, method: 'initialize', params: begins },
+    { method: 'notifications/initialized' },
+    { id: 2, method: 'tools/call', params: call },
+  ]) {
+    server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
+  }
+  let answer = 'nothing'
+  for await (const line of createInterface({ input: server.stdout })) {
+    const { id, result, error } = JSON.parse(line)
+    if (id !== 2) continue
+    answer = result?.content[0].text ?? JSON.stringify(error)
+    server.stdin.end()
+  }
+  const [code, signal] = await ended
+  if (code !== 0) throw new Error(`check-pack: live-mix mcp ended with ${code ?? signal}`)
+  return answer
 }
 
 /** Every bare import specifier reachable from `file` through relative imports in dist/, at once or later. */

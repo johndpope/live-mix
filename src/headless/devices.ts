@@ -17,6 +17,8 @@ export interface KnownDevices {
   describe(id: string): DeviceDescriptor | undefined
   /** The ids there are, for a name that is none of them. */
   readonly ids: readonly string[]
+  /** What is said of an effect that only another kind of document can have, with what is near to it. */
+  otherEffect?(id: string): { readonly said: string; readonly near: readonly string[] } | undefined
 }
 
 /** `the instrument`, `the effect`: what a message calls it. */
@@ -45,7 +47,12 @@ export function namedDevice(
 ): DeviceDescriptor | undefined {
   const spelled = deviceNamed(id, known)
   if (!spelled) {
-    reader.wrong(path, `there is no ${role} ${quoted(id)}`, nearestNames(id, idsOf(role, known)))
+    const other = role === 'effect' ? known.otherEffect?.(id) : undefined
+    const { said, near } = other ?? {
+      said: `there is no ${role} ${quoted(id)}`,
+      near: nearestNames(id, idsOf(role, known)),
+    }
+    reader.wrong(path, said, near)
     return undefined
   }
   if (isRole(spelled, role)) return spelled

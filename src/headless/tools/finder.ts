@@ -14,6 +14,7 @@ import { type SearchHit } from '../../library/search'
 import { canBeThing } from '../../library/search-words'
 import { type LibraryEntry } from '../../library/types'
 import { bankByWords, type CatalogueEntry, catalogueEntries, searchCatalogue } from '../catalogue'
+import { isMisspelt } from '../catalogue/finder'
 import { packedPreset } from '../catalogue/packs'
 import { type Unwanted } from '../catalogue/search'
 import { stemOf, stemsOf } from '../catalogue/stems'
@@ -303,11 +304,13 @@ const written = ({ id, name, preset }: Played): string =>
 
 async function byWords(asked: string, host: FinderHost, rejected: Rejected): Promise<FoundSound> {
   const { library, works } = host
-  const hits = library ? await nearestOwn(asked, library, mostOf(rejected)) : []
+  const unwanted = butNamed(asked, rejected.ofBank)
+  const all = library ? await nearestOwn(asked, library, mostOf(rejected)) : []
+  // A slip in a name of what comes with the package leads to that, whatever a person has that is
+  // like it, but not where they have something with every word as it stands.
+  const hits = isMisspelt(asked, unwanted) ? all.filter(({ entry }) => hasAll(entry, asked)) : all
   const near = leftOf(hits, rejected)
-  const led =
-    (await firstOf(near, asked, host)) ??
-    (await inBank(asked, host, butNamed(asked, rejected.ofBank)))
+  const led = (await firstOf(near, asked, host)) ?? (await inBank(asked, host, unwanted))
   const passed = rejected.isAny ? await passedOver(asked, hits, led, host, rejected) : undefined
   if ('wrong' in led) {
     const made = await works.open(asked)
@@ -328,6 +331,12 @@ async function byWords(asked: string, host: FinderHost, rejected: Rejected): Pro
     ...(preset !== undefined && { preset }),
     ...(said !== undefined && { said }),
   }
+}
+
+/** Whether every word of a text is in what a sound is called, or in where it lies. */
+function hasAll({ name, places }: LibraryEntry, asked: string): boolean {
+  const own = stemsOf([name, ...places.map(({ path }) => path)].join(' '))
+  return stemsOf(asked).every((stem) => own.includes(stem))
 }
 
 /** How many of the nearest are looked through: all that is rejected can come before what is taken. */

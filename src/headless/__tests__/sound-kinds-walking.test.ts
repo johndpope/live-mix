@@ -2,7 +2,7 @@
 // comes down heel first and rolls over, that loose ground goes on giving way
 // after it, and that a walk is made of steps of which no two are alike.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { KINDS } from '../sound'
 import { GROUND_NAMES } from '../sound/shapes/grounds'
@@ -24,6 +24,9 @@ import {
   strongest,
   turnsOf,
 } from './sound-support'
+
+// Several steps are made in some of these, and the machine may have more to do.
+vi.setConfig({ testTimeout: 30_000 })
 
 /** When each step begins, in seconds. A heel and its toe are one step. */
 function steps(sound: Heard): number[] {
@@ -98,6 +101,14 @@ describe('steps', () => {
       to: { wet: 1, scuff: 0 },
       measure: (sound) => decibels(part(sound, 0.15, 0.3).mid) - loudest(sound),
       more: [6, 100],
+    },
+    {
+      handle: 'wet',
+      says: 'water that is thrown up is brighter than the stone it was on',
+      from: { wet: 0, scuff: 0 },
+      to: { wet: 1, scuff: 0 },
+      measure: (sound) => bright(part(sound, 0.05, 0.3)),
+      more: [1.5, 5],
     },
     {
       handle: 'scuff',

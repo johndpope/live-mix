@@ -17,8 +17,14 @@ export interface HowFar {
   readonly said: string
 }
 
+/** How far a work is that a call no longer waits for, and what it can be asked for by. */
+export interface Unmade {
+  readonly howFar: HowFar
+  readonly kept?: string
+}
+
 /** What a call for a work is answered with: the work, or how far it is once the wait is over. */
-export type Outcome<T> = { readonly made: T } | { readonly howFar: HowFar }
+export type Outcome<T> = { readonly made: T } | Unmade
 
 /** Something to be made. */
 export interface Order<T> {
@@ -26,6 +32,8 @@ export interface Order<T> {
   readonly name: string
   /** What it is made from, as a text: two orders of one name with the same content are one work. */
   readonly content: string
+  /** What it is made from is kept under this name, where it is. */
+  readonly kept?: string
   readonly make: (run: Required<ToolRun>) => Promise<T>
 }
 
@@ -35,6 +43,7 @@ interface Running {
   readonly result: Promise<unknown>
   readonly ending: AbortController
   readonly listeners: Set<(howFar: HowFar) => void>
+  kept?: string
   howFar: HowFar
   /** What was ordered is there. It is held until a call has had it. */
   isMade: boolean
@@ -81,8 +90,18 @@ export class Making {
 
   /** Waits for what was last begun under a name. Undefined where there is nothing. */
   async join<T>(name: string, run: ToolRun = {}): Promise<Outcome<T> | undefined> {
-    const last = this.running.filter((work) => work.name === name).pop()
+    const last = this.lastOf(name)
     return last && this.wait<T>(last, run)
+  }
+
+  /** The name that what was last begun under a name is made from, where that is kept. */
+  keptOf(name: string): string | undefined {
+    return this.lastOf(name)?.kept
+  }
+
+  /** Something else is kept under this name now, so nothing that is being made is asked for by it. */
+  keepsOther(kept: string): void {
+    for (const work of this.running) if (work.kept === kept) work.kept = undefined
   }
 
   /** Ends all that is being made under a name. Answers whether there was something. */
@@ -98,11 +117,15 @@ export class Making {
     for (const work of this.running) this.end(work, reason)
   }
 
+  private lastOf(name: string): Running | undefined {
+    return this.running.filter((work) => work.name === name).pop()
+  }
+
   private sameAs({ name, content }: Pick<Order<unknown>, 'name' | 'content'>): Running | undefined {
     return this.running.find((work) => work.name === name && work.content === content)
   }
 
-  private begin<T>({ name, content, make }: Order<T>): Running {
+  private begin<T>({ name, content, kept, make }: Order<T>): Running {
     const ending = new AbortController()
     const listeners: Running['listeners'] = new Set()
     const onProgress: ToolRun['onProgress'] = (done, said) => {
@@ -110,11 +133,13 @@ export class Making {
       work.howFar = { done, said }
       for (const hear of listeners) hear(work.howFar)
     }
+    // What was sent is kept by the call that orders this, before it does.
+    const onKept = (): void => undefined
     const work: Running = {
-      ...{ name, content, ending, listeners, isMade: false, goesOn: false, waiting: 0 },
+      ...{ name, content, kept, ending, listeners, isMade: false, goesOn: false, waiting: 0 },
       howFar: { done: 0, said: 'just begun' },
       // It can tell how far it is at once, and fail at once, so it begins when this is there to hear it.
-      result: Promise.resolve().then(() => make({ signal: ending.signal, onProgress })),
+      result: Promise.resolve().then(() => make({ signal: ending.signal, onProgress, onKept })),
     }
     work.result.then(
       () => (work.isMade = true),
@@ -144,7 +169,7 @@ export class Making {
       const outcome = await Promise.race([done, late, left])
       if (outcome === 'late') {
         work.goesOn = true
-        return { howFar: work.howFar }
+        return { howFar: work.howFar, kept: work.kept }
       }
       this.forget(work)
       return outcome

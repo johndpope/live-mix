@@ -80,7 +80,7 @@ A tune in one hand, alone for 8 bars, then over a figure in eighths with holes. 
 
 ## Deep and organic house, 119 to 122
 
-A minor ninth that a hand played, off the beat in one figure, and hand drums with a line of their own ([lining-up](lining-up.md)), another every 4 bars. The bass lies between the kicks. A voice says three words into an echo of three sixteenths (`tape-echo`, its `time` 45000 / tempo) and is silent for 4 bars. The groove is in by bar 8, one by one, in mid-phrase. One filter opens over 16 bars, once. From bar 40 the kick is out for 16, then a beat of nothing, then something new, 80 in all. Wrong: all in from bar 1, a riser before each section.
+A chord that a hand played, off the beat in one figure, and hand drums with a line of their own ([lining-up](lining-up.md)), another every 4 bars. The bass lies between the kicks. A voice says three words into an echo of three sixteenths (`tape-echo`, its `time` 45000 / tempo) and is silent for 4 bars. The groove is in by bar 8, one by one, in mid-phrase. One filter opens over 16 bars. After 24 to 40 bars the kick is out for 8 under the tune, then a beat of nothing, then something new. Wrong: all in from bar 1, a riser before each section.
 
 ## Chopped, funky house, 122 to 126
 

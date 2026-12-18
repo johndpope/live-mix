@@ -440,7 +440,9 @@ the whole sound, through a tape and then into echoes 240 ms apart:
 Three things are different from a piece:
 
 - **The effects that are made of a browser's own nodes** are not there: `delay`, `compressor`
-  and [seven more](./pieces.md#effects). `analog-delay` and `tape-echo` are echoes that are.
+  and [seven more](./pieces.md#effects). Nor are those that clean a recording, such as `de-hum`.
+  Where a sound effect has something near to one of these, the answer names it: `analog-delay`
+  and `tape-echo` are echoes that are there.
 - **A chain of the factory bank is no entry here.** Name the effects in it.
 - **An effect can make a layer louder or softer.** Layers are brought to one loudness
   before their effects, and not again after them. In a piece they are.
@@ -622,6 +624,8 @@ number 3 ([a whole program](./headless.md#the-same-from-code)).
 1. Each layer is made by itself, as often as it comes: what its kind makes, then `width`,
    `reverse` and the two cuts. That is brought to one loudness, its loudest 50 ms at -18 dB,
    and `level` and `fade` come after it. So a cut takes nothing from how loud a layer is.
+   What is struck comes in within a millisecond. What is rubbed or blown, or hums, takes four,
+   and a voice six, so that nothing clicks. `fade` makes that longer.
 2. All the times it comes are laid out, and go through its `pan` and its `effects`.
 3. The layers are added up, with a little of the room close around them.
 4. All of it goes through the `effects` of the recipe and then into its `space`.
@@ -735,6 +739,7 @@ These are changes to the garden gate, and what comes back:
 | `{"level": 3}`                                        | `level: the peak in dBTP goes from -60 to 0: 3 was brought to 0`                                                                                                      |
 | `{"space": {"wet": 0.4}}`                             | `space: names no place, as in {"name": "hall"}`                                                                                                                       |
 | `{"effects": "felt-piano"}`                           | `effects.device: felt-piano is an instrument and no effect`                                                                                                           |
+| `{"effects": ["compressor"]}`                         | `effects[0].device: compressor is an effect that a piece can have and a sound effect cannot. Nearest: ambient-comp, fet-limiter.`                                     |
 | `{"width": 1}`                                        | `width: is said of a layer, as in {"layers": {"hinge": {"width": …}}}`                                                                                                |
 | `{"chain": {"kind": "scattered"}}`                    | `chain: is a layer, and layers stand in "layers", as in {"layers": {"chain": {…}}}`                                                                                   |
 | `{"layers": {"bars": {"kind": "hit"}}}`               | `layers.bars.kind: "hit" is not a kind of layer, which is one of struck, rubbed, scattered, burst, blown, poured, humming, walking, voiced, tone, played or recorded` |

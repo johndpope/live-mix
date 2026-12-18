@@ -56,7 +56,7 @@ A value under `moves` is where the knob stands from start to end, and not how fa
 
 ## How loud
 
-Online players bring all of it to about -14. What that costs your piece, the answer has as "peaks held down":
+Online players bring all to about -14. What that costs your piece, the answer has as "peaks held down", or no line:
 
 - **With a beat** 1 dB at most, or it pumps: the second take.
 - **Quiet**, a piano alone or a scene, 3 dB at most. Where it is more, `"loudness": -16` goes beside the `preset`, or -18. One piano alone had 5.8 dB held at -14, 2.1 at -16 and 0.1 at -18.
@@ -67,7 +67,7 @@ Online players bring all of it to about -14. What that costs your piece, the ans
 2. **Clip.** Where too much is held down, turn `saturator.driveDb` up by 1. If the peak lies over 1 dB under `peak`, turn it back by that. A `peak` 1 dB lower asks for 1 more.
 3. **Density.** If the loudest section lies more than 4 dB over the whole, its `moves` get `"mix.level": -1`, or -2.
 
-One or two bands are often left. Stop there.
+One or two bands are often left: stop.
 
 ## When something is off
 

@@ -5,7 +5,7 @@
 
 import { type JsonObject } from '../../core/json'
 import { BUDGET } from '../../game/loader'
-import { type GameBank } from '../../game/types'
+import { type GameBank, type When } from '../../game/types'
 import { type Bake, type BakedThing } from '../game/bake'
 import { type Packing } from '../game/pack'
 import { BANK_FILE } from '../game/record'
@@ -56,6 +56,7 @@ export function bakeText(name: string, its: Bake, { issues, missing }: Found): s
     ...lookLines(its, missing),
     ...recordingLines(things),
     ...unusedLines(unused),
+    ...dialLines(bank),
     playedSaid(bank),
   ].join('\n')
 }
@@ -222,7 +223,7 @@ function levelIn({ sounds, stings, ambience }: GameBank, { kind, names }: Thing)
 
 // --- Whose it is, and how it is played --------------------------------------------------------------
 
-/** The recordings that came from elsewhere, by what their licences ask for: all of it has to be said. */
+/** The recordings that did not come with the package, by what their licences ask for: all of it has to be said. */
 function recordingLines(things: readonly BakedThing[]): string[] {
   const asked = new Map<string | undefined, Map<string, { name: string; places: string[] }>>()
   for (const { thing } of things) {
@@ -238,20 +239,61 @@ function recordingLines(things: readonly BakedThing[]): string[] {
     )
     const [it, is] = its.size === 1 ? ['it', 'is'] : ['they', 'are']
     return credit === undefined
-      ? `- ${listed(named)}: nothing is known here of what may be done with ${its.size === 1 ? 'it' : 'them'}.`
+      ? `- ${listed(named)}: nothing is known here of what may be done with ${its.size === 1 ? 'it, nor whether it was' : 'them, nor whether they were'} made here.`
       : `- ${listed(named)}, and this is to be said wherever ${it} ${is} heard: ${credit}`
   })
   return lines.length === 0
     ? []
     : [
-        'recordings that came from elsewhere. Whoever ships the game has to be allowed to hand them out:',
+        'recordings that did not come with Live Mix. Whoever ships the game has to be allowed to hand them out:',
         ...lines,
         '',
       ]
 }
 
+/** Those of a kind that something is true of, each by its place. */
+const placesOf = <T>(
+  kind: string,
+  its: Readonly<Record<string, T>> | undefined,
+  isSo: (each: T) => boolean,
+): string[] =>
+  Object.entries(its ?? {}).flatMap(([name, each]) => (isSo(each) ? [`${kind}.${name}`] : []))
+
+/** Everything in a bank that goes by a dial. */
+function turnedBy(dial: string, { music = {}, ambience = {} }: GameBank): string[] {
+  const isIn = ({ when = {} }: { readonly when?: When }): boolean => Object.hasOwn(when, dial)
+  return [
+    ...Object.entries(music).flatMap(([name, { layers, parts }]) => [
+      ...placesOf(`music.${name}.layers`, layers, isIn),
+      ...placesOf(`music.${name}.parts`, parts, ({ turns = [] }) =>
+        turns.some((turn) => turn.dial === dial),
+      ),
+    ]),
+    ...Object.entries(ambience).flatMap(([name, { beds, now_and_then: moments }]) => [
+      ...placesOf(`ambience.${name}.beds`, beds, (bed) => bed.dial === dial),
+      ...placesOf(`ambience.${name}.now_and_then`, moments, isIn),
+    ]),
+  ]
+}
+
+/** What each dial turns. Who only knows that there is a dial for danger thinks that it changes the music. */
+function dialLines(bank: GameBank): string[] {
+  const dials = Object.keys(bank.dials ?? {})
+  if (dials.length === 0) return []
+  const said = dials.map((dial) => {
+    const turned = turnedBy(dial, bank)
+    return `${quoted(dial)} turns ${turned.length === 0 ? 'nothing' : listedShort(turned, NAMED)}`
+  })
+  const [first, ...others] = Object.keys(bank.music ?? {})
+  const asked =
+    others.length === 0
+      ? ''
+      : ` No dial changes which piece of music plays: the game asks for each by its name, as in audio.music(${quoted(first)}).`
+  return [`dials: ${said.join('. ')}.${asked}`, '']
+}
+
 function playedSaid({ music = {} }: GameBank): string {
-  const placesOf = (its: typeof live): string =>
+  const theyAre = (its: typeof live): string =>
     `${listed(its.map(([name]) => `music.${name}`))} ${its.length === 1 ? 'is' : 'are'}`
   const own = Object.entries(music).filter(([, { player }]) => player !== undefined)
   const players = new Set(own.map(([, { player = '' }]) => quoted(player)))
@@ -268,12 +310,12 @@ function playedSaid({ music = {} }: GameBank): string {
     ...(own.length === 0
       ? []
       : [
-          `${placesOf(own)} played by the code of the game, so it also hands in "players", with ${listed([...players])} in it.`,
+          `${theyAre(own)} played by the code of the game, so it also hands in "players", with ${listed([...players])} in it.`,
         ]),
     ...(live.length === 0
       ? []
       : [
-          `${placesOf(live)} played live, so it also hands in "device", which finds ${listed([...new Set(devices)])} by their ids: (id) => describeStockWasmDevice(id) ?? NODE_DEVICES.find((each) => each.id === id), the first of @kieranklaassen/live-mix/dsp and the second of @kieranklaassen/live-mix.`,
+          `${theyAre(live)} played live, so it also hands in "device", which finds ${listed([...new Set(devices)])} by their ids: (id) => describeStockWasmDevice(id) ?? NODE_DEVICES.find((each) => each.id === id), the first of @kieranklaassen/live-mix/dsp and the second of @kieranklaassen/live-mix.`,
         ]),
   ].join(' ')
 }

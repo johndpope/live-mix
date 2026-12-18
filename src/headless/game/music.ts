@@ -60,6 +60,8 @@ export interface MusicSound {
   readonly jumps: readonly MoveTarget[]
   /** Those of the sounds that play what one before them does, and are another one for where they stand in the piece. */
   readonly again: readonly PlanarAudio[]
+  /** The parts whose recordings are cut past the end of a section: each section has them up to where it ends. */
+  readonly cutOver: readonly string[]
 }
 
 export interface RenderMusicOptions extends JobRun {
@@ -117,10 +119,20 @@ export async function renderMusic(
     const again = [...made.values()].flatMap((known) => known.slice(1).map(({ sound }) => sound))
     const levels = levelled(sounds, plan, written, sampleRate)
     const partsDb = partsBeside(plays, plan, set, sampleRate)
-    return { ...levels, ...shared, partsDb, jumps: jumpsOf(plan), again }
+    return { ...levels, ...shared, partsDb, jumps: jumpsOf(plan), again, cutOver: cutOverOf(plan) }
   } finally {
     open.close()
   }
+}
+
+/** The parts of which a piece of a recording goes over the end of a section. What is held to go through them is meant to. */
+const cutOverOf = ({ phrases }: PlannedMusic): string[] => {
+  const over = phrases.flatMap(({ parts }) =>
+    parts.filter(({ shares }) =>
+      shares.some(({ span, goesOn }) => goesOn && span.notes.length > 0),
+    ),
+  )
+  return [...new Set(over.map(({ part }) => part.name))]
 }
 
 /** What makes the sounds that are asked for, and holds them for as long as `open` is. */

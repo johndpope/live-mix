@@ -193,7 +193,7 @@ describe('what a piece is to be read beside, which cannot be read', () => {
   })
 
   it('is told with its file, and is whole again once it is named again', async () => {
-    const path = await changed('beside', 'one-bar', cutOff)
+    const path = await changed('beside', 'one-bar 1 ', cutOff)
     const text = await told(makeMusic, { from: 'one-bar@1' })
     expect(text.split('\n')).toContain(line(path, BROKEN))
     expect(text).not.toContain(BESIDE)
@@ -203,7 +203,7 @@ describe('what a piece is to be read beside, which cannot be read', () => {
   })
 
   it('is not written over where a newer live-mix wrote it', async () => {
-    const path = await changed('beside', 'one-bar', byNewer)
+    const path = await changed('beside', 'one-bar 1 ', byNewer)
     const before = await readFile(path, 'utf8')
     const next = await told(makeMusic, { from: 'one-bar@1', change: { tempo: 200 } })
     expect(next.split('\n')).toContain(line(path, `${NEWER} ${UPDATE}`))
@@ -211,6 +211,17 @@ describe('what a piece is to be read beside, which cannot be read', () => {
     expect(named).toContain(BESIDE)
     expect(named).toContain(`has to name it again. "${path}" ${NEWER} ${UPDATE}`)
     expect(await readFile(path, 'utf8')).toBe(before)
+  })
+
+  it('is known by the draft that it was made from, until that cannot be read either', async () => {
+    const path = await changed('beside', 'one-bar 1 ', cutOff)
+    const asked = await told(makeMusic, { from: 'one-bar@draft' })
+    expect(asked).toContain(`goes by "late pianos", as the one before it does: "${path}" ${BROKEN}`)
+    expect(asked).toContain(BESIDE)
+    await changed('beside', 'one-bar draft ', cutOff)
+    const again = await told(makeMusic, { from: 'one-bar@draft' })
+    expect(again.split('\n')).toContain(line(path, BROKEN))
+    expect(again).not.toContain(BESIDE)
   })
 })
 

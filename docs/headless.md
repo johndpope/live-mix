@@ -133,7 +133,7 @@ file: /home/you/songs/live-mix/first-light/first-light@1.wav
 picture: /home/you/songs/live-mix/first-light/first-light@1.png
 
 filled in or mended:
-- mix.preset: the chain "Breaks with strings" is on, and is kept as what it stands for: {"loudness":-14,"peak":-1,"into":-20,"effects":[{"device":"ambient-eq","params":{"lowCut":28,"low":2,"body":-2.5,"presence":-3,"air":1.5,"clear":0}},{"device":"compressor","params":{"threshold":-18,"ratio":2,"attack":0.03,"release":0.15,"knee":10}},{"device":"tape","preset":"Mastering deck","params":{"drive":0.3,"hiss":0,"tone":0.65}},{"device":"stereo-widener","params":{"width":0.5}},{"device":"saturator","params":{"curve":"Hard","driveDb":9,"outputDb":-9}}]}. A change turns one of its knobs by its name: {"mix": {"moves": {"ambient-eq.air": …}}}
+- mix.preset: the chain "Breaks with strings" is on, and is kept as what it stands for: {"loudness":-14,"peak":-1,"into":-20,"effects":[{"device":"ambient-eq","params":{"lowCut":28,"low":2,"body":-2.5,"presence":-3,"air":1.5,"clear":0}},{"device":"compressor","params":{"threshold":-18,"ratio":2,"attack":0.03,"release":0.15,"knee":10}},{"device":"tape","preset":"Mastering deck","params":{"drive":0.3,"hiss":0,"tone":0.65}},{"device":"stereo-widener","params":{"width":0.5}},{"device":"saturator","params":{"curve":"Hard","driveDb":9,"outputDb":-9}}]}. A change sets one of its knobs to another value by its name: {"mix": {"moves": {"ambient-eq.air": …}}}
 - sections.B.play.drums.steps: 1 bar of kick, brush and hat repeats to fill 4
 
 First light: no problem found. 26.4 s, 8 bars, 76 BPM, G major
@@ -182,9 +182,9 @@ It answers with a report of the same kind. Among the lines that differ are these
 first-light@2 is made.
 
 whole: -14.0 LUFS (asked -14), peak -1.5 dBTP, range 4.8 LU, sides 15.2 dB under the middle
-mix: the chain "Breaks with strings", with stereo-widener.width at 0.56
+mix: the chain "Breaks with strings", with stereo-widener.width at 0.56 (0.5 in the chain)
 
-since first-light@1: moves now: "mix.stereo-widener.width" (over the whole piece); its sides +2.5 dB; no longer worth a look: narrow; no other figure moved by much
+since first-light@1: moves now: "mix.stereo-widener.width" (over the whole piece); "tune" -0.5 dB against the rest; its sides +2.5 dB; no longer worth a look: narrow; no other figure moved by much
 ```
 
 `first-light@1` is still there. Listen to both: that is the part no report does.
@@ -332,9 +332,10 @@ one is brought, `sampleRate` (48,000, from 8,000 to 192,000), `signal`,
 ### A score
 
 A [score](./score.md) is the document an app plays, and it renders with no page
-as well. `bounceScore` makes the mix. The sounds of its clips are handed in through
-`sources`, since the `url` of a source is not loaded here. `decodeWav` of the main
-entry reads one from a WAV file:
+as well. `renderPiece` gives none: a piece is made into scores on its way to sound,
+and they are not handed out. `bounceScore` makes the mix of a score. The sounds of its
+clips are handed in through `sources`, since the `url` of a source is not loaded here.
+`decodeWav` of the main entry reads one from a WAV file:
 `decodeWav(new Uint8Array(await readFile('low.wav')).buffer)`.
 
 <!-- example: examples/headless/score.ts -->
@@ -464,10 +465,12 @@ try {
 }
 ```
 
-`callTool(tool, sent, host, { signal, onProgress })` rejects only when `signal`
+`callTool(tool, sent, host, { signal, onProgress, onKept })` rejects only when `signal`
 ended the call. Whatever else goes wrong is an answer with `failed: true` and a
 text that says what to send instead. `data` is the same for a program: the name,
-the files and the whole report of what was made.
+the files and the whole report of what was made. `onKept` hears under which name
+what was sent is kept as a draft, before anything is made of it. Where the making of
+it fails after that, the answer names it too.
 
 `nodeHost(options)` is what the tools stand on at a computer:
 
@@ -589,7 +592,7 @@ last among them. `checkPiece` in code gives 60 of each.
 
 A command waits for as long as its work takes, and a call to the server 40
 seconds. After that the answer says how far it is, the work goes on, and
-`{"from": "first-light"}` with nothing else waits for the rest
+`{"from": "first-light@draft"}` with nothing else waits for the rest
 ([more on that](./mcp.md#calls-that-take-longer-than-a-client-waits)). It is the
 same with every other tool whose work can take long.
 
@@ -603,9 +606,15 @@ What `sound` in a part names is looked for in this order:
 5. An instrument that was made with `make_instrument`, by its name, or by that of a
    version: `attic machine@1`. One drum of such a kit is no sound of its own but a row
    of its steps, and `attic machine/closed hat` is answered with that row.
-6. A sound of the library, by its id or its name.
+6. A sound of the library, by its id, its name or that of any of its files.
 7. A file by its name alone, such as `kick.wav`, where the program was started.
-8. Plain words. The nearest sound of the library is taken where it is near enough,
+8. An instrument, a preset or a recipe that ships, by its name with a slip in it: a
+   letter is wrong or left out, as in `ladder-bas`, or two stand the wrong way round. A
+   short one that could as well be another word is refused, with what may have been
+   meant. Words that sounds are called or looked for by are no slip: `soft twang` is read
+   as plain words, though a preset is called "Short twang". A sound of the library that has
+   every word in its name or its path comes before all of these.
+9. Plain words. The nearest sound of the library is taken where it is near enough,
    then the nearest recipe, then an instrument.
 
 What was taken is written into the kept document, and the answer says it wherever
@@ -623,7 +632,8 @@ the name was not that of one thing.
 
 What was made here is answered with the report it was kept with, unless a
 stretch or one variation is asked for. Of a file with more than two channels the
-first two are measured.
+first two are measured. Where they are silent, the answer says in which channel its
+sound is.
 
 ### `find_sounds`
 
@@ -644,6 +654,16 @@ for the person's own sounds, so they do not go with `effect`, `recipe` or
 `built-in`. With `from=made` only `text` and `limit` go, and anything else beside it
 is refused. How a search reads words is on
 [sound-library.md](./sound-library.md#search-in-plain-words).
+
+With a `tempo` a loop that goes in only when it is counted at half or at double comes
+behind those whose tempo changes by up to 15 percent, and before those that need more.
+
+Each find is one line. For what ships, that line also says what matters to whoever
+writes for it. An instrument has its range there. That it comes in slowly is told from
+0.15 s on, that it rings on from 1 s, and that it is dark or bright only where a chord
+on it lies below 300 Hz or above 1,000 Hz, and never of a bass. How much louder or
+quieter something gets is told of effects alone, from 2 dB on. `describe_sounds` has the
+rest.
 
 ### `describe_sounds`
 
@@ -758,7 +778,7 @@ live-mix/
       bank.json
       …
   .drafts/
-    first-light@draft.json    the last one that was wrong, or only checked
+    first-light@draft.json    what was sent last: wrong, only checked, or to be made
   Fetched sounds/         what fetch_sounds got
   Fetched libraries/
 ```
@@ -768,7 +788,9 @@ live-mix/
   effect can be the same: the later one of them is called `first-light-2`.
 - **A version** is a number after `@`. `first-light@2` is the second,
   `first-light` alone the newest, `first-light@draft` the draft, and
-  `deep-snow@1-3` one variation. There is one draft to a name.
+  `deep-snow@1-3` one variation. There is one draft to a name. One that was never made
+  stays as it is while a change to a version is made. Where it is a change to the newest
+  version, the answer to `first-light` alone names it.
 - **Nothing is written over.** Each version gets a number that nobody has, also
   when several programs write into one folder at once. No link is followed, and a
   folder that came from somewhere else is left alone. Only what a game ships has one

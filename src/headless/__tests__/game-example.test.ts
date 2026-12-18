@@ -57,7 +57,7 @@ describe.each(readdirSync(new URL('banks/', EXAMPLES)))('the example %s', (file)
   it('is baked as it stands, and a game has all that is in it', async () => {
     const { text, failed } = await callTool(bakeGameAudio, { bank }, host)
     if (failed) throw new Error(text)
-    for (const word of ['mended', 'worth a look', 'came from elsewhere']) {
+    for (const word of ['mended', 'worth a look', 'did not come with']) {
       expect(text).not.toContain(word)
     }
 

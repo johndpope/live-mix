@@ -77,7 +77,7 @@ Last comes a ready chain on the whole ([mastering](mastering.md)): without it th
 
 The last table of the report, "each part in each section", is your mix. In 75 sections of finished pieces the loudest part lay 1 dB under the whole, the second 6, the third 8, all others 10 and deeper. Where the first three lie within 2 dB, nobody leads: turn two of them down. What lies under 20 goes out until there is room for it.
 
-Rain, vinyl, breath or a room under everything is heard as noise once the mix is loud. It opens a scene and goes, or it lies 30 dB under, a `texture` at `level` -12. A knock is over in 3 ms, and no LUFS shows it: one second around it peaks at -12 dB or lower.
+Rain, vinyl, breath or a room under all is heard as noise once the mix is loud. It opens a scene and goes, or it lies 30 dB under, a `texture` at `level` -12. A knock is over in 3 ms, and no LUFS shows it: one second around it peaks at -12 dB or lower.
 
 Can the tune be hummed? In a version without it (`"tune": null` in `play`) the mids of the balance have to fall by 3 dB or more, or the low mids for a tune under 500 Hz. If they hardly move, it was covered. A recording can play one note 10 dB louder than the next: points in `tune.level` even it out.
 
@@ -89,17 +89,17 @@ Under 120 Hz one thing sounds at a time, in the middle. Under 150 Hz the strokes
 - `feel` at 0 makes the strokes alike. The usual hand moves both by some ms, so they add up in one bar and cancel in the next.
 - The break gives up all under 90 Hz to the kick.
 
-A `duck` in their place changed neither number: it is for what is held, a pad, a loop, a room.
+A `duck` in their place changed neither number: it is for what is held, a pad, a loop.
 
-Of kick against bass the report says nothing. Make a copy at `"loudness": -30` with a `filter` on the `mix`, `"type": "Low pass", "frequency": 150`, and let `measure_audio` give the `peak` of 0.2 s of a stroke and of the bass behind it. Here the stroke lies 4 to 10 dB over. Under 4 the drums are polite: turn up the kick.
+Of kick against bass the report says nothing. Make a copy at `"loudness": -30`, without the ready chain ("House and garage" made 4 dB of 9), with a `filter` on the `mix`, `"type": "Low pass", "frequency": 150`. `measure_audio` gives the `peak` of 0.2 s of a stroke and of the bass behind it. Here the stroke lies 4 to 10 dB over. Under 4, or 6 for a dance floor, turn up the kick.
 
 ## One room
 
-All stands in one short room: 0.4 to 1 second in a dense piece, up to 1.6 in a quiet one and 2.2 for an orchestra, cut under 200 to 280 Hz. `expanse` has its `decay` in seconds, `plate-reverb` from 0 to 1: 0.3 rings for 1.2 s, the usual 0.7 for 3.8. Between two chords it has to fall by 20 dB, or the old one sounds in the new. A long tail is an event, with a space of its own: `"moves": {"level": -60}` on that space keeps it shut, and `"hall.level": 0` opens it in the one section that has it.
+All stands in one short room: 0.4 to 1 second in a dense piece, up to 1.6 in a quiet one and 2.2 for an orchestra, cut under 200 to 280 Hz. `expanse` has its `decay` in seconds, `plate-reverb` from 0 to 1: 0.3 rings for 1.2 s, the usual 0.7 for 3.8. Between two chords it has to fall by 20 dB, or the old one sounds in the new. A long tail has a space of its own: `"moves": {"level": -60}` on that space keeps it shut, and `"hall.level": 0` opens it in the one section that has it.
 
 ## Dirt
 
-It belongs on drums, a bass, a voice, the whole mix. It wakes no soft keyboard: `analog-drive` as a "Triode" at 0.6 took 4 of its 12 dB from soft to hard ([notation](notation.md)). On one mix the dirt lay so many dB under the sound:
+It belongs on drums, a bass, one voice, the whole mix. A driven chord gets tones that are not in it: a "Pentode" at 0.6 laid them 11 dB under four tones of `tine-piano`, 20 at `"mix": 0.3`, 47 under one tone. It wakes no soft keyboard ([notation](notation.md)). On one mix the dirt lay so many dB under the sound:
 
 - `tape`: "Mastering deck" 23, "Cassette four-track" 22 (air 21 dB down)
 - `saturator`: "Drum bus crunch" 23, "Tube preamp" 18 (highs up by 3 dB)
@@ -115,4 +115,4 @@ Turn up last. First the other part rests while the tune plays, moves an octave, 
 
 ## Width
 
-Kick and bass stand in the middle, the tune at most 0.4 beside it, the sides of the whole 10 to 16 dB under it. Two parts that answer each other stand at `"pan": -0.5` and 0.5, and none is made wide by a delay. A piano whose sides lie within 3 dB of its middle loses 2 dB on a phone. A take that is wide by itself, a bass too, is a record of its own over drums in one channel: [glue](glue.md).
+Kick and bass stand in the middle, the tune at most 0.4 beside it, the sides of the whole 10 to 16 dB under it. Two parts that answer each other stand at `"pan": -0.5` and 0.5, and none is made wide by a delay. A piano whose sides lie within 3 dB of its middle loses 2 dB on a phone.

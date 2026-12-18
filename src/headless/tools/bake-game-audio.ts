@@ -9,7 +9,7 @@ import { bake, type Bake } from '../game/bake'
 import { withFolderSaid } from '../game/line'
 import { type Games } from '../game/games'
 import { type GameFormat } from '../game/pack'
-import { BakeRecord, BANK_FILE } from '../game/record'
+import { BakeRecord, BANK_FILE, RECORD_FILE } from '../game/record'
 import { thingsOf } from '../game/things'
 import { pinned } from '../game/versions'
 import { type Issue, stops } from '../issues'
@@ -166,13 +166,25 @@ async function bankCalled(from: string, works: ToolHost['works'], games: Games):
   }
   if (!('wrong' in found)) return { wrong: `There is no bank under ${from}.` }
   const { name, version } = readWorkName(from, KIND)
-  const { path, files } = games.folder(name)
-  const isBaked = version === undefined && (await files()).includes(BANK_FILE)
-  return {
-    wrong: isBaked
-      ? `${name} is baked, and what came of it is ${path}/${BANK_FILE}. The bank it was made from was sent whole, and only a rehearsal keeps one. Send "bank" again to bake it with something changed.`
-      : saidWhole(found),
+  const said = version === undefined ? await saidOfFolder(name, games) : undefined
+  return { wrong: said ?? saidWhole(found) }
+}
+
+/** What there is to say of the folder of a game whose bank was sent whole, or undefined where nothing was baked into it. */
+async function saidOfFolder(name: string, games: Games): Promise<string | undefined> {
+  const folder = games.folder(name)
+  const { path } = folder
+  const there = await folder.files()
+  const sent = 'The bank it was made from was sent whole, and only a rehearsal keeps one.'
+  if (there.includes(BANK_FILE)) {
+    return `${name} is baked, and what came of it is ${path}/${BANK_FILE}. ${sent} Send "bank" again to bake it with something changed.`
   }
+  if (!there.includes(RECORD_FILE)) return undefined
+  // Another program can still be at it.
+  const held = await folder.hold()
+  if ('wrong' in held) return held.wrong
+  await held.release()
+  return `The bake of ${name} was ended before it was done, and what was made by then is in ${path}. ${sent} Send "bank" again, and only the rest is made.`
 }
 
 // --- Answers ------------------------------------------------------------------------------
@@ -199,7 +211,8 @@ function answered(
     return {
       text: [
         `${name} is being baked: ${Math.floor(done * 100)}% is done, ${said}.`,
-        `Call bake_game_audio again with ${asCall({ from: name })} and nothing else: that waits for it, and answers with what came of it. ${asCall({ from: name, stop: true })} ends it.`,
+        // A name alone would leave out what else was sent, and leads to no bank once the server was ended.
+        `Send the same call again: that waits for the rest, and answers with what came of it. ${asCall({ from: name, stop: true })} ends it.`,
       ].join('\n'),
       data: { baking: name, done },
     }

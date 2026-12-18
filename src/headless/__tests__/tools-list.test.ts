@@ -67,6 +67,11 @@ describe('the list of tools', () => {
     },
   )
 
+  it('describes none of them in more than 1500 characters', () => {
+    const long = HEADLESS_TOOLS.filter(({ description }) => description.length > 1500)
+    expect(long.map(({ name }) => name)).toEqual([])
+  })
+
   it.each(['try_sounds', 'make_profile', 'make_reel', 'keep_verdict'])(
     'has %s in few words: every model is told of it, and few calls are of it',
     (name) => {

@@ -15,7 +15,7 @@ import { type Unseen } from './unseen'
  * What form a report is in. It goes up by one when a report can say something that
  * it could not, or says it in more cases, and `SAID_FROM` in compare.ts has what.
  */
-export const REPORT_FORMAT = 2
+export const REPORT_FORMAT = 3
 
 /**
  * What can be wrong, and what each of them means. Nothing else is called a
@@ -116,7 +116,8 @@ export const REMARKS = {
   held_noise: 'A noise stands still under most of it.',
   ringing_stroke: 'A stroke up high that is one short tone comes back all through it, as a tick.',
   off_the_beat: 'The strokes of a recording stray from the beat that a drum keeps.',
-  as_made: 'Something in the bank of a game came out otherwise than it is written there.',
+  as_made:
+    'Something in the bank or the script of a game came out otherwise than it is written there.',
 } as const
 
 export type RemarkCode = keyof typeof REMARKS

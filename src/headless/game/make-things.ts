@@ -30,9 +30,16 @@ export async function makeThings(
   take: (thing: Thing, made: HeardThing, signal: AbortSignal) => Promise<void> | void,
 ): Promise<void> {
   const whole = things.reduce((sum, { kind }) => sum + WORK[kind], 0)
+  // A piece has work for every thread by itself, and takes up more memory than all the rest.
+  const music = things.filter(({ kind }) => kind === 'music')
+  const others = things.filter(({ kind }) => kind !== 'music')
   let [done, count] = [0, 0]
-  const tell = (): void =>
-    onProgress?.(done / whole, `${count} of ${counted(things.length, 'thing')} made`)
+  const tell = (): void => {
+    // It takes the longest as well, so whoever waits is told which one it is at.
+    const now = count < others.length ? undefined : music.at(count - others.length)
+    const said = `${count} of ${counted(things.length, 'thing')} made`
+    onProgress?.(done / whole, now ? `${said}, now ${now.path}` : said)
+  }
 
   const makeAll = (its: readonly Thing[], width: number): Promise<unknown> =>
     sideBySide(its.length, width, signal, async (index, ended) => {
@@ -53,15 +60,8 @@ export async function makeThings(
       tell()
     })
   if (things.length > 0) tell()
-  // A piece has work for every thread by itself, and takes up more memory than all the rest.
-  await makeAll(
-    things.filter(({ kind }) => kind !== 'music'),
-    workers.width,
-  )
-  await makeAll(
-    things.filter(({ kind }) => kind === 'music'),
-    1,
-  )
+  await makeAll(others, workers.width)
+  await makeAll(music, 1)
   signal.throwIfAborted()
 }
 

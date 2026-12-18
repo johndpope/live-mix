@@ -23,13 +23,15 @@ Before an instrument gets a line, play every key of it for one second, all alike
 { "of": "keys-alone@1", "from": 0, "to": 9 }
 ```
 
-`over time` gives each key its loudness, twelve at most. `felt-piano` has E4 11 dB over D4, its preset "Bare" only 4. Where it jumps, another recording begins: keep the tune on one side, or give a weak key its own `@`: `@113` for `@90` gives this piano 3 dB, `felt-piano` 1 to 7. Soft strokes lie further apart, 23 dB in one octave at `@40`, 12 with `"range": 24` on the part.
+`over time` gives each key its loudness, twelve at most. `felt-piano` has E4 11 dB over D4, its preset "Bare" only 4. Where it jumps, another recording begins: keep the tune on one side, or give a weak key its own `@`: `@113` for `@90` gives this piano 3 dB. Soft strokes lie further apart, 23 dB in one octave at `@40`, 12 with `"range": 24` on the part.
 
 Then hold each for three beats. One piano lost 9 dB in a second at A#3 and 21 at B3: the long notes of a tune go on keys that sing.
 
-**Then strike one `@30`, `@75` and `@120`**, and measure each. Where it gets louder and its balance stands still, no strengths make a line live. `tine-piano` "Dark felt" came 12 dB louder at E4, its upper mids moved by 7. Open it: `"hardness": 1, "bark": 0.6, "tone": 0.5, "drive": 0` moved them by 22. A `felt-piano` under it, the same row and `role` at `"level": -12`, gives soft strokes a hammer.
+**Then strike one `@30`, `@75` and `@120`**, and measure each. Where it gets louder and its balance stands still, no strengths make a line live. `tine-piano` "Dark felt" came 12 dB louder at E4, its upper mids moved by 7. Open it: `"hardness": 1, "bark": 0.6, "tone": 0.5, "drive": 0` moved them by 22.
 
-What is bowed or blown stops dead where its recording ends: `describe_sounds` says when. A note that rings into the next needs a `release` in `params`, such as 0.25. For keys that die: [make-instruments-from-samples](../../make-instruments-from-samples/SKILL.md).
+**Then its overtones**, for a tune over C5, or it whistles. From G5 to D6 the upper mids of `tine-piano` lay at -24 dB, "Bell tines" -29, "Vibraphone" -28, the choir's "Soloist" -15, `felt-piano` -7, `clarinet` -1, `organ` +1. Under -12 another leads.
+
+What is bowed or blown stops dead where its recording ends: `describe_sounds` says when. A note that rings into the next needs a `release` in `params`, such as 0.25.
 
 ## A row
 
@@ -102,7 +104,7 @@ r:.5 D4:.5@mf F4@80 G4 A4:2~ | A4:.5 G4 F4 D4:1.5@p r:1
 `"performing": true` strikes, joins and times the notes as one does: [performing](performing.md). The rest is yours:
 
 - **A phrase.** The program finds it by its rests and lets it grow to its highest note and fall. So write rests, after two bars at the latest. Its first note comes softer than its top: `@110` where a big section begins on it.
-- **Touch** is one long line, up to the fullest note and home, some 12 dB from softest to fullest. In a phrase the hand draws it, by pitch and place, over a section `dynamics` does, as here. Where nothing is said all lies round `f`. The `feel` strays on top: `loose` in time, up to 6 ms, at 1 up to 29, and `touch` in strength. A jump has a reason: a short note falls away under the long one it leaves, an upbeat too, and the one a phrase walks to may stand up. At the biggest place `level` lifts the tune, not `@127` on every note.
+- **Touch** is one long line, up to the fullest note and home, some 12 dB from softest to fullest. In a phrase the hand draws it, by pitch and place, over a section `dynamics` does, as here. Where nothing is said all lies round `f`. The `feel` strays on top, `loose` in time, `touch` in strength. A jump has a reason: a short note falls away under the long one it leaves, an upbeat too, and the one a phrase walks to may stand up. At the biggest place `level` lifts the tune, not `@127` on every note.
 - **Two hands** in two parts have a foot each ([pedal](pedal.md)), `level` sets one against the other, and only `late` brings the tune first. In two rows of one part it comes first by itself, and strengths count, in a hand that accompanies too: [story-for-piano](../../make-music-from-a-story/references/story-for-piano.md).
 - **Two notes alike** of a sampled bow or breath melt into one. `"release": 0.05` in its `params` and `{"notes": "G4:1 G4:1", "hold": 0.9}` part them.
 - **Exactly**: `{"notes": [[0.95, 6, "E4", 96]]}` is beat, length, note, strength, and rings over the end of its section. `performing` takes it as a row.

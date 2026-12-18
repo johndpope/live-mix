@@ -15,7 +15,7 @@ import { type Jobs, type Workers } from '../jobs'
 import { readAssetsFromSource } from './support'
 
 // Some things are rendered here, and the machine may have more to do.
-vi.setConfig({ testTimeout: 60_000 })
+vi.setConfig({ testTimeout: 120_000 })
 
 beforeAll(readAssetsFromSource)
 afterAll(() => setAssetReader(undefined))
@@ -270,7 +270,7 @@ describe('what is kept of them', () => {
     const drawn = bank
       .map((entry) => ({ entry, at: seededUnit(4, entry.kind, entry.id, entry.preset ?? '') }))
       .sort((a, b) => a.at - b.at)
-      .slice(0, 5)
+      .slice(0, 10)
       .map(({ entry }) => entry)
     expect(new Set(drawn.map(({ kind }) => kind)).size).toBeGreaterThan(1)
     // And two that are measured in a way of their own: what goes round, and an

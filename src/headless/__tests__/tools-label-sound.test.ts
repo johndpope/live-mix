@@ -615,15 +615,21 @@ describe('the sound that is meant', () => {
     expect(await told(' ')).toContain('"sound" is empty')
   })
 
-  it('is not said to be missing where only its name is another by now', async () => {
+  it('is known by the name of its file as well where it was given another, with its folder or without', async () => {
     const { say, line } = its()
     textOf(await say({ sound: KICK, name: 'Small Tom' }))
-    const text = textOf(await say({ sound: 'Crumb Kick.wav', family: 'tom' }), true)
-    expect(text).toBe(
-      'The library has nothing that is called "Crumb Kick.wav". One that was given another name is found by that. add_sounds with the folder it lies in takes it in, or tells why it was passed over.',
+    for (const [sound, family] of [
+      ['Crumb Kick.wav', 'tom'],
+      ['Hits/Crumb Kick.wav', 'kick'],
+      ['crumb kick', 'tom'],
+    ]) {
+      const text = textOf(await say({ sound, family }))
+      expect(text, sound).toContain(`- family: ${family}`)
+      expect(text, sound).toContain(line(KICK))
+    }
+    expect(textOf(await say({ sound: 'Crumb Tom.wav', family: 'tom' }), true)).toBe(
+      'The library has nothing that is called "Crumb Tom.wav". add_sounds with the folder it lies in takes it in, or tells why it was passed over.',
     )
-    // With its folder before it, it is where the file lies.
-    expect(textOf(await say({ sound: 'Hits/Crumb Kick.wav', family: 'tom' }))).toContain(line(KICK))
   })
 
   it('can be among those that were not read yet, and then that is told', async () => {

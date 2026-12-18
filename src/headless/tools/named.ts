@@ -54,7 +54,9 @@ const wayTo = (roots: readonly Root[], { folder, path }: SoundPlace): readonly s
  * is in before it. Where something is written just as it was asked for, what is
  * written in another way is not meant. What has other signs than the name, or
  * than a folder before it, is meant where nothing has the same, and not at all
- * where the name is to be read just so. With a `type` it is one of those alone.
+ * where the name is to be read just so. What has a file that is called this
+ * comes after what is called so itself: one sound can lie in a library under
+ * several names, and be given another. With a `type` it is one of those alone.
  */
 export async function entriesNamed(
   library: ToolLibrary,
@@ -92,6 +94,8 @@ export async function entriesNamed(
     })
   const found = surestBy(likenessTo(steps, writings, WITH_GAPS))
   if (found.length > 0 || writings === JUST_SO) return found
+  const files = withFile(library, text, called)
+  if (files.length > 0) return files
   const like = surestBy(likeOneByOne(steps, writings))
   return like.length > 0 ? like : called
 }
@@ -116,7 +120,11 @@ export async function entryNamed(
   if (own && 'entry' in own && isMeant(own, { text, entries, isOut, writings })) {
     return { entry: own.entry }
   }
-  if (entries.length > 0) return oneOf(library, text, entries, isOut)
+  if (entries.length > 0) {
+    // Whoever writes where a file lies means that one, whatever its sound is called.
+    const isWhere = isFileName(text) && /[\\/]/.test(text)
+    return (isWhere ? oneOf : takenOf)(library, text, entries, isOut)
+  }
   return own && 'wrong' in own ? { wrong: own.wrong, near: [] } : undefined
 }
 
@@ -144,11 +152,7 @@ function isMeant(
   )
 }
 
-/**
- * The recording with this id or this name. One can lie in a library under
- * several names, and be given another, so what one of its files is called names
- * it as well, and that is said.
- */
+/** The recording with this id or this name. */
 export async function recordingNamed(
   library: ToolLibrary,
   asked: string,
@@ -159,17 +163,8 @@ export async function recordingNamed(
     const its = withId(library, text)
     return 'entry' in its && its.entry.type !== 'sound' ? undefined : its
   }
-  const called = await entriesNamed(library, text, AS_SAID, 'sound')
-  const entries = called.length > 0 ? called : await withFile(library, text)
-  if (entries.length === 0) return undefined
-  const name = lastIn(text)
-  if (entries.some((each) => plainName(each.name) === plainName(name))) {
-    return oneOf(library, text, entries, isOut)
-  }
-  const [entry, ...others] = entries
-  return others.length > 0
-    ? oneOf(library, text, entries, isOut, 'have a file')
-    : { entry, said: `${quoted(name)} is a file of what the library calls ${quoted(entry.name)}` }
+  const entries = await entriesNamed(library, text, AS_SAID, 'sound')
+  return entries.length === 0 ? undefined : takenOf(library, text, entries, isOut)
 }
 
 const withId = (library: ToolLibrary, id: string): NamedEntry => {
@@ -180,13 +175,32 @@ const withId = (library: ToolLibrary, id: string): NamedEntry => {
 /** What is called by a text that can have folders before it. */
 const lastIn = (text: string): string => withNoEnding(text).split(/[\\/]/).at(-1) ?? ''
 
-/** The one that is taken of all that a name leads to, with what there is to say of the others. */
+/** The one that is taken of all that a name leads to. Where it is only that of a file, that is said. */
+function takenOf(
+  library: ToolLibrary,
+  text: string,
+  entries: readonly LibraryEntry[],
+  isOut: IsOut,
+): NamedEntry {
+  const name = lastIn(text)
+  const isCalled = entries.some((each) => plainName(each.name) === plainName(name))
+  if (isCalled || entries.length > 1) {
+    return oneOf(library, text, entries, isOut, isCalled ? 'are' : 'have a file')
+  }
+  const [entry] = entries
+  return {
+    entry,
+    said: `${quoted(name)} is a file of what the library calls ${quoted(entry.name)}`,
+  }
+}
+
+/** The same, with what there is to say of the others. */
 function oneOf(
   library: ToolLibrary,
   asked: string,
   entries: readonly LibraryEntry[],
   isOut: IsOut,
-  are = 'are',
+  are: 'are' | 'have a file' = 'are',
 ): NamedEntry {
   const entry = entries.find((each) => !isOut(each)) ?? entries[0]
   const others = entries.filter((each) => each !== entry)
@@ -214,20 +228,19 @@ function oneOf(
   }
 }
 
-/** The recordings that have a file which is called so, whatever the library calls them. */
-async function withFile(library: ToolLibrary, text: string): Promise<readonly LibraryEntry[]> {
-  const roots = library.folders()
+/** Those that have a file which is called so, whatever the library calls them. */
+function withFile(
+  library: ToolLibrary,
+  text: string,
+  called: readonly LibraryEntry[],
+): readonly LibraryEntry[] {
+  const roots = namedFolders(library)
   const isCalled = likenessTo(stepsIn(withNoEnding(text)), AS_SAID, WITH_GAPS)
-  const { hits } = await library.search({ type: 'sound', limit: Infinity })
-  return surest(
-    hits.map(({ entry }) => entry),
-    ({ places }) =>
-      Math.max(
-        0,
-        ...places.map((each) =>
-          each.stretch ? 0 : isCalled(wayTo(roots, each).map(withNoEnding)),
-        ),
-      ),
+  return surest(called, ({ places }) =>
+    Math.max(
+      0,
+      ...places.map((each) => (each.stretch ? 0 : isCalled(wayTo(roots, each).map(withNoEnding)))),
+    ),
   )
 }
 

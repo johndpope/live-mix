@@ -28,6 +28,8 @@ export interface ToolRun {
   readonly signal?: AbortSignal
   /** Hears how far the call is, 0 to 1 and always rising, and in a few words. */
   readonly onProgress?: (done: number, said: string) => void
+  /** Hears under which name what was sent is kept, before anything is made of it. */
+  readonly onKept?: (name: string) => void
 }
 
 export interface ToolAnswer {
@@ -78,14 +80,20 @@ export async function callTool(
   if (typeof args === 'string') return refused(`${tool.name}: ${args}`)
   const issues = validateSchema(tool.input, args)
   if (issues.length > 0) {
-    const said = issues.map((issue) => `- ${issueSaid(issue, tool.input)}`)
+    const said = issues.map((issue) => `- ${issueSaid(issue, tool.input, args)}`)
     return refused([`${tool.name} was not run:`, ...said].join('\n'))
   }
+  let kept: string[] = []
+  const onKept = (name: string): void => {
+    kept = [`What was sent is kept as ${name}.`]
+    run.onKept?.(name)
+  }
   try {
-    return await tool.run(args, host, run)
+    return await tool.run(args, host, { ...run, onKept })
   } catch (error) {
     if (run.signal?.aborted) throw error
-    return refused(`${tool.name} failed: ${error instanceof Error ? error.message : String(error)}`)
+    const message = error instanceof Error ? error.message : String(error)
+    return refused([`${tool.name} failed: ${message}`, ...kept].join('\n'))
   }
 }
 
@@ -100,6 +108,7 @@ function argumentsOf({ input }: HeadlessTool, sent: unknown): JsonObject | strin
       const wanted = input.properties?.[name]
       const read = typeof value === 'string' ? valueIn(value) : undefined
       if (wanted?.type === 'object' && isObject(read)) return [name, read]
+      if (isPlain(read, wanted?.type)) return [name, read]
       return [name, asTexts(wanted?.type === 'array' && isList(read) ? read : value, wanted)]
     }),
   )
@@ -122,6 +131,15 @@ function valueIn(text: string): unknown {
   } catch {
     return undefined
   }
+}
+
+/** Whether what stood in quotes is the number, the yes or no, or the null that is wanted there. A text stays one. */
+function isPlain(read: unknown, wanted: JsonSchema['type'] = []): read is number | boolean | null {
+  const types = [wanted].flat()
+  if (types.includes('string')) return false
+  if (typeof read === 'number') return types.includes('number') || types.includes('integer')
+  if (typeof read === 'boolean') return types.includes('boolean')
+  return read === null && types.includes('null')
 }
 
 const isList = (value: unknown): value is JsonObject[string][] => Array.isArray(value)
@@ -154,7 +172,20 @@ function looksLike({ properties = {}, required }: JsonSchema): string {
   return `{${[...told, ...(isAll ? [] : ['…'])].join(', ')}}`
 }
 
-function issueSaid({ path, message }: SchemaIssue, { properties = {} }: JsonSchema): string {
+/** The one argument that takes a word, where it was not sent: a "kind" of "bass" is what another tool calls a family. */
+function takerOf(
+  word: JsonValue | undefined,
+  { properties = {} }: JsonSchema,
+  args: JsonObject,
+): string | undefined {
+  const takers = Object.keys(properties).filter(
+    (name) => typeof word === 'string' && properties[name].enum?.includes(word),
+  )
+  return takers.length === 1 && !Object.hasOwn(args, takers[0]) ? takers[0] : undefined
+}
+
+function issueSaid({ path, message }: SchemaIssue, input: JsonSchema, args: JsonObject): string {
+  const { properties = {} } = input
   const what = path === '' ? 'it' : quoted(path)
   const said = `${what}${message.startsWith('is ') ? '' : ':'} ${message}`
   const [name] = path.split(/[.[]/)
@@ -164,7 +195,9 @@ function issueSaid({ path, message }: SchemaIssue, { properties = {} }: JsonSche
     return `${said}. Write it as ${looksLike(wanted)}${about}`
   }
   if (path === '' || Object.hasOwn(properties, name)) return said
-  const near = nearestNames(path, Object.keys(properties), 1).find((each) => isSlip(path, each))
+  const near =
+    nearestNames(path, Object.keys(properties), 1).find((each) => isSlip(path, each)) ??
+    takerOf(args[path], input, args)
   return near === undefined
     ? `${said}. It takes ${Object.keys(properties).join(', ')}`
     : `${said}. Was ${quoted(near)} meant?`

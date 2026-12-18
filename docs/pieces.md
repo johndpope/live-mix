@@ -163,7 +163,9 @@ needs a sound of your own, so they render anywhere.
 ## How a document is read
 
 All of it is read at once, and all there is to say of it comes in one answer,
-each thing with its place in the document. There are two kinds:
+each thing with its place in the document. What stands beside a name that nothing
+has, such as the `params` of an effect that does not exist, can be read only once that
+name is put right, so a mistake there is told a round later. There are two kinds:
 
 - **Wrong** stops it. Nothing is rendered until it is put right.
 - **Mended** had one sensible reading, which was taken. It is told, and the piece
@@ -1201,7 +1203,9 @@ far open as if nothing had come between, and an LFO keeps its phase. A control w
 settings, such as the shape of a wave, has none over the whole piece.
 
 In a piece that goes round, an LFO begins again at the seam where its round does not go into
-the length of the piece. A `drift` comes back to where it began by itself. A game plays every
+the length of the piece. A `drift` comes back to where it began by itself. An effect with a
+round of its own, such as `tremolo`, begins it again there too: in a piece of four seconds one
+with a `rate` of 2.5 and a `drift` of 0 comes out even, and at 2.6 it jumps. A game plays every
 piece round and round, and there [the same is so of all that moves](./game-audio.md#bake-and-rehearse).
 
 ## The mix
@@ -1272,11 +1276,12 @@ effect cuts off belongs to the peak: for each dB that `peak` is lowered, `driveD
 The document that is kept has the chain written out as what it stands for, and its name no
 more. So a piece keeps the numbers it was made with, also under a later version of the engine
 in which a chain has others. The answers name it all the same, since a chain is known by its
-effects. Their line `mix: the chain "House and garage", with ambient-eq.air at 3` says which
-one is on and what was turned in it. An `into` that is not that of the chain stands there as
-well, and so does what a section turns for itself, since a setting over the whole piece is not
-heard in that section. Effects that are no ready chain are named there one by one, and with none
-there is no such line.
+effects. Their line
+`mix: the chain "House and garage", with ambient-eq.air at 3 (1 in the chain)` says which one is
+on, what was set in it to another value, and what the chain has there by itself. An `into` that
+is not that of the chain stands there as well, and so does what a section turns for itself, since
+a setting over the whole piece is not heard in that section. Effects that are no ready chain are
+named there one by one, and with none there is no such line.
 [A change](#changing-a-piece) can do four things with a chain:
 
 - **Turn one of its settings** by a move of one value over the whole piece:

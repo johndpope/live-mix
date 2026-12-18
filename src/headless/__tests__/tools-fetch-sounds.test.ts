@@ -531,9 +531,10 @@ it('needs a name, and says what one looks like', async () => {
   expect(text).toContain('"name" is empty')
 })
 
-it('tells a model when to ask the person first, and that all of it stays on this computer', () => {
+it('tells a model when to ask the person first, who is asked for it, and that all of it stays on this computer', () => {
   expect(fetchSounds.description).toMatch(/Ask the person first/)
   for (const why of [/costs/, /large/, /may be used/]) expect(fetchSounds.description).toMatch(why)
+  expect(fetchSounds.description).toMatch(/This computer asks the host of the link/)
   expect(fetchSounds.description).toMatch(/stays on this computer/)
   expect(fetchSounds.reach).toBe('reach')
 })

@@ -51,7 +51,7 @@ What a bank says of sounds, places, rooms, lines and levels.
 }
 ```
 
-What `music` and `stings` can say is in [game-music](game-music.md). A finished recording is a piece of one part that has `"hold": true` in each section. It runs on through them, so give the piece its tempo and the sections the length of its own.
+What `music` and `stings` can say is in [game-music](game-music.md). A finished recording is a piece of one part that has `"hold": true` in each section. It runs on through them, so give the piece its tempo and the sections the length of its own. One laid by `cut` ends with its section.
 
 ## Sounds
 
@@ -76,7 +76,7 @@ What `music` and `stings` can say is in [game-music](game-music.md). A finished 
 
 - Ask for one file for each line, spoken near and in a dry room. Its path begins with `~/`, or goes on from the `folder` that you name beside the bank.
 - One that nobody has recorded yet stands there with the file it will have. It is told as missing, and all else plays.
-- All of them are brought to one loudness, and silence at their ends is left out.
+- All are brought to one loudness, and silence at their ends is left out.
 - One is spoken at a time, and the others wait. Two of one `who` follow closer. `text` is for people only.
 - Under a voice music and stings step back by 9 dB and the ambience by 6. Effects do not.
 
@@ -88,4 +88,4 @@ Begin with the numbers of this page: music at -10, beds from -8 to -18, what is 
 
 ## Names and dials
 
-A name has 48 characters at most: letters, digits, spaces and `- _ . ' & +`. It starts with a letter or a digit, and ends with one or with `_ ' +`. A dial is something that the game knows, from 0 to 1, such as `rain`, `danger` or `late`, and never `drums`. Then one dial brings the drums, a bed and the wind, and that can be changed without the programmer. In `dials` stands where each begins. It glides, and is there after about three seconds.
+A name has 48 characters at most: letters, digits, spaces and `- _ . ' & +`. Begin and end it with a letter or a digit. A dial is something that the game knows, from 0 to 1, such as `rain`, `danger` or `late`, and never `drums`. Then one dial brings the drums, a bed and the wind, and can be changed without the programmer. In `dials` stands where each begins. It glides, and is there after about three seconds.

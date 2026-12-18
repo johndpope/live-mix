@@ -889,7 +889,7 @@ describe('a call of make_sound', () => {
     ])
   })
 
-  it('ends what it has running, and keeps nothing', async () => {
+  it('ends what it has running, and keeps nothing but what was sent', async () => {
     const end = new AbortController()
     const ended = new Error('the person stopped it')
     const signals: (AbortSignal | undefined)[] = []
@@ -903,7 +903,9 @@ describe('a call of make_sound', () => {
     await expect(asked).rejects.toBe(ended)
     expect(signals.every((signal) => signal?.aborted)).toBe(true)
     expect(signals.length).toBeLessThan(8)
-    expect(await refusal({ from: 'knock' })).toContain('nothing has been made yet')
+    expect(await host.works.newest({ kind: 'sound', title: 'Knock' })).toBeUndefined()
+    const sent = { ...KNOCK, variations: 8 }
+    expect(await host.works.open('knock')).toMatchObject({ draft: { document: sent } })
   })
 
   it('ends the others where one of them fails, and says why', async () => {
@@ -917,7 +919,9 @@ describe('a call of make_sound', () => {
     })
     host = hostOf({ workers })
     const text = await refusal({ sound: { ...KNOCK, variations: 12 } })
-    expect(text).toBe('make_sound failed: the thread ran out of memory')
+    expect(text).toBe(
+      'make_sound failed: the thread ran out of memory\nWhat was sent is kept as knock@draft.',
+    )
     // The first is made by then. The one beside it, which was begun already, is ended, and no other one is begun.
     expect(signals.map((signal) => signal?.aborted)).toEqual([true, true, true])
   })

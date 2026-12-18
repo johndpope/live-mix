@@ -82,6 +82,64 @@ describe('a word that is written wrong', () => {
   })
 })
 
+describe('a whole name with a slip in it', () => {
+  it.each([
+    ['ladder-bas', 'ladder-bass'],
+    ['bowed-strng', 'bowed-string'],
+    ['chord-har', 'chord-harp'],
+    ['west-cost', 'west-coast'],
+    ['night-drm', 'night-drum'],
+    ['string-bas', 'string-bass'],
+    ['felt-paino', 'felt-piano'],
+    ['grian-synth', 'grain-synth'],
+    ['standng-watr', 'standing-water'],
+  ])('is what is called so, whatever else its words are like: %s', (text, id) => {
+    const { hits, unused } = searchCatalogue(bank, { text })
+    const [{ entry, score, meets, why }] = hits
+    expect({ id: entry.id, score, meets }).toEqual({ id, score: 1, meets: 1 })
+    expect(why).toEqual([`named ${entry.name}, the nearest to ${text}`])
+    expect(unused).toEqual([])
+  })
+
+  it('is told first and no more, where it is so short that it may be another word', () => {
+    for (const [text, id] of [
+      ['dusc', 'dusk'],
+      ['embe', 'ember'],
+    ]) {
+      const { hits, unused } = searchCatalogue(bank, { text, kind: 'sound' })
+      expect(hits[0].entry.id).toBe(id)
+      expect(hits[0].meets, text).toBeLessThan(0.5)
+      expect(unused).toEqual([text])
+    }
+  })
+
+  it('is none where something has all the words of it as they are, or people ask by them', () => {
+    const things = ['Heart', 'Stone hearth', 'Sub bass', 'Hum, 50 Hz'].map((name) => thing(name))
+    expect(namesOf(things, { text: 'hearth' })[0]).toBe('Stone hearth')
+    expect(searchCatalogue(things, { text: 'dub bass' }).hits[0].meets).toBeLessThan(1)
+    // A number tells one from another, and is no letter.
+    expect(searchCatalogue(things, { text: 'hum-60-hz' }).hits[0].meets).toBeLessThan(1)
+  })
+
+  it('is none where each word is in a name or people ask by it, nor two letters from a short word', () => {
+    const things = ['Grey sea', 'Seals in snow', 'Hollow pad'].map((name) => thing(name))
+    const [first] = searchCatalogue(things, { text: 'grey seal' }).hits
+    expect(first.why).not.toContain('named Grey sea, the nearest to grey seal')
+    expect(searchCatalogue(things, { text: 'hollow path' }).hits[0].meets).toBeLessThan(1)
+    // In the bank a soft twang is one of those that are called a twang, and not the short one.
+    const { hits } = searchCatalogue(bank, { text: 'soft twang', kind: 'sound' })
+    expect(hits[0].why).toEqual(['named twang'])
+  })
+
+  it('is of what is asked for alone', () => {
+    const things = [thing('Glade'), thing('Glide', { kind: 'effect', family: 'echo' })]
+    expect(searchCatalogue(things, { text: 'gldie', kind: 'effect' }).hits[0]).toMatchObject({
+      ...{ entry: { name: 'Glide' }, meets: 1 },
+    })
+    expect(searchCatalogue(things, { text: 'gldie', kind: 'sound' }).hits[0].meets).toBeLessThan(1)
+  })
+})
+
 describe('words that nothing has', () => {
   const entries = [thing('Velvet'), thing('Stone lake')]
 

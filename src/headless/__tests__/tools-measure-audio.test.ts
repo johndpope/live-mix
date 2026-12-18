@@ -280,6 +280,26 @@ describe('what is measured', () => {
     )
   })
 
+  it('is told which of its channels it is in, where the two that are measured are silent', async () => {
+    const {
+      channels: [sound],
+    } = hit(0.5, 1)
+    const none = new Float32Array(sound.length)
+    const files = {
+      './Third.wav': alone(none, none, sound, none, none, none),
+      './Last.wav': alone(none, none, sound, sound),
+      './Empty.wav': alone(none, none, none),
+    }
+    host = { ...host, ...withFiles(files) }
+    const channels = async (of: string) =>
+      (await done({ of })).split('\n').find((line) => line.includes(' channels, '))
+    expect(await channels('./Third.wav')).toBe(
+      './Third.wav has 6 channels, and the first two were measured. They are silent, and its sound is in channel 3.',
+    )
+    expect(await channels('./Last.wav')).toMatch(/ and its sound is in channels 3 and 4\.$/)
+    expect(await channels('./Empty.wav')).toMatch(/ and the first two were measured\.$/)
+  })
+
   it('is no instrument, and is told of a piece that plays it', async () => {
     host = { ...host, library }
     // A recording of it can be measured as it is.

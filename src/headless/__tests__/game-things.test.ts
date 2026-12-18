@@ -248,6 +248,11 @@ describe('what goes round in a game', () => {
     expect(blowing.sounds).toHaveLength(1)
     expect([drilling, windy].map(({ sounds: [{ round }] }) => round)).toEqual([false, false])
     expect(drilling.said.join()).toContain('"loop": true')
+    // It is struck, and may never have been meant to go round. A bed always is.
+    expect(drilling.said.join()).toMatch(
+      /Where it is to sound once, take "held" away and "play" it\.$/,
+    )
+    expect(windy.said.join()).not.toContain('"held"')
     expect(windy.said.join()).toContain('"kind":"recorded","sound":"./wind.wav"')
   })
 

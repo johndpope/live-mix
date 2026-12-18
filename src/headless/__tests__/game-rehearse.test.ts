@@ -9,8 +9,11 @@ import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { SINE } from '../../game/__tests__/music-support'
 import { onset, rmsDb, toneDb } from '../../game/__tests__/support'
+import { makeThings } from '../game/make-things'
 import { readied } from '../game/play-script'
-import { GAME_RATE } from '../game/thing'
+import { inTime } from '../game/rehearse'
+import { GAME_RATE, type Thing, type ThingKind } from '../game/thing'
+import { inline } from '../jobs'
 import { hear, loudnessOf } from '../piece/series'
 import { STRICT } from './piece-support'
 import {
@@ -295,6 +298,26 @@ describe('a change of music that is on its way', () => {
     ])
   })
 
+  it('is worth a look where it never came, with how long the rehearsal has to be for it', async () => {
+    const lookAt = async (seconds: number): Promise<string[]> => {
+      const script = [
+        { at: 0, music: 'low' },
+        { at: 4, music: 'high' },
+      ]
+      const { report } = await rehearsed(bank, { script, seconds }, FILES)
+      return report.remarks.flatMap(({ code, said }) => (code === 'as_made' ? [said] : []))
+    }
+    expect(await lookAt(5)).toEqual([
+      'music.high: It was asked for at 4 s and never came, since the rehearsal was over first. With "seconds": 17 beside the script it is heard.',
+    ])
+    expect(await lookAt(17)).toEqual([])
+  })
+
+  it('is to be asked for earlier where no rehearsal is long enough for it', () => {
+    expect(inTime(590)).toBe('With "seconds": 600 beside the script')
+    expect(inTime(591)).toBe('Earlier in the script, which lasts 600 s at the most,')
+  })
+
   it('is waited for by what is asked for then', async () => {
     const [none, high] = await changes(6, { at: 2, music: null }, { at: 3, music: 'high' })
     expect(none).toMatchObject({ to: null, endedSec: near(3.15), why: 'phrase' })
@@ -331,23 +354,37 @@ describe('how loud the music was', () => {
 })
 
 describe('two layers of which one goes where the other comes', () => {
+  const layers = {
+    calm: { parts: ['low'], when: { danger: [0, 0.5] } },
+    chase: { parts: ['high'], when: { danger: 0.5 } },
+  }
+  // A phrase of 0.97 s, so that no change comes at a whole tenth of a second.
+  const piece = { ...pieceOf({ low: './low.wav', high: './high.wav' }), tempo: 247 }
+  const bank = { dials: { danger: 0 }, music: { village: { piece, layers } } }
+  const script: JsonObject[] = [
+    { at: 0, music: 'village' },
+    { at: 3, dial: { danger: 1 } },
+    { at: 8, dial: { danger: 0 } },
+  ]
+
   it('are told of as two sets, with nothing in between where neither is in', async () => {
-    const layers = {
-      calm: { parts: ['low'], when: { danger: [0, 0.5] } },
-      chase: { parts: ['high'], when: { danger: 0.5 } },
-    }
-    // A phrase of 0.97 s, so that no change comes at a whole tenth of a second.
-    const piece = { ...pieceOf({ low: './low.wav', high: './high.wav' }), tempo: 247 }
-    const bank = { dials: { danger: 0 }, music: { village: { piece, layers } } }
-    const script: JsonObject[] = [
-      { at: 0, music: 'village' },
-      { at: 3, dial: { danger: 1 } },
-      { at: 8, dial: { danger: 0 } },
-    ]
     const { game } = await rehearsed(bank, { script, seconds: 13 }, FILES)
     expect(game.passages.map(({ layers: its }) => its)).toEqual([['calm'], ['chase']])
     const whole = game.passages.reduce((sum, { seconds }) => sum + seconds, 0)
     expect(Math.abs(whole - (13 - (game.music[0].beganSec ?? 0)))).toBeLessThan(0.11)
+  })
+
+  it('are worth a look where one was let go too late to leave, with how long that takes', async () => {
+    const lookAt = async (seconds: number, cues = script): Promise<string[]> => {
+      const { report } = await rehearsed(bank, { script: cues, seconds }, FILES)
+      return report.remarks.flatMap(({ code, said }) => (code === 'as_made' ? [said] : []))
+    }
+    expect(await lookAt(8.5)).toEqual([
+      'music.village.layers.chase: The dial "danger" let it go at 8 s, and it was still in when the rehearsal was over. With "seconds": 24 beside the script it is heard to leave.',
+    ])
+    expect(await lookAt(24)).toEqual([])
+    // With the danger still there at the end it is meant to be in.
+    expect(await lookAt(8.5, script.slice(0, 2))).toEqual([])
   })
 })
 
@@ -627,5 +664,25 @@ describe('a game that makes ready', () => {
     expect(isReady).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(20)
     expect(isReady).toHaveBeenCalledOnce()
+  })
+})
+
+describe('a game whose things are being made', () => {
+  it('says which piece of music it is at, which takes longer than all the rest', async () => {
+    const thing = (path: string, kind: ThingKind): Thing => ({
+      ...{ path, kind, names: [], goesOn: false, content: null, uses: [] },
+      make: () => Promise.resolve({ sounds: [], baked: () => ({}), said: [] }),
+    })
+    const things = [
+      ...[thing('music.calm', 'music'), thing('sounds.step', 'sound')],
+      ...[thing('ambience.sea.beds.wind', 'bed'), thing('music.storm', 'music')],
+    ]
+    const told: string[] = []
+    const onProgress = (_: number, said: string): number => told.push(said)
+    await makeThings(things, { workers: inline, onProgress }, () => undefined)
+    expect(told).toEqual([
+      ...['0 of 4 things made', '1 of 4 things made', '2 of 4 things made, now music.calm'],
+      ...['3 of 4 things made, now music.storm', '4 of 4 things made'],
+    ])
   })
 })

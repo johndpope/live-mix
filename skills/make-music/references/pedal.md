@@ -87,7 +87,7 @@ Decide it with the form. Pianists have it down for about 70 % of a piece. Dry is
 | A tune in steps, a run                   | `{"change": "chords", "depth": 0.5}` |
 | Both hands in one part                   | the same with 0.75                   |
 | A low note that stays under new chords   | `[0, [4, 0.3], [4.3, 1]]`            |
-| One harmony, its bass struck once        | `"down"`                             |
+| One harmony, its bass struck here        | `"down"`                             |
 | One harmony that opens slowly            | `[[0, 0], [4, 0.5], [12, 1]]`        |
 | A waltz: up on the third beat            | `[0, [2, 0], 3, [5, 0]]`             |
 | A breath before the bass on 8            | `[0, 4, [7, 0], 8]`                  |

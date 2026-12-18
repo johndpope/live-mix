@@ -69,6 +69,8 @@ export interface Listing {
   isNamed(index: number, stems: readonly string[]): boolean
   /** The entries that a text is the whole name of, or what is written to use them. */
   calledBy(text: string): readonly number[]
+  /** All that `calledBy` finds something by, as names are compared. */
+  whole(): Iterable<string>
   /** The entries of a family. */
   inFamily(family: CatalogueFamily): readonly number[]
   /** For each entry the share of its own kind and family that has less of something, 0 to 1, or NaN where it was not measured. */
@@ -196,6 +198,7 @@ function read(entries: readonly CatalogueEntry[]): Listing {
 
   let names: ReadonlySet<string> | undefined
   let called: ReadonlyMap<string, readonly number[]> | undefined
+  const allNames = () => (called ??= readNames(entries))
   return {
     entries,
     has: (stem) => postings.has(stem),
@@ -218,7 +221,8 @@ function read(entries: readonly CatalogueEntry[]): Listing {
       const [name] = stemsIn(entries[index])
       return ` ${name.join(' ')} `.includes(` ${stems.join(' ')} `)
     },
-    calledBy: (text) => (called ??= readNames(entries)).get(plainName(text)) ?? [],
+    calledBy: (text) => allNames().get(plainName(text)) ?? [],
+    whole: () => allNames().keys(),
     inFamily: (family) => families.get(family) ?? [],
     shares: sharesOf,
     names: () => (names ??= new Set(entries.flatMap(({ name }) => plainWords(name)))),

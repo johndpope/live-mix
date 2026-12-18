@@ -62,7 +62,10 @@ export interface WorkFiles {
   readonly document: string
 }
 
-/** A document that has something wrong or was only checked, kept so that the next call sends only a change to it. */
+/**
+ * A document that has something wrong, was only checked or is about to be made,
+ * kept so that the next call sends only a change to it.
+ */
 export interface Draft {
   readonly kind: WorkKind
   readonly title: string

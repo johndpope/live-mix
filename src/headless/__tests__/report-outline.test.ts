@@ -142,7 +142,7 @@ describe('the outline of a piece', () => {
       inSections: [],
     })
     expect(await line(turned)).toBe(
-      'mix: the chain "House and garage", with ambient-eq.air at 3, saturator.driveDb at 9, tape.drive that moves and stereo-widener.width that moves, for -18 LUFS and no peak over -2 dBTP',
+      'mix: the chain "House and garage", with ambient-eq.air at 3 (1 in the chain), saturator.driveDb at 9 (12 in the chain), tape.drive that moves and stereo-widener.width that moves, for -18 LUFS and no peak over -2 dBTP',
     )
   })
 
@@ -155,7 +155,7 @@ describe('the outline of a piece', () => {
     expect((await said({ preset, into: -20 }))[0]).toBeUndefined()
     expect(await said({ preset, into: -26, moves: { 'tape.drive': 0.1 } })).toEqual([
       -26,
-      'mix: the chain "House and garage", with "into" at -26 and tape.drive at 0.1, for -14 LUFS and no peak over -4 dBTP',
+      'mix: the chain "House and garage", with "into" at -26 and tape.drive at 0.1 (0.25 in the chain), for -14 LUFS and no peak over -4 dBTP',
     ])
     const [, , , { mix: chain }] = MIX_PRESETS
     const { into, ...others } = chain
@@ -184,7 +184,7 @@ describe('the outline of a piece', () => {
       inSections: ['stereo-widener.width', 'ambient-eq.air'],
     })
     expect(outlineText(outline).split('\n')[1]).toBe(
-      'mix: the chain "Slow and wide", with ambient-eq.air at 1 where no section turns it and stereo-widener.width that sections turn, for -14 LUFS and no peak over -1 dBTP',
+      'mix: the chain "Slow and wide", with ambient-eq.air at 1 (2.5 in the chain) where no section turns it and stereo-widener.width that sections turn, for -14 LUFS and no peak over -1 dBTP',
     )
   })
 
