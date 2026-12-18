@@ -79,7 +79,8 @@ the bars in which it is lost. Two things are passed over:
 - **A part that comes in or dies away.** Its level goes one way over 15 dB or more,
   and at the highest level of that way it would be heard. What it jumps is no part
   of the way, and where it goes back by 15 dB or more between two bars the way is
-  over. Where it stays down for two bars beside those it is told of for these,
+  over. It can go on from one section into the next, and over the end of a piece that
+  goes round. Where it stays down for two bars beside those it is told of for these,
   unless it is less than a tenth as loud there as where it is loudest: then it waits
   to come in, or is gone. A deep and slow wave on a level counts as coming in and
   dying away too: from about 12 dB on, where one round of it takes four bars.
@@ -91,22 +92,23 @@ are told of together: `"pad", with "flute" along`. In the bars in which one of t
 nothing, the other is told of by itself.
 
 The change that a report names for a part that is covered is for those bars, and
-leaves the others as they were written, with one exception. A move turns a part up
+leaves the others as they were written wherever it can. A move turns a part up
 by 12 dB at the most: where all of a section is meant and that is not enough, the
 rest is put on the part itself, and is heard in its other sections as well. The
 level is held in those bars to one that uncovers the part, and for as much longer as
 it takes to come to that by itself. Where the part comes in or dies away among them
-it goes on doing that, and only its highest level there is brought up. Where that
-leaves too little of it, or it stays about as far down beside those bars and has to be
-heard in these as well, it has one level all along.
+it goes on doing that, also from one of those sections into the next, and only its
+highest level on that way is brought up. Where that leaves too little of it, it does so
+in each of them by itself. It has one level all along where that is too little as well,
+or where it stays about as far down beside those bars and has to be heard in these too.
 
 What the change leaves of the part was worked out from what was measured: half as
 much again as has to be left. A fifth more does where no level leaves that, for some
-bars of a section or where only one of the two levels can be changed. It is never less
-than a tenth more in two bars in a row. In bars in which the part comes in or dies away
-it is its highest level there that leaves so much, and over all of a section it is the
-part as it comes and goes. Where no level does that the report says so, and what to do
-instead.
+bars of a section or where only one of the two levels can be changed, and there also
+before anything is put on the part itself. It is never less than a tenth more in two
+bars in a row. In bars in which the part comes in or dies away it is its highest level
+on that way that leaves so much, and over all of a section it is the part as it comes
+and goes. Where no level does that the report says so, and what to do instead.
 
 A level that [moves over the whole piece](./pieces.md#over-the-whole-piece) is answered in
 the section as well. What it does there is written out with the stretch in which it has to
@@ -115,13 +117,17 @@ section that is `like` that one gets what it had. A move that bends or goes by a
 be written out so, and neither can a long one that comes to something else each time the
 section is played. Then it is the other of the two parts whose level is changed. Where a
 section is covered from end to end, one level for all of it can stand in for a long one, and
-for no move that is written in the section itself.
+for no move that is written in the section itself. Where no level in such a section makes room
+for the part, neither its own nor that of the other one, all of the part is turned up, and what
+moves it goes along.
 
 What is written in a section is done each time it is played. One time differs from another
 where something moves over the whole piece, or where chance draws a wave in the section:
-then enough is left each time by itself. A bar can be covered at one of those times and heard
-well at another, a tenth or more over the limit. A single bar like that is left as it is, and
-from then on it is among what came near.
+then enough is left each time by itself. A part that comes in at one of those times alone,
+because its group does, is asked about at its highest level that time and all along at the
+others. A bar can be covered at one of those times and heard well at another, a tenth or more
+over the limit. A single bar like that is left as it is, and from then on it is among what
+came near.
 
 The answer is in words where two such bars lie in a row, where no two in a row are covered
 each time, and where none of the above can be written. It says which level goes up or down in

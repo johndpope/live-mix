@@ -890,6 +890,24 @@ describe('a reel of a piece that make_music made', () => {
       expect(lines.at(-1)).toMatch(told(ends))
     }
   })
+
+  it('is read beside the recordings that the piece goes by, also where that is of its file alone', async () => {
+    const { document } = doubted.work
+    const parts = { ...(document.parts as JsonObject), pad: { sound: 'lib:abcdefghijkl' } }
+    const work = { ...{ kind: 'piece' as const, title: 'Gone' }, document: { ...document, parts } }
+    const audio = noiseOf(14)
+    const { name } = await host.works.keep({ ...work, report: fromBefore() }, [audio])
+    const itHas = async (): Promise<string> =>
+      (await refusal({ of: name, only: ['hidden_part'] })).split('\n')[0]
+    expect(await itHas()).not.toContain('narrow')
+    // They are like that noise, with twenty dB more at the sides.
+    const its = trackOf((await reportSound('Noise', { audio })).report.whole)
+    const title = 'Wide rooms'
+    const tracks = [{ ...its, width: (its.width ?? 0) + 20 }]
+    await records().keep('profiles', title, profileRecord({ title, tracks }))
+    await keepBeside(await kept(name), title, host)
+    expect(await itHas()).toContain('narrow')
+  })
 })
 
 describe('the bars of a piece that goes round', () => {
