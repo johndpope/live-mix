@@ -251,8 +251,8 @@ function takenByMix(
   { power, mixAt }: PartRows,
 ): { byMix: number; without: number } {
   const under = (ofWhole: PartRows['mixAt'], ofPart: PartRows['mixAt']): number => {
-    const loud = (all: Float64Array, mix: PartRows['mixAt']): number =>
-      loudnessOf(all.map((each, row) => each / mix(row) ** 2))
+    const loud = (all: ArrayLike<number>, mix: PartRows['mixAt']): number =>
+      loudnessOf(Float64Array.from(all, (each, row) => each / mix(row) ** 2))
     return Math.min(MEASURED_UNDER, loud(measures.power, ofWhole) - loud(power, ofPart))
   }
   // The mix can step anywhere in a tenth of a second, and what is loud on one side of that is all that counts there.
