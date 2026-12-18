@@ -506,19 +506,30 @@ against intent, because the record lies on the disk for whoever goes looking. Th
 file is known by its name, so a copy under another one is a file like any other,
 and so is one in a folder of the library.
 
-- **How a place is spoilt.** One of the faults that are done to a place
-  ([below](#how-often-it-stays-silent)) is planted in the document and the piece
+- **How a place is spoilt.** One of the faults that are done to a part or to one place
+  in it ([below](#how-often-it-stays-silent)) is planted in the document and the piece
   is rendered again. The two renders are brought to one level and one is taken
   from the other, and the place is one of those where most is left of that, as
   the ear weighs it. Another fault is tried where what is left lies 25 dB under
   what is heard there, or where nothing but the spoilt part is heard. That a part
   comes late is heard where one of its notes begins beside one of another part, so
-  the place has both. Where notes were changed one of those begins in the place:
+  the place has both, and both are of parts that are played in time: a voice, a pad,
+  a drone, a texture and an effect swell or have no beat, so nobody could say that
+  they are late. Where notes were changed one of those begins in the place:
   a bass of one voice goes on in another phase after them, which is left over just
   as much and which nobody hears. A hand gives and takes time by what it plays, so
   with another note all that comes after it can move, in one of the ten pieces by 0.8
   seconds. A fault that moves a bar is passed over, since every place after it would
   differ as much as its own.
+- **For how long that is heard.** Whoever listened is told afterwards that a part was
+  turned down in that place, so it has to play there. What is done to all that a part
+  plays, `turned_down`, `turned_up`, `second_bass` and `late`, is heard through half of
+  the place at the least. A drum that plays all through a place sounds in a third of it
+  or less, so it counts from each stroke to the next, where that comes within a second.
+  A `wrong_note`, `low_thirds` and a `rest` are over sooner, and are heard for a third
+  of a second at the least. What comes in the last half second of a place counts for
+  none of them. It counts as heard in a tenth of a second where it lies no more than the
+  same 25 dB under what is heard just then, and under what is heard in all of the place.
 - **What it does not ask about.** `same_again`, `one_bar`, `sudden_end` and
   `cut_ending`. That a piece ends there, or what it has played by then, is heard in a
   few seconds only by somebody who is told to compare it. A file that is not blind asks
@@ -556,6 +567,13 @@ clean one. In 40 pieces that were drawn by chance, in which a part that is sent 
 no space is covered while its level moves, the change that the report names answered
 it at once. In 160 more, in most of which a part comes in or dies away, one was covered
 67 times, and each time the change answered it.
+
+Of those ten pieces and of two longer ones forty more blind files were worked out each,
+with and without the limits on how long a fault is heard and on who comes late. Without
+them the place would have been one in which it is heard for less in about 9 of the 480,
+mostly because the part comes in at the end of it. In 17 a part would have come late that
+swells, or that has only such parts beside it. No piece is left without a blind file for
+the limits, and 1.1 faults were planted for one on average with them as without.
 
 Not known is whether three to five seconds are enough to judge a place by, whether
 the ticks are counted without trouble, whether a question means to a person what

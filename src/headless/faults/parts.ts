@@ -34,7 +34,7 @@ function turned(document: JsonObject, name: string, by: number): JsonObject | un
 export const turnedDown: Fault = {
   name: 'turned_down',
   said: 'a part turned down',
-  of: 'place',
+  of: 'part',
   unit: 'dB',
   strengths: [6, 12, 18, 24],
   raises: ['hidden_part', 'silent_part'],
@@ -48,7 +48,7 @@ export const turnedDown: Fault = {
 export const turnedUp: Fault = {
   name: 'turned_up',
   said: 'a part turned up over the others',
-  of: 'place',
+  of: 'part',
   unit: 'dB',
   strengths: [3, 6, 9, 12],
   // It covers another part, or is as strong as the bass down there.
@@ -86,7 +86,7 @@ const STANDS_AS: readonly Role[] = ['pad', 'chords', 'pluck', 'bell', 'lead', 'v
 export const secondBass: Fault = {
   name: 'second_bass',
   said: 'a second part that plays as low as the bass',
-  of: 'place',
+  of: 'part',
   unit: 'dB beside the bass',
   strengths: [-12, -6, 0, 6],
   raises: ['crowded_low_end'],
@@ -139,7 +139,7 @@ const beside = (db: number): string =>
 export const late: Fault = {
   name: 'late',
   said: 'a part that comes late',
-  of: 'place',
+  of: 'part',
   unit: 'ms',
   strengths: [15, 30, 45, 60],
   raises: [],

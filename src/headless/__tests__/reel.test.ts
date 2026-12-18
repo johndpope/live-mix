@@ -8,7 +8,7 @@ import { seededRandom } from '../../core/clips/chance'
 import { type JsonObject } from '../../core/json'
 import { decodeWav, encodeWav, type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
-import { FAULTS } from '../faults'
+import { type Fault, FAULTS } from '../faults'
 import { issueLine } from '../issues'
 import { isAlike } from '../listening/alike'
 import { type BlindReel, blindReel, type Unspoilt } from '../listening/blind-reel'
@@ -1159,12 +1159,14 @@ describe('a blind reel', () => {
   /** Twenty of them, each by another draw. */
   let reels: readonly BlindReel[]
 
-  /** Has each of the faults do this to a piece, wherever and however strong it is asked for. */
-  const plantOnly = (parts: JsonObject): void => {
+  /** Has each of the faults do this to a piece, wherever and however strong it is asked for, or each of one kind. */
+  const plantOnly = (parts: JsonObject, kind?: Fault['of']): void => {
     for (const fault of FAULTS) {
-      vi.spyOn(fault, 'plant').mockImplementation((_, strength, pick) => ({
-        ...{ change: { parts }, said: `it is done for the ${strength}th and ${pick}th time` },
-      }))
+      vi.spyOn(fault, 'plant').mockImplementation((_, strength, pick) =>
+        kind === undefined || fault.of === kind
+          ? { change: { parts }, said: `it is done for the ${strength}th and ${pick}th time` }
+          : undefined,
+      )
     }
   }
 
@@ -1552,13 +1554,13 @@ describe('a blind reel', () => {
     const saidIn = async (its: Unspoilt, draw: string): Promise<ReelTruth['saidThere']> =>
       those(await blind(its, draw), 'spoilt')[0].saidThere
     // One bar is played over and over from the eleventh on, which the first of these reaches into.
-    expect(await saidIn(doubted, 'one')).toEqual(['hidden_part', 'one_bar'])
+    expect(await saidIn(doubted, 'six')).toEqual(['hidden_part', 'one_bar'])
     expect(await saidIn(doubted, 'two')).toEqual(['hidden_part'])
     expect(await saidIn(doubted, 'three')).toEqual(['hidden_part'])
     // What it only came near to it does not say.
     const { problems, remarks } = doubted.claims
     const near = { ...doubted, claims: { problems: [], remarks, close: problems } }
-    expect(await saidIn(near, 'one')).toEqual(['one_bar'])
+    expect(await saidIn(near, 'six')).toEqual(['one_bar'])
     // Where there is room for it the place lies where nothing is said.
     expect(reels.filter((reel) => 'saidThere' in those(reel, 'spoilt')[0])).toEqual([])
   })
@@ -1611,7 +1613,7 @@ describe('a blind reel', () => {
     const lead = Array.from({ length: 16 }, (_, n) => (n % 3 === 1 ? 'r:4' : 'C5:2 E5:2'))
     const held = await unspoilt({
       ...DOUBTFUL,
-      parts: { pad: { sound: 'soft' }, lead: { sound: 'felt-piano' } },
+      parts: { pad: { sound: 'soft', role: 'chords' }, lead: { sound: 'felt-piano' } },
       sections: { A: { bars: 16, play: { pad: pad.join(' | '), lead: lead.join(' | ') } } },
       form: 'A',
     })
@@ -1628,6 +1630,32 @@ describe('a blind reel', () => {
       expect(begin, `${said} from ${at.seconds} s`).toEqual([true, true])
     }
     expect(new Set(late)).toEqual(new Set(['pad', 'lead']))
+  })
+
+  it('has nothing come late that swells, nor anything that such a part alone is beside', async () => {
+    const nothing = { problems: [], remarks: [], close: [] }
+    /** Which of the parts of such a piece are heard to come late, where each of them does so by itself. */
+    const heardLate = async (parts: JsonObject, play: JsonObject): Promise<string[]> => {
+      const sections = { A: { bars: 8, play } }
+      const its = await unspoilt({ ...DOUBTFUL, parts, sections, form: 'A' })
+      const clean = { ...its, claims: nothing, report: { ...its.report, ...nothing } }
+      const all: string[] = []
+      for (const name of Object.keys(parts)) {
+        plantOnly({ [name]: { feel: { late: 60 } } })
+        if (spoiltIn(await tryBlind(clean, 'one')) !== UNSPOILT) all.push(name)
+      }
+      return all
+    }
+    const two = { pad: { sound: 'soft' }, lead: { sound: 'felt-piano' } }
+    const play = {
+      pad: bars((bar) => (bar % 2 ? 'E4:4' : 'G4:4')),
+      lead: bars((bar) => (bar % 2 ? 'C5:2 E5:2' : 'G4:2 D5:2')),
+    }
+    expect(await heardLate(two, play)).toEqual([])
+    // With one more that is played in time each of those two is heard beside the other.
+    const bass = bars((bar) => (bar % 2 ? 'C4:2 C4:2' : 'G3:2 G3:2'))
+    const three = { ...two, bass: { sound: 'deep' } }
+    expect(await heardLate(three, { ...play, bass })).toEqual(['lead', 'bass'])
   })
 
   it('has the note that was spoilt in it, and not only what that leaves of the phase of a bass', async () => {
@@ -1838,23 +1866,109 @@ describe('a blind reel', () => {
     expect(await tryBlind(faint, 'one')).toEqual(none)
   })
 
-  it('has its own two places where all is there to hear', async () => {
-    // Sixteen seconds that go round, with a part in them that is struck once, from 6.5 to 7.
-    const once = await unspoilt({
+  /** Sixteen seconds that go round, of which nothing is said: a hum, and a bell over it that plays this. */
+  const withBell = async (bell: string, more: JsonObject = {}): Promise<Unspoilt> => {
+    const its = await unspoilt({
       ...{ ...DOUBTFUL, form: 'A', loop: true },
       parts: { pad: { sound: 'soft' }, bell: { sound: 'high' } },
       sections: {
-        A: {
-          bars: 8,
-          play: {
-            pad: bars((bar) => (bar % 2 ? 'E4:4' : 'G4:4')),
-            bell: bars((bar) => (bar === 4 ? 'r:1 C4:1 r:2' : 'r:4')),
-          },
-        },
+        A: { bars: 8, play: { pad: bars((bar) => (bar % 2 ? 'E4:4' : 'G4:4')), bell, ...more } },
       },
     })
     const nothing = { problems: [], remarks: [], close: [] }
-    const its = { ...once, claims: nothing, report: { ...once.report, ...nothing } }
+    return { ...its, claims: nothing, report: { ...its.report, ...nothing } }
+  }
+
+  it('is spoilt by what is done to a part where that plays through half of the place at the least', async () => {
+    // The bell comes in at the eighth second, over a hum that was far softer until then.
+    const its = await withBell(
+      bars((bar) => (bar > 4 ? 'C4:1 C4 C4 C4' : 'r:4')),
+      { pad: bars((bar) => `${bar % 2 ? 'E4' : 'G4'}:4${bar > 4 ? '' : '@30'}`) },
+    )
+    plantOnly({ bell: { level: -12 } }, 'part')
+    const begin = new Set<number>()
+    for (let n = 1; n <= 12; n += 1) {
+      const [{ at }] = those(await blind(its, `through ${n}`), 'spoilt')
+      expect(at.lasts).toBe(5)
+      begin.add(at.seconds)
+    }
+    // Four and a half seconds count, and in the last half of a second nothing does.
+    expect(Math.min(...begin)).toBeGreaterThan(5.5)
+    expect(begin.size).toBeGreaterThan(3)
+  })
+
+  it('is spoilt by what is done to a drum as well, that is heard from one stroke to the next', async () => {
+    /** What was done to a bell that is struck for a moment, on the first beat of each so many bars. */
+    const doneEach = async (often: number): Promise<string | undefined> => {
+      const its = await withBell(bars((bar) => (bar % often === 0 ? 'C4:.5 r:3.5' : 'r:4')))
+      plantOnly({ bell: { level: -12 } }, 'part')
+      return spoiltIn(await tryBlind(its, 'one'))
+    }
+    // Of ten seconds it is heard in two at the most, and in two bars there are four.
+    expect(await doneEach(1)).toMatch(/^it is done/)
+    expect(await doneEach(4)).toBe(UNSPOILT)
+  })
+
+  it('is not spoilt by what goes on far softer than the place is, once all else in it is gone', async () => {
+    /** What was done to a bell that is struck in a bar of the hum, and rings on so loud over three bars without it. */
+    const doneAt = async (velocity: number): Promise<string | undefined> => {
+      const its = await withBell(
+        bars((bar) => (bar % 4 === 0 ? 'C4:.5 r:3.5' : `C4:4@${velocity}`)),
+        { pad: bars((bar) => (bar % 4 === 0 ? 'G4:4' : 'r:4')) },
+      )
+      plantOnly({ bell: { level: -12 } }, 'part')
+      return spoiltIn(await tryBlind(its, 'one'))
+    }
+    expect(await doneAt(40)).toMatch(/^it is done/)
+    expect(await doneAt(1)).toBe(UNSPOILT)
+  })
+
+  it('is not spoilt by what goes on under something far louder', async () => {
+    /** What was done to a bell that is struck for a moment, and then goes on so loud while the hum swells for a second. */
+    const doneAt = async (velocity: number): Promise<string | undefined> => {
+      const its = await withBell(
+        bars((bar) => (bar === 4 ? `C4:.25@60 r:1.75 C4:2@${velocity}` : 'r:4')),
+        { pad: bars((bar) => (bar === 4 ? 'G4:2@10 G4:2@127' : 'G4:4@10')) },
+      )
+      plantOnly({ bell: { level: -12 } }, 'place')
+      return spoiltIn(await tryBlind(its, 'one'))
+    }
+    expect(await doneAt(40)).toMatch(/^it is done/)
+    expect(await doneAt(5)).toBe(UNSPOILT)
+  })
+
+  it('is spoilt by what is over soon where that is heard for a third of a second', async () => {
+    /** What was done to a bell that is struck once and held for so many beats. */
+    const doneFor = async (beats: number, kind: Fault['of']): Promise<string | undefined> => {
+      const its = await withBell(
+        bars((bar) => (bar === 4 ? `r:1 C4:${beats} r:${3 - beats}` : 'r:4')),
+      )
+      plantOnly({ bell: { level: -12 } }, kind)
+      return spoiltIn(await tryBlind(its, 'one'))
+    }
+    expect(await doneFor(1, 'place')).toMatch(/^it is done/)
+    expect(await doneFor(0.25, 'place')).toBe(UNSPOILT)
+    // As a part that is turned down it would be told of a place in which that is struck once.
+    expect(await doneFor(1, 'part')).toBe(UNSPOILT)
+  })
+
+  it('is not spoilt by what is heard for that long only with the last half second of the place', async () => {
+    /** What was done to a bell that is struck so many beats into the last bar, as late as any place reaches. */
+    const doneFrom = async (beat: number): Promise<string | undefined> => {
+      const its = await withBell(
+        bars((bar) => (bar === 8 ? `r:${beat} C4:1 r:${3 - beat}` : 'r:4')),
+      )
+      plantOnly({ bell: { level: -12 } }, 'place')
+      return spoiltIn(await tryBlind(its, 'one'))
+    }
+    // The last place ends a tenth before the piece. Four tenths of the bell count in it, and then three.
+    expect(await doneFrom(2)).toMatch(/^it is done/)
+    expect(await doneFrom(2.2)).toBe(UNSPOILT)
+  })
+
+  it('has its own two places where all is there to hear', async () => {
+    // A part that is struck once, from 6.5 to 7.
+    const its = await withBell(bars((bar) => (bar === 4 ? 'r:1 C4:1 r:2' : 'r:4')))
     plantOnly({ bell: { level: -12 } })
     const begin = { spoilt: new Set<number>(), clean: new Set<number>() }
     for (let n = 1; n <= 24; n += 1) {

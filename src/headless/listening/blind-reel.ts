@@ -20,11 +20,12 @@ import {
 } from '../piece'
 import { bandsOf } from '../piece/bands'
 import { timelineOf } from '../piece/clock'
-import { type PlayedNote } from '../piece/perform'
+import { type PlayedNote, type PlayedPart } from '../piece/perform'
 import { gainOf, hear, HOP_SEC } from '../piece/series'
 import { type Timeline } from '../piece/timeline'
 import { mapIn, meanOf } from '../report/heard'
 import { barsOf, type Claims, type Stretch } from '../report/moments'
+import { UNTIMED } from '../report/off-the-beat'
 import { rowsOf } from '../report/rows'
 import { type ReelTruth } from './kept'
 import { excerpt, lineUp } from './line-up'
@@ -122,6 +123,12 @@ const AS_MUCH = 3
 const WITH_IT = 12
 /** What comes in the last of a place, in seconds, is over before it is heard. */
 const LAST_SEC = 0.5
+/** For so long it has to be heard before that, in seconds. */
+const HEARD_SEC = 1 / 3
+/** And in so much of the place, where it is done to all that a part plays. */
+const HEARD_THROUGH = 1 / 2
+/** So many seconds after a stroke it counts as heard there: a drum that plays all through a place sounds in a third of it. */
+const STROKE_SEC = 1
 /** So far under the whole of a piece there is next to nothing to hear, in dB. */
 const FAR_UNDER = 20
 /** Two times this near are one, in seconds. */
@@ -289,7 +296,7 @@ async function spoil(
     },
 ): Promise<Spoilt | undefined> {
   const faults = shuffled(
-    FAULTS.filter(({ of }) => of === 'place'),
+    FAULTS.filter(({ of }) => of !== 'whole'),
     random,
   )
   const parts = rowsOf(piece.rendered, bandsOf(piece.rendered.audio))
@@ -305,6 +312,16 @@ async function spoil(
     if (!rendered) continue
     const apart = apartOf(piece.rendered, rendered)
     const by = (cut: Stretch): number => strengthIn(apart, butItsLast(cut)) / strengthIn(heard, cut)
+    const least = Math.max(under(UNHEARD), under(ELSEWHERE) * Math.max(...all.map(by)))
+    /** In which tenths of a second of a place it can be heard, by the same measure as in all of it. */
+    const heardAt = (cut: Stretch): boolean[] => {
+      const whole = strengthIn(heard, cut)
+      const [from, to] = tenthsOf(butItsLast(cut))
+      return Array.from(
+        apart.subarray(from, to),
+        (its, n) => its >= least * Math.max(heard[from + n], whole),
+      )
+    }
     const isSpoilt = partsIn(planted.change)
     const others = parts.filter(({ part: { part } }) => !isSpoilt.has(part.name))
     const isAlone = (place: Stretch): boolean => {
@@ -317,17 +334,17 @@ async function spoil(
     const moved = movedIn(piece.rendered, rendered)
     // While it is held a note sounds as it did. That it came late is heard where it begins, beside one that did not.
     const isLate = (cut: Stretch): boolean =>
-      [moved, others.flatMap(({ part }) => part.notes)].every(beginIn(cut))
+      [moved, others.map(({ part }) => part)].map(timedIn).every(beginIn(cut))
     // After another note one voice goes on in another phase. That differs as much, and nobody hears it.
     const rewritten = inOneOnly(piece.rendered, rendered)
     const there = toSpoil.filter(
       (cut) =>
         !isAlone(cut) &&
         (moved.length === 0 || isLate(cut)) &&
-        (rewritten.length === 0 || beginIn(cut)(rewritten)),
+        (rewritten.length === 0 || beginIn(cut)(rewritten)) &&
+        isHeardFor(heardAt(cut), fault),
     )
     const most = Math.max(...there.map(by))
-    const least = Math.max(under(UNHEARD), under(ELSEWHERE) * Math.max(...all.map(by)))
     if (most < least) continue
     const heardBest = there.filter((each) => by(each) >= most * under(AS_MUCH))
     const isNew = heardBest.filter((cut) => !isAsBefore(planted.said, cut, before))
@@ -355,6 +372,20 @@ const isAsBefore = (said: string, cut: Stretch, before: ReelTruth | undefined): 
 /** A place without its last half second, in which nothing is heard that comes no sooner. */
 const butItsLast = (cut: Stretch): Stretch => ({ ...cut, endSec: cut.endSec - LAST_SEC })
 
+/**
+ * Whether a fault is heard in a place for long enough, by the tenths of a second
+ * in which it is. A wrong note is soon over. Of a part that is turned down
+ * somebody is told that it was so all through the place, so it has to play
+ * through half of that, from one stroke to the next.
+ */
+function isHeardFor(tenths: readonly boolean[], { of }: Fault): boolean {
+  const lasts = tenths.filter(Boolean).length * HOP_SEC
+  const goesOn = tenths.filter((_, n) =>
+    tenths.slice(Math.max(0, n - STROKE_SEC / HOP_SEC), n + 1).includes(true),
+  )
+  return lasts >= HEARD_SEC && (of !== 'part' || goesOn.length >= tenths.length * HEARD_THROUGH)
+}
+
 /** So many dB under something, as a share of its power. */
 const under = (db: number): number => 10 ** (-db / 10)
 
@@ -367,16 +398,23 @@ const partsIn = (change: JsonObject): ReadonlySet<string> =>
     ),
   ])
 
-/** The notes of the parts that have as many as before, but for those that are struck when they were. */
-function movedIn(was: RenderedPiece, now: RenderedPiece): PlayedNote[] {
+/** Some of what a part plays. */
+type Notes = Pick<PlayedPart, 'part' | 'notes'>
+
+/** The parts that have as many notes as before, each with those that are not struck when they were, where there are any. */
+function movedIn(was: RenderedPiece, now: RenderedPiece): Notes[] {
   const before = new Map(was.parts.map(({ part, notes }) => [part.name, notes]))
   return now.parts.flatMap(({ part, notes }) => {
-    const then = before.get(part.name) ?? []
-    return then.length === notes.length
-      ? notes.filter(({ atSec }, index) => Math.abs(atSec - then[index].atSec) > SAME_SEC)
-      : []
+    const then = before.get(part.name)
+    if (then?.length !== notes.length) return []
+    const moved = notes.filter(({ atSec }, n) => Math.abs(atSec - then[n].atSec) > SAME_SEC)
+    return moved.length > 0 ? [{ part, notes: moved }] : []
   })
 }
+
+/** The notes of the parts that are played in time. Where a pad or a texture begins nobody hears to a few hundredths of a second. */
+const timedIn = (parts: readonly Notes[]): PlayedNote[] =>
+  parts.flatMap(({ part, notes }) => (UNTIMED.includes(part.role) ? [] : notes))
 
 /** Whether one of some notes begins in a place, before the last half second of that. */
 const beginIn =
@@ -437,9 +475,15 @@ function isInTime(now: Timeline, was: Timeline): boolean {
   )
 }
 
+/** The tenth of a second at which a place begins, and the one after its last. */
+const tenthsOf = ({ startSec, endSec }: Stretch): [from: number, to: number] => [
+  Math.round(startSec / HOP_SEC),
+  Math.round(endSec / HOP_SEC),
+]
+
 /** How strong something is in a place, by its strength in each tenth of a second. */
-const strengthIn = (power: ArrayLike<number>, { startSec, endSec }: Stretch): number =>
-  meanOf(power, Math.round(startSec / HOP_SEC), Math.round(endSec / HOP_SEC))
+const strengthIn = (power: ArrayLike<number>, cut: Stretch): number =>
+  meanOf(power, ...tenthsOf(cut))
 
 /** How strong what is left of two renders is in each tenth of a second, once one is taken from the other. */
 function apartOf(was: RenderedPiece, now: RenderedPiece): Float32Array {
