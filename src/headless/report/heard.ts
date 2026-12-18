@@ -114,10 +114,10 @@ export function barsAtWork(
 /** Where the peaks of a piece were held down hard, each on its beat. Where none was, the one that was held down most. */
 export function heldDown({ rendered, measures }: HeardPiece): Spot[] {
   const { held = [], prepared } = rendered
-  return holding(held, ({ over }) => over - HELD_HARD).map(({ atSec, over }) => ({
-    ...tenthFrom(atSec, measures.whole.seconds, over),
-    beat: strikesOn(atSec, prepared.timeline),
-  }))
+  return holding(held, ({ over }) => over - HELD_HARD).map(({ atSec, over }) => {
+    const { startSec, beat } = strikesOn(atSec, prepared.timeline)
+    return { ...tenthFrom(startSec, measures.whole.seconds, over), beat }
+  })
 }
 
 /** The mean of a row of numbers from one tenth of a second to another. */

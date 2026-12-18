@@ -39,7 +39,9 @@ A time is found by what found the problem, from the figures it had already. In a
 piece that is done bar by bar. Bars that follow on each other are told as one
 stretch, from where the first of them begins, and it counts for as much as the
 worst of them. For `crowded_low_end` and `lopsided` bars shorter than two seconds
-are taken together until they last that long.
+are taken together until they last that long. A piece that does not go round is
+over with its last sound: a time that goes on to the end of the last section ends
+where the file does, and one that begins after that is left out.
 
 | What is said                              | When that is                                                                           |
 | ----------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -52,7 +54,7 @@ are taken together until they last that long.
 | `clipped`, `over_full_scale`              | The tenth of a second in which it is flat, or goes over full scale                     |
 | `cut_ending`, `sudden_end`                | The last two seconds. In words it is the second at which the sound ends                |
 | `wrong_notes`, `rubbing_notes`            | Each of those notes, wherever it is played. The longest first                          |
-| `low_thirds`                              | The bars that have them                                                                |
+| `low_thirds`                              | The bars in which one begins                                                           |
 | `muddy_pedal`                             | Each harmony into which low notes ring on. The most, the longest and the hardest first |
 | `lopsided`                                | The bars in which the band that is furthest over an even mix is over it                |
 | `same_again`                              | Each time the section is played from the third on. The last time first                 |
@@ -78,6 +80,11 @@ the bars in which it is lost. Two things are passed over:
   to come in, or is gone. A deep and slow wave on a level counts as coming in and
   dying away too: from about 12 dB on, where one round of it takes four bars.
 - **A part that was taken out.** Its level lies 60 dB under its highest.
+
+Parts that play the same thing together, note for note or in octaves, are one voice to an
+ear, as a flute is with the violins. What is left is asked of all of them at once, and they
+are told of together: `"pad", with "flute" along`. In the bars in which one of them does
+nothing, the other is told of by itself.
 
 The change that a report names for a part that is covered is for those bars, and
 leaves the others as they were written, with one exception. A move turns a part up
@@ -185,6 +192,11 @@ more of the bars that it plays in. Such a figure is to come the same each time, 
 hand rolls its chords, and slows the end down where no drum plays there. If a tune beside
 it is struck as evenly, the remark names the tune as what a hand can play.
 
+Which notes rub (`rubbing_notes`) and which low ones lie a third apart (`low_thirds`) is
+read off how long each is written, whoever plays them. A hand that holds a note into the
+next makes no rub that is not in the music, and one that lets go of it before its end
+takes none away.
+
 ## Whether the chords go round
 
 Beside a machine that plays its bars again and again the chords and the bass are mostly
@@ -275,11 +287,12 @@ told above, and counts in each of them who joins in:
   `effect`.
 
 A bar is bare where no more than two join in. It is not where one holds a tone for two beats
-or longer and another one moves, nor where the chords themselves move all through it. The
-remark is made where there are sixteen of those bars or more and more than half of them are
-bare. So a beginning, a break and an end can be as empty as they like. It says in how many
-bars that is so, and which of three are missing: a chord that is held, a shaker in
-sixteenths, a voice that answers where the chords rest.
+or longer and another one moves, nor where the chords themselves move all through it. How
+long a tone is held is read off what is written, whoever plays it. The remark is made where
+there are sixteen of those bars or more and more than half of them are bare. So a beginning,
+a break and an end can be as empty as they like. It says in how many bars that is so, and
+which of three are missing: a chord that is held, a shaker in sixteenths, a voice that
+answers where the chords rest.
 
 The limits were set beside finished pieces that are not in this repository. In two grooves
 that a listener found empty every bar was bare, and in fuller versions of the same two 16
@@ -1308,7 +1321,9 @@ in the report names what nothing looked at, as far as this piece has it:
 
 The text of a report has a line for the first of these alone, with the names of
 the parts, since a person can be asked whether those notes fit. It leaves out a
-part that is not heard, which is a problem of its own. One or another of the
+part that is not heard, which is a problem of its own. Once they heard that very
+version it asks nobody, and it leaves out each part of whose notes they said that
+they are `fine` or `wrong`, as in `recorded_notes: strings`. One or another of the
 rest is true of nearly every piece, and a line that is always there is not read
 any more. A complaint can be given under each of the six, as `timing` is above,
 and the score tells which of them would have caught most.
@@ -1395,8 +1410,8 @@ changes once a bar. Of a part that came or went nothing more than that is told.
 
 Each problem and each remark that came or went is named by its code and the part
 it is of, so of two parts with wrong notes the one that was mended is told. Where
-one of the two versions was made before a report could say a thing, the line does
-not say that it came or went.
+one of the two versions was made before a report could say a thing, or when it said
+it in fewer cases, the line does not tell that thing as new.
 
 [Beside recordings](#beside-recordings) both are read beside the same ones, and
 the line names each figure that lies outside of those in one of the two alone, as
@@ -1617,8 +1632,11 @@ For every problem and every remark, and for every figure that a report has of th
 whole, of a section, a part, a stretch, a note or a problem,
 `src/headless/__tests__/report-claims.ts` has a piece or a sound in which it
 holds, and a change that takes away what it measures. A test then requires that
-the claim is gone, or that the figure has moved as far as it has to. A code or a
-figure without such a row does not compile. What is only given back, such as a
+the claim is gone, or that the figure has moved as far as it has to. `missing`,
+`never_heard`, `covered_line`, `cut_music` and `as_made` are only said of the
+rehearsal of a game. Each of them has a bank and a script in
+`game-rehearse.test.ts`, as they are and once more with that put right. A code or
+a figure without such a row does not compile. What is only given back, such as a
 name, a tempo or the level of a part, is measured of nothing and has no row.
 `at`, `close`, `profile` and `unseen` have none either.
 

@@ -183,6 +183,25 @@ describe('a groove', () => {
     expect(await saidOf(other)).toEqual([])
   })
 
+  it('is told of by how long a note is written, whoever plays it', async () => {
+    // A hand lets go of a chord a good while before a rest.
+    const pad = (notes: string): Band => ({
+      pad: [{ ...(PAD[0] as JsonObject), performing: true }, notes],
+    })
+    const half = groove({ ...pad('[A3 C4]:2 r:2 | [A3 C4]:2 r:2'), shaker: SHAKER })
+    expect(await saidOf(half)).toEqual([])
+    // One that is held into the next bar joins that one too. The last two bars have the keys alone.
+    const into = groove(
+      { ...pad('r:3 [A3 C4]:1~ | [A3 C4]:1.2 r:2.8'), answer: ANSWER, hand: HAND },
+      { bars: 14 },
+      { form: 'A B' },
+    ) as { sections: { A: JsonObject } }
+    const { A } = into.sections
+    const alone = { ...(A.play as JsonObject), pad: 'off', answer: 'off', hand: 'off' }
+    const B = { ...A, bars: 2, play: alone }
+    expect(await saidOf({ ...into, sections: { A, B } })).toEqual([])
+  })
+
   it('is told in how many of its bars, and who would fill them', async () => {
     const count =
       'over drums that go round, no more than two others join the chords of "keys", the bass and the beat in 9 of 16 bars, and little lies between their strokes'

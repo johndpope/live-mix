@@ -155,6 +155,9 @@ interface Strange {
   readonly note: PlayedNote
 }
 
+/** How long a note is meant to be: as long as it is written, whoever plays it. */
+export const lasting = ({ durSec, writtenSec = durSec }: PlayedNote): number => writtenSec
+
 /** Every time a written note lies outside both the chord and the key, or rubs against the chord. */
 function* strangeIn(parts: readonly PlayedPart[], timeline: Timeline): Generator<Strange> {
   for (const { part, notes } of parts) {
@@ -170,7 +173,7 @@ function* strangeIn(parts: readonly PlayedPart[], timeline: Timeline): Generator
       const pitch = Math.round(note.note)
       if (has(pitch)) continue
       const strange = section.key !== undefined && !belongs(section.key, pitch)
-      const beats = timeline.beatAt(note.atSec + note.durSec) - timeline.beatAt(note.atSec)
+      const beats = timeline.beatAt(note.atSec + lasting(note)) - timeline.beatAt(note.atSec)
       const rubs = has(pitch - 1) && beats > RUBS_FROM - 0.1
       if (!strange && !rubs) continue
       const inBar = timeline.barAt(note.beat)
@@ -198,16 +201,30 @@ export function strangeNotes(
   return { outside: [...notes.outside.values()], rubbing: [...notes.rubbing.values()] }
 }
 
-/** When each of them is heard. The longest is the plainest. */
-export const strangeSpots = (
+/** When each of them is heard, and whose it is where somebody else has one that is not meant. The longest is the plainest. */
+export function strangeSpots(
   parts: readonly PlayedPart[],
   timeline: Timeline,
   how: Strange['how'],
-): Spot[] =>
-  [...strangeIn(parts, timeline)].flatMap(({ note: { atSec, durSec, beat }, ...each }) => {
-    const endSec = endsAt(atSec + durSec, timeline)
-    return each.how === how ? [{ startSec: atSec, endSec, weight: durSec, beat }] : []
+): Spot[] {
+  const those = [...strangeIn(parts, timeline)].filter((each) => each.how === how)
+  const placeIn = ({ beat }: PlayedNote): number => whole(beat * PLACES_IN_A_BEAT)
+  // A time is told by its beat, so it is of everybody who has one on that.
+  const on = new Map<number, Set<string>>()
+  for (const { found, note } of those) {
+    const place = placeIn(note)
+    on.set(place, (on.get(place) ?? new Set()).add(found.part))
+  }
+  const all = new Set(those.map(({ found }) => found.part))
+  return those.map(({ note }) => {
+    const { atSec, durSec, beat } = note
+    const meant = [...(on.get(placeIn(note)) ?? [])]
+    return {
+      ...{ startSec: atSec, endSec: endsAt(atSec + durSec, timeline), weight: durSec, beat },
+      ...(meant.length < all.size && { parts: meant }),
+    }
   })
+}
 
 /** When a note is over in the file. What is held over the end of a piece that goes round is heard at its start. */
 const endsAt = (sec: number, { loop, seconds }: Timeline): number =>
@@ -222,10 +239,10 @@ const chordAt = (chords: readonly TimedChord[], at: number): TimedChord['chord']
   chords.find(({ beat, beats }) => at >= beat - 1e-6 && at < beat + beats - 1e-6)?.chord
 
 /**
- * The bars of the piece in which a part plays a third or less where only
- * single notes are clear, each with when that is heard. A note that is still
- * let go while the next one begins is none of it: two notes are a third when
- * they sound together for half of the shorter one.
+ * The bars of the piece in which a part begins a third or less where only
+ * single notes are clear, each with when that is heard: from the second of the
+ * two on. A note that is still let go while the next one begins is none of it:
+ * two notes are a third when they are written together for half of the shorter one.
  */
 export function thirdsIn(
   { part, notes }: PlayedPart,
@@ -235,25 +252,23 @@ export function thirdsIn(
   if (!isPitched(part.sound)) return bars
   const low = notes.filter((each) => !isPiece(each) && each.note < LOW + THIRD)
   low.forEach((one, index) => {
-    const end = one.atSec + one.durSec
+    const end = one.atSec + lasting(one)
     for (const other of low.slice(index + 1)) {
-      const together = Math.min(end, other.atSec + other.durSec) - other.atSec
+      const together = Math.min(end, other.atSec + lasting(other)) - other.atSec
       if (together <= 0) break
       const apart = Math.abs(one.note - other.note)
       if (apart === 0 || apart > THIRD || Math.min(one.note, other.note) >= LOW) continue
-      if (together < Math.min(one.durSec, other.durSec) / 2) continue
-      const { beat } = one
+      if (together < Math.min(lasting(one), lasting(other)) / 2) continue
+      const { atSec: startSec, beat } = other
       const { bar: number } = timeline.barAt(beat)
-      const [startSec, endSec] = [other.atSec, endsAt(other.atSec + together, timeline)]
-      const before = bars.get(number) ?? {
-        ...{ startSec, endSec, weight: 0, beat },
-        ...{ number, place: placeOf(beat, timeline) },
-      }
+      const endSec = endsAt(startSec + together, timeline)
+      const before = bars.get(number)
+      const place = placeOf(beat, timeline)
+      const first = before && before.startSec <= startSec ? before : { startSec, beat }
       bars.set(number, {
-        ...before,
-        startSec: Math.min(before.startSec, startSec),
-        endSec: Math.max(before.endSec, endSec),
-        weight: before.weight + together,
+        ...{ startSec: first.startSec, beat: first.beat, number, place },
+        endSec: Math.max(before?.endSec ?? endSec, endSec),
+        weight: (before?.weight ?? 0) + together,
       })
     }
   })

@@ -32,6 +32,7 @@ import {
   type Report,
   reportSound,
 } from '../report'
+import { REPORT_FORMAT } from '../report/types'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
@@ -1053,7 +1054,7 @@ describe('a blind reel', () => {
       expect(work.document).toEqual(document)
       // What is measured of it is told of all of it alone: what is wrong in it would name its seconds.
       expect(report).toEqual({
-        ...{ format: 1, title: 'Reel of In doubt', problems: [], remarks: [] },
+        ...{ format: REPORT_FORMAT, title: 'Reel of In doubt', problems: [], remarks: [] },
         whole: expect.objectContaining({ channels: 2 }) as unknown,
       })
       expect(work.report).toEqual(report)

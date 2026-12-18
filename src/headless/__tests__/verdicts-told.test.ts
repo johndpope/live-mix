@@ -123,6 +123,44 @@ describe('the last line of a report', () => {
     expect(await measured(OF, host)).toContain(` said "good". Wrong: ${what}. keep_verdict `)
   })
 
+  it.each([
+    ['nothing of them', { said: 'lovely' }, '"lead" and "strings", which are recordings.'],
+    ['that they fit', { fine: ['recorded_notes'] }, undefined],
+    ['that they do not', { wrong: ['recorded_notes'] }, undefined],
+    [
+      'of one part that they do',
+      { fine: ['recorded_notes: strings'] },
+      '"lead", which is a recording.',
+    ],
+    // Said of all of them, and then of whom it was: the other one's are as unknown as before.
+    [
+      'whose do not',
+      { wrong: ['recorded_notes', 'recorded_notes: strings'] },
+      '"lead", which is a recording.',
+    ],
+    // Those of the bass are written, so what they mean is all that is a recording.
+    ['whom they clash with', { wrong: ['recorded_notes: clash with the bass'] }, undefined],
+  ])(
+    'asks for the notes in its recordings no more where they heard it and said %s',
+    async (_, said, left) => {
+      const { made, told, host } = talk()
+      const parts = ['lead', 'strings']
+      const its = report(HARBOUR.title, { unseen: [{ code: 'recorded_notes', parts }] })
+      const lineOf = async (of: string): Promise<string | undefined> =>
+        /^not looked at: the notes in (.+)$/m.exec(
+          (await callTool(measureAudio, { of }, host)).text,
+        )?.[1]
+      const ASKED = '"lead" and "strings", which are recordings. Ask the person whether they fit.'
+      await made(HARBOUR.title, its)
+      expect(await lineOf(OF)).toBe(ASKED)
+      await told({ of: OF, ...said })
+      expect(await lineOf(OF)).toBe(left)
+      // It is an answer on that version, and the next one can have others.
+      await made(HARBOUR.title, its)
+      expect(await lineOf('harbour-at-six@2')).toBe(ASKED)
+    },
+  )
+
   it('is of that very version, and of no other that had its name', async () => {
     const its = talk()
     await its.made(HARBOUR.title, HARBOUR)

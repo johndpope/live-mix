@@ -16,6 +16,7 @@ import {
   type PartReport,
   type PieceReport,
   type Problem,
+  type ProblemCode,
   type RemarkCode,
   type Report,
   type WholeReport,
@@ -35,15 +36,36 @@ const BANDS_OF_A_PIECE = 2
 /** Values this near to each other count as one. */
 const TOGETHER = 0.25
 
-/** What a report from before `unseen` was kept in one could not say, whatever the piece was like. */
-const SAID_SINCE: readonly RemarkCode[] = [
-  'too_peaky',
-  'sudden_end',
-  'struck_at_once',
-  'one_touch',
-  'no_figure',
-  'bare',
-]
+/**
+ * What a report could not say at first, or said in fewer cases than it does now,
+ * and the format of those that say it as it is said now. Where only one of two
+ * says it, and the other was made too early to, it is no news.
+ */
+export const SAID_FROM: Readonly<Partial<Record<ProblemCode | RemarkCode, number>>> = {
+  // It took nothing at all for silence, and not what is next to nothing.
+  silent: 1,
+  // It did not know what the effects of a group and of the mix leave of a part.
+  silent_part: 1,
+  // It went by whole sections, then by one bar or two and by what comes in or dies away. Until 2
+  // a part was not told of in bars in which one that it goes along with elsewhere did nothing.
+  hidden_part: 2,
+  // It went by the whole, and not by some of its bars.
+  lopsided: 1,
+  too_peaky: 1,
+  sudden_end: 1,
+  struck_at_once: 1,
+  one_touch: 1,
+  muddy_pedal: 1,
+  // Nobody counted whether chords come back to a rhythm, and who joins them.
+  no_figure: 2,
+  bare: 2,
+  // They went by how long a hand holds a note, and not by how long it is written.
+  rubbing_notes: 2,
+  low_thirds: 2,
+}
+
+/** The format that a report is in. The first ones were called 1 as well, and had nothing of what came near. */
+const formatOf = ({ format, close }: Report): number => (close ? format : 0)
 
 /** Whether one of them was changed into the other, or is another sound that it is set beside. */
 export type Compared = 'since' | 'beside'
@@ -101,15 +123,17 @@ export function compareReports(
 ): string[] {
   const words = WORDS[how]
   const louder = change(loudnessIn(before), loudnessIn(after)) ?? 0
-  const problems = [before, after].map((report) => report.problems.map(problemNamed))
+  const problems = [before, after].map(
+    (report) => new Map(report.problems.map((each) => [problemNamed(each), each.code])),
+  )
   return [
-    ...told(Math.abs(louder) >= LOUDER, `the whole ${signed(louder)} dB`),
+    ...told(isFar(louder, LOUDER), `the whole ${signed(louder)} dB`),
     ...(before.piece && after.piece
       ? piecesApart(before.piece, after.piece, louder, words, documents)
       : []),
     ...(before.game && after.game ? gamesApart(before.game, after.game) : []),
     ...figuresApart(before, after, louder, words),
-    ...inOneAlone(problems, words.problems),
+    ...inOneAlone(knownToBoth(problems, before, after), words.problems),
     ...remarksApart(before, after, words),
   ]
 }
@@ -122,8 +146,12 @@ const loudnessIn = ({ whole }: Report): number | null => whole.loudness ?? whole
 const change = (from: number | null, to: number | null): number | null =>
   from === null || to === null ? null : to - from
 
+/**
+ * Whether a figure moved by as much as that. They have one decimal, and so has
+ * what lies between two of them: -13.8 less -14 comes out a hair under 0.2.
+ */
 const isFar = (by: number | null, enough: number): by is number =>
-  by !== null && Math.abs(by) >= enough
+  by !== null && Math.abs(rounded(by)) >= enough
 
 /** Those of some things that only the first of two has, and those that only the second has. */
 const inOne = (
@@ -140,7 +168,7 @@ const inOne = (
 /** What is different in the figures of the whole. */
 function figuresApart(before: Report, after: Report, louder: number, words: Words): string[] {
   const [was, is] = [before.whole, after.whole]
-  const seconds = is.seconds - was.seconds
+  const seconds = rounded(is.seconds - was.seconds, 3)
   const peak = (change(was.peak, is.peak) ?? louder) - louder
   const range = change(was.range, is.range)
   // One that is silent has nothing of any of it, and that is a problem which is told.
@@ -151,7 +179,7 @@ function figuresApart(before: Report, after: Report, louder: number, words: Word
       `${rounded(Math.abs(seconds))} s ${seconds > 0 ? 'longer' : 'shorter'}`,
     ),
     ...(areHeard ? balanceApart(before, after, words) : []),
-    ...told(Math.abs(peak) >= PEAKS, `its peaks ${signed(peak)} dB over its loudness`),
+    ...told(isFar(peak, PEAKS), `its peaks ${signed(peak)} dB over its loudness`),
     ...(before.piece && after.piece ? heldApart(before.piece, after.piece, words) : []),
     ...(isFar(range, OPENED) ? [`its range ${signed(range)} LU`] : []),
     ...(areHeard ? sidesApart(was, is, words) : []),
@@ -207,7 +235,7 @@ const heldApart = (
   { there, unheld }: Words,
 ): string[] =>
   told(
-    Math.abs(is - was) >= PEAKS,
+    isFar(is - was, PEAKS),
     is > 0
       ? `its peaks held down ${is.toFixed(1)} dB, ${there} ${was.toFixed(1)}`
       : `its peaks ${unheld}, ${there} ${was.toFixed(1)} dB`,
@@ -380,18 +408,25 @@ function remarksApart(before: Report, after: Report, words: Words): string[] {
   const unlike = [
     ...(areBeside || !(before.profile ?? after.profile) ? [] : BESIDE),
     ...(areBeside ? figureRemarks : []),
-    ...([before, after].some(isFromBefore) ? SAID_SINCE : []),
   ]
   const outside = both.map(({ profile }) => (profile?.outside ?? []).map(({ figure }) => figure))
   const remarks = both.map((report) => report.remarks.filter(({ code }) => !unlike.includes(code)))
   // A report from before has no parts on a remark, so of such a one the code alone is compared.
   const bare = remarks.flat().flatMap(({ code, parts }) => (parts ? [] : [code]))
-  const names = remarks.map((some) =>
-    some.flatMap(({ code, parts = [] }) =>
-      bare.includes(code) ? [code] : parts.map((part) => `${code} ${quoted(part)}`),
-    ),
+  const names = remarks.map(
+    (some) =>
+      new Map(
+        some.flatMap(({ code, parts = [] }) =>
+          (bare.includes(code) ? [code] : parts.map((part) => `${code} ${quoted(part)}`)).map(
+            (name) => [name, code] as const,
+          ),
+        ),
+      ),
   )
-  return [...inOneAlone(outside, words.outside), ...inOneAlone(names, words.remarks)]
+  return [
+    ...inOneAlone(outside, words.outside),
+    ...inOneAlone(knownToBoth(names, before, after), words.remarks),
+  ]
 }
 
 /** Whether both are read beside the same recordings. One that is among them is read beside the others alone. */
@@ -401,8 +436,17 @@ const isBesideOne = (was?: ProfileReport, is?: ProfileReport): boolean =>
   was.of === is.of &&
   (was.oneOf ?? is.oneOf) === undefined
 
-/** Whether a piece was reported on before `unseen` was kept in a report. */
-const isFromBefore = ({ piece, unseen }: Report): boolean => piece !== undefined && !unseen
+/** The names of what each of two says, but for what one says alone and the other was made too early to say. */
+const knownToBoth = (
+  said: readonly ReadonlyMap<string, ProblemCode | RemarkCode>[],
+  before: Report,
+  after: Report,
+): string[][] =>
+  [after, before].map((other, n) =>
+    [...said[n]].flatMap(([name, code]) =>
+      said[1 - n].has(name) || formatOf(other) >= (SAID_FROM[code] ?? 0) ? [name] : [],
+    ),
+  )
 
 /** Those that only the first of two has and those that only the second has, each under what is said of it. */
 function inOneAlone(names: readonly (readonly string[])[], [first, second]: Pair): string[] {
