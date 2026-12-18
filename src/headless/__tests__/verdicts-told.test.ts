@@ -89,6 +89,15 @@ describe('the last line of a report', () => {
     )
   })
 
+  it('names a sound that they liked in a trial, with their words behind it', async () => {
+    const { trial, told, host } = talk()
+    const { name } = await trial()
+    await told({ of: name, liked: ['2: okay, but too bright', '4', 'the tempo'] })
+    expect(await measured(name, host)).toContain(
+      ' They liked "Upright soft", "Slow glass" ("okay, but too bright") and "the tempo". ',
+    )
+  })
+
   it('has their last words, and of the rest what still stands', async () => {
     const { made, told, host } = talk()
     await made(HARBOUR.title, HARBOUR)

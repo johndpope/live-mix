@@ -537,7 +537,7 @@ export const keepVerdict: HeadlessTool = {
   name: 'keep_verdict',
   title: 'Keep what a person said',
   description: [
-    'Keeps what a person said of something made here. Call it whenever they speak of one:',
+    'Keeps what a person says of something made here. Call it each time:',
     '{"of":"harbour-at-six@2","said":"nice, but late claps","liked":["the bass"],"wrong":["timing: late claps"]}',
     '"of" alone tells what they said of that, {} all they said and what came of it.',
   ].join('\n'),
@@ -550,7 +550,7 @@ export const keepVerdict: HeadlessTool = {
           'What they heard: harbour-at-six@2, reel-of-harbour-at-six@1, trial-of-chords@1.',
       },
       said: { type: 'string', description: 'Their own words.' },
-      liked: { ...names, description: 'Words, or numbers in a trial.' },
+      liked: { ...names, description: 'Words, or in a trial numbers: "5: but dark".' },
       wrong: { ...names, description: 'Report codes, words, or numbers in a trial.' },
       fine: { ...names, description: 'Codes they did not hear, or words taken back.' },
       yes: { ...numbers, description: 'Places of a reel.' },

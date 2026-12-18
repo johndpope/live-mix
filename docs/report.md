@@ -1983,15 +1983,16 @@ after the other, are two, and one that was moved is still the same. An answer
 calls it by its name, without the folder that it lies in. What nothing looks for
 is listed under the name of the reel, and that name in `of` takes it off.
 
-In a trial, `liked` and `wrong` take the numbers of its sounds. What they chose is kept
-by the sound and its preset, with what it was heard as. A file goes by what is in it
-there as well, and what was made here by what it was made from. A sound they did not
-like is still offered, and `reject` is for what they never want again. Whoever makes a
-piece in which a part plays one of these, as what it was heard as, is told so with their
-words, and can take another. Of what they liked nobody who makes a piece is told a sound
-that was rejected since. Where they like one that is, the answer says that it is still
-left out, and why, with the `allow` that offers it again: a liking takes no rejection
-back.
+In a trial, `liked` and `wrong` take the numbers of its sounds. One that is fine but for
+something is liked, with their words behind the number, as `"2: but too bright"`, and
+whoever is told that they liked it is told those as well. What they chose is kept by the
+sound and its preset, with what it was heard as. A file goes by what is in it there as
+well, and what was made here by what it was made from. A sound they did not like is
+still offered, and `reject` is for what they never want again. Whoever makes a piece in
+which a part plays one of these, as what it was heard as, is told so with their words,
+and can take another. Of what they liked nobody who makes a piece is told a sound that
+was rejected since. Where they like one that is, the answer says that it is still left
+out, and why, with the `allow` that offers it again: a liking takes no rejection back.
 
 What they liked in a blind reel is told to nobody who makes a piece, since it can be
 what was spoilt there. With nothing in it the tool tells it, under the name of the reel.

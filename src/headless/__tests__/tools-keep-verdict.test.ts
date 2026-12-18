@@ -1713,6 +1713,27 @@ describe('a choice in a trial', () => {
     )
   })
 
+  it.each([
+    ['2', '2: too bright', 'but too bright'],
+    ['Slow glass: okay', '2: too bright', 'okay, but too bright'],
+    // Where their words have a but already they stay as they are.
+    ['2', '2: Okay. But too bright', 'Okay. But too bright'],
+    ['2: okay', '2: but too bright', 'okay, but too bright'],
+    ['2: okay, but too bright', '2: too bright', 'okay, but too bright'],
+    ['2: okay, but too bright', '2', 'okay, but too bright'],
+  ])('is liked with a but behind it where it is in both: %s, and %s', async (yes, no, both) => {
+    await trial()
+    const of = 'trial-of-chords@1'
+    const liked = [`2: ${both}`]
+    expect(await wrong({ of, liked: [yes, '4'], wrong: [no, '4'] })).toEqual([
+      '2 is in "liked" and in "wrong". Send it in one of the two.',
+      `4 is in "liked" and in "wrong". Send it in one of the two. One that is fine but for something goes into "liked" with their words behind the number: "liked":${JSON.stringify(liked)}.`,
+    ])
+    await call({ of, liked })
+    const [{ chosen }] = await kept()
+    expect(chosen?.sounds).toMatchObject([{ number: 2, liked: true, words: both }])
+  })
+
   it('is by number where two of its sounds go by one name', async () => {
     await trial()
     expect(

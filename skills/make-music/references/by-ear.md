@@ -49,6 +49,7 @@ Give them the file and the names by number. Ask which they like, and which they 
 
 - `as` says what they are heard as. Without it that is what the first one is.
 - What is rejected is offered by no search again. A piece that names it still plays it, and its answer says so.
+- "Okay, but too bright" goes to `liked`, as `"2: but too bright"`.
 - "Not this one" rejects nothing: it goes to `wrong`, as `"2: a funeral"`, and a piece that plays it as the same is told so. Only "never again" rejects, and `whole` only where they said it of the whole folder, series or instrument. `allow` takes it back.
 
 ## The seconds in doubt

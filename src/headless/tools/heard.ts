@@ -211,10 +211,14 @@ function ownLine(name: string, own: readonly Verdict[], all: readonly Verdict[])
   const heard = `The person heard this on ${dayOf(last)}`
   const rest = askFor(name)
   const { wrong, fine } = standingIn(own, all)
-  const liked = likedIn(own).flatMap(({ sound, words = sound }) => words ?? [])
+  const liked = likedIn(own).map(({ sound, words = '' }) =>
+    sound === undefined
+      ? quoted(words)
+      : `${quoted(sound)}${words === '' ? '' : ` (${quoted(words)})`}`,
+  )
   const lists: readonly (readonly [what: string, those: readonly string[]])[] = [
     ['Wrong:', wrong],
-    ['They liked', liked.map(quoted)],
+    ['They liked', liked],
     ['Fine:', fine],
   ]
   const around = said === undefined ? '. ' : ' and said "...". '
