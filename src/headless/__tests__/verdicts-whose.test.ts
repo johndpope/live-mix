@@ -266,6 +266,26 @@ describe('the folder that a verdict is of', () => {
     for (const all of [others, [own, ...others, ...others]]) await whose(all, here)
     expect(asked).toEqual(['all', 'rain@1'])
   })
+
+  it('is looked for in all that they heard, and in no more than some of it at a time', async () => {
+    const all = Array.from({ length: 70 }, (_, n) => versionOf(`rain${n}`, 1, 'piece'))
+    let [now, most] = [0, 0]
+    const works = {
+      all: () => Promise.resolve(all.map((its) => ({ ...its, name: its.title, versions: [1] }))),
+      open: async (name: string): Promise<FoundWork> => {
+        most = Math.max(most, (now += 1))
+        await Promise.resolve()
+        now -= 1
+        const work = all.find((each) => each.name === name)
+        return work ? { work } : { wrong: 'nothing', near: [] }
+      },
+    }
+    // Another one has its name here, which only its document tells.
+    const others = all.map(({ name }) => on(name, { digest: 'other' }))
+    const its = { asked: [], here: hereIn(works) }
+    expect(await whatOf(others, its)).toEqual(others.map(() => isUnknown))
+    expect(most).toBeLessThanOrEqual(32)
+  })
 })
 
 describe('the kind of thing that a verdict is on', () => {
@@ -401,6 +421,18 @@ describe('pieces of one title in several folders', () => {
     expect(under(await here.before(), ELSEWHERE)).toEqual([said(DULL), since])
   })
 
+  it('have what was not said again of a later version told last, however new it is', async () => {
+    const [one, two, here] = await rainIn('one', 'two', HERE)
+    await one.hears({ of: 'rain@1', wrong: [DULL] })
+    await two.hears({ of: 'rain@1', wrong: [DROPS] })
+    await two.made('Rain')
+    await two.hears({ of: 'rain@2', said: 'nice' })
+    expect(under(await here.before(), ELSEWHERE)).toEqual([
+      said(DULL),
+      `${said(DROPS)}, not said again of rain@2 there`,
+    ])
+  })
+
   it('are asked about and taken back each in its own folder, which is said where one is in another', async () => {
     const [there, here] = await rainIn(THERE, HERE)
     const tells = 'keep_verdict with a name in "of" tells all they said of it'
@@ -419,6 +451,18 @@ describe('pieces of one title in several folders', () => {
     )
     await here.hears({ of: 'rain@1', fine: [DULL] })
     expect(await here.lessons()).toEqual([])
+  })
+
+  it('have that taken off of each apart where they like in the one what they called wrong in both', async () => {
+    const [there, here] = await rainIn(THERE, HERE)
+    for (const { hears } of [there, here]) await hears({ of: 'rain@1', wrong: [DROPS] })
+    await here.made('Rain')
+    // What they like in one piece says nothing of another one.
+    expect(await here.hears({ of: 'rain@2', liked: [DROPS] })).toContain(
+      `That takes off the lesson from what they said of rain@1: "${DROPS}".`,
+    )
+    const text = await here.before()
+    expect([under(text, OWN), under(text, ELSEWHERE)]).toEqual([[], [said(DROPS)]])
   })
 
   it('are told of with where a later one is, by its name where nothing before that says it', async () => {
@@ -512,6 +556,45 @@ describe('a sound, a rehearsal and a piece of one title', () => {
         expect(text).not.toContain(DROPS)
       }
       expect(await lessons()).toEqual([saidOnce(DULL, 'rain')])
+    },
+  )
+
+  it.each<WorkKind>(['sound', 'rehearsal'])(
+    'have words of their own also in another folder than the piece: a %s',
+    async (kind) => {
+      const { host, made, hears } = studio()
+      await made('Rain', report('Rain'), { kind })
+      await hears({ of: 'rain@1', wrong: [DULL], liked: [DROPS] })
+      const other = studio({ ...host, works: markedWorks(THERE) })
+      for (let versions = 0; versions < 2; versions += 1) {
+        const text = await other.before('Rain')
+        expect(text).not.toContain(DULL)
+        expect(text).not.toContain(DROPS)
+        await other.made('Rain')
+      }
+    },
+  )
+
+  it.each<readonly [WorkKind, WorkKind]>([
+    ['piece', 'sound'],
+    ['sound', 'piece'],
+  ])(
+    'have codes of their own: what nothing looks for in a %s is not read by those of a %s',
+    async (kind, other) => {
+      const { made, hears, lessons } = studio()
+      for (const [title, its, words] of [
+        ['Rain', kind, 'material: too harsh'],
+        ['Door', other, 'rooms: too harsh'],
+        ['Snow', kind, 'too harsh'],
+      ] as const) {
+        const { name } = await made(title, report(title), { kind: its })
+        await hears({ of: name, wrong: [words] })
+      }
+      // Said without a code, it is under the one that they had given it in things of that kind.
+      expect(await lessons()).toEqual([
+        `"too harsh" anywhere in a ${kind}, said of 2 ${kind}s.`,
+        saidOnce('rooms: too harsh', 'door'),
+      ])
     },
   )
 

@@ -214,6 +214,7 @@ describe('how often a report was right', () => {
     ['with one of those that is none', { unsure: [2, null] }],
     ['with a reel that is none', { reel: 5 }],
     ['with a reel of no places', { reel: { digest: 'aaaabbbbcccc' } }],
+    ['with a reel of no kind of thing', { reel: { ...REEL, kind: 5 } }],
     ['with choices that are none', { chosen: { as: 'pad', sounds: 5 } }],
     ['with choices for nothing', { chosen: { sounds: [CHOICE] } }],
     ...(['number', 'id', 'name', 'liked'] as const).map((has): [string, JsonObject] => [
@@ -221,6 +222,10 @@ describe('how often a report was right', () => {
       { chosen: { as: 'pad', sounds: [{ ...CHOICE, [has]: null }] } },
     ]),
     ['with a preset that is none', { chosen: { as: 'pad', sounds: [{ ...CHOICE, preset: 5 }] } }],
+    [
+      'with a file in which there is nothing',
+      { chosen: { as: 'pad', sounds: [{ ...CHOICE, content: 5 }] } },
+    ],
     ['with a report that is none', { report: null }],
     ['with a report of no problems', { report: { ...REPORT, problems: undefined } }],
     ['with a report of no remarks', { report: { ...REPORT, remarks: undefined } }],
