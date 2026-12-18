@@ -1656,7 +1656,9 @@ Each problem and each remark that came or went is named by its code and the part
 it is of, so of two parts with wrong notes the one that was mended is told. Where the
 earlier of two reports was made before a report could say a thing, or when it said it
 in fewer cases, the line does not tell that thing as new. Of two that were both made
-then it tells whatever one of them says alone.
+then it tells whatever one of them says alone. How loud each part is behind the
+effects of the `mix` was once read off the finished file. Beside such a version the
+line says so, and not which parts are louder or softer.
 
 [Beside recordings](#beside-recordings) both are read beside the same ones, and
 the line names each figure that lies outside of those in one of the two alone, as

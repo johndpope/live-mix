@@ -126,6 +126,43 @@ describe('two versions of a piece', () => {
     expect(by([-2, -2, -2])).toEqual([])
   })
 
+  it('are not told apart by how loud each part is where one of them had that off the file', async () => {
+    const still = { device: 'utility', params: { gainDb: 0 } }
+    const { report } = await reporter.of({ ...THREE, mix: { effects: [still] } })
+    const { piece } = report
+    if (!piece) throw new Error('there is no piece in the report')
+    const louder = <T extends { readonly loudness: number | null }>(by: number, its: T): T => ({
+      ...its,
+      loudness: (its.loudness ?? 0) + by,
+    })
+    // The older one is 2 dB softer, with "low" 3 dB up in it.
+    const parts = piece.parts.map((part) => louder(part.name === 'low' ? 1 : -2, part))
+    const sections = piece.sections.map((section) => louder(-2, section))
+    const whole = louder(-2, { ...report.whole, peak: (report.whole.peak ?? 0) - 2 })
+    const older = (format: number, its: Partial<typeof piece> = {}): Report => ({
+      ...{ ...report, format, whole },
+      piece: { ...piece, parts, sections, ...its },
+    })
+    const moved = ['the whole +2.0 dB', '"low" -3.0 dB against the rest']
+    const another = (there: string): string =>
+      `how loud each part is was measured in another way ${there}, and is not compared`
+    expect(compareReports(older(4), report)).toEqual(moved)
+    expect(compareReports(older(3), report)).toEqual(['the whole +2.0 dB', another('before')])
+    expect(compareReports(report, older(3), 'beside')).toEqual([
+      'the whole -2.0 dB',
+      another('there'),
+    ])
+    // Nor is it said how far the rest moved where one of them is new.
+    expect(compareReports(older(3, { parts: parts.slice(0, 1) }), report)).toEqual([
+      'the whole +2.0 dB',
+      '"high" and "wind" new',
+      another('before'),
+    ])
+    // Two of the older ones had it in one way, and so had one with nothing over the whole.
+    expect(compareReports(older(3), { ...report, format: 3 })).toEqual(moved)
+    expect(compareReports(older(3, { through: undefined }), report)).toEqual(moved)
+  })
+
   it('differ in each figure of the whole that moved, as two files do', async () => {
     const { report } = await reporter.of(THREE)
     const { whole } = report
@@ -551,11 +588,12 @@ describe('two versions of a piece', () => {
 
   // The numbers are written out: read from the table that the comparing goes by they would hold for any.
   it.each<[format: number, codes: readonly (ProblemCode | RemarkCode)[]]>([
-    [1, ['silent', 'silent_part', 'too_peaky', 'sudden_end', 'dry', 'clean']],
-    [2, ['hidden_part', 'crowded_low_end', 'rubbing_notes', 'low_thirds']],
+    [1, ['silent', 'too_peaky', 'sudden_end', 'dry', 'clean']],
+    [2, ['crowded_low_end', 'rubbing_notes', 'low_thirds']],
     [2, ['struck_at_once', 'one_touch', 'no_figure', 'bare']],
     [2, ['ringing_stroke', 'held_noise', 'off_the_beat']],
     [3, ['as_made']],
+    [4, ['silent_part', 'hidden_part']],
   ])(
     'call new beside a report of format %d, and of none before, that it is %j',
     async (from, codes) => {
