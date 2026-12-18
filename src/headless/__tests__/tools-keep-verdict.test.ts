@@ -346,7 +346,11 @@ describe('what a person said of a piece', () => {
     for (const said of all) await call({ of: 'harbour-at-six@1', ...said })
     expect(await told({})).toContain('\n- harbour-at-six@1: "late claps"\n')
     await call({ of: 'harbour-at-six@1', fine: ['timing: late claps'] })
-    expect(await told({})).not.toContain('claps')
+    // It is named once more, as what they no longer call wrong.
+    const claps = (await told({})).split('\n').filter((line) => line.includes('claps'))
+    expect(claps).toEqual([
+      '1 matter they spoke of again and no longer call wrong: "late claps" (harbour-at-six@1).',
+    ])
   })
 
   it('stands beside other words with a code, and beside those on another work', async () => {
@@ -2002,7 +2006,9 @@ describe('the score', () => {
     await call({ of: 'harbour-at-six@1', fine: ['the end is odd'] })
     const score = await told({})
     expect(score).not.toContain('from what they said and stand by')
-    expect(score).toContain('1 matter they spoke of again and no longer call wrong.')
+    expect(score).toContain(
+      '1 matter they spoke of again and no longer call wrong: "the end is odd" (harbour-at-six@1).',
+    )
   })
 
   /** The lessons as they are told, each with the call that stands in it. */

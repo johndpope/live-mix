@@ -11,6 +11,7 @@ import {
   lessonCounts,
   lessonsOf,
   lessonsOfOne,
+  settledIn,
   unseenFine,
 } from '../listening/lessons'
 import { unheldIn } from '../listening/reel-answers'
@@ -502,7 +503,8 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   const now = await howOff(lessons, host, here)
   const fine = unseenFine(all)
   const complaints = tally.complaints.filter(({ label }) => !label || !fine.labels.has(label))
-  const standing = lessonStanding(lessons, lessonCounts(all), isHere, now)
+  const counts = { ...lessonCounts(all), settled: settledIn(all) }
+  const standing = lessonStanding(lessons, counts, isHere, now)
   const lost = [...unread, ...reelsUnread(await whyNotCounted(all, host, records))]
   const turnedDown = await allRejected(host)
   const never = await rejectedList(host, turnedDown)

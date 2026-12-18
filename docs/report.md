@@ -1860,7 +1860,9 @@ said no to in another version, for as long as [that no holds](#the-seconds-in-do
 is counted as without an answer, and no reel would ask about it.
 
 What nothing looks for is listed as long as they stand by it. How much of that they
-called fine since, in whichever version, is told by its number alone.
+called fine since, in whichever version, is told by its number alone. Of all that they
+spoke of again and no longer call wrong, the three that they had said last are named and
+the others counted. Each has the version it was said of behind it, which tells it whole.
 
 What they liked is a sound of a trial with what it was heard as, or anything else in
 their words. There are a dozen of them at most, and fewer where there is much else to

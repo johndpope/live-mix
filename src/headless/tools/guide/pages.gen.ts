@@ -195,7 +195,7 @@ A lesson is their own complaint, read again as something a piece can be held to.
 
 \`keep_verdict\` with \`{}\` says which lessons hold and where each holds. It says how each one it names is taken off once they say that it is fine, with the call where that fits in the line. That names the newest version, since "it is fine now" is a word on what they hear now: of the one they called wrong, it would say that they never heard it there. It counts two things apart:
 
-- **Matters they spoke of again and no longer call wrong**, which is what has stopped coming back.
+- **Matters they spoke of again and no longer call wrong**, which is what has stopped coming back. The three they had said last are named.
 - **Lessons nobody has spoken of since**, which is silence and is no repair. Ask about one of those before you count it mended.
 
 ## A lesson and a \`taste.md\`

@@ -220,6 +220,32 @@ describe('how the lessons stand', () => {
     ])
   })
 
+  it('names what stopped coming back, three at most, and counts the others', () => {
+    const settled = [
+      lesson(),
+      coded({ lately: 'hidden_part: the pad' }),
+      coded({ isAsked: true, versions: ['low-tide@4'] }),
+      lesson({ words: 'it drags', heard: [{ of: 'harbour@7', isElsewhere: true }] }),
+      lesson({ words: 'the end is odd' }),
+    ]
+    const those = [
+      `"${SHORT}" (harbour@2)`,
+      '"hidden_part: the pad" (harbour@2)',
+      'hidden_part of pad (low-tide@4)',
+    ]
+    const lineOf = (all: readonly Lesson[]): string | undefined =>
+      lessonStanding([], { stopped: all.length, unspoken: 0, settled: all }).at(-1)
+    expect(lineOf(settled)).toBe(
+      `5 matters they spoke of again and no longer call wrong: ${those.join(', ')} and 2 more.`,
+    )
+    expect(lineOf(settled.slice(0, 3))).toBe(
+      `3 matters they spoke of again and no longer call wrong: ${those[0]}, ${those[1]} and ${those[2]}.`,
+    )
+    expect(lineOf(settled.slice(3, 4))).toBe(
+      '1 matter they spoke of again and no longer call wrong: "it drags" (harbour@7 in another folder).',
+    )
+  })
+
   it('writes the calls by what is still here', () => {
     const [, line] = lessonStanding([lesson()], { stopped: 0, unspoken: 0 }, () => false)
     expect(line).toBe(lessonLine(lesson(), () => false))

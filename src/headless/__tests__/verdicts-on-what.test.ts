@@ -108,7 +108,9 @@ describe('an answer to a reel of one variation of a sound', () => {
     await its.hears({ of: 'door@1-1', fine: ['it rattles'] })
     expect(await its.told({})).toContain(line)
     await its.hears({ of: 'door@1-2', fine: ['it rattles'] })
-    expect((await its.told({})).join('\n')).not.toContain('it rattles"')
+    expect((await its.told({})).filter((each) => each.includes('it rattles"'))).toEqual([
+      '1 matter they spoke of again and no longer call wrong: "it rattles" (door@1-2).',
+    ])
   })
 
   it('is held against the report on that one, which is kept beside it', async () => {

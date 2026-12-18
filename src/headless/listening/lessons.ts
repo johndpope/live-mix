@@ -954,6 +954,23 @@ export function wrongElsewhere(works: ReadonlySet<string>, verdicts: readonly Ve
   )
 }
 
+/** The matters that they called wrong and took back whole since, of each work that they had said them of. */
+const stoppedIn = (all: readonly (readonly Wrong[])[]): (readonly Wrong[])[] =>
+  all.filter((its) => its.every(({ isGone, isOfOne }) => isGone && !isOfOne))
+
+/** What has stopped coming back, each matter as the lesson that it was, the newest first. */
+export function settledIn(verdicts: readonly Verdict[]): Lesson[] {
+  const series = seriesIn(verdicts)
+  return stoppedIn(byMatter(series))
+    .map((its) =>
+      lessonOf(
+        its.map(({ word }) => word),
+        series,
+      ),
+    )
+    .sort((one, other) => other.turn - one.turn)
+}
+
 /** How the lessons stand, which is how the loop is seen to be working. */
 export interface LessonCounts {
   /** Matters they called wrong and took back whole since, of each work that they had said them of. */
@@ -971,7 +988,6 @@ export interface LessonCounts {
 export function lessonCounts(verdicts: readonly Verdict[]): LessonCounts {
   const series = seriesIn(verdicts)
   const all = byMatter(series)
-  const stopped = all.filter((its) => its.every(({ isGone, isOfOne }) => isGone && !isOfOne))
   const left = all.map(standingIn)
   const isFineBefore = (word: Telling): boolean => {
     const said = series.get(word.work)?.all ?? []
@@ -980,5 +996,5 @@ export function lessonCounts(verdicts: readonly Verdict[]): LessonCounts {
   const unspoken = left.filter(
     (told) => once(told.map(({ message }) => message)).length === 1 && !told.some(isFineBefore),
   )
-  return { stopped: stopped.length, unspoken: unspoken.length }
+  return { stopped: stoppedIn(all).length, unspoken: unspoken.length }
 }

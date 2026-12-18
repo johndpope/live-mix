@@ -3,6 +3,7 @@
 // taken off. Whoever makes a piece is told once, for all of them, that the person's
 // word alone does that: the maker never sends the call for them.
 
+import { listed } from '../names'
 import { listedShort } from '../report/say'
 import { counted, quotedUpTo } from '../say'
 import { readWorkName, versionName } from '../tools/works'
@@ -12,6 +13,10 @@ import { type IsHere } from './whose'
 
 /** How many lessons are named at once, before the rest are counted in a tail. */
 export const MOST_SAID = 6
+
+/** How many are named of what they no longer call wrong, and how much of their words each has. */
+const MOST_SETTLED = 3
+const SETTLED_LETTERS = 48
 
 /**
  * How much of their words a line holds, in characters. What is longer is cut,
@@ -199,10 +204,33 @@ const named = (
   return left > 0 ? [...said, `and ${left} more`] : said
 }
 
+/** What they no longer call wrong: in their newest words or by its code, with the version that tells it whole. */
+const settledSaid = (lesson: Lesson): string => {
+  const { words = lesson.lately, code = '', parts } = lesson
+  const by = parts.length > 0 ? `${code} of ${listedShort(parts)}` : code
+  const last = heardIn(lesson).at(-1)
+  const what = words === undefined ? by : quotedUpTo(words, SETTLED_LETTERS)
+  return last ? `${what} (${last.of}${whereItIs(last)})` : what
+}
+
+/** What is told besides the lessons that hold. */
+export interface Standing extends LessonCounts {
+  /** What has stopped coming back, the newest first. */
+  readonly settled?: readonly Lesson[]
+}
+
+/** How much they no longer call wrong, and what of it they had said last. */
+function settledLine({ stopped, settled = [] }: Standing): string {
+  const told = settled.slice(0, MOST_SETTLED).map(settledSaid)
+  const more = stopped > told.length ? [`${stopped - told.length} more`] : []
+  const all = `${counted(stopped, 'matter')} they spoke of again and no longer call wrong`
+  return told.length > 0 ? `${all}: ${listed([...told, ...more])}.` : `${all}.`
+}
+
 /** The lines on how the lessons stand, for what `keep_verdict` answers to a call of nothing. */
 export function lessonStanding(
   lessons: readonly Lesson[],
-  counts: LessonCounts,
+  counts: Standing,
   isHere: IsHere = allAreHere,
   now?: HowOff,
   most = MOST_SAID,
@@ -213,9 +241,7 @@ export function lessonStanding(
       ? []
       : [`${counted(lessons.length, 'lesson')} from what they said and stand by:`]
   const after = [
-    stopped === 0
-      ? undefined
-      : `${counted(stopped, 'matter')} they spoke of again and no longer call wrong.`,
+    stopped === 0 ? undefined : settledLine(counts),
     unspoken === 0 ? undefined : `${counted(unspoken, 'lesson')} with no later word at all.`,
   ].filter((line) => line !== undefined)
   return [...head, ...named(lessons, isHere, now, most), ...after]

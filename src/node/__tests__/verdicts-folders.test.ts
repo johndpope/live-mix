@@ -434,7 +434,9 @@ describe('one piece, on both sides of a change of its folder', () => {
     const score = await other.hears({})
     expect(score).toContain('They spoke of 2 versions of 1 work.')
     expect(score).toContain(`"${DRAGS}" of main-theme, said of 2 versions.`)
-    expect(score).toContain('1 matter they spoke of again and no longer call wrong.')
+    expect(score).toContain(
+      '1 matter they spoke of again and no longer call wrong: "narrow" (main-theme@1 in another folder).',
+    )
   })
 
   it('has in the folder it was copied from what they said of it in the copy', async () => {

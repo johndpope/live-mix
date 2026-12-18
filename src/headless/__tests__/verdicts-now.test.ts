@@ -396,3 +396,45 @@ describe('what nothing looks for, as {} tells it', () => {
     expect(sent).toBeGreaterThan(40)
   })
 })
+
+// --- What they no longer call wrong --------------------------------------------------------------------
+
+describe('what they spoke of again and no longer call wrong, as {} tells it', () => {
+  /** The line on it, or undefined where there is none. */
+  async function settled(host: ToolHost): Promise<string | undefined> {
+    const lines = (await callTool(keepVerdict, {}, host)).text.split('\n')
+    return lines.find((line) => line.includes('no longer call wrong'))
+  }
+
+  it('is named in their words, the newest first, by the version that tells them whole', async () => {
+    const { host, hears, made } = studio()
+    for (let version = 1; version < 4; version += 1) await made(HARBOUR.title, HARBOUR)
+    const long = 'the shaker comes in too late in the second verse and in the last one'
+    await hears({ of: 'harbour-at-six@1', wrong: ['narrow', long] })
+    expect(await settled(host)).toBe(undefined)
+    await hears({ of: 'harbour-at-six@2', wrong: ['the bass is a bit sleepy'], fine: [long] })
+    expect(await settled(host)).toBe(
+      '1 matter they spoke of again and no longer call wrong: "the shaker comes in too late in the second verse..." (harbour-at-six@1).',
+    )
+    await hears({ of: 'harbour-at-six@3', fine: ['the bass is a bit sleepy'] })
+    expect(await settled(host)).toBe(
+      '2 matters they spoke of again and no longer call wrong: "the bass is a bit sleepy" (harbour-at-six@2) and "the shaker comes in too late in the second verse..." (harbour-at-six@1).',
+    )
+    expect((await hears({ of: 'harbour-at-six@1' })).join('\n')).toContain(long)
+    // Said again it is wrong again, and no other one is.
+    await hears({ of: 'harbour-at-six@3', wrong: ['the bass is a bit sleepy'] })
+    expect(await settled(host)).toMatch(/^1 matter .*: "the shaker [^:]*$/)
+  })
+
+  it('is said by its code and of whom it is where they had said yes to it in a reel', async () => {
+    const { host, hears, made, reel } = studio()
+    await made(HARBOUR.title, HARBOUR)
+    await reel()
+    await hears({ of: NAME, yes: [1] })
+    await made(HARBOUR.title, HARBOUR)
+    await hears({ of: 'harbour-at-six@2', fine: ['hidden_part: the bass'] })
+    expect(await settled(host)).toBe(
+      '1 matter they spoke of again and no longer call wrong: hidden_part of bass (harbour-at-six@1).',
+    )
+  })
+})
