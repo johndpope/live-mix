@@ -10,7 +10,7 @@ Maybe-never, and YAGNI applies to carrying cost, not ambition).
 pnpm install          # also builds dist/ (prepare)
 pnpm test             # Vitest, Node environment (jsdom per file for React)
 pnpm typecheck        # library + the motion entry without the DOM + playground + browser tests + examples; the largest of the five takes nearly 4 GB
-pnpm lint             # eslint + prettier --check (docs/*.md included). src/headless is linted by itself: in one go with the rest it needs more memory than Node allows itself
+pnpm lint             # eslint + prettier --check (docs/*.md included). In three runs, one after the other: the tests of src/headless, its code, and the rest. In one go they need more memory than Node allows itself
 pnpm dev              # build, and again after each change in src/: the scripts within seconds, then their types
 pnpm build            # the entries and the worklets with esbuild, their types with TypeScript, a copy of the wasm and of styles.css; checks no type: `pnpm typecheck` does
 pnpm pack:check       # pack a tarball and verify every export resolves; optional peers stay out of `.`/`./dsp`/`./testing` and none is bundled; `./motion` imports nothing; Node's own modules stay behind `./node`; installed in an empty folder it renders a patch and a score from a script, and with `live-mix` it makes a piece, reads a folder of sounds and asks the server for one of them
