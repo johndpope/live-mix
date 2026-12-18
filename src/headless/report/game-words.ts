@@ -156,8 +156,9 @@ const lineRow = ({ name, askedSec, fromSec, toSec, underDb, under }: LineReport)
 
 /** What is different in what a game did, what is heard most first. */
 export function gamesApart(was: GameReport, is: GameReport): string[] {
+  // Rounded, since two figures a tenth apart come out a hair short of it.
   const apart = (from: number | null, to: number | null): number =>
-    from === null || to === null ? 0 : to - from
+    from === null || to === null ? 0 : rounded(to - from, 2)
   const groups = Object.entries(is.groups).flatMap(([group, lufs]) => {
     const by = apart(was.groups[group as keyof typeof was.groups], lufs)
     return Math.abs(by) >= MOVED ? [`${group} ${signed(by)} dB`] : []
