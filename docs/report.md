@@ -1011,9 +1011,10 @@ number by now. A folder that has another name or another place by now is known b
 lies in it. Where one of the versions that they spoke of there is here as they heard it,
 all that they said there of that name is of what is here. So a piece that was copied
 with its files is one piece in both places. What was kept before there was such a mark
-goes by what they heard. Where that is not here any more, a number that this folder has
-come to is taken for one that was thrown away here, and a higher one for one of another
-folder.
+goes by what they heard. Where that is not here any more, its number decides. One that
+this folder has come to, and that nothing has now, is taken for a version that was
+thrown away here. One that something else has by now, or a higher one, is taken for a
+version in another folder.
 
 Whoever makes a piece is told first what was said of it in this folder. What was said of
 a piece of its title in another folder comes next, under a heading that says so: it can
