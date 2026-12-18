@@ -14,7 +14,7 @@ import {
   reelOf,
   unheldIn,
 } from '../listening/reel-answers'
-import { deniedAt, deniedIn, fineBandsIn, noToIn } from '../listening/said-no'
+import { deniedIn, fineBandsIn, noToIn, saidAt } from '../listening/said-no'
 import { isElsewhere, kindSaid, nameHeard, spokenOf } from '../listening/spoken-of'
 import { isOnSame, once, standingOf } from '../listening/standing'
 import {
@@ -176,7 +176,7 @@ function fineBefore(
   const noTo = noToIn(variations > 1 ? `${name}-1` : name, report, all)
   const noes = new Map(
     [...report.problems, ...report.remarks].flatMap((claim) => {
-      const at = new Map(deniedAt(claim, noTo).map((no) => [no.at, no.of] as const))
+      const at = new Map(saidAt(claim, noTo).map((no) => [no.at, no.of] as const))
       const of = deniedIn(claim, noTo, report)
       return of === undefined && at.size === 0 ? [] : [[claim, { of, at }] as const]
     }),

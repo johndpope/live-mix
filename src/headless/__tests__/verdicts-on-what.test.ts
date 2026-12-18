@@ -89,8 +89,8 @@ describe('an answer to a reel of one variation of a sound', () => {
     ])
     expect(await its.score()).toEqual({ cut_ending: { heard: 1, not: 0 } })
     expect(await its.lessons()).toEqual(['"cut_ending" of door, said once.'])
-    // The same of that very one does.
-    const own = await reelOf(its, 'door@1-1')
+    // The same of that very one does, which no reel asks again unless it is named.
+    const own = await reelOf(its, 'door@1-1', 'cut_ending')
     await its.hears({ of: own, no: [1] })
     expect(await its.score()).toEqual({ cut_ending: { heard: 0, not: 1 } })
     expect(await its.lessons()).toEqual([])
@@ -184,10 +184,9 @@ describe('an answer to a reel of one variation of a sound', () => {
     }
   })
 
-  it('is asked for once where they had called all of them wrong, and of each that has no answer yet', async () => {
+  it('is asked for once, and of each that has no answer yet', async () => {
     const its = studio()
     await sound(its, 'Door', [hiss(14, 1), hiss(16, 5)])
-    await its.hears({ of: 'door@1', wrong: ['cut_ending'] })
     await its.hears({ of: await reelOf(its, 'door@1-2'), no: [1] })
     const asked = async (of: string): Promise<string> => (await cut(its, of)).text.split('\n')[0]
     expect(await asked('door@1-2')).toBe(
@@ -203,6 +202,36 @@ describe('an answer to a reel of one variation of a sound', () => {
     }
   })
 
+  it('counts before what they had called wrong in all of them, which answers for each other one', async () => {
+    const its = studio()
+    await sound(its, 'Door', [hiss(14, 1), hiss(16, 5)])
+    await sound(its, 'Door', [hiss(14, 1), hiss(16, 5)])
+    await its.hears({ of: 'door@1', wrong: ['cut_ending'] })
+    const refused = async (of: string) => {
+      const { text, failed } = await cut(its, of)
+      return failed && text.split('\n').slice(0, 2)
+    }
+    const yesTo = (of: string, at: string) => [
+      `The person answered all that a reel of ${of} can ask about, so there is nothing left for one.`,
+      `Not asked about again, because they said yes to it in door@1: cut_ending at ${at} s. Mend it first.`,
+    ]
+    for (const [of, at] of [
+      ['door@1-1', '14.0'],
+      ['door@1-2', '16.0'],
+      ['door@2-2', '16.0'],
+    ]) {
+      expect(await refused(of)).toEqual(yesTo(of, at))
+    }
+    await its.hears({ of: await reelOf(its, 'door@1-2', 'cut_ending'), no: [1] })
+    for (const of of ['door@1-2', 'door@2-2']) {
+      expect(await refused(of)).toEqual([
+        `The person said no to all that a reel of ${of} can ask about, so there is nothing left for one. Let the person hear the whole of it.`,
+        'Not asked about again, because they said no to it in door@1: cut_ending at 16.0 s.',
+      ])
+    }
+    expect(await refused('door@2-1')).toEqual(yesTo('door@2-1', '14.0'))
+  })
+
   it('takes nothing off of what they said of all of them, in that version or in one before it, and says so', async () => {
     const its = studio()
     await sound(its, 'Door', [hiss(14, 1), hiss(16, 5)])
@@ -210,12 +239,12 @@ describe('an answer to a reel of one variation of a sound', () => {
     const stands = (what: string, it: string, of: string): string =>
       `What they called wrong in every variation still stands: ${what}. If they mean all of them by now, send ${it} in "fine" with "of": "${of}" as well.`
     // Another variation has an end of its own, so no second of it is one of the first.
-    const first = await its.hears({ of: await reelOf(its, 'door@1-2'), no: [1] })
+    const one = await reelOf(its, 'door@1-2', 'cut_ending')
+    const first = await its.hears({ of: one, no: [1] })
     expect(first).toContain(stands('cut_ending', 'it', 'door@1'))
     await sound(its, 'Door', [hiss(14, 1), hiss(16, 5)])
-    const next = await its.hears({
-      ...{ of: await reelOf(its, 'door@2-1'), no: [1], fine: ['it rattles'] },
-    })
+    const other = await reelOf(its, 'door@2-1', 'cut_ending')
+    const next = await its.hears({ of: other, no: [1], fine: ['it rattles'] })
     expect(next).toContain(stands('cut_ending and "it rattles"', 'them', 'door@2'))
     expect(next.join('\n')).not.toContain('answers nothing')
     expect(await its.lessons()).toHaveLength(2)
@@ -312,7 +341,7 @@ describe('an answer to a reel of one variation of a sound', () => {
       const first = studio()
       await sound(first, 'Door', [hiss(14, 1), hiss(16, 5)])
       await first.hears({ of: 'door@1', wrong: ['cut_ending'] })
-      const reel = await documentOf(first, await reelOf(first, 'door@1-2'))
+      const reel = await documentOf(first, await reelOf(first, 'door@1-2', 'cut_ending'))
       const its = studio({ ...first.host, works: markedWorks() })
       if (next.length > 0) await sound(its, 'Door', next)
       const { name } = await its.reel(reel)

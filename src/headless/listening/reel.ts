@@ -11,7 +11,7 @@ import { rounded } from '../report/say'
 import { sectionsAt } from './claims'
 import { besideSounds, excerpt, lineUp } from './line-up'
 import { type Claim, questionOf } from './questions'
-import { answeredIn, deniedAt, type NoTo, timesOf } from './said-no'
+import { answeredIn, saidAt, type SaidTo, timesOf } from './said-no'
 
 /** A sound that a reel is cut from: how long it is, and its bars where it has any. */
 export interface Source {
@@ -45,11 +45,11 @@ export interface LeftOut {
 }
 
 /**
- * Something that is not asked about because the person said no to it before: a
- * claim at each of its times, or at one of them. That has no name: the claim is
- * asked about as well, at another time.
+ * Something that is not asked about because the person answered it before: a claim
+ * at each of its times, or at one of them. That has no name: the claim is asked
+ * about as well, at another time.
  */
-export interface Denied extends Pick<LeftOut, 'claim' | 'name'> {
+export interface Answered extends Pick<LeftOut, 'claim' | 'name'> {
   /** That time, or when all of it is heard worst. Absent for what is true of all of the sound. */
   readonly at?: Moment
   /** The version they said it of. */
@@ -62,8 +62,10 @@ export interface Choice {
   readonly left: readonly LeftOut[]
   /** What is true of all of the sound, or of all that a part of it plays. */
   readonly ofAll: readonly Claim[]
-  /** What they said no to. Where that is each time of a claim, it is in none of the others. */
-  readonly denied: readonly Denied[]
+  /** What they said no to. Where they answered each time of a claim, it is in none of the others. */
+  readonly denied: readonly Answered[]
+  /** What they said yes to, or called wrong by its code, and that is there as it was. */
+  readonly heard: readonly Answered[]
 }
 
 /** What a reel is asked to be. */
@@ -72,8 +74,12 @@ export interface Wanted {
   readonly seconds: number
   /** What to ask about, each by one of its names (`namesOf`), at the times that have it. All that is said unless given. */
   readonly only?: readonly string[]
-  /** What the person said no to before. That is not asked about, and another place like it comes once there is nothing else left to ask. */
-  readonly noTo?: NoTo
+  /**
+   * What the person said no to before, and what they said yes to that is there as it
+   * was. That is not asked about, and another place like one that they said no to
+   * comes once there is nothing else left to ask.
+   */
+  readonly noTo?: SaidTo
 }
 
 /** Which of the times of what a report says are asked about. */
@@ -157,7 +163,7 @@ export function sizesFor(
     .sort((a, b) => b.things - a.things || b.count - a.count)
 }
 
-/** Every claim at each of its times that is asked for, but for those that the person said no to. One that is true of all of a sound has none. */
+/** Every claim at each of its times that is asked for, but for those that the person answered. One that is true of all of a sound has none. */
 export function asksOf(
   claims: readonly Claim[],
   report: Report,
@@ -244,10 +250,10 @@ const claimsIn = ({ problems, remarks, close = [] }: Report): readonly Claim[] =
 ]
 
 /**
- * What they said no to, as far as it counts. Where a call names something and
- * they said no at each time that has the name, it is asked about all the same.
+ * What they answered before, as far as it counts. Where a call names something and
+ * they answered each time that has the name, it is asked about all the same.
  */
-export function noToThat(report: Report, { only, noTo }: Asking): NoTo | undefined {
+export function noToThat(report: Report, { only, noTo }: Asking): SaidTo | undefined {
   if (!only || !noTo) return noTo
   const left = claimsIn(report).flatMap((claim) =>
     timesOf(claim)
@@ -292,16 +298,19 @@ export function choose(report: Report, source: Source, wanted: Wanted): Choice {
     const [first] = cutsOf(worst)
     return [{ ...out, number: asked.findIndex((place) => overlaps(first, place)) + 1 }]
   })
-  const denied = said.flatMap((claim): Denied[] => {
-    if (!noTo) return []
-    const noes = deniedAt(claim, noTo).filter(({ at }) => isWantedAt(claim, only)(at))
-    if (open.includes(claim)) return noes.map((no) => ({ claim, ...no }))
-    const [{ of }] = noes
-    const times = noes.map(({ at }) => at)
-    return [{ claim, at: times[0] ?? claim.at?.[0], of, name: nameBeside(claim, open, times) }]
-  })
+  const answered = (isYes: boolean): readonly Answered[] =>
+    said.flatMap((claim) => {
+      const all = noTo ? saidAt(claim, noTo).filter(({ at }) => isWantedAt(claim, only)(at)) : []
+      const its = all.filter((each) => Boolean(each.isYes) === isYes)
+      if (open.includes(claim)) return its.map(({ at, of }) => ({ claim, at, of }))
+      const times = its.map(({ at }) => at)
+      const [at = claim.at?.[0]] = times
+      return its.slice(0, 1).map(({ of }) => ({
+        ...{ claim, at, of, name: nameBeside(claim, open, times) },
+      }))
+    })
   return {
-    ...{ asked, left, denied },
+    ...{ asked, left, denied: answered(false), heard: answered(true) },
     ofAll: ofAllIn(said, report).filter((claim) => open.includes(claim)),
   }
 }

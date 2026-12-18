@@ -489,7 +489,7 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   )
   const waiting = tally.waiting.filter((_, n) => isThere[n])
   // Nor can what a report said of a version that is not here, and nothing is taken back of one.
-  // What they said no to in another version is asked by no reel, so nobody is sent to one for it.
+  // What they answered in another version is asked by no reel, so nobody is sent to one for it.
   const lessons = [...lessonsOf(all), ...(await ofOneHere(all, here))]
   const asked = tally.open.map((each) => ({ ...each, of: each.work }))
   const isHere = await areHere([...asked, ...lessons.flatMap(heardIn)], here)

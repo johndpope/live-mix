@@ -725,19 +725,28 @@ fine. A no to one place, one part, one section or one variation of a sound count
 also where they had called all of it wrong before. A yes to one place of a reel and a no
 to another are two answers, and neither takes the other back.
 
-It is asked about again where the word that counts is that they heard it after all,
-where it had only come near to being a problem and is one by now, where the same part
-has another wrong note in the same bar, where a band stands out that the report did not
-name then, and where it is over 3 dB further off by now than it was then. A silence that
-lasts twice as long is that, and so are a section that is played twice as often, a part
-that is twice as far out of tune, and notes that do not go together in twice as many
-places. The 3 dB are a choice that nothing was measured for. A report has no figure for
-how far off `low_thirds`, `muddy_pedal`, `close_tones`, `one_bar`, `all_play`,
-`one_loudness`, `struck_at_once`, `one_touch`, `no_figure`, `bare`, `dry`, `clean` and
-`sudden_end` are, so a no to one of these holds however much of it there is by now. Of
-`ringing_stroke`, `held_noise` and `off_the_beat` it has one in words alone, and a no to
-those holds in the same way. So does one to `unwritten_notes`, whose figure says which
-other note sounds and not how often.
+It is asked about again where it had only come near to being a problem and is one by
+now, where the same part has another wrong note in the same bar, where a band stands out
+that the report did not name then, and where it is over 3 dB further off by now than it
+was then. A silence that lasts twice as long is that, and so are a section that is
+played twice as often, a part that is twice as far out of tune, and notes that do not go
+together in twice as many places. The 3 dB are a choice that nothing was measured for. A
+report has no figure for how far off `low_thirds`, `muddy_pedal`, `close_tones`,
+`one_bar`, `all_play`, `one_loudness`, `struck_at_once`, `one_touch`, `no_figure`,
+`bare`, `dry`, `clean` and `sudden_end` are, so a no to one of these holds however much
+of it there is by now. Of `ringing_stroke`, `held_noise` and `off_the_beat` it has one
+in words alone, and a no to those holds in the same way. So does one to
+`unwritten_notes`, whose figure says which other note sounds and not how often.
+
+What they said yes to is not asked about again either, for as long as it is there as it
+was: they would say yes once more, and it waits to be mended. That is a place of a reel
+that they answered with yes, and a code in `wrong`, of the part and in the section that
+they named. It is asked about once it is over 3 dB nearer by the same measure, and where
+the report only comes near to it by now. So it is once one of the notes in that bar is
+another one, and once one of the parts that the question named is mended, since that can
+be the one they heard. Of what has no figure no report tells that a change has helped,
+so there the reel is asked for it by its name. A yes in a blind reel was to whatever is
+wrong there, and what the report says there is asked about by its name.
 
 The versions of a piece are those with its title, so for a no "Etude 1" and "Etude 2" are
 two pieces. What they called wrong and what they liked goes along such numbers all the
@@ -751,14 +760,15 @@ that they said it of](#which-one-it-is-of) alone, also once the version that the
 was thrown away. Of a sound in several variations a reel is cut from one, and a no at a
 place of it is on that one alone.
 
-The answer names what it leaves out, with the version they said it of. Of a thing that
-is asked about at another time it names the time. For a thing that is left out
-altogether it has the call that asks about it all the same: what `only` names is asked
-about without the times that they said no to, and where that is each of them, at all of
-them again. A name with a section, such as `low_thirds A`, goes by the times in there.
-Where they said no to each of those it is asked about at those again, whatever is still
-open in another section. A blind file leaves the same out, and its answer says nothing
-of that.
+The answer names what it leaves out, with what they said and the version they said it
+of: `Not asked about again, because they said yes to it in harbour-at-six@1: hidden_part
+of "pad" at 0:40 (bar 21). Mend it first.` Of a thing that is asked about at another
+time it names the time. For a thing that is left out altogether it has the call that
+asks about it all the same: what `only` names is asked about without the times that they
+answered, and where that is each of them, at all of them again. A name with a section,
+such as `low_thirds A`, goes by the times in there. Where they answered each of those it
+is asked about at those again, whatever is still open in another section. A blind file
+leaves the same out, and its answer says nothing of that.
 
 Nothing is made of a sound that is over in ten seconds, or of one with nothing to ask
 about: the answer says to let the person hear it whole. What they say of the whole is
@@ -1855,14 +1865,14 @@ What they liked, the newest first:
 No answer yet to one_bar in 1 version and all_play in 1, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".
 ```
 
-One version counts once for each code, however often they speak of it. Four
-versions of one piece count four times, and the first line says then that they
-are versions of one work. Where a report said something of two parts and they
-heard it of one, it was right. What was said of a version that was thrown away
-goes on counting, and nothing is asked about it any more. The same goes for one that is
-in another folder, whatever has its name here. Nor is anything asked about what they
-said no to in another version, for as long as [that no holds](#the-seconds-in-doubt): it
-is counted as without an answer, and no reel would ask about it.
+One version counts once for each code, however often they speak of it. Four versions of
+one piece count four times, and the first line says then that they are versions of one
+work. Where a report said something of two parts and they heard it of one, it was right.
+What was said of a version that was thrown away goes on counting, and nothing is asked
+about it any more. The same goes for one that is in another folder, whatever has its
+name here. Nor is anything asked about what they answered in another version, for as
+long as [that answer holds](#the-seconds-in-doubt): it is counted as without an answer,
+and no reel would ask about it.
 
 What nothing looks for is listed as long as they stand by it. How much of that they
 called fine since, in whichever version, is told by its number alone. Of all that they

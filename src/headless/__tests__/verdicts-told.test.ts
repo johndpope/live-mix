@@ -1177,11 +1177,12 @@ describe('how much they spoke of, as {} tells it', () => {
 
   it('asks for nothing of a version that was thrown away, and counts what they said of it', async () => {
     const rain = report('Rain', { remarks: [{ ...NARROW, at: [{ seconds: 3 }] }] })
+    const hail = { ...rain, title: 'Hail' }
     const snow = report('Snow', { problems: [hidden('bass', 12)] })
     const { made, told, host } = talk()
-    for (const its of [rain, rain, snow, snow]) await made(its.title, its)
+    for (const its of [rain, hail, snow, snow]) await made(its.title, its)
     await told({ of: 'rain@1', wrong: ['narrow'] })
-    for (const of of ['rain@2', 'snow@1', 'snow@2']) await told({ of, said: 'nice' })
+    for (const of of ['hail@1', 'snow@1', 'snow@2']) await told({ of, said: 'nice' })
     /** The first three lines, the last ones that ask for something, and what a program is told. */
     const heardFrom = async ({ call }: ReturnType<typeof talk>) => {
       const { text, data } = await call({})
@@ -1195,9 +1196,9 @@ describe('how much they spoke of, as {} tells it', () => {
     expect(all.asks).toEqual([asksFor('hidden_part in 2 versions')])
     expect(all.counts[2]).toBe('- narrow: heard 1 time, no answer 1 time')
     const cases: readonly (readonly [there: readonly Report[], asks: readonly string[]])[] = [
-      [[rain, rain, snow], [asksFor('hidden_part in 1 version')]],
+      [[rain, hail, snow], [asksFor('hidden_part in 1 version')]],
       // What was never answered at all is of nothing that is left.
-      [[rain, rain], [asksFor('narrow in 1 version')]],
+      [[rain, hail], [asksFor('narrow in 1 version')]],
       [[rain], []],
       [[], []],
     ]

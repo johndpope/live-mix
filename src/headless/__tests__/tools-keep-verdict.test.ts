@@ -2139,14 +2139,14 @@ describe('the score', () => {
     )
   })
 
-  it('asks for what has an answer in one version and none in another, and for nothing else', async () => {
+  it('asks for what has an answer in one piece and none in another, and for nothing else', async () => {
     const its = report('Rain', { remarks: [NARROW, { code: 'dry', said: 'it is dry' }] })
     await made('Rain', its)
-    await made('Rain', its)
+    await made('Hail', { ...its, title: 'Hail' })
     await made('Snow', report('Snow', { problems: [hidden('bass', 12)] }))
     await call({ of: 'rain@1', wrong: ['narrow', 'dry'] })
     expect(await told({})).not.toContain('No answer yet')
-    await call({ of: 'rain@2', wrong: ['narrow'] })
+    await call({ of: 'hail@1', wrong: ['narrow'] })
     const lines = (await told({})).split('\n')
     expect(lines).toContain('- dry: heard 1 time, no answer 1 time')
     expect(lines.at(-1)).toMatch(/^No answer yet to dry in 1 version, which no place shows/)
@@ -2157,31 +2157,37 @@ describe('the score', () => {
     )
   })
 
-  it('asks for nothing that they said no to in another version, as no reel does', async () => {
-    const low: Remark = {
-      ...{ code: 'low_thirds', said: '"keys" plays thirds low down', parts: ['keys'] },
-      at: [{ seconds: 12, lasts: 1, section: 'verse', bar: 5 }],
-    }
-    const its = report('Rain', { remarks: [low, { code: 'dry', said: 'it is dry' }] })
-    await made('Rain', its)
-    await made('Rain', its)
-    await call({ of: 'rain@1', fine: ['low_thirds', 'dry'] })
-    await call({ of: 'rain@2', said: 'much better', liked: ['the end'] })
-    const text = await told({})
-    expect(text).not.toContain('No answer yet')
-    // How often they heard it is as it was: of that version they said nothing.
-    for (const code of ['low_thirds', 'dry']) {
-      expect(text).toContain(`- ${code}: heard 0 times, not heard 1 time, no answer 1 time`)
-    }
-    // Of another piece it is asked all the same.
-    await made('Snow', its)
-    await call({ of: 'snow@1', liked: ['the end'] })
-    const asked = (await told({})).split('\n').filter((line) => line.startsWith('No answer yet'))
-    expect(asked).toEqual([
-      'No answer yet to low_thirds in 1 version: make_reel cuts out the seconds to ask about.',
-      'No answer yet to dry in 1 version, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".',
-    ])
-  })
+  it.each([
+    ['no', 'fine', 'heard 0 times, not heard 1 time'],
+    ['yes', 'wrong', 'heard 1 time'],
+  ])(
+    'asks for nothing that they said %s to in another version, as no reel does',
+    async (_, to, counted) => {
+      const low: Remark = {
+        ...{ code: 'low_thirds', said: '"keys" plays thirds low down', parts: ['keys'] },
+        at: [{ seconds: 12, lasts: 1, section: 'verse', bar: 5 }],
+      }
+      const its = report('Rain', { remarks: [low, { code: 'dry', said: 'it is dry' }] })
+      await made('Rain', its)
+      await made('Rain', its)
+      await call({ of: 'rain@1', [to]: ['low_thirds', 'dry'] })
+      await call({ of: 'rain@2', said: 'much better', liked: ['the end'] })
+      const text = await told({})
+      expect(text).not.toContain('No answer yet')
+      // How often they heard it is as it was: of that version they said nothing.
+      for (const code of ['low_thirds', 'dry']) {
+        expect(text).toContain(`- ${code}: ${counted}, no answer 1 time`)
+      }
+      // Of another piece it is asked all the same.
+      await made('Snow', its)
+      await call({ of: 'snow@1', liked: ['the end'] })
+      const asked = (await told({})).split('\n').filter((line) => line.startsWith('No answer yet'))
+      expect(asked).toEqual([
+        'No answer yet to low_thirds in 1 version: make_reel cuts out the seconds to ask about.',
+        'No answer yet to dry in 1 version, which no place shows by itself. Ask it of the whole piece, with that in "of": a yes goes to "wrong", and a no to "fine".',
+      ])
+    },
+  )
 
   it('names each that waits for an answer, those in most versions first', async () => {
     const codes = ['dark', 'dry', 'clean', 'narrow', 'one_bar', 'all_play', 'same_again', 'limited']

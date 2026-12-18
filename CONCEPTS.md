@@ -276,7 +276,7 @@ A colour of the chord is such a reason, and so is a note that passes on or leads
 
 A short file of the seconds of a sound that a report is in doubt about. Each is announced by as many ticks as its number and comes with one question that is answered with yes, no or cannot tell.
 
-A reel is cut from the file that was measured, so what is heard is what was judged. What the person said no to is not asked about in a later version, for as long as it is what they heard. A no is on what the question named and on nothing else. In a blind reel one place was spoilt on purpose and in one nothing was found, and a no in it counts only of somebody who heard what was spoilt. It gives no times until every place has an answer, because those would tell the two apart.
+A reel is cut from the file that was measured, so what is heard is what was judged. What the person answered is not asked about in a later version, for as long as it is what they heard: what they said no to until there is more of it, and what they said yes to until it is mended. An answer is on what the question named and on nothing else. In a blind reel one place was spoilt on purpose and in one nothing was found, and a no in it counts only of somebody who heard what was spoilt. It gives no times until every place has an answer, because those would tell the two apart.
 
 ### Fault
 
