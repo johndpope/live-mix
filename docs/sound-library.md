@@ -132,6 +132,9 @@ commands beside it. The paths are shortened, and `…` stands for lines that are
   the folder is added again, or the folder over it or one in it in its place. A folder
   that was moved or got another name meanwhile is known again by what is in it
   ([how](./report.md#where-a-rejection-is-kept)).
+- **`forget` takes out a folder that was named**, and none that lies in it. For a pack in
+  there the answer gives the call of `keep_verdict` after which nothing of it is
+  [offered any more](./report.md#left-out-of-every-search).
 
 `sound_folders` tells what there is. With `in`, a folder or a pack by its path or its
 name alone, it lists the loops by tempo and key, the single sounds by kind and the
@@ -504,10 +507,11 @@ one folder `sound_folders` tells it apart from what is offered there. A piece th
 plays it, and its answer says the same. `keep_verdict`
 turns down more than one sound at a time, such as a folder with all that is in it, and what
 comes with the package too ([left out of every search](./report.md#left-out-of-every-search)).
-Its `allow` takes back what was said here. What it was told is always the word of a
-person, so here `"rejected": null` takes that back with `"person": true`. Where the folder of
-the sound was turned down, or its instrument, `"rejected": null` does not bring the sound
-back. The answer says that it is still left out, with what, and how it is offered again.
+`label_sound` answers `rejected` for one of those with that call. `allow` takes back what was
+said here. What `keep_verdict` was told is always the word of a person, so here
+`"rejected": null` takes that back with `"person": true`. Where the folder of the sound was
+turned down, or its instrument, `"rejected": null` does not bring the sound back. The answer
+says that it is still left out, with what, and how it is offered again.
 
 - **What is said belongs to the sound** and not to its file: it holds after the file was
   moved or renamed, and in every copy.

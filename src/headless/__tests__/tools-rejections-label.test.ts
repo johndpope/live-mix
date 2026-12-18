@@ -15,6 +15,7 @@ import { memoryRecords } from '../tools/records'
 import { callTool } from '../tools/tool'
 import { beep, instrumentIn, keptIn, say, searched, WHEN } from './rejections-support'
 import { type Disk, filed, type Filed, hostOf, kitOf, libraryOf } from './tools-support'
+import { soundOf, workOf } from './works-cases'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -271,6 +272,51 @@ describe('the word of a model on an instrument that the person turned down', () 
     expect(text).toContain('it is rejected ("too dull"), and their word stands over yours.')
     expect(await keptIn(host)).toHaveLength(2)
   })
+})
+
+// --- What has no label ----------------------------------------------------------------------------------------
+
+describe('what is no sound of their own and is turned down by a label', () => {
+  const refusal = async (args: JsonObject): Promise<string> => {
+    const { text, failed } = await callTool(labelSound, args, host)
+    expect(failed).toBe(true)
+    return text
+  }
+  const callIn = (text: string): JsonObject =>
+    JSON.parse(/keep_verdict (\{.*?\})/.exec(text)?.[1] ?? '{}') as JsonObject
+
+  it.each<readonly [sound: string, isFolder: boolean, start: string, no: string]>([
+    ['Kicks', true, '"Kicks" is a folder', 'Nothing in the folder "/home/me/Packs/Kicks" is'],
+    ['felt-piano', false, '"felt-piano" comes with Live Mix.', 'felt-piano is not'],
+    ['door@1', false, 'door@1 is a sound that was made here', 'door@1 "Door" is not'],
+  ])(
+    'is told which tool does that, with their word in the call: %s',
+    async (sound, isFolder, start, no) => {
+      await host.works.keep(workOf('Door', 1, 'sound'), [soundOf(1)])
+      const text = await refusal({ sound, rejected: 'all mud', person: true })
+      const whole = isFolder ? ',"whole":"folder"' : ''
+      const call = `keep_verdict {"said":"all mud","reject":["${sound}"]${whole}}`
+      expect(text.startsWith(start)).toBe(true)
+      expect(text).toContain(`What the person never wants to hear again is kept by ${call}.`)
+      expect(await keptIn(host)).toEqual([])
+      expect((await callTool(keepVerdict, callIn(text), host)).text).toContain(
+        `${no} offered again`,
+      )
+
+      // What a model says is not the word of the person.
+      expect(callIn(await refusal({ sound, rejected: 'all mud' }))).toMatchObject({ said: '…' })
+      // It is taken back by the same tool, and where nothing is said of that no word is lost on it.
+      const allow = `keep_verdict {"allow":["${sound}"]}`
+      expect(await refusal({ sound, rejected: null })).toContain(
+        `Only if they say that it may come back does ${allow} offer it again.`,
+      )
+      const back = await refusal({ sound, rejected: null, person: true })
+      expect(back).toContain(`. ${allow} offers it again.`)
+      expect((await callTool(keepVerdict, callIn(back), host)).failed).toBeFalsy()
+      expect(await keptIn(host)).toEqual([])
+      expect(await refusal({ sound, name: 'Other' })).not.toContain('keep_verdict')
+    },
+  )
 })
 
 // --- Taken back ----------------------------------------------------------------------------------------------

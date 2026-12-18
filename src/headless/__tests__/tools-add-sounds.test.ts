@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type JsonObject } from '../../core/json'
 import { addSounds } from '../tools/add-sounds'
 import { type ToolHost } from '../tools/host'
+import { keepVerdict } from '../tools/keep-verdict'
 import { type LibraryFound, type LibraryScan, type ToolLibrary } from '../tools/library'
 import { Making } from '../tools/making'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
@@ -544,6 +545,52 @@ describe('a folder that is forgotten', () => {
     const told = await textOf(call({ folder: '/x', forget: true }, hostOf({ library: own })), true)
     expect(told).toBe(said)
   })
+
+  it.each<readonly [folder: string, also: Disk, named: JsonObject]>([
+    [`${PACK}/Loops`, {}, { reject: ['Loops'], whole: 'folder' }],
+    ['~/Sunday Pack/Loops/', {}, { reject: ['Loops'], whole: 'folder' }],
+    ['Loops', {}, { reject: ['Loops'], whole: 'folder' }],
+    // By its name alone it would be that of two, or another one that was named itself.
+    [
+      `${PACK}/Loops`,
+      { [OTHER]: [loop('Loops/Rain 100bpm.wav', 10)] },
+      { reject: [`${PACK}/Loops`], whole: 'folder' },
+    ],
+    [
+      `${PACK}/Loops`,
+      { '/home/me/Loops': [loop('Rain 100bpm.wav', 10)] },
+      { reject: [`${PACK}/Loops`], whole: 'folder' },
+    ],
+  ])(
+    'is none that lies in one, and how nothing of that is offered is said first: %s',
+    async (folder, also, named) => {
+      const library = libraryOf({ ...DISK, ...also })
+      const before = library.folders().map(({ path }) => path)
+      const host = hostOf({ library })
+      const text = await textOf(call({ folder, forget: true }, host), true)
+      const no = { said: '…', ...named }
+      expect(text).toBe(
+        `"${folder.replace(/\/$/, '')}" lies inside a folder of the library, and cannot be taken out by itself. So that nothing in it is offered any more: keep_verdict ${JSON.stringify(no)}. Only "${PACK}" as a whole can be taken out.`,
+      )
+      expect(library.folders().map(({ path }) => path)).toEqual(before)
+      expect(await textOf(callTool(keepVerdict, no, host))).toContain(
+        `Nothing in the folder "${PACK}/Loops" is offered again`,
+      )
+    },
+  )
+
+  it.each(['Empty', 'Gone'])(
+    'is said not to be there where the library has nothing in it: %s',
+    async (name) => {
+      // What a file was in the library as is kept for when it is there again.
+      const { found } = loop('Gone/Rain 100bpm.wav', 10)
+      const gone = { found: { ...found, place: { ...found.place, away: true } } }
+      const host = hostOf({ library: libraryOf({ ...DISK, [PACK]: [...DISK[PACK], gone] }) })
+      const text = await textOf(call({ folder: `${PACK}/${name}`, forget: true }, host), true)
+      expect(text).not.toContain('keep_verdict')
+      expect(text).toContain(`In the library: "${PACK}" and "${OTHER}".`)
+    },
+  )
 
   it('can be one that another program has added a moment ago', async () => {
     const library = libraryOf(DISK, [])

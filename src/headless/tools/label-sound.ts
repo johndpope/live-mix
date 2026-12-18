@@ -41,7 +41,7 @@ import { isSame, rejectedIn, type Unit } from './rejected'
 import { type WhatIsOut } from './rejections'
 import { entryLine } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
-import { inARow, stillOutSaid } from './say-rejected'
+import { backSaid, inARow, rejectCall, stillOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
 import { untilReadSaid } from './unread'
 import { MAKERS } from './works'
@@ -60,9 +60,22 @@ const NEAREST = 3
 
 const ONLY_OWN = "Only the person's own sounds can be labelled."
 
+/** Where a call turns down what has no label, or takes that back: the tool that does so. */
+function whoRejects(
+  name: string,
+  { rejected, person = false }: Omit<Asked, 'sound'>,
+  isFolder = false,
+): string {
+  if (rejected === undefined) return ''
+  if (rejected === null) return ` ${backSaid(name, person)}`
+  const call = rejectCall(name, isFolder, person ? rejected : undefined)
+  return ` What the person never wants to hear again is kept by ${call}.`
+}
+
 /** The entry that a call names, or why there is none to say something of. */
 async function entryMeant(
   asked: string,
+  said: Omit<Asked, 'sound'>,
   library: ToolLibrary,
   { works }: ToolHost,
 ): Promise<LibraryEntry | string> {
@@ -84,14 +97,15 @@ async function entryMeant(
   if (!('wrong' in made)) {
     const { kind, name } = 'work' in made ? made.work : made.draft
     const [tool, what] = MAKERS[kind]
-    return `${name} is ${what} that was made here, and ${tool} changes it. ${ONLY_OWN}`
+    const rejects = 'work' in made ? whoRejects(name, said) : ''
+    return `${name} is ${what} that was made here, and ${tool} changes it. ${ONLY_OWN}${rejects}`
   }
   if (!isPlace(asked) && (await isInPackage(asked))) {
-    return `${quoted(asked)} comes with Live Mix. ${ONLY_OWN}`
+    return `${quoted(asked)} comes with Live Mix. ${ONLY_OWN}${whoRejects(asked, said)}`
   }
   const place = await placeNamed(library, asked)
   if ('within' in place && (place.within.whole || place.within.path === '')) {
-    return `${quoted(asked)} is a folder, and one sound is labelled at a time. sound_folders with ${JSON.stringify({ in: asked })} tells what lies in it.`
+    return `${quoted(asked)} is a folder, and one sound is labelled at a time.${whoRejects(asked, said, true)} sound_folders with ${JSON.stringify({ in: asked })} tells what lies in it.`
   }
   // All of them, since a part of an instrument that is called otherwise comes after what is nothing of the kind.
   const { hits, scan } = await library.search({ text: asked, limit: Infinity })
@@ -345,7 +359,7 @@ async function label(
   if (!library) return refused("There is no library of a person's own sounds here.")
   await library.refresh()
   if (namedFolders(library).length === 0) return refused(noFolders(host))
-  const meant = await entryMeant(sound.trim(), library, host)
+  const meant = await entryMeant(sound.trim(), { ...asked, person }, library, host)
   if (typeof meant === 'string') return refused(meant)
   const before = asked.rejected === undefined ? meant : await withKeptNo(meant, library, host)
 

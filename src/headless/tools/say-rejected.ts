@@ -138,6 +138,10 @@ export const asStart = (text: string): string => text.replace(/^t/, 'T')
 export const allowCall = (handles: readonly string[]): string =>
   `keep_verdict ${JSON.stringify({ allow: handles })}`
 
+/** The call that keeps what the person says against something, for whoever tried that in another way. */
+export const rejectCall = (name: string, isFolder: boolean, said = '…'): string =>
+  `keep_verdict ${JSON.stringify({ said, reject: [name], ...(isFolder && { whole: 'folder' }) })}`
+
 /** The call that takes rejections back. */
 export const liftCall = (units: readonly Unit[]): string => allowCall(units.map(handleOf))
 
@@ -551,6 +555,10 @@ const onlyIfSaid = (handles: readonly string[], isSome = false): string =>
     ? `Only if they say that it may come back does ${allowCall(handles)} offer it again.`
     : `Only if they say that these may come back does ${allowCall(handles)} offer ${isSome ? 'those named here' : 'them'} again.`
 
+/** The same for one that a label was to offer again. A model does not say in the place of the person that it may come back. */
+export const backSaid = (name: string, isPerson: boolean): string =>
+  isPerson ? `${allowCall([name])} offers it again.` : onlyIfSaid([name])
+
 // --- What is told of one ----------------------------------------------------------------------------
 
 /** That something was rejected, for a line that says what it is. Nothing of all else. */
@@ -617,8 +625,7 @@ function wasSaid(all: readonly Rejection[], its: Meant, rejected: Rejected): str
 
 /**
  * That a sound of the library is left out all the same, though its label says
- * now that it can be used: with its folder, its series or its instrument. A
- * model does not say in the place of the person that it may come back.
+ * now that it can be used: with its folder, its series or its instrument.
  */
 export function stillOutSaid(
   entry: LibraryEntry,
@@ -628,8 +635,7 @@ export function stillOutSaid(
   const { id, name } = entry
   const all = rejected.all(entry)
   if (all.length === 0) return []
-  const again = isPerson ? `${allowCall([id])} offers it again.` : onlyIfSaid([id])
-  const back = all.some(isTheirs) ? again : `${labelCall(all)} takes that back.`
+  const back = all.some(isTheirs) ? backSaid(id, isPerson) : `${labelCall(all)} takes that back.`
   const was = wasSaid(all, { id, name, entry }, rejected).replace(/^i/, 'I')
   return [`${was}, and is still left out. ${back}`]
 }
