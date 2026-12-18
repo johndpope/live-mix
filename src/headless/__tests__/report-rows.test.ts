@@ -32,13 +32,15 @@ const CLACK = recording(
   { role: 'percussion' },
 )
 /** A tone of a second with an end to it: at its own note, and as something that is struck. */
-const RINGING = {
+const ringing = (gain: number) => ({
   seconds: 1,
   takes: () =>
-    Promise.resolve([take(1, (sec) => tone(440, 0.1)(sec) * Math.min(1, 20 * (1 - sec)))]),
-}
-const RING = recording('ring', { ...RINGING, note: 69 })
-const KNOCK = recording('knock', RINGING)
+    Promise.resolve([take(1, (sec) => tone(440, gain)(sec) * Math.min(1, 20 * (1 - sec)))]),
+})
+const RING = recording('ring', { ...ringing(0.1), note: 69 })
+const KNOCK = recording('knock', ringing(0.1))
+/** The first of them turned over: where the two meet, the one takes away from the other. */
+const TURNED = recording('turned', { ...ringing(-0.1), note: 69 })
 /** Less than half a second of noise with an end to it. A tone would be louder or softer by how it meets what comes back of it. */
 const PUFF = recording(
   'puff',
@@ -64,7 +66,7 @@ const made = async (document: JsonObject, sampleRate?: number): Promise<Rendered
   renderPiece(
     await pieceOf(
       { feel: STRICT, mix: { loudness: -30 }, ...document },
-      ...[HISS, CLACK, RING, KNOCK, PUFF],
+      ...[HISS, CLACK, RING, KNOCK, TURNED, PUFF],
     ),
     { sliceMs: 0, sampleRate },
   )
@@ -524,12 +526,15 @@ describe('a part in the finished piece', () => {
     }
   })
 
-  it('is what it was where an effect over the whole changes nothing', async () => {
-    // The two bells meet in step, and come to more in the file than their powers do.
+  it.each<[string, JsonValue, number]>([
+    ['two parts meet in step, and come to more than the two', 'ring', -30],
+    ['two meet out of step, and come to less', { sound: 'turned', level: -20 }, -30],
+    ['a limiter holds all of it down', 'ring', -3],
+  ])('is what it was behind an effect that changes nothing where %s', async (_, twin, loudness) => {
     const asked = async (effects: JsonValue[]): Promise<PartRows[]> =>
       rowsIn(
         await made({
-          parts: { bell: 'ring', twin: 'ring', wind: { sound: 'hiss', send: { hall: -6 } } },
+          parts: { bell: 'ring', twin, wind: { sound: 'hiss', send: { hall: -6 } } },
           spaces: { hall: 'hall-reverb' },
           sections: {
             A: {
@@ -537,7 +542,7 @@ describe('a part in the finished piece', () => {
               play: { ...{ bell: 'A4:4 | A4:4', twin: 'A4:4 | A4:4' }, wind: { hold: true } },
             },
           },
-          mix: { loudness: -30, effects },
+          mix: { loudness, effects },
         }),
       )
     const still = { device: 'utility', params: { gainDb: 0 } }
@@ -546,6 +551,37 @@ describe('a part in the finished piece', () => {
       expect(apart(rows.power, bare[n].power)).toBeLessThan(0.05)
       expect(apart(withWet(rows), withWet(bare[n]))).toBeLessThan(0.05)
     }
+  })
+
+  it.each<[string, JsonValue]>([
+    ['holds all of it at a level of its own', { device: 'generations', params: { hiss: 0 } }],
+    ['plays all of it at half speed', 'half-speed'],
+  ])(
+    'is about as loud as it is measured alone where an effect over the whole %s',
+    async (_, effect) => {
+      const play = { low: 'A2:4 | D3:4 | E3:4 | A2:4', bell: 'A4:4 | D5:4 | B4:4 | A4:4' }
+      const rendered = await made({
+        parts: { low: 'ring', bell: { sound: 'ring', level: -6 } },
+        sections: { A: { bars: 4, play } },
+        mix: { loudness: -30, effects: [effect] },
+      })
+      for (const name of ['low', 'bell']) {
+        const { rows, power } = await beside(rendered, name)
+        expect(Math.abs(loudnessOf(rows.power) - loudnessOf(power)), name).toBeLessThan(3)
+      }
+    },
+  )
+
+  it('is told of where nothing of the whole is heard', async () => {
+    const rendered = await made({
+      parts: { puff: 'puff' },
+      sections: {
+        A: { bars: 1, play: { puff: { steps: 'x...x...' } }, moves: { 'mix.level': -60 } },
+      },
+      mix: { loudness: -30, effects: [{ device: 'utility', params: { gainDb: 0 } }] },
+    })
+    expect(rendered.loudness).toBe(-Infinity)
+    expect(Math.max(...rowsIn(rendered)[0].power)).toBeGreaterThan(0)
   })
 
   it('follows an effect over the whole that moves', async () => {

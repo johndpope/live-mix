@@ -23,6 +23,11 @@ import { isHeard, roundedOr } from './say'
 const LOOKS = 4
 /** What is softer than one step of a file of 16 bits is as good as nothing, as power. */
 const NEXT_TO_NOTHING = 2 ** -30
+/**
+ * How much louder than the whole its parts can be together, in dB. Where two of
+ * them meet out of step, less is heard than the two have.
+ */
+const OVER_WHOLE = 1
 
 /** One part in the finished file. */
 export interface PartRows {
@@ -81,10 +86,11 @@ export function rowsOf(rendered: RenderedPiece, file: Float32Array): PartRows[] 
 
 /** The same, each part for as long as the file lasts, or past its end where it is followed. */
 function rowsIn(
-  { prepared, parts, rings, audio, gainDb }: RenderedPiece,
+  rendered: RenderedPiece,
   file: Float32Array,
   isFollowed: (part: number) => boolean,
 ): PartRows[] {
+  const { prepared, parts, rings, audio, gainDb } = rendered
   const { sampleRate, lap, courses, timeline, spaces } = prepared
   const hops = Math.ceil(audio.channels[0].length / sampleRate / HOP_SEC)
   const lapSec = lap === undefined ? undefined : lap / sampleRate
@@ -193,8 +199,13 @@ function rowsIn(
       mixAt: (row) => Math.sqrt(byMix[row] ?? 0),
     }
   })
-  return meeting(rings ? behindWhole(rows, rings, file, lap !== undefined) : rows, file)
+  const most = heldBack(rendered) + OVER_WHOLE
+  return meeting(rings ? behindWhole(rows, rings, file, most, lap !== undefined) : rows, file)
 }
+
+/** How much louder the whole was before its limiter, in dB. */
+const heldBack = ({ prepared, loudness, heldDb, overLoudness }: RenderedPiece): number =>
+  heldDb > 0 ? prepared.piece.mix.peak + heldDb - (overLoudness ?? 0) - loudness : 0
 
 /** What is left of a sound behind effects that make so much of each band in each row, as a factor on its power. */
 function behind(
@@ -218,11 +229,15 @@ function behind(
  * least and the most that they make of a sound by itself, and where between
  * shows in the file: they are taken to do the same to all that sounds in a band
  * at a moment. What the file has over the most of it is of none of the parts.
+ * Some effects hold what goes into them at a level of their own, and make far
+ * more of a short noise than of a mix. So the parts together are said to be no
+ * more than `over` dB louder than the file.
  */
 function behindWhole(
   rows: readonly PartRows[],
   rings: readonly Rings[],
   file: Float32Array,
+  over: number,
   round: boolean,
 ): PartRows[] {
   const [least, most] = (['least', 'most'] as const).map((which) =>
@@ -237,7 +252,16 @@ function behindWhole(
   const up = has.map((power, at) =>
     high[at] > low[at] ? Math.max(0, Math.min(1, (power - low[at]) / (high[at] - low[at]))) : 1,
   )
-  return rows.map((each, n) => ({ ...each, ...between(least[n], most[n], up) }))
+  const laid = rows.map((_, n) => between(least[n], most[n], up))
+  const loud = (of: Float32Array): number =>
+    loudnessOf(Float64Array.from({ length: of.length / BANDS }, (_, row) => weighed(of, row)))
+  const tooLoud = loud(together(laid)) - loud(file) - over
+  const down = tooLoud > 0 ? gainOf(-tooLoud) ** 2 : 1
+  return rows.map((each, n) => ({
+    ...each,
+    ...laid[n],
+    power: laid[n].power.map((power) => power * down),
+  }))
 }
 
 /**
