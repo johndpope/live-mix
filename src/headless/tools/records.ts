@@ -21,19 +21,33 @@ export interface KeptRecord {
   readonly record: JsonObject
 }
 
+/** A record that is there and cannot be read. */
+export interface Unread {
+  /** Where it lies. */
+  readonly path: string
+  /** Whether a newer live-mix wrote it, it was cut off or is no record, or this program may not open it. */
+  readonly why: 'newer' | 'broken' | 'closed'
+}
+
 /**
  * Where records are kept. One is found by the very name it was kept under,
  * whatever signs are in it, and one that is kept again takes the place of the
  * one before.
  */
 export interface Records {
-  /** All of a kind, in the order of their names. What cannot be read is left out. */
-  all(kind: RecordKind): Promise<readonly KeptRecord[]>
+  /**
+   * All of a kind, in the order of their names. What is there and cannot be read
+   * is left out, and `unread` is told of each. It rejects where nobody can say
+   * which there are.
+   */
+  all(kind: RecordKind, unread?: (its: Unread) => void): Promise<readonly KeptRecord[]>
   /** The one of that name, or undefined where there is none. It rejects for one that is there and cannot be read. */
   get(kind: RecordKind, name: string): Promise<JsonObject | undefined>
   keep(kind: RecordKind, name: string, record: JsonObject): Promise<void>
   /** Takes one away, and answers whether it was there. */
   drop(kind: RecordKind, name: string): Promise<boolean>
+  /** Where the one of that name lies, for whoever has to look at it. Absent where nobody can. */
+  where?(kind: RecordKind, name: string): string
 }
 
 /** A name in the one spelling it is kept in: a letter with its accent can be written in two ways. */

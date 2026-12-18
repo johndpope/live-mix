@@ -53,6 +53,8 @@ export interface LibraryFound extends LibraryCounts {
   /** How many files were known already and have not changed, and how many were read. */
   readonly known: number
   readonly read: number
+  /** How many of those that were read have not changed either: an older version had read them. */
+  readonly again?: number
   /** What was passed over, with the reason in a sentence and the first few of each kind. */
   readonly passed: readonly {
     readonly count: number

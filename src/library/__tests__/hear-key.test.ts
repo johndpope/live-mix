@@ -3,6 +3,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { hearSound } from '../hear'
+import { signature } from '../keys'
+import { playingOf } from '../playing'
+import { type SoundKey } from '../types'
 import {
   dying,
   harmonics,
@@ -32,6 +35,18 @@ const chords = (each: readonly (readonly number[])[], cents = 0): Float32Array =
         (note) => [0.5 * i, tone(0.5, hertz(note + cents / 100), harmonics(1, 6)), 0.25] as const,
       ),
     ),
+  )
+
+const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] }
+
+/** A line of single notes through a scale, four a second, by its steps over the root. */
+const walk = (root: number, mode: SoundKey['mode'], steps: readonly number[]): Float32Array =>
+  laid(
+    0.25 * steps.length,
+    steps.map((step, i) => {
+      const note = root + SCALES[mode][(step + 7) % 7] + 12 * Math.floor(step / 7)
+      return [0.25 * i, shaped(tone(0.25, hertz(note), harmonics(1, 6)), dying(1)), 0.4] as const
+    }),
   )
 
 /** Home, the chord on the fourth, the one on the fifth, and home again. */
@@ -81,6 +96,33 @@ describe('the key of a sound', () => {
         [0.3 * i, shaped(tone(0.3, hertz(note), harmonics(1, 5)), dying(0.8)), 0.6] as const,
     )
     expect(keyOf(laid(2.7, line))?.value).toEqual({ root: 9, mode: 'minor' })
+  })
+
+  it('is heard where a line walks through its scale, and is on no note longer than on another', () => {
+    const steps = [2, 4, 3, 5, 4, 6, 5, 3, 4, 2, 3, 1, 2, 0, 1, -1]
+    for (const root of [45, 52, 60, 67]) {
+      const heard = keyOf(walk(root, 'major', steps))
+      expect(heard?.value).toEqual({ root: root % 12, mode: 'major' })
+      expect(heard?.sure).toBeGreaterThan(0.8)
+    }
+  })
+
+  it('is that of the notes that whoever reads them finds in it, wherever a line begins', () => {
+    // By nothing but how like they are to what listeners said, each was heard in a key with other notes.
+    const lines: [root: number, mode: SoundKey['mode'], steps: number[]][] = [
+      [52, 'major', [0, 1, 2, 4, 2, 3, 1, 2, 3, 5, 7, 6, 7, 9, 9, 8]],
+      [51, 'minor', [1, -1, -2, -3, -3, -1, -3, -3, -3, -2, -1, -2, 0, -2, -1, 0]],
+      [54, 'minor', [5, 6, 4, 5, 3, 1, 2, 3, 5, 7, 8, 7, 5, 6, 5, 7]],
+      [57, 'minor', [5, 6, 5, 6, 5, 7, 5, 4, 6, 8, 7, 8, 9, 8, 6, 8]],
+    ]
+    for (const [root, mode, steps] of lines) {
+      const loop = walk(root, mode, steps)
+      const heard = hearSound([loop], RATE)
+      const { key } = playingOf([loop], RATE, heard)
+      const both = [heard.key?.value, key].map((each) => each && signature(each))
+      const its = signature({ root: root % 12, mode })
+      expect(both, `${NAMES[root % 12]} ${mode}`).toEqual([its, its])
+    }
   })
 
   it('is not said of one note, of noise, or of drums', () => {

@@ -427,19 +427,47 @@ function takersIn(
   })
 }
 
-/** What answers it otherwise: the piece without it at the times when it is silent, or something to play. */
-function leftOut(
+/**
+ * Where a section is left out that is silent there, and with those each place
+ * right behind one of them. That one would be played in its stead, after the
+ * same and under the same moves of the whole piece, and so be as silent: what is
+ * heard in it now rang on from the one that goes, or is heard for where it lies.
+ */
+function silentThen(
   { rendered: { prepared } }: HeardPiece,
   name: string,
   holes: readonly Hole[],
-): Pick<Problem, 'try' | 'how'> {
+): ReadonlySet<PlacedSection> {
+  const { places, loop } = prepared.timeline
   const silent = new Set(holes.map(({ place }) => place))
+  // In a piece that goes round the first is right behind the last. It stays where it lies, whatever moves there.
+  const goesRound = loop && prepared.piece.moves.length === 0
+  let before: PlacedSection | undefined
+  for (const place of goesRound ? [...places, ...places] : places) {
+    if (before && silent.has(before) && place.section.name === name) silent.add(place)
+    before = place
+  }
+  return silent
+}
+
+/** What answers it otherwise: the piece without it at the times when it is silent, or something to play. */
+function leftOut(
+  heard: HeardPiece,
+  name: string,
+  holes: readonly Hole[],
+): Pick<Problem, 'try' | 'how'> {
+  const { prepared } = heard.rendered
+  const silent = silentThen(heard, name, holes)
   const left = prepared.timeline.places.filter((place) => !silent.has(place))
   if (left.length === 0) return { how: 'Give it something to play' }
   // It can be heard at another time.
   const isHeard = left.some(({ section }) => section.name === name)
+  const there =
+    silent.size > holes.length
+      ? 'Leave it out there and right after that, where it would be as silent then'
+      : 'Leave it out there'
   const [out, or] = isHeard
-    ? ['Leave it out there', 'or let something be heard in it']
+    ? [there, 'or let something be heard in it']
     : ['Leave it out', 'or give it something to play']
   const beats = left.reduce((sum, place) => sum + place.beats, 0)
   // What moves over the whole piece is refused where it says a beat past the end of that.

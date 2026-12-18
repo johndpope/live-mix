@@ -14,8 +14,8 @@ import { begunInside } from './begun-inside'
 import { clearnessOf } from './crowd'
 import { drawnOf } from './drawn'
 import { heardPiece, type HeardPiece } from './heard'
-import { isSilent, type MeasureJob } from './measure'
-import { type Claims, type Found, withTimes, type Wrong } from './moments'
+import { isSilent, type MeasureJob, type SoundMeasures } from './measure'
+import { type Claims, type Found, heardIn, withSections, withTimes, type Wrong } from './moments'
 import { outlineOf } from './outline'
 import { pictureOf } from './picture'
 import { problemsOf, soundProblems } from './problems'
@@ -75,7 +75,7 @@ export interface Reported {
   readonly picture: () => Promise<Uint8Array>
 }
 
-/** A report, and every stretch in which something it says holds, where the report itself keeps the worst three. */
+/** A report, and every stretch in which something it says holds, where the report itself keeps three at the most. */
 export interface Everywhere extends Reported {
   readonly claims: Claims
 }
@@ -107,6 +107,7 @@ export async function reportEverywhere(
   const whole = wholeOf(measures)
   const piece = pieceOf(heard, await begunInside(heard))
   const claims = claimsOf(
+    measures,
     problemsOf(heard),
     whole.loudness === null
       ? []
@@ -123,10 +124,14 @@ export async function reportEverywhere(
   }
 }
 
-const claimsOf = (wrong: readonly Wrong[], remarks: readonly Found<Remark>[]): Claims => ({
-  problems: wrong.flatMap((each) => (each.near ? [] : [each])),
-  remarks,
-  close: wrong.flatMap((each) => (each.near ? [each] : [])),
+const claimsOf = (
+  { whole: { seconds } }: SoundMeasures,
+  wrong: readonly Wrong[],
+  remarks: readonly Found<Remark>[],
+): Claims => ({
+  problems: wrong.flatMap((each) => (each.near ? [] : [heardIn(each, seconds)])),
+  remarks: remarks.map((each) => heardIn(each, seconds)),
+  close: wrong.flatMap((each) => (each.near ? [heardIn(each, seconds)] : [])),
 })
 
 /** What a report says, each with its worst times. */
@@ -135,7 +140,7 @@ const saidOf = (
   timeline?: Timeline,
 ): Pick<Report, 'problems' | 'remarks' | 'close'> => ({
   problems: problems.map((each) => withTimes(each, timeline)),
-  remarks: remarks.map((each) => withTimes(each, timeline)),
+  remarks: remarks.map((each) => withSections(each, timeline)),
   close: close.map((each) => withTimes(each, timeline)),
 })
 
@@ -154,6 +159,7 @@ export async function reportSound(
   const whole = wholeOf(measures)
   const { audio } = sound
   const claims = claimsOf(
+    measures,
     soundProblems(measures),
     isSilent(measures) ? [] : soundRemarks(measures, whole, from),
   )

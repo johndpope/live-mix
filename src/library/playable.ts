@@ -157,7 +157,8 @@ export function playable(
   // An accordion has keys as well, and is not at its loudest at once.
   const diesOf = (kind: SoundFamily, atOnce = false): Playable['dies'] =>
     family.from === 'sound' || (kind === 'keys' && !atOnce) ? undefined : DIES[kind]
-  if (isKit || known.length === 0 || known.some((one) => isPart(one, zones))) {
+  const starts = lastStarts(zones)
+  if (isKit || known.length === 0 || known.some((one) => isPart(one, starts))) {
     const isHeld = HELD_ON.has(family.value) || family.value === 'organ'
     const ends = isKit ? undefined : endsOf(isHeld, soundTogether(zones))
     return { ...asRecorded(answering, isKit, touch), ends, dies: diesOf(family.value) }
@@ -235,6 +236,15 @@ export const areWide = (zones: readonly InstrumentZone[]): boolean =>
 export const havePitch = (drums: readonly InstrumentZone[]): boolean =>
   areWide(drums) && new Set(drums.map(({ rootNote }) => rootNote)).size > 1
 
+/** Where the last of the zones that play a recording begins in it, by its id. */
+function lastStarts(zones: readonly InstrumentZone[]): ReadonlyMap<string, number> {
+  const starts = new Map<string, number>()
+  for (const { sound, startFrame = 0 } of zones) {
+    starts.set(sound, Math.max(starts.get(sound) ?? 0, startFrame))
+  }
+  return starts
+}
+
 /**
  * Whether a zone plays a part of a recording that holds more than its note,
  * since what was heard is of all of it: another starts where this one ends, or
@@ -242,10 +252,10 @@ export const havePitch = (drums: readonly InstrumentZone[]): boolean =>
  */
 const isPart = (
   { zone: { sound, endFrame = Infinity }, heard }: Recording,
-  zones: readonly InstrumentZone[],
+  starts: ReadonlyMap<string, number>,
 ): boolean =>
   endFrame <= ((heard.beginSec ?? 0) + heard.attackSec) * heard.sampleRate ||
-  zones.some(({ sound: other, startFrame = 0 }) => startFrame >= endFrame && other === sound)
+  (starts.get(sound) ?? 0) >= endFrame
 
 const layerOf = ({ zone }: Recording): string => velocitiesOf(zone).join('-')
 
@@ -335,8 +345,13 @@ function evened(recordings: readonly Recording[], goesOn: boolean): Recording[] 
   }))
 }
 
+/** No layer that somebody recorded has as many. Of more only so many are asked: each is held against every other. */
+const MOST_COMPARED = 3000
+
 /** How steeply something rises between any two of its points. */
-function slopesOf(points: readonly (readonly [at: number, value: number])[]): number[] {
+function slopesOf(all: readonly (readonly [at: number, value: number])[]): number[] {
+  const step = Math.ceil(all.length / MOST_COMPARED)
+  const points = all.filter((_, i) => i % step === 0)
   return points.flatMap(([at, value], i) =>
     points.slice(i + 1).flatMap(([other, its]) => {
       const apart = other - at
@@ -486,10 +501,11 @@ const takesOf = (cell: readonly Recording[], note: number): Take[] =>
         underWay: underWay / speed,
       }
     })
+    // One by one, since a file can have more of them than a call takes.
     return {
-      first: Math.min(...of.map(({ first }) => first)),
-      speaks: Math.min(...of.map(({ speaks }) => speaks)),
-      underWay: Math.max(...of.map(({ underWay }) => underWay)),
+      first: of.reduce((least, { first }) => Math.min(least, first), Infinity),
+      speaks: of.reduce((least, { speaks }) => Math.min(least, speaks), Infinity),
+      underWay: of.reduce((most, { underWay }) => Math.max(most, underWay), -Infinity),
       of,
     }
   })

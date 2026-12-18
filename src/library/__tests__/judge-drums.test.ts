@@ -72,7 +72,7 @@ describe('the key of drums', () => {
   it('is no surer than a guess where their own name has one', () => {
     for (const name of ['Drum Loop 120 Abm', 'xy_claps_120bpm_Abm', 'Tops 120 Abm']) {
       const found = told(`Copper Loops/${name}.wav`, loop('beat'))
-      expect(found).toEqual({ key: 'Ab minor', sure: 0.6 })
+      expect(found).toEqual({ key: 'G# minor', sure: 0.6 })
     }
     expect(told('Copper Loops/Bass Loop 120 Abm.wav', loop())?.sure).toBeGreaterThan(0.8)
   })

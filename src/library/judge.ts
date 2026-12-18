@@ -9,10 +9,20 @@
 // and names are often wrong about exactly those two.
 
 import { keyName, noteName, pitchClassName } from './entry'
-import { CLEARLY, type Evidence, groupOf, GUESS, isTold, settle, told } from './judge-claims'
+import {
+  CLEARLY,
+  type Evidence,
+  groupOf,
+  GUESS,
+  isHardly,
+  isTold,
+  settle,
+  told,
+} from './judge-claims'
 import { familyOf, kindNamed, sameFamily } from './judge-family'
 import { doubled, timeOf } from './judge-time'
-import { keyOf, noteOf, offClass, type Root, rootsOf, SAME_NOTE, signature } from './judge-tone'
+import { keyOf, noteOf, offClass, type Root, rootsOf, SAME_NOTE } from './judge-tone'
+import { signature } from './keys'
 import {
   type Correction,
   type FactSource,
@@ -124,7 +134,10 @@ export function judge(evidence: Evidence): LibrarySound {
   const { group } = kindNamed(evidence, loop.value)
   const key = keyOf(evidence, roots, {
     family: family.value,
-    group: family.value === 'unknown' && group ? group : groupOf(family.value),
+    group:
+      family.value === 'unknown' || isHardly(family)
+        ? (group ?? groupOf('unknown'))
+        : groupOf(family.value),
     loop: loop.value,
     isInTime: tempo !== null,
   })

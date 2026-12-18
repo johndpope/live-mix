@@ -500,6 +500,13 @@ describe('an instrument', () => {
     )
   })
 
+  it('is told however many lines its file has, each of which plays a recording', async () => {
+    const zones = Array.from({ length: 150_000 }, (_, i) => PIANO.zones[i % PIANO.zones.length])
+    expect(await ofInstrument({ ...PIANO, zones })).toContain(
+      'a note lasts as long as its recording: 3 s to 5 s. One that stops while it sounds rings on from there',
+    )
+  })
+
   it('stops with its recording where it was blown or bowed', async () => {
     const family = { value: 'strings', from: 'name', sure: 0.9 } as const
     // As loud all along as at its loudest: strings that die away are those of a harp.
@@ -564,6 +571,15 @@ describe('where it lies', () => {
       `lies in: "${FOLDER}/Copy 0/Kick.wav" and "${FOLDER}/Copy 1/Kick.wav"`,
     )
     expect(await places(5)).toMatch(/Copy 2\/Kick\.wav" and 2 more$/)
+  })
+
+  it('says a path once where a folder is in the library, and one in it too', async () => {
+    const within = [listed(KICK, { number: 1 }), listed(`Copy/${KICK}`, { number: 1 })]
+    const all = within.map(({ found }) => listed(`Packs/${found.place.path}`, { number: 1 }))
+    const both = libraryOf({ [FOLDER]: all, [`${FOLDER}/Packs`]: within })
+    expect((await told(all, undefined, both)).filter((each) => each.startsWith('lies in'))).toEqual(
+      [`lies in: "${FOLDER}/Packs/Kick.wav" and "${FOLDER}/Packs/Copy/Kick.wav"`],
+    )
   })
 
   it('says which of them is a part of a longer file, and which is not there now', async () => {

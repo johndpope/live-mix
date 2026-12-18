@@ -170,7 +170,7 @@ export interface Kind<H extends Handles = Handles> {
    * point, and a crowd is not. Nothing for what stays as wide as it came.
    */
   width(take: Taken<H>): number | undefined
-  /** Seconds it takes at least to come in: 0.001 where a click is wanted, 0.004 for the rest. */
+  /** Seconds it takes at least to come in: 0.001 where a click is wanted, 0.004 or more where none is. */
   readonly attack: number
   /**
    * How much of the few metres around it is heard with it, 0 to 1. Every real
@@ -180,8 +180,12 @@ export interface Kind<H extends Handles = Handles> {
   readonly air: number
   /** How many semitones one time may differ from another, up or down, where everything varies as much as it can. */
   readonly detune: number | ((layer: Fields) => number)
-  /** Checks what `handles` cannot say, and tells `reader` what is wrong. What it gives back is kept in place of what was written. */
-  check?(layer: Fields, path: string, reader: FieldReader): Fields
+  /**
+   * Checks what `handles` cannot say, and tells `reader` what is wrong. What it
+   * gives back is kept in place of what was written. Nothing of the layer is
+   * heard after `longest` seconds of it.
+   */
+  check?(layer: Fields, path: string, reader: FieldReader, longest: number): Fields
   /**
    * The sound, at any level, as one channel or as a left and a right at their
    * widest.

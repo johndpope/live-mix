@@ -65,12 +65,16 @@ const CAN = words('can could')
 /** "It could be brighter", "it could use some air", and "it could go back a bit". */
 const COULD = words('be use go come sit')
 const ASKER = words('i we you')
+/** What says how a sound is that is not to be so: "the piano shouldn't sound harsh". */
+const SHOULDNT = words('shouldnt mustnt')
 const LESS: ReadonlySet<string> = new Set([
   ...words('less fewer remove removes removing reduce reduces reducing rid'),
-  ...['too much', 'too many'],
+  ...[...SHOULDNT, 'too much', 'too many'],
 ])
 /** What is so of a sound that has too much of what comes after: "the voice is drowned in reverb". */
 const FULL: ReadonlySet<string> = new Set(['full of', 'drowned in', 'drowning in', 'swimming in'])
+/** Between two things that a sound has none of: "no punch and no weight". */
+const JOINS = words('and or')
 const IT = words('it its this that these those them thats theyre')
 const ALL = words('everything thing track song mix master recording recordings audio sample')
 /** A recording is there, and a song may still be written. */
@@ -87,6 +91,8 @@ const ANYTHING = words('something anything')
 const THAT = words('that to which')
 /** What says that a faulty sound is to be mended, wherever it is named: "something against a muddy bass". */
 const MENDING = words('fix fixes fixing repair against effect effects plugin plugins fx')
+/** What is there to mend something: "a plugin against hum". */
+const MENDERS: ReadonlySet<string> = new Set([...ANYTHING, ...MENDING])
 /** What somebody calls what is not wanted: "the snare has an ugly ring". */
 const UGLY = words(
   'ugly nasty bad awful horrible terrible annoying irritating unpleasant unwanted weird strange',
@@ -96,7 +102,7 @@ const AMONG: ReadonlySet<string> = new Set([
   ...UGLY,
   ...words('a an bit lot of much very so really just quite rather pretty somewhat slightly'),
   ...words('always often be being to all some any and or also can could like as'),
-  ...['kind of', 'sort of', 'little bit'],
+  ...['kind of', 'sort of', 'little bit', 'not only', 'not just'],
 ])
 
 /** What is done to a part of a sound to have more of it, and less: "boost the highs", "cut the low end". */
@@ -168,9 +174,15 @@ function toldBy(
   const isThere = about.is === 'there'
   const isToBe = COULD.has(word) && says(sofar, CAN) && isThere
   if (LACKS.has(word) || isToBe || (word === 'enough' && isNot)) return 'none'
+  if (!NOT.has(word)) return undefined
   // "Is not bright", and "a piano that is not bright" is looked for.
   const isShort = word.endsWith('nt') && isThere
-  return NOT.has(word) ? (told === 'so' || isShort ? 'none' : 'not') : undefined
+  // "No punch and no weight" is without both, and "no punch, I want no reverb" asks for none.
+  const isAgain =
+    told === 'none' && (word === 'nor' || at === 0 || JOINS.has(littleOf(breath[at - 1])))
+  const next = isAgain ? breath.slice(at).map(wayOf).find(Boolean) : undefined
+  const isLacked = next !== undefined && mendingOf(['no', ...saidIn(next)]) !== undefined
+  return told === 'so' || isShort || isLacked ? 'none' : 'not'
 }
 
 /** What a little word makes of what was said before it. */
@@ -180,12 +192,16 @@ function after(state: State, breath: Breath, at: number): State {
   const { about, isNot } = state
   // "It needs something dark" asks for that.
   if (ANYTHING.has(word)) return { ...state, about: { is: 'wanted' }, told: undefined }
+  // "Something against hiss, hum or crackle" says what is wrong.
+  const isAgainst = word === 'against' && says([breath[at - 1]], MENDERS)
+  if (isAgainst) return { ...state, about: { is: 'there' }, told: 'so' }
   // "I need warm strings" says nothing of what was told before it.
   if (word === 'need' && (at === 0 || says(sofar, ASKER)))
     return { ...state, about: {}, told: undefined }
   if (SHOULD.has(word) && about.is === undefined) return state
   const by = toldBy(state, breath, at)
-  if (by) return { ...state, told: by === 'not' ? undefined : by, isNot: isNot || NOT.has(word) }
+  const isNotSo = isNot || (NOT.has(word) && !SHOULDNT.has(word))
+  if (by) return { ...state, told: by === 'not' ? undefined : by, isNot: isNotSo }
 
   const isNamed = ALL.has(word) || (word === 'sound' && WHOSE.has(littleOf(breath[at - 1])))
   const isSaid = IS.has(word) && !isNamed && !isNot

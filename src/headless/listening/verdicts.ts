@@ -22,11 +22,13 @@ import {
   type Unseen,
   type WholeReport,
 } from '../report'
+import { bandsTold } from '../report/profile'
 import { type ToolHost } from '../tools/host'
-import { digestOf, recordOf, type Records } from '../tools/records'
+import { digestOf, recordOf, type Records, type Unread } from '../tools/records'
+import { type AsRead, asRead } from '../tools/unread'
 import { type KeptWork, readWorkName, type WorkKind } from '../tools/works'
 import { type ReelTruth } from './kept'
-import { blindAnswersIn, type OnBlindReel, onBlindReels } from './reel-answers'
+import { countedReels, type OnBlindReel, onBlindReels } from './reel-answers'
 import { compared, inFull, isUnseen, standingOf, type Word, wordOf } from './standing'
 
 export { isUnseen } from './standing'
@@ -108,6 +110,8 @@ export interface ReportSaid {
   /** How far the peaks were held down, and how far the highest lay over the loudness before that. */
   readonly limited?: number
   readonly overLoudness?: number | null
+  /** The bands that `lopsided` told of, where it says that. A place of a reel asks about the strongest of `whole` alone. */
+  readonly bands?: readonly string[]
   readonly whole: WholeReport
 }
 
@@ -155,10 +159,9 @@ export interface Verdict {
 }
 
 /** What a report said, for a verdict on it. */
-export function reportSaid(
-  { problems, remarks, close, unseen, whole, piece, profile }: Report,
-  liveMix: string | undefined,
-): ReportSaid {
+export function reportSaid(report: Report, liveMix: string | undefined): ReportSaid {
+  const { problems, remarks, close, unseen, whole, piece, profile } = report
+  const bands = remarks.some(({ code }) => code === 'lopsided') ? bandsTold(report) : []
   return {
     ...(liveMix !== undefined && { liveMix }),
     ...(profile && { profile: profile.title }),
@@ -171,6 +174,7 @@ export function reportSaid(
     ...(piece && { sections: piece.sections.map(({ name, bar, bars }) => ({ name, bar, bars })) }),
     ...(piece && { limited: piece.limited }),
     ...(piece?.overLoudness !== undefined && { overLoudness: piece.overLoudness }),
+    ...(bands.length > 0 && { bands }),
     whole,
   }
 }
@@ -195,21 +199,32 @@ export async function writeVerdict(
 
 /**
  * All verdicts there are by the names they are kept under, in the order in which
- * they were said. Each has the number after the last one, and a clock can be set
- * back between two of them.
+ * they were said. Each has a higher number than the last one, and a clock can be set
+ * back between two of them. `unread` is told of each that cannot be read, or be
+ * counted.
  */
-export async function keptVerdicts(records: Records): Promise<ReadonlyMap<string, Verdict>> {
-  const kept = (await records.all('verdicts')).flatMap(({ name, record }) =>
-    isVerdict(record) ? [[name, record as unknown as Verdict] as const] : [],
-  )
+export async function keptVerdicts(
+  records: Records,
+  unread?: (its: Unread) => void,
+): Promise<ReadonlyMap<string, Verdict>> {
+  const kept = (await records.all('verdicts', unread)).flatMap(({ name, record }) => {
+    if (isVerdict(record)) return [[name, record as unknown as Verdict] as const]
+    const isNewer = typeof record.form === 'number' && record.form > FORM
+    unread?.({
+      path: records.where?.('verdicts', name) ?? name,
+      why: isNewer ? 'newer' : 'broken',
+    })
+    return []
+  })
   const order = ([, a]: (typeof kept)[number], [, b]: (typeof kept)[number]): number =>
     a.turn - b.turn || (a.when < b.when ? -1 : a.when > b.when ? 1 : 0)
   return new Map(kept.sort(order))
 }
 
-export const verdictsIn = async (records: Records): Promise<Verdict[]> => [
-  ...(await keptVerdicts(records)).values(),
-]
+export const verdictsIn = async (
+  records: Records,
+  unread?: (its: Unread) => void,
+): Promise<Verdict[]> => [...(await keptVerdicts(records, unread)).values()]
 
 /** Whether each of these is a text, or is not there. */
 const areTexts = (...values: readonly unknown[]): boolean =>
@@ -263,8 +278,10 @@ const isSection = ({ name, bar, bars }: JsonObject): boolean =>
 const isReport = (its: unknown): boolean =>
   isJsonObject(its) &&
   [its.problems, its.remarks].every((list) => isListOf(list, isSaid)) &&
+  canBeListOf(its.close, isSaid) &&
   [its.outside, its.rubbing].every((list) => canBeListOf(list, isNote)) &&
-  canBeListOf(its.sections, isSection)
+  canBeListOf(its.sections, isSection) &&
+  isListOfTexts(its.bands)
 
 const isChoice = ({ number, id, name, preset, words, liked }: JsonObject): boolean =>
   typeof number === 'number' &&
@@ -535,7 +552,7 @@ export function tallyOf(verdicts: readonly Verdict[]): Tally {
     count[heard === undefined ? 'open' : heard ? 'heard' : 'not'] += 1
     codes.set(code, count)
   }
-  const answers = blindAnswersIn(verdicts)
+  const answers = countedReels(verdicts).flatMap((each) => each.answers)
   const answersTo = (what: ReelTruth['what']): Answers => {
     const its = answers.filter(({ truth }) => truth?.what === what)
     const heard = its.filter((answer) => answer.heard).length
@@ -569,9 +586,20 @@ const timedIn = (verdicts: readonly Verdict[]): ReadonlySet<string> =>
       .flatMap(({ code, at = [] }) => (at.length > 0 ? [code] : [])),
   )
 
-/** All verdicts there are, and none where they cannot be read: a report is worth telling without them. */
-export const verdictsOrNone = async ({ records }: Pick<ToolHost, 'records'>): Promise<Verdict[]> =>
-  records ? verdictsIn(records).catch(() => []) : []
+/** All verdicts that can be read, with the line on what cannot: a report is worth telling without it. */
+export const verdictsRead = ({
+  records,
+}: Pick<ToolHost, 'records'>): Promise<AsRead<readonly Verdict[]>> =>
+  asRead(
+    'verdicts',
+    async (unread) => (records ? verdictsIn(records, unread) : []),
+    () => [],
+  )
+
+/** The same for whoever tells nobody of them. */
+export const verdictsOrNone = async (
+  host: Pick<ToolHost, 'records'>,
+): Promise<readonly Verdict[]> => (await verdictsRead(host)).its
 
 /** How often the one who listens heard what the reports here said. Undefined where nobody answered yet. */
 export const scoreIn = async (host: Pick<ToolHost, 'records'>): Promise<Score | undefined> =>

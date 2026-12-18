@@ -13,7 +13,7 @@ import {
 } from '../report'
 import { type ProfileReport } from '../report/profile'
 import { clock } from '../report/say'
-import { type Score } from '../report/score'
+import { type FineBand, type Score } from '../report/score'
 import { type RemarkCode, type SectionReport } from '../report/types'
 import { fileText } from './docs-pages'
 
@@ -475,6 +475,31 @@ describe('what the person said is fine', () => {
     expect(
       linesOf({ problems: [...five, keys] }, { saidNo: fineAt(keys, 'slow-lamp@7') }),
     ).toContain('and: hidden_part "keys"')
+  })
+
+  it('is said of the bands of it that are fine by them, each with its times where it is not all of it', () => {
+    const at = [43.2, 83.1, 122.8].map((seconds, n): Moment => ({ seconds, bar: 17 + n * 16 }))
+    const [first, second] = at
+    const lopsided: Remark = { code: 'lopsided', said: 'there is much of it', at }
+    const lineOf = (...fineBands: readonly FineBand[]): string | undefined =>
+      linesOf({ remarks: [lopsided] }, { fineBands }).find((line) => line.startsWith('- there'))
+    const of = 'slow-lamp@7'
+    const all = '- there is much of it (the person said of slow-lamp@7 that this is fine in'
+    expect(lineOf({ band: 'sub', of })).toBe(`${all} sub)`)
+    expect(lineOf({ band: 'sub', of, at: first }, { band: 'sub', of, at: second })).toBe(
+      `${all} sub at 0:43 (bar 17) and 1:23 (bar 33))`,
+    )
+    expect(lineOf({ band: 'sub', of }, { band: 'air', of, at: first })).toBe(
+      `${all} sub and in air at 0:43 (bar 17))`,
+    )
+    expect(lineOf({ band: 'sub', of }, { band: 'air', of: 'slow-lamp@6' })).toBe(
+      `${all} sub) (the person said of slow-lamp@6 that this is fine in air)`,
+    )
+    // Nothing else that a report says is of a band.
+    const dark: Remark = { code: 'dark', said: 'it is dark', at }
+    expect(linesOf({ remarks: [dark] }, { fineBands: [{ band: 'sub', of }] })).toContain(
+      '- it is dark',
+    )
   })
 
   it('is no problem that is left to answer', () => {

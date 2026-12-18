@@ -7,7 +7,7 @@ import { issueLine } from '../issues'
 import { type InHand, lessonsFor, likedFor, madeSince } from '../listening/for-piece'
 import { type Lesson, lessonsOf, wrongIn } from '../listening/lessons'
 import { makerLine } from '../listening/say-lesson'
-import { type Liked, verdictsOrNone } from '../listening/verdicts'
+import { type Liked, verdictsRead } from '../listening/verdicts'
 import { type Piece } from '../piece'
 import { holdsBroken, isHeld } from '../piece/holds'
 import { counted, quoted, quotedUpTo } from '../say'
@@ -39,13 +39,13 @@ const likedLine = ({ of, sound, as, words }: Liked): string => {
 const isIn = ({ matter, versions }: Lesson, lesson: Lesson): boolean =>
   matter === lesson.matter && versions.every((version) => lesson.versions.includes(version))
 
-/** All of it in lines, and none where they said nothing yet. */
+/** All of it in lines, with what cannot be read of it before all else, and none where they said nothing yet. */
 export async function saidBefore(
   piece: Piece,
   host: Pick<ToolHost, 'records' | 'works'>,
 ): Promise<string[]> {
-  const verdicts = await verdictsOrNone(host)
-  if (verdicts.length === 0) return []
+  const { its: verdicts, unread } = await verdictsRead(host)
+  if (verdicts.length === 0) return [...unread]
   const inHand: InHand = {
     name: nameOfTitle(piece.title, 'piece'),
     roles: piece.parts.map(({ role }) => role),
@@ -78,6 +78,7 @@ export async function saidBefore(
     ),
   ]
   return [
+    ...unread,
     ...wrong,
     ...toldUnder(
       'What they liked in this piece, to be kept:',

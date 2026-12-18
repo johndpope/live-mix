@@ -135,6 +135,9 @@ function wrongWith(asked: Asked, library: ToolLibrary | undefined): string | und
   if (own.length > 0 && !library) {
     return `There is no library of a person's own sounds here. Without ${listed(own)} it looks through what comes with Live Mix.`
   }
+  if (asked.like?.trim() === '') {
+    return '"like" is empty. It is the id or the name of a sound in the library, as this tool gives it.'
+  }
   if (Object.entries(asked).every(([name, value]) => name === 'limit' || value === undefined)) {
     return 'Say what to look for: "text" in ordinary words, a "kind", or both. sound_folders tells what there is in the library.'
   }
@@ -338,15 +341,16 @@ function ownHeading({ length }: Told['own'], { count }: NonNullable<Found['own']
 }
 
 async function findSounds(
-  { text: words, seconds: sent, ...others }: Sent,
+  { text: words, in: folder, seconds: sent, ...others }: Sent,
   host: ToolHost,
   run: ToolRun,
 ): Promise<ToolAnswer> {
   const { library } = host
   const seconds = sent === undefined ? undefined : lengthIn(sent)
   if (typeof seconds === 'string') return refused(seconds)
-  const text = words?.trim()
-  const asked: Asked = { ...others, seconds, text: text === '' ? undefined : text }
+  // What is empty says nothing, and is as good as left out.
+  const [text, within] = [words?.trim(), folder?.trim() === '' ? undefined : folder]
+  const asked: Asked = { ...others, in: within, seconds, text: text === '' ? undefined : text }
   const wrong = wrongWith(asked, library)
   if (wrong !== undefined) return refused(wrong)
   const isElsewhere = asked.from === 'made' || asked.from === 'built-in'
@@ -355,7 +359,8 @@ async function findSounds(
   if (!isElsewhere) await library?.refresh()
   const rejected = await rejectedIn(host)
   if (asked.from === 'made') {
-    return findMade(host.works, asked.text, asked.limit ?? LIMIT, rejected)
+    const found = await findMade(host.works, asked.text, asked.limit ?? LIMIT, rejected)
+    return { ...found, text: [...rejected.unread, found.text].join('\n\n') }
   }
   const named = await namedIn(asked, library, rejected)
   if (typeof named === 'string') return refused(named)
@@ -414,7 +419,7 @@ async function findSounds(
     ...(library && !own && look.where !== 'built-in' ? [noFolders(host)] : []),
     ...(isAnyNamed ? [await usage(told, host.works)] : []),
   )
-  return { text: said.join('\n\n'), data: dataOf(told) }
+  return { text: [...rejected.unread, ...said].join('\n\n'), data: dataOf(told) }
 }
 
 const dataOf = ({ own, made, bank }: Told): JsonObject => ({

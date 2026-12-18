@@ -4,24 +4,27 @@
 
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
-import { readTrial } from '../listening/kept'
+import { readTrial, reelKnown } from '../listening/kept'
 import { lessonCounts, lessonsOf } from '../listening/lessons'
+import { unheldIn } from '../listening/reel-answers'
 import { lessonStanding } from '../listening/say-lesson'
 import {
   digestIn,
   keptVerdicts,
   notLikedIn,
   tallyOf,
+  type Verdict,
   verdictsIn,
+  verdictsRead,
   writeVerdict,
 } from '../listening/verdicts'
 import { listedShort } from '../report/say'
-import { leftLines, saidOf, soFarLines } from './heard'
+import { leftLines, saidOf, soFarLines, toSendAgain } from './heard'
 import { type ToolHost } from './host'
 import { saidWhole } from './memory-works'
 import { isFileName, isPlace } from './named'
 import { isNumber } from './named-units'
-import { type Records } from './records'
+import { type Records, type Unread } from './records'
 import { rejectedBy } from './rejected'
 import { readRejections, type SaidOfSounds, type WhatIsOut } from './rejections'
 import { rejectedList } from './say-rejected'
@@ -30,6 +33,7 @@ import { stillAgainstLines } from './say-verdict'
 import { soundOf } from './sound-names'
 import { type Heard, type Said, type Taken, takenOf } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
+import { reelsUnread, unreadSaid } from './unread'
 import { readWorkName, versionName, type WorkKind, type Works } from './works'
 
 // --- What is sent -------------------------------------------------------------------------------
@@ -140,7 +144,9 @@ async function keep(
 ): Promise<ToolAnswer> {
   const { of, said, reject, whole, allow } = asked
   const when = new Date().toISOString()
-  const before = await verdictsIn(records)
+  const missed: Unread[] = []
+  const before = await verdictsIn(records, (each) => missed.push(each))
+  const unread = unreadSaid('verdicts', missed)
   const found = of === undefined ? undefined : await heardAs(of, host.works)
   const heard = typeof found === 'string' ? undefined : found
   if (heard && !isOfWork(asked) && !isOfSounds(asked) && whole === undefined) {
@@ -148,7 +154,9 @@ async function keep(
     const own = await saidOf(work, before, records)
     const soFar = soFarLines(heard, own)
     const left = work.kind === 'reel' ? await leftLines(work, own, records) : [toSend(heard)]
-    if (soFar.length > 0) return { text: [...soFar, ...left].join('\n') }
+    if (soFar.length + unread.length > 0) {
+      return { text: [...unread, ...soFar, ...left].join('\n') }
+    }
   }
   const { works, workers } = host
   const taken =
@@ -192,10 +200,14 @@ async function keep(
     // What they reject has their words as its reason. What they allow again has none.
     const isLost = said !== undefined && reject.length === 0
     const still = await stillAgainst(sounds.again, host, records)
-    return { text: [...saidOfSounds, ...still, ...(isLost ? [NOT_KEPT] : [])].join('\n') }
+    // Of what is offered again it is told what they said against it in a trial.
+    const unknown = allow.length > 0 ? unread : []
+    const lines = [...saidOfSounds, ...unknown, ...still, ...(isLost ? [NOT_KEPT] : [])]
+    return { text: lines.join('\n') }
   }
   const { work, name, isOnly } = heard
-  const turn = before.reduce((most, each) => Math.max(most, each.turn), 0) + 1
+  // What cannot be read has a number too, and can be read again one day: this comes after all of it.
+  const turn = before.reduce((most, each) => Math.max(most, each.turn), 0) + missed.length + 1
   await writeVerdict(records, work, {
     ...{ of: name, kind: work.kind, title: work.title, ...taken.its, when, turn },
     ...(said !== undefined && { said }),
@@ -211,7 +223,7 @@ async function keep(
     cutFrom && !cutFrom.isHere ? ' No report of that is here, so none is kept beside it.' : ''
   // What was said just now counts as well: they can like it in the same breath.
   const still = await stillAgainst(sounds.again, host, records)
-  return { text: [`${what}.${gone}`, ...lines, ...saidOfSounds, ...still].join('\n') }
+  return { text: [`${what}.${gone}`, ...unread, ...lines, ...saidOfSounds, ...still].join('\n') }
 }
 
 /**
@@ -261,8 +273,32 @@ async function linesOf({ lines, whenKept }: Taken, records: Records): Promise<re
   return told?.lines ?? lines
 }
 
+/**
+ * An answer to a blind reel counts for nothing where it could not be read what its
+ * places were. This is the reason, of each reel of which that is still so, and of
+ * each of which it can be read by now, so that what they answered is to be sent again.
+ */
+async function whyNotCounted(
+  all: readonly Verdict[],
+  { works }: ToolHost,
+  records: Records,
+): Promise<readonly string[]> {
+  const blind = new Set(all.flatMap((its) => (its.blind ? [its.of] : [])))
+  const whys = await Promise.all(
+    [...blind].map(async (of) => {
+      const own = all.filter((its) => its.of === of)
+      const isHeld = unheldIn(own).size === 0
+      const found = isHeld ? undefined : await works.open(of).catch(() => undefined)
+      if (!found || !('work' in found)) return []
+      const { record, unread } = await reelKnown(records, found.work)
+      return unread ?? (record ? toSendAgain(of, record, own) : [])
+    }),
+  )
+  return whys.flat()
+}
+
 async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
-  const all = await verdictsIn(records)
+  const { its: all, unread } = await verdictsRead(host)
   const tally = tallyOf(all)
   // A reel that was thrown away cannot be answered any more, and another one can have its name by now.
   const isThere = await Promise.all(
@@ -290,8 +326,9 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
     ...{ missed: Object.fromEntries(missed), unseen: Object.fromEntries(unseen), blind },
   }
   const lessons = lessonStanding(lessonsOf(all), lessonCounts(all), isHere)
+  const lost = [...unread, ...reelsUnread(await whyNotCounted(all, host, records))]
   return {
-    text: scoreText({ ...tally, waiting, open }, await rejectedList(host), lessons),
+    text: scoreText({ ...tally, waiting, open }, await rejectedList(host), lessons, lost),
     data: data as unknown as JsonObject,
   }
 }

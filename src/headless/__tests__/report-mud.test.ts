@@ -341,20 +341,16 @@ describe('when it is heard', () => {
   })
 
   it('has the name of every section it is in, also of one that no time is kept of', async () => {
-    const two = (hard: number) => `[C2 G3]:4@${hard} | [D2 A3]:4@${hard}`
-    const bars = (count: number, keys: string) => {
-      const chords = Array(count / 2).fill('C | D')
-      return { bars: count, chords: chords.join(' | '), play: { keys } }
-    }
+    const bars = (keys: string) => ({ bars: 2, chords: 'C | D', play: { keys } })
+    const two = (hard: number) => bars(`[C2 G3]:4@${hard} | [D2 A3]:4@${hard}`)
     const sections = {
-      A: bars(6, [two(110), two(110), two(110)].join(' | ')),
-      B: bars(2, 'C5:4 | D5:4'),
-      C: bars(2, two(30)),
+      ...{ A: two(110), B: bars('C5:4 | D5:4') },
+      ...{ C: two(90), D: two(60), E: two(30) },
     }
-    const [mud] = await mudOf([0, 8, 16], {}, { sections, form: 'A B C' })
-    expect(mud.said).toContain(' and C2 under D (C, bar 2, beat 1). ')
-    expect(mud.at?.map(({ section }) => section)).toEqual(['A', 'A', 'A'])
-    expect(mud.sections).toEqual(['A', 'C'])
+    const [mud] = await mudOf([0], {}, { sections, form: 'A B C D E' })
+    expect(mud.said).toContain(' and C2 under D (E, bar 2, beat 1). ')
+    expect(mud.at?.map(({ section }) => section)).toEqual(['A', 'C', 'D'])
+    expect(mud.sections).toEqual(['A', 'C', 'D', 'E'])
   })
 
   it('is over once they have died away', async () => {

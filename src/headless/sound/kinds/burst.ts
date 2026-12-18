@@ -130,7 +130,7 @@ function blow(
   chance: Chance,
 ): void {
   const { rate, frames } = span
-  const wall = wave(push, hardness, rate)
+  const wall = wave(push, hardness, span)
   // A little air has no wall to it unless it goes off like a cap.
   const little = littleOf(size)
   const walled = 1 - little + little * hardness ** 3
@@ -208,12 +208,13 @@ function letGo(
 /**
  * A push of air and the pull after it, which take as much as they gave: what
  * passes is a wall of air and not a wind. How steep the wall is makes the
- * crack.
+ * crack. One that would take longer than it is heard ends with the span: a
+ * burst that sinks each time it comes has a push of minutes before long.
  */
-function wave(push: number, hardness: number, rate: number): Float32Array {
+function wave(push: number, hardness: number, { rate, frames }: Span): Float32Array {
   const rise = 0.00002 + 1.6 * push * (1 - hardness) ** 2
   const into = Math.max(1, Math.round(rise * rate))
-  const x = new Float32Array(into + Math.ceil(7 * push * rate))
+  const x = new Float32Array(Math.min(frames, into + Math.ceil(7 * push * rate)))
   for (let i = 0; i < x.length; i += 1) {
     const since = Math.max(0, i - into) / (push * rate)
     x[i] = swell(i + 1, into + 1) * (1 - since) * Math.exp(-since)

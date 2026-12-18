@@ -4,8 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { type LibraryInstrument, type SoundPlace } from '../types'
 import { searchLibrary, type SoundQuery } from '../search'
-import { findInstruments } from '../sets'
-import { madePlace, madeSound } from './made-sounds'
+import { findInstruments, madePlace, madeSound } from './made-sounds'
 
 /** A library of one sound for each path, and of the instruments they make. */
 function libraryOf(paths: readonly string[], folder?: (path: string) => string) {

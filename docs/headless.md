@@ -323,9 +323,11 @@ console.log(reportText(report))
 ```
 
 `RECIPES` holds all that ship, each with its `id`, its `family` and its
-`recipe`. `renderSound(recipe, options?)` takes `variation` (0), `sampleRate`
-(48,000, from 8,000 to 192,000), `signal`, `sliceMs`, and `sounds`, a function
-that gives the samples behind the name in a `recorded` layer.
+`recipe`. `renderSound(recipe, options?)` takes `variation` (0), `first`, the
+first of the variations where it is rendered already, to whose loudness a later
+one is brought, `sampleRate` (48,000, from 8,000 to 192,000), `signal`,
+`sliceMs`, and `sounds`, a function that gives the samples behind the name in a
+`recorded` layer.
 
 ### A score
 
@@ -484,9 +486,17 @@ your own takes `workers: inline`, `held: new HeldRenders()`, `works: memoryWorks
 which keeps what is made in memory, and `making: new Making()`. With
 `records: memoryRecords()` it also keeps profiles, what a person said and what they
 turned down, for as long as it runs. Without it `make_profile` and `keep_verdict`
-answer that nothing can be kept there. `bake_game_audio` writes files, so it needs
-`games`, of the type `Games`: a folder for each game, and what packs sound. Without it
-that tool answers that nothing is written to a disk there. A rehearsal goes without.
+answer that nothing can be kept there. What keeps them in a place of your own is of the
+type `Records`. Its `all` leaves out what it cannot read and tells the function that it may
+be handed of each, so that an answer can say what does not count. What it tells is an
+`Unread`: the `path` where the record lies, and `why` it cannot be read, which is `newer`
+where a later live-mix wrote it, `broken` where it was cut off or is no record, and `closed`
+where the program may not open it. `where` can be left out. It gives the path of a record by
+its kind and its name. With it an answer knows which record it is that cannot be read, and
+says nothing of one that counts all the same, such as a rejection that the library has too.
+`bake_game_audio` writes files, so it needs `games`, of the type `Games`: a folder for each
+game, and what packs sound. Without it that tool answers that nothing is written to a disk
+there. A rehearsal goes without.
 
 ## Three ways in, one list of tools
 
@@ -667,7 +677,7 @@ back, and [report.md](./report.md) has them in full.
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `try_sounds`   | `sounds` (needed): one to six, each named as a part of a piece names its sound. `as`: the role they are heard in, that of the first unless given. `tempo` and `key`: what loops are fitted to. `title`: what it is kept under                                                                                                                                                                                                                                                                                            |
 | `make_profile` | `name`: what the person calls that music. `of`: the recordings, each named as in `measure_audio`, or a folder for those that lie in it. `add: true` adds them to what is kept under that name. `forget: true` takes out what `of` names, and without `of` it deletes all of it. With nothing in it a call lists all there are                                                                                                                                                                                            |
-| `make_reel`    | `of` (needed): named as in `measure_audio`. `only`: a list of codes of its report to ask about, all but what they said no to before unless given. `seconds`: how long the file is, about, 25 unless given. `blind`: whether one place in it is spoilt on purpose, which every fourth has unless given                                                                                                                                                                                                                    |
+| `make_reel`    | `of` (needed): named as in `measure_audio`. `only`: a list of codes of its report to ask about, each with a part or a section after it or with none, and all but what they said no to before unless given. What they said no to in one section is asked about again where that is named: `low_thirds A`. `seconds`: how long the file is, about, 25 unless given. `blind`: whether one place in it is spoilt on purpose, which every fourth has unless given                                                             |
 | `keep_verdict` | `of`: what they heard. `said`: their own words. `liked`, `wrong` and `fine`: what they liked, what was wrong and what was not, each a list. `yes`, `no` and `unsure`: the places of a reel by their numbers, the last for those they cannot tell. `reject`: sounds that no search is to offer again, with `whole` for all of a `series`, a `folder` or an `instrument`, and `allow` to take that back. With `of` alone a call tells all that was said of that one, and with nothing in it how often the report was right |
 
 Sounds are chosen like this:
@@ -692,7 +702,7 @@ live-mix keep-verdict of=trial-of-chords@1 said="the second, and never that orga
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sound_folders`   | `in`: a folder or a pack, or nothing for all of them                                                                                                                                                                                                            |
 | `add_sounds`      | `folder` (needed), and `forget: true` to take it out of the library again                                                                                                                                                                                       |
-| `fetch_sounds`    | `link` and `name` (both needed), `library: true` for an archive, `page` and `credit` for those whose makers want to be named                                                                                                                                    |
+| `fetch_sounds`    | `link` and `name` (both needed), `library: true` for an archive, `page` and `credit` for those whose makers want to be named. `stop: true` ends one that goes on                                                                                                |
 | `label_sound`     | `sound` (needed), and any of `name`, `family`, `loop`, `tempo`, `beats`, `key`, `note`, `tags`, `untag` and `rejected`, which says why a sound is not to be used again. With `person: true` where a person said it                                              |
 | `make_instrument` | One of `drums`, `notes`, `of` and `from`, with a `name` for a new one. `stops` says which drums end which, `change` what is different from the one in `from`, and `check: true` keeps nothing. [What each of them takes](./sound-library.md#made-with-one-call) |
 
@@ -789,6 +799,24 @@ not in the output folder, since that can be one that others read:
 
 Each record is a JSON file of its own, which can be read, carried to another computer or
 deleted. A folder is there from the first record in it on.
+
+A record that cannot be read does not count, and nothing stops for it. A piece is made, a
+sound is found and a report is told all the same. The answer says in one line how much of
+what was kept does not count, where the first of it lies, why it cannot be read and what to
+do, as it does where all of a folder cannot be read. Only a call that asks for that very
+record, that would have to write over one it may not, or that would keep or take back
+something where nothing can be read, does not do what it was asked, and says why. What a
+newer live-mix wrote is neither written over nor deleted by this one. What the system does
+not let the program open is not written over either, since nobody could say what is lost with
+it. What was cut off is written over by what is kept there next. What else lies in these
+folders is passed over, such as what an editor left there or a copy under another name.
+
+What a person says or takes back while a record cannot be read is still their last word once
+it can be. Where that does not come about by itself, an answer says what to send again.
+
+That was tried on Linux, with files that were cut off, changed or of a later form, with
+files and folders that the system does not let the program open, and with a file where a
+folder should be. Not tried: other systems.
 
 A picture shows, from the top, the sections with their bars, the notes of every
 part (darker is harder), with a grey line under them where its pedal is down, the

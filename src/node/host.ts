@@ -19,7 +19,7 @@ import { Making } from '../headless/tools/making'
 import { SoundLibrary } from '../library/library'
 import { readFromDisk } from './files'
 import { gamesIn } from './games'
-import { NAME as CREDIT, toBeSaid } from './library/credits'
+import { checkCredit, NAME as CREDIT, toBeSaid } from './library/credits'
 import { decoderOf } from './library/decoder'
 import { DiskLibrary, type LibraryOptions } from './library/disk-library'
 import { fetchLibrary, type FetchProgress } from './library/fetch-library'
@@ -34,7 +34,7 @@ import {
   Reader,
   type Taken,
 } from './library/read-file'
-import { takeIn, type TakeInOptions, type TakenIn } from './library/take-in'
+import { clearLeft, takeIn, type TakeInOptions, type TakenIn } from './library/take-in'
 import { OutputFolder } from './output'
 import { Pool, type PoolOptions } from './pool'
 import { diskRecords } from './records'
@@ -82,7 +82,7 @@ export function nodeHost(options: NodeHostOptions): Promise<NodeHost> {
     ...{ held: new HeldRenders(), liveMix: version, records: diskRecords(home) },
     openFolder: (place) => insideOf(wholeFrom(cwd, place)),
     knownFolders: () => knownFolders().filter(({ there }) => there),
-    fetchSounds: fetchingInto(works.folder, ffmpeg, signal),
+    fetchSounds: fetchingInto(works.folder, { ffmpeg, workers }, signal),
     games: gamesIn(works.folder, ffmpeg),
     async close() {
       const reason = new Error('The program was ended.')
@@ -250,8 +250,21 @@ async function openStretch(
 const CUT_OUT =
   'Cut out what is needed of it, and name that. measure_audio measures a stretch of it with "from" and "to".'
 
-/** What lies in the folder at a path. Nothing of it is opened. Undefined for anything else, which whoever opens it is told of. */
+/**
+ * What lies in the folder at a path. No file of it is opened. Undefined for
+ * anything else, which whoever opens it is told of. With no sound file in it, it
+ * is looked further for one, and only the folders that lead to one are named:
+ * what a person calls the others is told to nobody.
+ */
 async function insideOf(path: string): Promise<InFolder | undefined> {
+  const its = await listed(path)
+  if (!its || its.sounds.length > 0) return its
+  const { folders, unseen } = await leadingToSounds(path, its.folders)
+  return { sounds: [], folders, others: its.folders.length - folders.length, unseen }
+}
+
+/** The sound files and the folders in a folder, by name, without what is hidden. Undefined where there is no folder. */
+async function listed(path: string): Promise<InFolder | undefined> {
   const found = await readdir(path, { withFileTypes: true }).catch((error: unknown) => {
     if (['EACCES', 'EPERM'].includes(codeOf(error))) throw cannotBe('read', path, error)
     return undefined
@@ -262,6 +275,56 @@ async function insideOf(path: string): Promise<InFolder | undefined> {
     seen.flatMap((each) => (each.isDirectory() === isFolder ? [each.name] : [])).sort(),
   )
   return { sounds: files.filter((name) => ['sound', 'packed'].includes(kindOf(name))), folders }
+}
+
+/** How many folders are looked into for sound files, of all that are in one. */
+const MOST_LOOKED = 400
+/** How much further in than a folder itself its sound files can lie. */
+const FURTHER = 2
+
+/**
+ * Those of some folders in one in which a sound file lies, in themselves or not
+ * far down. A person can name the folder that all of their things are in, so the
+ * look has an end, and each of these has the same share of it. One in which it
+ * came to no sound file before that is left out, and counted: it can have some
+ * all the same.
+ */
+async function leadingToSounds(
+  root: string,
+  names: readonly string[],
+): Promise<{ readonly folders: string[]; readonly unseen: number }> {
+  const [found, unseen] = [new Set<string>(), new Set<string>()]
+  let left = MOST_LOOKED
+  let open = names.map((name) => ({ name, paths: [join(root, name)] }))
+  for (let deep = 0; deep <= FURTHER && open.length > 0; deep += 1) {
+    const share = Math.ceil(left / open.length)
+    const looked = await Promise.all(
+      open.map(async ({ name, paths }) => {
+        const now = paths.slice(0, Math.min(share, left))
+        left -= now.length
+        if (now.length < paths.length) unseen.add(name)
+        const inside = await Promise.all(
+          now.map(async (path) => {
+            const its = await listed(path).catch(() => undefined)
+            if (!its) {
+              // What lies in one that the program is not let into, nobody can tell.
+              unseen.add(name)
+              return []
+            }
+            if (its.sounds.length > 0) found.add(name)
+            return its.folders.map((each) => join(path, each))
+          }),
+        )
+        return { name, paths: inside.flat() }
+      }),
+    )
+    open = looked.filter(({ name, paths }) => !found.has(name) && paths.length > 0)
+  }
+  for (const { name } of open) unseen.add(name)
+  return {
+    folders: names.filter((name) => found.has(name)),
+    unseen: [...unseen].filter((name) => !found.has(name)).length,
+  }
 }
 
 /** Why the file at a path cannot be had, and what to do about it. `place` is how the path was written. */
@@ -297,7 +360,7 @@ const FETCHED = 0.9
 /** Fetches into two folders beside what is made: one for all single sounds, and one with a folder for each library. */
 function fetchingInto(
   out: string,
-  ffmpeg: string | null | undefined,
+  { ffmpeg, workers }: Pick<TakeInOptions, 'ffmpeg' | 'workers'>,
   closing: AbortSignal,
 ): FetchSounds {
   return async (order, { onProgress, signal: its } = {}) => {
@@ -313,7 +376,7 @@ function fetchingInto(
     }
     const folder = join(out, 'Fetched sounds')
     const options: TakeInOptions = {
-      ...{ into: folder, name, ffmpeg, signal },
+      ...{ into: folder, name, ffmpeg, workers, signal },
       onBytes: (done, total) => told({ doing: 'fetching', done, total }),
     }
     const { path: file, bytes } =
@@ -342,6 +405,8 @@ async function takeInWithCredit(order: FetchOrder, options: TakeInOptions): Prom
   const { into } = options
   const part = join(into, `.${randomUUID()}.part`)
   try {
+    checkCredit(order.credit)
+    await clearLeft(into)
     const taken = await takeIn(order.link, { ...options, into: part })
     await writeFile(join(part, CREDIT), toBeSaid(order))
     const file = basename(taken.path)

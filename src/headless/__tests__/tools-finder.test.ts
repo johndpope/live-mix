@@ -493,6 +493,26 @@ describe('plain words', () => {
     })
   })
 
+  it('that name no kind of sound are met by what a person has that is called so', async () => {
+    const field = libraryOf({
+      '/music': [
+        filed('Field/Dumpster.wav', hit(0.6, 21)),
+        filed('Field/Turnstile Click 02.wav', hit(0.2, 22)),
+        filed('Keys/Warm Keys.wav', voice),
+      ],
+    })
+    expect(await found({ library: field }, 'a dumpster')).toMatchObject({
+      sound: { name: 'Dumpster' },
+    })
+    expect(await found({ library: field }, 'the turnstile')).toMatchObject({
+      sound: { name: 'Turnstile Click 02' },
+    })
+    // How it is to be is not what it is called.
+    expect(await found({ library: field }, 'something warm')).not.toMatchObject({
+      sound: { name: 'Warm Keys' },
+    })
+  })
+
   it('are met by what ships where the library has only something of the same kind', async () => {
     expect(await found({ library }, 'french horn')).toMatchObject({ sound: { id: 'horns' } })
   })

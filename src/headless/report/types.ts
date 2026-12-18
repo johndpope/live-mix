@@ -11,7 +11,11 @@ import { type Close } from './moments'
 import type { ProfileReport } from './profile'
 import { type Unseen } from './unseen'
 
-export const REPORT_FORMAT = 1
+/**
+ * What form a report is in. It goes up by one when a report can say something that
+ * it could not, or says it in more cases, and `SAID_FROM` in compare.ts has what.
+ */
+export const REPORT_FORMAT = 2
 
 /**
  * What can be wrong, and what each of them means. Nothing else is called a
@@ -317,7 +321,8 @@ export interface NoteReport {
 
 /** All that is known of a finished sound. */
 export interface Report {
-  readonly format: typeof REPORT_FORMAT
+  /** `REPORT_FORMAT`, as it was when this one was made. */
+  readonly format: number
   readonly title: string
   readonly problems: readonly Problem[]
   readonly remarks: readonly Remark[]

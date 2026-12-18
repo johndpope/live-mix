@@ -83,7 +83,10 @@ export function lastsSaid(instrument: LibraryInstrument, heardIn: HeardIn): stri
     return its > 0 ? [its] : []
   })
   if (seconds.length === 0) return []
-  const [least, most] = [Math.min(...seconds), Math.max(...seconds)].map(secondsSaid)
+  // One by one, since a file can have more of them than a call takes.
+  const [least, most] = [Math.min, Math.max]
+    .map((of) => seconds.reduce((so, each) => of(so, each)))
+    .map(secondsSaid)
   const long = least === most ? least : `${least} to ${most}`
   const { ends, dies } = playable(instrument, heardIn)
   // Nobody can have held what is struck. Of anything else that has hardly got softer nobody can tell.

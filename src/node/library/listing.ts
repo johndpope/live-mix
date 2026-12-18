@@ -12,6 +12,11 @@ import { type Tally } from './scan-report'
 /** What is said where the folder has a name, and behind it no file or folder that can be looked at. */
 const NOTHING_HERE =
   'Nothing can be read here. It may be a link that leads to nothing, or closed to this program.'
+/** The same where the name is why: what was read of it is not what the disk has, and leads nowhere. */
+const NO_NAME =
+  'Its name is not in UTF-8, as older programs leave one, so it cannot be opened here. Give it another name.'
+/** What stands in a name where a letter could not be read. */
+const NO_LETTER = '\ufffd'
 
 /** Lists the files of a folder by their paths, and counts what is passed over. */
 export async function list(
@@ -24,7 +29,8 @@ export async function list(
   for await (const found of walk(root, { signal })) {
     if ('passed' in found) {
       const { passed, path } = found
-      tally.add(passed, path, passed === 'unreadable' ? { said: NOTHING_HERE } : {})
+      const said = path.includes(NO_LETTER) ? NO_NAME : NOTHING_HERE
+      tally.add(passed, path, passed === 'unreadable' ? { said } : {})
       continue
     }
     const { path, size, changedMs } = found

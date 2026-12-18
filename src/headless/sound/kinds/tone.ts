@@ -3,6 +3,11 @@
 // nothing folds back as a wrong note, however high it goes. All that moves is
 // worked out every few frames: the pitch, what sways it, the level.
 //
+// A sine that is brighter than a plain one leans into its own cycle instead,
+// and what that adds is held by nothing. At 48 kHz it folds back once the pitch
+// is over some 5,000 Hz: at its brightest 57 dB under a tone of 5,000 Hz, and
+// 8 dB under one of 11,000.
+//
 // In a loop every voice is tuned by a hair, so that it has gone round a whole
 // number of times when the loop has.
 

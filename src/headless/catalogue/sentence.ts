@@ -40,20 +40,24 @@ export const WANT = words('something anything need want give looking find id')
 export const ARTICLE = words('a an some the my your our his her their this that these those')
 /** Before what is there already: "the bass" is, and "a bass" is looked for. */
 export const WHOSE = words('the my your our his her their this that these those all every')
-const ONE = words('a an')
+export const ONE = words('a an')
 const AND = words('and or')
 /** What helps a word to say what happened, and says nothing by itself. */
 const HELPS = words('is are was were has have been')
-export const NOT: ReadonlySet<string> = new Set([
-  ...words('no not without nothing never nobody isnt arent doesnt dont less except'),
-  ...['anything but', 'other than'],
+/** What leaves out all that is named after it. "W/o" is read as "w o". */
+export const WITHOUT: ReadonlySet<string> = new Set([
+  ...words('without sans minus except excluding avoid avoids avoiding'),
+  ...['free of', 'free from', 'devoid of', 'w o'],
 ])
-/** What begins something else after what there is to be none of: "no drums in a large hall", "not dark but warm". */
-const NO_MORE = words(
-  'but just only that which so because in at on from by with under through behind into for while when',
-)
+/** What there is to be none of comes after one of these. */
+export const NOT: ReadonlySet<string> = new Set([
+  ...WITHOUT,
+  ...words('no not nor neither nobody nothing never hardly barely non less'),
+  ...words('isnt arent doesnt dont shouldnt mustnt wont'),
+  ...['none of', 'anything but', 'other than', 'rather than', 'instead of', 'as opposed to'],
+])
 /** What is said of the next word alone: "a less bright piano" is a piano, and "no bright piano" is none. */
-const DEGREE = words('less too')
+export const DEGREE = words('less too hardly barely non')
 /** What is done to an instrument to play it. Whatever else is done to one changes how it sounds. */
 const PLAY: ReadonlySet<string> = new Set(
   [
@@ -233,7 +237,7 @@ export function tokensOf(breath: readonly Spelt[]): Token[] {
     }
     end -= said.length
   }
-  return negated(tokens.map(asSound).map(doneTo))
+  return tokens.map(asSound).map(doneTo)
 }
 
 /** Takes a noise for a sound, where what makes it is named: "a clicking noise" clicks, and "noise under a pad" is noise. */
@@ -256,30 +260,6 @@ function doneTo(token: Token, at: number, all: readonly Token[]): Token {
   const things = token.way.senses.filter(({ families }) => !CHANGING.has(families[0]))
   const isOther = isDone && things.some(({ of }) => of === 'thing')
   return isOther ? { ...token, way: { ...token.way, senses: things } } : token
-}
-
-/** Sets apart what there is to be none of. "Not bright but warm" is warm. */
-function negated(tokens: readonly Token[]): Token[] {
-  let scope: 'next' | 'all' | undefined
-  /** Whether something was named since. */
-  let isSaid = false
-  return tokens.map((token) => {
-    if ('way' in token) {
-      const isMeant = scope === 'all' || (scope === 'next' && !isSaid)
-      isSaid = true
-      // "No reverb" says by itself what there is to be none of.
-      return { ...token, against: isMeant && !NOT.has(token.way.said.split(' ')[0]) }
-    }
-    const { little } = token
-    if (NOT.has(little) || little === 'too') {
-      scope = DEGREE.has(little) ? 'next' : 'all'
-      isSaid = false
-    } else if (isSaid && scope === 'next') {
-      if (AND.has(little)) isSaid = false
-      else scope = undefined
-    } else if (isSaid && NO_MORE.has(little)) scope = undefined
-    return token
-  })
 }
 
 /** The article of a thing, before the words for how it is: "my" of "my old piano". */

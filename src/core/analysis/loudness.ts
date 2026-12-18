@@ -543,6 +543,32 @@ export class TruePeakDetector {
   }
 }
 
+/** Samples beside a sound that say what is between its first and its last ones. */
+const BESIDE = 16
+
+/**
+ * The highest true peak of a whole sound over all its channels, as a factor.
+ * One that goes `round` has its end before its start and its start after its
+ * end, so that a peak where the two meet counts, and an edge there is none.
+ */
+export function truePeakOf(
+  channels: readonly Float32Array[],
+  sampleRate: number,
+  round = false,
+): number {
+  let peak = 0
+  for (const x of channels) {
+    const detector = new TruePeakDetector(sampleRate)
+    const ends = round ? x.subarray(-BESIDE) : new Float32Array(BESIDE)
+    detector.pushBlock(ends, ends.length, 0)
+    peak = detector.pushBlock(x, x.length, peak)
+    // What is between the last samples is only known once others have come after them.
+    const starts = round ? x.subarray(0, BESIDE) : new Float32Array(BESIDE)
+    peak = detector.pushBlock(starts, starts.length, peak)
+  }
+  return peak
+}
+
 /** Loudness of a summed, K-weighted mean square (−Infinity for silence). */
 export function loudnessFromMeanSquare(meanSquare: number): number {
   if (meanSquare <= 0) return -Infinity

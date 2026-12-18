@@ -154,6 +154,13 @@ describe('a folder that is added', () => {
     expect(await told({ read: 1, known: 0, away: 1, seconds: 250 })).toContain(
       '1 file was read now, and it was not known in this folder before. It took 4 minutes.\n1 sound that was in it before is not there any more. It is kept, for when it comes back.',
     )
+    // The first look after an update reads all of it once more, and nothing in it is new.
+    expect(await told({ read: 40, again: 40, known: 0 })).toContain(
+      '40 files have not changed and were read again, since an older live-mix had read them in another way. It took 1 s.',
+    )
+    expect(await told({ read: 3, again: 1, known: 8 })).toContain(
+      '2 files are new or were changed, and were read now. 1 file has not changed and was read again, since an older live-mix had read it in another way. 8 were known already.',
+    )
   })
 
   it('has what was passed over told with the reason, and an example or two', async () => {
@@ -396,7 +403,7 @@ describe('a folder that takes longer to read than a call waits', () => {
   it('is looked through again when it ended unheard, and both looks are told as one', async () => {
     const { host, readings } = slowHost()
     await waited(call({ folder: PACK }, host))
-    readings[0].end({ read: 7, known: 3, seconds: 100 })
+    readings[0].end({ read: 9, again: 2, known: 1, seconds: 100 })
     await settled()
     // A person has put two more files into it since.
     const next = call({ folder: PACK }, host)
@@ -404,7 +411,7 @@ describe('a folder that takes longer to read than a call waits', () => {
     expect(readings).toHaveLength(2)
     readings[1].end({ read: 2, known: 10, seconds: 4 })
     expect(await textOf(next)).toContain(
-      '9 files are new or were changed, and were read now. 3 were known already. It took 104 s.',
+      '9 files are new or were changed, and were read now. 2 files have not changed and were read again, since an older live-mix had read them in another way. 1 was known already. It took 104 s.',
     )
     // And now somebody has heard it.
     const third = call({ folder: PACK }, host)

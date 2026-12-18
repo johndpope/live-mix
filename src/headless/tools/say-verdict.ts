@@ -6,7 +6,8 @@ import { numbersSaid } from '../listening/answers'
 import { type ReelRecord, type ReelTruth } from '../listening/kept'
 import { onWhat, type ReadWords } from '../listening/labels'
 import { type TakenBack } from '../listening/lessons'
-import { type OnBlindReel } from '../listening/reel-answers'
+import { isHeardUntold } from '../listening/questions'
+import { isSpoiltHeard, type OnBlindReel } from '../listening/reel-answers'
 import { isBare, type Word } from '../listening/standing'
 import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listening/verdicts'
 import { listed } from '../names'
@@ -236,12 +237,20 @@ export function readLines({ more, named }: Pick<ReadWords, 'more' | 'named'>): s
   ]
 }
 
-/** What there is to say of codes where nobody knows any more whether the report said them. */
-export function unknownLines(all: readonly Label[]): string[] {
+/**
+ * What there is to say of codes where nobody knows whether the report said them:
+ * not any more, or not until what it was told beside can be read again. `unread`
+ * is the line on that, and is told before this one.
+ */
+export function unknownLines(all: readonly Label[], unread: readonly string[] = []): string[] {
   const codes = once(all.flatMap(({ aside, code }) => (aside && code !== undefined ? [code] : [])))
   if (codes.length === 0) return []
-  const does = codes.length === 1 ? 'that does' : 'they do'
-  return [`Whether the report said ${listed(codes)} is not known any more, so ${does} not count.`]
+  const [does, it] = codes.length === 1 ? ['that does', 'it'] : ['they do', 'them']
+  const [since, again] =
+    unread.length > 0 ? ['until that can be read', ` Send ${it} again then.`] : ['any more', '']
+  return [
+    `Whether the report said ${listed(codes)} is not known ${since}, so ${does} not count.${again}`,
+  ]
 }
 
 // --- A reel ------------------------------------------------------------------------------------------
@@ -320,8 +329,27 @@ export function closedLines(
   ]
 }
 
-export const UNKNOWN_PLACES =
-  'What each place was is not known here any more, so no answer to it counts.'
+/** What is said of a blind reel where nobody knows what its places were. `unread` is why that cannot be read, where it is still there. */
+export const unknownPlaces = (unread?: string): string =>
+  [
+    'What each place was is not known here any more, so no answer to it counts.',
+    ...(unread === undefined ? [] : [unread]),
+  ].join(' ')
+
+/**
+ * Why answers to a blind reel do not count that they gave while nobody could
+ * read what its places were, now that somebody can, and the call that has them
+ * count.
+ */
+export function sendAgainSaid(of: string, answers: OnBlindReel['answers']): string {
+  const at = (heard?: boolean): number[] =>
+    [...answers]
+      .flatMap(([number, answer]) => (answer?.heard === heard ? [number] : []))
+      .sort((a, b) => a - b)
+  const lists = Object.entries({ yes: at(true), no: at(false), unsure: at() })
+  const call = { of, ...Object.fromEntries(lists.filter(([, places]) => places.length > 0)) }
+  return `what each place was could not be read when they answered, and can be now. Send this again: ${JSON.stringify(call)}`
+}
 
 /** What there is to send once it was told what the places of a blind reel were. */
 export const toldLine = (of: string): string =>
@@ -333,11 +361,21 @@ export function truthLines(
   answers: OnBlindReel['answers'],
   { of, isLate }: { readonly of?: string; readonly isLate: boolean },
 ): string[] {
+  const given = [...answers.values()].flatMap((answer) => answer ?? [])
+  // What the report says at these places is as open as it was before.
+  const idle = truth.filter(
+    (its) =>
+      its.what === 'found' &&
+      isHeardUntold(its) &&
+      !isSpoiltHeard(given) &&
+      answers.get(its.number)?.heard === false,
+  )
   const said = (its: ReelTruth): string[] => {
     if (!answers.has(its.number)) return []
     const answer = answers.get(its.number)
     if (!answer) return ['They could not tell.']
-    return [isLate ? `They said ${answer.heard ? 'yes' : 'no'}.` : answerSaid(its, answer, of)]
+    const isIdle = isLate || idle.includes(its)
+    return [isIdle ? `They said ${answer.heard ? 'yes' : 'no'}.` : answerSaid(its, answer, of)]
   }
   return [
     isLate
@@ -350,10 +388,18 @@ export function truthLines(
           `The report says this of all of the piece, so a yes at any place can be about it: ${everywhere.join('; ')}.`,
         ]),
     ...(truth.some(({ what }) => what === 'spoilt')
-      ? ['Tell the person which place was spoilt on purpose.']
+      ? [...(isLate ? [] : idleLines(idle)), 'Tell the person which place was spoilt on purpose.']
       : []),
   ]
 }
+
+/** What there is to say of a no at what the report speaks of, where they did not hear what was spoilt. */
+const idleLines = (idle: readonly ReelTruth[]): string[] =>
+  idle.length === 0
+    ? []
+    : [
+        `They did not hear what was spoilt, so their no at ${placesSaid(idle.map(({ number }) => number))} is no word on what the report says there. A reel that is not blind asks about that by its name.`,
+      ]
 
 const whereSaid = ({ number, at: { seconds, section, bar } }: ReelTruth): string =>
   [
@@ -373,11 +419,15 @@ function wasSaid({ what, said, code, strength, unit }: ReelTruth): string {
 }
 
 /** What they said of a place, and what that shows. */
-function answerSaid({ what }: ReelTruth, { heard }: BlindAnswer, of?: string): string {
+function answerSaid(its: ReelTruth, { heard }: BlindAnswer, of?: string): string {
+  const { what } = its
   if (what !== 'clean') {
-    if (!heard) return 'They said no, so they did not hear it.'
     // They were not asked what it was. Where nothing was spoilt it can be something else.
-    return `They said yes, so they heard ${what === 'spoilt' ? 'it' : 'something there'}.`
+    if (heard)
+      return `They said yes, so they heard ${what === 'spoilt' ? 'it' : 'something there'}.`
+    return what === 'found' && !isHeardUntold(its)
+      ? 'They said no, and a few seconds cannot show that.'
+      : 'They said no, so they did not hear it.'
   }
   if (!heard) return 'They said no.'
   return of === undefined

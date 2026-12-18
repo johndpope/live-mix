@@ -35,11 +35,12 @@ import { type ToolLibrary } from './library'
 import { entriesNamed, entryNamed, isFileName, isPlace } from './named'
 import { sentenceOf } from './own-named'
 import { placeNamed } from './packs'
-import { isSame, keptRejections, ofWhat, rejectedIn } from './rejected'
+import { isSame, keptRejections, ofWhat, rejectedIn, type Unit } from './rejected'
 import { entryLine } from './say-entry'
 import { noFolders, scanSaid } from './say-folders'
 import { stillOutSaid } from './say-rejected'
 import { type HeadlessTool, refused, type ToolAnswer } from './tool'
+import { untilReadSaid } from './unread'
 import { MAKERS } from './works'
 
 interface Asked extends SaidOf {
@@ -357,20 +358,56 @@ async function label(
     ? await library.correct(before.id, { by: person ? 'person' : 'model', ...counts })
     : before
   // What was said of it elsewhere is taken back with it.
-  if (counts.rejected === null) {
-    await host.records?.drop('rejections', ofWhat({ what: before.type, id: before.id }))
-  }
+  const inTheWay = counts.rejected === null ? await takenBack(before, host) : []
   if (!after) {
     return refused(
-      `${before.id} is not in the library any more. What you said of it is kept, for when it is there again.`,
+      [
+        `${before.id} is not in the library any more. What you said of it is kept, for when it is there again.`,
+        ...inTheWay,
+      ].join(' '),
     )
   }
   const whole = wholeSaid(was, hasNote ? await wholesOf(after, library) : [], library)
-  const still = counts.rejected === null ? stillOutSaid(after, await rejectedIn(host), person) : []
+  const still = counts.rejected === null ? await stillSaid(after, inTheWay, host, person) : []
   return outcomeSaid({ asked, said, notes, before, after, whole, still }, library, {
     isKept,
     whose: person ? 'the word of the person' : 'your word',
   })
+}
+
+/**
+ * Takes back what is kept against a sound beside the library, and answers with
+ * what is in the way of that. The label is changed by then, so it is only told.
+ */
+async function takenBack(
+  { type, id }: LibraryEntry,
+  { records }: ToolHost,
+): Promise<readonly string[]> {
+  try {
+    await records?.drop('rejections', ofWhat({ what: type, id }))
+    return []
+  } catch (error) {
+    return [error instanceof Error ? error.message : String(error)]
+  }
+}
+
+/** Why it can be left out all the same. What could not be taken away counts still, or does again once somebody can read it. */
+async function stillSaid(
+  entry: LibraryEntry,
+  inTheWay: readonly string[],
+  host: ToolHost,
+  isPerson: boolean,
+): Promise<readonly string[]> {
+  const its: Unit = { what: entry.type, id: entry.id }
+  const rejected = await rejectedIn(host, [its])
+  const isRead = rejected.all(entry).some((each) => isSame(each, its))
+  return [
+    ...rejected.unread,
+    ...inTheWay.map((why) =>
+      isRead ? why : untilReadSaid('It', why, '"rejected":null', rejected.unread),
+    ),
+    ...stillOutSaid(entry, rejected, isPerson),
+  ]
 }
 
 /**

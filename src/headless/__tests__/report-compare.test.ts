@@ -7,8 +7,18 @@ import { type JsonObject } from '../../core/json'
 import { type PlanarAudio } from '../../core/render/encode'
 import { setAssetReader } from '../../dsp/assets'
 import { USUAL_MIX } from '../piece'
-import { compareReports, type Remark, type Report, reportSound } from '../report'
+import {
+  compareReports,
+  type ProblemCode,
+  PROBLEMS,
+  type Remark,
+  REMARKS,
+  type Report,
+  reportSound,
+} from '../report'
+import { SAID_FROM } from '../report/compare'
 import { type Past, type ProfileReport } from '../report/profile'
+import { REPORT_FORMAT } from '../report/types'
 import { hiss, recording, STRICT, take, tone } from './piece-support'
 import { Reporter } from './report-support'
 import { readAssetsFromSource } from './support'
@@ -423,8 +433,8 @@ describe('two versions of a piece', () => {
 
   it('have nothing to tell of what the report of an older version could not say', async () => {
     const { report } = await reporter.of(THREE)
-    const { unseen, ...older } = report
-    expect(unseen).toBeDefined()
+    const { unseen, close, ...older } = report
+    expect([unseen, close]).toEqual([expect.any(Array), expect.any(Array)])
     // It had no parts on a remark, and nobody looked at how a piece ends.
     const before: Report = {
       ...older,
@@ -440,7 +450,8 @@ describe('two versions of a piece', () => {
     } as const
     const hands = ['struck_at_once', 'one_touch', 'no_figure', 'bare'] as const
     const atOnce = ['ringing_stroke', 'held_noise', 'off_the_beat'] as const
-    const since = ['sudden_end', 'too_peaky', ...hands, ...atOnce] as const
+    const later = [...hands, ...atOnce, 'muddy_pedal', 'lopsided'] as const
+    const since = ['sudden_end', 'too_peaky', ...later] as const
     const [end, ...others] = since.map((code) => ({ code, said: `It is ${code}.` }))
     const its = (...remarks: readonly Remark[]): Report => ({ ...report, remarks })
     expect(compareReports(before, its(slip, end, ...others))).toEqual([
@@ -450,11 +461,58 @@ describe('two versions of a piece', () => {
       'worth a look here alone: dry',
     ])
     expect(compareReports(before, its())).toEqual(['no longer worth a look: wrong_notes and dry'])
-    // Of a file nothing is known but what was measured, now as then.
+    // The same of a file, of which nothing is known but what was measured. Between two of now it is told.
     const file = (...remarks: readonly Remark[]): Report => ({
       ...{ ...older, piece: undefined, remarks },
     })
-    expect(compareReports(file(), file(end))).toEqual(['worth a look now: sudden_end'])
+    const ofNow = (...remarks: readonly Remark[]): Report => ({ ...file(...remarks), close: [] })
+    expect(compareReports(file(), ofNow(end))).toEqual([])
+    expect(compareReports(ofNow(), ofNow(end))).toEqual(['worth a look now: sudden_end'])
+  })
+
+  it('call no problem new that the report of an older version was told in fewer cases', async () => {
+    const { report } = await reporter.of(THREE)
+    const { close, ...older } = report
+    expect(close).toEqual([])
+    const withIt = (its: Report, code: ProblemCode): Report => ({
+      ...{ ...its, problems: [{ code, said: `It is ${code}.`, parts: ['low'] }] },
+    })
+    for (const code of ['hidden_part', 'silent', 'silent_part'] as const) {
+      const its = `${code} "low"`
+      expect(compareReports(older, withIt(report, code)), code).toEqual([])
+      expect(compareReports(withIt(report, code), older, 'beside'), code).toEqual([])
+      // Whatever the older one had is known of the newer one too: it is still so, or it is answered.
+      expect(compareReports(withIt(older, code), withIt(report, code)), code).toEqual([])
+      expect(compareReports(withIt(older, code), report), code).toEqual([`answered: ${its}`])
+      expect(compareReports(report, withIt(report, code)), code).toEqual([`new: ${its}`])
+      // And what is found in more cases later goes by the format that a report was made in.
+      const from = SAID_FROM[code] ?? 0
+      expect(compareReports({ ...report, format: from - 1 }, withIt(report, code)), code).toEqual(
+        [],
+      )
+      expect(compareReports({ ...report, format: from }, withIt(report, code)), code).toEqual([
+        `new: ${its}`,
+      ])
+    }
+    // Of two parts that go along with each other the second was told of in no bar of its own.
+    expect(compareReports({ ...report, format: 1 }, withIt(report, 'hidden_part'))).toEqual([])
+    expect(compareReports(older, withIt(report, 'far_part'))).toEqual(['new: far_part "low"'])
+  })
+
+  it('go by a format for each code but for those that every report could say as it is said now', () => {
+    const always = [
+      ...['far_part', 'crowded_low_end', 'empty_section', 'loudness_missed', 'clipped'],
+      ...['cut_ending', 'wrong_notes', 'limited', 'dark', 'dry'],
+      ...['clean', 'narrow', 'one_loudness', 'all_play', 'same_again', 'one_bar'],
+      ...['silence_before', 'silence_inside', 'over_full_scale'],
+      // What a game did: there was no report on a rehearsal without them.
+      ...['missing', 'never_heard', 'covered_line', 'cut_music', 'as_made'],
+    ]
+    const others = Object.keys({ ...PROBLEMS, ...REMARKS }).filter((code) => !always.includes(code))
+    expect(Object.keys(SAID_FROM).sort()).toEqual(others.sort())
+    for (const format of Object.values(SAID_FROM)) {
+      expect(format).toBeLessThanOrEqual(REPORT_FORMAT)
+    }
   })
 
   it('differ in what lies outside of the recordings that both are read beside', async () => {
@@ -511,6 +569,104 @@ describe('two versions of a piece', () => {
     // What an even mix has for both is compared: drive is no matter of what they are read beside.
     expect(compareReports(its, plain)).toEqual(['worth a look now: dry'])
     expect(compareReports(plain, its)).toEqual(['no longer worth a look: dry'])
+  })
+})
+
+describe('a figure that moved', () => {
+  type Piece = NonNullable<Report['piece']>
+  /** A report in which one figure is the one that is given. */
+  type With = (its: number, report: Report) => Report
+  const inWhole =
+    (more: (its: number) => Partial<Report['whole']>): With =>
+    (its, report) => ({ ...report, whole: { ...report.whole, ...more(its) } })
+  const inPiece =
+    (more: (its: number, piece: Piece) => Partial<Piece>): With =>
+    (its, report) => ({
+      ...report,
+      piece: report.piece && { ...report.piece, ...more(its, report.piece) },
+    })
+  /** With the decimals that a report has, and nothing of what adding leaves behind them. */
+  const exact = (value: number): number => Number(value.toFixed(3))
+
+  // The lines of the table in docs/report.md, each with what is said of one that moved by just that.
+  it.each<{
+    readonly what: string
+    readonly enough: number
+    readonly its: With
+    readonly said: (from: number, to: number) => readonly string[]
+    /** The least that two of them can lie apart. */
+    readonly step?: number
+  }>([
+    {
+      what: 'the loudness of the whole',
+      enough: 0.2,
+      its: inWhole((under) => ({ loudness: -under, peak: exact(9 - under) })),
+      said: () => ['the whole -0.2 dB'],
+    },
+    {
+      what: 'a part against the rest, and the rest against the whole',
+      enough: 0.5,
+      its: inPiece((under, { parts: [low, ...rest] }) => ({
+        parts: [
+          { ...low, loudness: exact(-2 * under) },
+          ...rest.map((part) => ({ ...part, loudness: -under })),
+        ],
+      })),
+      said: () => ['"low" -0.5 dB against the rest', 'the rest -0.5 dB against the whole'],
+    },
+    {
+      what: 'a section against the whole',
+      enough: 0.5,
+      its: inPiece((under, { sections }) => ({
+        sections: sections.map((its) => (its.name === 'B' ? { ...its, loudness: -under } : its)),
+      })),
+      said: () => ['section B -0.5 dB against the whole'],
+    },
+    {
+      what: 'the highest peak over the loudness',
+      enough: 0.5,
+      its: inWhole((under) => ({ peak: -under })),
+      said: () => ['its peaks -0.5 dB over its loudness'],
+    },
+    {
+      what: 'how far the last limiter holds the peaks down',
+      enough: 0.5,
+      its: inPiece((limited) => ({ limited })),
+      said: (from, to) => [`its peaks held down ${to.toFixed(1)} dB, before ${from.toFixed(1)}`],
+    },
+    {
+      what: 'a band of the balance',
+      enough: 1.5,
+      its: inWhole((under) => ({ balance: [0, -under, 0, 0, 0, 0, 0] })),
+      said: () => ['in its balance bass -1.5 dB'],
+    },
+    {
+      what: 'the range',
+      enough: 1,
+      its: inWhole((range) => ({ range })),
+      said: () => ['its range +1.0 LU'],
+    },
+    {
+      what: 'the sides',
+      enough: 1,
+      its: inWhole((under) => ({ width: -under })),
+      said: () => ['its sides -1.0 dB'],
+    },
+    {
+      what: 'the length',
+      enough: 0.05,
+      its: inWhole((seconds) => ({ seconds })),
+      said: () => ['0.1 s longer'],
+      step: 0.001,
+    },
+  ])('is told from just so far on, wherever it was: $what', async (line) => {
+    const { enough, its, said, step = 0.1 } = line
+    const { report } = await reporter.of(THREE)
+    for (let tenths = 20; tenths <= 300; tenths += 1) {
+      const [from, to] = [tenths / 10, exact(tenths / 10 + enough)]
+      expect(compareReports(its(from, report), its(to, report))).toEqual(said(from, to))
+      expect(compareReports(its(from, report), its(exact(to - step), report))).toEqual([])
+    }
   })
 })
 

@@ -11,24 +11,24 @@ import { blindReel, type Unspoilt } from '../listening/blind-reel'
 import {
   asDocument,
   keepReel,
-  readReel,
   type ReelDocument,
   type ReelRecord,
   reelsMade,
 } from '../listening/kept'
-import { BLIND_QUESTION, type Claim } from '../listening/questions'
+import { BLIND_QUESTION, type Claim, isHeardUntold } from '../listening/questions'
 import {
   type AskedPlace,
   type Choice,
   choose,
   cutOut,
   heardFrom,
+  isWanted,
   mostPlaces,
   nameBeside,
   namesOf,
 } from '../listening/reel'
 import { noToIn } from '../listening/said-no'
-import { type Verdict, verdictsOrNone } from '../listening/verdicts'
+import { type Verdict, verdictsRead } from '../listening/verdicts'
 import { listed } from '../names'
 import { checkPiece, type Piece, renderPiece } from '../piece'
 import { timelineOf } from '../piece/clock'
@@ -42,10 +42,11 @@ import { type ToolHost } from './host'
 import { type HowFar } from './making'
 import { saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio } from './named-audio'
-import { asTold } from './profiles'
+import { asTold, besideUnread } from './profiles'
 import { digestOf, recordOf, type Records } from './records'
 import { blindAnswer, type BlindOne, nothingToAsk, plainAnswer, WHOLE } from './reel-said'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
+import { fileNamed } from './unmeasured'
 import { isAnswered, type KeptWork, MAKERS, nameOfTitle, readWorkName, versionName } from './works'
 
 /** How long one is, in seconds, unless a call says it. */
@@ -140,16 +141,22 @@ async function makeOne(
   run.onProgress(READ, 'measuring')
   const known = await whatIsKnown(named, audio, host, run)
   const { report, timeline } = known
-  const again = work && !work.report.close ? [measuredAgain(id, known)] : []
+  // What there is to say of that report, also where it leaves nothing to ask about.
+  const about = [
+    ...(work ? await besideUnread(work, host) : []),
+    ...(work && !work.report.close ? [measuredAgain(id, known)] : []),
+  ]
   const lacks = lacking(wish.only, report)
-  if (lacks !== undefined) return refused([`The report of ${id} ${lacks}`, ...again].join('\n'))
+  if (lacks !== undefined) return refused([`The report of ${id} ${lacks}`, ...about].join('\n'))
   run.onProgress(KNOWN, 'cutting')
 
-  const verdicts = isMade ? await saidOfVersions(id, await verdictsOrNone(host), host.works) : []
+  const said = await verdictsRead({ records: isMade ? host.records : undefined })
+  const verdicts = await saidOfVersions(id, said.its, host.works)
   const wanted = { ...wish, noTo: noToIn(id, report, verdicts) }
   const choice = choose(report, { seconds, timeline }, wanted)
   const aside = [
-    ...again,
+    ...said.unread,
+    ...about,
     ...(sound.channels.length > 2
       ? [`It has the first two of its ${sound.channels.length} channels.`]
       : []),
@@ -165,7 +172,7 @@ async function makeOne(
   }
   const { asked: places } = choice
   if (places.length === 0) {
-    return refused([nothingToAsk(id, choice, isMade), ...again].join('\n'))
+    return refused([nothingToAsk(id, choice, isMade), ...about].join('\n'))
   }
   const document: ReelDocument = {
     ...{ title: titleOf(named), of: id },
@@ -222,7 +229,8 @@ function overIn({ channels, sampleRate }: PlanarAudio, places: readonly AskedPla
 /**
  * What was made here under its name, where a call names it by the place of its
  * file: by its name it has a report of its own. Undefined for what comes from
- * elsewhere, and for a file that has become another since.
+ * elsewhere, for a file that has become another since, and where what was made
+ * has no sound to hold that against, as when somebody moved it there.
  */
 async function underItsName(
   { id, work }: NamedAudio,
@@ -232,7 +240,9 @@ async function underItsName(
   const name = work ? undefined : fileNamed(id)
   if (name === undefined || !('work' in (await host.works.open(name)))) return undefined
   const own = await audioNamed(name, host)
-  return 'wrong' in own || !isAlike(sound, await own.read()) ? undefined : own
+  if ('wrong' in own) return undefined
+  const its = await own.read().catch(() => undefined)
+  return its && isAlike(sound, its) ? own : undefined
 }
 
 /** Why the sound of a piece is not cut up by what is said of the piece as it comes out now. */
@@ -245,18 +255,18 @@ const CHANGED =
  * is of what is cut up, and not of a piece that comes out as something else now.
  */
 async function whatIsKnown(
-  { title, round, work }: NamedAudio,
+  { title, round, work, credit }: NamedAudio,
   audio: PlanarAudio,
   host: ToolHost,
   { signal }: Required<ToolRun>,
 ): Promise<Known> {
   const { workers, held } = host
-  /** What is said of it as it lies there. Whose sounds are in it was kept with it. */
+  /** What is said of it as it lies there. Whose sounds are in it was known before. */
   const measured = async (): Promise<Report> => {
-    const { report } = await reportSound(title, { audio, round }, { workers, signal })
-    if (!work) return report
-    const { credits } = work.report
-    return asTold({ ...work, report: { ...report, ...(credits && { credits }) } }, host)
+    const sound = await reportSound(title, { audio, round }, { workers, signal })
+    const credits = work ? work.report.credits : credit === undefined ? undefined : [credit]
+    const report = { ...sound.report, ...(credits && { credits }) }
+    return work ? asTold({ ...work, report }, host) : report
   }
   if (work?.kind !== 'piece') {
     const wrong = 'one place of it would be rendered again, which is done with a piece'
@@ -309,16 +319,17 @@ const NOTHING = 'It has no problem and no remark.'
 
 // --- A blind one -------------------------------------------------------------------------------------
 
-/** Whether the next one is blind by itself: none of the last three was, and there is something to ask about beside its own two places. */
+/** Whether the next one is blind by itself: none of the last three was, and there is something that one can ask about beside its own two places. */
 async function isDue(
   { asked }: Choice,
   { seconds }: Wish,
   report: Report,
   { records }: ToolHost,
 ): Promise<boolean> {
-  const isAsked = asked.some(({ claim }) => !isNear(claim, report))
+  const isAsked = asked.some(({ claim }) => !isNear(claim, report) && isHeardUntold(claim))
   if (!records || !isAsked || mostPlaces(seconds) < LEAST_BLIND) return false
-  const last = (await inTurn(records)).slice(1 - ONE_IN)
+  // Where nobody can say which were made before, none is due.
+  const last = (await inTurn(records).catch(() => [])).slice(1 - ONE_IN)
   return last.length === ONE_IN - 1 && !last.some(({ blind }) => blind)
 }
 
@@ -338,6 +349,11 @@ async function blindOne(
   const { workers, held, records } = host
   if (!records) {
     return { wrong: 'which place was spoilt is kept for later, and nothing is kept here' }
+  }
+  const said = [...report.problems, ...report.remarks].filter(isWanted(only))
+  if (only && said.length > 0 && !said.some(isHeardUntold)) {
+    const codes = listed([...new Set(said.map(({ code }) => code))], 'or')
+    return { wrong: `in a few seconds nobody hears ${codes} who is not told what to compare` }
   }
   const piece = await remade()
   if ('wrong' in piece) return piece
@@ -368,11 +384,8 @@ async function blindOne(
   return { reel: kept, document, found, noClean }
 }
 
-/** The name that a file has without its ending. Undefined for what is no such file. */
-const fileNamed = (id: string): string | undefined => /([^/\\]+)\.wav$/i.exec(id)?.[1]
-
 /** What was made here that a call names, by its name or by the place of its file. Undefined for what comes from elsewhere. */
-async function madeHere(
+export async function madeHere(
   { id, work }: NamedAudio,
   { works }: Pick<ToolHost, 'works'>,
 ): Promise<KeptWork | undefined> {
@@ -380,17 +393,6 @@ async function madeHere(
   if (file === undefined) return work
   const found = await works.open(file)
   return 'work' in found ? found.work : undefined
-}
-
-/** Why something that a call names is not measured: what is wrong in a blind reel is for a person to find. Undefined for all else. */
-export async function whyUnmeasured(
-  named: NamedAudio,
-  host: Pick<ToolHost, 'works'>,
-): Promise<string | undefined> {
-  const made = await madeHere(named, host)
-  return made && readReel(made)?.blind
-    ? `${made.name} is a blind reel, and is not measured: what is wrong in it is for the person to find. keep_verdict tells it once every place of it has an answer.`
-    : undefined
 }
 
 // --- Kept --------------------------------------------------------------------------------------------
@@ -512,7 +514,7 @@ export const makeReel: HeadlessTool = {
         type: 'array',
         items: { type: 'string' },
         description:
-          'What of its report to ask about: a code, or one with a part or a section after it, such as hidden_part pad. All of it unless given, but for what they said no to before.',
+          'What of its report to ask about: a code, or one with a part or a section after it. All of it unless given, but for what they said no to before. low_thirds A asks about that again in A.',
       },
       seconds: {
         type: 'number',

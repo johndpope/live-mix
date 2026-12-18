@@ -9,6 +9,7 @@ import { at as putAt, type TextIssue } from '../issues'
 import {
   type BeatNote,
   type FollowOptions,
+  hasNote,
   keyName,
   type MotifTurn,
   pitchName,
@@ -21,6 +22,7 @@ import {
   turnMotif,
   usesFlats,
 } from '../music'
+import { NEAR } from '../music/bars'
 import { listed, nearestNames, plainName } from '../names'
 import { quoted, quotedName, shown } from '../say'
 import { cutInstead } from './cut-plan'
@@ -60,8 +62,8 @@ export function waysIn(map: Fields): (typeof WAYS)[number][] {
   return WAYS.filter((way) => map[way] != null && !(way === 'hold' && share))
 }
 
-/** A row of steps and nothing else: no note is written with these signs alone. */
-const STEPS = /^[xXo.\-|\s]*[xXo][xXo.\-|\s]*$/
+/** Whether it is a row of steps and nothing else: no note is written with these signs alone. */
+const isSteps = (text: string): boolean => /[xXo]/.test(text) && /^[xXo.\-|\s]*$/.test(text)
 
 /** What each way of following the chords plays between, when nothing is said. */
 const RANGES: Readonly<Record<FollowOptions['style'], readonly [number, number]>> = {
@@ -163,20 +165,21 @@ class PlayReader {
 
   // --- Written short ----------------------------------------------------------------
 
-  private text(text: string, path: string): Line[] {
+  /** What a text means by itself. `also` is what was written beside it, and holds for the way it is read. */
+  private text(text: string, path: string, also: Fields = {}): Line[] {
     const { sound, motifs } = this.context
     if (text.trim().toLowerCase() === OFF) return []
-    if (motifs.has(text)) return this.motif({ motif: text }, path, path)
+    if (motifs.has(text)) return this.motif({ motif: text, ...also }, path, path)
     const style = styleNamed(text)
     if (style) {
       this.reader.mended(path, `${quoted(text)} was read as {"follow": ${quoted(style)}}`)
-      return this.follow({ follow: style }, path)
+      return this.follow({ follow: style, ...also }, path)
     }
     if (plainName(text) === 'hold') {
       this.reader.mended(path, `${quoted(text)} was read as {"hold": true}`)
       return this.hold({ hold: true }, path)
     }
-    if (STEPS.test(text)) {
+    if (isSteps(text)) {
       if (!sound.drums && sound.plays.kind === 'recording') {
         return this.steps({ steps: text }, path, path)
       }
@@ -189,13 +192,13 @@ class PlayReader {
     if (sound.plays.kind === 'recording' && holdsSpan(text, loopIn(sound) !== undefined)) {
       return readCut({ cut: text }, path, this.context, this.reader, path)
     }
-    return this.notes({ notes: text }, path, path)
+    return this.notes({ notes: text, ...also }, path, path)
   }
 
   /** A map that does not say which way it is: rows of steps, or nothing that can be read. */
   private unnamed(map: Fields, path: string): Line[] {
     const rows = Object.values(map)
-    if (rows.length > 0 && rows.every((row) => typeof row === 'string' && STEPS.test(row))) {
+    if (rows.length > 0 && rows.every((row) => typeof row === 'string' && isSteps(row))) {
       this.reader.mended(path, 'rows of steps with nothing around them were read as "steps"')
       return this.steps({ steps: map }, path, path)
     }
@@ -287,7 +290,15 @@ class PlayReader {
       most: 4,
     })
     if (typeof map.steps === 'string') {
-      if (sound.drums || sound.plays.kind !== 'recording') return this.text(map.steps, at)
+      if (sound.drums || sound.plays.kind !== 'recording') {
+        if (step !== undefined && !isSteps(map.steps)) {
+          reader.mended(
+            inside(path, 'step'),
+            'is how long a step lasts, and there are none here, so it is left out',
+          )
+        }
+        return this.text(map.steps, at, share === undefined ? {} : { hold: share })
+      }
       const { value, issues } = readRhythm(map.steps, shape, { step })
       const note = sound.plays.note ?? 60
       return this.heard(
@@ -353,6 +364,16 @@ class PlayReader {
       reader.wrong(path, 'follows the chords, and the section has none: "chords": "Dm9 | G7"')
     }
     const [low, high] = this.range(map.range, inside(path, 'range'), style)
+    const silent = chords.flatMap(({ chord }) =>
+      chord && !hasNote(chord, { style, low, high }) ? [chord.symbol] : [],
+    )
+    if (silent.length > 0) {
+      const note = style === 'bass' ? 'bass note' : 'note'
+      reader.mended(
+        map.range === undefined ? path : inside(path, 'range'),
+        `nothing is played on ${listed([...new Set(silent)])}, with no ${note} from ${pitchName(low)} to ${pitchName(high)}`,
+      )
+    }
     const number = (
       field: 'voices' | 'step' | 'every' | 'spread',
       what: string,
@@ -486,7 +507,7 @@ class PlayReader {
     const notes = places.flatMap((from) =>
       turned.notes.map((note) => ({ ...note, beat: note.beat + from })),
     )
-    const inTime = notes.filter(({ beat }) => beat < shape.beatsPerBar * shape.bars)
+    const inTime = notes.filter(({ beat }) => beat < shape.beatsPerBar * shape.bars - NEAR)
     if (inTime.length < notes.length) reader.mended(path, pastItsEnd(shape))
     return this.heard(lasting(inTime, share), [], path)
   }

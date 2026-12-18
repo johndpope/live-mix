@@ -6,10 +6,12 @@ import { noteName } from '../entry'
 import { judge } from '../judge'
 import { type FoundSound } from '../library'
 import { readName } from '../names'
+import { directoryOf, type FolderFile, instrumentsIn } from '../sets'
 import {
   type Correction,
   type FileFacts,
   type HeardSound,
+  type LibraryInstrument,
   type LibrarySound,
   type SoundHeader,
   type SoundPlace,
@@ -94,6 +96,20 @@ export function madeSound(path: string, making: Making = {}): LibrarySound {
   const named = readName(path)
   const { corrections = [] } = making
   return judge({ ...file, named, name: named.name, places: [place], corrections })
+}
+
+/** The instruments that sounds make which are named by note, as a library finds them: folder by folder. */
+export function findInstruments(sounds: readonly LibrarySound[]): LibraryInstrument[] {
+  const folders = new Map<string, FolderFile[]>()
+  for (const sound of sounds) {
+    for (const place of sound.places) {
+      const key = `${place.folder}\n${directoryOf(place.path)}`
+      const files = folders.get(key)
+      if (files) files.push({ place, sound })
+      else folders.set(key, [{ place, sound }])
+    }
+  }
+  return [...folders.values()].flatMap(instrumentsIn)
 }
 
 // --- A small library -------------------------------------------------------------------

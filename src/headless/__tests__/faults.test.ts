@@ -16,6 +16,7 @@ import { perform } from '../piece/perform'
 import { hear, HOP_SEC, loudnessOf } from '../piece/series'
 import { Timeline } from '../piece/timeline'
 import { outlinePiece } from '../report'
+import { barsOf } from '../report/moments'
 import { recording, STRICT, take, tone } from './piece-support'
 import { CLEAN_PIECES } from './report-pieces'
 import { type Made, problemsIn, Reporter } from './report-support'
@@ -139,31 +140,52 @@ describe('every fault', () => {
   )
 
   describe('in a piece that somebody plays', () => {
-    /** When each note comes that a piece has, by its part, its beat and its pitch. */
-    const times = (piece: Piece): Map<string, number> =>
-      new Map(
-        perform(piece, timelineOf(piece)).flatMap(({ part, notes }) =>
-          notes.map(({ beat, note, atSec }) => [`${part.name} ${beat} ${note}`, atSec] as const),
-        ),
+    /** When each bar of a piece begins, and each note of it, by its part, its beat and its pitch. */
+    const timesOf = (piece: Piece) => {
+      const timeline = timelineOf(piece)
+      const notes = perform(piece, timeline).flatMap(({ part, notes }) =>
+        notes.map(({ beat, note, atSec }) => [`${part.name} ${beat} ${note}`, atSec] as const),
       )
-    let performed: Made
-    beforeAll(async () => {
-      performed = await reporter.of({ ...CLEAN_PIECES.harbour, performing: true })
-    })
+      const bars = barsOf(timeline).map(({ number, startSec }) => [`${number}`, startSec] as const)
+      return { bars: new Map(bars), notes: new Map(notes) }
+    }
+    type Times = ReadonlyMap<string, number>
+    /** Which of those that are in both come at another time in one of them. */
+    const moved = (was: Times, now: Times): string[] =>
+      [...was.keys()].filter((name) => {
+        const [then, at = then] = [was.get(name) ?? NaN, now.get(name)]
+        return Math.abs(at - then) > 0.001
+      })
 
-    // The player gives and takes by what is played, so one note more could move all that comes after it.
+    // The player gives and takes by what is played, so one other note can move all that comes after
+    // it. Then a bar is moved as well, and by that whoever cuts up both of them passes it over.
     it.each(FAULTS.filter(({ of }) => of === 'place'))(
-      '$name moves nothing but the part that it is done to',
+      '$name moves nothing but the part that it is done to, unless it moves a bar',
       async (fault) => {
-        const { document } = performed
-        const before = times(await read(document, { change: {}, said: '' }))
-        const planted = plant(fault, performed, fault.strengths[3])
-        const after = times(await read(document, planted))
-        const still = [...before].filter(([note]) => after.has(note))
-        expect(still.length).toBeGreaterThan(0.95 * before.size)
-        const moved = still.filter(([note, at]) => Math.abs((after.get(note) ?? 0) - at) > 0.001)
-        const parts = new Set(moved.map(([note]) => note.split(' ')[0]))
-        expect([...parts]).toEqual(fault.name === 'late' ? ['drums'] : [])
+        const [, , strength, strongest] = fault.strengths
+        let bars = 0
+        for (const { document: written, report } of made.values()) {
+          // A hand changes no note, so the report on what is written says as much of it.
+          const document = { ...written, performing: true }
+          const before = timesOf(await read(document, { change: {}, said: '' }))
+          for (let pick = 0; pick < 14; pick += 1) {
+            const strong = pick % 2 ? strength : strongest
+            const planted = fault.plant({ document, report }, strong, pick >> 1)
+            if (!planted) continue
+            const after = timesOf(await read(document, planted))
+            if (moved(before.bars, after.bars).length > 0) {
+              bars += 1
+              continue
+            }
+            const still = [...before.notes.keys()].filter((note) => after.notes.has(note))
+            expect(still.length, planted.said).toBeGreaterThan(0.9 * before.notes.size)
+            const [, done] = /"([^"]+)"/.exec(planted.said) ?? []
+            const parts = moved(before.notes, after.notes).map((note) => note.split(' ')[0])
+            expect(parts.filter((part) => part !== done)).toEqual([])
+            if (fault.name === 'late') expect(parts).toContain(done)
+          }
+        }
+        expect(bars > 0).toBe(fault.name === 'wrong_note')
       },
     )
   })

@@ -32,6 +32,7 @@ import {
   type Report,
   reportSound,
 } from '../report'
+import { REPORT_FORMAT } from '../report/types'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
@@ -484,12 +485,24 @@ describe('a reel of any other sound', () => {
     expect(3 * RATE - (place[1] - place[0])).toBeLessThan(8)
   })
 
-  it('carries on what is to be said wherever that is heard', async () => {
-    await door()
-    const { report, ...work } = await kept('door')
-    await host.works.keep({ ...work, report: { ...report, credits: ['A carpenter'] } }, DOOR)
-    await done({ of: 'door@2' })
-    expect((await kept('reel-of-door')).report.credits).toEqual(['A carpenter'])
+  it.each(['door@2', 'door@2-2'])(
+    'carries on what is to be said wherever that is heard: %s',
+    async (of) => {
+      await door()
+      const { report, ...work } = await kept('door')
+      await host.works.keep({ ...work, report: { ...report, credits: ['A carpenter'] } }, DOOR)
+      await done({ of })
+      expect((await kept('reel-of-door')).report.credits).toEqual(['A carpenter'])
+    },
+  )
+
+  it('carries on what is to be said wherever a sound of the library is heard', async () => {
+    const library = libraryOf({ '/music': [filed('Doors/Heavy door.wav', DOOR[1])] })
+    host = hostOf({ library: { ...library, credit: () => 'A carpenter, CC BY 4.0' } })
+    const { data } = await done({ of: 'heavy door' })
+    const { report } = await kept('reel-of-heavy-door')
+    expect(report.credits).toEqual(['A carpenter, CC BY 4.0'])
+    expect(data).toMatchObject({ report: { credits: report.credits } })
   })
 
   it('is asked about by what was said of it when it was made', async () => {
@@ -784,7 +797,7 @@ describe('a reel of a piece that make_music made', () => {
         'it cannot be made again, because .*lib:abcdefghijkl.*[^.]\\.',
       ],
     ] as const) {
-      const report = { ...fromBefore(), credits: ['A drummer'] }
+      const report = { ...fromBefore(), credits: ['A drummer', 'A carpenter'] }
       const keep = async (called: string, audio: PlanarAudio): Promise<string> => {
         const work = { ...{ kind: 'piece' as const, title: called }, document: its, report }
         return (await host.works.keep(work, [audio])).name
@@ -802,9 +815,9 @@ describe('a reel of a piece that make_music made', () => {
         'It ends here. Does it stop too suddenly?',
       ])
       // Whose sounds are in it is known all the same.
-      expect((await kept(`reel-of-${name.replace(/@1$/, '')}`)).report.credits).toEqual([
-        'A drummer',
-      ])
+      expect((await kept(`reel-of-${name.replace(/@1$/, '')}`)).report.credits).toEqual(
+        report.credits,
+      )
       // And so is why something is missing that was said before.
       const [missing, again] = (await refusal({ of: name, only: ['hidden_part'] })).split('\n')
       expect(missing).toMatch(/ has no hidden_part\. It has .*cut_ending/)
@@ -885,6 +898,20 @@ describe('a piece by the place of its file', () => {
       '2. at 0.0 s: It begins with 3 seconds of silence. Is that too long?',
     ])
   })
+
+  it('is a file like any other where what was made has no sound any more: it was moved there', async () => {
+    const audio = asFile(doubted.audio)
+    const { found } = filed('', audio)
+    await inDoubt({
+      hearFile: () => Promise.resolve(found),
+      openFile: () => Promise.resolve(audio),
+    })
+    const gone = new Error('in-doubt@1.wav is not there any more')
+    vi.spyOn(host.works, 'audio').mockRejectedValue(gone)
+    expect((await call({ of: 'in-doubt' })).text).toContain(gone.message)
+    const answer = await done({ of: FILE })
+    expect(answer.text).toContain(` cut out of ${FILE}, in `)
+  })
 })
 
 // --- While it is made ---------------------------------------------------------------------------------
@@ -939,6 +966,21 @@ describe('while a reel is made', () => {
     }
   }
 
+  /** Waits until all is over that was begun: what a call was ended for can go on for a while. */
+  const listening = (making: Making): (() => Promise<unknown>) => {
+    const begun: Promise<unknown>[] = []
+    const order = making.order.bind(making)
+    vi.spyOn(making, 'order').mockImplementation((its, run) => {
+      const make: typeof its.make = (how) => {
+        const work = its.make(how)
+        begun.push(work)
+        return work
+      }
+      return order({ ...its, make }, run)
+    })
+    return () => Promise.allSettled(begun)
+  }
+
   // What is measured last is the reel, and then it is kept.
   it.each([
     ['a plain one', { of: 'in-doubt', blind: false }, 1],
@@ -947,11 +989,12 @@ describe('while a reel is made', () => {
   ])('leaves nothing behind when the call is ended: %s', async (_, args, count) => {
     const ending = new AbortController()
     await inDoubt({ workers: endingAt(ending, 'measure', count) })
+    const isOver = listening(host.making)
     await expect(call(args, { signal: ending.signal })).rejects.toThrow('enough')
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(await isOver()).toMatchObject([{ status: 'rejected' }])
     expect(await all()).toEqual([['in-doubt 1'], []])
-    // And nothing is still being made, which the next call would wait for.
-    if (count === 1) expect((await done(args)).text).toMatch(/^reel-of-in-doubt@1 is made: /)
+    // And nothing is still being made, which the next call would wait for, or has the name of the next.
+    expect((await done(args)).text).toMatch(/^reel-of-in-doubt@1 is made: /)
   })
 })
 
@@ -1011,7 +1054,7 @@ describe('a blind reel', () => {
       expect(work.document).toEqual(document)
       // What is measured of it is told of all of it alone: what is wrong in it would name its seconds.
       expect(report).toEqual({
-        ...{ format: 1, title: 'Reel of In doubt', problems: [], remarks: [] },
+        ...{ format: REPORT_FORMAT, title: 'Reel of In doubt', problems: [], remarks: [] },
         whole: expect.objectContaining({ channels: 2 }) as unknown,
       })
       expect(work.report).toEqual(report)
@@ -1322,11 +1365,55 @@ describe('whether a reel is a blind one', () => {
     const near = { ...report, problems: [], remarks: [], close: [{ code, said, at }] }
     await host.works.keep({ ...doubted.work, title: 'Near', report: near }, [doubted.audio])
     expect(await isBlind({ of: 'near' })).toBe(false)
+    expect((await done({ of: 'near', only: ['hidden_part'], blind: true })).text).toContain(
+      'It is a blind one, as was asked. ',
+    )
     await made(false, false, false)
     for (const fault of FAULTS) vi.spyOn(fault, 'plant').mockReturnValue(undefined)
     expect(await isBlind({ of: 'in-doubt' })).toBe(false)
     host = { ...host, records: undefined }
     expect(await isBlind({ of: 'in-doubt' })).toBe(false)
+  })
+
+  /** The piece with a report of nothing but what nobody hears in a few seconds who is not told what to compare. */
+  const untold = (): Promise<KeptWork> => {
+    const { report } = doubted.work
+    const its = { ...report, problems: [], close: [] }
+    const remarks: readonly Remark[] = [
+      // Of two sections, which are two remarks.
+      { code: 'same_again', said, at: [from(40)] },
+      { code: 'same_again', said, at: [from(60)] },
+      { ...ONE_BAR, at: [from(20, 8)] },
+      DRY,
+    ]
+    return host.works.keep({ ...doubted.work, title: 'Untold', report: { ...its, remarks } }, [
+      doubted.audio,
+    ])
+  }
+
+  it('is no by itself where a few seconds show nothing of what is asked about, and the next one is then', async () => {
+    await inDoubt()
+    await untold()
+    await made(false, false, false)
+    expect(await isBlind({ of: 'untold' })).toBe(false)
+    expect(await isBlind({ of: 'untold' })).toBe(false)
+    expect(await isBlind({ of: 'in-doubt', only: ['hidden_part'] })).toBe(true)
+  })
+
+  it('is refused where a few seconds show nothing of what is asked for, with what to do instead', async () => {
+    await untold()
+    const wrong = (codes: string): string =>
+      `There is no blind reel of untold@1: in a few seconds nobody hears ${codes} who is not told what to compare. Send it without "blind".`
+    const args = { of: 'untold', blind: true }
+    expect(await refusal({ ...args, only: ['same_again'] })).toBe(wrong('same_again'))
+    expect(await refusal({ ...args, only: ['one_bar bass', 'same_again'] })).toBe(
+      wrong('same_again or one_bar'),
+    )
+    // Beside something else it is left out, and that is true of all of it here.
+    const { text } = await done({ ...args, only: ['one_bar', 'dry'] })
+    expect(text).toContain(' in 2 places. ')
+    expect(text).toContain('It is a blind one, as was asked. ')
+    expect(asksIn(await done({ ...args, blind: false, only: ['same_again'] }))).toHaveLength(2)
   })
 
   it('is refused where one is asked for and there can be none, with the reason', async () => {
@@ -1545,7 +1632,7 @@ describe('what they said no to', () => {
     ]
     const refused = await refusal({ of: 'harbour-at-six' })
     expect(refused.split('\n')).toEqual([
-      'The person said no to all that the report of harbour-at-six@1 says, so there is nothing left to ask about. Let the person hear the whole of it.',
+      'The person said no to all that a reel of harbour-at-six@1 can ask about, so there is nothing left for one. Let the person hear the whole of it.',
       ...all,
     ])
     expect(asksIn(await done(offeredIn(refused)))).toHaveLength(2)
@@ -1602,7 +1689,7 @@ describe('what they said no to', () => {
       await done({ of: 'in-doubt@1', only: ['hidden_part'], seconds })
     // The fourth would be a blind one, and there is nothing to put in it.
     expect(await refusal({ of: 'in-doubt' })).toMatch(
-      /^The person said no to all that the report of in-doubt@2 says, /,
+      /^The person said no to all that a reel of in-doubt@2 can ask about, /,
     )
   })
 })

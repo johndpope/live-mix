@@ -5,7 +5,7 @@
 
 import { quoted } from '../say'
 import { type Findings, MOST_NOTES, readBeats } from './bars'
-import { nearestPitches, readPitch, readPitchClass } from './pitch'
+import { nearestPitches, pitchName, readPitch, readPitchClass } from './pitch'
 import { DYNAMICS } from './types'
 
 /** What one is called, and how one, two in a row and two bars of them are written: for what is said of a text. */
@@ -75,6 +75,10 @@ const LIKE_NOTE = /^(?:[a-h][#♯b♭x]{0,2}-?\d*|\d+)$/i
 const GOES_ON = /^[a-g][#♯b♭x]{0,2}(?:-1|\d)\D/i
 const GOES_ON_AS_NOTE = /^[a-g][#♯b♭x]{0,2}(?:-1|\d)[\W_]*[a-g][#♯b♭x]{0,2}(?:-1|\d)/i
 const REST = /^(?:rest|r|z|[-._])$/i
+/** What stands before the rest of a length that has a comma for its point, as `C4:1,` does in `C4:1,5`. */
+const BEGUN_LENGTH = /[a-z\]][^\s,|()]*:\d+,$/i
+/** Under this number nobody hears a note. */
+const LOWEST = 12
 /** What is played, with how often right after it: `C4:1*4`, or `C4:1x4`. */
 const AGAIN = /^([^(]+\*|[^(]*[\d\]][x×])(\d+)$/i
 /** What can stand alone where it belongs right after something else, and after what. */
@@ -183,7 +187,10 @@ export class NoteText {
           this.found.wrong('a ] closes no [, and a chord is written as in [C4 E4]:2', this.bar)
         }
       } else if (sign === '[') this.chord(this.once(token))
-      else this.word(this.once(token))
+      else {
+        const sofar = this.text.slice(Math.max(0, index - 16), index)
+        this.word(this.once(token), !token.includes(':') && BEGUN_LENGTH.test(sofar))
+      }
       before = sign
     }
     this.bars.set(this.bar, this.text.slice(this.barFrom))
@@ -316,7 +323,8 @@ export class NoteText {
     this.item(token, end < 0 ? '' : said, [], false)
   }
 
-  private word(written: string): void {
+  /** `isDecimal` tells that it stands right behind a length and a comma, as the 5 of `C4:1,5` does. */
+  private word(written: string, isDecimal: boolean): void {
     const token = this.untied(written)
     if (token === '') return
     const after = alone(this.called).find(([sign]) => sign.test(token))
@@ -334,7 +342,7 @@ export class NoteText {
       if ('wrong' in word) this.found.wrong(word.wrong, this.bar)
       const read = 'wrong' in word ? undefined : word
       this.item(token, said, [read?.note], read !== undefined, read)
-    } else this.item(token, said, [this.note(head)], LIKE_NOTE.test(head))
+    } else this.item(token, said, [this.note(head, '', isDecimal)], LIKE_NOTE.test(head))
   }
 
   /** A word without the sign of a tie, where there are none. */
@@ -348,8 +356,15 @@ export class NoteText {
   }
 
   /** The note a word names, or nothing, which is said. */
-  private note(word: string, where = ''): number | undefined {
+  private note(word: string, where = '', isDecimal = false): number | undefined {
     const note = readPitch(word)
+    // The 5 of `C4:1,5` and the 2 of `C4 2` were meant for lengths, and 0, 4 and 7 for the steps of a chord.
+    if (note !== undefined && /^\d/.test(word) && (isDecimal || note < LOWEST)) {
+      this.mended(
+        'number',
+        `"${word}" was read as a note, ${pitchName(note)}: a number by itself is one, 60 for C4, and a length stands right after its note, with a point in it, as in C4:1.5`,
+      )
+    }
     if (note !== undefined) return note
     const several = GOES_ON_AS_NOTE.test(word)
     // In the brackets of a chord a note has nothing after it, and a rest is no part of one.

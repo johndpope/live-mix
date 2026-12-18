@@ -2,10 +2,17 @@
 // in a line, so that nobody asks them to listen to what they have heard, and
 // whoever asks for it alone is told all of it.
 
-import { readReel, reelRecord } from '../listening/kept'
+import { readReel, reelKnown, type ReelRecord } from '../listening/kept'
 import { onWhat } from '../listening/labels'
-import { blindSoFar, onBlindReels, onReel, openIn, reelOf } from '../listening/reel-answers'
-import { deniedAt, deniedIn, noToIn } from '../listening/said-no'
+import {
+  blindSoFar,
+  onBlindReels,
+  onReel,
+  openIn,
+  reelOf,
+  unheldIn,
+} from '../listening/reel-answers'
+import { deniedAt, deniedIn, fineBandsIn, noToIn } from '../listening/said-no'
 import { isOnSame, standingOf } from '../listening/standing'
 import {
   byWork,
@@ -15,7 +22,7 @@ import {
   likedIn,
   scoreOf,
   type Verdict,
-  verdictsOrNone,
+  verdictsRead,
   wordsIn,
 } from '../listening/verdicts'
 import { listed } from '../names'
@@ -24,7 +31,7 @@ import { listedShort } from '../report/say'
 import { counted, lengthQuoted, quoted, quotedUpTo } from '../say'
 import { type ToolHost } from './host'
 import { type Records } from './records'
-import { closedLines, leftLine, toldLine, UNKNOWN_PLACES } from './say-verdict'
+import { closedLines, leftLine, sendAgainSaid, toldLine, unknownPlaces } from './say-verdict'
 import { type Heard } from './take-verdict'
 import { type KeptWork, readWorkName, type Works } from './works'
 
@@ -92,7 +99,7 @@ const numberOf = (name: string): number => Number(readWorkName(name).version)
 
 /** What the places of a blind reel are. Undefined where nobody knows any more. */
 const truthOf = async (work: KeptWork, records: Records) =>
-  (await reelRecord(records, work).catch(() => undefined))?.truth
+  (await reelKnown(records, work)).record?.truth
 
 // --- In one line -----------------------------------------------------------------------------------
 
@@ -108,15 +115,21 @@ const NAMED = 3
  * What the report on something is told with: how often the one who listens heard
  * what reports before it said, what of `its` report they said is fine in any of
  * its versions, and what they said of this very thing. A stretch has no `its`,
- * since its times are counted from where it begins.
+ * since its times are counted from where it begins. `unread` is there where not
+ * all that they said can be read: the line on it, for whoever answers.
  */
 export async function toldBefore(
   name: string,
   { works, records }: Pick<ToolHost, 'works' | 'records'>,
   its?: Pick<KeptWork, 'report' | 'variations'>,
-): Promise<Pick<WordsOptions, 'score' | 'heard' | 'saidNo'>> {
-  const all = await verdictsOrNone({ records })
+): Promise<
+  Pick<WordsOptions, 'score' | 'heard' | 'saidNo' | 'saidOfNotes' | 'fineBands'> & {
+    readonly unread?: readonly string[]
+  }
+> {
+  const { its: all, unread } = await verdictsRead({ records })
   const before = {
+    ...(unread.length > 0 && { unread }),
     score: scoreOf(all),
     ...(its && fineBefore(name, its, await saidOfVersions(name, all, works))),
   }
@@ -126,26 +139,42 @@ export async function toldBefore(
   if (!records || !isSpokenOf) return before
   const found = await works.open(name).catch(() => undefined)
   if (!found || !('work' in found)) return before
-  return { ...before, heard: heardLine(name, found.work, await saidOf(found.work, all, records)) }
+  const said = await saidOf(found.work, all, records)
+  const saidOfNotes = onNotes(said)
+  return {
+    ...{ ...before, heard: heardLine(name, found.work, said) },
+    ...(saidOfNotes.length > 0 && { saidOfNotes }),
+  }
 }
 
-/** What of a report they said is fine, with the version they said it of: all of it, or some of its times. Nothing where that is none of it. */
+/** Whose notes they said fit or do not fit, of those in a recording, which nothing here can read. */
+const onNotes = (all: readonly Verdict[]): (string | undefined)[] =>
+  byWork(all)
+    .flatMap((turns) => standingOf(wordsIn(turns)))
+    .flatMap(({ label: { code, about } }) => (code === 'recorded_notes' ? [about] : []))
+
+/** What of a report they said is fine, with the version they said it of: all of it, or some of its times or its bands. Nothing where that is none of it. */
 function fineBefore(
   name: string,
   { report, variations }: Pick<KeptWork, 'report' | 'variations'>,
   all: readonly Verdict[],
-): Pick<WordsOptions, 'saidNo'> {
+): Pick<WordsOptions, 'saidNo' | 'fineBands'> {
   // Of several variations the report is of the first.
   const noTo = noToIn(variations > 1 ? `${name}-1` : name, report, all)
   const noes = new Map(
     [...report.problems, ...report.remarks].flatMap((claim) => {
       const at = new Map(deniedAt(claim, noTo).map((no) => [no.at, no.of] as const))
-      const of = deniedIn(claim, noTo)
+      const of = deniedIn(claim, noTo, report)
       return of === undefined && at.size === 0 ? [] : [[claim, { of, at }] as const]
     }),
   )
-  if (noes.size === 0) return {}
-  return { saidNo: (its, at) => (at ? noes.get(its)?.at.get(at) : noes.get(its)?.of) }
+  const fineBands = report.remarks.flatMap((claim) => fineBandsIn(claim, noTo, report))
+  return {
+    ...(noes.size > 0 && {
+      saidNo: (its, at) => (at ? noes.get(its)?.at.get(at) : noes.get(its)?.of),
+    }),
+    ...(fineBands.length > 0 && { fineBands }),
+  }
 }
 
 /** What they said of something by this name, or that they heard it in part. Undefined where they heard nothing of it. */
@@ -271,12 +300,30 @@ export async function leftLines(
   const { of, blind, places } = readReel(work) ?? { places: [] }
   if (of === undefined) return []
   if (!blind) return [leftLine(openIn(places, before))]
-  const truth = await truthOf(work, records)
-  if (!truth) return [UNKNOWN_PLACES]
-  const { reel, earlier, isTold } = blindSoFar(work.name, truth, before)
+  const { record, unread } = await reelKnown(records, work)
+  if (!record?.truth) return [unknownPlaces(unread)]
+  const { reel, earlier, isTold } = blindSoFar(work.name, record.truth, before)
   if (isTold) return [toldLine(of)]
   const [its] = onBlindReels([...earlier, { of: work.name, reel, blind: [] }])
-  return closedLines(its, false)
+  const again = toSendAgain(work.name, record, before)
+  return [...again.map((why) => `Not all of that counts yet: ${why}`), ...closedLines(its, false)]
+}
+
+/**
+ * Why some of what they answered of a blind reel does not count, though it can be
+ * read what its places were: it could not be when they did. Nothing where that is
+ * so of none of it, or where it was told by now what each place was.
+ */
+export function toSendAgain(
+  name: string,
+  { truth, when }: ReelRecord,
+  own: readonly Verdict[],
+): string[] {
+  // What was said before this one was made is of another one that had its name.
+  const answers = unheldIn(own.filter((its) => its.when >= when))
+  return answers.size === 0 || !truth || blindSoFar(name, truth, own).isTold
+    ? []
+    : [sendAgainSaid(name, answers)]
 }
 
 const written = (words: string): string => JSON.stringify(words)

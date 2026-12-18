@@ -11,7 +11,7 @@ You write a piece as a JSON document, and \`make_music\` plays it, mixes it and 
 
 ## How to work
 
-1. **Ask** what it is for, how long, how it should feel and where their sounds are, and for three recordings or more of the kind of music that they want (topic "by-ear"). What they said of earlier pieces \`keep_verdict\` with \`{}\` tells (topic "learned"), and a \`taste.md\` beside their music, which no tool finds. If it should tell a story or go somewhere, follow the steps of topic "make-music-from-a-story" in place of these: it names each page here where it needs it. Other kinds: topic "short-forms" for a commercial or a video, topic "sound-logos", topic "orchestra", topic "styles".
+1. **Ask** what it is for, how long, how it should feel and where their sounds are. Then see what \`make_profile\` with \`{}\` lists: the recordings that they gave for earlier pieces. If some are of the kind of music that they want, send their name as \`profile\` with the piece. Only if none are, ask for three recordings or more of that kind (topic "by-ear"). What they said of earlier pieces \`keep_verdict\` with \`{}\` tells (topic "learned"), and a \`taste.md\` beside their music, which no tool finds. If it should tell a story or go somewhere, follow the steps of topic "make-music-from-a-story" in place of these: it names each page here where it needs it. Other kinds: topic "short-forms" for a commercial or a video, topic "sound-logos", topic "orchestra", topic "styles".
 2. **Write what happens**: one sentence, then a short film in words, scene by scene, and a tune that one can hum: topic "composing". If a recording is to have the tune, do step 3 first, and the film comes out of what it plays. The tune comes back, told differently each time: topic "variation", which has the glitches too. Where a drum machine goes round, to dance or to nod to, chords and bass stay one figure each to the end, without the \`performing\` of step 5: topic "grooves". That alone is bare, and what fills it is in topic "layers". Where a chord is held or a synth plays, each scene also says what opens in it and what stops: topic "movement".
 3. **Find what leads**: a recording in which somebody plays, first of all one that they made themselves, or one instrument of theirs, whichever is more alive. How to ask for their folders and search them: topic "use-sound-libraries". Then others from beside it: topic "recordings". Of single notes that they recorded you make an instrument: topic "make-instruments-from-samples". What comes with Live Mix is computed: it is for a deep bass or a pad behind them. In music for synths the one with the tune leads. With no recordings, or none in which somebody plays, say so and begin, with an instrument that was recorded key by key if they have one.
 4. **Know what each of them plays** before two sound together. \`read_notes\`, where your version has it, says it of a recording: topic "lining-up". Of an instrument you learn it key by key: topic "notation". Whether a take fits a machine or a loop at all, and how it is laid on the beat stroke by stroke: topic "glue".
@@ -57,7 +57,7 @@ The report measures, and a person hears. Where the two do not agree, the person 
 
 ## Music that they like
 
-Ask for three to ten recordings of the kind of music that they want. \`make_profile\` keeps twelve numbers of each, and nothing of its sound:
+What they gave for an earlier piece is kept, and \`make_profile\` with \`{}\` lists it by name. If one is of the kind of music that they want, send that name as \`profile\`, as below, and ask for nothing. Otherwise ask for three to ten recordings of that kind. \`make_profile\` keeps twelve numbers of each, and nothing of its sound:
 
 \`\`\`json make_profile
 {
@@ -150,9 +150,9 @@ It has a question for each place. Give the person the file with the questions, a
 { "of": "reel-of-back-porch@1", "yes": [2], "no": [1], "unsure": [3] }
 \`\`\`
 
-- Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, or at which of its times, and no reel of a later version asks about that, unless it got worse by over 3 dB.
-- \`only\` asks about one thing, also about one they said no to: \`"only": ["hidden_part"]\`. Use it where a change of yours made more of what has no figure in dB, such as \`low_thirds\`, \`one_bar\` or \`dry\`: the report still calls that fine.
-- Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then \`keep_verdict\` says which it was. A no at a place that the report speaks of counts like any other.
+- Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, or at which of its times, or in which band, and no reel of a later version asks about that, unless it got worse by over 3 dB. A no is on what the question named and on nothing else: the same thing in another section is asked about in its turn.
+- \`only\` asks about one thing: \`"only": ["hidden_part"]\`. With its section it asks again about what they said no to there: \`"only": ["low_thirds A"]\`. Use that where a change of yours made more of what has no figure in dB, such as \`low_thirds\`, \`one_bar\` or \`dry\`: the report still calls that fine.
+- Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then \`keep_verdict\` says which it was. A no at a place that the report speaks of counts only where they heard the spoilt one. Where they did not, the report goes on asking for a change, and the next reel asks about it by its name.
 
 ## What they say of a piece
 
@@ -4125,7 +4125,7 @@ A riser ends where the next section begins, so it lasts as long as the bars befo
 }
 \`\`\`
 
-\`reverse-swell\` rises in 1.6 seconds, and \`whoosh\` passes by in one. \`swell\` is a chord, A major: give its layers the notes of your key.
+\`reverse-swell\` rises in 1.6 seconds, and \`whoosh\` passes by in 1.35. \`swell\` is a chord, A major: give its layers the notes of your key.
 
 ## Buttons
 

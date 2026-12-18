@@ -43,18 +43,21 @@ export interface HiddenIn extends Pick<Standing, 'voice' | 'share' | 'least'> {
   readonly some?: number
 }
 
-/** Where a part is hidden, and where it nearly is. */
+/** The bars in which a part was told of already, by their numbers. */
+export type ToldOf = ReadonlySet<number>
+
+/** Where a part is hidden, and where it nearly is, but for the bars in which it was told of already. */
 export interface HiddenWhere {
-  readonly hidden: readonly HiddenIn[]
+  /** In whole sections first, and then for some bars in a row. */
+  hidden(told: ToldOf): readonly HiddenIn[]
   /** For a bar here and there. */
-  readonly single: readonly HiddenIn[]
+  single(told: ToldOf): readonly HiddenIn[]
   /** While it comes in, or dies away. */
-  readonly fading: readonly HiddenIn[]
-  /** In sections in which little more is left than has to be. */
-  readonly hardly: readonly HiddenIn[]
+  fading(told: ToldOf): readonly HiddenIn[]
+  /** In sections in which little more is left than has to be, and in which it was told of in no bar. */
+  hardly(told: ToldOf): readonly HiddenIn[]
 }
 
-/** Where a part is hidden: in whole sections first, and then for some bars in a row. */
 export function hiddenWhere(heard: HeardPiece, index: number): HiddenWhere {
   const { crowds, masking } = heard
   const all = barsOf(heard, index)
@@ -74,13 +77,16 @@ export function hiddenWhere(heard: HeardPiece, index: number): HiddenWhere {
   const loudest = Math.max(0, ...inEach.map(({ loud }) => loud))
   const comesUp = inEach.filter(({ loud }) => loud > 0 && loud >= loudest * PASSED_OVER)
   const whole = comesUp.filter(({ share, least }) => share < least)
-  const names = new Set(whole.map(({ section }) => section.name))
-  /** Bars of the other sections, those of one section together. */
-  const some = (runs: readonly (readonly OwnBar[])[]): HiddenIn[] =>
+  /** Bars of the other sections than those that are meant whole, those of one section together. */
+  const some = (
+    runs: readonly (readonly OwnBar[])[],
+    others: readonly HiddenIn[] = whole,
+  ): HiddenIn[] =>
     crowds.flatMap(({ section, standing }) => {
       const bars = barsIn(section.name, runs.flat())
       const found = standing.get(index)
-      if (bars.length === 0 || !found || names.has(section.name)) return []
+      const isMeant = others.some((each) => each.section.name === section.name)
+      if (bars.length === 0 || !found || isMeant) return []
       const { voice, least } = found
       const { share } = masking.heard(voice, bars)
       const isAll = bars.length === barsIn(section.name).length
@@ -96,18 +102,38 @@ export function hiddenWhere(heard: HeardPiece, index: number): HiddenWhere {
   const under = all.filter(({ left }) => left < 1)
   const fades = fadesIn(heard, index, all)
   const isFading = (run: readonly OwnBar[]): boolean => run.some((bar) => fades.has(bar.number))
-  const runs = inRows(under, heard, (one, next) => goesBack(masking.parts[index], one, next))
-  const down = under.filter((bar) => !fades.has(bar.number))
-  const missed = new Set(inRows(down, heard).filter(isLong).flat())
-  const isMissed = (run: readonly OwnBar[]): boolean => run.some((bar) => missed.has(bar))
-  const passed = runs.filter((run) => !isMissed(run))
+  /** Bars in a row in which it is missed, and those in which that is passed over. */
+  const runsIn = (bars: readonly OwnBar[]): Record<'missed' | 'passed', readonly OwnBar[][]> => {
+    const runs = inRows(bars, heard, (one, next) => goesBack(masking.parts[index], one, next))
+    const down = bars.filter((bar) => !fades.has(bar.number))
+    const long = new Set(inRows(down, heard).filter(isLong).flat())
+    const isMissed = (run: readonly OwnBar[]): boolean => run.some((bar) => long.has(bar))
+    return { missed: runs.filter(isMissed), passed: runs.filter((run) => !isMissed(run)) }
+  }
+  const { passed } = runsIn(under)
+  const single = passed.filter((run) => !isFading(run))
   return {
-    hidden: [...whole, ...some(runs.filter(isMissed))],
-    single: some(passed.filter((run) => !isFading(run))),
-    fading: some(passed.filter(isFading)),
-    hardly: comesUp.filter(({ share, least }) => share < least * NEAR),
+    hidden: (told) => {
+      // Of a section that was told of in some bars only the others are left, where they are enough by themselves.
+      const untold = whole.filter(({ bars }) => leftOf(bars, told).length === bars.length)
+      return [...untold, ...some(runsIn(leftOf(under, told)).missed, untold)]
+    },
+    single: (told) => some(single.map((run) => leftOf(run, told))),
+    fading: (told) => some(passed.map((run) => leftOf(run, told)).filter(isFading)),
+    hardly: (told) => {
+      const names = new Set(
+        heard.bars.filter(({ number }) => told.has(number)).map(({ place }) => place.section.name),
+      )
+      return comesUp.filter(
+        ({ section, share, least }) => share < least * NEAR && !names.has(section.name),
+      )
+    },
   }
 }
+
+/** The bars in which a part was not told of yet. */
+const leftOf = (bars: readonly OwnBar[], told: ToldOf): OwnBar[] =>
+  bars.filter(({ number }) => !told.has(number))
 
 /** The bars in which a part does something, in the sections it plays in, with what is left of it in each. */
 function barsOf(heard: HeardPiece, index: number): OwnBar[] {

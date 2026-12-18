@@ -280,6 +280,36 @@ describe('parseDspreset', () => {
   })
 })
 
+describe('a preset that is made to take for ever', () => {
+  it('is read in a moment where a group says as much as it has samples', () => {
+    const said = Array.from({ length: 8000 }, (_, i) => `a${i}="1"`).join(' ')
+    const samples = '<sample path="a.wav" b="1"/>'.repeat(8000)
+    const { map, unsupported } = parseDspreset(
+      preset(`<group ${said}>${samples}</group><group c="1"/>`, 'd="1"'),
+    )
+    expect(map.zones).toHaveLength(8000)
+    // In the order that they were met in, a sample before its group, and counted for each sample.
+    expect(unsupported).toHaveLength(8002)
+    expect(unsupported.slice(0, 2)).toEqual([
+      { name: 'sample@b', count: 8000 },
+      { name: 'group@a0', count: 8000 },
+    ])
+    expect(unsupported.at(-1)).toEqual({ name: 'groups@d', count: 8000 })
+  })
+
+  it('is read in a moment where every sample is handed a path that no system takes', () => {
+    const { map, warnings } = parseDspreset(
+      preset(
+        `<group path="${'a\\'.repeat(50_000)}.wav">${'<sample/>'.repeat(1000)}<sample path="near\\b.wav"/></group>`,
+      ),
+    )
+    expect(map.zones.map(({ sample }) => sample)).toEqual(['near/b.wav'])
+    expect(warnings).toEqual([
+      '1000 <sample>(s) were left out: their path is longer than 4096 signs, and no system takes one.',
+    ])
+  })
+})
+
 describe('writeDspreset', () => {
   const instrument: ZoneMap = {
     name: 'Upright',

@@ -5,7 +5,7 @@
 export { barsOfChords, nearestChords, readChord, readChords } from './chords'
 export { type Arc, arcsOf, endOf, liftAt, strokeOf, weightOf } from './arcs'
 export { applyFeel, type Feel, momentOf } from './feel'
-export { follow, type FollowOptions } from './follow'
+export { follow, type FollowOptions, hasNote } from './follow'
 export { turnMotif, type MotifTurn } from './motif'
 export { readNoteList } from './note-list'
 export { type Word, type Words } from './note-text'
@@ -19,7 +19,6 @@ export {
   readPitch,
   readPitchClass,
   SCALES,
-  stepInKey,
   usesFlats,
 } from './pitch'
 export { readRhythm, readSteps, type RhythmHit } from './steps'

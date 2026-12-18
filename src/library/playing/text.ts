@@ -58,8 +58,9 @@ function nothing({ phrases, sure }: Playing): Told {
   )
   const more = places.length - NAMED
   if (more > 0) places.splice(NAMED, more, `${counted(more, 'stretch').replace(/hs$/, 'hes')} more`)
+  // Only silence is told for certain: a click alone has no phrase either, and can be heard.
   const head =
-    phrases.length === 0
+    phrases.length === 0 && sure === 1
       ? 'It is silent.'
       : `It has no notes, chords or strokes that can be told, ${percent(sure)} sure.`
   const where = places.length > 0 ? ` It sounds from ${listed(places)}.` : ''

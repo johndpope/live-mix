@@ -30,7 +30,7 @@ import {
   type SectionOutline,
   type SectionReport,
 } from './types'
-import { unseenLines } from './unseen'
+import { type HeardOf, unseenLines } from './unseen'
 
 /** How many problems and remarks are told in full. */
 const IN_FULL = 3
@@ -60,15 +60,13 @@ export interface Against {
   readonly changes: readonly string[]
 }
 
-export interface WordsOptions extends SaidBefore {
+export interface WordsOptions extends SaidBefore, HeardOf {
   /** The one it was changed from. */
   readonly since?: Against
   /** Any other one. */
   readonly beside?: Against
   /** It was not made here, so nobody is asked to change it. */
   readonly found?: boolean
-  /** What they said of this very sound, where they heard it. It is told last, and nobody is asked to listen then. */
-  readonly heard?: string
 }
 
 /** A report as text. Of the recordings it is read beside it says as much as there is room for. */
@@ -86,7 +84,7 @@ export function reportText(report: Report, options: WordsOptions = {}): string {
 
 function textOf(
   report: Report,
-  { since, beside, found: foundHere = false, heard, ...before }: WordsOptions,
+  { since, beside, found: foundHere = false, heard, saidOfNotes, ...before }: WordsOptions,
   besideThem?: BesideThem,
 ): string {
   const { title, problems, piece, game, credits } = report
@@ -119,7 +117,7 @@ function textOf(
     ...(beside ? ['', againstLine('beside', beside)] : []),
     ...(credits ? ['', `to be said wherever it is heard: ${credits.join('; ')}`] : []),
     '',
-    ...unseenLines(report),
+    ...unseenLines(report, { heard, saidOfNotes }),
     heard ?? (foundHere ? NOT_HEARD_HERE : askedOf(report, before)),
   ].join('\n')
 }

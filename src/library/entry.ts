@@ -126,9 +126,7 @@ export function noteName(note: number): string {
 }
 
 /** A key by its name: D minor. */
-export function keyName(key: { readonly root: number; readonly mode: string }): string {
-  return `${pitchClassName(key.root)} ${key.mode}`
-}
+export { keyName } from './keys'
 
 // --- What is kept of a library ----------------------------------------------------------------
 

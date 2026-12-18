@@ -16,8 +16,8 @@ import { type ToolHost } from './host'
 import { type HowFar, type Order, type Outcome } from './making'
 import { type Nowhere, saidWhole } from './memory-works'
 import { begunFrom, type PlayedAt, playedAsSent } from './played'
-import { besideFor, keepBeside, notBeside, toldBeside, toldNow } from './profiles'
-import { namesLeft, openLeft, rejectedOrNone } from './rejected'
+import { besideFor, type GoesBy, keepBeside, notBeside, toldBeside, toldNow } from './profiles'
+import { namesLeft, openLeft, rejectedIn } from './rejected'
 import { nearLeft, playedAnyway } from './say-rejected'
 import { ofWork } from './sound-names'
 import { refused, type ToolAnswer, type ToolRun } from './tool'
@@ -139,7 +139,7 @@ interface Made {
   readonly before?: KeptWork
   readonly picture?: Uint8Array
   /** What it was made to be read beside, for where that could not be kept with it. */
-  readonly beside?: string
+  readonly beside?: GoesBy
   /** What it was made of, with each thing named as whoever sent it did. */
   readonly sent?: JsonObject
   /** What all of it began from, by each name under which that can have been rejected. */
@@ -160,6 +160,8 @@ interface Again {
   readonly earlier?: readonly string[]
   /** What it is to be read beside. What it was last read beside, unless given. */
   readonly profile?: string
+  /** What stands for that where it was read beside nothing. */
+  readonly beside?: GoesBy
 }
 
 /** Answers one call of a making tool. */
@@ -223,6 +225,7 @@ export async function makeWith<T>(
   const origin = start.before ? { from: start.before.name } : {}
   // In whatever order they are met, and each of them once.
   const recordings = read.recordings && [...new Set(read.recordings)].sort()
+  const base = start.base && { ...start.base, kind }
   if (thing === null || document === null || check) {
     // The call that puts it right is told of what it begins from, and of nothing that it is only set
     // against. One that still waits for the name of its recipe says that in its document.
@@ -236,9 +239,13 @@ export async function makeWith<T>(
     }
     const draft = document && (await host.works.draft({ ...its, document }))
     // What puts it right is sent as a change to the draft, and does not say again what this did.
-    const unkept = draft
-      ? await keepBeside(draft, await besideFor(profile, [start.base], host), host)
-      : []
+    const unkept: string[] = []
+    if (draft) {
+      const { name } = await besideFor(profile, [base], host)
+      // Where nothing is known of that, it goes by what the version before it goes by once it is made.
+      const { unread } = await besideFor(profile, [base, start.before], host)
+      unkept.push(...unread, ...(await keepBeside(draft, name, host)))
+    }
     const anyway = document
       ? await anywayLines(craft, document, { issues, sent, begins }, host)
       : []
@@ -251,7 +258,7 @@ export async function makeWith<T>(
   const isThere = newest && isWhole(newest) && isSameWork(newest, { document, recordings, liveMix })
   const beside = await besideFor(
     profile,
-    [isThere ? newest : undefined, start.base, start.before ?? newest],
+    [isThere ? newest : undefined, base, start.before ?? newest],
     host,
   )
   const order: Order<Made> = {
@@ -266,7 +273,7 @@ export async function makeWith<T>(
         audio,
         drawn,
       )
-      await keepBeside(work, beside, host)
+      await keepBeside(work, beside.name, host)
       const its = { work, issues, said: earlier, before: start.before ?? newest }
       return { ...its, picture: drawn, beside, sent, begins }
     },
@@ -278,7 +285,7 @@ export async function makeWith<T>(
     // It can have been rejected though nothing that was sent has its name.
     const isNamed = begins.some(({ id }) => id === same)
     const led = isNamed ? [] : [{ id: same, name: same, path: whole ? field : 'from' }]
-    const again = { picture, said, issues, earlier, profile: beside, sent }
+    const again = { picture, said, issues, earlier, profile, beside, sent }
     return toldAgain(craft, newest, host, { ...again, begins: [...begins, ...led] })
   }
   return answered(await host.making.order(order, run), nameOfTitle(title, kind))
@@ -437,7 +444,7 @@ async function baseOf<T>(
     // A version that is asked for is one of something that was made.
     if (version !== undefined) return refused(saidWhole(found))
     // What was made is told of in any case, where nothing is like the name.
-    const recipes = await namesLeft(starting.near, works, await rejectedOrNone(host))
+    const recipes = await namesLeft(starting.near, works, await rejectedIn(host))
     const near = [...nearestNames(name, found.near), ...recipes]
     const wrong = `${found.wrong} ${starting.wrong}`
     return refused(saidWhole({ wrong, near: near.length > 0 ? near : found.near }))
@@ -515,9 +522,11 @@ async function anywayLines<T>(
   return lines.length === 0 ? [] : [...lines, '']
 }
 
-/** What was said before, as a block by itself. */
-const earlierLines = (lines: readonly string[]): string[] =>
-  lines.length === 0 ? [] : [...lines, '']
+/** What was said before, as a block by itself. `unread` is what cannot be read of it, which can be among them already. */
+function earlierLines(lines: readonly string[], unread: readonly string[] = []): string[] {
+  const all = [...unread.filter((line) => !lines.includes(line)), ...lines]
+  return all.length === 0 ? [] : [...all, '']
+}
 
 const asCall = (value: JsonObject): string => JSON.stringify(value)
 
@@ -586,6 +595,7 @@ async function madeAnswer<T>(
   asked: Pick<Asked, 'picture' | 'profile'>,
 ): Promise<ToolAnswer> {
   const { report, lines } = await toldNow(work, host, asked.profile, beside)
+  const { unread, ...told } = await toldBefore(work.name, host, { ...work, report })
   const since = before && {
     name: before.name,
     // What is worth a look in both can be compared only where they are read beside the same.
@@ -603,9 +613,9 @@ async function madeAnswer<T>(
       ...lines,
       '',
       ...(await anywayLines(craft, work.document, { issues, sent, begins }, host)),
-      ...earlierLines(said),
+      ...earlierLines(said, unread),
       ...mendedLines(issues),
-      reportText(report, { since, ...(await toldBefore(work.name, host, { ...work, report })) }),
+      reportText(report, { since, ...told }),
       `A change to it is sent as ${changeTo(work.name)}.`,
     ].join('\n'),
     data: dataOf({ ...work, report }),
@@ -623,21 +633,22 @@ async function toldAgain<T>(
     issues = [],
     earlier = [],
     profile,
+    beside,
     sent,
     begins,
   }: Again,
 ): Promise<ToolAnswer> {
   const picture = shown ? await host.works.picture(work.name) : undefined
-  const { report, lines: about } = await toldNow(work, host, profile)
+  const { report, lines: about } = await toldNow(work, host, profile, beside)
+  const { unread, ...before } = await toldBefore(work.name, host, { ...work, report })
   const lines = [
     ...workLines(craft, work),
     ...about,
     '',
     ...(await anywayLines(craft, work.document, { issues, sent, begins }, host)),
-    ...earlierLines(earlier),
+    ...earlierLines(earlier, unread),
     ...mendedLines(issues),
   ]
-  const before = await toldBefore(work.name, host, { ...work, report })
   return {
     text: [said, ...lines, reportText(report, before)].join('\n'),
     data: dataOf({ ...work, report }),

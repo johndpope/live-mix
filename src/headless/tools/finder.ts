@@ -11,10 +11,12 @@ import { isId } from '../../library/entry'
 import { type HeardFile } from '../../library/hear-file'
 import { readWords } from '../../library/names'
 import { type SearchHit } from '../../library/search'
+import { canBeThing } from '../../library/search-words'
 import { type LibraryEntry } from '../../library/types'
 import { bankByWords, type CatalogueEntry, catalogueEntries, searchCatalogue } from '../catalogue'
 import { packedPreset } from '../catalogue/packs'
 import { type Unwanted } from '../catalogue/search'
+import { stemOf, stemsOf } from '../catalogue/stems'
 import { plainKey, readKey } from '../music'
 import { nearestNames, plainName } from '../names'
 import {
@@ -39,6 +41,7 @@ import { namesLeft, type Rejected, rejectedIn } from './rejected'
 import { bankName } from './say-bank'
 import { saidOfRejected } from './say-rejected'
 import { isKind, type Played, presetNamed, withoutItsName } from './sound-names'
+import { blindReelIn, whyUnmeasured } from './unmeasured'
 import { type KeptWork, readWorkName } from './works'
 
 /** What it looks in. */
@@ -138,6 +141,8 @@ async function ofFile(asked: string, host: FinderHost): Promise<FoundSound> {
   if (!hearFile || !openFile) {
     return { wrong: `${quoted(place)} is the place of a file, and no files are read here` }
   }
+  const wrong = whyUnmeasured(await blindReelIn(place, host))
+  if (wrong !== undefined) return { wrong }
   let file: HeardFile
   try {
     file = await hearFile(place)
@@ -166,6 +171,8 @@ async function byWork(asked: string, host: FinderHost): Promise<FoundSound | und
   if (version === undefined && ('draft' in found || found.work.kind !== 'sound')) return undefined
   if ('draft' in found) return { wrong: noSound(readWorkName(asked, found.draft.kind).name) }
   const { work } = found
+  const wrong = whyUnmeasured(work)
+  if (wrong !== undefined) return { wrong }
   const id = variation === undefined ? work.name : `${work.name}-${variation}`
   const read = (): Promise<readonly PlanarAudio[]> => works.audio(id)
   let heard: HeardTakes
@@ -228,10 +235,14 @@ async function ofRecipe(
 ): Promise<PartSound> {
   const goesOn = recipe.loop === true
   const count = goesOn ? 1 : Math.min(MOST_TAKES, Math.max(TAKES, recipe.variations ?? 1))
-  const render = (): Promise<readonly PlanarAudio[]> =>
-    Promise.all(
-      Array.from({ length: count }, (_, variation) => workers.run('sound', { recipe, variation })),
+  const render = async (): Promise<readonly PlanarAudio[]> => {
+    // Every later one is as loud as the first, which is made once for all of them.
+    const first = await workers.run('sound', { recipe })
+    const later = Array.from({ length: count - 1 }, (_, n) =>
+      workers.run('sound', { recipe, variation: n + 1, first }),
     )
+    return [first, ...(await Promise.all(later))]
+  }
   let made: readonly PlanarAudio[] | undefined
   const hear = async (): Promise<HeardTakes> => {
     made = await render()
@@ -322,21 +333,36 @@ async function byWords(asked: string, host: FinderHost, rejected: Rejected): Pro
 /** How many of the nearest are looked through: all that is rejected can come before what is taken. */
 const mostOf = ({ isAny }: Rejected): number => (isAny ? Infinity : NEAREST)
 
-/** The sounds of a library that are nearest to some words, where they say what kind of sound it is. */
+/**
+ * Whether a sound is called what some words name that name no kind of sound: a turnstile can be
+ * in "Turnstile 02". What only says how it is to be is no name: "something warm" is no "Warm Keys".
+ */
+function calledIn(asked: string): ((entry: LibraryEntry) => boolean) | undefined {
+  const { families, words } = readWords(asked)
+  const names = families.length > 0 ? [] : words.filter(canBeThing).map(stemOf)
+  if (names.length === 0) return undefined
+  return ({ name }) => {
+    const its = new Set(stemsOf(name))
+    return names.every((word) => its.has(word))
+  }
+}
+
+/** The sounds of a library that are nearest to some words, where they say what kind of sound it is, or what it is called. */
 async function nearestOwn(
   asked: string,
   library: ToolLibrary,
   most: number,
 ): Promise<readonly SearchHit[]> {
   const { families, loop } = readWords(asked)
-  if (families.length === 0) return []
+  const isCalled = calledIn(asked)
+  if (families.length === 0 && !isCalled) return []
   const { hits } = await library.search({
     ...{ text: asked, limit: most },
     // What goes round plays by itself, so it is taken where it was asked for. All else is played at
     // the notes of the part, whichever it is at.
-    ...(loop !== true && families[0].family !== 'beat' && { loop: false, anyNote: true }),
+    ...(loop !== true && families.at(0)?.family !== 'beat' && { loop: false, anyNote: true }),
   })
-  return hits.filter(({ score }) => score >= LIKE)
+  return hits.filter(({ entry, score }) => (isCalled ? isCalled(entry) : score >= LIKE))
 }
 
 /** More than the best score and all that a sound is set back by. */
@@ -360,8 +386,10 @@ async function firstOf(
   asked: string,
   { library, workers }: FinderHost,
 ): Promise<Led | undefined> {
+  const isCalled = calledIn(asked)
   for (const { entry, score } of hits.slice(0, NEAREST)) {
-    const found = library && score >= OWN ? await shelfSound(library, entry.id, workers) : undefined
+    const isIt = score >= OWN || isCalled?.(entry) === true
+    const found = library && isIt ? await shelfSound(library, entry.id, workers) : undefined
     if (!found || 'wrong' in found) continue
     const { id, name } = entry
     const said = `${quoted(asked)} is the name of no sound, and the nearest to it in the library was taken: ${written(entry)}`

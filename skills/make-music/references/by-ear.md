@@ -6,7 +6,7 @@ The report measures, and a person hears. Where the two do not agree, the person 
 
 ## Music that they like
 
-Ask for three to ten recordings of the kind of music that they want. `make_profile` keeps twelve numbers of each, and nothing of its sound:
+What they gave for an earlier piece is kept, and `make_profile` with `{}` lists it by name. If one is of the kind of music that they want, send that name as `profile`, as below, and ask for nothing. Otherwise ask for three to ten recordings of that kind. `make_profile` keeps twelve numbers of each, and nothing of its sound:
 
 ```json make_profile
 {
@@ -99,9 +99,9 @@ It has a question for each place. Give the person the file with the questions, a
 { "of": "reel-of-back-porch@1", "yes": [2], "no": [1], "unsure": [3] }
 ```
 
-- Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, or at which of its times, and no reel of a later version asks about that, unless it got worse by over 3 dB.
-- `only` asks about one thing, also about one they said no to: `"only": ["hidden_part"]`. Use it where a change of yours made more of what has no figure in dB, such as `low_thirds`, `one_bar` or `dry`: the report still calls that fine.
-- Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then `keep_verdict` says which it was. A no at a place that the report speaks of counts like any other.
+- Mend what they hear. What they do not hear stays as it is, also where the report goes on naming it. It then says behind it that this is fine by them, or at which of its times, or in which band, and no reel of a later version asks about that, unless it got worse by over 3 dB. A no is on what the question named and on nothing else: the same thing in another section is asked about in its turn.
+- `only` asks about one thing: `"only": ["hidden_part"]`. With its section it asks again about what they said no to there: `"only": ["low_thirds A"]`. Use that where a change of yours made more of what has no figure in dB, such as `low_thirds`, `one_bar` or `dry`: the report still calls that fine.
+- Every fourth reel is a blind one: one place in it was spoilt on purpose, and in one nothing was found. Tell them so, and not which place you think it is. It stays closed until every place has an answer, and then `keep_verdict` says which it was. A no at a place that the report speaks of counts only where they heard the spoilt one. Where they did not, the report goes on asking for a change, and the next reel asks about it by its name.
 
 ## What they say of a piece
 

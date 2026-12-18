@@ -14,7 +14,9 @@ import { gunzip } from 'node:zlib'
 
 import { type Workers } from '../../headless/jobs'
 import { chunksFrom } from '../../library/decode/bytes'
+import { textOf } from '../../library/decode/facts'
 import {
+  MOST_OF_A_SOUND,
   type OpenFile,
   openSamples,
   packedSound,
@@ -57,8 +59,6 @@ const PIECE_BYTES = 16 * MB
 const BYTES_AT_ONCE = 256 * MB
 /** Four bytes each, so a gigabyte. */
 const SAMPLES_AT_ONCE = 250_000_000
-/** The most samples of one file: a job refuses to make more. */
-const MOST_SAMPLES = 2 ** 27
 /**
  * How many times larger a packed file gets as a WAV file of floats, at about 64
  * kbit/s. Most do not say how long they are before all of them is unpacked.
@@ -273,11 +273,11 @@ export class Reader {
     const header = headerOf(head, file.size)
     if (isLong(header)) return { passed: 'long', file }
     return this.bytes.for(file.size, () =>
-      this.samples.for(header ? samplesOf(header) : MOST_SAMPLES, async () => {
+      this.samples.for(header ? samplesOf(header) : MOST_OF_A_SOUND, async () => {
         const bytes = await bytesOf(handle, 0, file.size, signal)
         const whole = headerOf(bytes)
         if (isLong(whole)) return { passed: 'long', file }
-        const isUnsaid = whole?.frames === 0 && mostOf(whole) < MOST_SAMPLES
+        const isUnsaid = whole?.frames === 0 && mostOf(whole) < MOST_OF_A_SOUND
         return handOver(reading, { bytes, stretch, isUnsaid })
       }),
     )
@@ -390,8 +390,6 @@ const startOf = (handle: FileHandle, { size }: FileStamp, most = HEAD_BYTES): Pr
 
 // --- What is in an instrument's file ------------------------------------------------------------
 
-const textOf = (bytes: Uint8Array): string => new TextDecoder().decode(bytes)
-
 /** A text that is packed with gzip as it was before that, and one that is not packed as it is. */
 async function unpacked(bytes: Uint8Array): Promise<Uint8Array | Refusal> {
   if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes
@@ -424,10 +422,10 @@ const isLong = (its: Pick<SoundHeader, 'frames' | 'sampleRate'> | undefined): bo
 
 /** The most samples that a file of this shape can come to. */
 const mostOf = ({ sampleRate, channels }: SoundHeader): number =>
-  Math.min(MOST_SECONDS * sampleRate * channels, MOST_SAMPLES)
+  Math.min(MOST_SECONDS * sampleRate * channels, MOST_OF_A_SOUND)
 
 const samplesOf = (header: SoundHeader): number =>
-  header.frames === 0 ? mostOf(header) : Math.min(header.frames * header.channels, MOST_SAMPLES)
+  header.frames === 0 ? mostOf(header) : Math.min(header.frames * header.channels, MOST_OF_A_SOUND)
 
 /** Where the samples of a file lie, or undefined for one that has them packed. Much can stand before them. */
 async function liesOpen(

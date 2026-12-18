@@ -15,8 +15,11 @@ import {
   recordName,
   type RecordKind,
   type Records,
+  type Unread,
 } from '../headless/tools/records'
+import { whyUnread } from '../headless/tools/unread'
 import { cannotBe, codeOf } from './library/lock'
+import { Room } from './library/room'
 import { safeName } from './library/safe-name'
 import { writeWhole } from './library/store'
 
@@ -26,6 +29,10 @@ const VERSION = 1
 const READABLE = 32
 /** A name has no ending that is to be taken off. */
 const NO_ENDING = /(?!)/
+/** What a file is called that holds a record. What an editor or a disk leaves beside one is called something else, or is hidden. */
+const OF_A_RECORD = /^[^.].*-[a-z0-9]{12}\.json$/
+/** How many are read at a time. A system lets a program open some hundreds of files, and there can be thousands of records. */
+const AT_ONCE = 32
 
 /**
  * Where a record is. Any text can be a name, and a disk takes many of them for
@@ -38,40 +45,38 @@ function fileOf(kind: RecordKind, name: string): string {
 }
 
 /** What a file holds: a record with its name, one that a later version wrote, or nothing that is one. */
-function readText(text: string): KeptRecord | 'newer' | undefined {
+function readText(text: string): KeptRecord | 'newer' | 'broken' {
   let its: unknown
   try {
     its = JSON.parse(text)
   } catch {
-    return undefined
+    return 'broken'
   }
-  if (!isJsonObject(its)) return undefined
+  if (!isJsonObject(its)) return 'broken'
   const { version, name, record } = its
   if (typeof version === 'number' && version > VERSION) return 'newer'
   return version === VERSION && typeof name === 'string' && isJsonObject(record)
     ? { name, record }
-    : undefined
+    : 'broken'
 }
 
-const ofNewer = (path: string): Error =>
-  new Error(
-    `"${path}" was written by a newer live-mix, and this one would not understand it. Update this one, or name another folder in LIVE_MIX_HOME.`,
-  )
-
-const notUnderstood = (path: string): Error =>
-  new Error(
-    `"${path}" cannot be understood: it is no record of live-mix, or was cut off. Take it away or mend it, then ask again.`,
-  )
-
-/** What is in a file, or undefined where there is none. */
-async function textOf(path: string): Promise<string | undefined> {
+/**
+ * What lies at a path: a record, why it cannot be read as one, or undefined
+ * where there is none, and also where somebody put a folder there. What fails
+ * for another reason than the file itself says nothing of it, and is thrown.
+ */
+async function lookAt(path: string): Promise<KeptRecord | Unread['why'] | undefined> {
   try {
-    return await readFile(path, 'utf8')
+    return readText(await readFile(path, 'utf8'))
   } catch (error) {
-    if (codeOf(error) === 'ENOENT') return undefined
+    const code = codeOf(error)
+    if (code === 'ENOENT' || code === 'EISDIR') return undefined
+    if (code === 'EACCES' || code === 'EPERM') return 'closed'
     throw cannotBe('read', path, error)
   }
 }
+
+const unreadable = (path: string, why: Unread['why']): Error => new Error(whyUnread({ path, why }))
 
 /** The names of what is in a folder, or none where there is no such folder. */
 async function filesIn(folder: string): Promise<string[]> {
@@ -86,40 +91,41 @@ async function filesIn(folder: string): Promise<string[]> {
 /** Keeps records under the folder that live-mix keeps its own in. It makes no folder before something is kept. */
 export function diskRecords(home: string): Records {
   const pathOf = (kind: RecordKind, name: string): string => join(home, kind, fileOf(kind, name))
+  const room = new Room(AT_ONCE)
   return {
-    async all(kind) {
+    async all(kind, unread) {
       const folder = join(home, kind)
+      const files = (await filesIn(folder)).filter((file) => OF_A_RECORD.test(file))
       const read = await Promise.all(
-        (await filesIn(folder)).map(async (file) => {
-          // What this program may not read, or what is a folder, is nothing that it kept.
-          const text = await textOf(join(folder, file)).catch(() => undefined)
-          const its = readText(text ?? '')
-          // Under another name than its own it is a copy that somebody made. Some disks take an accent off its letter.
-          return typeof its === 'object' && fileOf(kind, its.name) === file.normalize('NFC')
-            ? [its]
-            : []
-        }),
+        files.map((file) => room.for(1, () => lookAt(join(folder, file)))),
       )
-      return inOrder(read.flat())
+      const records = read.flatMap((its, index) => {
+        const file = files[index]
+        if (typeof its === 'string') unread?.({ path: join(folder, file), why: its })
+        // Under another name than its own it is a copy that somebody made. Some disks take an accent off its letter.
+        return typeof its === 'object' && fileOf(kind, its.name) === file.normalize('NFC')
+          ? [its]
+          : []
+      })
+      return inOrder(records)
     },
 
     async get(kind, given) {
       const name = recordName(given)
       const path = pathOf(kind, name)
-      const text = await textOf(path)
-      if (text === undefined) return undefined
-      const its = readText(text)
-      if (its === 'newer') throw ofNewer(path)
-      if (its?.name !== name) throw notUnderstood(path)
+      const its = await lookAt(path)
+      if (its === undefined) return undefined
+      if (typeof its === 'string') throw unreadable(path, its)
+      if (its.name !== name) throw unreadable(path, 'broken')
       return its.record
     },
 
     async keep(kind, given, record) {
       const name = recordName(given)
       const path = pathOf(kind, name)
-      // What nobody can read is written over. What only a later version can is not.
-      const before = await textOf(path).catch(() => undefined)
-      if (before !== undefined && readText(before) === 'newer') throw ofNewer(path)
+      // What nobody can read is written over. What a later version can, or whoever may open it, is not.
+      const before = await lookAt(path).catch(() => undefined)
+      if (before === 'newer' || before === 'closed') throw unreadable(path, before)
       try {
         await mkdir(dirname(path), { recursive: true })
         await writeWhole(path, JSON.stringify({ version: VERSION, name, record }))
@@ -130,6 +136,9 @@ export function diskRecords(home: string): Records {
 
     async drop(kind, given) {
       const path = pathOf(kind, recordName(given))
+      // Nor is that taken away, by somebody who cannot say what goes with it.
+      const before = await lookAt(path)
+      if (before === 'newer') throw unreadable(path, before)
       try {
         await rm(path)
         return true
@@ -138,5 +147,7 @@ export function diskRecords(home: string): Records {
         throw cannotBe('written', path, error)
       }
     },
+
+    where: (kind, name) => pathOf(kind, recordName(name)),
   }
 }

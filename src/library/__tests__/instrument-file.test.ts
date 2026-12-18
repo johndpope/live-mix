@@ -105,6 +105,22 @@ describe('a file that says how sounds fit together', () => {
     expect(read.zones[2].loop).toEqual({ startFrame: 4410, endFrame: 44100, crossfadeSec: 0.01 })
   })
 
+  it('reads a file whatever it is written in', async () => {
+    const text = '<region> sample=Töne/Flügel C3.wav key=c3\r\n'
+    const written = {
+      ...{ 'UTF-8': Buffer.from(text), 'a byte for each letter': Buffer.from(text, 'latin1') },
+      'UTF-16': Buffer.from(`\ufeff${text}`, 'utf16le'),
+      'UTF-16, the high byte first': Buffer.from(`\ufeff${text}`, 'utf16le').swap16(),
+    }
+    for (const [how, bytes] of Object.entries(written)) {
+      const host = folder({ 'Töne/Flügel C3.wav': made('Flügel C3.wav', 1) })
+      const { zones } = instrumentOf(await readInstrumentFile(bytes, 'sfz', host, 'Flügel'))
+      expect({ how, asked: host.asked, zones: zones.length }).toEqual({
+        ...{ how, asked: ['Töne/Flügel C3.wav'], zones: 1 },
+      })
+    }
+  })
+
   it('takes the loop of a held note from the sound, but where the file gives points', async () => {
     const loop = { startFrame: 1000, endFrame: 50000 }
     const host = folder({

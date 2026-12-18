@@ -740,7 +740,7 @@ stands right after it, with no space.
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `C4` `g3`                        | A note: a letter from A to G and its octave. `C4` is middle C, MIDI 60. They go from `C-1` to `G9`                                                |
 | `F#3` `Bb2` `F##3` `Bbb2` `Fx3`  | One or two sharps or flats between the two, and `x` for a double sharp. The printed signs ♯ and ♭ are read as well                                |
-| `60`                             | The same as a number, 0 to 127                                                                                                                    |
+| `60`                             | The same as a number, 0 to 127. One under 12, or one behind a length and a comma, is told, since it was likelier meant for a length               |
 | `C4:1.5` `C4:.5` `C4:1/3`        | A length in beats. It holds for every note, chord and rest after it, until another is written. Before the first it is 1                           |
 | `C4@80` `C4@mf`                  | How hard, for this note alone: a whole number from 1 to 127, or a mark                                                                            |
 | `C4:2@80` `C4@80:2`              | Both, in either order                                                                                                                             |

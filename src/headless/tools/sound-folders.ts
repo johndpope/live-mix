@@ -116,6 +116,7 @@ async function overview(library: ToolLibrary, host: ToolHost): Promise<ToolAnswe
   const said = await Promise.all(told.map((folder) => folderSaid(library, folder, most, rejected)))
   return {
     text: [
+      ...rejected.unread,
       ...said,
       ...emptySaid(empty),
       ...knownSaid(host),
@@ -264,6 +265,7 @@ async function onePlace(
     `A part plays one with ${JSON.stringify({ sound: first ? first[1][0] : one.id })}. find_sounds with ${JSON.stringify({ in: asked })} looks for a sound among these, and says what has to be changed of a loop for a piece. describe_sounds has all that is known of any.`
   return {
     text: [
+      ...rejected.unread,
       [heading, ...state].join(' '),
       ...(left.length === 0 ? [] : [told]),
       ...leftOutSaid(out),
@@ -289,7 +291,7 @@ async function soundFolders({ in: asked }: Asked, host: ToolHost): Promise<ToolA
   if (!library) return refused("There is no library of a person's own sounds here.")
   await library.refresh()
   if (library.folders().length === 0) return { text: noFolders(host), data: { folders: [] } }
-  if (asked === undefined) return overview(library, host)
+  if (asked === undefined || asked.trim() === '') return overview(library, host)
   const place = await placeNamed(library, asked)
   if ('within' in place) return onePlace(library, place.within, asked, await rejectedIn(host))
   return refused(noPlace(asked, place.near))

@@ -179,15 +179,15 @@ comes back to the first of them by itself. A pitch glides evenly in semitones, a
 
 <!-- fields: repeat -->
 
-| Field     | Takes                          | Left out             | Out of range | What it is                                                                                                         |
-| --------- | ------------------------------ | -------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `every`   | 0.005 to 120, or a list of two | needed               | refused      | The seconds from one to the next. Between two numbers it is drawn anew each time                                   |
-| `times`   | a whole number, 1 to 200       | until the sound ends | brought in   | How often in all. Left out, the sound has to say how many `seconds` it lasts, and it still comes 200 times at most |
-| `quicken` | 0.1 to 4                       | `1`                  | refused      | Each wait is so many times the one before it: 0.7 for a ball that comes to rest                                    |
-| `fall`    | -24 to 60                      | `0`                  | brought in   | Each is so many dB under the one before it                                                                         |
-| `climb`   | -24 to 24                      | `0`                  | brought in   | Each is so many semitones over the one before it                                                                   |
-| `vary`    | 0 to 1                         | `0.3`                | brought in   | How unlike each other they are. At 1 a wait is up to 15 percent off and a level up to 3 dB                         |
-| `spread`  | 0 to 1                         | `0`                  | brought in   | How far from side to side they stand                                                                               |
+| Field     | Takes                          | Left out             | Out of range | What it is                                                                                                                                                              |
+| --------- | ------------------------------ | -------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `every`   | 0.005 to 120, or a list of two | needed               | refused      | The seconds from one to the next. Between two numbers it is drawn anew each time                                                                                        |
+| `times`   | a whole number, 1 to 200       | until the sound ends | brought in   | How often in all, unless the sound is over before that, which is told. Left out, the sound has to say how many `seconds` it lasts, and it still comes 200 times at most |
+| `quicken` | 0.1 to 4                       | `1`                  | refused      | Each wait is so many times the one before it: 0.7 for a ball that comes to rest                                                                                         |
+| `fall`    | -24 to 60                      | `0`                  | brought in   | Each is so many dB under the one before it                                                                                                                              |
+| `climb`   | -24 to 24                      | `0`                  | brought in   | Each is so many semitones over the one before it                                                                                                                        |
+| `vary`    | 0 to 1                         | `0.3`                | brought in   | How unlike each other they are. At 1 a wait is up to 15 percent off and a level up to 3 dB                                                                              |
+| `spread`  | 0 to 1                         | `0`                  | brought in   | How far from side to side they stand                                                                                                                                    |
 
 While a layer repeats, its `pan` moves once over all the times it comes. Its `level`, its
 cuts and the handles of its kind move once in each.
@@ -495,15 +495,16 @@ eight times:
 - **The first is the recipe as it is written.** The others differ from it in pitch, in
   level, in how hard and how large things are, and in pace.
 - **The pace is one for all layers**, so what happens at one moment still does. A sound
-  that says its `seconds` only becomes quicker, or its end would be lost. A loop keeps its
-  times.
+  that says its `seconds` only becomes quicker, or its end would be lost, and so does one
+  whose last layer begins just before 60 s, where every sound is over. A loop keeps its times.
 - **`vary` says how far.** At 1 the pace is up to 15 percent off and a level up to 3 dB. The
   pitch is up to two semitones off. For `humming` and what is `recorded` it is one, and half
   of one for a `tone`, for what is `played` and for what is `struck` with a `pitch`.
 - **The loudest moment of each is as loud as that of the first**, and no peak passes `level`.
   As a whole one can still be softer or louder: the four of the garden gate measured -16.0 to
   -17.6 LUFS.
-- **A `recorded` layer** whose sound has several takes plays the next one in each.
+- **A `recorded` layer** whose sound has several takes plays the next one in each. Where one
+  would be so much higher that its sound was over before the loop is, it is as much lower.
 
 A part of a piece plays them in turn: four to eight of a recipe that ships, or one where it
 is a loop, and of a sound that was made here as many as were made. A name such as
@@ -551,6 +552,10 @@ live-mix make-sound sound=pan-on-the-boil.json
 - A loop has to say its `seconds`, up to 120.
 - What goes on fills all of it, and its end meets its start. It has no `fade`: one that is
   written is left out, which is told.
+- A `recorded` layer fills it where the recording is longer than the loop, best by a quarter
+  of a second, which is folded over the start. One that is as long to the sample goes round
+  where its own end meets its start, as that of a loop does. Any other is let go of at its
+  end, and heard once in each round.
 - What still rings at the end is heard over the start, that of the place as well.
 - Where a repeat has no `times`, its waits are stretched a little so that they come out
   even at the join.
@@ -703,9 +708,9 @@ Nobody has listened to these recipes. What is known of them was measured:
 - **Level and joins.** All 227 were rendered at 44.1, 48 and 96 kHz. Every peak was within
   0.001 dB of where it should be, and no loop had a step at its join that was larger than
   those beside it. The loudest moments of three later variations of each were within 0.28 dB of
-  that of the first, and no two were alike. In the first variation after the one as written, the
-  join of `harbour` was 3.3 dB louder than the sound around it, and that of `farm-morning`
-  3.2 dB softer.
+  that of the first, and no two were alike but those of `countdown-beep`, whose `vary` is 0. In
+  the first variation after the one as written, the join of `harbour` was 3.3 dB louder than the
+  sound around it, and that of `farm-morning` 3.2 dB softer.
 
 A network that takes a sound for a door is a sign and no proof. Listen before you use one.
 
@@ -714,8 +719,8 @@ A network that takes a sound for a door is a sign and no proof. Listen before yo
 One second of a sound of four layers took 28 to 540 ms to make on a Linux container with 4
 processors, by its kinds and by its place: a cathedral took longest. Two cases stand out: a
 crowd (`voiced` with many voices) that is repeated 200 times took 96 s, and a loop of 120 s with
-four layers in a cathedral needed 584 MB of memory. Variations are made side by side, on one
-thread for each processor.
+four layers in a cathedral needed 584 MB of memory. The first variation is made
+by itself, and then the others side by side, on one thread for each processor.
 
 ## What a wrong value is told
 

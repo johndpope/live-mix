@@ -28,16 +28,23 @@ const verdict = (of: string, labels: readonly Label[], more: Partial<Verdict> = 
   ...more,
 })
 
-const LABEL = said('dry', true, { about: 'bass', section: 'A', number: 1, at: { seconds: 4 } })
-const ANSWER = { number: 1, heard: true }
+const AT = { seconds: 4, parts: ['bass'] }
+const LABEL = said('dry', true, { about: 'bass', section: 'A', number: 1, at: AT })
+const TRUTH = { number: 1, what: 'found', at: AT }
+const ANSWER = { number: 1, heard: true, truth: TRUTH }
 const CHOICE = { number: 1, id: 'organ', preset: 'Soft', name: 'Soft organ', liked: true }
 const SAID = { code: 'dry', said: 'it is dry', parts: ['bass'], sections: ['A'] }
 const NOTE = { part: 'bass', section: 'A' }
-const REPORT = { problems: [], remarks: [SAID], outside: [NOTE], rubbing: [] }
+const SECTION = { name: 'A', bar: 1, bars: 8 }
+const REPORT = {
+  ...{ problems: [], remarks: [SAID], close: [SAID], outside: [NOTE], rubbing: [] },
+  ...{ sections: [SECTION], bands: ['bass'] },
+}
 /** A record with all there can be in one, though none has all of it: a trial has no report, and a piece no places. */
 const WHOLE = {
   ...{ ...verdict('rain@1', [LABEL]), said: 'so dry', liked: ['the end'] },
-  ...{ blind: [ANSWER], unsure: [2], reel: { digest: 'aaaabbbbcccc', places: [1, 2] } },
+  ...{ blind: [ANSWER], unsure: [2] },
+  reel: { digest: 'aaaabbbbcccc', places: [1, 2], of: 'rain@1' },
   ...{ chosen: { as: 'pad', sounds: [CHOICE] }, report: REPORT },
 }
 
@@ -200,13 +207,17 @@ describe('how often a report was right', () => {
     ['with a place of no number', { labels: [{ ...LABEL, number: '2' }] }],
     ['with a place that is none', { labels: [{ ...LABEL, at: null }] }],
     ['with a place at no time', { labels: [{ ...LABEL, at: { bar: 5 } }] }],
+    ['with parts at a place that are no list', { labels: [{ ...LABEL, at: { ...AT, parts: 5 } }] }],
     ['with answers that are none', { blind: 5 }],
     ['with an answer to no place', { blind: [{ ...ANSWER, number: undefined }] }],
     ['with an answer that is neither yes nor no', { blind: [{ ...ANSWER, heard: 'maybe' }] }],
+    ['with an answer to nothing there is', { blind: [{ ...ANSWER, truth: 5 }] }],
+    ['with an answer at no time', { blind: [{ ...ANSWER, truth: { ...TRUTH, at: {} } }] }],
     ['with places they cannot tell that are none', { unsure: 2 }],
     ['with one of those that is none', { unsure: [2, null] }],
     ['with a reel that is none', { reel: 5 }],
     ['with a reel of no places', { reel: { digest: 'aaaabbbbcccc' } }],
+    ['with a reel of no name', { reel: { ...WHOLE.reel, of: 5 } }],
     ['with choices that are none', { chosen: { as: 'pad', sounds: 5 } }],
     ['with choices for nothing', { chosen: { sounds: [CHOICE] } }],
     ...(['number', 'id', 'name', 'liked'] as const).map((has): [string, JsonObject] => [
@@ -228,6 +239,10 @@ describe('how often a report was right', () => {
     ],
     ['with a note of no part', { report: { ...REPORT, outside: [{ ...NOTE, part: null }] } }],
     ['with a note in no section', { report: { ...REPORT, rubbing: [{ ...NOTE, section: null }] } }],
+    ['with something close that is none', { report: { ...REPORT, close: 'dry' } }],
+    ['with something close of no words', { report: { ...REPORT, close: [{ code: 'dry' }] } }],
+    ['with a section of no bar', { report: { ...REPORT, sections: [{ ...SECTION, bar: null }] } }],
+    ['with bands that are no list', { report: { ...REPORT, bands: 'bass' } }],
   ])('passes over a record %s', async (_, wrong) => {
     await keep({ ...WHOLE, ...wrong })
     expect(await score()).toBeUndefined()

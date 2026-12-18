@@ -44,14 +44,17 @@ const inVersions = (counts: ReadonlyMap<string, number>): string =>
  * All a person said so far: in counts, and in their words what has no code.
  * `turnedDown` are lines on what they never want again, and `lessons` how what
  * they said stands: both are theirs, so they come before what there is room for.
+ * `unread` are the lines on what is in none of the counts, since it cannot be read.
  */
 export function scoreText(
   tally: Tally,
   turnedDown: readonly string[] = [],
   lessons: readonly string[] = [],
+  unread: readonly string[] = [],
 ): string {
   const { codes, missed, unseen, complaints, liked, blind } = tally
   const before = [
+    ...unread,
     ...spokenLine(tally),
     ...codeLines(codes),
     ...(missed.size > 0 ? [`They heard what the report did not say: ${inVersions(missed)}.`] : []),

@@ -156,9 +156,13 @@ function withItsNotes(
     soundOf,
   )
   if (!rest) return instrument
+  const groups = new Map<string, InstrumentZone[]>([...apart.values()].map((name) => [name, []]))
+  for (const zone of instrument.zones) {
+    const name = apart.get(zone)
+    if (name !== undefined) groups.get(name)?.push(zone)
+  }
   const gone = new Map<string, readonly InstrumentZone[]>()
-  for (const name of new Set(apart.values())) {
-    const zones = instrument.zones.filter((zone) => apart.get(zone) === name)
+  for (const [name, zones] of groups) {
     const heard = heardZones(zones, soundOf)
     const over = (by: number): number =>
       heard.filter(({ off }) => Math.abs(off - rest.by - by) <= SAME_NOTE).length
@@ -213,10 +217,13 @@ export function notesHeard(
   soundOf: SoundOf,
 ): { readonly by: number; readonly areNotes: boolean } | null {
   const all = heardZones(zones, soundOf)
-  const right = all.filter(({ off }) => Math.abs(off) <= SAME_NOTE)
+  const isRight = ({ off }: HeardZone): boolean => Math.abs(off) <= SAME_NOTE
+  /** The keys that have a recording which is at its root. */
+  const right = new Uint8Array(128)
+  for (const { zone } of all.filter(isRight)) right.fill(1, zone.lowNote, zone.highNote + 1)
   // What lies elsewhere than another one on its keys, which is at its root, is laid over that on purpose.
   const heard = all.filter(
-    (one) => right.includes(one) || !right.some(({ zone }) => haveOneKey(zone, one.zone)),
+    (one) => isRight(one) || !right.subarray(one.zone.lowNote, one.zone.highNote + 1).includes(1),
   )
   const { by, those: agreeing } = agreedOn(heard)
   // Recordings at several roots bear each other out. At one root alone it can be a tune.
@@ -226,9 +233,6 @@ export function notesHeard(
   const isSure = told > heard.length - agreeing.length && 2 * told >= count
   return isSure ? { by, areNotes } : null
 }
-
-const haveOneKey = (a: InstrumentZone, b: InstrumentZone): boolean =>
-  a.lowNote <= b.highNote && b.lowNote <= a.highNote
 
 const isOneNote = (sound: LibrarySound): boolean =>
   toldNote(sound) !== null ||

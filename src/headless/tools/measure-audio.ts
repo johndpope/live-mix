@@ -11,11 +11,12 @@ import { amount, quoted } from '../say'
 import { toldBefore } from './heard'
 import { type ToolHost } from './host'
 import { dataOf, fileLines, variationLines } from './make'
-import { whyUnmeasured } from './make-reel'
+import { madeHere } from './make-reel'
 import { type Nowhere, saidWhole } from './memory-works'
 import { audioNamed, type NamedAudio, type Stretch } from './named-audio'
 import { notBeside, profileInstead, toldBeside, toldOnce } from './profiles'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
+import { whyUnmeasured } from './unmeasured'
 import { isAnswered, type KeptWork, type WorkFiles } from './works'
 
 /** How much of the way it is when all is read, and when it is measured. */
@@ -90,7 +91,7 @@ async function measureNamed(
     from === 0 && (to === undefined || to >= whole.seconds)
   const read = await Promise.all(
     [its, ...(other ? [other] : [])].map(async (named) => {
-      const wrong = await whyUnmeasured(named, host)
+      const wrong = whyUnmeasured(await madeHere(named, host))
       if (wrong !== undefined) return { wrong }
       return named.work && isAll(named.work)
         ? kept(named.work, named, host)
@@ -110,6 +111,11 @@ async function measureNamed(
   const { report, lines } = await toldOnce(plain, profile, host, piece)
   // What is worth a look in both can be compared only where they are read beside the same.
   const setBeside = set && (await toldBeside(set.report, report.profile?.title, host)).report
+  const { unread = [], ...told } = await toldBefore(
+    side.id,
+    host,
+    isWhole ? { variations: its.work?.variations ?? 1, report } : undefined,
+  )
   if (picture) tell(MEASURED, 'drawing')
   const drawn = picture ? await draw() : undefined
   return {
@@ -126,6 +132,7 @@ async function measureNamed(
             `Both are the same, so nothing can be different.${isStretch ? ' All of it is measured without "from" and "to".' : ''}`,
           ]
         : []),
+      ...unread,
       '',
       reportText(report, {
         found: side.found,
@@ -138,11 +145,7 @@ async function measureNamed(
             beside.document && side.document && [beside.document, side.document],
           ),
         },
-        ...(await toldBefore(
-          side.id,
-          host,
-          isWhole ? { variations: its.work?.variations ?? 1, report } : undefined,
-        )),
+        ...told,
       }),
     ].join('\n'),
     data: dataOf({ name: side.id, files: side.files, report }),
@@ -279,7 +282,7 @@ export const measureAudio: HeadlessTool = {
       profile: {
         type: 'string',
         description:
-          'What it is read beside, this once: recordings, by their name in make_profile, or "none" for an even mix. Unless given, a piece is read beside what it goes by, which "profile" in make_music changes.',
+          'What it is read beside, this once: recordings, by their name in make_profile, which lists them with {}, or "none" for an even mix. Unless given, a piece is read beside what it goes by, which "profile" in make_music changes.',
       },
     },
     required: ['of'],

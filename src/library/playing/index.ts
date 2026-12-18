@@ -6,6 +6,7 @@
 // What is said of it will be built on, so what cannot be told is left out, and
 // everything else says how sure it is.
 
+import { className, usesFlats } from '../keys'
 import { type HeardSound } from '../types'
 import { chordStepOf } from './beats'
 import { type ChordFound, chordsIn } from './chords'
@@ -26,7 +27,7 @@ import { notesOf } from './line'
 import { phrasesOf } from './phrases'
 import { pitchMapOf } from './pitches'
 import { type Several, severalOf, whereNotes } from './several'
-import { className, keyOfNotes, usesFlats } from './spelling'
+import { keyOfNotes } from './spelling'
 import { type Looks, looksOf, type Strike, strikesOf } from './strikes'
 import { strokesOf, type ToldBy } from './strokes'
 import { meanSure, oddsSure, strokesSure } from './sure'
@@ -38,7 +39,7 @@ export { playingText } from './text'
 export type { ChordHeard, DrumHeard, NoteHeard, Playing, PlayingGrid, StrokeHeard } from './types'
 
 /** Raised when the same sound is read into something else than before. */
-export const PLAYING_VERSION = 1
+export const PLAYING_VERSION = 2
 
 /** A rest this long or longer ends a phrase. Between two drums it may be longer. */
 const REST_SEC = 0.35
@@ -52,6 +53,18 @@ const AT_BEAT = 6
 const AT_ANY = 6
 /** The longest a chord is asked for at once where no bars are known, in edges. */
 const LONGEST = 20
+
+/**
+ * Where notes are looked for, a sound that lies over all of them leaves something
+ * all the same, 50 dB and more under its own peak. That is no note.
+ */
+const LEFT_OVER = 10 ** (-50 / 20)
+
+function peakOf(samples: Float32Array): number {
+  let peak = 0
+  for (const value of samples) peak = Math.max(peak, Math.abs(value))
+  return peak
+}
 
 /** Everything that is the same whatever a sound plays. */
 const answer = (is: Omit<Partial<Playing>, 'version'>): Playing => ({
@@ -90,6 +103,9 @@ export function playingOf(
     odds: notesOdds,
   } = notesUnder(mix, sampleRate, ground, looks, strikes)
   if (notesOdds <= 0) return drumsOf(ground, looks, strikes, has, oddsSure(notesOdds))
+  if (peakOf(ground.samples) < LEFT_OVER * peakOf(mix)) {
+    return drumsOf(ground, looks, strikes, has, oddsSure(0))
+  }
   const drums = by !== undefined
   const strokes = drums ? strokesOf(ground, looks, played, by) : []
 
@@ -117,6 +133,8 @@ export function playingOf(
     if (notes.length === 0) return drumsOf(ground, looks, strikes, has, 1 - there)
     const sure = kindSure * meanSure(notes)
     const long = notes.map(({ note, atSec, endSec }) => ({ note, seconds: endSec - atSec }))
+    // That another key was heard is no doubt of the line: of 19 that were told as one without a
+    // doubt, and whose notes are in another key than the one that was heard, 15 are one.
     const key = keyOfNotes(long) ?? heard.key?.value ?? null
     return answer({ kind: 'line', sure, key, notes, strokes, phrases })
   }

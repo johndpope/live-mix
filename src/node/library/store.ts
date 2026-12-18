@@ -36,6 +36,8 @@ export const READERS = HEARING_VERSION + INSTRUMENT_VERSION
 export interface Credit extends FileStamp {
   /** The words, or null for a file that asks for none. */
   readonly say: string | null
+  /** The `READERS` that read it. None where that was before it was kept here. */
+  readonly readers?: number
 }
 
 /** A folder that a person named. */
@@ -320,7 +322,7 @@ const has = (value: unknown, types: Readonly<Record<string, string>>): value is 
 const isOurs = (kept: unknown): kept is Fields =>
   has(kept, { version: 'number' }) && kept.version === 1
 
-/** Whether an older version read what is kept here, an index or the file of an instrument. */
+/** Whether an older version read what is kept here: an index, or one file of an instrument or of a credit. */
 export const isOfOlder = (kept: object): boolean =>
   !has(kept, { readers: 'number' }) || Number(kept.readers) < READERS
 

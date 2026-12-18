@@ -6,7 +6,7 @@
 // counted bar by bar, from the notes alone. A beginning, a break and an end are
 // bare on purpose, so it is said only where most of a groove is.
 
-import { type PlayedPart } from '../piece/perform'
+import { type PlayedNote, type PlayedPart } from '../piece/perform'
 import { groupOf, type Role } from '../piece/roles'
 import { type Timeline } from '../piece/timeline'
 import { listed } from '../names'
@@ -15,7 +15,7 @@ import { type Notes, strokesIn, struckIn } from './figure'
 import { chordsIn } from './groove'
 import { BESIDE, machineIn, roleOfDrum } from './machine'
 import { barsOf, type Found } from './moments'
-import { barsPlayed, isPiece } from './notes'
+import { barsPlayed, isPiece, lasting } from './notes'
 import { listedShort } from './say'
 import { type Remark } from './types'
 
@@ -112,9 +112,7 @@ function heldBy(played: PlayedPart, timeline: Timeline): number[] {
   const { isDrum, isRecorded, isBehind } = kindOf(played)
   if (isDrum || isBehind || groupOf(played.part.role) === 'bass') return []
   if (isRecorded) return barsWith(played, timeline)
-  const long = played.notes.filter(
-    ({ beat, atSec, durSec }) => timeline.beatAt(atSec + durSec) - beat >= HELD,
-  )
+  const long = played.notes.filter((note) => endOf(note, timeline) - note.beat >= HELD)
   return long.flatMap((note) => [timeline.barAt(note.beat).bar, ...barsAfter(note, timeline)])
 }
 
@@ -140,11 +138,15 @@ function onDrums({ part, notes }: PlayedPart, timeline: Timeline): Doing[] {
 }
 
 /** The later bars that a note still sounds in. */
-function barsAfter(note: PlayedPart['notes'][number], timeline: Timeline): number[] {
+function barsAfter(note: PlayedNote, timeline: Timeline): number[] {
   const from = timeline.barAt(note.beat).bar + 1
-  const until = timeline.barAt(timeline.beatAt(note.atSec + note.durSec) - STILL).bar
+  const until = timeline.barAt(endOf(note, timeline) - STILL).bar
   return Array.from({ length: Math.max(0, until - from + 1) }, (_, bar) => from + bar)
 }
+
+/** The beat that a note is held until as it is written. A hand lets go of it sooner before a rest. */
+const endOf = (note: PlayedNote, timeline: Timeline): number =>
+  timeline.beatAt(note.atSec + lasting(note))
 
 const barsWith = (played: PlayedPart, timeline: Timeline): number[] => [
   ...barsPlayed(played, barsOf(timeline), timeline),

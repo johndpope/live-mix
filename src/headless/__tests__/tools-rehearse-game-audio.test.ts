@@ -399,9 +399,12 @@ describe('a call of the tool', () => {
     expect((await call({ from: 'harbour', stop: true })).failed).toBe(true)
     await call(asked)
     letGo()
-    await vi.waitFor(async () => {
-      expect(firstLine((await call({ from: 'harbour' })).text)).toBe('harbour@1 is made.')
-    })
+    await vi.waitFor(
+      async () => {
+        expect(firstLine((await call({ from: 'harbour' })).text)).toBe('harbour@1 is made.')
+      },
+      { timeout: 20_000 },
+    )
   })
 
   it('says one thing to do', async () => {

@@ -1153,6 +1153,8 @@ describe('a record that cannot be read', () => {
   const LEFT = { what: 'preset', id: 'felt-piano', preset: 'Hall', name: 'Felt Piano: Hall' }
   const without = (field: string): JsonObject =>
     Object.fromEntries(Object.entries(WHOLE).filter(([name]) => name !== field))
+  const UNREAD =
+    '1 rejection does not count here, so what was turned down may come up again: "by hand" cannot be understood: it is no record of live-mix, or was cut off. Take it away or mend it, then ask again.'
 
   it.each<[string, JsonObject]>([
     ['has a unit that nobody knows', { ...WHOLE, what: 'maker' }],
@@ -1166,13 +1168,15 @@ describe('a record that cannot be read', () => {
     ['is of a series that is not said', { ...WHOLE, what: 'series', within: PACKS }],
     ['says what it plays in no list', { ...WHOLE, plays: 12 }],
     ['says what lay in it in no list', { ...WHOLE, holds: 'much' }],
-  ])('is passed over, and stops no search: it %s', async (_, record) => {
+  ])('stops no search, which says that it does not count: it %s', async (_, record) => {
     const before = await searched(host, { text: 'felt piano' })
     await host.records?.keep('rejections', 'by hand', record)
-    expect(await searched(host, { text: 'felt piano' })).toEqual(before)
-    expect(await wrongIn(host, { allow: ['purple'] })).toEqual([
-      'Nothing is rejected, and "purple" is the name of no sound.',
-    ])
+    const text = [UNREAD, before.text].join('\n\n')
+    expect(await searched(host, { text: 'felt piano' })).toEqual({ ...before, text })
+    // It can be the very one that they want back.
+    const none = 'Nothing is rejected, and "purple" is the name of no sound.'
+    expect(await wrongIn(host, { allow: ['purple'] })).toEqual([UNREAD, none])
+    expect(await wrongIn(host, { reject: ['purple'] })).not.toContain(UNREAD)
     await say(host, { reject: ['felt-piano'] })
     expect((await searched(host, { text: 'felt piano' })).builtIn).not.toContain('felt-piano')
   })
