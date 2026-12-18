@@ -421,6 +421,21 @@ describe('pieces of one title in several folders', () => {
     expect(await here.lessons()).toEqual([])
   })
 
+  it('are told of with where a later one is, by its name where nothing before that says it', async () => {
+    const [there, here] = foldersOf(THERE, HERE)
+    await here.made('Rain')
+    await here.hears({ of: 'rain@1', wrong: [DULL] })
+    await there.made('Fog')
+    await there.hears({ of: 'fog@1', wrong: [DULL] })
+    await there.made('Fog')
+    await there.hears({ of: 'fog@2', said: 'nice' })
+    const both = `"${DULL}" anywhere in a piece, said of 2 pieces`
+    expect(await here.lessons()).toEqual([`${both}, not said again of fog@2 in another folder.`])
+    expect(await here.before('Snow')).toContain(
+      `- ${both}, last said of fog@1 in another folder, not said again of fog@2 there\n`,
+    )
+  })
+
   it('are liked for the same thing each, and that is told once of the piece itself', async () => {
     const [there, here] = await rainIn(THERE, HERE)
     for (const { hears } of [there, here]) await hears({ of: 'rain@1', liked: [DROPS] })
