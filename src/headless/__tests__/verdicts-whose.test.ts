@@ -97,7 +97,7 @@ describe('the folder that a verdict is of', () => {
     ],
     [
       'is another one where something else is here under that number',
-      [on('rain@1', { digest: 'other' }), on('rain@1', { digest: 'other', folder: THERE })],
+      [on('rain@1', { digest: 'other' }), on('rain@1', { digest: 'third', folder: THERE })],
       [isUnknown, isThere],
     ],
     [
@@ -120,7 +120,7 @@ describe('the folder that a verdict is of', () => {
       'is not where that is of another folder, or of something of another kind',
       [
         on('rain@2', { digest: 'gone', folder: THERE }),
-        on('rain@2', { digest: 'gone', kind: 'sound' }),
+        on('rain@2', { digest: 'a sound', kind: 'sound' }),
       ],
       [isThere, { kind: 'sound', elsewhere: '' }],
     ],
@@ -134,6 +134,16 @@ describe('the folder that a verdict is of', () => {
       'is this one where another verdict on the very same thing says so',
       [on('rain@1', { digest: 'gone' }), on('rain@1', { digest: 'gone', folder: HERE })],
       [isHere, isHere],
+    ],
+    [
+      'is another one where another verdict on the very same thing says that',
+      [
+        on('rain@2', { digest: 'gone' }),
+        on('rain@2', { digest: 'gone', folder: THERE }),
+        // Of what they said of one more that had its name nobody knows it.
+        on('rain@2', { digest: 'gone as well' }),
+      ],
+      [isThere, isThere, isHere],
     ],
   ])('%s', async (_what, verdicts, expected) => {
     expect(await whatOf(verdicts)).toEqual(expected)

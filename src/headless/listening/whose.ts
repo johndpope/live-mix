@@ -79,8 +79,9 @@ const whichOf = (its: Verdict): string | undefined => {
  *   taken for so where what has its name and is of its kind has come as far;
  * - and where another one on the same document is of here.
  *
- * All the rest are of another folder. Where this one cannot be read, that is
- * said of none but those that have the mark of another.
+ * All the rest are of another folder: of the one whose mark they have, or that
+ * another one on the same document has. Where this one cannot be read, that is
+ * said of none but those of which a mark says so.
  */
 export async function whose(verdicts: readonly Verdict[], here: Here): Promise<readonly Verdict[]> {
   const mark = await here.mark()
@@ -118,6 +119,14 @@ export async function whose(verdicts: readonly Verdict[], here: Here): Promise<r
   const isFound = (its: Verdict): boolean =>
     isMarked(its) || isThat(its) || came.has(inFolder(its) ?? '')
   const found = new Set(verdicts.filter(isFound).flatMap((its) => whichOf(its) ?? []))
+  // One from before there was a mark is of the folder in which they spoke of the same document since.
+  const marks = new Map(
+    verdicts.flatMap((its) => {
+      const [which, { folder }] = [whichOf(its), its]
+      return which !== undefined && folder !== undefined ? [[which, folder] as const] : []
+    }),
+  )
+  const folderOf = (its: Verdict): string | undefined => its.folder ?? marks.get(whichOf(its) ?? '')
 
   /** Whether what has that name here is of that kind, and has come to that version or past it. */
   const hasComeTo = (version: string, kind: WorkKind): boolean => {
@@ -126,8 +135,9 @@ export async function whose(verdicts: readonly Verdict[], here: Here): Promise<r
     const last = its?.kind === kind ? (its.versions.at(-1) ?? 0) : 0
     return typeof number === 'number' && number <= last
   }
-  const isGone = ({ of, folder, work, digest }: Verdict, kind: HeardKind): boolean => {
-    if (folder !== undefined) return false
+  const isGone = (its: Verdict, kind: HeardKind): boolean => {
+    const { of, work, digest } = its
+    if (folderOf(its) !== undefined) return false
     if (made === undefined) return true
     // A file is in no folder of ours, and the reel that they heard of it is.
     if (kind === 'file') return hasComeTo(of, 'reel')
@@ -139,7 +149,7 @@ export async function whose(verdicts: readonly Verdict[], here: Here): Promise<r
   const onWhat = (its: Verdict): SpokenOf => {
     const kind = kindOf(its)
     const isOfHere = isFound(its) || found.has(whichOf(its) ?? '') || isGone(its, kind)
-    return isOfHere ? { kind } : { kind, elsewhere: its.folder ?? '' }
+    return isOfHere ? { kind } : { kind, elsewhere: folderOf(its) ?? '' }
   }
   return verdicts.map((its) => ({ ...its, on: onWhat(its) }))
 }

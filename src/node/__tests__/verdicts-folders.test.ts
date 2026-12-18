@@ -327,7 +327,7 @@ describe('a piece that stays the one they heard', () => {
     // The folder that it will lie in is not there yet either.
     const both = ['work/new/music', 'link/new/music'].map(at)
     const marks = (): Promise<(string | undefined)[]> =>
-      Promise.all(both.map(({ host }) => host.works.mark?.()))
+      Promise.all(both.map(async ({ host }) => host.works.mark?.()))
     const before = await marks()
     await both[0].make(1)
     expect(new Set([...before, ...(await marks())]).size).toBe(1)
@@ -406,6 +406,23 @@ describe('what was kept before a verdict said of which folder it is', () => {
         ),
       ],
     })
+  })
+
+  it('is of another folder where what they said later of that very piece says so', async () => {
+    const [a, b] = [at('a'), at('b')]
+    await a.make(1)
+    await b.make(2)
+    await b.make(3)
+    await b.throwAway(1)
+    await a.hears({ of: 'main-theme@1', wrong: [LONG] })
+    await unmarked()
+    // A first version was thrown away here, and nobody can tell yet that this was another one.
+    expect(await b.before()).toEqual({ [OWN]: [`${said(LONG, 1)}, 1 render since`] })
+    await a.hears({ of: 'main-theme@1', wrong: [SHORT] })
+    expect(await b.before()).toEqual({ [ELSEWHERE]: [said(SHORT, 1, true), said(LONG, 1, true)] })
+    expect(await a.before()).toEqual({ [OWN]: [said(SHORT, 1), said(LONG, 1)] })
+    await b.hears({ of: 'main-theme@2', said: 'nice' })
+    expect(await b.hears({})).toContain('They spoke of 2 works.')
   })
 })
 
