@@ -724,7 +724,7 @@ describe('what is offered again', () => {
 
   it.each<[rejected: Said, allowed: Said]>([
     [{ reject: ['felt-piano: Bare'] }, { allow: ['Felt Piano: Bare'] }],
-    [{ reject: ['felt-piano'] }, { allow: ['Felt Piano'] }],
+    [{ reject: ['felt-piano'], whole: 'instrument' }, { allow: ['Felt Piano'] }],
     [{ reject: ['1'] }, { allow: ['1'] }],
     [{ reject: ['1'] }, { allow: ['felt-piano'] }],
     [{ reject: ['3'] }, { allow: ['Kick 2'] }],

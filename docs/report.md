@@ -943,22 +943,35 @@ taken, and the answer shows how it is.
 | A recording, a sound effect, or something that was made here | That one                                                                                                                      |
 | An instrument of a person's own library                      | It, and every recording it plays. One that `make_instrument` made goes alone, as its recordings belong to other folders       |
 | A preset, or the number of an instrument that has presets    | The preset that was named or heard, and what plays it as it is with effects behind it. The instrument keeps its other presets |
-| An instrument of the package, by its id or its name          | It, with all of its presets                                                                                                   |
+| An instrument of the package, by its id or its name          | It, with all of its presets. One that they heard in `of` goes as they heard it                                                |
 | The path of a folder                                         | All that lies in it and in the folders in it                                                                                  |
 | With `"whole": "folder"`                                     | The same of the folder that a sound lies in, or of one that is named without its path                                         |
 | With `"whole": "series"`                                     | All in that folder whose files have the same name but for their numbers                                                       |
 | With `"whole": "instrument"`                                 | The instrument that the preset or the recording belongs to                                                                    |
 
+With `of`, a name is looked for first in what they heard: among the sounds of a
+trial, in a piece by the names of its parts and spaces and then among what plays
+there, in a sound effect by its layers and in a game by its places. Of a reel
+that is the piece it was cut from. The name means what was heard, as a number
+does: an instrument with the preset that plays there, and with
+`"whole": "instrument"` all of it. The answer to a part says what it plays:
+`"wide" plays dusk with the preset "Wide pulse" there, and that is not offered again`.
+Where two sounds of a trial have the name, nothing is rejected, and the answer
+has their numbers. What is called so and was not in there is rejected as it is
+without `of`, and the answer says that it is not in there. `allow` reads a name
+in the same way.
+
 A name that something made here shares with something of the package means both,
-and with a version, as in `owl@1`, only what was made here. One drum of a kit
-cannot be rejected by itself, and the answer says what can. An answer writes a
-series with a sign for its number, such as `Kick #`, and it is meant by that too,
-with the path of its folder before it or with `whole`. Only a sound that is
-called just that comes first, and a folder that has just that path. Where `whole`
-can mean nothing of one of the names, nothing is rejected, and the answer has the
-two calls to send in place of the one. Nor is anything rejected where a sound
-that is in `liked` would go with it. Then `allow` in the same call keeps that
-sound.
+and with a version, as in `owl@1`, only what was made here. One drum of a kit of
+the package cannot be rejected by itself, and the answer says what can: the kit
+that they heard, where that has such a drum. In a kit of their own a drum is a
+recording, and that goes alone. An answer writes a series with a sign for its
+number, such as `Kick #`, and it is meant by that too, with the path of its
+folder before it or with `whole`. Only a sound that is called just that comes
+first, and a folder that has just that path. Where `whole` can mean nothing of
+one of the names, nothing is rejected, and the answer has the two calls to send
+in place of the one. Nor is anything rejected where a sound that is in `liked`
+would go with it. Then `allow` in the same call keeps that sound.
 
 What comes into a rejected folder or series later is rejected too. `allow`
 offers again what it names, and no more. A sound that was rejected with its

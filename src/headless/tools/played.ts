@@ -13,6 +13,8 @@ export interface PlayedAt extends Played {
   readonly asked?: string
   /** How many of its takes are heard at most, where that need not be all of them. */
   readonly takes?: number
+  /** What plays it by the name that it has there: the part, the layer or the place in a game, or the space that it is. */
+  readonly part?: string
 }
 
 /** Where a sound effect says which recipe it begins from. A document that is kept has all of that in it. */
@@ -20,9 +22,12 @@ const FROM = 'from'
 
 const mapIn = (value: JsonValue | undefined): JsonObject => (isJsonObject(value) ? value : {})
 
-/** Each thing that has a name in a field of a document, with where it stands. */
-const namedIn = (document: JsonObject, field: string): readonly (readonly [string, JsonValue])[] =>
-  Object.entries(mapIn(document[field])).map(([name, its]) => [inside(field, name), its])
+/** Something in a document, with where it stands and the name that it has there. */
+type Place = readonly [path: string, its: JsonValue, name?: string]
+
+/** Each thing that has a name in a field of a document. */
+const namedIn = (document: JsonObject, field: string): readonly Place[] =>
+  Object.entries(mapIn(document[field])).map(([name, its]) => [inside(field, name), its, name])
 
 /** What is played under a name, with the preset that stands beside it. */
 function playedAs(
@@ -35,9 +40,9 @@ function playedAs(
 }
 
 /** The sound of a part or of a layer. A part can be written as its sound alone. */
-function soundOf([path, value]: readonly [string, JsonValue]): readonly PlayedAt[] {
+function soundOf([path, value, part]: Place): readonly PlayedAt[] {
   const its = typeof value === 'string' ? { sound: value } : mapIn(value)
-  return playedAs(its.sound, its, inside(path, 'sound'))
+  return playedAs(its.sound, its, inside(path, 'sound')).map((each) => ({ ...each, part }))
 }
 
 /** An effect, or all that stand in a list. */
@@ -50,18 +55,22 @@ function effectsIn(value: JsonValue | undefined, path: string): readonly PlayedA
 }
 
 /** The effects that something goes through. */
-const effectsOf = ([path, value]: readonly [string, JsonValue]): readonly PlayedAt[] =>
+const effectsOf = ([path, value]: Place): readonly PlayedAt[] =>
   effectsIn(mapIn(value).effects, inside(path, 'effects'))
+
+/** A space, which is an effect itself, and can have others after it. */
+const spaceOf = (space: Place): readonly PlayedAt[] => {
+  const [path, its, part] = space
+  return [...effectsIn(its, path).map((each) => ({ ...each, part })), ...effectsOf(space)]
+}
 
 /** All that a piece plays: its parts, and the effects of those, of its groups, of its spaces and of the mix. */
 export function playedInPiece(document: JsonObject): readonly PlayedAt[] {
   const parts = namedIn(document, 'parts')
-  const spaces = namedIn(document, 'spaces')
   return [
     ...parts.flatMap(soundOf),
     ...[...parts, ...namedIn(document, 'groups')].flatMap(effectsOf),
-    // A space is an effect itself, and can have others after it.
-    ...spaces.flatMap((space) => [...effectsIn(space[1], space[0]), ...effectsOf(space)]),
+    ...namedIn(document, 'spaces').flatMap(spaceOf),
     ...effectsOf(['mix', document.mix]),
   ]
 }
@@ -82,28 +91,31 @@ export function playedInSound(document: JsonObject): readonly PlayedAt[] {
   ]
 }
 
-/** What a place in a bank names, or all that is played in what is written out there. */
+/** What a place in a bank names in a field, or all that is played in what is written out there. */
 function madeIn(
-  value: JsonValue | undefined,
-  path: string,
+  [place, its, part]: Place,
+  field: string,
   playedIn: (document: JsonObject) => readonly PlayedAt[],
 ): readonly PlayedAt[] {
-  if (typeof value === 'string') return playedAs(value, {}, path)
-  return playedIn(mapIn(value)).map((each) => ({ ...each, path: inside(path, each.path) }))
+  const value = mapIn(its)[field]
+  const path = inside(place, field)
+  return typeof value === 'string'
+    ? playedAs(value, {}, path).map((each) => ({ ...each, part }))
+    : playedIn(mapIn(value)).map((each) => ({ ...each, path: inside(path, each.path) }))
 }
 
 /** All that the bank of a game plays: its sounds, its beds, its stings and its music. A line is a file that is said for this game alone. */
 export function playedInBank(bank: JsonObject): readonly PlayedAt[] {
   const beds = namedIn(bank, 'ambience').flatMap(([place, its]) =>
-    namedIn(mapIn(its), 'beds').map(([bed, value]) => [inside(place, bed), value] as const),
+    namedIn(mapIn(its), 'beds').map(([bed, ...value]): Place => [inside(place, bed), ...value]),
   )
   const stings = namedIn(bank, 'stings')
   return [
-    ...[...namedIn(bank, 'sounds'), ...beds, ...stings].flatMap(([path, its]) =>
-      madeIn(mapIn(its).sound, inside(path, 'sound'), playedInSound),
+    ...[...namedIn(bank, 'sounds'), ...beds, ...stings].flatMap((each) =>
+      madeIn(each, 'sound', playedInSound),
     ),
-    ...[...namedIn(bank, 'music'), ...stings].flatMap(([path, its]) =>
-      madeIn(mapIn(its).piece, inside(path, 'piece'), playedInPiece),
+    ...[...namedIn(bank, 'music'), ...stings].flatMap((each) =>
+      madeIn(each, 'piece', playedInPiece),
     ),
   ]
 }

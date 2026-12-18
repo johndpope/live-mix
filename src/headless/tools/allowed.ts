@@ -12,6 +12,7 @@ import { entriesNamed } from './named'
 import {
   isHeardAs,
   isNumber,
+  isOfAll,
   isPath,
   isWrong,
   type Known,
@@ -21,6 +22,7 @@ import {
   otherwiseNumbered,
   type Thing,
   thingOf,
+  thingsThere,
   type Wrong,
 } from './named-units'
 import {
@@ -125,6 +127,26 @@ function allowedOf({ its, alone }: Thing, rejected: Rejected): Allowed {
   return { unit: isAsItComes ? unitOf(found) : alone, its }
 }
 
+/**
+ * What was rejected whole and is called this, of the instruments that they heard.
+ * Whoever took it away by that name has it back so. Where the same call rejects
+ * it, what they heard of it is meant.
+ */
+function instrumentsOf(
+  name: string,
+  heard: readonly Thing[],
+  rejected: Rejected,
+  { isOut }: Known,
+): readonly Rejection[] {
+  const isCalled = likenessTo([name], JUST_SO)
+  return heard
+    .flatMap(({ its }) => rejected.all(its.entry ?? its))
+    .filter(
+      ({ what, id, name: called }) =>
+        what === 'instrument' && isCalled([called]) > 0 && isOut({ id, kind: 'sound' }),
+    )
+}
+
 /** What a name brings back, where that is one thing. */
 function theOne(name: string, found: readonly Allowed[]): Lifting | Wrong {
   if (found.length === 1) return { allowed: found }
@@ -144,11 +166,13 @@ export async function lifting(
   const rejected = rejectedBy(rejections, library)
   const isOut: IsOut = (its) => rejected.by(its) !== undefined
   const name = await withoutItsName(asked)
-  const things = await meantBy(asked, known)
+  const isNumbered = isHeardAs(name, known.of)
+  const there = isNumbered ? [] : await thingsThere(name, known)
+  const things = there.length > 0 ? there : await meantBy(asked, known)
   const named = isWrong(things) ? [] : things
   const isOwn = named.some(({ its }) => its.entry)
-  const isHeard = isHeardAs(name, known.of)
-  // Of two sounds with one name the one that was rejected is meant. A number is of one sound.
+  const isHeard = isNumbered || there.length > 0
+  // Of two sounds with one name the one that was rejected is meant. What they heard is known.
   const alike =
     library && isOwn && !isHeard ? (await entriesNamed(library, name, JUST_SO)).filter(isOut) : []
   const out = (
@@ -157,11 +181,16 @@ export async function lifting(
       : named
   ).filter(({ its }) => rejected.by(its.entry ?? its))
 
-  // Whatever tells of a rejection says how it is lifted, and that is taken as it stands.
-  const exact = rejections.filter((each) => composed(handleOf(each)) === composed(name))
+  // Whatever tells of a rejection says how it is lifted, and that is taken as it stands. Only what
+  // a part is called there says before it what is meant.
+  const isPart = out.some((each) => each.there?.part !== undefined)
+  const instruments = there.length > 0 ? instrumentsOf(name, out, rejected, known) : []
+  const isExact = (each: Rejection): boolean =>
+    composed(handleOf(each)) === composed(name) || instruments.includes(each)
+  const exact = isPart ? [] : rejections.filter(isExact)
   if (exact.some((each) => !isWide(each))) {
     const { units, others } = await lifted(exact, works)
-    const also = out.filter(
+    const also = (there.length > 0 ? [] : out).filter(
       ({ its, alone }) => !its.entry && !units.some((unit) => isSame(unit, alone)),
     )
     // An instrument is allowed with what it plays now, as it is by its name.
@@ -172,10 +201,15 @@ export async function lifting(
     const allowed = [...its, ...also.map((each) => allowedOf(each, rejected))]
     return allowed.length > 0 ? { allowed } : { offered: named.map(asOffered), others }
   }
+  if (isHeard && out.length > 0) {
+    const found = out.map((each) => allowedOf(each, rejected))
+    return isOfAll(out, known.of) ? { allowed: found } : theOne(name, found)
+  }
   if (isHeard) {
-    return out.length > 0
-      ? { allowed: out.map((each) => allowedOf(each, rejected)) }
-      : { offered: named.map(asOffered) }
+    // By this name something else can have been rejected, where nobody said what they heard.
+    const other = { ...known, of: undefined, heard: undefined }
+    const lifts = isNumbered ? undefined : await lifting(asked, rejections, other)
+    return lifts && 'allowed' in lifts ? lifts : { offered: named.map(asOffered) }
   }
 
   const lying = lyingCalled(name, known, things, rejections.filter(isWide))

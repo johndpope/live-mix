@@ -78,27 +78,36 @@ function keptOutBy(rejection: Rejection, { rejected, entries }: Outcome): number
 
 // --- What is not offered any more ------------------------------------------------------------------
 
-/** What was named, where that was a sound and no folder, and what its rejection ends. */
-export interface Named {
-  readonly its?: Meant
+/** What was named, and what its rejection ends. */
+export interface Named extends Omit<Rejecting, 'asked' | 'units'> {
   /** What was offered all the same until now. */
   readonly ended: readonly WhatIsOut[]
   /** Whether what was kept against it before did not say which one of its name it is of. */
   readonly wasOfAny: boolean
 }
 
+/** What a part plays there or a space is, where it was named by that. Undefined for what was named by its own name. */
+function partSaid({ alone, there }: Named): string | undefined {
+  if (!alone || there?.part === undefined) return undefined
+  return `${quoted(there.part)} ${there.isEffect ? 'is' : 'plays'} ${unitSaid(alone)} there`
+}
+
 /** What is not offered again, what goes with it and what does not. */
 export async function rejectedSaid(
   rejection: Rejection,
-  { its, ended, wasOfAny }: Named,
+  named: Named,
   outcome: Outcome,
 ): Promise<string> {
+  const { its, alone, notIn, ended, wasOfAny } = named
   const { what, within, id } = rejection
   const isWide = within !== undefined
+  const part = partSaid(named)
+  const isPart = part !== undefined && alone !== undefined && isSame(rejection, alone)
   const no = isWide
     ? `Nothing ${what === 'folder' ? 'in' : 'of'} ${wholePath(rejection)} is offered again`
-    : `${unitSaid(rejection)} is not offered again${await withItSaid(rejection, outcome)}`
+    : `${isPart ? `${part}, and that` : unitSaid(rejection)} is not offered again${await withItSaid(rejection, outcome)}`
   return [
+    ...(part === undefined || isPart ? [] : [`${part}.`]),
     `${no} ${whySaid(rejection)}${butFor(rejection)}.`,
     ...(isWide ? wideSaid(rejection, its, outcome) : []),
     ...(what === 'preset' ? presetSaid(rejection, outcome) : []),
@@ -110,6 +119,7 @@ export async function rejectedSaid(
         ]
       : []),
     ...(its?.said === undefined ? [] : [`${its.said}.`]),
+    ...(notIn === undefined ? [] : [`${isWide ? 'Nothing of it is' : 'It is not'} in ${notIn}.`]),
   ].join(' ')
 }
 
@@ -127,7 +137,7 @@ async function withItSaid({ what, id }: Rejection, { library }: Outcome): Promis
   const all = sounds === 0 ? 0 : sounds + (await packedOf(id)).length
   return [
     presets === 0 ? '' : `, nor any of its ${counted(presets, 'preset')}`,
-    all === 0 ? '' : `, nor the ${counted(all, 'sound')} that it plays`,
+    all === 0 ? '' : `, nor the ${counted(all, 'sound')} that ${all === 1 ? 'plays' : 'play'} it`,
   ].join('')
 }
 

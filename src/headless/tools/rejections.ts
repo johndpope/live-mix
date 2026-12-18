@@ -6,6 +6,7 @@ import { type JsonObject } from '../../core/json'
 import { type LibraryEntry } from '../../library/types'
 import { quoted } from '../say'
 import { type Allowed, allowing, isLeftOut, type Lifting, lifting } from './allowed'
+import { heardIn } from './heard-there'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
 import { digestHere } from './made-here'
@@ -173,7 +174,7 @@ function newly(
   isBefore: IsBefore,
 ): readonly Rejection[] {
   const fresh = new Map<string, Rejection>()
-  for (const { units, why: its } of things) {
+  for (const { units, why: its, notIn } of things) {
     const why = its ?? (said.trim() === '' ? '' : said)
     for (const unit of units) {
       // What a model said against it is not their reason.
@@ -185,7 +186,10 @@ function newly(
       const word =
         isAgain && earlier.when !== ''
           ? wordOf(earlier)
-          : { why: why || (earlier?.why ?? ''), when, ...(of && { of: of.name }) }
+          : {
+              ...{ why: why || (earlier?.why ?? ''), when },
+              ...(of && notIn === undefined && { of: of.name }),
+            }
       fresh.set(ofWhat(unit), { ...unit, ...word })
     }
   }
@@ -260,7 +264,11 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   const kept = await keptRejections(host, (each) => missed.push(each))
   const before = kept.map(({ rejection }) => rejection)
   const was = rejectedBy(before, library)
-  const known: Known = { host, of, entries, isOut: (its) => was.by(its) !== undefined }
+  const known: Known = {
+    ...{ host, of, entries },
+    heard: lazily(() => (of ? heardIn(of, host) : Promise.resolve(undefined))),
+    isOut: (its) => was.by(its) !== undefined,
+  }
 
   const named = await Promise.all(reject.map((asked) => rejecting(asked, whole, known)))
   const things = named.flatMap((each) => (isWrong(each) ? [] : each))
@@ -297,11 +305,11 @@ export async function readRejections(said: SaidOfSounds, host: ToolHost): Promis
   const wasOfAny = (rejection: Rejection): boolean =>
     rejection.digest !== undefined &&
     before.some((each) => each.digest === undefined && isBefore(each, rejection))
-  const rejects = things.flatMap(({ units, its }) =>
+  const rejects = things.flatMap(({ units, ...its }) =>
     all
       .filter((each) => units.some((unit) => isSame(each, unit)))
       .map((each) =>
-        rejectedSaid(each, { its, ended: endedBy(each), wasOfAny: wasOfAny(each) }, outcome),
+        rejectedSaid(each, { ...its, ended: endedBy(each), wasOfAny: wasOfAny(each) }, outcome),
       ),
   )
   // What is offered again and was kept against in a way that nobody can read.

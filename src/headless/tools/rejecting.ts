@@ -3,6 +3,7 @@
 
 import { listed } from '../names'
 import { quoted } from '../say'
+import { isThere } from './heard-there'
 import { saidWhole } from './memory-works'
 import {
   foldersCalled,
@@ -21,17 +22,14 @@ import {
 } from './named-units'
 import { type SaidOfSounds, type WhatIsOut } from './rejections'
 import { handleOf } from './say-rejected'
-import { type Meant } from './sound-names'
 
-/** What a name in `reject` comes to. */
-export interface Rejecting {
+/** What a name in `reject` comes to, with the sound that was named. There is none where that was a folder. */
+export interface Rejecting extends Partial<Thing> {
   /** The name, as it was sent. */
   readonly asked: string
   readonly units: readonly WhatIsOut[]
-  /** The sound that was named. Absent where that was a folder. */
-  readonly its?: Meant
-  /** What was said of it alone. */
-  readonly why?: string
+  /** The name of what they heard, where nothing of this was in it. */
+  readonly notIn?: string
 }
 
 /** Reads a name in `reject`. One that two things have is of both. */
@@ -40,7 +38,23 @@ export async function rejecting(
   whole: SaidOfSounds['whole'],
   known: Known,
 ): Promise<readonly Rejecting[] | Wrong> {
-  const things = await meantBy(asked, known)
+  const { host, of } = known
+  const all = await rejectedAs(asked, whole, known)
+  const heard = await known.heard?.()
+  if (isWrong(all) || !of || !heard) return all
+  return Promise.all(
+    all.map(async (each) =>
+      each.there || (await isThere(each.units, heard, host)) ? each : { ...each, notIn: of.name },
+    ),
+  )
+}
+
+async function rejectedAs(
+  asked: string,
+  whole: SaidOfSounds['whole'],
+  known: Known,
+): Promise<readonly Rejecting[] | Wrong> {
+  const things = await meantBy(asked, known, whole)
   const lying = isPath(asked) ? lyingCalled(asked, known, things) : []
   const folders = lying.filter(({ what }) => what === 'folder')
   const its = isWrong(things) ? things : withAll(asked, things, whole, known)
@@ -86,8 +100,8 @@ function withAll(
     thing,
     units: whole === undefined ? [thing.alone] : wholeOf(thing, whole, known),
   }))
-  const right = all.flatMap(({ thing: { its, why }, units }) =>
-    isRight(units) ? [{ asked, units, its, why }] : [],
+  const right = all.flatMap(({ thing, units }) =>
+    isRight(units) ? [{ ...thing, asked, units }] : [],
   )
   const [wrong] = all.map(({ units }) => units).filter(isWrong)
   return right.length > 0 ? right : wrong

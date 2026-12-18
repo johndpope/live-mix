@@ -129,7 +129,7 @@ describe('an instrument that is rejected whole', () => {
     const all = [...FACTORY_PRESETS, ...(await loadFactoryPacks())]
     const sounds = all.filter(({ instrument }) => instrument.deviceId === id).length
     const [preset] = catalogueEntries().filter((each) => each.id === id && each.preset)
-    const plays = sounds === 0 ? '' : `, nor the ${sounds} sounds that it plays`
+    const plays = sounds === 0 ? '' : `, nor the ${sounds} sounds that play it`
     expect(
       await say(host, { reject: [`${id}: ${preset.preset}`], whole: 'instrument', said: 'no' }),
     ).toBe(`${id} is not offered again, nor any of its ${presets} presets${plays} ("no").`)
