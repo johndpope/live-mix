@@ -1657,6 +1657,14 @@ it is an answer to the report on that one, and says that they never heard it the
 is kept all the same, since it is their word. The answer says then what it turned round,
 with the call for the newest version and the one that puts their first word right again.
 
+That something is fine in one piece says nothing of another one that they called it
+wrong in. There it stands until they say so of that one: whoever makes it again is told,
+and `{}` names it as `of rainy-window alone`. But no other piece is held to it any more
+where the word is plainly meant of more than what they heard. It is so in the very same
+words, by the code alone, and by the code of what a report looks for with a part of the
+same kind. The answer says both. What they call wrong in a third piece after that begins
+anew.
+
 What is made `from` an older version begins with all that this one has. So whoever makes
 that is told what they called wrong in it and in those before it, also where they called
 it fine in a later one, whose name stands beside it: `in tide@2 they called it fine`.

@@ -1995,8 +1995,11 @@ describe('the score', () => {
     const { name } = await made('Low tide')
     await call({ of: 'harbour-at-six@1', wrong: ['the end is odd'] })
     expect(await told({})).toContain('"the end is odd" of harbour-at-six, said once')
+    // Of another piece it is no word on this one, which it is still a lesson of.
     vi.advanceTimersByTime(60_000)
     await call({ of: name, fine: ['the end is odd'] })
+    expect(await told({})).toContain('"the end is odd" of harbour-at-six alone, said once')
+    await call({ of: 'harbour-at-six@1', fine: ['the end is odd'] })
     const score = await told({})
     expect(score).not.toContain('from what they said and stand by')
     expect(score).toContain('1 matter they spoke of again and no longer call wrong.')
@@ -2050,13 +2053,19 @@ describe('the score', () => {
     const [said, words] = ['the claps are late, and dark', 'timing: the claps are late, and dark']
     // Of nothing that was kept it is an entry with two codes in it.
     expect(await wrong({ of: tide, fine: [words] })).toHaveLength(1)
+    // What is taken off with a word on another piece is left of this one alone.
+    const forAll = async (): Promise<unknown[]> =>
+      (await lessons()).filter(({ line }) => !line.includes('harbour-at-six alone, '))
     for (const of of ['harbour-at-six@1', NAME, tide]) {
       await call({ of: 'harbour-at-six@1', wrong: ['timing'], said })
       const [{ sent }] = await lessons()
       expect(sent).toEqual({ of: 'harbour-at-six@1', fine: [words] })
       vi.advanceTimersByTime(60_000)
       await told({ ...sent, of })
-      expect(await lessons()).toEqual([])
+      expect([await forAll(), await lessons()]).toEqual([
+        [],
+        of === tide ? [expect.anything()] : [],
+      ])
       vi.advanceTimersByTime(60_000)
     }
     expect(await wrong({ of: tide, wrong: [words] })).toHaveLength(1)
@@ -2064,7 +2073,7 @@ describe('the score', () => {
     await call({ of: 'harbour-at-six@1', wrong: ['timing'], said: 'The hats are early, and dry.' })
     vi.advanceTimersByTime(60_000)
     await told({ of: tide, fine: ['timing: the hats are early, and dry'] })
-    expect(await lessons()).toEqual([])
+    expect(await forAll()).toEqual([])
   })
 
   it('says how one goes that is not in this folder: in its own, or where it was thrown away', async () => {

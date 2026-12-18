@@ -7,7 +7,7 @@
 import { seededUnit } from '../../core/clips/chance'
 import { type JsonObject } from '../../core/json'
 import { type ReelPlace } from '../listening/kept'
-import { type Lesson, lessonsOf } from '../listening/lessons'
+import { knownIn, type Lesson, lessonsOf, lessonsOfOne } from '../listening/lessons'
 import { tallyOf, type Verdict, verdictsIn } from '../listening/verdicts'
 import { hereIn, whose } from '../listening/whose'
 import { type Problem, type Remark, type Report } from '../report'
@@ -127,10 +127,17 @@ export async function asideOf(host: ToolHost): Promise<ToolHost> {
 export const saidIn = async ({ records, works }: ToolHost): Promise<readonly Verdict[]> =>
   records ? whose(await verdictsIn(records), hereIn(works)) : []
 
-/** A lesson by what tells it from every other one. */
-export const lessonKey = ({ kind = 'piece', matter }: Lesson): string => `${kind} ${matter}`
+/** A lesson by what tells it from every other one: with the work where it is of that one alone. */
+export const lessonKey = (lesson: Lesson): string => {
+  const { kind = 'piece', matter, isOfOne } = lesson
+  return [kind, matter, ...(isOfOne ? knownIn(lesson) : [])].join(' ')
+}
 
-export const lessonsIn = async (host: ToolHost): Promise<Lesson[]> => lessonsOf(await saidIn(host))
+/** The lessons in the order in which {} tells them, where all that they spoke of is here. */
+export async function lessonsIn(host: ToolHost): Promise<Lesson[]> {
+  const said = await saidIn(host)
+  return [...lessonsOf(said), ...lessonsOfOne(said)]
+}
 
 /** How often the reports were right in what they said. */
 export async function rightIn(host: ToolHost): Promise<number> {

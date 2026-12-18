@@ -5,7 +5,14 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { type Lesson, lessonCounts, lessonsOf, matterOfWords, wrongIn } from '../listening/lessons'
+import {
+  type Lesson,
+  lessonCounts,
+  lessonsOf,
+  lessonsOfOne,
+  matterOfWords,
+  wrongIn,
+} from '../listening/lessons'
 import { type Label, type Verdict } from '../listening/verdicts'
 
 /** A complaint, with the part it is of, and whether the report said it too. */
@@ -778,6 +785,63 @@ describe('a later word that something is fine', () => {
   })
 })
 
+describe('what they called wrong in one piece and call fine in another', () => {
+  const [harbour, tide] = [said('harbour', 1, gone('pad')), said('low tide', 1, gone('strings'))]
+  const elsewhere = said('night ferry', 1, fine(HIDDEN, undefined, HIDDEN))
+  /** Each lesson of one piece alone: what it is, where it holds, and what it was said of. */
+  const ofOne = (...all: readonly Said[]): string[] =>
+    lessonsOfOne(history(...all)).map((its) => [...inShort([its]), ...its.versions].join(' | '))
+
+  it('stays a lesson of that very piece, as if they had spoken of no other', () => {
+    const [first, second] = [
+      `${gone('pad').words} | parts | pad | harbour@1`,
+      `${gone('strings').words} | parts | strings | low tide@1`,
+    ]
+    expect(ofOne(harbour, tide)).toEqual([])
+    expect(ofOne(harbour, tide, elsewhere)).toEqual([first, second])
+    // Each goes with their word on that one, in whichever version of it.
+    expect(ofOne(harbour, tide, elsewhere, said('low tide', 2, there('strings')))).toEqual([first])
+    expect(ofOne(harbour, tide, said('low tide', 2, fine(HIDDEN, undefined, HIDDEN)))).toEqual([
+      first,
+    ])
+    const [{ standing, isOfOne, times }] = lessonsOfOne(history(harbour, tide, elsewhere))
+    expect({ standing, isOfOne, times }).toEqual({ standing: 0, isOfOne: true, times: 1 })
+  })
+
+  it('is one lesson of each piece, with all that they said of it there', () => {
+    const more = said('harbour', 2, gone('pad'), gone('bass'))
+    expect(ofOne(harbour, more, elsewhere)).toEqual([
+      'hidden_part | parts | pad | bass | harbour@1 | harbour@2',
+    ])
+  })
+
+  it('begins anew for all once they say it again, of that piece or of a third one', () => {
+    const again = said('harbour', 2, gone('pad'))
+    expect(ofOne(harbour, elsewhere, again)).toEqual([])
+    expect(inShort(lessonsOf(history(harbour, elsewhere, again)))).toEqual([
+      `${gone('pad').words} | parts | pad`,
+    ])
+    // Of another part it is another thing, and leaves this one as it was.
+    const other = said('harbour', 2, gone('bass'))
+    expect(ofOne(harbour, elsewhere, other)).toEqual([
+      `${gone('pad').words} | parts | pad | harbour@1`,
+    ])
+    const third = said('station', 1, gone('bass'))
+    expect(ofOne(harbour, elsewhere, third)).toEqual([
+      `${gone('pad').words} | parts | pad | harbour@1`,
+    ])
+    expect(inShort(lessonsOf(history(harbour, elsewhere, third)))).toEqual([
+      `${gone('bass').words} | parts | bass`,
+    ])
+  })
+
+  it('is counted as one that stands, and as one with a later word', () => {
+    expect(lessonCounts(history(harbour, elsewhere))).toEqual({ stopped: 0, unspoken: 0 })
+    const own = said('harbour', 2, there('pad'))
+    expect(lessonCounts(history(harbour, elsewhere, own))).toEqual({ stopped: 1, unspoken: 0 })
+  })
+})
+
 describe('what they called wrong in one piece', () => {
   const its = (...all: readonly Said[]) => wrongIn(new Set(['harbour']), history(...all))
   const lines = (...all: readonly Said[]) =>
@@ -954,11 +1018,6 @@ describe('what they called wrong in one piece', () => {
 
 describe('how the lessons stand', () => {
   it('counts a matter they spoke of again and no longer call wrong', () => {
-    const all = history(
-      said('harbour', 1, wrong(SHORT, 'pad')),
-      said('low tide', 1, fine(SHORT, 'pad')),
-    )
-    expect(lessonCounts(all)).toEqual({ stopped: 1, unspoken: 0 })
     const own = history(
       said('harbour', 1, wrong(SHORT, 'pad')),
       said('harbour', 2, fine(SHORT, 'pad')),

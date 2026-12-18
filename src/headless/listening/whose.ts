@@ -46,7 +46,7 @@ export interface Here {
    * name to speak of it by. Of one variation of a sound it is the same one of that
    * version, where that has it. Undefined where nothing of the title is here.
    */
-  readonly newest: (of: string, kind: HeardKind) => Promise<string | undefined>
+  readonly newest: (of: string, kind?: HeardKind) => Promise<string | undefined>
 }
 
 /** What tells a version from any other one, as it is kept with what they said of it. An answer to a reel says which reel it was. */
@@ -80,7 +80,7 @@ export function hereIn(works: Pick<Works, 'all' | 'open' | 'mark'>): Here {
       }
       return known
     },
-    newest: async (of, kind) => {
+    newest: async (of, kind = 'piece') => {
       const { name, variation } = readWorkName(of)
       const its = (await listed())?.find((each) => each.name === name && each.kind === kind)
       const last = its?.versions.at(-1)

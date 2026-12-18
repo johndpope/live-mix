@@ -229,18 +229,49 @@ export function turnedLines({ of, words, first, now }: Turned): string[] {
   ]
 }
 
+/** Some versions by their names, each with where it is. */
+const versionsSaid = (all: readonly HeardVersion[]): string =>
+  listedShort(once(all.map((its) => `${its.of}${whereItIs(its)}`)), MOST_WORDS)
+
 /**
  * The lessons that a call takes off of what they said of other versions and of
  * other pieces. Their words on another piece still hold for whoever makes that
- * one again, so those are not told as taken back.
+ * one again, so of those it is told where they stand.
  */
 export function lessonsOffLines(all: readonly TakenBack[]): string[] {
-  if (all.length === 0) return []
-  const what = once(all.map(({ word }) => wordSaid(word)))
-  const of = once(all.map((its) => `${its.of}${whereItIs(its)}`))
+  const off = all.filter(({ left }) => left === undefined)
+  const what = once(off.map(({ word }) => wordSaid(word)))
   return [
-    `That takes off the ${what.length === 1 ? 'lesson' : 'lessons'} from what they said of ${listedShort(of, MOST_WORDS)}: ${listedShort(what, MOST_WORDS)}.`,
+    ...(what.length === 0
+      ? []
+      : [
+          `That takes off the ${what.length === 1 ? 'lesson' : 'lessons'} from what they said of ${versionsSaid(off)}: ${listedShort(what, MOST_WORDS)}.`,
+        ]),
+    ...leftLines(all),
   ]
+}
+
+/** What is no lesson for others any more, with the works that it stands of: in one line what stands of the same ones. */
+function leftLines(all: readonly TakenBack[]): string[] {
+  // Two of one title can lie in two folders.
+  const those = all.flatMap(({ left, ...its }) =>
+    left ? [{ ...its, ...left, its: `${left.work}${whereItIs(its)}` }] : [],
+  )
+  const worksOf = (what: string): string[] =>
+    once(those.filter(({ word }) => wordSaid(word) === what).map(({ its }) => its))
+  const alike = new Map<string, string[]>()
+  for (const what of once(those.map(({ word }) => wordSaid(word)))) {
+    const key = worksOf(what).join()
+    alike.set(key, [...(alike.get(key) ?? []), what])
+  }
+  return [...alike.values()].map((what) => {
+    const works = worksOf(what[0])
+    const of = those.filter(({ word }) => what.includes(wordSaid(word)))
+    const last = works.flatMap((work) => of.filter(({ its }) => its === work).slice(-1))
+    const named = once(last.map(({ work }) => work))
+    const isOne = what.length === 1
+    return `By that ${isOne ? 'it is no lesson' : 'they are no lessons'} for other ${last[0].kind}s any more: ${listedShort(what, MOST_WORDS)}. Of ${listedShort(named, MOST_WORDS)} ${isOne ? 'it stands' : 'they stand'}, last said of ${versionsSaid(last)}, until they say so of ${works.length === 1 ? 'that one' : 'those'}.`
+  })
 }
 
 /** Some versions that were made after the one in hand: `harbour-at-six@2, which was made later`. */

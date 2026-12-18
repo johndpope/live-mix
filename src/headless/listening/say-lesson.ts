@@ -83,9 +83,16 @@ const oftenInOne = ({ times, versions }: Lesson): string => {
       : `said ${times} times`
 }
 
-/** Where it holds, or nothing where one message was on several whole pieces: then none of them is the place. */
-const placed = ({ scope, works, kind }: Lesson): string =>
-  scope.of === 'work' && works.length > 1 ? '' : ` ${whereOf(scope, kind)}`
+/**
+ * Where it holds, or nothing where one message was on several whole pieces: then
+ * none of them is the place. Of one that is no lesson for any other it is told
+ * which one it is of.
+ */
+const placed = ({ scope, works, kind, isOfOne }: Lesson): string => {
+  if (scope.of === 'work' && works.length > 1) return ''
+  const alone = scope.of === 'work' ? ' alone' : `, in ${works[0]} alone`
+  return ` ${whereOf(scope, kind)}${isOfOne ? alone : ''}`
+}
 
 /** Where the other versions of what it was last said of are, once that folder was named. */
 const thereIn = (lesson: Lesson): string => (heardIn(lesson).at(-1)?.isElsewhere ? ' there' : '')

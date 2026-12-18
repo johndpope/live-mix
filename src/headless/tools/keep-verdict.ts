@@ -5,7 +5,14 @@
 import { type JsonObject } from '../../core/json'
 import { isId } from '../../library/entry'
 import { readTrial, reelKnown } from '../listening/kept'
-import { heardIn, type Lesson, lessonCounts, lessonsOf, unseenFine } from '../listening/lessons'
+import {
+  heardIn,
+  type Lesson,
+  lessonCounts,
+  lessonsOf,
+  lessonsOfOne,
+  unseenFine,
+} from '../listening/lessons'
 import { unheldIn } from '../listening/reel-answers'
 import { isLeftToAsk } from '../listening/said-no'
 import { type HowOff, lessonStanding, MOST_SAID } from '../listening/say-lesson'
@@ -40,7 +47,14 @@ import { type Heard, isOfSounds, type Said, type Taken } from './take-verdict'
 import { type HeadlessTool, refused, type ToolAnswer, type ToolRun } from './tool'
 import { fileNamed } from './unmeasured'
 import { reelsUnread, unreadSaid } from './unread'
-import { type KeptWork, readWorkName, versionName, type WorkKind, type Works } from './works'
+import {
+  type KeptWork,
+  readWorkName,
+  versionName,
+  wholeOf,
+  type WorkKind,
+  type Works,
+} from './works'
 
 // --- What is sent -------------------------------------------------------------------------------
 
@@ -363,6 +377,21 @@ async function howOff(lessons: readonly Lesson[], host: ToolHost, here: Here): P
   return new Map(all.flat())
 }
 
+/**
+ * The lessons of one work alone of which a version is here. Of one that is not
+ * nobody can say here that it is fine, and nothing here is held to it.
+ */
+async function ofOneHere(verdicts: readonly Verdict[], here: Here): Promise<readonly Lesson[]> {
+  const all = await Promise.all(
+    lessonsOfOne(verdicts).map(async (lesson) => {
+      const own = heardIn(lesson).filter(({ isElsewhere }) => !isElsewhere)
+      const newest = await Promise.all(own.map(({ of }) => here.newest(wholeOf(of), lesson.kind)))
+      return newest.some((its) => its !== undefined) ? [lesson] : []
+    }),
+  )
+  return all.flat()
+}
+
 async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   const { its, unread } = await verdictsRead(host)
   const here = hereIn(host.works)
@@ -379,7 +408,7 @@ async function score(host: ToolHost, records: Records): Promise<ToolAnswer> {
   const waiting = tally.waiting.filter((_, n) => isThere[n])
   // Nor can what a report said of a version that is not here, and nothing is taken back of one.
   // What they said no to in another version is asked by no reel, so nobody is sent to one for it.
-  const lessons = lessonsOf(all)
+  const lessons = [...lessonsOf(all), ...(await ofOneHere(all, here))]
   const asked = tally.open.map((each) => ({ ...each, of: each.work }))
   const isHere = await areHere([...asked, ...lessons.flatMap(heardIn)], here)
   const open = asked.filter((each) => isHere(each.of, each) && isLeftToAsk(each, all))

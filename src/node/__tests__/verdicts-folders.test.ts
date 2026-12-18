@@ -177,11 +177,13 @@ describe('two pieces of one title, in two folders', () => {
       await second.make(2)
       await first.hears({ of: 'main-theme@1', wrong: [LONG] })
       expect(await second.hears({ of: 'main-theme@1', fine: [LONG] })).toContain(
-        `That takes off the lesson from what they said of main-theme@1 in another folder: "${LONG}".`,
+        `By that it is no lesson for other pieces any more: "${LONG}". Of main-theme it stands, last said of main-theme@1 in another folder, until they say so of that one.`,
       )
       // In the very same words it is off for every other piece, as between two titles. The one it was said of has it still.
       expect(await second.before()).toEqual({})
       expect(await first.before()).toEqual({ [OWN]: [said(LONG, 1)] })
+      expect(await second.hears({})).not.toContain('stand by')
+      expect(await first.hears({})).toContain(`\n"${LONG}" of main-theme alone, said once.`)
       await first.hears({ of: 'main-theme@1', fine: [LONG] })
       expect(await first.before()).toEqual({})
     }

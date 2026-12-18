@@ -347,10 +347,17 @@ describe('words in "fine" that take something back', () => {
   })
 })
 
-describe('what takes off a lesson from another version, or from another piece', () => {
+describe('what takes off a lesson from another version, or leaves it to another piece', () => {
   const [LATER, TIDE] = ['harbour-at-six@2', 'low-tide@1']
   const off = (what: string, of = OF, lesson = 'lesson'): string =>
     `That takes off the ${lesson} from what they said of ${of}: ${what}.`
+  /** What is no lesson for the rest any more stands of the piece that they had said it of. */
+  const ofThat = (what: string, of = OF): string => {
+    const [no, it] = what.includes(' and ')
+      ? ['they are no lessons', 'they stand']
+      : ['it is no lesson', 'it stands']
+    return `By that ${no} for other pieces any more: ${what}. Of harbour-at-six ${it}, last said of ${of}, until they say so of that one.`
+  }
 
   /** Two versions of one piece and another one, and a talk with a minute between two messages. The reel is of the first. */
   const three = async (reelOf = OF) => {
@@ -364,7 +371,7 @@ describe('what takes off a lesson from another version, or from another piece', 
       vi.advanceTimersByTime(60_000)
       return told(said)
     }
-    return { say, told }
+    return { say, told, made }
   }
 
   it.each<[string, string, JsonObject & { readonly of: string }, string[]]>([
@@ -378,13 +385,13 @@ describe('what takes off a lesson from another version, or from another piece', 
       'of another piece, in words with no code',
       'the end is odd',
       { of: TIDE, fine: ['the end is odd'] },
-      [off('"the end is odd"')],
+      [ofThat('"the end is odd"')],
     ],
     [
       'of another piece, by a code that its report does not say',
       'hidden_part: bass',
       { of: TIDE, fine: ['hidden_part'] },
-      [off('hidden_part of "bass"')],
+      [ofThat('hidden_part of "bass"')],
     ],
     [
       'of another version, by what the report says of both',
@@ -402,7 +409,10 @@ describe('what takes off a lesson from another version, or from another piece', 
     const { say } = await three()
     await say({ of: OF, wrong: [wrong] })
     expect(await say(said)).toEqual([`Kept for ${said.of}.`, ...lines])
-    expect((await say({})).join()).not.toContain('from what they said and stand by')
+    const stands = (await say({})).filter((line) => line.includes('If they say it is fine now'))
+    expect(stands).toEqual(
+      said.of === TIDE ? [expect.stringContaining('harbour-at-six alone, ')] : [],
+    )
   })
 
   it('says so of a no at a place of a reel, by the version that was heard and not by the reel', async () => {
@@ -414,13 +424,20 @@ describe('what takes off a lesson from another version, or from another piece', 
   })
 
   it('names each version once, and says beside it what comes of each other entry', async () => {
-    const { say } = await three()
+    const { say, made } = await three()
+    await say({ of: OF, wrong: ['it rings', 'the end is odd'] })
+    await say({ of: LATER, wrong: ['it rings'] })
+    const { name: last } = await made(HARBOUR.title, HARBOUR)
+    expect(await say({ of: last, fine: ['it rings', 'the end is odd'] })).toEqual([
+      `Kept for ${last}.`,
+      off('"it rings" and "the end is odd"', `${OF} and ${LATER}`, 'lessons'),
+    ])
     await say({ of: OF, wrong: ['it drags', 'timing: late claps'] })
     await say({ of: LATER, wrong: ['it drags'] })
     expect(await say({ of: TIDE, fine: ['it drags', 'timing: late claps', 'dark'] })).toEqual([
       `Kept for ${TIDE}.`,
       'The report did not say dark, so there is nothing to answer in that.',
-      off('"it drags" and "timing: late claps"', `${OF} and ${LATER}`, 'lessons'),
+      ofThat('"it drags" and "timing: late claps"', LATER),
     ])
   })
 
@@ -454,12 +471,12 @@ describe('what takes off a lesson from another version, or from another piece', 
       ['hidden_part: bass', 'hidden_part of "bass"'],
     ],
   ])(
-    'says of each once that it is off, also where it was said with another: %s',
+    'says of each once that it is no lesson for others, also where it was said with another: %s',
     async (...all) => {
       const { say } = await three()
       await say({ of: OF, wrong: all.map(([words]) => words) })
       for (const [words, what] of all) {
-        expect(await say({ of: TIDE, fine: [words] })).toEqual([`Kept for ${TIDE}.`, off(what)])
+        expect(await say({ of: TIDE, fine: [words] })).toEqual([`Kept for ${TIDE}.`, ofThat(what)])
       }
     },
   )
@@ -476,7 +493,7 @@ describe('what takes off a lesson from another version, or from another piece', 
     const fine = ['timing: late claps', 'hidden_part']
     expect(await say({ of: TIDE, fine, ...message })).toEqual([
       `Kept for ${TIDE}.`,
-      off('"timing: late claps" and hidden_part of "strings"', OF, 'lessons'),
+      ofThat('"timing: late claps" and hidden_part of "strings"'),
     ])
   })
 

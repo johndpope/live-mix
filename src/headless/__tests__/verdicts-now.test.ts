@@ -5,11 +5,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
-import { type Lesson } from '../listening/lessons'
+import { knownIn, type Lesson } from '../listening/lessons'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
 import { callTool } from '../tools/tool'
-import { readWorkName } from '../tools/works'
+import { inSeries, readWorkName } from '../tools/works'
 import { asideOf, lessonKey, lessonsIn, randomTalk, rightIn } from './talks-support'
 import { markedWorks } from './tools-support'
 import { HARBOUR, NAME, report, studio } from './verdicts-support'
@@ -49,7 +49,7 @@ async function newestOf(lesson: Lesson, { works }: ToolHost): Promise<number | u
 }
 
 describe('the call that is offered for what they say is fine now', () => {
-  it('takes off that lesson and no other one in any talk, and turns no answer round', async () => {
+  it('takes off that lesson of that piece and no other one in any talk, and turns no answer round', async () => {
     let sent = 0
     for (let talk = 1; talk <= 40; talk += 1) {
       const { host } = await randomTalk(talk)
@@ -69,9 +69,14 @@ describe('the call that is offered for what they say is fine now', () => {
         }
         // Where they called it wrong in the newest one, that is the one that is fine by now.
         const isOfThat = lesson.versions.some((of) => readWorkName(of).version === version)
-        expect(came, text).toEqual({
+        // Of a piece that this call is not on it stands, of that one alone.
+        const { series } = inSeries(`${call.of as string}`)
+        const ofOthers = (lesson.works.length < 2 ? [] : knownIn(lesson))
+          .filter((work) => work !== series)
+          .map((work) => lessonKey({ ...lesson, known: [work], isOfOne: true }))
+        expect({ ...came, left: came.left.sort() }, text).toEqual({
           ...{ talk, line, failed: undefined, version },
-          left: lessons.filter((its) => its !== lesson).map(lessonKey),
+          left: [...lessons.filter((its) => its !== lesson).map(lessonKey), ...ofOthers].sort(),
           right: isOfThat ? came.right : right,
         })
         sent += 1
