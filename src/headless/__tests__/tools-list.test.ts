@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 import { toAnthropicTools, toOpenAiTools } from '../../agent/registry'
 import { type JsonObject } from '../../core/json'
+import { keepVerdict } from '../tools/keep-verdict'
 import { HEADLESS_TOOLS } from '../tools/list'
 import { type HeadlessTool } from '../tools/tool'
 
@@ -80,6 +81,18 @@ describe('the list of tools', () => {
       }
     },
   )
+
+  it('says of each thing that keep_verdict takes what it is, by the names that the answers give', () => {
+    const { properties = {} } = keepVerdict.input
+    const said = Object.fromEntries(
+      Object.entries(properties).map(([name, { description = '' }]) => [name, description]),
+    )
+    expect(Object.keys(said).filter((name) => said[name] === '')).toEqual([])
+    for (const name of ['harbour-at-six@2', 'reel-of-harbour-at-six@1', 'trial-of-chords@1']) {
+      expect(said.of).toContain(name)
+    }
+    for (const name of ['liked', 'wrong', 'reject']) expect(said[name]).toContain('in a trial')
+  })
 
   it('says wherever recordings go by their name how those are found that are kept', () => {
     const named = HEADLESS_TOOLS.flatMap(({ name, input }) => {

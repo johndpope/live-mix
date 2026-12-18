@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { asDocument, type ReelDocument, type TrialDocument } from '../listening/kept'
-import { digestIn, notLikedIn } from '../listening/verdicts'
+import { digestIn, notLikedIn, verdictsOrNone } from '../listening/verdicts'
 import { saidOfVersions } from '../tools/heard'
 import { measureAudio } from '../tools/measure-audio'
 import { callTool } from '../tools/tool'
@@ -310,25 +310,32 @@ describe('what was said at a reel of a file', () => {
     )
   })
 
-  it('is on the file, also where something that was made here has a name like its place', async () => {
-    const its = studio()
-    await its.made('Mix wav', HARBOUR)
-    await its.reel(cutOf('./mix.wav', ONE))
-    const [, line] = await its.told({ of: reelOf(1), yes: [1] })
-    expect(line).toBe('The report was right about hidden_part (place 1).')
-    expect((await its.kept())[0]).toMatchObject({ work: './mix.wav', digest: ONE })
-  })
+  describe.each([
+    ['its place', 'Mix wav', './mix.wav'],
+    ['its place, which reads as one variation of that', 'Mix', './mix@1-2'],
+  ])('where something that was made here has a name like %s', (_, title, place) => {
+    it('is on the file', async () => {
+      const its = studio()
+      await its.made(title, HARBOUR)
+      await its.reel(cutOf(place, ONE))
+      const [, line] = await its.told({ of: reelOf(1), yes: [1] })
+      expect(line).toBe('The report was right about hidden_part (place 1).')
+      for (const all of [await its.kept(), await verdictsOrNone(its.host)]) {
+        expect(all).toMatchObject([{ work: place, digest: ONE, reel: { of: place } }])
+      }
+    })
 
-  it('is on none of the versions of that, also where nobody can say of which kind it is', async () => {
-    const its = studio()
-    const { name } = await its.made('Mix wav', HARBOUR)
-    await its.reel(cutOf('./mix.wav', ONE))
-    await its.hears({ of: reelOf(1), no: [1] })
-    const { works } = its.host
-    const open = () => Promise.reject(new Error('it cannot be read'))
-    for (const each of [works, { ...works, open }]) {
-      expect(await saidOfVersions(name, await its.kept(), each)).toEqual([])
-    }
+    it('is on none of the versions of that, also where nobody can say of which kind it is', async () => {
+      const its = studio()
+      const { name } = await its.made(title, HARBOUR)
+      await its.reel(cutOf(place, ONE))
+      await its.hears({ of: reelOf(1), no: [1] })
+      const { works } = its.host
+      const open = () => Promise.reject(new Error('it cannot be read'))
+      for (const each of [works, { ...works, open }]) {
+        expect(await saidOfVersions(name, await its.kept(), each)).toEqual([])
+      }
+    })
   })
 })
 
@@ -341,6 +348,9 @@ describe('what was said of a file in a trial', () => {
     sounds: [{ number: 1, id, ...(content !== undefined && { content }), name: 'take' }],
   })
   const LIKED = '- "take", as pad, in trial-of-pads@1: "like warm bread"'
+  /** What is told once they did not like it any more: that alone. */
+  const NOT_ANY_MORE =
+    'They chose in 2 trials.\nWhat they did not like in trials, the newest first:\n- "take", as pad, in trial-of-pads@2: "harsh"'
 
   /** Tries what lies at a place, and says that they like it or do not. */
   async function hear(
@@ -373,7 +383,7 @@ describe('what was said of a file in a trial', () => {
     const its = studio()
     await hear(its, trialOf(ONE), { liked: ['1: like warm bread'] })
     await hear(its, trial, { wrong: ['1: harsh'] })
-    expect(await allOf(its)).not.toContain('take')
+    expect(await allOf(its)).toBe(NOT_ANY_MORE)
     await hear(its, trialOf(ONE), { liked: ['1'] })
     expect(await notLiked(its)).toEqual([])
   })
@@ -383,7 +393,7 @@ describe('what was said of a file in a trial', () => {
     await hear(its, trialOf(), { liked: ['1: like warm bread'] })
     expect(await allOf(its)).toContain(LIKED)
     await hear(its, trialOf(ONE), { wrong: ['1: harsh'] })
-    expect(await allOf(its)).not.toContain('take')
+    expect(await allOf(its)).toBe(NOT_ANY_MORE)
     // And the other way round.
     const other = studio()
     await hear(other, trialOf(), { wrong: ['1: harsh'] })

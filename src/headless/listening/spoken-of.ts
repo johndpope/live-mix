@@ -42,6 +42,13 @@ export const kindSaid = ({ kind, reel, work }: Verdict): HeardKind | undefined =
 export const spokenOf = (verdict: Verdict): SpokenOf =>
   verdict.on ?? { kind: kindSaid(verdict) ?? 'piece' }
 
+/**
+ * What they heard, by the name to speak of it by. An answer to a reel is on what
+ * that was cut from, and of a sound in several variations that is one of them.
+ */
+export const nameHeard = ({ kind, of, work, reel }: Verdict): string =>
+  kind === 'reel' ? (reel?.of ?? work) : of
+
 export const isElsewhere = (verdict: Verdict): boolean => spokenOf(verdict).elsewhere !== undefined
 
 /** The same as a field of what is worked out of a verdict, which has none for what is of this folder. */

@@ -211,7 +211,8 @@ describe('two pieces of one title, in two folders', () => {
     expect(await b.before()).toEqual({})
     // They said it of the one here as well, of a part of that role that is gone: that makes no third one of both.
     await isShort(b, 'piano', 2)
-    expect(await b.before(TITLE, cut)).toEqual({ [AGAIN]: broken })
+    const inWords = `"${SHORT}" of piano, last said of main-theme@1`
+    expect(await b.before(TITLE, cut)).toEqual({ [AGAIN]: broken, [OWN]: [inWords] })
     // Of a part that is there it is told of each.
     await isShort(b, 'keys', 3)
     const { [AGAIN]: both = [] } = await b.before(TITLE, cut)

@@ -126,7 +126,7 @@ export async function toldBefore(
     ...(its && fineBefore(name, its, await saidOfVersions(name, all, works))),
   }
   const isSpokenOf = all.some(
-    ({ of, work }) => of === name || work === name || name.startsWith(`${of}-`),
+    ({ of, work, reel }) => [of, work, reel?.of].includes(name) || name.startsWith(`${of}-`),
   )
   if (!records || !isSpokenOf) return before
   const found = await works.open(name).catch(() => undefined)
@@ -173,7 +173,9 @@ function fineBefore(
 function heardLine(name: string, work: KeptWork, all: readonly Verdict[]): string | undefined {
   const own = all.filter(({ of }) => of === name)
   if (own.length > 0) return ownLine(name, own, all)
-  const last = all.filter(({ of }) => name === work.name || of === work.name).at(-1)
+  const last = all
+    .filter(({ of, reel }) => name === work.name || of === work.name || reel?.of === name)
+    .at(-1)
   if (!last) return undefined
   const what = `${last.kind === 'reel' ? 'places of this, last in ' : ''}${last.of}`
   return `The person heard ${what} on ${dayOf(last)}, and said nothing of ${name} itself yet. ${askFor(work.name)}`
@@ -256,10 +258,11 @@ function standingIn(
 /**
  * Everything that was said of something so far, each time by itself and in their
  * own words. Nothing where nothing was. `all` is what was said of the work, and
- * of one variation of it that is what has the number of that one.
+ * of one variation of it that is what has the number of that one, or is on a reel
+ * that was cut from it.
  */
 export function soFarLines({ work, name }: Heard, all: readonly Verdict[]): string[] {
-  const its = name === work.name ? all : all.filter(({ of }) => of === name)
+  const its = name === work.name ? all : all.filter(({ of, reel }) => [of, reel?.of].includes(name))
   if (its.length === 0) return []
   const lines = its.map((each, n) => {
     const on = each.of === name ? '' : `, of ${each.of}`

@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { type JsonObject } from '../../core/json'
 import { setAssetReader } from '../../dsp/assets'
 import { questionOf } from '../listening/questions'
-import { tallyOf } from '../listening/verdicts'
+import { type Liked, tallyOf } from '../listening/verdicts'
 import { type GameReport, PROBLEMS, type Remark, REMARKS, type Report, UNSEEN } from '../report'
 import { besideProfile, trackOf } from '../report/profile'
 import { toldBefore } from '../tools/heard'
@@ -1043,6 +1043,7 @@ describe('what they liked, as {} tells it', () => {
     const words = 'and then it goes on for a while '.repeat(4)
     const many = <T>(its: T): T[] => Array.from({ length: 30 }, () => its)
     const inTen = (all: readonly string[]) => new Map(all.map((code) => [code, 10] as const))
+    const choice = (n: number): Liked => ({ of, sound: `${n} ${words}`, as: 'chords', words })
     const half = { heard: 14, not: 14 }
     for (let answered = 0; answered <= codes.length; answered += 1) {
       // Those that were seldom heard have the longest lines, and all of them are named again for what is open.
@@ -1058,7 +1059,7 @@ describe('what they liked, as {} tells it', () => {
         timed: new Set(codes.filter((_, n) => n % 2 === 0)),
         ...{ missed: inTen(codes), unseen: inTen(Object.keys(UNSEEN)) },
         complaints: many({ work: of, words }),
-        liked: many({ of, sound: words, as: 'chords', words }),
+        ...{ liked: many(choice(0)), disliked: many(0).map((_, n) => choice(n)) },
         blind: { spoilt: half, clean: half, found: half },
         waiting: many({ of, digest: '', answers: new Map(), open: [1, 2, 3, 4, 5, 6] }),
       })
@@ -1095,10 +1096,19 @@ describe('how much they spoke of, as {} tells it', () => {
     await trial()
     await told({ of: 'trial-of-chords@1', said: 'none of them' })
     await told({ of: 'trial-of-chords@1', wrong: ['all of them are too bright'] })
-    expect(await told({})).toEqual(['In 1 trial they chose nothing yet.'])
+    const notLiked = [
+      'What they did not like in trials, the newest first:',
+      '- trial-of-chords@1: "all of them are too bright"',
+    ]
+    expect(await told({})).toEqual(['In 1 trial they chose nothing yet.', ...notLiked])
     await trial()
     await told({ of: 'trial-of-chords@2', wrong: ['2'] })
-    expect(await told({})).toEqual(['They chose in 1 trial. In 1 trial they chose nothing yet.'])
+    expect(await told({})).toEqual([
+      'They chose in 1 trial. In 1 trial they chose nothing yet.',
+      notLiked[0],
+      '- "Slow glass", as chords, in trial-of-chords@2',
+      notLiked[1],
+    ])
     await told({ of: 'trial-of-chords@1', liked: [3] })
     expect((await told({}))[0]).toBe('They chose in 2 trials.')
   })

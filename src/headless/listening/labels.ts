@@ -8,6 +8,7 @@
 
 import { editDistance, listed, plainName } from '../names'
 import { canSay, PROBLEMS, REMARKS, UNSEEN } from '../report'
+import { BANDS } from '../report/profile'
 import { quoted } from '../say'
 import { meantOf, type Subject } from './claims'
 import {
@@ -156,6 +157,20 @@ export function labelsOf(
 }
 
 /**
+ * The same with the bands of a balance for its parts, where a text begins with
+ * what the report says of that. A part that is called like one is not meant there.
+ */
+function withBands(text: string, subject: Subject): Subject {
+  const { claims, parts } = subject
+  const isOnThem = claims.some(({ code, bands }) => bands && codeIn(text, [code]))
+  const isBand = (name: string): boolean =>
+    BANDS.some((band) => plainName(band) === plainName(name))
+  return isOnThem
+    ? { ...subject, parts: [...parts.filter((name) => !isBand(name)), ...BANDS] }
+    : subject
+}
+
+/**
  * The labels of one text, or a sentence on what is wrong with it, without the
  * words of whoever said it. `said` is all they said in that call, and is there
  * for what was wrong alone. `isKept` says that something was kept in these very
@@ -168,8 +183,9 @@ function readOne(
     said,
     isKept = false,
   }: { readonly heard: boolean; readonly said?: string; readonly isKept?: boolean },
-  subject: Subject,
+  its: Subject,
 ): ReadText {
+  const subject = withBands(text, its)
   const { claims, parts, sections, isGame = false } = subject
   // Of anything but a game those that are of one alone are words like any other: "missing: the second verse".
   const known = CODES.filter((code) => isGame || canSay('piece', code))
@@ -394,8 +410,11 @@ function codeLabels(
   const { code } = label
   const said = subject.claims.filter((claim) => claim.told && claim.code === code)
   const of = [...new Set(said.flatMap((claim) => claim.of))]
+  // Of the balance they say it with the name of a band, whichever of them the report tells of.
   const isMeant = (name: string): boolean =>
-    said.some(({ of, beside = [], along = [] }) => [...of, ...beside, ...along].includes(name))
+    said.some(({ of, beside = [], along = [], bands }) =>
+      [...of, ...beside, ...along, ...(bands ? BANDS : [])].includes(name),
+    )
   const isSection = sectionIn(subject)
   const things = apartIn(items, isSection)
   const { names, later, isPlaceFirst, saysMore } = namedIn(things, isMeant, isSection)

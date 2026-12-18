@@ -222,3 +222,9 @@ export const isAsLate = (one: InSeries, other: InSeries): boolean =>
 
 /** A name as it is written: `harbour-at-six@2`. */
 export const versionName = (name: string, version: number | 'draft'): string => `${name}@${version}`
+
+/** The version that one variation of a sound is in: all of them are in one document. */
+export const wholeOf = (of: string): string => {
+  const { name, version } = readWorkName(of)
+  return version === undefined ? of : versionName(name, version)
+}
