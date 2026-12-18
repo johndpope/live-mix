@@ -602,15 +602,17 @@ describe('a section that is silent for most of its time', () => {
     ...{ bars: 4, play: { lead: { notes: [[0, beats, 'C4']] } } },
   })
   /** With a filter over the whole piece, which leaves nothing of the pad while it is shut. */
-  const filtered = (...hz: readonly (readonly [beat: number, hz: number])[]): JsonObject => ({
+  const behind = (cutoffHz: JsonValue): JsonObject => ({
     parts: {
       ...parts,
       pad: {
         ...{ ...parts.pad, effects: ['auto-filter'] },
-        moves: { 'auto-filter.cutoffHz': hz.map((point) => [...point]) },
+        moves: { 'auto-filter.cutoffHz': cutoffHz },
       },
     },
   })
+  const filtered = (...hz: readonly (readonly [beat: number, hz: number])[]): JsonObject =>
+    behind(hz.map((point) => [...point]))
   const [WHOLE, THERE, BESIDE] = [
     'Leave it out, or give it something to play',
     'Leave it out there, or let something be heard in it',
@@ -629,6 +631,11 @@ describe('a section that is silent for most of its time', () => {
         ],
       },
     },
+  }
+  /** Two bars struck on their first and their last beat, and on the first of those that lead into them. */
+  const struckLate: JsonObject = {
+    ...{ bars: 2, pickup: 4 },
+    play: { pad: { notes: [-4, 0, 7].map((beat) => [beat, 1, 'C4']) } },
   }
   /** Four bars, and one that leads into them. */
   const leading: JsonObject = {
@@ -671,10 +678,22 @@ describe('a section that is silent for most of its time', () => {
     // One that fades out goes on for as long as it is written, and so does one that goes round.
     ['B A A', ['B'], WHOLE, { sections: { A: struck(4), B: other() }, mix: { fadeOut: 2 } }],
     ['B A A', ['B'], WHOLE, { sections: { A: struck(4), B: other() }, loop: true }],
+    // The filter is shut from the second time on, so the file is over long before the last, and what is
+    // left would lie where it is silent. Or it is shut the first time, and nothing would be heard there.
+    ...[['B A A A', 18000, 20] as const, ['B A A', 20, 18000] as const].map(
+      ([form, from, to]): [string, readonly string[], string, JsonObject] => [
+        ...([form, ['B'], WHOLE] as const),
+        {
+          sections: { A: { bars: 4, play: { pad: { notes: [[9, 2, 'C4']] } } }, B: other() },
+          ...behind({ lfo: 'square', every: 64, from, to }),
+        },
+      ],
+    ),
     // What leads into the next section is heard in the last time, whichever that is.
     ['A A B', ['A', 'B'], THERE, { sections: { A: struck(2), B: leading } }],
     ['A A A B A B', ['A', 'B', 'A', 'B'], THERE, { sections: { A: struck(2), B: leading } }],
     ['A B A', ['A', 'B'], THERE, { sections: { A: struck(2), B: leading }, loop: true }],
+    ['B A A', ['B', 'A'], THERE, { sections: { A: struck(2), B: leading }, loop: true }],
     // It is as silent then as well where that leaves more than half of it.
     ['A A B', ['B'], WHOLE, { sections: { A: struck(4), B: leading } }],
     // What rings on into the last time is no such lead, and is gone with the first, whether it is held
@@ -693,6 +712,20 @@ describe('a section that is silent for most of its time', () => {
     ['B A A A B', ['B', 'B'], WHOLE, { sections: { A: ledInto, B: other() } }],
     ['B A A B A', ['B', 'B', 'A'], BESIDE, { sections: { A: ledInto, B: other() } }],
     ['B A A', ['B', 'A'], THERE, { sections: { A: { ...ledInto, bars: 4 }, B: other() } }],
+    // A hand slows down at the end, so the last time takes longer than the one before it.
+    ['B A A', ['B'], WHOLE, { sections: { A: struckLate, B: other() }, performing: true }],
+    [
+      ...(['B A A A', ['B', 'A'], BESIDE] as const),
+      {
+        performing: true,
+        sections: { A: { bars: 2, play: { pad: { notes: [[6, 2.5, 'C4']] } } }, B: other(20) },
+      },
+    ],
+    // One that is loose strikes what leads into the next a hair before its beat.
+    [
+      ...(['A A A B', ['B'], WHOLE] as const),
+      { sections: { A: struckLate, B: other() }, feel: { loose: 1 }, tempo: 100 },
+    ],
   ])('is left out of %s with each that is as silent then: %j', async (form, left, how, more) => {
     const problem = await answered(tones(parts, { form, ...more }))
     expect(problem).toMatchObject({ code: 'empty_section', sections: ['A'] })
