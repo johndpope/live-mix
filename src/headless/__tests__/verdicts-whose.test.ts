@@ -217,9 +217,133 @@ describe('what a verdict is on', () => {
   })
 })
 
-// --- Of which kind ---------------------------------------------------------------------------------
+// --- In several folders ----------------------------------------------------------------------------
 
 const DULL = 'it is dull'
+const DROPS = 'the drops'
+const ELSEWHERE = 'What they called wrong in a piece of this title that was made in another folder:'
+
+describe('pieces of one title in several folders', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T18:00:00Z') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** One person with a folder for each of these marks, which has nothing in it yet. */
+  const foldersOf = (...marks: string[]) => {
+    const { host } = studio()
+    return marks.map((mark) => studio({ ...host, works: markedWorks(mark) }))
+  }
+  /** The same with a piece "Rain" in each, which is no other one's. */
+  async function rainIn(...marks: string[]) {
+    const all = foldersOf(...marks)
+    for (const [n, { made }] of all.entries()) {
+      const document = { title: 'Rain', in: marks[n] }
+      await made('Rain', report('Rain', { remarks: [NARROW] }), { document })
+    }
+    return all
+  }
+  /** What is told under a head, line by line. */
+  const under = (text: string, head: string): string[] => {
+    const [, its = ''] = text.split(`${head}\n`)
+    const told = /^(?:- .*\n?)*/.exec(its)?.[0] ?? ''
+    return told.split('\n').flatMap((line) => (line === '' ? [] : [line.slice(2)]))
+  }
+  const said = (words: string): string =>
+    `"${words}" of rain, last said of rain@1 in another folder`
+
+  it('have each their own word on what the reports on all of them say', async () => {
+    const [one, two, here] = await rainIn('one', 'two', HERE)
+    await one.hears({ of: 'rain@1', wrong: ['narrow'] })
+    // That a report is wrong about one of them is no word on another one.
+    await two.hears({ of: 'rain@1', fine: ['narrow'] })
+    expect(under(await here.before(), ELSEWHERE)).toEqual([said('narrow')])
+  })
+
+  it('are told of once where they said the same of two of the others, and twice where one was heard again', async () => {
+    const [one, two, here] = await rainIn('one', 'two', HERE)
+    for (const { hears } of [one, two]) {
+      await hears({ of: 'rain@1', wrong: [DULL], liked: [DROPS] })
+    }
+    expect(under(await here.before(), ELSEWHERE)).toEqual([said(DULL)])
+    const score = (await here.told({})).join('\n')
+    const [complaints, likings] = [
+      'What nothing looks for, in their words, the newest first:',
+      'What they liked, the newest first:',
+    ].map((head) => under(score, head))
+    expect(complaints).toEqual([`rain@1 in another folder: "${DULL}"`])
+    expect(likings).toEqual([`rain@1 in another folder: "${DROPS}"`])
+    await one.made('Rain')
+    await one.hears({ of: 'rain@2', said: 'nice' })
+    const since = `${said(DULL)}, not said again of rain@2 there`
+    expect(under(await here.before(), ELSEWHERE)).toEqual([said(DULL), since])
+  })
+
+  it('have one lesson where the same is wrong in two of them, which is taken off here where one of them is', async () => {
+    const [there, here] = await rainIn(THERE, HERE)
+    for (const { hears } of [here, there]) await hears({ of: 'rain@1', wrong: [DULL] })
+    expect(await here.told({})).toContain(
+      `"${DULL}" anywhere in a piece, said of 2 pieces. If they say it is fine now: keep_verdict {"of":"rain@1","fine":["${DULL}"]}.`,
+    )
+    await here.hears({ of: 'rain@1', fine: [DULL] })
+    expect(await here.lessons()).toEqual([])
+  })
+
+  it('are liked for the same thing each, and that is told once of the piece itself', async () => {
+    const [there, here] = await rainIn(THERE, HERE)
+    for (const { hears } of [there, here]) await hears({ of: 'rain@1', liked: [DROPS] })
+    expect((await here.told({})).join('\n')).toContain(
+      `- rain@1: "${DROPS}"\n- rain@1 in another folder: "${DROPS}"`,
+    )
+    const text = await here.before()
+    expect(text).toContain(`What they liked in this piece, to be kept:\n- rain@1: "${DROPS}"\n`)
+    expect(text).not.toContain('in another folder')
+  })
+
+  it('are two also where nobody knows any more which one was heard', async () => {
+    const [one, two, here] = foldersOf('one', 'two', HERE)
+    // Reels from before one said what it was cut from, of pieces that were thrown away.
+    for (const { reel } of [one, two]) await reel()
+    await one.hears({ of: NAME, yes: [1], wrong: [DULL] })
+    await two.hears({ of: NAME, no: [1] })
+    for (const verdict of await here.kept()) expect(verdict).not.toHaveProperty('digest')
+    expect(await here.score()).toEqual({ hidden_part: { heard: 1, not: 1 } })
+    expect(await here.told({})).toContain('They spoke of 2 works.')
+    await here.made(HARBOUR.title, HARBOUR)
+    expect(await here.lessons()).toContain(
+      `"${DULL}" of harbour-at-six, said once. What is called harbour-at-six@1 here is not the one they heard.`,
+    )
+  })
+
+  it('are that also where the one here has another number, since a sound has its title', async () => {
+    const [there, here] = foldersOf(THERE, HERE)
+    await there.made('Slow tide 3', undefined, { document: { title: 'Slow tide 3', in: THERE } })
+    await there.hears({ of: 'slow-tide-3@1', wrong: [DULL] })
+    await here.made('Slow tide 3', report('Slow tide 3'), { kind: 'sound' })
+    expect((await here.made('Slow tide 3')).name).toBe('slow-tide-3-2@1')
+    expect(under(await here.before('Slow tide 3'), ELSEWHERE)).toEqual([
+      `"${DULL}" of slow-tide, last said of slow-tide-3@1 in another folder`,
+    ])
+  })
+
+  it('are not known by the parts of the one that is here', async () => {
+    const [there, here] = await rainIn(THERE, HERE)
+    // The second version has the very parts of the piece in hand.
+    const parts = { keys: 'felt-piano' }
+    await here.made('Rain', undefined, { document: { title: 'Rain', parts } })
+    await here.made('Snow')
+    await there.hears({ of: 'rain@1', liked: [DROPS] })
+    await here.hears({ of: 'snow@1', liked: ['the start'] })
+    // So neither is any nearer than the other, and what was said last comes first.
+    const others = ['snow@1: "the start"', `rain@1 in another folder: "${DROPS}"`]
+    expect(under(await here.before('Fog'), 'What they liked in others:')).toEqual(others)
+  })
+})
+
+// --- Of which kind ---------------------------------------------------------------------------------
+
 /** What a lesson says of one thing: where it was said, and that it was once. */
 const saidOnce = (words: string, of: string): string => `"${words}" of ${of}, said once.`
 
@@ -236,11 +360,11 @@ describe('a sound, a rehearsal and a piece of one title', () => {
     async (kind) => {
       const { made, hears, before, lessons } = studio()
       const { name } = await made('Rain', report('Rain'), { kind })
-      await hears({ of: name, wrong: [DULL], liked: ['the drops'] })
+      await hears({ of: name, wrong: [DULL], liked: [DROPS] })
       for (const title of ['Rain', 'Snow']) {
         const text = await before(title)
         expect(text).not.toContain(DULL)
-        expect(text).not.toContain('the drops')
+        expect(text).not.toContain(DROPS)
       }
       expect(await lessons()).toEqual([saidOnce(DULL, 'rain')])
     },

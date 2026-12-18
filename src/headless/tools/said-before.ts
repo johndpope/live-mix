@@ -37,11 +37,15 @@ const LETTERS_LIKED = 100
 /** It can be the same piece, begun again in another place, and it can be another. */
 const OF_ITS_TITLE = 'a piece of this title that was made in another folder'
 
-const toldUnder = (head: string, all: readonly string[], most: number): string[] => [
-  ...(all.length > 0 ? [head] : []),
-  ...all.slice(0, most).map((line) => `- ${line}`),
-  ...(all.length > most ? [`- and ${all.length - most} more`] : []),
-]
+/** Each line is told once: of two pieces in two other folders nothing in it says which of them it is of. */
+const toldUnder = (head: string, lines: readonly string[], most: number): string[] => {
+  const all = [...new Set(lines)]
+  return [
+    ...(all.length > 0 ? [head] : []),
+    ...all.slice(0, most).map((line) => `- ${line}`),
+    ...(all.length > most ? [`- and ${all.length - most} more`] : []),
+  ]
+}
 
 const likedLine = (its: Liked): string => {
   const { sound, as, words } = its

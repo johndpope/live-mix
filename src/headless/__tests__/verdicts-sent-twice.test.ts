@@ -94,19 +94,43 @@ describe('the same call twice in a row', () => {
     expect((await kept()).map(({ of }) => of)).toEqual([OF, 'rain@1'])
   })
 
-  it('is one where another file of the same folder was heard meanwhile', async () => {
+  /** The folder of what somebody bounced, with a path that is longer than any name of a work. */
+  const FOLDER = `/home/ada/${'Bounces for the label/'.repeat(4)}`
+  const [ONE, TWO] = ['lib:aaaabbbbcccc', 'lib:ddddeeeeffff']
+  it.each<[string, readonly [string, string][], number]>([
+    [
+      'one where another file of the same folder was heard meanwhile',
+      [
+        ['First.wav', ONE],
+        ['Second.wav', TWO],
+      ],
+      2,
+    ],
+    [
+      'one where another file was heard meanwhile that lay at its place',
+      [
+        ['Mix.wav', ONE],
+        ['Mix.wav', TWO],
+      ],
+      2,
+    ],
+    [
+      'said again where they spoke of the same file at another place meanwhile',
+      [
+        ['Mix.wav', ONE],
+        ['Mix 2.wav', ONE],
+      ],
+      3,
+    ],
+  ])('is %s', async (_, files, count) => {
     const { reel, told, kept } = studio()
-    const folder = `/home/ada/${'Bounces for the label/'.repeat(4)}`
-    for (const [name, digest] of Object.entries({
-      First: 'lib:aaaabbbbcccc',
-      Second: 'lib:dddd',
-    })) {
+    for (const [n, [file, digest]] of files.entries()) {
       const cutFrom = { kind: 'file', digest } as const
-      await reel({ ...REEL, title: `Reel of ${name}`, of: `${folder}${name}.wav`, cutFrom })
+      await reel({ ...REEL, title: `Reel ${'ab'[n]}`, of: `${FOLDER}${file}`, cutFrom })
     }
-    const [one, other] = ['first', 'second'].map((name) => ({ of: `reel-of-${name}@1`, yes: [1] }))
+    const [one, other] = ['reel-a@1', 'reel-b@1'].map((of) => ({ of, yes: [1] }))
     for (const each of [one, other, one]) await told(each)
-    expect((await kept()).map(({ of }) => of)).toEqual([one.of, other.of])
+    expect(await kept()).toHaveLength(count)
   })
 
   it('is one where its report was told beside recordings meanwhile', async () => {

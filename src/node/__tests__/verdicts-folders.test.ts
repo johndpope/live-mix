@@ -192,19 +192,30 @@ describe('two pieces of one title, in two folders', () => {
 
   it('are held to what both of them can be measured by', async () => {
     const [a, b] = [at('a'), at('b')]
-    const work = await a.make(1)
-    // As it is kept where the piece has a part by that name.
-    await writeVerdict(diskRecords(home), work, {
-      ...{ of: work.name, kind: 'piece', title: TITLE, work: work.name, digest: digestIn(work) },
-      ...{ folder: await a.host.works.mark?.(), when: '2026-12-13T18:00:00.000Z', turn: 1 },
-      labels: [{ words: SHORT, about: 'keys', heard: true, told: false }],
-    })
-    const { [AGAIN]: broken = [], ...rest } = await b.before(TITLE, 'C4:0.25 r:0.75 E4:0.25 r:0.75')
+    /** They say it of a new version, as it is kept where that has a part by this name. */
+    const isShort = async ({ host, make }: typeof a, about: string, day: number): Promise<void> => {
+      const work = await make(day)
+      await writeVerdict(diskRecords(home), work, {
+        ...{ of: work.name, kind: 'piece', title: TITLE, work: work.name, digest: digestIn(work) },
+        ...{ folder: await host.works.mark?.(), when: `2026-12-1${day}T18:00:00.000Z`, turn: day },
+        labels: [{ words: SHORT, about, heard: true, told: false }],
+      })
+    }
+    const cut = 'C4:0.25 r:0.75 E4:0.25 r:0.75'
+    await isShort(a, 'keys', 1)
+    const { [AGAIN]: broken = [], ...rest } = await b.before(TITLE, cut)
     expect(broken).toHaveLength(1)
     expect(broken[0]).toContain('last said of main-theme@1 in another folder, and')
     expect(rest).toEqual({})
     // Where it is not so in the piece in hand there is nothing to tell.
     expect(await b.before()).toEqual({})
+    // They said it of the one here as well, of a part of that role that is gone: that makes no third one of both.
+    await isShort(b, 'piano', 2)
+    expect(await b.before(TITLE, cut)).toEqual({ [AGAIN]: broken })
+    // Of a part that is there it is told of each.
+    await isShort(b, 'keys', 3)
+    const { [AGAIN]: both = [] } = await b.before(TITLE, cut)
+    expect(both.map((line) => line.includes(' in another folder, and'))).toEqual([false, true])
   })
 
   it('are two works where all that was said is counted, and each is named with where it is', async () => {
