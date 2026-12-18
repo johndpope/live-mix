@@ -1,6 +1,6 @@
 {
   "name": "@kieranklaassen/live-mix",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A mixing engine on raw Web Audio with tracks, sends, a transport, clips, live input and WASM devices, and a program that makes music and sound effects in Node with no browser.",
   "type": "module",
   "license": "MIT",
