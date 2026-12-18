@@ -38,6 +38,12 @@ export interface PartRows {
    * of it later, in the same rows: with what they come to where they meet it.
    */
   readonly wet: Float32Array
+  /**
+   * All that the effects over the whole give back of what it has in each band,
+   * at once and later, where it plays that. Absent where there are none, since
+   * that is `bands` then.
+   */
+  readonly inAll?: Float32Array
   /** Whether what was made for it is more than next to nothing. However soft it is, the mix brings it to its place. */
   readonly sounds: boolean
   /** What its moves and those of its group make of its loudness over the whole piece, in dB, and what is left when it steps back for another. */
@@ -56,7 +62,7 @@ export interface PartRows {
 }
 
 /** What there is of a part behind some effects: what was given back at once, and what came later. */
-type Laid = Pick<PartRows, 'power' | 'bands' | 'wet'>
+type Laid = Required<Pick<PartRows, 'power' | 'bands' | 'wet' | 'inAll'>>
 
 /**
  * Every part of a finished piece as it is in the file, which is `file` in rows
@@ -249,6 +255,7 @@ function laidBehind(
     power: new Float64Array(power.length),
     bands: new Float32Array(bands.length),
     wet: new Float32Array(wet.length),
+    inAll: new Float32Array(bands.length),
   }))
   const longest = Math.max(0, ...rows.map(({ power }) => power.length))
   for (let row = 0; row < longest; row += 1) {
@@ -266,6 +273,7 @@ function laidBehind(
           const own = bands[row * BANDS + band] * share
           left += own * BAND_WEIGHTS[band]
           lies[to * BANDS + band] += own
+          laid[n].inAll[row * BANDS + band] += own
           laid[n].wet[to * BANDS + band] += wet[row * BANDS + band] * share
         }
         if (before > 0) laid[n].power[to] += (power[row] * left) / before
@@ -280,13 +288,15 @@ function between(least: Laid, most: Laid, up: Float32Array): Laid {
   // A part that is followed past the end of the file is taken for the most there.
   const at = (from: Float32Array, to: Float32Array): Float32Array =>
     to.map((top, n) => from[n] + (top - from[n]) * (up[n] ?? 1))
-  const [bands, wet] = [at(least.bands, most.bands), at(least.wet, most.wet)]
+  const [bands, wet, inAll] = (['bands', 'wet', 'inAll'] as const).map((of) =>
+    at(least[of], most[of]),
+  )
   const all = most.bands.map((dry, n) => dry + most.wet[n])
   const { power } = behind({ power: most.power, bands: all }, (row, band) => {
     const n = row * BANDS + band
     return all[n] > 0 ? (bands[n] + wet[n]) / all[n] : 0
   })
-  return { power, bands, wet }
+  return { power, bands, wet, inAll }
 }
 
 /**

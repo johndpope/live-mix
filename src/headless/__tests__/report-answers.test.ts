@@ -98,6 +98,11 @@ const crowd = (parts: Readonly<Record<string, readonly [Role, number]>>): JsonOb
 const allPlay = (...parts: readonly string[]): JsonObject =>
   Object.fromEntries(parts.map((name) => [name, ALL_OF_IT]))
 
+/** What puts an echo of all that sounds in the place of it. */
+const ECHO_ALONE = {
+  mix: { effects: [{ device: 'delay', params: { timeSec: 0.3, feedback: 0, mix: 1 } }] },
+}
+
 /** The one problem of a piece, once the change it names has left the piece with none. */
 async function answered(document: JsonObject): Promise<Problem> {
   const made = await reporter.of(document)
@@ -229,6 +234,14 @@ describe('a part that is covered', () => {
     }
     // Turned up by 12 dB it gives back as much of the pad as there is without it: twice as much in all, to the power of 0.7.
     expect((await heardAt(12)) / (await heardAt(0))).toBeGreaterThan(1.4)
+  })
+
+  it('is turned up as far as ever where an echo over the whole is all that is heard', async () => {
+    const parts = crowd({ lead: ['lead', 0], pad: ['pad', -3] })
+    const document = tones(parts, {}, { play: allPlay('lead', 'pad') })
+    const { try: change } = await answered(document)
+    const problem = await answered(changePiece(document, ECHO_ALONE).document)
+    expect(problem).toMatchObject({ code: 'hidden_part', parts: ['pad', 'lead'], try: change })
   })
 
   it('is told of once with what goes along with it, and by itself where that rests', async () => {
@@ -988,6 +1001,21 @@ describe('a part in the way of a bass', () => {
       expect(JSON.stringify(problem.try)).toContain(`"lowCut":${cut}`)
     },
   )
+
+  it('is told of and cut off as ever where an echo over the whole is all that is heard', async () => {
+    const pad = { sound: 'high in its band', level: -8 }
+    const each = { lead: { sound: 'mid' }, bass: { sound: 'deep' }, pad }
+    // The weaker of the two is stronger in B, which is told of first.
+    const play = { lead: 'C4:8', bass: 'C4:8', pad: ALL_OF_IT }
+    const document = tones(grouped(['lead', 'pad'], each), {
+      groups: { one: { effects: [dull] } },
+      sections: { A: { bars: 2, play, moves: { 'bass.level': -3 } }, B: { bars: 2, play } },
+      form: 'A B',
+    })
+    const { said, at, try: change } = await answered(document)
+    const problem = await answered(changePiece(document, ECHO_ALONE).document)
+    expect(problem).toMatchObject({ code: 'crowded_low_end', said, at, try: change })
+  })
 
   it.each(['pad', 'bass'])(
     'is cut off no less far where "%s" is in a group that goes through no effect',

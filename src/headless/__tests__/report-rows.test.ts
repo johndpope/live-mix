@@ -383,6 +383,18 @@ describe('a part in the finished piece', () => {
     expect(Math.abs(bell.moved)).toBeLessThan(0.1)
   })
 
+  it('has in all what an echo over the whole gives back of it, in the place where it is struck', async () => {
+    const late = { device: 'delay', params: { timeSec: 1, feedback: 0, mix: 1 } }
+    const rendered = await made({
+      parts: { puff: 'puff' },
+      sections: { A: { bars: 1, play: { puff: { steps: 'x...............' } } } },
+      mix: { loudness: -30, effects: [late] },
+    })
+    const [{ inAll = new Float32Array() }] = rowsIn(rendered)
+    const struck = all(inAll.slice(0, 5 * BANDS))
+    expect(apart(struck, all(bandsOf(rendered.audio)))).toBeLessThan(1)
+  })
+
   it('meets what an echo over the whole gives back of it', async () => {
     // The echo comes after 220 rounds of the tone, so the two are in step while both sound.
     const echo = { device: 'delay', params: { timeSec: 0.5, feedback: 0, mix: 0.5 } }
