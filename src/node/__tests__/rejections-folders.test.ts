@@ -477,15 +477,18 @@ describe('a rejection that was kept before what the sound was made from was kept
     await game.before('door@1')
     const no = 'door@1 "Door" is not offered again ("too dull").'
     expect(await film.says({ reject: ['door@1'], said: 'too dull' })).toBe(
-      `${no} What an earlier live-mix kept against door@1 is of this one alone now: another door@1, in another folder, is offered again until it is rejected there.`,
+      `${no} It was rejected already ("far too shrill"), and this takes the place of that. What an earlier live-mix kept against door@1 is of this one alone now: another door@1, in another folder, is offered again until it is rejected there.`,
     )
-    expect(await film.says({ reject: ['door@1'], said: 'too dull' })).toBe(no)
+    expect(await film.says({ reject: ['door@1'], said: 'too dull' })).toBe(
+      `${no} That was said already, and stays.`,
+    )
     // What comes with the package is the same one in every folder.
-    for (const said of ['too shrill', 'far too shrill']) {
-      expect(await film.says({ reject: ['owl'], said })).toBe(
-        `owl is not offered again ("${said}").`,
-      )
-    }
+    expect(await film.says({ reject: ['owl'], said: 'too shrill' })).toBe(
+      'owl is not offered again ("too shrill").',
+    )
+    expect(await film.says({ reject: ['owl'], said: 'far too shrill' })).toBe(
+      'owl is not offered again ("far too shrill"). It was rejected already ("too shrill"), and this takes the place of that.',
+    )
   })
 
   it('ends what was allowed of it once it is rejected again, and says so', async () => {
