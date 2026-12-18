@@ -631,9 +631,12 @@ the name was not that of one thing.
 | `profile`                | What it is read beside, this once: recordings, by their name in `make_profile`, or `"none"` for an even mix. Unless given, a piece is read beside what it goes by, which `profile` of `make_music` changes |
 
 What was made here is answered with the report it was kept with, unless a
-stretch or one variation is asked for. Of a file with more than two channels the
-first two are measured. Where they are silent, the answer says in which channel its
-sound is.
+stretch or one variation is asked for. Beside recordings a stretch is told where it
+lies [and no more](./report.md#what-a-piece-goes-by). Of a file with more than two
+channels the first two are measured. Where they are silent, the answer says in which
+channel its sound is. A folder is no sound, and the answer says what is done with one:
+`make_profile` measures the recordings in it, for a piece to be read beside them, and
+`add_sounds` is for what a piece is to play.
 
 ### `find_sounds`
 

@@ -70,8 +70,9 @@ What they gave for an earlier piece is kept, and \`make_profile\` with \`{}\` li
 }
 \`\`\`
 
-- Send \`"profile": "quiet records"\` with a piece once. It and every version of it are then read beside those recordings, and no longer beside an even mix.
-- The line that begins with "beside" tells how far the piece lies from the nearest of them, in what, and what brings it nearer. What it neither names nor counts needs nothing.
+- If its answer says that one lies outside the others, ask whether it belongs to them.
+- Send \`"profile": "quiet records"\` with a piece once. It and every version of it are then read beside those and not beside an even mix.
+- A line of the report tells how far the piece lies from the nearest, in what, and what brings it nearer. \`measure_audio\` names what it only counts. What it neither names nor counts needs nothing. "In three rounds at most" is three in all, from the first report that says it.
 - It knows nothing of whether a piece is good. What the person likes stays, also where it lies outside.
 
 ## Which sound it is to be
@@ -2350,7 +2351,7 @@ Online players bring all to about -14. What that costs your piece, the answer ha
 
 ## Three takes
 
-1. **Tone.** Bring the balance within 2 dB of eight finished mixes made here: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. The band of the tune may stay 3 dB over: the chain puts low mids 3 dB further under the bass. Slow music may have up to 11 dB less sub and 6 more mids, as five pieces did, and quiet music up to 7 less highs and air. One piano alone keeps its own balance. With a \`profile\`, go by its line instead. What is off by more than 5 belongs to the parts, and so do mids and highs, which have no knob. Of the rest first turn what is furthest off: 2 dB of \`low\` give 1.2 of sub, of \`body\` 1 of low mids, of \`presence\` 1.6 of upper mids, and of \`air\` 1.5, and hiss as much. The chain itself takes up to 6 dB of upper mids: a mix that had few gets \`presence\` 0. Then measure the biggest section alone (\`measure_audio\`, \`from\`, \`to\`): it may lack low mids.
+1. **Tone.** Bring the balance within 2 dB of eight finished mixes made here: sub 0, bass +1, low mids -2, mids -1, upper mids -3.5, highs -1, air -2. The band of the tune may stay 3 dB over: the chain puts low mids 3 dB further under the bass. Slow music may have up to 11 dB less sub and 6 more mids, and quiet music up to 7 less highs and air. One piano alone keeps its own balance. With a \`profile\`, go by its line instead. What is off by more than 5 belongs to the parts, and so do mids. Of the rest first turn what is furthest off: 2 dB of \`low\` give 1.2 of sub, of \`body\` 1 of low mids, of \`presence\` 1.6 of upper mids, of a \`parametric-eq\` at 6500 Hz 1.4 of highs, and of \`air\` 1.5, and hiss as much. The chain itself takes up to 6 dB of upper mids: a mix that had few gets \`presence\` 0. Then measure the biggest section alone (\`measure_audio\`, \`from\`, \`to\`): it may lack low mids.
 2. **Clip.** Where too much is held down, turn \`saturator.driveDb\` up by 1. If the peak lies over 1 dB under \`peak\`, turn it back by that. A \`peak\` 1 dB lower asks for 1 more.
 3. **Density.** If the loudest section lies more than 4 dB over the whole, its \`moves\` get \`"mix.level": -1\`, or -2.
 

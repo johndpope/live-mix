@@ -308,11 +308,12 @@ person's, which no later word of a model changes.
 What a tool answers can have the names of your files and folders in it. The server
 sends that to the client and to nobody else. What the client does with it, such as
 handing it to a model that runs somewhere else, is up to the client. Where `make_profile`
-is given a folder with no sound file in it, it names those folders in it that have one, in
-themselves or up to two levels further in. Of the others it says how many there are, and
-not what they are called. It looks into 400 folders at most, and into none that the system
-does not let it open. How many of the others were not looked into to the end it says too,
-since there can be sound files in those all the same.
+is given a folder, it names those folders in it that have a sound file, in themselves or up
+to two levels further in, since it measures only what lies in the folder itself. Where
+nothing does, it also says how many others there are, and not what they are called. It looks
+into 400 folders at most, and into none that the system does not let it open. How many of the
+others were not looked into to the end it says then too, since there can be sound files in
+those all the same.
 
 ### How far a call is
 

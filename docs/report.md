@@ -573,41 +573,51 @@ they measure under what the person calls that music:
 ```
 
 `of` takes files, sounds of the library, what was made here, and a folder for
-the sound files that lie in it. With none in a folder itself, the answer names
-those folders in it that lead to one, and says how many others there are and how
-many of those it [did not look into to the end](./mcp.md#what-it-answers).
+the sound files that lie in it. Those that lie in a folder further in are left
+out, and the answer names the folders that lead to one, so that each can be named
+as well. With none in a folder itself nothing is measured, and the answer also
+says how many others there are in it and how many of those it [did not look into
+to the end](./mcp.md#what-it-answers).
+
 `"add": true` adds to a profile. `"forget": true` takes out what `of` names, and
 without `of` it deletes the profile and ends what is still being measured for it.
-A call with nothing in it lists them all, with what the recordings reached and
-how much room there is past that. `make_music` and `measure_audio` take the name
-as `profile`. The report then says where the piece lies, in its first line and in
-one of its own:
+What measures the same is one recording to a profile, whatever it was named as
+when it was added, so naming a copy takes the recording out. The answer says so,
+with the call that brings it back. A call with nothing in it lists all profiles,
+with what the recordings reached and how much room there is past that.
+
+`make_music` and `measure_audio` take the name as `profile`. The report then says
+where the piece lies, in its first line and in one of its own:
 
 ```
-Harbour at six: 1 problem, and outside "quiet piano records" in air, sub and highs. 13.2 s, 4 bars, 84 BPM, D minor
+Harbour at six: 1 problem, and outside "quiet piano records" in air, sub and highs. 11.8 s, 4 bars, 84 BPM, D minor
 
-beside those 3 recordings (too_peaky and lopsided): outside in air +6.9, sub +4.4 and highs +3.6 dB from the nearest; at -13.3 LUFS its last limiter holds 12 dB and makes it 5.6 dB denser: leave 3.7 dB of that to the limiter, and 1.9 dB to drive; duller sounds, a filter that closes, or an EQ that lowers "presence" and "air" take back its highs
+too_peaky and lopsided beside "quiet piano records", 3 recordings: outside in air +6.9, sub +4.4 and highs +3.6 dB from the nearest; at -13.6 LUFS its last limiter holds 12 dB and makes it 5.8 dB denser, as dense as they are: leave 3.8 dB of that to the limiter, and 2 dB to drive on parts, groups or the mix; an EQ that lowers "low" and "air" brings it nearer; duller sounds, a filter that closes, or a "parametric-eq" on the mix that lowers 6500 Hz take back its highs
 balance, in dB beside their middle: sub +5.0, bass -0.2, low mids +0.1, mids -0.3, upper mids +6.4, highs +13.4, air +14.1
 ```
 
 Each distance is told from the lowest or the highest of the recordings, and
 never from the edge of [the room](#how-far-they-span) past them. The line begins
-with the codes that [an answer](#what-a-person-said) can give for what it says.
-What lies in that room is near enough, and is told as that, with how far it is.
-What cannot be compared is named after it: what the piece has and none of the
-recordings has, and what nobody knows of it, as the loudness of a sound of a
-quarter of a second. For a piece the line ends with what brings it nearer: [how
-it gets as dense](#as-loud-and-as-dense), and what changes its loudness, its
-sides or its highs. A file is what it is, and is told nothing of that. The line
-under it has each of the seven bands beside the middle one of the recordings.
+with the codes that [an answer](#what-a-person-said) can give for what it says,
+where there is one. What lies in that room is near enough, and is told as that,
+with how far it is. What cannot be compared is named after it: what the piece has
+and none of the recordings has, and what nobody knows of it, as the loudness of a
+sound of a quarter of a second. For a piece the line ends with [what brings it
+nearer](#what-brings-it-nearer), and with [how it gets as
+dense](#as-loud-and-as-dense). A file is what it is, and is told nothing of that.
+The line under it has each of the seven bands beside the middle one of the
+recordings.
 
 A report is to get no more than 250 characters longer than it is beside an even
 mix, not counting what [the person said is fine](#what-is-told-of-it-afterwards). Where
 there is no room for all of it, what is near enough goes first where
 something else lies outside, and then the words get fewer. What lies least far
-outside is counted then and not named. Of what else is worth a look one thing is
-told in full, and then no more than the codes. The last of what to do goes after
-that, and the codes of the line itself at the very end.
+outside is counted then and not named, but how loud the piece is and what the line says
+what to do about are named before the rest. Of what else is worth a look one thing is
+told in full, and then no more than the codes. What to do about three of the figures
+stays longer than that, and the codes of the line itself go at the very end.
+`measure_audio` names each figure that lies outside, however many there are, and what
+it says can get longer for that.
 
 Three things that are said beside an even mix are said beside the recordings
 alone: `lopsided` is a band over what they span, `dark` is highs under it, and
@@ -629,7 +639,52 @@ One that is wider than all of them is not told that nothing stands in a room.
 
 Nothing is rendered or measured again for this, so what was made last week can
 be read beside recordings that are named today. One of the recordings itself is
-read beside the others, which the line says. It is known by what it measures.
+read beside the others, which the line says. It is known by what it measures. So
+that is also how to find out whether a recording is in a profile, which keeps no
+names: `measure_audio` with the recording as `of` and the name as `profile`.
+
+### What brings it nearer
+
+What the line tells to do about a band was tried on the sixty pieces that [the
+room](#how-far-they-span) was measured with: on those that lie outside in it beside
+three of the others. Each got as many dB of it as it lay outside by. This is how much
+of that way it went:
+
+| Outside in            | What is told                                           | Pieces | Of the way it had to go |
+| --------------------- | ------------------------------------------------------ | -----: | ----------------------: |
+| Sub, by 10 dB or less | `low` of an `ambient-eq` on the mix                    |     14 |            0.44 to 0.86 |
+| Low mids              | its `body`                                             |     10 |            0.38 to 0.63 |
+| Upper mids            | its `presence`                                         |     10 |            0.72 to 0.87 |
+| Highs                 | a `parametric-eq` on the mix, with `band3Freq` at 6500 |     10 |            0.56 to 0.77 |
+| Air                   | `air` of an `ambient-eq` on the mix                    |      8 |            0.74 to 0.84 |
+
+All 52 were near enough in that figure then. One more, a piece of the tests that
+lacked 6 dB of its sub, or of its low mids, still lay 0.2 dB outside. `low` and
+`body` took another figure past the recordings in 5 of 24, and the others in none.
+In the piece above three were done at once, `low` at -4.4, `air` at -6.9 and
+the `parametric-eq` at -3.6 dB, and it came out near enough in everything.
+
+`presence` is told for the highs only where the upper mids lie outside on the same
+side. Turned by 6 dB, up and down in ten pieces, it moved the highs by 1.6 to 3.9 dB
+and the upper mids by 4.0 to 5.5. The `parametric-eq` moved the highs by 3.4 to 4.6
+and the upper mids by 0.7 to 1.3.
+
+A piece that lacks more than 10 dB of sub plays next to nothing there, so an EQ finds
+nothing to lift: with `low` at its end eight of eight still lay outside. With their bass
+an octave lower all six that have one came nearer, and two of them near enough.
+
+Eight pieces that were too narrow came near enough in two ways. With every part but the
+bass and the drums at a `"pan"` of 0.5, by turns to the left and to the right, they were
+1.0 to 8.0 dB wider, and with a space at -4 dB on those parts 0.7 to 10.2. For one that is
+too wide the line says where a `spread` has to stand. At 0.5 each of ten pieces came out
+6 dB narrower.
+
+The line says nothing of what to do about the bass, the mids and the range. A
+`parametric-eq` moved the bass by 0.15 to 0.51 of the way in ten pieces and the mids by
+0.23 to 0.52 in ten. The level of the part that has most of a band did it by anything
+from nothing to 0.87, and the level of a section moved the range by no more than 0.54 of
+the way in four. Where the line has nothing to do about what lies outside, the report asks
+for no change at its end.
 
 ### What is kept of a recording
 
@@ -677,13 +732,24 @@ often in its air and its highs. What lies outside is a place to look at, and no
 mistake. With 12 dB of room for a band 52 of the 60 would lie outside in one
 figure at most, and only 413 of the 540 in three or more.
 
+One recording that is unlike the others widens the span for all of them: what lies
+between it and the others is near enough then. So where a profile of three or more is
+made or added to, `make_profile` says which one lies outside the others in the most
+figures, if those are four or more and more than any other of them has. It names three
+of the figures and has the call that takes the recording out. No report says it again.
+This was tried on the same sixty pieces. Of the 420 sets of three to six pieces of one
+kind 7 to 14 in 100 got that sentence. Of 3,000 sets for each size with one piece of
+another kind among them, 62 to 71 in 100 got it for that piece, and 3 or 4 for a wrong
+one.
+
 ### What a piece goes by
 
 A piece goes by the profile that `make_music` was last given for it. That is
 kept in the folder `beside` next to the profiles. The piece is read beside those
 recordings from then on, and so is each version after it, whether it is changed
 from that piece, written anew under its title, or put right from a draft.
-`profile` names another one, and `"none"` goes back to an even mix.
+`profile` names another one, and `"none"` goes back to an even mix. Where that
+changed anything the answer says so, with the call that brings the recordings back.
 `describe_sounds` says which one a piece goes by. Where it cannot be kept, as on
 a full disk, the answer says so. Where it cannot be read, the piece is read beside
 an even mix, and the answer says that and what to do. Where that is so of a draft,
@@ -701,6 +767,11 @@ With `profile` it reads it beside that once and keeps nothing, and the answer
 says what the piece goes by and how to change it. A file and a sound effect go
 by nothing, and can be read beside recordings in the same way.
 
+A stretch, which `from` and `to` cut out, is held against recordings that are whole,
+and a stretch of any of those can lie outside them too. So of one the line says that and
+where it lies, and nothing else: it has no code, the range is not compared, and nothing is
+asked for that would bring it nearer.
+
 A profile is meant by its name whatever its capitals, accents and signs are.
 With a name that no profile has, or that of one that cannot be read, nothing is
 made, and the piece is kept as a draft, so that only the name has to be sent
@@ -717,11 +788,12 @@ the recordings are. It takes how far the peaks of the piece lie over its
 loudness before the limiter, and how far they may: as far as they do in the
 finished piece where that is near enough to the recordings, and else as far as
 in the least dense of them. In the lines above the piece came out as dense as
-they are, and there are 5.6 dB between the two. The limiter can take 3.7 of
-them, and 1.9 are left for the piece itself. All of that is so at the loudness that
+they are, and there are 5.8 dB between the two. The limiter can take 3.8 of
+them, and 2 are left for the piece itself. All of that is so at the loudness that
 is named: the one that was asked for, or the one that the piece came to where it
 missed that, as here, where -12 LUFS were asked. A piece that is denser than each
-of the recordings is told nothing of this.
+of the recordings is told nothing of this, and neither is one that is near enough
+to them where less than half a dB is left for drive.
 
 The limiter takes less than it holds, because loudness goes along with the
 peaks. Held down by 6 dB, eleven pieces came out 2.4 to 5.0 dB denser. How much
@@ -762,10 +834,11 @@ made has none either. Nothing is said of these.
 
 ### What it does not know
 
-The rooms rest on pieces that this engine made, and on no recording. A profile
-of recordings that have little in common spans nearly everything, and nothing
-warns of that. A recording is known again by its figures alone, so a copy that
-was changed counts as another one.
+The rooms, what brings a piece nearer and which recording is unlike the others were
+measured on pieces that this engine made, and on no recording. A profile of recordings
+that have little in common spans nearly everything, and no more is told of that than
+the one that stands out. A recording is known again by its figures alone, so a copy
+that was changed counts as another one.
 
 Ten recordings of five minutes took a minute, and up to 1.9 GB of memory, on a
 computer with four cores that had other work as well. A call waits 40 seconds
