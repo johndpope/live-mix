@@ -160,6 +160,16 @@ describe('what they say of a version once they spoke of one that was made later'
     expect((await told({ of: FIRST, fine: [BASS], said })).join()).not.toContain('made later')
   })
 
+  it('still names one that was made after both that one message has as fine', async () => {
+    const { hears, told } = await evenings()
+    await hears({ of: THIRD, wrong: [BASS] })
+    const said = 'the bass was fine in the first one, and in the second'
+    await hears({ of: SECOND, fine: [BASS], said })
+    expect(await told({ of: FIRST, fine: [BASS], said })).toContain(
+      stands(THIRD, 'hidden_part of "bass"'),
+    )
+  })
+
   it('says nothing of the later one that had it right where one after that has it wrong again', async () => {
     const { hears, own } = await evenings()
     await hears({ of: SECOND, fine: [BASS] })
@@ -176,6 +186,20 @@ describe('what they say of a version once they spoke of one that was made later'
     await reel({ ...REEL, places: [{ ...REEL.places[1], number: 1, at }] })
     expect((await hears({ of: NAME, yes: [1] })).join()).not.toContain('made later')
     expect((await own())[0]).toContain(`last said of ${SECOND}`)
+  })
+
+  it('says nothing of it either where they heard it there since at one of its places', async () => {
+    const { made, hears, reel } = studio()
+    const at = [{ seconds: 3 }, { seconds: 33 }]
+    const remarks = HARBOUR.remarks.map((its) => (its.code === 'narrow' ? { ...its, at } : its))
+    for (const version of [1, 2]) {
+      const document = { title: HARBOUR.title, version }
+      await made(HARBOUR.title, { ...HARBOUR, remarks }, { document })
+    }
+    await hears({ of: SECOND, fine: ['narrow'] })
+    await reel({ ...REEL, of: SECOND })
+    await hears({ of: NAME, yes: [2] })
+    expect((await hears({ of: FIRST, wrong: ['narrow'] })).join()).not.toContain('made later')
   })
 
   it('names nothing as right of which a part is still wrong', async () => {
@@ -370,6 +394,19 @@ describe('the answer to a liking of a sound that they never wanted to hear again
     expect(first).toBe(`${liked} ${plays}`)
   })
 
+  it('says that what they did not like is still offered only where some of it is', async () => {
+    const { trial, hears } = studio()
+    await trial()
+    await hears({ reject: ['felt-piano'], said: 'never again' })
+    const lines = [`Kept for ${OF}.`, 'They did not like 1, "Felt Piano", as chords.']
+    expect(await hears({ of: OF, wrong: ['1'] })).toEqual(lines)
+    expect(await hears({ of: OF, wrong: ['1', '2'] })).toEqual([
+      ...lines,
+      'They did not like 2, "Slow glass", as chords.',
+      'What they did not like is still offered: "reject" is for what they never want again.',
+    ])
+  })
+
   it('says of one that a model turned down that the person did not, and how that is taken back', async () => {
     const library = libraryOf({ [PACKS]: DISK[PACKS] })
     const [{ entry }] = (await library.search({ named: 'Dumpster', limit: 1 })).hits
@@ -471,6 +508,8 @@ describe('what they said of something made here, of which another one has the na
     await its.hears({ of: OF, wrong: ['1'] })
     expect(await disliked()).toEqual([`They did not like ${here}`])
     await its.hears({ of: OF, liked: ['1', '2'] })
+    // A word on the one is none on the other.
+    expect((await likings(its))[1]).toEqual([`- ${gone}`, `- ${here}`])
     await its.hears({ reject: [name] })
     expect((await likings(its))[1]).toEqual([`- ${gone}`])
     expect(under(await next(), LIKED)).toEqual([`- ${gone}`])

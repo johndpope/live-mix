@@ -14,6 +14,7 @@ import {
   type Close,
   type Moment,
   type NoteReport,
+  OVER_LOUDNESS,
   type Problem,
   type Remark,
   type Report,
@@ -1745,5 +1746,57 @@ describe('what a report said of a version and nobody answered there', () => {
     expect(await left()).toEqual(['low_thirds of harbour-at-six@1'])
     await hears(its, { no: [1] })
     expect(await left()).toEqual([])
+  })
+
+  it('goes by the report on that very version, whatever another folder has under its name', async () => {
+    const { host, hears, likes, left } = asked()
+    const [its, another] = [3, 11].map((bar) => said({ remarks: [thirds([inBar(bar)])] }))
+    await hears(its, { no: [1] })
+    await likes(its)
+    expect(await left()).toEqual([])
+    const other = person(hostOf({ records: host.records, works: markedWorks('another-folder') }))
+    // What was made there before tells its versions from the ones here.
+    await other.hears({ ...another, title: 'Low tide' })
+    for (let n = 0; n < 2; n += 1) await other.hears(another)
+    await other.tell({ of: 'harbour-at-six@2', liked: ['it'] })
+    // That is what is left there, and no word on this one.
+    expect(await left()).toEqual(['low_thirds of harbour-at-six@2'])
+  })
+
+  it('is left where what is kept does not say what a reel asks about it', async () => {
+    const { hears, likes, left, keptBefore } = asked()
+    const at = [inBar(3)]
+    const lopsided = said(
+      { remarks: [{ code: 'lopsided', said: 'so', at }] },
+      { balance: [0, 9, 0, 0, 0, 0, 0] },
+    )
+    await hears(lopsided, { no: [1] })
+    await likes(lopsided)
+    expect(await left()).toEqual([])
+    await keptBefore('whole')
+    expect(await left()).toEqual(['lopsided of harbour-at-six@2'])
+
+    // Beside recordings hits can stick out, and no more is kept of those than what they are called.
+    const peaky = said({ remarks: [{ code: 'too_peaky', said: 'so', at }] })
+    const outside = [{ figure: OVER_LOUDNESS, by: 3 }]
+    const recordings = { title: 'Rain songs', of: 3, balance: [], outside, near: [] }
+    await hears(peaky, { no: [1] })
+    await likes(peaky)
+    await likes({ ...peaky, profile: recordings })
+    expect((await left()).slice(1)).toEqual(['too_peaky of harbour-at-six@5'])
+  })
+
+  it('is left where the next word on that version was held against a report that says it no more', async () => {
+    const { host, likes, tell, left } = asked()
+    await likes(said({ remarks: [DARK] }))
+    await tell({ of: 'harbour-at-six@1', liked: ['the ending'] })
+    // It can have been read beside some recordings by then, which are as dark.
+    const all = (await host.records?.all('verdicts')) ?? []
+    const last = Math.max(...all.map(({ record }) => Number(record.turn)))
+    for (const { name, record } of all.filter((each) => each.record.turn === last)) {
+      const report = { ...(record.report as JsonObject), remarks: [] }
+      await host.records?.keep('verdicts', name, { ...record, report })
+    }
+    expect(await left()).toEqual(['dark of harbour-at-six@1'])
   })
 })

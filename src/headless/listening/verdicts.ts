@@ -258,7 +258,7 @@ function asKept(its: Verdict): Verdict {
   const { kind, work, reel } = its
   const whole = wholeOf(work)
   if (kind !== 'reel' || kindSaid(its) === 'file' || whole === work) return its
-  return { ...its, work: whole, ...(reel && { reel: { ...reel, of: reel.of ?? work } }) }
+  return { ...its, work: whole, ...(reel && { reel: { ...reel, of: work } }) }
 }
 
 /** Whether each of these is a text, or is not there. */

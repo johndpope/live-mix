@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
 import { asDocument, type ReelDocument, type TrialDocument } from '../listening/kept'
-import { digestIn, notLikedIn } from '../listening/verdicts'
+import { digestIn, notLikedIn, verdictsOrNone } from '../listening/verdicts'
 import { saidOfVersions } from '../tools/heard'
 import { measureAudio } from '../tools/measure-audio'
 import { callTool } from '../tools/tool'
@@ -310,25 +310,32 @@ describe('what was said at a reel of a file', () => {
     )
   })
 
-  it('is on the file, also where something that was made here has a name like its place', async () => {
-    const its = studio()
-    await its.made('Mix wav', HARBOUR)
-    await its.reel(cutOf('./mix.wav', ONE))
-    const [, line] = await its.told({ of: reelOf(1), yes: [1] })
-    expect(line).toBe('The report was right about hidden_part (place 1).')
-    expect((await its.kept())[0]).toMatchObject({ work: './mix.wav', digest: ONE })
-  })
+  describe.each([
+    ['its place', 'Mix wav', './mix.wav'],
+    ['its place, which reads as one variation of that', 'Mix', './mix@1-2'],
+  ])('where something that was made here has a name like %s', (_, title, place) => {
+    it('is on the file', async () => {
+      const its = studio()
+      await its.made(title, HARBOUR)
+      await its.reel(cutOf(place, ONE))
+      const [, line] = await its.told({ of: reelOf(1), yes: [1] })
+      expect(line).toBe('The report was right about hidden_part (place 1).')
+      for (const all of [await its.kept(), await verdictsOrNone(its.host)]) {
+        expect(all).toMatchObject([{ work: place, digest: ONE, reel: { of: place } }])
+      }
+    })
 
-  it('is on none of the versions of that, also where nobody can say of which kind it is', async () => {
-    const its = studio()
-    const { name } = await its.made('Mix wav', HARBOUR)
-    await its.reel(cutOf('./mix.wav', ONE))
-    await its.hears({ of: reelOf(1), no: [1] })
-    const { works } = its.host
-    const open = () => Promise.reject(new Error('it cannot be read'))
-    for (const each of [works, { ...works, open }]) {
-      expect(await saidOfVersions(name, await its.kept(), each)).toEqual([])
-    }
+    it('is on none of the versions of that, also where nobody can say of which kind it is', async () => {
+      const its = studio()
+      const { name } = await its.made(title, HARBOUR)
+      await its.reel(cutOf(place, ONE))
+      await its.hears({ of: reelOf(1), no: [1] })
+      const { works } = its.host
+      const open = () => Promise.reject(new Error('it cannot be read'))
+      for (const each of [works, { ...works, open }]) {
+        expect(await saidOfVersions(name, await its.kept(), each)).toEqual([])
+      }
+    })
   })
 })
 

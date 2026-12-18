@@ -641,6 +641,17 @@ describe('a later word that something is fine', () => {
     // Then it is no word on another piece either, which that one bears out.
     expect(all(said('low tide', 1, there('strings')))).toEqual(both)
     expect(all(said('low tide', 2, there('strings')))).toEqual([])
+    // So it is where one message says both, and that it was fine in the older one first.
+    const message = { said: 'the strings are there in the first, and gone in the second' }
+    const told = [said('low tide', 1, there('strings')), said('low tide', 2, gone('strings'))]
+    const inOne = told.map((its) => ({ ...its, ...message }))
+    expect(inShort(lessonsOf(history(harbour, ...inOne)))).toEqual(both)
+    // It becomes none once they say no to the later one in a reel, which is a word on that alone.
+    const [yes, no] = [true, false].map((is) => inReel('low tide', 2, answer(is, 'strings')))
+    const older = said('low tide', 1, there('strings', true))
+    expect(inShort(lessonsOf(history(harbour, yes, older, no)))).toEqual([
+      `${gone('pad').words} | parts | pad`,
+    ])
     // What they say of the later one after that begins anew.
     const [good, bad] = [said('low tide', 1, there('strings')), said('low tide', 2, gone('bass'))]
     expect(inShort(lessonsOf(history(harbour, good, bad)))).toEqual([
