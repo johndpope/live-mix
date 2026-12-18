@@ -755,6 +755,18 @@ describe('a part in the way of a bass', () => {
     expect(JSON.stringify(change)).toContain('"lowCut":250')
   })
 
+  it('is cut off no higher beside a bass that rests in half of the bars', async () => {
+    // By all four bars the bass is three dB softer than where it is heard, and the cut would be at 250 Hz.
+    const parts = {
+      ...{ ...LEAD, bass: { sound: 'deep', level: -6 } },
+      pad: { sound: 'deep and high', level: 12 },
+    }
+    const play = { lead: 'C4:16', bass: 'r:8 C4:8', pad: { ...ALL_OF_IT, at: [0, 8] } }
+    const { measured, try: change } = await answered(tones(parts, {}, { bars: 4, play }))
+    expect(Math.round(measured ?? NaN)).toBe(8)
+    expect(JSON.stringify(change)).toContain('"lowCut":200')
+  })
+
   it('is cut off where it lies while the bass plays, and not where it lies elsewhere', async () => {
     // Fourteen seconds later, and without the bass, it plays a tone that a cut takes far more of.
     const parts = {
