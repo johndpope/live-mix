@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { noteName } from '../entry'
-import { cardOf, stems } from '../search-card'
+import { cardOf, namedByAll, stems } from '../search-card'
 import { findInstruments } from '../sets'
 import { type Fact, type LibraryEntry, type LibrarySound } from '../types'
 import { type Making, madeSound } from './made-sounds'
@@ -76,6 +76,26 @@ describe('the folders of an entry', () => {
       folders: expect.stringContaining(stems(['soft'])),
       goes: null,
     })
+  })
+})
+
+describe('a name that has every one of some words', () => {
+  const has = (name: string, ...words: string[]): boolean =>
+    namedByAll(words)(cardIn([madeSound(`Dusty Kicks/${name}.wav`)]))
+
+  it('has them in any order, or others that say the same', () => {
+    expect(has('Slow Kick Warm Alder', 'warm', 'slow')).toBe(true)
+    expect(has('xy_808_lantern', '808', 'sub')).toBe(true)
+  })
+
+  it('has them all by itself, whatever its folder says', () => {
+    expect(has('Warm Kick Alder', 'warm', 'slow')).toBe(false)
+    expect(has('Warm Kick Alder', 'warm', 'dusty')).toBe(false)
+  })
+
+  it('is no more than called so by one word', () => {
+    expect(has('Warm Kick Alder', 'warm')).toBe(false)
+    expect(has('Warm Kick Alder')).toBe(false)
   })
 })
 

@@ -107,17 +107,24 @@ export function workOf(
     const slurs = ready?.slurs
     // An instrument that cannot go on from one note to the next strikes them all.
     const isStruck = ({ slurred }: Sounding): boolean => !slurs || !slurred
+    const reads = ready?.zones ?? own
+    const settings = isTold && !ready ? { velocity: 1 } : undefined
+    // What goes sooner than the rest once it ends, and what goes later, has a hand of its own each.
+    const fades = new Set(sounds.flatMap(({ fadeSec }) => fadeSec ?? []))
     const ways: Way[] = [
       {
-        notes: played(sounds.filter(isStruck)),
-        reads: ready?.zones ?? own,
-        settings: isTold && !ready ? { velocity: 1 } : undefined,
+        notes: played(sounds.filter((each) => isStruck(each) && each.fadeSec === undefined)),
+        ...{ reads, settings },
       },
       {
         notes: played(sounds.filter((each) => !isStruck(each))),
         reads: slurs?.zones,
         settings: slurs?.settings,
       },
+      ...[...fades].map((release) => ({
+        notes: played(sounds.filter(({ fadeSec }) => fadeSec === release)),
+        ...{ reads, settings: { ...settings, release } },
+      })),
       // Of none of its recordings an instrument cannot be made.
     ].filter(({ notes }) => notes.length > 0)
     const begins = ring ? -ring.before : at - before
@@ -308,7 +315,7 @@ async function inHands(
   signal?: AbortSignal,
 ): Promise<Hand[]> {
   if (!reads) return [way]
-  const loaded = await reads(struckIn(job, way.notes), signal)
+  const loaded = await reads(struckIn(job, way), signal)
   return loaded.map(({ notes, zones }) => ({
     ...{ ...way, zones },
     notes: notes.map((i) => way.notes[i]),
@@ -322,7 +329,7 @@ async function inHands(
  */
 function struckIn(
   { moves, patch, sampleRate }: StretchJob,
-  notes: readonly JobNote[],
+  { notes, settings }: Pick<Hand, 'notes' | 'settings'>,
 ): StruckNote[] {
   const { instrument } = patch
   const descriptor = instrument && describeStockWasmDevice(instrument.deviceId)
@@ -335,7 +342,7 @@ function struckIn(
       .reduce((most, { value }) => Math.max(most, value), from)
   const faster = 2 ** ((highest('tune', tune) - tune + (highest('fine', fine) - fine) / 100) / 12)
   // Whoever reads them adds what the usual release takes. Any more that a move makes of it is counted here.
-  const rings = RELEASED * highest('release', release)
+  const rings = RELEASED * (settings?.release ?? highest('release', release))
   return notes.map(({ note, gain, frames }) => ({
     ...{ note, gain },
     seconds: (frames / sampleRate + rings) * faster - (RELEASED - 1) * release,

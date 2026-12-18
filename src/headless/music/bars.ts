@@ -19,6 +19,7 @@ interface Finding {
   readonly bar?: number
   /** Asked for only when the issue is shown: looking for what is near takes long in a long text. */
   readonly near?: () => readonly string[]
+  readonly usual?: true
 }
 
 /** What a reader has to say about a text, gathered as it goes. */
@@ -34,18 +35,27 @@ export class Findings {
     this.mends.push({ message, bar })
   }
 
+  /** Says that `bars` of something, or of `what`, go into a section more than once. */
+  repeats(bars: number, section: number, what = ''): void {
+    const over = section % bars
+    const end = over === 0 ? '' : `, the last time cut off after ${over}`
+    const again = `${bars === 1 ? 'repeats' : 'repeat'} to fill ${section}${end}`
+    this.mends.push({ message: `${counted(bars, 'bar')}${what} ${again}`, usual: true })
+  }
+
   /** The issues, what is wrong first and each kind in the order of the bars. */
   list(): TextIssue[] {
     const place = ({ bar }: Finding): number => bar ?? Number.MAX_SAFE_INTEGER
     const issue =
       (kind: TextIssue['kind']) =>
-      ({ message, bar, near }: Finding): TextIssue => {
+      ({ message, bar, near, usual }: Finding): TextIssue => {
         const names = near?.() ?? []
         return {
           kind,
           message,
           ...(bar === undefined ? {} : { bar }),
           ...(names.length > 0 ? { near: names } : {}),
+          ...(usual && { usual }),
         }
       }
     const all = this.wrongs.length + this.mends.length
@@ -81,13 +91,6 @@ export function barsOf(text: string): string[] {
   if (bars.length > 1 && bars[0].trim() === '') bars.shift()
   if (bars.length > 1 && bars[bars.length - 1].trim() === '') bars.pop()
   return bars
-}
-
-/** That `bars` of something go into a section more than once. */
-export function repeats(bars: number, section: number, what = ''): string {
-  const over = section % bars
-  const end = over === 0 ? '' : `, the last time cut off after ${over}`
-  return `${counted(bars, 'bar')}${what} ${bars === 1 ? 'repeats' : 'repeat'} to fill ${section}${end}`
 }
 
 /**

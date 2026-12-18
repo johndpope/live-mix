@@ -70,9 +70,16 @@ if (!plan.ok) console.warn(plan.reason)
 | `loop`           | none               | `{ start, end, crossfade or crossfadeSec, mode }`; `end` is one past the last frame          |
 | `loop.mode`      | `'continuous'`     | `'continuous'` loops through the release; `'sustain'` leaves the loop when the key is let go |
 | `roundRobin`     | none               | `{ group, position, length }`: of the zones of one group, the next position plays each note  |
+| `choke`          | none               | `{ group, by, fadeSec }`: which strokes end it, as below                                     |
 
 `normalizeZoneMap` fills the defaults in and reports what it had to correct;
 `compactZone` takes them out again.
+
+`choke` is how a closed hat ends the open one: `group` is what the strokes of a zone count for,
+a whole number from 1, `by` lists the groups whose strokes end it, and `fadeSec` is how long it
+takes to go. The device does nothing with it. It is for whoever strikes the notes, as
+[a piece](./pieces.md#the-drums-of-a-kit) does, and for the
+[files of samplers](./instrument-formats.md#what-ends-what) that say it.
 
 ### What plays
 

@@ -157,6 +157,27 @@ describe('a whole document', () => {
     expect(made).toEqual([9])
   })
 
+  it('says what is as usual after all the rest, so that a long list of it hides nothing', async () => {
+    const again: Issue[] = Array.from({ length: 14 }, (_, i) => ({
+      ...{ kind: 'mended', path: `bar ${i + 1}`, message: 'comes again', usual: true },
+    }))
+    const last: Issue = { kind: 'mended', path: 'walk', message: 'leaves six bars empty' }
+    const repeating: Craft<number> = {
+      ...tunes,
+      read: async (document, ...its) => {
+        const read = await tunes.read(document, ...its)
+        return { ...read, issues: [...again, last] }
+      },
+    }
+    const { text } = await makeWith(repeating, { tune: RAIN }, host, {})
+    const lines = text.split('\n')
+    const from = lines.indexOf('filled in or mended:')
+    expect(lines.slice(from + 1, from + 4)).toEqual([
+      ...['- walk: leaves six bars empty', '- bar 1: comes again', '- bar 2: comes again'],
+    ])
+    expect(lines[from + 13]).toBe('- and 3 more')
+  })
+
   it('is the next version of its title, set against the one before', async () => {
     await done({ tune: RAIN })
     const text = await done({ tune: { ...RAIN, number: 5 } })

@@ -19,6 +19,7 @@ import { type InstrumentSound, type PartSound } from './format'
 import { FAMILY_ROLES } from './roles'
 import { drumsOf } from './shelf-kit'
 import { readied } from './shelf-ready'
+import { stopsOf } from './shelf-stops'
 import { loadZones } from './shelf-zones'
 import { type FoundSound } from './sounds'
 import { handOfRecording } from './whose-hand'
@@ -94,9 +95,11 @@ function ofInstrument(shelf: Shelf, instrument: LibraryInstrument, workers: Work
   const { lowNote, highNote, zones } = instrument
   const plays = zonesPlayed(shelf, instrument, zones)
   const drums = drumsOf(shelf, instrument)
+  const stops = stopsOf(shelf, instrument)
+  const kit = { plays, ...(stops && { stops }) }
   // A kit is as loud as its drums were struck.
-  if (drums) return { role: 'drums', drums, plays }
-  return readied(shelf, instrument, { range: [lowNote, highNote], plays }, workers)
+  if (drums) return { role: 'drums', hand: 'drums', drums, ...kit }
+  return readied(shelf, instrument, { range: [lowNote, highNote], ...kit }, workers)
 }
 
 /** Recordings over the keys, each read once the notes that play it are known. */

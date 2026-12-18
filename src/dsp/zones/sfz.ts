@@ -10,8 +10,9 @@
 // hivel, tune, transpose, pitch_keytrack, volume, amplitude, pan, offset, end,
 // loop_mode, loop_start, loop_end, loop_crossfade, seq_length, seq_position,
 // note_offset, octave_offset, ampeg_attack and ampeg_release (as hints),
-// amp_veltrack and amp_velcurve_N (as `rangeDb`: a map cannot say them), and
-// the conditions, the chance, the fades and the levels of sfz-when.ts;
+// amp_veltrack and amp_velcurve_N (as `rangeDb`: a map cannot say them), group
+// and off_by with off_mode and off_time (sfz-choke.ts), and the conditions, the
+// chance, the fades and the levels of sfz-when.ts;
 // <control>, <global>, <master>, <group> and <region> inheritance; #define,
 // and #include through a resolver the caller gives.
 
@@ -25,6 +26,7 @@ import {
   type StruckZone,
   type WrittenInstrument,
 } from './report'
+import { endEachOther, endingOf, type Struck } from './sfz-choke'
 import {
   atItsLevel,
   atRest,
@@ -205,13 +207,17 @@ const ALIASES = new Map([
   ['loopmode', 'loop_mode'],
   ['loopstart', 'loop_start'],
   ['loopend', 'loop_end'],
+  ['polyphony_group', 'group'],
+  ['offby', 'off_by'],
 ])
 
+/** The opcodes that are a word. The case of a sample's name can count. */
+const WORDS = new Set(['sample', 'loop_mode', 'off_mode'])
 /** The opcodes that are one number and wait for nothing. */
 const NUMBERS = new Set([
   ...['lovel', 'hivel', 'tune', 'transpose', 'pitch_keytrack', 'volume', 'amplitude', 'pan'],
   ...['offset', 'end', 'loop_start', 'loop_end', 'loop_crossfade', 'seq_length', 'seq_position'],
-  ...['ampeg_attack', 'ampeg_release'],
+  ...['ampeg_attack', 'ampeg_release', 'group', 'off_by', 'off_time'],
 ])
 /** What draws how loud a region is struck, by the velocity that each of them is of. */
 const CURVE = /^amp_velcurve_(\d{1,3})$/
@@ -244,7 +250,7 @@ type Section = Map<string, (region: Region) => void>
 const ALWAYS: Range = [0, 1]
 
 /** A region that plays at rest, and what is settled once all of them are known. */
-interface Take extends Placed, Pick<StruckZone, 'gainAt'> {
+interface Take extends Placed, Struck, Pick<StruckZone, 'gainAt'> {
   chance: Range
   /** Its place in a sequence, and how many places that has. */
   position: number
@@ -255,9 +261,14 @@ interface Take extends Placed, Pick<StruckZone, 'gainAt'> {
   said: string[]
 }
 
+/** A region that nobody hears, by what the file has to have it so. */
+interface Unheard extends Placed, Struck {
+  readonly by: string
+}
+
 /** An opcode the reader has a use for, or undefined. */
 function opcodeOf(name: string, rest: Rest): Opcode<Region> | undefined {
-  if (name === 'sample' || name === 'loop_mode') {
+  if (WORDS.has(name)) {
     const set = ({ words }: Region, value: string) =>
       words.set(name, name === 'sample' ? value : value.toLowerCase())
     return { slot: name, is: 'word', set }
@@ -474,6 +485,7 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
   const rest = atRest(events)
   const left: Left = { regions: new Map(), articulations: new Map() }
   const takes: Take[] = []
+  const unheard: Unheard[] = []
   const control = new Map<string, string>()
   const levels = LEVELS.map((): Section => new Map())
   let own: Section | undefined
@@ -497,6 +509,24 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
       sampleless += 1
       return
     }
+    const said: string[] = []
+    const ending = endingOf(region.words, region.numbers, said)
+    const end = number('end', 0)
+    const onKeys = () => within(region, 'keys', number('lokey', 0), number('hikey', 127))
+    const atVelocities = () =>
+      within(region, 'velocities', number('lovel', 0), number('hivel', 127))
+    const offKeys = Math.min(number('lokey', shift), number('hikey', shift)) < shift
+    if (ending.group !== undefined && !offKeys && (sample.startsWith('*') || end === -1)) {
+      const [[loKey, hiKey], [loVel, hiVel]] = [onKeys(), atVelocities()]
+      if (playsAtRest(region, { regions: new Map(), articulations: new Map() })) {
+        unheard.push({
+          ...{ by: end === -1 && !sample.startsWith('*') ? 'end=-1' : `sample=${sample}`, ending },
+          ...{ switches: region.switches, fades: region.fades },
+          zone: { sample, rootKey: loKey, loKey, hiKey, loVel, hiVel },
+        })
+        return
+      }
+    }
     if (sample.startsWith('*')) {
       unsupported.add(`sample=${sample}`)
       return
@@ -506,18 +536,15 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
       amplitude: number('amplitude', 100),
       pan: number('pan', 0),
     })
-    const end = number('end', 0)
     // A region switched off: a key of -1 before the keys were moved, or an end of -1. Where no
     // condition keeps it out there is nothing to say of it.
-    const off = Math.min(number('lokey', shift), number('hikey', shift)) < shift || end === -1
-    if (off && region.reason === undefined) return
-    const [loKey, hiKey] = within(region, 'keys', number('lokey', 0), number('hikey', 127))
-    const [loVel, hiVel] = within(region, 'velocities', number('lovel', 0), number('hivel', 127))
+    if ((offKeys || end === -1) && region.reason === undefined) return
+    const [loKey, hiKey] = onKeys()
+    const [loVel, hiVel] = atVelocities()
     const places = Math.max(1, number('seq_length', 1))
     const [position, length] = placeOf(region, number('seq_position', 1), places)
     if (!playsAtRest(region, left)) return
 
-    const said: string[] = []
     const zone: Zone = {
       sample: `${control.get('default_path') ?? ''}${sample}`.replace(/\\/g, '/'),
       rootKey: number('pitch_keycenter', 60),
@@ -554,6 +581,7 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
       attack: region.numbers.get('ampeg_attack'),
       release: region.numbers.get('ampeg_release'),
       gainAt: struckBy(region),
+      ending,
       said,
     })
   }
@@ -631,6 +659,9 @@ export function parseSfz(text: string, options: SfzReadOptions = {}): ParsedInst
 
   const kept = struck(takes, rest, left)
   takeTurns(kept)
+  for (const { by } of endEachOther(kept, struck(unheard, rest, { ...left, regions: new Map() }))) {
+    unsupported.add(by)
+  }
   const zones = kept.map(({ zone }) => zone)
   for (const name of control.keys()) {
     const set = /^set_(?:hd|real)?cc(\d+)$/.exec(name)
@@ -725,6 +756,18 @@ export function writeSfz(map: ZoneMap, options: SfzWriteOptions = {}): WrittenIn
     if (zone.roundRobin) {
       put('seq_length', zone.roundRobin.length)
       put('seq_position', zone.roundRobin.position)
+    }
+    const { group, by = [], fadeSec } = zone.choke ?? {}
+    if (group !== undefined) put('group', group)
+    if (by.length > 0) put('off_by', by[0])
+    if (by.length > 1) {
+      warnings.push(
+        `${zone.sample}: strokes of ${by.length} groups end it and a region can name one, so the others are left out`,
+      )
+    }
+    if (fadeSec !== undefined) {
+      put('off_mode', 'time')
+      put('off_time', fadeSec)
     }
     lines.push(`<region> ${opcodes.join(' ')}`)
   }

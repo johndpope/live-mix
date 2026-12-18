@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { type PlanarAudio } from '../../core/render/encode'
 import { type HeardFile } from '../../library/hear-file'
 import { UNREADABLE, type SoundLibrary } from '../../library/library'
+import { listed } from '../../library/formats/sentences'
 import { type LibraryEntry, type LibrarySound, type SoundPlace } from '../../library/types'
 import { cleaned, quoted } from '../../library/words'
 import { openInside } from './inside'
@@ -98,7 +99,14 @@ async function whyNot(at: Looking, entry: LibraryEntry): Promise<string | null> 
     const trouble = await troubleWith(at, entry)
     return trouble && inWords(entry, trouble)
   }
-  const lacks = `The instrument ${quoted(entry.name)} lacks a recording`
+  const its = `The instrument ${quoted(entry.name)} lacks`
+  const { lacks: away = [] } = entry.own ?? {}
+  if (away.length > 0) {
+    const [what, are, isOn] =
+      away.length === 1 ? ['a recording', 'is', 'it is'] : ['recordings', 'are', 'they are']
+    return `${its} ${what}: ${listed(away.map(quoted), NEAR)}, which ${are} in no folder of the library that is there now. Connect the disk that ${isOn} on, or name the folder again.`
+  }
+  const lacks = `${its} a recording`
   for (const id of new Set(entry.zones.map(({ sound }) => sound))) {
     const sound = at.library.get(id)
     if (sound?.type !== 'sound') {
@@ -114,9 +122,12 @@ async function whyNot(at: Looking, entry: LibraryEntry): Promise<string | null> 
   return null
 }
 
-/** Others like an entry that can be played now, the nearest first. */
-async function near(at: Looking, { id }: LibraryEntry): Promise<LibraryEntry[]> {
-  const { hits } = searchFinal(at.library, at.waiting, { like: id, limit: NEAR_AMONG })
+/** Others like an entry that can be played now, the nearest first. No recording has the drums or the keys of an instrument. */
+async function near(at: Looking, { id, type }: LibraryEntry): Promise<LibraryEntry[]> {
+  const { hits } = searchFinal(at.library, at.waiting, {
+    ...{ like: id, limit: NEAR_AMONG },
+    ...(type === 'instrument' && { type }),
+  })
   const found: LibraryEntry[] = []
   for (const { entry } of hits) {
     if ((await whyNot(at, entry)) === null) found.push(entry)
@@ -206,7 +217,9 @@ const isSamePlace = (one: SoundPlace, other: SoundPlace): boolean =>
   one.folder === other.folder &&
   one.path === other.path &&
   one.stretch?.from === other.stretch?.from &&
-  one.stretch?.to === other.stretch?.to
+  one.stretch?.to === other.stretch?.to &&
+  one.stretch?.fade === other.stretch?.fade &&
+  one.stretch?.turned === other.stretch?.turned
 
 /** Whether a file has to be unpacked elsewhere, as it was when it was heard, and nothing here does that any more. */
 async function isShut({ reader, signal }: Looking, root: string, path: string): Promise<boolean> {

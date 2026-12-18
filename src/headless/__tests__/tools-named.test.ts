@@ -4,7 +4,18 @@
 import { describe, expect, it } from 'vitest'
 
 import { madeId } from '../../library/__tests__/made-sounds'
-import { entryNamed, folderOf, isFileName, isPlace } from '../tools/named'
+import { comparedName, versionIn } from '../../library/instruments/own-file'
+import { type LibraryInstrument } from '../../library/types'
+import { type ToolLibrary } from '../tools/library'
+import { AS_SAID, JUST_SO } from '../tools/likeness'
+import {
+  entriesNamed,
+  entryNamed,
+  folderOf,
+  isFileName,
+  isPlace,
+  recordingNamed,
+} from '../tools/named'
 import { type Disk, libraryOf, listed } from './tools-support'
 
 const DISK: Disk = {
@@ -50,6 +61,48 @@ describe('a sound of the library that a call names', () => {
     for (const asked of ['gulls', 'Gulls.oga']) expect(await idFound(asked)).toBe(madeId(8))
   })
 
+  it('is known by what each of its files is called where a sound is asked for, though the library calls it one thing', async () => {
+    const copies = libraryOf({
+      '/music/Old': [
+        listed('Disk 1/BD 12.wav', { number: 1 }),
+        listed('Disk 2/Round kick.wav', { number: 1 }),
+        listed('Disk 2/Dull kick.wav', { number: 2 }),
+        listed('Disk 1/BD 14.wav', { number: 3 }),
+        listed('Disk 2/Hard kick.wav', { number: 3 }),
+        listed('Disk 1/BD 15.wav', { number: 4 }),
+        listed('Disk 3/Hard kick.wav', { number: 4 }),
+      ],
+    })
+    await copies.correct(madeId(2), { by: 'person', name: 'my felt kick' })
+    for (const [asked, number, name] of [
+      ['round-kick', 1, 'BD 12'],
+      ['Disk 2/Round kick.wav', 1, 'BD 12'],
+      ['Dull kick', 2, 'my felt kick'],
+    ] as const) {
+      expect(await recordingNamed(copies, asked), asked).toMatchObject({
+        entry: { id: madeId(number) },
+        said: expect.stringMatching(
+          new RegExp(`^".+[ -]kick" is a file of what the library calls "${name}"$`),
+        ),
+      })
+    }
+    expect(await recordingNamed(copies, 'Hard kick')).toMatchObject({
+      entry: { id: madeId(3) },
+      said: `2 sounds have a file called "Hard kick", and the one in "Disk 1" as "BD 14.wav" was taken. The others: ${madeId(4)} in "Disk 1" as "BD 15.wav"`,
+    })
+    // One that a person said no to is taken where there is no other.
+    expect(await recordingNamed(copies, 'Hard kick', ({ id }) => id === madeId(3))).toMatchObject({
+      entry: { id: madeId(4) },
+      said: '2 sounds have a file called "Hard kick", and the one in "Disk 1" was taken. 1 more was rejected',
+    })
+    expect(await recordingNamed(copies, 'BD 12')).toEqual({ entry: copies.get(madeId(1)) })
+    expect(await recordingNamed(copies, 'Disk 3/Round kick')).toBeUndefined()
+    expect(await recordingNamed(copies, 'Round')).toBeUndefined()
+    // Whoever asks for anything of that name can mean something else.
+    expect(await entryNamed(copies, 'Round kick')).toBeUndefined()
+    expect(await entriesNamed(copies, 'Round kick', AS_SAID, 'instrument')).toEqual([])
+  })
+
   it('is looked for in the folder that stands before its name', async () => {
     expect(await idFound('Clean Drums/Kick 01')).toBe(madeId(2))
     expect(await idFound('Clean Drums/Kicks/Kick 01.wav')).toBe(madeId(2))
@@ -83,10 +136,76 @@ describe('a sound of the library that a call names', () => {
     })
   })
 
+  it('is a recording alone, or an instrument alone, where that is what is asked for', async () => {
+    const kick = { entry: { id: madeId(3) } }
+    expect(await recordingNamed(library, 'Kick 02')).toMatchObject(kick)
+    expect(await recordingNamed(library, madeId(3))).toMatchObject(kick)
+    const [cello, ...others] = await entriesNamed(library, 'cello', AS_SAID, 'instrument')
+    expect([cello.type, others]).toEqual(['instrument', []])
+    expect(await recordingNamed(library, 'cello')).toBeUndefined()
+    expect(await recordingNamed(library, cello.id)).toBeUndefined()
+    expect(await entriesNamed(library, 'Kick 02', AS_SAID, 'instrument')).toEqual([])
+  })
+
   it('is not guessed from a name that is only like one', async () => {
     for (const asked of ['Kick', 'a dusty break', 'Kick 1', '', '/', 'drums/']) {
       expect(await entryNamed(library, asked), asked).toBeUndefined()
     }
+  })
+})
+
+describe('the name of an instrument that was made here', () => {
+  /** The library with one of that name, whose versions are named as they are on a disk. */
+  async function withOwn(name: string, of = library): Promise<[ToolLibrary, LibraryInstrument]> {
+    const [entry] = await entriesNamed(library, 'cello', AS_SAID, 'instrument')
+    if (entry.type !== 'instrument') throw new Error('there is none')
+    const missing = `there is no version 9 of "${name}": the newest is ${name}@2`
+    const own: ToolLibrary = {
+      ...of,
+      instruments: {
+        folder: '/home/instruments',
+        named: (asked) => {
+          if (asked === `${name}@9`) return { wrong: missing }
+          return comparedName(versionIn(asked).name) === comparedName(name)
+            ? { name, version: 2, entry }
+            : undefined
+        },
+        byId: () => undefined,
+        text: () => Promise.reject(new Error('nobody reads it')),
+        keep: () => Promise.reject(new Error('nobody writes it')),
+      },
+    }
+    return [own, entry]
+  }
+
+  it('leads to it before all else of that name, or says why that version is not there', async () => {
+    const [own, entry] = await withOwn('Kick 01')
+    expect(await entryNamed(own, ' Kick 01 ')).toEqual({ entry })
+    expect(await entryNamed(own, 'kick_01@2')).toEqual({ entry })
+    expect(await recordingNamed(own, 'Kick 01')).toMatchObject({ entry: { type: 'sound' } })
+    expect(await entryNamed(own, 'Kick 01@9')).toEqual({
+      wrong: 'there is no version 9 of "Kick 01": the newest is Kick 01@2',
+      near: [],
+    })
+  })
+
+  it('leads past one that a person said no to, where something else is called so', async () => {
+    const [own, entry] = await withOwn('Kick 01')
+    const isOut = (each: { readonly id: string }): boolean => each.id === entry.id
+    expect(await entryNamed(own, 'Kick 01', isOut)).toMatchObject({ entry: { name: 'Kick 01' } })
+    const [alone, its] = await withOwn('attic machine')
+    expect(await entryNamed(alone, 'attic machine', isOut)).toEqual({ entry: its })
+  })
+
+  it('does not take the place of a recording that is written just so, where a sign tells the two apart', async () => {
+    const signs = libraryOf({ '/music/Signs': [listed('Thump #1.wav', { number: 30 })] })
+    const [own, entry] = await withOwn('Thump 1', signs)
+    expect(await entryNamed(own, 'Thump 1')).toEqual({ entry })
+    expect(await entryNamed(own, 'Thump #1')).toEqual({ entry: signs.get(madeId(30)) })
+    // Written as neither of the two, it is that of the one that was made here.
+    expect(await entryNamed(own, 'Thump (1)')).toEqual({ entry })
+    expect(await entryNamed(own, 'Thump (1)', undefined, JUST_SO)).toBeUndefined()
+    expect(await entryNamed(own, 'THUMP 1', undefined, JUST_SO)).toEqual({ entry })
   })
 })
 
@@ -139,7 +258,9 @@ describe('a name that a search takes for that of several', () => {
   it('is that of all of them where none is written so, and the others are told', async () => {
     const found = await entryNamed(alike, 'Thump1')
     if (!found || 'wrong' in found) throw new Error('nothing was found')
-    expect(found.said).toMatch(/^3 sounds are called "Thump1", and the one in "Signs" was taken\./)
+    expect(found.said).toMatch(
+      /^3 sounds are called "Thump1", and the one in "Signs" as "Thump.+\.wav" was taken\./,
+    )
     const others = [20, 21, 22].map(madeId).filter((id) => id !== found.entry.id)
     for (const id of others) expect(found.said).toContain(id)
   })
@@ -329,7 +450,9 @@ describe('a path with a folder that is written in another way than it lies', () 
     const paths = ['Packs/kick 1.wav', 'Packs/Kick_1.wav']
     expect(await means('packs/KICK 1', paths)).toEqual([
       expect.any(String),
-      expect.stringMatching(/^2 sounds are called "KICK 1", and the one in "Packs" was taken\. /),
+      expect.stringMatching(
+        /^2 sounds are called "KICK 1", and the one in "Packs" as "(?:kick 1|Kick_1)\.wav" was taken\. /,
+      ),
     ])
   })
 })

@@ -13,6 +13,7 @@ import { type FootPoint } from './foot'
 import { powerOf } from './range'
 import { pedalled } from './ringing'
 import { onEachBeat, SHORTEST_SEC, slurred, slursOf } from './slurs'
+import { stopped } from './stopping'
 import { linesOf, type Strike, strikesOf, type StruckIn } from './strikes'
 import { type Stroke, swellOf } from './swell'
 import { type PlacedSection, type Timeline } from './timeline'
@@ -45,6 +46,8 @@ export interface PlayedNote {
   readonly goesOn?: boolean
   /** How long it sounds, where a pedal has it ring on after it is let go. */
   readonly ringsSec?: number
+  /** How long it takes to go once it ends, for a drum that others stop: no longer than those leave it. */
+  readonly fadeSec?: number
   /** It is no note but a piece of a recording, as it was recorded there. */
   readonly cut?: PlayedCut
 }
@@ -63,6 +66,7 @@ export interface HeldNote {
   readonly gain?: number
   /** As for a note that is struck. */
   readonly ringsSec?: number
+  readonly fadeSec?: number
 }
 
 /** Everything one part plays. */
@@ -79,8 +83,12 @@ export interface PlayedPart {
 
 /** What each part plays from the start of the piece to its end. */
 export const perform = (piece: Piece, timeline: Timeline): PlayedPart[] =>
-  beforePedals(piece, timeline).map((played) =>
-    pedalled(played, timeline, piece.seed, (note) => lengthOf(played.part.sound, note)),
+  stopped(
+    beforePedals(piece, timeline).map((played) =>
+      pedalled(played, timeline, piece.seed, (note) => lengthOf(played.part.sound, note)),
+    ),
+    piece,
+    timeline,
   )
 
 /** The same before a foot does anything: every note ends with its key. */

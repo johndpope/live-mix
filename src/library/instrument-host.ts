@@ -24,8 +24,13 @@ export type InstrumentFileKind = keyof typeof INSTRUMENT_FILES
  * sound wherever it can be by now.
  */
 export interface NamedSound {
-  /** What its file is called, with its ending. */
+  /** What its file is called, with its ending. One with an id is called by the name that stands beside that. */
   readonly name: string
+  /**
+   * The sound of the library that it is, where the file has that in place of a
+   * path. Nothing else of it is looked at then, and it can lie anywhere.
+   */
+  readonly id?: string
   /** Its path from the folder that the instrument's own file lies in. */
   readonly beside?: string
   /** Its path from the top of a library or a pack, wherever that lies now. */

@@ -852,7 +852,7 @@ answer shows how it is.
 | What is sent                                                 | What is rejected                                                                                                              |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | A recording, a sound effect, or something that was made here | That one                                                                                                                      |
-| An instrument of a person's own library                      | It, and every recording it plays                                                                                              |
+| An instrument of a person's own library                      | It, and every recording it plays. One that `make_instrument` made goes alone, as its recordings belong to other folders       |
 | A preset, or the number of an instrument that has presets    | The preset that was named or heard, and what plays it as it is with effects behind it. The instrument keeps its other presets |
 | An instrument of the package, by its id or its name          | It, with all of its presets                                                                                                   |
 | The path of a folder                                         | All that lies in it and in the folders in it                                                                                  |

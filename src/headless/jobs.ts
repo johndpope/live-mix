@@ -13,7 +13,10 @@ import {
   type SoundFile,
   type RefusedFile,
 } from '../library/hear-file'
+import { type Part, type Stroke, strokeIn } from '../library/instruments/stroke'
+import { type FoundStrokes, strokesIn } from '../library/instruments/strokes'
 import { type Flaws, flawsIn, type RingJob, rung } from '../library/ringing/ring'
+import { type HeardSound } from '../library/types'
 import { type RenderedStretch, renderStretch, type StretchJob } from './piece/stretch-job'
 import { type MeasureJob, measureSound, type SoundMeasures } from './report/measure'
 import { renderSound, type RenderSoundOptions } from './sound/render'
@@ -32,6 +35,12 @@ export interface SoundJob extends Pick<RenderSoundOptions, 'variation' | 'sample
   recipe: SoundRecipe
   /** The recordings in it, each by what a layer of it calls it. */
   recorded?: Readonly<Record<string, PlanarAudio>>
+}
+
+/** A recording that somebody played, and what was heard of the whole of it. */
+export interface TakeJob {
+  audio: PlanarAudio
+  heard: HeardSound
 }
 
 export const JOBS = {
@@ -54,6 +63,12 @@ export const JOBS = {
   flaws: (audio: PlanarAudio): Promise<Flaws> => Promise.resolve(flawsIn(audio)),
   /** Mends one of those. */
   ring: (job: RingJob): Promise<PlanarAudio> => Promise.resolve(rung(job)),
+  /** Measures a stroke of a recording for the instrument it goes into. */
+  stroke: ({ channels, sampleRate, ...part }: PlanarAudio & Part): Promise<Stroke> =>
+    Promise.resolve(strokeIn(channels, sampleRate, part)),
+  /** Finds the strokes of a recording that an instrument can be made of. */
+  strokes: ({ audio, heard }: TakeJob): Promise<FoundStrokes> =>
+    Promise.resolve(strokesIn(audio, heard)),
   /** Measures a finished sound for its report. */
   measure: (job: MeasureJob): Promise<SoundMeasures> => Promise.resolve(measureSound(job)),
 }

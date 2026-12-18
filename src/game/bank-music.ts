@@ -26,7 +26,8 @@ import {
 
 const MOST_LAYERS = 16
 const MOST_PARTS = 32
-const MOST_PHRASES = 256
+/** A piece can have a form of more sections than a game takes phrases. */
+export const MOST_PHRASES = 256
 const MOST_NOTES = 10_000
 const MOST_DEVICES = 32
 /** The stock device with the most has sixty. */

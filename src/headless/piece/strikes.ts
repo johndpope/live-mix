@@ -78,14 +78,18 @@ export function strikesOf(piece: Piece, part: PiecePart, timeline: Timeline): St
 /** The same before anybody performs it: as it is written, with the feel of the part. */
 export function writtenBy({ seed }: Piece, part: PiecePart, timeline: Timeline): StruckIn[] {
   /** What each thing the part does ended on, by its place among them: the chords after it go on from there. */
-  let voicings = new Map<number, readonly number[]>()
+  let voicings: ReadonlyMap<number, readonly number[]> = new Map()
   /** What each section went on from. One that is played just as it was before goes on from the same. */
   const began = new Map<string, ReadonlyMap<number, readonly number[]>>()
   return timeline.places.map((place) => {
     const time = `${place.round} ${place.section.name}`
-    voicings = new Map(began.get(time) ?? voicings)
-    began.set(time, new Map(voicings))
-    const said = saidIn(part, place, seed, timeline, voicings)
+    const from = began.get(time) ?? voicings
+    began.set(time, from)
+    const to = new Map(from)
+    const said = saidIn(part, place, seed, timeline, to)
+    // Where it plays no chords, those after it go on from the ones before it.
+    const ended = [...to].filter(([line, last]) => last !== from.get(line))
+    voicings = new Map([...voicings, ...ended])
     return {
       ...{ place, lines: said.map(({ notes }) => notes) },
       strikes: inTime(said, part, place, seed, timeline),

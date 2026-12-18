@@ -12,6 +12,7 @@ import { basename, isAbsolute, relative, sep } from 'node:path'
 
 import { type PlanarAudio } from '../../core/render/encode'
 import { type Workers } from '../../headless/jobs'
+import { type OwnInstruments } from '../../headless/tools/library'
 import { isId } from '../../library/entry'
 import { type SearchResult, type SoundQuery } from '../../library/search'
 import { type Correction, type LibraryEntry } from '../../library/types'
@@ -130,11 +131,11 @@ export class DiskLibrary {
     const closing = new AbortController()
     // All that is read for somebody listens to it.
     setMaxListeners(0, closing.signal)
-    const open = await OpenLibrary.open(store, closing.signal)
     // It starts no thread before there is work for one.
     const pool = new Pool()
     const all = workers ?? pool
     const reader = new Reader(all, () => decoderOf(ffmpeg))
+    const open = await OpenLibrary.open(store, closing.signal, reader)
     return new DiskLibrary(open, store.folder, reader, all, pool, closing)
   }
 
@@ -267,6 +268,11 @@ export class DiskLibrary {
     return this.get(id)
   }
 
+  /** The instruments that are made here out of recordings of the library, wherever those lie. */
+  get instruments(): OwnInstruments {
+    return this.open.own
+  }
+
   /** Calls off what goes on, keeps what was read, and lets go of everything. */
   async close(): Promise<void> {
     this.closing.abort(new Error('The library was closed.'))
@@ -342,6 +348,7 @@ export class DiskLibrary {
   private refusalOfOwn(root: string): string | null {
     const ours = [
       ['the library keeps its own files', this.own],
+      ['the instruments are kept that are made here', this.instruments.folder],
       ['programs keep what is temporary', tmpdir()],
     ]
     for (const [what, path] of ours) {

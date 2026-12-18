@@ -228,6 +228,7 @@ describe('strings that ring on under a pedal', () => {
     // What rings on after its last bar is not in the game, so it counts for nothing in how loud it is.
     expect(Math.abs(made.changedDb)).toBeLessThan(0.05)
     expect(made.phrases.map(({ louderDb }) => Math.abs(louderDb) < 0.05)).toEqual([true, true])
+    expect(Math.abs(made.partsDb.get('keys') ?? NaN)).toBeLessThan(0.05)
   })
 
   it('give way to the same strokes as in the piece where an instrument has no more, however hard a hand strikes them', async () => {

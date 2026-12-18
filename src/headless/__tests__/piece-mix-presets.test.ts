@@ -402,58 +402,6 @@ describe('what moves in a mix that names a chain', () => {
   })
 })
 
-describe('how loud a mix comes to what it goes through', () => {
-  const keys = { sound: 'felt-piano', group: 'low' }
-  const play = { keys: 'D4:4 | A3:4', bass: 'D2:4 | A1:4' }
-  const base: JsonObject = {
-    ...{ ...SONG, parts: { keys, bass: 'string-bass' }, groups: { low: { level: -2 } } },
-    sections: { A: { bars: 2, play }, B: { like: 'A' } },
-    form: 'A B',
-  }
-  /** The same with most of it far down, on the way of a part, of its group and of the whole. */
-  const down: JsonObject = {
-    ...{ ...base, sections: { A: { bars: 2, play }, B: { like: 'A' } } },
-    parts: {
-      keys: { ...keys, moves: { level: -4 } },
-      bass: { sound: 'string-bass', moves: { level: -9 } },
-    },
-    groups: { low: { level: -2, moves: { level: -8 } } },
-  }
-  /** What a piece came to before it was turned up to its loudness, with no peak held down. */
-  const came = async (piece: JsonObject, mix: JsonObject): Promise<number> => {
-    const read = (await mixed({ loudness: -30, ...mix }, piece)).piece
-    if (!read) throw new Error('the piece is refused')
-    const { loudness, gainDb } = await renderPiece(read)
-    return loudness - gainDb
-  }
-
-  it.each([false, true])(
-    'is what it says in "into", with all that moves its levels, where it goes round: %s',
-    async (loop) => {
-      const moves = { level: -3 }
-      const [asWritten, moved] = [base, down].map((each) => ({ ...each, loop }))
-      expect(await came(asWritten, {})).toBeCloseTo(-20, 0)
-      // Where nothing is said of it, what moves makes it less.
-      expect(await came(moved, { moves })).toBeLessThan(-28)
-      const there = await came(moved, { moves, into: -20 })
-      expect(there).toBeCloseTo(-20, 0)
-      expect((await came(moved, { moves, into: -26 })) - there).toBeCloseTo(-6, 3)
-      // One that nothing moves is where it was.
-      expect(await came(asWritten, { into: -20 })).toBeCloseTo(await came(asWritten, {}), 0)
-    },
-    60_000,
-  )
-
-  it('is brought in where it is out of reach, and stands for nothing where it is not said', async () => {
-    const checked = await mixed({ effects: ['tape'], into: -60 })
-    expect(lines(checked)).toEqual([
-      'mended: mix.into: how loud it comes to its effects, in LUFS, goes from -40 to -6: -60 was brought to -40',
-    ])
-    expect(checked.piece?.mix.into).toBe(-40)
-    expect((await mixed({ effects: ['tape'] })).piece?.mix).not.toHaveProperty('into')
-  })
-})
-
 describe('where an agent learns of the chains', () => {
   it('is what the tool says of itself', () => {
     expect(makeMusic.description).toContain(

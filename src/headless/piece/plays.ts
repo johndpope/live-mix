@@ -27,7 +27,14 @@ import { cutInstead } from './cut-plan'
 import { drumNamed, kitsWith } from './drums'
 import { type Line, type PartSound } from './format'
 import { meansPedal } from './pedal'
-import { keepsTempo, pastItsEnd, type PlayContext, readPlaces, readVelocity } from './play-fields'
+import {
+  keepsTempo,
+  leftEmpty,
+  pastItsEnd,
+  type PlayContext,
+  readPlaces,
+  readVelocity,
+} from './play-fields'
 import { readCut } from './read-cut'
 import { holdsSpan, isOnePiece, namesNote } from './spans'
 import { planLoop } from './takes'
@@ -97,10 +104,10 @@ export function readPlay(
   context: PlayContext,
   reader: FieldReader,
 ): Line[] {
-  if (!Array.isArray(value)) return new PlayReader(context, reader).read(value, path)
+  if (!Array.isArray(value)) return new PlayReader(context, reader, true).read(value, path)
   if (value.length > 0 && value.every((entry) => Array.isArray(entry))) {
     reader.mended(path, 'a list of notes was read as "notes": a list alone sounds together')
-    return new PlayReader(context, reader).read({ notes: value }, path)
+    return new PlayReader(context, reader, true).read({ notes: value }, path)
   }
   const together = reader.list(value, path, 'things that sound together', MOST_TOGETHER) ?? []
   const isCut = context.sound.plays.kind === 'recording' && together.every(isOnePiece)
@@ -108,8 +115,9 @@ export function readPlay(
     const row = `pieces one after the other are one text, as in ${quoted(together.join(' '))}`
     reader.mended(path, `what is in a list sounds together: ${row}`)
   }
+  const alone = together.length === 1
   return together.flatMap((entry, index) =>
-    new PlayReader(context, reader).read(entry, inside(path, index)),
+    new PlayReader(context, reader, alone).read(entry, inside(path, index)),
   )
 }
 
@@ -117,6 +125,8 @@ class PlayReader {
   constructor(
     private readonly context: PlayContext,
     private readonly reader: FieldReader,
+    /** Whether it is all that the part plays in the section, which rests once it is over. */
+    private readonly alone: boolean,
   ) {}
 
   read(value: unknown, path: string): Line[] {
@@ -470,6 +480,8 @@ class PlayReader {
       stretch: number('stretch', 'how many times as long it is', 1 / 16, 16, false),
     }
     const turned = turnMotif(motif, turn, key ?? null)
+    const empty = this.alone && map.at == null && leftEmpty(name, turned.beats, shape, at === path)
+    if (empty) reader.mended(path, empty)
     const places = readPlaces(map, path, shape, reader, turned.notes.length)
     const notes = places.flatMap((from) =>
       turned.notes.map((note) => ({ ...note, beat: note.beat + from })),

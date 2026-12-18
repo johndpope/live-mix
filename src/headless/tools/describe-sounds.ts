@@ -20,6 +20,7 @@ import { draftTold, madeLine, madeTold } from './describe-made'
 import { type ToolHost } from './host'
 import { saidWhole } from './memory-works'
 import { entryNamed, isFileName, isPlace, type NamedEntry } from './named'
+import { sentenceOf } from './own-named'
 import { placeNamed } from './packs'
 import { goesBySaid } from './profiles'
 import { namesLeft, type Rejected, rejectedIn } from './rejected'
@@ -97,6 +98,9 @@ async function meantBy(asked: string, call: Call): Promise<Meant[] | string> {
     ...called.filter((entry) => !written.includes(entry)).map(ofBank),
   ]
   if (found.length > 0) return found
+  // The packs take a while to open, and have no version of an instrument that was made here.
+  const instrument = library?.instruments?.named(asked)
+  if (instrument && 'wrong' in instrument) return sentenceOf(instrument.wrong)
   const packed = name === '' ? undefined : await packedMeant(name, call)
   return packed ? [packed] : whyNothing(asked.trim(), made, call)
 }
@@ -151,7 +155,7 @@ function madeMeant(asked: string, found: FoundWork, { count, made, host }: Call)
 
 function ownMeant(
   own: NamedEntry | undefined,
-  { host: { library }, piece, rejected }: Call,
+  { host: { library, works }, piece, rejected }: Call,
 ): Meant[] {
   if (!library || !own || 'wrong' in own) return []
   const { entry, said } = own
@@ -162,7 +166,7 @@ function ownMeant(
       line: entryLine(library, entry, { piece }),
       async tell() {
         const isLeft = (id: string): boolean => rejected.by({ id }) === undefined
-        const told = await entryTold(library, entry, piece, isLeft)
+        const told = await entryTold(library, entry, piece, { isLeft, works })
         return said === undefined ? told : `${told}\n- ${said}`
       },
     },

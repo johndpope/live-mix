@@ -178,7 +178,7 @@ function readLetters(part: Part, folders: readonly Part[]): void {
   const all = part.pieces
   for (let i = 0; i < all.length; i += 1) {
     const letter = letterAt(all, i)
-    const coded = letter ? null : codedNoteAt(all, i)
+    const coded = codedNoteAt(all, i)
     if (coded) part.loose.push(coded)
     if (!letter || (i === 0 && letter.midi !== null && isCode(all, folders))) continue
     if (letter.where === 'anywhere') {

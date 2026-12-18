@@ -38,6 +38,8 @@ export interface RenderPieceOptions extends JobRun {
 export interface RenderedPiece extends Finished {
   readonly prepared: PreparedPiece
   readonly parts: readonly SoundingPart[]
+  /** What all of it was turned up by on its way to the effects of the mix. */
+  readonly up: number
 }
 
 /** Renders a piece. The same one gives the same samples every time. */
@@ -62,8 +64,8 @@ export async function renderPiece(
       await makeAll(missing, open, workers, run, told.made)
     }
     const parts = await soundingParts(prepared, { make, made }, run)
-    const mix = await mixOf(prepared, parts, { ...run, onProgress: told.mixed })
-    return { ...(await finish(mix, piece.mix, piece.loop, run)), prepared, parts }
+    const { up, ...mix } = await mixOf(prepared, parts, { ...run, onProgress: told.mixed })
+    return { ...(await finish(mix, piece.mix, piece.loop, run)), prepared, parts, up }
   } finally {
     open.close()
   }

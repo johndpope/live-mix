@@ -18,6 +18,7 @@ import { isHeardAs, numberIn } from './named-units'
 import {
   countOf,
   folderAt,
+  isMadeHere,
   isPartOf,
   isSame,
   type LeftOut,
@@ -105,10 +106,11 @@ export async function rejectedSaid(
   ].join(' ')
 }
 
-/** What an instrument takes along: all that it plays. */
+/** What an instrument takes along: all that it plays, unless it was made here of what was there before it. */
 async function withItSaid({ what, id }: Rejection, { library }: Outcome): Promise<string> {
   if (what !== 'instrument') return ''
   const entry = library?.get(id)
+  if (entry && isMadeHere(entry)) return ''
   if (entry?.type === 'instrument') {
     return `, nor the ${counted(playedBy(entry).length, 'recording')} it plays`
   }

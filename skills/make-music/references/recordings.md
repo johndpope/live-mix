@@ -8,7 +8,7 @@ The tune, the chords and the beat are people who play. `measure_audio` tells by 
 
 ## Look one pack through
 
-Choose the recording that the piece is about, with a figure that comes back and can be hummed. `read_notes`, where your version has it, shows a tune as one line, over 80 percent sure. Then look at all that lies beside it.
+Choose the recording that the piece is about, with a figure that comes back and can be hummed. `read_notes`, where your version has it, shows a tune as one line, over 80 percent sure. Then look beside it.
 
 ```json sound_folders
 { "in": "Porch session" }
@@ -112,5 +112,5 @@ A loop under a tune gives way to it: these chords lose 5 dB at 400 Hz, where it 
 ## Behind them
 
 - An instrument gives itself away beside somebody who plays. Give it little, softly, in the middle of its range.
-- A sub, a riser and a room may be computed, a kit too, each stroke by `make_sound`, its `pitch` a note of the key.
-- A piece of your own is a recording too: `"sound": "porch-in-the-rain@1"` in the next one. Made with `"loop": true` beside its `tempo` it is cut by beats, without it in seconds.
+- A sub, a riser, a room may be computed, a drum too by `make_sound`, its `pitch` in the key. One call makes a kit of strokes: [kits](../../make-instruments-from-samples/references/kits.md).
+- A piece of your own is a recording too: `"sound": "porch-in-the-rain@1"` in the next one. With `"loop": true` beside its `tempo` it is cut by beats, without it in seconds.

@@ -3,7 +3,12 @@
 // `live-mix/node`, which these types are cut to.
 
 import { type SearchResult, type SoundQuery } from '../../library/search'
-import { type Correction, type LibraryEntry, type SoundFamily } from '../../library/types'
+import {
+  type Correction,
+  type LibraryEntry,
+  type LibraryInstrument,
+  type SoundFamily,
+} from '../../library/types'
 import { type Shelf } from '../piece'
 
 /** How far it is with the files of a folder that were not read yet. */
@@ -86,6 +91,57 @@ export interface ToolLibrary extends Shelf {
   ): Promise<LibraryFound>
   /** Takes a folder out with all that is in it alone. Its files stay. */
   forget(folder: string): Promise<void>
+  /** The instruments that are made here. A library that keeps none has no such thing. */
+  readonly instruments?: OwnInstruments
+}
+
+/** A version of an instrument that was made here, or why nothing of it can be played. */
+export type OwnVersion = {
+  readonly name: string
+  readonly version: number
+} & ({ readonly entry: LibraryInstrument } | { readonly wrong: string })
+
+/** What a name leads to among them. It can end with a version that there is none of. */
+export type FoundOwn = OwnVersion | { readonly wrong: string }
+
+/** What became of one that was to be kept: the version that it is now. */
+export interface KeptVersion {
+  readonly name: string
+  readonly version: number
+  /** Whether it was written just now. */
+  readonly isNew: boolean
+  /** The newest version that there was before one that was written. */
+  readonly before?: number
+  /** Nothing was kept. This is a version that somebody made since the one that was changed. */
+  readonly isOvertaken?: boolean
+}
+
+/** The instruments that are made here: each version is a file of its own, which is never written over. */
+export interface OwnInstruments {
+  /** The folder that the files are in. */
+  readonly folder: string
+  /**
+   * The newest version of a name, or the one that it ends with, as `attic
+   * machine@2` does. Undefined where nothing of that name was made here. It
+   * answers by what was known the last time.
+   */
+  named(name: string): FoundOwn | undefined
+  /**
+   * The version that an entry of the library is, by the id of that, whatever
+   * somebody calls it since. Undefined for all that was not made here.
+   */
+  byId(id: string): Extract<OwnVersion, { readonly entry: unknown }> | undefined
+  /** The text of the file of a version. */
+  text(its: Pick<OwnVersion, 'name' | 'version'>): Promise<string>
+  /**
+   * Keeps what `text` gives for the next version, by what that is called:
+   * `attic machine@3`. Where the newest one says the same, that is what is
+   * answered, and nothing is written. A name that no file can have is made into
+   * one that it can, and the answer has it. A change is made to the version
+   * `after`: where there is a newer one by now, that is answered, and nothing
+   * is written.
+   */
+  keep(name: string, text: (called: string) => string, after?: number): Promise<KeptVersion>
 }
 
 /** What a link leads to, and what was read of it where the link was found. */

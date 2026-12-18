@@ -268,7 +268,8 @@ function isLayer({ header, heard, named }: Evidence, isDrum: boolean, tempo?: nu
  * Whether a sound ends as a finished piece of music does, however much it was heard to go round:
  * it is longer than a loop is, or longer than a few bars and dies away. The last hit of a loop is
  * over within a beat of its end, and what begins in silence as well was not cut to go round. What
- * was cut to whole bars of a tempo that is surely its own was, and can be silent for one of them.
+ * was cut to 4, 8, 16 or 32 bars of a tempo that is surely its own was, and can be silent for one
+ * of them. A piece that a program wrote is as long as whole bars too, and hardly ever as so many.
  */
 function isPiece({ header: { facts }, heard }: Evidence): boolean {
   const { seconds, beginSec, attackSec, tailSec, tempo } = heard
@@ -278,7 +279,8 @@ function isPiece({ header: { facts }, heard }: Evidence): boolean {
   const silence = seconds - beginSec - attackSec - tailSec
   const beat = tempo ? 60 / tempo.value.bpm : A_BEAT
   const beats = seconds / beat
-  const isCut = Math.abs(beats - Math.round(beats)) <= EXACT && isBars(Math.round(beats), facts)
+  const isCut =
+    Math.abs(beats - Math.round(beats)) <= EXACT && isTwofold(Math.round(beats) / bar(facts))
   if (tempo && tempo.sure >= CLEARLY && isCut) return silence > bar(facts) * beat
   return silence > beat || Math.min(beginSec, silence) > PACKED
 }

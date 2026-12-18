@@ -390,6 +390,7 @@ export {
   type WrittenInstrument,
   type Zone,
   type ZoneCapacity,
+  type ZoneChoke,
   type ZoneLoop,
   type ZoneMap,
   type ZoneOverBudget,

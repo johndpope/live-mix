@@ -11,6 +11,7 @@ import { gainBy, rangeDbOf, type StruckZone } from '../../dsp/zones/report'
 import { type ZoneLoop } from '../../dsp/zones/zone-map'
 import { type NamedSound } from '../instrument-host'
 import { type NamedZone, type ParsedFile } from './parsed'
+import { endEachOther, padOf } from './rack-choke'
 import { soundOf } from './rack-file'
 import {
   calledAll,
@@ -56,7 +57,10 @@ export function parseRack(text: string): ParsedFile {
   const preset: RackPreset =
     top.Device || top.BranchPresets ? top : { is: '', Device: { '*': [top] } }
 
-  const finds: Finds = { sounds: new Map(), ids: new Map(), notChosen: new Set(), groups: 0 }
+  const finds: Finds = {
+    ...{ sounds: new Map(), ids: new Map(), notChosen: new Set() },
+    ...{ groups: 0, pads: 0 },
+  }
   const { played, leftOut } = comesOf(
     preset,
     { keys: ALL, velocities: ALL, shift: 0, volume: 1, isAside: false },
@@ -121,6 +125,8 @@ interface Finds {
   readonly notChosen: Set<string>
   /** How many sounds have takes that are played in turn. */
   groups: number
+  /** How many pads end others. */
+  pads: number
 }
 
 /** What the chains around a device let through to it. */
@@ -157,9 +163,11 @@ function comesOf(preset: RackPreset, around: Around, finds: Finds): Comes {
     .map((chain) => ({
       name: chain.Name ?? '',
       range: rangeOf(chain.BranchSelectorRange),
+      pad: padOf(chain),
       ...ofChain(chain, around, finds),
     }))
-  const sounding = throughSelector(voices, device.ChainSelector, finds)
+  const chosen = throughSelector(voices, device.ChainSelector, finds)
+  const sounding = endEachOther(chosen, () => (finds.pads += 1))
   return {
     played: sounding.flatMap(({ played }) => played),
     leftOut: sounding.flatMap(({ leftOut }) => leftOut),

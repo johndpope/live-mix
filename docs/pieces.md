@@ -265,8 +265,9 @@ A part that is a text is its sound and nothing else: `"bass": "string-bass"` is
    instrument and effects with it, and has no presets of its own
    ([factory.md](./factory.md)).
 3. **What the tools find**: a file, something that was made, a
-   [sound recipe](./sound-recipes.md) that ships, a sound of your own library, or plain
-   words ([the order](./headless.md#make_music-and-make_sound)).
+   [sound recipe](./sound-recipes.md) that ships, an instrument that was
+   [made of your recordings](./sound-library.md#made-with-one-call), a sound of your own
+   library, or plain words ([the order](./headless.md#make_music-and-make_sound)).
 
 `checkPiece` in code knows the first two and nothing else, unless it is handed a
 `finder`.
@@ -314,7 +315,9 @@ Each part lies at a certain depth in the mix before anything is said of its
 `role` where it is written. Else it is what the name of the part says, with a
 number after it or without, so `pad 2` is a pad. A number alone says nothing, except
 the one that a deep bass drum with a long tail goes by, which is a bass. Else it is
-what its sound usually is. A kit stays with the drums whatever its part is called.
+what its sound usually is. A kit stays with the drums whatever its part is called. One that is
+called after a single drum of it, such as `closed hat` or `crash`, is as loud as a whole kit
+unless it says its `role` or its `level`, which is told.
 
 A recording goes by its [family](./sound-library.md#what-is-worked-out-about-a-sound), which
 its name, its folders and what is heard in it tell. A sound recipe that ships is judged the
@@ -500,25 +503,36 @@ Other words for them are read as well:
 
 <!-- table: drum words -->
 
-| Drum       | Also                                                                     |
-| ---------- | ------------------------------------------------------------------------ |
-| kick       | bd, bass drum, kick drum                                                 |
-| snare      | sd, sn, snare drum                                                       |
-| rim        | rs, rimshot, side stick, cross stick                                     |
-| closed hat | hh, ch, hat, hats, hi-hat, hi-hats, closed hi-hat, hat closed, pedal hat |
-| open hat   | oh, hat open, open hi-hat                                                |
-| clap       | cp, claps, hand clap                                                     |
-| shaker     | shakers, maracas                                                         |
-| low tom    | tom, floor tom, mid tom, lo tom                                          |
-| high tom   | hi tom                                                                   |
-| low conga  | conga, conga low                                                         |
-| high conga | conga high                                                               |
-| crash      | crash cymbal, cymbal                                                     |
-| ride       | ride cymbal                                                              |
+| Drum       | Also                                                                                                  |
+| ---------- | ----------------------------------------------------------------------------------------------------- |
+| kick       | bd, bass drum, kick drum                                                                              |
+| snare      | sd, sn, snare drum                                                                                    |
+| rim        | rs, rimshot, side stick, cross stick                                                                  |
+| closed hat | hh, ch, chh, hat, hats, hi-hat, hi-hats, closed hats, closed hi-hat, hat closed, hh closed, pedal hat |
+| open hat   | oh, ohh, open hats, open hi-hat, hat open, hh open                                                    |
+| clap       | cp, claps, hand clap                                                                                  |
+| shaker     | shakers, maracas                                                                                      |
+| low tom    | tom, floor tom, mid tom, lo tom                                                                       |
+| high tom   | hi tom                                                                                                |
+| low conga  | conga, conga low                                                                                      |
+| high conga | conga high                                                                                            |
+| crash      | crash cymbal, cymbal                                                                                  |
+| ride       | ride cymbal                                                                                           |
 
 A drum is not let go. It rings until it is struck again, for 8 s at most. Notes play a kit
 too: the key says which drum, and the octave tunes it, so `C3` is the kick of `C4` an octave
 down.
+
+Some drums end another one. The closed hat of `drum-kit` and of `club-kit` ends the open hat
+of the same part, and so does the shaker of `drum-kit`. In a kit out of recordings the file
+says it ([what ends what](./instrument-formats.md#what-ends-what)), and in one that is
+[made with one call](./sound-library.md#made-with-one-call) the hats do it unless it was told
+otherwise. For such a kit this holds:
+
+- It goes over all parts that play the kit, so that the hats can have a part of their own.
+- What is written for the same moment sounds together, and nothing is ended.
+- A drum that others end rings for all of its recording where none of them comes, also when it
+  is struck again.
 
 ## Effects
 
@@ -615,8 +629,8 @@ list its parts.
    give back is added to that. The levels count there as they are written. Where
    [moves](#moves) take that of a part, of a group or of the `mix` up or down, in a section or
    [over the whole piece](#over-the-whole-piece), the effects are met by as much more or less.
-   With `into` in [the mix](#the-mix) the moves count too, and the parts together come there
-   as loud as that says. A [ready chain](#a-chain-by-name) says it.
+   With `into` in [the mix](#the-mix) the moves and the spaces count too, and all of it comes
+   there as loud as that says. A [ready chain](#a-chain-by-name) says it.
 9. The loudness of the whole, and its ceiling.
 
 Three things follow from that order:
@@ -658,7 +672,8 @@ tune has a hole.
 | `key`    | text: `"F major"`                                                                                      | as the piece has it          | refused      | As that of the piece                                                                                                              |
 
 A part that a section says nothing of rests in it. In a section that is `like`
-another, `"off"` makes one rest that plays in the other. A move that it takes over is
+another, `"off"` makes one rest that plays in the other. What is written for a kit there
+takes the place of all its rows, and those that fall silent are told. A move that it takes over is
 stopped by another value for it, such as 0 for a level: `null` leaves it as it is.
 
 A piece whose first section has a pickup begins that much earlier. A tempo that
@@ -863,8 +878,9 @@ A field that belongs to another style does nothing, and is not told: an `order` 
 | `hold`      | 0.05 to 1.5                                 | `1`      | brought in   | The share of its time that each note lasts                                                                                                                                    |
 
 They are done in this order: `flip`, `back`, `stretch`, `up`, `semitones`. A motif is
-played once at each place and does not repeat to fill the section. How hard it is
-played stands in its own notes.
+played once at each place and does not repeat to fill the section. Where nothing says when
+it begins, and it is all that the part plays, the bars that it leaves empty are told, with the
+places that fill them. How hard it is played stands in its own notes.
 
 ## Held
 
@@ -1191,16 +1207,16 @@ piece round and round, and there [the same is so of all that moves](./game-audio
 
 <!-- fields: mix -->
 
-| Field      | Takes                                                                     | Left out              | Out of range | What it is                                                                                                                                                                         |
-| ---------- | ------------------------------------------------------------------------- | --------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preset`   | the name of a [ready chain](#a-chain-by-name), as in `"House and garage"` | none                  | refused      | The loudness, the peak, the effects and `into` at once, chosen for a kind of music                                                                                                 |
-| `loudness` | -40 to -6                                                                 | `-14`                 | brought in   | How loud the whole is, in LUFS                                                                                                                                                     |
-| `peak`     | -12 to 0                                                                  | `-1`                  | brought in   | What no peak goes over, in dBTP                                                                                                                                                    |
-| `effects`  | a list, up to 16                                                          | none                  | refused      | What everything goes through together. It does not go beside a `preset`                                                                                                            |
-| `into`     | -40 to -6                                                                 | as the levels have it | brought in   | How loud the parts together come to those effects, in LUFS, with what moves their levels. Left out, that is -20 for the levels as they are written, and moves make it more or less |
-| `fadeIn`   | 0 to 128                                                                  | `0`                   | brought in   | The beats it takes to come in, counted from the first thing that is heard, a pickup among it                                                                                       |
-| `fadeOut`  | 0 to 128                                                                  | `0`                   | brought in   | The beats it takes to go out, up to the end of the last bar. What still rings there is cut off                                                                                     |
-| `moves`    | what changes over the whole piece, [as of a part](#over-the-whole-piece)  | none                  | refused      | Everything through a filter that opens, or one setting of an effect made another                                                                                                   |
+| Field      | Takes                                                                     | Left out              | Out of range | What it is                                                                                                                                                                                                           |
+| ---------- | ------------------------------------------------------------------------- | --------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preset`   | the name of a [ready chain](#a-chain-by-name), as in `"House and garage"` | none                  | refused      | The loudness, the peak, the effects and `into` at once, chosen for a kind of music                                                                                                                                   |
+| `loudness` | -40 to -6                                                                 | `-14`                 | brought in   | How loud the whole is, in LUFS                                                                                                                                                                                       |
+| `peak`     | -12 to 0                                                                  | `-1`                  | brought in   | What no peak goes over, in dBTP                                                                                                                                                                                      |
+| `effects`  | a list, up to 16                                                          | none                  | refused      | What everything goes through together. It does not go beside a `preset`                                                                                                                                              |
+| `into`     | -40 to -6                                                                 | as the levels have it | brought in   | How loud all of it comes to those effects, in LUFS, with its spaces and with what moves its levels. Left out, the parts together are at -20 as their levels are written, and spaces and moves make that more or less |
+| `fadeIn`   | 0 to 128                                                                  | `0`                   | brought in   | The beats it takes to come in, counted from the first thing that is heard, a pickup among it                                                                                                                         |
+| `fadeOut`  | 0 to 128                                                                  | `0`                   | brought in   | The beats it takes to go out, up to the end of the last bar. What still rings there is cut off                                                                                                                       |
+| `moves`    | what changes over the whole piece, [as of a part](#over-the-whole-piece)  | none                  | refused      | Everything through a filter that opens, or one setting of an effect made another                                                                                                                                     |
 
 The whole is turned up or down to its loudness once it is mixed. Where peaks would then
 go over the ceiling a limiter holds them down, by up to 12 dB. Music with sharp peaks may come
@@ -1239,23 +1255,27 @@ it when a piece names one, and `describe-sounds` when it is asked for one by its
 all five are in `MIX_PRESETS`.
 
 The numbers of a chain are set for one level, and `into` has a piece come to it at that level,
--20 LUFS, however its parts come in and go out. Without it, moves that take the levels down take
-the piece down on its way to the chain as well: the compressor and the `saturator` find less to do
-there, and what they leave the limiter has to hold down. In a slow piece of three minutes whose
-parts all come in from nothing and go out again that was 8 dB, and the limiter held 2.9 dB down
-where it has nothing to hold now.
+-20 LUFS, however its parts come in and go out and however loud its spaces are. For that the mix is
+made without the chain first, measured, and then put through it. Without `into`, moves that take
+the levels down take the piece down on its way to the chain as well: the compressor and the
+`saturator` find less to do there, and what they leave the limiter has to hold down. In a slow piece
+of three minutes whose parts all come in from nothing and go out again that was 8 dB, and the
+limiter held 2.9 dB down where it has nothing to hold now. And spaces that give back a lot take it
+up: another slow piece came to its chain 3 dB louder, with a range of 17.4 LU there, and 18.8 now.
 
-A `loudness`, a `peak` or an `into` beside the name stands in place of that of the chain. What
-the last effect cuts off belongs to the peak: for each dB that `peak` is lowered, `driveDb` goes
-up by one. `outputDb` can stay as it is, since the whole is brought to its loudness behind it.
+A `loudness`, a `peak` or an `into` beside the name stands in place of that of the chain. `into`
+goes with effects of your own as well, and with none it does nothing, which is told. What the last
+effect cuts off belongs to the peak: for each dB that `peak` is lowered, `driveDb` goes up by one.
+`outputDb` can stay as it is, since the whole is brought to its loudness behind it.
 
 The document that is kept has the chain written out as what it stands for, and its name no
 more. So a piece keeps the numbers it was made with, also under a later version of the engine
 in which a chain has others. The answers name it all the same, since a chain is known by its
 effects. Their line `mix: the chain "House and garage", with ambient-eq.air at 3` says which
-one is on and what was turned in it. What a section turns for itself is named there too, since a
-setting over the whole piece is not heard in that section. Effects that are no ready chain are
-named there one by one, and with none there is no such line.
+one is on and what was turned in it. An `into` that is not that of the chain stands there as
+well, and so does what a section turns for itself, since a setting over the whole piece is not
+heard in that section. Effects that are no ready chain are named there one by one, and with none
+there is no such line.
 [A change](#changing-a-piece) can do four things with a chain:
 
 - **Turn one of its settings** by a move of one value over the whole piece:
@@ -1335,25 +1355,28 @@ it. These are changes to the kettle, and what comes back:
 
 <!-- told: piece -->
 
-| Written                                                                               | Told                                                                                                                                                                                          |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{"tempo": 400}`                                                                      | `tempo: is 400, and a tempo in beats per minute goes from 20 to 300`                                                                                                                          |
-| `{"tempo": "fast"}`                                                                   | `tempo: is "fast", where a tempo in beats per minute is meant, from 20 to 300`                                                                                                                |
-| `{"seed": 1.5}`                                                                       | `seed: is 1.5, where a seed for what is left to chance is meant, a whole number`                                                                                                              |
-| `{"loop": "yes"}`                                                                     | `loop: is "yes", where true or false is meant`                                                                                                                                                |
-| `{"parts": {"keys": {"level": 40}}}`                                                  | `parts.keys.level: a level in dB goes from -40 to 12: 40 was brought to 12`                                                                                                                   |
-| `{"parts": {"keys": {"pan": 30}}}`                                                    | `parts.keys.pan: a pan goes from -1 to 1: 30 was read as 30 percent`                                                                                                                          |
-| `{"parts": {"keys": {"sound": "felt-pino"}}}`                                         | `parts.keys.sound: there is no instrument and no preset "felt-pino". Nearest: felt-piano, Close felt piano, Felt magnet piano.`                                                               |
-| `{"parts": {"keys": {"preset": "Loud"}}}`                                             | `parts.keys.preset: felt-piano has no preset "Loud". Nearest: Soft thud, Lean, Pedal down.`                                                                                                   |
-| `{"parts": {"keys": {"send": {"hall": -12}}}}`                                        | `parts.keys.send.hall: there is no space "hall". Nearest: room.`                                                                                                                              |
-| `{"mix": {"volume": 0}}`                                                              | `mix.volume: there is no "volume" here, where preset, loudness, peak, effects, into, fadeIn, fadeOut and moves can stand`                                                                     |
-| `{"mix": {"preset": "Techno"}}`                                                       | `mix.preset: "Techno" is not a chain for the mix, which is one of Quiet acoustic, Slow and wide, Breaks with strings, House and garage or Bright and short`                                   |
-| `{"sections": {"A": {"play": {"tune": {"motif": "cal"}}}}}`                           | `sections.A.play.tune.motif: there is no motif "cal". Nearest: call.`                                                                                                                         |
-| `{"sections": {"A": {"play": {"tune": "x..x"}}}}`                                     | `sections.A.play.tune: "x..x" says when and not what: name the note, as in {"steps": {"C3": "x..x"}}`                                                                                         |
-| `{"sections": {"A": {"play": {"drums": {"steps": {"cowbell": "x..."}, "step": 4}}}}}` | `sections.A.play.drums.steps.cowbell: "Drum Kit" has no "cowbell". It has kick, sub, snare, brush, rim, closed hat, shaker, open hat, clap, low tom, tick and high tom, and club-kit has one` |
-| `{"sections": {"B": {"moves": {"keys.level": [[8, 0], [4, -3]]}}}}`                   | `sections.B.moves.keys.level[1]: stands on beat 4, and the value before it on 8: they go on in time`                                                                                          |
-| `{"form": "A C B"}`                                                                   | `form: there is no section "C"`                                                                                                                                                               |
-| `{"form": "A B"}`                                                                     | `form: does not name "A2", so that is not heard`                                                                                                                                              |
+| Written                                                                                                             | Told                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{"tempo": 400}`                                                                                                    | `tempo: is 400, and a tempo in beats per minute goes from 20 to 300`                                                                                                                          |
+| `{"tempo": "fast"}`                                                                                                 | `tempo: is "fast", where a tempo in beats per minute is meant, from 20 to 300`                                                                                                                |
+| `{"seed": 1.5}`                                                                                                     | `seed: is 1.5, where a seed for what is left to chance is meant, a whole number`                                                                                                              |
+| `{"loop": "yes"}`                                                                                                   | `loop: is "yes", where true or false is meant`                                                                                                                                                |
+| `{"parts": {"keys": {"level": 40}}}`                                                                                | `parts.keys.level: a level in dB goes from -40 to 12: 40 was brought to 12`                                                                                                                   |
+| `{"parts": {"keys": {"pan": 30}}}`                                                                                  | `parts.keys.pan: a pan goes from -1 to 1: 30 was read as 30 percent`                                                                                                                          |
+| `{"parts": {"keys": {"sound": "felt-pino"}}}`                                                                       | `parts.keys.sound: there is no instrument and no preset "felt-pino". Nearest: felt-piano, Close felt piano, Felt magnet piano.`                                                               |
+| `{"parts": {"keys": {"preset": "Loud"}}}`                                                                           | `parts.keys.preset: felt-piano has no preset "Loud". Nearest: Soft thud, Lean, Pedal down.`                                                                                                   |
+| `{"parts": {"keys": {"send": {"hall": -12}}}}`                                                                      | `parts.keys.send.hall: there is no space "hall". Nearest: room.`                                                                                                                              |
+| `{"mix": {"volume": 0}}`                                                                                            | `mix.volume: there is no "volume" here, where preset, loudness, peak, effects, into, fadeIn, fadeOut and moves can stand`                                                                     |
+| `{"mix": {"preset": "Techno"}}`                                                                                     | `mix.preset: "Techno" is not a chain for the mix, which is one of Quiet acoustic, Slow and wide, Breaks with strings, House and garage or Bright and short`                                   |
+| `{"sections": {"A": {"play": {"tune": {"motif": "cal"}}}}}`                                                         | `sections.A.play.tune.motif: there is no motif "cal". Nearest: call.`                                                                                                                         |
+| `{"sections": {"A": {"play": {"tune": "x..x"}}}}`                                                                   | `sections.A.play.tune: "x..x" says when and not what: name the note, as in {"steps": {"C3": "x..x"}}`                                                                                         |
+| `{"sections": {"A": {"play": {"drums": {"steps": {"cowbell": "x..."}, "step": 4}}}}}`                               | `sections.A.play.drums.steps.cowbell: "Drum Kit" has no "cowbell". It has kick, sub, snare, brush, rim, closed hat, shaker, open hat, clap, low tom, tick and high tom, and club-kit has one` |
+| `{"sections": {"B": {"moves": {"keys.level": [[8, 0], [4, -3]]}}}}`                                                 | `sections.B.moves.keys.level[1]: stands on beat 4, and the value before it on 8: they go on in time`                                                                                          |
+| `{"form": "A C B"}`                                                                                                 | `form: there is no section "C"`                                                                                                                                                               |
+| `{"form": "A B"}`                                                                                                   | `form: does not name "A2", so that is not heard`                                                                                                                                              |
+| `{"sections": {"B": {"play": {"tune": "call"}}}}`                                                                   | `sections.B.play.tune: "call" has 9 beats and is played once, so bar 4 is empty. {"motif": "call", "at": [0, 12]} plays it to the end`                                                        |
+| `{"sections": {"B": {"play": {"drums": {"steps": {"rim": "x..."}, "step": 4}}}}}`                                   | `sections.B.play.drums: takes the place of all that "drums" does in A2, so brush, closed hat and kick are silent here`                                                                        |
+| `{"parts": {"crash": "club-kit"}, "sections": {"A": {"play": {"crash": {"steps": {"crash": "x..."}, "step": 4}}}}}` | `parts.crash: is as loud as a whole kit, as its name says no role. "role": "hats" puts it 10 dB under the kick`                                                                               |
 
 And these are texts for one bar of 4/4:
 
@@ -1379,7 +1402,8 @@ And these are texts for one bar of 4/4:
 | `Dm9:2`     | `bar 1: the chords take 2 beats where the bar has 4, so "Dm9" lasts 2 longer`                                                                                  |
 | `Dm9 \| G7` | `2 bars of chords stand where the section has 1`                                                                                                               |
 
-In a tool's answer the wrong ones come first, and the others under "filled in or mended".
+In a tool's answer the wrong ones come first, and the others under "filled in or mended". Last
+of those come the texts that are repeated to fill their section, since nearly every piece has some.
 `checkPiece` gives both as `issues`, and `issueLine` prints one as above.
 
 The two answer differently to a `sound` that has no such name. `checkPiece`, which knows
@@ -1412,7 +1436,8 @@ longer than that. Where there is more to tell, a last line says how much more. A
 answer has room for fewer of them ([how many](./headless.md#make_music-and-make_sound)).
 
 - A send belongs to a part. A single drum of a kit has none: give it a part of its own,
-  with the same kit.
+  with the same kit, and a `role` such as `snare` or `hats`. How loud it is beside the others is
+  up to that role and to the `level` of the part, and no longer to how loud the kit has it.
 - A section that nobody plays in is not silent: what was struck before it rings on, and so
   do the spaces. `"moves": {"mix.level": -80}` in that section takes them away. What an
   effect of the mix makes by itself, such as the hiss of a tape, stays.

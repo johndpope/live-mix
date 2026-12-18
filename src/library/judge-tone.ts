@@ -135,6 +135,8 @@ function keyOfLetter(root: number, heard: Heard<SoundKey> | null): Omit<Claim<So
 const CHORDAL: ReadonlySet<SoundFamily> = new Set(['pad', 'stab', 'choir', 'texture', 'ambience'])
 /** What plays one note each time that it is struck. */
 const SINGLE: ReadonlySet<SoundFamily> = new Set(['bass', 'mallet', 'bell'])
+/** But where its name says that it is several: "Bell Chord", "Vibes Min7". */
+const CHORDS = new Set('chord min maj minor major sus dim aug'.split(' '))
 
 /** A name is this sure of a key in full that stands in it, and less of the one of a folder. */
 export const OWN_KEY = 0.88
@@ -188,7 +190,8 @@ function letters(
 
 /** Whether a sound is one note, whose overtones are what was heard of a key in it. */
 function isOneNote({ heard, named }: Evidence, roots: readonly Root[], found: Found): boolean {
-  if (found.loop || heard.onsetsSec.length > 1 || named.tags.includes('chord')) return false
+  if (found.loop || heard.onsetsSec.length > 1) return false
+  if (named.tags.some((tag) => CHORDS.has(tag))) return false
   const isWritten = roots.some(({ midi }) => midi !== null) && !CHORDAL.has(found.family)
   return isWritten || SINGLE.has(found.family)
 }

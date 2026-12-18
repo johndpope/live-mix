@@ -28,7 +28,7 @@ from code, or by a language model that is given the same tools.
 - [Sound recipes](./sound-recipes.md): everything that can be written in a sound
   effect, and the 227 that ship.
 - [A person's own sounds](./sound-library.md): folders of recordings, what is
-  worked out about each sound, and the instruments and loops made of them.
+  worked out about each sound, and the instruments, kits and loops made of them.
 - [The sound of a game](./game-audio.md): effects, music that follows what
   happens, ambience and rooms in one document, the engine that plays it, and the
   tools that rehearse it and make its files.
@@ -93,7 +93,7 @@ Written next to the subsystem they document, by the unit that built it.
 | [makers.md](./makers.md)                                                     | Note makers: a rule in front of an instrument that writes notes from the notes played, how a patch names one, how one is written and what each is held to                                                                                                                       |
 | [faust-devices.md](./faust-devices.md)                                       | Faust → C++ → the ABI; adding a Faust device                                                                                                                                                                                                                                    |
 | [zone-sampler.md](./zone-sampler.md)                                         | The multi-sample instrument: parameters, the zone map, how samples load, the memory budget and what happens over it                                                                                                                                                             |
-| [instrument-formats.md](./instrument-formats.md)                             | Reading SFZ, Decent Sampler, the racks and presets of Live, the instruments of the sampler in Logic and GarageBand, and Apple's loops; writing the first two; what is left out and what has not been tried                                                                      |
+| [instrument-formats.md](./instrument-formats.md)                             | Reading SFZ, Decent Sampler, the racks and presets of Live, the instruments of the sampler in Logic and GarageBand, and Apple's loops; which drums end which; a sound by its id; writing the first two; what is left out and what has not been tried                            |
 | [wam.md](./wam.md)                                                           | The WAM host adapter end to end, gallery and licensing                                                                                                                                                                                                                          |
 | [native.md](./native.md)                                                     | VST3 and Audio Unit plug-ins as devices: the plug-in host, the shell's side, latency, offline rendering, scores, the protocol, licensing                                                                                                                                        |
 | [iphone-memory-and-element-source.md](./iphone-memory-and-element-source.md) | The iPhone verification checklist for eviction and streaming                                                                                                                                                                                                                    |

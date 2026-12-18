@@ -51,7 +51,7 @@ export interface PartRows {
 
 /** Every part of a finished piece as it is in the file, which is `file` in rows of `BANDS`. */
 export function rowsOf(
-  { prepared, parts, audio, gainDb }: RenderedPiece,
+  { prepared, parts, audio, up: intoEffects, gainDb }: RenderedPiece,
   file: Float32Array,
 ): PartRows[] {
   const { sampleRate, lap, courses, timeline, spaces } = prepared
@@ -85,7 +85,7 @@ export function rowsOf(
     }
     return wet
   }
-  const turnedUp = gainOf(gainDb)
+  const turnedUp = intoEffects * gainOf(gainDb)
   const rows = parts.map((part): PartRows => {
     const { name, level, pan, duck } = part.part
     const group = part.within?.group

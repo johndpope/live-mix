@@ -173,6 +173,11 @@ export interface MixOutline {
   /** Each of them by its id, in the order the sound goes through them. */
   readonly effects: readonly string[]
   /**
+   * How loud all of it comes to them, in LUFS, where the mix says that. Left out
+   * where it is what the ready chain has, and null for a chain that has it no more.
+   */
+  readonly into?: number | null
+  /**
    * What is turned in them over the whole piece, apart from how they are
    * written, by the name a change has for it, such as `ambient-eq.air`. Null
    * for what goes somewhere and does not stay.
