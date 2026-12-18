@@ -14,7 +14,7 @@ import {
   type LibrarySound,
   type SoundFamily,
 } from './types'
-import { type Figure, meaningOf, singular, stem } from './words'
+import { alikeTo, type Figure, meaningOf, singular, stem } from './words'
 
 /** What a search needs of a library. */
 export interface Searchable {
@@ -101,13 +101,10 @@ export function namedBy(text: string): (card: Card) => boolean {
     (isPart || wordsOf(entry.name).length <= words.length)
 }
 
-/** Whether an entry has every one of some words in its own name, from two on, or one of the `others` that say the same. */
-export function namedByAll(
-  words: readonly string[],
-  others: (word: string) => readonly string[] = () => [],
-): (card: Card) => boolean {
+/** Whether an entry has every one of some words in its own name, from two on, or another that says the same. */
+export function namedByAll(words: readonly string[]): (card: Card) => boolean {
   if (words.length < 2) return () => false
-  const asked = words.map((word) => [word, ...others(word)].map((each) => stems([each])))
+  const asked = words.map((word) => [word, ...alikeTo(word)].map((each) => stems([each])))
   return ({ name }) => asked.every((some) => some.some((each) => name.includes(each)))
 }
 

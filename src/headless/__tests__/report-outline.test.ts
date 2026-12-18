@@ -146,6 +146,30 @@ describe('the outline of a piece', () => {
     )
   })
 
+  it('says how loud it comes there, unless that is as the chain has it', async () => {
+    const said = async (mix: JsonObject): Promise<[into: unknown, line: string]> => {
+      const outline = outlinePiece(await pieceOf({ ...TUNE, mix }))
+      return [outline.piece.through?.into, outlineText(outline).split('\n')[1]]
+    }
+    const preset = 'House and garage'
+    expect((await said({ preset, into: -20 }))[0]).toBeUndefined()
+    expect(await said({ preset, into: -26, moves: { 'tape.drive': 0.1 } })).toEqual([
+      -26,
+      'mix: the chain "House and garage", with "into" at -26 and tape.drive at 0.1, for -14 LUFS and no peak over -4 dBTP',
+    ])
+    const [, , , { mix: chain }] = MIX_PRESETS
+    const { into, ...others } = chain
+    expect(await said(others)).toEqual([
+      null,
+      'mix: the chain "House and garage", with no "into", for -14 LUFS and no peak over -4 dBTP',
+    ])
+    expect(await said({ effects: ['tape'], into })).toEqual([
+      -20,
+      'mix: tape, with "into" at -20, for -14 LUFS and no peak over -1 dBTP',
+    ])
+    expect((await said({ effects: ['tape'] }))[0]).toBeUndefined()
+  })
+
   it('says what sections turn in it for themselves, each once', async () => {
     const own = { 'mix.level': -1, 'keys.level': -2, 'mix.stereo-widener.width': 0.6 }
     const { A, B } = TUNE.sections as { A: JsonObject; B: JsonObject }
@@ -171,7 +195,7 @@ describe('the outline of a piece', () => {
     const [tone, ...others] = chain.effects
     const air = { ...tone, params: { ...(tone.params as JsonObject), air: 0 } }
     expect(await line({ ...chain, effects: [air, ...others] })).toBe(
-      'mix: ambient-eq, compressor, tape and stereo-widener, for -14 LUFS and no peak over -1 dBTP',
+      'mix: ambient-eq, compressor, tape and stereo-widener, with "into" at -20, for -14 LUFS and no peak over -1 dBTP',
     )
     const effects = ['compressor', 'compressor', 'tape']
     expect(await line({ effects, moves: { 'compressor 2.ratio': 3 } })).toMatch(

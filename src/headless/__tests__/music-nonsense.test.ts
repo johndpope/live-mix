@@ -98,21 +98,31 @@ function readAll(text: string, beside: string, shape: BarShape, i: number) {
   }
 }
 
-/** Seconds this process has worked since `began`, whatever else the machine has been doing. */
-function worked(began: NodeJS.CpuUsage): number {
+/**
+ * Seconds this process has worked for `run`, whatever else the machine has been
+ * doing. How long they are depends on the machine, so one work is held against
+ * another and never against a figure.
+ */
+function worked(run: () => void): number {
+  const began = process.cpuUsage()
+  run()
   const { user, system } = process.cpuUsage(began)
   return (user + system) / 1e6
 }
 
 describe('nonsense', () => {
-  it('is read without a throw, into notes that can be played or none, all of it within three seconds', () => {
+  it('is read without a throw, into notes that can be played or none, in about the time that music takes', () => {
     const texts = nonsense(3000, 16)
     const shapeOf = (i: number): BarShape => SHAPES[i % SHAPES.length]
-    const began = process.cpuUsage()
-    const readings = texts.map((text, i) =>
-      readAll(text, texts[(i + 1) % texts.length], shapeOf(i), i),
-    )
-    expect(worked(began)).toBeLessThan(3)
+    const readOf = (these: readonly string[]) =>
+      these.map((text, i) => readAll(text, these[(i + 1) % these.length], shapeOf(i), i))
+    let readings: ReturnType<typeof readOf> = []
+    const music = texts.map(({ length }) => 'C4 D4:2 r F#3 | Dm9 G7 '.repeat(5).slice(0, length))
+    const usual = worked(() => readOf(music))
+    const odd = worked(() => {
+      readings = readOf(texts)
+    })
+    expect(odd).toBeLessThan(3 * usual)
 
     let read = 0
     readings.forEach(({ near, chords, rhythm, others }, i) => {
@@ -172,21 +182,25 @@ describe('nonsense', () => {
 
   it('takes no longer than its length explains, a hundred thousand signs of it', () => {
     const [long] = nonsense(1, 120_000)
-    const texts = [
-      long,
-      ...['(', '[', ')', ']', '|', '~', ':', '@', '%', 'x', '1', 'b', '/', ' '].map((sign) =>
-        sign.repeat(100_000),
+    /** Each of them as it is with so many hundredths of its signs. */
+    const texts: readonly ((hundredths: number) => string)[] = [
+      (hundredths) => long.slice(0, (long.length * hundredths) / 100),
+      ...['(', '[', ')', ']', '|', '~', ':', '@', '%', 'x', '1', 'b', '/', ' '].map(
+        (sign) => (hundredths: number) => sign.repeat(1000 * hundredths),
       ),
       ...['(C4', '[C4 ', 'C4 ', 'Dm9 ', 'Dm9 | ', 'C4:1/3~ ', 'x.|', '((((', '()', '[]', '(|'].map(
-        (piece) => piece.repeat(20_000),
+        (piece) => (hundredths: number) => piece.repeat(200 * hundredths),
       ),
       // With something on either side, and as one symbol.
-      ...['|', ' ', '-', '.'].map((sign) => `C${sign.repeat(100_000)}C`),
-      ...['b9', 'add9', '(11)', 'sus'].map((more) => `C7${more.repeat(25_000)}`),
+      ...['|', ' ', '-', '.'].map(
+        (sign) => (hundredths: number) => `C${sign.repeat(1000 * hundredths)}C`,
+      ),
+      ...['b9', 'add9', '(11)', 'sus'].map(
+        (more) => (hundredths: number) => `C7${more.repeat(250 * hundredths)}`,
+      ),
     ]
-    const began = process.cpuUsage()
-    for (const text of texts) {
-      const shape: BarShape = { beatsPerBar: 4, bars: 64, pickup: 2 }
+    const shape: BarShape = { beatsPerBar: 4, bars: 64, pickup: 2 }
+    function read(text: string): void {
       readPitch(text)
       readKey(text)
       readChord(text)
@@ -206,6 +220,17 @@ describe('nonsense', () => {
         expect(issues.length).toBeLessThanOrEqual(20)
       }
     }
-    expect(worked(began)).toBeLessThan(6)
-  }, 30_000)
+    for (const text of texts) {
+      const [whole, tenth] = [text(100), text(10)]
+      // Ten tenths of it, one after the other, are as many signs and as much work.
+      function isMore(): boolean {
+        const tenths = worked(() => {
+          for (let i = 0; i < 10; i += 1) read(tenth)
+        })
+        return worked(() => read(whole)) > 3 * tenths + 0.05
+      }
+      // Once can be chance on a busy machine, and three times in a row is not.
+      expect(isMore() && isMore() && isMore(), JSON.stringify(tenth.slice(0, 20))).toBe(false)
+    }
+  }, 60_000)
 })

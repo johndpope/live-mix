@@ -4,6 +4,7 @@
 // a model says. So the answer tells what is different now, and where a model's
 // word did not count it tells that too: it would say it again and again.
 
+import { isId } from '../../library/entry'
 import { planFit } from '../../library/fit'
 import { loopOf } from '../../library/loop'
 import {
@@ -32,6 +33,7 @@ import {
 } from './label-fields'
 import { type ToolLibrary } from './library'
 import { entriesNamed, entryNamed, isFileName, isPlace } from './named'
+import { sentenceOf } from './own-named'
 import { placeNamed } from './packs'
 import { isSame, keptRejections, ofWhat, rejectedIn } from './rejected'
 import { entryLine } from './say-entry'
@@ -65,7 +67,9 @@ async function entryMeant(
     return '"sound" is empty. It is the id or the name of one, as find_sounds gives it.'
   const own = await entryNamed(library, asked)
   if (own && 'wrong' in own) {
-    return `The library has nothing with the id ${asked}. find_sounds gives the ids of those it has.`
+    return isId(asked)
+      ? `The library has nothing with the id ${asked}. find_sounds gives the ids of those it has.`
+      : sentenceOf(own.wrong)
   }
   if (own) return own.said === undefined ? own.entry : severalSaid(asked, library)
 
@@ -451,8 +455,7 @@ export const labelSound: HeadlessTool = {
     properties: {
       sound: {
         type: 'string',
-        description:
-          'The one sound by its id or its name, as find_sounds and sound_folders give it.',
+        description: 'The one sound by its id or its name.',
       },
       name: { type: 'string', description: 'What to call it from now on. No file is renamed.' },
       family: {

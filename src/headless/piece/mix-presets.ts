@@ -1,7 +1,7 @@
 // Ready chains for the whole of a piece, one for each kind of music. Each is
 // all that "mix" says but its fades: the loudness, the peak, what the mix goes
 // through and how loud it comes there. Their numbers are measured and no taste:
-// they were set on seven mixes and then held against 36, from a logo of two
+// they were set on seven mixes and then held against 38, from a logo of two
 // seconds to a piece of three minutes, at the level at which a mix meets its
 // effects (`INTO_EFFECTS`). What the last effect cuts off belongs to the peak
 // beside it: with another peak it has to be set again.

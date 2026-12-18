@@ -15,8 +15,11 @@ import { type AskedFamily, readWords } from './names'
 import { type Card, cardOf, namedBy, namedByAll, placesOf, type Searchable } from './search-card'
 import { isStruckOnce, kindWeights, onceWish } from './search-order'
 import {
+  canBe,
+  fitWish,
   keyGrade,
   keyWish,
+  movedWish,
   noteWish,
   pieceKeyWish,
   pieceTempoWish,
@@ -27,12 +30,12 @@ import {
 import {
   bothWish,
   familyWish,
-  fitWish,
   goingWish,
   groupWish,
   isOneOf,
   isRefusal,
   likeWish,
+  MET_WELL,
   NOT_MET,
   OTHERWISE,
   playedWish,
@@ -51,7 +54,7 @@ import {
   type SoundFamily,
   type SoundKey,
 } from './types'
-import { alikeTo, isMatter, meaningOf } from './words'
+import { isMatter, meaningOf } from './words'
 
 /** What to look for. `text` and `piece` are wished for, and every other field has to hold. */
 export interface SoundQuery {
@@ -73,6 +76,11 @@ export interface SoundQuery {
   readonly brightness?: readonly [low: number, high: number]
   /** The id of an entry: others of its group that measure like it. */
   readonly like?: string
+  /**
+   * Whether it is to be played at any note, as a part of a piece does. A key or a note in the
+   * words then only says which comes first.
+   */
+  readonly anyNote?: boolean
   /** Where it lies: in a folder that was named, by its id, and in one whose path has these words, such as the name of a pack. */
   readonly within?: {
     readonly folder?: string
@@ -97,7 +105,8 @@ export interface SearchHit {
    * and whatever piece it is for, 0 to 1: for "sad cello" all there is to say of
    * a cello. A door is none of "footsteps", though both are foley, and where a
    * loop of a hat was asked for a single one is no more than two thirds of it, as
-   * is a sub that nobody knows to be at the note that was asked for.
+   * is a sub that nobody knows to be at the note that was asked for, and whatever
+   * is at that note and is no sub.
    * Where no thing was named it is the share of the words, and 1 without any. It
    * is 1 as well where the words are the name of the entry itself.
    */
@@ -117,8 +126,6 @@ export interface SearchResult {
 }
 
 const DEFAULT_LIMIT = 10
-/** Over this an entry meets a wish by itself, and not as something else that is only called so. */
-const MET_WELL = 0.6
 /** So much nearer to 1 comes what is called by the words and nothing else, and what has all of them in its name. */
 const [ITS_NAME, EVERY_WORD] = [1 / 2, 1 / 3]
 const nearer = (score: number, part: number): number => score + (1 - score) * part
@@ -199,7 +206,7 @@ function inOrder(families: readonly AskedFamily[]): readonly AskedFamily[] {
 /** Whether a field says what is to be found, or where. */
 const isGiven = (query: SoundQuery): boolean =>
   Object.entries(query).some(
-    ([name, value]) => name !== 'text' && name !== 'limit' && value !== undefined,
+    ([name, value]) => !['text', 'limit', 'anyNote'].includes(name) && value !== undefined,
   )
 
 function wishesOf(query: SoundQuery, library: Searchable, like: Card | undefined): Wish[] {
@@ -293,21 +300,26 @@ function wishesOf(query: SoundQuery, library: Searchable, like: Card | undefined
     else wishes.push(isNamed ? { ...going, meant: WEIGHT.mood } : going)
   }
   const fits: Wish[] = []
+  const pitched: Wish[] = []
   if (query.tempo !== undefined) fits.push(tempoWish(query.tempo))
   // Words say which of a range is meant, and nothing beside the one that is given.
   if (words.tempo !== null && typeof query.tempo !== 'number') fits.push(tempoWish(words.tempo))
   const key = query.key ?? words.key
-  if (key) fits.push(keyWish(key))
+  if (key) pitched.push(keyWish(key))
+  if (words.note) pitched.push({ ...noteWish(words.note), ...(hasThing && { of: 'way' }) })
   const { piece } = query
   if (piece?.bpm !== undefined) fits.push(pieceTempoWish(piece.bpm, goesOn))
   if (piece?.key) fits.push(pieceKeyWish(piece.key, goesOn))
-  // A sub at another note than the one that was asked for only goes for it, as a loop of one does.
-  if (words.note) fits.push({ ...noteWish(words.note), ...(hasThing && { of: 'way' }) })
   // Where there is no loop of a trombone, one is told all the same beside the trumpets that fit.
   wishes.push(...(words.loop === null ? fits : fits.map((wish) => fitWish(wish, isOne))))
-  // Nobody says that a kick is to be struck once, and nobody who asks for one means a loop of it.
-  const isSaid = words.loop !== null || query.loop !== undefined || like !== undefined
-  if (first && isStruckOnce(first, said) && !isSaid && !role) wishes.push(onceWish(wishes[0].grade))
+  const isIt = first ? canBe(first, wishes[0], wishes) : () => true
+  const ofPitch = query.anyNote ? pitched.map(movedWish) : pitched
+  wishes.push(...ofPitch.map((wish) => fitWish(wish, isIt, !goesOn)))
+  // Nobody says that a kick is to be struck once, and nobody who asks for one means a loop of it,
+  // but who says at what tempo.
+  const isSaid =
+    words.loop !== null || words.tempo !== null || query.loop !== undefined || like !== undefined
+  if (first && isStruckOnce(first, said) && !isSaid) wishes.push(onceWish(wishes[0].grade))
   if (like) {
     // Where the words name a thing, the other says which of those.
     const isThing = wishes.some(({ of }) => of === 'thing' || of === 'kind')
@@ -404,8 +416,7 @@ export function searchLibrary(library: Searchable, query: SoundQuery): SearchRes
   const ways = wishes.flatMap(({ of }, i) => (of === 'way' ? [i] : []))
   const refusals = wishes.flatMap(({ refuses }) => (refuses ? [refuses] : []))
   const isItsName = namedBy(query.text ?? '')
-  const said = readWords(query.text ?? '').words.filter((word) => !isRefusal(word))
-  const [hasAll, hasLike] = [namedByAll(said), namedByAll(said, alikeTo)]
+  const hasAll = namedByAll(readWords(query.text ?? '').words.filter((word) => !isRefusal(word)))
   const best = wishes.map(() => 0)
   const sumOf = (counts: readonly number[]) => counts.reduce((sum, weight) => sum + weight, 0)
   const [allWeights, allMeant] = [sumOf(weights), sumOf(meant)]
@@ -431,13 +442,15 @@ export function searchLibrary(library: Searchable, query: SoundQuery): SearchRes
       return { card, back, score: nearer(score, ITS_NAME), turn, meets: 1, grades }
     }
     const isSo = ways.every((way) => grades[way] > NOT_MET)
+    const isAtIt = ways.every((way) => grades[way] > (wishes[way].over ?? NOT_MET))
     const asThing = grades.map((each, i) => (each > 0 ? Math.max(each, mayBe[i]) : 0))
-    const meets = met(meant, allMeant, asThing) * (isSo ? 1 : OTHERWISE)
-    // And what has every word in its name comes before what is only more surely the thing. One that
-    // is told as another thing has to have the very words.
+    const isIt = met(meant, allMeant, asThing)
+    // Something else that is at the note goes for what was asked for, and is no more than that.
+    const meets = isSo ? isIt : isAtIt ? Math.min(isIt, OTHERWISE) : isIt * OTHERWISE
+    // And what has every word in its name comes before what is only more surely the thing.
     const isWhole =
-      hasLike(card) &&
-      wishes.every(({ of }, i) => grades[i] > MET_WELL || (of === 'thing' && hasAll(card)))
+      hasAll(card) &&
+      wishes.every(({ refuses }, i) => refuses !== undefined || grades[i] > MET_WELL)
     const raised = isWhole ? nearer(score, EVERY_WORD) : score
     return { card, back, score: raised, turn, meets: isRefused ? 0 : meets, grades }
   }

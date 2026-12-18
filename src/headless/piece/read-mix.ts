@@ -43,11 +43,15 @@ export function readMix(
   ): number | undefined =>
     reader.number(map[field], inside(MIX, field), { what, least, most, bring: true })
   const into = number('into', 'how loud it comes to its effects, in LUFS,', -40, -6)
+  const effects = readEffects(map.effects, inside(MIX, 'effects'), devices, reader)
+  if (into !== undefined && effects.length === 0 && !reader.stopped) {
+    reader.mended(inside(MIX, 'into'), 'does nothing: the mix has no effects to come to')
+  }
   const mix = {
     loudness:
       number('loudness', 'the loudness of the whole in LUFS', -40, -6) ?? USUAL_MIX.loudness,
     peak: number('peak', 'what no peak goes over, in dB,', -12, 0) ?? USUAL_MIX.peak,
-    effects: readEffects(map.effects, inside(MIX, 'effects'), devices, reader),
+    effects,
     ...(into !== undefined && { into }),
     fadeIn: number('fadeIn', 'the beats it takes to come in', 0, 128) ?? 0,
     fadeOut: number('fadeOut', 'the beats it takes to go out', 0, 128) ?? 0,

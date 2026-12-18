@@ -83,8 +83,8 @@ const ringAt = (depth: number, note: number): number =>
 
 const fallOf = (note: number): number => evenly(note, [LOWEST, HIGHEST], FALLS_SEC)
 
-/** The last of those points that is not after `sec`, by its place among them. It is -1 before the first. */
-function placeAt(points: readonly FootPoint[], sec: number): number {
+/** The last of those that is not after `sec`, by its place among them. It is -1 before the first. */
+export function placeAt(points: readonly { readonly atSec: number }[], sec: number): number {
   let low = -1
   let high = points.length - 1
   while (low < high) {
@@ -96,11 +96,12 @@ function placeAt(points: readonly FootPoint[], sec: number): number {
 }
 
 /** In a piece that loops the round before and the one after are heard in each: these are all three, by their `lap`. */
-const inRounds = <T extends { readonly atSec: number }>(
+export const inRounds = <T extends { readonly atSec: number }>(
   all: readonly T[],
   lapSec: number | undefined,
+  laps: readonly number[] = [-1, 0, 1],
 ): (T & { readonly lap: number })[] =>
-  (lapSec === undefined ? [0] : [-1, 0, 1]).flatMap((lap) =>
+  (lapSec === undefined ? [0] : laps).flatMap((lap) =>
     all.map((each) => ({ ...each, lap, atSec: each.atSec + lap * (lapSec ?? 0) })),
   )
 

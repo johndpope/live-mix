@@ -13,6 +13,7 @@ import { readText } from '../decode/facts'
 import { inWords } from '../decode/pcm'
 import { type NamedSound } from '../instrument-host'
 import { plain } from '../words'
+import { chokesOf } from './exs-choke'
 import { type NamedZone, type ParsedFile } from './parsed'
 import { ALL, type Range, shared } from './ranges'
 import { namesListed } from './sentences'
@@ -45,10 +46,7 @@ export function parseExs(bytes: Uint8Array, name = ''): ParsedFile {
   const ring = struck.every(({ zone }) => isOnce(zone) && !zone.loops && !isOneAtATime(zone))
   if (!ring) says('sounds that ring to their end', isOnce)
   says('sounds played backwards', ({ options }) => (options & BACKWARDS) !== 0)
-  says(
-    'sounds that cut each other off',
-    (zone) => isOneAtATime(zone) || (groups.at(zone.group)?.cuts ?? 0) !== 0,
-  )
+  says('sounds that cut each other off', isOneAtATime)
   says('a place to the left or the right', ({ pan }) => pan !== 0)
   says('loops that lie outside of what is played', (zone) => zone.loops && !loopOf(zone))
 
@@ -66,14 +64,22 @@ export function parseExs(bytes: Uint8Array, name = ''): ParsedFile {
   if (letGo.length > 0) {
     warnings.push(`Left out, since they play only when a key is let go: ${namesListed(letGo, 8)}.`)
   }
+  const chokes = chokesOf(
+    struck.map(({ zone: { group }, runs }) => ({
+      ...{ group, cuts: groups.at(group)?.cuts ?? 0 },
+      keys: runs.map(({ keys }) => keys),
+    })),
+  )
   return {
     map: {
-      zones: struck.flatMap(({ zone, runs, apart }) =>
-        runs.map((run) => ({
+      zones: struck.flatMap(({ zone, runs, apart }) => {
+        const choke = chokes.get(zone.group)
+        return runs.map((run) => ({
           ...asZone(zone, groups.at(zone.group), run),
+          ...(choke && { choke }),
           ...(apart !== undefined && { apart }),
-        })),
-      ),
+        }))
+      }),
     },
     sounds: new Map(samples.map((sample, i) => [String(i), soundOf(sample, name)])),
     hints: ring ? { releaseSec: RINGS } : {},

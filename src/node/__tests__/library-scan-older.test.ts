@@ -21,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { inline } from '../../headless/jobs'
 import { big, joinBytes } from '../../library/__tests__/fixtures/byte-writer'
 import { exsFile } from '../../library/__tests__/fixtures/exs-writer'
-import { harmonics, hertz, RATE, tone } from '../../library/__tests__/fixtures/made-audio'
+import { harmonics, hertz, noise, RATE, tone } from '../../library/__tests__/fixtures/made-audio'
 import { liveFile, rack } from '../../library/__tests__/fixtures/rack-writer'
 import { HEARING_VERSION } from '../../library/hear/index'
 import { INSTRUMENT_VERSION } from '../../library/instrument-file'
@@ -213,6 +213,33 @@ describe('a library that an older version has kept', () => {
     const library = await opening()
     expect(await openedBy(() => library.add(samples))).toEqual([])
     expect(rootsOf(library, idIn(await readIndex()))).toEqual([60, 64, 67])
+  })
+
+  it('has the drums of a kit end each other once its file was read again, and keeps its name', async () => {
+    for (const [i, name] of ['Closed Hat', 'Open Hat'].entries()) {
+      await put(`Hats/${name}.wav`, wavOf(noise(0.2 + i, 0.3, i + 1)))
+    }
+    const regions = ['Closed Hat.wav key=42 group=1', 'Open Hat.wav key=46 group=2 off_by=1']
+    await put('Kit.sfz', regions.map((words) => `<region> sample=Hats/${words}`).join('\n'))
+    await (await opening()).add(samples)
+    const now = await readIndex()
+    // No version before the fifth way to read these files read which drums end others.
+    await leftBy(HEARING_VERSION + 4, (kept) => {
+      kept.instruments = kept.instruments.map(({ zones, ...each }) => ({
+        ...each,
+        zones: zones.map(({ choke: _, ...zone }) => zone),
+      }))
+    })
+    const library = await opening()
+    const endsOf = () => {
+      const kit = library.get(idIn(now))
+      return kit?.type === 'instrument' ? kit.zones.map(({ choke }) => choke) : []
+    }
+    expect(endsOf()).toEqual([undefined, undefined])
+    expect(await openedBy(() => library.add(samples))).toEqual(['Kit.sfz'])
+    expect(endsOf()).toEqual([{ group: 1 }, { group: 2, by: [1] }])
+    expect(await readIndex()).toEqual(now)
+    expect(await openedBy(() => library.add(samples))).toEqual([])
   })
 
   it('has every folder read again when its turn comes, whichever is first', async () => {

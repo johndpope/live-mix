@@ -1,13 +1,13 @@
 ---
 name: make-instruments-from-samples
-description: Turns recordings into an instrument that is played by notes, such as a folder of piano, guitar, voice or glass recordings, one single sound laid over the keys, or drum strokes put together as a kit. Use it when someone wants their own samples in a sampler, a melody or chords played with a sound of theirs, a drum kit out of single hits, an .sfz file written, or their own piano recorded and made playable.
+description: Makes an instrument or a drum kit out of recordings with one call of make_instrument, and a piece then plays it by its name. The recordings can be single notes, single strokes, or one take in which somebody plays single notes, under any names and in any folders, and none of them is copied or changed. Use it when someone wants their own samples in a sampler, a kit out of single hits or out of the sounds of an old drum machine, a melody or chords with a sound of theirs, a recording made playable, an .sfz file written, or their own piano recorded.
 license: MIT
 compatibility: Needs the tools of Live Mix, as an MCP server or as the command live-mix, which runs on Node 22 or newer.
 ---
 
 # Make instruments from samples
 
-How recordings become an instrument that you play by notes.
+Recordings as an instrument or a kit, in one call.
 
 <!-- getting the tools -->
 
@@ -40,93 +40,78 @@ Every block of JSON here can be sent as it is. A `piece` is an argument of `make
 
 ## What you have decides
 
-Ask first what they want: music that you make with it, or an instrument for keys of their own. These tools make files, and play nothing live. For keys of their own they need an `.sfz`, which many samplers open, so write one in any case.
-
-Then add the folder that it all lies in, or one above it:
+`make_instrument` makes one out of recordings of the library, and a piece plays it by its name from then on. The recordings stay where they are. So never rename, copy or cut a file for it: another program looks for the old name. Add the folder that they lie in, or one above it:
 
 ```json add_sounds
 { "folder": "~/Sounds" }
 ```
 
-`find_sounds` with `{"in": "Bowls", "limit": 40}` lists what lies in one of its folders, and what was heard in each file. That decides how you go on:
+`find_sounds` with `{"in": "Bowls", "limit": 40}` lists what lies in a folder, with what was heard in each file. Then:
 
-- **"An instrument of 8 recordings":** it is there, and you can play it. This comes of notes in the names of the files, or of the file of a sampler (`.sfz`, `.dspreset`, `.exs`, `.adg`, `.adv`).
-- **"One-shot at D3", under any name:** a short text file, an `.sfz`, says which keys play it.
-- **One long recording of many notes:** an `.sfz` says where each of them begins.
-- **Single strokes of drums:** an `.sfz` makes a kit of them, and no name does. Two or three you can also play without one, each as a part of its own: `"kick": {"sound": "Kick"}`, with steps.
-- **One sound with a pitch:** play it by notes as it is.
-- **An instrument that only another program opens:** if its licence allows it, the person plays its notes there into one WAV file, and you go on as with a long recording.
+- **Strokes of drums**, each in a file of its own: a kit, [kits](references/kits.md).
+- **Single notes**, each in a file of its own: `notes`, below.
+- **One recording in which somebody plays single notes**: `of`, below. If only another program opens an instrument and its licence allows it, the person plays its notes there into one WAV file.
+- **"An instrument of 8 recordings"** is one already. That comes of notes in the names of three files or more, as in `Upright piano C3.wav`, or of the file of a sampler: `.sfz`, `.dspreset`, `.exs`, `.adg`, `.adv`.
+- **One sound with a pitch** is played by notes as it is, and stops with each of them. `{"name": "glass bells", "notes": {"A4": "Wine glass"}}` lets it ring. A piano or a voice stays what it is for 2 half steps each way, what is plucked, bowed or blown for 4, a bell or a pad for 12.
+- **Nothing yet**: an evening and a phone are enough, [record-an-instrument](references/record-an-instrument.md).
+- **They want it on keys of their own**: nothing here plays live. Write them an `.sfz`, which other samplers open: [instrument-file](references/instrument-file.md).
 
-How an `.sfz` is written for each of these is in [instrument-file](references/instrument-file.md). If they have nothing yet, an evening and a phone are enough: [record-an-instrument](references/record-an-instrument.md).
+## Single notes
 
-## Notes in the names
-
-The files are called `Upright piano C3 p 1.wav`, `Upright piano C3 f 1.wav` and so on: the instrument, the note, how loud, and which take.
-
-- The note is a letter with its octave: `C3`, `F#3`, `Bb3`. The number of a key, such as 48, is not read.
-- How loud is `p`, `mf`, `f`, or `v1`, `v2`, `v3`, and the take stands apart from it: `f1` is read as the note F1. With the words "soft" and "loud" you get two instruments.
-- Takes are played in turn, so no two strokes are the same.
-- All else is the same in every name, and all lie in one folder. It takes three different notes or more.
-- The name says what it is. "Upright piano" is a piano, and "Upright" is only guessed at. This decides how a note ends when it is let go, so where the answer says "perhaps", put it right with `label_sound` and its `family`.
-
-Never rename files that somebody bought or uses in another program: it looks for the old names. Write an `.sfz` instead.
-
-## Look before you play
-
-```json describe_sounds
-{ "sounds": ["Upright piano"] }
+```json make_instrument
+{ "name": "kitchen bowls", "notes": ["Bowl 1", "Bowl 2", "Bowl 3", "Bowl 4"] }
 ```
 
-It tells the range, the layers from soft to loud, the takes, how long a note can last, and what was "put right or left out". A recording that is heard at another note than its name says is left out. Find out which is right, and say it with `label_sound` and its `note`.
+The note of each is heard. Where you know it better, or have several of one note, say so: `"notes": {"D3": ["Bowl 1", "Bowl 5"], "G3": "Bowl 2"}`. Those of one key are played in turn. Where they are 6 dB apart, they are its soft and its hard stroke, unless each has `"strength": [1, 127]`. If two files have one name, write the id that `find_sounds` gives, `lib:…`.
 
-Then give every recorded note a section, and one of them a soft and a hard one too, at -24, where no limiter evens them out:
+**Name it after what it is.** That decides how it ends, what rings on and whose hand plays it. A note of half a second out of one take was gone after 0.8 s as "evening guitar", and rang for 2.5 s as "evening bells".
+
+## One recording
+
+```json make_instrument
+{ "name": "evening piano", "of": "Evening take" }
+```
+
+It answers with the keys: "C3 (soft and hard), Eb3 (soft and hard), F#3 (soft and hard). It is played from C2 to F#4". It takes the strokes that stand alone and long enough, and tells which it left out, with their times and why. So a stroke of 0.3 s that was cut in the middle of its sound is on no key.
+
+No name says how many keys a recording has: many give one, and some none. So find several with `find_sounds`, by the instrument and what it plays, as in "guitar melody": what it calls "slow" is slow to start. Send each with `"check": true`, which makes nothing, and take the one with the most keys. Strokes of drums are refused, with the call that makes a kit of them.
+
+## Before you write with it
+
+The tuning, the level beside the neighbours, silence before a stroke and an end that was cut are put right by themselves, and told. What is `weak` you mend with another recording, or your tune stays off that key. Then play every key, softly and hard, at -24, where no limiter evens them out:
 
 ```json piece
 {
-  "title": "Every note",
-  "tempo": 120,
-  "parts": { "it": { "sound": "Upright piano" } },
+  "title": "Every key",
+  "tempo": 60,
+  "parts": { "it": { "sound": "evening piano" } },
   "sections": {
-    "C3": { "bars": 1, "play": { "it": "C3:3 r:1" } },
-    "F3": { "bars": 1, "play": { "it": "F3:3 r:1" } },
-    "Bb3": { "bars": 1, "play": { "it": "Bb3:3 r:1" } },
-    "Eb4": { "bars": 1, "play": { "it": "Eb4:3 r:1" } },
-    "soft": { "bars": 1, "play": { "it": "F3:3@40 r:1" } },
-    "hard": { "bars": 1, "play": { "it": "F3:3@110 r:1" } }
+    "A": { "bars": 3, "play": { "it": "C3:2@50 C3:2@110 | Eb3:2@50 Eb3@110 | F#3:2@50 F#3@110" } }
   },
-  "form": "C3 F3 Bb3 Eb4 soft hard",
+  "form": "A",
   "mix": { "loudness": -24 }
 }
 ```
 
-The table of sections says how loud each is. Notes beside each other are within 3 dB, and the hard one is 12 to 15 over the soft one. A wrong note, a noise or a buzz is in no table, but the person hears it at once: give them this file before you write with it.
+A wrong note, a noise or a buzz is in no number. The person hears it at once, so give them this file first.
 
-## One sound by notes
+## A change
 
-```json piece
+```json make_instrument
 {
-  "title": "Glass alone",
-  "tempo": 80,
-  "parts": { "glass": { "sound": "Wine glass" } },
-  "sections": { "A": { "bars": 2, "play": { "glass": "A4:1 C5:1 E5:2 | D5:1 C5:1 A4:2" } } },
-  "form": "A"
+  "from": "evening piano",
+  "change": { "notes": { "F#3": null, "C3": { "level": -2 } } }
 }
 ```
 
-It is played faster for a higher note and slower for a lower one, so it gets shorter or longer too: an octave up it lasts half as long. As a rule it stays what it is for so many semitones each way:
-
-- a piano or a voice: 2
-- what is plucked, bowed or blown: 4
-- a bell, a glass or a pad: 12
-
-Further away it is a new sound, which may be what you want. More than two octaves are refused.
+- `null` takes a key away, and those beside it play it. `level` is in dB, `tune` in half steps: `0.1` is 10 cents. A spoiled note gets another recording or another stretch: `{"sound": "Evening take", "from": 1, "to": 2.9}`.
+- Each change is a version, `evening piano@2`, and the name means the newest. A piece that is made keeps the one it has. It gets the new one by a change that names it again: `{"parts": {"it": {"sound": "evening piano"}}}`.
 
 ## When you write with it
 
-- Stay where it was recorded. A note outside is refused, and at its edges each recording is moved the furthest.
+- Stay where it was recorded. A note outside of it is refused, and at its edges each recording is moved the furthest. In the key of the take most notes are played as they were recorded.
 - What is struck or plucked rings on where its recording stops. A bow, a breath or a voice ends there: play it again, or have it recorded longer.
 - A piano, a harp or a guitar gets a foot, `"pedal": "chords"` on its part, or each note stops as its key goes up: [pedal](../make-music/references/pedal.md).
-- A note with no number is struck at 91 of 127: the loudest of two or three layers. Write some as `C3:1@60` and some as `C3:1@30`, or nobody hears the others.
+- A note with no number is struck at 91 of 127: the loudest of two or three layers. Write some as `C3:1@60` and some as `C3:1@30`, or nobody hears the others. Where a key has a soft and a hard recording, the answer tells how far they lay apart, and with which `range` on the part they do so again.
 - Where keys die too soon, another piano lies under them: a part with the same row and `role`, `felt-piano` with its preset "Bare", `"level": -6`, and `"loose": 0` in the `feel` of both. One had up to 7 dB more of a note after a second. But two strings of one note can eat each other: D5 of a grand began 8 dB softer, and 3 dB louder with a `late` of 1 ms, which another key did not want. So play each key alone again, and give the second only those that need it.
 - `"params": {"attack": 0.4, "release": 3}` on the part makes a pad of a piano. `describe_sounds` with `zone-sampler` has the rest.
-- Finish the instrument first. Each change of its file, or of the `note` of a recording in it, gives it another id, and a piece with the old one no longer finds it. `find_sounds` with `"kind": "instrument"` tells the new one.

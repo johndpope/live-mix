@@ -31,6 +31,8 @@ export interface Sounding {
   readonly slurred?: boolean
   /** Another goes on from it. */
   readonly goesOn?: boolean
+  /** How many seconds it takes to go once it ends, where that is not as long as its instrument takes. */
+  readonly fadeSec?: number
   /** What a thing that is held has to be told beside. */
   readonly hold?: Pick<HeldNote, 'round' | 'bpm' | 'key'>
   /** The piece of a recording that it is. */
@@ -82,20 +84,22 @@ export function stretchesOf(
   const sounds: Sounding[] = [
     ...notes
       .filter(({ cut }) => !cut)
-      .map(({ note, gain, slurred, goesOn, ...each }, turn) => ({
+      .map(({ note, gain, slurred, goesOn, fadeSec, ...each }, turn) => ({
         ...placed(each),
         ...{ note, gain, turn },
         ...(slurred && { slurred }),
         ...(goesOn && { goesOn }),
+        ...(fadeSec !== undefined && { fadeSec }),
       })),
     ...notes.flatMap(({ atSec, durSec, note, gain, cut }) => {
       // Two that follow on each other are told to the frame, with none between them and none twice.
       const at = frames(atSec)
       return cut ? [{ at, frames: Math.max(1, frames(atSec + durSec) - at), note, gain, cut }] : []
     }),
-    ...held.map(({ note, round, bpm, key, gain = HELD_GAIN, ...each }) => ({
+    ...held.map(({ note, round, bpm, key, gain = HELD_GAIN, fadeSec, ...each }) => ({
       ...placed(each),
       ...{ note, gain, hold: { round, bpm, key } },
+      ...(fadeSec !== undefined && { fadeSec }),
     })),
   ].sort((a, b) => a.at - b.at)
   if (sounds.length === 0) return []

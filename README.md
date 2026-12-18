@@ -73,7 +73,7 @@ model in it gets the same tools, so that you can ask for music in your own words
 | The program step by step, the same from code, and every tool                       | [Music and sound effects without a browser](./docs/headless.md) |
 | Everything that can be written in a piece of music                                 | [Pieces](./docs/pieces.md)                                      |
 | Everything that can be written in a sound effect, and the 227 that ship            | [Sound recipes](./docs/sound-recipes.md)                        |
-| Your own loops, samples and folders of single notes                                | [A person's own sounds](./docs/sound-library.md)                |
+| Your own loops and samples, and the kits and instruments made of them              | [A person's own sounds](./docs/sound-library.md)                |
 | The effects, the music and the rooms of a game                                     | [The sound of a game](./docs/game-audio.md)                     |
 | What is measured of a finished piece, beside what, and what a person's answer does | [The report, and how far it can be believed](./docs/report.md)  |
 | Every option of the program, and how a client starts it as a server                | [The command line and the MCP server](./docs/mcp.md)            |

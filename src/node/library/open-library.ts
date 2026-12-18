@@ -7,12 +7,14 @@
 // away, and is as it was when the folder is back.
 
 import { realpathSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 import { type LibraryIndex } from '../../library/entry'
 import { SoundLibrary } from '../../library/library'
 import { type Correction, type SoundPlace } from '../../library/types'
 import { filesOf, isFolder } from './listing'
-import { type FileStamp } from './read-file'
+import { InstrumentsFolder } from './own-instruments'
+import { type FileStamp, type Reader } from './read-file'
 import { type Scan } from './scan'
 import {
   type InstrumentFile,
@@ -113,21 +115,26 @@ function isSameTime(nowMs: number, thenMs: number): boolean {
 export class OpenLibrary {
   library: SoundLibrary
   folders: readonly HeldFolder[]
+  /** The instruments that are made here, which lie beside the library. */
+  readonly own: InstrumentsFolder
   private readonly writer: Writer
 
   private constructor(
     private readonly store: Store,
     /** Once it is aborted nothing is begun any more. What goes on still keeps what it has. */
     private readonly closing: AbortSignal,
+    reader: Reader,
     kept: Kept,
   ) {
     this.library = kept.library
     this.folders = foldersOf(kept)
     this.writer = new Writer(store, () => this.catchUp())
+    const folder = join(dirname(store.folder), 'instruments')
+    this.own = new InstrumentsFolder(folder, reader, closing, () => this.refresh())
   }
 
-  static async open(store: Store, closing: AbortSignal): Promise<OpenLibrary> {
-    const library = new OpenLibrary(store, closing, await store.load())
+  static async open(store: Store, closing: AbortSignal, reader: Reader): Promise<OpenLibrary> {
+    const library = new OpenLibrary(store, closing, reader, await store.load())
     await library.refresh()
     return library
   }
@@ -182,8 +189,17 @@ export class OpenLibrary {
   // --- In step with the disk -------------------------------------------------------------------------
 
   /** Takes in what other programs have written, and sees which folders are there. */
-  refresh(): Promise<void> {
-    return this.writer.inTurn(() => this.catchUp())
+  async refresh(): Promise<void> {
+    await this.writer.inTurn(() => this.catchUp())
+    if (!this.own.isUnkept) return
+    // What was heard for the instruments that are made here need not be heard again tomorrow.
+    await this.asWriter(() => {
+      this.own.isUnkept = false
+      return this.saveIndex()
+    }).catch(() => {
+      // Another program is writing, or the disk is full. It is tried again the next time.
+      this.own.isUnkept = true
+    })
   }
 
   /** Does something while this is the one program that writes. It is refused while another one does. */
@@ -222,6 +238,10 @@ export class OpenLibrary {
     const { library, folders } = this
     const there = await Promise.all(folders.map(({ kept }) => isFolder(kept.path)))
     for (const [i, folder] of folders.entries()) folder.mark(library, there[i])
+    const named = folders
+      .filter((_, i) => there[i])
+      .map(({ kept: { id, path } }) => ({ id, root: path }))
+    await this.own.layIn(library, () => named)
   }
 
   private hear(all: readonly Said[]): void {

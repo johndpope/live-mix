@@ -253,12 +253,12 @@ export class Reader {
     reading: Reading<Made>,
     { at, bytes: count, file: samples }: ReturnType<typeof stretchOf>,
   ): Promise<Taken<Made> | Passed> {
-    const { handle, file, signal } = reading
+    const { handle, file, stretch, signal } = reading
     if (isLong(samples.header)) return { passed: 'long', file }
     if (count > MOST_SOUND_BYTES) return { passed: 'large', file }
     return this.bytes.for(count, () =>
       this.samples.for(samplesOf(samples.header), async () =>
-        handOver(reading, { bytes: await bytesOf(handle, at, count, signal), samples }),
+        handOver(reading, { bytes: await bytesOf(handle, at, count, signal), samples, stretch }),
       ),
     )
   }

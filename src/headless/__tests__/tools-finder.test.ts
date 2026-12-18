@@ -460,6 +460,39 @@ describe('plain words', () => {
     })
   })
 
+  it('take what they name at whatever note it is, since a part plays it at its own', async () => {
+    const played = (path: string, hz: number) =>
+      filed(path, audioOf(shaped(tone(1, hz, harmonics(1, 4)), dying(1))))
+    const horn = played('Brass/French Horn C3.wav', 130.81)
+    const trombone = played('Brass/Trombone G3.wav', 196)
+    const horns = libraryOf({ '/music': [horn, trombone] })
+    expect(await found({ library: horns }, 'a trombone in C')).toMatchObject({
+      sound: { id: trombone.found.id },
+    })
+    // One that is at the note is nearer all the same.
+    const other = played('Brass/Trombone C3.wav', 130.7)
+    const both = libraryOf({ '/music': [horn, trombone, other] })
+    expect(await found({ library: both }, 'a trombone in C')).toMatchObject({
+      sound: { id: other.found.id },
+    })
+    // Nor is one left for its key that no more than a folder tells.
+    const choir = played('Choirs/Lines/Alder Gmaj.wav', 196)
+    const choirs = libraryOf({ '/music': [choir] })
+    expect(await found({ library: choirs }, 'a choir in E flat minor')).toMatchObject({
+      sound: { id: choir.found.id },
+    })
+  })
+
+  it('take a loop in the key that they name, since it plays by itself', async () => {
+    const goesOn = (path: string, hz: number) => filed(path, audioOf(tone(4, hz, harmonics(1, 4))))
+    const other = goesOn('Pad Loops/Warm Pad Loop 120 F#min.wav', 185)
+    const its = goesOn('Pad Loops/Pad Loop 120 Cmin.wav', 130.81)
+    const loops = libraryOf({ '/music': [other, its] })
+    expect(await found({ library: loops }, 'a warm pad loop in C minor')).toMatchObject({
+      sound: { id: its.found.id },
+    })
+  })
+
   it('are met by what ships where the library has only something of the same kind', async () => {
     expect(await found({ library }, 'french horn')).toMatchObject({ sound: { id: 'horns' } })
   })

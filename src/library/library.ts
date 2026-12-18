@@ -15,6 +15,7 @@ import {
   type LibraryIndex,
   type UnreadFile,
 } from './entry'
+import { comparedName, versionName } from './instruments/own-file'
 import { judge, judgeInstrument } from './judge'
 import { mergeNames, readName } from './names'
 import { searchLibrary, type SearchResult, type SoundQuery } from './search'
@@ -29,6 +30,7 @@ import {
   type SoundFamily,
   type SoundHeader,
   type SoundPlace,
+  type SoundStretch,
 } from './types'
 import { cleaned } from './words'
 
@@ -318,10 +320,19 @@ export class SoundLibrary {
 
   private workedOut(): Instruments {
     if (!this.allInstruments) {
-      const own = [...this.heldInstruments.values()].map((held) => this.instrumentOf(held))
+      const held = [...this.heldInstruments.values()]
+      const older = olderOf(held.map(({ made }) => made))
+      const spokenOf = held.filter(({ id }) => this.said.has(id))
+      const own = held.map((each) => {
+        const before = spokenOf.filter(({ made }) => isBefore(made, each.made))
+        const entry = before.length > 0 ? this.versionOf(each, before) : this.instrumentOf(each)
+        const version = older.get(each.id)
+        return version === undefined ? entry : { ...entry, name: versionName(entry.name, version) }
+      })
       const played = new Set(
         own
-          .filter(({ places }) => places.some(({ away }) => !away))
+          // What was made here takes nothing from anybody's list.
+          .filter((each) => !each.own && each.places.some(({ away }) => !away))
           .flatMap(({ zones }) => zones.map(({ sound }) => sound)),
       )
       const sets = [...this.folders.values()]
@@ -333,8 +344,8 @@ export class SoundLibrary {
       const byId = new Map<string, LibraryInstrument>()
       for (const each of [...own, ...sets]) if (!byId.has(each.id)) byId.set(each.id, each)
       // A file knows better than the names how its sounds fit together.
-      const isListed = ({ made, zones }: LibraryInstrument): boolean =>
-        made !== 'names' || !zones.every(({ sound }) => played.has(sound))
+      const isListed = ({ id, made, zones }: LibraryInstrument): boolean =>
+        !older.has(id) && (made !== 'names' || !zones.every(({ sound }) => played.has(sound)))
       this.allInstruments = { listed: [...byId.values()].filter(isListed), byId }
     }
     return this.allInstruments
@@ -432,8 +443,24 @@ export class SoundLibrary {
     return held.entry
   }
 
-  private judged(made: LibraryInstrument): LibraryInstrument {
-    const corrections = this.said.get(made.id) ?? []
+  /**
+   * A version of an instrument. What was said of the ones before it holds for it
+   * as well, but for why one of them was turned down.
+   */
+  private versionOf(held: HeldInstrument, before: readonly HeldInstrument[]): LibraryInstrument {
+    const numberOf = ({ made }: HeldInstrument): number => made.own?.version ?? 0
+    const said = [...before]
+      .sort((a, b) => numberOf(a) - numberOf(b))
+      .flatMap(({ id }) => this.said.get(id) ?? [])
+      .map((word) => ({ ...word, rejected: undefined }))
+    const own = this.said.get(held.id) ?? []
+    return this.judged({ ...held.made, places: placesOf(held) }, [...said, ...own])
+  }
+
+  private judged(
+    made: LibraryInstrument,
+    corrections = this.said.get(made.id) ?? [],
+  ): LibraryInstrument {
     return { ...judgeInstrument(made, corrections), ...turnedDown(corrections) }
   }
 
@@ -451,6 +478,27 @@ export class SoundLibrary {
 
 const inOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
+/** The versions of instruments that have a newer one, by their ids. */
+function olderOf(all: readonly LibraryInstrument[]): ReadonlyMap<string, number> {
+  const versions = all.flatMap(({ id, name, own }) =>
+    own?.version === undefined ? [] : [{ id, name: comparedName(name), version: own.version }],
+  )
+  const newest = new Map<string, number>()
+  for (const { name, version } of versions) {
+    newest.set(name, Math.max(version, newest.get(name) ?? version))
+  }
+  return new Map(
+    versions
+      .filter(({ name, version }) => version !== newest.get(name))
+      .map(({ id, version }) => [id, version]),
+  )
+}
+
+/** Whether one is an earlier version of another. */
+const isBefore = (one: LibraryInstrument, other: LibraryInstrument): boolean =>
+  (one.own?.version ?? Infinity) < (other.own?.version ?? 0) &&
+  comparedName(one.name) === comparedName(other.name)
+
 function reasonsOf(failed: Iterable<Spot>): UnreadFile[] {
   return [...failed].flatMap(({ place, holds }) =>
     typeof holds === 'string' ? [{ place, reason: holds }] : [],
@@ -464,7 +512,13 @@ function marked(place: SoundPlace, away?: boolean): SoundPlace {
 
 /** What tells a place from every other of its folder. No path has the sign in it that comes before a stretch. */
 const keyOf = ({ path, stretch }: SoundPlace): string =>
-  stretch ? `${path}\0${stretch.from}-${stretch.to}` : path
+  stretch ? `${path}\0${inFull(stretch)}` : path
+
+/** A stretch, with what is done to it: the same frames are another sound then. */
+const inFull = ({ from, to, fade, turned }: SoundStretch): string =>
+  [`${from}-${to}`, fade && `faded ${fade}`, turned !== undefined && `turned ${turned}`]
+    .filter(Boolean)
+    .join(' ')
 
 /** Where something lies, the places that are there first. */
 function placesOf(held: HeldSound | HeldInstrument): SoundPlace[] {

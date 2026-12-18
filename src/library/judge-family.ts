@@ -116,14 +116,33 @@ const wholeBeat = (evidence: Evidence, kind: NamedKind): Claim<SoundFamily>[] =>
 /** What a name says of each of several that it lists, but for the first. */
 const LISTED = 0.5
 
-/** What rises, falls or sweeps takes a bar for it, which lasts so many seconds at 120. A note that swells is over sooner. */
-const A_BAR = 2
+/** What rises, falls or sweeps takes a bar for it, of four beats but for what a cut takes off. A note that swells is over sooner. */
+const A_BAR = 3.95
+/** The tempo of one whose name says none. */
+const USUAL = 120
+
+/** Whether the sound is what its name says first of it, and not what it is `otherwise`. */
+function isBorneOut({ named, heard }: Evidence, kind: NamedKind, otherwise: NamedKind): boolean {
+  const isLong = (heard.seconds * (named.tempo?.value ?? USUAL)) / 60 >= A_BAR
+  switch (otherwise.family?.value) {
+    // An instrument that rises, and does so for most of the time that it sounds.
+    case 'riser':
+      return !(isLong && heard.family.value === 'riser')
+    // An instrument in the title of a place.
+    case 'ambience':
+      return hasTone(heard)
+    // A "top" among drums is of them, whatever tone it has.
+    default:
+      return isOfDrums(kind) ? !hasTone(heard) || isOfDrums(otherwise) : isLong
+  }
+}
 
 /** What its path says of a sound that goes round, or of one that does not, as far as the sound bears it out. */
-export function kindNamed({ named, heard }: Evidence, isRound: boolean): NamedKind {
+export function kindNamed(evidence: Evidence, isRound: boolean): NamedKind {
+  const { named, heard } = evidence
   const kind = isRound ? named.round : named.once
-  const isBorneOut = isOfDrums(kind) ? !hasTone(heard) : heard.seconds >= A_BAR
-  if (kind.otherwise && !isBorneOut) return kind.otherwise
+  const { otherwise } = kind
+  if (otherwise && !isBorneOut(evidence, kind, otherwise)) return otherwise
   if (isRound) return kind
   const { family } = kind
   // One stroke out of a groove is one of its drums, and the ear says which if it can.

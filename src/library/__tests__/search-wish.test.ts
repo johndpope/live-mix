@@ -342,6 +342,17 @@ describe('the key of a piece', () => {
     expect(cards.map(pieceKeyWish(A_MINOR, false).grade)).toEqual([1, 1, 1])
   })
 
+  it('is not known of a loop by the note in it, as it is of nothing that is in none', () => {
+    const [note, loop, unknown] = read(
+      ['One/Bass Alder.wav', {}, { loop: ENDS, note: named(33) }],
+      ['One/Bass Birch.wav', { heard: { onsetsSec: [0, 0.5] } }, { loop: ROUND, note: named(33) }],
+      ['One/Bass Cedar.wav', { heard: { onsetsSec: [0, 0.5] } }, { loop: ROUND, note: null }],
+    ).map(pieceKeyWish(A_MINOR, false).grade)
+    expect(note).toBe(1)
+    expect(loop).toBe(unknown)
+    expect(unknown).toBeLessThan(0.5)
+  })
+
   /** What one chord is worth in A minor. */
   const chord = (root: number, mode: SoundKey['mode'], sure = 0.9): number => {
     const key = named({ root, mode }, sure)

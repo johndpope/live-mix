@@ -13,6 +13,7 @@ export {
   type ResolvedZoneMap,
   type Zone,
   type ZoneCapacity,
+  type ZoneChoke,
   type ZoneLoop,
   type ZoneMap,
   type ZoneOverBudget,

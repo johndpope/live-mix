@@ -10,6 +10,7 @@ import {
   type HeardSound,
   type InstrumentZone,
   type LibraryInstrument,
+  type OwnFacts,
   SOUND_FAMILIES,
   type SoundFamily,
 } from './types'
@@ -138,7 +139,7 @@ interface Recording {
  * by that power, whatever its recordings are and however they are played.
  */
 export function playable(
-  { zones, family }: Pick<LibraryInstrument, 'zones' | 'family'>,
+  { zones, family, own }: Pick<LibraryInstrument, 'zones' | 'family' | 'own'>,
   heardIn: HeardIn,
   touch?: number,
 ): Playable {
@@ -180,10 +181,12 @@ export function playable(
       zones: (lead, lowest) => begun(those, lead, lowest),
     }
   }
-  const even = inTune(evened(known, goesOn)).flatMap(({ zone, heard }) =>
+  // One that was made here is even and in tune as its file has it, by more than is heard in general.
+  const ready = own ? recorded(levelled(zones, heardIn)) : inTune(evened(known, goesOn))
+  const even = ready.flatMap(({ zone, heard }) =>
     touched(touch ?? TOUCH)(zone).map((each) => ({ heard, zone: each })),
   )
-  const takes = short && goesByNote(known) ? withMoreTakes(even) : even
+  const takes = short && goesByNote(known) ? withMoreTakes(even, own) : even
   // What was only guessed from its sound could be anything.
   const usual = family.from === 'sound' ? RINGS : (RINGS_ON[kind] ?? RINGS)
   return {
@@ -400,20 +403,26 @@ function inTune(recordings: readonly Recording[]): Recording[] {
 
 /**
  * The zones of short notes with the takes of the notes beside them, so that a
- * note that is played again and again is not the same one each time.
+ * note that is played again and again is not the same one each time. In an
+ * instrument that was `made` here a key that was given several takes has those
+ * alone. One that was given a level or a tuning of its own has nobody else's,
+ * and nobody else has its own: every stroke of it is to be as it was asked for.
  */
-function withMoreTakes(recordings: readonly Recording[]): Recording[] {
+function withMoreTakes(recordings: readonly Recording[], made?: OwnFacts): Recording[] {
   const cells = cellsOf(recordings)
+  const isApart = ([{ zone }]: readonly Recording[]): boolean =>
+    made?.asked?.includes(zone.rootNote) ?? false
   return cells.flatMap((own, group) => {
+    const most = made && (own.length > 1 || isApart(own)) ? own.length : TAKES
     const [{ zone: first }] = own
     const { lowNote, highNote } = first
     const middle = (lowNote + highNote) / 2
     const away = ({ zone }: Recording): number => Math.abs(zone.rootNote - middle)
     const beside = cells
-      .filter((other) => other !== own && layerOf(other[0]) === layerOf(own[0]))
+      .filter((other) => other !== own && layerOf(other[0]) === layerOf(own[0]) && !isApart(other))
       .flatMap((other) => other.filter((one) => away(one) <= BORROWED_FROM))
       .sort((a, b) => away(a) - away(b))
-      .slice(0, Math.max(0, TAKES - own.length))
+      .slice(0, Math.max(0, most - own.length))
     // One of its own and one that is borrowed by turns.
     const takes = own.flatMap((one, i) => (beside[i] ? [one, beside[i]] : [one]))
     takes.push(...beside.slice(own.length))

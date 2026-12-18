@@ -86,6 +86,20 @@ export const oppositeOf = (word: string): string | undefined => OPPOSITES.get(wo
 export const isMood = (word: string): boolean =>
   characterOf(word).length > 0 || alikeTo(word).length > 0
 
+/** How an instrument makes its sound, each of which excludes the others. */
+const MADE = setOf('acoustic electric synth')
+
+/**
+ * Whether a word says which of a family is meant, and is no name of it by itself: an electric
+ * bass, an open hat. A mood says only what that is like.
+ */
+export const saysWhich = (word: string): boolean =>
+  MADE.has(word) || (oppositeOf(word) !== undefined && !isMood(word))
+
+/** Whether what has a tag is not what a word says that it is: no electric guitar is an acoustic one. */
+export const isOtherThan = (word: string, tag: string): boolean =>
+  oppositeOf(word) === tag || (word !== tag && MADE.has(word) && MADE.has(tag))
+
 // --- A thing in the world ---------------------------------------------------------------------
 
 const WHEN = setOf('night background ambient')

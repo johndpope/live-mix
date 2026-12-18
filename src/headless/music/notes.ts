@@ -4,7 +4,7 @@
 // the section.
 
 import { amount, counted, quoted, shown } from '../say'
-import { filled, Findings, MOST_NOTES, NEAR, repeats, sideBySide } from './bars'
+import { filled, Findings, MOST_NOTES, NEAR, sideBySide } from './bars'
 import { isLine, type Item, NoteText, type Played, tooMany, type Words } from './note-text'
 import { pitchName } from './pitch'
 import { type BarShape, type BeatNote, type Phrase, type Reading, VELOCITY } from './types'
@@ -244,7 +244,7 @@ function laid(
   // A bar that could be the one a long note fills was taken for a rest, which is then said.
   const what = empty > tight.empty ? ` with the empty one${empty > 1 ? 's' : ''}` : ''
   if (count === 0) found.mended('holds its pickup and no bar after it, so the section is a rest')
-  else found.mended(repeats(count, shape.bars, what))
+  else found.repeats(count, shape.bars, what)
   // What comes again is over as the section is, also what lasts for as long as it does.
   const isOver = ({ beat, beats, loose }: LaidWord): boolean =>
     loose === true && beat + beats > end - NEAR

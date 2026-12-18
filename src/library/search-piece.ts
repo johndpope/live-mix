@@ -1,15 +1,17 @@
 // The wishes for a tempo, a key and a note, and what is asked of a sound that is to
 // go into a piece: how little of it has to be changed for that. They are wishes as
 // those in ./search-wish.ts are. A sound of another key or note counts against
-// itself: what has none that anybody knows comes before it.
+// itself: what has none that anybody knows comes before it. And they count in full
+// for what was asked for alone: a horn at the right note is still no trombone.
 
 import { camelotDistance } from '../core/music/camelot'
 import { keyName, noteName, pitchClassName } from './entry'
 import { planFit, semitonesBetween } from './fit'
 import { loopOf } from './loop'
-import { type Named, type NamedNote } from './names'
+import { type AskedFamily, type Named, type NamedNote } from './names'
 import { type Card } from './search-card'
-import { trust, WEIGHT, type Wish } from './search-wish'
+import { CALLED_AFTER, MET_WELL, NOT_MET, trust, WEIGHT, type Wish } from './search-wish'
+import { isOtherThan, isThingOf, saysSo, saysWhich } from './search-words'
 import { type LibraryEntry, type LibrarySound, SOUND_FAMILIES, type SoundKey } from './types'
 
 // --- A tempo, a key and a note ------------------------------------------------------------------
@@ -19,8 +21,8 @@ import { type LibraryEntry, type LibrarySound, SOUND_FAMILIES, type SoundKey } f
  * less than one is worth that has the right one, and more than one that stays in another.
  */
 const NO_KEY_KNOWN = 0.3
-/** And where nobody knows its note, which is one of twelve. */
-const NO_NOTE_KNOWN = 0.1
+/** What a loop is worth whose key begins with the note that was asked for: it comes by that, and is not at it. */
+const OF_ITS_KEY = 0.5
 /** What counts against a sound that has another key or another note than was asked for. */
 const ANOTHER = -0.3
 /** What has the notes of the key that was asked for, and is called after another, is worth so much. */
@@ -108,8 +110,9 @@ export function keyWish(asked: SoundKey): Wish {
 export function noteWish({ pitchClass, midi }: NamedNote): Wish {
   const asked = midi === null ? pitchClassName(pitchClass) : noteName(midi)
   return {
-    weight: WEIGHT.note,
-    grade: ({ entry }) => {
+    // What is at it meets it, however little that counts where it is another instrument.
+    ...{ weight: WEIGHT.note, over: 0 },
+    grade: ({ entry, goes }) => {
       if (entry.type === 'instrument') {
         return midi === null || (entry.lowNote <= midi && entry.highNote >= midi) ? 1 : 0
       }
@@ -118,14 +121,74 @@ export function noteWish({ pitchClass, midi }: NamedNote): Wish {
         if (value % 12 !== pitchClass) return ANOTHER
         return (midi === null || midi === value ? 1 : 0.6) * trust(sure)
       }
-      if (!entry.key) return NO_NOTE_KNOWN
-      return entry.key.value.root === pitchClass ? 0.9 * trust(entry.key.sure) : ANOTHER
+      // Nobody knows what it is at, which is better than another.
+      if (!entry.key) return 0
+      if (entry.key.value.root !== pitchClass) return ANOTHER
+      return (goes === 'round' ? OF_ITS_KEY : 0.9) * trust(entry.key.sure)
     },
     why: ({ entry }) => {
       if (entry.type === 'instrument') return `plays ${asked}`
       if (entry.note) return `at ${noteName(entry.note.value)}`
       return entry.key ? `in ${keyName(entry.key.value)}` : ''
     },
+  }
+}
+
+// --- Whose tempo, key and note that is ----------------------------------------------------------
+
+/**
+ * What a tempo is worth that another instrument has than was asked for, and the key of a loop of
+ * it: that goes into the same piece.
+ */
+const FIT_OF_ANOTHER = 0.5
+/** And a key or a note of something else that is played once: that only says which of those comes first. */
+const PITCH_OF_ANOTHER = 0.15
+
+/** A tempo, a key or a note, which counts for less where an entry is not what was asked for. */
+export const fitWish = (wish: Wish, isIt: (card: Card) => boolean, isPitchAlone = false): Wish => ({
+  ...wish,
+  grade: (card) => {
+    const grade = wish.grade(card)
+    if (grade === 0 || isIt(card)) return grade
+    return (isPitchAlone ? PITCH_OF_ANOTHER : FIT_OF_ANOTHER) * grade
+  },
+})
+
+/** What a key or a note weighs that only says which of two comes first that are alike. */
+const MOVED = 0.1
+
+/** The wish for one where a sound is played at any note, and need not be at it. */
+export const movedWish = (wish: Wish): Wish => ({ ...wish, weight: MOVED, of: 'order' })
+
+/**
+ * Whether an entry can be what was asked for, by the wishes for the thing and for the words that
+ * say which of it. A brass that does not say that it is a trombone is none, and no key makes it
+ * one. A bass that does not say that it is a sub may be one, unless it says that it is another:
+ * an upright bass is, and an electric guitar for an acoustic one.
+ */
+export function canBe(
+  { family }: AskedFamily,
+  thing: Wish,
+  words: readonly Wish[],
+): (card: Card) => boolean {
+  const isOwn = (word: string): boolean => saysSo(word) && isThingOf(family, word)
+  const which = words.filter(
+    ({ of, word = '' }) => of === 'kind' || (!of && (isOwn(word) || saysWhich(word))),
+  )
+  const named = which.filter(({ word = '' }) => isOwn(word))
+  return (card) => {
+    const { tags, family: told } = card.entry
+    const isCalled = ({ grade }: Wish): boolean => grade(card) > CALLED_AFTER
+    const isOther = (wish: Wish): boolean =>
+      !isCalled(wish) && tags.some((tag) => isOtherThan(wish.word ?? '', tag))
+    // Percussion that is called a tom or a bell is one, since that is whatever is struck. So is a
+    // bass that is called a synth, since one plays it. But an electric piano that is called
+    // "Bell Bottom" is no bell.
+    const isWide =
+      told.value === 'percussion' || (family === 'synth' && SOUND_FAMILIES[told.value] === 'tuned')
+    if (thing.grade(card) <= (isWide ? NOT_MET : MET_WELL)) return false
+    if (named.length > 0 || which.length === 0) return named.every(isCalled)
+    return !which.some(isOther) && (which.some(isCalled) || !tags.some(isOwn))
   }
 }
 
