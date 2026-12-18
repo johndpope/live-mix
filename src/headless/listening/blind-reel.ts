@@ -149,7 +149,7 @@ export async function blindReel(
     timeline: prepared.timeline,
   }
   const said = [...report.problems, ...report.remarks].filter(isWanted(only)).filter(isHeardUntold)
-  const asks = asksOf(said, report, noToThat(report, { only, noTo }))
+  const asks = asksOf(said, report, { only, noTo: noToThat(report, { only, noTo }) })
   const heard = hear(audio).power
   const sized = placesOf(piece, source, asks, sizesFor(asks, source, seconds, OWN), heard)
   const room = roomIn(sized, source, asks)

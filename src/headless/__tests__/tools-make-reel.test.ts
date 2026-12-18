@@ -32,6 +32,7 @@ import {
   type Report,
   reportSound,
 } from '../report'
+import { trackOf } from '../report/profile'
 import { REPORT_FORMAT } from '../report/types'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { type ToolHost } from '../tools/host'
@@ -40,6 +41,7 @@ import { makeMusic } from '../tools/make-music'
 import { makeReel } from '../tools/make-reel'
 import { Making } from '../tools/making'
 import { measureAudio } from '../tools/measure-audio'
+import { keepBeside, profileRecord } from '../tools/profiles'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { type Records } from '../tools/records'
 import { type KeptWork, type Work } from '../tools/works'
@@ -628,6 +630,18 @@ describe('no reel is made', () => {
     expect(await refusal({ of: 'harbour-at-six', only: ['muddy'] })).toMatch(/has no problem and/)
   })
 
+  it('about a section that its report names, and has no time of', async () => {
+    const hidden = { ...HIDDEN, sections: ['A', 'B'] }
+    await harbour({ problems: [hidden, CROWDED], remarks: [] })
+    expect(await refusal({ of: 'harbour-at-six', only: ['hidden_part pad B'] })).toBe(
+      'The report of harbour-at-six@1 has no time of hidden_part pad B. It has hidden_part and crowded_low_end.',
+    )
+    expect(asksIn(await done({ of: 'harbour-at-six', only: ['hidden_part A'] }))).toHaveLength(2)
+    expect(await refusal({ of: 'harbour-at-six', only: ['hidden_part C', 'dry'] })).toMatch(
+      /^The report of harbour-at-six@1 has no hidden_part C or dry\./,
+    )
+  })
+
   it('of a sound that is over in ten seconds', async () => {
     for (const [seconds, title] of [
       [3.5, 'Click'],
@@ -779,6 +793,25 @@ describe('a reel of a piece that make_music made', () => {
       expect(linesOf(lies)[1]).toContain(`${name} was measured again for it, `)
       expect(asksIn(lies)).toHaveLength(1)
     }
+  })
+
+  it('is read beside the recordings that it goes by, also where its file is measured as it lies there', async () => {
+    const { document } = doubted.work
+    const parts = { ...(document.parts as JsonObject), pad: { sound: 'lib:abcdefghijkl' } }
+    const its = { ...{ kind: 'piece' as const, title: 'Gone' }, document: { ...document, parts } }
+    const audio = noiseOf(14)
+    const { name } = await host.works.keep({ ...its, report: fromBefore() }, [audio])
+    const asked = 'dark: Does all of it sound dark to you, as if from behind a curtain?'
+    expect(linesOf(await done({ of: name }))).not.toContain(asked)
+
+    // Something that has far more highs than noise.
+    const { whole } = (await reportSound('Gone', { audio })).report
+    const balance = whole.balance.map((level, band) => (level ?? 0) + (band < 5 ? 0 : 25))
+    const title = 'field notes'
+    const tracks = [{ ...trackOf(whole), balance }]
+    await records().keep('profiles', title, profileRecord({ title, tracks }))
+    await keepBeside({ ...its, name }, title, host)
+    expect(linesOf(await done({ of: name }))).toContain(asked)
   })
 
   it('is asked about by its file alone where it would come out as something else now, or not at all', async () => {
