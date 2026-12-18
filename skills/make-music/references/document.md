@@ -95,8 +95,8 @@ The effects of the part, then its level and its pan. There a share leaves for th
 
 ## Moves
 
-- `[4, 0]` goes evenly from the section's start to its end, and `[0, 0, -45]` stays for its first half. `[[15, 0], [15, -80]]` names the beats: two on one beat are a jump. A setting of names, such as "Play" and "Stop", needs that jump, or it changes halfway.
-- 0 is the level that the part has, -80 is silence, and 12 the most. `mix.level` at -80 silences the room too: for a stop that rings on, end the parts, as in B.
+- `[4, 0]` goes evenly through the section, and `[0, 0, -45]` stays for its first half. `[[15, 0], [15, -80]]` names the beats: two on one beat are a jump. A setting of names, such as "Stop", needs that jump, or it changes halfway.
+- 0 is the part's own level, -80 silence, 12 the most. A `pan` or a knob stands where you say. `mix.level` at -80 silences the room too: for a stop that rings on, end the parts, as in B.
 - What moves: `level`, `pan` and `dynamics` of a part, the `level` of a group, a room and the `mix`, and each control of an instrument or an effect, as `last.felt` and `drums.analog-drive.mix`. A send does not: move `room.level`.
 - A move ends with its section. The next one begins with what the part itself says, and what still rings jumps there: say the level again, even if the part rests in it.
 - Or say it once, in beats of the whole piece: `"moves": {"level": [[0, 4], [16, 0]]}` on the part, a group, a room or the `mix`. A section's own stands instead. Filters, waves and swells: [movement](movement.md).

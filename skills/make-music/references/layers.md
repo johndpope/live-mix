@@ -7,11 +7,13 @@ A groove of one figure, a bass and a machine is bare: who fills it, where each o
 Ask of each eight bars:
 
 - **Who holds** a tone for two beats or longer?
-- **Who moves in sixteenths**, beside the hats of the machine?
+- **Who moves in sixteenths**, beside the hats?
 - **Who answers**, in the hole of the figure?
 - **Who goes on for four bars or more**, while the others go round?
 
-With two or fewer it is bare, unless one holds and the other moves: `"check": true` counts that and says `bare`. No level mends it. The first three are in within half a minute.
+With two or fewer it is bare, unless one holds and the other moves: `"check": true` counts that and says `bare`. The first three are in within half a minute.
+
+It counts notes and hears none, and it let two hollow grooves pass. So measure a hole, in a copy with two `filter`s on the `mix`, each `"type": "Band pass", "frequency": 400, "q": 2`: `measure_audio` gives the `peak` of a stroke, and of the sixteenth with least in it. In those two it was 14 dB deep. Here it is 35 while the groove is bare, and 10 filled. Over 12, turn up who holds.
 
 ## Four who fill
 
@@ -74,12 +76,12 @@ Filled:
 {
   "parts": {
     "bed": {
-      "sound": "string-machine",
-      "preset": "Slow wide ensemble",
-      "effects": [{ "device": "filter", "params": { "type": "Low pass", "frequency": 900 } }],
-      "duck": { "by": "keys", "down": 10, "back": 2 },
+      "sound": "choir",
+      "preset": "Humming",
+      "effects": [{ "device": "filter", "params": { "type": "Low pass", "frequency": 600 } }],
+      "duck": { "by": "keys", "down": 8, "back": 1 },
       "send": { "room": -14 },
-      "level": -3
+      "level": 2
     },
     "hands": { "sound": "club-kit", "pan": -0.5, "send": { "room": -14 }, "level": -11 },
     "pluck": {
@@ -102,7 +104,7 @@ Filled:
     "one": {
       "play": {
         "bed": { "follow": "chords", "range": "G3-Eb4", "voices": 2, "velocity": 0.6 },
-        "pluck": "r:4 | r:2.5 D5:.5@74 r:.25 Bb4:.5@60 r:.25 | r:4 | r:2.5 Eb5:.5@74 r:.25 C5:.5@60 r:.25 | r:16"
+        "pluck": "r:4 | r:2.5 D4:.5@74 r:.25 Bb3:.5@60 r:.25 | r:4 | r:2.5 Eb4:.5@74 r:.25 C4:.5@60 r:.25 | r:16"
       }
     },
     "two": {
@@ -116,30 +118,27 @@ Filled:
 }
 ```
 
-- **Strings hold** two tones of each chord, under its top, on both sides and dark: 12 dB under the keys. In two finished grooves it lay 9 to 13 under.
-- **A shaker moves**, left, in three strengths: 11 dB under.
+- **A hum holds**, or soft flutes, two tones of each chord, under its top, cut at 600 Hz: 5 dB under the keys in the last table of the report. Strings cut at 900 lay 12 under, and left a hole of 19.
+- **A shaker moves**, left, in three strengths: 10 dB under.
 - **A plucked string answers**, right, twice in eight bars, at the same place: 13 dB under.
 - **Flutes go on**, in a line that falls over the other four bars: 12 dB under.
 
-These distances are in the table "each part in each section". `bare` and `narrow` are gone, and the drums lie 1.8 dB lower beside the rest.
-
 ## They make room
 
-The figure stays in front. Filled for the first time, two grooves lost theirs: most of its strokes rose 3 dB or less out of what lay before them, where they had risen 4 to 18.
+The figure stays in front. Filled for the first time, two grooves lost theirs: most strokes rose 3 dB or less out of what lay before them, not 4 to 18.
 
-To see it, make a copy with a `filter` on the `mix`, `"type": "Band pass", "frequency": 1300`. There `measure_audio` gives the `peak` of the tenth of a second before a stroke and of the one from it on. Here they lie 5 to 22 dB apart, in the bare one 10 to 28. So:
+To see it, set both filters to 1300, and measure the tenth of a second before a stroke and the one from it on. Here they lie 9 to 17 dB apart, in the bare one 11 to 38. So:
 
-- **What is held is dark**, or has a dip of 4 dB around 1300 Hz. Left bright, these strings took up to 3 dB from a stroke.
-- **It bows to the hand** that plays the figure, not to the kick alone: `duck` by the keys, or by `["keys", "drums.kick"]`, 8 to 12 dB, 5 for a line, and a `back` nearly as long as the hole, here 2 beats. So it swells where nobody strikes. With 0.4 it took up to 5 dB from the next stroke.
+- **What is held is dark**, or has a dip of 4 dB around 1300 Hz. Over an organ in the hum's place the strokes rose by 2 to 11.
+- **It bows to the hand** that plays the figure, not to the kick alone: `duck` by the keys, or by `["keys", "drums.kick"]`, 8 dB with a `back` of half the hole, here a beat. The line: 5 dB, 2 beats.
 - **The sixteenth before a stroke is empty**, in the shaker and in hand drums. Over 800 Hz a shaker on every sixteenth took up to 9 dB.
-- **One voice in a hole.** Hook, answer and long line all like the octave over C5. Here the answer has the first half of eight bars, the line the second. It takes most, up to 7 dB: four bars are enough.
-- **A mallet doubles an octave higher.** On the very notes of an electric piano one took 10 dB off the first of them. It went up, and 8 dB softer.
+- **One voice in a hole**, and one over C5. Tune, answer, echo and long line all like that octave, and two grooves had a crowd there and nobody in the one below. Here the answer lies below. Over the line the strokes rise by 2 to 10: four bars are enough.
 - **Short tails.** A bright room on the clap lay over two strokes of the figure, until its `send` went down by 9 dB.
 
-No kick is left out to make room: the bass moves instead.
+No kick is left out for them: the bass moves.
 
 ## Not all at once
 
-Each eight bars one of them comes or goes. All four together are for one place, eight or sixteen bars long, late in the piece. The break keeps the figure and who holds, and there the strings may be 4 dB louder. At the end they leave one by one, within four bars.
+Each eight bars one of them comes or goes. Where a tune or an answer goes, somebody else has its hole from the same bar on, or it stands open. All four together are for one place late in the piece, 8 or 16 bars. The break keeps the figure, who holds and a low note. At the end they leave one by one, within four bars.
 
-Recordings of the person go first: strings and horns that hold, a flute, a loop of a shaker or congas at the tempo ([recordings](recordings.md)). See that a held one is in tune before it gets the bed ([lining-up](lining-up.md)).
+Recordings of the person go first: strings and horns that hold, a flute, a loop of a shaker or congas at the tempo ([recordings](recordings.md)). See that a held one is in tune ([lining-up](lining-up.md)).
