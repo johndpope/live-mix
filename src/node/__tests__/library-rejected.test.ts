@@ -186,13 +186,16 @@ describe('a library on a disk', () => {
       const kicks = { 'Drums/Old/Kick 1.wav': 40, 'Drums/Old/Kick 2.wav': 43 }
       const at = (top: string): Record<string, number> =>
         Object.fromEntries(Object.entries(kicks).map(([path, pitch]) => [`${top}/${path}`, pitch]))
-      await put({ ...at('One'), ...at('Backup/One'), 'Backup/Loose/Kick 3.wav': 45 })
+      // Another sound lies where the copy would, had it not one folder more over it.
+      const others = { 'Backup/Loose/Kick 3.wav': 45, 'Backup/Drums/Old/Kick 4.wav': 47 }
+      await put({ ...at('One'), ...at('Backup/One'), ...others })
       await library.add(join(base, 'One'))
       await say(host, { reject: [join(base, 'One', way)], whole: 'folder', said: 'too soft' })
       await library.forget(join(base, 'One'))
       await library.add(join(base, 'Backup'))
       expect(await offered('kick')).toEqual([
-        ...['Loose/Kick 3.wav', 'One/Drums/Old/Kick 1.wav', 'One/Drums/Old/Kick 2.wav'],
+        ...['Drums/Old/Kick 4.wav', 'Loose/Kick 3.wav'],
+        ...['One/Drums/Old/Kick 1.wav', 'One/Drums/Old/Kick 2.wav'],
       ])
     },
   )

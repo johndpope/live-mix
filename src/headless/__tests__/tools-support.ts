@@ -65,10 +65,7 @@ export function kitOf(path: string, keys: readonly (readonly [key: number, numbe
 export type Disk = Readonly<Record<string, readonly (Filed | FiledInstrument)[]>>
 
 /** A library in memory, which has the folders of `disk` that are named: all of them, unless told otherwise. */
-export function libraryOf(
-  disk: Disk,
-  named: readonly string[] = Object.keys(disk),
-): ToolLibrary & Required<Pick<ToolLibrary, 'rejected'>> {
+export function libraryOf(disk: Disk, named: readonly string[] = Object.keys(disk)): ToolLibrary {
   const library = new SoundLibrary()
   const samples = new Map<string, PlanarAudio>()
   const folders: { readonly id: string; readonly path: string }[] = []

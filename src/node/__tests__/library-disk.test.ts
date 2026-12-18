@@ -575,6 +575,8 @@ describe('the folders', () => {
     await mine.add(others)
     const [first, second] = ids(mine)
     await mine.forget(others)
+    // It is known still once one that is left was looked through again.
+    await mine.add(samples)
     // Another program knows it too, and so does this one of what the other did.
     const theirs = await opening()
     await theirs.add(third)
