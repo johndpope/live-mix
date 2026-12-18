@@ -27,7 +27,7 @@ import {
 import { compared, isTakenBack, isUnseen, type Word, wordOf } from './standing'
 import { type Label } from './verdicts'
 
-export { type Claim, claimAt, type Subject, subjectOf } from './claims'
+export { type Claim, type Subject, subjectOf } from './claims'
 
 // --- Codes in words -------------------------------------------------------------------------------
 

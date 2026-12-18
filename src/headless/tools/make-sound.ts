@@ -13,7 +13,7 @@ import { listed, nearestNames } from '../names'
 import { type FoundSound } from '../piece'
 import { bankSound } from '../piece/sounds'
 import { creditsOf, type Problem, type ProblemCode, type Report, reportSound } from '../report'
-import { amount, counted, quoted } from '../say'
+import { amount, counted, idAndName, quoted } from '../say'
 import {
   KIND_NAMES,
   kindOf,
@@ -318,7 +318,7 @@ function recordingIn(
       .flatMap((zone) => library?.get(zone.sound) ?? [])
       .find((each) => !rejected.by(each))
     return {
-      wrong: `${what}${one ? `, such as ${one.id} (${quoted(one.name)}), which is one of this instrument` : ''}. A part of a piece plays the instrument itself, with make_music`,
+      wrong: `${what}${one ? `, such as ${idAndName(one)}, which is one of this instrument` : ''}. A part of a piece plays the instrument itself, with make_music`,
     }
   }
   const {

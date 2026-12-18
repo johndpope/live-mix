@@ -12,7 +12,7 @@ import { packedPreset } from '../catalogue/packs'
 import { readTrial, type TrialSound } from '../listening/kept'
 import { apartFrom, listed, nearestNamed, plainName } from '../names'
 import { drumNamed, kitDrums, kitsWith } from '../piece/drums'
-import { counted, quoted } from '../say'
+import { counted, idAndName, quoted } from '../say'
 import { writtenOf } from './bank-names'
 import { type ToolHost } from './host'
 import { type ToolLibrary } from './library'
@@ -354,10 +354,6 @@ async function madeNamed(asked: string, works: Works): Promise<Meant | Nowhere> 
   return ofWork(found.work, asked)
 }
 
-/** A sound of the library, as it is told where another name was sent. */
-const nearSaid = ({ id, name }: Pick<LibraryEntry, 'id' | 'name'>): string =>
-  `${id} (${quoted(name)})`
-
 /** A name that is that of no sound, and what is called much like it. */
 const notCalled = (name: string, near: readonly string[]): Nowhere => ({
   wrong: `${quoted(name)} is the name of no sound.`,
@@ -367,7 +363,7 @@ const notCalled = (name: string, near: readonly string[]): Nowhere => ({
 /** What a piece takes for a sound of the library by this name. */
 async function ownLike(name: string, { host: { library } }: Known): Promise<readonly string[]> {
   const all = library ? await entriesNamed(library, name) : []
-  return all.slice(0, NEAREST).map(nearSaid)
+  return all.slice(0, NEAREST).map(idAndName)
 }
 
 /** Why a text is the name of no sound, with what is called much like it. */
@@ -410,7 +406,7 @@ async function nearTo(asked: string, { host, entries }: Known): Promise<string[]
   const own = [...written, ...hits.filter(({ meets }) => meets >= WELL).map(({ entry }) => entry)]
   const { hits: shipped } = searchCatalogue(catalogueEntries(), query)
   return [
-    ...own.map(nearSaid),
+    ...own.map(idAndName),
     ...shipped.filter(({ meets }) => meets >= WELL).map(({ entry }) => writtenOf(entry)),
   ]
 }

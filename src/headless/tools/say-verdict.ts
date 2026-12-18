@@ -10,7 +10,7 @@ import { type Later, type SaidLater, type TakenBack } from '../listening/lessons
 import { isHeardUntold } from '../listening/questions'
 import { heardBeside, isSpoiltHeard, type OnBlindReel } from '../listening/reel-answers'
 import { type HeardVersion, whereItIs } from '../listening/spoken-of'
-import { isBare, type Word } from '../listening/standing'
+import { isBare, once, type Word } from '../listening/standing'
 import { type BlindAnswer, type Choice, isUnseen, type Label } from '../listening/verdicts'
 import { listed } from '../names'
 import { type Role } from '../piece'
@@ -26,7 +26,6 @@ const MOST_WORDS = 3
 const asSaid = (words: readonly string[]): string => listedShort(words.map(quoted), MOST_WORDS)
 
 /** Each once, in the order in which they come. */
-const once = (all: readonly string[]): string[] => [...new Set(all)]
 
 // --- Words on a piece -----------------------------------------------------------------------------
 

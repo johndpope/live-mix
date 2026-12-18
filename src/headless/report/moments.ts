@@ -60,6 +60,14 @@ export interface Bar extends Stretch {
   readonly place: PlacedSection
 }
 
+/** Which bar of its section a bar of a piece is, from 0. */
+export const inItsSection = ({ number, place }: Pick<Bar, 'number' | 'place'>): number =>
+  number - place.bar
+
+/** The beat of the piece that a bar of it begins on. */
+export const beatOfBar = (bar: Pick<Bar, 'number' | 'place'>): number =>
+  bar.place.beat + inItsSection(bar) * bar.place.section.beatsPerBar
+
 /** How many times of one claim a report keeps. */
 export const KEPT = 3
 /** Where a sound has no bars, two times of one claim lie this far apart, in seconds: nearer an ear takes them for one. */
@@ -166,8 +174,7 @@ function barNumbered(
 ): { readonly beat: number; readonly beats: number } | undefined {
   const place = places.find(({ bar, section }) => number >= bar && number < bar + section.bars)
   if (!place) return undefined
-  const { beatsPerBar } = place.section
-  return { beat: place.beat + (number - place.bar) * beatsPerBar, beats: beatsPerBar }
+  return { beat: beatOfBar({ number, place }), beats: place.section.beatsPerBar }
 }
 
 /**

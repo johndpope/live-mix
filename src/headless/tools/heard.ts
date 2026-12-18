@@ -15,7 +15,7 @@ import {
 } from '../listening/reel-answers'
 import { deniedAt, deniedIn, fineBandsIn, noToIn } from '../listening/said-no'
 import { isElsewhere, kindSaid, spokenOf } from '../listening/spoken-of'
-import { isOnSame, standingOf } from '../listening/standing'
+import { isOnSame, once, standingOf } from '../listening/standing'
 import {
   byWork,
   digestIn,
@@ -37,8 +37,6 @@ import { type Records } from './records'
 import { closedLines, leftLine, sendAgainSaid, toldLine, unknownPlaces } from './say-verdict'
 import { type Heard } from './take-verdict'
 import { type KeptWork, readWorkName, type Works } from './works'
-
-const once = <T>(all: readonly T[]): T[] => [...new Set(all)]
 
 /** The day on which something was said. */
 const dayOf = ({ when }: Verdict): string => when.slice(0, 10)

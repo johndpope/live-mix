@@ -22,6 +22,7 @@ import { BANDS, bandsTold, strongestIn } from '../report/profile'
 import { CLEAR_BAND } from '../report/remarks'
 import { type FineBand } from '../report/score'
 import { readWorkName } from '../tools/works'
+import { sectionsAt } from './claims'
 import {
   type AskedOf,
   bandIn,
@@ -323,8 +324,6 @@ function whomOf(
 /** The one band that a question at a time of a report is about. None where nobody knows its balance any more. */
 const bandAsked = (its: ReportSaid | undefined): readonly string[] =>
   BANDS.filter((_, band) => band === strongestIn(its?.whole?.balance ?? []))
-
-const sectionsAt = (at: readonly Moment[]): string[] => at.flatMap(({ section }) => section ?? [])
 
 /** Everybody that a report said something of by this code. */
 const whomSaid = (

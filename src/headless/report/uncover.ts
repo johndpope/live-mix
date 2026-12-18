@@ -29,6 +29,7 @@ import {
 } from './curve'
 import { barsAtWork, type HeardBar, type HeardPiece, mapIn } from './heard'
 import { type GainAt, type Rows } from './masking'
+import { inItsSection } from './moments'
 import { playsIn } from './notes'
 import { LOOKS, type PartRows } from './rows'
 import { listedShort, rounded } from './say'
@@ -453,21 +454,20 @@ function hiddenEachTime(heard: HeardPiece, its: HiddenIn): HiddenIn | undefined 
   const { section, some, bars: meant, voice, least } = its
   const differs = differsBy(heard, section)
   if (some === undefined || differs === undefined) return its
-  const numberIn = ({ number, place }: HeardBar): number => number - place.bar
   const fine = new Set(
     bars
       .filter(({ place }) => place.section.name === section.name)
       .filter((bar) => masking.heard(voice, [bar]).share >= least * ENOUGH_IN_A_BAR)
-      .map(numberIn),
+      .map(inItsSection),
   )
-  const atTimes = meant.filter((bar) => fine.has(numberIn(bar)))
+  const atTimes = meant.filter((bar) => fine.has(inItsSection(bar)))
   if (atTimes.length === 0) return its
-  const always = meant.filter((bar) => !fine.has(numberIn(bar)))
+  const always = meant.filter((bar) => !fine.has(inItsSection(bar)))
   if (!isMissedIn(always, heard) || isMissedIn(atTimes, heard)) {
     // A new section would have another wave by chance: nothing is better there than all of those bars.
     return differs === 'chance' ? its : undefined
   }
-  return { ...its, bars: always, stretches: always, some: new Set(always.map(numberIn)).size }
+  return { ...its, bars: always, stretches: always, some: new Set(always.map(inItsSection)).size }
 }
 
 /** What makes each time a section is played another one: what goes on over the whole piece, or else a wave that chance draws. */
@@ -534,8 +534,8 @@ function takesOver(
 function beatsOf({ section, bars, some }: HiddenIn): Span[] {
   const { beatsPerBar } = section
   if (some === undefined) return [[0, section.bars * beatsPerBar]]
-  return bars.map(({ number, place }) => {
-    const from = (number - place.bar) * beatsPerBar
+  return bars.map((bar) => {
+    const from = inItsSection(bar) * beatsPerBar
     return [from, from + beatsPerBar]
   })
 }

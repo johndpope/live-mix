@@ -558,7 +558,8 @@ function earlierLines(lines: readonly string[], unread: readonly string[] = []):
   return all.length === 0 ? [] : [...all, '']
 }
 
-const asCall = (value: JsonObject): string => JSON.stringify(value)
+/** What a call is sent with, as an answer writes it. */
+export const asCall = (args: JsonObject): string => JSON.stringify(args)
 
 /** The next call for something, with what is to be sent beside its name. */
 const nextOf = (name: string, ...fields: readonly string[]): string =>

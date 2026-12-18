@@ -7,6 +7,7 @@ import { dbOf, gainOf, HOP_SEC } from '../piece/series'
 import { type Standing } from './crowd'
 import { barsAtWork, type HeardBar, type HeardPiece, LOOK_SEC } from './heard'
 import { type GainAt, type Rows } from './masking'
+import { inItsSection } from './moments'
 import { type PartRows } from './rows'
 
 /** Where a part is this much softer than where it is loudest it is passed over: it comes in there, or dies away. */
@@ -97,7 +98,7 @@ export function hiddenWhere(heard: HeardPiece, index: number): HiddenWhere {
       const { voice, least } = found
       const { share } = masking.heard(voice, bars)
       const isAll = bars.length === barsIn(section.name).length
-      const numbers = new Set(bars.map(({ number, place }) => number - place.bar))
+      const numbers = new Set(bars.map(inItsSection))
       return [
         {
           ...{ section, stretches: bars, voice, share, least },
@@ -371,9 +372,8 @@ export function fadesThrough(
     : [inTurn(heard, rows)]
   const ways = through.flatMap((bars) => waysIn(rows, bars).map((way) => ({ way, bars })))
   const own = barsOf(heard, index)
-  const inPlace = ({ number, place }: HeardBar): number => number - place.bar
   /** A bar of a section, whichever time that is played: what is written for it is done each time. */
-  const nth = (bar: HeardBar): string => `${bar.place.section.name} ${inPlace(bar)}`
+  const nth = (bar: HeardBar): string => `${bar.place.section.name} ${inItsSection(bar)}`
   const [plays, loud] = [own, loudIn(own)].map((its) => new Set(its.map(nth)))
   const isIn = ({ section }: HiddenIn, { place }: HeardBar): boolean =>
     place.section.name === section.name
@@ -410,10 +410,10 @@ export function fadesThrough(
     ).map((run) => ({ first: run[0], last: run[run.length - 1] }))
     return runs.map(({ first, last }) => ({
       section: first.place.section.name,
-      bars: [inPlace(first), inPlace(last) + 1],
+      bars: [inItsSection(first), inItsSection(last) + 1],
       each: heard.places
         .filter(({ place }) => place.section.name === first.place.section.name)
-        .map(({ place: { bar } }) => rowsOf(bar + inPlace(first), bar + inPlace(last))),
+        .map(({ place: { bar } }) => rowsOf(bar + inItsSection(first), bar + inItsSection(last))),
       way: runs.map((run) => rowsOf(run.first.number, run.last.number)),
     }))
   })

@@ -17,7 +17,7 @@ import {
 import { catalogueEntries } from '../catalogue'
 import { packedPreset } from '../catalogue/packs'
 import { listed, plainName } from '../names'
-import { counted, quoted } from '../say'
+import { counted, idAndName, messageOf, quoted } from '../say'
 import { type ToolHost } from './host'
 import {
   type Field,
@@ -33,6 +33,7 @@ import {
 } from './label-fields'
 import { keepLabelled, type SaidOfUse, withKeptNo } from './labelled'
 import { namedFolders, type ToolLibrary } from './library'
+import { WELL } from './look'
 import { entriesNamed, entryNamed, isFileName, isPlace } from './named'
 import { sentenceOf } from './own-named'
 import { placeNamed } from './packs'
@@ -54,7 +55,6 @@ interface Asked extends SaidOf {
 const ALIKE = 8
 const NEAREST = 3
 /** From here on a sound is what some words say. */
-const WELL = 0.5
 
 // --- Which sound is meant -------------------------------------------------------------------------
 
@@ -102,7 +102,7 @@ async function entryMeant(
   const near = hits
     .filter(({ meets }) => meets >= WELL)
     .slice(0, NEAREST)
-    .map(({ entry: { id, name } }) => `${id} (${quoted(name)})`)
+    .map(({ entry }) => idAndName(entry))
   const nearest = near.length === 0 ? '' : ` Nearest: ${near.join(', ')}.`
   return `None of the person's sounds is called ${quoted(asked)}.${nearest} find_sounds looks for one by what it is.${later}`
 }
@@ -402,7 +402,7 @@ async function besideIt(
   try {
     return { left: await keepLabelled(entry, said, host), inTheWay: [] }
   } catch (error) {
-    return { left: [], inTheWay: [error instanceof Error ? error.message : String(error)] }
+    return { left: [], inTheWay: [messageOf(error)] }
   }
 }
 

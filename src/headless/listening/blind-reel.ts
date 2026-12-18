@@ -336,7 +336,7 @@ async function spoil(
     const spoilt: Spoilt = {
       cut,
       sound: excerpt(rendered.audio, cut.startSec, cut.endSec),
-      truth: { said: planted.said, ...namesOf(fault), strength },
+      truth: { said: planted.said, ...faultOf(fault), strength },
     }
     if (isNew.length > 0) return spoilt
     asBefore ??= spoilt
@@ -406,7 +406,7 @@ function inOneOnly(was: RenderedPiece, now: RenderedPiece): PlayedNote[] {
   })
 }
 
-const namesOf = ({ name, unit }: Fault): Pick<ReelTruth, 'fault' | 'unit'> => ({
+const faultOf = ({ name, unit }: Fault): Pick<ReelTruth, 'fault' | 'unit'> => ({
   fault: name,
   unit,
 })

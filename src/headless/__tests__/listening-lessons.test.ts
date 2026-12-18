@@ -161,9 +161,8 @@ describe('the lessons a person has left', () => {
     const both = history(on(2, gone('pad'), gone('bass')), early)
     expect(lessonsOf(both)[0].lately).toBeUndefined()
     // Of the very piece it is told once, and of that one.
-    expect(
-      wrongIn('harbour', history(late, on(1, gone('pad')))).map(({ versions }) => versions),
-    ).toEqual([['harbour@2']])
+    const own = wrongIn(new Set(['harbour']), history(late, on(1, gone('pad'))))
+    expect(own.map(({ versions }) => versions)).toEqual([['harbour@2']])
   })
 
   it('says which later version of the same work they were silent on', () => {

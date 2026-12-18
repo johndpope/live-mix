@@ -9,7 +9,7 @@ import { type SearchHit } from '../../library/search'
 import { isRefusal } from '../../library/search-wish'
 import { type CatalogueEntry, catalogueEntries } from '../catalogue'
 import { listed } from '../names'
-import { quoted } from '../say'
+import { idAndName, quoted } from '../say'
 import {
   dataOfMade,
   findMade,
@@ -167,7 +167,7 @@ async function namedIn(
   const near = hits
     .filter(({ entry, meets }) => meets >= WELL && !rejected.by(entry))
     .slice(0, NEAREST)
-    .map(({ entry }) => `${entry.id} (${quoted(entry.name)})`)
+    .map(({ entry }) => idAndName(entry))
   const what =
     near.length > 0
       ? `Was ${listed(near, 'or')} meant?`

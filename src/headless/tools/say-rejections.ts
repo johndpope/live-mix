@@ -9,7 +9,7 @@ import { catalogueEntries } from '../catalogue'
 import { packedOf } from '../catalogue/packs'
 import { listed } from '../names'
 import { asItComes } from '../piece/sounds'
-import { amount, counted, quoted } from '../say'
+import { amount, counted, messageOf, quoted } from '../say'
 import { readRecipe, RECIPES } from '../sound'
 import { type Allowed, type Offering } from './allowed'
 import { type ToolLibrary } from './library'
@@ -277,7 +277,7 @@ function stillOut(unit: WhatIsOut, { all, rejected, library, entries }: Outcome)
 
 /** That the library could not note what was said of its own sounds, and which of them it goes on turning down. */
 export function untoldSaid(error: unknown, out: readonly WhatIsOut[]): string {
-  const why = error instanceof Error ? error.message : String(error)
+  const why = messageOf(error)
   const until =
     out.length === 0
       ? ''

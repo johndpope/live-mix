@@ -19,6 +19,7 @@ import { roomSaid, spansSaid } from '../report/profile-words'
 import { listedShort } from '../report/say'
 import { amount, counted, messageOf, quoted } from '../say'
 import { type InFolder, type ToolHost } from './host'
+import { asCall } from './make'
 import { type HowFar, type Making, type Order, type Outcome } from './making'
 import { saidWhole } from './memory-works'
 import { isPlace } from './named'
@@ -74,8 +75,6 @@ interface Done {
   /** What was put into the profile, or taken out of it, where the answer does not say that it failed. */
   readonly tracks: readonly ProfileTrack[]
 }
-
-const asCall = (args: JsonObject): string => JSON.stringify(args)
 
 /** What finds a recording again, and what it is called. */
 const called = ({ id, title }: NamedAudio): string => `${id} (${quoted(title)})`

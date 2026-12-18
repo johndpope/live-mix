@@ -15,7 +15,7 @@ import { pinned } from '../game/versions'
 import { type Issue, stops } from '../issues'
 import { plainName } from '../names'
 import { type ToolHost } from './host'
-import { listOf, mendedLines, MOST_WRONG, onceEach } from './make'
+import { asCall, listOf, mendedLines, MOST_WRONG, onceEach } from './make'
 import { type HowFar, type Order } from './making'
 import { nameInTurn, saidWhole } from './memory-works'
 import { playedInBank } from './played'
@@ -109,8 +109,6 @@ async function bakeNamed(
 
 /** What a game is called while it is baked. Its rehearsal is something else. */
 const whileBaked = (name: string): string => `game ${name}`
-
-const asCall = (value: JsonObject): string => JSON.stringify(value)
 
 async function stopped(name: string, making: ToolHost['making']): Promise<ToolAnswer> {
   const its = whileBaked(name)
