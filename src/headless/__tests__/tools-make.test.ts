@@ -881,7 +881,7 @@ describe('a making that outlasts the call', () => {
     })
     await call({ tune: { ...RAIN, number: 5 } })
     expect(await done({ from: 'rain', stop: true })).toBe(
-      'The making of rain was ended. What was made of it before is as it was.',
+      'The making of rain was ended. What was made of it before is as it was, and rain@draft is there to go on from.',
     )
     open()
     await gate
