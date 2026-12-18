@@ -32,6 +32,7 @@ import {
   type Report,
   reportSound,
 } from '../report'
+import { trackOf } from '../report/profile'
 import { describeSoundsTool } from '../tools/describe-sounds'
 import { type ToolHost } from '../tools/host'
 import { keepVerdict } from '../tools/keep-verdict'
@@ -39,6 +40,7 @@ import { makeMusic } from '../tools/make-music'
 import { makeReel } from '../tools/make-reel'
 import { Making } from '../tools/making'
 import { measureAudio } from '../tools/measure-audio'
+import { keepBeside, profileRecord } from '../tools/profiles'
 import { callTool, type ToolAnswer, type ToolRun } from '../tools/tool'
 import { type Records } from '../tools/records'
 import { type KeptWork, type Work } from '../tools/works'
@@ -790,6 +792,25 @@ describe('a reel of a piece that make_music made', () => {
       expect(linesOf(lies)[1]).toContain(`${name} was measured again for it, `)
       expect(asksIn(lies)).toHaveLength(1)
     }
+  })
+
+  it('is read beside the recordings that it goes by, also where its file is measured as it lies there', async () => {
+    const { document } = doubted.work
+    const parts = { ...(document.parts as JsonObject), pad: { sound: 'lib:abcdefghijkl' } }
+    const its = { ...{ kind: 'piece' as const, title: 'Gone' }, document: { ...document, parts } }
+    const audio = noiseOf(14)
+    const { name } = await host.works.keep({ ...its, report: fromBefore() }, [audio])
+    const asked = 'dark: Does all of it sound dark to you, as if from behind a curtain?'
+    expect(linesOf(await done({ of: name }))).not.toContain(asked)
+
+    // Something that has far more highs than noise.
+    const { whole } = (await reportSound('Gone', { audio })).report
+    const balance = whole.balance.map((level, band) => (level ?? 0) + (band < 5 ? 0 : 25))
+    const title = 'field notes'
+    const tracks = [{ ...trackOf(whole), balance }]
+    await records().keep('profiles', title, profileRecord({ title, tracks }))
+    await keepBeside({ ...its, name }, title, host)
+    expect(linesOf(await done({ of: name }))).toContain(asked)
   })
 
   it('is asked about by its file alone where it would come out as something else now, or not at all', async () => {
