@@ -856,11 +856,14 @@ held apart: of two exceptions to one folder, one can be lost.
 One whose file cannot be read does not count, and nothing stops for that. Whatever
 searches, makes, tries or describes a sound says before all it tells of sounds that
 what was turned down may come up again, which file it is and what to do
-([more](./headless.md#what-is-kept-and-where)).
+([more](./headless.md#what-is-kept-and-where)). What is offered again meanwhile can
+be left out once more as soon as its file can be read. Where that is so the answer
+says it, with that file and with what to send then.
 
 That of a sound or an instrument of a library stands beside it in the library as
 well, where `find_sounds` tells of it, and `sound_folders` in a folder with few
-sounds. So `label_sound` with `rejected` is the same no, and is left out by every search
+sounds. It counts there whether or not its file can be read, and no answer says
+otherwise. So `label_sound` with `rejected` is the same no, and is left out by every search
 too. `allow` takes either back. So does `label_sound` with `"rejected": null`, and with
 `"person": true` where a person had said it, as they have in all that `keep_verdict`
 was told: no word of a model stands over theirs. Where they turn down without a

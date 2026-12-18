@@ -71,6 +71,22 @@ export function noneRead(kind: keyof typeof KINDS, error: unknown): string {
   return `${all} not count here${so}: ${error instanceof Error ? error.message : String(error)}`
 }
 
+/**
+ * Of something that is offered again though nobody can read what was kept
+ * against it: that this counts again once it can be read. `again` is what takes
+ * it back then. Where a line right before this one says why it cannot be read,
+ * it is not said twice.
+ */
+export function untilReadSaid(
+  its: string,
+  why: string,
+  again: string,
+  before: readonly string[] = [],
+): string {
+  const because = before.some((line) => line.endsWith(why)) ? '.' : `: ${why}`
+  return `${its} is left out again once what was kept against it can be read${because} Then send ${again} again.`
+}
+
 /** What could be read of a kind, with the line on what could not. */
 export interface AsRead<T> {
   readonly its: T

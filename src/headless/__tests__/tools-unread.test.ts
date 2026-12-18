@@ -20,6 +20,7 @@ import { makeReel } from '../tools/make-reel'
 import { makeSound } from '../tools/make-sound'
 import { measureAudio } from '../tools/measure-audio'
 import { memoryRecords, type RecordKind, type Records, type Unread } from '../tools/records'
+import { ofWhat } from '../tools/rejected'
 import { soundFoldersTool } from '../tools/sound-folders'
 import { callTool, type HeadlessTool } from '../tools/tool'
 import { trySounds } from '../tools/try-sounds'
@@ -57,11 +58,18 @@ const allOf = (kind: Lost): string =>
 /**
  * Has these records of a kind be there no more for whoever reads them, as a
  * disk has it where a newer live-mix wrote them, or has none of that kind be
- * read at all. It gives the line that says so.
+ * read at all. It gives the line that says so. `isLost` picks some of them.
  */
-async function lose(host: ToolHost, kind: Lost, isWhole = false): Promise<string> {
+async function lose(
+  host: ToolHost,
+  kind: Lost,
+  isWhole = false,
+  isLost: (record: JsonObject) => boolean = () => true,
+): Promise<string> {
   const records = host.records ?? memoryRecords()
-  const names = (await records.all(kind)).map(({ name }) => name)
+  const names = (await records.all(kind)).flatMap(({ name, record }) =>
+    isLost(record) ? [name] : [],
+  )
   /** Fails for what is lost, and does what is asked with all else. */
   const unlessLost = <T>(asked: RecordKind, name: string, does: () => Promise<T>): Promise<T> =>
     asked === kind && names.includes(name)
@@ -78,6 +86,7 @@ async function lose(host: ToolHost, kind: Lost, isWhole = false): Promise<string
     get: (asked, name) => unlessLost(asked, name, () => records.get(asked, name)),
     keep: (asked, name, record) => unlessLost(asked, name, () => records.keep(asked, name, record)),
     drop: (asked, name) => unlessLost(asked, name, () => records.drop(asked, name)),
+    where: pathOf,
   }
   Object.assign(host, { records: own })
   if (isWhole) return allOf(kind)
@@ -87,6 +96,10 @@ async function lose(host: ToolHost, kind: Lost, isWhole = false): Promise<string
   )
   return line
 }
+
+/** What is said of something that is offered again, though a newer live-mix wrote what was kept against it. */
+const comesBack = (its: string, name: string, again: string): string =>
+  `${its} is left out again once what was kept against it can be read: ${newer('rejections', name).message} Then send ${again} again.`
 
 const CANNOT = 'What this was to be read beside does not count here'
 
@@ -118,6 +131,8 @@ type Where = (text: string, line: string) => string
 
 /** By itself, right behind what the answer says first. */
 const behindHead: Where = (text, line) => text.replace('\n\n', () => `\n\n${line}\n\n`)
+/** The same where there is more to tell of that: it is the first line of it. */
+const overIt: Where = (text, line) => text.replace('\n\n', () => `\n\n${line}\n`)
 /** The last of what the answer says first. */
 const endOfHead: Where = (text, line) => text.replace('\n\n', () => `\n${line}\n\n`)
 const onTop: Where = (text, line) => `${line}\n\n${text}`
@@ -148,6 +163,10 @@ const TOLD: readonly Case[] = [
     args: { piece: PIECE, check: true },
   },
   {
+    ...{ what: 'a change that is kept as a draft', tool: makeMusic, where: behindHead },
+    args: { from: 'one-bar@1', check: true, change: { tempo: 200 } },
+  },
+  {
     what: 'a piece as it was made',
     tool: makeMusic,
     args: { from: 'one-bar@1' },
@@ -171,16 +190,14 @@ async function twoOf(
 }
 
 describe('what they turned down and cannot be read', () => {
-  /** Two sounds of the package, so that a library knows nothing of it. */
-  const both = () =>
-    twoOf(
-      () => libraryOf(DISK),
-      async (host) => {
-        await answerOf(keepVerdict, { reject: ['organ', 'felt-piano'], said: 'never again' }, host)
-      },
-    )
-
-  it.each<Case>([
+  /** These are of the package, so a library knows nothing of it. */
+  const turnDown =
+    (...names: readonly string[]) =>
+    async (host: ToolHost): Promise<void> => {
+      await answerOf(keepVerdict, { reject: [...names], said: 'never again' }, host)
+    }
+  const both = () => twoOf(() => libraryOf(DISK), turnDown('organ', 'felt-piano'))
+  const CASES: readonly Case[] = [
     ...TOLD,
     {
       ...{ what: 'a trial', tool: trySounds, where: behindHead },
@@ -201,38 +218,116 @@ describe('what they turned down and cannot be read', () => {
     },
     { what: 'all folders', tool: soundFoldersTool, args: {}, where: onTop },
     { what: 'one folder', tool: soundFoldersTool, args: { in: 'Kicks' }, where: onTop },
-  ])('stops nothing, and is said once: $what', async ({ tool, args, where }) => {
+  ]
+
+  it.each(CASES)('stops nothing, and is said once: $what', async ({ tool, args, where }) => {
     for (const isWhole of [false, true]) {
       const { free, own } = await both()
       const line = await lose(own, 'rejections', isWhole)
       expect(await answerOf(tool, args, own)).toBe(where(await answerOf(tool, args, free), line))
     }
   })
+
+  it.each(CASES)('is said beside what still counts of it: $what', async ({ tool, args, where }) => {
+    const rest = ['organ', 'sub-bass']
+    const { free, own } = await twoOf(() => libraryOf(DISK), turnDown(...rest, 'felt-piano'))
+    await turnDown(...rest)(free)
+    const line = await lose(own, 'rejections', false, ({ id }) => id === 'felt-piano')
+    const text = await answerOf(tool, args, free)
+    const isPlayed = text.includes('\n\nThey asked never to hear this again')
+    expect(await answerOf(tool, args, own)).toBe((isPlayed ? overIt : where)(text, line))
+  })
+
+  it('is said as well where nobody knows what is asked for', async () => {
+    const { free, own } = await both()
+    const line = await lose(own, 'rejections')
+    const [was, is] = await Promise.all(
+      [free, own].map((host) => callTool(describeSoundsTool, { sounds: ['zxqv'] }, host)),
+    )
+    expect(was.failed).toBe(true)
+    expect(is).toEqual({ ...was, text: `${line}\n\n${was.text}` })
+  })
+
+  describe('of sounds which a library itself says that of', () => {
+    /** A host in which they turned down two of their own sounds, and these. */
+    async function turnedDown(...others: readonly string[]): Promise<ToolHost> {
+      const host = hostOf({ library: libraryOf(DISK), held })
+      for (const name of ['Kick Round', 'Dumpster', ...others]) {
+        await answerOf(keepVerdict, { reject: [name], said: 'never again' }, host)
+      }
+      return host
+    }
+
+    it.each<Omit<Case, 'where'>>([
+      { what: 'a search', tool: findSoundsTool, args: { text: 'kick round' } },
+      { what: 'a sound told whole', tool: describeSoundsTool, args: { sounds: ['Kick Round'] } },
+      { what: 'all folders', tool: soundFoldersTool, args: {} },
+      { what: 'one folder', tool: soundFoldersTool, args: { in: 'Kicks' } },
+    ])('counts, so nothing is said of it: $what', async ({ tool, args }) => {
+      const host = await turnedDown()
+      const before = await answerOf(tool, args, host)
+      expect(before).toContain('reject')
+      await lose(host, 'rejections')
+      // When they said it is in the record alone.
+      expect(await answerOf(tool, args, host)).toBe(before.replace(/, on \d{4}-\d\d-\d\d/, ''))
+    })
+
+    it('is among what they never want to hear again, and only what is not among it is told of', async () => {
+      const host = await turnedDown('organ')
+      await lose(host, 'rejections')
+      const all = (await answerOf(keepVerdict, {}, host)).split('\n')
+      const path = pathOf('rejections', ofWhat({ what: 'instrument', id: 'organ' }))
+      expect(all.slice(0, 2)).toEqual([
+        ...unreadSaid('rejections', [{ path, why: 'newer' }]),
+        'What they never want to hear again, the newest first:',
+      ])
+      expect(all).toHaveLength(4)
+    })
+
+    it('is told of by none who allows or rejects something else, or a name of nothing', async () => {
+      const calls: readonly JsonObject[] = [{ reject: ['organ'] }, { allow: ['organ', 'zxqv'] }]
+      const [free, own] = [await turnedDown(), await turnedDown()]
+      await lose(own, 'rejections')
+      for (const args of calls) {
+        expect(await callTool(keepVerdict, args, own)).toEqual(
+          await callTool(keepVerdict, args, free),
+        )
+      }
+    })
+  })
 })
 
 describe('what they said and cannot be read', () => {
-  const both = () =>
-    twoOf(
-      () => libraryOf({}),
-      async (host) => {
-        const said = { said: 'it drags', wrong: ['the low one is late'], liked: ['the notes'] }
-        await answerOf(keepVerdict, { of: 'one-bar@1', ...said }, host)
-      },
-    )
-
-  it.each<Case>([
+  const say = async (host: ToolHost): Promise<void> => {
+    const said = { said: 'it drags', wrong: ['the low one is late'], liked: ['the notes'] }
+    await answerOf(keepVerdict, { of: 'one-bar@1', ...said }, host)
+  }
+  const both = () => twoOf(() => libraryOf({}), say)
+  const CASES: readonly Case[] = [
     ...TOLD,
     { what: 'a measure', tool: measureAudio, args: { of: 'one-bar@1' }, where: endOfHead },
     {
       ...{ what: 'a measure of a stretch', tool: measureAudio, where: endOfHead },
       args: { of: 'one-bar@1', to: 0.5 },
     },
-  ])('stops nothing, and is said once: $what', async ({ tool, args, where }) => {
+  ]
+
+  it.each(CASES)('stops nothing, and is said once: $what', async ({ tool, args, where }) => {
     for (const isWhole of [false, true]) {
       const { free, own } = await both()
       const line = await lose(own, 'verdicts', isWhole)
       expect(await answerOf(tool, args, own)).toBe(where(await answerOf(tool, args, free), line))
     }
+  })
+
+  it.each(CASES)('is said beside what still counts of it: $what', async ({ tool, args, where }) => {
+    const { free, own } = await both()
+    await say(free)
+    await answerOf(keepVerdict, { of: 'one-bar@1', said: 'too loud', wrong: ['too loud'] }, own)
+    const line = await lose(own, 'verdicts', false, ({ said }) => said === 'too loud')
+    const text = await answerOf(tool, args, free)
+    const isNew = text.includes('\n\nWhat they called wrong in this piece before:')
+    expect(await answerOf(tool, args, own)).toBe((isNew ? overIt : where)(text, line))
   })
 
   it('is said beside what they turned down, where neither can be read', async () => {
@@ -414,6 +509,19 @@ describe('keep_verdict, where some of what is kept cannot be read', () => {
     },
   )
 
+  it('tells what still counts of both, and what does not', async () => {
+    const of = 'harbour-at-six@1'
+    await say({ reject: ['organ'] })
+    await say({ of, wrong: ['narrow'] })
+    const all = await say({})
+    await say({ reject: ['felt-piano'] })
+    await say({ of, said: 'too loud', wrong: ['too loud'] })
+    const said = await lose(host, 'verdicts', false, (its) => its.said === 'too loud')
+    const turnedDown = await lose(host, 'rejections', false, ({ id }) => id === 'felt-piano')
+    const list = '\nWhat they never want to hear again'
+    expect(await say({})).toBe(`${said}\n${all.replace(list, () => `\n${turnedDown}${list}`)}`)
+  })
+
   it('never says that nothing was answered yet where that is only not known', async () => {
     await say({ reject: ['organ'] })
     const line = await lose(host, 'rejections')
@@ -459,8 +567,6 @@ describe('keep_verdict, where some of what is kept cannot be read', () => {
     const calls: readonly JsonObject[] = [
       { reject: ['felt-piano'], said: 'too soft' },
       { allow: ['felt-piano'] },
-      // What cannot be read cannot be allowed again either: nobody knows here that it was turned down.
-      { allow: ['organ'] },
     ]
     const free: string[] = []
     for (const call of calls) free.push(await say(call))
@@ -469,6 +575,43 @@ describe('keep_verdict, where some of what is kept cannot be read', () => {
     for (const [index, call] of calls.entries()) {
       expect(await say(call)).toBe(`${line}\n${free[index]}`)
     }
+  })
+
+  it('says of what they want back that it is left out again once what they said can be read', async () => {
+    const names = ['organ', 'Kick Round', 'felt-piano']
+    const free = await say({ allow: names })
+    await say({ reject: names, said: 'never again' })
+    const before = host.records
+    const [entry] = (await host.library?.search({ named: 'Kick Round' }))?.hits ?? []
+    const { id } = entry.entry
+    await lose(host, 'rejections')
+    const others = unreadSaid(
+      'rejections',
+      names.slice(2).map((name) => ({
+        path: pathOf('rejections', ofWhat({ what: 'instrument', id: name })),
+        why: 'newer',
+      })),
+    )
+    // It is told for each by the call that brings it back, and of the third as of any other.
+    const kick = `${id} "Kick Round"`
+    expect((await say({ allow: ['organ', 'Kick Round'] })).split('\n')).toEqual([
+      ...others,
+      free.split('\n')[0],
+      `${kick} is offered again.`,
+      comesBack(
+        'organ "Reed Organ"',
+        ofWhat({ what: 'instrument', id: 'organ' }),
+        '"allow":["organ"]',
+      ),
+      comesBack(kick, ofWhat({ what: 'sound', id }), '"allow":["Kick Round"]'),
+    ])
+
+    // So it is, and then it is offered for good.
+    Object.assign(host, { records: before })
+    const search = () => answerOf(findSoundsTool, { text: 'kick round' }, host)
+    expect(await search()).toContain(`it was rejected: ${kick}`)
+    expect(await say({ allow: ['Kick Round'] })).toBe(`${kick} is offered again.`)
+    expect(await search()).toContain(`- ${kick}`)
   })
 
   it('says of what is offered again that what they said against it may not be known', async () => {
@@ -509,19 +652,40 @@ describe('label_sound, where what was turned down cannot be read', () => {
     return { host, id: entry.id, labelled, take: () => callTool(labelSound, back, host) }
   }
 
-  it.each([false, true])(
-    'changes the label and says what stands beside it (all of it: %s)',
-    async (isWhole) => {
+  it.each<[string, string[], boolean]>([
+    ['its record', [], false],
+    ['its record and that of another one', ['organ'], false],
+    ['any of them', [], true],
+  ])(
+    'changes the label, and says that it is left out again once this can be read: %s',
+    async (_, others, isWhole) => {
       const free = await kick()
       const own = await kick()
+      const [name] = (await own.host.records?.all('rejections'))?.map((each) => each.name) ?? []
+      if (others.length > 0) await answerOf(keepVerdict, { reject: others }, own.host)
       const line = await lose(own.host, 'rejections', isWhole)
+      const paths = others.map((id) => pathOf('rejections', ofWhat({ what: 'instrument', id })))
       const [is, wouldBe] = [await own.take(), await free.take()]
       expect(is.failed).toBeUndefined()
       expect(own.labelled()).toBeUndefined()
+      const again = '"rejected":null'
+      const still = isWhole
+        ? [
+            line,
+            // Why that is so is in that line already.
+            `It is left out again once what was kept against it can be read. Then send ${again} again.`,
+          ]
+        : [
+            ...unreadSaid(
+              'rejections',
+              paths.map((path) => ({ path, why: 'newer' })),
+            ),
+            comesBack('It', name, again),
+          ]
       const lines = is.text.split('\n')
-      expect(lines.filter((each) => each === line)).toHaveLength(1)
-      // Why the record could not be taken away is in that line, and all else is as it would be.
-      expect(lines.filter((each) => each !== line)).toEqual(wouldBe.text.split('\n'))
+      const at = lines.indexOf(still[0])
+      expect(lines.slice(at, at + still.length)).toEqual(still)
+      expect(lines.toSpliced(at, still.length)).toEqual(wouldBe.text.split('\n'))
     },
   )
 
