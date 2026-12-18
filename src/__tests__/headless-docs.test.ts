@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import { type JsonObject, type JsonValue } from '../core/json'
 import { readBank, SPACES } from '../game'
-import { checkPiece, HEADLESS_TOOLS, issueLine, recipeNamed } from '../headless'
+import { checkPiece, HEADLESS_TOOLS, issueLine, recipeNamed, type Unread } from '../headless'
 import { PROBLEMS, REMARKS } from '../headless/report'
 
 const root = new URL('../../', import.meta.url)
@@ -120,6 +120,17 @@ describe('the report', () => {
     const codes = [...Object.keys(PROBLEMS), ...Object.keys(REMARKS)]
     const told = new Set([...codeIn(headlessPage), ...codeIn(gamePage)])
     expect(codes.filter((code) => !told.has(code))).toEqual([])
+  })
+})
+
+describe('what is kept', () => {
+  /** Every reason why a record cannot be read, which the type holds this to. */
+  const REASONS: Readonly<Record<Unread['why'], true>> = { newer: true, broken: true, closed: true }
+
+  it('can be kept elsewhere by whoever reads the page: it says what is told of what cannot be read', () => {
+    const told = new Set(codeIn(headlessPage))
+    const names = ['Records', 'Unread', 'path', 'why', ...Object.keys(REASONS)]
+    expect(names.filter((name) => !told.has(name))).toEqual([])
   })
 })
 

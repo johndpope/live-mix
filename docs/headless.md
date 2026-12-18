@@ -479,10 +479,15 @@ which keeps what is made in memory, and `making: new Making()`. With
 turned down, for as long as it runs. Without it `make_profile` and `keep_verdict`
 answer that nothing can be kept there. What keeps them in a place of your own is of the
 type `Records`. Its `all` leaves out what it cannot read and tells the function that it may
-be handed of each, so that an answer can say what does not count. `bake_game_audio`
-writes files, so it needs `games`, of the type `Games`: a folder for each game, and what
-packs sound. Without it that tool answers that nothing is written to a disk there. A
-rehearsal goes without.
+be handed of each, so that an answer can say what does not count. What it tells is an
+`Unread`: the `path` where the record lies, and `why` it cannot be read, which is `newer`
+where a later live-mix wrote it, `broken` where it was cut off or is no record, and `closed`
+where the program may not open it. `where` can be left out. It gives the path of a record by
+its kind and its name. With it an answer knows which record it is that cannot be read, and
+says nothing of one that counts all the same, such as a rejection that the library has too.
+`bake_game_audio` writes files, so it needs `games`, of the type `Games`: a folder for each
+game, and what packs sound. Without it that tool answers that nothing is written to a disk
+there. A rehearsal goes without.
 
 ## Three ways in, one list of tools
 
