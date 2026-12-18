@@ -1055,8 +1055,10 @@ otherwise. So `label_sound` with `rejected` is the same no, and is left out by e
 too. `allow` takes either back. So does `label_sound` with `"rejected": null`, and with
 `"person": true` where a person had said it, as they have in all that `keep_verdict`
 was told: no word of a model stands over theirs. Where they turn down without a
-word what a model had labelled, the reason of the model does not become theirs. The
-library has the first 200 letters of a long reason, and here all of it is kept and told.
+word what a model had labelled, the reason of the model does not become theirs. Where
+`label_sound` turns down an instrument of which they had allowed something by itself,
+that is still offered, and the answer says what it is. The library has the first 200
+letters of a long reason, and here all of it is kept and told.
 
 Where the library cannot be written to, since a newer live-mix wrote it, what
 the person said is kept all the same and counts. The answer says then that the
