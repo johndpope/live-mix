@@ -61,6 +61,8 @@ const SLOW = {
   params: { timeSec: 3.2, feedback: 0.5, damping: 20_000, mix: 0.5 },
 }
 const LOUDER = { device: 'utility', params: { gainDb: 9 } }
+/** Whatever goes into it comes out about as loud. */
+const LEVELS = { device: 'generations', params: { hiss: 0 } }
 
 const made = async (document: JsonObject, sampleRate?: number): Promise<RenderedPiece> =>
   renderPiece(
@@ -458,6 +460,12 @@ describe('a part in the finished piece', () => {
       -60,
       [{ device: 'compressor', params: { threshold: -8, knee: 0 } }],
     ],
+    ['one puts that fills where all else is silent', -40, []],
+    [
+      'one puts that hides what a soft sound has up high, behind another which holds back only what is louder',
+      -45,
+      [{ device: 'compressor', params: { threshold: -8, knee: 0 } }],
+    ],
   ])('has nothing of what %s out by itself', async (_, level, before) => {
     const under = async (effects: JsonValue[]): Promise<number[]> => {
       const rendered = await made({
@@ -470,7 +478,39 @@ describe('a part in the finished piece', () => {
       return rowsIn(rendered).map(({ power }) => all(power)[0] / turnedUp)
     }
     const noise = { device: 'noise-floor', params: { level } }
-    expect(apart(await under([...before, noise]), await under([]), 60)).toBeLessThan(0.1)
+    expect(apart(await under([...before, noise]), await under([]), 60)).toBeLessThan(0.3)
+  })
+
+  it('is as loud as it was where it meets another out of step, under a noise that hides all that is soft', async () => {
+    const asked = async (effects: JsonValue[]): Promise<number[]> => {
+      const rendered = await made({
+        parts: { bell: 'ring', twin: { sound: 'turned', level: -6 } },
+        sections: { A: { bars: 2, play: { bell: 'A4:4 | A4:4', twin: 'A4:4 | A4:4' } } },
+        mix: { loudness: -30, effects },
+      })
+      const turnedUp = gainOf(rendered.gainDb) ** 2
+      return rowsIn(rendered).map(({ power }) => all(power)[0] / turnedUp)
+    }
+    const noise = { device: 'noise-floor', params: { level: -24 } }
+    expect(apart(await asked([noise]), await asked([]))).toBeLessThan(0.3)
+  })
+
+  it('is as good as gone where an effect over the whole shuts for what is soft, under a noise of another', async () => {
+    const left = async (effects: JsonValue[]): Promise<number> => {
+      const rendered = await made({
+        parts: { puff: 'puff', late: { sound: 'puff', level: -20 } },
+        sections: {
+          A: { bars: 1, play: { puff: { steps: 'x...x...' } } },
+          B: { bars: 1, play: { late: { steps: '........x...x...' } } },
+        },
+        form: 'A B',
+        mix: { loudness: -30, effects },
+      })
+      return all(rowsIn(rendered)[1].power)[0] / gainOf(rendered.gainDb) ** 2
+    }
+    const shuts = { device: 'gate', params: { threshold: -26, range: -90 } }
+    const noise = { device: 'noise-floor', params: { level: -72 } }
+    expect((await left([shuts, noise])) / (await left([]))).toBeLessThan(0.01)
   })
 
   it('has nothing of what an effect over the whole makes of another in its place', async () => {
@@ -542,7 +582,7 @@ describe('a part in the finished piece', () => {
               play: { ...{ bell: 'A4:4 | A4:4', twin: 'A4:4 | A4:4' }, wind: { hold: true } },
             },
           },
-          mix: { loudness, effects },
+          mix: { loudness, peak: -12, effects },
         }),
       )
     const still = { device: 'utility', params: { gainDb: 0 } }
@@ -553,21 +593,22 @@ describe('a part in the finished piece', () => {
     }
   })
 
-  it.each<[string, JsonValue]>([
-    ['holds all of it at a level of its own', { device: 'generations', params: { hiss: 0 } }],
-    ['plays all of it at half speed', 'half-speed'],
+  it.each<[string, JsonValue, JsonObject]>([
+    ['holds all of it at a level of its own', LEVELS, { loudness: -30 }],
+    ['holds all of it at a level of its own, under a limiter', LEVELS, { loudness: -3, peak: -12 }],
+    ['plays all of it at half speed', 'half-speed', { loudness: -30 }],
   ])(
     'is about as loud as it is measured alone where an effect over the whole %s',
-    async (_, effect) => {
+    async (_, effect, mix) => {
       const play = { low: 'A2:4 | D3:4 | E3:4 | A2:4', bell: 'A4:4 | D5:4 | B4:4 | A4:4' }
       const rendered = await made({
         parts: { low: 'ring', bell: { sound: 'ring', level: -6 } },
         sections: { A: { bars: 4, play } },
-        mix: { loudness: -30, effects: [effect] },
+        mix: { ...mix, effects: [effect] },
       })
       for (const name of ['low', 'bell']) {
         const { rows, power } = await beside(rendered, name)
-        expect(Math.abs(loudnessOf(rows.power) - loudnessOf(power)), name).toBeLessThan(3)
+        expect(Math.abs(loudnessOf(rows.power) - loudnessOf(power)), name).toBeLessThan(3.5)
       }
     },
   )

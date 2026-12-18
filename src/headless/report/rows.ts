@@ -253,15 +253,22 @@ function behindWhole(
     high[at] > low[at] ? Math.max(0, Math.min(1, (power - low[at]) / (high[at] - low[at]))) : 1,
   )
   const laid = rows.map((_, n) => between(least[n], most[n], up))
-  const loud = (of: Float32Array): number =>
-    loudnessOf(Float64Array.from({ length: of.length / BANDS }, (_, row) => weighed(of, row)))
-  const tooLoud = loud(together(laid)) - loud(file) - over
-  const down = tooLoud > 0 ? gainOf(-tooLoud) ** 2 : 1
+  // How loud a sound is said to be leaves out where next to nothing is, and behind a hiss that is
+  // nowhere. So all that they have is laid beside all that the file has.
+  const [all, atMost] = [strengthOf(together(laid)), strengthOf(file) * gainOf(over) ** 2]
+  const down = all > atMost ? atMost / all : 1
   return rows.map((each, n) => ({
     ...each,
     ...laid[n],
     power: laid[n].power.map((power) => power * down),
   }))
+}
+
+/** How strong it is over all of its rows, as the ear weighs it. */
+function strengthOf(bands: Float32Array): number {
+  let sum = 0
+  for (let row = 0; row * BANDS < bands.length; row += 1) sum += weighed(bands, row)
+  return sum
 }
 
 /**

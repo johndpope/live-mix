@@ -13,7 +13,7 @@ import { MIX } from './format'
 import { inEachBand, type Turn, waysOf } from './groups'
 import { type PreparedPiece } from './prepare'
 import { HOP_SEC } from './series'
-import { heardThrough } from './spaces'
+import { heardThrough, sumOf } from './spaces'
 import { type RenderedStretch } from './stretch-job'
 import { TAIL_SEC } from './stretches'
 import { type Asked, seedFor } from './work'
@@ -112,17 +112,29 @@ export function ringsOf(
 function comesOutOf(bands: Float32Array, sent: Float64Array): Omit<Rings, 'timeSec'> {
   const [from, to] = BY_THEMSELVES
   const own = inEachBand(bands.subarray(from * BANDS, to * BANDS)).map((sum) => sum / (to - from))
-  const shares = ({ at, left, right }: Noise, until?: number): Float32Array =>
-    bands.subarray(at * BANDS, until).map((power, n) => {
+  /** What a noise has in a band as it goes in. */
+  const has = ({ left, right }: Noise, band: number): number =>
+    sent[band] * (left ** 2 + right ** 2)
+  const shares = (noise: Noise, until?: number): Float32Array =>
+    bands.subarray(noise.at * BANDS, until).map((power, n) => {
       const band = n % BANDS
-      const isTold = power > own[band] * OVER_IT
-      return isTold ? (power - own[band]) / (sent[band] * (left ** 2 + right ** 2)) : 0
+      return power > own[band] * OVER_IT ? (power - own[band]) / has(noise, band) : 0
     })
-  const [soft, loud] = [shares(SOFT, LOUD.at * BANDS), shares(LOUD)]
-  // Once the loud one is there, what still comes of the soft one is not told from it. It is taken to be as much.
+  const [told, loud] = [shares(SOFT, LOUD.at * BANDS), shares(LOUD)]
+  const [ofSoft, ofLoud] = [told, loud].map((each) => sumOf(each.filter((_, at) => told[at] > 0)))
+  /** How much more comes back of the soft one than of the loud one, where both are told. */
+  const more = ofLoud > 0 ? ofSoft / ofLoud : 1
+  const soft = loud.map((share, at) => {
+    // Once the loud one is there, what still comes of the soft one is not told from it. It is taken to be as much.
+    if (at >= told.length) return share
+    // Where what they put out by themselves would hide it, it is taken to be as much more as elsewhere.
+    const [band, would] = [at % BANDS, share * more]
+    const isHidden = would * has(SOFT, band) < own[band] * OVER_IT
+    return isHidden ? would : told[at]
+  })
   return {
-    least: loud.map((share, at) => Math.min(share, soft[at] ?? share)),
-    most: loud.map((share, at) => Math.max(share, soft[at] ?? share)),
+    least: loud.map((share, at) => Math.min(share, soft[at])),
+    most: loud.map((share, at) => Math.max(share, soft[at])),
   }
 }
 
