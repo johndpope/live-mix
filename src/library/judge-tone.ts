@@ -1,13 +1,19 @@
 // The note of a sound that has one, and the key of one that has several. A letter
 // in a name can be either, a label or a word, and what was heard tells which.
+//
+// A letter that is a key gives its root, and what was heard whether it is major
+// or minor. Where that was not heard nobody knows it, and it is not guessed:
+// a minor loop that is taken for a major one is moved three semitones wrong.
 
 import { type Claim, CLEARLY, type Evidence, GUESS, settle, told } from './judge-claims'
+import { modeAt } from './key-fit'
 import { signature } from './keys'
 import {
   type Fact,
   type FactSource,
   type Heard,
   type HeardSound,
+  type LibrarySound,
   type SoundFamily,
   type SoundGroup,
   type SoundKey,
@@ -36,13 +42,15 @@ export interface Root {
  */
 export function wasHeard(
   { pitchClass, midi }: Pick<Root, 'pitchClass' | 'midi'>,
-  { pitch, key, onsetsSec }: HeardSound,
+  { pitch, key, noteShares = [], onsetsSec }: HeardSound,
 ): boolean {
   if (pitch) {
     return pitch.sure >= GUESS && Math.abs(offClass(pitch.value, pitchClass)) <= SAME_NOTE
   }
-  const isChord = key?.value.mode === 'major' && key.value.root === pitchClass
-  return isChord && midi !== null && onsetsSec.length < 2
+  // The seventh of the overtones is a note of the minor key on that root. Their third is not.
+  const [minorThird, third] = [3, 4].map((up) => noteShares[(pitchClass + up) % 12])
+  const isMajor = key?.value.mode === 'major' || third > minorThird
+  return key?.value.root === pitchClass && isMajor && midi !== null && onsetsSec.length < 2
 }
 
 /** How sure a letter is that only the sound speaks for. */
@@ -115,17 +123,19 @@ function apart(a: SoundKey, b: SoundKey): number {
 }
 
 /**
- * A key out of its letter alone. The letter is the word of whoever made the sound,
- * and the mode is the one that has the notes that were heard, or more of them.
+ * Whether the key of a letter is major or minor, or null where nobody knows. The letter is the
+ * word of whoever made the sound, and the notes that were heard tell the mode at it. A program
+ * from before they were kept has left the key it heard: the mode is then the one that has the
+ * notes of that, or more of them.
  */
-function keyOfLetter(root: number, heard: Heard<SoundKey> | null): Omit<Claim<SoundKey>, 'from'> {
-  const [major, minor] = (['major', 'minor'] as const).map((mode): SoundKey => ({ root, mode }))
-  if (heard) {
-    const [toMajor, toMinor] = [apart(major, heard.value), apart(minor, heard.value)]
-    if (Math.min(toMajor, toMinor) === 0) return { value: toMinor ? major : minor, sure: 0.75 }
-    if (heard.sure >= GUESS) return { value: toMinor < toMajor ? minor : major, sure: 0.6 }
-  }
-  return { value: major, sure: GUESS }
+function modeOf(root: number, { key, noteShares }: HeardSound): Heard<SoundKey['mode']> | null {
+  if (noteShares) return modeAt(root, noteShares)
+  if (!key) return null
+  const toMajor = apart({ root, mode: 'major' }, key.value)
+  const toMinor = apart({ root, mode: 'minor' }, key.value)
+  const value = toMinor < toMajor ? 'minor' : 'major'
+  if (Math.min(toMajor, toMinor) === 0) return { value, sure: 0.75 }
+  return key.sure >= GUESS ? { value, sure: 0.6 } : null
 }
 
 /** What is one chord, or lasts on one: the letter in its name is its key as much as its note. */
@@ -143,6 +153,13 @@ export const OWN_KEY = 0.88
  */
 const OF_DRUMS = 0.6
 
+/**
+ * A letter is never surer of a key than this, however clearly its mode was heard. How often such a
+ * mode is right was counted at roots that are known, and a letter can be something else. So the
+ * key in full that a name or a folder says stays above it.
+ */
+const OF_LETTER = 0.75
+
 /** What was found of a sound before its key is looked for. */
 interface Found {
   readonly family: SoundFamily
@@ -151,6 +168,11 @@ interface Found {
   readonly loop: boolean
   /** Whether it has a tempo, as a line that is sung once can have. */
   readonly isInTime: boolean
+}
+
+/** A letter that is a key: its root, how sure that is, and its mode, null where nobody knows it. */
+interface Lettered extends Claim<number> {
+  readonly mode: Heard<SoundKey['mode']> | null
 }
 
 /**
@@ -163,7 +185,7 @@ function letters(
   { header: { facts }, heard, named }: Evidence,
   roots: readonly Root[],
   { family, group, loop, isInTime }: Found,
-): Claim<SoundKey>[] {
+): Lettered[] {
   const isKey = ({ pitchClass, midi, from }: Root): boolean => {
     // A file with no tempo has its root note for whoever makes an instrument of it.
     if (from === 'file') return loop && (facts.tempo ?? facts.beats) !== undefined
@@ -177,11 +199,12 @@ function letters(
   const own = [...roots].reverse().filter(isKey)
   const kit =
     named.kit?.mode === null && !named.key && isInTime
-      ? [{ pitchClass: named.kit.root, from: 'name' as const }]
+      ? [{ pitchClass: named.kit.root, from: 'name' as const, sure: GUESS }]
       : []
-  return [...own, ...kit].map(({ pitchClass, from }) => ({
-    ...keyOfLetter(pitchClass, heard.key),
-    from,
+  return [...own, ...kit].map(({ pitchClass, from, sure }) => ({
+    ...{ value: pitchClass, from, mode: modeOf(pitchClass, heard) },
+    // Where it was taken for a key it is more than any letter.
+    sure: Math.max(GUESS, sure),
   }))
 }
 
@@ -193,16 +216,15 @@ function isOneNote({ heard, named }: Evidence, roots: readonly Root[], found: Fo
   return isWritten || SINGLE.has(found.family)
 }
 
-/** The key of a sound of several notes. */
+/** The key of a sound of several notes, or the root of it alone where nobody knows the mode. */
 export function keyOf(
   evidence: Evidence,
   roots: readonly Root[],
   found: Found,
-): Fact<SoundKey> | null {
+): Pick<LibrarySound, 'key' | 'keyRoot'> {
   const { header, heard, named, corrections } = evidence
-  const { key } = header.facts
   const claims: Claim<SoundKey | null>[] = told(corrections, 'key')
-  if (key) claims.push({ value: key, from: 'file', sure: 0.9 })
+  if (header.facts.key) claims.push({ value: header.facts.key, from: 'file', sure: 0.9 })
   const isDrums = found.group === 'drums'
   if (named.key && (!isDrums || named.key.sure >= OWN_KEY)) {
     const { value, sure } = named.key
@@ -210,12 +232,23 @@ export function keyOf(
   }
   // A letter by drums tells two of them apart, and what is heard of a key in them is their tuning.
   if (!isDrums) {
-    claims.push(...letters(evidence, roots, found))
+    const lettered = letters(evidence, roots, found)
+    const isSaid = claims.some(({ sure }) => sure >= GUESS)
+    if (!isSaid && lettered.at(0)?.mode === null) {
+      const root = settle(lettered, (a, b) => (a === b ? 1 : -1))
+      return { key: null, ...(root && { keyRoot: root }) }
+    }
+    for (const { value: root, from, mode } of lettered) {
+      if (!mode) continue
+      const sure = Math.min(mode.sure, OF_LETTER)
+      claims.push({ value: { root, mode: mode.value }, from, sure })
+    }
     const isKey = heard.key && heard.key.sure >= GUESS && !isOneNote(evidence, roots, found)
     if (isKey) claims.push({ ...heard.key, from: 'sound' })
   }
-  return settle(claims, (a, b) => {
+  const key = settle(claims, (a, b) => {
     if (a.root === b.root && a.mode === b.mode) return 1
     return signature(a) === signature(b) ? 0 : -1
   })
+  return { key }
 }

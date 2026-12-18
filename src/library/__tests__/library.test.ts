@@ -523,6 +523,7 @@ describe('what is kept', () => {
       heard: {
         pitch: { value: 57.1, sure: 0.7 },
         key: { value: { root: 9, mode: 'minor' }, sure: 0.5 },
+        noteShares: [0.2, 0, 0.1, 0, 0.25, 0, 0, 0.05, 0, 0.4, 0, 0],
         tempo: { value: { bpm: 92.1, beats: 16 }, sure: 0.8 },
         onsetsSec: [0, 0.5, 1.25],
       },
@@ -681,6 +682,22 @@ describe('what is kept', () => {
     ],
     ['a hit at no time', ({ sounds: [one] }) => one.heard.onsetsSec.push(null), true],
     ['a tempo that is a word', ({ sounds: [one] }) => (one.header.facts.tempo = 'fast'), true],
+    [
+      'eleven notes of twelve',
+      ({ sounds: [one] }) => (one.heard.noteShares = Array.from({ length: 11 }, () => 0.09)),
+      true,
+    ],
+    [
+      'a note that has less than nothing of what sounds',
+      ({ sounds: [one] }) =>
+        (one.heard.noteShares = [-0.2, 0.6, 0.6, ...Array.from({ length: 9 }, () => 0)]),
+      true,
+    ],
+    [
+      'notes that have more than all of it',
+      ({ sounds: [one] }) => (one.heard.noteShares = Array.from({ length: 12 }, () => 1e308)),
+      true,
+    ],
     ['an instrument of no sounds', (index) => index.instruments.push({ zones: [] }), true],
     ['a list that is none', (index) => (index.unreadable = 'all'), true],
   ])('leaves out %s, counts it, and keeps the rest', (_, spoil, stays) => {

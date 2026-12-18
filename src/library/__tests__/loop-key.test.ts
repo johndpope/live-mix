@@ -19,6 +19,7 @@ const BEAT: Partial<HeardSound> = {
   loop: { value: true, sure: 0.9 },
 }
 const TUNED = { ...BEAT, key: { value: A_MINOR, sure: 0.7 } }
+const STRINGS = { value: 'strings', sure: 0.7 } as const
 
 function keyIn(path: string, making: Making): SoundKey | null | undefined {
   const loop = loopOf(madeSound(path, { seconds: 4, ...making }))
@@ -55,5 +56,26 @@ describe('the key of a loop that is heard as a beat', () => {
 
   it('is the one it is in where its name says that it is something else', () => {
     expect(keyIn('Bass Loop Am.wav', { heard: TUNED })).toEqual(A_MINOR)
+  })
+})
+
+describe('a loop that is known by the root of its key alone', () => {
+  const loopIn = (path: string, heard: Partial<HeardSound> = {}) =>
+    loopOf(madeSound(path, { seconds: 4, heard: { ...BEAT, family: STRINGS, ...heard } }))
+
+  it('has that root, and no key', () => {
+    const loop = loopIn('Cello Loop C.wav')
+    expect(loop).toMatchObject({ keyRoot: 0 })
+    expect(loop).not.toHaveProperty('key')
+  })
+
+  it('has none where its key is known, where it is drums, and where nothing says it', () => {
+    const noteShares = [1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0].map((share) => share / 3)
+    expect(loopIn('Cello Loop C.wav', { noteShares })).toMatchObject({
+      key: { root: 0, mode: 'minor' },
+    })
+    for (const path of ['Cello Loop Cm.wav', 'Drum Loop C.wav', 'Cello Loop.wav']) {
+      expect(loopIn(path)).not.toHaveProperty('keyRoot')
+    }
   })
 })

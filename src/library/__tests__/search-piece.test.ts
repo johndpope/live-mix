@@ -130,6 +130,43 @@ describe('a loop for a piece in a key', () => {
     expect(unknown.score).toBeGreaterThan(far.score + 0.1)
   })
 
+  it('is found for either key on its root where no more is known, after those that are surely in it', () => {
+    const known = [loop('Cello Amin', 100), loop('Cello Amaj', 100), loop('Cello Bbmin', 100)]
+    const letter: Made = ['Loops/Cello loop 100bpm A.wav', loop('', 100)[1]]
+    const made = [letter, ...known, loop('Cello', 100)]
+    for (const [mode, sure, other] of [
+      ['minor', 'Cello Amin loop 100bpm', 'Cello Amaj loop 100bpm'],
+      ['major', 'Cello Amaj loop 100bpm', 'Cello Amin loop 100bpm'],
+    ] as const) {
+      const key = { root: 9, mode }
+      expect(names(made, { key })).toEqual([sure, 'Cello loop 100bpm A'])
+      expect(names(made, { text: `cello A ${mode}` }).slice(0, 2)).toEqual([
+        ...[sure, 'Cello loop 100bpm A'],
+      ])
+      // For a piece it comes before one that is surely in the other key on its root, which has to
+      // be moved by three semitones, and before one of which nothing is known.
+      const forPiece = names(made, { piece: { key } })
+      const at = (name: string) => forPiece.indexOf(name)
+      expect(at(sure)).toBe(0)
+      expect(at(other)).toBeGreaterThan(at('Cello loop 100bpm A'))
+      expect(at('Cello loop 100bpm')).toBeGreaterThan(at(other))
+      const [, why] = found(made, { key }).map((hit) => hit.why)
+      expect(why).toEqual(['in A, major or minor not heard'])
+    }
+    expect(names(made, { key: { root: 10, mode: 'minor' } })).toEqual(['Cello Bbmin loop 100bpm'])
+  })
+
+  it('is found for the note its key stands on too, before one in another key and one of which nothing is known', () => {
+    const letter: Made = ['Loops/Cello loop 100bpm A.wav', loop('', 100)[1]]
+    const made = [loop('Cello', 100), loop('Cello Bbmin', 100), letter]
+    const [first, ...others] = found(made, { text: 'cello at A3' })
+    expect(first.name).toBe('Cello loop 100bpm A')
+    expect(first.why).toContain('in A, major or minor not heard')
+    expect(others.map(({ name }) => name)).toEqual(['Cello loop 100bpm', 'Cello Bbmin loop 100bpm'])
+    expect(first.score).toBeGreaterThan(others[0].score)
+    expect(others[0].score).toBeGreaterThan(others[1].score)
+  })
+
   it('is taken as it is where it has no key to leave', () => {
     const [drums, rain] = found(
       [loop('Dusty break', 100), ['Field/Rain on a roof.wav', { seconds: 60 }]],

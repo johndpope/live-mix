@@ -8,7 +8,7 @@
 // of 120. So what is settled is the count of beats, and the loop's length is
 // what those beats take in the piece.
 
-import { keyName } from './entry'
+import { keyName, rootName } from './entry'
 import { cutLoop, findHits, mendJoin } from './fit-cut'
 import { atLength, atPitch } from './fit-speed'
 import { stretchLoop } from './fit-stretch'
@@ -24,6 +24,11 @@ export interface LoopFacts {
   readonly beats?: number
   /** Its key: `null` for one that has none, such as drums, and absent where it is not known. */
   readonly key?: SoundKey | null
+  /**
+   * The root of its key, 0 for C, where nobody knows whether that is major or minor. It is then
+   * taken in the mode of the piece, and moved from root to root.
+   */
+  readonly keyRoot?: number
   /** Whether it has hits to be cut at. A loop without them is a sustained one. */
   readonly hits: boolean
 }
@@ -69,6 +74,17 @@ export function semitonesBetween(from: SoundKey, to: SoundKey): number {
   const up = (((signature(to) - signature(from)) % 12) + 12) % 12
   return up > FARTHEST ? up - 12 : up
 }
+
+/**
+ * The key that a loop is taken to be in where it goes into a piece in `to`: its own, or its root
+ * in the mode of the piece where that is all that is known. `null` for one that has none, and
+ * undefined where nothing is known.
+ */
+export const keyToLeave = (
+  { key, keyRoot }: Pick<LoopFacts, 'key' | 'keyRoot'>,
+  to: SoundKey,
+): LoopFacts['key'] =>
+  key === undefined && keyRoot !== undefined ? { root: keyRoot, mode: to.mode } : key
 
 /** A number as it is said, with no more digits after the point than tell something. */
 const shown = (value: number, digits = 1): string => String(Number(value.toFixed(digits)))
@@ -182,18 +198,22 @@ function planOf(
   ratio: number,
   count: string,
 ): FitPlan {
-  const semitones = loop.key && to.key ? semitonesBetween(loop.key, to.key) : 0
+  const key = to.key ? keyToLeave(loop, to.key) : null
+  const semitones = key && to.key ? semitonesBetween(key, to.key) : 0
   const done: string[] = []
   if (Math.abs(ratio - 1) > SAME) {
     done.push(`${loop.hits ? 'cut at its hits' : 'stretched'} to play at ${shown(to.bpm)}`)
   }
-  if (loop.key && to.key && semitones !== 0) {
+  if (key && to.key && semitones !== 0) {
     const way = semitones > 0 ? 'up' : 'down'
-    const keys = `from ${keyName(loop.key)} to ${keyName(to.key)}`
+    const keys = `from ${keyName(key)} to ${keyName(to.key)}`
     done.push(`moved ${way} ${counted(Math.abs(semitones), 'semitone')}, ${keys}`)
   }
   const notes = [`${count} and is ${done.join(' and ') || 'played as it is'}`]
-  if (to.key && loop.key === undefined) notes.push('its key is not known, so its pitch is left')
+  if (key === undefined) notes.push('its key is not known, so its pitch is left')
+  if (key && loop.key === undefined) {
+    notes.push(`it is in ${rootName(key.root)}, and is taken in the mode of the piece`)
+  }
   return {
     beats,
     ratio,

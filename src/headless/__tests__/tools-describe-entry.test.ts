@@ -93,6 +93,29 @@ describe('a recording', () => {
     expect(await line('tempo: ', 'REC0012.wav')).toBeUndefined()
   })
 
+  it('has the root of a key of which no more is known, what else was found, and how it is settled', async () => {
+    const heard = { ...HITS, loop: { value: true, sure: 0.9 } } as const
+    const settle = 'label_sound with "key": "C major" or "C minor" settles it'
+    expect(await line('key: ', 'Viola loop 100bpm C.wav', { seconds: 9.6, heard })).toBe(
+      `C, major or minor not heard, by its name. ${settle}`,
+    )
+    const [C, G] = [0, 7]
+    const noteShares = Array.from({ length: 12 }, (_, i) => (i === C || i === G ? 0.5 : 0))
+    const key = { value: { root: G, mode: 'major' }, sure: 0.62 } as const
+    const more: Making = {
+      ...{ seconds: 9.6, heard: { ...heard, key, noteShares } },
+      facts: { rootNote: 58, beats: 16 },
+    }
+    expect(await line('key: ', 'Viola loop 100bpm C.wav', more)).toBe(
+      `C, major or minor not heard, by its name (Bb as its file says, G major by its sound). ${settle}`,
+    )
+    // A key that was hardly heard is told nowhere, and so not here.
+    const guess: Making = { ...more, heard: { ...more.heard, key: { ...key, sure: 0.45 } } }
+    expect(await line('key: ', 'Viola loop 100bpm C.wav', guess)).toBe(
+      `C, major or minor not heard, by its name (Bb as its file says). ${settle}`,
+    )
+  })
+
   it('has what is in doubt in words', async () => {
     const other: Making = { heard: { pitch: { value: 43.02, sure: 0.9 } } }
     expect(await line('note: ', 'Pluck C2.wav', other)).toBe(

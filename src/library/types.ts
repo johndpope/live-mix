@@ -157,8 +157,14 @@ export interface HeardSound {
   readonly onsetsSec: readonly number[]
   /** The note of a sound with one: a MIDI note with its fraction, 69 being 440 Hz. */
   readonly pitch: Heard<number> | null
-  /** The key of a sound with several notes. */
+  /** The key of a sound with several notes. Its `sure` is how often such a key has the right seven notes. */
   readonly key: Heard<SoundKey> | null
+  /**
+   * What share of its notes each of the twelve has, from C up, to three digits. Of a sound with
+   * several notes, also where no key is told: whether a root that a name gives is that of a major
+   * or a minor key is heard from them.
+   */
+  readonly noteShares?: readonly number[]
   /** Its tempo, with how many beats it holds when it is a loop. */
   readonly tempo: Heard<{ readonly bpm: number; readonly beats: number | null }> | null
   /** Whether it is made to go round. */
@@ -225,6 +231,11 @@ export interface LibrarySound {
   /** The note it plays at its own speed, for one with a single pitch. */
   readonly note: Fact<number> | null
   readonly key: Fact<SoundKey> | null
+  /**
+   * The root of its key, 0 for C, where a letter in its name or a note in its file gives that, and
+   * neither tells whether the key is major or minor nor was that heard. `key` is null then.
+   */
+  readonly keyRoot?: Fact<number>
   readonly tempo: Fact<number> | null
   /** Beats in a loop, when its tempo is known. */
   readonly beats: Fact<number> | null

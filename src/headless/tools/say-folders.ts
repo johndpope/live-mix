@@ -2,7 +2,7 @@
 // one, how far it is with reading them, and which this computer has that
 // nobody named yet.
 
-import { keyName } from '../../library/entry'
+import { keyName, rootName } from '../../library/entry'
 import { type LoopFacts } from '../../library/fit'
 import { loopOf } from '../../library/loop'
 import { type LibraryEntry, type LibrarySound } from '../../library/types'
@@ -37,10 +37,11 @@ export const soundsOf = (entries: readonly LibraryEntry[]): LibrarySound[] =>
   entries.flatMap((entry) => (entry.type === 'sound' ? [entry] : []))
 
 /** What loops have to have alike to go together as they are. */
-export function beatAndKey({ tempo: bpm, key }: LoopFacts): string {
+export function beatAndKey({ tempo: bpm, key, keyRoot }: LoopFacts): string {
   const tempo = bpm === undefined ? 'tempo not known' : `${amount(Math.round(bpm))} BPM`
   if (key === null) return `${tempo}, drums`
-  return key === undefined ? `${tempo}, key not known` : `${tempo} in ${keyName(key)}`
+  if (key) return `${tempo} in ${keyName(key)}`
+  return keyRoot === undefined ? `${tempo}, key not known` : `${tempo} in ${rootName(keyRoot)}`
 }
 
 /** The tempo and the key of a loop whose tempo is known. */

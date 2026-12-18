@@ -254,6 +254,25 @@ describe('a line about a loop for a piece', () => {
     expect(fit(unknown, { key: E_MINOR })).toBe('its key is not known, ')
   })
 
+  it('has the root of its key where no more is known, and what it is taken for in the piece', () => {
+    const letter = listed('Cello 100bpm C loop.wav', { number: 1, seconds: 9.6, heard: HITS })
+    expect(said([letter])).toContain(
+      ': strings, loop of 16 beats at 100 BPM in C, major or minor not heard, 9.6 s, ',
+    )
+    expect(fit(letter, { bpm: 100, key: E_MINOR })).toBe(
+      'fits the piece 4 semitones up, if it is in C minor, ',
+    )
+    expect(fit(letter, { bpm: 100, key: { root: 0, mode: 'major' } })).toBe(
+      'fits the piece as it is, if it is in C major, ',
+    )
+    expect(fit(letter, { key: E_MINOR })).toBe('4 semitones up to E minor, if it is in C minor, ')
+    expect(fit(letter, { key: key(0) })).toBe('has the notes of C minor, if it is in C minor, ')
+    expect(fit(letter, { bpm: 100 })).toBe('fits the piece as it is, ')
+    expect(said([listed('Slow Piano Chord C.wav', { number: 1 })])).toContain(
+      'one-shot in C, major or minor not heard, 1 s',
+    )
+  })
+
   it('says nothing of it where a sound goes into any piece', () => {
     const rain = listed('Rain.wav', { number: 1, seconds: 40 })
     const kick = listed('Kick.wav', { number: 1 })

@@ -222,6 +222,12 @@ describe('a sound of the library that is played once', () => {
     expect((await soundOf(chord)).range).toEqual([38, 86])
   })
 
+  it('is at the root of its key too where nobody knows whether that is major or minor', async () => {
+    const chord = unheard('Keys/E-Piano Chord D.wav', 1)
+    expect(chord.entry).toMatchObject({ key: null, keyRoot: { value: 2 } })
+    expect((await recordingOf(chord)).note).toBe(62)
+  })
+
   it('has no note where it is a drum that is named for a key', async () => {
     const snare = unheard('Drums/Snare Tight Am.wav', 0.3)
     expect(snare.entry.key?.value).toEqual({ root: 9, mode: 'minor' })
@@ -336,6 +342,23 @@ describe('a loop of the library', () => {
     expect(said).toHaveLength(1)
     expect(said[0]).toContain('moved up 3 semitones, from A minor to C minor')
     expect(Math.abs(centsFrom(60, between(left, 0.2, 1.8)))).toBeLessThan(5)
+  })
+
+  it('that is known by the root of its key alone is taken in the mode of the piece, which is said', async () => {
+    const riff = kept('Loops/Keys Riff 120bpm A.wav', take(2, tone(220, 0.4)))
+    expect(riff.entry).toMatchObject({ key: null, keyRoot: { value: 9 } })
+    const { left, said } = await played(riff, { hold: true }, { key: 'C minor' })
+    expect(said).toHaveLength(1)
+    expect(said[0]).toContain('moved up 3 semitones, from A minor to C minor')
+    expect(said[0]).toMatch(
+      /; it is in A, major or minor not heard, and is taken in the mode of the piece\. label_sound with "key": "A major" or "A minor" settles it/,
+    )
+    expect(Math.abs(centsFrom(60, between(left, 0.2, 1.8)))).toBeLessThan(5)
+    // Where nothing has to be done to it the mode is taken for granted all the same.
+    const there = await played(riff, { hold: true }, { key: 'A major' })
+    expect(there.said).toHaveLength(1)
+    expect(there.said[0]).toContain('is played as it is; it is in A, major or minor not heard')
+    expect((await played(riff, { hold: true }, {})).said).toEqual([])
   })
 
   it('in a key that is not known is left at its pitch, which is said', async () => {

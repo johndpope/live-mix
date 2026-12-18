@@ -1,18 +1,19 @@
-// The key of a sound with several notes.
+// The notes of a sound that has several, and its key.
 //
-// The pitch classes that sound, each by how loud and how long it does, are
-// held against what listeners said fits a major and a minor key. Two things
-// would mislead it. A note's harmonics are other pitch classes, so a peak that
-// a lower one would have put there counts only for what it has over it. And
-// keys that share their notes are told apart by their root alone, so the
-// lowest note of each place is asked as well.
+// Of each of the twelve notes it is heard what share of the sound it has, by
+// how loud and how long it sounds. A note's harmonics are other notes, so a peak
+// that a lower one would have put there counts only for what it has over it.
+// The lowest note of each place is asked as well: keys that share their notes
+// are told apart by their root alone. How well a key goes with that, and how
+// sure that makes it, is in ../key-fit.ts.
 //
-// Of one note at a time that is not enough: a note in passing can be as long as
-// the tonic. So how much of what sounds lies in the scale of a key counts first.
+// Where most of what sounds is no note, or one note alone, a whole key is wrong
+// two times in three, and none is told. The notes are handed on all the same:
+// at a root that a name gives they still tell major from minor.
 
-import { FITS, SCALES, signature } from '../keys'
+import { bestKey } from '../key-fit'
 import { type Heard, type SoundKey } from '../types'
-import { type Place } from './places'
+import { type Peaks } from './places'
 
 /** Notes are looked for between these, in Hz: above them lie mostly harmonics. */
 const LOWEST_HZ = 50
@@ -26,10 +27,6 @@ const HARMONICS = 8
 const NEAR = 2 ** (30 / 1200)
 /** The lowest note is no softer than this against the loudest peak, as a power. */
 const BASS = 0.003
-/** What a root that is the lowest note throughout adds to how well a key fits, which is 1 at best. */
-const BASS_COUNTS = 0.2
-/** What the share of the notes that lie in its scale adds to how well a key fits. */
-const INSIDE_COUNTS = 4
 /** A pitch class with less than this share of the whole is not counted as a note. */
 const HEARD = 0.05
 /** With less than this share of its tones where notes are, what rings is a hat or another piece of metal. */
@@ -37,31 +34,36 @@ const IN_REACH = 0.5
 /** Tones that lie on a row of semitones no better than this are those of a bell, a drum or a slide. */
 const ON_A_ROW = 0.4
 
+/** What sounds, as notes. */
+export interface Notes {
+  /** What share of it each of the twelve has, from C up. */
+  readonly shares: Float64Array
+  /** How much of the time each of them is the lowest, as a share too. */
+  readonly lowest: Float64Array
+  /** How many of them sound. */
+  readonly sounding: number
+  /** What share of its power lies where notes are looked for. */
+  readonly inReach: number
+}
+
 /**
- * The key of the sound that these places are of, or null where fewer than two
- * notes sound, or what sounds is on no keyboard.
+ * The notes of the sound that these places are of, or null where fewer than two
+ * sound, or what sounds is on no keyboard.
  */
-export function keyOf(places: readonly Place[]): Heard<SoundKey> | null {
+export function notesOf(places: readonly Peaks[]): Notes | null {
   const { tuning, together, inReach } = rowOf(places)
-  if (inReach < IN_REACH || together < ON_A_ROW) return null
+  if (together < ON_A_ROW) return null
   const { notes, lowest } = classesOf(places, tuning)
   const sounding = notes.reduce((count, share) => count + (share > HEARD ? 1 : 0), 0)
-  if (sounding < 2) return null
-  const keys = (['major', 'minor'] as const).flatMap((mode) =>
-    Array.from({ length: 12 }, (_, root) => {
-      const inside = SCALES[mode].reduce((sum, i) => sum + notes[(root + i) % 12], 0)
-      const fits =
-        likeness(notes, FITS[mode], root) + BASS_COUNTS * lowest[root] + INSIDE_COUNTS * inside
-      return { value: { root, mode }, fits }
-    }),
-  )
-  keys.sort((a, b) => b.fits - a.fits)
-  const [best] = keys
-  // Its relative has the same notes, and a loop is moved the same way by either: that is no doubt.
-  const other = keys.find(({ value }) => signature(value) !== signature(best.value)) ?? best
+  return sounding < 2 ? null : { shares: notes, lowest, sounding, inReach }
+}
+
+/** The key that they are in, or null where most of what rings lies out of reach. */
+export function keyOf({ shares, lowest, sounding, inReach }: Notes): Heard<SoundKey> | null {
+  if (inReach < IN_REACH) return null
+  const { value, sure } = bestKey(shares, lowest)
   // Two notes are in many keys.
-  const sure = Math.min(0.9, 0.5 + 0.9 * (best.fits - other.fits)) * (sounding < 3 ? 0.6 : 1)
-  return { value: best.value, sure }
+  return { value, sure: sure * (sounding < 3 ? 0.6 : 1) }
 }
 
 /** The row of semitones that the tones of a sound lie on best. */
@@ -74,7 +76,7 @@ interface Row {
   readonly inReach: number
 }
 
-function rowOf(places: readonly Place[]): Row {
+function rowOf(places: readonly Peaks[]): Row {
   let x = 0
   let y = 0
   let all = 0
@@ -102,7 +104,7 @@ function rowOf(places: readonly Place[]): Row {
 
 /** How much of each pitch class sounds, and how often each is the lowest: each adds up to 1, or is all 0. */
 function classesOf(
-  places: readonly Place[],
+  places: readonly Peaks[],
   tuning: number,
 ): { readonly notes: Float64Array; readonly lowest: Float64Array } {
   const notes = new Float64Array(12)
@@ -132,7 +134,7 @@ function classesOf(
 }
 
 /** How much of a peak the lower ones could have put there as their harmonic. */
-function harmonicLevel(peaks: Place['peaks'], levels: readonly number[], which: number): number {
+function harmonicLevel(peaks: Peaks['peaks'], levels: readonly number[], which: number): number {
   const { hz } = peaks[which]
   let level = 0
   for (let h = 2; h <= HARMONICS; h += 1) {
@@ -151,21 +153,4 @@ function harmonicLevel(peaks: Place['peaks'], levels: readonly number[], which: 
 function shares(values: Float64Array): Float64Array {
   const all = values.reduce((sum, value) => sum + value, 0)
   return all > 0 ? values.map((value) => value / all) : values
-}
-
-/** How alike two rows of twelve are, -1 to 1, the first one begun at `root`. */
-function likeness(notes: Float64Array, profile: readonly number[], root: number): number {
-  const meanNotes = notes.reduce((sum, value) => sum + value, 0) / 12
-  const meanProfile = profile.reduce((sum, value) => sum + value, 0) / 12
-  let both = 0
-  let a = 0
-  let b = 0
-  for (let i = 0; i < 12; i += 1) {
-    const x = notes[(i + root) % 12] - meanNotes
-    const y = profile[i] - meanProfile
-    both += x * y
-    a += x * x
-    b += y * y
-  }
-  return a > 0 ? both / Math.sqrt(a * b) : 0
 }

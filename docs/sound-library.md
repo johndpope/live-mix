@@ -286,21 +286,21 @@ and of that the line says how far:
 - beside the beat at 100 BPM: its 16 hits go from 0 ms behind the beat at its start to 90 ms behind it at its end, so it is 2% slower than it is taken for
 ```
 
-| Fact            | What it is                                                                                                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| kind            | Its family, one of those below                                                                                                                                                                                      |
-| plays           | Once, as a loop, or as a note that can be held, where its file has a loop in it. An ambience, a texture or a noise of 4 s or more goes on for as long as it is wanted, with no beat                                 |
-| beats, tempo    | How many beats are in a loop, and how many go into a minute. What is played once, such as a line that is sung, has a tempo if its name or somebody says one, and beats if somebody says them                        |
-| key             | A root, and major or minor: of a sound with several notes, and of a loop that is named for one. Drums have a key only where their file or their name writes it in full                                              |
-| note            | Of a sound with one pitch. C4 is the middle C, the MIDI note 60                                                                                                                                                     |
-| length          | In seconds, with the channels, the rate, the bits and the format. Of a single sound also when it is loudest, and when it is gone (40 dB down)                                                                       |
-| level           | Loudness in LUFS, the loudest 50 ms and the highest peak                                                                                                                                                            |
-| spectrum        | Where the middle of its energy lies, in Hz, which is how bright it is, and how the energy is shared out                                                                                                             |
-| hits            | Where something is struck in it, counted in its beats                                                                                                                                                               |
-| beside the beat | With a `tempo`, of what is struck eight times or more: how far its hits lie behind the sixteenths or the triplets on the whole, and how far the late ones lie behind the early ones, or from where to where they go |
-| words           | From its name, its folders and its file, with the tags that somebody put on                                                                                                                                         |
-| in doubt        | What can hardly be true of it as it is labelled, such as a kick of nine seconds                                                                                                                                     |
-| lies in         | Every place that it lies in. A copy under another name is the same sound, and each of its names finds it                                                                                                            |
+| Fact            | What it is                                                                                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| kind            | Its family, one of those below                                                                                                                                                                                                                                     |
+| plays           | Once, as a loop, or as a note that can be held, where its file has a loop in it. An ambience, a texture or a noise of 4 s or more goes on for as long as it is wanted, with no beat                                                                                |
+| beats, tempo    | How many beats are in a loop, and how many go into a minute. What is played once, such as a line that is sung, has a tempo if its name or somebody says one, and beats if somebody says them                                                                       |
+| key             | A root, and major or minor: of a sound with several notes, and of a loop that is named for one. Where nobody knows whether it is major or minor, it says so: `C, major or minor not heard`. Drums have a key only where their file or their name writes it in full |
+| note            | Of a sound with one pitch. C4 is the middle C, the MIDI note 60                                                                                                                                                                                                    |
+| length          | In seconds, with the channels, the rate, the bits and the format. Of a single sound also when it is loudest, and when it is gone (40 dB down)                                                                                                                      |
+| level           | Loudness in LUFS, the loudest 50 ms and the highest peak                                                                                                                                                                                                           |
+| spectrum        | Where the middle of its energy lies, in Hz, which is how bright it is, and how the energy is shared out                                                                                                                                                            |
+| hits            | Where something is struck in it, counted in its beats                                                                                                                                                                                                              |
+| beside the beat | With a `tempo`, of what is struck eight times or more: how far its hits lie behind the sixteenths or the triplets on the whole, and how far the late ones lie behind the early ones, or from where to where they go                                                |
+| words           | From its name, its folders and its file, with the tags that somebody put on                                                                                                                                                                                        |
+| in doubt        | What can hardly be true of it as it is labelled, such as a kick of nine seconds                                                                                                                                                                                    |
+| lies in         | Every place that it lies in. A copy under another name is the same sound, and each of its names finds it                                                                                                                                                           |
 
 The families are:
 
@@ -325,8 +325,9 @@ Behind each fact stands who says so:
 | by its name      | Its name and the names of its folders                        |
 | by its sound     | What was heard in it                                         |
 
-`perhaps` stands before what is less than 0.6 sure on a scale to 1. Where two of them do
-not agree, both are told: `keys, by its name (synth by its sound)`.
+`perhaps` stands before what is less than 0.6 sure on a scale to 1. How sure a key is that was
+only heard, is how often such a one has the right seven notes. Where two of them do not agree,
+both are told: `keys, by its name (synth by its sound)`.
 
 None of them is read alone. The length of a sound is held against what its name and its file
 say, since a loop is as long as whole bars:
@@ -334,9 +335,11 @@ say, since a loop is as long as whole bars:
 - **A number** in a name is its tempo where `bpm` stands by it. Without that it is one where the
   sound comes to whole bars at it: `Soft keys 92` of 10.4 s holds 16 beats at 92, and
   `Soft keys 97` of the same length is told by what is heard in it.
-- **A letter** alone is the key of a loop: `Soft keys 92 bpm A`. It is minor or major by the notes
-  that are heard, and major where that tells nothing. In a name of drums a letter is no key. In that
-  of a sound that is struck once it is the note, where that note is heard in it.
+- **A letter** alone is the root of the key of a loop: `Soft keys 92 bpm A`. The notes that are heard
+  tell whether that is minor or major. Where they go as well with the one as with the other nothing
+  is guessed, and it says `in A, major or minor not heard`. A search for either of the two keys finds
+  it, after those that are surely in it. In a name of drums a letter is no key. In that of a sound
+  that is struck once it is the note, where that note is heard in it.
 - **A long recording** is no loop by its length alone, and nor is one note that dies away. One of
   more than 64 seconds goes round only where its name or its file says so. So does one of more than
   ten that dies away, unless it was cut to 4, 8, 16 or 32 bars of a tempo that was heard surely.
@@ -421,17 +424,24 @@ as files with a number for a name, read as any folder is, and held to what had b
 | Note of a pitched sound that is played once, within 50 cents             | 96.6 percent  | 116 |
 | Tempo of a drum loop, within 2 percent, half and double counted as right | 100.0 percent | 53  |
 | Tempo of a loop with notes, the same way                                 | 92.3 percent  | 13  |
-| Key of a loop with several notes                                         | 83.3 percent  | 18  |
+| Key of a loop with several notes                                         | 77.8 percent  | 18  |
 | Family                                                                   | 44.9 percent  | 247 |
 | Family, where it is told without `perhaps`                               | 80.0 percent  | 15  |
 
 In a checkout of the repository `node scripts/measure-library.mjs` prints this table again, in
 about a minute.
 
+**The key of real loops** was counted over 2,171 of a person's own, whose names or files give the
+root and the mode. With that hidden a key was heard in 1,386 of them. One that is told without
+`perhaps` had the right seven notes 7 times in 10, and one with `perhaps` 5 times in 10. At a root
+that is known, as from a letter in a name, major or minor was right for 86 in a hundred, and for one
+loop in five the two were too near each other to tell. Nobody listened to them.
+
 **Listen before you rely on** these:
 
 - whatever is told with `perhaps`;
-- whether a key is minor or major where its name has the letter alone;
+- a key that is told `by its sound`: also without `perhaps` three in ten have other notes;
+- whether a key is minor or major where its name has the letter alone: one in seven is the other;
 - a loop in five or in seven whose name has a number without `bpm`. Meters in names are not read;
 - a loop of five, seven, ten or fourteen beats whose name says nothing of it. By its sound alone it
   is held for something that is played once. `label_sound` with `"loop": true` and its `beats`
@@ -893,7 +903,10 @@ tempo of the piece either way:
 - **Its key** is brought to that of the piece the shortest way, by six semitones at most.
   A minor and C major have the same notes and count as one. Drums stay as they are. Where
   the key of a loop is not known, or was only heard and is told with `perhaps`, its pitch is
-  left, and that is said.
+  left, and that is said. Where its root is known, and not whether it is major or minor, it is
+  taken in the mode of the piece and goes from root to root. The answer says that too, and
+  `label_sound` with its key settles it. A piece in D dorian counts as one in C major, which has
+  the same notes, so such a loop on D is moved down to C in it.
 - **Without a tempo** it is taken to hold as many beats as fit the piece best, and that is
   said.
 
@@ -1056,7 +1069,8 @@ What is known of an entry stands in it with its source, as `{ value, from, sure 
 `family`, `loop`, `note`, `key`, `tempo`, `beats` and, for one that was turned down,
 `rejected`, which has the reason in `value`. `also` beside them is what another source said
 and was not believed. A `tempo` can stand on a sound whose `loop` is `false`, so ask for both
-where you want a loop.
+where you want a loop. Where the root of a key is known and its mode is not, `key` is `null` and
+`keyRoot` has the root, 0 for C.
 
 A `query` has any of these. The first two are wished for, the last two say how to look, and all the
 others have to hold:
@@ -1067,7 +1081,7 @@ others have to hold:
 | `piece`                  | `{ bpm, key }` of the piece it is for. A key is `{ root, mode }`: 9 and `'minor'` for A minor                                                                  |
 | `named`                  | What it is called, however that is written: `dusty-kick-01` is "Dusty Kick 01"                                                                                 |
 | `type`, `family`, `loop` | `'sound'` or `'instrument'`, a family, `true` or `false`                                                                                                       |
-| `key`                    | A key. Its relative and the keys next to it come after it                                                                                                      |
+| `key`                    | A key. Its relative, the keys next to it and what has its root and no mode that is known come after it                                                         |
 | `tempo`                  | A tempo, also at half or double, or a list of the least and the most, where half and double count for drums alone                                              |
 | `seconds`, `brightness`  | A list of the least and the most, in seconds and in Hz                                                                                                         |
 | `like`                   | The id of an entry                                                                                                                                             |
@@ -1089,17 +1103,17 @@ only what ships, unless it is handed a `finder`.
 `@kieranklaassen/live-mix/library` works on bytes, with no disk. A page hands in the files
 that somebody dropped on it:
 
-| Function                                                   | What it does                                                                                                                |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `decodeSound(bytes, { maxSeconds }?)`                      | Reads a WAV, AIFF, FLAC or open CAF file: its samples and what it says of itself. Throws a `SoundFileError` with a sentence |
-| `readSoundHeader(bytes, fileSize?)`                        | The same without the samples, from the start of a file                                                                      |
-| `sniffSound(bytes)`                                        | Which of these formats it is, by its first bytes                                                                            |
-| `hearSound(audio, sampleRate)`                             | What is heard in it: level, spectrum, hits, pitch, key, tempo, loop and family, the last five with how sure                 |
-| `soundId(audio, sampleRate)`                               | Its id                                                                                                                      |
-| `planFit(loop, { bpm, key })`                              | What has to be done to a loop for a piece: `{ beats, ratio, semitones, how, said }`, or `{ refused }` with the reason       |
-| `fitLoop(audio, sampleRate, plan, { seconds }, onsetsSec)` | Does it, for the length that those beats take in the piece                                                                  |
-| `readInstrumentFile(…)`                                    | [An instrument out of a file](./instrument-formats.md#in-the-sound-library)                                                 |
-| `new SoundLibrary()`                                       | The library itself, in memory: `put`, `search`, `correct`, and `index()` and `corrections()` to keep it as JSON             |
+| Function                                                   | What it does                                                                                                                                    |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `decodeSound(bytes, { maxSeconds }?)`                      | Reads a WAV, AIFF, FLAC or open CAF file: its samples and what it says of itself. Throws a `SoundFileError` with a sentence                     |
+| `readSoundHeader(bytes, fileSize?)`                        | The same without the samples, from the start of a file                                                                                          |
+| `sniffSound(bytes)`                                        | Which of these formats it is, by its first bytes                                                                                                |
+| `hearSound(audio, sampleRate)`                             | What is heard in it: level, spectrum, hits, pitch, key, tempo, loop and family, the last five with how sure, and the shares of the twelve notes |
+| `soundId(audio, sampleRate)`                               | Its id                                                                                                                                          |
+| `planFit(loop, { bpm, key })`                              | What has to be done to a loop for a piece: `{ beats, ratio, semitones, how, said }`, or `{ refused }` with the reason                           |
+| `fitLoop(audio, sampleRate, plan, { seconds }, onsetsSec)` | Does it, for the length that those beats take in the piece                                                                                      |
+| `readInstrumentFile(…)`                                    | [An instrument out of a file](./instrument-formats.md#in-the-sound-library)                                                                     |
+| `new SoundLibrary()`                                       | The library itself, in memory: `put`, `search`, `correct`, and `index()` and `corrections()` to keep it as JSON                                 |
 
 ## What was checked, and what was not tried
 

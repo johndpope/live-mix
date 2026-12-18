@@ -2,8 +2,14 @@
 // calls it by, what it is, how it goes round, what a piece has to do to it, and
 // where it lies. A search, the list of a folder and a correction say it alike.
 
-import { keyName, noteName } from '../../library/entry'
-import { type FitPlan, type LoopFacts, planFit, semitonesBetween } from '../../library/fit'
+import { keyName, noteName, rootName } from '../../library/entry'
+import {
+  type FitPlan,
+  keyToLeave,
+  type LoopFacts,
+  planFit,
+  semitonesBetween,
+} from '../../library/fit'
 import { isHeld, loopOf } from '../../library/loop'
 import { type SoundQuery } from '../../library/search'
 import {
@@ -145,8 +151,11 @@ function soundSaid(sound: LibrarySound): string[] {
 
 /** How it is played: once, for as long as it is wanted, or round. */
 function playedSaid(sound: LibrarySound): string {
-  const { note, key } = sound
-  const inKey = key && { said: `in ${keyName(key.value)}`, sure: key.sure }
+  const { note, key, keyRoot } = sound
+  // Of a root alone it is said what nobody knows, which is all the doubt there is to say.
+  const inKey = keyRoot
+    ? { said: `in ${rootName(keyRoot.value)}`, sure: 1 }
+    : key && { said: `in ${keyName(key.value)}`, sure: key.sure }
   const loop = loopOf(sound)
   if (loop === 'bed') return 'goes on with no beat'
   if (loop !== undefined) {
@@ -203,8 +212,15 @@ export function fitSaid(sound: LibrarySound, { bpm, key }: ForPiece): string | u
   return [
     `fits the piece ${changesSaid(plan)}`,
     ...(sound.beats?.value === plan.beats ? [] : [`counted as ${counted(plan.beats, 'beat')}`]),
-    ...(key && loop.key === undefined ? ['its key is not known'] : []),
+    ...(key ? ifSaid(loop, key) : []),
   ].join(', ')
+}
+
+/** What is not known of the key of a loop: any of it, or whether it is in the mode that it was taken in. */
+function ifSaid(loop: LoopFacts, wanted: SoundKey): string[] {
+  if (loop.key !== undefined) return []
+  const taken = keyToLeave(loop, wanted)
+  return [taken ? `if it is in ${keyName(taken)}` : 'its key is not known']
 }
 
 /** What is changed of a loop: `4% faster and 2 semitones up`. */
@@ -222,13 +238,15 @@ function changesSaid({ ratio, semitones }: FitPlan): string {
 const moveSaid = (semitones: number): string =>
   `${counted(Math.abs(semitones), 'semitone')} ${semitones > 0 ? 'up' : 'down'}`
 
-function keyFit({ key }: LoopFacts, wanted: SoundKey): string | undefined {
+function keyFit(loop: LoopFacts, wanted: SoundKey): string | undefined {
+  const key = keyToLeave(loop, wanted)
   if (key === null) return undefined
-  if (key === undefined) return 'its key is not known'
-  const semitones = semitonesBetween(key, wanted)
-  return semitones === 0
-    ? `has the notes of ${keyName(wanted)}`
-    : `${moveSaid(semitones)} to ${keyName(wanted)}`
+  const semitones = key && semitonesBetween(key, wanted)
+  const fits =
+    semitones === 0
+      ? `has the notes of ${keyName(wanted)}`
+      : semitones && `${moveSaid(semitones)} to ${keyName(wanted)}`
+  return [...(fits ? [fits] : []), ...ifSaid(loop, wanted)].join(', ')
 }
 
 // --- Where it lies ---------------------------------------------------------------------------

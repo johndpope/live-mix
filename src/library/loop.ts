@@ -58,11 +58,16 @@ export const isHeld = (sound: LibrarySound): boolean =>
   !isPlace(sound) &&
   !(sound.loop.value && (hasBeat(sound) || hasHits(sound)))
 
-/** The key to move a loop by: one that was only heard is, where it is told without a doubt. */
-function keyOf(sound: LibrarySound): LoopFacts['key'] {
-  const { family, key } = sound
-  if (isDrum(sound) && !isHardly(family)) return null
-  return key && (key.from !== 'sound' || key.sure >= CLEARLY) ? key.value : undefined
+/**
+ * The key to move a loop by, or the root of it where no more is known. One that was only heard
+ * is it where it is told without a doubt: seven in ten of those have the right notes, and under
+ * that it is one in two, which is moved wrong as often as right.
+ */
+function keyOf(sound: LibrarySound): Pick<LoopFacts, 'key' | 'keyRoot'> {
+  const { family, key, keyRoot } = sound
+  if (isDrum(sound) && !isHardly(family)) return { key: null }
+  if (keyRoot) return { keyRoot: keyRoot.value }
+  return { key: key && (key.from !== 'sound' || key.sure >= CLEARLY) ? key.value : undefined }
 }
 
 /** What there is to know of a loop before it is fitted to a piece, `bed` for one that has no beat, and undefined for what is played once. */
@@ -74,6 +79,6 @@ export function loopOf(sound: LibrarySound): LoopFacts | 'bed' | undefined {
   return {
     ...{ seconds: sound.heard.seconds, hits: isStruck(sound) },
     ...{ tempo: sound.tempo?.value, beats: sound.beats?.value },
-    key: keyOf(sound),
+    ...keyOf(sound),
   }
 }

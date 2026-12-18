@@ -2,7 +2,8 @@
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { hearSound } from '../hear'
+import { HEARING_VERSION, hearSound } from '../hear'
+import { modeAt, sureOfKey } from '../key-fit'
 import { signature } from '../keys'
 import { playingOf } from '../playing'
 import { type SoundKey } from '../types'
@@ -48,6 +49,16 @@ const walk = (root: number, mode: SoundKey['mode'], steps: readonly number[]): F
       return [0.25 * i, shaped(tone(0.25, hertz(note), harmonics(1, 6)), dying(1)), 0.4] as const
     }),
   )
+
+/** The same with its root held an octave under it, struck once a second. */
+function overItsRoot(line: Float32Array, root: number): Float32Array {
+  const seconds = line.length / RATE
+  const bass = shaped(tone(1, hertz(root - 12), harmonics(1, 6)), dying(3))
+  return laid(seconds, [
+    [0, line],
+    ...Array.from({ length: Math.ceil(seconds) }, (_, sec) => [sec, bass, 0.4] as const),
+  ])
+}
 
 /** Home, the chord on the fourth, the one on the fifth, and home again. */
 function cadence(root: number, mode: 'major' | 'minor'): number[][] {
@@ -98,12 +109,16 @@ describe('the key of a sound', () => {
     expect(keyOf(laid(2.7, line))?.value).toEqual({ root: 9, mode: 'minor' })
   })
 
-  it('is heard where a line walks through its scale, and is on no note longer than on another', () => {
+  it('is heard where a line walks through its scale over its root, and is on no note longer than on another', () => {
     const steps = [2, 4, 3, 5, 4, 6, 5, 3, 4, 2, 3, 1, 2, 0, 1, -1]
     for (const root of [45, 52, 60, 67]) {
-      const heard = keyOf(walk(root, 'major', steps))
-      expect(heard?.value).toEqual({ root: root % 12, mode: 'major' })
-      expect(heard?.sure).toBeGreaterThan(0.8)
+      const line = walk(root, 'major', steps)
+      const major: SoundKey = { root: root % 12, mode: 'major' }
+      expect(keyOf(overItsRoot(line, root))).toEqual({ value: major, sure: 0.8 })
+      // Alone it says which notes there are, and hardly which of them is home.
+      const alone = keyOf(line)
+      expect(alone && signature(alone.value)).toBe(signature(major))
+      expect(alone?.sure).toBeLessThan(0.5)
     }
   })
 
@@ -115,14 +130,24 @@ describe('the key of a sound', () => {
       [54, 'minor', [5, 6, 4, 5, 3, 1, 2, 3, 5, 7, 8, 7, 5, 6, 5, 7]],
       [57, 'minor', [5, 6, 5, 6, 5, 7, 5, 4, 6, 8, 7, 8, 9, 8, 6, 8]],
     ]
+    const others: string[] = []
     for (const [root, mode, steps] of lines) {
-      const loop = walk(root, mode, steps)
-      const heard = hearSound([loop], RATE)
-      const { key } = playingOf([loop], RATE, heard)
-      const both = [heard.key?.value, key].map((each) => each && signature(each))
+      const line = walk(root, mode, steps)
+      const name = `${NAMES[root % 12]} ${mode}`
       const its = signature({ root: root % 12, mode })
-      expect(both, `${NAMES[root % 12]} ${mode}`).toEqual([its, its])
+      const over = keyOf(overItsRoot(line, root))
+      expect(over && signature(over.value), `${name} over its root`).toBe(its)
+      expect(over?.sure, `${name} over its root`).toBeGreaterThan(0.7)
+
+      const heard = hearSound([line], RATE)
+      const { key } = playingOf([line], RATE, heard)
+      expect(key && signature(key), `${name} as it is read`).toBe(its)
+      // With no note under it such a line is heard with less than a half, which nobody is told.
+      expect(heard.key?.sure, name).toBeLessThan(0.5)
+      if (heard.key && signature(heard.key.value) !== its) others.push(name)
     }
+    // Two of them keep away from their root, and are heard one note off.
+    expect(others).toEqual(['F# minor', 'A minor'])
   })
 
   it('is not said of one note, of noise, or of drums', () => {
@@ -163,7 +188,75 @@ describe('the key of a sound', () => {
   it('is surer for chords that come home than for two notes, which are in many keys', () => {
     const fifth = keyOf(chords([[48, 55, 60]]))
     expect(fifth?.value.root).toBe(0)
-    expect(fifth?.sure).toBeLessThan(0.5)
+    // Which is less than any key of three notes has, however near the others come to it.
+    expect(fifth?.sure).toBeLessThan(sureOfKey(0))
     expect(keyOf(chords(cadence(7, 'minor')))?.sure).toBeGreaterThan(0.7)
+  })
+})
+
+describe('the notes of a sound', () => {
+  const sharesOf = (sound: Float32Array) => hearSound([sound], RATE).noteShares
+
+  it('are handed on as what share each of the twelve has, to three digits', () => {
+    const { key, noteShares = [] } = hearSound([chords(cadence(7, 'minor'))], RATE)
+    expect(key?.value).toEqual({ root: 7, mode: 'minor' })
+    expect(noteShares).toHaveLength(12)
+    expect(noteShares.every((share) => share === Number(share.toFixed(3)))).toBe(true)
+    expect(noteShares.every((share) => share === Number(share.toFixed(2)))).toBe(false)
+    expect(noteShares.reduce((sum, share) => sum + share, 0)).toBeCloseTo(1, 1)
+    // The notes of its three chords, with the third of the last a half step up, and no others.
+    const inIt = noteShares.flatMap((share, note) => (share > 0.02 ? [NAMES[note]] : []))
+    expect(inIt).toEqual(['C', 'D', 'D#', 'F#', 'G', 'A', 'A#'])
+  })
+
+  it('tell major from minor at a root that is known, also where noise or one note keeps a key from being told', () => {
+    for (const mode of ['major', 'minor'] as const) {
+      const clear = chords(cadence(4, mode))
+      const under = laid(2, [
+        [0, clear],
+        [0, noise(2, 0.6)],
+      ])
+      const third = mode === 'major' ? 68 : 67
+      const onOne = [64, 64, 64, third, 64, 64, 64, 64].map(
+        (note, i) =>
+          [0.25 * i, shaped(tone(0.25, hertz(note), harmonics(1, 4)), dying(0.8)), 0.6] as const,
+      )
+      for (const [what, sound] of [
+        ['under noise', under],
+        ['on one note', laid(2, onOne)],
+      ] as const) {
+        const { key, noteShares } = hearSound([sound], RATE)
+        expect(key, `${mode} ${what}`).toBeNull()
+        expect(noteShares && modeAt(4, noteShares)?.value, `${mode} ${what}`).toBe(mode)
+      }
+    }
+  })
+
+  it('are heard of what was kept without them, since the version went up with them', () => {
+    // The fourth kept no shares, and weighed a key with other numbers.
+    expect(HEARING_VERSION).toBeGreaterThan(4)
+  })
+
+  it('are not said of what is hardly more than noise, whatever lies under it', () => {
+    const under = (loud: number): Float32Array =>
+      laid(2, [
+        [0, chords(cadence(4, 'major')), loud],
+        [0, noise(2, 0.6)],
+      ])
+    expect(sharesOf(under(1 / 4))).toHaveLength(12)
+    expect(sharesOf(under(1 / 9))).toBeUndefined()
+  })
+
+  it('are not said of what has none, or one', () => {
+    expect(sharesOf(tone(1, hertz(57), harmonics(1, 8)))).toBeUndefined()
+    expect(sharesOf(new Float32Array(RATE))).toBeUndefined()
+    expect(
+      sharesOf(
+        laid(
+          2,
+          [0, 0.5, 1, 1.5].map((at, i) => [at, tick(0.2, 0.5, i)]),
+        ),
+      ),
+    ).toBeUndefined()
   })
 })

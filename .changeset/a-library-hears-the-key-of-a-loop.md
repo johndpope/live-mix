@@ -5,16 +5,28 @@
 A person's own library hears better what is in a loop, and whatever a stranger put in a folder no
 longer holds it up.
 
-The key of a loop with several notes is right more often: it goes by how many of its notes lie in
-the scale. Of 18 loops that the package renders for its own measure, 83.3 percent are told right,
-where it was 72.2. A key that was only heard now moves a loop to the key of a piece where it is told
-without `perhaps`. With less than that the loop stays at its pitch, and the answer says so. So a
-piece that is made again with such a loop can sound different from before. Each version of a piece
-that is there is a file, and stays as it was. A drum loop whose two sides cancel has its hits, its
-tempo and its beats, and a tone that is too high to be a note is told without one. A loop of which
-nobody says the tempo can hold 48, 96, 128, 192 or 256 beats where fewer do not fit the piece, so
-one of 24 seconds goes into a piece at 120. A search for something loud or quiet puts all sounds on
-one scale, that of their loudest moment. Two keys go by their usual names: Db major and G# minor.
+The key of a loop with several notes is right more often: it goes by how much of what sounds lies in
+the scale as well, and by how often its root is the lowest note. Of 18 loops that the package renders
+for its own measure, 77.8 percent are told right, where it was 72.2. Of 688 loops of a person's own
+whose names or files give their key, 47.8 percent were heard right with that hidden. How sure such a
+key is now says how often one like it has the right seven notes, so more of them are told with
+`perhaps`. A key that was only heard moves a loop to the key of a piece where it is told without
+that. With less the loop stays at its pitch, and the answer says so. So a piece that is made again
+with such a loop can sound different from before. Each version of a piece that is there is a file,
+and stays as it was.
+
+A letter alone in the name of a loop, as in `Soft keys 92 bpm A`, is no longer taken for a major key
+where that was not heard. The notes that sound tell whether it is major or minor, and where they
+leave that open it says `in A, major or minor not heard`. A search for either of the two keys finds
+it. In a piece it is taken in the mode of the piece, and the answer says so and how `label_sound`
+settles it. In code `key` is `null` then and `keyRoot` has the root. What was heard of a sound with
+several notes keeps the share of each of the twelve, as `noteShares`.
+
+A drum loop whose two sides cancel has its hits, its tempo and its beats, and a tone that is too
+high to be a note is told without one. A loop of which nobody says the tempo can hold 48, 96, 128,
+192 or 256 beats where fewer do not fit the piece, so one of 24 seconds goes into a piece at 120. A
+search for something loud or quiet puts all sounds on one scale, that of their loudest moment. Two
+keys go by their usual names: Db major and G# minor.
 
 The first time that a folder is named after this version, everything in it is read and heard again,
 since this version hears it in another way. That takes about 15 seconds for each thousand sounds on
