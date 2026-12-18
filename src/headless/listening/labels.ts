@@ -18,7 +18,9 @@ import {
   itemsIn,
   leavesOut,
   namesOf,
+  placesOf,
   rowsIn,
+  splitAt,
   thingsIn,
 } from './reading'
 import { compared, isTakenBack, isUnseen, type Word, wordOf } from './standing'
@@ -57,7 +59,7 @@ function codeIn(text: string, codes: readonly string[]): Begun | undefined {
 }
 
 /** What stands behind a second code: "dark, and dry too". */
-const AS_WELL = /\s+(?:too|also|as\s+well)$/i
+const TOO = /\s+(?:too|also)$/i
 /** What stands in front of one. */
 const AND = /^(?:(?:and|but|or|also|plus)\s+)+/i
 
@@ -71,7 +73,7 @@ const codesAmong = (things: readonly (readonly Item[])[], codes: readonly string
     .filter((its) => !isNames(its))
     .flatMap((its) => {
       const text = its.map(({ gap, text }, n) => (n === 0 ? '' : gap) + text).join('')
-      const found = codeIn(text.replace(AND, '').replace(AS_WELL, ''), codes)
+      const found = codeIn(text.replace(AND, '').replace(TOO, ''), codes)
       return found?.isAlone ? [found.code] : []
     })
 
@@ -186,7 +188,8 @@ function readOne(
       : { labels: [plain] }
   }
   const { code, written, behind, isAlone } = found
-  const items = itemsIn(behind, sections, parts)
+  // "As well" is no more than "too".
+  const items = itemsIn(behind.replace(/(?<!\bnot\s+)\bas\s+well\b/gi, 'too'), sections, parts)
   // With an underscore in it, it can be nothing but the code, whatever is called so.
   const canBeName = isAlone && items.length > 0 && !written.includes('_')
   if (canBeName && isNamed(text, written, subject)) return { labels: [plain], isNamed: true }
@@ -208,7 +211,9 @@ function readOne(
   if (isUnseen({ code })) {
     const words = items.length === 0 && said !== undefined ? `${code}: ${said}` : text
     const label: Label = { words, code, heard, told: false }
-    const each = eachPlaced(items, subject).flatMap((its) => unseenLabels(label, its, subject))
+    const each = eachPlaced(items, subject, heard).flatMap((its) =>
+      unseenLabels(label, its, subject),
+    )
     return { labels: eachOnce(each) }
   }
   return codeLabels({ words: text, code, heard, told: false }, items, subject, list)
@@ -247,13 +252,17 @@ const eachOf = (
  * In "the claps come late in the verse, the bass in the chorus" nobody says that
  * the claps do in the chorus.
  */
-function eachPlaced(items: readonly Item[], subject: Subject): (readonly Item[])[] {
+function eachPlaced(items: readonly Item[], subject: Subject, heard: boolean): (readonly Item[])[] {
   const isSection = sectionIn(subject)
-  const things = eachIn(items, isSection)
+  // A "fine" takes back no more than it says for sure.
+  const things = eachIn(items, isSection, !heard)
   // A list can have its place at the end: "the claps, the bass in the verse".
   const first = things.findIndex((its) => !isNames(its) || namesOf(its).some(isSection))
-  // What stands behind something else can be more of that.
-  const end = things.findIndex((its, n) => n > first && !isNames(its))
+  // What stands behind something else can be more of that. In a complaint, words that name nobody end
+  // nothing: "the claps come late, I think, the bass in the chorus too".
+  const end = things.findIndex(
+    (its, n) => n > first && !isNames(its) && (!heard || namesOf(its).length > 0),
+  )
   const own = new Set(
     things
       .slice(first + 1, end < 0 ? undefined : end)
@@ -268,7 +277,15 @@ function eachPlaced(items: readonly Item[], subject: Subject): (readonly Item[])
  * named first, or for each section where they name no part.
  */
 function unseenLabels(label: Label, items: readonly Item[], subject: Subject): Label[] {
-  const rows = rowsIn(items).map((row) => sorted(row, subject))
+  const isSection = sectionIn(subject)
+  // A "fine" is of the first parts and places in a row where another place comes behind those: in "they are
+  // fine in the chorus and the bass in the verse now" the verse is where the bass is.
+  const upTo = (row: readonly string[]): readonly string[] => {
+    const runs = splitAt(row, (name, first = name) => isSection(name) !== isSection(first))
+    const isMore = !label.heard && runs.slice(2).flat().some(isSection)
+    return isMore ? runs.slice(0, 2).flat() : row
+  }
+  const rows = rowsIn(items).map((row) => sorted(upTo(row), subject))
   const [parts = []] = rows.map(([its]) => its).filter((its) => its.length > 0)
   const places = rows.map(([, its]) => its).filter((its) => its.length > 0)
   // A complaint is on all the places in it, or one could get lost. In "tighter in the verse than in the
@@ -435,7 +452,9 @@ function codeLabels(
       .every(
         (its) => isOfFirst(its) && its.every((name) => !isSection(name) || where.includes(name)),
       )
-    const there = section !== undefined ? [section] : isThere ? where : []
+    // Where they are named in a breath of their own, it is where that says.
+    const itsOwn = placesOf(items, about, whom, isSection)
+    const there = section !== undefined ? [section] : isThere ? where : itsOwn
     const [first, other] = [
       [whom, where],
       [about === undefined || about === section ? [] : [about], there],

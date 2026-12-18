@@ -639,6 +639,57 @@ describe('an entry that names several', () => {
     expect(text.join()).not.toContain('only the code')
   })
 
+  it.each<[string, Problem, readonly JsonObject[], string, JsonObject]>([
+    [
+      'missed by a report that says it of one of them elsewhere',
+      covered('bass', ['chorus']),
+      [{ wrong: ["hidden_part: I can't hear the bass, the keys and the pad in the verse"] }],
+      'They heard hidden_part of "bass" in "verse", hidden_part of "keys" in "verse" and hidden_part of "pad" in "verse", which the report did not say: it missed them.',
+      {},
+    ],
+    [
+      'fine, which leaves what they heard elsewhere',
+      covered('bass', ['chorus']),
+      [
+        { wrong: ['hidden_part: the bass is gone in the chorus'] },
+        { fine: ['hidden_part: I hear the bass, the keys and the pad in the verse'] },
+      ],
+      'What they heard before still stands: hidden_part of "bass" in "chorus". In "fine" a code takes back what is named behind it, and a code alone all that is under it.',
+      { hidden_part: { heard: 1, not: 0 } },
+    ],
+    [
+      'one that the report has, behind the first',
+      covered('keys', ['verse']),
+      [{ wrong: ["hidden_part: I can't hear the bass, the keys and the pad in the verse"] }],
+      'They heard hidden_part of "bass" in "verse" and hidden_part of "pad" in "verse", which the report did not say: it missed them.',
+      { hidden_part: { heard: 1, not: 0 } },
+    ],
+    [
+      'those who cover the one that it is of',
+      covered('bass', ['chorus']),
+      [
+        {
+          wrong: [
+            'hidden_part: the bass gets lost under the keys, the claps and the pad in the verse',
+          ],
+        },
+      ],
+      'They heard hidden_part of "bass" in "verse", which the report did not say: it missed that.',
+      {},
+    ],
+  ])(
+    'has the place of a list at its end, also with words in front and signs in it: %s',
+    async (_, problem, calls, answer, codes) => {
+      const { made, told, score } = talk()
+      await made('Song', song({ problems: [problem] }))
+      let text: readonly string[] = []
+      for (const said of calls) text = await told({ of: OF, ...said })
+      expect(text).toContain(answer)
+      expect(text.join()).not.toContain('only the code')
+      expect(await score()).toEqual(codes)
+    },
+  )
+
   it('is of none that it says it is not', async () => {
     const { made, told, labels, turnedDown } = talk()
     await made('Song', song({ problems: [covered('bass', ['verse'])] }))
@@ -768,6 +819,98 @@ describe('an entry that names several', () => {
       'the claps come late in the verse, the claps in the verse and the chorus',
       ['claps in verse', 'claps in chorus'],
     ],
+    // Between two signs is a list of its own where it has parts and a place, whatever it could go on with.
+    [
+      'in the verse the claps, the bass and the pad in the chorus',
+      ['claps in verse', 'bass in chorus', 'pad in chorus'],
+    ],
+    ['all of it: in the verse and the chorus the bass', ['bass in verse', 'bass in chorus']],
+    [
+      'all of it: in the verse, the chorus and the bridge the bass',
+      ['bass in verse', 'bass in chorus', 'bass in bridge'],
+    ],
+    // What is said behind several lists is said of each, and "as well" is no more than "too".
+    [
+      'still off, the claps in the chorus and the bass in the verse are not together',
+      ['claps in chorus', 'bass in verse'],
+    ],
+    [
+      'the claps in the chorus and the bass in the verse drag, the keys in the bridge too',
+      ['claps in chorus', 'bass in verse', 'keys in bridge'],
+    ],
+    [
+      'the claps come late in the chorus as well and the bass in the verse AS WELL',
+      ['claps in chorus', 'bass in verse'],
+    ],
+    [
+      'the claps in the verse are late behind the bass, the keys in the chorus',
+      ['claps in verse', 'keys in chorus'],
+    ],
+    [
+      'the claps in the verse and the bass come late with the keys, the pad in the chorus',
+      ['claps in verse', 'bass in verse', 'pad in chorus'],
+    ],
+    // A place that stands alone in front is somebody by itself, and what is said of everybody at the end
+    // parts nothing, whether a sign stands in front of it or not.
+    ['the verse and the claps in the chorus are fine now', ['verse', 'claps in chorus']],
+    ['the verse, and the claps in the chorus, are too slow', ['verse', 'claps in chorus']],
+    [
+      'the verse and the bridge and the claps in the chorus drag',
+      ['verse', 'bridge', 'claps in chorus'],
+    ],
+    [
+      'the bridge, the bass in the verse, the keys in the chorus, all too slow',
+      ['bridge', 'bass in verse', 'keys in chorus'],
+    ],
+    [
+      'the claps in the chorus, the bass in the verse and the keys, all too slow',
+      ['claps in chorus', 'keys in chorus', 'bass in verse'],
+    ],
+    [
+      'the claps, in the verse the bass drag, the keys in the chorus',
+      ['claps', 'bass in verse', 'keys in chorus'],
+    ],
+    // A full stop ends what words stand in front of, and a semicolon does not.
+    ['the claps drag behind the keys. The bass in the chorus too', ['claps', 'bass in chorus']],
+    [
+      'the claps drag behind the keys! The bass, the pad in the chorus too',
+      ['claps', 'bass in chorus', 'pad in chorus'],
+    ],
+    ['late behind the bass, the keys? The pad in the verse', ['bass', 'keys', 'pad in verse']],
+    ['the claps drag behind the keys\nthe bass in the chorus', ['claps', 'bass in chorus']],
+    ['late: the bass; the keys in the verse', ['bass in verse', 'keys in verse']],
+    [
+      'the bass. The keys in the verse and the pad in the chorus drag',
+      ['bass in verse', 'keys in verse', 'pad in chorus'],
+    ],
+    // Words that name nobody are of who stands with them, and nobody goes on behind them.
+    ['the claps, a bit late, the bass is fine', ['claps']],
+    ['the claps, late. The bass, fine', ['claps']],
+    [
+      'the claps in the verse, late. The bass in the chorus, behind the keys',
+      ['claps in verse', 'bass in chorus'],
+    ],
+    ['late, the claps in the verse - fine, the bass in the verse', ['claps in verse']],
+    ['too late, the claps, as always, in the chorus', ['claps in chorus']],
+    [
+      'in the verse the bass drags, and in the chorus the claps, I think',
+      ['bass in verse', 'claps in chorus'],
+    ],
+    [
+      'the claps in the chorus and the bass in the verse drag, too late, the keys are fine',
+      ['claps in chorus', 'bass in verse'],
+    ],
+    [
+      'and it drags, too late, the claps in the verse, the bass in the chorus',
+      ['claps in verse', 'bass in chorus'],
+    ],
+    ['the claps lock in with the bass, but not as well in the verse', ['claps in verse']],
+    // A place at the end is not of the last one alone, and one with an "in" of its own can begin a list.
+    ['the claps are late, the bass too, in the bridge', ['claps in bridge']],
+    [
+      'the claps come late, in the chorus, in the bridge the bass',
+      ['claps in chorus', 'bass in bridge'],
+    ],
   ])('is of each in the place they have, where nothing looks for it: %s', async (words, whom) => {
     const { made, told, labels } = talk()
     await made('Song', song())
@@ -781,6 +924,91 @@ describe('an entry that names several', () => {
     }
   })
 
+  it.each<[string, readonly string[], readonly string[]]>([
+    // The verse is of the whole piece, or of the bass alone.
+    [
+      'it comes late in the verse, in the chorus the bass',
+      ['verse', 'bass in chorus'],
+      ['bass in verse', 'bass in chorus'],
+    ],
+    [
+      'on the verse, at the chorus the bass',
+      ['verse', 'bass in chorus'],
+      ['bass in verse', 'bass in chorus'],
+    ],
+    [
+      'at the verse, on the chorus the bass',
+      ['verse', 'bass in chorus'],
+      ['bass in verse', 'bass in chorus'],
+    ],
+    [
+      'all good now, in the verse, in the chorus the bass',
+      ['verse', 'bass in chorus'],
+      ['bass in verse', 'bass in chorus'],
+    ],
+    [
+      'in the verse, in the chorus the bass, all good now',
+      ['verse', 'bass in chorus'],
+      ['bass in verse', 'bass in chorus'],
+    ],
+    [
+      'it drags in the chorus and the bass in the verse now',
+      ['chorus', 'bass in verse'],
+      ['bass in chorus'],
+    ],
+    // Behind words that name nobody a complaint can go on, and so can what is said against a "fine".
+    [
+      'the claps come late in the verse, I think, the bass in the chorus too',
+      ['claps in verse', 'bass in chorus'],
+      ['claps in verse'],
+    ],
+    [
+      'the claps come late in the verse, I think, the bass in the chorus, the keys drag',
+      ['claps in verse', 'bass in chorus'],
+      ['claps in verse'],
+    ],
+    // A complaint can name more places of the one in front, and a "fine" with a word behind them does not
+    // tell whether the last one is in it.
+    [
+      'I think the claps in the bridge, the chorus, the verse, the bass in the bridge a bit',
+      ['claps in bridge', 'claps in chorus', 'claps in verse', 'bass in bridge'],
+      ['claps in bridge', 'claps in chorus', 'claps in verse'],
+    ],
+    // The second place can be as much of it as the first, or what that is held against.
+    ['the verse, all good, the chorus still drags', ['verse', 'chorus'], ['verse']],
+    [
+      'the claps sit well in the chorus, but not as well in the verse',
+      ['claps in chorus', 'claps in verse'],
+      ['claps in chorus'],
+    ],
+    [
+      'the claps fit not as well in the verse as in the chorus',
+      ['claps in verse', 'claps in chorus'],
+      ['claps in verse'],
+    ],
+    // With a word behind it, it is where the bass is, or the claps too.
+    [
+      'the claps are fine in the chorus and the bass in the verse now',
+      ['claps in chorus', 'claps in verse'],
+      ['claps in chorus'],
+    ],
+    [
+      'the keys lock in with the claps in the chorus and the bass in the verse again',
+      ['keys in chorus', 'keys in verse'],
+      ['keys in chorus'],
+    ],
+  ])(
+    'takes no more back than is sure, where it can be read in two ways: %s',
+    async (words, whom, fine) => {
+      const { made, told, labels } = talk()
+      await made('Song', song())
+      await told({ of: OF, wrong: [`timing: ${words}`] })
+      expect(await labels()).toEqual(whom.map((each) => `+timing ${each}`))
+      await told({ of: OF, fine: [`timing: ${words}`] })
+      expect(await labels()).toEqual(fine.map((each) => `-timing ${each}`))
+    },
+  )
+
   it('stands until all are fine that it is of, each in the place they have', async () => {
     const { made, told } = talk()
     await made('Song', song())
@@ -793,6 +1021,118 @@ describe('an entry that names several', () => {
     expect((await told({})).join()).not.toContain('timing')
   })
 
+  it.each<[string, readonly string[], string?]>([
+    // One list with signs in it, whatever stands in front of it.
+    [
+      'the claps drag in the chorus',
+      ['much better now, the bass in the verse, the chorus and the bridge'],
+    ],
+    ['the bass drags in the chorus', ['tight now: the bass, the keys and the pad in the verse']],
+    ['keys in verse', ['verse, chorus, bridge: bass']],
+    [
+      'still off: the bass, the keys and the pad in the verse',
+      ['the bass is fine in the verse'],
+      'timing of "keys" in "verse" and timing of "pad" in "verse"',
+    ],
+    [
+      'the claps come late in the chorus',
+      ['the claps are fine against the bass, the keys and the pad in the verse'],
+    ],
+    // A second list with signs in it.
+    [
+      'the claps drag in the bridge',
+      ['the claps are fine in the verse, the bass in the chorus, the bridge and the intro'],
+    ],
+    [
+      'the claps in the bridge, the bass, the keys and the pad in the verse',
+      ['the bass is fine in the verse', 'the claps are fine in the bridge'],
+      'timing of "keys" in "verse" and timing of "pad" in "verse"',
+    ],
+    [
+      'the claps come late in the bridge, the bass, the keys and the pad in the verse',
+      ['claps in bridge', 'keys in verse', 'pad in verse'],
+      'timing of "bass" in "verse"',
+    ],
+    // Two lists with words behind both.
+    [
+      'the claps drag in the verse',
+      ['the claps in the chorus and the bass in the verse are fine now'],
+    ],
+    [
+      'the claps drag in the verse',
+      ['the claps are fine in the chorus and the bass in the verse as well'],
+    ],
+    // The last place is of the one that is named in front of it, also with a word behind.
+    [
+      'the claps drag in the bridge',
+      ['it is fine in the chorus and the bass in the verse and the bridge again'],
+    ],
+    [
+      'the claps drag in the verse',
+      ['the claps are fine in the chorus, the bass in the verse again'],
+    ],
+    // A place alone in front is no part's behind it.
+    [
+      'the verse, and the claps in the chorus, are too slow',
+      ['the claps are fine now'],
+      'timing of "verse"',
+    ],
+    // What they say in the same breath still stands.
+    [
+      'the bass drags in the chorus',
+      ['they are fine in the verse, the bass in the chorus still drag'],
+    ],
+    [
+      'the keys drag in the chorus',
+      ['the claps in the chorus and the bass in the verse are fine now, the keys still drag'],
+    ],
+    ['the bass is late', ['the claps, fine. The bass, late']],
+    ['the bass drags in the chorus', ['the claps, fine. The bass in the chorus, late']],
+    [
+      'the pad drags in the bridge',
+      ['the claps in the verse, fine, the bass drags in the chorus, the pad in the bridge'],
+    ],
+    ['the bass drags in the verse', ['fine, the claps in the verse - late, the bass in the verse']],
+    ['the chorus drags', ['the verse, all good, the chorus still drags']],
+    [
+      'everything drags except the claps, the keys and the bass in the verse',
+      ['the keys and the bass in the verse'],
+    ],
+    // Behind a full stop a place is of whoever is named with it.
+    [
+      'the bass drags in the chorus',
+      ['the claps are tight in the verse, the bass too. The keys in the chorus as well'],
+    ],
+    ['the claps drag behind the keys. The bass in the chorus too', ['the claps in the chorus']],
+    [
+      'the claps drag behind the keys. The bass in the chorus too',
+      ['the bass is fine now'],
+      'timing of "claps"',
+    ],
+    [
+      'the claps sit well in the chorus, but not as well in the verse',
+      ['the claps in the verse'],
+      'timing of "claps" in "chorus"',
+    ],
+  ])(
+    'stands but for what is fine, where nothing looks for it: %s',
+    async (complaint, fine, rest) => {
+      const { made, told } = talk()
+      const sections = ['verse', 'chorus', 'bridge', 'intro'].map((name) => ({
+        ...{ ...PIECE.sections[0], name },
+      }))
+      await made('Song', song({}, { sections }))
+      await told({ of: OF, wrong: [`timing: ${complaint}`] })
+      let text: readonly string[] = []
+      for (const words of fine) text = await told({ of: OF, fine: [`timing: ${words}`] })
+      expect(text.join()).toContain(
+        rest === undefined
+          ? `Under what nothing looks for there is still ${quoted(`timing: ${complaint}`)}. `
+          : `The rest of that still stands: ${rest}.`,
+      )
+    },
+  )
+
   it('is of none that it leaves out', async () => {
     const { made, told, labels, turnedDown } = talk()
     await made('Song', song({ problems: [covered('bass', ['verse'])] }))
@@ -800,9 +1140,10 @@ describe('an entry that names several', () => {
       'timing: everywhere except in the verse',
       'timing: all of it, except for the keys',
       'timing: not the bass in the verse and the keys in the chorus',
+      'timing: everything drags except the claps, the keys and the bass in the verse',
     ]
     await told({ of: OF, wrong })
-    expect(await labels()).toEqual(['+timing', '+timing', '+timing'])
+    expect(await labels()).toEqual(['+timing', '+timing', '+timing', '+timing'])
     for (const words of ['hidden_part, except the bass', 'hidden_part: except for the bass']) {
       expect(await turnedDown({ of: OF, wrong: [words] })).toEqual([
         expect.stringMatching(/^The report says hidden_part of "bass", and .* that is meant\. /),
@@ -1394,7 +1735,7 @@ describe('an entry with more in it than a code', () => {
     ['the pad and the keys cover the bass', '"bass"', 'pad', 'bass'],
     ['claps, keys, and the bass is too loud', '"bass"', 'claps and keys', 'bass'],
     ['it is fine in the verse, the bass is gone later', '"bass"', 'verse', 'bass'],
-    ['the verse, and the bass is too loud in the chorus', '"bass"', 'verse', 'bass'],
+    ['the verse, and the bass is too loud in the chorus', '"bass"', 'verse', 'bass in chorus'],
     ['fine in the verse, gone in the chorus', '"bass" in "chorus"', 'verse', 'bass in chorus'],
     ['the verse is fine but the chorus is not', '"bass" in "chorus"', 'verse', 'bass in chorus'],
     [
@@ -1412,18 +1753,178 @@ describe('an entry with more in it than a code', () => {
     ],
     // Where the first one is, the other one is only where both are named in one breath.
     ['the claps are fine in the verse but the bass is gone', '"bass"', 'claps in verse', 'bass'],
+    // Named without the first one, it has the place that is named with it, and nobody else's.
     [
       'the claps are fine in the verse but the bass is gone in the chorus',
       '"bass"',
       'claps in verse',
-      'bass',
+      'bass in chorus',
     ],
     [
       'in the bridge the claps are clear, in the verse the bass is gone',
       '"bass"',
       'claps in bridge',
+      'bass in verse',
+    ],
+    [
+      'the claps and the keys are fine in the verse but the bass is gone in the chorus',
+      '"bass"',
+      'claps',
+      'bass in chorus',
+    ],
+    [
+      'the claps are fine in the verse and the bridge but the bass is gone in the chorus',
+      '"bass"',
+      'claps in verse',
+      'bass in chorus',
+    ],
+    [
+      'the claps are fine in the verse but in the chorus and the bridge the bass is gone',
+      '"bass"',
+      'claps in verse',
+      'bass in chorus and bridge',
+    ],
+    [
+      'the claps are fine but the bass in the chorus is covered by the pad',
+      '"bass"',
+      'claps',
+      'bass in chorus',
+    ],
+    [
+      'the claps are fine but the bass, in the chorus, is gone, I think',
+      '"bass"',
+      'claps',
+      'bass in chorus',
+    ],
+    // What stands in front of a place can be another word than "in".
+    ['the claps are fine but on the bridge the bass is gone', '"bass"', 'claps', 'bass in bridge'],
+    ['the claps are fine but at the bridge the bass is gone', '"bass"', 'claps', 'bass in bridge'],
+    // A place that stands alone goes on with the next one, and one behind somebody else is not theirs.
+    [
+      'the claps are fine but in the verse and at the chorus and on the bridge the bass is gone',
+      '"bass"',
+      'claps',
+      'bass in verse, chorus and bridge',
+    ],
+    [
+      'the claps in the verse, in the chorus the bass is gone',
+      '"bass"',
+      'claps in verse',
+      'bass in chorus',
+    ],
+    [
+      'the claps are fine but the bass is gone in the chorus, the pad comes late, in the bridge too',
+      '"bass"',
+      'claps',
+      'bass in chorus',
+    ],
+    [
+      'the claps are fine, in the verse, but the bass is gone in the chorus',
+      '"bass"',
+      'claps in verse',
+      'bass in chorus',
+    ],
+    [
+      'the claps are fine but in the verse and the bass in the chorus gets lost',
+      '"bass"',
+      'claps',
+      'bass in chorus',
+    ],
+    [
+      'the claps get lost, in the verse. In the chorus and in the bridge the bass is gone too',
+      '"bass"',
+      'claps in verse',
+      'bass in chorus and bridge',
+    ],
+    ['the verse, and in the chorus the bass is gone', '"bass"', 'verse', 'bass in chorus'],
+    // With another place that is theirs, it has none: nothing tells which of them is meant.
+    [
+      'the claps are fine, the bass comes through in the verse but gets lost in the chorus',
+      '"bass"',
+      'claps',
       'bass',
     ],
+    [
+      'the claps are clear but I hear the bass in the verse and not in the chorus',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    [
+      'the claps are fine but the bass is louder in the verse than in the chorus',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    [
+      'the claps are fine but the bass is weaker in the chorus than in the verse',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    [
+      'the claps are fine but in the chorus the bass is weaker than in the verse',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    [
+      'it is fine in the verse and the bridge while the bass is gone in the chorus',
+      '"bass"',
+      'verse',
+      'bass',
+    ],
+    [
+      'the claps are fine but the bass is gone in the verse, the bridge and the chorus',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    [
+      'the claps are fine but in the chorus, and in the bridge the bass is gone',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    [
+      'the claps are fine but the bass is gone in the chorus and the bridge every time',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    [
+      'the claps are fine but the bass and the pad are gone in the chorus, the bridge is fine',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    [
+      'the claps are fine, the chorus has no bass, the bass is back in the bridge',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    [
+      'the claps are fine, the bass is gone in the chorus, the bass is back on the bridge',
+      '"bass"',
+      'claps',
+      'bass',
+    ],
+    // Named only together with the first one, it has no place of its own.
+    [
+      'the claps are fine in the chorus but the claps get lost under the bass in the verse',
+      '"bass"',
+      'claps in chorus',
+      'bass',
+    ],
+    // A colon parts the two as a comma does. With no sign nothing tells whose place it is.
+    [
+      'it is fine in the verse and the bridge: the bass is gone in the chorus',
+      '"bass"',
+      'verse',
+      'bass in chorus',
+    ],
+    ['it is fine in the verse and the bridge the bass in the chorus', '"bass"', 'verse', 'bass'],
     [
       'the claps are weaker in the verse than the bass in the chorus',
       '"bass"',
@@ -1474,9 +1975,48 @@ describe('an entry with more in it than a code', () => {
     await made('Song', song({ problems: [covered('bass', ['chorus'])] }))
     const words = 'hidden_part, the claps are gone, and the bass is dull in the verse'
     expect(await turnedDown({ of: OF, wrong: [words] })).toEqual([
-      asksWhich('hidden_part', '"bass"', ['claps', 'bass']),
+      asksWhich('hidden_part', '"bass"', ['claps', 'bass in verse']),
     ])
   })
+
+  it('is missed by a report that says it of that one elsewhere, sent as it is asked for', async () => {
+    const { made, told, turnedDown } = talk()
+    await made('Song', song({ problems: [covered('bass', ['verse'])] }))
+    const words = 'hidden_part: the claps are fine in the verse but the bass is gone in the chorus'
+    const other = 'bass in chorus'
+    expect(await turnedDown({ of: OF, wrong: [words] })).toEqual([
+      asksWhich('hidden_part', '"bass"', ['claps in verse', other]),
+    ])
+    expect(await told({ of: OF, wrong: [`hidden_part: ${other}`] })).toContain(
+      'They heard hidden_part of "bass" in "chorus", which the report did not say: it missed that.',
+    )
+  })
+
+  it.each<[string, string, string, JsonObject]>([
+    [
+      'wrong',
+      'the claps are fine, the bass comes through in the verse but gets lost in the chorus',
+      'The report was right about hidden_part of "bass".',
+      { heard: 1, not: 0 },
+    ],
+    [
+      'fine',
+      'the claps were never covered and the bass is clear in the verse, the bridge and the chorus',
+      'They did not hear hidden_part of "bass", which the report said.',
+      { heard: 0, not: 1 },
+    ],
+  ])(
+    'counts for what they said, sent as it is asked for, where they name several places: %s',
+    async (list, words, answer, counted) => {
+      const { made, told, turnedDown, score } = talk()
+      await made('Song', song({ problems: [covered('bass', ['chorus'])] }))
+      expect(await turnedDown({ of: OF, [list]: [`hidden_part: ${words}`] })).toEqual([
+        asksWhich('hidden_part', '"bass"', ['claps', 'bass'], list),
+      ])
+      expect(await told({ of: OF, [list]: ['hidden_part: bass'] })).toContain(answer)
+      expect(await score()).toEqual({ hidden_part: counted })
+    },
+  )
 
   it('is asked for by the name that stands in it, be that one of several or a place', async () => {
     const { made, turnedDown } = talk()
@@ -1502,6 +2042,7 @@ describe('an entry with more in it than a code', () => {
     ['that is somebody else', 'the claps and the flute and the keys come late', 'claps'],
     ['that is a place of theirs', 'the claps are far too quiet, mostly in the chorus', 'claps'],
     ['it is in neither', 'the bass is gone in the verse and the bridge is dull', 'bass in verse'],
+    ['it names nobody', 'the bass, in the verse, I think', 'bass in verse'],
     ['a place stands in front', 'in the verse, the bass is gone', 'bass in verse'],
     ['a place stands in front', 'in the chorus, the bass is gone', 'bass in chorus told'],
     ['a place stands in front', 'the chorus, there I lose the bass', 'bass in chorus told'],
@@ -1530,6 +2071,7 @@ describe('an entry with more in it than a code', () => {
       'claps',
     ],
     ['the place is of one behind', 'it is gone in the verse, the flute in the bridge', 'verse'],
+    ['a full stop is in front', 'I lose the claps. The flute in the bridge too', 'claps'],
     // What stands behind something else goes on with that.
     ['something else is between', 'the claps are gone, the keys come late, the flute too', 'claps'],
     ['something else is between', 'the claps are gone, it comes late, in the verse too', 'claps'],
@@ -1578,6 +2120,17 @@ describe('an entry with more in it than a code', () => {
     for (const words of ['dry: the claps are as dry as dust', 'dry, too']) {
       expect((await told({ of: OF, wrong: [words] })).join()).not.toContain('only the code')
     }
+  })
+
+  it('is right about the one it begins with, whatever stands behind a full stop', async () => {
+    const { made, told, labels, score } = talk()
+    await made('Song', song({ problems: [covered('claps', ['verse'])] }))
+    const words = 'hidden_part: I lose the claps. The bass in the chorus too'
+    const text = await told({ of: OF, wrong: [words] })
+    expect(text).toContain('The report was right about hidden_part of "claps".')
+    expect(text).toContain(onlyCode(words))
+    expect(await labels()).toEqual(['+hidden_part claps told'])
+    expect(await score()).toEqual({ hidden_part: { heard: 1, not: 0 } })
   })
 
   it('says so of several as well', async () => {
