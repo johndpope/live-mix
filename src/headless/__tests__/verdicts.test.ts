@@ -30,14 +30,19 @@ const verdict = (of: string, labels: readonly Label[], more: Partial<Verdict> = 
 
 const LABEL = said('dry', true, { about: 'bass', section: 'A', number: 1, at: { seconds: 4 } })
 const ANSWER = { number: 1, heard: true }
-const CHOICE = { number: 1, id: 'organ', preset: 'Soft', name: 'Soft organ', liked: true }
+const CHOICE = {
+  ...{ number: 1, id: 'organ', preset: 'Soft', name: 'Soft organ', liked: true },
+  content: 'lib:aaaabbbbcccc',
+}
+const REEL = { digest: 'aaaabbbbcccc', places: [1, 2], of: 'rain@1', kind: 'piece' }
 const SAID = { code: 'dry', said: 'it is dry', parts: ['bass'], sections: ['A'] }
 const NOTE = { part: 'bass', section: 'A' }
 const REPORT = { problems: [], remarks: [SAID], outside: [NOTE], rubbing: [] }
 /** A record with all there can be in one, though none has all of it: a trial has no report, and a piece no places. */
 const WHOLE = {
   ...{ ...verdict('rain@1', [LABEL]), said: 'so dry', liked: ['the end'] },
-  ...{ blind: [ANSWER], unsure: [2], reel: { digest: 'aaaabbbbcccc', places: [1, 2] } },
+  ...{ blind: [ANSWER], unsure: [2], reel: REEL },
+  ...{ folder: 'aaaabbbbcccc', was: ['ddddeeeeffff'] },
   ...{ chosen: { as: 'pad', sounds: [CHOICE] }, report: REPORT },
 }
 
@@ -184,6 +189,8 @@ describe('how often a report was right', () => {
     ['of a later form', { form: 2 }],
     ['of nothing', { of: null }],
     ['of no work', { work: 5 }],
+    ['of a folder that is none', { folder: 5 }],
+    ['of one that had a mark that is none', { was: ['aaaabbbbcccc', 5] }],
     ['with no date', { when: 5 }],
     ['with no turn', { turn: null }],
     ['with words of theirs that are no text', { said: 5 }],

@@ -4,7 +4,7 @@
 
 import { cutFromIn, readReel, reelKnown } from '../listening/kept'
 import { onWhat } from '../listening/labels'
-import { blindSoFar, onBlindReels, onReel, openIn, reelOf } from '../listening/reel-answers'
+import { blindSoFar, onBlindReels, onReel, openIn, reelIn, reelOf } from '../listening/reel-answers'
 import { deniedAt, deniedIn, noToIn } from '../listening/said-no'
 import { isElsewhere, kindSaid, spokenOf } from '../listening/spoken-of'
 import { isOnSame, standingOf } from '../listening/standing'
@@ -19,7 +19,7 @@ import {
   verdictsRead,
   wordsIn,
 } from '../listening/verdicts'
-import { areHere, type Here, hereIn, whose } from '../listening/whose'
+import { areHere, type Here, hereIn, whose, withTheirFolders } from '../listening/whose'
 import { listed } from '../names'
 import { type WordsOptions } from '../report'
 import { listedShort } from '../report/say'
@@ -51,10 +51,8 @@ export async function saidOf(
     const digest = digestIn(work)
     return verdicts.filter((its) => its.work === work.name && its.digest === digest)
   }
-  const reel = readReel(work)
-  if (reel && !reel.blind) {
-    return onReel(work.name, reelOf(reel.places, cutFromIn(reel).digest), verdicts)
-  }
+  const plain = reelIn(work)
+  if (plain) return onReel(work.name, plain, verdicts)
   const truth = await truthOf(work, records)
   return onReel(work.name, truth && reelOf(truth), verdicts)
 }
@@ -70,15 +68,15 @@ export async function saidOfVersions(
   works: Pick<Works, 'all' | 'open' | 'mark'>,
 ): Promise<readonly Verdict[]> {
   const title = readWorkName(name).name
-  const own = verdicts.filter(
-    (its) => kindSaid(its) !== 'file' && readWorkName(its.work).name === title,
-  )
+  const isOwn = (its: Verdict): boolean =>
+    kindSaid(its) !== 'file' && readWorkName(its.work).name === title
+  const own = verdicts.filter(isOwn)
   if (own.length === 0) return own
   const found = await works.open(name).catch(() => undefined)
   // Of what cannot be opened nobody knows the kind, and it is taken for what they spoke of.
   const kind = found && 'work' in found ? found.work.kind : undefined
-  return (await whose(own, hereIn(works))).filter(
-    (its) => !isElsewhere(its) && [undefined, spokenOf(its).kind].includes(kind),
+  return (await whose(withTheirFolders(own, verdicts), hereIn(works))).filter(
+    (its) => isOwn(its) && !isElsewhere(its) && [undefined, spokenOf(its).kind].includes(kind),
   )
 }
 

@@ -8,7 +8,13 @@ import { type SpokenOf } from '../listening/spoken-of'
 import { digestIn, type Verdict } from '../listening/verdicts'
 import { hereIn, whose } from '../listening/whose'
 import { toldBefore } from '../tools/heard'
-import { type FoundWork, type KeptWork, type ListedWork, type WorkKind } from '../tools/works'
+import {
+  type FoundWork,
+  type KeptWork,
+  type ListedWork,
+  type WorkKind,
+  type Works,
+} from '../tools/works'
 import { markedWorks } from './tools-support'
 import { HARBOUR, inShort, NAME, NARROW, REEL, report, studio, talk } from './verdicts-support'
 import { workOf } from './works-cases'
@@ -27,11 +33,15 @@ const versionOf = (name: string, number: number, kind: WorkKind): KeptWork => ({
 /** What is in the folder: a piece of which the second version was thrown away, a sound, and a reel. */
 const FOLDER = [
   ...[versionOf('rain', 1, 'piece'), versionOf('rain', 3, 'piece')],
-  ...[versionOf('tick', 2, 'sound'), versionOf('reel-of-rain', 1, 'reel')],
+  ...[versionOf('tick', 2, 'sound'), versionOf('reel-of-rain', 2, 'reel')],
 ]
 
 /** The folder, with what was asked of it. */
-function folder({ hasMark = true, isClosed = false } = {}) {
+function folder({
+  hasMark = true,
+  isClosed = false,
+  mark = () => Promise.resolve(HERE),
+}: Partial<Record<'hasMark' | 'isClosed', boolean> & Pick<Works, 'mark'>> = {}) {
   const asked: string[] = []
   const list = (): ListedWork[] => {
     const all = new Map<string, ListedWork>()
@@ -52,7 +62,7 @@ function folder({ hasMark = true, isClosed = false } = {}) {
       const work = FOLDER.find((each) => each.name === name)
       return Promise.resolve<FoundWork>(work ? { work } : { wrong: 'nothing', near: [] })
     },
-    ...(hasMark && { mark: () => Promise.resolve(HERE) }),
+    ...(hasMark && { mark }),
   }
   return { asked, here: hereIn(works) }
 }
@@ -106,10 +116,12 @@ describe('the folder that a verdict is of', () => {
         on('rain@2', { digest: 'gone', folder: THERE }),
         on('rain@7', { folder: THERE }),
         on('rain@3', { digest: third, folder: THERE }),
+        // One that was begun beside it has a number of its own in the name.
+        on('rain-2@1', { digest: 'gone', folder: THERE }),
         // Of another title in it nobody knows that.
         on('snow@1', { digest: 'other', folder: THERE }),
       ],
-      [isHere, isHere, isHere, isThere],
+      [isHere, isHere, isHere, isHere, isThere],
     ],
     [
       'is taken for this one where the number was come to here and is there no more',
@@ -125,11 +137,89 @@ describe('the folder that a verdict is of', () => {
       [isThere, { kind: 'sound', elsewhere: '' }],
     ],
     [
+      'is this one for a finished file where the reel that they heard of it was thrown away here',
+      [onReel('/somewhere/rain.wav'), onReel('/somewhere/rain.wav', { of: 'reel-of-rain@3' })],
+      [{ kind: 'file' }, { kind: 'file', elsewhere: '' }],
+    ],
+    [
       'goes by the name where nobody knows what they heard',
-      [on('rain@1'), on('rain@2'), on('rain@4'), on('rain@1', { folder: THERE })],
-      [isHere, isHere, isUnknown, isThere],
+      [on('rain@1'), on('rain@2'), on('rain@4')],
+      [isHere, isHere, isUnknown],
     ],
     ['is another one where nothing here has the name', [on('snow@1')], [isUnknown]],
+    [
+      'is the only other one in which they spoke of its title, where nothing else says which',
+      [on('rain@4'), on('rain@1', { folder: THERE }), on('snow@4')],
+      [isThere, isThere, isUnknown],
+    ],
+    [
+      'is not known where they did so in two of them, or heard something else under its number there',
+      [
+        ...[on('snow@1'), on('snow@2', { folder: THERE }), on('snow@2', { folder: 'a-third' })],
+        ...[on('fog@1', { digest: 'gone' }), on('fog@1', { digest: 'other', folder: THERE })],
+      ],
+      [isUnknown, isThere, { kind: 'piece', elsewhere: 'a-third' }, isUnknown, isThere],
+    ],
+    [
+      'is one for a piece and its copy, by what they said there or heard in both',
+      [
+        ...[on('snow@1', { digest: 'first', folder: THERE }), on('snow@2', { folder: THERE })],
+        ...[
+          on('snow@1', { digest: 'first', folder: 'a-copy' }),
+          on('snow@3', { folder: 'a-copy' }),
+        ],
+        // Of another title in the copy nobody knows that.
+        on('fog@1', { folder: 'a-copy' }),
+      ],
+      [isThere, isThere, isThere, isThere, { kind: 'piece', elsewhere: 'a-copy' }],
+    ],
+    [
+      'is one before it was moved and since, where a word says which mark it had',
+      [
+        ...[on('snow@1', { folder: THERE }), on('snow@2', { folder: 'moved', was: [THERE] })],
+        // That is said of its own title alone.
+        on('fog@1', { folder: THERE }),
+        on('fog@2', { folder: 'moved' }),
+      ],
+      [isThere, isThere, isThere, { kind: 'piece', elsewhere: 'moved' }],
+    ],
+    [
+      'is this one for what was thrown away in a folder that came here, by whatever else is from there',
+      [
+        on('rain@2', { digest: 'gone', folder: THERE }),
+        on('tick@2', { digest: digestOf('tick@2'), kind: 'sound', folder: THERE }),
+        // Of a title that has not come as far here it cannot have been.
+        on('fog@1', { digest: 'gone', folder: THERE }),
+      ],
+      [isHere, { kind: 'sound' }, isThere],
+    ],
+    [
+      'is this one for that also where another word says which mark this folder had',
+      [
+        on('rain@2', { digest: 'gone', folder: THERE }),
+        on('tick@1', { kind: 'sound', folder: HERE, was: [THERE] }),
+      ],
+      [isHere, { kind: 'sound' }],
+    ],
+    [
+      'is this one for that also where the folder had one more place before that',
+      [
+        on('rain@2', { digest: 'gone', folder: 'first-of-all' }),
+        on('rain@2', { digest: 'gone too', folder: THERE, was: ['first-of-all'] }),
+        on('tick@2', { digest: digestOf('tick@2'), kind: 'sound', folder: THERE }),
+      ],
+      [isHere, isHere, { kind: 'sound' }],
+    ],
+    [
+      'is another one for all of it where a part of it cannot have been thrown away here',
+      [
+        on('rain@2', { digest: 'gone', folder: THERE }),
+        // Something else has that number here.
+        on('rain@1', { digest: 'other', folder: THERE }),
+        on('tick@2', { digest: digestOf('tick@2'), kind: 'sound', folder: THERE }),
+      ],
+      [isThere, isThere, { kind: 'sound' }],
+    ],
     [
       'is this one where another verdict on the very same thing says so',
       [on('rain@1', { digest: 'gone' }), on('rain@1', { digest: 'gone', folder: HERE })],
@@ -153,9 +243,13 @@ describe('the folder that a verdict is of', () => {
     const gone = on('rain@2', { digest: 'gone', folder: HERE })
     const all = [on('rain@1', { digest: first }), gone, on('rain@4')]
     expect(await whatOf(all)).toEqual([isHere, isHere, isUnknown])
-    expect(await whatOf(all, folder({ hasMark: false }))).toEqual([
-      ...[isHere, { kind: 'piece', elsewhere: HERE }, isUnknown],
-    ])
+    const isMarked: SpokenOf = { kind: 'piece', elsewhere: HERE }
+    const those = [isHere, isMarked, isMarked]
+    expect(await whatOf(all, folder({ hasMark: false }))).toEqual(those)
+    // As where what should tell it fails.
+    expect(await whatOf(all, folder({ mark: () => Promise.reject(new Error('gone')) }))).toEqual(
+      those,
+    )
   })
 
   it('is taken for this one where that cannot be read and nobody knows another', async () => {

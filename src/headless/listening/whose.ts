@@ -7,13 +7,16 @@
 // document of what they heard. Nothing else asks a folder whose a word is.
 
 import {
+  inSeries,
+  type KeptWork,
   type ListedWork,
   readWorkName,
   versionName,
-  type WorkKind,
   type Works,
 } from '../tools/works'
+import { reelIn } from './reel-answers'
 import { type HeardKind, type HeardVersion, kindSaid, type SpokenOf } from './spoken-of'
+import { together } from './together'
 import { digestIn, type Verdict } from './verdicts'
 
 /** How many are opened at a time. A system lets a program open some hundreds of files, and they can have spoken of more. */
@@ -32,6 +35,9 @@ export interface Here {
   readonly digests: (versions: Iterable<string>) => Promise<ReadonlyMap<string, string>>
 }
 
+/** What tells a version from any other one, as it is kept with what they said of it. An answer to a reel says which reel it was. */
+const heardAs = (work: KeptWork): string => reelIn(work)?.digest ?? digestIn(work)
+
 /** The names of all versions of some works. */
 const versionsOf = (made: readonly ListedWork[]): Set<string> =>
   new Set(made.flatMap(({ name, versions }) => versions.map((each) => versionName(name, each))))
@@ -44,7 +50,7 @@ export function hereIn(works: Pick<Works, 'all' | 'open' | 'mark'>): Here {
   const listed = () => (made ??= works.all().catch(() => undefined))
   const open = async (version: string): Promise<void> => {
     const found = await works.open(version).catch(() => undefined)
-    if (found && 'work' in found) known.set(version, digestIn(found.work))
+    if (found && 'work' in found) known.set(version, heardAs(found.work))
   }
   return {
     mark: () => (mark ??= Promise.resolve(works.mark?.()).catch(() => undefined)),
@@ -63,97 +69,162 @@ export function hereIn(works: Pick<Works, 'all' | 'open' | 'mark'>): Here {
   }
 }
 
-/** Which work of its name a verdict is on. Undefined where nobody knows, and for a file: that is in no folder, and the reel of it is. */
-const whichOf = (its: Verdict): string | undefined => {
-  const { work, digest } = its
-  return digest === undefined || kindSaid(its) === 'file' ? undefined : `${work} ${digest}`
+/** What lies in a folder of what was heard, and which one of its name that is, where anybody knows it. A file is in none of ours, and the reel that was cut from it is. */
+const lyingIn = (its: Verdict): Pick<HeardVersion, 'of' | 'digest'> =>
+  kindSaid(its) === 'file'
+    ? { of: its.of, digest: its.reel?.digest }
+    : { of: its.work, digest: its.digest }
+
+/** The same as one sign. None where nobody knows which one of its name it is. */
+const whichOf = (its: Verdict): string[] => {
+  const { of, digest } = lyingIn(its)
+  return digest === undefined ? [] : [`${of} ${digest}`]
+}
+
+/** All that is known to tell its folder from any other, now or before. */
+const marksOf = ({ folder, was = [] }: Verdict): string[] =>
+  folder === undefined ? [...was] : [folder, ...was]
+
+/**
+ * Some of all verdicts, with all else that they said in the folders of those,
+ * whatever marks these had. Whose a word is can be told by another one alone.
+ */
+export function withTheirFolders(some: readonly Verdict[], all: readonly Verdict[]): Verdict[] {
+  const asked = new Set(some)
+  const near = together(all, marksOf).filter((group) => group.some((its) => asked.has(its)))
+  const those = new Set(near.flat())
+  return all.filter((its) => those.has(its))
 }
 
 /**
- * All verdicts, each with what it is on beside this folder. One is of here
+ * Of what kind the thing is that each of some verdicts is on. An answer to a reel
+ * did not always say what that was cut from. What else they said of it does, or
+ * of what has its name in that folder, and else what is here by its name.
+ */
+function kindsOf(
+  verdicts: readonly Verdict[],
+  kindHere: (its: Verdict) => HeardKind | undefined,
+): (its: Verdict) => HeardKind {
+  const namesOf = (its: Verdict): string[] => [
+    ...whichOf(its),
+    ...(its.folder === undefined
+      ? []
+      : [JSON.stringify([its.folder, readWorkName(lyingIn(its).of).name])]),
+  ]
+  const said = new Map(
+    verdicts.flatMap((its) => {
+      const kind = kindSaid(its)
+      return kind ? namesOf(its).map((each) => [each, kind] as const) : []
+    }),
+  )
+  return (its) =>
+    kindSaid(its) ??
+    namesOf(its).flatMap((each) => said.get(each) ?? [])[0] ??
+    kindHere(its) ??
+    'piece'
+}
+
+/** What they said of one title that goes together, and what is known of it. */
+interface Spoken {
+  readonly all: readonly Verdict[]
+  readonly kind: HeardKind
+  readonly title: string
+  /** The mark of the folder it is in. Absent where nobody knows that. */
+  readonly folder?: string
+}
+
+/** All that they said, by what goes together: they said it of one title, in one folder or of the very same document. */
+const spokenIn = (verdicts: readonly Verdict[], kindOf: (its: Verdict) => HeardKind): Spoken[] => {
+  const titleOf = (its: Verdict): string =>
+    JSON.stringify([kindOf(its), inSeries(lyingIn(its).of).series])
+  return together(verdicts, (its) =>
+    [...marksOf(its), ...whichOf(its)].map((sign) => `${titleOf(its)} ${sign}`),
+  ).map((all) => {
+    const [folder] = all.flatMap((its) => its.folder ?? [])
+    return { all, kind: kindOf(all[0]), title: titleOf(all[0]), ...(folder && { folder }) }
+  })
+}
+
+/**
+ * All verdicts, each with what it is on beside this folder. What they said of one
+ * title goes together where they said it in one folder or of one document, and
+ * where one of these says that the folder had another mark before. It is of here
  *
- * - where it has the mark of this folder, whatever became of the version since;
- * - where what they heard is what is here by its name, in a folder that was
- *   moved or copied. Then all that was said there of that name is as well;
- * - where nobody knows its folder and the version was thrown away here, which is
- *   taken for so where what has its name and is of its kind has come as far;
- * - and where another one on the same document is of here.
+ * - where some of it has the mark of this folder, whatever became of the version
+ *   since;
+ * - where some of what they heard is what is here by its name, in a folder that
+ *   was moved or copied;
+ * - where all of it was thrown away here. That is taken for so where what has its
+ *   name and is of its kind has come as far, and either nobody knows the folder or
+ *   something else that they heard in that is here.
  *
- * All the rest are of another folder: of the one whose mark they have, or that
- * another one on the same document has. Where this one cannot be read, that is
- * said of none but those of which a mark says so.
+ * All the rest is of another folder: of the one whose mark it has. Where it has
+ * none, it is taken for a part of what they said of that title in another folder,
+ * if they did so in one alone and heard nothing else under its number there. Where
+ * this folder cannot be read, only what has a mark is of another one.
  */
 export async function whose(verdicts: readonly Verdict[], here: Here): Promise<readonly Verdict[]> {
   const mark = await here.mark()
   const isMarked = ({ folder }: Verdict): boolean => folder !== undefined && folder === mark
   // Where all of it is of this folder, nothing in that is read.
-  const asked = verdicts.filter((its) => !isMarked(its))
+  const asked = verdicts.filter((its) => !isMarked(its)).map(lyingIn)
   const made = asked.length > 0 ? await here.made() : []
-  const byName = new Map((made ?? []).map((its) => [its.name, its]))
+  const named = new Map((made ?? []).map((its) => [its.name, its]))
   const digests = await here.digests(
-    asked.flatMap(({ work, digest }) => (digest === undefined ? [] : [work])),
+    asked.flatMap(({ of, digest }) => (digest === undefined ? [] : [of])),
   )
-  const isThat = ({ work, digest }: Verdict): boolean =>
-    digest !== undefined && digests.get(work) === digest
-  const nameHere = ({ work }: Verdict) => byName.get(readWorkName(work).name)
+  const isThat = (its: Verdict): boolean => {
+    const { of, digest } = lyingIn(its)
+    return digest !== undefined && digests.get(of) === digest
+  }
 
-  const inFolder = ({ folder, work }: Verdict): string | undefined =>
-    folder === undefined ? undefined : JSON.stringify([folder, readWorkName(work).name])
-  const came = new Set(asked.filter(isThat).flatMap((its) => inFolder(its) ?? []))
-  const isFound = (its: Verdict): boolean =>
-    isMarked(its) || isThat(its) || came.has(inFolder(its) ?? '')
-  const found = new Set(verdicts.filter(isFound).flatMap((its) => whichOf(its) ?? []))
-  // One from before there was a mark is of the folder in which they spoke of the same document since.
-  const marks = new Map(
-    verdicts.flatMap((its) => {
-      const [which, { folder }] = [whichOf(its), its]
-      return which !== undefined && folder !== undefined ? [[which, folder] as const] : []
-    }),
-  )
-  const folderOf = (its: Verdict): string | undefined => its.folder ?? marks.get(whichOf(its) ?? '')
-
-  // An answer to a reel did not always say what that was cut from. What is here does, or what else they said of it.
-  const kinds = new Map(
-    verdicts.flatMap((its) => {
-      const [which, kind] = [whichOf(its), kindSaid(its)]
-      return which !== undefined && kind ? [[which, kind] as const] : []
-    }),
-  )
-  const kindOf = (its: Verdict): HeardKind => {
-    const which = whichOf(its)
+  const kindHere = (its: Verdict): HeardKind | undefined => {
+    const { folder, digest, work } = its
     // What has its name here says nothing of one that is known to be in another folder.
-    const isNamed = which === undefined && (isFound(its) || its.folder === undefined)
+    const isNamed = digest === undefined && (folder === undefined || isMarked(its))
+    return isNamed || isThat(its) ? named.get(readWorkName(work).name)?.kind : undefined
+  }
+  const groups = spokenIn(verdicts, kindsOf(verdicts, kindHere))
+  const isFound = ({ all }: Spoken): boolean => all.some((its) => isMarked(its) || isThat(its))
+  const cameFrom = new Set(groups.filter(isFound).flatMap(({ all }) => all.flatMap(marksOf)))
+  /** Whether it can have been thrown away here: what has its name now is of its kind and has come as far, and nothing else has its number. */
+  const isGone = (its: Verdict, kind: HeardKind): boolean => {
+    if (made === undefined) return true
+    const { of, digest } = lyingIn(its)
+    const { name, version } = readWorkName(of)
+    const now = named.get(name)
+    const isOfKind = now?.kind === (kind === 'file' ? 'reel' : kind)
+    const isOther = digest !== undefined && digests.has(of)
     return (
-      kindSaid(its) ??
-      (isNamed || isThat(its) ? nameHere(its)?.kind : kinds.get(which ?? '')) ??
-      'piece'
+      isOfKind && !isOther && typeof version === 'number' && version <= (now.versions.at(-1) ?? 0)
     )
   }
-
-  /** Whether what has that name here is of that kind, and has come to that version or past it. */
-  const hasComeTo = (version: string, kind: WorkKind): boolean => {
-    const { name, version: number } = readWorkName(version)
-    const its = byName.get(name)
-    const last = its?.kind === kind ? (its.versions.at(-1) ?? 0) : 0
-    return typeof number === 'number' && number <= last
-  }
-  const isGone = (its: Verdict, kind: HeardKind): boolean => {
-    const { of, work, digest } = its
-    if (folderOf(its) !== undefined) return false
-    if (made === undefined) return true
-    // A file is in no folder of ours, and the reel that they heard of it is.
-    if (kind === 'file') return hasComeTo(of, 'reel')
-    // Where something else has its number by now, nobody knows of which folder it was.
-    const isOther = digest !== undefined && digests.has(work)
-    return !isOther && hasComeTo(work, kind)
+  const isOfHere = (its: Spoken): boolean => {
+    const { all, kind } = its
+    const marks = all.flatMap(marksOf)
+    const canBeGone = marks.length === 0 || marks.some((each) => cameFrom.has(each))
+    return isFound(its) || (canBeGone && all.every((each) => isGone(each, kind)))
   }
 
-  const onWhat = (its: Verdict): SpokenOf => {
-    const kind = kindOf(its)
-    const isOfHere = isFound(its) || found.has(whichOf(its) ?? '') || isGone(its, kind)
-    return isOfHere ? { kind } : { kind, elsewhere: folderOf(its) ?? '' }
+  const others = groups.filter((its) => its.folder !== undefined && !isOfHere(its))
+  /** The folder of what they said elsewhere of the same title, where that is one alone and has nothing else under this number. */
+  const onlyOther = ({ all, title }: Spoken): string | undefined => {
+    const [only, ...more] = others.filter((each) => each.title === title)
+    const known = all.map(lyingIn).filter(({ digest }) => digest !== undefined)
+    const isOther = only?.all
+      .map(lyingIn)
+      .some(({ of, digest }) => digest !== undefined && known.some((its) => its.of === of))
+    return more.length > 0 || isOther ? undefined : only?.folder
   }
-  return verdicts.map((its) => ({ ...its, on: onWhat(its) }))
+  const on = new Map(
+    groups.flatMap((its) => {
+      const { all, kind, folder } = its
+      const elsewhere = isOfHere(its) ? undefined : (folder ?? onlyOther(its) ?? '')
+      const what: SpokenOf = { kind, ...(elsewhere !== undefined && { elsewhere }) }
+      return all.map((each) => [each, what] as const)
+    }),
+  )
+  return verdicts.map((its) => ({ ...its, on: on.get(its) }))
 }
 
 /** The version that one variation of a sound is in: all of them are in one document. */

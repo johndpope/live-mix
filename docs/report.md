@@ -1008,25 +1008,43 @@ have the title of this one, and a sound in this folder can have it too.
 A verdict has the mark of the folder that it was said in: twelve signs that tell it from
 any other and do not say where it is. What was said in this folder is of the piece here,
 also where the version that they heard was thrown away, and where the next one has its
-number by now. A folder that has another name or another place by now is known by what
-lies in it. Where one of the versions that they spoke of there is here as they heard it,
-all that they said there of that name is of what is here. So a piece that was copied
-with its files is one piece in both places. What was kept before there was such a mark
-goes by what they heard. Where that is not here any more, what else they said of that
-very version can say which folder it is in. Where nothing does, its number decides. One
-that this folder has come to, and that nothing has now, is taken for a version that was
-thrown away here. One that something else has by now, or a higher one, is taken for a
-version in another folder.
+number by now.
+
+A folder that has another name or another place by now has another mark, and so has a
+copy of it. It is known by what lies in it. Where one of the versions that they spoke of
+there is here as they heard it, all that they said there of that title is of what is
+here. So a piece that was copied with its files is one piece in both places. What they
+say of it from then on has the marks that its folder had before as well. By those it
+stays one piece also once these versions are thrown away. Whoever works in any other
+folder is told of one piece too, and of nothing that they took back since.
+
+Where its versions were thrown away before they spoke of it again, it is known by
+something else that they heard in that folder and that came along, as long as this
+folder has come to their numbers and nothing else has them now. Where nothing of all
+that they heard there is left, nobody can tell it from a piece in another folder, and
+what they said before is told as of one.
+
+What was kept before there was a mark goes by what they heard. Where that is not here
+any more, what else they said of that very version can say which folder it is in. Where
+nothing does, its number decides. One that this folder has come to, and that nothing has
+now, is taken for a version that was thrown away here. One that something else has by
+now, or a higher one, is taken for a version in another folder. If they spoke of that
+title in one other folder alone, it is taken for a version in that one, unless something
+else has its number there too.
+
+A finished file lies in none of these folders, and a reel that was cut from it does.
+What they said at one is of the folder that has that very reel, which is known by its
+places and by the file.
 
 Whoever makes a piece is told first what was said of it in this folder. What was said of
 a piece of its title in another folder comes next, under a heading that says so: it can
-be the same one, begun again in another place, and it can be another one. What is named
-and is of another folder has that behind its name, wherever it is told. Of a trial that
-is not here that is said only where a mark says so, since it can have been thrown away.
-A word that something is fine takes off what was said of the piece that it is on. What
-was said of the one in the other folder goes with it only where it would for a piece of
-any other title: in the very same words, by the code alone, or by the code of what a
-report looks for with a part of the same kind and no place.
+be the same one, begun again or moved to another place, and it can be another one. What
+is named and is of another folder has that behind its name, wherever it is told. Of a
+trial that is not here that is said only where a mark says so, since it can have been
+thrown away. A word that something is fine takes off what was said of the piece that it
+is on. What was said of the one in the other folder goes with it only where it would for
+a piece of any other title: in the very same words, by the code alone, or by the code of
+what a report looks for with a part of the same kind and no place.
 
 What was said of a sound, or of the rehearsal of a game, is of things of that kind
 alone. Nobody who makes a piece is told it, it bears out nothing that was said of a
@@ -1051,8 +1069,8 @@ kept once, and has the answer of the first. Where more was said of any version o
 that in between, it is said again and counts again.
 
 The file has their words, what was counted of them, the mark of
-[the folder](#which-one-it-is-of) and a copy of what the
-report said: each problem and remark with its times, what was measured and what
+[the folder](#which-one-it-is-of), those that it had before as far as that is known, and a
+copy of what the report said: each problem and remark with its times, what was measured and what
 was wanted, the figures of the whole, where each section begins, the profile it was
 read beside and the version of live-mix that made it. An answer to a reel of a sound in
 several variations has the one that it was cut from. One to a reel of a file has the place

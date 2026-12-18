@@ -9,7 +9,9 @@ tells what they called wrong and what they liked in this very piece, and apart f
 said of a piece of its title in another folder, under a heading that says so. A no to what a report
 says holds in the piece they said it of, and in none that only has its name. All of it stays with a
 piece whose folder was moved or copied, and with one of which a version was thrown away and its
-number given again. What was kept before has no mark, and goes by what they heard.
+number given again. A folder that was moved is known by what they heard in it: where nothing of that
+is left, what they said before is told as of another folder. What was kept before has no mark, and
+goes by what they heard.
 
 What was said of a sound, or of the rehearsal of a game, is of things of that kind alone, and nobody
 who makes a piece of that title is told it. Where a title without a version is that of two kinds of
