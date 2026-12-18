@@ -388,9 +388,9 @@ describe('what was said of a file in a trial', () => {
       const { name } = await trial()
       await hears({ of: name, wrong: ['1'], reject: ['1'] })
       for (const { name: kept, record } of (await host.records?.all('verdicts')) ?? []) {
-        const { folder: _folder, ...its } = record
-        const now = mark === undefined ? its : { ...its, folder: mark }
-        await host.records?.keep('verdicts', kept, now)
+        // What is undefined is not written.
+        const its = JSON.parse(JSON.stringify({ ...record, folder: mark })) as JsonObject
+        await host.records?.keep('verdicts', kept, its)
       }
       const there = studio({ ...host, works: markedWorks() })
       expect((await there.told({ allow: ['felt-piano'] })).at(-1)).toBe(
