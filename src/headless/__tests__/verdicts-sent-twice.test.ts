@@ -5,7 +5,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JsonObject } from '../../core/json'
-import { BLIND, HARBOUR, NAME, REEL, studio } from './verdicts-support'
+import { BALANCE_BANDS } from '../report'
+import { trackOf } from '../report/profile'
+import { asTold, keepBeside, profileRecord } from '../tools/profiles'
+import { BLIND, HARBOUR, NAME, REEL, report, studio } from './verdicts-support'
 import { soundOf } from './works-cases'
 
 beforeEach(() => {
@@ -106,6 +109,24 @@ describe('the same call twice in a row', () => {
     expect((await kept()).map(({ of }) => of)).toEqual([one.of, other.of])
   })
 
+  it('is one where its report was told beside recordings meanwhile', async () => {
+    const { host, made, told, kept } = studio()
+    const whole = { ...HARBOUR.whole, balance: BALANCE_BANDS.map(() => 0) }
+    const rain = await made('Rain', report('Rain', { whole }))
+    const args = { of: 'rain@1', said: 'nice' }
+    await told(args)
+    const [title, tracks] = ['Late nights', [-12, -10].map((loudness) => ({ ...whole, loudness }))]
+    await host.records?.keep(
+      'profiles',
+      title,
+      profileRecord({ title, tracks: tracks.map(trackOf) }),
+    )
+    await keepBeside(rain, title, host)
+    expect((await asTold(rain, host)).profile?.title).toBe(title)
+    await told(args)
+    expect(await kept()).toHaveLength(1)
+  })
+
   it('is one within twenty seconds, and two from there on', async () => {
     const args = { of: OF, wrong: ['late claps'] }
     const close = await heard()
@@ -114,10 +135,15 @@ describe('the same call twice in a row', () => {
     const later = await heard()
     await later.twice(args, 20_000)
     expect(await later.kept()).toHaveLength(2)
-    // A clock that was set back a little says no more than one that goes on.
-    const back = await heard()
-    await back.twice(args, -5000)
-    expect(await back.kept()).toHaveLength(1)
+    // A clock that was set back says no more than one that goes on.
+    for (const [after, count] of [
+      [-5000, 1],
+      [-60_000, 2],
+    ]) {
+      const back = await heard()
+      await back.twice(args, after)
+      expect(await back.kept()).toHaveLength(count)
+    }
   })
 })
 
