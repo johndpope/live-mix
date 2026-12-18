@@ -19,7 +19,13 @@ import { makeMusic } from '../tools/make-music'
 import { makeReel } from '../tools/make-reel'
 import { makeSound } from '../tools/make-sound'
 import { measureAudio } from '../tools/measure-audio'
-import { memoryRecords, type RecordKind, type Records, type Unread } from '../tools/records'
+import {
+  memoryRecords,
+  type RecordKind,
+  recordOf,
+  type Records,
+  type Unread,
+} from '../tools/records'
 import { ofWhat } from '../tools/rejected'
 import { soundFoldersTool } from '../tools/sound-folders'
 import { callTool, type HeadlessTool } from '../tools/tool'
@@ -28,7 +34,7 @@ import { unreadSaid } from '../tools/unread'
 import { answerOf, DISK, pieceOf } from './rejections-support'
 import { readAssetsFromSource } from './support'
 import { hostOf, libraryOf } from './tools-support'
-import { HARBOUR, talk } from './verdicts-support'
+import { HARBOUR, NAME, talk } from './verdicts-support'
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
 beforeAll(readAssetsFromSource)
@@ -103,15 +109,15 @@ const comesBack = (its: string, name: string, again: string): string =>
 
 const CANNOT = 'What this was to be read beside does not count here'
 
-/** Has nobody be able to say what a piece goes by, or only what this one does, and gives the line that says so. */
-function loseBeside(host: ToolHost, piece = ''): string {
+/** Has nobody be able to say what a piece goes by, or only what this one does, and gives the line that says so with what comes of it. */
+function loseBeside(host: ToolHost, piece = '', so = 'it is read beside an even mix'): string {
   const { records = memoryRecords() } = host
   const get: Records['get'] = (kind, name) =>
     kind === 'beside' && name.startsWith(piece)
       ? Promise.reject(closed(kind))
       : records.get(kind, name)
   Object.assign(host, { records: { ...records, get } })
-  return `${CANNOT}, so it is read beside an even mix: ${closed('beside').message} "profile" in make_music names it again.`
+  return `${CANNOT}, so ${so}: ${closed('beside').message} "profile" in make_music names it again.`
 }
 
 /** What one recording measures, as a profile of it is kept. */
@@ -123,6 +129,39 @@ const PIANOS: JsonObject = {
       balance: [0, 2, 0, 0, 0, -3, -6],
     },
   ],
+}
+
+/** Has nobody be able to say what those recordings measure, though it is known what goes by them, and gives the line that says so. */
+function loseProfile(host: ToolHost): string {
+  const { records = memoryRecords() } = host
+  const why = newer('profiles', 'late pianos')
+  const get: Records['get'] = (kind, name) =>
+    kind === 'profiles' ? Promise.reject(why) : records.get(kind, name)
+  Object.assign(host, { records: { ...records, get } })
+  return `${why.message} This is read beside an even mix.`
+}
+
+/** What of it can be lost by which the report on a piece is read beside recordings. */
+const LOST_BESIDE = [
+  { what: 'what they measure', lose: loseProfile },
+  { what: 'which of them it goes by', lose: (host: ToolHost) => loseBeside(host) },
+] as const
+
+/** Harbour at six with all of its bands: beside those recordings it has too much sub, and is as narrow as they are. */
+const BOOMY = {
+  ...HARBOUR,
+  whole: { ...HARBOUR.whole, balance: [9, 2, 0, 0, 0, -3, -6] },
+}
+
+/** A talk in which that was made, a minute of it, and goes by them. */
+async function talkOfBoomy(): Promise<ReturnType<typeof talk>> {
+  const its = talk(hostOf())
+  const channels = [1, 2].map((number) => noise(60, 0.3, number, 24_000))
+  const audio = [{ channels, sampleRate: 24_000 }]
+  const work = await its.made('Harbour at six', BOOMY, { audio })
+  await its.host.records?.keep('profiles', 'late pianos', PIANOS)
+  await its.host.records?.keep('beside', recordOf(work), { profile: 'late pianos' })
+  return its
 }
 
 // --- Where it is said -----------------------------------------------------------------------------
@@ -414,6 +453,80 @@ describe('what a piece is to be read beside, which cannot be read', () => {
     )
   })
 
+  describe('where the version before it goes by something else', () => {
+    const BY = { profile: 'late pianos' }
+    const OTHERS = { profile: 'early guitars' }
+    const GOES_BY = 'it goes by "late pianos", as the one before it does'
+    const isBeside = (title: string): RegExp => new RegExp(`^beside "${title}", one recording`, 'm')
+
+    /** The same version in two hosts, and what was said of it next. In the second that was to go by others. */
+    async function twoAfter(args: JsonObject) {
+      const { free, own } = await twoOf(
+        () => libraryOf({}),
+        () => Promise.resolve(),
+      )
+      for (const host of [free, own]) {
+        await host.records?.keep('profiles', BY.profile, PIANOS)
+        await host.records?.keep('profiles', OTHERS.profile, { ...PIANOS, title: OTHERS.profile })
+        await answerOf(makeMusic, { from: 'one-bar@1', ...BY }, host)
+      }
+      await answerOf(makeMusic, { from: 'one-bar@1', ...args }, free)
+      await answerOf(makeMusic, { from: 'one-bar@1', ...args, ...OTHERS }, own)
+      return { free, own }
+    }
+
+    it('is said of a draft that is made, with what it goes by now', async () => {
+      const { free, own } = await twoAfter({ check: true, ...slower })
+      const line = loseBeside(own, 'one-bar@draft', GOES_BY)
+      const text = await answerOf(makeMusic, { from: 'one-bar@draft' }, own)
+      expect(text).toMatch(isBeside(BY.profile))
+      expect(text).toBe(endOfHead(await answerOf(makeMusic, { from: 'one-bar@draft' }, free), line))
+      // From then on that is what it goes by, and nothing of it is lost.
+      const next = await answerOf(makeMusic, { from: 'one-bar@2', change: { tempo: 80 } }, own)
+      expect(next).toMatch(isBeside(BY.profile))
+      expect(next).not.toContain(CANNOT)
+    })
+
+    it('is said of a draft that stays one, which goes by that once it is made', async () => {
+      const { free, own } = await twoAfter({ check: true, ...slower })
+      const line = loseBeside(own, 'one-bar@draft', GOES_BY)
+      const call = { from: 'one-bar@draft', check: true, change: { tempo: 80 } }
+      expect(await answerOf(makeMusic, call, own)).toBe(
+        behindKept(await answerOf(makeMusic, call, free), line),
+      )
+      expect(await answerOf(makeMusic, { from: 'one-bar@draft' }, own)).toMatch(
+        isBeside(BY.profile),
+      )
+    })
+
+    it('has a draft of which that is lost go by whatever the one before it does once it is made', async () => {
+      const { own } = await twoAfter({ check: true, ...slower })
+      const { records } = own
+      loseBeside(own, 'one-bar@draft')
+      const call = { from: 'one-bar@draft', check: true, change: { tempo: 80 } }
+      await answerOf(makeMusic, call, own)
+      Object.assign(own, { records })
+      await answerOf(makeMusic, { from: 'one-bar@1', ...OTHERS }, own)
+      expect(await answerOf(makeMusic, { from: 'one-bar@draft' }, own)).toMatch(
+        isBeside(OTHERS.profile),
+      )
+    })
+
+    it('is said of what a change comes to that is there already, and stays as it was kept', async () => {
+      const { free, own } = await twoAfter(slower)
+      const { records } = own
+      const line = loseBeside(own, 'one-bar@2', GOES_BY)
+      const call = { from: 'one-bar@1', ...slower }
+      expect(await answerOf(makeMusic, call, own)).toBe(
+        endOfHead(await answerOf(makeMusic, call, free), line),
+      )
+      Object.assign(own, { records })
+      expect(await answerOf(makeMusic, { from: 'one-bar@2' }, own)).toMatch(
+        isBeside(OTHERS.profile),
+      )
+    })
+  })
+
   it('is said no more once it is named again, or where something else is asked for', async () => {
     const { own } = await both()
     const { records } = own
@@ -459,11 +572,40 @@ describe('make_reel, where some of what is kept cannot be read', () => {
     }
   })
 
-  it('asks by a report beside an even mix, and says so', async () => {
-    const [free, own] = [await hostWithHarbour(), await hostWithHarbour()]
-    const line = loseBeside(own)
-    expect(await reelOf(own)).toBe(second(await reelOf(free), line))
-  })
+  it.each(LOST_BESIDE)(
+    'asks by a report beside an even mix, and says so: $what cannot be read',
+    async ({ lose }) => {
+      const [{ host: free }, { host: own }] = [await talkOfBoomy(), await talkOfBoomy()]
+      Object.assign(free, { records: memoryRecords() })
+      const line = lose(own)
+      expect(await reelOf(own)).toBe(second(await reelOf(free), line))
+    },
+  )
+
+  it.each(LOST_BESIDE)(
+    'says so as well where it has nothing to ask: $what cannot be read',
+    async ({ lose }) => {
+      const { host } = await talkOfBoomy()
+      const asked = async (only: string): Promise<string> => {
+        const { text, failed } = await callTool(
+          makeReel,
+          { of: 'harbour-at-six@1', only: [only] },
+          host,
+        )
+        expect(failed).toBe(true)
+        return text
+      }
+      // Beside the recordings the report says that, and beside an even mix it does not.
+      expect(await asked('lopsided')).toMatch(/^No place of .*: lopsided is true of all of it\./)
+      const ofAll = await asked('one_bar')
+      const line = lose(host)
+      expect((await asked('lopsided')).split('\n')).toEqual([
+        'The report of harbour-at-six@1 has no lopsided. It has hidden_part bass, hidden_part strings, narrow, one_bar and far_part.',
+        line,
+      ])
+      expect(await asked('one_bar')).toBe(`${ofAll}\n${line}`)
+    },
+  )
 
   it('makes a plain one where nobody can say which were made before', async () => {
     const [free, own] = [await hostWithHarbour(), await hostWithHarbour()]
@@ -638,6 +780,118 @@ describe('keep_verdict, where some of what is kept cannot be read', () => {
       expect.stringContaining(closed('verdicts').message) as string,
     ])
   })
+})
+
+describe('keep_verdict, where the recordings cannot be read that a report was told beside', () => {
+  const OF = 'harbour-at-six@1'
+  const open = (codes: string, does = 'that does', it = 'it'): string =>
+    `Whether the report said ${codes} is not known until that can be read, so ${does} not count. Send ${it} again then.`
+
+  it.each(LOST_BESIDE)(
+    'counts nothing as missed that the report can have said, nor as no answer: $what',
+    async ({ lose }) => {
+      const { host, told, labels } = await talkOfBoomy()
+      const line = lose(host)
+      expect(await told({ of: OF, wrong: ['lopsided'] })).toEqual([
+        `Kept for ${OF}.`,
+        line,
+        open('lopsided'),
+      ])
+      expect(await labels()).toEqual(['+lopsided aside'])
+      expect(await told({ of: OF, fine: ['too_peaky', 'lopsided'] })).toEqual([
+        `Kept for ${OF}.`,
+        line,
+        open('too_peaky and lopsided', 'they do', 'them'),
+      ])
+      expect(await labels()).toEqual(['-too_peaky aside', '-lopsided aside'])
+      expect((await told({})).join('\n')).not.toMatch(/did not say|Each code counts/)
+    },
+  )
+
+  it.each(LOST_BESIDE)('counts all else that they say, and says so: $what', async ({ lose }) => {
+    const { host, told, labels } = await talkOfBoomy()
+    const line = lose(host)
+    // No recordings change whether the report says these, and it says the last beside an even mix too.
+    const words = { wrong: ['low_thirds', 'hidden_part'], fine: ['silent_part', 'narrow'] }
+    expect((await told({ of: OF, ...words })).slice(0, 6)).toEqual([
+      `Kept for ${OF}.`,
+      line,
+      'The report was right about hidden_part of "bass" and hidden_part of "strings".',
+      'They heard low_thirds, which the report did not say: it missed that.',
+      'They did not hear narrow, which the report said.',
+      'The report did not say silent_part, so there is nothing to answer in that.',
+    ])
+    expect(await labels()).toEqual([
+      ...['+low_thirds', '+hidden_part bass told', '+hidden_part strings told'],
+      ...['-silent_part', '-narrow told'],
+    ])
+  })
+
+  it.each(LOST_BESIDE)(
+    'counts it once it is sent again where that can be read: $what',
+    async ({ lose }) => {
+      const { host, told } = await talkOfBoomy()
+      const { records } = host
+      const words = { of: OF, wrong: ['lopsided'] }
+      lose(host)
+      await told(words)
+      Object.assign(host, { records })
+      expect(await told(words)).toContain('The report was right about lopsided.')
+      expect(await told({})).toContain(
+        'What the reports said was right 1 of 1 time. Each code counts once for each version:',
+      )
+    },
+  )
+
+  it.each(LOST_BESIDE)('takes back what they said before all the same: $what', async ({ lose }) => {
+    const { host, made, told, labels } = await talkOfBoomy()
+    await told({ of: OF, wrong: ['lopsided', 'too_peaky'] })
+    const line = lose(host)
+    expect(await told({ of: OF, fine: ['lopsided', 'dark'] })).toEqual([
+      `Kept for ${OF}.`,
+      line,
+      'That takes back what they said before: lopsided.',
+      open('dark'),
+    ])
+    expect(await labels()).toEqual(['-lopsided', '-dark aside'])
+    // Of a later version it takes off the lesson.
+    const { name } = await made('Harbour at six', BOOMY)
+    await host.records?.keep('beside', name, {})
+    expect(await told({ of: name, fine: ['too_peaky'] })).toContain(
+      `That takes off the lesson from what they said of ${OF}: too_peaky.`,
+    )
+  })
+
+  it('counts all of it where they were forgotten: that they are gone is known', async () => {
+    const { host, told, labels } = await talkOfBoomy()
+    await host.records?.drop('profiles', 'late pianos')
+    expect((await told({ of: OF, wrong: ['lopsided'] })).slice(0, 2)).toEqual([
+      `Kept for ${OF}.`,
+      'They heard lopsided, which the report did not say: it missed that.',
+    ])
+    expect(await labels()).toEqual(['+lopsided'])
+  })
+
+  it.each(LOST_BESIDE)(
+    'says so of words on a reel that was cut from it: $what',
+    async ({ lose }) => {
+      const { host, reel, told, labels } = await talkOfBoomy()
+      await reel()
+      const line = lose(host)
+      // What its places ask about is what the report said, whatever that says now.
+      expect(
+        (await told({ of: NAME, yes: [1], no: [2], wrong: ['lopsided'] })).slice(0, 6),
+      ).toEqual([
+        `Kept for ${NAME}, which was cut from ${OF}.`,
+        line,
+        'The report was right about hidden_part of "bass" (place 1).',
+        'They did not hear narrow (place 2), which the report said.',
+        '3 and 4 have no answer yet: one they cannot tell goes to "unsure".',
+        open('lopsided'),
+      ])
+      expect(await labels()).toEqual(['+lopsided aside', '+hidden_part bass told', '-narrow told'])
+    },
+  )
 })
 
 describe('label_sound, where what was turned down cannot be read', () => {

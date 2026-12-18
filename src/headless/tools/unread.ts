@@ -65,11 +65,13 @@ function notCounted(
   return [`${some(whys.length)} ${verb} not count here${so}${before} ${first}`]
 }
 
-/** The line where nobody can say what there is of a kind. */
-export function noneRead(kind: keyof typeof KINDS, error: unknown): string {
-  const { all, so } = KINDS[kind]
-  return `${all} not count here${so}: ${error instanceof Error ? error.message : String(error)}`
-}
+/** The line where nobody can say what there is of a kind. `so` is what comes of that, where it is something else than usual. */
+export const noneRead = (
+  kind: keyof typeof KINDS,
+  error: unknown,
+  so: string = KINDS[kind].so,
+): string =>
+  `${KINDS[kind].all} not count here${so}: ${error instanceof Error ? error.message : String(error)}`
 
 /**
  * Of something that is offered again though nobody can read what was kept

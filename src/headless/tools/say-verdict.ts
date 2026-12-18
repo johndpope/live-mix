@@ -236,12 +236,20 @@ export function readLines({ more, named }: Pick<ReadWords, 'more' | 'named'>): s
   ]
 }
 
-/** What there is to say of codes where nobody knows any more whether the report said them. */
-export function unknownLines(all: readonly Label[]): string[] {
+/**
+ * What there is to say of codes where nobody knows whether the report said them:
+ * not any more, or not until what it was told beside can be read again. `unread`
+ * is the line on that, and is told before this one.
+ */
+export function unknownLines(all: readonly Label[], unread: readonly string[] = []): string[] {
   const codes = once(all.flatMap(({ aside, code }) => (aside && code !== undefined ? [code] : [])))
   if (codes.length === 0) return []
-  const does = codes.length === 1 ? 'that does' : 'they do'
-  return [`Whether the report said ${listed(codes)} is not known any more, so ${does} not count.`]
+  const [does, it] = codes.length === 1 ? ['that does', 'it'] : ['they do', 'them']
+  const [since, again] =
+    unread.length > 0 ? ['until that can be read', ` Send ${it} again then.`] : ['any more', '']
+  return [
+    `Whether the report said ${listed(codes)} is not known ${since}, so ${does} not count.${again}`,
+  ]
 }
 
 // --- A reel ------------------------------------------------------------------------------------------

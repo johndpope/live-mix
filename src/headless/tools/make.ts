@@ -241,8 +241,10 @@ export async function makeWith<T>(
     // What puts it right is sent as a change to the draft, and does not say again what this did.
     const unkept: string[] = []
     if (draft) {
-      const goesBy = await besideFor(profile, [base], host)
-      unkept.push(...goesBy.unread, ...(await keepBeside(draft, goesBy.name, host)))
+      const { name } = await besideFor(profile, [base], host)
+      // Where nothing is known of that, it goes by what the version before it goes by once it is made.
+      const { unread } = await besideFor(profile, [base, start.before], host)
+      unkept.push(...unread, ...(await keepBeside(draft, name, host)))
     }
     const anyway = document
       ? await anywayLines(craft, document, { issues, sent, begins }, host)

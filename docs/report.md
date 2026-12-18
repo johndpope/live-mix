@@ -505,7 +505,15 @@ from that piece, written anew under its title, or put right from a draft.
 `profile` names another one, and `"none"` goes back to an even mix.
 `describe_sounds` says which one a piece goes by. Where it cannot be kept, as on
 a full disk, the answer says so. Where it cannot be read, the piece is read beside
-an even mix, and the answer says that and what to do.
+an even mix, and the answer says that and what to do. Where that is so of a draft,
+what is made of it goes by the same as the version before it, and the answer names
+that.
+
+`make_reel` and `keep_verdict` go by the report that was told, so they say so too.
+Nobody can tell then whether it said `too_peaky`, `lopsided`, `dark` or `narrow`,
+unless the one beside an even mix does as well. What a person says of such a code
+takes back what they said of it before. Where there is nothing to take back it
+counts for nothing until it is sent again, and the answer says so.
 
 `measure_audio` reads a piece beside what it goes by, all of it or a stretch.
 With `profile` it reads it beside that once and keeps nothing, and the answer

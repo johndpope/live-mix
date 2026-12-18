@@ -182,42 +182,46 @@ export interface GoesBy {
 
 const BY_NOTHING: GoesBy = { unread: [] }
 
-/** What a piece goes by. It is made in any case: where that cannot be read, it is read beside an even mix and says so. */
-async function besideOf(piece: Named, { records }: Host): Promise<GoesBy> {
+/** What is kept of what a piece goes by. Undefined where that is nothing, and it rejects where it cannot be read. */
+async function keptBeside(piece: Named, { records }: Host): Promise<string | undefined> {
   // Nothing but a piece goes by anything.
-  if (!records || piece.kind !== 'piece') return BY_NOTHING
-  try {
-    const record = await records.get('beside', recordOf(piece))
-    if (!record) return BY_NOTHING
-    return { name: typeof record.profile === 'string' ? record.profile : EVEN_MIX, unread: [] }
-  } catch (error) {
-    return { unread: [`${noneRead('beside', error)} "profile" in make_music names it again.`] }
-  }
+  if (!records || piece.kind !== 'piece') return undefined
+  const record = await records.get('beside', recordOf(piece))
+  if (!record) return undefined
+  return typeof record.profile === 'string' ? record.profile : EVEN_MIX
 }
 
-/** The line on what a piece goes by, where that cannot be read, for whoever answers by its report alone. */
-export const besideUnread = async (piece: Named, host: Host): Promise<readonly string[]> =>
-  (await besideOf(piece, host)).unread
+/** The line where that cannot be read. `name` is what it goes by all the same, where that is known. */
+const besideLost = (error: unknown, name = EVEN_MIX): string => {
+  const so =
+    name === EVEN_MIX ? undefined : `, so it goes by ${quoted(name)}, as the one before it does`
+  return `${noneRead('beside', error, so)} "profile" in make_music names it again.`
+}
+
+/** What a piece goes by. It is made in any case: where that cannot be read, it is read beside an even mix and says so. */
+const besideOf = (piece: Named, host: Host): Promise<GoesBy> => besideFor(undefined, [piece], host)
 
 /**
  * What a new version goes by: what is asked for, or else what the first of
- * these goes by of which that is known. Where it is known of none, the first is
- * told of that cannot be read.
+ * these goes by of which that is known. Of the first of which it cannot be read
+ * that is told, with what it goes by in its place.
  */
 export async function besideFor(
   asked: string | undefined,
   from: readonly (Named | undefined)[],
   host: Host,
 ): Promise<GoesBy> {
-  let unread: readonly string[] = []
+  const lost: unknown[] = []
   let name = asked
   for (const piece of from) {
     if (!piece || name !== undefined) continue
-    const its = await besideOf(piece, host)
-    name = its.name
-    if (unread.length === 0) unread = its.unread
+    try {
+      name = await keptBeside(piece, host)
+    } catch (error) {
+      lost.push(error)
+    }
   }
-  return name === undefined ? { unread } : { name, unread: [] }
+  return { name, unread: lost.slice(0, 1).map((error) => besideLost(error, name)) }
 }
 
 /**
@@ -243,11 +247,15 @@ export async function keepBeside(
   }
 }
 
-/** The recordings a name stands for now, or what there is to say where they are not to be had. Neither for an even mix. */
+/**
+ * The recordings a name stands for now, or what there is to say where they are
+ * not to be had. Neither for an even mix. `isUnread` says that they are there
+ * and cannot be read: what was told beside them is not known then.
+ */
 async function meantBy(
   name: string,
   records: Records,
-): Promise<{ readonly profile?: Profile; readonly said?: string }> {
+): Promise<{ readonly profile?: Profile; readonly said?: string; readonly isUnread?: boolean }> {
   if (name === EVEN_MIX) return {}
   try {
     const profile = await profileCalled(name, records)
@@ -257,8 +265,20 @@ async function meantBy(
           said: `The profile ${quoted(name)} was forgotten, so this is read beside an even mix until there is one of that name again. "profile" in make_music names another one, or "${EVEN_MIX}".`,
         }
   } catch (error) {
-    return { said: `${saidBy(error)} This is read beside an even mix.` }
+    return { said: `${saidBy(error)} This is read beside an even mix.`, isUnread: true }
   }
+}
+
+/**
+ * The line on what a piece goes by, where that or the recordings themselves
+ * cannot be read, for whoever answers by its report alone. What a person was
+ * told of it can have been another report.
+ */
+export async function besideUnread(piece: Named, host: Host): Promise<readonly string[]> {
+  const { name, unread } = await besideOf(piece, host)
+  if (name === undefined || !host.records) return unread
+  const { said = '', isUnread = false } = await meantBy(name, host.records)
+  return isUnread ? [said] : []
 }
 
 /** What is said of a piece that goes by a profile, for whoever asks what the piece is. */
@@ -314,9 +334,12 @@ export async function toldNow(
   meant?: GoesBy,
 ): Promise<Told> {
   const its = await besideFor(asked, [work], host)
-  const { name, unread } = its.name === undefined && meant ? meant : its
+  const name = its.name ?? meant?.name
+  const { unread } = asked === undefined && meant ? meant : its
   const { report, lines } = await toldBeside(work.report, name, host)
-  return { report, lines: [...unread, ...lines, ...(await keepBeside(work, name, host))] }
+  // What cannot be read is written over by nothing but a name that is asked for.
+  const unkept = its.unread.length > 0 ? [] : await keepBeside(work, name, host)
+  return { report, lines: [...unread, ...lines, ...unkept] }
 }
 
 /** Its report as it was told last. To ask for that changes nothing of what is kept. */
